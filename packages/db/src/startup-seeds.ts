@@ -71,6 +71,9 @@ export const JOB_SETTING_KEYS = [
   "retention.cursor",
   "audit.pii_sweep_seq",
   "audit.pii_sweep_resume_at",
+  // The last team namespace reconcile while some namespace fails (KOBE-850); never written on a
+  // healthy install, deleted once none fail.
+  "sandbox.team_reconcile.last",
 ] as const;
 
 /**
@@ -158,7 +161,7 @@ export const STARTUP_SEEDED_ROWS: Readonly<Record<string, StartupSeed>> = {
     rows: "managed_by = 'helm'",
   },
   site_settings: {
-    why: "where the retention pass, the audit PII sweep and SIEM forwarding stand (KOBE-18, KOBE-17, KOBE-19), and the chart's branding defaults no admin has changed (KOBE-503)",
+    why: "where the retention pass, the audit PII sweep and SIEM forwarding stand (KOBE-18, KOBE-17, KOBE-19), a failing team namespace reconcile (KOBE-850), and the chart's branding defaults no admin has changed (KOBE-503)",
     rows: `key IN (${list(JOB_SETTING_KEYS)}) OR key LIKE '${FORWARD_STATE_PREFIX}%' OR ${SEEDED_BRANDING_ROW}`,
   },
 };

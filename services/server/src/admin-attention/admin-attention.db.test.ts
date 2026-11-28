@@ -7,7 +7,7 @@ import { openHarness, type Harness } from "../testing/harness.js";
 import { SITE_ATTENTION_KINDS, TEAM_ATTENTION_KINDS, tally } from "./queues.js";
 import { SITE_QUEUES, siteAttention } from "./site.js";
 import { TEAM_QUEUES, teamAttention } from "./team.js";
-import { recordTeamReconcile } from "./reconcile-state.js";
+import { recordTeamReconcile, TEAM_RECONCILE_KEY } from "./reconcile-state.js";
 
 /**
  * KOBE-850 (AO-1): the console homes' "Needs your attention" endpoints. Counts per queue the
@@ -307,5 +307,22 @@ describe("one failing queue never hides the others (review M2)", () => {
       ["team_reconcile_failed", null, true],
       ["break_glass_requests", 1, false],
     ]);
+  });
+});
+
+describe("team reconcile record and a fresh install (restore needs empty site_settings)", () => {
+  const settingsRow = async () =>
+    (await h.admin.query(`SELECT value FROM site_settings WHERE key = $1`, [TEAM_RECONCILE_KEY]))
+      .rows[0] as { value: string } | undefined;
+
+  it("a healthy reconcile writes nothing, a failing one writes, a healed one deletes", async () => {
+    const db = h.deps.database.db;
+    await h.admin.query(`DELETE FROM site_settings WHERE key = $1`, [TEAM_RECONCILE_KEY]);
+    await recordTeamReconcile(db, { namespaces: 3, failed: 0 }, 300);
+    expect(await settingsRow()).toBeUndefined();
+    await recordTeamReconcile(db, { namespaces: 3, failed: 1 }, 300);
+    expect(JSON.parse((await settingsRow())?.value ?? "{}")).toMatchObject({ failed: 1 });
+    await recordTeamReconcile(db, { namespaces: 3, failed: 0 }, 300);
+    expect(await settingsRow()).toBeUndefined();
   });
 });
