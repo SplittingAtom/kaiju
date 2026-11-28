@@ -40,6 +40,10 @@ export function SiteMemoryPage() {
   });
   const [generation, setGeneration] = useState(0);
   const [proposal] = useState(() => proposalFromLocation());
+  // `?tab=proposals`: the console home's Review link (KOBE-850).
+  const [proposalsTab] = useState(
+    () => new URLSearchParams(window.location.search).get("tab") === "proposals",
+  );
   return (
     <>
       <PageHeader title="Memory" />
@@ -47,7 +51,7 @@ export function SiteMemoryPage() {
         {(activeTeamId) => {
           const teamId = activeTeamId ?? undefined;
           return (
-            <Tabs defaultValue={proposal === null ? "memories" : "proposals"}>
+            <Tabs defaultValue={proposal === null && !proposalsTab ? "memories" : "proposals"}>
               <TabsList label="Memory">
                 <TabsTrigger value="memories">Memories</TabsTrigger>
                 <TabsTrigger value="proposals">Proposals</TabsTrigger>

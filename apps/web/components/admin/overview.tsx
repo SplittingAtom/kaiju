@@ -10,6 +10,7 @@ import {
 } from "../../lib/admin/nav/registry";
 import type { ConsoleKind } from "../../lib/admin/nav/types";
 import { PageHeader, Section } from "../ui/console";
+import { ConsoleAttention } from "./attention";
 import { ConsoleAccessContext } from "./console-context";
 import { SiteHealthNotices } from "./site/site-health-notices";
 
@@ -20,6 +21,7 @@ export function ConsoleOverview({ kind }: { readonly kind: ConsoleKind }) {
   return (
     <>
       <PageHeader title={CONSOLE_TITLES[kind]} />
+      <ConsoleAttention kind={kind} />
       {access.console === "site" &&
         (access.siteRole === "owner" || access.siteRole === "admin") && <SiteHealthNotices />}
       {groupSections(visibleSections(access)).map(({ group, sections }) => (

@@ -1,6 +1,6 @@
 ---
 title: Team admin overview
-summary: What team admins and contributors can do, and where each setting lives in the Team console (members, memory stewards, models, budgets, connectors, egress, memory curation with import and export and Site proposals, policy, agents and skills).
+summary: What team admins and contributors can do, and where each setting lives in the Team console (the home page's Needs your attention cards, members, memory stewards, models, budgets, connectors, egress, memory curation with import and export and Site proposals, policy, agents and skills).
 section: Team admin
 order: 1
 audience: admin
@@ -29,6 +29,30 @@ roles (owner, editor, reader) are separate; team admins can do everything in eve
 
 Team admins see **Team console** on the rail's top line (`/admin/team`). It acts on the active
 workspace; switch workspace first to manage another.
+
+### Needs your attention
+
+The Team console's home page opens with **Needs your attention**: one card per queue that is
+waiting for you, with how many items wait, how long the oldest has waited ("oldest 3 d ago") and a
+**Review** link (or **Open**, for things to look at rather than decide) to the page that handles
+it. When nothing waits it says **All clear**. The counts refresh every minute and when you come
+back to the tab; the section links stay below.
+
+You only see the queues your role lets you act on:
+
+| Card                                 | Opens                                                 | Who sees it                     |
+| ------------------------------------ | ----------------------------------------------------- | ------------------------------- |
+| **Skill versions to review**         | Skill review                                          | Team admins                     |
+| **Skills to promote to the Site**    | Skills (promotion requests)                           | Team admins                     |
+| **Memory proposals**                 | Memory, **Proposals** tab                             | Team admins and memory stewards |
+| **Memories to confirm for the Site** | Memory, **To the Site** tab                           | Team admins                     |
+| **Internet access requests**         | Egress (requests the site admins decide are not here) | Team admins                     |
+| **Agents proposed for the roster**   | Agents, **Team** tab                                  | Team admins                     |
+| **Connectors failing their check**   | Connectors                                            | Team admins                     |
+| **Budgets past the warning**         | Budgets (team or member budgets past 80 %)            | Team admins                     |
+| **Schedules paused by Kaiju**        | Schedules (owner deactivated or agent unavailable)    | Team admins                     |
+
+Members and contributors who are not memory stewards don't see the area.
 
 ## Team
 

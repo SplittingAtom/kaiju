@@ -48,6 +48,7 @@ import { siteSsoLinkRoutes } from "./routes/site-sso-links.js";
 import { meSsoLinkRoutes } from "./routes/me-sso-links.js";
 import { siteScimTokenRoutes } from "./routes/site-scim-tokens.js";
 import { scimRoutes } from "./routes/scim.js";
+import { siteAttentionRoutes, teamAttentionRoutes } from "./routes/admin-attention.js";
 import { siteHealthRoutes } from "./routes/site-health.js";
 import { siteIsolationRoutes } from "./routes/site-isolation.js";
 import { siteModelsRoutes } from "./routes/site-models.js";
@@ -291,6 +292,9 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/agent-roster", teamAgentRosterRoutes(deps));
   api.route("/team/memory/stewards", teamMemoryStewardRoutes(deps));
   api.route("/team", teamRoutes(deps));
+  // The console homes' "Needs your attention" (KOBE-850).
+  api.route("/admin/team/attention", teamAttentionRoutes(deps));
+  api.route("/admin/site/attention", siteAttentionRoutes(deps));
   api.route("/runs", runEventsRoutes(deps));
   api.route("/runs", runRoutes(deps));
   api.route("/runs", runUsageRoutes(deps));

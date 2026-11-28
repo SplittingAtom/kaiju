@@ -1,0 +1,216 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { teamMembers, withTeam } from "@kaiju/db";
+import { runWithAuditContext } from "../audit/context.js";
+import { createTeamWithAdmin } from "../teams/members.js";
+import type { TestBrowser } from "../testing/browser.js";
+import { openHarness, type Harness } from "../testing/harness.js";
+import { SITE_ATTENTION_KINDS, TEAM_ATTENTION_KINDS } from "./queues.js";
+import { recordTeamReconcile } from "./reconcile-state.js";
+
+/**
+ * KOBE-850 (AO-1): the console homes' "Needs your attention" endpoints. Counts per queue the
+ * caller may act on, never another team's rows (RLS), 403 for a caller who may act on none.
+ */
+const TEAM_URL = "/v1/admin/team/attention";
+const SITE_URL = "/v1/admin/site/attention";
+
+let h: Harness;
+const ids = { owner: "", alice: "", bob: "", carol: "", dave: "", rita: "" };
+let as: Record<keyof typeof ids, TestBrowser>;
+let finance = "";
+let marketing = "";
+const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000);
+
+interface Queue {
+  kind: string;
+  category: string;
+  count: number;
+  oldestAt: string | null;
+  href: string;
+}
+
+const asUser = <T>(userId: string, fn: () => Promise<T>) =>
+  runWithAuditContext({ actor: { kind: "user", id: userId }, ip: null, userAgent: null }, fn);
+
+async function queues(who: TestBrowser, url: string): Promise<Queue[]> {
+  const res = await who.get(url);
+  expect(res.status, JSON.stringify(res.json)).toBe(200);
+  return (res.json as { queues: Queue[] }).queues;
+}
+
+const byKind = (qs: Queue[], kind: string) => qs.find((q) => q.kind === kind);
+
+async function egressRequest(team: string, by: string, scope: "team" | "site", at: Date) {
+  const host = `h${Math.random().toString(36).slice(2, 10)}.example.com`;
+  await h.admin.query(
+    `INSERT INTO egress_requests (team_id, domain, pattern, requested_by, scope, created_at)
+     VALUES ($1, $2, $2, $3, $4, $5)`,
+    [team, host, by, scope, at],
+  );
+}
+
+beforeAll(async () => {
+  h = await openHarness();
+  ids.owner = await h.createUser("owner@att.test", "owner");
+  ids.alice = await h.createUser("alice@att.test");
+  ids.bob = await h.createUser("bob@att.test");
+  ids.carol = await h.createUser("carol@att.test");
+  ids.dave = await h.createUser("dave@att.test");
+  ids.rita = await h.createUser("rita@att.test");
+  const db = h.deps.database.db;
+  finance = (
+    await asUser(ids.alice, () =>
+      createTeamWithAdmin(db, { slug: "finance", name: "Finance" }, ids.alice),
+    )
+  ).id;
+  marketing = (
+    await asUser(ids.dave, () =>
+      createTeamWithAdmin(db, { slug: "marketing", name: "Marketing" }, ids.dave),
+    )
+  ).id;
+  await withTeam(db, finance, (tx) =>
+    tx.insert(teamMembers).values([
+      { teamId: finance, userId: ids.bob, role: "member" },
+      { teamId: finance, userId: ids.carol, role: "member" },
+    ]),
+  );
+  // Carol is a Workspace memory steward; Rita a Skill reviewer (site grant).
+  await h.admin.query(
+    `INSERT INTO memory_stewards (team_id, user_id, granted_by) VALUES ($1, $2, $3)`,
+    [finance, ids.carol, ids.alice],
+  );
+  await h.admin.query(
+    `INSERT INTO site_grants (user_id, "grant", granted_by) VALUES ($1, 'skill_reviewer', $2)`,
+    [ids.rita, ids.owner],
+  );
+
+  // Finance: two team-scope access requests (one three days old), one site-scope request.
+  await egressRequest(finance, ids.bob, "team", threeDaysAgo);
+  await egressRequest(finance, ids.carol, "team", new Date());
+  await egressRequest(finance, ids.bob, "site", new Date());
+  // Marketing: one site-scope request, none for its own admin.
+  await egressRequest(marketing, ids.dave, "site", threeDaysAgo);
+  // Finance: a pending Workspace memory proposal and an expired one (not counted).
+  await h.admin.query(
+    `INSERT INTO memory_proposals (team_id, source, statement, kind, proposer_id, expires_at)
+     VALUES ($1, 'candidate', 'We close the books on the 5th.', 'fact', $2, now() + interval '7 days'),
+            ($1, 'candidate', 'Old one.', 'fact', $2, now() - interval '1 day')`,
+    [finance, ids.bob],
+  );
+  // Finance: its team budget passed the warning this month. The alert's verify trigger needs
+  // real spend (kept by run_usage only), so the row goes in with triggers off.
+  const month = `${new Date().toISOString().slice(0, 8)}01`;
+  await h.admin.query("SET session_replication_role = replica");
+  await h.admin.query(
+    `INSERT INTO budget_alerts (team_id, scope, period, period_start, threshold, unit,
+                                limit_amount, spent_amount)
+     VALUES ($1, 'team', 'month', $2::date, 80, 'usd', 100, 85)`,
+    [finance, month],
+  );
+  await h.admin.query("SET session_replication_role = DEFAULT");
+  // A pending break-glass request for Finance and a failed team namespace reconcile.
+  await h.admin.query(
+    `INSERT INTO break_glass_grants (team_id, admin_id, reason) VALUES ($1, $2, 'Audit request')`,
+    [finance, ids.owner],
+  );
+  await recordTeamReconcile(db, { namespaces: 2, failed: 1 });
+
+  as = {
+    owner: await h.signIn("owner@att.test"),
+    alice: await h.signIn("alice@att.test"),
+    bob: await h.signIn("bob@att.test"),
+    carol: await h.signIn("carol@att.test"),
+    dave: await h.signIn("dave@att.test"),
+    rita: await h.signIn("rita@att.test"),
+  };
+  for (const [who, team] of [
+    ["alice", finance],
+    ["bob", finance],
+    ["carol", finance],
+    ["dave", marketing],
+  ] as const) {
+    expect((await as[who].put("/v1/me/teams/active", { teamId: team })).status).toBe(200);
+    as[who].team = team;
+  }
+}, 120_000);
+afterAll(() => h.close());
+
+describe("GET /v1/admin/team/attention", () => {
+  it("refuses a member who may act on no queue", async () => {
+    expect((await as.bob.get(TEAM_URL)).status).toBe(403);
+  });
+
+  it("gives a Team admin every Workspace queue, counted with the oldest item's age", async () => {
+    const qs = await queues(as.alice, TEAM_URL);
+    expect(qs.map((q) => q.kind)).toEqual([...TEAM_ATTENTION_KINDS]);
+    expect(byKind(qs, "egress_requests")).toEqual({
+      kind: "egress_requests",
+      category: "approval",
+      count: 2,
+      oldestAt: threeDaysAgo.toISOString(),
+      href: "/admin/team/egress",
+    });
+    expect(byKind(qs, "memory_proposals")).toMatchObject({
+      count: 1,
+      href: "/admin/team/memory?tab=proposals",
+    });
+    expect(byKind(qs, "budgets_over_warning")).toMatchObject({ category: "attention", count: 1 });
+    expect(byKind(qs, "skill_reviews")).toEqual({
+      kind: "skill_reviews",
+      category: "approval",
+      count: 0,
+      oldestAt: null,
+      href: "/admin/team/skill-review",
+    });
+  });
+
+  it("never counts another team's rows: a Team admin of Marketing sees none of Finance's", async () => {
+    const qs = await queues(as.dave, TEAM_URL);
+    // Marketing's own site-scope request is the site admins' queue, not its team admin's.
+    expect(byKind(qs, "egress_requests")).toMatchObject({ count: 0, oldestAt: null });
+    expect(byKind(qs, "memory_proposals")).toMatchObject({ count: 0 });
+    expect(byKind(qs, "budgets_over_warning")).toMatchObject({ count: 0 });
+  });
+
+  it("gives a Workspace memory steward only the memory proposals queue", async () => {
+    const qs = await queues(as.carol, TEAM_URL);
+    expect(qs.map((q) => q.kind)).toEqual(["memory_proposals"]);
+    expect(qs[0]?.count).toBe(1);
+  });
+
+  it("needs an active team", async () => {
+    expect((await as.owner.get(TEAM_URL)).status).toBe(409);
+  });
+});
+
+describe("GET /v1/admin/site/attention", () => {
+  it("refuses a user with no site role or grant", async () => {
+    expect((await as.bob.get(SITE_URL)).status).toBe(403);
+    expect((await as.alice.get(SITE_URL)).status).toBe(403);
+  });
+
+  it("gives a Site admin every Site queue, summing site-scope requests across teams", async () => {
+    const qs = await queues(as.owner, SITE_URL);
+    expect(qs.map((q) => q.kind)).toEqual([...SITE_ATTENTION_KINDS]);
+    expect(byKind(qs, "egress_requests")).toMatchObject({
+      count: 2,
+      oldestAt: threeDaysAgo.toISOString(),
+      href: "/admin/site/egress",
+    });
+    expect(byKind(qs, "break_glass_requests")).toMatchObject({
+      count: 1,
+      href: "/admin/site/break-glass",
+    });
+    expect(byKind(qs, "team_reconcile_failed")).toMatchObject({
+      category: "attention",
+      count: 1,
+      href: "/admin/site/teams",
+    });
+    expect(byKind(qs, "registry_reviews")).toMatchObject({ count: 0, oldestAt: null });
+  });
+
+  it("gives a Skill reviewer only the Registry queue", async () => {
+    const qs = await queues(as.rita, SITE_URL);
+    expect(qs.map((q) => q.kind)).toEqual(["registry_reviews"]);
+  });
+});
