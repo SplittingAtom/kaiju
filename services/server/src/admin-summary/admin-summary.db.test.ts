@@ -10,11 +10,14 @@ import { createFakeKube, type FakeKube } from "../testing/fake-kube.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 import {
   approvalFigures,
+  approvalsQuery,
   providerErrorsQuery,
   runFigures,
   runsQuery,
   toolCallFigures,
+  toolCallsQuery,
   topSkills,
+  topSkillsQuery,
   usageFigures,
   usageQuery,
   windowsAt,
@@ -268,6 +271,11 @@ beforeAll(async () => {
   await usage(marketing, ids.dave, minutesAgo(5), { cost: 7, input: 500 });
 
   await recordTeamReconcile(h.deps.database.db, { namespaces: 2, failed: 0 }, 300);
+  // The model gateway applied the current provider settings a moment ago.
+  await h.admin.query(
+    `UPDATE model_gateway_state
+        SET synced_version = desired_version, last_synced_at = now(), last_attempt_at = now()`,
+  );
 });
 
 afterAll(async () => {
@@ -454,7 +462,7 @@ describe("Site console home tiles", () => {
 });
 
 describe("summary queries stay on indexes (no sequential scan of run_usage)", () => {
-  it("reads a seeded large run_usage and runs through their (team_id, time) indexes", async () => {
+  it("reads seeded large run_usage, runs, run_events and approvals through their indexes", async () => {
     const db = h.deps.database.db;
     const big: string[] = [];
     for (const slug of ["big-a", "big-b", "big-c"]) {
@@ -480,8 +488,44 @@ describe("summary queries stay on indexes (no sequential scan of run_usage)", ()
            FROM generate_series(1, 20000) g`,
         [team, t],
       );
+      // The last 3000 runs: 20 events each, mostly text deltas, every tenth a tool result (review
+      // M1: the Failures tile must not read the deltas); a skill read on every 20th run; an
+      // approval on every 4th, spread over four months.
+      await h.admin.query(
+        `INSERT INTO run_events (team_id, run_id, type, payload)
+         SELECT r.team_id, r.id,
+                CASE WHEN s % 10 = 0 THEN 'tool.result' ELSE 'text.delta' END,
+                CASE WHEN s % 10 = 0
+                     THEN jsonb_build_object('tool_call_id', 'c' || s, 'tool', 'bash',
+                                             'is_error', s % 20 = 0, 'preview', '')
+                     ELSE jsonb_build_object('delta', repeat('x', 40)) END
+           FROM (SELECT team_id, id FROM runs WHERE team_id = $1
+                  ORDER BY created_at DESC LIMIT 3000) r
+          CROSS JOIN generate_series(1, 20) s`,
+        [team],
+      );
+      await h.admin.query(
+        `UPDATE runs SET skills_used = '[{"tool_call_id":"s","name":"xlsx","source":"team"}]'
+          WHERE team_id = $1 AND extract(minute FROM created_at)::int % 20 = 0`,
+        [team],
+      );
+      await h.admin.query(
+        `INSERT INTO approvals (team_id, run_id, thread_id, connection_id, user_id, tool_call_id,
+                                tool, input_canonical, risk, reasons, status, cause, decided_by,
+                                decided_at, expires_at, created_at)
+         SELECT r.team_id, r.id, r.thread_id, gen_random_uuid(), $2, 'a' || r.id, 'bash', '{}',
+                'write', '[]', 'denied', 'user', $2, a.at + interval '1 minute',
+                a.at + interval '1 hour', a.at
+           FROM runs r
+          -- Most approvals are older than the window (a team's history outgrows its last week).
+          CROSS JOIN LATERAL (SELECT r.created_at - make_interval(
+                                       days => (extract(minute FROM r.created_at)::int % 40) * 3)
+                                     AS at) a
+          WHERE r.team_id = $1 AND extract(minute FROM r.created_at)::int % 4 = 0`,
+        [team, ids.owner],
+      );
     }
-    await h.admin.query(`ANALYZE run_usage; ANALYZE runs`);
+    await h.admin.query(`ANALYZE run_usage; ANALYZE runs; ANALYZE run_events; ANALYZE approvals`);
     const w = windowsAt(new Date());
     const plan = async (query: ReturnType<typeof sql>) =>
       withTeam(db, big[0] as string, async (tx) => {
@@ -491,11 +535,29 @@ describe("summary queries stay on indexes (no sequential scan of run_usage)", ()
     for (const q of [usageQuery(big[0] as string, w), providerErrorsQuery(big[0] as string, w)]) {
       const p = await plan(q);
       expect(p, p).not.toMatch(/Seq Scan on run_usage/);
-      expect(p, p).toMatch(/run_usage_team_at_idx|run_usage_pkey/);
+      // Review L1: the time-bounded index, never the (team_id, id) key over all history.
+      expect(p, p).toMatch(/run_usage_team_at_idx/);
     }
-    const runsPlan = await plan(runsQuery(big[0] as string, w));
+    const team = big[0] as string;
+    const runsPlan = await plan(runsQuery(team, w));
     expect(runsPlan, runsPlan).not.toMatch(/Seq Scan on runs/);
     expect(runsPlan, runsPlan).toMatch(/runs_team_created_idx/);
+    // Review M1: tool results through their partial index, never every event of a run.
+    const toolPlan = await plan(toolCallsQuery(team, w));
+    expect(toolPlan, toolPlan).not.toMatch(/Seq Scan on (runs|run_events)/);
+    expect(toolPlan, toolPlan).not.toMatch(/run_events_pkey/);
+    expect(toolPlan, toolPlan).toMatch(/run_events_tool_result_idx/);
+    expect(toolPlan, toolPlan).toMatch(/runs_team_created_idx/);
+    const approvalsPlan = await plan(approvalsQuery(team, w));
+    expect(approvalsPlan, approvalsPlan).not.toMatch(/Seq Scan on approvals/);
+    expect(approvalsPlan, approvalsPlan).toMatch(/approvals_team_created_idx/);
+    const skillsPlan = await plan(topSkillsQuery(team, w));
+    expect(skillsPlan, skillsPlan).not.toMatch(/Seq Scan on runs/);
+    expect(skillsPlan, skillsPlan).toMatch(/runs_skill_uses_idx/);
+    // And the figures still come out of it.
+    const figures = await withTeam(db, team, (tx) => toolCallFigures(tx, team, w));
+    expect(figures.week.toolCalls).toBeGreaterThan(0);
+    expect(figures.week.failedToolCalls * 2).toBe(figures.week.toolCalls);
   }, 120_000);
 });
 

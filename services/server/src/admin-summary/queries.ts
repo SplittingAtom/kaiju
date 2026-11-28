@@ -87,9 +87,12 @@ export interface ToolCallFigures {
 }
 
 /**
- * Tool results of the window's runs, read per run by `run_events`' primary key (OFFSET 0 keeps the
- * lateral a per-run scan, never a scan of all events). D18 compacts events 7 days after a run
- * ends, so every run of the 7-day window still has them.
+ * Tool results of the window's message runs (the same runs the failed-run share counts), read per
+ * run through the partial `run_events_tool_result_idx` (team_id, run_id, is_error flag) WHERE
+ * type = 'tool.result' (review M1): only tool results, never the run's text deltas, and the flag
+ * expression repeats the index's word for word so the read is index-only. OFFSET 0 keeps the
+ * lateral a per-run scan. D18 compacts events 7 days after a run ends, so every run of the 7-day
+ * window still has them.
  */
 export const toolCallsQuery = (teamId: string, w: SummaryWindows) => sql`
   SELECT count(*) FILTER (WHERE r.created_at >= ${w.day}) AS day_calls,
@@ -102,7 +105,7 @@ export const toolCallsQuery = (teamId: string, w: SummaryWindows) => sql`
              FROM run_events e
             WHERE e.team_id = r.team_id AND e.run_id = r.id AND e.type = 'tool.result'
            OFFSET 0) t
-   WHERE r.team_id = ${teamId}::uuid AND r.created_at >= ${w.week}
+   WHERE r.team_id = ${teamId}::uuid AND r.created_at >= ${w.week} AND r.kind = 'message'
      AND r.events_compacted_at IS NULL`;
 
 export async function toolCallFigures(

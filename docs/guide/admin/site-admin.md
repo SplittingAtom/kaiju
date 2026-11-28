@@ -77,13 +77,13 @@ workspace for the last 24 hours and the last 7 days. Two more tiles:
 - **System health**: an overall status and one line per check, each **OK**, **Warning**,
   **Problem** or **Unknown** with what was found:
 
-  | Check                    | OK                                  | Warning                                              | Problem                                                                    |
-  | ------------------------ | ----------------------------------- | ---------------------------------------------------- | -------------------------------------------------------------------------- |
-  | **Nodes**                | Every node ready                    | A node under memory or process pressure, or cordoned | A node not ready, or low on disk (disk pressure)                           |
-  | **Kaiju services**       | Every Kaiju service at its replicas | A service below its desired replicas                 | A service with no replica running                                          |
-  | **Postgres**             | Reachable                           | Slow to answer (over a second)                       | Not reachable                                                              |
-  | **Workspace namespaces** | The last reconcile had no failures  | No reconcile in the last three intervals             | A workspace namespace failed to reconcile                                  |
-  | **Model providers**      | Answering                           | 10% or more of the last hour's calls failed          | Half the calls failed, or the model gateway cannot apply provider settings |
+  | Check                    | OK                                  | Warning                                              | Problem                                                                                                                                     |
+  | ------------------------ | ----------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+  | **Nodes**                | Every node ready                    | A node under memory or process pressure, or cordoned | A node not ready, or low on disk (disk pressure)                                                                                            |
+  | **Kaiju services**       | Every Kaiju service at its replicas | A service below its desired replicas                 | A service with no replica running                                                                                                           |
+  | **Postgres**             | Reachable                           | Slow to answer (over a second)                       | Not reachable                                                                                                                               |
+  | **Workspace namespaces** | The last reconcile had no failures  | No reconcile in the last three intervals             | A workspace namespace failed to reconcile                                                                                                   |
+  | **Model providers**      | Answering                           | 10% or more of the last hour's calls failed          | Half the calls failed, or the model gateway cannot apply provider settings (Warning when it has not applied the latest ones for 10 minutes) |
 
   **Unknown** means Kaiju cannot see that part of the install (for example no Kubernetes access,
   or a chart from before this release). The overall status is the worst line; Unknown ranks below

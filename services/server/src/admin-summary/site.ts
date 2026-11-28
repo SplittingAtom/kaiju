@@ -88,7 +88,11 @@ async function scanFigures(
 }
 
 /** Throws when any team's part failed, so the tile shows "couldn't load" rather than a short sum. */
-function all<T>(teams: readonly TeamFigures[], pick: (t: TeamFigures) => T | undefined): T[] {
+function all<T>(
+  teams: readonly TeamFigures[] | null,
+  pick: (t: TeamFigures) => T | undefined,
+): T[] {
+  if (teams === null) throw new Error("the Workspace scan failed");
   return teams.map((t) => {
     const v = pick(t);
     if (v === undefined) throw new Error("a team's figures failed to load");
@@ -150,7 +154,13 @@ export async function siteSummary(
   const now = options.now ?? new Date();
   const w = windowsAt(now);
   const { onError } = options;
-  const teams = await scanFigures(db, w, onError);
+  // Review L4: a failed scan fails the Workspace tiles only; the system health tile still runs.
+  let teams: TeamFigures[] | null = null;
+  try {
+    teams = await scanFigures(db, w, onError);
+  } catch (err) {
+    onError("scan", err);
+  }
   const runsAll = () => all(teams, (t) => t.runs);
   const usageAll = () => all(teams, (t) => t.usage);
 
@@ -232,7 +242,7 @@ export async function siteSummary(
         async () => {
           runsAll();
           usageAll();
-          return topWorkspaces(teams);
+          return topWorkspaces(teams ?? []);
         },
         onError,
       ),

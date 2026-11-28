@@ -137,10 +137,34 @@ describe("model providers", () => {
     expect(r.status).toBe("red");
   });
 
+  // Review L3: no guessing "in sync".
+  it("is unknown without the gateway record, yellow when settings wait unapplied", async () => {
+    expect(await modelProvidersCheck.run(ctx({ db: gateway(undefined) }))).toEqual({
+      status: "unknown",
+      label: "Model gateway state not recorded",
+    });
+    const at = (minutesAgo: number) =>
+      new Date(Date.parse("2026-11-28T12:00:00Z") - minutesAgo * 60_000).toISOString();
+    const behind = (attempt: string | null) =>
+      modelProvidersCheck.run(
+        ctx({
+          db: gateway({ desired: 3, synced: 2, error: null, attempt }),
+          providerCalls: async () => ({ calls: 0, errors: 0 }),
+        }),
+      );
+    expect((await behind(at(30))).status).toBe("yellow");
+    expect((await behind(null)).status).toBe("yellow");
+    // A change made a minute ago is still being applied.
+    expect((await behind(at(1))).status).toBe("green");
+  });
+
   it("grades the last hour's provider error share", async () => {
     const run = (calls: number, errors: number) =>
       modelProvidersCheck.run(
-        ctx({ db: gateway(undefined), providerCalls: async () => ({ calls, errors }) }),
+        ctx({
+          db: gateway({ desired: 2, synced: 2, error: null, attempt: null }),
+          providerCalls: async () => ({ calls, errors }),
+        }),
       );
     expect(await run(100, 0)).toEqual({ status: "green", label: "Answering" });
     expect((await run(100, 15)).status).toBe("yellow");

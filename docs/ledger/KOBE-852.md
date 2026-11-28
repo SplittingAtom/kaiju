@@ -72,6 +72,22 @@ created_at)` and `approvals (team_id, created_at)`; upgrade note in `docs/instal
   `nodes/proxy`, a broad grant). DiskPressure (the kubelet's eviction threshold) maps to red; a
   percentage check is left for KOBE-637 (open question).
 
+## Review 2026-11-28 (coordinator, review-g154.md)
+
+- **M1 fixed**: partial index `run_events_tool_result_idx` (team_id, run_id, is_error flag) WHERE
+  type = 'tool.result', added to 0264 (not merged anywhere yet), CONCURRENTLY; the tool-call count
+  is index-only. EXPLAIN test seeds 180k run_events (90 % text deltas) and asserts the partial
+  index, no `run_events_pkey`, no seq scan.
+- **L1 fixed**: run_usage plans must use `run_usage_team_at_idx`; approvals, top skills and tool
+  calls are EXPLAINed too (approvals seeded over four months).
+- **L2 fixed**: tool calls count message runs only, like the failed-run share.
+- **L3 fixed**: no `model_gateway_state` row → unknown; settings behind with no attempt in 10 min →
+  yellow. Guide table updated.
+- **L4 fixed**: a failed `scanTeams()` fails the Workspace tiles only; system health still runs.
+- **L5 fixed**: run and usage figures are queried once per summary and shared by their two tiles.
+- **L6 skipped** (disk 80/90 %: needs `nodes/proxy`; for KOBE-637), **L7** (spec runs on gate1).
+- Fresh start: this code writes nothing to `site_settings` (reads the reconcile record only).
+
 ## For KOBE-637 (the coordinator please note this on KOBE-637; agents don't touch Hadron)
 
 Extend `services/server/src/system-health/checks.ts`: append `SystemCheckDef`s to `SYSTEM_CHECKS`

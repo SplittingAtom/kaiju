@@ -164,17 +164,33 @@ export const PROVIDER_ERROR_RED = 0.5;
 /** Fewer calls than this say nothing about the providers. */
 export const PROVIDER_MIN_CALLS = 5;
 
+/** Provider settings not applied after this long, with no error recorded, are yellow. */
+export const GATEWAY_BEHIND_MS = 10 * 60_000;
+
 export const modelProvidersCheck: SystemCheckDef = {
   id: "model_providers",
   title: "Model providers",
-  async run({ db, providerCalls }) {
-    const gateway = await db.execute<{ desired: number; synced: number; error: string | null }>(
-      sql`SELECT desired_version AS desired, synced_version AS synced, last_error AS error
+  async run({ db, now, providerCalls }) {
+    const gateway = await db.execute<{
+      desired: number;
+      synced: number;
+      error: string | null;
+      attempt: Date | string | null;
+    }>(
+      sql`SELECT desired_version AS desired, synced_version AS synced, last_error AS error,
+                 last_attempt_at AS attempt
             FROM model_gateway_state LIMIT 1`,
     );
     const g = gateway.rows[0];
-    if (g !== undefined && Number(g.synced) < Number(g.desired) && g.error !== null) {
+    // The migration seeds the row; without it Kaiju cannot tell (review L3).
+    if (g === undefined) return { status: "unknown", label: "Model gateway state not recorded" };
+    const behind = Number(g.synced) < Number(g.desired);
+    if (behind && g.error !== null) {
       return { status: "red", label: "The model gateway can't apply provider settings" };
+    }
+    const attempt = g.attempt === null ? null : new Date(g.attempt).getTime();
+    if (behind && (attempt === null || now.getTime() - attempt > GATEWAY_BEHIND_MS)) {
+      return { status: "yellow", label: "The model gateway hasn't applied the latest settings" };
     }
     if (providerCalls === undefined) return { status: "unknown", label: "Not checked" };
     const { calls, errors } = await providerCalls();
