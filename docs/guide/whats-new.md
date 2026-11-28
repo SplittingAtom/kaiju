@@ -8,6 +8,14 @@ audience: member
 
 What changed in the latest release, in short, with a link to the page that explains each part.
 
+## Active sessions on the console homes
+
+Team admins now see on the Team console's home page who has a sandbox awake or a run in progress,
+with the agent, the state and the sandbox's CPU and memory; site admins see the totals per
+workspace and the cluster's nodes on the Site console's home page. See
+[Team admin overview](admin/team-admin.md#active-sessions) and
+[Site admin overview](admin/site-admin.md#active-sessions).
+
 ## My memory and My schedules moved to the profile menu
 
 **My memory** and **My schedules** are no longer icons in the top bar: open them from the

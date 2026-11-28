@@ -294,6 +294,14 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/team/sessions",
+        "List the Workspace's awake sandboxes and active runs with CPU and memory",
+        "Team admins (`team.members.manage`). KOBE-851: member and agent names, never thread " +
+          "titles; rate limited per user (20 a minute), metrics cached for 15 s. Usage is null " +
+          "with a `metrics.reason` when the cluster's metrics API is not available.",
+      ],
+      [
+        "get",
         "/v1/team/offboarded",
         "List departed members whose workspaces can still be exported",
         "Team admins (`team.members.manage`).",

@@ -1,6 +1,6 @@
 ---
 title: Site admin overview
-summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export and the Site proposals queue, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, and backups).
+summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export and the Site proposals queue, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, and backups).
 section: Site admin
 order: 1
 audience: admin
@@ -48,6 +48,21 @@ Site admins cannot read a team's conversations or files; when they must, they us
 access, which is time-boxed, read-only, audited and shown to the team. Nobody but their owner can
 read a person's portable preferences either; reading them needs its own break-glass grant on the
 **Portable memory access** page (see below).
+
+## Active sessions
+
+The Site console's home page lists every workspace with its awake sandboxes, its active runs
+(queued, running or waiting for approval) and the CPU and memory its sandboxes use against the
+workspace quota; each name links to the workspace on the **Teams** page. Below it, a node summary
+shows each cluster node's CPU and memory in use against what it can allocate. Only site admins see
+it; it refreshes every 20 seconds while the page is open and pauses in a background tab. A
+workspace's own list of sessions (who, which agent) is on its Team console home, for its team
+admins. No conversation titles are shown anywhere.
+
+The numbers come from the cluster's metrics API (metrics-server, included with k3s). When it is
+missing or cannot be read, the page says **CPU and memory not available** with the reason, and the
+counts still show. It is a deployment matter: the install guide's "Session metrics" section has
+the check and the chart value (`sandbox.sessionMetrics.enabled`).
 
 ## People
 

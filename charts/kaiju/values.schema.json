@@ -322,6 +322,13 @@
             "graceMinutes": { "type": "integer", "minimum": 1, "maximum": 10080 }
           }
         },
+        "sessionMetrics": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" }
+          }
+        },
         "hibernation": {
           "type": "object",
           "additionalProperties": false,
