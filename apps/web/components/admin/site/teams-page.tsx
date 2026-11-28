@@ -219,7 +219,8 @@ function TeamRow({
 
   return (
     <>
-      <TableRow>
+      {/* The Site home's active sessions link here (KOBE-851). */}
+      <TableRow id={`team-${team.id}`}>
         <TableRowHeader>
           {renaming ? (
             <form

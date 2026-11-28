@@ -20,6 +20,7 @@ import {
 } from "../../../teams/schemas.js";
 import { jsonSchemaOf, named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, dateTime, int, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
+import { SiteSessions } from "./session-usage.js";
 
 /**
  * Request and response schemas of the "Site: people" catalog area (KOBE-771): teams and their
@@ -594,6 +595,7 @@ export const sitePeopleDetails: Readonly<Record<string, CatalogDetail>> = {
     responseDescription: "The site branding back at the install defaults.",
   },
   "get /v1/site/isolation": { response: Isolation },
+  "get /v1/site/sessions": { response: SiteSessions, errors: ["429"] },
   "get /v1/site/health": {
     response: SiteHealth,
     responseDescription:

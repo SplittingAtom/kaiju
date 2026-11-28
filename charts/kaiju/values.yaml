@@ -100,6 +100,12 @@ sandbox:
   volumeLoss:
     detection: true
     graceMinutes: 30
+  # Active sessions with CPU and memory on the Workspace and Site console homes (KOBE-851), read
+  # from the metrics API (metrics-server; bundled with k3s). Grants list on pods.metrics.k8s.io in
+  # team namespaces and on nodes/nodes.metrics.k8s.io. Off: no metrics reads, usage shows
+  # "not available".
+  sessionMetrics:
+    enabled: true
   # Durable copy of every sandbox's /workspace in object storage (s3.*), so losing or rebuilding a
   # volume loses no files (KOBE-27). The server brokers every transfer on its sandbox port:
   # sandboxes hold no storage credentials and gain no network access. Off without s3.bucket.

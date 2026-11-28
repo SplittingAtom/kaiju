@@ -206,6 +206,14 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
       ["get", "/v1/site/isolation", "Show the sandbox isolation status", SETTINGS],
       ["post", "/v1/site/isolation/check", "Re-run the sandbox isolation check", SETTINGS],
       ["get", "/v1/site/health", "Show install checks for the Site console", SETTINGS],
+      [
+        "get",
+        "/v1/site/sessions",
+        "Show active sessions per Workspace with CPU and memory, and node usage",
+        "Site admins (`site.usage.read`). KOBE-851: polled by the Site console home; rate limited " +
+          "per user (20 a minute) and backed by metrics cached for 15 s. Usage is null with a " +
+          "`metrics.reason` when the cluster's metrics API is not available.",
+      ],
     ],
   },
   {

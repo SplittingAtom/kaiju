@@ -264,7 +264,11 @@ describe("sandbox RBAC (least privilege; D11)", () => {
   });
 
   it("drops the Node and PV reads when volume-loss detection is off (KOBE-739)", () => {
-    const off = render({ "sandbox.volumeLoss.detection": "false" });
+    // Session metrics off too: they keep a Node list of their own (KOBE-851, tested below).
+    const off = render({
+      "sandbox.volumeLoss.detection": "false",
+      "sandbox.sessionMetrics.enabled": "false",
+    });
     const name = byKind(off, "ClusterRole").find((r) =>
       r.metadata.name.endsWith("-sandbox-orchestrator"),
     )?.metadata.name as string;
@@ -274,6 +278,49 @@ describe("sandbox RBAC (least privilege; D11)", () => {
     expect(resources).not.toContain("nodes");
     expect(resources).not.toContain("persistentvolumes");
     expect(sandboxConfig(off).volumeLoss).toEqual({ detection: false, graceMinutes: 30 });
+  });
+
+  // KOBE-851: the console homes show each sandbox's CPU and memory from metrics.k8s.io. Pod metrics
+  // only in team namespaces (the manager role is bound per team namespace, never cluster-wide), and
+  // only `list`; node metrics and node capacity cluster-wide, read-only.
+  it("lets the server list pod metrics in team namespaces and node metrics, read-only (KOBE-851)", () => {
+    const managerRules = rules("ClusterRole", manager).filter((r) =>
+      r.apiGroups.includes("metrics.k8s.io"),
+    );
+    expect(managerRules).toEqual([
+      { apiGroups: ["metrics.k8s.io"], resources: ["pods"], verbs: ["list"] },
+    ]);
+    const orchestratorRules = rules("ClusterRole", orchestrator).filter((r) =>
+      r.apiGroups.includes("metrics.k8s.io"),
+    );
+    expect(orchestratorRules).toEqual([
+      { apiGroups: ["metrics.k8s.io"], resources: ["nodes"], verbs: ["list"] },
+    ]);
+    expect(sandboxConfig(ms).sessionMetrics).toEqual({ enabled: true });
+  });
+
+  it("keeps a Node list for capacity when volume-loss detection is off (KOBE-851)", () => {
+    const off = render({ "sandbox.volumeLoss.detection": "false" });
+    const name = byKind(off, "ClusterRole").find((r) =>
+      r.metadata.name.endsWith("-sandbox-orchestrator"),
+    )?.metadata.name as string;
+    const all = find(off, "ClusterRole", name)?.rules ?? [];
+    expect(all).toContainEqual({ apiGroups: [""], resources: ["nodes"], verbs: ["list"] });
+    expect(all).not.toContainEqual(expect.objectContaining({ resources: ["persistentvolumes"] }));
+  });
+
+  it("drops every metrics read when sandbox.sessionMetrics.enabled is false (KOBE-851)", () => {
+    const off = render({
+      "sandbox.sessionMetrics.enabled": "false",
+      "sandbox.volumeLoss.detection": "false",
+    });
+    const roles = byKind(off, "ClusterRole");
+    const all = roles.flatMap(
+      (r) => (r.rules ?? []) as { apiGroups: string[]; resources: string[] }[],
+    );
+    expect(all.some((r) => r.apiGroups.includes("metrics.k8s.io"))).toBe(false);
+    expect(all.some((r) => r.resources.includes("nodes"))).toBe(false);
+    expect(sandboxConfig(off).sessionMetrics).toEqual({ enabled: false });
   });
 
   it("renders dormant-volume reclaim off by default, and its settings when on (KOBE-733)", () => {

@@ -16,6 +16,7 @@ import { IMPORT_FETCH_MAX_BYTES } from "../skills/import/service.js";
 import { skillSandboxRoutes } from "../skills/sandbox-routes.js";
 import { createSandboxAuthenticator, type WorkspaceSync } from "../workspace-sync/index.js";
 import { DRAIN_TIMEOUT_MS } from "./process-jobs.js";
+import { createMetricsReader } from "../session-usage/metrics.js";
 
 type NodeServer = ReturnType<typeof serve>;
 
@@ -47,6 +48,17 @@ function workspaceAuth(d: ServerDeps, s: SandboxRuntime, allowEval = false) {
   });
   d.sandboxWire.onUserRevalidate((userId) => authenticate.forget(userId));
   return authenticate;
+}
+
+/** Sandbox and node CPU/memory for the console homes (KOBE-851), from metrics.k8s.io. */
+function sessionUsage(sandbox: SandboxRuntime): NonNullable<AppOptions["sessionUsage"]> {
+  return {
+    metrics: createMetricsReader({
+      kube: sandbox.kube,
+      enabled: sandbox.settings.sessionMetrics.enabled,
+    }),
+    settings: sandbox.settings,
+  };
 }
 
 /** Governed skill import (KOBE-344): fetched through the egress proxy with a site token. */
@@ -192,7 +204,9 @@ export async function startListeners(i: ListenersInput): Promise<Listeners> {
     {
       fetch: createApp(isServer ? deps : undefined, {
         ...i.app,
-        ...(sandbox ? { skillImport: skillImport(sandbox) } : {}),
+        ...(sandbox
+          ? { skillImport: skillImport(sandbox), sessionUsage: sessionUsage(sandbox) }
+          : {}),
       }).fetch,
       port: config.port,
     },

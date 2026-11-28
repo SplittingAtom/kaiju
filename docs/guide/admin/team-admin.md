@@ -1,6 +1,6 @@
 ---
 title: Team admin overview
-summary: What team admins and contributors can do, and where each setting lives in the Team console (members, memory stewards, models, budgets, connectors, egress, memory curation with import and export and Site proposals, policy, agents and skills).
+summary: What team admins and contributors can do, and where each setting lives in the Team console (active sessions with CPU and memory, members, memory stewards, models, budgets, connectors, egress, memory curation with import and export and Site proposals, policy, agents and skills).
 section: Team admin
 order: 1
 audience: admin
@@ -29,6 +29,26 @@ roles (owner, editor, reader) are separate; team admins can do everything in eve
 
 Team admins see **Team console** on the rail's top line (`/admin/team`). It acts on the active
 workspace; switch workspace first to manage another.
+
+## Active sessions
+
+The Team console's home page shows what is running in the workspace now: every member whose
+sandbox is awake or who has a run queued, running or waiting for approval. Each row shows the
+member, the agent (a team or gallery agent's name; "Personal agent" for a member's own agent;
+"Default agent"), the state (**Running**, **Waiting for approval**, **Queued**, or **Idle,
+hibernates in N min**), when the sandbox woke, and its CPU and memory against one sandbox's limit.
+A line above the table totals the sessions and the CPU and memory of all the workspace's sandboxes
+(the warm pool included) against the workspace quota.
+
+Conversation titles are never shown: they belong to the member. Only team admins see the list, and
+only for the active workspace. It refreshes every 20 seconds while the page is open, and pauses
+while the tab is in the background. There are no actions here: a sandbox hibernates by itself once
+it has been idle for the workspace's idle time.
+
+**CPU and memory not available** means the cluster's metrics API cannot be read (it needs
+metrics-server, which k3s includes; your operator can check the install guide's "Session
+metrics"). The sessions are still listed. Numbers are the whole gVisor sandbox (the agent's
+processes and the sandbox kernel), which is what counts against the limits.
 
 ## Team
 

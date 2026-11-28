@@ -70,6 +70,14 @@ rules:
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
     verbs: ["get", "patch", "delete"]
+  {{- if $s.sessionMetrics.enabled }}
+  # KOBE-851 (sandbox.sessionMetrics.enabled, default on): the console homes show each sandbox's
+  # CPU and memory from the metrics API (metrics-server). list only, and only in team namespaces
+  # (this role is bound per team namespace); a PodMetrics carries usage numbers and pod labels.
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["list"]
+  {{- end }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -103,6 +111,17 @@ rules:
   - apiGroups: [""]
     resources: ["nodes"]
     verbs: ["get", "list"]
+  {{- else if $s.sessionMetrics.enabled }}
+  # KOBE-851: node capacity (allocatable CPU and memory) for the Site console's node summary.
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["list"]
+  {{- end }}
+  {{- if $s.sessionMetrics.enabled }}
+  # KOBE-851: node CPU and memory in use, for the Site console's node summary. Read-only.
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["nodes"]
+    verbs: ["list"]
   {{- end }}
   # Sandbox bootstrap tokens (projected, audience kobe.sandbox-bootstrap) are verified by TokenReview.
   - apiGroups: ["authentication.k8s.io"]

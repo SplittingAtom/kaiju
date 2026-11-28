@@ -12,6 +12,7 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 | Postgres 17                  | External, or bundled via CloudNativePG (`postgres.mode=cnpg`, operator required)                                                                             |
 | S3-compatible object storage | External only; Kaiju does not bundle an S3 server                                                                                                            |
 | Registry access              | Images are private on `ghcr.io/splittingatom`; set `global.imagePullSecrets`                                                                                 |
+| metrics-server (optional)    | CPU and memory of active sessions on the console homes — see [Session metrics](#session-metrics-metrics-server); k3s bundles it                              |
 
 ## Isolation
 
@@ -135,6 +136,29 @@ Private registries: the names in `global.imagePullSecrets` are copied into each 
 the kubelet (pods there cannot mount them). Alternatively configure registry credentials on the
 nodes (k3s `registries.yaml`). Kaiju assumes one site per cluster (`kaiju-team-*` names are
 cluster-wide).
+
+### Session metrics (metrics-server)
+
+The Workspace and Site console homes list active sessions with each sandbox's CPU and memory
+(KOBE-851). The server reads them from the cluster's metrics API (`metrics.k8s.io`), which
+metrics-server serves. k3s bundles metrics-server and enables it by default; elsewhere install it
+(`kubectl apply -f https://github.com/kubernetes-sigs/metrics-server/releases/latest/download/components.yaml`).
+Check with `kubectl top pod -n kaiju-team-<slug>` or
+`kubectl get apiservice v1beta1.metrics.k8s.io` (AVAILABLE `True`).
+
+`sandbox.sessionMetrics.enabled` (default `true`) grants the server read-only access: `list` on
+`pods.metrics.k8s.io` through the per-team-namespace manager role (never cluster-wide), and `list`
+on `nodes.metrics.k8s.io` and `nodes` (allocatable capacity, for the Site node summary) in the
+cluster role. Set it to `false` to grant none of it; the consoles then show usage as "not
+available". Without metrics-server the consoles say the same, with the reason; nothing else
+depends on it. Answers are cached 15 s per namespace, so open consoles cost the metrics API at most
+one list per team namespace (and one for the nodes) per 15 s.
+
+Under gVisor, metrics-server reports a sandbox pod's whole sandbox: the processes the agent runs
+plus gVisor's own kernel (the Sentry) and its page cache, as `kubectl top` shows them. That is what
+the pod costs the node and what its limits apply to, so it is the number the consoles show; it
+reads a little higher than `top` inside the sandbox. An idle sandbox shows about 5m CPU and
+150 MiB.
 
 ### Session-token keys
 

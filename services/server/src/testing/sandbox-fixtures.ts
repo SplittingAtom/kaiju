@@ -89,6 +89,7 @@ export const SETTINGS: SandboxSettings = {
   },
   toolExecutor: { enabled: false },
   volumeLoss: { detection: true, graceMinutes: 30 },
+  sessionMetrics: { enabled: true },
   skillEval: { maxConcurrentPerTeam: 4, workspaceSize: "2Gi" },
 };
 
