@@ -190,6 +190,11 @@ export const sandboxSettingsSchema = z.strictObject({
       graceMinutes: z.number().int().min(1).max(10080),
     })
     .default(VOLUME_LOSS_DEFAULTS),
+  /**
+   * KOBE-851: the console homes read sandbox and node CPU/memory from metrics.k8s.io (chart
+   * `sandbox.sessionMetrics.enabled`, which also grants the reads). Off: usage is "not available".
+   */
+  sessionMetrics: z.strictObject({ enabled: z.boolean() }).default({ enabled: true }),
   /** Pre-publish eval gate (KOBE-93). Unset: publishing under an enabled gate fails closed. */
   orbitEval: orbitEvalSettingsSchema.optional(),
   /** The optional external skill scanner (KOBE-341). Unset: the Site setting can't turn it on. */

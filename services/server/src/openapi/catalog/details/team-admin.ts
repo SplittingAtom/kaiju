@@ -14,6 +14,7 @@ import { bodySchema as chatSettingsBodySchema } from "../../../routes/team-setti
 import { querySchema as usageQuerySchema } from "../../../routes/usage.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, dateTime, int, nullable, num, obj, oneOfStrings, str, uuid } from "../json.js";
+import { TeamSessions } from "./session-usage.js";
 import { usageTotals } from "./team-shared.js";
 
 /**
@@ -167,6 +168,7 @@ export const teamAdminDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["404", "409"],
   },
 
+  "get /v1/team/sessions": { response: TeamSessions, errors: ["429"] },
   "get /v1/team/offboarded": {
     response: untyped(
       "OffboardedMemberList",

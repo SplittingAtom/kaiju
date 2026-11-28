@@ -29,6 +29,7 @@ describe("console overview", () => {
   });
 
   it("lists only the team sections the role covers", () => {
+    stubApi({}); // the active sessions (KOBE-851) ask the API
     renderTeam(<ConsoleOverview kind="team" />);
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual([
       "Members and roles",

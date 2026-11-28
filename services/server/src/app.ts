@@ -115,6 +115,8 @@ import { teamConnectorsRoutes } from "./routes/team-connectors.js";
 import { teamModelsRoutes } from "./routes/team-models.js";
 import { teamPolicyRoutes } from "./routes/team-policy.js";
 import { teamOffboardedRoutes } from "./routes/team-offboarded.js";
+import { siteSessionRoutes, teamSessionRoutes } from "./routes/session-usage.js";
+import type { SessionUsageSource } from "./session-usage/report.js";
 import { teamRetentionRoutes } from "./routes/team-retention.js";
 import { teamSkillReviewRoutes } from "./routes/team-skill-review.js";
 import { teamSkillInstallRoutes } from "./routes/team-skill-installs.js";
@@ -177,6 +179,8 @@ export interface AppOptions {
   readonly hstsIncludeSubDomains?: boolean;
   /** Who limits requests at the ingress (KOBE-811), for the Site health view; unset: unknown. */
   readonly ingressRateLimit?: IngressRateLimitSource;
+  /** Sandbox CPU/memory for the console homes (KOBE-851); unset: "not available". */
+  readonly sessionUsage?: SessionUsageSource;
 }
 
 /** Health endpoints always; auth and the /v1 API when dependencies are provided. */
@@ -287,6 +291,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/skills", teamSkillBlockRoutes(deps));
   api.route("/team/skills", teamSkillUsageRoutes(deps));
   api.route("/team/offboarded", teamOffboardedRoutes(deps));
+  api.route("/team/sessions", teamSessionRoutes(deps, options.sessionUsage));
   api.route("/team/workspaces", teamWorkspaceRebuildRoutes(deps));
   api.route("/team/agent-roster", teamAgentRosterRoutes(deps));
   api.route("/team/memory/stewards", teamMemoryStewardRoutes(deps));
@@ -402,6 +407,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/site/skills", siteSkillRetireRoutes(deps, options.skillMirror));
   api.route("/site/skills", siteSkillTagRoutes(deps));
   if (isolation) api.route("/site/isolation", siteIsolationRoutes(isolation));
+  api.route("/site/sessions", siteSessionRoutes(deps, options.sessionUsage));
   api.route(
     "/site/health",
     siteHealthRoutes({ ingressRateLimit: options.ingressRateLimit ?? "unknown" }),
