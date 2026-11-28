@@ -14,8 +14,8 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const TEAM_URL = "GET /v1/admin/team/attention";
-const SITE_URL = "GET /v1/admin/site/attention";
+const TEAM_URL = "GET /v1/team/attention";
+const SITE_URL = "GET /v1/site/attention";
 const NOW = Date.parse("2026-11-28T12:00:00Z");
 const daysAgo = (d: number) => new Date(NOW - d * 86_400_000).toISOString();
 
@@ -86,7 +86,7 @@ describe("Workspace console home", () => {
     renderTeam(<ConsoleOverview kind="team" />, { permissions: ["team.read", "team.chat"] });
     await act(async () => {});
     expect(screen.queryByRole("region", { name: "Needs your attention" })).toBeNull();
-    expect(calls.filter((c) => c.url === "/v1/admin/team/attention")).toEqual([]);
+    expect(calls.filter((c) => c.url === "/v1/team/attention")).toEqual([]);
   });
 
   it("sends the team and says so when the counts can't be loaded", async () => {

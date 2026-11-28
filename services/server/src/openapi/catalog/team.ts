@@ -28,7 +28,7 @@ export const teamAreas: readonly CatalogArea[] = [
       ["get", "/v1/team", "Get the active team, the caller's role and permissions"],
       [
         "get",
-        "/v1/admin/team/attention",
+        "/v1/team/attention",
         "Count what needs a Workspace admin's attention",
         "Team admins and Workspace memory stewards: only the queues their role may act on (KOBE-850).",
       ],

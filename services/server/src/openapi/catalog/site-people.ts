@@ -209,7 +209,7 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
       ["get", "/v1/site/health", "Show install checks for the Site console", SETTINGS],
       [
         "get",
-        "/v1/admin/site/attention",
+        "/v1/site/attention",
         "Count what needs a Site admin's attention",
         "Site admins, Skill reviewers and Site memory stewards: only the queues they may act on (KOBE-850).",
       ],

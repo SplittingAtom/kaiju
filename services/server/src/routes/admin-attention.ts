@@ -13,7 +13,7 @@ import { grantsOf } from "../skills/registry/grants.js";
 const FORBIDDEN = { code: "forbidden", message: "You don't have permission to do that." } as const;
 
 /**
- * `GET /v1/admin/team/attention` (KOBE-850, AO-1): the Workspace console home's "Needs your
+ * `GET /v1/team/attention` (KOBE-850, AO-1): the Workspace console home's "Needs your
  * attention" queues, `{queues: [{kind, category, count, oldestAt, href}]}`. Only queues the
  * caller's role (and Workspace memory steward grant) may act on are listed; a caller who may act
  * on none gets 403. Counts run under the active team's RLS and are cached for 15 s per caller.
@@ -37,7 +37,7 @@ export function teamAttentionRoutes(deps: ServerDeps): Hono<{ Variables: TeamVar
 }
 
 /**
- * `GET /v1/admin/site/attention` (KOBE-850, AO-1): the Site console home's queues, for Site
+ * `GET /v1/site/attention` (KOBE-850, AO-1): the Site console home's queues, for Site
  * admins and the Owner, Skill reviewers (the Registry queue) and Site memory stewards (Site
  * proposals); anyone else gets 403. Same shape and caching as the Workspace endpoint.
  */

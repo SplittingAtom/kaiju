@@ -26,14 +26,14 @@ const DESCRIPTION =
   "page that handles it. Counts are cached for 15 s.";
 
 export const teamAttentionDetails: Readonly<Record<string, CatalogDetail>> = {
-  "get /v1/admin/team/attention": {
+  "get /v1/team/attention": {
     response: queues("TeamAttention", TEAM_ATTENTION_KINDS),
     responseDescription: DESCRIPTION,
   },
 };
 
 export const siteAttentionDetails: Readonly<Record<string, CatalogDetail>> = {
-  "get /v1/admin/site/attention": {
+  "get /v1/site/attention": {
     response: queues("SiteAttention", SITE_ATTENTION_KINDS),
     responseDescription: DESCRIPTION,
   },

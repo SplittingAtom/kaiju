@@ -1,5 +1,5 @@
 /**
- * Console homes: "Needs your attention" (`/v1/admin/team/attention`, `/v1/admin/site/attention`,
+ * Console homes: "Needs your attention" (`/v1/team/attention`, `/v1/site/attention`,
  * KOBE-850). One entry per queue the caller may act on; the server leaves out the rest.
  */
 import { apiRequest, type ApiResult } from "../../api/client";
@@ -20,9 +20,9 @@ export interface AttentionList {
 }
 
 export function getTeamAttention(teamId: string): Promise<ApiResult<AttentionList>> {
-  return apiRequest<AttentionList>("/v1/admin/team/attention", { teamId });
+  return apiRequest<AttentionList>("/v1/team/attention", { teamId });
 }
 
 export function getSiteAttention(): Promise<ApiResult<AttentionList>> {
-  return apiRequest<AttentionList>("/v1/admin/site/attention");
+  return apiRequest<AttentionList>("/v1/site/attention");
 }

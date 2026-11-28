@@ -137,7 +137,7 @@ test("console homes count what needs attention and link to each review page", as
         return shown !== null && shown === queue.body.reviews.length;
       }, POLL)
       .toBe(true);
-    await expectCardsMatch(page, "/v1/admin/team/attention");
+    await expectCardsMatch(page, "/v1/team/attention");
     const card = panelOf(page)
       .getByRole("region", { name: AREA })
       .getByRole("listitem", { name: /^Skill versions to review: / });
@@ -164,7 +164,7 @@ test("console homes count what needs attention and link to each review page", as
         return (await cardCount(page, "Skill Registry submissions to review")) ?? 0;
       }, POLL)
       .toBe(registry.body.items.length);
-    await expectCardsMatch(page, "/v1/admin/site/attention");
+    await expectCardsMatch(page, "/v1/site/attention");
     if (registry.body.items.length > 0) {
       await panelOf(page)
         .getByRole("listitem", { name: /^Skill Registry submissions to review: / })

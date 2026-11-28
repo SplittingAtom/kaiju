@@ -7,8 +7,8 @@
 ## Plan
 
 - Server: `services/server/src/admin-attention/` (queue definitions, counts, 15 s cache, last
-  team reconcile result) and `routes/admin-attention.ts`, mounted at `/v1/admin/team/attention`
-  and `/v1/admin/site/attention` (paths as the ticket names them).
+  team reconcile result) and `routes/admin-attention.ts`, mounted at `/v1/team/attention`
+  and `/v1/site/attention` (deviation from the ticket text, which says `/v1/admin/{team,site}/attention`: the coordinator chose the existing `/v1/team/*` and `/v1/site/*` convention, 2026-11-28).
 - Web: `components/admin/attention.tsx` (`ConsoleAttention`), rendered by one line at the top of
   `ConsoleOverview` (two-line diff in `overview.tsx`, for KOBE-851's merge).
 
@@ -76,11 +76,9 @@ members see their own connection problems in My connectors.
 
 ## Open questions (for Chris or the coordinator)
 
-- ac-5's browser spec cannot create a Registry submission on gate1: submitting needs a full eval
-  scorecard. The spec creates a team skill version (counted and linked on the Workspace home) and
-  checks the Site home's Registry card against the Registry queue instead. Acceptable?
-- The URL paths follow the ticket (`/v1/admin/...`); every other console API is `/v1/team/...` or
-  `/v1/site/...`. Rename if preferred.
+- Settled by the coordinator 2026-11-28: the browser spec checks the Site home's Registry card
+  against the Registry queue (a submission needs a full eval scorecard); endpoints follow the
+  `/v1/team/*`, `/v1/site/*` convention instead of the ticket's `/v1/admin/...`.
 
 ## Evidence (acceptance criteria → test or command output)
 

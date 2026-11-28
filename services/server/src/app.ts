@@ -291,10 +291,9 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/workspaces", teamWorkspaceRebuildRoutes(deps));
   api.route("/team/agent-roster", teamAgentRosterRoutes(deps));
   api.route("/team/memory/stewards", teamMemoryStewardRoutes(deps));
-  api.route("/team", teamRoutes(deps));
   // The console homes' "Needs your attention" (KOBE-850).
-  api.route("/admin/team/attention", teamAttentionRoutes(deps));
-  api.route("/admin/site/attention", siteAttentionRoutes(deps));
+  api.route("/team/attention", teamAttentionRoutes(deps));
+  api.route("/team", teamRoutes(deps));
   api.route("/runs", runEventsRoutes(deps));
   api.route("/runs", runRoutes(deps));
   api.route("/runs", runUsageRoutes(deps));
@@ -369,6 +368,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/approvals", approvalRoutes(deps));
   api.route("/egress/requests", egressRequestRoutes(deps));
   api.route("/site/agent-roster", siteAgentRosterRoutes(deps));
+  api.route("/site/attention", siteAttentionRoutes(deps));
   api.route("/site/settings", siteSettingsRoutes(deps));
   api.route("/site/branding", siteBrandingRoutes(deps));
   api.route("/site/teams", siteTeamsRoutes(deps));

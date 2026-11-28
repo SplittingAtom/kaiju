@@ -11,8 +11,8 @@ import { recordTeamReconcile } from "./reconcile-state.js";
  * KOBE-850 (AO-1): the console homes' "Needs your attention" endpoints. Counts per queue the
  * caller may act on, never another team's rows (RLS), 403 for a caller who may act on none.
  */
-const TEAM_URL = "/v1/admin/team/attention";
-const SITE_URL = "/v1/admin/site/attention";
+const TEAM_URL = "/v1/team/attention";
+const SITE_URL = "/v1/site/attention";
 
 let h: Harness;
 const ids = { owner: "", alice: "", bob: "", carol: "", dave: "", rita: "" };
@@ -135,7 +135,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(() => h.close());
 
-describe("GET /v1/admin/team/attention", () => {
+describe("GET /v1/team/attention", () => {
   it("refuses a member who may act on no queue", async () => {
     expect((await as.bob.get(TEAM_URL)).status).toBe(403);
   });
@@ -183,7 +183,7 @@ describe("GET /v1/admin/team/attention", () => {
   });
 });
 
-describe("GET /v1/admin/site/attention", () => {
+describe("GET /v1/site/attention", () => {
   it("refuses a user with no site role or grant", async () => {
     expect((await as.bob.get(SITE_URL)).status).toBe(403);
     expect((await as.alice.get(SITE_URL)).status).toBe(403);
