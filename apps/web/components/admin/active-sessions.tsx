@@ -42,7 +42,7 @@ const GUIDE_TEAM = "/docs/admin/team-admin#active-sessions";
 const GUIDE_SITE = "/docs/admin/site-admin#active-sessions";
 
 const REASONS: Readonly<Record<MetricsReason, string>> = {
-  not_configured: "This install runs no sandboxes on Kubernetes.",
+  not_configured: "This site runs no sandboxes on Kubernetes.",
   disabled: "Session metrics are turned off in the Helm chart (sandbox.sessionMetrics.enabled).",
   no_metrics_api:
     "The cluster serves no metrics API: your operator can install metrics-server (k3s includes it).",

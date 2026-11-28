@@ -59,6 +59,16 @@
   seeds for promotions, schedules, connectors, template drift (SQL runs at 0; filters mirror the
   pages).
 
+## CI fix (PR #751, Gate 4 restore shard)
+
+- Cause: `recordTeamReconcile` wrote `site_settings` `sandbox.team_reconcile.last` after every
+  reconcile, including the start-up one on a fresh install, so `kaiju restore` refused the target.
+- Fix: a healthy reconcile writes nothing (and deletes the row once failures heal); the key is
+  listed in `JOB_SETTING_KEYS` (`packages/db/src/startup-seeds.ts`), the existing contract for
+  background-job bookkeeping, so an install restored while a namespace fails is still accepted.
+  The check is otherwise unchanged. Tests: db (healthy writes nothing, failing writes, healed
+  deletes), unit (key listed).
+
 ## Inventory of pending/awaiting states (ac-2)
 
 | State (table)                                                    | Home         | Why                                                                       |

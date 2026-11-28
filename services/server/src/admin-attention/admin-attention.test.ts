@@ -1,7 +1,13 @@
+import { JOB_SETTING_KEYS } from "@kaiju/db";
 import { describe, expect, it, vi } from "vitest";
 import { ttlCache } from "./cache.js";
 import { addTallies } from "./queues.js";
-import { isCurrent, nextTeamReconcileState, parseTeamReconcileState } from "./reconcile-state.js";
+import {
+  isCurrent,
+  nextTeamReconcileState,
+  parseTeamReconcileState,
+  TEAM_RECONCILE_KEY,
+} from "./reconcile-state.js";
 import { anySiteQueue } from "./site.js";
 import { anyTeamQueue } from "./team.js";
 
@@ -62,6 +68,10 @@ describe("team reconcile record", () => {
     expect(healed.firstFailedAt).toBeNull();
     const again = nextTeamReconcileState(healed, { namespaces: 3, failed: 1 }, 300, later(900));
     expect(again.firstFailedAt).toBe(later(900).toISOString());
+  });
+
+  it("is job bookkeeping to kaiju restore, never data a person chose", () => {
+    expect(JOB_SETTING_KEYS).toContain(TEAM_RECONCILE_KEY);
   });
 
   it("is stale after three intervals without a reconcile", () => {

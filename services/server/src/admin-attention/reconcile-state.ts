@@ -63,12 +63,22 @@ export function isCurrent(state: TeamReconcileState, now: Date): boolean {
   return age <= STALE_INTERVALS * state.intervalSeconds * 1000;
 }
 
+/**
+ * Records a reconcile that failed somewhere, or clears the record once none fail. A healthy
+ * install never writes the row, so a fresh install's `site_settings` stays empty for
+ * `kaiju restore` (KOBE-850 CI: the restore refuses a target with settings rows). The key is also
+ * listed as background-job bookkeeping (`JOB_SETTING_KEYS`) for an install restored while failing.
+ */
 export async function recordTeamReconcile(
   db: KaijuDb,
   summary: { readonly namespaces: number; readonly failed: number },
   intervalSeconds: number,
   now: Date = new Date(),
 ): Promise<void> {
+  if (summary.failed === 0) {
+    await db.delete(siteSettings).where(eq(siteSettings.key, TEAM_RECONCILE_KEY));
+    return;
+  }
   const next = nextTeamReconcileState(await readTeamReconcile(db), summary, intervalSeconds, now);
   const value = JSON.stringify(next);
   await db
