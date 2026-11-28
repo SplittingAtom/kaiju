@@ -17,7 +17,10 @@ const STATUS = /^(OK|Warning|Problem|Unknown)$/;
 
 /** The 24 h figure of a tile's row (`<th>label</th><td>24 h</td><td>7 d</td>`). */
 const dayFigure = (tile: Locator, label: string) =>
-  tile.getByRole("row", { name: new RegExp(`^${label}`) }).getByRole("cell").first();
+  tile
+    .getByRole("row", { name: new RegExp(`^${label}`) })
+    .getByRole("cell")
+    .first();
 
 test("a conversation fills the Health and usage tiles on the Workspace and Site homes", async ({
   chat,
@@ -66,7 +69,13 @@ test("a conversation fills the Health and usage tiles on the Workspace and Site 
   );
   const health = site.getByRole("listitem", { name: "System health" });
   await expect(health).toContainText(/Overall: (OK|Warning|Problem|Unknown)/);
-  for (const check of ["Nodes", "Kaiju services", "Postgres", "Workspace namespaces", "Model providers"]) {
+  for (const check of [
+    "Nodes",
+    "Kaiju services",
+    "Postgres",
+    "Workspace namespaces",
+    "Model providers",
+  ]) {
     const line = health.getByRole("listitem").filter({ hasText: `${check}:` });
     await expect(line).toHaveCount(1);
     await expect(line.locator("span span").first()).toHaveText(STATUS);

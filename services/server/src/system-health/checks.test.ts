@@ -45,9 +45,7 @@ const deployments = (list: DeploymentReplicas[]): DeploymentReader => ({
 
 describe("worstStatus", () => {
   it("is the worst finding; unknown ranks above green and below yellow", () => {
-    expect(worstStatus([{ status: "green" }, { status: "red" }, { status: "yellow" }])).toBe(
-      "red",
-    );
+    expect(worstStatus([{ status: "green" }, { status: "red" }, { status: "yellow" }])).toBe("red");
     expect(worstStatus([{ status: "green" }, { status: "unknown" }])).toBe("unknown");
     expect(worstStatus([{ status: "unknown" }, { status: "yellow" }])).toBe("yellow");
     expect(worstStatus([{ status: "green" }])).toBe("green");
@@ -66,7 +64,11 @@ describe("nodes", () => {
   it("is red for a node not ready or low on disk", async () => {
     const r = await nodesCheck.run(
       ctx({
-        metrics: metrics([node("a", { ready: false }), node("b", { diskPressure: true }), node("c")]),
+        metrics: metrics([
+          node("a", { ready: false }),
+          node("b", { diskPressure: true }),
+          node("c"),
+        ]),
       }),
     );
     expect(r).toEqual({ status: "red", label: "2 of 3 nodes ready, 1 low on disk" });

@@ -86,7 +86,8 @@ export function TeamAuditPage() {
       <PageHeader title="Audit view" />
       {category !== null && (
         <p className="m-0 mb-3">
-          Showing <code>{category}</code> events only. <a href="/admin/team/audit">Show all events</a>
+          Showing <code>{category}</code> events only.{" "}
+          <a href="/admin/team/audit">Show all events</a>
         </p>
       )}
       <ResourceView state={state} label="audit events">

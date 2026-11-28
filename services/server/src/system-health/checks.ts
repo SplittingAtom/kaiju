@@ -179,7 +179,10 @@ export const modelProvidersCheck: SystemCheckDef = {
     if (providerCalls === undefined) return { status: "unknown", label: "Not checked" };
     const { calls, errors } = await providerCalls();
     if (calls < PROVIDER_MIN_CALLS) {
-      return { status: "green", label: `Gateway in sync; ${plural(calls, "call")} in the last hour` };
+      return {
+        status: "green",
+        label: `Gateway in sync; ${plural(calls, "call")} in the last hour`,
+      };
     }
     const share = errors / calls;
     const text = `${errors} of ${plural(calls, "call")} failed in the last hour`;

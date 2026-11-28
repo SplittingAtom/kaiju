@@ -160,7 +160,11 @@ async function approval(
       answered ? "denied" : answer,
       answered ? "user" : answer === "expired" ? "ttl" : null,
       answered ? user : null,
-      answered ? new Date(at.getTime() + answer.afterSeconds * 1000) : answer === "expired" ? at : null,
+      answered
+        ? new Date(at.getTime() + answer.afterSeconds * 1000)
+        : answer === "expired"
+          ? at
+          : null,
       new Date(at.getTime() + 3_600_000),
       at,
     ],
@@ -259,7 +263,8 @@ beforeAll(async () => {
 
   // Marketing: six runs today, three failed; $7 of calls.
   const m1 = await thread(marketing, ids.dave);
-  for (let i = 0; i < 6; i++) await run(marketing, m1, i < 3 ? "failed" : "completed", minutesAgo(5));
+  for (let i = 0; i < 6; i++)
+    await run(marketing, m1, i < 3 ? "failed" : "completed", minutesAgo(5));
   await usage(marketing, ids.dave, minutesAgo(5), { cost: 7, input: 500 });
 
   await recordTeamReconcile(h.deps.database.db, { namespaces: 2, failed: 0 }, 300);

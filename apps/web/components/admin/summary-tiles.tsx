@@ -151,7 +151,13 @@ function budgetLine(b: TileData["usage"]["budget"]): string {
   return `This month: ${formatUsd(b.monthUsd)} (no monthly budget set)`;
 }
 
-function UsageBody({ d, budgetHref }: { readonly d: TileData["usage"]; readonly budgetHref: string }) {
+function UsageBody({
+  d,
+  budgetHref,
+}: {
+  readonly d: TileData["usage"];
+  readonly budgetHref: string;
+}) {
   return (
     <>
       <Windows
@@ -186,7 +192,9 @@ function ProviderErrorsBody({ d }: { readonly d: TileData["provider_errors"] }) 
   return (
     <>
       <Windows
-        rows={[["Errors", rateText(d.day.errors, d.day.calls), rateText(d.week.errors, d.week.calls)]]}
+        rows={[
+          ["Errors", rateText(d.day.errors, d.day.calls), rateText(d.week.errors, d.week.calls)],
+        ]}
       />
       {d.providers.length > 0 && (
         <ul className="m-0 mt-1 list-none p-0 text-sm">
@@ -205,9 +213,7 @@ function TopSkillsBody({ d }: { readonly d: TileData["top_skills"] }) {
   if (d.skills.length === 0) {
     return <p className="m-0 mt-1 text-sm text-console-muted">No skills used in 7 days.</p>;
   }
-  return (
-    <Windows rows={d.skills.map((s) => [s.name, int(s.day), int(s.week)] as const)} />
-  );
+  return <Windows rows={d.skills.map((s) => [s.name, int(s.day), int(s.week)] as const)} />;
 }
 
 function TileBody({ tile, console }: { readonly tile: Tile; readonly console: ConsoleKind }) {

@@ -25,7 +25,7 @@
   per tile set on the Site), `cache-control: private, no-store`. OpenAPI catalog entries; route
   inventory snapshot updated; `docs/rate-limits.md` row.
 - **Migration** `0264_admin_summary_indexes` (no-transaction, CONCURRENTLY): `runs (team_id,
-  created_at)` and `approvals (team_id, created_at)`; upgrade note in `docs/install.md`.
+created_at)` and `approvals (team_id, created_at)`; upgrade note in `docs/install.md`.
 - **Chart**: release-namespace Role gets `apps deployments [list]` (read-only) for the services
   check; `charts/kaiju/tests/sandbox.cluster.test.ts` updated.
 - **Web** `components/admin/summary-tiles.tsx` + `system-health-tile.tsx`

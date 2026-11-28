@@ -15,8 +15,7 @@ export interface DeploymentReplicas {
 }
 
 export type DeploymentsResult =
-  | { readonly available: true; readonly deployments: readonly DeploymentReplicas[] }
-  | Unavailable;
+  { readonly available: true; readonly deployments: readonly DeploymentReplicas[] } | Unavailable;
 
 export interface DeploymentReader {
   list(): Promise<DeploymentsResult>;

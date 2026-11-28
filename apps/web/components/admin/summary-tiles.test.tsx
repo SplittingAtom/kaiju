@@ -71,10 +71,24 @@ const siteBody = {
       href: "/admin/site/usage",
       data: {
         bySpend: [
-          { teamId: "t-m", name: "Marketing", runs: 6, failedRuns: 3, failureRate: 0.5, costUsd: 7 },
+          {
+            teamId: "t-m",
+            name: "Marketing",
+            runs: 6,
+            failedRuns: 3,
+            failureRate: 0.5,
+            costUsd: 7,
+          },
         ],
         byFailureRate: [
-          { teamId: "t-m", name: "Marketing", runs: 6, failedRuns: 3, failureRate: 0.5, costUsd: 7 },
+          {
+            teamId: "t-m",
+            name: "Marketing",
+            runs: 6,
+            failedRuns: 3,
+            failureRate: 0.5,
+            costUsd: 7,
+          },
         ],
       },
     },
@@ -91,7 +105,12 @@ const siteBody = {
             status: "red",
             label: "1 of 4 namespaces failed to reconcile",
           },
-          { id: "deployments", title: "Kaiju services", status: "unknown", label: "Not visible to Kaiju" },
+          {
+            id: "deployments",
+            title: "Kaiju services",
+            status: "unknown",
+            label: "Not visible to Kaiju",
+          },
         ],
       },
     },

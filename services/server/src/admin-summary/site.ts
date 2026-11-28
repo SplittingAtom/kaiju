@@ -1,10 +1,6 @@
 import { scanTeams, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { siteRoleAllows, type SiteRole } from "../authz/permissions.js";
-import {
-  runSystemChecks,
-  worstStatus,
-  type SystemCheckContext,
-} from "../system-health/checks.js";
+import { runSystemChecks, worstStatus, type SystemCheckContext } from "../system-health/checks.js";
 import {
   approvalFigures,
   runFigures,
@@ -130,9 +126,7 @@ export function topWorkspaces(teams: readonly TeamFigures[]): {
     .slice(0, TOP_WORKSPACES);
   const byFailureRate = rows
     .filter((r) => r.runs >= MIN_RUNS_FOR_RATE && r.failedRuns > 0)
-    .sort(
-      (a, b) => (b.failureRate ?? 0) - (a.failureRate ?? 0) || a.name.localeCompare(b.name),
-    )
+    .sort((a, b) => (b.failureRate ?? 0) - (a.failureRate ?? 0) || a.name.localeCompare(b.name))
     .slice(0, TOP_WORKSPACES);
   return { bySpend, byFailureRate };
 }
@@ -162,76 +156,111 @@ export async function siteSummary(
 
   const loads: { readonly [K in SiteTileKind]: () => Promise<Tile<K>> } = {
     runs: () =>
-      settleTile("runs", HREFS.runs, async () => {
-        const r = runsAll();
-        return { day: sumRuns(r.map((x) => x.day)), week: sumRuns(r.map((x) => x.week)) };
-      }, onError),
+      settleTile(
+        "runs",
+        HREFS.runs,
+        async () => {
+          const r = runsAll();
+          return { day: sumRuns(r.map((x) => x.day)), week: sumRuns(r.map((x) => x.week)) };
+        },
+        onError,
+      ),
     failures: () =>
-      settleTile("failures", HREFS.failures, async () => {
-        const r = runsAll();
-        const nul = { toolCalls: null, failedToolCalls: null };
-        return {
-          day: { ...sumRuns(r.map((x) => x.day)), ...nul },
-          week: { ...sumRuns(r.map((x) => x.week)), ...nul },
-        };
-      }, onError),
+      settleTile(
+        "failures",
+        HREFS.failures,
+        async () => {
+          const r = runsAll();
+          const nul = { toolCalls: null, failedToolCalls: null };
+          return {
+            day: { ...sumRuns(r.map((x) => x.day)), ...nul },
+            week: { ...sumRuns(r.map((x) => x.week)), ...nul },
+          };
+        },
+        onError,
+      ),
     usage: () =>
-      settleTile("usage", HREFS.usage, async () => {
-        const u = usageAll();
-        const sum = (p: "day" | "week") => ({
-          calls: u.reduce((a, x) => a + x[p].calls, 0),
-          tokens: u.reduce((a, x) => a + x[p].tokens, 0),
-          costUsd: round6(u.reduce((a, x) => a + x[p].costUsd, 0)),
-        });
-        const budget = await db.transaction((tx) => siteBudgetFigures(tx, now));
-        return { day: sum("day"), week: sum("week"), budget };
-      }, onError),
+      settleTile(
+        "usage",
+        HREFS.usage,
+        async () => {
+          const u = usageAll();
+          const sum = (p: "day" | "week") => ({
+            calls: u.reduce((a, x) => a + x[p].calls, 0),
+            tokens: u.reduce((a, x) => a + x[p].tokens, 0),
+            costUsd: round6(u.reduce((a, x) => a + x[p].costUsd, 0)),
+          });
+          const budget = await db.transaction((tx) => siteBudgetFigures(tx, now));
+          return { day: sum("day"), week: sum("week"), budget };
+        },
+        onError,
+      ),
     approvals: () =>
-      settleTile("approvals", HREFS.approvals, async () => {
-        const a = all(teams, (t) => t.approvals);
-        // A median does not add up across Workspaces; the Site shows counts only.
-        const sum = (p: "day" | "week") => ({
-          asked: a.reduce((s, x) => s + x[p].asked, 0),
-          answered: a.reduce((s, x) => s + x[p].answered, 0),
-          medianAnswerSeconds: null,
-        });
-        return { day: sum("day"), week: sum("week") };
-      }, onError),
+      settleTile(
+        "approvals",
+        HREFS.approvals,
+        async () => {
+          const a = all(teams, (t) => t.approvals);
+          // A median does not add up across Workspaces; the Site shows counts only.
+          const sum = (p: "day" | "week") => ({
+            asked: a.reduce((s, x) => s + x[p].asked, 0),
+            answered: a.reduce((s, x) => s + x[p].answered, 0),
+            medianAnswerSeconds: null,
+          });
+          return { day: sum("day"), week: sum("week") };
+        },
+        onError,
+      ),
     provider_errors: () =>
-      settleTile("provider_errors", HREFS.provider_errors, async () => {
-        const u = usageAll();
-        const sum = (p: "day" | "week") => ({
-          calls: u.reduce((a, x) => a + x[p].calls, 0),
-          errors: u.reduce((a, x) => a + x[p].providerErrors, 0),
-        });
-        return { day: sum("day"), week: sum("week"), providers: [] };
-      }, onError),
+      settleTile(
+        "provider_errors",
+        HREFS.provider_errors,
+        async () => {
+          const u = usageAll();
+          const sum = (p: "day" | "week") => ({
+            calls: u.reduce((a, x) => a + x[p].calls, 0),
+            errors: u.reduce((a, x) => a + x[p].providerErrors, 0),
+          });
+          return { day: sum("day"), week: sum("week"), providers: [] };
+        },
+        onError,
+      ),
     workspaces: () =>
-      settleTile("workspaces", HREFS.workspaces, async () => {
-        runsAll();
-        usageAll();
-        return topWorkspaces(teams);
-      }, onError),
+      settleTile(
+        "workspaces",
+        HREFS.workspaces,
+        async () => {
+          runsAll();
+          usageAll();
+          return topWorkspaces(teams);
+        },
+        onError,
+      ),
     system_health: () =>
-      settleTile("system_health", HREFS.system_health, async () => {
-        const checks = await runSystemChecks(
-          {
-            ...options.health,
-            db,
-            now,
-            providerCalls: async () => {
-              const u = usageAll();
-              return {
-                calls: u.reduce((a, x) => a + x.hour.calls, 0),
-                errors: u.reduce((a, x) => a + x.hour.errors, 0),
-              };
+      settleTile(
+        "system_health",
+        HREFS.system_health,
+        async () => {
+          const checks = await runSystemChecks(
+            {
+              ...options.health,
+              db,
+              now,
+              providerCalls: async () => {
+                const u = usageAll();
+                return {
+                  calls: u.reduce((a, x) => a + x.hour.calls, 0),
+                  errors: u.reduce((a, x) => a + x.hour.errors, 0),
+                };
+              },
             },
-          },
-          undefined,
-          (id, err) => onError(`system_health.${id}`, err),
-        );
-        return { status: worstStatus(checks), checks };
-      }, onError),
+            undefined,
+            (id, err) => onError(`system_health.${id}`, err),
+          );
+          return { status: worstStatus(checks), checks };
+        },
+        onError,
+      ),
   };
   return Promise.all(kinds.map((k) => loads[k]() as Promise<Tile>));
 }

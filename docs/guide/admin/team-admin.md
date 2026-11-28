@@ -82,14 +82,14 @@ Below the active sessions, the Team console's home page shows **Health and usage
 tiles, each with figures for the last 24 hours and the last 7 days and a **Details** link to the
 page with more.
 
-| Tile                       | What it counts                                                                                                                                                                                          | Details                                     |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| **Conversations and runs** | Conversations with a run in the window, and the runs                                                                                                                                                    | **Usage**                                   |
-| **Failures**               | Failed runs and failed tool calls, each as a share of all of them                                                                                                                                       | **Audit view**, filtered to run events      |
-| **Tokens and spend**       | Model tokens and spend, and this month's spend against the workspace's monthly budget (a **Budgets** link)                                                                                              | **Usage**                                   |
-| **Approvals**              | Tool calls that asked for approval, how many a person answered (allowed or denied; ones that ran out of time are not answers) and the median time to an answer                                          | **Audit view**, filtered to approval events |
-| **Model provider errors**  | Model calls the provider (or the model gateway in front of it) answered with a server error or "too many requests", as a share of all calls, and which providers                                        | **Usage**                                   |
-| **Most used skills**       | The team and catalog skills its members' agents read most. Members' personal skills are never named here: they are theirs                                                                               | **Skills**                                  |
+| Tile                       | What it counts                                                                                                                                                   | Details                                     |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| **Conversations and runs** | Conversations with a run in the window, and the runs                                                                                                             | **Usage**                                   |
+| **Failures**               | Failed runs and failed tool calls, each as a share of all of them                                                                                                | **Audit view**, filtered to run events      |
+| **Tokens and spend**       | Model tokens and spend, and this month's spend against the workspace's monthly budget (a **Budgets** link)                                                       | **Usage**                                   |
+| **Approvals**              | Tool calls that asked for approval, how many a person answered (allowed or denied; ones that ran out of time are not answers) and the median time to an answer   | **Audit view**, filtered to approval events |
+| **Model provider errors**  | Model calls the provider (or the model gateway in front of it) answered with a server error or "too many requests", as a share of all calls, and which providers | **Usage**                                   |
+| **Most used skills**       | The team and catalog skills its members' agents read most. Members' personal skills are never named here: they are theirs                                        | **Skills**                                  |
 
 Each tile shows only to the team admins whose role opens its detail page. The figures come from
 what Kaiju already records (runs, their tool results, model usage, approvals and budgets) and are
