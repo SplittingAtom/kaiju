@@ -6,37 +6,77 @@ import {
   skillReviewAllows,
   type SiteRole,
 } from "../authz/permissions.js";
+import type { TtlCache } from "./cache.js";
 import {
   EMPTY_TALLY,
   addTallies,
+  settle,
   tally,
   type AttentionCategory,
   type AttentionQueue,
   type SiteAttentionKind,
   type Tally,
 } from "./queues.js";
-import { readTeamReconcile } from "./reconcile-state.js";
+import { isCurrent, readTeamReconcile } from "./reconcile-state.js";
 
-export interface SiteWho {
+type SQL = ReturnType<typeof sql>;
+
+/** What the queue checks read: the site role and grants. */
+export interface SiteRoleWho {
   readonly siteRole: SiteRole;
   readonly grants: readonly SiteGrant[];
 }
 
-interface SiteQueueDef {
+export interface SiteWho extends SiteRoleWho {
+  readonly userId: string;
+}
+
+interface SiteCountContext {
+  readonly db: KaijuDb;
+  readonly now: Date;
+  readonly userId: string;
+}
+
+export interface SiteQueueDef {
   readonly kind: SiteAttentionKind;
   readonly category: AttentionCategory;
   /** The same check the queue's own page makes. */
-  readonly allows: (who: SiteWho) => boolean;
-  readonly href: string;
-  readonly count: (db: KaijuDb, now: Date) => Promise<Tally>;
+  readonly allows: (who: SiteRoleWho) => boolean;
+  readonly href: string | null;
+  readonly count: (ctx: SiteCountContext) => Promise<Tally>;
+  /**
+   * The count is the same for every caller, so it may come from the shared cache (review L3: the
+   * site egress count visits every team).
+   */
+  readonly shared?: boolean;
 }
 
-const role = (p: Parameters<typeof siteRoleAllows>[1]) => (who: SiteWho) =>
+const role = (p: Parameters<typeof siteRoleAllows>[1]) => (who: SiteRoleWho) =>
   siteRoleAllows(who.siteRole, p);
 
 /**
- * The Site console's queues (KOBE-850). Site tables are counted directly; team tables (site-scope
- * egress requests) through `scanTeams()`, one team at a time under RLS. Order is display order.
+ * True when the caller may approve a request they made themselves: no other active site admin
+ * exists besides `subject` (the person the request is about, who may never approve it). The
+ * same rule as `isSoleSiteAdmin` (D10), `mayApproveOwn` (D18), `mayApproveAlone` (portable
+ * break-glass) and the Registry's single-admin exception (SK22). `subject` is a table-qualified
+ * column (an unqualified `user_id` would bind to `site_roles`), or NULL.
+ */
+const approvesAlone = (me: string, subject: SQL) => sql`NOT EXISTS (
+  SELECT 1 FROM site_roles r JOIN users u ON u.id = r.user_id
+   WHERE u.deactivated_at IS NULL AND r.user_id <> ${me} AND r.user_id IS DISTINCT FROM ${subject})`;
+
+/** Someone else's request, or the caller's own when they may approve it alone (two-person rule). */
+const notOwnUnlessAlone = (me: string, requester: SQL, subject: SQL) =>
+  sql`(${requester} IS DISTINCT FROM ${me} OR ${approvesAlone(me, subject)})`;
+
+const NO_SUBJECT = sql`NULL::uuid`;
+
+/**
+ * The Site console's queues (KOBE-850). Each counts only what the caller can act on: never their
+ * own two-person requests or submissions (unless they are the only admin, as the approve paths
+ * allow), never a request about themselves, never one claimed by another reviewer (review M1).
+ * Site tables are counted directly; team tables (site-scope egress requests) through
+ * `scanTeams()`, one team at a time under RLS. Order is display order.
  */
 export const SITE_QUEUES: readonly SiteQueueDef[] = [
   {
@@ -44,12 +84,15 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "approval",
     allows: (who) => skillReviewAllows(who, "queue.read"),
     href: "/admin/site/skill-review",
-    // The Registry queue's default "open" filter: submitted and in review.
-    count: (db) =>
+    // The Registry queue's default "open" filter: submitted, or in review unclaimed or by the
+    // caller; never the caller's own submission (SK22, single-admin Site excepted).
+    count: ({ db, userId }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(submitted_at) AS oldest FROM registry_versions
-             WHERE state IN ('submitted', 'in_review')`,
+             WHERE (state = 'submitted'
+                    OR (state = 'in_review' AND (claimed_by IS NULL OR claimed_by = ${userId})))
+               AND ${notOwnUnlessAlone(userId, sql`registry_versions.submitted_by`, NO_SUBJECT)}`,
       ),
   },
   {
@@ -57,13 +100,15 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "approval",
     allows: (who) => siteMemoryAllows(who, "site.memory.site_proposals.decide"),
     href: "/admin/site/memory?tab=proposals",
-    count: (db) =>
+    // Never one's own, never one the caller confirmed for their workspace (KOBE-666).
+    count: ({ db, userId }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(coalesce(team_confirmed_at, created_at)) AS oldest
               FROM site_memory_proposals
              WHERE state = 'awaiting_site' AND team_confirmed_by IS NOT NULL
-               AND expires_at > now()`,
+               AND expires_at > now()
+               AND proposer_id <> ${userId} AND team_confirmed_by <> ${userId}`,
       ),
   },
   {
@@ -71,8 +116,9 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "approval",
     allows: role("site.egress.manage"),
     href: "/admin/site/egress",
+    shared: true,
     // Site-scope requests (outside the ceiling or internal, KOBE-602) live in each team's table.
-    count: async (db) =>
+    count: async ({ db }) =>
       addTallies(
         await scanTeams(db, "admin attention: site egress requests", (tx, team) =>
           tally(
@@ -88,11 +134,14 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "approval",
     allows: role("site.break_glass.approve"),
     href: "/admin/site/break-glass",
-    count: (db) =>
+    // Unlapsed; not about the caller; another admin's, or the caller's own if alone (D10).
+    count: ({ db, userId }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(requested_at) AS oldest FROM break_glass_grants
-             WHERE status = 'pending'`,
+             WHERE status = 'pending' AND request_expires_at > now()
+               AND user_id IS DISTINCT FROM ${userId}
+               AND ${notOwnUnlessAlone(userId, sql`break_glass_grants.admin_id`, NO_SUBJECT)}`,
       ),
   },
   {
@@ -100,11 +149,17 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "approval",
     allows: role("site.break_glass.approve"),
     href: "/admin/site/portable-break-glass",
-    count: (db) =>
+    count: ({ db, userId }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(requested_at) AS oldest FROM site_break_glass_grants
-             WHERE status = 'pending'`,
+             WHERE status = 'pending' AND request_expires_at > now()
+               AND subject_user_id <> ${userId}
+               AND ${notOwnUnlessAlone(
+                 userId,
+                 sql`site_break_glass_grants.admin_id`,
+                 sql`site_break_glass_grants.subject_user_id`,
+               )}`,
       ),
   },
   {
@@ -112,18 +167,26 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "approval",
     allows: role("site.legal_hold.manage"),
     href: "/admin/site/legal-hold",
-    // Holds waiting for a second admin, and releases asked for but not yet approved (D18).
-    count: (db) =>
+    // Holds waiting for a second admin, and releases asked for but not yet approved (D18); a hold
+    // is invisible to the person held.
+    count: ({ db, userId }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(at) AS oldest FROM (
               SELECT CASE WHEN status = 'pending' THEN requested_at ELSE release_requested_at END AS at
                 FROM legal_holds
-               WHERE status = 'pending' OR (status = 'active' AND release_requested_at IS NOT NULL)
+               WHERE user_id IS DISTINCT FROM ${userId}
+                 AND ((status = 'pending'
+                       AND ${notOwnUnlessAlone(userId, sql`legal_holds.placed_by`, sql`legal_holds.user_id`)})
+                   OR (status = 'active' AND release_requested_at IS NOT NULL
+                       AND ${notOwnUnlessAlone(userId, sql`legal_holds.release_requested_by`, sql`legal_holds.user_id`)}))
               UNION ALL
               SELECT CASE WHEN status = 'pending' THEN requested_at ELSE release_requested_at END
                 FROM site_legal_holds
-               WHERE status = 'pending' OR (status = 'active' AND release_requested_at IS NOT NULL)
+               WHERE (status = 'pending'
+                      AND ${notOwnUnlessAlone(userId, sql`site_legal_holds.placed_by`, NO_SUBJECT)})
+                  OR (status = 'active' AND release_requested_at IS NOT NULL
+                      AND ${notOwnUnlessAlone(userId, sql`site_legal_holds.release_requested_by`, NO_SUBJECT)})
             ) holds`,
       ),
   },
@@ -133,7 +196,7 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     // Site roster decisions are the site admins' (agents-roster AR6).
     allows: role("site.gallery.manage"),
     href: "/agents?tab=site",
-    count: (db) =>
+    count: ({ db }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(assigned_at) AS oldest FROM site_agent_roster
@@ -146,7 +209,7 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     allows: role("site.connectors.manage"),
     href: "/admin/site/connectors",
     // MCP Apps templates changed upstream: never rendered until a site admin approves (D27).
-    count: (db) =>
+    count: ({ db }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(r.updated_at) AS oldest
@@ -159,7 +222,7 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "attention",
     allows: role("site.connectors.manage"),
     href: "/admin/site/connectors",
-    count: (db) =>
+    count: ({ db }) =>
       tally(
         db,
         sql`SELECT count(*)::int AS n, min(refreshed_at) AS oldest FROM connectors
@@ -171,7 +234,7 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     category: "attention",
     allows: role("site.budgets.manage"),
     href: "/admin/site/usage",
-    count: (db, now) => {
+    count: ({ db, now }) => {
       const starts = periodStarts(now);
       return tally(
         db,
@@ -187,13 +250,13 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     kind: "team_reconcile_failed",
     category: "attention",
     allows: role("site.teams.manage"),
-    href: "/admin/site/teams",
-    // The last reconcile's failed namespaces (count only), as of when it ran.
-    count: async (db) => {
+    // No link: no page shows reconcile results (namespace names are in the server log; the card
+    // says so). `oldestAt` is when the failures began; a stale record is ignored (review L2).
+    href: null,
+    count: async ({ db, now }) => {
       const last = await readTeamReconcile(db);
-      return last === null || last.failed === 0
-        ? EMPTY_TALLY
-        : { count: last.failed, oldestAt: last.at };
+      if (last === null || last.failed === 0 || !isCurrent(last, now)) return EMPTY_TALLY;
+      return { count: last.failed, oldestAt: last.firstFailedAt ?? last.at };
     },
   },
   // KOBE-788..799: Workspace deletion requests go here once they exist (kind
@@ -201,19 +264,31 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
 ];
 
 /** Whether any Site queue is the caller's to act on (else the endpoint is a 403). */
-export function anySiteQueue(who: SiteWho): boolean {
+export function anySiteQueue(who: SiteRoleWho): boolean {
   return SITE_QUEUES.some((q) => q.allows(who));
 }
 
+export interface SiteAttentionOptions {
+  readonly onError: (kind: SiteAttentionKind, err: unknown) => void;
+  /** Counts that are the same for every caller (`shared` queues), keyed by kind. */
+  readonly shared?: TtlCache<Tally>;
+  readonly now?: Date;
+  readonly queues?: readonly SiteQueueDef[];
+}
+
+/** Counts each permitted queue on its own: one failing queue never hides the others (review M2). */
 export async function siteAttention(
   db: KaijuDb,
   who: SiteWho,
-  now: Date = new Date(),
+  options: SiteAttentionOptions,
 ): Promise<AttentionQueue<SiteAttentionKind>[]> {
+  const ctx: SiteCountContext = { db, now: options.now ?? new Date(), userId: who.userId };
   const out: AttentionQueue<SiteAttentionKind>[] = [];
-  for (const q of SITE_QUEUES.filter((d) => d.allows(who))) {
-    const t = await q.count(db, now);
-    out.push({ kind: q.kind, category: q.category, href: q.href, ...t });
+  for (const q of (options.queues ?? SITE_QUEUES).filter((d) => d.allows(who))) {
+    const shared = q.shared === true ? options.shared : undefined;
+    const count =
+      shared === undefined ? () => q.count(ctx) : () => shared.get(q.kind, () => q.count(ctx));
+    out.push(await settle(q, count, options.onError));
   }
   return out;
 }

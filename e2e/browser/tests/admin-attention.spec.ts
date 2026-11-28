@@ -37,8 +37,9 @@ const skillMd = [
 
 interface Queue {
   readonly kind: string;
-  readonly count: number;
-  readonly href: string;
+  readonly count: number | null;
+  readonly href: string | null;
+  readonly error?: true;
 }
 
 /** A GET from the signed-in page, with the active team's header. */
@@ -106,7 +107,7 @@ async function cardCount(page: Page, label: string): Promise<number | null> {
 async function expectCardsMatch(page: Page, url: string): Promise<void> {
   const { status, body } = await getJson<{ queues: Queue[] }>(page, url);
   expect(status).toBe(200);
-  const waiting = body.queues.filter((q) => q.count > 0);
+  const waiting = body.queues.filter((q) => q.error === true || (q.count ?? 0) > 0);
   const area = panelOf(page).getByRole("region", { name: AREA });
   if (waiting.length === 0) {
     await expect(area.getByText(/All clear/)).toBeVisible();
@@ -114,7 +115,7 @@ async function expectCardsMatch(page: Page, url: string): Promise<void> {
   }
   await expect(area.getByRole("listitem")).toHaveCount(waiting.length);
   for (const q of waiting) {
-    await expect(area.locator(`a[href="${q.href}"]`).first()).toBeVisible();
+    if (q.href !== null) await expect(area.locator(`a[href="${q.href}"]`).first()).toBeVisible();
   }
 }
 

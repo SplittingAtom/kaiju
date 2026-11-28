@@ -34,6 +34,8 @@ export const ATTENTION_REFRESH_MS = 60_000;
 interface QueueText {
   readonly label: string;
   readonly icon: LucideIcon;
+  /** Where to look when no page shows the detail (the queue comes without a link). */
+  readonly where?: string;
 }
 
 /**
@@ -47,7 +49,11 @@ const QUEUES: Readonly<Record<string, QueueText>> = {
   memory_proposals: { label: "Memory proposals", icon: BrainIcon },
   site_memory_confirmations: { label: "Memories to confirm for the Site", icon: BrainIcon },
   agent_roster_proposals: { label: "Agents proposed for the roster", icon: BotIcon },
-  connectors_failing: { label: "Connectors failing their check", icon: PlugZapIcon },
+  connectors_failing: {
+    label: "Connectors failing their check",
+    icon: PlugZapIcon,
+    where: "Site admins see which ones, and fix them, on the Site console's Connectors page.",
+  },
   budgets_over_warning: { label: "Budgets past the warning", icon: GaugeIcon },
   schedules_paused: { label: "Schedules paused by Kaiju", icon: CalendarOffIcon },
   // Both consoles (each counts its own scope)
@@ -66,6 +72,7 @@ const QUEUES: Readonly<Record<string, QueueText>> = {
   team_reconcile_failed: {
     label: "Team namespaces that failed to reconcile",
     icon: ServerCrashIcon,
+    where: "Since the time shown; the server log names the namespaces and the errors.",
   },
   // KOBE-788..799: the Site queue of Workspace deletion requests, once the server counts it.
   workspace_deletion_requests: { label: "Workspace deletion requests", icon: TrashIcon },
@@ -174,7 +181,7 @@ function AttentionArea({ access }: { readonly access: ConsoleAccess }) {
 }
 
 function AttentionCards({ queues }: { readonly queues: readonly AttentionQueue[] }) {
-  const waiting = queues.filter((q) => q.count > 0);
+  const waiting = queues.filter((q) => q.error === true || (q.count ?? 0) > 0);
   if (waiting.length === 0) {
     return (
       <p className="m-0 flex items-center gap-2">
@@ -195,28 +202,44 @@ function AttentionCards({ queues }: { readonly queues: readonly AttentionQueue[]
 function AttentionCard({ queue }: { readonly queue: AttentionQueue }) {
   const text = QUEUES[queue.kind] ?? OTHER;
   const Icon = text.icon;
-  const age = queue.oldestAt === null ? null : ageText(queue.oldestAt);
+  const failed = queue.error === true || queue.count === null;
+  const age = failed || queue.oldestAt === null ? null : ageText(queue.oldestAt);
   return (
     <li
-      aria-label={`${text.label}: ${queue.count}`}
+      aria-label={failed ? `${text.label}: couldn't load` : `${text.label}: ${queue.count}`}
       className="box-border flex items-start gap-3 rounded-lg border border-console-border bg-console-bg p-3"
     >
       <Icon aria-hidden className="mt-0.5 size-5 shrink-0" />
       <div className="min-w-0">
-        <p className="m-0">
-          <span className="text-lg font-semibold">{queue.count}</span> {text.label}
-        </p>
+        {failed ? (
+          <>
+            <p className="m-0">{text.label}</p>
+            <p className="m-0 mt-1 text-sm text-console-muted">
+              Couldn&apos;t load this count. It will try again in a minute.
+            </p>
+          </>
+        ) : (
+          <p className="m-0">
+            <span className="text-lg font-semibold">{queue.count}</span> {text.label}
+          </p>
+        )}
         {age !== null && (
           <p className="m-0 mt-1 text-sm text-console-muted">
             {age === "just now" ? "oldest just now" : `oldest ${age} ago`}
           </p>
         )}
-        <p className="m-0 mt-1">
-          <Link href={queue.href} className="font-medium">
-            {queue.category === "approval" ? "Review" : "Open"}
-            <span className="sr-only">: {text.label}</span>
-          </Link>
-        </p>
+        {queue.href === null ? (
+          text.where !== undefined && (
+            <p className="m-0 mt-1 text-sm text-console-muted">{text.where}</p>
+          )
+        ) : (
+          <p className="m-0 mt-1">
+            <Link href={queue.href} className="font-medium">
+              {queue.category === "approval" ? "Review" : "Open"}
+              <span className="sr-only">: {text.label}</span>
+            </Link>
+          </p>
+        )}
       </div>
     </li>
   );

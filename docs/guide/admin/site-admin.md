@@ -17,24 +17,28 @@ The Site console's home page opens with **Needs your attention**: one card per q
 you, with the count, how long the oldest item has waited ("oldest 3 d ago") and a **Review** link
 (or **Open**, for things to look at rather than decide) to the page that handles it. When nothing
 waits it says **All clear**. The counts refresh every minute and when you come back to the tab;
-the section links stay below.
+the section links stay below. A card that says **Couldn't load this count** will try again at the
+next refresh; the other cards are not affected.
 
-| Card                                         | Opens                                                      |
-| -------------------------------------------- | ---------------------------------------------------------- |
-| **Skill Registry submissions to review**     | Skill review (submitted and in review)                     |
-| **Site memory proposals**                    | Memory, **Proposals** tab                                  |
-| **Internet access requests**                 | Egress (requests outside the ceiling or to internal hosts) |
-| **Break-glass requests**                     | Break-glass (waiting for a second admin)                   |
-| **Portable memory break-glass requests**     | Portable memory access                                     |
-| **Legal holds to approve**                   | Legal hold (new holds and releases waiting for approval)   |
-| **Agents proposed for the roster**           | Agents, **Site** tab                                       |
-| **MCP App templates to approve**             | Connectors (templates changed upstream)                    |
-| **Connectors failing their check**           | Connectors (the last periodic check failed)                |
-| **Site budget past the warning**             | Usage and spend (past 80 % this month or day)              |
-| **Team namespaces that failed to reconcile** | Teams (the last background update of the teams' sandboxes) |
+| Card                                         | Opens                                                              |
+| -------------------------------------------- | ------------------------------------------------------------------ |
+| **Skill Registry submissions to review**     | Skill review (submitted and in review)                             |
+| **Site memory proposals**                    | Memory, **Proposals** tab                                          |
+| **Internet access requests**                 | Egress (requests outside the ceiling or to internal hosts)         |
+| **Break-glass requests**                     | Break-glass (waiting for a second admin)                           |
+| **Portable memory break-glass requests**     | Portable memory access                                             |
+| **Legal holds to approve**                   | Legal hold (new holds and releases waiting for approval)           |
+| **Agents proposed for the roster**           | Agents, **Site** tab                                               |
+| **MCP App templates to approve**             | Connectors (templates changed upstream)                            |
+| **Connectors failing their check**           | Connectors (the last periodic check failed)                        |
+| **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                      |
+| **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began |
 
 Site admins see every card. A **Skill reviewer** sees only the Skill Registry card and a **Site
-memory steward** only the Site memory proposals card; other users don't see the area.
+memory steward** only the Site memory proposals card; other users don't see the area. Each card
+counts only what you can decide: your own break-glass and legal hold requests, your own Registry
+submissions and Site proposals you made or confirmed are left out (they wait for another admin),
+unless you are the only site admin and may approve them yourself.
 
 ## Site roles
 

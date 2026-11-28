@@ -43,14 +43,43 @@ export const SITE_ATTENTION_KINDS = [
 export type TeamAttentionKind = (typeof TEAM_ATTENTION_KINDS)[number];
 export type SiteAttentionKind = (typeof SITE_ATTENTION_KINDS)[number];
 
+/**
+ * One queue on a console home. A queue whose count failed (a query error) comes back with
+ * `count: null` and `error: true`, so the other queues still show (KOBE-850 review M2).
+ */
 export interface AttentionQueue<K extends string = string> {
   readonly kind: K;
   readonly category: AttentionCategory;
-  readonly count: number;
+  readonly count: number | null;
   /** ISO time of the oldest item waiting; null when the queue is empty. */
   readonly oldestAt: string | null;
-  /** The existing page that handles the queue, with its filter where the page takes one. */
-  readonly href: string;
+  /**
+   * The existing page that handles the queue, with its filter where the page takes one; null when
+   * no page shows the detail (the card then says where to look).
+   */
+  readonly href: string | null;
+  readonly error?: true;
+}
+
+interface QueueHead<K extends string> {
+  readonly kind: K;
+  readonly category: AttentionCategory;
+  readonly href: string | null;
+}
+
+/** A counted queue, or its failure (logged once here; no detail reaches the caller). */
+export async function settle<K extends string>(
+  q: QueueHead<K>,
+  count: () => Promise<Tally>,
+  onError: (kind: K, err: unknown) => void,
+): Promise<AttentionQueue<K>> {
+  const head = { kind: q.kind, category: q.category, href: q.href };
+  try {
+    return { ...head, ...(await count()) };
+  } catch (err) {
+    onError(q.kind, err);
+    return { ...head, count: null, oldestAt: null, error: true };
+  }
 }
 
 export interface Tally {

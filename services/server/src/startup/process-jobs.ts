@@ -221,8 +221,8 @@ function sandboxJobs(c: ProcessJobsContext): ProcessJob[] {
           onSummary: (s) => {
             logTeamReconcile(c.log, s);
             // The Site console home shows failed namespaces (KOBE-850), from any replica.
-            recordTeamReconcile(deps.database.db, s).catch((err: unknown) =>
-              c.log.warn({ err }, "could not record the team reconcile result"),
+            recordTeamReconcile(deps.database.db, s, c.config.teamReconcileSeconds).catch(
+              (err: unknown) => c.log.warn({ err }, "could not record the team reconcile result"),
             );
           },
         }),

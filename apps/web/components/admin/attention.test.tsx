@@ -75,6 +75,38 @@ describe("Workspace console home", () => {
     expect(screen.getByRole("region", { name: "Workspace settings" })).toBeTruthy();
   });
 
+  it("shows a queue that failed to count as couldn't load, and the other cards as usual", async () => {
+    stubApi({
+      [TEAM_URL]: [
+        200,
+        {
+          queues: [
+            { ...queue("skill_reviews", 0, "/admin/team/skill-review"), count: null, error: true },
+            queue("egress_requests", 1, "/admin/team/egress", daysAgo(1)),
+          ],
+        },
+      ],
+    });
+    renderTeam(<ConsoleAttention kind="team" />, { permissions: ADMIN });
+    const failed = await screen.findByRole("listitem", {
+      name: "Skill versions to review: couldn't load",
+    });
+    expect(failed.textContent).toMatch(/Couldn't load this count/);
+    expect(failed.textContent).not.toMatch(/oldest/);
+    expect(screen.getByRole("listitem", { name: "Internet access requests: 1" })).toBeTruthy();
+    expect(screen.queryByText(/Couldn't load what needs attention/)).toBeNull();
+  });
+
+  it("says where to look instead of linking when no page shows the detail", async () => {
+    stubApi({
+      [TEAM_URL]: [200, { queues: [{ ...queue("connectors_failing", 2, ""), href: null }] }],
+    });
+    renderTeam(<ConsoleAttention kind="team" />, { permissions: ADMIN });
+    const card = await screen.findByRole("listitem", { name: "Connectors failing their check: 2" });
+    expect(within(card).queryByRole("link")).toBeNull();
+    expect(card.textContent).toMatch(/Site admins see which ones/);
+  });
+
   it("says All clear when nothing waits", async () => {
     stubApi({ [TEAM_URL]: [200, { queues: [queue("skill_reviews", 0, "/x")] }] });
     renderTeam(<ConsoleAttention kind="team" />, { permissions: ADMIN });

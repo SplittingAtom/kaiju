@@ -26,7 +26,8 @@
 - Failed team reconcile: the reconcile summary was only logged on the replica that ran it. It is
   now also stored (counts and time, no namespace names) in `site_settings`
   `sandbox.team_reconcile.last`, so any replica can answer. No migration.
-- Cache: 15 s per caller and permission set, in process; failures not cached.
+- Cache: 15 s per caller and permission set, in process; failures not cached; the site egress
+  scan is shared across callers for 60 s.
 - Filters: the review pages take no URL filter except Memory. Team Memory now opens on
   `?tab=proposals` / `?tab=site`, Site Memory on `?tab=proposals`; Agents takes `?tab=team|site`.
   The other pages open on their pending view by default (skill review `pending`, Registry `open`,
@@ -37,6 +38,26 @@
 - Docs: `docs/guide/admin/team-admin.md` ("Needs your attention" under Open the Team console) and
   `site-admin.md` (new section); labels match the cards. No "For agents" change: the endpoints are
   not exposed through Kaiju MCP or the sandbox.
+
+## Review round 1 (review-g152.md @ 229c034f1)
+
+- M1 fixed: Site counts leave out what the caller cannot approve: their own break-glass, portable
+  break-glass and legal hold (and release) requests and Registry submissions unless they are the
+  only active site admin (the approve paths' rule), requests about themselves, Registry versions
+  claimed by another reviewer, Site proposals they made or confirmed (KOBE-666), lapsed
+  break-glass requests (`request_expires_at`). Tests: requester 0 / second admin 1, sole admin
+  counts own. Registry filter is not seeded in the db test (needs a full Registry fixture).
+- M2 fixed: team counts each in a savepoint, site counts each caught; a failing queue returns
+  `{count: null, error: true}` (logged), the card says "Couldn't load this count", endpoint 200.
+- L1: Workspace "Connectors failing" has no link (`href: null`) and says site admins see and fix
+  them. L2: reconcile card has no link (server log names namespaces); record keeps
+  `firstFailedAt` and is ignored after 3 reconcile intervals. L3: site egress count shared across
+  callers (60 s cache). L4: lapsed break-glass excluded; JSDoc order in team memory page fixed.
+- Skipped: reusing `memory/quality/queues.ts` counts (different filters: KOBE-666 exclusions,
+  steward visibility; not worth coupling); failed git conversions/syncs and failed notification
+  emails as attention items (not in the ticket; candidates for KOBE-852 health tiles); non-zero
+  seeds for promotions, schedules, connectors, template drift (SQL runs at 0; filters mirror the
+  pages).
 
 ## Inventory of pending/awaiting states (ac-2)
 

@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { teamMembers, withTeam } from "@kaiju/db";
+import { sql, teamMembers, withTeam } from "@kaiju/db";
 import { runWithAuditContext } from "../audit/context.js";
 import { createTeamWithAdmin } from "../teams/members.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
-import { SITE_ATTENTION_KINDS, TEAM_ATTENTION_KINDS } from "./queues.js";
+import { SITE_ATTENTION_KINDS, TEAM_ATTENTION_KINDS, tally } from "./queues.js";
+import { SITE_QUEUES, siteAttention } from "./site.js";
+import { TEAM_QUEUES, teamAttention } from "./team.js";
 import { recordTeamReconcile } from "./reconcile-state.js";
 
 /**
@@ -15,7 +17,7 @@ const TEAM_URL = "/v1/team/attention";
 const SITE_URL = "/v1/site/attention";
 
 let h: Harness;
-const ids = { owner: "", alice: "", bob: "", carol: "", dave: "", rita: "" };
+const ids = { owner: "", sam: "", alice: "", bob: "", carol: "", dave: "", rita: "" };
 let as: Record<keyof typeof ids, TestBrowser>;
 let finance = "";
 let marketing = "";
@@ -24,9 +26,10 @@ const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000);
 interface Queue {
   kind: string;
   category: string;
-  count: number;
+  count: number | null;
   oldestAt: string | null;
-  href: string;
+  href: string | null;
+  error?: true;
 }
 
 const asUser = <T>(userId: string, fn: () => Promise<T>) =>
@@ -52,6 +55,7 @@ async function egressRequest(team: string, by: string, scope: "team" | "site", a
 beforeAll(async () => {
   h = await openHarness();
   ids.owner = await h.createUser("owner@att.test", "owner");
+  ids.sam = await h.createUser("sam@att.test", "admin");
   ids.alice = await h.createUser("alice@att.test");
   ids.bob = await h.createUser("bob@att.test");
   ids.carol = await h.createUser("carol@att.test");
@@ -109,14 +113,28 @@ beforeAll(async () => {
   );
   await h.admin.query("SET session_replication_role = DEFAULT");
   // A pending break-glass request for Finance and a failed team namespace reconcile.
+  // Two-person requests: the Owner asks for break-glass, Sam (a second admin) places a hold.
   await h.admin.query(
     `INSERT INTO break_glass_grants (team_id, admin_id, reason) VALUES ($1, $2, 'Audit request')`,
     [finance, ids.owner],
   );
-  await recordTeamReconcile(db, { namespaces: 2, failed: 1 });
+  // A lapsed, unswept request (the insert trigger sets the expiry, so triggers are off here).
+  await h.admin.query("SET session_replication_role = replica");
+  await h.admin.query(
+    `INSERT INTO break_glass_grants (team_id, admin_id, reason, request_expires_at)
+     VALUES ($1, $2, 'Lapsed request', now() - interval '1 minute')`,
+    [finance, ids.owner],
+  );
+  await h.admin.query("SET session_replication_role = DEFAULT");
+  await h.admin.query(
+    `INSERT INTO legal_holds (team_id, reason, placed_by) VALUES ($1, 'Litigation', $2)`,
+    [finance, ids.sam],
+  );
+  await recordTeamReconcile(db, { namespaces: 2, failed: 1 }, 300);
 
   as = {
     owner: await h.signIn("owner@att.test"),
+    sam: await h.signIn("sam@att.test"),
     alice: await h.signIn("alice@att.test"),
     bob: await h.signIn("bob@att.test"),
     carol: await h.signIn("carol@att.test"),
@@ -197,20 +215,97 @@ describe("GET /v1/site/attention", () => {
       oldestAt: threeDaysAgo.toISOString(),
       href: "/admin/site/egress",
     });
+    // The Owner's own break-glass request is the other admin's to approve (D10); Sam's hold is
+    // the Owner's (D18). The lapsed request counts for nobody.
     expect(byKind(qs, "break_glass_requests")).toMatchObject({
-      count: 1,
+      count: 0,
       href: "/admin/site/break-glass",
     });
+    expect(byKind(qs, "legal_hold_requests")).toMatchObject({ count: 1 });
     expect(byKind(qs, "team_reconcile_failed")).toMatchObject({
       category: "attention",
       count: 1,
-      href: "/admin/site/teams",
+      href: null,
     });
     expect(byKind(qs, "registry_reviews")).toMatchObject({ count: 0, oldestAt: null });
+  });
+
+  it("counts for the second admin only what the second admin can approve", async () => {
+    const qs = await queues(as.sam, SITE_URL);
+    expect(byKind(qs, "break_glass_requests")).toMatchObject({ count: 1 });
+    expect(byKind(qs, "legal_hold_requests")).toMatchObject({ count: 0 });
+  });
+
+  it("counts a sole admin's own requests: D10 lets them approve alone", async () => {
+    const who = { userId: ids.owner, siteRole: "owner" as const, grants: [] };
+    await h.admin.query(`UPDATE users SET deactivated_at = now() WHERE id = $1`, [ids.sam]);
+    try {
+      const qs = await siteAttention(h.deps.database.db, who, { onError: () => undefined });
+      expect(byKind(qs as Queue[], "break_glass_requests")).toMatchObject({ count: 1 });
+      // Sam's hold stays countable: Sam is not the person held.
+      expect(byKind(qs as Queue[], "legal_hold_requests")).toMatchObject({ count: 1 });
+    } finally {
+      await h.admin.query(`UPDATE users SET deactivated_at = NULL WHERE id = $1`, [ids.sam]);
+    }
   });
 
   it("gives a Skill reviewer only the Registry queue", async () => {
     const qs = await queues(as.rita, SITE_URL);
     expect(qs.map((q) => q.kind)).toEqual(["registry_reviews"]);
+  });
+});
+
+describe("one failing queue never hides the others (review M2)", () => {
+  const broken = { kind: "skill_promotions", category: "approval", href: "/x" } as const;
+
+  it("Workspace: the failing queue is an error, the queues around it still count", async () => {
+    const failed: string[] = [];
+    const [first, , , , egress] = TEAM_QUEUES;
+    if (!first || !egress) throw new Error("queue list changed");
+    const qs = await teamAttention(
+      h.deps.database.db,
+      finance,
+      new Set(["team.skills.review", "team.egress.manage"] as const),
+      (kind) => failed.push(kind),
+      new Date(),
+      [
+        first,
+        {
+          ...broken,
+          permission: "team.skills.review",
+          count: (tx) => tally(tx, sql`SELECT count(*)::int AS n FROM no_such_table`),
+        },
+        egress,
+      ],
+    );
+    expect(qs.map((q) => [q.kind, q.count, q.error ?? false])).toEqual([
+      ["skill_reviews", 0, false],
+      ["skill_promotions", null, true],
+      ["egress_requests", 2, false],
+    ]);
+    expect(failed).toEqual(["skill_promotions"]);
+  });
+
+  it("Site: the failing queue is an error, the others still count", async () => {
+    const who = { userId: ids.sam, siteRole: "admin" as const, grants: [] };
+    const breakGlass = SITE_QUEUES.find((q) => q.kind === "break_glass_requests");
+    if (!breakGlass) throw new Error("queue list changed");
+    const qs = await siteAttention(h.deps.database.db, who, {
+      onError: () => undefined,
+      queues: [
+        {
+          kind: "team_reconcile_failed",
+          category: "attention",
+          href: null,
+          allows: () => true,
+          count: () => Promise.reject(new Error("bad row")),
+        },
+        breakGlass,
+      ],
+    });
+    expect(qs.map((q) => [q.kind, q.count, q.error ?? false])).toEqual([
+      ["team_reconcile_failed", null, true],
+      ["break_glass_requests", 1, false],
+    ]);
   });
 });

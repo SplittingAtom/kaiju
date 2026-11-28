@@ -36,7 +36,8 @@ The Team console's home page opens with **Needs your attention**: one card per q
 waiting for you, with how many items wait, how long the oldest has waited ("oldest 3 d ago") and a
 **Review** link (or **Open**, for things to look at rather than decide) to the page that handles
 it. When nothing waits it says **All clear**. The counts refresh every minute and when you come
-back to the tab; the section links stay below.
+back to the tab; the section links stay below. A card that says **Couldn't load this count** will
+try again at the next refresh; the other cards are not affected.
 
 You only see the queues your role lets you act on:
 
@@ -48,11 +49,12 @@ You only see the queues your role lets you act on:
 | **Memories to confirm for the Site** | Memory, **To the Site** tab                           | Team admins                     |
 | **Internet access requests**         | Egress (requests the site admins decide are not here) | Team admins                     |
 | **Agents proposed for the roster**   | Agents, **Team** tab                                  | Team admins                     |
-| **Connectors failing their check**   | Connectors                                            | Team admins                     |
+| **Connectors failing their check**   | No link: site admins see which ones and fix them      | Team admins                     |
 | **Budgets past the warning**         | Budgets (team or member budgets past 80 %)            | Team admins                     |
 | **Schedules paused by Kaiju**        | Schedules (owner deactivated or agent unavailable)    | Team admins                     |
 
-Members and contributors who are not memory stewards don't see the area.
+Members and contributors who are not memory stewards don't see the area. Requests you can't decide
+yourself are not counted for you.
 
 ## Team
 

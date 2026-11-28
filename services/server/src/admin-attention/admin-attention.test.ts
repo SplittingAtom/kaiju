@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { ttlCache } from "./cache.js";
 import { addTallies } from "./queues.js";
-import { parseTeamReconcileState } from "./reconcile-state.js";
+import { isCurrent, nextTeamReconcileState, parseTeamReconcileState } from "./reconcile-state.js";
 import { anySiteQueue } from "./site.js";
 import { anyTeamQueue } from "./team.js";
 
@@ -41,13 +41,34 @@ describe("addTallies", () => {
   });
 });
 
-describe("parseTeamReconcileState", () => {
+describe("team reconcile record", () => {
+  const T0 = new Date("2026-11-28T10:00:00.000Z");
+  const later = (s: number) => new Date(T0.getTime() + s * 1000);
+
   it("reads a stored result and ignores anything malformed", () => {
-    const ok = { at: "2026-11-28T10:00:00.000Z", namespaces: 3, failed: 1 };
+    const ok = nextTeamReconcileState(null, { namespaces: 3, failed: 1 }, 300, T0);
     expect(parseTeamReconcileState(JSON.stringify(ok))).toEqual(ok);
     expect(parseTeamReconcileState(undefined)).toBeNull();
     expect(parseTeamReconcileState("not json")).toBeNull();
     expect(parseTeamReconcileState(JSON.stringify({ ...ok, failed: -1 }))).toBeNull();
+  });
+
+  it("keeps when failures began while they continue, and clears it once none fail", () => {
+    const first = nextTeamReconcileState(null, { namespaces: 3, failed: 1 }, 300, T0);
+    expect(first.firstFailedAt).toBe(T0.toISOString());
+    const second = nextTeamReconcileState(first, { namespaces: 3, failed: 2 }, 300, later(300));
+    expect(second).toMatchObject({ at: later(300).toISOString(), firstFailedAt: T0.toISOString() });
+    const healed = nextTeamReconcileState(second, { namespaces: 3, failed: 0 }, 300, later(600));
+    expect(healed.firstFailedAt).toBeNull();
+    const again = nextTeamReconcileState(healed, { namespaces: 3, failed: 1 }, 300, later(900));
+    expect(again.firstFailedAt).toBe(later(900).toISOString());
+  });
+
+  it("is stale after three intervals without a reconcile", () => {
+    const rec = nextTeamReconcileState(null, { namespaces: 1, failed: 1 }, 300, T0);
+    expect(isCurrent(rec, later(900))).toBe(true);
+    expect(isCurrent(rec, later(901))).toBe(false);
+    expect(isCurrent({ ...rec, intervalSeconds: 0 }, later(86_400))).toBe(true);
   });
 });
 

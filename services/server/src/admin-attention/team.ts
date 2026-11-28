@@ -1,6 +1,7 @@
 import { periodStarts, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import type { TeamPermission } from "../authz/permissions.js";
 import {
+  settle,
   tally,
   type AttentionCategory,
   type AttentionQueue,
@@ -8,12 +9,12 @@ import {
   type TeamAttentionKind,
 } from "./queues.js";
 
-interface TeamQueueDef {
+export interface TeamQueueDef {
   readonly kind: TeamAttentionKind;
   readonly category: AttentionCategory;
   /** The permission the queue's own page checks before a caller may act on it. */
   readonly permission: TeamPermission;
-  readonly href: string;
+  readonly href: string | null;
   readonly count: (tx: KaijuTx, teamId: string, now: Date) => Promise<Tally>;
 }
 
@@ -99,8 +100,10 @@ export const TEAM_QUEUES: readonly TeamQueueDef[] = [
     kind: "connectors_failing",
     category: "attention",
     permission: "team.connectors.manage",
-    href: "/admin/team/connectors",
-    // Connectors this team enabled whose last periodic probe failed (`refresh_skipped`).
+    // No link: the team's connectors page doesn't show probe failures, and only site admins can
+    // fix a connector (the card says so). Connectors this team enabled whose last periodic probe
+    // failed (`refresh_skipped`).
+    href: null,
     count: (tx, teamId) =>
       tally(
         tx,
@@ -150,19 +153,23 @@ export function anyTeamQueue(permissions: ReadonlySet<TeamPermission>): boolean 
   return TEAM_QUEUES.some((q) => permissions.has(q.permission));
 }
 
-/** Counts the queues `permissions` allow, in one team transaction. */
+/**
+ * Counts the queues `permissions` allow, in one team transaction with a savepoint per queue: a
+ * queue whose count fails comes back as an error and the others still count (review M2).
+ */
 export async function teamAttention(
   db: KaijuDb,
   teamId: string,
   permissions: ReadonlySet<TeamPermission>,
+  onError: (kind: TeamAttentionKind, err: unknown) => void,
   now: Date = new Date(),
+  queues: readonly TeamQueueDef[] = TEAM_QUEUES,
 ): Promise<AttentionQueue<TeamAttentionKind>[]> {
-  const allowed = TEAM_QUEUES.filter((q) => permissions.has(q.permission));
+  const allowed = queues.filter((q) => permissions.has(q.permission));
   return withTeam(db, teamId, async (tx) => {
     const out: AttentionQueue<TeamAttentionKind>[] = [];
     for (const q of allowed) {
-      const t = await q.count(tx, teamId, now);
-      out.push({ kind: q.kind, category: q.category, href: q.href, ...t });
+      out.push(await settle(q, () => tx.transaction((sp) => q.count(sp, teamId, now)), onError));
     }
     return out;
   });

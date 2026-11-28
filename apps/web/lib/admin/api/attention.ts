@@ -10,9 +10,12 @@ export interface AttentionQueue {
   /** A queue kind; an unknown one (a newer server) still shows, with a generic label. */
   readonly kind: string;
   readonly category: AttentionCategory;
-  readonly count: number;
+  /** null when the server couldn't count this queue (`error`); the other queues still show. */
+  readonly count: number | null;
   readonly oldestAt: string | null;
-  readonly href: string;
+  /** The page that handles the queue; null when no page shows the detail. */
+  readonly href: string | null;
+  readonly error?: true;
 }
 
 export interface AttentionList {

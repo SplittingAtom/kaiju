@@ -3,15 +3,21 @@ import { z } from "zod";
 
 /**
  * The last team namespace reconcile (KOBE-115) as the Site console sees it (KOBE-850): counts and
- * a time only, kept in one `site_settings` row so any replica can answer (the reconcile runs on
+ * times only, kept in one `site_settings` row so any replica can answer (the reconcile runs on
  * one replica at a time under a lock). Namespace names stay in the server log.
  */
 export const TEAM_RECONCILE_KEY = "sandbox.team_reconcile.last";
+
+/** A record older than this many reconcile intervals is stale (reconciles stopped): ignored. */
+export const STALE_INTERVALS = 3;
 
 const stateSchema = z.object({
   at: z.iso.datetime(),
   namespaces: z.number().int().nonnegative(),
   failed: z.number().int().nonnegative(),
+  /** When the current run of failing reconciles began; null while none fail. */
+  firstFailedAt: z.iso.datetime().nullable(),
+  intervalSeconds: z.number().int().nonnegative(),
 });
 
 export type TeamReconcileState = z.infer<typeof stateSchema>;
@@ -27,16 +33,44 @@ export function parseTeamReconcileState(value: string | undefined): TeamReconcil
   }
 }
 
+/**
+ * The next record: `firstFailedAt` carries over while failures continue, so the Site card says
+ * how long they have lasted, not when the last check ran (review L2).
+ */
+export function nextTeamReconcileState(
+  previous: TeamReconcileState | null,
+  summary: { readonly namespaces: number; readonly failed: number },
+  intervalSeconds: number,
+  now: Date,
+): TeamReconcileState {
+  const at = now.toISOString();
+  const firstFailedAt =
+    summary.failed === 0 ? null : ((previous?.failed ? previous.firstFailedAt : null) ?? at);
+  return {
+    at,
+    namespaces: summary.namespaces,
+    failed: summary.failed,
+    firstFailedAt,
+    intervalSeconds,
+  };
+}
+
+/** Whether the record still describes the install (a recent reconcile wrote it). */
+export function isCurrent(state: TeamReconcileState, now: Date): boolean {
+  // An interval of 0 means "only at start": the record is current until the next start.
+  if (state.intervalSeconds === 0) return true;
+  const age = now.getTime() - Date.parse(state.at);
+  return age <= STALE_INTERVALS * state.intervalSeconds * 1000;
+}
+
 export async function recordTeamReconcile(
   db: KaijuDb,
   summary: { readonly namespaces: number; readonly failed: number },
+  intervalSeconds: number,
   now: Date = new Date(),
 ): Promise<void> {
-  const value = JSON.stringify({
-    at: now.toISOString(),
-    namespaces: summary.namespaces,
-    failed: summary.failed,
-  } satisfies TeamReconcileState);
+  const next = nextTeamReconcileState(await readTeamReconcile(db), summary, intervalSeconds, now);
+  const value = JSON.stringify(next);
   await db
     .insert(siteSettings)
     .values({ key: TEAM_RECONCILE_KEY, value })
