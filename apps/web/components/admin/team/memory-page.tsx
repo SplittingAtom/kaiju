@@ -103,13 +103,14 @@ export function TeamMemoryPage() {
   const [proposal] = useState(() => idFromLocation("proposal"));
   const [siteProposal] = useState(() => idFromLocation("site_proposal"));
   const siteApi = useMemo(() => createSiteProposalsApi(teamId), [teamId]);
+  const [tab] = useState(() => tabFromLocation());
   const opening = !curate
     ? "memories"
     : proposal !== null
       ? "proposals"
       : siteProposal !== null
         ? "site"
-        : "memories";
+        : (tab ?? "memories");
   return (
     <>
       <PageHeader title="Memory" />
@@ -184,6 +185,12 @@ export function TeamMemoryPage() {
 function idFromLocation(param: "proposal" | "site_proposal"): string | null {
   const id = new URLSearchParams(window.location.search).get(param);
   return id !== null && isUuid(id) ? id.toLowerCase() : null;
+}
+
+/** `?tab=proposals` or `?tab=site`: the console home's Review links (KOBE-850). */
+function tabFromLocation(): "proposals" | "site" | null {
+  const tab = new URLSearchParams(window.location.search).get("tab");
+  return tab === "proposals" || tab === "site" ? tab : null;
 }
 
 /** The Settings tab: the Workspace's memory switches and learning model (KOBE-155, KOBE-381). */

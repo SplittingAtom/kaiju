@@ -1,4 +1,5 @@
 import type { Logger } from "pino";
+import { recordTeamReconcile } from "../admin-attention/reconcile-state.js";
 import type { EvalRunner } from "../agents/eval/service.js";
 import { fireAndLog } from "../async-util.js";
 import type { Config } from "../config.js";
@@ -217,7 +218,13 @@ function sandboxJobs(c: ProcessJobsContext): ProcessJob[] {
             c.log.warn({ err }, "team reconcile lock connection problem"),
           ),
           intervalMs: c.config.teamReconcileSeconds * 1000,
-          onSummary: (s) => logTeamReconcile(c.log, s),
+          onSummary: (s) => {
+            logTeamReconcile(c.log, s);
+            // The Site console home shows failed namespaces (KOBE-850), from any replica.
+            recordTeamReconcile(deps.database.db, s, c.config.teamReconcileSeconds).catch(
+              (err: unknown) => c.log.warn({ err }, "could not record the team reconcile result"),
+            );
+          },
         }),
       ),
     );

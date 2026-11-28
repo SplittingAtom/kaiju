@@ -301,6 +301,14 @@ authorization server consents without a login page (the e2e fake `e2e/lib/fake-o
 reachable from both the browser and the cluster); without it the spec skips. No tokens:
 `npx playwright test connector-oauth`.
 
+## Console homes: Needs your attention (KOBE-850)
+
+`admin-attention.spec.ts`: `KAIJU_USER` (a Team admin and site Owner or Admin) uploads a team skill
+version, sees the Workspace console home's "Skill versions to review" card count it (the same count
+as the review queue) and follows Review to the queue; on the Site console home the Skill Registry
+card shows the Registry queue's open count. Every card is checked against the endpoints. The spec
+rejects its version at the end. No tokens: `npx playwright test admin-attention`.
+
 ## Writing specs
 
 - Select by role and accessible name, labels and `data-kaiju-*` attributes (`data-kaiju-steering`,

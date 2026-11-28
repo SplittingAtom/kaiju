@@ -11,6 +11,7 @@ import {
 import type { ConsoleKind } from "../../lib/admin/nav/types";
 import { PageHeader, Section } from "../ui/console";
 import { ActiveSessions } from "./active-sessions";
+import { ConsoleAttention } from "./attention";
 import { ConsoleAccessContext } from "./console-context";
 import { SiteHealthNotices } from "./site/site-health-notices";
 
@@ -21,6 +22,7 @@ export function ConsoleOverview({ kind }: { readonly kind: ConsoleKind }) {
   return (
     <>
       <PageHeader title={CONSOLE_TITLES[kind]} />
+      <ConsoleAttention kind={kind} />
       {access.console === "site" &&
         (access.siteRole === "owner" || access.siteRole === "admin") && <SiteHealthNotices />}
       <ActiveSessions kind={kind} />

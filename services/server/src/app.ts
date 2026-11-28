@@ -48,6 +48,7 @@ import { siteSsoLinkRoutes } from "./routes/site-sso-links.js";
 import { meSsoLinkRoutes } from "./routes/me-sso-links.js";
 import { siteScimTokenRoutes } from "./routes/site-scim-tokens.js";
 import { scimRoutes } from "./routes/scim.js";
+import { siteAttentionRoutes, teamAttentionRoutes } from "./routes/admin-attention.js";
 import { siteHealthRoutes } from "./routes/site-health.js";
 import { siteIsolationRoutes } from "./routes/site-isolation.js";
 import { siteModelsRoutes } from "./routes/site-models.js";
@@ -295,6 +296,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/workspaces", teamWorkspaceRebuildRoutes(deps));
   api.route("/team/agent-roster", teamAgentRosterRoutes(deps));
   api.route("/team/memory/stewards", teamMemoryStewardRoutes(deps));
+  // The console homes' "Needs your attention" (KOBE-850).
+  api.route("/team/attention", teamAttentionRoutes(deps));
   api.route("/team", teamRoutes(deps));
   api.route("/runs", runEventsRoutes(deps));
   api.route("/runs", runRoutes(deps));
@@ -370,6 +373,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/approvals", approvalRoutes(deps));
   api.route("/egress/requests", egressRequestRoutes(deps));
   api.route("/site/agent-roster", siteAgentRosterRoutes(deps));
+  api.route("/site/attention", siteAttentionRoutes(deps));
   api.route("/site/settings", siteSettingsRoutes(deps));
   api.route("/site/branding", siteBrandingRoutes(deps));
   api.route("/site/teams", siteTeamsRoutes(deps));

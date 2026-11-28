@@ -1,4 +1,5 @@
 import type { CatalogArea } from "./build.js";
+import { teamAttentionDetails } from "./details/admin-attention.js";
 import { teamDetails } from "./details/team.js";
 import { teamAdminDetails } from "./details/team-admin.js";
 import { teamGitDetails } from "./details/team-git.js";
@@ -18,12 +19,19 @@ export const teamAreas: readonly CatalogArea[] = [
       ...teamAdminDetails,
       ...teamGitDetails,
       ...teamWorkspaceRebuildDetails,
+      ...teamAttentionDetails,
     },
     description:
       "The active team: members, invitations, policy, connectors, egress, budgets, retention, audit " +
       "and settings. Team-scoped: send X-Kaiju-Team; changes need the named team permission.",
     entries: [
       ["get", "/v1/team", "Get the active team, the caller's role and permissions"],
+      [
+        "get",
+        "/v1/team/attention",
+        "Count what needs a Workspace admin's attention",
+        "Team admins and Workspace memory stewards: only the queues their role may act on (KOBE-850).",
+      ],
       ["get", "/v1/team/apps", "List the member's live MCP Apps", "Team members (`team.chat`)."],
       [
         "post",

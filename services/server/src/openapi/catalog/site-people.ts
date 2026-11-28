@@ -1,5 +1,6 @@
 import type { CatalogArea } from "./build.js";
 import { siteComplianceDetails } from "./details/site-compliance.js";
+import { siteAttentionDetails } from "./details/admin-attention.js";
 import { sitePeopleDetails } from "./details/site-people.js";
 
 const MANAGE = "Site admins (`site.users.manage`).";
@@ -24,7 +25,7 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
       "invitations, site roles and grants, SSO and SCIM, site settings, branding and isolation. " +
       "For site admins.",
     detailed: true,
-    details: sitePeopleDetails,
+    details: { ...sitePeopleDetails, ...siteAttentionDetails },
     entries: [
       ["get", "/v1/site/teams", "List every team on the site", TEAMS],
       ["post", "/v1/site/teams", "Create a team", TEAMS],
@@ -206,6 +207,12 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
       ["get", "/v1/site/isolation", "Show the sandbox isolation status", SETTINGS],
       ["post", "/v1/site/isolation/check", "Re-run the sandbox isolation check", SETTINGS],
       ["get", "/v1/site/health", "Show install checks for the Site console", SETTINGS],
+      [
+        "get",
+        "/v1/site/attention",
+        "Count what needs a Site admin's attention",
+        "Site admins, Skill reviewers and Site memory stewards: only the queues they may act on (KOBE-850).",
+      ],
       [
         "get",
         "/v1/site/sessions",

@@ -152,6 +152,22 @@ describe("Workspace console Memory page (ac-1)", () => {
     window.history.replaceState(null, "", "/");
   });
 
+  it("opens the tab the console home's Review link names (KOBE-850)", async () => {
+    window.history.replaceState(null, "", "/admin/team/memory?tab=site");
+    stubApi(routes);
+    const { unmount } = renderTeam(<TeamMemoryPage />, { permissions: CURATOR });
+    expect(screen.getByRole("tab", { name: "To the Site" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    unmount();
+    window.history.replaceState(null, "", "/admin/team/memory?tab=proposals");
+    renderTeam(<TeamMemoryPage />, { permissions: CURATOR });
+    expect(screen.getByRole("tab", { name: "Proposals" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    window.history.replaceState(null, "", "/");
+  });
+
   it("is read-only for anyone who doesn't curate", async () => {
     stubApi(routes);
     renderTeam(<TeamMemoryPage />, { role: "member", permissions: [] });
