@@ -1,5 +1,6 @@
 import type { CatalogArea } from "./build.js";
 import { teamAttentionDetails } from "./details/admin-attention.js";
+import { teamSummaryDetails } from "./details/admin-summary.js";
 import { teamDetails } from "./details/team.js";
 import { teamAdminDetails } from "./details/team-admin.js";
 import { teamGitDetails } from "./details/team-git.js";
@@ -20,6 +21,7 @@ export const teamAreas: readonly CatalogArea[] = [
       ...teamGitDetails,
       ...teamWorkspaceRebuildDetails,
       ...teamAttentionDetails,
+      ...teamSummaryDetails,
     },
     description:
       "The active team: members, invitations, policy, connectors, egress, budgets, retention, audit " +
@@ -31,6 +33,13 @@ export const teamAreas: readonly CatalogArea[] = [
         "/v1/team/attention",
         "Count what needs a Workspace admin's attention",
         "Team admins and Workspace memory stewards: only the queues their role may act on (KOBE-850).",
+      ],
+      [
+        "get",
+        "/v1/team/summary",
+        "Summarise the Workspace's runs, failures, usage, approvals and provider errors",
+        "Team admins: only the tiles their role may open (KOBE-852). Last 24 h and 7 d; " +
+          "rate limited per user (20 a minute), cached for 60 s.",
       ],
       ["get", "/v1/team/apps", "List the member's live MCP Apps", "Team members (`team.chat`)."],
       [

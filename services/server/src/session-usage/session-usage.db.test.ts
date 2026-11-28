@@ -308,6 +308,7 @@ describe("GET /v1/site/sessions", () => {
     const hung: MetricsReader = {
       pods: () => new Promise(() => undefined),
       nodes: () => new Promise(() => undefined),
+      nodeStatus: () => new Promise(() => undefined),
     };
     const started = Date.now();
     const report = await siteSessionReport(

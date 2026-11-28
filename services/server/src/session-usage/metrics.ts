@@ -60,15 +60,37 @@ export type PodMetricsResult =
 export type NodeMetricsResult =
   { readonly available: true; readonly nodes: readonly NodeUsage[] } | Unavailable;
 
+/** A Node's health as its conditions say (KOBE-852, the Site console's system health summary). */
+export interface NodeCondition {
+  readonly name: string;
+  readonly ready: boolean;
+  /** The kubelet reports disk pressure (it is evicting pods to free disk). */
+  readonly diskPressure: boolean;
+  readonly memoryPressure: boolean;
+  readonly pidPressure: boolean;
+  /** Cordoned (`spec.unschedulable`). */
+  readonly unschedulable: boolean;
+}
+
+export type NodeStatusResult =
+  { readonly available: true; readonly nodes: readonly NodeCondition[] } | Unavailable;
+
 export interface MetricsReader {
   pods(namespace: string): Promise<PodMetricsResult>;
   nodes(): Promise<NodeMetricsResult>;
+  /**
+   * Every Node's conditions, from the same cached Node list as the capacity in `nodes()`
+   * (KOBE-852). Unlike `nodes()` it lists nodes without metrics too (a NotReady node reports none),
+   * and it needs no metrics API: only the Node list grant.
+   */
+  nodeStatus(): Promise<NodeStatusResult>;
 }
 
 /** No sandbox runtime: every answer is "not configured". */
 export const UNCONFIGURED_METRICS: MetricsReader = {
   pods: () => Promise.resolve({ available: false, reason: "not_configured" }),
   nodes: () => Promise.resolve({ available: false, reason: "not_configured" }),
+  nodeStatus: () => Promise.resolve({ available: false, reason: "not_configured" }),
 };
 
 /** A client error as a reason; logged once per distinct message at warn (no request bodies). */
@@ -125,6 +147,27 @@ function nodeUsage(item: Obj, capacity: ReadonlyMap<string, Obj>): NodeUsage | u
     memoryBytes: bytes(usage.memory) ?? 0,
     ...(cpuAllocatableCores === undefined ? {} : { cpuAllocatableCores }),
     ...(memoryAllocatableBytes === undefined ? {} : { memoryAllocatableBytes }),
+  };
+}
+
+const conditionTrue = (item: Obj, type: string): boolean | undefined => {
+  const conditions = (item.status as { conditions?: unknown } | undefined)?.conditions;
+  if (!Array.isArray(conditions)) return undefined;
+  const c = (conditions as { type?: unknown; status?: unknown }[]).find((x) => x.type === type);
+  return c === undefined ? undefined : c.status === "True";
+};
+
+/** A Node's conditions; one without a Ready condition counts as not ready. */
+export function nodeCondition(item: Obj): NodeCondition | undefined {
+  const name = item.metadata?.name;
+  if (!name) return undefined;
+  return {
+    name,
+    ready: conditionTrue(item, "Ready") === true,
+    diskPressure: conditionTrue(item, "DiskPressure") === true,
+    memoryPressure: conditionTrue(item, "MemoryPressure") === true,
+    pidPressure: conditionTrue(item, "PIDPressure") === true,
+    unschedulable: (item.spec as { unschedulable?: unknown } | undefined)?.unschedulable === true,
   };
 }
 
@@ -201,6 +244,9 @@ export function createMetricsReader(options: MetricsReaderOptions): MetricsReade
     return { available: false, reason };
   };
 
+  /** The Node list, shared by the capacity in `nodes()` and `nodeStatus()` (one read per TTL). */
+  const nodeList = () => cached("node-list", () => list("v1", "Node"));
+
   return {
     pods(namespace) {
       if (!enabled) return Promise.resolve({ available: false, reason: "disabled" });
@@ -231,7 +277,7 @@ export function createMetricsReader(options: MetricsReaderOptions): MetricsReade
         // Capacity is optional: without it the summary shows usage without percentages.
         const capacity = new Map<string, Obj>();
         try {
-          for (const n of await list("v1", "Node")) {
+          for (const n of await nodeList()) {
             if (n.metadata?.name) capacity.set(n.metadata.name, n);
           }
         } catch (err) {
@@ -244,6 +290,19 @@ export function createMetricsReader(options: MetricsReaderOptions): MetricsReade
             .filter((n): n is NodeUsage => n !== undefined)
             .sort((a, b) => a.name.localeCompare(b.name)),
         };
+      });
+    },
+    nodeStatus() {
+      return cached("node-status", async (): Promise<NodeStatusResult> => {
+        try {
+          const nodes = (await nodeList())
+            .map(nodeCondition)
+            .filter((n): n is NodeCondition => n !== undefined)
+            .sort((a, b) => a.name.localeCompare(b.name));
+          return { available: true, nodes };
+        } catch (err) {
+          return fail("node status", err);
+        }
       });
     },
   };

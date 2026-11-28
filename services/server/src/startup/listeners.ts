@@ -17,6 +17,7 @@ import { skillSandboxRoutes } from "../skills/sandbox-routes.js";
 import { createSandboxAuthenticator, type WorkspaceSync } from "../workspace-sync/index.js";
 import { DRAIN_TIMEOUT_MS } from "./process-jobs.js";
 import { createMetricsReader } from "../session-usage/metrics.js";
+import { createDeploymentReader } from "../system-health/deployments.js";
 
 type NodeServer = ReturnType<typeof serve>;
 
@@ -205,7 +206,17 @@ export async function startListeners(i: ListenersInput): Promise<Listeners> {
       fetch: createApp(isServer ? deps : undefined, {
         ...i.app,
         ...(sandbox
-          ? { skillImport: skillImport(sandbox), sessionUsage: sessionUsage(sandbox) }
+          ? {
+              skillImport: skillImport(sandbox),
+              sessionUsage: sessionUsage(sandbox),
+              // KOBE-852: Kaiju's Deployments for the system health summary.
+              systemHealth: {
+                deployments: createDeploymentReader({
+                  kube: sandbox.kube,
+                  namespace: sandbox.settings.releaseNamespace,
+                }),
+              },
+            }
           : {}),
       }).fetch,
       port: config.port,

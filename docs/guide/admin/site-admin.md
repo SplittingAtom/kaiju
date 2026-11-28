@@ -1,6 +1,6 @@
 ---
 title: Site admin overview
-summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export and the Site proposals queue, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, and backups).
+summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export and the Site proposals queue, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, and backups).
 section: Site admin
 order: 1
 audience: admin
@@ -63,6 +63,36 @@ The numbers come from the cluster's metrics API (metrics-server, included with k
 missing or cannot be read, the page says **CPU and memory not available** with the reason, and the
 counts still show. It is a deployment matter: the install guide's "Session metrics" section has
 the check and the chart value (`sandbox.sessionMetrics.enabled`).
+
+## Health and usage
+
+Below the active sessions, the Site console's home page shows **Health and usage**: the same
+tiles as a Team console home (conversations and runs, failed runs, tokens and spend against the
+Site's monthly limit, approvals asked and answered, model provider errors), summed over every
+workspace for the last 24 hours and the last 7 days. Two more tiles:
+
+- **Top Workspaces (7 days)**: the five workspaces that spent most, and the five with the highest
+  share of failed runs (only workspaces with at least five runs). Each name links to the workspace
+  on the **Teams** page.
+- **System health**: an overall status and one line per check, each **OK**, **Warning**,
+  **Problem** or **Unknown** with what was found:
+
+  | Check                    | OK                                   | Warning                                         | Problem                                            |
+  | ------------------------ | ------------------------------------ | ----------------------------------------------- | -------------------------------------------------- |
+  | **Nodes**                | Every node ready                     | A node under memory or process pressure, or cordoned | A node not ready, or low on disk (disk pressure) |
+  | **Kaiju services**       | Every Kaiju service at its replicas  | A service below its desired replicas            | A service with no replica running                  |
+  | **Postgres**             | Reachable                            | Slow to answer (over a second)                  | Not reachable                                      |
+  | **Workspace namespaces** | The last reconcile had no failures   | No reconcile in the last three intervals        | A workspace namespace failed to reconcile          |
+  | **Model providers**      | Answering                            | 10% or more of the last hour's calls failed     | Half the calls failed, or the model gateway cannot apply provider settings |
+
+  **Unknown** means Kaiju cannot see that part of the install (for example no Kubernetes access,
+  or a chart from before this release). The overall status is the worst line; Unknown ranks below
+  Warning. A fuller **System health** page will follow; the tile then links to it.
+
+Tool-call failures, median answer times and the most used skills are per workspace only (they
+are on each Team console home). The tiles are for site admins (the System health tile for the
+Owner and Admins who manage site settings), refresh every minute while the page is open, and a
+tile that could not be loaded says so while the others show.
 
 ## People
 

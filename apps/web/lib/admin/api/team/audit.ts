@@ -30,10 +30,15 @@ export interface TeamAuditPage {
   readonly renamedToolSegments?: Readonly<Record<string, string>>;
 }
 
+/** An audit category (`approval`, `run`…), as the console home's links pass it (KOBE-852). */
+export const AUDIT_CATEGORY = /^[a-z][a-z_]{0,63}$/;
+
 export function listTeamAudit(
   teamId: string,
   before?: string | null,
+  category?: string | null,
 ): Promise<ApiResult<TeamAuditPage>> {
-  const query = before ? `&before=${enc(before)}` : "";
+  const query =
+    (before ? `&before=${enc(before)}` : "") + (category ? `&category=${enc(category)}` : "");
   return apiRequest<TeamAuditPage>(`/v1/team/audit?limit=50${query}`, { teamId });
 }

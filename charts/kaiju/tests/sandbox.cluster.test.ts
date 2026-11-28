@@ -402,7 +402,7 @@ describe("sandbox RBAC (least privilege; D11)", () => {
     expect(byKind(ms, "ClusterRoleBinding").some((b) => b.roleRef.name === manager)).toBe(false);
   });
 
-  it("reads only the four Services and the pull Secrets, by name, in the release namespace", () => {
+  it("reads the four Services and the pull Secrets by name, and lists Deployments, in the release namespace", () => {
     expect(rules("Role", "kaiju-sandbox-orchestrator")).toEqual([
       {
         apiGroups: [""],
@@ -416,6 +416,8 @@ describe("sandbox RBAC (least privilege; D11)", () => {
         ],
       },
       { apiGroups: [""], resources: ["secrets"], verbs: ["get"], resourceNames: ["ghcr-pull"] },
+      // KOBE-852: the Site console's system health summary (Kaiju services at desired replicas).
+      { apiGroups: ["apps"], resources: ["deployments"], verbs: ["list"] },
     ]);
   });
 });

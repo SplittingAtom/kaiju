@@ -309,6 +309,15 @@ as the review queue) and follows Review to the queue; on the Site console home t
 card shows the Registry queue's open count. Every card is checked against the endpoints. The spec
 rejects its version at the end. No tokens: `npx playwright test admin-attention`.
 
+## Console homes: Health and usage (KOBE-852)
+
+`admin-summary.spec.ts`: `KAIJU_USER` (a Team admin and site Owner or Admin) has one conversation,
+then sees the Workspace console home's Health and usage tiles count it (runs, conversations and
+tokens in the last 24 hours; every tile with a Details link, none failed) and the Site console home
+show the summed runs, the top Workspaces and a status per system health check. The server caches
+the tiles for 60 s, so the spec waits up to 150 s. One model call:
+`npx playwright test admin-summary`.
+
 ## Writing specs
 
 - Select by role and accessible name, labels and `data-kaiju-*` attributes (`data-kaiju-steering`,

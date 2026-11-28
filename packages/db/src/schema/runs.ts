@@ -278,6 +278,9 @@ export const runs = pgTable(
     // created_at) WHERE jsonb_array_length(skills_used) > 0. SQL-only (custom migration
     // `*_runs_skill_uses_idx.sql`, IF NOT EXISTS so large sites can build it CONCURRENTLY first,
     // docs/install.md); not declared here.
+    // A team's runs by time (KOBE-852, the console homes' summary tiles): `runs_team_created_idx`
+    // on (team_id, created_at). SQL-only (migration `*_admin_summary_indexes.sql`, built
+    // CONCURRENTLY); not declared here.
     // Pending stops the sweep re-sends (few rows at any time).
     index("runs_stop_pending_idx")
       .on(t.teamId, t.stopRequestedAt)

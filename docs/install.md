@@ -1829,6 +1829,13 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Summary tile indexes (KOBE-852, migration `0264_admin_summary_indexes`).** Builds
+  `runs_team_created_idx` on `runs (team_id, created_at)` and `approvals_team_created_idx` on
+  `approvals (team_id, created_at)` `CONCURRENTLY` (reads and writes continue). On a site with
+  millions of runs you can build them beforehand with the same definitions
+  (`CREATE INDEX CONCURRENTLY IF NOT EXISTS …`); the migration then skips them. The chart also
+  lets the server list Deployments in the release namespace (read-only) for the Site console's
+  system health summary.
 - **The built-in connectors are `kaiju` and `kaiju-git` (Kaiju rename, KOBE-826, migration
   `0260_kaiju_builtin_connector`).** The migration renames the built-in connector `kobe` to
   `kaiju` and `kobe-git` to `kaiju-git` (a registered connector already named `kaiju` or
