@@ -144,17 +144,21 @@ export const teamReconcileCheck: SystemCheckDef = {
   id: "team_reconcile",
   title: "Workspace namespaces",
   async run({ db, now }) {
-    // The record KOBE-850's attention queue reads; written by the team reconcile (KOBE-115).
+    // KOBE-850's record, written by the team reconcile (KOBE-115) only while reconciles fail and
+    // deleted once they heal (a healthy install writes nothing to site_settings): no record means
+    // no failure reported.
     const state = await readTeamReconcile(db);
-    if (state === null) return { status: "unknown", label: "Not reconciled yet" };
-    if (!isCurrent(state, now)) return { status: "yellow", label: "No recent reconcile" };
+    if (state === null) return { status: "green", label: "No reconcile failures" };
+    if (!isCurrent(state, now)) {
+      return { status: "yellow", label: "Last reconcile failed; no reconcile since" };
+    }
     if (state.failed > 0) {
       return {
         status: "red",
         label: `${state.failed} of ${plural(state.namespaces, "namespace")} failed to reconcile`,
       };
     }
-    return { status: "green", label: `${plural(state.namespaces, "namespace")} reconciled` };
+    return { status: "green", label: "No reconcile failures" };
   },
 };
 

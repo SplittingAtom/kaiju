@@ -23,6 +23,7 @@ import {
   windowsAt,
 } from "./queries.js";
 import { teamSummary } from "./team.js";
+import { teamReconcileCheck } from "../system-health/checks.js";
 
 /**
  * KOBE-852 (AO-3): the console homes' summary tiles. Figures per Workspace over 24 h and 7 d from
@@ -450,10 +451,28 @@ describe("Site console home tiles", () => {
       nodes: ["green", "2 of 2 nodes ready"],
       deployments: ["yellow", "web below desired replicas"],
       postgres: ["green", "Reachable"],
-      team_reconcile: ["green", "2 namespaces reconciled"],
+      team_reconcile: ["green", "No reconcile failures"],
       // Four calls in the last hour are too few to judge the providers by.
       model_providers: ["green", "Gateway in sync; 4 calls in the last hour"],
     });
+  });
+
+  it("reads the reconcile record only while reconciles fail, writing nothing itself", async () => {
+    const db = h.deps.database.db;
+    const ctx = { db, now: new Date() };
+    await recordTeamReconcile(db, { namespaces: 4, failed: 1 }, 300);
+    expect(await teamReconcileCheck.run(ctx)).toEqual({
+      status: "red",
+      label: "1 of 4 namespaces failed to reconcile",
+    });
+    await recordTeamReconcile(db, { namespaces: 4, failed: 0 }, 300);
+    expect(await teamReconcileCheck.run(ctx)).toEqual({
+      status: "green",
+      label: "No reconcile failures",
+    });
+    // A fresh, healthy start leaves site_settings empty (kaiju restore needs that).
+    const rows = await h.admin.query(`SELECT key FROM site_settings`);
+    expect(rows.rows).toEqual([]);
   });
 
   it("refuses people without a Site role", async () => {

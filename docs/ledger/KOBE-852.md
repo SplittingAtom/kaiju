@@ -86,7 +86,7 @@ created_at)` and `approvals (team_id, created_at)`; upgrade note in `docs/instal
 - **L4 fixed**: a failed `scanTeams()` fails the Workspace tiles only; system health still runs.
 - **L5 fixed**: run and usage figures are queried once per summary and shared by their two tiles.
 - **L6 skipped** (disk 80/90 %: needs `nodes/proxy`; for KOBE-637), **L7** (spec runs on gate1).
-- Fresh start: this code writes nothing to `site_settings` (reads the reconcile record only).
+- Fresh start: this code writes nothing to `site_settings`. After KOBE-850 fe982c272 the reconcile record exists only while failing: no record = green "No reconcile failures" (db test checks site_settings stays empty).
 
 ## For KOBE-637 (the coordinator please note this on KOBE-637; agents don't touch Hadron)
 
