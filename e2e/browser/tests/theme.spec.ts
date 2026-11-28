@@ -51,7 +51,11 @@ async function checkPopups(chat: Chat, page: Page, theme: Theme): Promise<Paint>
   // A tooltip (the toggle's own).
   await page.mouse.move(0, 400);
   await themeToggle(page).hover();
-  const tooltip = page.locator('[data-slot="tooltip-content"]').first();
+  // The toggle's own: the bell's tooltip (it kept focus after closing its panel) may still be fading.
+  const tooltip = page
+    .locator('[data-slot="tooltip-content"]')
+    .filter({ hasText: /theme/i })
+    .first();
   await expect(tooltip).toBeVisible();
   const paint = await paintOf(tooltip);
   expect(
