@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useContext, useId, useState } from "react";
+import { useCallback, useContext, useId, useRef, useState } from "react";
 import {
   getSiteSessions,
   getTeamSessions,
@@ -104,20 +104,31 @@ function MetricsNotice({
   );
 }
 
-/** Loads with `load` every 20 s while visible; keeps the last good answer through a failed poll. */
+/**
+ * Loads with `load` every 20 s while visible; keeps the last good answer through a failed poll.
+ * A tick while the previous request is still pending is skipped (review L1): a slow answer never
+ * piles up requests or spends the per-user limit.
+ */
 function usePolled<T>(load: () => Promise<{ ok: true; data: T } | { ok: false }>) {
   const [data, setData] = useState<T | null>(null);
   const [failed, setFailed] = useState(false);
+  const pending = useRef(false);
   const refresh = useCallback(() => {
-    load().then(
-      (res) => {
-        if (res.ok) {
-          setData(res.data);
-          setFailed(false);
-        } else setFailed(true);
-      },
-      () => setFailed(true),
-    );
+    if (pending.current) return;
+    pending.current = true;
+    load()
+      .then(
+        (res) => {
+          if (res.ok) {
+            setData(res.data);
+            setFailed(false);
+          } else setFailed(true);
+        },
+        () => setFailed(true),
+      )
+      .finally(() => {
+        pending.current = false;
+      });
   }, [load]);
   useVisiblePoll(refresh, SESSIONS_REFRESH_MS);
   return { data, failed };

@@ -141,6 +141,36 @@ describe("Workspace home: active sessions", () => {
   });
 });
 
+describe("Workspace home: polling (review L1)", () => {
+  it("skips a refresh while the previous request is still pending", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let release: (() => void) | undefined;
+    const calls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        calls.push(url);
+        return new Promise<Response>((resolve) => {
+          release = () => resolve(new Response(JSON.stringify(teamBody()), { status: 200 }));
+        });
+      }),
+    );
+    renderTeam(<ActiveSessions kind="team" />);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(45_000);
+    });
+    expect(calls).toHaveLength(1);
+    await act(async () => {
+      release?.();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20_000);
+    });
+    expect(calls).toHaveLength(2);
+  });
+});
+
 describe("Site home: active sessions", () => {
   const siteBody = {
     metrics: { available: true },

@@ -89,6 +89,7 @@ describe("metrics reader (KOBE-851)", () => {
   it("degrades to not available when the metrics API is missing, forbidden or failing", async () => {
     const kube = seeded();
     const reader = createMetricsReader({ kube, enabled: true, ttlMs: 0 });
+    kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: NS } } as never);
     kube.failNext("list", "PodMetrics", 404);
     expect(await reader.pods(NS)).toEqual({ available: false, reason: "no_metrics_api" });
     kube.failNext("list", "PodMetrics", 403);
@@ -97,6 +98,30 @@ describe("metrics reader (KOBE-851)", () => {
     expect(await reader.nodes()).toEqual({ available: false, reason: "no_metrics_api" });
     kube.failNext("list", "NodeMetrics", 500);
     expect(await reader.nodes()).toEqual({ available: false, reason: "error" });
+  });
+
+  it("counts a Workspace whose namespace does not exist yet as no pods, not forbidden (review M1)", async () => {
+    const kube = seeded();
+    const reader = createMetricsReader({ kube, enabled: true, ttlMs: 0 });
+    // Never woke a sandbox: no namespace, so no RoleBinding there, so the list is refused.
+    kube.failNext("list", "PodMetrics", 403);
+    expect(await reader.pods("kaiju-team-fresh")).toEqual({ available: true, pods: [] });
+    kube.failNext("list", "PodMetrics", 404);
+    expect(await reader.pods("kaiju-team-fresh")).toEqual({ available: true, pods: [] });
+    // An existing namespace that refuses it is a real missing grant.
+    kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: NS } } as never);
+    kube.failNext("list", "PodMetrics", 403);
+    expect(await reader.pods(NS)).toEqual({ available: false, reason: "forbidden" });
+  });
+
+  it("gives up on a hung metrics API after the per-call timeout (review L1)", async () => {
+    const kube = seeded();
+    kube.list = () => new Promise(() => undefined);
+    const reader = createMetricsReader({ kube, enabled: true, ttlMs: 0, callTimeoutMs: 50 });
+    const started = Date.now();
+    expect(await reader.pods(NS)).toEqual({ available: false, reason: "error" });
+    expect(await reader.nodes()).toEqual({ available: false, reason: "error" });
+    expect(Date.now() - started).toBeLessThan(1_000);
   });
 
   it("still answers node usage when the Node capacity cannot be read", async () => {

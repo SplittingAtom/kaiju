@@ -1,5 +1,5 @@
 import { LABEL_CLAIM_UID } from "../sandbox/constants.js";
-import { KubeApiError, type KubeClient } from "../sandbox/kube.js";
+import { isKubeStatus, KubeApiError, type KubeClient } from "../sandbox/kube.js";
 import { logger } from "../logger.js";
 import { bytes, cpuCores } from "./quantities.js";
 
@@ -18,6 +18,11 @@ import { bytes, cpuCores } from "./quantities.js";
 
 export const METRICS_API_VERSION = "metrics.k8s.io/v1beta1";
 export const METRICS_TTL_MS = 15_000;
+/**
+ * Each metrics read gives up after this (review L1): the console polls, so a hung metrics API
+ * answers "error" quickly instead of holding the request for the client's 10 s timeout.
+ */
+export const METRICS_CALL_TIMEOUT_MS = 2_000;
 
 export type MetricsUnavailableReason =
   /** The install runs no sandboxes on Kubernetes (no sandbox runtime). */
@@ -128,13 +133,51 @@ export interface MetricsReaderOptions {
   /** Chart `sandbox.sessionMetrics.enabled`. */
   readonly enabled: boolean;
   readonly ttlMs?: number;
+  /** Per-call deadline of every Kubernetes read (default METRICS_CALL_TIMEOUT_MS). */
+  readonly callTimeoutMs?: number;
   readonly now?: () => number;
+}
+
+class MetricsTimeoutError extends Error {}
+
+function withDeadline<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new MetricsTimeoutError(`${what} timed out after ${ms} ms`)),
+      ms,
+    );
+  });
+  return Promise.race([promise, deadline]).finally(() => clearTimeout(timer));
 }
 
 export function createMetricsReader(options: MetricsReaderOptions): MetricsReader {
   const { kube, enabled } = options;
   const ttlMs = options.ttlMs ?? METRICS_TTL_MS;
+  const callTimeoutMs = options.callTimeoutMs ?? METRICS_CALL_TIMEOUT_MS;
   const now = options.now ?? Date.now;
+  const list = (apiVersion: string, kind: string, namespace?: string) =>
+    withDeadline(
+      kube.list(apiVersion, kind, namespace),
+      callTimeoutMs,
+      `list ${kind} in ${namespace ?? "cluster"}`,
+    ) as Promise<Obj[]>;
+  /**
+   * Review M1: a Workspace that never woke a sandbox has no namespace (and no RoleBinding there
+   * yet), so its PodMetrics list is refused. That is "no sessions", not a missing grant.
+   */
+  const namespaceMissing = async (namespace: string): Promise<boolean> => {
+    try {
+      const ns = await withDeadline(
+        kube.get({ apiVersion: "v1", kind: "Namespace", name: namespace }),
+        callTimeoutMs,
+        `get Namespace ${namespace}`,
+      );
+      return ns === undefined;
+    } catch {
+      return false;
+    }
+  };
   const cache = new Map<string, { at: number; value: Promise<unknown> }>();
   const logged = new Set<string>();
 
@@ -163,12 +206,15 @@ export function createMetricsReader(options: MetricsReaderOptions): MetricsReade
       if (!enabled) return Promise.resolve({ available: false, reason: "disabled" });
       return cached(`pods:${namespace}`, async (): Promise<PodMetricsResult> => {
         try {
-          const items = (await kube.list(METRICS_API_VERSION, "PodMetrics", namespace)) as Obj[];
+          const items = await list(METRICS_API_VERSION, "PodMetrics", namespace);
           return {
             available: true,
             pods: items.map(podUsage).filter((p): p is PodUsage => p !== undefined),
           };
         } catch (err) {
+          if (isKubeStatus(err, 403) || isKubeStatus(err, 404)) {
+            if (await namespaceMissing(namespace)) return { available: true, pods: [] };
+          }
           return fail("pod metrics", err);
         }
       });
@@ -178,14 +224,14 @@ export function createMetricsReader(options: MetricsReaderOptions): MetricsReade
       return cached("nodes", async (): Promise<NodeMetricsResult> => {
         let items: Obj[];
         try {
-          items = (await kube.list(METRICS_API_VERSION, "NodeMetrics")) as Obj[];
+          items = await list(METRICS_API_VERSION, "NodeMetrics");
         } catch (err) {
           return fail("node metrics", err);
         }
         // Capacity is optional: without it the summary shows usage without percentages.
         const capacity = new Map<string, Obj>();
         try {
-          for (const n of (await kube.list("v1", "Node")) as Obj[]) {
+          for (const n of await list("v1", "Node")) {
             if (n.metadata?.name) capacity.set(n.metadata.name, n);
           }
         } catch (err) {

@@ -81,9 +81,23 @@
   gate1 after deploy; needs `KAIJU_USER` team admin + site admin).
 - **ac-6** guide pages above; install.md "Session metrics (metrics-server)".
 
+## Review fixes (review-g153.md)
+
+- **M1:** a PodMetrics list refused with 403/404 in a namespace that does not exist (Workspace never
+  woke a sandbox: no namespace, no RoleBinding) is "no pods" (usage 0). The Site notice comes only
+  from a cluster-wide reason (`not_configured`, `disabled`, `no_metrics_api`) or every Workspace
+  failing; one refused Workspace marks only its row. Tests: metrics unit + db ("fresh", "locked").
+- **L1:** every metrics read has a 2 s deadline (`METRICS_CALL_TIMEOUT_MS`); the Site report reads
+  8 namespaces at a time in parallel with the nodes, within a 2.5 s budget (unanswered → "error",
+  cached by the reader). The web poller skips a tick while a request is pending. Tests: unit, db,
+  web.
+- **L2:** the Site link goes to the Teams page row on purpose: who runs what stays with the
+  Workspace's team admins (privacy).
+- **I1:** totals include every pod in the namespace (warm pool, eval and scan Jobs).
+
 ## Verification
 
-- `pnpm verify` green except one unrelated flake: egress-proxy `src/git/real-git.test.ts` "clones
+- `pnpm verify` (twice, incl. after the review fixes) green except one unrelated flake: egress-proxy `src/git/real-git.test.ts` "clones
   and fetches a larger repository" timed out under load; passes alone (4/4).
 - `@kaiju/server` test:db: `session-usage/` and `routes/site-routes.db.test.ts` 46/46.
 - Chart tests green in `pnpm verify` (`charts/kaiju`, 434 tests).

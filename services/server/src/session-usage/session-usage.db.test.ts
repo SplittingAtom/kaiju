@@ -4,7 +4,9 @@ import type { TestBrowser } from "../testing/browser.js";
 import { createFakeKube, type FakeKube } from "../testing/fake-kube.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 import { SETTINGS } from "../testing/sandbox-fixtures.js";
-import { createMetricsReader, METRICS_API_VERSION } from "./metrics.js";
+import { KubeApiError } from "../sandbox/kube.js";
+import { createMetricsReader, METRICS_API_VERSION, type MetricsReader } from "./metrics.js";
+import { siteSessionReport } from "./report.js";
 import { readTeamSessions } from "./store.js";
 
 // KOBE-851: active sessions on the console homes. The Workspace home lists its awake sandboxes and
@@ -28,6 +30,9 @@ let bob: TestBrowser; // finance member
 const ids = { owner: "", alice: "", bob: "", dave: "" };
 let finance = "";
 let marketing = "";
+let fresh = "";
+/** Namespaces whose PodMetrics list RBAC refuses (no RoleBinding there). */
+const REFUSED = new Set(["kaiju-team-fresh", "kaiju-team-locked"]);
 
 async function activate(b: TestBrowser, teamId: string): Promise<void> {
   const res = await b.put("/v1/me/teams/active", { teamId });
@@ -76,6 +81,18 @@ function podMetrics(
 
 beforeAll(async () => {
   kube = createFakeKube();
+  const list = kube.list.bind(kube);
+  kube.list = async (apiVersion, kind, namespace, labelSelector) => {
+    if (kind === "PodMetrics" && namespace && REFUSED.has(namespace)) {
+      throw new KubeApiError(403, "pods.metrics.k8s.io is forbidden");
+    }
+    return list(apiVersion, kind, namespace, labelSelector);
+  };
+  // Workspaces that woke a sandbox have their namespace; "fresh" never did, "locked" has one
+  // but no grant there (an older chart's RBAC).
+  for (const ns of ["kaiju-team-finance", "kaiju-team-marketing", "kaiju-team-locked"]) {
+    kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: ns } } as never);
+  }
   h = await openHarness({}, () => ({
     sessionUsage: {
       metrics: createMetricsReader({ kube, enabled: true, ttlMs: 0 }),
@@ -97,6 +114,8 @@ beforeAll(async () => {
   };
   finance = await create("finance", ids.alice);
   marketing = await create("marketing", ids.dave);
+  fresh = await create("fresh", ids.owner);
+  await create("locked", ids.owner);
   await activate(alice, finance);
   const invite = await alice.post("/v1/team/invites", { email: "bob@su.test", role: "member" });
   expect(invite.status, JSON.stringify(invite.json)).toBe(202);
@@ -260,5 +279,46 @@ describe("GET /v1/site/sessions", () => {
       ],
     });
     expect(JSON.stringify(res.json)).not.toContain(SECRET_TITLE);
+  });
+
+  it("counts a Workspace without a namespace as no usage, and one refused Workspace marks only its row (review M1)", async () => {
+    const res = await owner.get("/v1/site/sessions");
+    expect(res.status).toBe(200);
+    const bySlug = Object.fromEntries(
+      (res.json.workspaces as { slug: string }[]).map((w) => [w.slug, w]),
+    );
+    expect(bySlug.fresh).toMatchObject({
+      awakeSandboxes: 0,
+      activeRuns: 0,
+      usage: { cpuCores: 0, memoryBytes: 0 },
+    });
+    expect(bySlug.locked).toMatchObject({ usage: null });
+    // No Site-wide "upgrade the chart" notice for one Workspace's state.
+    expect(res.json.metrics).toEqual({ available: true });
+    // Its own Workspace home: nothing running, and no "not available" notice.
+    await activate(owner, fresh);
+    const home = await owner.get("/v1/team/sessions");
+    expect(home.status).toBe(200);
+    expect(home.json.metrics).toEqual({ available: true });
+    expect(home.json.sessions).toEqual([]);
+    expect(home.json.totals.usage).toEqual({ cpuCores: 0, memoryBytes: 0 });
+  });
+
+  it("answers within its budget when the metrics API hangs (review L1)", async () => {
+    const hung: MetricsReader = {
+      pods: () => new Promise(() => undefined),
+      nodes: () => new Promise(() => undefined),
+    };
+    const started = Date.now();
+    const report = await siteSessionReport(
+      h.deps.database.db,
+      { metrics: hung, settings: SETTINGS },
+      new Date(),
+      300,
+    );
+    expect(Date.now() - started).toBeLessThan(2_000);
+    expect(report.metrics).toEqual({ available: false, reason: "error" });
+    expect(report.workspaces.every((w) => w.usage === null)).toBe(true);
+    expect(report.nodes.metrics).toEqual({ available: false, reason: "error" });
   });
 });
