@@ -72,6 +72,13 @@ function record(page: Page): { calls: () => number; posts: () => string[] } {
 async function theApp(page: Page): Promise<App> {
   const listed = await pageApi<{ apps?: App[] }>(page, "GET", "/v1/team/apps");
   const app = (listed.json.apps ?? []).find((a) => a.connectorName === CONNECTOR);
+  // Like picker.spec.ts: where the connector is not offered the file skips, except on k3d
+  // (the scripted model), whose test server must have it.
+  test.skip(
+    app === undefined && !FAKE_MODEL,
+    `SKIPPED: no app of connector "${CONNECTOR}" for this member (set KAIJU_APPS_CONNECTOR to the ` +
+      "connector that offers the explorer; gate1: catalyst_2)",
+  );
   expect(app, `the member has the ${CONNECTOR} app (GET /v1/team/apps)`).toBeDefined();
   return app as App;
 }
