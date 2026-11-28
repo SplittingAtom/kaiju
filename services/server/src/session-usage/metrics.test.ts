@@ -149,4 +149,51 @@ describe("metrics reader (KOBE-851)", () => {
     expect(unavailableReason(new KubeApiError(401, "no"))).toBe("forbidden");
     expect(unavailableReason(new Error("socket hang up"))).toBe("error");
   });
+
+  // KOBE-852: the system health summary's node check reads the same Node list.
+  it("reads every Node's conditions, nodes without metrics included, from one cached list", async () => {
+    const kube = seeded();
+    kube.seed({
+      apiVersion: "v1",
+      kind: "Node",
+      metadata: { name: "node-c" },
+      spec: { unschedulable: true },
+      status: {
+        conditions: [
+          { type: "Ready", status: "False" },
+          { type: "DiskPressure", status: "True" },
+        ],
+      },
+    } as never);
+    const reader = createMetricsReader({ kube, enabled: false, ttlMs: 15_000, now: () => 0 });
+    expect(await reader.nodeStatus()).toEqual({
+      available: true,
+      nodes: [
+        {
+          name: "node-a",
+          ready: false,
+          diskPressure: false,
+          memoryPressure: false,
+          pidPressure: false,
+          unschedulable: false,
+        },
+        {
+          name: "node-c",
+          ready: false,
+          diskPressure: true,
+          memoryPressure: false,
+          pidPressure: false,
+          unschedulable: true,
+        },
+      ],
+    });
+    await reader.nodeStatus();
+    expect(kube.calls.filter((c) => c.verb === "list" && c.kind === "Node")).toHaveLength(1);
+    const refused = seeded();
+    refused.failNext("list", "Node", 403);
+    expect(await createMetricsReader({ kube: refused, enabled: true }).nodeStatus()).toEqual({
+      available: false,
+      reason: "forbidden",
+    });
+  });
 });

@@ -278,6 +278,9 @@ export const runs = pgTable(
     // created_at) WHERE jsonb_array_length(skills_used) > 0. SQL-only (custom migration
     // `*_runs_skill_uses_idx.sql`, IF NOT EXISTS so large sites can build it CONCURRENTLY first,
     // docs/install.md); not declared here.
+    // A team's runs by time (KOBE-852, the console homes' summary tiles): `runs_team_created_idx`
+    // on (team_id, created_at). SQL-only (migration `*_admin_summary_indexes.sql`, built
+    // CONCURRENTLY); not declared here.
     // Pending stops the sweep re-sends (few rows at any time).
     index("runs_stop_pending_idx")
       .on(t.teamId, t.stopRequestedAt)
@@ -371,6 +374,9 @@ export const runEvents = pgTable(
       columns: [t.teamId, t.runId],
       foreignColumns: [runs.teamId, runs.id],
     }).onDelete("cascade"),
+    // A run's tool results with their is_error flag (KOBE-852, the Failures tile):
+    // `run_events_tool_result_idx` on (team_id, run_id, (payload -> 'is_error') = 'true')
+    // WHERE type = 'tool.result'. SQL-only (migration `*_admin_summary_indexes.sql`); not declared here.
     check("run_events_seq_positive", sql`${t.seq} > 0`),
     check("run_events_type_format", sql`${t.type} ~ '^[a-z][a-z_]*(\\.[a-z][a-z_]*)+$'`),
   ],

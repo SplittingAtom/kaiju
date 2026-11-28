@@ -1,6 +1,7 @@
 import type { CatalogArea } from "./build.js";
 import { siteComplianceDetails } from "./details/site-compliance.js";
 import { siteAttentionDetails } from "./details/admin-attention.js";
+import { siteSummaryDetails } from "./details/admin-summary.js";
 import { sitePeopleDetails } from "./details/site-people.js";
 
 const MANAGE = "Site admins (`site.users.manage`).";
@@ -25,7 +26,7 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
       "invitations, site roles and grants, SSO and SCIM, site settings, branding and isolation. " +
       "For site admins.",
     detailed: true,
-    details: { ...sitePeopleDetails, ...siteAttentionDetails },
+    details: { ...sitePeopleDetails, ...siteAttentionDetails, ...siteSummaryDetails },
     entries: [
       ["get", "/v1/site/teams", "List every team on the site", TEAMS],
       ["post", "/v1/site/teams", "Create a team", TEAMS],
@@ -212,6 +213,14 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
         "/v1/site/attention",
         "Count what needs a Site admin's attention",
         "Site admins, Skill reviewers and Site memory stewards: only the queues they may act on (KOBE-850).",
+      ],
+      [
+        "get",
+        "/v1/site/summary",
+        "Summarise every Workspace's figures and the system health",
+        "Site admins (`site.usage.read`; the system health tile needs `site.settings.manage`). " +
+          "KOBE-852: Workspaces summed, the top five by spend and by failure rate, and the " +
+          "minimal system checks; rate limited per user (20 a minute), cached for 60 s.",
       ],
       [
         "get",

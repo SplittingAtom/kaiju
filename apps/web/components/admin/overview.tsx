@@ -14,6 +14,7 @@ import { ActiveSessions } from "./active-sessions";
 import { ConsoleAttention } from "./attention";
 import { ConsoleAccessContext } from "./console-context";
 import { SiteHealthNotices } from "./site/site-health-notices";
+import { SummaryTiles } from "./summary-tiles";
 
 /** The console landing page: every section the caller can open, with what it is for. */
 export function ConsoleOverview({ kind }: { readonly kind: ConsoleKind }) {
@@ -26,6 +27,7 @@ export function ConsoleOverview({ kind }: { readonly kind: ConsoleKind }) {
       {access.console === "site" &&
         (access.siteRole === "owner" || access.siteRole === "admin") && <SiteHealthNotices />}
       <ActiveSessions kind={kind} />
+      <SummaryTiles kind={kind} />
       {groupSections(visibleSections(access)).map(({ group, sections }) => (
         <Section key={group} title={group}>
           <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-0">

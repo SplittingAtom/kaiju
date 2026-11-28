@@ -115,6 +115,8 @@ export const approvals = pgTable(
       .on(t.teamId, t.expiresAt)
       .where(sql`${t.status} = 'pending'`),
     index("approvals_user_idx").on(t.teamId, t.userId, t.createdAt),
+    // A team's approvals by time (KOBE-852, summary tiles): `approvals_team_created_idx` on
+    // (team_id, created_at). SQL-only (migration `*_admin_summary_indexes.sql`, CONCURRENTLY).
     // approvals_thread_fk: the cascade from a purged thread (KOBE-735).
     index("approvals_thread_idx").on(t.teamId, t.threadId),
     check("approvals_tool_call_id", sql`char_length(${t.toolCallId}) BETWEEN 1 AND 128`),

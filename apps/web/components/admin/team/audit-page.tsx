@@ -3,7 +3,11 @@
 import { useState } from "react";
 import type { ApiError, ApiResult } from "../../../lib/api/client";
 import { renamedSegmentsOf } from "../../../lib/admin/api/site/audit";
-import { listTeamAudit, type TeamAuditEvent } from "../../../lib/admin/api/team/audit";
+import {
+  AUDIT_CATEGORY,
+  listTeamAudit,
+  type TeamAuditEvent,
+} from "../../../lib/admin/api/team/audit";
 import { listTeamGrants, type TeamGrants } from "../../../lib/admin/api/team/break-glass";
 import {
   Button,
@@ -32,8 +36,11 @@ interface AuditData {
   readonly renamedToolSegments?: Readonly<Record<string, string>>;
 }
 
-async function loadAudit(teamId: string): Promise<ApiResult<AuditData>> {
-  const [grants, page] = await Promise.all([listTeamGrants(teamId), listTeamAudit(teamId)]);
+async function loadAudit(teamId: string, category: string | null): Promise<ApiResult<AuditData>> {
+  const [grants, page] = await Promise.all([
+    listTeamGrants(teamId),
+    listTeamAudit(teamId, null, category),
+  ]);
   if (!grants.ok) return grants;
   if (!page.ok) return page;
   const renamed = renamedSegmentsOf(page.data.renamedToolSegments);
@@ -49,6 +56,13 @@ async function loadAudit(teamId: string): Promise<ApiResult<AuditData>> {
   };
 }
 
+/** `?category=approval`: the console home's tiles link here filtered (KOBE-852). */
+function categoryFromLocation(): string | null {
+  if (typeof window === "undefined") return null;
+  const category = new URLSearchParams(window.location.search).get("category");
+  return category !== null && AUDIT_CATEGORY.test(category) ? category : null;
+}
+
 function actorName(e: TeamAuditEvent): string {
   if (e.actor.kind === "system") return "Kaiju (system)";
   return e.actor.name ?? e.actor.id ?? "Unknown";
@@ -61,7 +75,8 @@ function actorName(e: TeamAuditEvent): string {
  */
 export function TeamAuditPage() {
   const teamId = useTeamAccess().team.id;
-  const { state } = useResource(() => loadAudit(teamId));
+  const [category] = useState(categoryFromLocation);
+  const { state } = useResource(() => loadAudit(teamId, category));
   const [more, setMore] = useState<readonly TeamAuditEvent[]>([]);
   const [cursor, setCursor] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<ApiError | null>(null);
@@ -69,12 +84,18 @@ export function TeamAuditPage() {
   return (
     <>
       <PageHeader title="Audit view" />
+      {category !== null && (
+        <p className="m-0 mb-3">
+          Showing <code>{category}</code> events only.{" "}
+          <a href="/admin/team/audit">Show all events</a>
+        </p>
+      )}
       <ResourceView state={state} label="audit events">
         {(data) => {
           const next = cursor === undefined ? data.nextCursor : cursor;
           const events = [...data.events, ...more];
           async function loadMore() {
-            const res = await listTeamAudit(teamId, next);
+            const res = await listTeamAudit(teamId, next, category);
             if (!res.ok) return setError(res.error);
             setError(null);
             setMore((prev) => [...prev, ...res.data.events]);

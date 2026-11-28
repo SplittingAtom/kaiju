@@ -49,6 +49,11 @@ import { meSsoLinkRoutes } from "./routes/me-sso-links.js";
 import { siteScimTokenRoutes } from "./routes/site-scim-tokens.js";
 import { scimRoutes } from "./routes/scim.js";
 import { siteAttentionRoutes, teamAttentionRoutes } from "./routes/admin-attention.js";
+import {
+  siteSummaryRoutes,
+  teamSummaryRoutes,
+  type SystemHealthSources,
+} from "./routes/admin-summary.js";
 import { siteHealthRoutes } from "./routes/site-health.js";
 import { siteIsolationRoutes } from "./routes/site-isolation.js";
 import { siteModelsRoutes } from "./routes/site-models.js";
@@ -182,6 +187,11 @@ export interface AppOptions {
   readonly ingressRateLimit?: IngressRateLimitSource;
   /** Sandbox CPU/memory for the console homes (KOBE-851); unset: "not available". */
   readonly sessionUsage?: SessionUsageSource;
+  /**
+   * The system health summary's cluster sources (KOBE-852); unset parts are "not visible". The
+   * node conditions come from `sessionUsage.metrics` when this sets no reader of its own.
+   */
+  readonly systemHealth?: SystemHealthSources;
 }
 
 /** Health endpoints always; auth and the /v1 API when dependencies are provided. */
@@ -298,6 +308,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/memory/stewards", teamMemoryStewardRoutes(deps));
   // The console homes' "Needs your attention" (KOBE-850).
   api.route("/team/attention", teamAttentionRoutes(deps));
+  // The console homes' summary tiles (KOBE-852).
+  api.route("/team/summary", teamSummaryRoutes(deps));
   api.route("/team", teamRoutes(deps));
   api.route("/runs", runEventsRoutes(deps));
   api.route("/runs", runRoutes(deps));
@@ -374,6 +386,13 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/egress/requests", egressRequestRoutes(deps));
   api.route("/site/agent-roster", siteAgentRosterRoutes(deps));
   api.route("/site/attention", siteAttentionRoutes(deps));
+  api.route(
+    "/site/summary",
+    siteSummaryRoutes(deps, {
+      ...(options.sessionUsage ? { metrics: options.sessionUsage.metrics } : {}),
+      ...options.systemHealth,
+    }),
+  );
   api.route("/site/settings", siteSettingsRoutes(deps));
   api.route("/site/branding", siteBrandingRoutes(deps));
   api.route("/site/teams", siteTeamsRoutes(deps));

@@ -8,6 +8,15 @@ audience: member
 
 What changed in the latest release, in short, with a link to the page that explains each part.
 
+## Health and usage tiles on the console homes
+
+The Team console's home page now has a row of tiles for the last 24 hours and 7 days: runs and
+failures, tokens and spend against the budget, approvals and how fast they are answered, model
+provider errors and the most used skills, each linking to its detail. The Site console's home page
+sums them over every workspace, ranks the top workspaces by spend and by failed runs, and shows a
+system health summary. See [Team admin overview](admin/team-admin.md#health-and-usage) and
+[Site admin overview](admin/site-admin.md#health-and-usage).
+
 ## Active sessions on the console homes
 
 Team admins now see on the Team console's home page who has a sandbox awake or a run in progress,

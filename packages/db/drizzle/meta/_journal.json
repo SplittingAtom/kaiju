@@ -1849,6 +1849,13 @@
       "when": 1795601660387,
       "tag": "0263_kaiju_guide_skill",
       "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1795903284608,
+      "tag": "0264_admin_summary_indexes",
+      "breakpoints": true
     }
   ]
 }
