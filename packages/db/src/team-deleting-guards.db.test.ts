@@ -79,6 +79,29 @@ async function setState(teamId: string, state: string): Promise<void> {
   }
 }
 
+/** An active Workspace-wide hold, written as the superuser (the holds guard has its own tests). */
+async function placeWorkspaceHold(teamId: string): Promise<string> {
+  const [placer, approver] = [randomUUID(), randomUUID()];
+  for (const u of [placer, approver]) {
+    await admin.query(`INSERT INTO users (id, name, email) VALUES ($1, 'Holder', $2)`, [
+      u,
+      `${u}@tdg.test`,
+    ]);
+  }
+  await admin.query(`SET session_replication_role = replica`);
+  try {
+    const { rows } = await admin.query<{ id: string }>(
+      `INSERT INTO legal_holds
+         (team_id, user_id, reason, placed_by, status, approved_by, approved_at)
+       VALUES ($1, NULL, 'matter', $2, 'active', $3, now()) RETURNING id`,
+      [teamId, placer, approver],
+    );
+    return rows[0]?.id ?? "";
+  } finally {
+    await admin.query(`SET session_replication_role = origin`);
+  }
+}
+
 async function seed(teamId: string, table: TeamTable): Promise<void> {
   await withTeam(app.db, teamId, (tx) => PROBE_FIXTURES[table](tx, teamId));
 }
@@ -245,32 +268,20 @@ describe("what the guard change leaves alone (ac-3)", () => {
   });
 
   it("still refuses DELETE under a legal hold (KH001) while the Workspace is deleting", async () => {
+    // A relaxed guard's table: its BEFORE guard is skipped, the KH001 hold guard still refuses.
     const id = await newTeam("tdg-held");
-    await seed(id, "run_events");
-    const [placer, approver] = [randomUUID(), randomUUID()];
-    for (const u of [placer, approver]) {
-      await admin.query(`INSERT INTO users (id, name, email) VALUES ($1, 'Holder', $2)`, [
-        u,
-        `${u}@tdg.test`,
-      ]);
-    }
-    await admin.query(`SET session_replication_role = replica`);
-    let holdId = "";
+    await seed(id, "semantic_memory_item_versions");
+    const holdId = await placeWorkspaceHold(id);
     try {
-      const { rows } = await admin.query<{ id: string }>(
-        `INSERT INTO legal_holds
-           (team_id, user_id, reason, placed_by, status, approved_by, approved_at)
-         VALUES ($1, NULL, 'matter', $2, 'active', $3, now()) RETURNING id`,
-        [id, placer, approver],
-      );
-      holdId = rows[0]?.id ?? "";
-      await admin.query(`UPDATE teams SET state = 'deleting' WHERE id = $1`, [id]);
-    } finally {
-      await admin.query(`SET session_replication_role = origin`);
-    }
-    try {
-      expect(await attempt(id, `DELETE FROM run_events`)).toBe("KH001");
-      expect(await rowsOf("run_events", id)).toBeGreaterThan(0);
+      await setState(id, "deleting");
+      expect(
+        await attempt(
+          id,
+          `DELETE FROM semantic_memory_item_versions`,
+          `DELETE FROM semantic_memory_items`,
+        ),
+      ).toBe("KH001");
+      expect(await rowsOf("semantic_memory_item_versions", id)).toBeGreaterThan(0);
     } finally {
       await admin.query(`SET session_replication_role = replica`);
       await admin.query(`DELETE FROM legal_holds WHERE id = $1`, [holdId]);
