@@ -110,6 +110,14 @@ this repository is public, so infrastructure details never go into tracked files
   or migration that names the setting, including names built up from parts (its defining
   migration `0239_run_usage_retention.sql` and tests excluded; `secret-box.ts` is allowlisted
   only because its label `kobe.${purpose}` matches the name pattern).
+- (KOBE-792, user-approved 2026-11-29; spec `docs/specs/delete-workspace.md` decision D9) The
+  immutable and append-only team-table guards (`run_usage`, `model_spend_daily`, immutable agent
+  versions and the other `*_delete` triggers of migration 0267) also let a DELETE through while
+  `kobe_team_deleting(team)` is true, i.e. that Workspace's `teams.state` is `deleting`, which
+  only the `teams` guard trigger (0266) can set after approval, the grace period and the legal-hold
+  check. UPDATE stays refused; `audit_log` and the hold-copy guards are unchanged.
+  `packages/db/src/team-deleting-guards.db.test.ts` fails if any other function, trigger, policy,
+  view, default or check calls `kobe_team_deleting`.
 - (KOBE-823) Both guards above scan the whole repo from inside `@kaiju/db`, so `@kaiju/db#test` is
   never cached (`turbo.json`, pinned by `packages/db/src/repo-guards-uncached.test.ts`): a cached
   pass would hide a violation planted outside `packages/db`. Do not re-enable its cache.
