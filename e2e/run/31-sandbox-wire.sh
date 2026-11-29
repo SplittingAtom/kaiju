@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # Sourced by e2e/run.sh (KOBE-728 split of the former single script); not run on its own.
 # KOBE-24: the sandbox wire on the sandbox listener (8081). The e2e sandbox above belongs to a user
-# and team that only exist in Kubernetes so far; give them database rows (account, team, membership)
+# that only exists in Kubernetes so far (30 added the team row); give it database rows (account, membership)
 # so the wire's liveness + principal checks can pass, mint session tokens inside the server pod with
 # the real per-audience keys, and send raw WebSocket upgrades from a sandbox-like pod.
 echo "==> sandbox wire (KOBE-24)"
