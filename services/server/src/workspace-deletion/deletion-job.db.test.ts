@@ -6,7 +6,7 @@ import { quoteIdent, TEAM_TABLES, withTeam, type KaijuTx } from "@kaiju/db";
 import { metrics } from "@kaiju/telemetry";
 import { runWithAuditContext } from "../audit/context.js";
 import { openHarness, type Harness } from "../testing/harness.js";
-import { runDeletionPass, type DeletionJobDeps } from "./deletion-job.js";
+import { recordFailure, runDeletionPass, type DeletionJobDeps } from "./deletion-job.js";
 import { parseProgress, type DeletionUnit } from "./progress.js";
 import { confirmDeletion } from "./store.js";
 
@@ -415,6 +415,16 @@ describe("the workspace-deletion job (KOBE-793)", () => {
     const mails = await haltMails("Failing");
     expect(mails).toHaveLength(1);
     expect(mails[0]).toMatch(/failed 10 times in a row/);
+    // A second leader that read the row before the halt: its failure changes nothing (review L6).
+    const halts = (await audit(going)).filter(
+      (e) => e.action === "governance.workspace_deletion.halted",
+    ).length;
+    await recordFailure(deps(), going, "schedules-notifications", new Error("late leader"));
+    expect((await teamRow(going)).progress).toMatchObject({ halted: "failed", failures: 10 });
+    expect(
+      (await audit(going)).filter((e) => e.action === "governance.workspace_deletion.halted"),
+    ).toHaveLength(halts);
+    expect(await haltMails("Failing")).toHaveLength(1);
 
     const confirmed = await asAdmin(() =>
       confirmDeletion(h.deps.database.db, { teamId: going, by: adminId }),

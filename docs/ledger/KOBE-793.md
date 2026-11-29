@@ -101,6 +101,10 @@ or field, so no `audit:doc` run.
   idempotent and take `lockLegalHolds` themselves (DW-7..9 briefs); the error-message SQLSTATE
   allowlist is not done (Site admins only).
 
+- Round 2 L6: `recordFailure`/`recordBusy` change nothing once the row (read under `FOR UPDATE`)
+  is halted, so an overlapping leader neither audits nor emails the halt twice; tested in the
+  10-failure test (fails with the guard removed).
+
 ## Open questions (for Chris or the coordinator)
 
 - Halting on a requested (not yet approved) hold is stricter than "a hold approved mid-deletion"

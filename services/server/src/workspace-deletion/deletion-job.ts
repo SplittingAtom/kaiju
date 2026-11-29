@@ -313,12 +313,13 @@ async function mailHalt(
 }
 
 /** Rows held by other transactions: an hour of it counts as a failure (review L2). */
+/** Like {@link recordFailure}: nothing changes once halted (review L6). */
 async function recordBusy(d: DeletionJobDeps, teamId: string, step: string): Promise<void> {
   const now = nowOf(d);
   const next = await updateProgress(
     d.db,
     teamId,
-    (p, row) => afterBusy(p, step, now, row.dbNow),
+    (p, row) => (p.halted ? undefined : afterBusy(p, step, now, row.dbNow)),
     async (tx, p) => {
       if (p.halted !== "failed") return;
       await recordAudit(tx, {
@@ -333,7 +334,12 @@ async function recordBusy(d: DeletionJobDeps, teamId: string, step: string): Pro
   if (next?.halted === "failed") await mailHalt(d, teamId, "failed", step);
 }
 
-async function recordFailure(
+/**
+ * Counts a step failure. Under the `teams` row lock: a leader that overlaps one which already
+ * halted the Workspace changes nothing, so the halt is audited and emailed once (review L6).
+ * Exported for that test.
+ */
+export async function recordFailure(
   d: DeletionJobDeps,
   teamId: string,
   step: string,
@@ -344,7 +350,7 @@ async function recordFailure(
   const next = await updateProgress(
     d.db,
     teamId,
-    (p, row) => afterFailure(p, summary, step, now, row.dbNow),
+    (p, row) => (p.halted ? undefined : afterFailure(p, summary, step, now, row.dbNow)),
     async (tx, p) => {
       if (p.halted !== "failed") return;
       await recordAudit(tx, {
