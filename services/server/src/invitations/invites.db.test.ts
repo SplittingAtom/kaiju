@@ -363,6 +363,7 @@ describe("team invitations (ac-2)", () => {
         role: "contributor",
         registry: false,
         chatReady: false,
+        state: "active",
       },
     ]);
   });
