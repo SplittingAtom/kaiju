@@ -196,8 +196,9 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   a while): memberships go first, so nobody can open the workspace any more, then files,
   conversations, projects, memories, agents and skills, schedules and notifications, Scratchspace
   records, usage and budgets, and settings. Then the workspace's stored files go from the site's
-  object storage: everything under its own two folders (`teams/<workspace id>/` and
-  `skills/teams/<workspace id>/`, inside the site's key prefix), in batches of 100; nothing else
+  object storage: everything under its own folders (`teams/<workspace id>/`,
+  `skills/teams/<workspace id>/` and its skill drafts' test bundles under
+  `skills/drafts/<workspace id>/`, inside the site's key prefix), in batches of 100; nothing else
   in the bucket is touched, so a bucket shared with other workspaces or other software is safe.
   A file that a site-wide record still points at (a personal or catalog skill version) is left
   and reported. The audit log, legal-hold and break-glass records are kept. The deletion's `GET`
