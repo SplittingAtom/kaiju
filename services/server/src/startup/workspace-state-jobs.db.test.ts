@@ -64,6 +64,22 @@ const PENDING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
   approvals: ["approvals", "runs", "run_events", "thread_entries", "threads"],
   // Review L5: a departed member's stored connector credential is removed at once.
   offboarding: ["connector_grants"],
+  // KOBE-790: the approval's stops, repeated (runs cancelled with their events, entries and app
+  // results; schedules paused; run tokens, invitations, approvals and egress requests closed),
+  // and the members' deletion notices.
+  "workspace-deletion-notices": [
+    "runs",
+    "run_events",
+    "thread_entries",
+    "threads",
+    "thread_app_results",
+    "approvals",
+    "run_tokens",
+    "schedules",
+    "team_invitations",
+    "egress_requests",
+    "notifications",
+  ],
   // Idle sandboxes are hibernated (the safe direction); nothing is reclaimed or rebuilt.
   hibernation: ["sandboxes"],
 };
@@ -263,7 +279,7 @@ beforeAll(async () => {
   });
   // The guard needs a Site owner for nothing here (states are set directly), but the jobs that
   // mail Site admins should find one.
-  await h.createUser("owner@ws-jobs.test", "owner");
+  const ownerId = await h.createUser("owner@ws-jobs.test", "owner");
   const fixtures = await probeFixtures();
   for (const [state, id] of Object.entries(byState)) {
     await h.admin.query(`INSERT INTO teams (id, slug, name) VALUES ($1, $2, $3)`, [
@@ -282,6 +298,16 @@ beforeAll(async () => {
   // The guard's steps (request, approval, grace) are DW-1's tests; here only the state matters.
   for (const [state, id] of Object.entries(byState)) {
     await asReplica(`UPDATE teams SET state = $2 WHERE id = $1`, [id, state]);
+    // The pending one was approved (KOBE-790 review I5), so the deletion notices job acts on it.
+    if (state === "pending_deletion") {
+      await asReplica(
+        `UPDATE teams SET deletion_requested_by = $2, deletion_requested_at = now(),
+                deletion_reason = 'probe', deletion_rule = 'two_admins', deletion_approved_by = $2,
+                deletion_approved_at = now(), delete_after = now() + interval '30 days'
+          WHERE id = $1`,
+        [id, ownerId],
+      );
+    }
   }
 }, 300_000);
 

@@ -4,7 +4,7 @@ import { sql, withTeam } from "@kaiju/db";
 import { logger } from "../logger.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
-import { sweepDeletionNotices } from "./job.js";
+import { repairCancels, sweepDeletionNotices } from "./job.js";
 import { runWithAuditContext } from "../audit/context.js";
 import { cancelDeletion as cancelInStore } from "./store.js";
 
@@ -603,6 +603,17 @@ describe("cancel (ac-3)", () => {
     ]);
     // Nothing left to repair on the next pass.
     expect((await sweepDeletionNotices(passDeps())).repaired).toBe(0);
+  });
+
+  it("one Workspace's failed clean-up does not stop the others (review R1)", async () => {
+    const seen: string[] = [];
+    const repaired = await repairCancels(passDeps(), ["broken", "fine"], async (_d, teamId) => {
+      seen.push(teamId);
+      if (teamId === "broken") throw new Error("database went away");
+      return { schedulesResumed: 0, noticesRemoved: 0, failed: [] };
+    });
+    expect(seen).toEqual(["broken", "fine"]);
+    expect(repaired).toBe(1);
   });
 
   it("a re-approval notices and mails every member again, even over old notices (M1, L5)", async () => {

@@ -85,6 +85,9 @@ RETURNING`): only new rows are emailed. A reminder whose moment fell before the 
   the system; the doc row says `decided_by` is the approver, who did not decide them.
 - L5: at the approval, admins never get the member email, whichever writer claims the notices.
 - I3 (approval email wording) and I5 (stale comment in the state-jobs test) fixed too.
+- Round 2 R1: the repair loop catches and logs per Workspace (`repairCancels`, tested). I5:
+  the state-jobs test now approves its pending Workspace, so the notices job runs there; its
+  writes are listed in `PENDING_WRITES_ALLOWED`.
 - Not tested directly: the L1 race (a cancel committing between the outer check and a step).
 
 ## Docs (guide)

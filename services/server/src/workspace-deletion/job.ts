@@ -81,16 +81,33 @@ export async function sweepDeletionNotices(d: DeletionNoticesDeps): Promise<Dele
       d.log.error({ err, team_id: t.id }, "workspace deletion notices pass failed for a team");
     }
   }
-  let repaired = 0;
-  for (const teamId of await halfCancelled(d)) {
-    const done = await applyCancelEffects(d, teamId);
-    if (done.failed.length === 0) repaired += 1;
-    d.log.info(
-      { team_id: teamId, resumed: done.schedulesResumed, notices: done.noticesRemoved },
-      "workspace deletion: finished a cancel's clean-up",
-    );
-  }
+  const repaired = await repairCancels(d, await halfCancelled(d));
   return { workspaces: pending.length, noticed, repaired };
+}
+
+/**
+ * Finishes each half-done cancel; one Workspace's failure is logged and the others go on (review
+ * R1). Returns how many were finished. `repair` is the cancel's clean-up (tests replace it).
+ */
+export async function repairCancels(
+  d: DeletionNoticesDeps,
+  teamIds: readonly string[],
+  repair: typeof applyCancelEffects = applyCancelEffects,
+): Promise<number> {
+  let repaired = 0;
+  for (const teamId of teamIds) {
+    try {
+      const done = await repair(d, teamId);
+      if (done.failed.length === 0) repaired += 1;
+      d.log.info(
+        { team_id: teamId, resumed: done.schedulesResumed, notices: done.noticesRemoved },
+        "workspace deletion: finished a cancel's clean-up",
+      );
+    } catch (err) {
+      d.log.error({ err, team_id: teamId }, "workspace deletion: a cancel's clean-up failed");
+    }
+  }
+  return repaired;
 }
 
 /** Runs {@link sweepDeletionNotices} every 15 minutes under a leader lock. */
