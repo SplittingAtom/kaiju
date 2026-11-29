@@ -1,15 +1,17 @@
 import {
   and,
-  eq,
   egressRequestNotifications,
   egressRequests,
+  eq,
   inArray,
   siteRoles,
   sql,
   teamMembers,
   teams,
+  teamStateIn,
   users,
   withTeam,
+  WORKING_TEAM_STATES,
   type EgressRequestEvent,
   type EgressRequestScope,
   type KaijuDb,
@@ -267,7 +269,10 @@ export async function sweepEgressRequestNotifications(
 ): Promise<number> {
   let sent = 0;
   try {
-    const all = await deps.database.db.select({ id: teams.id }).from(teams);
+    const all = await deps.database.db
+      .select({ id: teams.id })
+      .from(teams)
+      .where(teamStateIn(WORKING_TEAM_STATES));
     for (const { id } of all) sent += await deliverEgressRequestNotifications(deps, id);
   } catch (err) {
     logger.error({ err }, "egress request notification sweep failed");

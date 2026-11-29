@@ -1,4 +1,4 @@
-import { sql, teams, withTeam, type KaijuDb } from "@kaiju/db";
+import { sql, teams, teamStateIn, withTeam, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { ServerRunOrchestrator } from "../../runs/orchestrator.js";
 import type { SandboxProvider } from "../../sandbox/provider.js";
@@ -110,7 +110,10 @@ async function takeOverOrphans(
 
 /** One reaper pass over every team and every eval sandbox claim. */
 export async function reapSkillEvals(deps: SkillEvalReaperDeps): Promise<ReapResult> {
-  const all = await deps.db.select({ id: teams.id, slug: teams.slug }).from(teams);
+  const all = await deps.db
+    .select({ id: teams.id, slug: teams.slug })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES));
   let executions = 0;
   let departed = 0;
   for (const team of all) {

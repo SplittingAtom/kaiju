@@ -3,12 +3,13 @@ import {
   asc,
   eq,
   isNull,
-  personalSkillScans,
   personalSkills,
+  personalSkillScans,
   personalSkillVersions,
   scanTeams,
   teamSkillReviews,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
 } from "@kaiju/db";
 import type { Logger } from "pino";
@@ -146,26 +147,31 @@ export class LateScanner {
       .where(isNull(personalSkillScans.skillId))
       .orderBy(asc(personalSkillVersions.skillId))
       .limit(CANDIDATES);
-    const perTeam = await scanTeams(db, "skill late scan", async (tx, team) => {
-      const rows = await tx
-        .select({
-          skillId: teamSkillReviews.skillId,
-          version: teamSkillReviews.version,
-          scope: teamSkillReviews.scope,
-          slug: teamSkillReviews.slug,
-        })
-        .from(teamSkillReviews)
-        .where(and(eq(teamSkillReviews.teamId, team.id), eq(teamSkillReviews.unscanned, true)))
-        .orderBy(
-          asc(teamSkillReviews.scannedAt),
-          asc(teamSkillReviews.skillId),
-          asc(teamSkillReviews.version),
-        )
-        .limit(CANDIDATES);
-      return rows.length > 0
-        ? rows.map((r): Todo => ({ kind: "team", teamId: team.id, ...r }))
-        : undefined;
-    });
+    const perTeam = await scanTeams(
+      db,
+      "skill late scan",
+      WORKING_TEAM_STATES,
+      async (tx, team) => {
+        const rows = await tx
+          .select({
+            skillId: teamSkillReviews.skillId,
+            version: teamSkillReviews.version,
+            scope: teamSkillReviews.scope,
+            slug: teamSkillReviews.slug,
+          })
+          .from(teamSkillReviews)
+          .where(and(eq(teamSkillReviews.teamId, team.id), eq(teamSkillReviews.unscanned, true)))
+          .orderBy(
+            asc(teamSkillReviews.scannedAt),
+            asc(teamSkillReviews.skillId),
+            asc(teamSkillReviews.version),
+          )
+          .limit(CANDIDATES);
+        return rows.length > 0
+          ? rows.map((r): Todo => ({ kind: "team", teamId: team.id, ...r }))
+          : undefined;
+      },
+    );
     return [...personal.map((p): Todo => ({ kind: "personal", ...p })), ...perTeam.flat()];
   }
 

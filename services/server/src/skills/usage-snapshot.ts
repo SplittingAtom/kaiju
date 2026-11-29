@@ -245,7 +245,7 @@ export async function computeUsageSnapshot(
 ): Promise<UsageSnapshot> {
   const catalog = await readCatalog(db);
   const teams = await db.execute<{ id: string }>(
-    sql`SELECT id FROM teams WHERE NOT registry ORDER BY id`,
+    sql`SELECT id FROM teams WHERE NOT registry AND state IN ('active', 'pending_deletion') ORDER BY id`,
   );
   const salt = windowKey(window.from);
   const skills = new Map<string, Map<string, TeamUse>>();

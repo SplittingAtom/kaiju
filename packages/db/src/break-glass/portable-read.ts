@@ -13,6 +13,7 @@ import { siteBreakGlassGrants } from "../schema/site-break-glass.js";
 import { teamMembers } from "../schema/team-members.js";
 import { teams } from "../schema/teams.js";
 import { TEAM_ID_SETTING } from "../settings.js";
+import { LIVE_TEAM_STATES, teamStateIn } from "../team-states.js";
 
 /**
  * Site-level break-glass reads (KOBE-648, SM28; amends D10): the only way anyone but their owner
@@ -166,7 +167,13 @@ async function lockActiveGrant(tx: KaijuTx, access: SiteBreakGlassAccess): Promi
  * exception to "only withTeam() sets the team" (KOBE-697, CLAUDE.md; team-setters.test.ts).
  */
 async function workspacesOf(tx: KaijuTx, userId: string): Promise<string[]> {
-  const all = await tx.select({ id: teams.id }).from(teams).orderBy(asc(teams.id));
+  // Every Workspace but a deleted one (KOBE-789): one pending deletion or being deleted still
+  // gets the audit row its admins see; a tombstone has no members left.
+  const all = await tx
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(LIVE_TEAM_STATES))
+    .orderBy(asc(teams.id));
   const found: string[] = [];
   for (const team of all) {
     await tx.execute(sql`SELECT set_config(${TEAM_ID_SETTING}, ${team.id}, true)`);

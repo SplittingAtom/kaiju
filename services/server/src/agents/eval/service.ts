@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { teams, type KaijuDb } from "@kaiju/db";
+import { teams, teamStateIn, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import type { AgentDefinition } from "@kaiju/agent-file";
 import { signSessionToken } from "@kaiju/session-token";
 import { IsolationRuntimeMissingError, type IsolationGate } from "../../isolation/gate.js";
@@ -131,7 +131,10 @@ export class EvalRunner {
       this.now().getTime() -
         (orbitEval.deadlineSeconds + DRIVER_SLACK_SECONDS + SWEEP_SLACK_SECONDS) * 1000,
     );
-    const all = await this.options.db.select({ id: teams.id, slug: teams.slug }).from(teams);
+    const all = await this.options.db
+      .select({ id: teams.id, slug: teams.slug })
+      .from(teams)
+      .where(teamStateIn(WORKING_TEAM_STATES));
     let finished = 0;
     for (const team of all) {
       for (const record of await staleEvals(this.options.db, team.id, before)) {

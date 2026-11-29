@@ -6,7 +6,9 @@ import {
   sql,
   teams,
   teamSkillVersions,
+  teamStateIn,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDatabase,
   type KaijuDb,
   type KaijuTx,
@@ -135,7 +137,10 @@ async function unchecked(db: KaijuDb): Promise<Stored[]> {
       .from(personalSkillVersions)
       .where(notChecked(personalSkillVersions.contentHash)),
   );
-  for (const { id } of await db.select({ id: teams.id }).from(teams)) {
+  for (const { id } of await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES))) {
     add(
       await withTeam(db, id, (tx) =>
         tx

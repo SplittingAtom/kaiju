@@ -57,6 +57,7 @@ export function contextErrorFor(code: string): ThreadContextErrorCode {
     case "workspace_volume_lost":
     case "workspace_volume_unreachable":
     case "workspace_rebuilding":
+    case "workspace_not_active":
     case "isolation_runtime_missing":
       return "sandbox_unavailable";
     default:

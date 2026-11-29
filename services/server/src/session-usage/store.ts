@@ -6,6 +6,7 @@ import {
   siteAgents,
   sql,
   teamAgents,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type KaijuDb,
   type KaijuTx,
@@ -159,7 +160,7 @@ export interface TeamSessionCounts {
 
 /** Every working Workspace (not the Site's Registry team) with its counts, by name. */
 export async function readSiteSessionCounts(db: KaijuDb): Promise<TeamSessionCounts[]> {
-  return scanTeams(db, "site session counts", async (tx, team) => {
+  return scanTeams(db, "site session counts", VISIBLE_TEAM_STATES, async (tx, team) => {
     if (team.registry) return undefined;
     const res = await tx.execute<{ awake: string; active: string }>(sql`
       SELECT

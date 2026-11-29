@@ -1,4 +1,4 @@
-import { sql, teams, withTeam, type KaijuDb } from "@kaiju/db";
+import { sql, teams, teamStateIn, withTeam, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import { workspaceBlobKey, workspacePrefix, type WorkspaceOwner } from "./keys.js";
 import { markBlobLost } from "./lost.js";
@@ -110,7 +110,9 @@ async function repairWorkspace(
 async function ownersOf(db: KaijuDb, options: RepairOptions): Promise<WorkspaceOwner[]> {
   const teamIds = options.teamId
     ? [options.teamId]
-    : (await db.select({ id: teams.id }).from(teams)).map((t) => t.id);
+    : (await db.select({ id: teams.id }).from(teams).where(teamStateIn(WORKING_TEAM_STATES))).map(
+        (t) => t.id,
+      );
   const owners: WorkspaceOwner[] = [];
   for (const teamId of teamIds) {
     const res = await withTeam(db, teamId, (tx) =>

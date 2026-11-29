@@ -1,4 +1,6 @@
 import { Hono, type Context } from "hono";
+import { teamStateOf } from "@kaiju/db";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import type { AuthVariables } from "../auth/session.js";
 import type { ServerDeps } from "../deps.js";
 import {
@@ -61,6 +63,16 @@ export function siteTeamMembersRoutes(deps: ServerDeps): Hono<{ Variables: AuthV
     if (!teamId.success) return { response: invalidRequest(c) };
     const team = await findTeam(db, teamId.data);
     if (!team) return { response: c.json(teamNotFound, 404) };
+    // A Workspace in deletion is read-only (KOBE-789, spec delete-workspace §5.4): its roster can
+    // still be read, but nobody is added, changed or removed.
+    if (c.req.method !== "GET") {
+      const state = await teamStateOf(db, team.id);
+      if (state !== "active") {
+        return {
+          response: c.json(workspaceNotActiveBody(state), WORKSPACE_PENDING_DELETION.status),
+        };
+      }
+    }
     const raw = c.req.param("userId");
     if (raw === undefined) return { team };
     const userId = idSchema.safeParse(raw);

@@ -1,7 +1,7 @@
 import { readdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { scanTeams, sql, withTeam } from "@kaiju/db";
+import { scanTeams, sql, withTeam, WORKING_TEAM_STATES } from "@kaiju/db";
 import { fireAndLog } from "../../async-util.js";
 import type { ReconcileLock } from "../../sandbox/reconcile-lock.js";
 import {
@@ -46,7 +46,7 @@ export async function dueRepositories(
   const interval = sql.raw(`interval '${Math.max(0, Math.floor(intervalMs))} milliseconds'`);
   const gone = sql.raw(`interval '${Math.max(0, Math.floor(goneMs))} milliseconds'`);
   return (
-    await scanTeams(deps.db, "git mirror", async (tx, team) => {
+    await scanTeams(deps.db, "git mirror", WORKING_TEAM_STATES, async (tx, team) => {
       const res = await tx.execute<{ id: string }>(sql`
         SELECT id FROM git_repositories
          WHERE team_id = ${team.id} AND project_id IS NOT NULL AND connection_id IS NOT NULL

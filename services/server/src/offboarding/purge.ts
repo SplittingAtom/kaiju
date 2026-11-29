@@ -1,10 +1,12 @@
 import {
-  SYSTEM_ACTOR,
   isUnderLegalHold,
   lockLegalHolds,
   sql,
+  SYSTEM_ACTOR,
   teams,
+  teamStateIn,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuTx,
 } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
@@ -322,7 +324,10 @@ export async function purgeDeparted(
 
 /** Offboarded members past their retention, per team (unlocked read; `purgeDeparted` re-checks). */
 export async function dueForPurge(ctx: OffboardingContext, limit: number): Promise<Departed[]> {
-  const all = await ctx.db.select({ id: teams.id }).from(teams);
+  const all = await ctx.db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES));
   const due: Departed[] = [];
   for (const team of all) {
     if (due.length >= limit) break;
@@ -343,7 +348,10 @@ export async function departedNotOffboarded(
   ctx: OffboardingContext,
   limit: number,
 ): Promise<Departed[]> {
-  const all = await ctx.db.select({ id: teams.id }).from(teams);
+  const all = await ctx.db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES));
   const found: Departed[] = [];
   for (const team of all) {
     if (found.length >= limit) break;
@@ -380,7 +388,10 @@ export async function departedMemoryOwners(
   ctx: OffboardingContext,
   limit: number,
 ): Promise<Departed[]> {
-  const all = await ctx.db.select({ id: teams.id }).from(teams);
+  const all = await ctx.db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES));
   const found: Departed[] = [];
   for (const team of all) {
     if (found.length >= limit) break;

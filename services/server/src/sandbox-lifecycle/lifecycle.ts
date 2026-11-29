@@ -4,10 +4,13 @@ import {
   getMembership,
   lockLegalHolds,
   sql,
+  teamStateIn,
   teams,
   users,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type KaijuDb,
+  type TeamState,
 } from "@kaiju/db";
 import { ROOT_CONTEXT, recordSpan, runParentContext } from "@kaiju/telemetry";
 import type { Logger } from "pino";
@@ -22,7 +25,13 @@ import { workspacePvcName, type SandboxProvider } from "../sandbox/provider.js";
 import { notifyHintInTx } from "../sandbox-wire/bus.js";
 import { SandboxWakeError, type SandboxTarget, type SandboxWaker } from "../sandbox-wire/types.js";
 import { resolveIdleMinutes, TEAM_IDLE_MINUTES } from "./idle.js";
-import { ensureReady, REMEDY, WORKSPACE_REBUILDING_MESSAGE, type ReadyProvider } from "./ready.js";
+import {
+  ensureReady,
+  REMEDY,
+  WORKSPACE_NOT_ACTIVE_MESSAGE,
+  WORKSPACE_REBUILDING_MESSAGE,
+  type ReadyProvider,
+} from "./ready.js";
 import { wakeSpans, type TimingSpan } from "./timing.js";
 import { completeRebuild, unfinishedRebuilds } from "./rebuild.js";
 import { observeVolume } from "./volume-verdict.js";
@@ -173,9 +182,11 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
   /** One wake per sandbox per process; runs that joined it get its `sandbox.waking` too. */
   const inflight = new Map<string, InflightWake>();
 
-  const teamRef = async (teamId: string): Promise<TeamRef & { settings: unknown }> => {
+  const teamRef = async (
+    teamId: string,
+  ): Promise<TeamRef & { settings: unknown; state: TeamState }> => {
     const [team] = await db
-      .select({ id: teams.id, slug: teams.slug, settings: teams.settings })
+      .select({ id: teams.id, slug: teams.slug, settings: teams.settings, state: teams.state })
       .from(teams)
       .where(eq(teams.id, teamId));
     if (!team) throw new SandboxWakeError("sandbox_unavailable", "the team no longer exists");
@@ -297,6 +308,11 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
     const started = Date.now();
     await assertAllowed(target);
     const team = await teamRef(target.teamId);
+    // Nothing starts in a Workspace in deletion (KOBE-789, §5.9): its sandboxes stay hibernated
+    // during the grace period, and a wake must never re-create objects after the teardown.
+    if (team.state !== "active") {
+      throw new SandboxWakeError("workspace_not_active", WORKSPACE_NOT_ACTIVE_MESSAGE);
+    }
     let previous = await beginWake(db, target);
     if (previous === "destroyed" && options.reinstate && (await options.reinstate(target))) {
       previous = await beginWake(db, target);
@@ -554,9 +570,12 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
     const hibernated: HibernateResult["hibernated"] = [];
     const reclaimed: HibernateResult["reclaimed"][number][] = [];
     let failedTeams = 0;
+    // Pending deletion too, but only to hibernate (the safe direction, KOBE-789): nothing is
+    // reclaimed, rebuilt or re-observed in a Workspace that is read-only.
     const all = await db
-      .select({ id: teams.id, slug: teams.slug, settings: teams.settings })
-      .from(teams);
+      .select({ id: teams.id, slug: teams.slug, settings: teams.settings, state: teams.state })
+      .from(teams)
+      .where(teamStateIn(VISIBLE_TEAM_STATES));
     for (const team of all) {
       try {
         const idle = resolveIdleMinutes(team.settings[TEAM_IDLE_MINUTES], options.idleMinutes);
@@ -567,6 +586,7 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
           const target = { teamId: team.id, userId: c.userId };
           if (await hibernateOne(team, target, idle, false)) hibernated.push(target);
         }
+        if (team.state !== "active") continue;
         reclaimed.push(...(await reclaimTeam(team)));
         await finishRebuilds(team);
         await reobserveDownNodes(team);

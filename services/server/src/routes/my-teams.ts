@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
   getMembership,
   listTeamChoices,
+  teamStateOf,
   readLastTeam,
   rememberLastTeam,
   sessionActiveTeams,
@@ -10,6 +11,7 @@ import type { AuthVariables } from "../auth/session.js";
 import { readActiveTeamId } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { activeTeamSchema } from "../teams/schemas.js";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import { invalidRequest, parseBody } from "../http/request.js";
 
 /**
@@ -36,6 +38,8 @@ export function myTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables
       role: m.role,
       registry: m.registry,
       chatReady: m.chatReady,
+      // `pending_deletion`: read-only until it is deleted or the deletion is cancelled (KOBE-789).
+      state: m.state,
     }));
     // A pointer to a team the user has since left is reported as no team.
     const member = (id: string | null) => (teams.some((t) => t.id === id) ? id : null);
@@ -52,6 +56,11 @@ export function myTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables
         { code: "not_a_team_member", message: "You are not a member of that team." },
         403,
       );
+    }
+    // A Workspace pending deletion can still be opened (read-only); one being deleted cannot.
+    const state = await teamStateOf(db, body.teamId);
+    if (state !== "active" && state !== "pending_deletion") {
+      return c.json(workspaceNotActiveBody(state), WORKSPACE_PENDING_DELETION.status);
     }
     const sessionId = c.get("sessionId");
     await db.transaction(async (tx) => {

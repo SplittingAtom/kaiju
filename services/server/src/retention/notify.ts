@@ -1,14 +1,16 @@
 import {
-  SYSTEM_ACTOR,
   and,
   asc,
   eq,
   isNull,
   sql,
+  SYSTEM_ACTOR,
   teamMembers,
   teams,
+  teamStateIn,
   users,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
 } from "@kaiju/db";
 import { recordAuditAfter } from "../audit/record.js";
@@ -142,7 +144,11 @@ export async function notifyShortening(
 
 /** After the site maximum was lowered: every team whose applied period will get shorter. */
 export async function notifyAllTeams(deps: NotifyDeps, now = new Date()): Promise<number> {
-  const all = await deps.db.select({ id: teams.id }).from(teams).orderBy(asc(teams.id));
+  const all = await deps.db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES))
+    .orderBy(asc(teams.id));
   let sent = 0;
   const appName = await readMailAppName(deps.db);
   for (const { id } of all) sent += await notifyShortening(deps, id, now, appName);

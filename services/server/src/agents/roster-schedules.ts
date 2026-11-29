@@ -1,5 +1,4 @@
 import {
-  SYSTEM_ACTOR,
   and,
   eq,
   inArray,
@@ -8,8 +7,10 @@ import {
   schedules,
   siteAgents,
   sql,
+  SYSTEM_ACTOR,
   teamAgentSuspensions,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -184,8 +185,11 @@ export async function syncAgentSchedulesEverywhere(
   db: KaijuDb,
   agentId: string,
 ): Promise<AgentScheduleChanges> {
-  const perTeam = await scanTeams(db, "syncAgentSchedulesEverywhere", (tx, team) =>
-    syncAgentSchedules(tx, team.id, { agentIds: [agentId] }),
+  const perTeam = await scanTeams(
+    db,
+    "syncAgentSchedulesEverywhere",
+    WORKING_TEAM_STATES,
+    (tx, team) => syncAgentSchedules(tx, team.id, { agentIds: [agentId] }),
   );
   return {
     paused: perTeam.flatMap((c) => c.paused),

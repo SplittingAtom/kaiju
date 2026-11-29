@@ -27,6 +27,8 @@ import {
 import { logger } from "../../logger.js";
 import { TeamNamespacePrefixError, assertTeamNamespacePrefix } from "../namespace-prefix.js";
 import { reconcileTeamNamespaces, type TeamReconcileSummary } from "../team-reconcile.js";
+import { SandboxWakeError } from "../../sandbox-wire/types.js";
+import { WORKSPACE_NOT_ACTIVE_MESSAGE } from "../../sandbox-lifecycle/ready.js";
 import {
   RANCHER_NAMESPACE_WEBHOOK,
   SandboxProvisioningError,
@@ -58,7 +60,7 @@ const RBAC_RETRIES = 6;
 export function createTeamOps(
   ctx: ProviderContext,
 ): Pick<SandboxProvider, "ensureTeam" | "reconcileTeams"> {
-  const { kube, isolation, settings, sleep, now, endpointAddresses } = ctx;
+  const { kube, isolation, settings, sleep, now, endpointAddresses, activeTeams } = ctx;
   const names = namesOf(settings);
 
   /**
@@ -229,8 +231,13 @@ export function createTeamOps(
     return { namespace, degraded };
   };
 
-  const ensureTeam = (team: TeamRef, verified: VerifiedIsolation): Promise<string> => {
+  const ensureTeam = async (team: TeamRef, verified: VerifiedIsolation): Promise<string> => {
     assertTeamRef(team);
+    // KOBE-789 (§5.9): checked on every call, before the cache, so a Workspace that left `active`
+    // within the reconverge window gets no new objects either.
+    if (!(await activeTeams([team.id])).has(team.id)) {
+      throw new SandboxWakeError("workspace_not_active", WORKSPACE_NOT_ACTIVE_MESSAGE);
+    }
     const key = `${team.id}/${verified.runtimeClassName}/${verified.handler}`;
     const cached = ensured.get(key);
     if (cached && now() - cached.at < TEAM_RECONVERGE_MS) return cached.pending;
@@ -249,6 +256,7 @@ export function createTeamOps(
     return reconcileTeamNamespaces({
       kube,
       names,
+      activeTeams,
       converge: async (team) => {
         const { namespace, degraded } = await convergeTeam(team, verified);
         // Everything else converged; the namespace still counts as failed until both apply.

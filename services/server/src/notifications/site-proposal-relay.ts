@@ -1,4 +1,13 @@
-import { asc, sql, teams, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  asc,
+  sql,
+  teams,
+  teamStateIn,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import { logger } from "../logger.js";
 import { MEMORY_REMINDER_DAYS, notifyMemoryAll, siteProposalsFrozen } from "./memory.js";
 
@@ -76,7 +85,11 @@ async function curators(db: KaijuDb): Promise<string[]> {
 /** One read-only look at every Workspace, each under its own RLS. */
 async function scan(db: KaijuDb, open: readonly Open[], people: readonly string[]): Promise<Scan> {
   const out: Scan = { memberships: new Map(), relayed: new Set() };
-  const all = await db.select({ id: teams.id }).from(teams).orderBy(asc(teams.id));
+  const all = await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES))
+    .orderBy(asc(teams.id));
   const site = open.map((p) => p.id);
   for (const { id: teamId } of all) {
     await withTeam(db, teamId, async (tx) => {

@@ -9,8 +9,8 @@ import {
   eq,
   findMatchingPattern,
   gt,
-  isNull,
   inArray,
+  isNull,
   normalizeHost,
   notifyEgressChanged,
   parseDomainPattern,
@@ -20,8 +20,10 @@ import {
   teamEgress,
   teamMembers,
   teams,
+  teamStateIn,
   threads,
   users,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type EgressRequestEvent,
   type EgressRequestScope,
@@ -582,7 +584,10 @@ export async function listSiteEgressRequests(
   options: { readonly status?: EgressRequestStatus | "all" } = {},
 ): Promise<SiteEgressRequestView[]> {
   const status = options.status ?? "pending";
-  const all = await db.select({ id: teams.id, name: teams.name }).from(teams);
+  const all = await db
+    .select({ id: teams.id, name: teams.name })
+    .from(teams)
+    .where(teamStateIn(VISIBLE_TEAM_STATES));
   const out: SiteEgressRequestView[] = [];
   for (const team of all) {
     const rows = await withTeam(db, team.id, (tx) =>

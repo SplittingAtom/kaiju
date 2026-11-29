@@ -72,6 +72,7 @@ const HTTP_CODE: Readonly<Record<string, RunEndCode>> = {
   workspace_volume_lost: "sandbox_unavailable",
   workspace_volume_unreachable: "sandbox_unavailable",
   workspace_rebuilding: "sandbox_unavailable",
+  workspace_not_active: "sandbox_unavailable",
   pi_unavailable: "sandbox_unavailable",
   connection_lost: "sandbox_unavailable",
   unavailable: "sandbox_unavailable",

@@ -1,4 +1,14 @@
-import { and, eq, notificationEmails, sql, teams, withTeam, type KaijuDb } from "@kaiju/db";
+import {
+  and,
+  eq,
+  notificationEmails,
+  sql,
+  teams,
+  teamStateIn,
+  VISIBLE_TEAM_STATES,
+  withTeam,
+  type KaijuDb,
+} from "@kaiju/db";
 import {
   scheduleRecurrenceSchema,
   type NotificationKind,
@@ -230,7 +240,11 @@ export async function sweepNotificationEmails(deps: DeliverDeps): Promise<number
   if (deps.mailer.disabled) return 0;
   let sent = 0;
   try {
-    const all = await deps.database.db.select({ id: teams.id }).from(teams);
+    // Pending deletion too: the deletion notices are mailed during the grace period (§5.4).
+    const all = await deps.database.db
+      .select({ id: teams.id })
+      .from(teams)
+      .where(teamStateIn(VISIBLE_TEAM_STATES));
     for (const { id } of all) sent += await deliverNotificationEmails(deps, id);
   } catch (err) {
     logger.error({ err }, "notification email sweep failed");

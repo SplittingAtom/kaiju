@@ -1,5 +1,14 @@
 import { fireAndLog } from "../../async-util.js";
-import { siteSkillSettings, sql, teams, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  siteSkillSettings,
+  sql,
+  teams,
+  teamStateIn,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import {
   evalOutputWalkRoots,
   fixtureWorkspacePath,
@@ -159,7 +168,10 @@ export class SkillEvalRunner {
     const limits = await siteEvalLimits(this.#o.db);
     const cap = Math.min(limits.maxConcurrentSandboxes, this.#o.maxConcurrentPerTeam);
     const wallClockMs = limits.caseWallClockMinutes * 60_000;
-    const all = await this.#o.db.select({ id: teams.id, slug: teams.slug }).from(teams);
+    const all = await this.#o.db
+      .select({ id: teams.id, slug: teams.slug })
+      .from(teams)
+      .where(teamStateIn(WORKING_TEAM_STATES));
     let started = 0;
     for (const team of all) {
       if (this.#running.size >= this.#t.maxActive) break;

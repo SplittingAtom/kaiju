@@ -1,4 +1,11 @@
-import { modelGatewayState, scanTeams, sql, withTeam, type KaijuDb } from "@kaiju/db";
+import {
+  modelGatewayState,
+  scanTeams,
+  sql,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+} from "@kaiju/db";
 import { MEMORY_EMBED_MAX_INPUTS } from "@kaiju/protocol";
 import type { Logger } from "pino";
 import type { BackgroundTasks } from "../../background.js";
@@ -223,7 +230,12 @@ export class VectorBackfill {
 
   /** Every target with `model`; returns the stop reason, or null when all were built. */
   async #pass(admin: BuildAdmin, model: string): Promise<string | null> {
-    const teams = await scanTeams(this.#o.db, "memory vector build", async (_tx, t) => t.id);
+    const teams = await scanTeams(
+      this.#o.db,
+      "memory vector build",
+      WORKING_TEAM_STATES,
+      async (_tx, t) => t.id,
+    );
     const targets = await buildTargets(this.#o.db, admin, teams);
     // Payers' Workspaces that refused for budget: their other targets are skipped.
     const exhausted = new Set<string>();

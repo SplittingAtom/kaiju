@@ -1,5 +1,13 @@
 import type { NotificationKind } from "@kaiju/protocol";
-import { sql, teams, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  sql,
+  teams,
+  teamStateIn,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import type { Logger } from "pino";
 import { logger } from "../logger.js";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
@@ -446,7 +454,7 @@ export async function sweepMemoryReminders(db: KaijuDb): Promise<number> {
   } catch (err) {
     logger.error({ err }, "memory reminders: Site proposal relay failed");
   }
-  const all = await db.select({ id: teams.id }).from(teams);
+  const all = await db.select({ id: teams.id }).from(teams).where(teamStateIn(WORKING_TEAM_STATES));
   let sent = 0;
   for (const { id } of all) {
     try {

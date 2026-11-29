@@ -3,8 +3,10 @@ import {
   eq,
   sql,
   teams,
+  teamStateIn,
   users,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -152,7 +154,10 @@ interface DeliverOptions {
 export async function deliverBudgetEmails(options: DeliverOptions): Promise<number> {
   let sent = await deliverIn(options, null);
   try {
-    const all = await options.db.select({ id: teams.id }).from(teams);
+    const all = await options.db
+      .select({ id: teams.id })
+      .from(teams)
+      .where(teamStateIn(WORKING_TEAM_STATES));
     for (const team of all) sent += await deliverIn(options, team.id);
   } catch (err) {
     options.logger.error({ err }, "budget email delivery failed");

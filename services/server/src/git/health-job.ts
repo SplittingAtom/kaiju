@@ -2,6 +2,7 @@ import {
   readGitConnections,
   readGitSiteSettings,
   scanTeams,
+  WORKING_TEAM_STATES,
   type Envelope,
   type GitConnectionRecord,
   type KaijuDb,
@@ -88,7 +89,7 @@ export interface GitHealthPass {
 const hostOf = (c: GitConnectionRecord) => new URL(c.baseUrl).host.toLowerCase();
 
 async function dueConnections(db: KaijuDb, before: number): Promise<GitConnectionRecord[]> {
-  const perTeam = await scanTeams(db, "git health", async (tx, team) => {
+  const perTeam = await scanTeams(db, "git health", WORKING_TEAM_STATES, async (tx, team) => {
     const due = (await readGitConnections(tx, team.id)).filter(
       (c) =>
         c.accessLevel !== "off" &&

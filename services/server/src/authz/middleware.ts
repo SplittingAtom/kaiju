@@ -1,12 +1,24 @@
 import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { z } from "zod";
-import { eq, getMembership, sessionActiveTeams, teams, type TeamRole } from "@kaiju/db";
+import {
+  eq,
+  getMembership,
+  sessionActiveTeams,
+  teams,
+  type TeamRole,
+  type TeamState,
+} from "@kaiju/db";
 import { readRenamedHeader } from "@kaiju/protocol";
 import type { AuthVariables } from "../auth/session.js";
 import type { ServerDeps } from "../deps.js";
 import { delegationOf } from "../kaiju-mcp/delegation.js";
 import { grantsOf } from "../skills/registry/grants.js";
+import {
+  workspaceAllows,
+  workspaceNotActiveBody,
+  WORKSPACE_PENDING_DELETION,
+} from "./workspace-state.js";
 import {
   siteRoleAllows,
   skillReviewAllows,
@@ -34,6 +46,15 @@ export interface ActiveTeam {
   readonly name: string;
   /** The caller's role in this team, verified for this request. */
   readonly role: TeamRole;
+}
+
+/**
+ * 409 `workspace_pending_deletion` unless the Workspace's state allows the request (KOBE-789):
+ * reads (and the few listed writes) during the grace period, nothing once it is being deleted.
+ */
+function refusedByState(c: Context, state: TeamState): Response | undefined {
+  if (workspaceAllows(state, c.req.method, c.req.path)) return undefined;
+  return c.json(workspaceNotActiveBody(state), WORKSPACE_PENDING_DELETION.status);
 }
 
 export interface TeamVariables extends AuthVariables {
@@ -96,10 +117,11 @@ export function requireTeam(deps: ServerDeps) {
       if (claimed !== undefined && claimed !== delegation.teamId) {
         return c.json({ code: "team_mismatch", message: "Not the run's team." }, 409);
       }
-      const [team] = await deps.database.db
-        .select({ id: teams.id, slug: teams.slug, name: teams.name })
+      const [row] = await deps.database.db
+        .select({ id: teams.id, slug: teams.slug, name: teams.name, state: teams.state })
         .from(teams)
         .where(eq(teams.id, delegation.teamId));
+      const team = row && { id: row.id, slug: row.slug, name: row.name };
       const role =
         team === undefined
           ? null
@@ -110,6 +132,8 @@ export function requireTeam(deps: ServerDeps) {
           403,
         );
       }
+      const refused = refusedByState(c, row?.state ?? "deleted");
+      if (refused) return refused;
       c.set("team", { ...team, role });
       return next();
     }
@@ -124,12 +148,13 @@ export function requireTeam(deps: ServerDeps) {
     if (claimed !== undefined && !uuid.safeParse(claimed).success) {
       return c.json({ code: "invalid_request", message: `${TEAM_HEADER} must be a team id.` }, 400);
     }
-    const [active] = await deps.database.db
-      .select({ id: teams.id, slug: teams.slug, name: teams.name })
+    const [row] = await deps.database.db
+      .select({ id: teams.id, slug: teams.slug, name: teams.name, state: teams.state })
       .from(sessionActiveTeams)
       .innerJoin(teams, eq(teams.id, sessionActiveTeams.teamId))
       .where(eq(sessionActiveTeams.sessionId, c.get("sessionId")));
-    if (!active) {
+    const active = row && { id: row.id, slug: row.slug, name: row.name };
+    if (!row || !active) {
       return c.json({ code: "no_active_team", message: "Choose a team first." }, 409);
     }
     if (claimed !== undefined && claimed !== active.id) {
@@ -149,6 +174,9 @@ export function requireTeam(deps: ServerDeps) {
         403,
       );
     }
+    // After membership: someone outside the team learns nothing about its state.
+    const refused = refusedByState(c, row.state);
+    if (refused) return refused;
     c.set("team", { ...active, role });
     await next();
   });

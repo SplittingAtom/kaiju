@@ -86,6 +86,8 @@ export class SandboxWakeError extends Error {
       | "workspace_volume_lost"
       | "workspace_volume_unreachable"
       | "workspace_rebuilding"
+      /** KOBE-789: the Workspace is pending deletion or being deleted. */
+      | "workspace_not_active"
       | "sandbox_failed"
       | "sandbox_start_failed",
     message: string,

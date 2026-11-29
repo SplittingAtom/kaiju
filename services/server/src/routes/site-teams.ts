@@ -25,8 +25,15 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
 
   app.get("/", async (c) => {
     const rows = await db
-      .select({ id: teams.id, slug: teams.slug, name: teams.name, createdAt: teams.createdAt })
-      .from(teams)
+      .select({
+        id: teams.id,
+        slug: teams.slug,
+        name: teams.name,
+        createdAt: teams.createdAt,
+        // The Site console lists every Workspace with its state (KOBE-789; DW-4 adds filters).
+        state: teams.state,
+      })
+      .from(teams) // team-walker-ok: the Site console's list of every Workspace and its state
       .orderBy(asc(teams.name), asc(teams.slug));
     return c.json({ teams: rows.map((t) => ({ ...t, createdAt: t.createdAt.toISOString() })) });
   });

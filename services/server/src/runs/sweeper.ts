@@ -1,4 +1,13 @@
-import { readBudgetStopScope, sql, teams, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  readBudgetStopScope,
+  sql,
+  teams,
+  teamStateIn,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import type { Logger } from "pino";
 
 /** A `running` run with no lease and no start (`run.start`, `thread.compact`) in flight. */
@@ -169,7 +178,7 @@ export async function sweepRuns(
   const stops: PendingStop[] = [];
   const stalled: { teamId: string; threadId: string }[] = [];
   let failedTeams = 0;
-  const all = await db.select({ id: teams.id }).from(teams);
+  const all = await db.select({ id: teams.id }).from(teams).where(teamStateIn(WORKING_TEAM_STATES));
   for (const { id: teamId } of all) {
     try {
       await withTeam(db, teamId, async (tx) => {

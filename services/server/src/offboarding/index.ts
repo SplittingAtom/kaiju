@@ -1,4 +1,4 @@
-import { sql, teams, withTeam, type KaijuDb } from "@kaiju/db";
+import { sql, teams, teamStateIn, withTeam, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { BlobStore } from "../retention/blobs.js";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
@@ -137,7 +137,10 @@ export function createOffboarding(options: OffboardingOptions): Offboarding {
     // member re-added since would look long gone and lose their live volume (KOBE-243).
     if (ctx.paused) return { offboarded, purged, held, drafts, grants, failed };
     // KOBE-386 review H1 backstop: a returned member's record is reopened before anything is due.
-    for (const team of await ctx.db.select({ id: teams.id }).from(teams)) {
+    for (const team of await ctx.db
+      .select({ id: teams.id })
+      .from(teams)
+      .where(teamStateIn(WORKING_TEAM_STATES))) {
       await withTeam(ctx.db, team.id, (tx) => reopenReturnedInTx(tx, team.id)).catch(
         (err: unknown) => {
           failed += 1;
@@ -212,7 +215,10 @@ export function createOffboarding(options: OffboardingOptions): Offboarding {
     purgePortable: async (userId) =>
       ctx.paused ? { status: "paused" as const } : purgePortableForUser(ctx.db, userId),
     async reopen(userId) {
-      for (const team of await ctx.db.select({ id: teams.id }).from(teams)) {
+      for (const team of await ctx.db
+        .select({ id: teams.id })
+        .from(teams)
+        .where(teamStateIn(WORKING_TEAM_STATES))) {
         await withTeam(ctx.db, team.id, async (tx) => {
           const member = await tx.execute(sql`
             SELECT 1 FROM team_members WHERE team_id = ${team.id} AND user_id = ${userId}`);

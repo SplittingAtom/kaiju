@@ -1,4 +1,12 @@
-import { sql, teams, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  sql,
+  teams,
+  teamStateIn,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import type { Logger } from "pino";
 import { withAppendTx } from "../event-stream/append.js";
 import type { SandboxBus } from "./bus.js";
@@ -143,7 +151,7 @@ export async function sweepOnce(
   const interrupted: SweepResult["interrupted"] = [];
   let expired = 0;
   let failedTeams = 0;
-  const all = await db.select({ id: teams.id }).from(teams);
+  const all = await db.select({ id: teams.id }).from(teams).where(teamStateIn(WORKING_TEAM_STATES));
   for (const { id: teamId } of all) {
     try {
       const lost = await withTeam(db, teamId, async (tx) => {

@@ -1,8 +1,4 @@
 import {
-  MODELS_BUDGETS_PREFIX,
-  MODELS_CHANNEL,
-  MODELS_KEYS_PREFIX,
-  MODELS_SPEND_PREFIX,
   and,
   eq,
   isNull,
@@ -10,6 +6,10 @@ import {
   modelGatewayKeys,
   modelGatewayState,
   modelProviders,
+  MODELS_BUDGETS_PREFIX,
+  MODELS_CHANNEL,
+  MODELS_KEYS_PREFIX,
+  MODELS_SPEND_PREFIX,
   notifyModels,
   providerKeyContext,
   scanTeams,
@@ -19,6 +19,7 @@ import {
   users,
   virtualKeyContext,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type SecretBox,
 } from "@kaiju/db";
@@ -350,39 +351,44 @@ export class ModelGatewaySync {
         .where(and(eq(modelProviders.id, r.id), eq(modelProviders.keyRevision, r.revision)));
       logger.info({ provider: r.id }, "provider API key re-sealed with the current secret");
     }
-    const teams = await scanTeams(db, "model gateway sync", async (tx, team) => {
-      const members = await tx
-        .select({ userId: teamMembers.userId })
-        .from(teamMembers)
-        .innerJoin(users, eq(users.id, teamMembers.userId))
-        .where(and(eq(teamMembers.teamId, team.id), isNull(users.deactivatedAt)));
-      const aliases = await tx
-        .select({ alias: teamModels.alias })
-        .from(teamModels)
-        .where(eq(teamModels.teamId, team.id));
-      // KOBE-42: the members' request rate (the site's, or the team's lower one).
-      const rate = await tx.execute<{ rpm: number }>(sql`
+    const teams = await scanTeams(
+      db,
+      "model gateway sync",
+      WORKING_TEAM_STATES,
+      async (tx, team) => {
+        const members = await tx
+          .select({ userId: teamMembers.userId })
+          .from(teamMembers)
+          .innerJoin(users, eq(users.id, teamMembers.userId))
+          .where(and(eq(teamMembers.teamId, team.id), isNull(users.deactivatedAt)));
+        const aliases = await tx
+          .select({ alias: teamModels.alias })
+          .from(teamModels)
+          .where(eq(teamModels.teamId, team.id));
+        // KOBE-42: the members' request rate (the site's, or the team's lower one).
+        const rate = await tx.execute<{ rpm: number }>(sql`
         SELECT LEAST(l.user_requests_per_minute,
                      COALESCE(b.user_requests_per_minute, l.user_requests_per_minute)) AS rpm
           FROM site_model_limits l
           LEFT JOIN team_budgets b ON b.team_id = ${team.id}::uuid AND b.user_id IS NULL
          WHERE l.id = 1`);
-      const keys = await tx
-        .select({
-          userId: modelGatewayKeys.userId,
-          vkId: modelGatewayKeys.vkId,
-          valueEnc: modelGatewayKeys.vkValueEnc,
-        })
-        .from(modelGatewayKeys)
-        .where(eq(modelGatewayKeys.teamId, team.id));
-      return {
-        teamId: team.id,
-        members: members.map((m) => m.userId).sort(),
-        aliases: aliases.map((a) => a.alias),
-        ...(rate.rows[0] ? { requestsPerMinute: Number(rate.rows[0].rpm) } : {}),
-        keys: new Map(keys.map((k) => [k.userId, { vkId: k.vkId, valueEnc: k.valueEnc }])),
-      };
-    });
+        const keys = await tx
+          .select({
+            userId: modelGatewayKeys.userId,
+            vkId: modelGatewayKeys.vkId,
+            valueEnc: modelGatewayKeys.vkValueEnc,
+          })
+          .from(modelGatewayKeys)
+          .where(eq(modelGatewayKeys.teamId, team.id));
+        return {
+          teamId: team.id,
+          members: members.map((m) => m.userId).sort(),
+          aliases: aliases.map((a) => a.alias),
+          ...(rate.rows[0] ? { requestsPerMinute: Number(rate.rows[0].rpm) } : {}),
+          keys: new Map(keys.map((k) => [k.userId, { vkId: k.vkId, valueEnc: k.valueEnc }])),
+        };
+      },
+    );
     // KOBE-409: the Site embedding model is allowed on every member's key (server calls only:
     // the gateway takes it on memory_embed tokens alone).
     const embedding = (await readMemorySiteSettings(db)).embedding_model;

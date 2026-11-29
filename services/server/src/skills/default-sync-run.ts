@@ -1,5 +1,4 @@
 import {
-  SYSTEM_ACTOR,
   and,
   asc,
   eq,
@@ -11,8 +10,11 @@ import {
   registrySkills,
   skillDefaultSyncs,
   sql,
+  SYSTEM_ACTOR,
   teams,
+  teamStateIn,
   withTeam,
+  WORKING_TEAM_STATES,
   type DefaultSyncKind,
   type KaijuDb,
   type KaijuTx,
@@ -223,7 +225,7 @@ async function start(db: KaijuDb, job: Job): Promise<void> {
     .set({
       status: "running",
       startedAt: new Date(),
-      teamsTotal: sql`(SELECT count(*)::integer FROM teams)`,
+      teamsTotal: sql`(SELECT count(*)::integer FROM teams WHERE state = 'active')`,
     })
     .where(and(eq(skillDefaultSyncs.id, job.id), eq(skillDefaultSyncs.status, "queued")));
 }
@@ -260,7 +262,7 @@ export async function runJob(deps: RunDeps, queued: Job): Promise<void> {
     const batch = await db
       .select({ id: teams.id, name: teams.name })
       .from(teams)
-      .where(after ? gt(teams.id, after) : undefined)
+      .where(and(teamStateIn(WORKING_TEAM_STATES), after ? gt(teams.id, after) : undefined))
       .orderBy(asc(teams.id))
       .limit(TEAM_BATCH);
     for (const team of batch) await syncTeam(deps, job, team, skill, version);

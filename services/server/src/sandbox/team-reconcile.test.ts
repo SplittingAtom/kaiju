@@ -241,3 +241,53 @@ describe("pg reconcile lock", () => {
     expect(held.value).toBe(false);
   });
 });
+
+describe("a Workspace in deletion (KOBE-789, spec delete-workspace §5.9)", () => {
+  it("is skipped by the reconcile: its namespace is neither converged nor deleted", async () => {
+    const kube = createFakeKube();
+    seedCluster(kube);
+    const gate = gateFor(kube);
+    const active = new Set([TEAM.id, OTHER_TEAM.id]);
+    const provider = createSandboxProvider({
+      kube,
+      isolation: gate,
+      settings: SETTINGS,
+      activeTeams: (ids) => Promise.resolve(new Set(ids.filter((id) => active.has(id)))),
+    });
+    const verified = await gate.require();
+    await provider.ensureTeam(TEAM, verified);
+    await provider.ensureTeam(OTHER_TEAM, verified);
+    active.delete(TEAM.id); // approved: pending deletion
+    await kube.delete(policyRef(NETWORK_POLICY));
+    const summary = await provider.reconcileTeams();
+    expect(summary).toMatchObject({ namespaces: 2, converged: 1, skipped: 1, failed: 0 });
+    expect(kube.peek(policyRef(NETWORK_POLICY))).toBeUndefined();
+    expect(kube.peek({ apiVersion: "v1", kind: "Namespace", name: NS })).toBeDefined();
+  });
+
+  it("refuses team setup with workspace_not_active, even inside the reconverge window", async () => {
+    const kube = createFakeKube();
+    seedCluster(kube);
+    const gate = gateFor(kube);
+    const active = new Set([TEAM.id]);
+    const provider = createSandboxProvider({
+      kube,
+      isolation: gate,
+      settings: SETTINGS,
+      activeTeams: (ids) => Promise.resolve(new Set(ids.filter((id) => active.has(id)))),
+    });
+    const verified = await gate.require();
+    await provider.ensureTeam(TEAM, verified);
+    active.delete(TEAM.id);
+    await expect(provider.ensureTeam(TEAM, verified)).rejects.toMatchObject({
+      name: "SandboxWakeError",
+      code: "workspace_not_active",
+    });
+    await expect(provider.ensureTeam(OTHER_TEAM, verified)).rejects.toMatchObject({
+      code: "workspace_not_active",
+    });
+    expect(
+      kube.peek({ apiVersion: "v1", kind: "Namespace", name: "kaiju-team-marketing" }),
+    ).toBeUndefined();
+  });
+});

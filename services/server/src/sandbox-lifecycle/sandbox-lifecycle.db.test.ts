@@ -591,7 +591,43 @@ describe("wake (router → waker → provider)", () => {
     });
     expect(provider.calls).toEqual([]);
   });
+
+  it.each(["pending_deletion", "deleting"])(
+    "does not wake a sandbox in a Workspace %s: workspace_not_active (KOBE-789)",
+    async (state) => {
+      const w = await world();
+      await hibernated(w);
+      await inState(w.team, state);
+      provider.calls.length = 0;
+      await expect(lifecycle().waker.wake(w.target)).rejects.toMatchObject({
+        name: "SandboxWakeError",
+        code: "workspace_not_active",
+      });
+      expect(provider.calls).toEqual([]);
+      expect(await sandboxRow(w)).toMatchObject({ state: "hibernated" });
+    },
+  );
+
+  it("still hibernates an idle sandbox in a Workspace pending deletion (KOBE-789)", async () => {
+    const w = await world();
+    await awake(w);
+    await idleFor(w, 16);
+    await inState(w.team, "pending_deletion");
+    const result = await lifecycle().sweep();
+    expect(result.hibernated).toContainEqual(w.target);
+    expect(await sandboxRow(w)).toMatchObject({ state: "hibernated" });
+  });
 });
+
+/** The guard's steps are DW-1's tests; here only the state matters (triggers off for the update). */
+async function inState(team: string, state: string): Promise<void> {
+  await fx.admin.query(`SET session_replication_role = replica`);
+  try {
+    await fx.admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [team, state]);
+  } finally {
+    await fx.admin.query(`SET session_replication_role = origin`);
+  }
+}
 
 describe("an ended (evicted) sandbox pod (KOBE-636)", () => {
   const EVICTED: PodTermination = {

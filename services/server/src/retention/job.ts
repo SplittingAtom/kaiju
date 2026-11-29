@@ -1,12 +1,15 @@
 import { NO_EVAL_PURGE, purgeSkillEvals, type EvalPurgeCounts } from "./skill-evals.js";
 import {
-  SYSTEM_ACTOR,
+  and,
   asc,
   eq,
   gt,
   siteSettings,
+  SYSTEM_ACTOR,
   teams,
+  teamStateIn,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -514,7 +517,7 @@ export async function runRetentionPass(
   const all = await deps.db
     .select({ id: teams.id })
     .from(teams)
-    .where(after === null ? undefined : gt(teams.id, after))
+    .where(and(teamStateIn(WORKING_TEAM_STATES), after === null ? undefined : gt(teams.id, after)))
     .orderBy(asc(teams.id));
   const siteMemory = after === null && !stop() ? await sitePass(deps, stop) : undefined;
   const budgetEmailCounts =

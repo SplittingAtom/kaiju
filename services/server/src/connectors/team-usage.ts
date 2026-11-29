@@ -7,6 +7,8 @@ import {
   parseToolsSnapshot,
   teamConnectors,
   teams,
+  teamStateIn,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type ConnectorExposureKind,
   type KaijuDb,
@@ -44,6 +46,7 @@ async function enablementsOf(db: KaijuDb, connectorId: string): Promise<Enableme
   const all = await db
     .select({ id: teams.id, name: teams.name, slug: teams.slug })
     .from(teams)
+    .where(teamStateIn(VISIBLE_TEAM_STATES))
     .orderBy(asc(teams.name), asc(teams.slug));
   const rows = await mapLimited(all, TEAM_READ_CONCURRENCY, async (team) => {
     const [row] = await withTeam(db, team.id, (tx) =>

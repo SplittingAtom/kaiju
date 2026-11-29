@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { KaijuDb } from "./client.js";
 import { teamMembers, teamRole } from "./schema/index.js";
 import { scanTeams } from "./team-scan.js";
+import { VISIBLE_TEAM_STATES } from "./team-states.js";
 import { withTeam } from "./with-team.js";
 
 /** Fixed team roles (spec D8), most to least privileged. */
@@ -52,7 +53,7 @@ export async function getMembership(
  */
 export async function listMemberships(db: KaijuDb, userId: string): Promise<TeamMembership[]> {
   const user = parseUserId("listMemberships", userId);
-  return scanTeams(db, "listMemberships", async (tx, team) => {
+  return scanTeams(db, "listMemberships", VISIBLE_TEAM_STATES, async (tx, team) => {
     const [row] = await tx
       .select({ role: teamMembers.role })
       .from(teamMembers)

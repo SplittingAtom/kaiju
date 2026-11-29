@@ -8,8 +8,10 @@ import {
   sql,
   SYSTEM_ACTOR,
   teams,
+  teamStateIn,
   users,
   withTeam,
+  WORKING_TEAM_STATES,
   type AuditActor,
   type KaijuDb,
   type KaijuTx,
@@ -154,7 +156,10 @@ export async function sweepDepartedGrants(
 ): Promise<number> {
   const limit = options.limit ?? GRANT_SWEEP_LIMIT;
   let deleted = 0;
-  for (const team of await db.select({ id: teams.id }).from(teams)) {
+  for (const team of await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES))) {
     try {
       deleted += await withTeam(db, team.id, (tx) => sweepTeamInTx(tx, team.id, limit));
     } catch (err) {

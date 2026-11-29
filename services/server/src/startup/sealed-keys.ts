@@ -1,7 +1,7 @@
 import {
   connectorGrants,
-  connectorSiteKeys,
   connectors,
+  connectorSiteKeys,
   gitConnections,
   modelGatewayKeys,
   modelProviders,
@@ -9,6 +9,7 @@ import {
   sql,
   ssoProviders,
   teamEgress,
+  VISIBLE_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -150,7 +151,7 @@ export async function checkSealedKeys(
     if (f.site) await kids(db, f.site, found[i] as Map<string, number>);
   }
   if (families.some((f) => f.team)) {
-    await scanTeams(db, "sealed key check", async (tx) => {
+    await scanTeams(db, "sealed key check", VISIBLE_TEAM_STATES, async (tx) => {
       for (const [i, f] of families.entries()) {
         if (f.team) await kids(tx, f.team, found[i] as Map<string, number>);
       }
