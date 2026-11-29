@@ -334,7 +334,21 @@ export function processJobs(c: ProcessJobsContext): ProcessJob[] {
   return [
     ...startupJobs(c, isolationSettled),
     ...skillJobs(c),
-    ...(c.deps && c.serverJobs ? serverJobs({ ...c.serverJobs, deps: c.deps, logger: c.log }) : []),
+    ...(c.deps && c.serverJobs
+      ? serverJobs({
+          ...c.serverJobs,
+          deps: c.deps,
+          logger: c.log,
+          // Workspace deletion's Kubernetes step (KOBE-795) uses the server's own client.
+          teamNamespaces: c.sandbox
+            ? {
+                kube: c.sandbox.kube,
+                prefix: c.sandbox.settings.teamNamespacePrefix,
+                releaseNamespace: c.sandbox.settings.releaseNamespace,
+              }
+            : undefined,
+        })
+      : []),
     ...sandboxJobs(c),
     ...scheduleJobs(c, isolationSettled),
     // Orbit evals whose driver died with a server (restart mid-eval) are finished or errored.

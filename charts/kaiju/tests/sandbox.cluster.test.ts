@@ -365,6 +365,7 @@ describe("sandbox RBAC (least privilege; D11)", () => {
       expect(verbsFor(manager, group, resource), `${group}/${resource}`).toEqual(verbs);
     }
     // Cluster-scoped part: namespaces (list by label, get, apply) and the per-team RoleBinding.
+    // delete is in its own role, bound to the server only (KOBE-795 review M2, below).
     expect(verbsFor(orchestrator, "", "namespaces")).toEqual(["create", "get", "list", "patch"]);
     expect(verbsFor(orchestrator, "rbac.authorization.k8s.io", "rolebindings")).toEqual(applyOnly);
   });
@@ -377,7 +378,7 @@ describe("sandbox RBAC (least privilege; D11)", () => {
     });
   });
 
-  it("lets the server bind only the manager role, and never delete namespaces", () => {
+  it("lets the server bind only the manager role", () => {
     const bind = rules("ClusterRole", orchestrator).find((r) => r.verbs.includes("bind"));
     expect(bind).toEqual({
       apiGroups: ["rbac.authorization.k8s.io"],
@@ -387,6 +388,9 @@ describe("sandbox RBAC (least privilege; D11)", () => {
     });
     const ns = rules("ClusterRole", orchestrator).find((r) => r.resources.includes("namespaces"));
     expect(ns?.verbs).not.toContain("delete");
+    expect(rules("ClusterRole", manager).some((r) => r.resources.includes("namespaces"))).toBe(
+      false,
+    );
     expect(rules("ClusterRole", orchestrator)).toContainEqual({
       apiGroups: ["authentication.k8s.io"],
       resources: ["tokenreviews"],
@@ -394,10 +398,11 @@ describe("sandbox RBAC (least privilege; D11)", () => {
     });
   });
 
-  it("binds cluster-wide verbs to the server ServiceAccount only; the manager role is not bound cluster-wide", () => {
+  it("binds cluster-wide verbs to the server and scheduler ServiceAccounts only; the manager role is not bound cluster-wide", () => {
     const binding = find(ms, "ClusterRoleBinding", orchestrator);
     expect(binding?.subjects).toEqual([
       { kind: "ServiceAccount", name: "kaiju-server", namespace: "kaiju" },
+      { kind: "ServiceAccount", name: "kaiju-scheduler", namespace: "kaiju" },
     ]);
     expect(byKind(ms, "ClusterRoleBinding").some((b) => b.roleRef.name === manager)).toBe(false);
   });
@@ -517,7 +522,8 @@ describe("sandbox admission policies (KOBE-9 binding requirement 3)", () => {
     expect(p?.spec.matchConditions).toEqual([
       {
         name: "kaiju-server",
-        expression: "request.userInfo.username == 'system:serviceaccount:kaiju:kaiju-server'",
+        expression:
+          "request.userInfo.username in ['system:serviceaccount:kaiju:kaiju-server', 'system:serviceaccount:kaiju:kaiju-scheduler']",
       },
     ]);
     const e = expressions("-server-scope");
@@ -528,9 +534,124 @@ describe("sandbox admission policies (KOBE-9 binding requirement 3)", () => {
     expect(e).toContain("oldLabels[?'kobe.splittingatom.io/team-id']");
   });
 
+  // KOBE-795 (spec delete-workspace §5.9, §6): the server's namespace DELETE is matched by policy 1,
+  // whose prefix rule applies to it (its target is the namespace's name), and a delete also needs
+  // the team-namespace and team-id labels on the namespace being deleted.
+  it("confines the server's namespace deletes to labelled team namespaces under the prefix", () => {
+    const p = policy("-server-scope");
+    const rulesOf = p?.spec.matchConstraints.resourceRules as {
+      resources: string[];
+      operations: string[];
+    }[];
+    expect(rulesOf.find((r) => r.resources.includes("namespaces"))?.operations).toContain("DELETE");
+    const variables = p?.spec.variables as { name: string; expression: string }[];
+    expect(variables.find((v) => v.name === "target")?.expression).toBe(
+      "variables.isNamespace ? request.name : request.namespace",
+    );
+    const validations = p?.spec.validations as { expression: string }[];
+    // The prefix rule is unconditional (no operation exemption), so it holds for DELETE.
+    expect(validations[0]?.expression).toBe(
+      `variables.target.startsWith('${TEAM_NAMESPACE_PREFIX}')`,
+    );
+    expect(variables.find((v) => v.name === "deletedLabels")?.expression).toContain(
+      "request.operation == 'DELETE'",
+    );
+    const del = validations.find((v) => v.expression.includes("variables.deletedLabels"));
+    expect(del?.expression).toContain("request.operation != 'DELETE'");
+    expect(del?.expression).toContain(
+      `deletedLabels[?'${LABEL_TEAM_NAMESPACE}'].orValue('') == 'true'`,
+    );
+    expect(del?.expression).toContain(
+      "deletedLabels[?'kobe.splittingatom.io/team-id'].orValue('') != ''",
+    );
+  });
+
   it("requires Unmanaged templates and leaves team NetworkPolicies to the server", () => {
     expect(expressions("-sandbox-specs")).toContain("Unmanaged");
     expect(expressions("-sandbox-netpol")).toContain("system:serviceaccount:kaiju:kaiju-server");
+  });
+});
+
+// KOBE-795 review M2: only the server runs the workspace-deletion job (startup/jobs.ts runs on
+// server replicas), so only the server's ServiceAccount may delete namespaces. The scheduler has
+// its own ServiceAccount with every other sandbox permission, and admission refuses a namespace
+// delete by anyone but the server.
+describe("namespace delete reaches the server only (KOBE-795)", () => {
+  const ms = render();
+  const server = { kind: "ServiceAccount", name: "kaiju-server", namespace: "kaiju" };
+  const scheduler = { kind: "ServiceAccount", name: "kaiju-scheduler", namespace: "kaiju" };
+  const deleters = byKind(ms, "ClusterRole").filter((r) =>
+    (r.rules as { resources: string[]; verbs: string[] }[]).some(
+      (rule) => rule.resources.includes("namespaces") && rule.verbs.includes("delete"),
+    ),
+  );
+
+  it("runs the server and the scheduler under their own ServiceAccounts", () => {
+    expect(find(ms, "Deployment", "kaiju-server")?.spec.template.spec.serviceAccountName).toBe(
+      "kaiju-server",
+    );
+    expect(find(ms, "Deployment", "kaiju-scheduler")?.spec.template.spec.serviceAccountName).toBe(
+      "kaiju-scheduler",
+    );
+    expect(find(ms, "ServiceAccount", "kaiju-scheduler")).toBeDefined();
+  });
+
+  it("grants namespace delete in one role, with that verb only, bound to the server only", () => {
+    expect(deleters).toHaveLength(1);
+    const role = deleters[0];
+    expect(role?.rules).toEqual([
+      { apiGroups: [""], resources: ["namespaces"], verbs: ["delete"] },
+    ]);
+    const bindings = byKind(ms, "ClusterRoleBinding").filter(
+      (b) => b.roleRef.name === role?.metadata.name,
+    );
+    expect(bindings.map((b) => b.subjects)).toEqual([[server]]);
+  });
+
+  it("gives the scheduler every other sandbox permission the server has", () => {
+    const boundTo = (sa: typeof server) =>
+      [...byKind(ms, "ClusterRoleBinding"), ...byKind(ms, "RoleBinding")]
+        .filter((b) => (b.subjects as (typeof server)[]).some((x) => x.name === sa.name))
+        .map((b) => `${b.roleRef.kind}/${b.roleRef.name}`)
+        .sort();
+    const forServer = boundTo(server).filter(
+      (r) => r !== `ClusterRole/${deleters[0]?.metadata.name}`,
+    );
+    expect(boundTo(scheduler)).toEqual(forServer);
+  });
+
+  const policy = byKind(ms, "ValidatingAdmissionPolicy").find((p) =>
+    p.metadata.name.endsWith("-server-scope"),
+  );
+
+  it("confines both ServiceAccounts with the server-scope policy and refuses a namespace delete by anyone but the server", () => {
+    expect(policy?.spec.matchConditions).toEqual([
+      {
+        name: "kaiju-server",
+        expression:
+          "request.userInfo.username in ['system:serviceaccount:kaiju:kaiju-server', 'system:serviceaccount:kaiju:kaiju-scheduler']",
+      },
+    ]);
+    const validations = policy?.spec.validations as { expression: string; message?: string }[];
+    const onlyServer = validations.find((v) =>
+      v.message?.includes("only the Kaiju server deletes"),
+    );
+    expect(onlyServer?.expression).toContain(
+      "request.userInfo.username == 'system:serviceaccount:kaiju:kaiju-server'",
+    );
+    expect(onlyServer?.expression).toContain("request.operation != 'DELETE'");
+  });
+
+  it("lets team RoleBindings name both ServiceAccounts, and both manage team NetworkPolicies", () => {
+    const e = JSON.stringify(policy?.spec.validations);
+    expect(e).toContain("['kaiju-server', 'kaiju-scheduler']");
+    const netpol = byKind(ms, "ValidatingAdmissionPolicy").find((p) =>
+      p.metadata.name.endsWith("-sandbox-netpol"),
+    );
+    expect(JSON.stringify(netpol?.spec.validations)).toContain(
+      "request.userInfo.username in ['system:serviceaccount:kaiju:kaiju-server', 'system:serviceaccount:kaiju:kaiju-scheduler']",
+    );
+    expect(sandboxConfig(ms).schedulerServiceAccount).toBe("kaiju-scheduler");
   });
 });
 
@@ -589,7 +710,7 @@ describe("Rancher (rancher.enabled)", () => {
     expect(rancherRoles(render())).toHaveLength(0);
   });
 
-  it("grants the server's ServiceAccount updatepsa on Rancher projects, and nothing else", () => {
+  it("grants the server's and scheduler's ServiceAccounts updatepsa on Rancher projects, and nothing else", () => {
     const ms = render({ "rancher.enabled": "true" });
     const [role, binding] = rancherRoles(ms);
     expect(role?.kind).toBe("ClusterRole");
@@ -600,6 +721,7 @@ describe("Rancher (rancher.enabled)", () => {
     expect(binding?.roleRef).toMatchObject({ kind: "ClusterRole", name: role?.metadata.name });
     expect(binding?.subjects).toEqual([
       { kind: "ServiceAccount", name: "kaiju-server", namespace: "kaiju" },
+      { kind: "ServiceAccount", name: "kaiju-scheduler", namespace: "kaiju" },
     ]);
   });
 

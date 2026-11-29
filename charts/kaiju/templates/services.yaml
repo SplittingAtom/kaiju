@@ -32,7 +32,7 @@
       "env" (printf "- name: KAIJU_PROCESS\n  value: server\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s" $runtime $reconcile $rescanIncomplete $refresh $sessionTtl (include "kaiju.uploadEnv" .) (printf "%s\n%s" $common (include "kaiju.serverDbEnv" .)) (include "kaiju.authEnv" .) (include "kaiju.smtpEnv" .) (include "kaiju.sandboxEnv" .) (include "kaiju.serverInternalEnv" .) (include "kaiju.serverModelsEnv" .) (include "kaiju.egressHeaderEnv" .) (include "kaiju.envelopeEnv" .) (include "kaiju.telemetryEnv" .) (include "kaiju.auditForwardingEnv" .) (include "kaiju.retentionEnv" .) (include "kaiju.modelDefaultsEnv" .) (include "kaiju.skillMirrorEnv" .) (include "kaiju.extraCaEnv" .) (include "kaiju.brandingEnv" .))) }}
 ---
 {{ include "kaiju.nodeService" (dict "root" . "component" "scheduler" "image" "server" "values" .Values.scheduler
-      "serviceAccount" (printf "%s-server" $fullname) "automountToken" true "preflight" true "migrations" true
+      "serviceAccount" (include "kaiju.schedulerServiceAccount" .) "automountToken" true "preflight" true "migrations" true
       "annotations" $dbAnnotations
       "env" (printf "- name: KAIJU_PROCESS\n  value: scheduler\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s" $runtime (printf "%s\n%s" $common $schedPool) (include "kaiju.telemetryEnv" .) (include "kaiju.retentionEnv" .) (include "kaiju.sandboxConfigEnv" .) $schedTick $schedGrace (include "kaiju.modelDefaultsEnv" .))) }}
 ---

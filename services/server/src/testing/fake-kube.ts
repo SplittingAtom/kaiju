@@ -16,7 +16,9 @@ import {
 /**
  * In-memory Kubernetes for sandbox provider tests: objects by (apiVersion, kind, namespace, name),
  * UIDs, background cascade deletion by controller ownerReferences, a call log, failure injection
- * and an optional agent-sandbox controller simulation (claims → Sandbox → Pod).
+ * and an optional agent-sandbox controller simulation (claims → Sandbox → Pod). Deleting a
+ * Namespace removes everything in it, unless it carries `metadata.finalizers`: then it stays,
+ * Terminating (KOBE-795: a stuck namespace), until a test removes it.
  */
 
 type Verb = "apply" | "create" | "get" | "list" | "delete" | "patch";
@@ -29,6 +31,8 @@ export interface Call {
   readonly gracePeriodSeconds?: number;
   /** A delete's UID precondition, when one was given. */
   readonly uid?: string;
+  /** A delete's propagation policy, when one was given. */
+  readonly propagationPolicy?: string;
 }
 
 const key = (r: { apiVersion: string; kind: string; name: string; namespace?: string }) =>
@@ -76,6 +80,13 @@ export interface FakeKube extends KubeClient {
   dryRun?: (object: KubeObject) => KubeObject;
   /** The prefix the simulated admission policy pins (the chart's, KOBE-751). */
   admissionPrefix: TeamNamespacePrefix;
+  /**
+   * Answers a dry-run delete (default: the admission policy denies deleting a namespace outside
+   * the prefix; anything else is allowed and nothing changes). KOBE-795.
+   */
+  deleteDryRun?: (ref: ObjectRef) => void;
+  /** Dry-run deletes, kept out of `calls` (nothing is deleted by them). */
+  readonly dryRunDeletes: ObjectRef[];
   /** Set by simulateAgentSandbox: ends the grace period of terminating pods. */
   finishTermination?: () => void;
   /** Called on every get (e.g. to make a controller act lazily). */
@@ -139,6 +150,7 @@ export function createFakeKube(): FakeKube {
 
   const fake: FakeKube = {
     calls: [],
+    dryRunDeletes: [],
     admissionPrefix: DEFAULT_TEAM_NAMESPACE_PREFIX,
     tokens: new Map(),
     podLogs: new Map(),
@@ -197,13 +209,17 @@ export function createFakeKube(): FakeKube {
     async list(apiVersion, kind, namespace, labelSelector) {
       fake.calls.push({ verb: "list", kind, ...(namespace ? { namespace } : {}) });
       maybeFail("list", kind);
-      const [lk, lv] = (labelSelector ?? "").split("=");
+      const selector = labelSelector ?? "";
+      // `key=value`, or `!key` (no such label).
+      const absent = selector.startsWith("!") ? selector.slice(1) : undefined;
+      const [lk, lv] = absent === undefined ? selector.split("=") : [];
       return [...store.values()]
         .filter(
           (o) =>
             o.apiVersion === apiVersion &&
             o.kind === kind &&
             o.metadata.namespace === namespace &&
+            (absent === undefined || o.metadata.labels?.[absent] === undefined) &&
             (!lk || o.metadata.labels?.[lk] === lv),
         )
         .map(clone);
@@ -225,6 +241,29 @@ export function createFakeKube(): FakeKube {
       return result;
     },
     async delete(r, options) {
+      if (options?.dryRun) {
+        fake.dryRunDeletes.push(r);
+        maybeFail("delete", r.kind, r.name);
+        if (fake.deleteDryRun) return fake.deleteDryRun(r);
+        if (r.kind === "Namespace" && !r.name.startsWith(fake.admissionPrefix)) {
+          throw new KubeApiError(
+            403,
+            `admission webhook denied: Kaiju may only manage ${fake.admissionPrefix}* namespaces, not ${r.name}`,
+          );
+        }
+        const labels = store.get(key(r))?.metadata.labels ?? {};
+        if (
+          r.kind === "Namespace" &&
+          (labels["kobe.splittingatom.io/team-namespace"] !== "true" ||
+            !labels["kobe.splittingatom.io/team-id"])
+        ) {
+          throw new KubeApiError(
+            403,
+            "admission webhook denied: Kaiju may only delete namespaces labelled as team namespaces with a team id",
+          );
+        }
+        return;
+      }
       fake.calls.push({
         verb: "delete",
         ...r,
@@ -232,8 +271,9 @@ export function createFakeKube(): FakeKube {
           ? {}
           : { gracePeriodSeconds: options.gracePeriodSeconds }),
         ...(options?.preconditions?.uid === undefined ? {} : { uid: options.preconditions.uid }),
+        ...(options?.propagationPolicy ? { propagationPolicy: options.propagationPolicy } : {}),
       });
-      maybeFail("delete", r.kind);
+      maybeFail("delete", r.kind, r.name);
       const obj = store.get(key(r));
       if (!obj) return;
       // Like the API server: a precondition on another object under this name is a 409.
@@ -244,8 +284,24 @@ export function createFakeKube(): FakeKube {
       ) {
         throw new KubeApiError(409, `Precondition failed: UID in precondition: ${pre.uid}`);
       }
+      if (r.kind === "Namespace" && (obj.metadata.finalizers?.length ?? 0) > 0) {
+        if (!obj.metadata.deletionTimestamp) {
+          put(
+            {
+              ...obj,
+              metadata: { ...obj.metadata, deletionTimestamp: new Date().toISOString() },
+              status: { phase: "Terminating" },
+            },
+            obj,
+          );
+        }
+        return;
+      }
       store.delete(key(r));
       if (obj.metadata.uid) cascade(obj.metadata.uid);
+      if (r.kind === "Namespace") {
+        for (const [k, o] of store) if (o.metadata.namespace === r.name) store.delete(k);
+      }
       fake.afterDelete?.(obj, fake);
     },
     async logs(r, options) {

@@ -106,6 +106,11 @@ export const sandboxSettingsSchema = z.strictObject({
   teamNamespacePrefix: z.enum(TEAM_NAMESPACE_PREFIXES),
   /** The server's ServiceAccount (bound to managerClusterRole in each team namespace). */
   serverServiceAccount: dnsName,
+  /**
+   * KOBE-795: the scheduler's own ServiceAccount (no namespace delete), bound to
+   * managerClusterRole beside the server's. Absent in a config from an older chart.
+   */
+  schedulerServiceAccount: dnsName.optional(),
   managerClusterRole: dnsName,
   endpoints: z.strictObject(
     Object.fromEntries(KAIJU_ENDPOINTS.map((e) => [e, endpointSchema])) as Record<

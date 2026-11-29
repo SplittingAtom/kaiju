@@ -17,7 +17,7 @@ import { auditTimeout } from "../retention/locks.js";
 import type { ServerRunOrchestrator } from "../runs/orchestrator.js";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
 import type { TeamHibernator } from "./hibernate.js";
-import { mailDeletionAdmins } from "./notify.js";
+import { mailDeletionAdmins, type JobAdminMail } from "./notify.js";
 import {
   afterBusy,
   afterFailure,
@@ -35,6 +35,7 @@ import {
   unitIndex,
   type DeletionProgress,
   type DeletionUnit,
+  type KubernetesProgress,
   type LaterStep,
 } from "./progress.js";
 import { BATCH_ROWS, tableBatch, type BatchResult } from "./table-steps.js";
@@ -66,13 +67,34 @@ export const WORKSPACE_DELETION_MS = 60_000;
 export const WORKSPACE_DELETION_BUDGET_MS = 10 * 60_000;
 
 /**
- * A later step: returns `done` once the step finished (it records its own progress, in the same
- * transaction as its work, through {@link lockDeletingTeam} and {@link writeProgress}); it stops
- * between batches when `stop()` says so (budget or shutdown).
+ * What the job hands a later step: the progress as it was read, a locked update of it (returns
+ * the progress written, undefined when `change` declined or the Workspace left `deleting`), the
+ * job's clock, `stop()` (budget or shutdown: stop between batches) and the Site admin alert for a
+ * stuck namespace (KOBE-795). A step that writes progress in the same transaction as its work
+ * uses {@link lockDeletingTeam} and {@link writeProgress} itself (DW-7).
  */
+export interface LaterStepContext {
+  readonly progress: DeletionProgress;
+  update(
+    change: (p: DeletionProgress) => DeletionProgress | undefined,
+  ): Promise<DeletionProgress | undefined>;
+  alertNamespaceStuck(record: KubernetesProgress): Promise<void>;
+  /**
+   * Runs `fn` (an irreversible delete outside Postgres) inside a short team transaction locked by
+   * {@link lockDeletingTeam} (legal-hold lock, `teams` row FOR UPDATE, hold check); a hold halts
+   * the deletion (`legal_hold`) and `fn` never runs (review H1). A hold approval waits for the
+   * lock, so none can slip in between the check and `fn`.
+   */
+  underHoldLock<T>(fn: () => Promise<T>): Promise<T>;
+  /** True once the tick's budget is spent or the job is stopping. */
+  stop(): boolean;
+  now(): Date;
+}
+
+/** A later step: returns `done` once the step finished (it records its own progress). */
 export type LaterStepHandler = (
   teamId: string,
-  stop: () => boolean,
+  ctx: LaterStepContext,
 ) => Promise<{ readonly done: boolean }>;
 
 export interface DeletionJobDeps {
@@ -276,6 +298,14 @@ async function batch(
   });
 }
 
+/** {@link LaterStepContext.underHoldLock}: the hold check and lock of a batch around `fn`. */
+function underHoldLock<T>(d: DeletionJobDeps, teamId: string, fn: () => Promise<T>): Promise<T> {
+  return withTeam(d.db, teamId, async (tx) => {
+    await lockDeletingTeam(tx, teamId);
+    return fn();
+  });
+}
+
 /** Step 1: runs that slipped through are cancelled and sandboxes stopped (§5.7). */
 async function freeze(d: DeletionJobDeps, teamId: string): Promise<BatchResult> {
   // Each cancelled run is audited (`run.cancelled`, reason workspace_deletion) by the cancel path.
@@ -318,21 +348,24 @@ async function haltForHold(d: DeletionJobDeps, teamId: string, step: string): Pr
   }
 }
 
-/** Emails the Site admins about a new halt (best effort, in the background). */
-async function mailHalt(
-  d: DeletionJobDeps,
-  teamId: string,
-  reason: "legal_hold" | "failed",
-  step: string,
-): Promise<void> {
+/** Emails the Site admins about the job's own news (best effort, in the background). */
+async function mailAdmins(d: DeletionJobDeps, teamId: string, mail: JobAdminMail): Promise<void> {
   if (!d.mail) return;
   const res = await d.db.execute<{ name: string }>(
     sql`SELECT name FROM teams WHERE id = ${teamId}`,
   );
   const name = res.rows[0]?.name;
   if (name === undefined) return;
-  mailDeletionAdmins(d.mail, { id: teamId, name }, { kind: "halted", reason, step }, d);
+  mailDeletionAdmins(d.mail, { id: teamId, name }, mail, d);
 }
+
+/** Emails the Site admins about a new halt. */
+const mailHalt = (
+  d: DeletionJobDeps,
+  teamId: string,
+  reason: "legal_hold" | "failed",
+  step: string,
+) => mailAdmins(d, teamId, { kind: "halted", reason, step });
 
 /** Rows held by other transactions: an hour of it counts as a failure (review L2). */
 /** Like {@link recordFailure}: nothing changes once halted (review L6). */
@@ -413,7 +446,23 @@ async function runUnit(
       }
       return "stop";
     }
-    const { done } = await handler(teamId, stop);
+    const current = await readTeam(d.db, teamId);
+    if (current?.state !== "deleting") return "stop";
+    // Like every batch: a hold covering the Workspace stops the later steps too (review H1).
+    if (current.held) throw new HoldFound();
+    const { done } = await handler(teamId, {
+      progress: current.progress,
+      update: (change) => updateProgress(d.db, teamId, (p) => change(p)),
+      alertNamespaceStuck: (record) =>
+        mailAdmins(d, teamId, {
+          kind: "namespace_stuck",
+          namespace: record.namespace,
+          remaining: [...record.remaining, ...record.finalizers.map((f) => `finalizer ${f}`)],
+        }),
+      underHoldLock: (fn) => underHoldLock(d, teamId, fn),
+      stop,
+      now: () => nowOf(d),
+    });
     if (!done) return "stop";
     const units = deletionUnits();
     const following = units[unitIndex(unit.key) + 1];
@@ -521,7 +570,7 @@ async function runWorkspace(
   }
 }
 
-/** Sets the halted gauge from the rows (every replica's scrape sees the leader's last pass). */
+/** Sets the halted and stuck-namespace gauges from the rows (every replica's scrape sees the leader's last pass). */
 async function reportHalted(db: KaijuDb): Promise<void> {
   const res = await db.execute<{ reason: string; n: number }>(sql`
     -- team-walker-ok: counts halted deletions for the gauge.
@@ -532,6 +581,13 @@ async function reportHalted(db: KaijuDb): Promise<void> {
   for (const reason of ["legal_hold", "failed"]) {
     kaijuMetrics.workspaceDeletionHalted.set({ reason }, by.get(reason) ?? 0);
   }
+  // KOBE-795: namespaces still Terminating 30 minutes after the delete, at the Kubernetes step.
+  const stuck = await db.execute<{ n: number }>(sql`
+    -- team-walker-ok: counts stuck namespaces of deleting Workspaces for the gauge.
+    SELECT count(*)::int AS n FROM teams
+     WHERE state = 'deleting' AND deletion_progress->>'unit' = 'step:kubernetes'
+       AND deletion_progress->'kubernetes'->>'stuckAt' IS NOT NULL`);
+  kaijuMetrics.workspaceDeletionNamespacesStuck.set({}, stuck.rows[0]?.n ?? 0);
 }
 
 /** One pass of the job (the leader lock is the caller's). */

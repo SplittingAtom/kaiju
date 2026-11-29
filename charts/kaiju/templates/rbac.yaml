@@ -9,13 +9,20 @@ metadata:
     {{- include "kaiju.labels" . | nindent 4 }}
 automountServiceAccountToken: false
 ---
-# Used by the server and scheduler: both check isolation in process at startup and every minute
-# (KOBE-9), the scheduler's initContainer lists RuntimeClasses too, and the server orchestrates
-# sandboxes (KOBE-22).
+# The server and the scheduler: both check isolation in process at startup and every minute
+# (KOBE-9), the scheduler's initContainer lists RuntimeClasses too, and both orchestrate sandboxes
+# (KOBE-22). Separate accounts (KOBE-795): only the server may delete namespaces.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
   name: {{ $fullname }}-server
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "kaiju.schedulerServiceAccount" . }}
   labels:
     {{- include "kaiju.labels" . | nindent 4 }}
 ---
@@ -43,4 +50,7 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: {{ $fullname }}-server
+    namespace: {{ .Release.Namespace }}
+  - kind: ServiceAccount
+    name: {{ include "kaiju.schedulerServiceAccount" . }}
     namespace: {{ .Release.Namespace }}

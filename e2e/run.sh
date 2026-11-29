@@ -31,6 +31,8 @@ source "$E2E_DIR/run/35-interrupted-runs.sh"
 source "$E2E_DIR/run/36-approvals.sh"
 # shellcheck source=run/37-egress-proxy.sh
 source "$E2E_DIR/run/37-egress-proxy.sh"
+# shellcheck source=run/38-workspace-namespace-teardown.sh
+source "$E2E_DIR/run/38-workspace-namespace-teardown.sh"
 fi # gate1-prep skips the sections above
 
 # KOBE-40: models through Bifrost. A fake OpenAI/Anthropic/Gemini upstream stands in for the

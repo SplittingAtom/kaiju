@@ -2,6 +2,7 @@ import { POD_SCOPED_QUOTA_KEYS } from "./eval-quota.js";
 import { describe, expect, it } from "vitest";
 import { OTHER_TEAM, OTHER_USER, SETTINGS, TEAM, USER } from "../testing/sandbox-fixtures.js";
 import { LABEL_TEAM_ID, LABEL_TEAM_NAMESPACE } from "./constants.js";
+import { KubeApiError } from "./kube.js";
 import {
   ADMISSION_PROBE_NAMESPACE,
   SandboxProvisioningError,
@@ -290,6 +291,52 @@ describe("admission self-check (fail closed)", () => {
     };
     await expect(provider.ensureSandbox(TEAM, USER)).rejects.toThrow(/forbidden/);
     delete kube.dryRun;
+    await expect(provider.ensureSandbox(TEAM, USER)).resolves.toMatchObject({ state: "running" });
+  });
+
+  // KOBE-795: the server may delete namespaces; the same self-check proves the policy confines it.
+  it("dry-runs a namespace delete outside the prefix (the release namespace) once", async () => {
+    const { kube, provider } = setup();
+    await provider.ensureSandbox(TEAM, USER);
+    await provider.ensureSandbox(OTHER_TEAM, USER);
+    expect(kube.dryRunDeletes).toEqual([
+      { apiVersion: "v1", kind: "Namespace", name: SETTINGS.releaseNamespace },
+    ]);
+    expect(kube.calls.filter((c) => c.verb === "delete" && c.kind === "Namespace")).toEqual([]);
+    expect(kube.all("Namespace").length).toBeGreaterThan(0);
+  });
+
+  it("refuses to provision when the policy lets a namespace delete outside the prefix through", async () => {
+    const { kube, provider } = setup();
+    kube.deleteDryRun = () => undefined;
+    await expect(provider.ensureSandbox(TEAM, USER)).rejects.toThrow(
+      /does not confine namespace deletes/,
+    );
+    expect(kube.all("Namespace")).toHaveLength(0);
+  });
+
+  it("refuses to provision when the label rule lets an unlabelled namespace under the prefix be deleted", async () => {
+    const { kube, provider } = setup();
+    kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: "kaiju-team-handmade" } });
+    kube.deleteDryRun = (ref) => {
+      if (!ref.name.startsWith("kaiju-team-")) {
+        throw new KubeApiError(403, "denied: Kaiju may only manage kaiju-team-* namespaces");
+      }
+    };
+    await expect(provider.ensureSandbox(TEAM, USER)).rejects.toThrow(
+      /not labelled as a team namespace/,
+    );
+    expect(kube.all("SandboxClaim")).toHaveLength(0);
+  });
+
+  it("provisions when RBAC grants no namespace delete at all (a chart without the verb)", async () => {
+    const { kube, provider } = setup();
+    kube.deleteDryRun = () => {
+      throw new KubeApiError(
+        403,
+        'namespaces "kaiju" is forbidden: User "system:serviceaccount:kaiju:kaiju-server" cannot delete resource "namespaces" in API group "" in the namespace "kaiju"',
+      );
+    };
     await expect(provider.ensureSandbox(TEAM, USER)).resolves.toMatchObject({ state: "running" });
   });
 });

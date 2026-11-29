@@ -246,9 +246,13 @@ nothing to change; their audit log and records are kept).
   restoring a backup), nothing is deleted and no deletion starts.
 - On versioned storage the deleted files become old versions, which the bucket's lifecycle rule
   erases (Kaiju recommends 30 days).
-- Removing the workspace's Kubernetes namespace and the final "deleted" record are later steps
-  still on their way: until they arrive, a workspace whose rows are all gone
-  stays in Deleting.
+- The workspace's Kubernetes namespace goes after its rows and stored files, and with it every
+  sandbox and Scratchspace volume (a workspace nobody used has none). If the cluster has not
+  finished removing it after 30 minutes, Site admins get one email and the deletion's `GET` shows
+  what is left (`progress.kubernetes`); the deletion waits and goes on by itself once your cluster
+  operator has fixed it (the install guide's "A namespace stays Terminating").
+- The final "deleted" record is a later step still on its way: until it arrives, a workspace whose
+  rows, files and namespace are all gone stays in Deleting.
 - Nothing offers to deactivate anyone, in the dialog or anywhere else: accounts stay active, also
   for people for whom this was their only workspace. Deactivate them in **Users** afterwards if you
   need to.

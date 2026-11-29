@@ -333,3 +333,18 @@ describe("template, warm pool and claim", () => {
     });
   });
 });
+
+describe("serverRoleBindingManifest (KOBE-795)", () => {
+  it("binds the manager role to the server, and to the scheduler's own ServiceAccount when configured", async () => {
+    const { serverRoleBindingManifest } = await import("./manifests.js");
+    const subjects = (s: typeof SETTINGS) =>
+      serverRoleBindingManifest("kaiju-team-finance", s).subjects;
+    expect(subjects(SETTINGS)).toEqual([
+      { kind: "ServiceAccount", name: "kaiju-server", namespace: "kaiju" },
+    ]);
+    expect(subjects({ ...SETTINGS, schedulerServiceAccount: "kaiju-scheduler" })).toEqual([
+      { kind: "ServiceAccount", name: "kaiju-server", namespace: "kaiju" },
+      { kind: "ServiceAccount", name: "kaiju-scheduler", namespace: "kaiju" },
+    ]);
+  });
+});

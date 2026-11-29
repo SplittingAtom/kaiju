@@ -137,6 +137,12 @@ the server's `sandboxNames`, so namespace and object names never mix.
 {{- printf "%s-server" (include "kaiju.fullname" .) -}}
 {{- end -}}
 
+{{/* KOBE-795 review M2: the scheduler's own ServiceAccount: the server's sandbox permissions
+  without namespace delete (only the server runs the workspace-deletion job). */}}
+{{- define "kaiju.schedulerServiceAccount" -}}
+{{- printf "%s-scheduler" (include "kaiju.fullname" .) -}}
+{{- end -}}
+
 {{- define "kaiju.sessionKeysSecretName" -}}
 {{- $s := include "kaiju.sandboxValues" . | fromJson -}}
 {{- default (printf "%s-sandbox-session-keys" (include "kaiju.fullname" .)) $s.sessionKeysSecret -}}
@@ -206,6 +212,7 @@ pod labels and port for the team NetworkPolicy).
   "releaseNamespace" .Release.Namespace
   "teamNamespacePrefix" (include "kaiju.teamNamespacePrefix" .)
   "serverServiceAccount" (include "kaiju.serverServiceAccount" .)
+  "schedulerServiceAccount" (include "kaiju.schedulerServiceAccount" .)
   "managerClusterRole" (include "kaiju.sandboxManagerRole" .)
   "endpoints" $endpoints
   "resources" (dict

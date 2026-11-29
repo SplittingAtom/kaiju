@@ -130,6 +130,41 @@ export function deletionHaltedMessage(
   };
 }
 
+/**
+ * The Workspace's namespace stayed Terminating for more than 30 minutes (KOBE-795, spec
+ * delete-workspace §5.9): to Site admins, once. The job keeps waiting; it never removes
+ * finalizers, so an operator has to fix what holds them.
+ */
+export function namespaceStuckMessage(
+  input: Common & {
+    readonly namespace: string;
+    readonly remaining: readonly string[];
+    readonly consoleUrl: string;
+  },
+): MailMessage {
+  const team = oneLine(input.teamName);
+  const app = mailAppName(input.appName);
+  const left =
+    input.remaining.length > 0
+      ? input.remaining.map((r) => `- ${oneLine(r)}`)
+      : ["- (Kubernetes reported nothing)"];
+  return {
+    to: input.to,
+    subject: `The deletion of the ${team} workspace is waiting for Kubernetes (${app})`,
+    text: [
+      `The Kubernetes namespace ${oneLine(input.namespace)} of the ${team} workspace on ${app} has been terminating for more than 30 minutes. The deletion waits for it and goes on by itself once the namespace is gone.`,
+      "",
+      "What is left:",
+      ...left,
+      "",
+      'Kaiju never removes finalizers itself. Ask your cluster operator to fix what holds them (see the install guide\'s troubleshooting section, "A namespace stays Terminating").',
+      "",
+      `Site console, Teams: ${input.consoleUrl}`,
+      ADMIN_FOOTER(team),
+    ].join("\n"),
+  };
+}
+
 export type MemberNotice = "scheduled" | "reminder_week" | "reminder_day";
 
 /** A member's notice (at approval, 7 days and 1 day before), the email copy of the bell notice. */

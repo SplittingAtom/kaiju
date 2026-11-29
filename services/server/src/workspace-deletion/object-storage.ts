@@ -250,13 +250,13 @@ async function readObjects(db: KaijuDb, teamId: string): Promise<ObjectsProgress
  * reach the job, which retries with backoff or halts.
  */
 export function objectStorageStep(d: ObjectStorageDeps): LaterStepHandler {
-  return async (teamId, stop) => {
+  return async (teamId, ctx) => {
     teamRoots("", teamId);
     for (;;) {
       const o = await readObjects(d.db, teamId);
       if (!o) return { done: false };
       if (o.phase === "done") return { done: true };
-      if (stop()) return { done: false };
+      if (ctx.stop()) return { done: false };
       const startedAt = Date.now();
       const store = d.blobs;
       let outcome: BatchOutcome;

@@ -62,6 +62,21 @@ const MINUTE = 60_000;
 
 export type Halt = "legal_hold" | "failed";
 
+const isoTime = z.iso.datetime({ offset: true });
+
+/**
+ * The Kubernetes step's own record (KOBE-795, §5.9): the namespace it deletes, when it first
+ * asked (the job's clock), and once it stayed Terminating past 30 minutes, when that was found
+ * and what is left (the namespace controller's conditions and the finalizers, names only).
+ */
+export const kubernetesProgressSchema = z.object({
+  namespace: z.string().min(1).max(63),
+  deleteRequestedAt: isoTime.nullable(),
+  stuckAt: isoTime.nullable(),
+  remaining: z.array(z.string().max(500)).max(20),
+  finalizers: z.array(z.string().max(253)).max(20),
+});
+export type KubernetesProgress = z.infer<typeof kubernetesProgressSchema>;
 const count = z.number().int().nonnegative();
 
 /** Kept keys reported in the progress (the count is exact; the list is a sample). */
@@ -180,6 +195,8 @@ const progressSchema = z.object({
   waiting: z.string().nullable(),
   /** Since when every attempt found its rows held by other transactions (database clock). */
   busySince: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** The Kubernetes step (DW-8); null before it ran, or when the Workspace had no namespace. */
+  kubernetes: kubernetesProgressSchema.nullable().default(null).catch(null),
   /** The object storage step's cursor and counts (KOBE-794); null before it starts. */
   // An unreadable value restarts the object step only (idempotent), never the whole progress.
   objects: objectsSchema.nullable().default(null).catch(null),
@@ -197,6 +214,7 @@ export function initialProgress(): DeletionProgress {
     haltedAt: null,
     waiting: null,
     busySince: null,
+    kubernetes: null,
     objects: null,
   };
 }
@@ -357,6 +375,15 @@ export function progressView(raw: unknown, startedAt: Date | null) {
       ? { step: p.lastError.step, message: p.lastError.message, at: p.lastError.at }
       : null,
     rows: p.rows,
+    /** KOBE-795: the namespace, and what keeps it Terminating once it stayed past 30 minutes. */
+    kubernetes: p.kubernetes
+      ? {
+          namespace: p.kubernetes.namespace,
+          stuckSince: p.kubernetes.stuckAt,
+          remaining: p.kubernetes.remaining,
+          finalizers: p.kubernetes.finalizers,
+        }
+      : null,
     objects: p.objects
       ? {
           deleted: p.objects.drained + p.objects.deleted,
