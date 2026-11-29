@@ -54,6 +54,7 @@ import {
   WORKSPACE_DELETION_LOCK,
   WorkspaceDeletionJob,
 } from "../workspace-deletion/deletion-job.js";
+import { objectStorageStep } from "../workspace-deletion/object-storage.js";
 
 const OFFBOARDING_SWEEP_MS = 10 * 60_000;
 const LEARN_SWEEP_MS = 60_000;
@@ -318,6 +319,10 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     log: o.logger,
     paused: o.retention.paused,
     mail: deps,
+    // Step 12 (KOBE-794): the release queue, then the two team prefixes.
+    laterSteps: {
+      "object-storage": objectStorageStep({ db, blobs: deps.blobs, log: o.logger }),
+    },
     lock: lockFor(o, WORKSPACE_DELETION_LOCK, "workspace deletion"),
   });
   const memoryReminders = new MemoryReminderJob({

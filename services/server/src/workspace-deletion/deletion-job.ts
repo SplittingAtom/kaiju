@@ -65,8 +65,15 @@ export const WORKSPACE_DELETION_MS = 60_000;
 /** Time spent on deletions per tick (§5.7). */
 export const WORKSPACE_DELETION_BUDGET_MS = 10 * 60_000;
 
-/** A later step: returns `done` once the step finished (it records its own progress). */
-export type LaterStepHandler = (teamId: string) => Promise<{ readonly done: boolean }>;
+/**
+ * A later step: returns `done` once the step finished (it records its own progress, in the same
+ * transaction as its work, through {@link lockDeletingTeam} and {@link writeProgress}); it stops
+ * between batches when `stop()` says so (budget or shutdown).
+ */
+export type LaterStepHandler = (
+  teamId: string,
+  stop: () => boolean,
+) => Promise<{ readonly done: boolean }>;
 
 export interface DeletionJobDeps {
   readonly db: KaijuDb;
@@ -102,9 +109,9 @@ export interface DeletionPassResult {
 type Outcome = "advanced" | "stop" | "busy";
 
 /** The legal hold found in a batch: the transaction rolls back and the Workspace halts. */
-class HoldFound extends Error {}
+export class HoldFound extends Error {}
 /** The Workspace left `deleting` (it cannot, but never act on another state). */
-class NotDeleting extends Error {}
+export class NotDeleting extends Error {}
 
 const nowOf = (d: DeletionJobDeps) => d.now?.() ?? new Date();
 
@@ -175,7 +182,11 @@ async function readTeam(db: KaijuDb | KaijuTx, teamId: string, lock = false) {
   };
 }
 
-async function writeProgress(tx: KaijuTx, teamId: string, p: DeletionProgress): Promise<void> {
+export async function writeProgress(
+  tx: KaijuTx,
+  teamId: string,
+  p: DeletionProgress,
+): Promise<void> {
   await tx.execute(sql`
     UPDATE teams SET deletion_progress = ${JSON.stringify(p)}::jsonb
      WHERE id = ${teamId} AND state = 'deleting'`);
@@ -200,6 +211,24 @@ async function updateProgress(
 }
 
 /**
+ * The start of every batch, in the caller's `withTeam` transaction: `lock_timeout` 5 s, the job
+ * statement timeout, the legal-hold lock (shared), then the `teams` row FOR UPDATE (overlapping
+ * leaders serialise). Throws {@link NotDeleting} unless the Workspace is `deleting`, and
+ * {@link HoldFound} while a requested or active hold covers it (the job halts it). Returns the
+ * progress, to be written back with {@link writeProgress} in the same transaction.
+ */
+export async function lockDeletingTeam(tx: KaijuTx, teamId: string): Promise<DeletionProgress> {
+  // Before the hold lock: a pending hold approval must not make a batch wait without bound.
+  await tx.execute(sql.raw(`SET LOCAL lock_timeout = '5s'`));
+  await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${JOB_STATEMENT_TIMEOUT}'`));
+  await lockLegalHolds(tx);
+  const row = await readTeam(tx, teamId, true);
+  if (row?.state !== "deleting") throw new NotDeleting();
+  if (row.held) throw new HoldFound();
+  return row.progress;
+}
+
+/**
  * One batch of `unit` in its own team transaction (see the module comment). `work` runs after
  * the hold check; the progress moves on when it says the unit is done.
  */
@@ -214,14 +243,7 @@ async function batch(
   readonly stale?: boolean;
 }> {
   return withTeam(d.db, teamId, async (tx) => {
-    // Before the hold lock: a pending hold approval must not make a batch wait without bound.
-    await tx.execute(sql.raw(`SET LOCAL lock_timeout = '5s'`));
-    await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${JOB_STATEMENT_TIMEOUT}'`));
-    await lockLegalHolds(tx);
-    const row = await readTeam(tx, teamId, true);
-    if (row?.state !== "deleting") throw new NotDeleting();
-    if (row.held) throw new HoldFound();
-    const p = row.progress;
+    const p = await lockDeletingTeam(tx, teamId);
     // Another replica moved on meanwhile: nothing to do here, the caller re-reads.
     if (unitIndex(p.unit) !== unitIndex(unit.key) || p.halted) {
       return { result: { rows: 0, done: false }, progress: p, stale: true };
@@ -391,7 +413,7 @@ async function runUnit(
       }
       return "stop";
     }
-    const { done } = await handler(teamId);
+    const { done } = await handler(teamId, stop);
     if (!done) return "stop";
     const units = deletionUnits();
     const following = units[unitIndex(unit.key) + 1];

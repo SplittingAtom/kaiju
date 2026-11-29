@@ -145,6 +145,11 @@ export const kaijuMetrics = {
     labels: ["phase"],
     buckets: SECONDS_BUCKETS,
   }),
+  workspaceDeletionObjects: metrics.counter({
+    name: "kaiju_workspace_deletion_objects_total",
+    help: "Objects the workspace deletion job deleted from object storage, or left because rows reference them, by outcome (deleted | kept).",
+    labels: ["outcome"],
+  }),
   workspaceDeletionHalted: metrics.gauge({
     name: "kaiju_workspace_deletion_halted",
     help: "Workspace deletions halted, by reason (legal_hold | failed); set by the job's leader.",
