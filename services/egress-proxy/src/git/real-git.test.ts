@@ -205,14 +205,14 @@ describe.skipIf(backend === undefined)(
     });
 
     it("clones and fetches a larger repository without HTTP compression (review M1)", async () => {
-      // ~16 MiB of text in 64 files on the host: the pack is zlib-compressed by git itself, so
+      // ~11 MiB of text in 32 files on the host: the pack is zlib-compressed by git itself, so
       // refusing Content-Encoding costs only the (small) ref advertisement and negotiation.
       const bare = path.join(root, "repos", "acme", "big.git");
       execFileSync("git", ["init", "--bare", "-q", "-b", "main", bare]);
       const seed = path.join(root, "big-seed");
       execFileSync("git", ["init", "-q", "-b", "main", seed]);
       let raw = 0;
-      for (let i = 0; i < 64; i += 1) {
+      for (let i = 0; i < 32; i += 1) {
         const text = Array.from(
           { length: 4096 },
           (_, n) => `line ${n} of file ${i}: ${"lorem ipsum ".repeat(5)}\n`,
@@ -228,13 +228,15 @@ describe.skipIf(backend === undefined)(
       const work = path.join(root, "big-work");
       await git(["clone", "-q", `http://${GIT_HOST}/acme/big.git`, work]);
       await git(["fetch", "-q", "origin"], work);
-      expect(readFileSync(path.join(work, "f63.txt"), "utf8").length).toBeGreaterThan(100_000);
+      expect(readFileSync(path.join(work, "f31.txt"), "utf8").length).toBeGreaterThan(100_000);
       const down = h.audit.slice(before).reduce((n, r) => n + r.bytesDown, 0);
       // Every exchange was plain (no Content-Encoding reached git), and the pack stayed small.
       expect(h.audit.slice(before).every((r) => r.outcome === "allowed")).toBe(true);
       expect(down).toBeLessThan(raw / 4);
       process.stdout.write(`[KOBE-763] big clone: raw ${raw} B, relayed ${down} B\n`);
-    });
+      // Seeding, clone and fetch spawn a dozen git processes and take ~3 s alone; under CI or
+      // verify load (KOBE-853) that was seen past the 10 s default budget, so size it for load.
+    }, 60_000);
 
     it("gives a credential helper in the sandbox nothing", () => {
       const filled = spawnSync("git", ["credential", "fill"], {

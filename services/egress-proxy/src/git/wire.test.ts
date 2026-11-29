@@ -210,5 +210,7 @@ describe("hold-back scan (KOBE-763 review R2-M1)", () => {
     expect(n).toBeGreaterThan(50_000_000);
     expect(outHash.digest("hex")).toBe(inHash.digest("hex"));
     expect(maxHeld).toBeLessThan(512);
-  });
+    // 50 MB of random bytes, scanned and hashed twice, is CPU work (~0.7 s alone); under load
+    // it ran past the 5 s default (KOBE-853), so the budget is sized for a loaded runner.
+  }, 60_000);
 });
