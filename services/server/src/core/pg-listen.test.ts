@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { metrics } from "@kaiju/telemetry";
 import {
   createListenClient,
   type ListenClient,
@@ -180,6 +181,7 @@ describe("createListenClient", () => {
     l.subscribe("kaiju_b", b.sub);
     await settle();
     expect(l.state).toBe("listening");
+    const reconnects = await metrics.value("kaiju_listen_reconnects_total", { listener: "server" });
     const first = clients[0] as FakeClient;
     const session = a.sessions[0] as ListenSession;
     expect(session.active).toBe(true);
@@ -198,6 +200,10 @@ describe("createListenClient", () => {
     );
     expect(a.events.at(-1)).toBe("listening");
     expect(b.events.at(-1)).toBe("listening");
+    // KOBE-854: the second connection is counted as a reconnect (the first was not).
+    expect(await metrics.value("kaiju_listen_reconnects_total", { listener: "server" })).toBe(
+      reconnects + 1,
+    );
     // A late event from the dead client is ignored.
     first.notify("kaiju_a", "stale");
     expect(a.events).not.toContain("n:stale");

@@ -12,7 +12,7 @@ import {
   signSessionToken,
   type SessionSigningKey,
 } from "@kaiju/session-token";
-import { InMemorySpanExporter, SpanStatusCode, initTelemetry } from "@kaiju/telemetry";
+import { InMemorySpanExporter, SpanStatusCode, initTelemetry, metrics } from "@kaiju/telemetry";
 import { createApp } from "./app.js";
 import { DEFAULT_LIMITS, type Limits } from "./config.js";
 import {
@@ -598,6 +598,9 @@ describe("tools/call", () => {
   });
 
   it("asks the server first, then forwards exactly the decided (canonical) input", async () => {
+    const ok = { connector: CONNECTOR, outcome: "ok" };
+    const before = await metrics.value("kaiju_mcp_calls_total", ok);
+    const timed = await metrics.value("kaiju_mcp_call_duration_seconds", { connector: CONNECTOR });
     const res = await rpc("tools/call", {
       name: "get_issue",
       arguments: { b: [2, 1], a: "x" },
@@ -621,9 +624,16 @@ describe("tools/call", () => {
     expect(fake.calls().map((c) => c.message.params)).toEqual([
       { name: "get_issue", arguments: { a: "x", b: [2, 1] } },
     ]);
+    // KOBE-854: an allowed call counts under its connector id.
+    expect(await metrics.value("kaiju_mcp_calls_total", ok)).toBe(before + 1);
+    expect(await metrics.value("kaiju_mcp_call_duration_seconds", { connector: CONNECTOR })).toBe(
+      timed + 1,
+    );
   });
 
   it("runs nothing upstream when the server denies (tampered kaiju-policy, no approval)", async () => {
+    const denied = { connector: "unverified", outcome: "denied" };
+    const before = await metrics.value("kaiju_mcp_calls_total", denied);
     server.next = () => ({
       ok: true,
       value: {
@@ -639,6 +649,8 @@ describe("tools/call", () => {
       isError: true,
     });
     expect(fake.received).toEqual([]);
+    // A denied call never names the (sandbox-chosen) connector id.
+    expect(await metrics.value("kaiju_mcp_calls_total", denied)).toBe(before + 1);
   });
 
   it("runs nothing upstream for a tool disabled by drift until re-approved (KOBE-102)", async () => {

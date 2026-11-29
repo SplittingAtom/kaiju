@@ -227,6 +227,7 @@ describe("startServer (KOBE-709)", () => {
         "hibernation",
         "pod-reconciler",
         "scheduled-run-hook",
+        "run-metrics",
         "orbit-eval-sweep",
       ]),
     );
@@ -256,6 +257,27 @@ describe("startServer (KOBE-709)", () => {
     } finally {
       await server.stop();
       tick.mockRestore();
+    }
+    await settledTimers();
+    await waitForAppSessionsToClose(database.appRole);
+  });
+
+  it("serves /metrics on its own port when KAIJU_METRICS_PORT is set (KOBE-854)", async () => {
+    const server = await startServer(
+      { ...serverConfig(), process: "scheduler" },
+      { env: { KAIJU_METRICS_PORT: "0", KAIJU_BUILD_SHA: "0123abcd" }, log: silent },
+    );
+    try {
+      expect(server.metricsPort).toBeGreaterThan(0);
+      expect(server.metricsPort).not.toBe(server.port);
+      const res = await fetch(`http://127.0.0.1:${server.metricsPort}/metrics`);
+      const text = await res.text();
+      expect(text).toMatch(/kaiju_build_info\{service="kaiju-scheduler",[^}]*build_sha="0123abcd"/);
+      expect(text).toContain('kaiju_db_pool_connections{pool="main",state="idle"}');
+      // The user-facing port serves no metrics.
+      expect((await fetch(`http://127.0.0.1:${server.port}/metrics`)).status).toBe(404);
+    } finally {
+      await server.stop();
     }
     await settledTimers();
     await waitForAppSessionsToClose(database.appRole);

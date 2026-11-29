@@ -1,4 +1,4 @@
-import { initTelemetry } from "@kaiju/telemetry";
+import { initTelemetry, loadMetricsConfig, startMetrics } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import { EvalRunner } from "../agents/eval/service.js";
 import type { AppOptions } from "../app.js";
@@ -54,6 +54,8 @@ export interface StartServerOptions {
 export interface RunningServer {
   /** The user-facing port, listening. */
   readonly port: number;
+  /** The metrics listener's port, when `KAIJU_METRICS_PORT` is set (KOBE-854). */
+  readonly metricsPort?: number;
   /** The background jobs it started, by name, in start order. */
   readonly jobs: readonly string[];
   /**
@@ -330,6 +332,10 @@ export async function startServer(
   const isServer = config.process === "server";
   const settings = loadProcessSettings(config, env, log);
   const telemetry = initTelemetry(settings.telemetry);
+  // Prometheus metrics (KOBE-854): their own port, never the user-facing one.
+  const metrics = await startMetrics(loadMetricsConfig(env, config.process), {
+    onError: (err) => log.warn({ err }, "metrics scrape failed"),
+  });
   // The wire is built before the sandbox provider exists: its waker is set once the provider is.
   const waker = createDeferredWaker();
   // Created before the dependencies: the run orchestrator requires its probe (KOBE-708).
@@ -433,13 +439,14 @@ export async function startServer(
     await jobsStopped;
     const err = await closed;
     if (err) log.error({ err }, "shutdown error");
-    await Promise.all([deps?.close(), telemetry.shutdown()]);
+    await Promise.all([deps?.close(), telemetry.shutdown(), metrics.close()]);
     if (err) throw err;
   };
   // Memoised: SIGTERM then SIGINT (or any second caller) waits for the same shutdown.
   let stopping: Promise<void> | undefined;
   return {
     port: listeners.port,
+    ...(metrics.port === undefined ? {} : { metricsPort: metrics.port }),
     jobs: jobs.map((j) => j.name),
     stop: () => (stopping ??= stopOnce()),
   };

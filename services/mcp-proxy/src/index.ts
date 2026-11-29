@@ -1,6 +1,11 @@
 import { adoptLegacyEnv } from "@kaiju/protocol/legacy-env";
 import { serve } from "@hono/node-server";
-import { initTelemetry, loadTelemetryConfig } from "@kaiju/telemetry";
+import {
+  initTelemetry,
+  loadMetricsConfig,
+  loadTelemetryConfig,
+  startMetrics,
+} from "@kaiju/telemetry";
 import { createApp, createInternalApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createServerCredentials } from "./credentials.js";
@@ -17,6 +22,13 @@ const DRAIN_TIMEOUT_MS = 10_000;
 adoptLegacyEnv(process.env);
 const config = loadConfig(process.env);
 const telemetry = initTelemetry(loadTelemetryConfig(process.env, "mcp-proxy"));
+// Prometheus metrics (KOBE-854) on their own port; a port in use stops the start.
+const metricsServer = startMetrics(loadMetricsConfig(process.env, "mcp-proxy"), {
+  onError: (err) => logger.warn({ err }, "metrics scrape failed"),
+}).catch((err: unknown) => {
+  logger.error({ err }, "metrics listener failed to start");
+  process.exit(1);
+});
 const upstream = createUpstreamClient({
   policy: config.upstream,
   maxResponseBytes: config.limits.maxResponseBytes,
@@ -90,9 +102,11 @@ function shutdown(signal: string): void {
   internalServer.close();
   server.close((err) => {
     if (err) logger.error({ err }, "shutdown error");
-    void Promise.all([upstream.close(), telemetry.shutdown()]).finally(() =>
-      process.exit(err ? 1 : 0),
-    );
+    void Promise.all([
+      upstream.close(),
+      telemetry.shutdown(),
+      metricsServer.then((m) => m?.close()),
+    ]).finally(() => process.exit(err ? 1 : 0));
   });
   if ("closeIdleConnections" in server) server.closeIdleConnections();
   if ("closeIdleConnections" in internalServer) internalServer.closeIdleConnections();

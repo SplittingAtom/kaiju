@@ -1,5 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { honoTracing } from "@kaiju/telemetry";
+import { honoMetrics, honoTracing } from "@kaiju/telemetry";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -92,6 +92,7 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
   const decideLimiter = deps.decideLimiter ?? createRateLimiter(DECIDE_RATE);
   const app = new Hono();
   app.use("*", honoTracing());
+  app.use("*", honoMetrics());
   app.get("/healthz", (c) => c.json({ status: "ok", service: "server-internal" }));
 
   const mcp = new Hono();

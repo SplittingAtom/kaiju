@@ -20,6 +20,12 @@ import { SKILL_MIRROR_SWEEP_MS, type SkillMirror } from "../skills/mirror/runner
 import type { ExternalScanRunner } from "../skills/registry/external-scan.js";
 import type { WorkspaceSync } from "../workspace-sync/index.js";
 import { serverJobs, type ProcessJob, type ServerJobsOptions, type StartSeeds } from "./jobs.js";
+import { timeJob } from "@kaiju/telemetry";
+import {
+  recordRunTransition,
+  recordTeamReconcile as recordTeamReconcileMetrics,
+} from "../metrics/record.js";
+import { readSiteCounts, refreshSiteGauges, SITE_GAUGES_MS } from "../metrics/site-gauges.js";
 
 /** Orbit evals and external scans whose driver died with a server are swept this often. */
 export const EVAL_SWEEP_MS = 60_000;
@@ -68,7 +74,7 @@ function every(
   return job(name, () => {
     const inFlight = new Set<Promise<unknown>>();
     const timer = setInterval(() => {
-      const run = pass();
+      const run = timeJob(name, pass);
       fireAndLog(log, what, run);
       const settled: Promise<unknown> = run
         .then(
@@ -220,6 +226,7 @@ function sandboxJobs(c: ProcessJobsContext): ProcessJob[] {
           intervalMs: c.config.teamReconcileSeconds * 1000,
           onSummary: (s) => {
             logTeamReconcile(c.log, s);
+            recordTeamReconcileMetrics(s);
             // The Site console home shows failed namespaces (KOBE-850), from any replica.
             recordTeamReconcile(deps.database.db, s, c.config.teamReconcileSeconds).catch(
               (err: unknown) => c.log.warn({ err }, "could not record the team reconcile result"),
@@ -267,6 +274,15 @@ function scheduleJobs(c: ProcessJobsContext, isolationSettled: IsolationSettled)
   const deps = c.deps;
   if (!deps) return [];
   const jobs: ProcessJob[] = [];
+  // Site-wide gauges for /metrics (KOBE-854): published by the scheduler, not every server.
+  if (c.config.process === "scheduler") {
+    const db = deps.database.db;
+    jobs.push(
+      every("site-gauges", SITE_GAUGES_MS, c.log, "site metrics gauges", () =>
+        refreshSiteGauges(() => readSiteCounts(db)),
+      ),
+    );
+  }
   // Every scheduler replica ticks; each due occurrence is claimed under a row lease and a unique
   // index, so it fires exactly once. Without a sandbox provider nothing could run, so it stays off.
   if (c.config.process === "scheduler" && c.providerRuntime) {
@@ -301,6 +317,8 @@ function scheduleJobs(c: ProcessJobsContext, isolationSettled: IsolationSettled)
       }),
     ),
   );
+  // Run starts, ends and durations for /metrics (KOBE-854), on the process that applied them.
+  jobs.push(job("run-metrics", () => deps.runs.onTransition(recordRunTransition)));
   return jobs;
 }
 

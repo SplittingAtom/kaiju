@@ -7,6 +7,7 @@ import pg from "pg";
 import type { Logger } from "pino";
 import type { AllowlistCache } from "./allowlist.js";
 import type { TunnelScope } from "./tunnel-registry.js";
+import { kaijuMetrics } from "@kaiju/telemetry";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -95,6 +96,9 @@ export class ChangeListener {
       }
       this.client = client;
       this.attempt = 0;
+      // KOBE-854: a connection after the first is a reconnect.
+      if (this.connectedBefore) kaijuMetrics.listenReconnects.inc({ listener: "egress-proxy" });
+      this.connectedBefore = true;
       cache.invalidateAll();
       cache.setListening(true);
       this.options.onChange?.({ kind: "all" });
@@ -108,6 +112,8 @@ export class ChangeListener {
       this.lost(client);
     }
   }
+
+  private connectedBefore = false;
 
   private lost(client: pg.Client): void {
     if (this.client !== undefined && this.client !== client) return;

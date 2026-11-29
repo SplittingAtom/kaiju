@@ -8,6 +8,7 @@ import {
 import pg from "pg";
 import type { Logger } from "pino";
 import type { PrincipalCache } from "./principals.js";
+import { kaijuMetrics } from "@kaiju/telemetry";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -99,6 +100,9 @@ export class ModelsListener {
       }
       this.client = client;
       this.attempt = 0;
+      // KOBE-854: a connection after the first is a reconnect.
+      if (this.connectedBefore) kaijuMetrics.listenReconnects.inc({ listener: "model-gateway" });
+      this.connectedBefore = true;
       cache.invalidateAll();
       this.options.budgets?.invalidateAll();
       this.ping = setInterval(() => {
@@ -110,6 +114,8 @@ export class ModelsListener {
       this.lost(client);
     }
   }
+
+  private connectedBefore = false;
 
   private lost(client: pg.Client): void {
     if (this.client !== undefined && this.client !== client) return;

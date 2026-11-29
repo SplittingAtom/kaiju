@@ -12,7 +12,7 @@ import {
   signSessionToken,
   signSiteEgressToken,
 } from "@kaiju/session-token";
-import { InMemorySpanExporter, initTelemetry } from "@kaiju/telemetry";
+import { InMemorySpanExporter, initTelemetry, metrics } from "@kaiju/telemetry";
 import { pino } from "pino";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { withTestLoopback } from "@kaiju/address-policy/testing";
@@ -242,7 +242,12 @@ describe("authentication", () => {
 
 describe("default deny", () => {
   it("blocks a domain the team has not enabled (403, request access offered) and records it", async () => {
+    const denied = { outcome: "denied", reason: "not_enabled" };
+    const before = await metrics.value("kaiju_egress_requests_total", denied);
     const { head } = await openConnect("pypi.org:443", basic(THREAD, token()));
+    // KOBE-854: counted by outcome and reason, never the host.
+    expect(await metrics.value("kaiju_egress_requests_total", denied)).toBe(before + 1);
+    expect(await metrics.text()).not.toContain("pypi.org");
     expect(status(head)).toBe(
       "HTTP/1.1 403 Kaiju egress blocked: pypi.org is not enabled for this team",
     );
@@ -527,6 +532,7 @@ describe("internal patterns and internal targets (EA4, KOBE-603)", () => {
 
 describe("allowed tunnels", () => {
   it("relays an enabled domain's TLS bytes untouched and logs bytes per connection", async () => {
+    const allowed = await metrics.value("kaiju_egress_requests_total", { outcome: "allowed" });
     const { socket, head } = await openConnect("allowed.example.com:443", auth());
     expect(status(head)).toBe("HTTP/1.1 200 Connection Established");
     socket.write(hello);
@@ -545,6 +551,9 @@ describe("allowed tunnels", () => {
         bytesDown: hello.length,
       },
     ]);
+    expect(await metrics.value("kaiju_egress_requests_total", { outcome: "allowed" })).toBe(
+      allowed + 1,
+    );
   });
 
   it("cuts the tunnel when the TLS server name differs from the CONNECT host", async () => {

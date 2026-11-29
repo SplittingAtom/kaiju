@@ -4,6 +4,7 @@
  * line at startup rather than a surprise later (the web keeps serving with the Kaiju defaults). An
  * invalid one throws here and fails the start (lib/config.ts). KOBE-530: every HTML response gets
  * a Server-Timing header (lib/telemetry/server-timing.ts), enabled here once per process.
+ * KOBE-854: the metrics listener on its own port when `KAIJU_METRICS_PORT` is set.
  */
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -17,4 +18,10 @@ export async function register(): Promise<void> {
   adoptLegacyEnv(process.env);
   if (config.problem !== null) console.warn(`[kaiju-web] ${config.problem}`);
   else console.info(`[kaiju-web] site branding from ${config.serverUrl}`);
+  const { startWebMetrics, webMetricsSettings } = await import("./lib/telemetry/metrics-listener");
+  const metrics = webMetricsSettings(process.env);
+  if (metrics) {
+    const { port } = await startWebMetrics(metrics, process.env);
+    console.info(`[kaiju-web] metrics on port ${port}`);
+  }
 }

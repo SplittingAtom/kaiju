@@ -1,4 +1,4 @@
-import { SpanKind, idAttributes, recordSpan } from "@kaiju/telemetry";
+import { SpanKind, idAttributes, kaijuMetrics, recordSpan } from "@kaiju/telemetry";
 import type { Socket } from "node:net";
 import type { SandboxIdentity } from "./auth.js";
 import type { ConnectionReason, ConnectionRecord, GitTraffic } from "./connection-audit.js";
@@ -34,6 +34,11 @@ export function finishAttempt(
   const { deps } = rt;
   const { logger } = deps;
   const { identity } = a;
+  // KOBE-854: closed enums only (outcome, reason), never the host.
+  kaijuMetrics.egressRequests.inc({
+    outcome: outcome === "blocked" ? "denied" : outcome,
+    reason: reason ?? "none",
+  });
   // A site job (KOBE-343) is audited site-wide: the job, host and outcome, never a token.
   deps.audit.record({
     ...(upgraded ? { upgraded: true } : {}),

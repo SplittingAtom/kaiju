@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { honoTracing } from "@kaiju/telemetry";
+import { honoMetrics, honoTracing } from "@kaiju/telemetry";
 import { mcpRoutes, type McpRouteDeps } from "./mcp.js";
 import { appCallRoutes, type AppCallDeps } from "./app-calls.js";
 import { logger } from "./logger.js";
@@ -10,6 +10,7 @@ const SERVICE = "mcp-proxy";
 function base(): Hono {
   const app = new Hono();
   app.use("*", honoTracing({ joinCallerTrace: false }));
+  app.use("*", honoMetrics());
   app.get("/healthz", (c) => c.json({ status: "ok", service: SERVICE }));
   app.get("/readyz", (c) => c.json({ status: "ready", service: SERVICE }));
   return app;

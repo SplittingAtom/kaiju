@@ -6,6 +6,7 @@ import {
   type ServerCallPurpose,
 } from "@kaiju/protocol";
 import { appSessionHook, type AppSessionOptions, type TeamRole } from "@kaiju/db";
+import { observePool } from "@kaiju/telemetry";
 
 /** Most events one read returns: what a stream holds in memory at a time. */
 export const PAGE_MAX_ROWS = 50;
@@ -171,6 +172,7 @@ export function createStreamReader(options: {
   });
   // An idle client's error (e.g. server restart) must not crash the process; the pool drops it.
   pool.on("error", () => undefined);
+  observePool("events", pool);
   const inFlight = new Map<string, Promise<Page>>();
 
   /**

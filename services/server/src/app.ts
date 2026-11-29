@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { annotate, honoTracing } from "@kaiju/telemetry";
+import { annotate, honoMetrics, honoTracing } from "@kaiju/telemetry";
 import { AuditBusyError } from "@kaiju/db";
 import { auditRequestContext, auditUserContext } from "./audit/context.js";
 import { requireSession, type AuthVariables } from "./auth/session.js";
@@ -201,6 +201,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   // Never the caller's trace (KOBE-274): run trace ids are predictable, so joining would let anyone
   // who knows a run id write into that run's trace. Every request starts its own trace.
   app.use("*", honoTracing({ joinCallerTrace: false }));
+  app.use("*", honoMetrics());
   // HSTS on an https install, nosniff and X-Frame-Options DENY unless a frame route set its own
   // (KOBE-695): /v1 and /api/auth reach the server straight from the ingress.
   app.use(

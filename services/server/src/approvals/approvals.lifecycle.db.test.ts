@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { APPROVAL_TTL_MS, canonicalJson, type PolicyInput } from "@kaiju/protocol";
+import { metrics } from "@kaiju/telemetry";
 import { approvalKeyring } from "./index.js";
 import { createPolicyEngine } from "../policy/engine.js";
 import { createDbRuleSource, createDbSettingsSource } from "../policy/rule-store.js";
@@ -29,6 +30,8 @@ describe("expiry and run ends", () => {
   it("TTL: past 1 h the call is denied and the run fails visibly (stopped, queue advanced, audited)", async () => {
     const w = await world();
     await askRule(w, "bash");
+    const asked = await metrics.value("kaiju_approvals_requested_total");
+    const expired = await metrics.value("kaiju_approvals_expired_total");
     const call = check(w, "bash", { command: "sleep 1" });
     const pending = await call.pending();
     expect(Date.parse(pending.expires_at) - Date.now()).toBeGreaterThan(APPROVAL_TTL_MS - 60_000);
@@ -36,6 +39,12 @@ describe("expiry and run ends", () => {
     try {
       const result = await call.result();
       expect(result.decision === "deny" && result.message).toMatch(/expired after 1 hour/);
+      // KOBE-854: asked and expired are counted, with the wait.
+      expect(await metrics.value("kaiju_approvals_requested_total")).toBe(asked + 1);
+      expect(await metrics.value("kaiju_approvals_expired_total")).toBe(expired + 1);
+      expect(
+        await metrics.value("kaiju_approval_wait_seconds", { outcome: "expired" }),
+      ).toBeGreaterThan(0);
       expect(await runStatus(w.team, w.runId)).toBe("failed");
       const evs = await events(w.team, w.runId);
       const types = evs.map((e) => e.type);

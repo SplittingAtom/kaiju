@@ -5,7 +5,7 @@ import {
   WORKSPACE_SYNC_PATH,
 } from "@kaiju/protocol/sandbox-wire";
 import { Hono, type Context } from "hono";
-import { honoTracing, skipRequestTrace } from "@kaiju/telemetry";
+import { honoMetrics, honoTracing, skipRequestTrace } from "@kaiju/telemetry";
 import { IsolationRuntimeMissingError } from "../isolation/gate.js";
 import { logger } from "../logger.js";
 import type { SessionKeys } from "../sandbox/config.js";
@@ -79,6 +79,7 @@ function peerAddress(c: Context): string {
 export function createSandboxApp(deps: SandboxRoutesDeps): Hono {
   const app = new Hono();
   app.use("*", honoTracing({ joinCallerTrace: false }));
+  app.use("*", honoMetrics());
   app.get("/healthz", (c) => c.json({ status: "ok", service: "server-sandbox" }));
   // Sandbox endpoints are cluster-internal: anything that came through the ingress is refused.
   app.use("/v1/sandbox/*", async (c, next) => {
