@@ -149,7 +149,7 @@ export const GOVERNANCE_EVENT_DOCS = {
   },
   "governance.workspace_deletion.approved": {
     fields: "`rule`, `selfApproved`, `deleteAfter`",
-    when: "A second site admin (rule `two_admins`; a single-admin Site self-approves, flagged) or the Site owner (`owner_only`) approved: the 30-day grace period runs to `deleteAfter`",
+    when: "A second site admin (rule `two_admins`; a single-admin Site self-approves, flagged) or the Site owner (`owner_only`) approved: the grace period (30 days unless shortened at the database level for a test install) runs to `deleteAfter`",
   },
   "governance.workspace_deletion.cancelled": {
     fields: "`rule`",
@@ -169,7 +169,7 @@ export const GOVERNANCE_EVENT_DOCS = {
   },
   "governance.workspace_deletion.resumed": {
     fields: "`confirmed`",
-    when: "The deletion job went on; `confirmed` when after the renewed confirmation a released legal hold needs",
+    when: "The deletion job went on; `confirmed` is true when it follows the renewed confirmation that a released legal hold requires",
   },
   "governance.workspace_deletion.started": {
     fields: "`rule`",

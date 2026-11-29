@@ -23,6 +23,10 @@ import {
  * teams, roles and holds of other test files would change its answers.
  */
 let db: TestDatabase | undefined;
+const database = (): TestDatabase => {
+  if (!db) throw new Error("database not created");
+  return db;
+};
 let admin: pg.Client;
 let app: pg.Client;
 let appDb: KaijuDatabase;
@@ -447,6 +451,21 @@ describe("approval rule (ac-2)", () => {
     await withdraw(id);
   });
 
+  it("refuses an approval once the requester may no longer request (review L1)", async () => {
+    await setRule("two_admins");
+    const leaving = await user("Leaving admin", "admin");
+    const id = await team();
+    await request(id, leaving);
+    await admin.query(`DELETE FROM site_roles WHERE user_id = $1`, [leaving]);
+    expect(await codeOf(approve(id, adminB))).toBe("42501");
+    await withdraw(id);
+    await admin.query(`INSERT INTO site_roles (user_id, role) VALUES ($1, 'admin')`, [leaving]);
+    await request(id, leaving);
+    await admin.query(`UPDATE users SET deactivated_at = now() WHERE id = $1`, [leaving]);
+    expect(await codeOf(approve(id, adminB))).toBe("42501");
+    await withdraw(id);
+  });
+
   it("owner only: the Site owner requests and approves; other admins cannot", async () => {
     await setRule("owner_only");
     try {
@@ -776,6 +795,118 @@ describe("blockers (ac-4)", () => {
       expect((await row(id)).state).toBe("deleting");
     } finally {
       await setRule("two_admins");
+    }
+  });
+});
+
+describe("review fixes", () => {
+  it("refuses the tombstone step while a legal hold covers the Workspace (L2)", async () => {
+    const id = await team();
+    await pending(id);
+    await graceOver(id);
+    await start(id);
+    const hold = await teamHold(id);
+    expect(await codeOf(finish(id))).toBe("KH001");
+    await withdrawTeamHold(hold);
+    await finish(id);
+    expect((await row(id)).state).toBe("deleted");
+  });
+
+  it("keeps the last Workspace under REPEATABLE READ: the second of two approvals fails (M1)", async () => {
+    const a = await team();
+    const b = await team();
+    await request(a);
+    await request(b);
+    // Leave a and b as the only active non-Registry Workspaces (restored afterwards).
+    const { rows: others } = await admin.query<{ id: string }>(
+      `SELECT id FROM teams WHERE NOT registry AND state = 'active' AND id NOT IN ($1, $2)`,
+      [a, b],
+    );
+    const ids = others.map((r) => r.id);
+    await admin.query(`SET session_replication_role = replica`);
+    await admin.query(`UPDATE teams SET state = 'pending_deletion' WHERE id = ANY($1)`, [ids]);
+    await admin.query(`SET session_replication_role = origin`);
+    const second = new pg.Client({ connectionString: database().appUrl });
+    await second.connect();
+    try {
+      await second.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+      // The snapshot is taken now, while both Workspaces are active.
+      await second.query(`SELECT count(*) FROM teams`);
+      await approve(a);
+      const err = await errorOf(
+        second.query(
+          `UPDATE teams SET state = 'pending_deletion', deletion_approved_by = $2 WHERE id = $1`,
+          [b, adminB],
+        ),
+      );
+      expect(["40001", "55000"]).toContain(err.code);
+      await second.query("ROLLBACK");
+      expect((await row(b)).state).toBe("active");
+      // Under READ COMMITTED too.
+      expect(await codeOf(approve(b))).toBe("55000");
+    } finally {
+      await second.end().catch(() => undefined);
+      await admin.query(`SET session_replication_role = replica`);
+      await admin.query(`UPDATE teams SET state = 'active' WHERE id = ANY($1)`, [ids]);
+      await admin.query(`SET session_replication_role = origin`);
+      await cancel(a);
+      await withdraw(b);
+    }
+  });
+
+  it("two concurrent approvals of the last two Workspaces: exactly one succeeds (M1)", async () => {
+    const a = await team();
+    const b = await team();
+    await request(a);
+    await request(b);
+    const { rows: others } = await admin.query<{ id: string }>(
+      `SELECT id FROM teams WHERE NOT registry AND state = 'active' AND id NOT IN ($1, $2)`,
+      [a, b],
+    );
+    const ids = others.map((r) => r.id);
+    await admin.query(`SET session_replication_role = replica`);
+    await admin.query(`UPDATE teams SET state = 'pending_deletion' WHERE id = ANY($1)`, [ids]);
+    await admin.query(`SET session_replication_role = origin`);
+    const c1 = new pg.Client({ connectionString: database().appUrl });
+    const c2 = new pg.Client({ connectionString: database().appUrl });
+    await c1.connect();
+    await c2.connect();
+    try {
+      await c1.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+      await c2.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
+      await c1.query(`SELECT count(*) FROM teams`);
+      await c2.query(`SELECT count(*) FROM teams`);
+      const go = (c: pg.Client, id: string) =>
+        c
+          .query(
+            `UPDATE teams SET state = 'pending_deletion', deletion_approved_by = $2 WHERE id = $1`,
+            [id, adminB],
+          )
+          .then(
+            () => c.query("COMMIT").then(() => "ok"),
+            async (e: unknown) => {
+              await c.query("ROLLBACK");
+              return pgCodeOf(e) ?? "error";
+            },
+          );
+      const results = await Promise.all([go(c1, a), go(c2, b)]);
+      expect(results.filter((r) => r === "ok")).toHaveLength(1);
+      expect(results.find((r) => r !== "ok")).toMatch(/^(40001|40P01|55000)$/);
+      const { rows } = await admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM teams WHERE id IN ($1, $2) AND state = 'active'`,
+        [a, b],
+      );
+      expect(rows[0]?.n).toBe(1);
+    } finally {
+      await c1.end().catch(() => undefined);
+      await c2.end().catch(() => undefined);
+      await admin.query(`SET session_replication_role = replica`);
+      await admin.query(`UPDATE teams SET state = 'active' WHERE id = ANY($1)`, [ids]);
+      await admin.query(`SET session_replication_role = origin`);
+      for (const id of [a, b]) {
+        const state = (await row(id)).state;
+        await (state === "active" ? withdraw(id) : cancel(id));
+      }
     }
   });
 });

@@ -22,8 +22,8 @@
 -- the session-bound server authenticates them.
 --
 -- Blockers, checked at the request and again at approval: the Registry team; the last
--- non-Registry Workspace still active (Q9; serialised by an advisory lock so two approvals can't
--- both see the other one active); any requested or active legal hold on the Workspace, on a member
+-- non-Registry Workspace still active (Q9; the survivors are locked FOR SHARE, so it holds under
+-- every isolation level); any requested or active legal hold on the Workspace, on a member
 -- in it, or Site-wide (§5.6). `deleting` is refused before `delete_after` (approval + the grace period,
 -- 30 days, Q1), while such a hold exists, and while a hold released after the last confirmation (or the
 -- approval) has not been confirmed again; it takes the legal-hold lock shared first, as purges do.
@@ -105,9 +105,15 @@ BEGIN
   END IF;
   -- Serialises the last-Workspace check: a second approval waits, then sees the first one.
   PERFORM pg_advisory_xact_lock(hashtextextended('kaiju.workspace_deletion', 0));
-  IF NOT EXISTS (
-    SELECT 1 FROM "public"."teams" o
-    WHERE o.id <> team AND NOT o.registry AND o.state = 'active') THEN
+  -- Review M1: lock the survivors FOR SHARE (it conflicts with a concurrent state UPDATE), in id
+  -- order. READ COMMITTED re-checks each locked row's state, so one that left `active` meanwhile
+  -- no longer counts; REPEATABLE READ and SERIALIZABLE fail with 40001 when a row changed after
+  -- their snapshot. Either way the last active Workspace is never approved away. Two approvals
+  -- that each hold their own row may deadlock instead (40P01): one rolls back, still safe.
+  PERFORM 1 FROM "public"."teams" o
+    WHERE o.id <> team AND NOT o.registry AND o.state = 'active'
+    ORDER BY o.id FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'the last workspace of the Site cannot be deleted' USING ERRCODE = '55000';
   END IF;
   PERFORM "public"."legal_hold_lock_shared"();
@@ -238,6 +244,11 @@ BEGIN
            NULL::jsonb, NULL::jsonb) THEN
       RAISE EXCEPTION 'an approval only sets the approver' USING ERRCODE = '55000';
     END IF;
+    -- Review L1: the requester must still be someone the rule allows (else withdraw, ask again).
+    IF NOT "public"."workspace_deletion_may_act"(OLD.deletion_rule, OLD.deletion_requested_by) THEN
+      RAISE EXCEPTION 'the requester may no longer request this workspace deletion; withdraw it and ask again'
+        USING ERRCODE = '42501';
+    END IF;
     IF OLD.deletion_rule = 'owner_only' THEN
       IF NOT "public"."workspace_deletion_may_act"('owner_only', NEW.deletion_approved_by) THEN
         RAISE EXCEPTION 'only the Site owner can approve this workspace deletion' USING ERRCODE = '42501';
@@ -343,6 +354,11 @@ BEGIN
   IF OLD.state = 'deleting' AND NEW.state = 'deleted' THEN
     IF NEW.deletion_started_at IS DISTINCT FROM OLD.deletion_started_at THEN
       RAISE EXCEPTION 'an approved workspace deletion cannot be changed' USING ERRCODE = '55000';
+    END IF;
+    -- Review L2: a backstop for the job's own halt (§5.6): no tombstone while a hold covers it.
+    PERFORM "public"."legal_hold_lock_shared"();
+    IF "public"."workspace_hold_blocks"(OLD.id) THEN
+      RAISE EXCEPTION 'a legal hold covers this workspace' USING ERRCODE = 'KH001';
     END IF;
     NEW.deleted_at := now();
     RETURN NEW;

@@ -66,8 +66,8 @@
   table (`docs/audit-log.md`) is regenerated with the new rows.
 
 - **Grace length (coordinator decision, 2026-11-28):** unset = 30 days. The database owner or a
-  superuser may shorten it for a test install with `ALTER DATABASE <db> SET
-kaiju.workspace_deletion_grace = '<interval>'`. `workspace_deletion_grace()` reads only the
+  superuser may shorten it for a test install with
+  `ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '<interval>'`. `workspace_deletion_grace()` reads only the
   database-level row of `pg_db_role_setting` (never `current_setting()`), so a session `SET` or an
   `ALTER ROLE` default by the app role is ignored, and the app role cannot `ALTER DATABASE`
   (tests). Clamped to at least 1 minute; a non-interval value refuses request and approval
@@ -78,9 +78,19 @@ kaiju.workspace_deletion_grace = '<interval>'`. `workspace_deletion_grace()` rea
 
 ## Open questions (for Chris or the coordinator)
 
-- Under REPEATABLE READ a concurrent second approval could miss the first (the last-Workspace
-  check relies on READ COMMITTED's per-statement snapshot after the lock). The server uses READ
-  COMMITTED; noted for DW-3.
+- (none open from review 2026-11-28; DW-3 note: §5.12 events carry the rule only, the actors are
+  on the row, and the cancel reason (§5.4) is not stored anywhere yet: review L4.)
+
+## Review 2026-11-28 (fixed in 0266, additive commit)
+
+- M1: the last-Workspace check locks the other active non-Registry rows `FOR SHARE` in id order:
+  READ COMMITTED re-checks them, REPEATABLE READ/SERIALIZABLE fail 40001; two crossed approvals
+  may deadlock (40P01), still safe. Tests: second approval under REPEATABLE READ refused; two
+  concurrent RR approvals of the last two Workspaces, exactly one succeeds.
+- L1: approval refused (42501) when the requester may no longer request under the stored rule.
+- L2: `deleting → deleted` refused (KH001) while a hold covers the Workspace.
+- L3: `WORKSPACE_DELETION_GRACE_DAYS` documented as the default only (read `delete_after`);
+  `.approved`/`.resumed` doc text fixed.
 
 ## Evidence (acceptance criteria → test or command output)
 
