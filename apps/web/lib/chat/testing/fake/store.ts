@@ -247,6 +247,12 @@ export class FakeStore {
     readonly message: string;
   } | null = null;
 
+  /** The team's state in `/v1/me/teams` (KOBE-791): pending deletion until `deleteAfter`. */
+  teamState: { state: "active" | "pending_deletion"; deleteAfter: string | null } = {
+    state: "active",
+    deleteAfter: null,
+  };
+
   /** The team's next retention shortening (KOBE-18 banner); null: none. */
   upcomingRetention: { period: string; effective_at: string } | null = null;
 

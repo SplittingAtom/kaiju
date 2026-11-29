@@ -124,7 +124,8 @@ describe("permissions and the approval rule (ac-1)", () => {
       state: "active",
       rule: "two_admins",
       request: { requestedBy: { id: ids.a1 }, reason: REASON },
-      actions: { approve: true, withdraw: true, deny: false },
+      // A second Site admin exists, so the requester is not offered their own approval (KOBE-791).
+      actions: { approve: false, withdraw: true, deny: false },
     });
     expect((await request(as.a2, teamIds.x, "dw-x")).json.code).toBe("already_requested");
 
