@@ -88,7 +88,8 @@ const PENDING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
 
 /**
  * The one job that writes a Workspace in `deleting`: the deletion job itself (KOBE-793), which
- * deletes its rows (queueing their object keys) and records its progress on the `teams` row. It
+ * deletes its rows (queueing their object keys) and its two object prefixes (KOBE-794), and records
+ * its progress on the `teams` row. It
  * must leave the pending and deleted ones alone like every other job.
  */
 const DELETING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
@@ -410,15 +411,29 @@ describe("server jobs and the Workspace state (KOBE-789, ac-3)", () => {
     }
     expect(problems).toEqual([]);
     expect(activeChanged.size, "the seed gave the jobs nothing to do").toBeGreaterThan(0);
-    // The deletion job emptied the deleting Workspace's tables (steps 1-11; the queued object
-    // keys wait for the object storage step, DW-7).
+    // The deletion job emptied the deleting Workspace's tables (steps 1-11, and the release
+    // queue in the object storage step, KOBE-794).
     const left = [...(await snapshot(byState.deleting))].filter(
-      ([t, rows]) => t !== "teams" && t !== "retention_blob_deletions" && rows.length > 0,
+      ([t, rows]) => t !== "teams" && rows.length > 0,
     );
     expect(left.map(([t]) => t)).toEqual([]);
     for (const [state, id] of states) {
-      if (state !== "active")
+      if (state === "active") continue;
+      if (state !== "deleting") {
         expect(keysOf(id), `objects of the ${state} Workspace`).toBe(objectsBefore.get(state));
+        continue;
+      }
+      // KOBE-794: its two prefixes are emptied; every other key naming it is left alone.
+      const roots = [`kaiju/teams/${id}/`, `kaiju/skills/teams/${id}/`];
+      const inRoots = (k: string) => roots.some((r) => k.startsWith(r));
+      const before = JSON.parse(objectsBefore.get(state) ?? "[]") as [string, string][];
+      expect(
+        before.some(([k]) => inRoots(k)),
+        "the seed put objects in its prefixes",
+      ).toBe(true);
+      expect(keysOf(id), "objects of the deleting Workspace").toBe(
+        JSON.stringify(before.filter(([k]) => !inRoots(k))),
+      );
     }
     // The model sync ran for the active Workspace only.
     const teamNames = [...bifrost.teams.values()].map((t) => t.name);

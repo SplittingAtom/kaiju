@@ -195,9 +195,14 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
 - **After the 30 days** the deletion runs by itself, in small batches (a large workspace can take
   a while): memberships go first, so nobody can open the workspace any more, then files,
   conversations, projects, memories, agents and skills, schedules and notifications, Scratchspace
-  records, usage and budgets, and settings. The audit log, legal-hold and break-glass records are
-  kept. The deletion's `GET` shows its progress: the step, rows deleted per step, and why it
-  stopped. It does not start while a legal hold covers the workspace, or while a released hold
+  records, usage and budgets, and settings. Then the workspace's stored files go from the site's
+  object storage: everything under its own two folders (`teams/<workspace id>/` and
+  `skills/teams/<workspace id>/`, inside the site's key prefix), in batches of 100; nothing else
+  in the bucket is touched, so a bucket shared with other workspaces or other software is safe.
+  A file that a site-wide record still points at (a personal or catalog skill version) is left
+  and reported. The audit log, legal-hold and break-glass records are kept. The deletion's `GET`
+  shows its progress: the step, rows deleted per step, files deleted and left (`objects`, with a
+  few of the left files' keys), and why it stopped. It does not start while a legal hold covers the workspace, or while a released hold
   still waits for the renewed confirmation.
 - A legal hold placed while it runs **stops it** between two batches; what is left is kept. Once
   the hold is released, **confirm** the deletion again and it goes on. A hold that is only
@@ -207,8 +212,10 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   stops and shows the last error. Fix the cause, then **confirm** again to go on.
 - While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
   restoring a backup), nothing is deleted and no deletion starts.
-- Removing the workspace's stored files, its Kubernetes namespace and the final "deleted" record
-  are later steps still on their way: until they arrive, a workspace whose rows are all gone
+- On versioned storage the deleted files become old versions, which the bucket's lifecycle rule
+  erases (Kaiju recommends 30 days).
+- Removing the workspace's Kubernetes namespace and the final "deleted" record are later steps
+  still on their way: until they arrive, a workspace whose rows are all gone
   stays in Deleting.
 - No step deactivates anyone: accounts stay active, also for people for whom this was their only
   workspace. Deactivate them yourself afterwards if you need to.

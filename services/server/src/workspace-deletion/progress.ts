@@ -62,6 +62,88 @@ const MINUTE = 60_000;
 
 export type Halt = "legal_hold" | "failed";
 
+const count = z.number().int().nonnegative();
+
+/** Kept keys reported in the progress (the count is exact; the list is a sample). */
+export const MAX_KEPT_KEYS = 20;
+
+/**
+ * The object storage step's own cursor and counts (KOBE-794, §5.8): `drain` empties the release
+ * queue, `sweep` pages through the two team prefixes (`root` 0: `teams/<id>/`, 1:
+ * `skills/teams/<id>/`) from `cursor`, again from the start while a pass deleted anything, and
+ * `finish` clears the queue's leftovers; `done` once audited.
+ */
+const objectsSchema = z.object({
+  phase: z.enum(["drain", "sweep", "finish", "done"]),
+  root: z.union([z.literal(0), z.literal(1)]),
+  cursor: z.string().max(4096).nullable(),
+  pass: count,
+  /** Objects deleted and kept by the current sweep pass. */
+  passDeleted: count,
+  passKept: count,
+  /** Objects the queue drain deleted. */
+  drained: count,
+  /** Objects the sweep deleted (every pass). */
+  deleted: count,
+  /** Objects left because a site-wide row references them (the last, complete pass). */
+  kept: count,
+  keptKeys: z.array(z.string().max(1024)).max(MAX_KEPT_KEYS),
+});
+export type ObjectsProgress = z.infer<typeof objectsSchema>;
+
+export function initialObjects(): ObjectsProgress {
+  return {
+    phase: "drain",
+    root: 0,
+    cursor: null,
+    pass: 0,
+    passDeleted: 0,
+    passKept: 0,
+    drained: 0,
+    deleted: 0,
+    kept: 0,
+    keptKeys: [],
+  };
+}
+
+/**
+ * After one sweep page: the next page of the same prefix, the second prefix, another pass from
+ * the start (this pass deleted something), or `finish` (a complete pass of both prefixes found
+ * only kept keys, or nothing).
+ */
+export function advanceSweep(
+  o: ObjectsProgress,
+  page: {
+    readonly deleted: number;
+    readonly kept: readonly string[];
+    readonly next: string | undefined;
+  },
+): ObjectsProgress {
+  const passDeleted = o.passDeleted + page.deleted;
+  const passKept = o.passKept + page.kept.length;
+  const base: ObjectsProgress = {
+    ...o,
+    deleted: o.deleted + page.deleted,
+    passDeleted,
+    passKept,
+    keptKeys: [...o.keptKeys, ...page.kept].slice(0, MAX_KEPT_KEYS),
+  };
+  if (page.next !== undefined) return { ...base, cursor: page.next };
+  if (o.root === 0) return { ...base, root: 1, cursor: null };
+  if (passDeleted > 0) {
+    return {
+      ...base,
+      root: 0,
+      cursor: null,
+      pass: o.pass + 1,
+      passDeleted: 0,
+      passKept: 0,
+      keptKeys: [],
+    };
+  }
+  return { ...base, phase: "finish", cursor: null, kept: passKept };
+}
+
 const progressSchema = z.object({
   unit: z.string().min(1).max(128),
   /** Rows deleted per step (counts only). */
@@ -82,6 +164,8 @@ const progressSchema = z.object({
   waiting: z.string().nullable(),
   /** Since when every attempt found its rows held by other transactions (database clock). */
   busySince: z.iso.datetime({ offset: true }).nullable().default(null),
+  /** The object storage step's cursor and counts (KOBE-794); null before it starts. */
+  objects: objectsSchema.nullable().default(null),
 });
 export type DeletionProgress = z.infer<typeof progressSchema>;
 
@@ -96,6 +180,7 @@ export function initialProgress(): DeletionProgress {
     haltedAt: null,
     waiting: null,
     busySince: null,
+    objects: null,
   };
 }
 
@@ -255,5 +340,12 @@ export function progressView(raw: unknown, startedAt: Date | null) {
       ? { step: p.lastError.step, message: p.lastError.message, at: p.lastError.at }
       : null,
     rows: p.rows,
+    objects: p.objects
+      ? {
+          deleted: p.objects.drained + p.objects.deleted,
+          kept: p.objects.kept,
+          keptKeys: p.objects.keptKeys,
+        }
+      : null,
   };
 }
