@@ -45,8 +45,8 @@ export const GOVERNANCE_EVENT_DOCS = {
     when: "A site admin requested break-glass access to the team (D10; the reason stays in the grant)",
   },
   "governance.break_glass.revoked": {
-    fields: "`grantId`, `wasActive`, `recipients`, `teamAdmins?`",
-    when: "Withdrawn while pending, or revoked during the window",
+    fields: "`grantId`, `wasActive`, `reason?` (workspace_deletion), `recipients`, `teamAdmins?`",
+    when: "Withdrawn while pending, or revoked during the window; `reason: workspace_deletion` (system): the Workspace's deletion ended it (KOBE-796)",
   },
   "governance.legal_hold.denied": {
     fields: "`holdId`",
@@ -108,8 +108,8 @@ export const GOVERNANCE_EVENT_DOCS = {
     when: "A site admin asked to read one person's portable memories (KOBE-648, SM28; the reason stays in the grant)",
   },
   "governance.site_break_glass.revoked": {
-    fields: "`grantId`, `wasActive`, `recipients`, `teamAdmins?`",
-    when: "Withdrawn while pending, or revoked during the window",
+    fields: "`grantId`, `wasActive`, `reason?` (workspace_deletion), `recipients`, `teamAdmins?`",
+    when: "Withdrawn while pending, or revoked during the window; `reason: workspace_deletion` (system): the Workspace's deletion ended it (KOBE-796)",
   },
   "governance.site_legal_hold.denied": {
     fields: "`holdId`",

@@ -83,7 +83,12 @@ export function grantMessage(
   if (event === "denied")
     lines.push(`${oneLine(detail.decidedBy?.name ?? "A site admin")} denied it.`);
   if (event === "revoked") {
-    lines.push(`${oneLine(detail.decidedBy?.name ?? "A site admin")} ended it before it expired.`);
+    lines.push(
+      detail.endReason === "workspace_deletion"
+        ? // KOBE-796: the Workspace's deletion revoked it (in a site admin's name, as the guard needs).
+          "It ended because the workspace was deleted."
+        : `${oneLine(detail.decidedBy?.name ?? "A site admin")} ended it before it expired.`,
+    );
   }
   if (event === "expired")
     lines.push(lapsed ? "Nobody decided within 24 hours." : "The time box ended.");

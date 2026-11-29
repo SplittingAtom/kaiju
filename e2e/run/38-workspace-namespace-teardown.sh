@@ -57,7 +57,14 @@ else
 fi
 contains "its PVCs went with it" '^$' "$(dw8_pvcs)"
 dw8_step() { psql_kaiju "SELECT deletion_progress->>'unit' FROM teams WHERE id = '$DW8_TEAM_ID'"; }
-dw8_past_kubernetes() { [[ "$(dw8_step)" == step:settlement ]]; }
+# Any later unit counts: settlement is quick, so the job may already be at verify, back at a row
+# step that verify found unfinished (this test skipped them), or done (KOBE-796).
+dw8_past_kubernetes() {
+  local s
+  s=$(dw8_step)
+  [[ -n "$s" && "$s" != step:kubernetes ]] ||
+    [[ "$(psql_kaiju "SELECT state FROM teams WHERE id = '$DW8_TEAM_ID'")" == deleted ]]
+}
 if dw8_until 180 dw8_past_kubernetes; then ok "the job saw the namespace gone and went on to the next step"
 else fail "the job saw the namespace gone and went on to the next step: $(dw8_step) $(psql_kaiju "SELECT deletion_progress->'lastError' FROM teams WHERE id = '$DW8_TEAM_ID'")"; fi
 contains "the job recorded the namespace it deleted" "^${DW8_NS}\$" \

@@ -224,7 +224,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `governance.break_glass.notification_failed` | team | `grantId`, `recipientUserId`, `event`, `attempts` | A queued break-glass email gave up after its retries (system) |
 | `governance.break_glass.read` | team | `grantId`, `object` (thread_list, thread, thread_entries), `threadId?` | **Every** read under a grant, in the read's own transaction (actor: the requesting admin). Under legal hold no event names the subject or thread |
 | `governance.break_glass.requested` | team | `grantId`, `scope` (team, user, thread), `subjectUserId?`, `threadId?`, `legalHold`, `durationMinutes`, `recipients` | A site admin requested break-glass access to the team (D10; the reason stays in the grant) |
-| `governance.break_glass.revoked` | team | `grantId`, `wasActive`, `recipients`, `teamAdmins?` | Withdrawn while pending, or revoked during the window |
+| `governance.break_glass.revoked` | team | `grantId`, `wasActive`, `reason?` (workspace_deletion), `recipients`, `teamAdmins?` | Withdrawn while pending, or revoked during the window; `reason: workspace_deletion` (system): the Workspace's deletion ended it (KOBE-796) |
 | `governance.legal_hold.denied` | site | `holdId` | Another site admin turned the request down |
 | `governance.legal_hold.placed` | site | as requested, plus `selfApproved` | A second site admin placed it (a single-admin site self-approved, flagged): purges of the data are suspended |
 | `governance.legal_hold.release_denied` | site | `holdId` | Another site admin turned the release down |
@@ -239,7 +239,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `governance.site_break_glass.notification_failed` | site | `grantId`, `recipientUserId`, `event`, `attempts` | A queued Site break-glass email gave up after its retries (system) |
 | `governance.site_break_glass.read` | any | `grantId`, `object` (portable_items, portable_item), `itemId?`, `subjectUserId?`, `workspaces?` (Site row) | **Every** read of the person's portable memories: one row in the Site log and one in each Workspace the person belongs to, in the read's own transaction. Under legal hold no row names the person, and Workspace rows leave out the item |
 | `governance.site_break_glass.requested` | site | `grantId`, `subjectUserId?` (left out under legal hold), `legalHold`, `durationMinutes`, `recipients` | A site admin asked to read one person's portable memories (KOBE-648, SM28; the reason stays in the grant) |
-| `governance.site_break_glass.revoked` | site | `grantId`, `wasActive`, `recipients`, `teamAdmins?` | Withdrawn while pending, or revoked during the window |
+| `governance.site_break_glass.revoked` | site | `grantId`, `wasActive`, `reason?` (workspace_deletion), `recipients`, `teamAdmins?` | Withdrawn while pending, or revoked during the window; `reason: workspace_deletion` (system): the Workspace's deletion ended it (KOBE-796) |
 | `governance.site_legal_hold.denied` | site | `holdId` | Another site admin turned the request down |
 | `governance.site_legal_hold.placed` | site | as requested, plus `selfApproved` | A second site admin placed it (single-admin site: flagged): every delete of Site memory items and versions is refused |
 | `governance.site_legal_hold.release_denied` | site | `holdId` | Another site admin turned the release down |
@@ -366,7 +366,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `memory.site_proposal.decided` | team | `proposalId`, `proposerId`, `outcome` (approved, merged, rejected, changes_requested, expired), `round`, `itemId`, `version` | The proposing Workspace's record of a Site decision on its proposal (KOBE-403): the Site memory it became (approved, merged), or rejected, or sent back for changes, or `expired` after 30 days undecided (KOBE-653); recorded with the system as actor, the deciding Site curator is the actor of the paired site event; never the reason or note |
 | `memory.site_proposal.dismissed` | site | `proposalId`, `fromTeamId`, `proposerId`, `outcome` (rejected, changes_requested), `round` | A Site curator rejected a Site proposal with a reason, or sent it back to the Workspace for changes (at most 3 rounds); never the reason or note |
 | `memory.site_proposal.endorsed` | team | `proposalId`, `proposerId` | A Workspace curator (memory steward or Team admin) endorsed a Site proposal |
-| `memory.site_proposal.withdrawn` | team | `proposalId`, `proposerId`, `by` (proposer, team_admin), `fromState` (awaiting_team, awaiting_site) | A Site proposal was withdrawn before the Site decided |
+| `memory.site_proposal.withdrawn` | team | `proposalId`, `proposerId`, `by` (proposer, team_admin, workspace_deletion), `fromState` (awaiting_team, awaiting_site, changes_requested) | A Site proposal was withdrawn before the Site decided; `workspace_deletion` (system): its Workspace was deleted (KOBE-796) |
 | `memory.site_settings_changed` | site | `memoryEnabled`, `projectMemoryEnabled` | A site admin changed the site-wide memory switches (KOBE-155) |
 | `memory.steward.granted` | team | `userId` | A Team admin made a member a Workspace memory steward (KOBE-380) |
 | `memory.steward.revoked` | team | `userId` | A Team admin took a member's Workspace memory steward grant (KOBE-380) |
@@ -422,7 +422,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `registry.mirror.retried` | site | `versions` | A Site admin asked the mirror to retry its failed versions now (KOBE-343) |
 | `registry.rejected` | site | `registryVersionId`, `blocked` | A reviewer rejected the version; `blocked`: a Site admin also blocklisted its runtime hash (KOBE-334) |
 | `registry.rerun_cancelled` | site | `registryVersionId`, `evalRunId` | A reviewer cancelled a re-run; the version's history keeps it (KOBE-335) |
-| `registry.retracted` | site | `registryVersionId` | The submitter took back their submission before a decision (KOBE-334) |
+| `registry.retracted` | site | `registryVersionId`, `reason?` (workspace_deletion) | The submitter took back their submission before a decision (KOBE-334); `reason: workspace_deletion` (system): the Workspace that submitted it was deleted (KOBE-796) |
 | `registry.revoked` | site | `registryVersionId`, `skillId`, `name`, `semver`, `from`, `blocklisted` | A Site admin revoked a version: its runtime hash is blocklisted, it stops at the next fetch everywhere (KOBE-340, SK31) |
 | `registry.submitted` | site | `registryVersionId`, `skillId`, `name`, `semver`, `newSkill` | A version was submitted to the Site Registry for review (KOBE-333) |
 | `registry.unclaimed` | site | `registryVersionId` | A reviewer let go of a claim; the version waits in the queue again (KOBE-334) |

@@ -144,10 +144,15 @@ async function findingsOf(db: KaijuDb, v: { id: string; scan: Record<string, unk
   ];
 }
 
+/** The submitting team's name; a deleted one is shown as such (KOBE-796, spec §5.10, Q6). */
 async function teamName(db: KaijuDb, teamId: unknown): Promise<string | null> {
   if (typeof teamId !== "string") return null;
-  const res = await db.execute<{ name: string }>(sql`SELECT name FROM teams WHERE id = ${teamId}`);
-  return res.rows[0]?.name ?? null;
+  const res = await db.execute<{ name: string; state: string }>(
+    sql`SELECT name, state FROM teams WHERE id = ${teamId}`,
+  );
+  const row = res.rows[0];
+  if (!row) return null;
+  return row.state === "deleted" ? `deleted workspace ${row.name}` : row.name;
 }
 
 export async function reviewDetail(

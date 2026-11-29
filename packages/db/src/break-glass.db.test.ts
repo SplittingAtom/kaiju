@@ -333,6 +333,65 @@ describe("break_glass_grants guard trigger", () => {
     ).toBe("42501");
   });
 
+  describe("and Workspace deletion (KOBE-796)", () => {
+    /** Sets the team's state as the superuser (the teams guard is DW-1's, tested on its own). */
+    async function setState(teamId: string, state: string): Promise<void> {
+      await admin.query(`SET session_replication_role = replica`);
+      try {
+        await admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [teamId, state]);
+      } finally {
+        await admin.query(`SET session_replication_role = origin`);
+      }
+    }
+    const systemRevoke = (id: string) =>
+      appClient.query(
+        `UPDATE break_glass_grants SET status = 'revoked', decided_by = NULL WHERE id = $1`,
+        [id],
+      );
+
+    it("never takes a revocation without a person, in any Workspace state", async () => {
+      const t = await team();
+      const id = await approved({ teamId: t });
+      for (const state of ["active", "pending_deletion", "deleting"]) {
+        await setState(t, state);
+        expect(await errorCode(systemRevoke(id)), state).toBe("42501");
+      }
+      expect(await grantRow(id)).toMatchObject({ status: "approved" });
+    });
+
+    it("lets a site admin other than the subject revoke while the Workspace is deleting", async () => {
+      const t = await team();
+      const subjectAdmin = await user("Subject admin 3", "admin");
+      const active = await approved({ teamId: t, userId: subjectAdmin });
+      const pending = await request({ teamId: t });
+      await setState(t, "deleting");
+      expect(
+        await errorCode(
+          appClient.query(
+            `UPDATE break_glass_grants SET status = 'revoked', decided_by = $2 WHERE id = $1`,
+            [active, subjectAdmin],
+          ),
+        ),
+      ).toBe("42501");
+      for (const id of [active, pending]) {
+        await appClient.query(
+          `UPDATE break_glass_grants SET status = 'revoked', decided_by = $2 WHERE id = $1`,
+          [id, approver],
+        );
+        expect(await grantRow(id)).toMatchObject({ status: "revoked", decided_by: approver });
+      }
+    });
+
+    it("takes no request and approves none on a deleted Workspace", async () => {
+      const t = await team();
+      const id = await request({ teamId: t });
+      await setState(t, "deleted");
+      expect(await errorCode(request({ teamId: t }))).toBe("55000");
+      expect(await errorCode(approve(id))).toBe("55000");
+      expect(await grantRow(id)).toMatchObject({ status: "pending" });
+    });
+  });
+
   it("lets a single-admin site self-approve, flagged (D10)", async () => {
     // Every other site role is removed for the duration of this test.
     const { rows } = await admin.query<{ user_id: string; role: string }>(

@@ -232,8 +232,14 @@ export const SKILLS_EVENTS = {
     registryVersionId: id,
     finding: z.string().min(1).max(700),
   }),
-  /** The submitter took back their submission before a decision (KOBE-334 review M3). */
-  "registry.retracted": event("site", { registryVersionId: id }),
+  /**
+   * The submitter took back their submission before a decision (KOBE-334 review M3), or (system,
+   * KOBE-796, `reason: workspace_deletion`) the deletion of the Workspace that submitted it did.
+   */
+  "registry.retracted": event("site", {
+    registryVersionId: id,
+    reason: z.literal("workspace_deletion").optional(),
+  }),
   /**
    * A Site admin published a version they made in the Site Console straight into the Catalog
    * (KOBE-495): scanned, never reviewed. `publisher` is always `site`; `previousPublisher` and

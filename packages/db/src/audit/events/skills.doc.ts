@@ -60,8 +60,8 @@ export const SKILLS_EVENT_DOCS = {
     when: "A reviewer cancelled a re-run; the version's history keeps it (KOBE-335)",
   },
   "registry.retracted": {
-    fields: "`registryVersionId`",
-    when: "The submitter took back their submission before a decision (KOBE-334)",
+    fields: "`registryVersionId`, `reason?` (workspace_deletion)",
+    when: "The submitter took back their submission before a decision (KOBE-334); `reason: workspace_deletion` (system): the Workspace that submitted it was deleted (KOBE-796)",
   },
   "registry.revoked": {
     fields: "`registryVersionId`, `skillId`, `name`, `semver`, `from`, `blocklisted`",

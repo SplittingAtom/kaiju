@@ -58,6 +58,8 @@ import {
   WorkspaceDeletionJob,
 } from "../workspace-deletion/deletion-job.js";
 import { objectStorageStep } from "../workspace-deletion/object-storage.js";
+import { settlementStep } from "../workspace-deletion/settlement.js";
+import { verifyStep } from "../workspace-deletion/verify.js";
 
 const OFFBOARDING_SWEEP_MS = 10 * 60_000;
 const LEARN_SWEEP_MS = 60_000;
@@ -342,6 +344,16 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
         o.teamNamespaces ? { ...o.teamNamespaces, log: o.logger } : undefined,
         o.logger,
       ),
+      // Step 14 (KOBE-796): Site proposals, Registry submissions, break-glass, mappings, pointers.
+      settlement: settlementStep({ db, log: o.logger }),
+      // Step 15 (KOBE-796): nothing left (rows, folders, namespace, gateway), then the tombstone.
+      verify: verifyStep({
+        db,
+        blobs: deps.blobs,
+        teamNamespaces: o.teamNamespaces,
+        gateway: o.models?.admin,
+        log: o.logger,
+      }),
     },
     lock: lockFor(o, WORKSPACE_DELETION_LOCK, "workspace deletion"),
   });

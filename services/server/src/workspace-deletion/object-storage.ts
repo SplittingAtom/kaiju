@@ -85,7 +85,7 @@ const textArray = (keys: readonly string[]) =>
   )}]::text[]`;
 
 /** Keys among `keys` that a blob column references: site-wide ones, or the team's own. */
-async function referenced(
+export async function referenced(
   tx: KaijuTx,
   teamId: string,
   keys: readonly string[],
