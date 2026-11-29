@@ -365,7 +365,14 @@ describe("sandbox RBAC (least privilege; D11)", () => {
       expect(verbsFor(manager, group, resource), `${group}/${resource}`).toEqual(verbs);
     }
     // Cluster-scoped part: namespaces (list by label, get, apply) and the per-team RoleBinding.
-    expect(verbsFor(orchestrator, "", "namespaces")).toEqual(["create", "get", "list", "patch"]);
+    // delete: a deleted Workspace's namespace (KOBE-795), admission-confined (below).
+    expect(verbsFor(orchestrator, "", "namespaces")).toEqual([
+      "create",
+      "delete",
+      "get",
+      "list",
+      "patch",
+    ]);
     expect(verbsFor(orchestrator, "rbac.authorization.k8s.io", "rolebindings")).toEqual(applyOnly);
   });
 
@@ -377,7 +384,7 @@ describe("sandbox RBAC (least privilege; D11)", () => {
     });
   });
 
-  it("lets the server bind only the manager role, and never delete namespaces", () => {
+  it("lets the server bind only the manager role, and delete namespaces only cluster-scoped (KOBE-795)", () => {
     const bind = rules("ClusterRole", orchestrator).find((r) => r.verbs.includes("bind"));
     expect(bind).toEqual({
       apiGroups: ["rbac.authorization.k8s.io"],
@@ -386,7 +393,14 @@ describe("sandbox RBAC (least privilege; D11)", () => {
       resourceNames: [manager],
     });
     const ns = rules("ClusterRole", orchestrator).find((r) => r.resources.includes("namespaces"));
-    expect(ns?.verbs).not.toContain("delete");
+    expect(ns?.verbs).toContain("delete");
+    // No other rule of either role deletes namespaces (the manager role is bound per namespace).
+    for (const role of [manager, orchestrator]) {
+      const others = rules("ClusterRole", role).filter(
+        (r) => r !== ns && r.resources.includes("namespaces"),
+      );
+      expect(others, role).toEqual([]);
+    }
     expect(rules("ClusterRole", orchestrator)).toContainEqual({
       apiGroups: ["authentication.k8s.io"],
       resources: ["tokenreviews"],
@@ -526,6 +540,38 @@ describe("sandbox admission policies (KOBE-9 binding requirement 3)", () => {
     expect(e).toContain("restricted");
     expect(e).toContain(sandboxConfig(ms).managerClusterRole);
     expect(e).toContain("oldLabels[?'kobe.splittingatom.io/team-id']");
+  });
+
+  // KOBE-795 (spec delete-workspace §5.9, §6): the server's namespace DELETE is matched by policy 1,
+  // whose prefix rule applies to it (its target is the namespace's name), and a delete also needs
+  // the team-namespace and team-id labels on the namespace being deleted.
+  it("confines the server's namespace deletes to labelled team namespaces under the prefix", () => {
+    const p = policy("-server-scope");
+    const rulesOf = p?.spec.matchConstraints.resourceRules as {
+      resources: string[];
+      operations: string[];
+    }[];
+    expect(rulesOf.find((r) => r.resources.includes("namespaces"))?.operations).toContain("DELETE");
+    const variables = p?.spec.variables as { name: string; expression: string }[];
+    expect(variables.find((v) => v.name === "target")?.expression).toBe(
+      "variables.isNamespace ? request.name : request.namespace",
+    );
+    const validations = p?.spec.validations as { expression: string }[];
+    // The prefix rule is unconditional (no operation exemption), so it holds for DELETE.
+    expect(validations[0]?.expression).toBe(
+      `variables.target.startsWith('${TEAM_NAMESPACE_PREFIX}')`,
+    );
+    expect(variables.find((v) => v.name === "deletedLabels")?.expression).toContain(
+      "request.operation == 'DELETE'",
+    );
+    const del = validations.find((v) => v.expression.includes("variables.deletedLabels"));
+    expect(del?.expression).toContain("request.operation != 'DELETE'");
+    expect(del?.expression).toContain(
+      `deletedLabels[?'${LABEL_TEAM_NAMESPACE}'].orValue('') == 'true'`,
+    );
+    expect(del?.expression).toContain(
+      "deletedLabels[?'kobe.splittingatom.io/team-id'].orValue('') != ''",
+    );
   });
 
   it("requires Unmanaged templates and leaves team NetworkPolicies to the server", () => {

@@ -89,9 +89,13 @@ rules:
   # Team namespaces (admission-limited to <teamNamespacePrefix>*, labelled, Pod Security "restricted").
   # list: the isolation reconciler finds team namespaces by label. create also serves the
   # admission self-check (a server-side dry run that the policies must refuse).
+  # delete (KOBE-795, spec delete-workspace D12): a deleted Workspace's namespace goes with it. The
+  # admission policy confines it to labelled <teamNamespacePrefix>* namespaces, the server deletes
+  # only the one whose team-id label is the deleted Workspace's, and the self-check dry-runs a
+  # delete outside the prefix that the policy must refuse.
   - apiGroups: [""]
     resources: ["namespaces"]
-    verbs: ["get", "list", "create", "patch"]
+    verbs: ["get", "list", "create", "patch", "delete"]
   # The per-namespace RoleBinding to the manager role (admission-limited, see above).
   - apiGroups: ["rbac.authorization.k8s.io"]
     resources: ["rolebindings"]

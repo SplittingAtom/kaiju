@@ -50,6 +50,9 @@ import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapsh
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
 import { timeJob } from "@kaiju/telemetry";
 import { DeletionNoticesJob, WORKSPACE_DELETION_NOTICES_LOCK } from "../workspace-deletion/job.js";
+import { kubernetesStep } from "../workspace-deletion/kubernetes.js";
+import type { KubeClient } from "../sandbox/kube.js";
+import type { TeamNamespacePrefix } from "../sandbox/constants.js";
 import {
   WORKSPACE_DELETION_LOCK,
   WorkspaceDeletionJob,
@@ -93,6 +96,17 @@ export interface ServerJobsOptions {
   readonly connectorRefreshSeconds: number;
   /** Hours of unfinished rescans before a skill version is suspended; 0 = never (review g79). */
   readonly skillRescanIncompleteSuspendHours?: number;
+  /**
+   * The Kubernetes step of Workspace deletions (KOBE-795): the server's Kubernetes client and
+   * sandbox naming. Absent when sandboxes are not configured: no team namespace can exist.
+   */
+  readonly teamNamespaces?:
+    | {
+        readonly kube: Pick<KubeClient, "get" | "delete">;
+        readonly prefix: TeamNamespacePrefix;
+        readonly releaseNamespace: string;
+      }
+    | undefined;
   /** Bifrost config sync (KOBE-40): only with the chart's models settings. */
   readonly models?: { readonly config: ModelsConfig; readonly admin: BifrostAdmin } | undefined;
 }
@@ -318,6 +332,14 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     log: o.logger,
     paused: o.retention.paused,
     mail: deps,
+    laterSteps: {
+      // The namespace goes (KOBE-795); polled every tick until it is gone.
+      kubernetes: kubernetesStep(
+        db,
+        o.teamNamespaces ? { ...o.teamNamespaces, log: o.logger } : undefined,
+        o.logger,
+      ),
+    },
     lock: lockFor(o, WORKSPACE_DELETION_LOCK, "workspace deletion"),
   });
   const memoryReminders = new MemoryReminderJob({

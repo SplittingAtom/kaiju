@@ -26,6 +26,11 @@ import {
 } from "../manifests.js";
 import { logger } from "../../logger.js";
 import { TeamNamespacePrefixError, assertTeamNamespacePrefix } from "../namespace-prefix.js";
+import {
+  ADMISSION_REFUSAL,
+  NamespaceDeleteAdmissionError,
+  checkNamespaceDeleteAdmission,
+} from "../namespace-delete-check.js";
 import { reconcileTeamNamespaces, type TeamReconcileSummary } from "../team-reconcile.js";
 import { SandboxWakeError } from "../../sandbox-wire/types.js";
 import { WORKSPACE_NOT_ACTIVE_MESSAGE } from "../../sandbox-lifecycle/ready.js";
@@ -51,8 +56,6 @@ import type { SandboxProvider } from "./types.js";
  */
 export const ADMISSION_PROBE_NAMESPACE = "kaiju-admission-probe";
 
-/** The prefix the admission policy's refusal names ("may only manage <prefix>* namespaces"). */
-const ADMISSION_REFUSAL = /may only manage ([a-z0-9-]+)\* namespaces/;
 /** How long a converged team namespace is trusted before it is applied again. */
 export const TEAM_RECONVERGE_MS = 5 * 60_000;
 const RBAC_RETRIES = 6;
@@ -86,12 +89,27 @@ export function createTeamOps(
    * The chart's admission policies confine the server's cluster-wide RBAC and pin isolation. Before
    * provisioning, prove they are in effect: a server-side dry run of a namespace outside the
    * configured prefix must be refused by them, and the refusal must name that same prefix (the
-   * chart and the server agree on it). Otherwise refuse to provision (fail closed).
+   * chart and the server agree on it). Otherwise refuse to provision (fail closed). KOBE-795: a
+   * dry-run delete of the release namespace must be refused the same way (or by RBAC, on a chart
+   * that grants no namespace delete), so the namespace delete verb is confined too.
    */
   let admissionVerified = false;
 
   const checkAdmission = async (): Promise<void> => {
     if (admissionVerified) return;
+    await checkCreateAdmission();
+    try {
+      await checkNamespaceDeleteAdmission(kube, names.prefix, settings.releaseNamespace);
+    } catch (err) {
+      if (err instanceof NamespaceDeleteAdmissionError) {
+        throw new SandboxProvisioningError(err.message);
+      }
+      throw err;
+    }
+    admissionVerified = true;
+  };
+
+  const checkCreateAdmission = async (): Promise<void> => {
     try {
       await kube.create(
         {
@@ -110,10 +128,7 @@ export function createTeamOps(
     } catch (err) {
       const pinned =
         err instanceof KubeApiError ? ADMISSION_REFUSAL.exec(err.message)?.[1] : undefined;
-      if (pinned === names.prefix) {
-        admissionVerified = true;
-        return;
-      }
+      if (pinned === names.prefix) return;
       if (pinned !== undefined) {
         throw new SandboxProvisioningError(
           `Kaiju's sandbox admission policy confines the server to ${pinned}* namespaces, but ` +

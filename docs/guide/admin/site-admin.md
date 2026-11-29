@@ -207,9 +207,13 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   stops and shows the last error. Fix the cause, then **confirm** again to go on.
 - While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
   restoring a backup), nothing is deleted and no deletion starts.
-- Removing the workspace's stored files, its Kubernetes namespace and the final "deleted" record
-  are later steps still on their way: until they arrive, a workspace whose rows are all gone
-  stays in Deleting.
+- The workspace's Kubernetes namespace goes after its rows and stored files, and with it every sandbox and
+  Scratchspace volume (a workspace nobody used has none). If the cluster has not finished removing
+  it after 30 minutes, Site admins get one email and the deletion's `GET` shows what is left
+  (`progress.kubernetes`); the deletion waits and goes on by itself once your cluster operator has
+  fixed it (the install guide's "A namespace stays Terminating").
+- Removing the workspace's stored files and the final "deleted" record are later steps still on
+  their way: until they arrive, a workspace whose rows are all gone stays in Deleting.
 - No step deactivates anyone: accounts stay active, also for people for whom this was their only
   workspace. Deactivate them yourself afterwards if you need to.
 

@@ -51,6 +51,8 @@ export interface KubeMetadata {
   readonly annotations?: Readonly<Record<string, string>>;
   readonly creationTimestamp?: string;
   readonly deletionTimestamp?: string;
+  /** What must finish before a deleted object goes (read only; Kaiju never removes them). */
+  readonly finalizers?: readonly string[];
   readonly ownerReferences?: readonly {
     readonly apiVersion: string;
     readonly kind: string;

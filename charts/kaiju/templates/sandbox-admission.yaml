@@ -30,7 +30,8 @@ offline-rendered prefix can never leave existing team namespaces without them.
 #    namespaces labelled as team namespaces under Pod Security "baseline" (KOBE-71: the sandbox
 #    container adds SETUID/SETGID for its Pi identities; policy 2 enforces the rest of
 #    "restricted") or "restricted"; RoleBindings granting the sandbox manager role to the server
-#    only.
+#    only. A namespace DELETE (KOBE-795: a deleted Workspace's namespace) is allowed only for a
+#    <prefix>* namespace that is labelled as a team namespace with a team id.
 apiVersion: admissionregistration.k8s.io/v1
 kind: ValidatingAdmissionPolicy
 metadata:
@@ -61,6 +62,8 @@ spec:
       expression: "request.operation != 'DELETE' && variables.isNamespace && has(object.metadata.labels) ? object.metadata.labels : {}"
     - name: oldLabels
       expression: "request.operation == 'UPDATE' && variables.isNamespace && has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}"
+    - name: deletedLabels
+      expression: "request.operation == 'DELETE' && variables.isNamespace && oldObject != null && has(oldObject.metadata.labels) ? oldObject.metadata.labels : {}"
   validations:
     - expression: {{ printf "variables.target.startsWith('%s')" $prefix | quote }}
       messageExpression: {{ printf "'Kaiju may only manage %s* namespaces, not ' + variables.target" $prefix | quote }}
@@ -76,6 +79,11 @@ spec:
           variables.oldLabels[?'kobe.splittingatom.io/team-id'].orValue('') ==
             variables.labels[?'kobe.splittingatom.io/team-id'].orValue('')))
       message: "a team namespace's team-id label is required and immutable"
+    - expression: >-
+        !variables.isNamespace || request.operation != 'DELETE' ||
+        (variables.deletedLabels[?'kobe.splittingatom.io/team-namespace'].orValue('') == 'true' &&
+         variables.deletedLabels[?'kobe.splittingatom.io/team-id'].orValue('') != '')
+      message: "Kaiju may only delete namespaces labelled as team namespaces with a team id"
     - expression: >-
         variables.isNamespace || request.operation == 'DELETE' ||
         (object.roleRef.kind == 'ClusterRole' && object.roleRef.name == '{{ $manager }}' &&

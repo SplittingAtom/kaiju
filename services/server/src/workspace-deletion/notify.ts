@@ -11,6 +11,7 @@ import {
   deletionHaltedMessage,
   deletionNoticeMessage,
   deletionRequestedMessage,
+  namespaceStuckMessage,
   type MemberNotice,
 } from "./messages.js";
 
@@ -82,8 +83,18 @@ type AdminMail =
     }
   | { readonly kind: "approved"; readonly by: string; readonly deleteAfter: Date }
   | { readonly kind: "cancelled"; readonly by: string; readonly reason: string }
-  /** The deletion job stopped (KOBE-793): no person did it. */
-  | { readonly kind: "halted"; readonly reason: "legal_hold" | "failed"; readonly step: string };
+  | JobAdminMail;
+
+/** The deletion job's own news: no person did it. */
+export type JobAdminMail =
+  /** The deletion job stopped (KOBE-793). */
+  | { readonly kind: "halted"; readonly reason: "legal_hold" | "failed"; readonly step: string }
+  /** The namespace stayed Terminating for more than 30 minutes (KOBE-795); the job goes on. */
+  | {
+      readonly kind: "namespace_stuck";
+      readonly namespace: string;
+      readonly remaining: readonly string[];
+    };
 
 /** Emails the Site admins and the Workspace's admins, in the background. */
 export function mailDeletionAdmins(deps: Deps, team: Team, mail: AdminMail, n: NoticeLog): void {
@@ -95,7 +106,9 @@ export function mailDeletionAdmins(deps: Deps, team: Team, mail: AdminMail, n: N
       const [to, appName, actor] = await Promise.all([
         deletionAdminAddresses(db, team.id),
         readMailAppName(db),
-        mail.kind === "halted" ? Promise.resolve("") : nameOf(db, mail.by),
+        mail.kind === "halted" || mail.kind === "namespace_stuck"
+          ? Promise.resolve("")
+          : nameOf(db, mail.by),
       ]);
       const consoleUrl = `${deps.publicUrl}${CONSOLE_PATHS.siteTeams}`;
       const common = (addr: string) => ({ to: addr, appName, teamName: team.name, consoleUrl });
@@ -122,6 +135,12 @@ export function mailDeletionAdmins(deps: Deps, team: Team, mail: AdminMail, n: N
             });
           case "halted":
             return deletionHaltedMessage({ ...common(addr), reason: mail.reason, step: mail.step });
+          case "namespace_stuck":
+            return namespaceStuckMessage({
+              ...common(addr),
+              namespace: mail.namespace,
+              remaining: mail.remaining,
+            });
         }
       });
       await sendAll(deps.mailer, messages, n.log, team.id);

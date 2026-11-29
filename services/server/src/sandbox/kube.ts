@@ -34,6 +34,10 @@ export interface DeleteOptions {
    * this name now has another UID (or resourceVersion), i.e. it was replaced.
    */
   readonly preconditions?: { readonly uid?: string; readonly resourceVersion?: string };
+  /** A server-side dry run: admission runs, nothing is deleted (the admission self-check). */
+  readonly dryRun?: boolean;
+  /** Default `Background`; a Workspace's namespace is deleted in the foreground (KOBE-795). */
+  readonly propagationPolicy?: "Background" | "Foreground";
 }
 
 export interface KubeClient {
@@ -60,7 +64,7 @@ export interface KubeClient {
     options?: { readonly resourceVersion?: string },
   ): Promise<KubeObject>;
   /**
-   * Deletes with background propagation; a missing object is not an error. `gracePeriodSeconds: 0`
+   * Deletes with background propagation (unless told otherwise); a missing object is not an error. `gracePeriodSeconds: 0`
    * removes a pod at once (KOBE-739: one on a lost node can never finish terminating).
    */
   delete(ref: ObjectRef, options?: DeleteOptions): Promise<void>;
@@ -246,10 +250,10 @@ export function createKubeClient(
           objects.delete(
             header(ref),
             undefined,
-            undefined,
+            options?.dryRun ? "All" : undefined,
             options?.gracePeriodSeconds,
             undefined,
-            "Background",
+            options?.propagationPolicy ?? "Background",
             options?.preconditions ? { preconditions: { ...options.preconditions } } : undefined,
           ),
         );

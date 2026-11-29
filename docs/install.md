@@ -111,12 +111,15 @@ of their own, separate from the agent and from other threads (KOBE-71; the capab
 inside the gVisor/Kata sandbox kernel only). That is why the namespace label says `baseline`; and
 only the Kaiju server may add or change NetworkPolicies there. The server's own
 cluster-wide permissions (namespaces, RoleBindings) are confined to `kaiju-team-*` by the same
-mechanism. Sandboxes identify themselves to the server with a projected ServiceAccount token
+mechanism; the server may delete a namespace only when it is under that prefix and labelled as a
+team namespace with a team id (a deleted Workspace's namespace, see
+[Workspace deletion and namespaces](#workspace-deletion-and-namespaces)). Sandboxes identify themselves to the server with a projected ServiceAccount token
 (audience `kobe.sandbox-bootstrap`, which the Kubernetes API itself rejects) and receive
 short-lived, audience-bound session tokens in return; no other credential enters a sandbox.
 
-The server refuses to provision sandboxes unless those policies are in effect (it checks with a
-server-side dry run at first use), and every minute deletes any team pod that is not running under
+The server refuses to provision sandboxes unless those policies are in effect (it checks with
+server-side dry runs at first use: creating, and deleting, a namespace outside the prefix must both
+be refused), and every minute deletes any team pod that is not running under
 the verified RuntimeClass or predates the current RuntimeClass object. NetworkPolicies need a CNI
 that enforces them (k3s's built-in kube-router does); this cannot be verified through the API, so
 the e2e suite checks enforcement from a sandbox (`e2e/run.sh`) — run it after changing the CNI.
@@ -412,6 +415,48 @@ to `~/.local` (the image's site-packages are not writable), and npm keeps its ca
 both land in `$HOME`. The guide
 tells agents to install packages into `/workspace` instead (a venv in `/workspace/.venv`, a
 project's `node_modules`), which the workspace backup skips.
+
+### Workspace deletion and namespaces
+
+When a Workspace is deleted (after its 30-day grace period, from the Site console), the
+workspace-deletion job deletes the Workspace's namespace `kaiju-team-<slug>` (under `kobe-team-` on
+a site created before the rename) in its Kubernetes step, and everything in it goes with it: sandboxes, their pods and claims, and
+every Scratchspace PVC (the StorageClass's `reclaimPolicy: Delete` removes the volumes; the chart's
+Longhorn class has it). For that the server's ClusterRole may `delete` namespaces. Three things
+keep it to the right one:
+
+- the server reads the namespace just before the call and deletes it only when its
+  `kobe.splittingatom.io/team-id` label is the deleted Workspace's id, by UID and resourceVersion
+  (a namespace changed in between is left alone; a namespace of that name labelled for another
+  team is never deleted);
+- the admission policy `<release>-…-server-scope` refuses a namespace delete by the server outside
+  the prefix or of a namespace not labelled as a team namespace;
+- before its first delete the server dry-runs a delete of the release namespace, which the policy
+  must refuse (otherwise the step fails and is retried; nothing is deleted).
+
+A Workspace nobody used has no namespace: the step does nothing. The job checks every minute until
+the namespace is gone.
+
+**A namespace stays Terminating.** If the namespace is still terminating 30 minutes after the
+delete, the job records what is left in the deletion's progress (`GET
+/v1/site/teams/<id>/deletion`, field `progress.kubernetes`: the namespace controller's
+`NamespaceContentRemaining`/`NamespaceFinalizersRemaining` messages and the finalizers), logs
+`workspace deletion: namespace stuck terminating for more than 30 minutes`, sets the gauge
+`kaiju_workspace_deletion_namespaces_stuck`, and emails the Site admins once. It keeps waiting and
+**never removes finalizers itself**. To fix it:
+
+```bash
+kubectl get namespace <ns> -o jsonpath='{.status.conditions}'   # what is left
+kubectl api-resources --verbs=list --namespaced -o name \
+  | xargs -n1 kubectl get -n <ns> --ignore-not-found --show-kind   # the objects
+```
+
+Common causes: a PVC whose volume cannot detach (Longhorn: a node gone or the volume stuck
+attaching; fix the volume, or the node, in Longhorn), a pod on a node that is gone (delete it with
+`--grace-period=0 --force` once you know the node will not come back), or an API service that is
+unavailable (`kubectl get apiservices | grep False`), which stops the namespace controller from
+listing a kind. Remove a finalizer by hand only when you know the controller that owns it is gone
+for good. Once the namespace is gone the deletion goes on by itself at the next minute.
 
 ## Egress
 
@@ -1850,6 +1895,16 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **The server may delete team namespaces (KOBE-795, Workspace deletion).** The chart adds
+  `delete` on `namespaces` to the server's cluster-wide role (`<release>-…-sandbox-orchestrator`),
+  so a deleted Workspace's namespace and its volumes go with it. The admission policy
+  `…-server-scope` now also refuses a namespace delete by the server unless the namespace is under
+  the team prefix **and** labelled as a team namespace with a team id; the server deletes only the
+  namespace whose team-id label is the deleted Workspace's, and checks the policy with a dry-run
+  delete first (a site without the policy provisions no sandboxes and deletes nothing). Upgrade the
+  chart and the server together. See
+  [Workspace deletion and namespaces](#workspace-deletion-and-namespaces), including what to do
+  when a namespace stays Terminating.
 - **Prometheus metrics (KOBE-854).** Every service now listens on `metrics.port` (9464; container
   and Service port `metrics`) and a new NetworkPolicy `<release>-metrics` admits it from
   `metrics.scraper` only (nobody by default). Nothing else changes; set a scraper selector to
