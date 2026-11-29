@@ -294,6 +294,8 @@ extraVolumes / extraMounts / extraPorts / extraServicePorts (YAML list strings),
 {{- $root := .root -}}
 {{- $fullname := include "kaiju.fullname" $root -}}
 {{- $sel := dict "root" $root "component" .component -}}
+{{- $metrics := include "kaiju.metricsValues" $root | fromJson -}}
+{{- $annotations := printf "%s%s" (.annotations | default "") (include "kaiju.metricsPodAnnotations" $root) | trim -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -310,7 +312,7 @@ spec:
     metadata:
       labels:
         {{- include "kaiju.selectorLabels" $sel | nindent 8 }}
-      {{- with .annotations }}
+      {{- with $annotations }}
       annotations:
         {{- . | nindent 8 }}
       {{- end }}
@@ -342,6 +344,12 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+            {{- if $metrics.enabled }}
+            # Prometheus metrics (KOBE-854): never the ingress's port; NetworkPolicy admits the
+            # configured scraper only.
+            - name: metrics
+              containerPort: {{ $metrics.port }}
+            {{- end }}
             {{- with .extraPorts }}
             {{- . | nindent 12 }}
             {{- end }}
@@ -349,6 +357,9 @@ spec:
             - name: PORT
               value: "8080"
             {{- with .env }}
+            {{- . | nindent 12 }}
+            {{- end }}
+            {{- with (include "kaiju.metricsEnv" $root | trim) }}
             {{- . | nindent 12 }}
             {{- end }}
           readinessProbe:
@@ -397,6 +408,11 @@ spec:
     - name: http
       port: 80
       targetPort: http
+    {{- if $metrics.enabled }}
+    - name: metrics
+      port: {{ $metrics.port }}
+      targetPort: metrics
+    {{- end }}
     {{- with .extraServicePorts }}
     {{- . | nindent 4 }}
     {{- end }}
