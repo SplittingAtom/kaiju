@@ -1,9 +1,9 @@
-import { asc, eq, teams } from "@kaiju/db";
+import { asc, eq, scanTeams, sql, teams, WORKING_TEAM_STATES } from "@kaiju/db";
 import { timeJob } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import type { Mailer } from "../mail/mailer.js";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
-import { applyApprovalEffects, type DeletionEffectsDeps } from "./effects.js";
+import { applyApprovalEffects, applyCancelEffects, type DeletionEffectsDeps } from "./effects.js";
 import { noticeMembers, reminderDue } from "./notify.js";
 
 /**
@@ -13,8 +13,10 @@ import { noticeMembers, reminderDue } from "./notify.js";
  *   was busy then, or a run a request started just before the approval committed (review L1);
  * - writes and mails the members' notices: the approval's own if it is missing, and the reminders
  *   7 days and 1 day before `delete_after`.
- * Only `pending_deletion` Workspaces: an active one has nothing to stop, a deleting one belongs
- * to the deletion job (DW-6).
+ * And over active Workspaces that a cancel left half done (review M1: the process stopped after
+ * the cancel committed, or a clean-up step failed): schedules still paused by the deletion, or
+ * deletion notices left over, get the cancel's clean-up again. A deleting Workspace belongs to
+ * the deletion job (DW-6).
  */
 export const WORKSPACE_DELETION_NOTICES_LOCK = "kaiju.workspace-deletion-notices";
 export const WORKSPACE_DELETION_NOTICES_MS = 15 * 60_000;
@@ -29,6 +31,20 @@ export interface DeletionNoticesDeps extends DeletionEffectsDeps {
 export interface DeletionNoticesPass {
   readonly workspaces: number;
   readonly noticed: number;
+  /** Active Workspaces whose cancel clean-up was finished in this pass. */
+  readonly repaired: number;
+}
+
+/** Active Workspaces with leftovers of a cancelled deletion (cheap: two indexed EXISTS each). */
+function halfCancelled(d: DeletionNoticesDeps): Promise<string[]> {
+  return scanTeams(d.db, "workspace deletion cancel repair", WORKING_TEAM_STATES, async (tx, t) => {
+    const res = await tx.execute<{ left: boolean }>(sql`
+      SELECT EXISTS (SELECT 1 FROM schedules
+                      WHERE team_id = ${t.id} AND paused_by = 'workspace_deletion')
+          OR EXISTS (SELECT 1 FROM notifications
+                      WHERE team_id = ${t.id} AND kind LIKE 'team.deletion.%') AS left`);
+    return res.rows[0]?.left ? t.id : undefined;
+  });
 }
 
 export async function sweepDeletionNotices(d: DeletionNoticesDeps): Promise<DeletionNoticesPass> {
@@ -65,7 +81,16 @@ export async function sweepDeletionNotices(d: DeletionNoticesDeps): Promise<Dele
       d.log.error({ err, team_id: t.id }, "workspace deletion notices pass failed for a team");
     }
   }
-  return { workspaces: pending.length, noticed };
+  let repaired = 0;
+  for (const teamId of await halfCancelled(d)) {
+    const done = await applyCancelEffects(d, teamId);
+    if (done.failed.length === 0) repaired += 1;
+    d.log.info(
+      { team_id: teamId, resumed: done.schedulesResumed, notices: done.noticesRemoved },
+      "workspace deletion: finished a cancel's clean-up",
+    );
+  }
+  return { workspaces: pending.length, noticed, repaired };
 }
 
 /** Runs {@link sweepDeletionNotices} every 15 minutes under a leader lock. */

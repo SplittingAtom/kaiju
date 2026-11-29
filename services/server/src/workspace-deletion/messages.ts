@@ -67,7 +67,7 @@ export function deletionApprovedMessage(
     subject: `The ${team} workspace will be deleted on ${date} (${app})`,
     text: [
       `${who} approved deleting the ${team} workspace on ${app}. It is read-only from now on and will be deleted on ${date}.`,
-      "Runs were stopped, schedules paused and open invitations revoked. Members can still read the workspace and download their own export until then; their accounts stay active.",
+      "Its runs are being stopped, its schedules paused and its open invitations revoked. Members can still read the workspace and download their own export until then; their accounts stay active.",
       "",
       `Any site admin can cancel the deletion until ${date} in the Site console under Teams: ${input.consoleUrl}`,
       ADMIN_FOOTER(team),

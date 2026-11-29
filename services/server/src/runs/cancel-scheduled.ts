@@ -1,5 +1,5 @@
 import { isActiveRunStatus, isTerminalRunStatus } from "@kaiju/protocol";
-import { SYSTEM_ACTOR, sql, withTeam, type KaijuDb } from "@kaiju/db";
+import { SYSTEM_ACTOR, sql, teamStateOf, withTeam, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
 import { withAppendTx } from "../event-stream/append.js";
@@ -85,6 +85,14 @@ async function cancelSystemRuns(
     const outcome = await ctx
       .withRetry(() =>
         withAppendTx(ctx.db, teamId, async (tx) => {
+          // A deletion's cancel may commit meanwhile (KOBE-790 review L1): under the share lock,
+          // a run of a Workspace that is active again is left alone.
+          if (
+            reason === "workspace_deletion" &&
+            (await teamStateOf(tx, teamId, { lock: true })) !== "pending_deletion"
+          ) {
+            return undefined;
+          }
           const thread = await lockThreadRow(tx, teamId, c.thread_id);
           const run = await lockRunRow(tx, teamId, c.id);
           if (!thread || !run || isTerminalRunStatus(run.status)) return undefined;

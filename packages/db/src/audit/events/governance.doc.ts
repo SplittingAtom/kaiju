@@ -152,11 +152,11 @@ export const GOVERNANCE_EVENT_DOCS = {
     when: "A second site admin (rule `two_admins`; a single-admin Site self-approves, flagged) or the Site owner (`owner_only`) approved: the grace period (30 days unless shortened at the database level on a test site) runs to `deleteAfter`",
   },
   "governance.workspace_deletion.cancelled": {
-    fields: "`rule`",
-    when: "A site admin cancelled the deletion during the grace period; the Workspace is active again (KOBE-790: the reason is emailed to the Site and Workspace admins, never stored)",
+    fields: "`rule`, `cancelReason?`, `requestReason?`",
+    when: "A site admin cancelled the deletion during the grace period; the Workspace is active again. Keeps the cancel's reason and the request's (the row clears it) (KOBE-790)",
   },
   "governance.workspace_deletion.denied": {
-    fields: "`rule`",
+    fields: "`rule`, `requestReason?` (the request's reason, which the denial clears from the row)",
     when: "Another site admin denied the request",
   },
   "governance.workspace_deletion.halted": {
@@ -164,8 +164,8 @@ export const GOVERNANCE_EVENT_DOCS = {
     when: "The deletion job stopped for a legal hold or a failing step (system)",
   },
   "governance.workspace_deletion.requested": {
-    fields: "`rule`",
-    when: "A site admin (rule `two_admins`) or the Site owner (`owner_only`) asked to delete the Workspace (KOBE-788; the reason stays in the `teams` row)",
+    fields: "`rule`, `requestReason?`",
+    when: "A site admin (rule `two_admins`) or the Site owner (`owner_only`) asked to delete the Workspace, with the reason they gave (KOBE-788, KOBE-790)",
   },
   "governance.workspace_deletion.resumed": {
     fields: "`confirmed`",
@@ -180,7 +180,7 @@ export const GOVERNANCE_EVENT_DOCS = {
     when: "One step of the deletion job finished, with its counts (system)",
   },
   "governance.workspace_deletion.withdrawn": {
-    fields: "`rule`",
+    fields: "`rule`, `requestReason?` (cleared from the row by the withdrawal)",
     when: "The requester withdrew the request",
   },
   "governance.workspace_deletion_rule.changed": {

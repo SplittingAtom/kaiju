@@ -137,8 +137,6 @@ export interface MemberNoticeInput {
   /** The approver: the notice names them (`actor_user_id`). */
   readonly approverId: string;
   readonly deleteAfter: Date;
-  /** Addresses that get the admins' approval email instead (no second email at the approval). */
-  readonly skipEmail?: ReadonlySet<string>;
 }
 
 /**
@@ -152,6 +150,13 @@ export async function noticeMembers(
   if (d.mailer.disabled) return 0;
   const teamId = input.team.id;
   const noticed = await withTeam(d.db, teamId, async (tx) => {
+    // Notices belong to one approval (review M1): any left from an earlier, cancelled one (a
+    // cancel whose clean-up never ran) are removed first, so they cannot hold the unique index.
+    await tx.execute(sql`
+      DELETE FROM notifications
+       WHERE team_id = ${teamId} AND kind LIKE 'team.deletion.%'
+         -- team-walker-ok: this one Workspace's approval time.
+         AND created_at < (SELECT deletion_approved_at FROM teams WHERE id = ${teamId})`);
     const res = await tx.execute<{ email: string }>(sql`
       WITH pending AS (
         -- team-walker-ok: this one Workspace, share-locked so a cancel waits for the notices.
@@ -167,7 +172,12 @@ export async function noticeMembers(
       SELECT u.email FROM written w JOIN users u ON u.id = w.user_id ORDER BY u.email`);
     return res.rows.map((r) => r.email);
   });
-  const toMail = noticed.filter((e) => !input.skipEmail?.has(e));
+  // At the approval the admins get the admins' email instead (review L5), whoever writes it.
+  const skip =
+    input.notice === "scheduled" && noticed.length > 0
+      ? new Set(await deletionAdminAddresses(d.db, teamId))
+      : new Set<string>();
+  const toMail = noticed.filter((e) => !skip.has(e));
   if (toMail.length > 0) {
     const appName = await readMailAppName(d.db);
     const signInUrl = `${d.publicUrl}${CONSOLE_PATHS.chat}`;

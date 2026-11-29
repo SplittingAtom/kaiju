@@ -19,6 +19,8 @@ import { WORKSPACE_DELETION_RULES } from "../../schema/teams.js";
 
 const workspaceDeletionRule = z.enum(WORKSPACE_DELETION_RULES);
 /** A deletion job step name (DW-5's plan registry), e.g. `threads`. */
+/** A reason a site admin wrote for a Workspace deletion step (KOBE-790 review L4; the row's limit). */
+const workspaceDeletionReason = z.string().min(1).max(2000);
 const workspaceDeletionStep = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 
 export const GOVERNANCE_EVENTS = {
@@ -299,19 +301,34 @@ export const GOVERNANCE_EVENTS = {
 
   // ── governance: Workspace deletion (KOBE-788, spec delete-workspace §5.12, D15); team scope
   // (`teamId` = the Workspace), so the Site log shows them and they stay after the Workspace is
-  // gone. Ids, the rule, counts and step names only: never the reason (the teams row keeps it).
+  // gone. Ids, the rule, counts and step names; since KOBE-790 (review L4) also the reasons site
+  // admins wrote (`requestReason`, `cancelReason`), since the row clears them on a deny,
+  // withdrawal or cancel. Never any Workspace content.
   /** A site admin (rule `two_admins`) or the Site owner (`owner_only`) asked to delete it. */
-  "governance.workspace_deletion.requested": event("team", { rule: workspaceDeletionRule }),
+  "governance.workspace_deletion.requested": event("team", {
+    rule: workspaceDeletionRule,
+    requestReason: workspaceDeletionReason.optional(),
+  }),
   /** Approved: the grace period runs to `deleteAfter`; `selfApproved` flags a single-admin Site. */
   "governance.workspace_deletion.approved": event("team", {
     rule: workspaceDeletionRule,
     selfApproved: z.boolean(),
     deleteAfter: z.iso.datetime({ offset: true }),
   }),
-  "governance.workspace_deletion.denied": event("team", { rule: workspaceDeletionRule }),
-  "governance.workspace_deletion.withdrawn": event("team", { rule: workspaceDeletionRule }),
+  "governance.workspace_deletion.denied": event("team", {
+    rule: workspaceDeletionRule,
+    requestReason: workspaceDeletionReason.optional(),
+  }),
+  "governance.workspace_deletion.withdrawn": event("team", {
+    rule: workspaceDeletionRule,
+    requestReason: workspaceDeletionReason.optional(),
+  }),
   /** A site admin cancelled it during the grace period: the Workspace is active again. */
-  "governance.workspace_deletion.cancelled": event("team", { rule: workspaceDeletionRule }),
+  "governance.workspace_deletion.cancelled": event("team", {
+    rule: workspaceDeletionRule,
+    cancelReason: workspaceDeletionReason.optional(),
+    requestReason: workspaceDeletionReason.optional(),
+  }),
   /** The grace period ended and the deletion job began (system). */
   "governance.workspace_deletion.started": event("team", { rule: workspaceDeletionRule }),
   /** The deletion stopped: a legal hold, or a step that keeps failing (system). */

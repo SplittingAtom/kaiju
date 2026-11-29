@@ -8,6 +8,7 @@ import {
   teamStateOf,
   withTeam,
   type KaijuDb,
+  type KaijuTx,
 } from "@kaiju/db";
 import type { Logger } from "pino";
 import { syncAgentSchedules } from "../agents/roster-schedules.js";
@@ -15,6 +16,7 @@ import { auditExpiredApprovals, expireRunApprovalsInTx } from "../approvals/run-
 import { recordAudit } from "../audit/record.js";
 import { withAppendTx } from "../event-stream/append.js";
 import type { ServerRunOrchestrator } from "../runs/orchestrator.js";
+import { principalActive } from "../runs/store.js";
 import { nextDueAt } from "../schedules/store.js";
 import type { TeamHibernator } from "./hibernate.js";
 
@@ -101,9 +103,18 @@ export async function applyApprovalEffects(
   return { done, failed, sandboxesLeft, stopped: false };
 }
 
+/**
+ * In a step's own transaction (review L1): share-locks the `teams` row and says whether the
+ * Workspace is still pending deletion, so a cancel that commits meanwhile either waits for the
+ * step or makes it a no-op (never a schedule paused in an active Workspace).
+ */
+const stillPending = async (tx: KaijuTx, teamId: string): Promise<boolean> =>
+  (await teamStateOf(tx, teamId, { lock: true })) === "pending_deletion";
+
 /** Active schedules pause with `paused_by = workspace_deletion` (a cancel resumes exactly these). */
 async function pauseSchedules(db: KaijuDb, teamId: string): Promise<number> {
   return withTeam(db, teamId, async (tx) => {
+    if (!(await stillPending(tx, teamId))) return 0;
     const paused = await tx
       .update(schedules)
       .set({
@@ -129,6 +140,7 @@ async function pauseSchedules(db: KaijuDb, teamId: string): Promise<number> {
 /** Live model-gateway tokens of any run (cancelled runs' tokens went with them; this is the rest). */
 async function revokeRunTokens(db: KaijuDb, teamId: string): Promise<number> {
   return withTeam(db, teamId, async (tx) => {
+    if (!(await stillPending(tx, teamId))) return 0;
     const res = await tx.execute(sql`
       UPDATE run_tokens SET revoked_at = now()
        WHERE team_id = ${teamId} AND revoked_at IS NULL`);
@@ -139,6 +151,7 @@ async function revokeRunTokens(db: KaijuDb, teamId: string): Promise<number> {
 /** Open invitations are revoked (deleted, as a team admin's revoke), audited as the system. */
 async function revokeInvitations(db: KaijuDb, teamId: string): Promise<number> {
   return withTeam(db, teamId, async (tx) => {
+    if (!(await stillPending(tx, teamId))) return 0;
     const res = await tx.execute<{ id: string }>(sql`
       DELETE FROM team_invitations WHERE team_id = ${teamId} RETURNING id`);
     for (const { id } of res.rows) {
@@ -165,6 +178,7 @@ async function expireApprovals(db: KaijuDb, teamId: string): Promise<number> {
   let expired = 0;
   for (const runId of runIds) {
     expired += await withAppendTx(db, teamId, async (tx) => {
+      if (!(await stillPending(tx, teamId))) return 0;
       const rows = await expireRunApprovalsInTx(tx, teamId, runId, "run_cancelled");
       await auditExpiredApprovals(tx, teamId, rows);
       return rows.length;
@@ -174,8 +188,10 @@ async function expireApprovals(db: KaijuDb, teamId: string): Promise<number> {
 }
 
 /**
- * Open egress requests close as denied by the approving admin (the request table has no other
- * end state; nothing is enabled for a Workspace that is going away). No requester notice.
+ * Open egress requests close as denied (the request table has no other end state, and its check
+ * needs a `decided_by`: the approving admin, who did not decide them; nothing is enabled for a
+ * Workspace that is going away). Each is audited as the system's `egress.request.decided` with
+ * `cause = workspace_deletion` (review L3). No requester notice.
  */
 async function closeEgressRequests(
   db: KaijuDb,
@@ -183,10 +199,27 @@ async function closeEgressRequests(
   approverId: string,
 ): Promise<number> {
   return withTeam(db, teamId, async (tx) => {
-    const res = await tx.execute(sql`
+    if (!(await stillPending(tx, teamId))) return 0;
+    const res = await tx.execute<{ id: string; pattern: string }>(sql`
       UPDATE egress_requests SET status = 'denied', decided_by = ${approverId}, decided_at = now()
-       WHERE team_id = ${teamId} AND status = 'pending'`);
-    return res.rowCount ?? 0;
+       WHERE team_id = ${teamId} AND status = 'pending'
+       RETURNING id, pattern`);
+    for (const r of res.rows) {
+      await recordAudit(tx, {
+        action: "egress.request.decided",
+        actor: SYSTEM_ACTOR,
+        teamId,
+        target: {
+          requestId: r.id,
+          pattern: r.pattern,
+          decision: "denied",
+          requests: 1,
+          enabled: false,
+          cause: "workspace_deletion",
+        },
+      });
+    }
+    return res.rows.length;
   });
 }
 
@@ -221,6 +254,7 @@ export async function applyCancelEffects(
   }
   try {
     noticesRemoved = await withTeam(d.db, teamId, async (tx) => {
+      if ((await teamStateOf(tx, teamId, { lock: true })) !== "active") return 0;
       const res = await tx.execute(sql`
         DELETE FROM notifications WHERE team_id = ${teamId} AND kind LIKE 'team.deletion.%'`);
       return res.rowCount ?? 0;
@@ -237,12 +271,26 @@ async function resumeSchedules(db: KaijuDb, teamId: string): Promise<number> {
     // Share-locks the row: a new approval waits until the resume committed.
     if ((await teamStateOf(tx, teamId, { lock: true })) !== "active") return 0;
     const rows = await tx
-      .select({ id: schedules.id, recurrence: schedules.recurrence, tz: schedules.tz })
+      .select({
+        id: schedules.id,
+        userId: schedules.userId,
+        recurrence: schedules.recurrence,
+        tz: schedules.tz,
+      })
       .from(schedules)
       .where(and(eq(schedules.teamId, teamId), eq(schedules.pausedBy, "workspace_deletion")))
       .for("update");
     let resumed = 0;
     for (const row of rows) {
+      // Review L2: an owner deactivated or gone from the Workspace meanwhile never gets a schedule
+      // back (KOBE-180/567); it stays paused as theirs (`deactivation`), as their own others are.
+      if (!(await principalActive(tx, teamId, row.userId))) {
+        await tx
+          .update(schedules)
+          .set({ pausedBy: "deactivation", updatedAt: new Date() })
+          .where(and(eq(schedules.teamId, teamId), eq(schedules.id, row.id)));
+        continue;
+      }
       const due = nextDueAt(row.recurrence as ScheduleRecurrence, row.tz);
       // No next occurrence (a recurrence no longer valid): it stays paused, as the owner's own.
       await tx

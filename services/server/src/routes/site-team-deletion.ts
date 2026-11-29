@@ -9,11 +9,7 @@ import { invalidRequest, param, parseBody } from "../http/request.js";
 import { logger } from "../logger.js";
 import { teamSlugSchema } from "../teams/schemas.js";
 import { applyApprovalEffects, applyCancelEffects } from "../workspace-deletion/effects.js";
-import {
-  deletionAdminAddresses,
-  mailDeletionAdmins,
-  noticeMembers,
-} from "../workspace-deletion/notify.js";
+import { mailDeletionAdmins, noticeMembers } from "../workspace-deletion/notify.js";
 import {
   approveDeletion,
   cancelDeletion,
@@ -211,17 +207,10 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
     deps.background.run(
       "workspace deletion notices failed",
       async () => {
-        // Admins already get the approval email; members get theirs (and everyone the bell).
-        const admins = new Set(await deletionAdminAddresses(db, team.id));
+        // Every member gets the bell notice; admins get the admins' email instead of theirs.
         await noticeMembers(
           { db, mailer: deps.mailer, publicUrl: deps.publicUrl, log },
-          {
-            team,
-            notice: "scheduled",
-            approverId: by,
-            deleteAfter,
-            skipEmail: admins,
-          },
+          { team, notice: "scheduled", approverId: by, deleteAfter },
         );
       },
       { team_id: team.id },
@@ -251,7 +240,7 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
     const body = await parseBody(c, deletionCancelSchema);
     if (!teamId.success || !body) return invalidRequest(c, "Give a reason (10-2000 characters).");
     const by = viewer(c);
-    const result = await cancelDeletion(db, { teamId: teamId.data, by });
+    const result = await cancelDeletion(db, { teamId: teamId.data, by, reason: body.reason });
     if (!result.ok) return fail(c, result);
     const effects = await applyCancelEffects(effectsDeps, result.team.id);
     mailDeletionAdmins(deps, result.team, { kind: "cancelled", by, reason: body.reason }, { log });

@@ -5,6 +5,17 @@ import { logger } from "../logger.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 import { sweepDeletionNotices } from "./job.js";
+import { runWithAuditContext } from "../audit/context.js";
+import { cancelDeletion as cancelInStore } from "./store.js";
+
+/** The store's cancel alone, as a1, with none of the route's clean-up (a process that stopped). */
+const cancelDeletion = (
+  db: Parameters<typeof cancelInStore>[0],
+  input: Parameters<typeof cancelInStore>[1],
+) =>
+  runWithAuditContext({ actor: { kind: "user", id: input.by }, ip: null, userAgent: null }, () =>
+    cancelInStore(db, input),
+  );
 
 /**
  * KOBE-790 (DW-3, spec delete-workspace §5.2-§5.6, §5.15): the request, decision and cancel API
@@ -137,6 +148,14 @@ describe("permissions and the approval rule (ac-1)", () => {
         "governance.workspace_deletion.withdrawn",
       ],
     );
+    // Review L4: every reason stays in the audit log, also once the row is cleared.
+    const targets = (await audit(teamIds.x, "governance.workspace_deletion.")).map((r) => r.target);
+    expect(targets).toEqual([
+      { rule: "two_admins", requestReason: REASON },
+      { rule: "two_admins", requestReason: REASON },
+      { rule: "two_admins", requestReason: REASON },
+      { rule: "two_admins", requestReason: REASON },
+    ]);
   });
 
   it("emails the request to every Site admin and the Workspace's admins", async () => {
@@ -246,6 +265,16 @@ async function seedWork(teamId: string) {
   });
 }
 
+const passDeps = (now?: number) => ({
+  db: h.deps.database.db,
+  runs: h.deps.runs,
+  hibernator: h.deps.teamHibernator,
+  mailer: h.deps.mailer,
+  publicUrl: h.deps.publicUrl,
+  log: logger,
+  ...(now === undefined ? {} : { now: () => now }),
+});
+
 const hibernated: string[] = [];
 
 describe("approval (ac-2, ac-4, ac-5)", () => {
@@ -318,6 +347,22 @@ describe("approval (ac-2, ac-4, ac-5)", () => {
       { status: "denied", decided_by: ids.a2 },
     ]);
     expect(hibernated).toEqual([`${teamIds.x}/${ids.member}`]);
+    // Review L3: the closed request is audited as the system's, with the cause.
+    const decided = await h.admin.query<{ actor_kind: string; target: Record<string, unknown> }>(
+      `SELECT actor_kind, target FROM audit_log
+        WHERE team_id = $1 AND action = 'egress.request.decided'`,
+      [teamIds.x],
+    );
+    expect(decided.rows).toEqual([
+      {
+        actor_kind: "system",
+        target: expect.objectContaining({
+          decision: "denied",
+          cause: "workspace_deletion",
+          pattern: "pypi.org",
+        }),
+      },
+    ]);
     // The model sync was told in the approval's transaction (it drops the gateway team and keys).
     const { rows: after } = await h.admin.query<{ v: string }>(
       `SELECT desired_version::text AS v FROM model_gateway_state`,
@@ -407,16 +452,6 @@ function row(team: Awaited<ReturnType<typeof teamRow>>): string {
 }
 
 describe("the grace period's pass (review L1, ac-4)", () => {
-  const passDeps = (now?: number) => ({
-    db: h.deps.database.db,
-    runs: h.deps.runs,
-    hibernator: h.deps.teamHibernator,
-    mailer: h.deps.mailer,
-    publicUrl: h.deps.publicUrl,
-    log: logger,
-    ...(now === undefined ? {} : { now: () => now }),
-  });
-
   it("cancels a run started in the window before the approval committed", async () => {
     const runId = await withTeam(h.deps.database.db, teamIds.x, async (tx) => {
       const t = (
@@ -498,6 +533,9 @@ describe("cancel (ac-3)", () => {
       `SELECT desired_version::text AS v FROM model_gateway_state`,
     );
     expect(BigInt(after[0]?.v ?? 0)).toBeGreaterThan(BigInt(before[0]?.v ?? 0));
+    expect(
+      (await audit(teamIds.x, "governance.workspace_deletion.cancelled")).at(-1)?.target,
+    ).toEqual({ rule: "two_admins", cancelReason: REASON, requestReason: REASON });
     expect((await audit(teamIds.x, "schedule.activated"))[0]?.target).toMatchObject({
       by: "workspace_deletion",
     });
@@ -510,6 +548,104 @@ describe("cancel (ac-3)", () => {
     expect((await as.a1.post(path(teamIds.x, "/cancel"), { reason: REASON })).json.code).toBe(
       "not_pending",
     );
+  });
+
+  it("a cancel whose clean-up never ran is finished by the pass (review M1, L2)", async () => {
+    const db = h.deps.database.db;
+    // An owner who leaves during the grace period never gets a schedule back (L2).
+    ids.leaver = await h.createUser("leaver@dw3.test");
+    await h.admin.query(
+      `INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'member')`,
+      [teamIds.x, ids.leaver],
+    );
+    await h.admin.query(
+      `INSERT INTO schedules (team_id, user_id, agent_id, prompt, recurrence, tz, active, next_due_at)
+       VALUES ($1, $2, $3, 'Leaver', '{"kind":"daily","at":"07:00"}'::jsonb, 'UTC', true, now() + interval '1 day')`,
+      [teamIds.x, ids.leaver, randomUUID()],
+    );
+    expect((await request(as.a1, teamIds.x, "dw-x")).status).toBe(201);
+    expect((await as.a2.post(path(teamIds.x, "/approve"), { slug: "dw-x" })).status).toBe(200);
+    await h.deps.background.idle();
+    await h.admin.query(`UPDATE users SET deactivated_at = now() WHERE id = $1`, [ids.leaver]);
+    // The cancel commits, then the process stops before its clean-up (store only, no effects).
+    const cancelled = await cancelDeletion(db, {
+      teamId: teamIds.x,
+      by: String(ids.a1),
+      reason: REASON,
+    });
+    expect(cancelled.ok).toBe(true);
+    const leftovers = async () =>
+      (
+        await h.admin.query<{ schedules: number; notices: number }>(
+          `SELECT (SELECT count(*)::int FROM schedules
+                    WHERE team_id = $1 AND paused_by = 'workspace_deletion') AS schedules,
+                  (SELECT count(*)::int FROM notifications
+                    WHERE team_id = $1 AND kind LIKE 'team.deletion.%') AS notices`,
+          [teamIds.x],
+        )
+      ).rows[0];
+    expect(await leftovers()).toEqual({ schedules: 2, notices: 3 });
+
+    const pass = await sweepDeletionNotices(passDeps());
+    expect(pass.repaired).toBe(1);
+    expect(await leftovers()).toEqual({ schedules: 0, notices: 0 });
+    const { rows } = await h.admin.query<{
+      prompt: string;
+      active: boolean;
+      paused_by: string | null;
+    }>(`SELECT prompt, active, paused_by FROM schedules WHERE team_id = $1 ORDER BY prompt`, [
+      teamIds.x,
+    ]);
+    expect(rows).toEqual([
+      { prompt: "Daily", active: true, paused_by: null },
+      { prompt: "Leaver", active: false, paused_by: "deactivation" },
+      { prompt: "Paused by admin", active: false, paused_by: "team_admin" },
+    ]);
+    // Nothing left to repair on the next pass.
+    expect((await sweepDeletionNotices(passDeps())).repaired).toBe(0);
+  });
+
+  it("a re-approval notices and mails every member again, even over old notices (M1, L5)", async () => {
+    const db = h.deps.database.db;
+    const memberMails = () =>
+      h.mailer.to("member@dw3.test").filter((m) => m.subject.includes("will be deleted on")).length;
+    expect((await request(as.a1, teamIds.x, "dw-x")).status).toBe(201);
+    expect((await as.a2.post(path(teamIds.x, "/approve"), { slug: "dw-x" })).status).toBe(200);
+    await h.deps.background.idle();
+    // Cancelled with its notices left behind, then approved again.
+    expect(
+      (await cancelDeletion(db, { teamId: teamIds.x, by: String(ids.a1), reason: REASON })).ok,
+    ).toBe(true);
+    const before = memberMails();
+    expect((await request(as.a1, teamIds.x, "dw-x")).status).toBe(201);
+    expect((await as.a2.post(path(teamIds.x, "/approve"), { slug: "dw-x" })).status).toBe(200);
+    await h.deps.background.idle();
+    expect(memberMails()).toBe(before + 1);
+    const { rows } = await h.admin.query<{ n: number; fresh: number }>(
+      `SELECT count(*)::int AS n,
+              count(*) FILTER (WHERE n.created_at >= t.deletion_approved_at)::int AS fresh
+         FROM notifications n JOIN teams t ON t.id = n.team_id
+        WHERE n.team_id = $1 AND n.kind = 'team.deletion.scheduled'`,
+      [teamIds.x],
+    );
+    expect(rows[0]).toEqual({ n: 2, fresh: 2 });
+
+    // L5: when the pass writes the approval's notices (not the route), admins still get only the
+    // admins' email.
+    await h.admin.query(
+      `DELETE FROM notifications WHERE team_id = $1 AND kind LIKE 'team.deletion.%'`,
+      [teamIds.x],
+    );
+    const adminMemberMails = () =>
+      h.mailer.to("wsadmin@dw3.test").filter((m) => m.text.includes("You get this as a member"))
+        .length;
+    const adminBefore = adminMemberMails();
+    const memberBefore = memberMails();
+    expect((await sweepDeletionNotices(passDeps())).noticed).toBe(2);
+    expect(adminMemberMails()).toBe(adminBefore);
+    expect(memberMails()).toBe(memberBefore + 1);
+    // Back to active for the next test, the normal way.
+    expect((await as.a1.post(path(teamIds.x, "/cancel"), { reason: REASON })).status).toBe(200);
   });
 
   it("a hold during the grace period blocks the move to deleting until a new confirmation", async () => {

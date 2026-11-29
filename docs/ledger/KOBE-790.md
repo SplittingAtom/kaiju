@@ -52,8 +52,9 @@
   `syncAgentSchedules` for the Workspace (DW-2 carry-over); the deletion notices are deleted (so a
   later approval notices again; the unique index is per kind and member). An admin's own pause
   stays. Invitations and expired approvals stay as they are.
-- **Cancel reason (DW-1 review L4):** required, emailed to Site and Workspace admins, not stored
-  (no column; the audit event never carries reasons). Documented in the `.cancelled` doc row.
+- **Reasons (DW-1 L4, review g162 L4, coordinator):** kept in the audit events, no new column:
+  `.requested {requestReason}`, `.denied`/`.withdrawn {requestReason}` (the row clears it),
+  `.cancelled {cancelReason, requestReason}`; both keys are on the Site audit view allow-list.
 - **Confirm** writes `deletion_confirmed_by` (guard stamps the time; refused under a hold, KH001)
   and records `governance.workspace_deletion.resumed {confirmed: true}`; allowed in `deleting` too
   for DW-6's resume.
@@ -69,6 +70,22 @@
   `schedule.activated.by` + `workspace_deletion`); `docs/audit-log.md` regenerated. No new event.
 - **Web:** only what the new values need to render (paused label, the three notice texts, the
   `delete_after` field); the console UI is DW-4.
+
+## Review g162 (fixed, additive commit)
+
+- M1: notices belong to one approval: `noticeMembers` first deletes `team.deletion.*` rows older
+  than `deletion_approved_at`, so leftovers of a cancelled deletion never block the unique index.
+  The 15-minute pass also finishes a half-done cancel: active Workspaces with schedules
+  `paused_by = workspace_deletion` or deletion notices get `applyCancelEffects` again.
+- L1: every approval step share-locks the `teams` row in its own transaction and does nothing
+  unless still `pending_deletion` (`cancelTeamRuns` checks per run); cancel steps check `active`.
+- L2: a cancel never resumes a schedule whose owner is deactivated or gone: it is relabelled
+  `deactivation`; `pauseOwnerSchedulesInTx` and the owner sweep also take `workspace_deletion`.
+- L3: closed egress requests are audited `egress.request.decided {cause: workspace_deletion}` as
+  the system; the doc row says `decided_by` is the approver, who did not decide them.
+- L5: at the approval, admins never get the member email, whichever writer claims the notices.
+- I3 (approval email wording) and I5 (stale comment in the state-jobs test) fixed too.
+- Not tested directly: the L1 race (a cancel committing between the outer check and a step).
 
 ## Docs (guide)
 
@@ -96,6 +113,8 @@ For agents pages, install/backup/runbook pages, release notes.
   cancels), Registry refused; `authz/permissions.test.ts`.
 - ac-2: same file "approval": every stop with counts and rows checked, audit order after the
   approval as the system, model config bumped; "the grace period's pass" cancels a late run (L1).
+- Review: "a cancel whose clean-up never ran is finished by the pass (M1, L2)", "a re-approval
+  notices and mails every member again (M1, L5)", L3/L4 assertions in the approval and flow tests.
 - ac-3: "cancel": state, schedules resumed (admin pause kept), notices removed, keys asked for,
   invitations stay revoked, cancel email; a hold during grace → `/confirm` 409 → release → the
   move to `deleting` refused until `/confirm`, then allowed; cancel refused once deleting.

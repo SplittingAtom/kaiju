@@ -186,6 +186,10 @@ async function write(tx: KaijuTx, teamId: string, set: Record<string, unknown>) 
   return row;
 }
 
+/** The request's reason, kept in the audit event of the step that clears it (review L4). */
+const requestReasonOf = (row: DeletionRow) =>
+  row.deletionReason === null ? {} : { requestReason: row.deletionReason };
+
 /** The rule allows `by` to act on this request (the guard's own helper, read-only). */
 async function mayAct(tx: KaijuTx, rule: WorkspaceDeletionRule, by: string): Promise<boolean> {
   const res = await tx.execute<{ ok: boolean }>(
@@ -214,7 +218,9 @@ export function requestDeletion(db: KaijuDb, input: RequestInput): Promise<Delet
     await recordAudit(tx, {
       action: "governance.workspace_deletion.requested",
       teamId: team.id,
-      target: { rule: team.deletionRule ?? "two_admins" },
+      // The reason stays in the audit log for good (review L4): deny, withdraw and cancel clear it
+      // from the row, as the guard requires.
+      target: { rule: team.deletionRule ?? "two_admins", requestReason: input.reason },
     });
     return { ok: true, team, previous: current };
   });
@@ -280,7 +286,7 @@ export function denyDeletion(
     await recordAudit(tx, {
       action: "governance.workspace_deletion.denied",
       teamId: team.id,
-      target: { rule },
+      target: { rule, ...requestReasonOf(current) },
     });
     return { ok: true, team, previous: current };
   });
@@ -300,7 +306,7 @@ export function withdrawDeletion(
     await recordAudit(tx, {
       action: "governance.workspace_deletion.withdrawn",
       teamId: team.id,
-      target: { rule: current.deletionRule ?? "two_admins" },
+      target: { rule: current.deletionRule ?? "two_admins", ...requestReasonOf(current) },
     });
     return { ok: true, team, previous: current };
   });
@@ -314,7 +320,7 @@ export function withdrawDeletion(
  */
 export function cancelDeletion(
   db: KaijuDb,
-  input: { readonly teamId: string; readonly by: string },
+  input: { readonly teamId: string; readonly by: string; readonly reason: string },
 ): Promise<DeletionResult> {
   return changeTeam(db, input.teamId, false, async (tx, current) => {
     if (current.state !== "pending_deletion") return { ok: false, error: "not_pending" };
@@ -323,7 +329,11 @@ export function cancelDeletion(
     await recordAudit(tx, {
       action: "governance.workspace_deletion.cancelled",
       teamId: team.id,
-      target: { rule: current.deletionRule ?? "two_admins" },
+      target: {
+        rule: current.deletionRule ?? "two_admins",
+        cancelReason: input.reason,
+        ...requestReasonOf(current),
+      },
     });
     return { ok: true, team, previous: current };
   });

@@ -56,7 +56,8 @@ const byState: Record<TeamState, string> = {
  * walker's choice is in docs/ledger/KOBE-789.md). Nothing here for `deleting` or `deleted`.
  */
 const PENDING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
-  // The deletion notices (§5.4: at approval, 7 days and 1 day before) are mailed in the grace period.
+  // Scheduled-run emails still go out in the grace period (deletion notices are mailed directly
+  // by the workspace-deletion-notices job, KOBE-790, not through this outbox).
   "notification-emails": ["notification_emails"],
   // Review L6: open approvals expire, lost runs fail (the safe direction; no thread "running" for
   // 30 days).

@@ -55,8 +55,8 @@ export const EGRESS_EVENT_DOCS = {
   },
   "egress.request.decided": {
     fields:
-      "`requestId`, `pattern`, `requested?`, `decision` (approved, denied), `requests`, `enabled`, `by?` (team_admin, site_admin), `internal?`",
-    when: "A team or site admin approved (enabling the pattern; a site admin also adds it to the ceiling, `requested` naming the request's own pattern when another was chosen) or denied a request; every pending request the pattern covers is settled (KOBE-602)",
+      "`requestId`, `pattern`, `requested?`, `decision` (approved, denied), `requests`, `enabled`, `by?` (team_admin, site_admin), `internal?`, `cause?` (workspace_deletion)",
+    when: "A team or site admin approved (enabling the pattern; a site admin also adds it to the ceiling, `requested` naming the request's own pattern when another was chosen) or denied a request; every pending request the pattern covers is settled (KOBE-602). `cause` workspace_deletion (system): the Workspace's deletion was approved and its open requests closed as denied; the request row's `decided_by` is then the approving site admin, who did not decide it (KOBE-790)",
   },
   "egress.site_connection": {
     fields:

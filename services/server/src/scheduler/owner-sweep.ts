@@ -50,7 +50,8 @@ async function inactiveOwners(db: KaijuDb, teamId: string): Promise<InactiveOwne
           eq(schedules.teamId, teamId),
           or(
             eq(schedules.active, true),
-            inArray(schedules.pausedBy, ["team_admin", "agent_unavailable"]),
+            // KOBE-790 review L2: a deletion's pause is never resumed for a gone owner either.
+            inArray(schedules.pausedBy, ["team_admin", "agent_unavailable", "workspace_deletion"]),
           ),
         ),
       );
