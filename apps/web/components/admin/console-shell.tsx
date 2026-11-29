@@ -20,6 +20,7 @@ import { ConsoleNav } from "./console-nav";
 import { ConsoleThemeToggle } from "./console-theme-toggle";
 import { ErrorNotice } from "./error-notice";
 import { IsolationBanner } from "./isolation-banner";
+import { TeamDeletionBanner } from "./team-deletion-banner";
 import { Brand } from "../shell/brand";
 import { AppName } from "../shell/branding-context";
 import { ChatReturnLink } from "../shell/chat-return-link";
@@ -173,6 +174,7 @@ function Console({
       >
         <ConsoleMain tabIndex={-1} ref={main}>
           {kind === "site" && <IsolationBanner hidden={section?.id === "isolation"} />}
+          {access.console === "team" && <TeamDeletionBanner team={access.team} />}
           {allowed ? (
             // Keyed by team: a page never carries one team's state into another's.
             <Fragment key={access.console === "team" ? access.team.id : "site"}>

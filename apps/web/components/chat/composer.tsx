@@ -48,6 +48,7 @@ import {
   TrashBanner,
 } from "./composer-parts";
 import panelStyles from "./composer.module.css";
+import { DeletionReadOnlyBanner, usePendingDeletion } from "./workspace-deletion-banner";
 
 export { INSERT_SETTLE_MS, settlesInsert } from "./composer-app-inserts";
 
@@ -113,7 +114,9 @@ export function Composer({
     attach(e.target.files);
     e.target.value = ""; // the same file can be picked again after removing it
   };
-  const readOnly = extras.state.summary?.readOnly === true;
+  // A Workspace pending deletion is read-only for everyone (KOBE-791): no composer at all.
+  const pendingDeletion = usePendingDeletion();
+  const readOnly = extras.state.summary?.readOnly === true || pendingDeletion !== null;
   // A workspace row from the Files tree is a mention (KOBE-374); files from the computer attach.
   // An app frame's pointer drag (KOBE-553) drops on the panel too.
   const rowDrop = useComposerMentionDrop({
@@ -159,6 +162,7 @@ export function Composer({
     queue,
   });
 
+  if (pendingDeletion) return <DeletionReadOnlyBanner pending={pendingDeletion} footer={footer} />;
   if (readOnly && !inTrash) return <ReadOnlyBanner footer={footer} />;
   if (inTrash) {
     return <TrashBanner onRestore={() => void aui.threadListItem.unarchive()} footer={footer} />;

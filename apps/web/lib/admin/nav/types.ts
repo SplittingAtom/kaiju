@@ -156,7 +156,14 @@ export interface SiteAccess {
 export interface TeamAccess {
   readonly console: "team";
   readonly user: CurrentUser;
-  readonly team: { readonly id: string; readonly slug: string; readonly name: string };
+  readonly team: {
+    readonly id: string;
+    readonly slug: string;
+    readonly name: string;
+    /** `pending_deletion`: read-only until deleted (KOBE-791); older servers omit it. */
+    readonly state?: "active" | "pending_deletion";
+    readonly deleteAfter?: string | null;
+  };
   readonly role: TeamRole;
   readonly permissions: readonly string[];
   /** The caller is a site Owner or Admin (KOBE-476: they may set an agent's Dangerous mode). */

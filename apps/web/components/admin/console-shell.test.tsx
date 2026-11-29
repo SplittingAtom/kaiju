@@ -180,6 +180,46 @@ describe("team console", () => {
     },
   );
 
+  it("shows team admins the deletion banner with no actions (KOBE-791)", async () => {
+    const pending = () =>
+      ok<ConsoleAccess>({
+        console: "team",
+        user,
+        team: {
+          id: "t-1",
+          slug: "fin",
+          name: "Finance",
+          state: "pending_deletion",
+          deleteAfter: "2026-12-29T10:00:00.000Z",
+        },
+        role: "team_admin",
+        permissions: TEAM_ADMIN,
+      });
+    render(
+      <ConsoleShell kind="team" pathname="/admin/team/members" loadAccess={pending}>
+        <Page />
+      </ConsoleShell>,
+    );
+    expect(await screen.findByRole("heading", { name: "The page" })).toBeTruthy();
+    const banner = screen.getByText("This workspace is scheduled for deletion").closest("div");
+    expect(banner?.parentElement?.textContent).toMatch(/Only a site admin can cancel/);
+    expect(banner?.parentElement?.querySelector("button")).toBeNull();
+  });
+
+  it("shows no deletion banner in an active workspace", async () => {
+    render(
+      <ConsoleShell
+        kind="team"
+        pathname="/admin/team/members"
+        loadAccess={team("team_admin", TEAM_ADMIN)}
+      >
+        <Page />
+      </ConsoleShell>,
+    );
+    expect(await screen.findByRole("heading", { name: "The page" })).toBeTruthy();
+    expect(screen.queryByText("This workspace is scheduled for deletion")).toBeNull();
+  });
+
   it("opens for a builder, who gets the agent builder only", async () => {
     render(
       <ConsoleShell
