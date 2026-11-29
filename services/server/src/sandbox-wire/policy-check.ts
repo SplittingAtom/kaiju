@@ -782,12 +782,12 @@ export async function decidePolicyCheck(
     target,
     frame,
     signal,
-    onPending,
-    mayRecordDenied,
-    () => {
+    (pending) => {
       seen.asked = true;
-      onDeferred?.();
+      onPending(pending);
     },
+    mayRecordDenied,
+    onDeferred,
     seen,
   );
   kaijuMetrics.toolCalls.inc({ kind: seen.kind, outcome: toolCallOutcome(result, seen) });
@@ -800,7 +800,7 @@ interface ToolCallSeen {
   failed: boolean;
 }
 
-/** allowed | denied (by rule) | approved | rejected (a member was asked) | error. */
+/** allowed | denied (by rule) | approved | rejected (a member was asked: `policy.pending`) | error. */
 function toolCallOutcome(result: PolicyResultFrame, seen: ToolCallSeen): string {
   if (seen.failed) return "error";
   if (result.decision === "allow") return seen.asked ? "approved" : "allowed";
@@ -814,7 +814,7 @@ async function decideCounted(
   signal: AbortSignal,
   onPending: (pending: { approvalId: string; expiresAt: string }) => void,
   mayRecordDenied: () => boolean,
-  onDeferred: () => void,
+  onDeferred: (() => void) | undefined,
   seen: ToolCallSeen,
 ): Promise<PolicyResultFrame> {
   try {
