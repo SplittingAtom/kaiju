@@ -251,6 +251,21 @@ describe("what the guard change leaves alone (ac-3)", () => {
         WHERE n.nspname = 'public' AND p.prosrc LIKE '%kobe_team_deleting%'`,
     );
     expect(fns.rows).toEqual([]);
+    // Nor any RLS policy, view, column default or check constraint: the exception can't spread.
+    const other = await admin.query<{ what: string }>(
+      `SELECT 'policy ' || tablename || '.' || policyname AS what FROM pg_policies
+        WHERE coalesce(qual, '') || coalesce(with_check, '') LIKE '%kobe_team_deleting%'
+       UNION ALL
+       SELECT 'view ' || viewname FROM pg_views
+        WHERE schemaname = 'public' AND definition LIKE '%kobe_team_deleting%'
+       UNION ALL
+       SELECT 'default ' || adrelid::regclass::text FROM pg_attrdef
+        WHERE pg_get_expr(adbin, adrelid) LIKE '%kobe_team_deleting%'
+       UNION ALL
+       SELECT 'constraint ' || conname FROM pg_constraint
+        WHERE contype = 'c' AND pg_get_constraintdef(oid) LIKE '%kobe_team_deleting%'`,
+    );
+    expect(other.rows).toEqual([]);
   });
 
   it("keeps each guard's UPDATE (and INSERT) trigger ungated", async () => {

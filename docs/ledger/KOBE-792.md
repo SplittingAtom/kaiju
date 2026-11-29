@@ -70,10 +70,13 @@ reach before DW-3/DW-6. The §5.17 docs land with DW-10.
 
 ## Open questions (for Chris or the coordinator)
 
-- CLAUDE.md says "`run_usage` is append-only except for the retention sweep". D9 adds a second
-  exception: a Workspace in `deleting`. I did not edit CLAUDE.md; the coordinator may add a line.
-- The spec lists `skill_drafts_keep_deleted` and the eval `keep_held` guards as relaxed (§5.7).
-  They are left unchanged for the reason above. Please confirm.
+- Coordinator, 2026-11-28: the hold-copy guards stay as they are (a deviation from the §5.7 text,
+  for the reason under Decisions). Files before threads is accepted; the FK-order test is the proof.
+- **CLAUDE.md, waiting for Chris:** the coordinator asked for a note in the `run_usage` bullet and
+  wherever the immutable guards are described: their DELETE triggers are skipped only while
+  `kobe_team_deleting(team)` is true. An agent message cannot authorise a CLAUDE.md change, so
+  I did not edit it; Chris should approve or make the edit. A DB test already fails if any other
+  trigger, function, policy, view, default or check names the function.
 
 ## Evidence (acceptance criteria → test or command output)
 
