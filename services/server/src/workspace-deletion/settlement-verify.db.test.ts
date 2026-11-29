@@ -6,7 +6,9 @@ import { gatewayTeamName } from "../models/desired.js";
 import { FakeBifrost } from "../models/testing/fake-bifrost.js";
 import type { BlobStore } from "../retention/blobs.js";
 import { LABEL_TEAM_ID, LABEL_TEAM_NAMESPACE } from "../sandbox/constants.js";
+import { runWithAuditContext } from "../audit/context.js";
 import { deliverBreakGlassNotifications } from "../break-glass/outbox.js";
+import { revokeGrant } from "../break-glass/store.js";
 import { reviewDetail } from "../skills/registry/review-detail.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { createFakeKube, type FakeKube } from "../testing/fake-kube.js";
@@ -582,6 +584,26 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
       step: "verify",
       message: "nothing-left check failed: namespace",
     });
+    // A site admin's own revocation while the Workspace is deleting keeps the usual wording
+    // (review R2-L1: the reason comes from the audit event, not from the timing).
+    const manual = await grant(going, true);
+    const revoked = await runWithAuditContext(
+      { actor: { kind: "user", id: ids.admin ?? "" }, ip: null, userAgent: null },
+      () => revokeGrant(h.deps.database.db, ids.admin ?? "", manual),
+    );
+    expect(revoked.ok).toBe(true);
+    const before = h.mailer.sent.length;
+    await deliverBreakGlassNotifications(h.deps);
+    const manualMails = h.mailer.sent
+      .slice(before)
+      .filter((m) =>
+        m.subject.includes("Break-glass access to the Going leftovers team was revoked"),
+      );
+    expect(manualMails.length).toBeGreaterThan(0);
+    for (const m of manualMails) {
+      expect(m.text).not.toContain("It ended because the workspace was deleted.");
+      expect(m.text).toContain("ended it before it expired.");
+    }
     let view = await as.admin.get(`/v1/site/teams/${going}/deletion`);
     expect(view.json.deletion.progress).toMatchObject({
       verification: { failedCheck: "namespace", attempts: 1 },

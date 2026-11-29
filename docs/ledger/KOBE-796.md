@@ -39,8 +39,7 @@
      `grantsLeftToLapse`, logged, and not counted by the verification. Audited
      `governance.break_glass.revoked {reason: workspace_deletion}` as the system (new optional
      field, `audit:doc` run); notifications as usual, the email says "It ended because the
-     workspace was deleted." when the grant was revoked after the deletion started
-     (`GrantDetail.endReason`; notifications carry no reason column); SSO access
+     workspace was deleted." only when the revoked audit event carries `reason: workspace_deletion` (`GrantDetail.endReason`, review R2-L1; a site admin's own revocation during `deleting` keeps the usual line, tested); SSO access
      mappings deleted, audited `identity.sso.mapping.deleted`; session pointers cleared (not
      repointed: memberships of other teams are behind RLS; a cleared pointer already makes the
      app pick another membership); `notifyEgressChanged(team)` (the mcp-proxy has no LISTEN).

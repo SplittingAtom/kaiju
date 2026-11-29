@@ -353,8 +353,9 @@ export interface GrantDetail {
   readonly decidedBy: Person | null;
   readonly subject: Person | null;
   /**
-   * Why the grant ended early, when not a person's own choice: `workspace_deletion` for a grant
-   * revoked once its Workspace's deletion had started (the deletion revokes open grants, KOBE-796).
+   * Why the grant ended early, when not a person's own choice: `workspace_deletion` when the
+   * Workspace's deletion revoked it, read from its `governance.break_glass.revoked` audit event's
+   * `reason` (KOBE-796 review R2-L1), so a site admin's own revocation is never mistaken for one.
    */
   readonly endReason: "workspace_deletion" | null;
 }
@@ -370,20 +371,33 @@ async function withDetails(db: KaijuDb, rows: readonly GrantRow[]): Promise<Gran
     ),
   ];
   const teamIds = [...new Set(rows.map((r) => r.teamId))];
-  const [people, teamRows] = await Promise.all([
+  const revokedIds = rows.filter((r) => r.status === "revoked").map((r) => r.id);
+  const [people, teamRows, byDeletion] = await Promise.all([
     db
       .select({ id: users.id, name: users.name, email: users.email })
       .from(users)
       .where(inArray(users.id, userIds)),
     db
-      .select({
-        id: teams.id,
-        slug: teams.slug,
-        name: teams.name,
-        deletionStartedAt: teams.deletionStartedAt,
-      })
+      .select({ id: teams.id, slug: teams.slug, name: teams.name })
       .from(teams)
       .where(inArray(teams.id, teamIds)),
+    revokedIds.length === 0
+      ? Promise.resolve(new Set<string>())
+      : db
+          .execute<{ id: string }>(
+            sql`SELECT target->>'grantId' AS id FROM audit_log
+                 WHERE action = 'governance.break_glass.revoked'
+                   AND team_id IN (${sql.join(
+                     teamIds.map((t) => sql`${t}::uuid`),
+                     sql`, `,
+                   )})
+                   AND target->>'reason' = 'workspace_deletion'
+                   AND target->>'grantId' IN (${sql.join(
+                     revokedIds.map((g) => sql`${g}`),
+                     sql`, `,
+                   )})`,
+          )
+          .then((res) => new Set(res.rows.map((r) => r.id))),
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
   const teamById = new Map(teamRows.map((t) => [t.id, t]));
@@ -392,16 +406,10 @@ async function withDetails(db: KaijuDb, rows: readonly GrantRow[]): Promise<Gran
     const team = teamById.get(grant.teamId);
     const requestedBy = byId.get(grant.adminId);
     if (!team || !requestedBy) throw new Error("break-glass grant references a missing row");
-    const { deletionStartedAt, ...teamRef } = team;
-    const endedByDeletion =
-      grant.status === "revoked" &&
-      deletionStartedAt !== null &&
-      grant.decidedAt !== null &&
-      grant.decidedAt >= deletionStartedAt;
     return {
       grant,
-      team: teamRef,
-      endReason: endedByDeletion ? ("workspace_deletion" as const) : null,
+      team,
+      endReason: byDeletion.has(grant.id) ? ("workspace_deletion" as const) : null,
       requestedBy,
       approvedBy: find(grant.approverId),
       decidedBy: find(grant.decidedBy),
