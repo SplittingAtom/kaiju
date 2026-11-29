@@ -113,7 +113,7 @@ only the Kaiju server may add or change NetworkPolicies there. The server's own
 cluster-wide permissions (namespaces, RoleBindings) are confined to `kaiju-team-*` by the same
 mechanism; the server may delete a namespace only when it is under that prefix and labelled as a
 team namespace with a team id (a deleted Workspace's namespace, see
-[Workspace deletion and namespaces](#workspace-deletion-and-namespaces)). Sandboxes identify themselves to the server with a projected ServiceAccount token
+[Namespaces](#namespaces) under Workspace deletion). Sandboxes identify themselves to the server with a projected ServiceAccount token
 (audience `kobe.sandbox-bootstrap`, which the Kubernetes API itself rejects) and receive
 short-lived, audience-bound session tokens in return; no other credential enters a sandbox.
 
@@ -416,12 +416,77 @@ both land in `$HOME`. The guide
 tells agents to install packages into `/workspace` instead (a venv in `/workspace/.venv`, a
 project's `node_modules`), which the workspace backup skips.
 
-### Workspace deletion and namespaces
+### Workspace deletion
 
-When a Workspace is deleted (after its 30-day grace period, from the Site console), the
-workspace-deletion job deletes the Workspace's namespace `kaiju-team-<slug>` (under `kobe-team-` on
-a site created before the rename) in its Kubernetes step, and everything in it goes with it: sandboxes, their pods and claims, and
-every Scratchspace PVC (the StorageClass's `reclaimPolicy: Delete` removes the volumes; the chart's
+Site admins delete a Workspace from the Site console (**Teams**, see the guide's
+[Deleting a workspace](guide/admin/site-admin.md#deleting-a-workspace)): a request, an approval
+under the site's approval rule, then a 30-day grace period in which the Workspace is read-only and
+any site admin can cancel. After that the server's `workspace-deletion` job (server replicas only,
+under its own leader lock, every minute) deletes it step by step in small batches: memberships,
+rows, the files in object storage, the Kubernetes namespace, the site-wide records that name it,
+then a check that nothing is left; the `teams` row stays as a record (tombstone). Members' user
+accounts stay active. Nothing here needs an operator unless the job stops; this section is what to
+do then.
+
+- **Paused deletions.** `retention.paused: true` (`KAIJU_RETENTION_PAUSED`) also pauses this job:
+  no deletion starts and no batch runs (set it before restoring a backup, see
+  [Backup and restore](#backup-and-restore)). Its gauges are not updated while it is paused.
+- **Backups.** Deleted data stays in every `kaiju backup`, CloudNativePG or managed Postgres backup
+  taken before the deletion and in the bucket's noncurrent versions until your retention removes
+  them; Kaiju never touches backups ([backup-restore.md](backup-restore.md#a-deleted-workspace-in-backups)).
+- **Logs and metrics.** One `workspace deletion batch` log line per batch (team id, step, table,
+  rows, objects, milliseconds; never names or content); a failed step logs
+  `workspace deletion step failed; retrying later` (error), a halt `workspace deletion halted: …`
+  and emails the Site admins once. Metrics (with [Prometheus](#metrics-prometheus)): `kaiju_workspace_deletions`
+  (Workspaces per deletion state), `kaiju_workspace_deletion_halted{reason}` and
+  `kaiju_workspace_deletion_namespaces_stuck` (alert on either above 0 for an hour), rows and
+  objects deleted per step; the starter dashboard has a **Workspace deletion** row
+  ([metrics.md](metrics.md#metric-reference)).
+
+#### Status and resume from the command line
+
+`kaiju workspace deletion-status [<slug or id>]` shows a deletion's state, step, rows deleted per
+step, files deleted and left, why it halted, the last error, a Terminating namespace and a failed
+nothing-left check (without a slug: every deletion requested, pending or running; `--all` adds
+deleted Workspaces). `--json` prints the same as JSON. `kaiju workspace deletion-resume <slug or id>` resumes a halted deletion: it is the Site
+console's **Confirm deletion**, so it works only for someone the approval rule allows (any site
+admin under **Two site admins**, the Site owner under **Site owner only**), is refused while a
+legal hold covers the Workspace, and is audited as `governance.workspace_deletion.resumed` under
+that person's name. A deleted Workspace's slug is released, so give its id instead (`deletion-status`
+without a slug lists it).
+
+The CLI can't request, approve, deny, withdraw or cancel a deletion, or deactivate anyone; those
+stay in the Site console. Unlike `kaiju backup` it needs no database access: it calls the site's
+API as a signed-in Site admin, with that person's session.
+
+```bash
+export KAIJU_PUBLIC_URL=https://kaiju.example.com
+# The value of the browser's `__Secure-better-auth.session_token` cookie (`better-auth.session_token`
+# on plain http), copied from the developer tools of a browser signed in as a Site admin.
+install -m 600 /dev/null ~/.kaiju-session && "$EDITOR" ~/.kaiju-session
+export KAIJU_SESSION_TOKEN_FILE=~/.kaiju-session
+kaiju workspace deletion-status finance
+kaiju workspace deletion-resume finance
+```
+
+`KAIJU_PUBLIC_URL` must be exactly the site's public URL (the one in the chart's values): the
+server accepts a change only from that origin. To go through a port-forward instead of the
+ingress, keep it and set `KAIJU_API_URL` to the forwarded address
+(`kubectl -n <ns> port-forward deploy/<release>-server 8080`, then
+`KAIJU_API_URL=http://localhost:8080`). Plain http to any host but this machine is refused, since
+the session cookie would cross the network in clear; for a site served only over http, pass
+`--insecure-http`.
+
+The session is a credential: keep the file private (the CLI warns when it is readable by group or
+others), delete it afterwards and sign out of that browser session when done (using it keeps the
+session alive). `KAIJU_SESSION_TOKEN` takes the value directly instead of a file; never pass it
+on the command line.
+
+#### Namespaces
+
+In its Kubernetes step the job deletes the Workspace's namespace `kaiju-team-<slug>` (under
+`kobe-team-` on a site created before the rename), and everything in it goes with it: sandboxes,
+their pods and claims, and every Scratchspace PVC (the StorageClass's `reclaimPolicy: Delete` removes the volumes; the chart's
 Longhorn class has it). For that the server's ServiceAccount may `delete` namespaces (its own
 ClusterRole `…-namespace-teardown`); the scheduler runs under its own ServiceAccount
 (`<release>-scheduler`) without it. These things keep it to the right one:
@@ -441,12 +506,33 @@ ClusterRole `…-namespace-teardown`); the scheduler runs under its own ServiceA
 A Workspace nobody used has no namespace: the step does nothing. The job checks every minute until
 the namespace is gone.
 
+#### Troubleshooting a workspace deletion
+
+**A deletion halted.** `kaiju workspace deletion-status <slug>` (or the deletion's
+`GET /v1/site/teams/<id>/deletion`, under `progress`) shows `halted`:
+
+- `legal_hold`: a legal hold covers the Workspace (on it, on one of its members, or Site-wide),
+  requested or in force. What is left is kept for as long as the hold lasts. Once the hold is
+  released (or a requested one denied or withdrawn), resume it.
+- `failed`: one step failed 10 times in a row (retried after 1 minute, doubling up to 1 hour).
+  `last error` names the step and the database's message. Common causes: a batch running into the
+  job's 10-minute statement timeout on a very large or busy table (resume off-peak), object storage
+  refusing to list or delete (credentials, a bucket policy or object lock on the site's prefix),
+  the Kubernetes API refusing the namespace delete (the chart's `…-namespace-teardown`
+  ClusterRole and admission policy must be from the same release as the server), or a
+  nothing-left check that kept failing (`check:` names what was found; the job sends the deletion
+  back to the step that owns it three times before it counts toward the halt). Fix the cause,
+  then resume.
+
+`deletion-resume` refuses a deletion that has not halted and sends nothing.
+
 **A namespace stays Terminating.** If the namespace is still terminating 30 minutes after the
 delete, the job records what is left in the deletion's progress (`GET
 /v1/site/teams/<id>/deletion`, field `progress.kubernetes`: the namespace controller's
 `NamespaceContentRemaining`/`NamespaceFinalizersRemaining` messages and the finalizers), logs
 `workspace deletion: namespace stuck terminating for more than 30 minutes`, sets the gauge
-`kaiju_workspace_deletion_namespaces_stuck`, and emails the Site admins once. It keeps waiting and
+`kaiju_workspace_deletion_namespaces_stuck`, and emails the Site admins once
+(`kaiju workspace deletion-status` shows the same under `namespace:`). It keeps waiting and
 **never removes finalizers itself**. To fix it:
 
 ```bash
@@ -1904,6 +1990,13 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Workspace deletion: status and resume CLI, a state gauge (KOBE-797).** Site admins can now
+  delete a Workspace (Site console › Teams; 30-day grace period, accounts stay active, backups keep
+  the data until they age out). New operator commands `kaiju workspace deletion-status` and
+  `kaiju workspace deletion-resume`, which call the site's API with a Site admin's session
+  (`KAIJU_PUBLIC_URL`, `KAIJU_SESSION_TOKEN_FILE`); a new gauge `kaiju_workspace_deletions{state}`
+  and a **Workspace deletion** row in the starter dashboard. No values change. See
+  [Workspace deletion](#workspace-deletion).
 - **The server may delete team namespaces; the scheduler gets its own ServiceAccount (KOBE-795,
   Workspace deletion).** A new ClusterRole `<release>-…-namespace-teardown` grants `delete` on
   `namespaces` to the server's ServiceAccount only, so a deleted Workspace's namespace and its
@@ -1916,8 +2009,8 @@ from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it dur
   whose team-id label is the deleted Workspace's, under the legal-hold lock, and checks the policy
   with dry-run deletes first (a site without the policy provisions no sandboxes and deletes
   nothing). Upgrade the chart and the server together. See
-  [Workspace deletion and namespaces](#workspace-deletion-and-namespaces), including what to do
-  when a namespace stays Terminating.
+  [Workspace deletion](#workspace-deletion), including what to do when a namespace stays
+  Terminating.
 - **Prometheus metrics (KOBE-854).** Every service now listens on `metrics.port` (9464; container
   and Service port `metrics`) and a new NetworkPolicy `<release>-metrics` admits it from
   `metrics.scraper` only (nobody by default). Nothing else changes; set a scraper selector to

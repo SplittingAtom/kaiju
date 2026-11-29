@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting and FAQ
-summary: Answers to common problems and questions, such as a slow first answer, blocked websites, missing models, read-only files, lost drafts and stuck approvals.
+summary: Answers to common problems and questions, such as a slow first answer, blocked websites, missing models, read-only files, a workspace scheduled for deletion, lost drafts and stuck approvals.
 section: Reference
 order: 2
 audience: member
@@ -59,6 +59,13 @@ files you need.
 
 **I can't type in a conversation.** It was shared with you read-only. Fork it (**Fork to a new
 thread**) to continue in your own copy.
+
+**"This workspace is scheduled for deletion and is read-only".** A site admin approved deleting
+the workspace; until the date in its banner you can read everything but not start conversations,
+run agents, upload or change anything, and scheduled runs are paused. Download your own data with
+**Export my data**. Only a site admin can cancel the deletion. If the message says the workspace
+is being deleted, it can no longer be opened. See
+[When a workspace is deleted](retention-and-deletion.md#when-a-workspace-is-deleted).
 
 **I deleted a thread by mistake.** Open **Deleted** in the Threads panel and **Restore** it. Threads
 in Trash are deleted for good after 30 days.

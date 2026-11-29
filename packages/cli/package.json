@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
-  "description": "Operator CLI: kaiju backup, kaiju restore and kaiju projects restricted",
+  "description": "Operator CLI: kaiju backup, restore, projects restricted, sso allow-local-sign-in and workspace deletion-status/deletion-resume",
   "type": "module",
   "bin": {
     "kaiju": "./dist/cli.js"

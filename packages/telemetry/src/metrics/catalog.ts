@@ -155,6 +155,11 @@ export const kaijuMetrics = {
     help: "Workspace deletions halted, by reason (legal_hold | failed); set by the job's leader.",
     labels: ["reason"],
   }),
+  workspaceDeletions: metrics.gauge({
+    name: "kaiju_workspace_deletions",
+    help: "Workspaces by deletion state (requested | pending_deletion | deleting | deleted; KOBE-797); set by the deletion job's leader.",
+    labels: ["state"],
+  }),
   workspaceDeletionNamespacesStuck: metrics.gauge({
     name: "kaiju_workspace_deletion_namespaces_stuck",
     help: "Workspace namespaces terminating for more than 30 minutes during a deletion (KOBE-795); set by the job's leader.",

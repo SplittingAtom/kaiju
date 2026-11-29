@@ -127,7 +127,8 @@ Counters only appear once they have counted something.
 | `kaiju_workspace_deletion_rows_total`             | counter   | phase (the deletion step)                                | server                           | the workspace deletion job's batch deletes rows (`freeze`, `memberships`, `files`, `threads`, `projects`, `semantic-memory`, `agents-skills`, `schedules-notifications`, `scratchspace`, `usage-budgets`, `settings`, `object-storage`: rows of the release queue) |
 | `kaiju_workspace_deletion_batch_duration_seconds` | histogram | phase                                                    | server                           | same; one batch (one short transaction)                                                                                                                                                                                                                            |
 | `kaiju_workspace_deletion_objects_total`          | counter   | outcome (`deleted` \| `kept`)                            | server                           | the object storage step deletes objects under the workspace's two prefixes, or leaves ones that rows still reference (`kept`, counted once when the sweep ends)                                                                                                    |
-| `kaiju_workspace_deletion_halted`                 | gauge     | reason (`legal_hold` \| `failed`)                        | server                           | every pass of the job's leader: deletions halted by a legal hold or by 10 failures in a row; a replica that led earlier keeps its last value, so query it with `max()`, not `sum()`                                                                                |
+| `kaiju_workspace_deletion_halted`                 | gauge     | reason (`legal_hold` \| `failed`)                        | server                           | every pass of the job's leader: deletions halted by a legal hold or by 10 failures in a row; replicas that do not lead report 0, so query it with `max()`, not `sum()`                                                                                             |
+| `kaiju_workspace_deletions`                       | gauge     | state                                                    | server                           | every pass of the job's leader: Workspaces per deletion state (KOBE-797): `requested` (active, a request awaits approval), `pending_deletion`, `deleting`, `deleted` (tombstones); 0 on non-leaders and while paused; query it with `max()`                        |
 | `kaiju_workspace_deletion_namespaces_stuck`       | gauge     | (none)                                                   | server                           | every pass of the job's leader: Workspace namespaces still Terminating 30 minutes after the deletion's Kubernetes step deleted them (KOBE-795; the job waits and never removes finalizers, see the install guide); query it with `max()`                           |
 | `kaiju_model_calls_total`                         | counter   | provider, model, outcome                                 | model gateway                    | a model call through the shim ends: `ok`, `refused`, `rate_limited`, `budget`, `upstream_error`, `aborted`                                                                                                                                                         |
 | `kaiju_model_errors_total`                        | counter   | provider, model, reason                                  | model gateway                    | same, when the outcome is not `ok` (reason = outcome)                                                                                                                                                                                                              |
@@ -159,8 +160,9 @@ tokens per model per day `sum by (model) (increase(kaiju_model_tokens_total[1d])
 
 `charts/kaiju/dashboards/kaiju-overview.json` (Grafana, uid `kaiju-overview`, data source and
 namespace variables): builds, sandboxes awake, approvals waiting, HTTP rates and latency, runs,
-tools, approvals, models, sandboxes, team reconcile, egress, MCP, pools, LISTEN reconnects and job
-failures. Import it by hand or set `metrics.grafanaDashboard.enabled`.
+tools, approvals, models, sandboxes, team reconcile, egress, MCP, pools, LISTEN reconnects, job
+failures and workspace deletion (Workspaces per deletion state, halted deletions and stuck
+namespaces, deleted rows and objects per minute). Import it by hand or set `metrics.grafanaDashboard.enabled`.
 
 ## Cardinality rules
 
@@ -189,7 +191,7 @@ Enforced in code (`packages/telemetry/src/metrics/naming.ts`, tests in `naming.t
   500-series cap is reached at about 100 teams; beyond that, leave it off).
 - Never a user id, thread id, run id, prompt, email or any text a member or a model wrote.
 
-## Adding a metric (DW-10 and later)
+## Adding a metric
 
 1. Define it in `packages/telemetry/src/metrics/catalog.ts` with `metrics.counter`, `.histogram`,
    `.gauge` or `.observe` (a new label name goes into `ALLOWED_LABELS` with what bounds it, and into

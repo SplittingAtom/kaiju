@@ -223,6 +223,26 @@ Objects in the bucket that are not in the backup are left alone.
 warning either way. Without it, a restore refuses to run when the backup has a listing but no
 object storage is configured.
 
+### A deleted Workspace in backups
+
+Deleting a Workspace (Site console › Teams, see the guide's
+[Deleting a workspace](guide/admin/site-admin.md#deleting-a-workspace)) does not reach into
+backups. Its data stays in every `kaiju backup` taken before the deletion, in CloudNativePG or
+managed Postgres backups, and in the bucket's noncurrent versions, until your own retention
+removes them (for the bucket, the noncurrent expiry above: 30 days recommended). The deletion
+dialog and the guide tell site admins so. If the data must be gone sooner, shorten or prune those
+backups yourself.
+
+There is no per-Workspace restore. Restoring a backup taken before the deletion brings the whole
+site back to that moment, the Workspace included, with its state then (active, pending deletion,
+or part-way through deleting). Its files are then missing from the bucket unless their noncurrent
+versions are still there (restore those versions first), and the restore stops on the missing
+objects unless you pass `--allow-object-mismatch`. That is the only way to undo a deletion once it
+has started. Set `retention.paused: true` before scaling back up ([install.md](install.md#backup-and-restore)):
+it also pauses the Workspace deletion job, so a Workspace restored in the middle of its deletion
+is not deleted again before you decide; turn it off once you have checked, and cancel the
+deletion in the Site console if it is still in its grace period.
+
 ## Requirements
 
 - **PostgreSQL client 17.6 or newer** (`pg_dump`, `pg_restore`, `psql`), either on `PATH` or in the

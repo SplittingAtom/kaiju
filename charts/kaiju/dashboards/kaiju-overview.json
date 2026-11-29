@@ -839,6 +839,115 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 31,
+      "type": "row",
+      "title": "Workspace deletion",
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 24,
+        "h": 1
+      },
+      "collapsed": false
+    },
+    {
+      "id": 32,
+      "type": "timeseries",
+      "title": "Workspaces by deletion state",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (state) (kaiju_workspace_deletions{namespace=\"$namespace\"})",
+          "legendFormat": "{{state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 33,
+      "type": "stat",
+      "title": "Deletions halted / namespaces stuck",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 70,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "max by (reason) (kaiju_workspace_deletion_halted{namespace=\"$namespace\"})",
+          "legendFormat": "halted {{reason}}"
+        },
+        {
+          "refId": "B",
+          "expr": "max(kaiju_workspace_deletion_namespaces_stuck{namespace=\"$namespace\"})",
+          "legendFormat": "namespaces stuck"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
+    },
+    {
+      "id": 34,
+      "type": "timeseries",
+      "title": "Deleted rows and objects / min",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 70,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (phase) (rate(kaiju_workspace_deletion_rows_total{namespace=\"$namespace\"}[5m])) * 60",
+          "legendFormat": "rows {{phase}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (outcome) (rate(kaiju_workspace_deletion_objects_total{namespace=\"$namespace\"}[5m])) * 60",
+          "legendFormat": "objects {{outcome}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

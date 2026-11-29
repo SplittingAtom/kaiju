@@ -113,6 +113,22 @@ async function audit(teamId: string) {
   return rows;
 }
 
+/** `kaiju_workspace_deletions{state}` equals the rows (KOBE-797). */
+async function expectStateGauge(): Promise<void> {
+  const { rows } = await h.admin.query<{ state: string; n: number }>(
+    `SELECT CASE WHEN state = 'active' THEN 'requested' ELSE state::text END AS state,
+            count(*)::int AS n
+       FROM teams WHERE state <> 'active' OR deletion_requested_by IS NOT NULL GROUP BY 1`,
+  );
+  const want = new Map(rows.map((r) => [r.state, r.n]));
+  expect(want.get("deleting") ?? 0).toBeGreaterThan(0);
+  for (const state of ["requested", "pending_deletion", "deleting", "deleted"]) {
+    expect(await metrics.value("kaiju_workspace_deletions", { state }), state).toBe(
+      want.get(state) ?? 0,
+    );
+  }
+}
+
 interface Line {
   level: string;
   obj: Record<string, unknown>;
@@ -345,6 +361,8 @@ describe("the workspace-deletion job (KOBE-793)", () => {
     expect(await metrics.value("kaiju_workspace_deletion_halted", { reason: "legal_hold" })).toBe(
       1,
     );
+    // KOBE-797: Workspaces by deletion state, counted from the rows on the same pass.
+    await expectStateGauge();
     // Site admins see the halt in the deletion's GET.
     const browser = await h.signIn("admin@dw6.test");
     const view = await browser.get(`/v1/site/teams/${going}/deletion`);

@@ -282,6 +282,14 @@ nothing to change; their audit log and records are kept).
   `/confirm` (see the API reference). The rule is `workspaceDeletionRule` in
   `/v1/site/settings`.
 
+Your site's operators can also follow a deletion from the command line with
+`kaiju workspace deletion-status` (state, step, counts, why it stopped and the last error) and
+resume a stopped one with `kaiju workspace deletion-resume`, which is the same confirmation as
+yours: it acts as the Site admin whose session it uses, follows the approval rule and is in the
+audit log under that person's name. The command line can't request, approve, deny, withdraw or
+cancel a deletion; those stay here. Their metrics show how many workspaces are in each deletion state and
+whether one stopped (see the install guide's "Workspace deletion").
+
 ## Models and connectors
 
 - **Models and providers**: provider keys and the model catalog with aliases. Teams choose from
@@ -361,7 +369,10 @@ nothing to change; their audit log and records are kept).
   own is in [Retention and deletion](../reference/retention-and-deletion.md).
 - **Legal hold**: suspend purges for a team or user, or hold the Site's own memory with a
   **Site-wide hold** (each needs two people). See
-  [Memory](../memory.md#legal-hold-on-site-memory).
+  [Memory](../memory.md#legal-hold-on-site-memory). A hold that covers a workspace being deleted
+  (on it, on one of its members, or Site-wide; requested or in force) keeps what is left of it:
+  the deletion waits, or stops between two batches, until the hold is released and the deletion
+  confirmed again (see [Deleting a workspace](#deleting-a-workspace)).
 - **Break-glass**: request and approve time-boxed, read-only, audited access to one team.
 - **Memory**: the Site's memories and Policy, for Site admins and Site memory stewards. The
   **Memories** tab lists them with filters (kind, status, tag, and Policy only or not Policy) and

@@ -281,3 +281,49 @@ describe("the executor's paths", () => {
     await expect(call({ method: "GET", path: "/site/users?x=1" })).rejects.toThrow();
   });
 });
+
+describe("Workspace deletion and the admin tools (KOBE-797, spec delete-workspace D20)", () => {
+  const siteTeamsList = tool("site_teams_list");
+
+  it("site_teams_list shows each team's state and the end of its grace period", () => {
+    const out = siteTeamsList.reduce(
+      {
+        teams: [
+          {
+            id: ID,
+            slug: "eng",
+            name: "Eng",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            state: "active",
+          },
+          {
+            id: "00000000-0000-4000-8000-000000000002",
+            slug: "fin",
+            name: "Finance",
+            createdAt: "2026-01-01T00:00:00.000Z",
+            state: "pending_deletion",
+            deleteAfter: "2026-12-01T00:00:00.000Z",
+          },
+        ],
+      },
+      {},
+    );
+    expect(siteTeamsList.output.parse(out)).toMatchObject({
+      teams: [
+        { slug: "eng", state: "active", delete_after: null },
+        { slug: "fin", state: "pending_deletion", delete_after: "2026-12-01T00:00:00.000Z" },
+      ],
+    });
+  });
+
+  it("no tool requests, approves, denies, cancels or confirms a deletion, or changes the rule", () => {
+    expect(KAIJU_SITE_TOOLS.map((t) => t.name).filter((name) => /delet/.test(name))).toEqual([]);
+    for (const t of KAIJU_SITE_TOOLS) {
+      const sample = (KAIJU_SITE_SAMPLES as Record<string, Record<string, unknown>>)[t.name];
+      if (sample === undefined) continue;
+      const r = t.route(t.input.parse(sample) as never);
+      expect(r.path, t.name).not.toMatch(/\/deletion|workspace-deletion|workspaceDeletion/);
+      expect(JSON.stringify(r.body ?? {}), t.name).not.toMatch(/workspaceDeletionRule/);
+    }
+  });
+});
