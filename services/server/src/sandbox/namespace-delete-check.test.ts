@@ -38,6 +38,24 @@ describe("checkNamespaceDeleteAdmission", () => {
     expect(kube.all("Namespace")).toHaveLength(2);
   });
 
+  it("never picks an unlabelled namespace that is already Terminating as the probe", async () => {
+    const kube = createFakeKube();
+    kube.seed({
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: { name: "kaiju-team-going", deletionTimestamp: "2026-11-29T10:00:00Z" },
+    });
+    // A dry-run delete of it would fail the check; it must not be tried.
+    kube.deleteDryRun = (ref) => {
+      if (ref.name === "kaiju-team-going") throw new KubeApiError(409, "namespace is terminating");
+      throw new KubeApiError(403, "denied: Kaiju may only manage kaiju-team-* namespaces");
+    };
+    await expect(checkNamespaceDeleteAdmission(kube, "kaiju-team-", "kaiju")).resolves.toBe(
+      "confined",
+    );
+    expect(kube.dryRunDeletes.map((r) => r.name)).toEqual(["kaiju"]);
+  });
+
   it("refuses when the policy lets an unlabelled namespace under the prefix be deleted", async () => {
     const kube = createFakeKube();
     kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: "kaiju-team-handmade" } });

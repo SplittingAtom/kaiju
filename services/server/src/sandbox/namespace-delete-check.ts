@@ -51,7 +51,8 @@ async function checkLabelRule(
   prefix: TeamNamespacePrefix,
 ): Promise<void> {
   const bare = (await kube.list("v1", "Namespace", undefined, `!${LABEL_TEAM_NAMESPACE}`)).find(
-    (ns) => ns.metadata.name.startsWith(prefix),
+    // One already Terminating would not reach admission the same way (review round 2): skipped.
+    (ns) => ns.metadata.name.startsWith(prefix) && !ns.metadata.deletionTimestamp,
   );
   if (!bare) return;
   try {
