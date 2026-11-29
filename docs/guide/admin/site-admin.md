@@ -1,6 +1,6 @@
 ---
 title: Site admin overview
-summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export and the Site proposals queue, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, and backups).
+summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export and the Site proposals queue, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, backups, and where Prometheus monitoring is set up).
 section: Site admin
 order: 1
 audience: admin
@@ -327,6 +327,9 @@ tile that could not be loaded says so while the others show.
 - **Audit forwarding**: whether audit events reach your security monitoring system (SIEM).
   Workspace events are forwarded with the same Site-safe details as the Audit log; site events
   as recorded.
+- **Monitoring**: Kaiju's operational metrics (runs, approvals, models and tokens, sandboxes,
+  background jobs) for Prometheus are set up at installation, not in the console; see
+  [Monitoring with Prometheus](metrics.md).
 
 ### Ingress rate limit
 
