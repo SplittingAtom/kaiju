@@ -123,6 +123,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "dailyUsd",
   "dailyVolume",
   "decision",
+  // Workspace deletion (KOBE-788): end of the grace period and objects deleted (counts).
+  "deleteAfter",
   "deleted",
   "deprecated",
   "disabled",
@@ -203,6 +205,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "name",
   "notified",
   "object",
+  "objects",
   "offerToAll",
   "op",
   "optedOut",

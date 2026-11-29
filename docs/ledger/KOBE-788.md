@@ -58,6 +58,7 @@
   every row), following break-glass; the spec's "Site-scope, with team_id set" maps to that, since
   scope `site` here means "no team". Fields: rule, selfApproved, deleteAfter, reason enum, step
   names, counts; never the reason text. DW-3/DW-6/DW-9 may extend the fields.
+  New keys `deleteAfter` and `objects` are on the Site audit view allow-list (`site-view.ts`).
 - **Docs (guide): none in DW-1.** Nothing a member or admin sees in the app changes: there is no
   console control for the rule and no way to request a deletion yet. The setting is reachable
   only through the API by the owner; documenting a rule for a feature that cannot be used would
