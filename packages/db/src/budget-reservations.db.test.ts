@@ -203,17 +203,43 @@ describe("kobe_extend_budget", () => {
     const lines = [line("user", "tokens", 100)];
     const live = randomUUID();
     const dead = randomUUID();
-    await reserve(teamB, who, live, 100, lines, 200);
-    await reserve(teamB, randomUUID(), dead, 1, lines, 50);
-    await new Promise((r) => setTimeout(r, 120));
+    await reserve(teamB, who, live, 100, lines);
+    await reserve(teamB, randomUUID(), dead, 1, lines);
+    // Pin both expiries relative to the database clock, with margins far beyond any load
+    // pause: the live hold's original expiry is 30 s out, the dead one's is 1 minute past.
+    const expiryOf = (call: string) =>
+      withTeam(app.db, teamB, async (tx) =>
+        Number(
+          (
+            await tx.execute<{ ms: string }>(
+              sql`SELECT (extract(epoch FROM expires_at) * 1000)::bigint AS ms
+                FROM budget_reservations WHERE call_id = ${call}`,
+            )
+          ).rows[0]?.ms,
+        ),
+      );
+    await withTeam(app.db, teamB, async (tx) => {
+      await tx.execute(
+        sql`UPDATE budget_reservations SET expires_at = now() + interval '30 seconds'
+          WHERE call_id = ${live}`,
+      );
+      await tx.execute(
+        sql`UPDATE budget_reservations SET expires_at = now() - interval '1 minute'
+          WHERE call_id = ${dead}`,
+      );
+    });
+    const liveBefore = await expiryOf(live);
+    const deadBefore = await expiryOf(dead);
     const ext = (call: string) =>
       app.db.execute<{ n: number }>(
         sql`SELECT kobe_extend_budget(${teamB}::uuid, ${`{${call}}`}::text[], 60000, ${SALT}) AS n`,
       );
     expect((await ext(dead)).rows[0]?.n).toBe(0);
     expect((await ext(live)).rows[0]?.n).toBe(1);
-    await new Promise((r) => setTimeout(r, 200));
-    // Past its original 200 ms, the extended hold still counts.
+    // Extended to 60 s from now, well past its pinned 30 s; the expired one stayed expired.
+    expect(await expiryOf(live)).toBeGreaterThan(liveBefore + 20_000);
+    expect(await expiryOf(dead)).toBe(deadBefore);
+    // The extended hold still counts against the line.
     expect(await reserve(teamB, who, randomUUID(), 1, lines)).toBe("full:0");
   });
 });
