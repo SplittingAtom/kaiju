@@ -164,16 +164,19 @@ describe("kaiju workspace deletion-status (KOBE-797, ac-1)", () => {
     expect(formatDeletionStatus([status])).toContain("deleted:     2026-11-25T10:00:00.000Z");
   });
 
-  it("without a slug lists every workspace that is not active", async () => {
+  it("without a slug lists the deletions in progress; deleted ones only with --all", async () => {
     const site = fakeSite(ALL);
     const list = await deletionStatus(site.api);
     expect(list.map((s) => [s.slug, s.state])).toEqual([
       ["finance", "deleting"],
       ["legal", "pending_deletion"],
-      ["deleted-3f2c1b9e00004000800", "deleted"],
     ]);
-    expect(site.calls.some((c) => c.path.includes(LIVE))).toBe(false);
-    expect(formatDeletionStatus([])).toMatch(/No workspace is being deleted/);
+    expect(site.calls.some((c) => c.path.includes(LIVE) || c.path.includes(GONE))).toBe(false);
+    const all = await deletionStatus(site.api, undefined, { all: true });
+    expect(all.map((s) => s.state)).toEqual(["deleting", "pending_deletion", "deleted"]);
+    expect(formatDeletionStatus([])).toMatch(
+      /No workspace deletion is requested, pending or running/,
+    );
   });
 
   it("shows a stuck namespace and a failed nothing-left check", async () => {
@@ -208,6 +211,47 @@ describe("kaiju workspace deletion-status (KOBE-797, ac-1)", () => {
     expect(text).toContain("finalizers: kubernetes");
     expect(text).toContain("check:       table:threads failed (2 attempts)");
     expect(text).not.toContain("deletion-resume");
+  });
+
+  it("lists an active workspace with a request waiting for approval", async () => {
+    const calls: string[] = [];
+    const api = siteApi(
+      { url: "https://kaiju.example.com", sessionToken: "t".repeat(32) },
+      (url) => {
+        const path = new URL(url).pathname;
+        calls.push(path);
+        const body =
+          path === "/v1/site/teams"
+            ? {
+                teams: [
+                  { id: LIVE, slug: "eng", name: "Eng", state: "active", deletionRequested: true },
+                ],
+              }
+            : { deletion: deletion(LIVE, "active", { approval: null }) };
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+      },
+    );
+    expect((await deletionStatus(api)).map((s) => s.slug)).toEqual(["eng"]);
+  });
+
+  it("strips control characters from server text in the terminal output (review I2)", async () => {
+    const site = fakeSite({
+      [GOING]: deletion(GOING, "deleting", {
+        name: "Fin\u001b[2Jance",
+        progress: progress({
+          lastError: {
+            step: "threads",
+            message: "bad\u0007\u009bthing",
+            at: "2026-11-21T09:00:00.000Z",
+          },
+        }),
+      }),
+    });
+    const text = formatDeletionStatus(await deletionStatus(site.api, "finance"));
+    expect(text).toContain("Fin[2Jance");
+    expect(text).toContain("threads: badthing");
+    // eslint-disable-next-line no-control-regex
+    expect(text).not.toMatch(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/);
   });
 
   it("names an unknown workspace", async () => {

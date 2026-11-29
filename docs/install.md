@@ -447,8 +447,8 @@ do then.
 
 `kaiju workspace deletion-status [<slug or id>]` shows a deletion's state, step, rows deleted per
 step, files deleted and left, why it halted, the last error, a Terminating namespace and a failed
-nothing-left check (without a slug: every Workspace that is not active). `--json` prints the same
-as JSON. `kaiju workspace deletion-resume <slug or id>` resumes a halted deletion: it is the Site
+nothing-left check (without a slug: every deletion requested, pending or running; `--all` adds
+deleted Workspaces). `--json` prints the same as JSON. `kaiju workspace deletion-resume <slug or id>` resumes a halted deletion: it is the Site
 console's **Confirm deletion**, so it works only for someone the approval rule allows (any site
 admin under **Two site admins**, the Site owner under **Site owner only**), is refused while a
 legal hold covers the Workspace, and is audited as `governance.workspace_deletion.resumed` under
@@ -469,10 +469,18 @@ kaiju workspace deletion-status finance
 kaiju workspace deletion-resume finance
 ```
 
-The session is a credential: keep the file private, delete it afterwards and sign out of that
-browser session to end it (or let it expire). `KAIJU_SESSION_TOKEN` takes the value directly
-instead of a file; never pass it on the command line. Over plain http to another host the CLI
-warns that the token crosses the network unencrypted.
+`KAIJU_PUBLIC_URL` must be exactly the site's public URL (the one in the chart's values): the
+server accepts a change only from that origin. To go through a port-forward instead of the
+ingress, keep it and set `KAIJU_API_URL` to the forwarded address
+(`kubectl -n <ns> port-forward deploy/<release>-server 8080`, then
+`KAIJU_API_URL=http://localhost:8080`). Plain http to any host but this machine is refused, since
+the session cookie would cross the network in clear; for a site served only over http, pass
+`--insecure-http`.
+
+The session is a credential: keep the file private (the CLI warns when it is readable by group or
+others), delete it afterwards and sign out of that browser session when done (using it keeps the
+session alive). `KAIJU_SESSION_TOKEN` takes the value directly instead of a file; never pass it
+on the command line.
 
 #### Namespaces
 

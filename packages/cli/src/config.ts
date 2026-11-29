@@ -11,8 +11,8 @@ export const USAGE = `Usage:
                [--operator <name>] [--expect-audit-head <seq>:<sha256>]
   kaiju projects restricted [--json]
   kaiju sso allow-local-sign-in [--operator <name>]
-  kaiju workspace deletion-status [<slug or id>] [--json]
-  kaiju workspace deletion-resume <slug or id>
+  kaiju workspace deletion-status [<slug or id>] [--all] [--json] [--insecure-http]
+  kaiju workspace deletion-resume <slug or id> [--insecure-http]
 
   --operator           recorded as who ran the restore (default: the OS user)
   --expect-audit-head  an audit chain head recorded off the box (server log, SIEM); the restore
@@ -23,8 +23,9 @@ export const USAGE = `Usage:
                        break-glass (KOBE-774): stops requiring single sign-on, so password and
                        passkey sign-in work again; audited with --operator (default: OS user)
   workspace deletion-status
-                       a workspace deletion's state, step, counts, halt and last error (all
-                       workspaces not active when no slug is given); read-only
+                       a workspace deletion's state, step, counts, halt and last error (without
+                       a slug: every deletion requested, pending or running; --all adds deleted
+                       workspaces); read-only
   workspace deletion-resume
                        resumes a halted deletion (the Site console's Confirm deletion), as the
                        Site admin whose session is given; the approval rule and audit apply.
@@ -47,6 +48,9 @@ Environment:
            KAIJU_PUBLIC_URL           the site's URL (https://kaiju.example.com)
            KAIJU_SESSION_TOKEN_FILE   file with a Site admin's session cookie value, or
            KAIJU_SESSION_TOKEN        the value itself (never on the command line)
+           KAIJU_API_URL              where to send requests, e.g. a port-forward
+                                     (http://localhost:8080); default KAIJU_PUBLIC_URL.
+                                     Plain http to another host needs --insecure-http
 
 See docs/backup-restore.md.`;
 
@@ -102,9 +106,10 @@ export interface SsoAllowLocalSignInCommand {
 /** `kaiju workspace deletion-status` (KOBE-797): the site's API as a Site admin; read-only. */
 export interface WorkspaceDeletionStatusCommand {
   readonly command: "workspace-deletion-status";
-  /** A slug or team id; undefined lists every Workspace that is not active. */
+  /** A slug or team id; undefined lists the deletions in progress (with `all`, deleted ones too). */
   readonly target: string | undefined;
   readonly json: boolean;
+  readonly all: boolean;
   readonly api: SiteApiSettings;
 }
 
@@ -277,7 +282,11 @@ function parseWorkspace(
 ): WorkspaceDeletionStatusCommand | WorkspaceDeletionResumeCommand {
   const [sub, ...args] = rest;
   if (sub === "deletion-status") {
-    const parsed = parseWithPositionals(args, { json: { type: "boolean", default: false } });
+    const parsed = parseWithPositionals(args, {
+      json: { type: "boolean", default: false },
+      all: { type: "boolean", default: false },
+      "insecure-http": { type: "boolean", default: false },
+    });
     if (parsed.positionals.length > 1)
       throw usageError("deletion-status takes at most one workspace");
     const target = parsed.positionals[0];
@@ -288,18 +297,25 @@ function parseWorkspace(
       command: "workspace-deletion-status",
       target,
       json: parsed.values.json === true,
-      api: readSiteApi(env, readFile),
+      all: parsed.values.all === true,
+      api: readSiteApi(env, readFile, { insecureHttp: parsed.values["insecure-http"] === true }),
     };
   }
   if (sub === "deletion-resume") {
-    const parsed = parseWithPositionals(args, {});
+    const parsed = parseWithPositionals(args, {
+      "insecure-http": { type: "boolean", default: false },
+    });
     const [target, ...extra] = parsed.positionals;
     if (target === undefined || extra.length > 0) {
       throw usageError("deletion-resume needs exactly one workspace slug or id");
     }
     if (!WORKSPACE_TARGET.test(target))
       throw usageError("deletion-resume: give a workspace slug or id");
-    return { command: "workspace-deletion-resume", target, api: readSiteApi(env, readFile) };
+    return {
+      command: "workspace-deletion-resume",
+      target,
+      api: readSiteApi(env, readFile, { insecureHttp: parsed.values["insecure-http"] === true }),
+    };
   }
   throw usageError(
     "workspace needs a subcommand: workspace deletion-status or workspace deletion-resume",

@@ -9,8 +9,16 @@ import { z } from "zod";
  */
 
 export interface SiteApiSettings {
-  /** The site's public URL (`KAIJU_PUBLIC_URL`), an origin without a trailing slash. */
+  /**
+   * The site's public URL (`KAIJU_PUBLIC_URL`), an origin without a trailing slash. Sent as the
+   * `Origin` of writes, which the server compares with its own public URL (its CSRF check).
+   */
   readonly url: string;
+  /**
+   * Where requests go (`KAIJU_API_URL`, e.g. a `kubectl port-forward`); defaults to `url`. The
+   * `Origin` stays `url` either way (review L1).
+   */
+  readonly apiUrl?: string;
   /** The value of the browser's session cookie (signed). Never logged or echoed. */
   readonly sessionToken: string;
 }
@@ -20,6 +28,8 @@ type Env = Readonly<Record<string, string | undefined>>;
 export type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
+const isLoopback = (url: string) => LOCAL_HOSTS.has(new URL(url).hostname);
 
 /** Better Auth's session cookie, plain and with the `__Secure-` prefix it uses over HTTPS. */
 const COOKIE_NAMES = ["better-auth.session_token", "__Secure-better-auth.session_token"] as const;
@@ -31,30 +41,50 @@ const TOKEN = /^[A-Za-z0-9!#$%&'()*+\-./:<=>?@[\]^_`{|}~]{16,4096}$/;
 /** The URL's parts, or null when it does not parse (zod runs refinements after a failed check). */
 const partsOf = (u: string): URL | null => (URL.canParse(u) ? new URL(u) : null);
 
-const urlSchema = z
-  .url({ protocol: /^https?$/, error: "KAIJU_PUBLIC_URL must be the site's http(s) URL" })
-  .refine((u) => {
-    const url = partsOf(u);
-    return url !== null && url.username === "" && url.password === "";
-  }, "KAIJU_PUBLIC_URL must not contain credentials")
-  .refine((u) => {
-    const url = partsOf(u);
-    return (
-      url !== null && (url.pathname === "/" || url.pathname === "") && !url.search && !url.hash
-    );
-  }, "KAIJU_PUBLIC_URL must be an origin without a path");
+const urlSchema = (name: string) =>
+  z
+    .url({ protocol: /^https?$/, error: `${name} must be the site's http(s) URL` })
+    .refine((u) => {
+      const url = partsOf(u);
+      return url !== null && url.username === "" && url.password === "";
+    }, `${name} must not contain credentials`)
+    .refine((u) => {
+      const url = partsOf(u);
+      return (
+        url !== null && (url.pathname === "/" || url.pathname === "") && !url.search && !url.hash
+      );
+    }, `${name} must be an origin without a path`);
 
 function invalid(message: string): never {
   throw new Error(`Invalid configuration: ${message}`);
 }
 
-/** Reads the site's URL and the session token (from a file or the environment, never argv). */
-export function readSiteApi(env: Env, readFile: (path: string) => string): SiteApiSettings {
+function originOf(env: Env, name: string): string {
+  const parsed = urlSchema(name).safeParse(env[name]);
+  if (!parsed.success) invalid(parsed.error.issues[0]?.message ?? `${name} is invalid`);
+  return new URL(parsed.data).origin;
+}
+
+/**
+ * Reads the site's URL, where to send requests and the session token (from a file or the
+ * environment, never argv). Plain http to anything but this machine is refused unless
+ * `insecureHttp` (`--insecure-http`): the session cookie would cross the network in clear.
+ */
+export function readSiteApi(
+  env: Env,
+  readFile: (path: string) => string,
+  options: { readonly insecureHttp?: boolean } = {},
+): SiteApiSettings {
   if (!env.KAIJU_PUBLIC_URL) {
     invalid("set KAIJU_PUBLIC_URL to the site's URL (https://kaiju.example.com)");
   }
-  const url = urlSchema.safeParse(env.KAIJU_PUBLIC_URL);
-  if (!url.success) invalid(url.error.issues[0]?.message ?? "KAIJU_PUBLIC_URL is invalid");
+  const url = originOf(env, "KAIJU_PUBLIC_URL");
+  const apiUrl = env.KAIJU_API_URL ? originOf(env, "KAIJU_API_URL") : url;
+  if (apiUrl.startsWith("http:") && !isLoopback(apiUrl) && options.insecureHttp !== true) {
+    invalid(
+      `${env.KAIJU_API_URL ? "KAIJU_API_URL" : "KAIJU_PUBLIC_URL"} is plain http to another host, so the session cookie would cross the network unencrypted; use https, a port-forward to localhost (KAIJU_API_URL), or pass --insecure-http for a site served only over http`,
+    );
+  }
   const file = env.KAIJU_SESSION_TOKEN_FILE;
   const value = env.KAIJU_SESSION_TOKEN;
   if (file && value) invalid("set KAIJU_SESSION_TOKEN_FILE or KAIJU_SESSION_TOKEN, not both");
@@ -76,7 +106,22 @@ export function readSiteApi(env: Env, readFile: (path: string) => string): SiteA
       `${file ? "KAIJU_SESSION_TOKEN_FILE" : "KAIJU_SESSION_TOKEN"} must hold one session cookie value (no spaces, ; or line breaks)`,
     );
   }
-  return { url: new URL(url.data).origin, sessionToken: token };
+  return { url, apiUrl, sessionToken: token };
+}
+
+/** A warning when the session token file is readable by group or others (null when private). */
+export function sessionFileWarning(env: Env, statMode: (path: string) => number): string | null {
+  const file = env.KAIJU_SESSION_TOKEN_FILE;
+  if (!file) return null;
+  let mode: number;
+  try {
+    mode = statMode(file);
+  } catch {
+    return null; // readSiteApi reports an unreadable file
+  }
+  return (mode & 0o077) === 0
+    ? null
+    : `WARNING: KAIJU_SESSION_TOKEN_FILE is readable by group or others (mode ${(mode & 0o777).toString(8)}); it holds a Site admin's session: chmod 600 it`;
 }
 
 /** A warning when the session token would travel without TLS to another host (null when fine). */
@@ -113,6 +158,13 @@ async function errorOf(res: Response): Promise<SiteApiError> {
   } catch {
     // Not JSON (a proxy's error page): the status says enough.
   }
+  if (res.status === 403 && parsed?.code === "forbidden_origin") {
+    return new SiteApiError(
+      403,
+      "forbidden_origin",
+      "The site refused the request's origin: KAIJU_PUBLIC_URL must be exactly the site's public URL (the chart's public URL); to go through a port-forward, set KAIJU_API_URL to it and keep KAIJU_PUBLIC_URL. (403 forbidden_origin)",
+    );
+  }
   if (res.status === 401) {
     return new SiteApiError(
       401,
@@ -136,6 +188,7 @@ function causeOf(err: unknown): string {
 /** A client for `settings.url` that sends the session cookie, and the site's Origin on writes. */
 export function siteApi(settings: SiteApiSettings, fetchImpl: Fetch = fetch): SiteApi {
   const cookie = COOKIE_NAMES.map((name) => `${name}=${settings.sessionToken}`).join("; ");
+  const base = settings.apiUrl ?? settings.url;
   const call = async (method: "GET" | "POST", path: string, body?: unknown) => {
     const headers: Record<string, string> = { cookie, accept: "application/json" };
     // State-changing calls must carry the site's own origin (the server's CSRF check).
@@ -145,14 +198,14 @@ export function siteApi(settings: SiteApiSettings, fetchImpl: Fetch = fetch): Si
     }
     let res: Response;
     try {
-      res = await fetchImpl(`${settings.url}${path}`, {
+      res = await fetchImpl(`${base}${path}`, {
         method,
         headers,
         redirect: "error",
         ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
       });
     } catch (err) {
-      throw new SiteApiError(0, "unreachable", `Could not reach ${settings.url}: ${causeOf(err)}`);
+      throw new SiteApiError(0, "unreachable", `Could not reach ${base}: ${causeOf(err)}`);
     }
     if (!res.ok) throw await errorOf(res);
     return (await res.json()) as unknown;

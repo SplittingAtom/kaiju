@@ -254,8 +254,8 @@ Your site's operators can also follow a deletion from the command line with
 `kaiju workspace deletion-status` (state, step, counts, why it stopped and the last error) and
 resume a stopped one with `kaiju workspace deletion-resume`, which is the same confirmation as
 yours: it acts as the Site admin whose session it uses, follows the approval rule and is in the
-audit log under that person's name. The command line can't request, approve, deny or cancel a
-deletion; those stay here. Their metrics show how many workspaces are in each deletion state and
+audit log under that person's name. The command line can't request, approve, deny, withdraw or
+cancel a deletion; those stay here. Their metrics show how many workspaces are in each deletion state and
 whether one stopped (see the install guide's "Workspace deletion").
 
 ## Models and connectors

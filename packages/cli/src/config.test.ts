@@ -244,26 +244,48 @@ describe("parseCommand: workspace deletion-status and deletion-resume (KOBE-797)
     KAIJU_PUBLIC_URL: "https://kaiju.example.com",
     KAIJU_SESSION_TOKEN: "t".repeat(40),
   };
-  const api = { url: "https://kaiju.example.com", sessionToken: "t".repeat(40) };
+  const api = {
+    url: "https://kaiju.example.com",
+    apiUrl: "https://kaiju.example.com",
+    sessionToken: "t".repeat(40),
+  };
 
   it("parses deletion-status with and without a workspace, and deletion-resume", () => {
     expect(parseCommand(["workspace", "deletion-status"], API)).toEqual({
       command: "workspace-deletion-status",
       target: undefined,
       json: false,
+      all: false,
       api,
     });
     expect(parseCommand(["workspace", "deletion-status", "finance", "--json"], API)).toEqual({
       command: "workspace-deletion-status",
       target: "finance",
       json: true,
+      all: false,
       api,
+    });
+    expect(parseCommand(["workspace", "deletion-status", "--all"], API)).toMatchObject({
+      all: true,
     });
     expect(parseCommand(["workspace", "deletion-resume", "finance"], API)).toEqual({
       command: "workspace-deletion-resume",
       target: "finance",
       api,
     });
+  });
+
+  it("takes --insecure-http only as an explicit opt-in for a plain-http site (review L2)", () => {
+    const http = { ...API, KAIJU_PUBLIC_URL: "http://kaiju.example.com" };
+    expect(() => parseCommand(["workspace", "deletion-status"], http)).toThrow(/--insecure-http/);
+    for (const argv of [
+      ["workspace", "deletion-status", "--insecure-http"],
+      ["workspace", "deletion-resume", "finance", "--insecure-http"],
+    ]) {
+      expect(parseCommand(argv, http)).toMatchObject({
+        api: { apiUrl: "http://kaiju.example.com" },
+      });
+    }
   });
 
   it("needs the site's URL and a session, and one workspace to resume", () => {

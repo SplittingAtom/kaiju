@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { readSiteApi, siteApi, siteApiWarning, SiteApiError, type Fetch } from "./site-api.js";
+import {
+  readSiteApi,
+  sessionFileWarning,
+  siteApi,
+  siteApiWarning,
+  SiteApiError,
+  type Fetch,
+} from "./site-api.js";
 
 const TOKEN = "s3ss10nT0ken.abcDEF%2Bsig%3D";
 
 interface Call {
   readonly url: string;
+  readonly redirect: RequestInit["redirect"];
   readonly method: string;
   readonly headers: Record<string, string>;
   readonly body: string | undefined;
@@ -15,6 +23,7 @@ function recorder(answer: (call: Call) => Response): { fetch: Fetch; calls: Call
   const fetch: Fetch = (url, init) => {
     const call = {
       url,
+      redirect: init.redirect,
       method: init.method ?? "GET",
       headers: { ...(init.headers as Record<string, string>) },
       body: typeof init.body === "string" ? init.body : undefined,
@@ -34,6 +43,7 @@ describe("readSiteApi (KOBE-797)", () => {
   it("reads the site's URL and a Site admin's session token", () => {
     expect(readSiteApi(env, () => "")).toEqual({
       url: "https://kaiju.example.com",
+      apiUrl: "https://kaiju.example.com",
       sessionToken: TOKEN,
     });
   });
@@ -49,7 +59,11 @@ describe("readSiteApi (KOBE-797)", () => {
         },
         read,
       ),
-    ).toEqual({ url: "https://kaiju.example.com", sessionToken: TOKEN });
+    ).toEqual({
+      url: "https://kaiju.example.com",
+      apiUrl: "https://kaiju.example.com",
+      sessionToken: TOKEN,
+    });
   });
 
   it("refuses a missing or malformed setting without echoing the token", () => {
@@ -86,6 +100,41 @@ describe("readSiteApi (KOBE-797)", () => {
     ).toThrow(/could not be read/);
   });
 
+  it("sends requests to KAIJU_API_URL (a port-forward) while Origin stays the public URL (review L1)", () => {
+    expect(readSiteApi({ ...env, KAIJU_API_URL: "http://localhost:8080" }, () => "")).toMatchObject(
+      { url: "https://kaiju.example.com", apiUrl: "http://localhost:8080" },
+    );
+    expect(() =>
+      readSiteApi({ ...env, KAIJU_API_URL: "http://localhost:8080/v1" }, () => ""),
+    ).toThrow(/KAIJU_API_URL/);
+  });
+
+  it("refuses plain http to another host unless --insecure-http (review L2)", () => {
+    const http = { ...env, KAIJU_PUBLIC_URL: "http://kaiju.example.com" };
+    expect(() => readSiteApi(http, () => "")).toThrow(/--insecure-http/);
+    expect(() => readSiteApi({ ...env, KAIJU_API_URL: "http://10.0.0.5:8080" }, () => "")).toThrow(
+      /--insecure-http/,
+    );
+    expect(readSiteApi(http, () => "", { insecureHttp: true })).toMatchObject({
+      apiUrl: "http://kaiju.example.com",
+    });
+    for (const local of ["http://localhost:8080", "http://127.0.0.1:8080", "http://[::1]:8080"]) {
+      expect(readSiteApi({ ...env, KAIJU_API_URL: local }, () => "").apiUrl, local).toBe(local);
+    }
+  });
+
+  it("warns when the token file is readable by group or others (review L3)", () => {
+    const fileEnv = { KAIJU_SESSION_TOKEN_FILE: "/run/kaiju/session" };
+    expect(sessionFileWarning(fileEnv, () => 0o600)).toBeNull();
+    expect(sessionFileWarning(fileEnv, () => 0o644)).toMatch(/chmod 600/);
+    expect(sessionFileWarning({}, () => 0o644)).toBeNull();
+    expect(
+      sessionFileWarning(fileEnv, () => {
+        throw new Error("ENOENT");
+      }),
+    ).toBeNull();
+  });
+
   it("warns when the token would cross the network without TLS", () => {
     expect(siteApiWarning("https://kaiju.example.com")).toBeNull();
     expect(siteApiWarning("http://localhost:8080")).toBeNull();
@@ -112,6 +161,20 @@ describe("siteApi", () => {
     }
     expect(r.calls[0]?.headers.origin).toBeUndefined();
     expect(r.calls[1]?.headers.origin).toBe("https://kaiju.example.com");
+    // Never follow a redirect (review L4): a 30x elsewhere must not take the cookie along.
+    for (const c of r.calls) expect(c.redirect, c.url).toBe("error");
+  });
+
+  it("sends to apiUrl with the public URL as Origin, and explains a refused origin", async () => {
+    const r = recorder(() =>
+      json(403, { code: "forbidden_origin", message: "Cross-origin request rejected." }),
+    );
+    const api = siteApi({ ...settings, apiUrl: "http://localhost:8080" }, r.fetch);
+    await expect(api.post("/v1/site/teams/x/deletion/confirm")).rejects.toThrow(
+      /KAIJU_PUBLIC_URL must be exactly the site's public URL/,
+    );
+    expect(r.calls[0]?.url).toBe("http://localhost:8080/v1/site/teams/x/deletion/confirm");
+    expect(r.calls[0]?.headers.origin).toBe("https://kaiju.example.com");
   });
 
   it("turns refusals into errors with the server's code and message, never the token", async () => {

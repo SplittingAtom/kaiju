@@ -578,6 +578,14 @@ async function runWorkspace(
 
 /** The deletion states the `kaiju_workspace_deletions` gauge reports (KOBE-797). */
 const GAUGE_STATES = ["requested", "pending_deletion", "deleting", "deleted"] as const;
+const HALT_REASONS = ["legal_hold", "failed"] as const;
+
+/** A replica that does not lead (or is paused) reports 0 on every deletion gauge. */
+function zeroGauges(): void {
+  for (const state of GAUGE_STATES) kaijuMetrics.workspaceDeletions.set({ state }, 0);
+  for (const reason of HALT_REASONS) kaijuMetrics.workspaceDeletionHalted.set({ reason }, 0);
+  kaijuMetrics.workspaceDeletionNamespacesStuck.set({}, 0);
+}
 
 /**
  * Sets the deletion gauges from the rows (every replica's scrape sees the leader's last pass):
@@ -601,7 +609,7 @@ async function reportHalted(db: KaijuDb): Promise<void> {
      WHERE state = 'deleting' AND deletion_progress->>'halted' IS NOT NULL
      GROUP BY 1`);
   const by = new Map(res.rows.map((r) => [r.reason, r.n]));
-  for (const reason of ["legal_hold", "failed"]) {
+  for (const reason of HALT_REASONS) {
     kaijuMetrics.workspaceDeletionHalted.set({ reason }, by.get(reason) ?? 0);
   }
   // KOBE-795: namespaces still Terminating 30 minutes after the delete, at the Kubernetes step.
@@ -658,10 +666,16 @@ export class WorkspaceDeletionJob {
   ) {}
 
   async runOnce(): Promise<DeletionPassResult | undefined> {
-    if (this.d.paused) return { status: "paused", started: 0, worked: 0 };
+    if (this.d.paused) {
+      zeroGauges();
+      return { status: "paused", started: 0, worked: 0 };
+    }
     const outcome = await this.d.lock.runExclusive(() =>
       runDeletionPass(this.d, { stop: () => this.stopping }),
     );
+    // Not the leader (or no longer): this replica's series read 0, so `max()` over replicas is
+    // the current leader's value, never a former leader's (KOBE-797 review L5).
+    if (!outcome.ran) zeroGauges();
     return outcome.ran ? outcome.value : undefined;
   }
 

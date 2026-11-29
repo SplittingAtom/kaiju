@@ -63,6 +63,20 @@
 
 `/llms.txt`: no new page (it lists every guide page; `@kaiju/guide` and `apps/web` docs tests pass).
 
+## Review g168 (fixed, additive commit)
+
+- M1 (DW-4 Resume / `deletionStep`): left to the coordinator at the DW-4/DW-6 merge, as asked.
+- L1: requests go to `KAIJU_API_URL` (a port-forward) when set; `Origin` is always
+  `KAIJU_PUBLIC_URL`; a 403 `forbidden_origin` says the public URL must be exact. Documented.
+- L2: plain http to a non-loopback host is refused unless `--insecure-http` (then it warns).
+- L3: `sessionFileWarning` warns on a group/world-readable token file (like `keyFileWarning`).
+- L4: the recorder test pins `redirect: "error"` on every call.
+- L5: a replica that does not take the leader lock (or is paused) zeroes every deletion gauge
+  (`deletion-job-gauges.test.ts`), so `max()` reads the leader; metrics.md rows updated.
+- I1: the list without a slug skips deleted Workspaces unless `--all`; includes active ones with a
+  request (`deletionRequested`, DW-4's list field). I2: the text output strips C0/C1 control
+  characters. I3: "withdraw" aligned; session wording says use keeps it alive.
+
 ## Open questions (for Chris or the coordinator)
 
 - **DW-4 merge:** DW-4 sets `actions.confirm` only for a pending Workspace whose released hold

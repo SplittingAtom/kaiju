@@ -16,7 +16,14 @@ const count = z.number().int().nonnegative();
 
 const TeamList = z.object({
   teams: z.array(
-    z.object({ id: z.string(), slug: z.string(), name: z.string(), state: z.string() }),
+    z.object({
+      id: z.string(),
+      slug: z.string(),
+      name: z.string(),
+      state: z.string(),
+      /** An active Workspace with a request waiting for approval (the list has it since DW-4). */
+      deletionRequested: z.boolean().optional(),
+    }),
   ),
 });
 
@@ -150,11 +157,22 @@ async function readDeletion(api: SiteApi, teamId: string): Promise<Deletion> {
   return DeletionAnswer.parse(await api.get(deletionPath(teamId))).deletion;
 }
 
-/** The deletion of one Workspace, or of every Workspace that is not active. */
-export async function deletionStatus(api: SiteApi, target?: string): Promise<DeletionStatus[]> {
+/**
+ * The deletion of one Workspace, or of every Workspace whose deletion is pending or running
+ * (with `all`, the deleted ones too: one request each, so not by default).
+ */
+export async function deletionStatus(
+  api: SiteApi,
+  target?: string,
+  options: { readonly all?: boolean } = {},
+): Promise<DeletionStatus[]> {
   const chosen = target
     ? [await resolve(api, target)]
-    : (await teams(api)).filter((t) => t.state !== "active");
+    : (await teams(api)).filter(
+        (t) =>
+          (t.state !== "active" || t.deletionRequested === true) &&
+          (options.all === true || t.state !== "deleted"),
+      );
   const out: DeletionStatus[] = [];
   for (const team of chosen) out.push(statusOf(await readDeletion(api, team.id)));
   return out;
@@ -188,6 +206,11 @@ export async function resumeDeletion(api: SiteApi, target: string): Promise<Dele
   const answer = DeletionAnswer.parse(await api.post(`${deletionPath(team.id)}/confirm`));
   return statusOf(answer.deletion);
 }
+
+/** C0 and C1 control characters (escape sequences included) never reach the terminal (review I2). */
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g;
+const clean = (text: string) => text.replace(CONTROL, "");
 
 const line = (label: string, value: string) => `  ${`${label}:`.padEnd(13)}${value}`;
 
@@ -245,6 +268,6 @@ function formatOne(s: DeletionStatus): string {
 
 /** The status as plain text, one block per Workspace. */
 export function formatDeletionStatus(list: readonly DeletionStatus[]): string {
-  if (list.length === 0) return "No workspace is being deleted (every workspace is active).";
-  return list.map(formatOne).join("\n\n");
+  if (list.length === 0) return "No workspace deletion is requested, pending or running.";
+  return clean(list.map(formatOne).join("\n\n"));
 }

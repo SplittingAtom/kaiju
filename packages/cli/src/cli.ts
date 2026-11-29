@@ -15,7 +15,7 @@ import {
 import { formatRestrictedProjects, listRestrictedProjects } from "./restricted-projects.js";
 import { defaultOperator, runRestore } from "./restore.js";
 import { s3Lister } from "./s3.js";
-import { siteApi, siteApiWarning } from "./site-api.js";
+import { sessionFileWarning, siteApi, siteApiWarning } from "./site-api.js";
 import { allowLocalSignIn } from "./sso-break-glass.js";
 import { deletionStatus, formatDeletionStatus, resumeDeletion } from "./workspace-deletion.js";
 
@@ -42,7 +42,7 @@ async function workspaceDeletion(
 ): Promise<void> {
   const api = siteApi(cmd.api);
   if (cmd.command === "workspace-deletion-status") {
-    const list = await deletionStatus(api, cmd.target);
+    const list = await deletionStatus(api, cmd.target, { all: cmd.all });
     process.stdout.write(
       `${cmd.json ? JSON.stringify(list, null, 2) : formatDeletionStatus(list)}\n`,
     );
@@ -137,8 +137,12 @@ async function main(): Promise<void> {
     process.exit(2);
   }
   if (cmd.command === "workspace-deletion-status" || cmd.command === "workspace-deletion-resume") {
-    const warning = siteApiWarning(cmd.api.url);
-    if (warning) log(warning);
+    for (const warning of [
+      siteApiWarning(cmd.api.apiUrl ?? cmd.api.url),
+      sessionFileWarning(process.env, (path) => statSync(path).mode),
+    ]) {
+      if (warning) log(warning);
+    }
     await workspaceDeletion(cmd);
     return;
   }
