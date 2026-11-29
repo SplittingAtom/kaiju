@@ -162,7 +162,7 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   memory_stewards: batch("semantic-memory", 5),
   semantic_memory_items: batch("semantic-memory", 6, {
     selfReference:
-      "superseded_by: the step deletes a batch's successors with it, or clears the pointer first",
+      "superseded_by: the step deletes leaf-first (only items no remaining item points at)",
   }),
   semantic_memory_item_versions: cascade("semantic_memory_items"),
 

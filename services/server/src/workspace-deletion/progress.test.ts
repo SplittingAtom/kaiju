@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DELETION_STEPS, deletionSequence } from "@kaiju/db";
 import {
+  BUSY_LIMIT_MS,
   MAX_FAILURES,
+  afterBusy,
+  isKnownUnit,
+  restartUnknownUnit,
   afterFailure,
   afterSuccess,
   backoffMs,
@@ -56,6 +60,34 @@ describe("deletion units (KOBE-793)", () => {
 });
 
 describe("progress (KOBE-793)", () => {
+  it("reads progress written before busySince existed", () => {
+    const { busySince: _drop, ...old } = { ...initialProgress(), unit: "table:threads" };
+    expect(parseProgress(old)).toMatchObject({ unit: "table:threads", busySince: null });
+  });
+
+  it("restarts an unknown unit at the freeze check, counted as a failure (review M1)", () => {
+    const now = at("2026-11-29T10:00:00Z");
+    expect(isKnownUnit("table:gone")).toBe(false);
+    expect(isKnownUnit("table:threads")).toBe(true);
+    const p = restartUnknownUnit({ ...initialProgress(), unit: "table:gone" }, now, now);
+    expect(p).toMatchObject({ unit: "freeze", failures: 1, lastError: { step: "plan" } });
+    expect(p.nextAttemptAt).not.toBeNull();
+  });
+
+  it("counts an hour of busy batches as one failure and never resets failures (review L2)", () => {
+    const t0 = at("2026-11-29T10:00:00Z");
+    const later = (ms: number) => new Date(t0.getTime() + ms);
+    const p0 = { ...initialProgress(), failures: 3 };
+    const p1 = afterBusy(p0, "threads", t0, t0);
+    expect(p1).toMatchObject({ busySince: t0.toISOString(), failures: 3 });
+    if (!p1) throw new Error("unreachable");
+    expect(afterBusy(p1, "threads", later(60_000), later(60_000))).toBeUndefined();
+    const p2 = afterBusy(p1, "threads", later(BUSY_LIMIT_MS), later(BUSY_LIMIT_MS));
+    expect(p2).toMatchObject({ failures: 4, busySince: later(BUSY_LIMIT_MS).toISOString() });
+    expect(p2?.lastError?.message).toMatch(/held by other transactions/);
+    expect(afterSuccess(p2 ?? p1).busySince).toBeNull();
+  });
+
   it("parses what it wrote and falls back to the start for anything else", () => {
     const p = { ...initialProgress(), unit: "table:threads", rows: { threads: 3 } };
     expect(parseProgress(JSON.parse(JSON.stringify(p)))).toEqual(p);

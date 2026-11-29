@@ -50,7 +50,14 @@ export function unitIndex(key: string): number {
   return i < 0 ? 0 : i;
 }
 
+/** Whether the key names a unit of this build's plan. */
+export function isKnownUnit(key: string): boolean {
+  return deletionUnits().some((u) => u.key === key);
+}
+
 export const MAX_FAILURES = 10;
+/** Busy (rows held by other transactions) this long counts as one failure (review L2). */
+export const BUSY_LIMIT_MS = 60 * 60_000;
 const MINUTE = 60_000;
 
 export type Halt = "legal_hold" | "failed";
@@ -73,6 +80,8 @@ const progressSchema = z.object({
   haltedAt: z.iso.datetime({ offset: true }).nullable(),
   /** A later step this build does not run yet (DW-7..9): the job waits there. */
   waiting: z.string().nullable(),
+  /** Since when every attempt found its rows held by other transactions (database clock). */
+  busySince: z.iso.datetime({ offset: true }).nullable().default(null),
 });
 export type DeletionProgress = z.infer<typeof progressSchema>;
 
@@ -86,6 +95,7 @@ export function initialProgress(): DeletionProgress {
     halted: null,
     haltedAt: null,
     waiting: null,
+    busySince: null,
   };
 }
 
@@ -154,7 +164,37 @@ export function afterFailure(
 }
 
 export function afterSuccess(p: DeletionProgress): DeletionProgress {
-  return { ...p, failures: 0, nextAttemptAt: null, lastError: null };
+  return { ...p, failures: 0, nextAttemptAt: null, lastError: null, busySince: null };
+}
+
+/**
+ * A batch found its rows held (lock timeout, deadlock, locked threads): the first time starts the
+ * clock; past {@link BUSY_LIMIT_MS} it counts as a failure toward the halt and the clock restarts;
+ * otherwise nothing changes (`undefined`), and the failure count is never reset by it.
+ */
+export function afterBusy(
+  p: DeletionProgress,
+  step: string,
+  now: Date,
+  dbNow: Date,
+): DeletionProgress | undefined {
+  if (!p.busySince) return { ...p, busySince: dbNow.toISOString() };
+  if (dbNow.getTime() - Date.parse(p.busySince) < BUSY_LIMIT_MS) return undefined;
+  const message = "rows stayed held by other transactions for more than an hour";
+  return {
+    ...afterFailure(p, { code: null, message }, step, now, dbNow),
+    busySince: dbNow.toISOString(),
+  };
+}
+
+/**
+ * The stored unit is not in this build's plan (a table renamed or removed by an upgrade while the
+ * Workspace was in deletion, review M1): start over at the freeze check (every batch is
+ * idempotent), recorded as a failure so it is visible and counts toward the halt.
+ */
+export function restartUnknownUnit(p: DeletionProgress, now: Date, dbNow: Date): DeletionProgress {
+  const message = "the deletion plan changed since this step was recorded; starting over";
+  return { ...afterFailure(p, { code: null, message }, "plan", now, dbNow), unit: "freeze" };
 }
 
 /** `at`: the database's time (see {@link afterFailure}). */

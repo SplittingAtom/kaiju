@@ -29,6 +29,20 @@ const PROJECTS_PER_BATCH = 20;
 /** Agents per batch: each goes with all its versions. */
 const AGENTS_PER_BATCH = 200;
 
+/**
+ * Done only when the batch picked fewer than `limit` rows and deleted every one it picked: a row
+ * changed between the pick and the delete (its ctid moved) is left for another batch (review L1).
+ */
+const doneWhen = (picked: number, rows: number, limit: number) => picked < limit && rows === picked;
+
+const pickedAndGone = async (
+  tx: KaijuTx,
+  query: ReturnType<typeof sql>,
+): Promise<{ picked: number; rows: number }> => {
+  const res = await tx.execute<{ picked: number; n: number }>(query);
+  return { picked: Number(res.rows[0]?.picked ?? 0), rows: Number(res.rows[0]?.n ?? 0) };
+};
+
 const countOf = async (tx: KaijuTx, query: ReturnType<typeof sql>): Promise<number> => {
   const res = await tx.execute<{ n: number }>(query);
   return Number(res.rows[0]?.n ?? 0);
@@ -38,15 +52,15 @@ const countOf = async (tx: KaijuTx, query: ReturnType<typeof sql>): Promise<numb
 function plainBatch(table: TeamTable): TableBatch {
   const t = sql.raw(quoteIdent(table));
   return async (tx, teamId, limit) => {
-    const rows = await countOf(
+    const { picked, rows } = await pickedAndGone(
       tx,
-      sql`WITH gone AS (
-            DELETE FROM ${t} WHERE ctid = ANY (ARRAY(
-              SELECT ctid FROM ${t} WHERE team_id = ${teamId} LIMIT ${limit}))
+      sql`WITH picked AS (SELECT ctid FROM ${t} WHERE team_id = ${teamId} LIMIT ${limit}),
+          gone AS (
+            DELETE FROM ${t} WHERE team_id = ${teamId} AND ctid IN (SELECT ctid FROM picked)
             RETURNING 1)
-          SELECT count(*)::int AS n FROM gone`,
+          SELECT (SELECT count(*) FROM picked)::int AS picked, count(*)::int AS n FROM gone`,
     );
-    return { rows, done: rows < limit };
+    return { rows, done: doneWhen(picked, rows, limit) };
   };
 }
 
@@ -56,7 +70,7 @@ function plainBatch(table: TeamTable): TableBatch {
  * (DW-7), which lists the whole team prefix anyway.
  */
 const filesBatch: TableBatch = async (tx, teamId, limit) => {
-  const rows = await countOf(
+  const { picked, rows } = await pickedAndGone(
     tx,
     sql`WITH picked AS (
           SELECT ctid, blob_ref, thread_id FROM files WHERE team_id = ${teamId} LIMIT ${limit}),
@@ -66,15 +80,16 @@ const filesBatch: TableBatch = async (tx, teamId, limit) => {
             FROM picked p JOIN threads t ON t.team_id = ${teamId} AND t.id = p.thread_id
           ON CONFLICT (team_id, key) DO NOTHING),
         gone AS (
-          DELETE FROM files WHERE ctid IN (SELECT ctid FROM picked) RETURNING 1)
-        SELECT count(*)::int AS n FROM gone`,
+          DELETE FROM files WHERE team_id = ${teamId} AND ctid IN (SELECT ctid FROM picked)
+          RETURNING 1)
+        SELECT (SELECT count(*) FROM picked)::int AS picked, count(*)::int AS n FROM gone`,
   );
-  return { rows, done: rows < limit };
+  return { rows, done: doneWhen(picked, rows, limit) };
 };
 
 /** Artifacts with their versions (cascade); the versions' keys queued first. */
 const artifactsBatch: TableBatch = async (tx, teamId, limit) => {
-  const rows = await countOf(
+  const { picked, rows } = await pickedAndGone(
     tx,
     sql`WITH picked AS (
           SELECT id, thread_id FROM artifacts WHERE team_id = ${teamId} LIMIT ${limit}),
@@ -89,9 +104,9 @@ const artifactsBatch: TableBatch = async (tx, teamId, limit) => {
         gone AS (
           DELETE FROM artifacts WHERE team_id = ${teamId} AND id IN (SELECT id FROM picked)
           RETURNING 1)
-        SELECT count(*)::int AS n FROM gone`,
+        SELECT (SELECT count(*) FROM picked)::int AS picked, count(*)::int AS n FROM gone`,
   );
-  return { rows, done: rows < limit };
+  return { rows, done: doneWhen(picked, rows, limit) };
 };
 
 /**

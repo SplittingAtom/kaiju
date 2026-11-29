@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { quoteIdent, TEAM_TABLES, withTeam, type KaijuTx } from "@kaiju/db";
 import { metrics } from "@kaiju/telemetry";
@@ -37,6 +38,15 @@ async function asReplica(text: string, params: unknown[] = []): Promise<void> {
   } finally {
     await h.admin.query(`SET session_replication_role = origin`);
   }
+}
+
+/** Halt emails to the test's Site admin about the Workspace named `name`. */
+async function haltMails(name: string): Promise<string[]> {
+  await h.deps.background.idle();
+  return h.mailer
+    .to("admin@dw6.test")
+    .filter((m) => m.subject.includes(`deletion of the ${name} workspace stopped`))
+    .map((m) => m.text);
 }
 
 /** A Workspace with a row in every team table (plus `extra` rows of some), named `name`. */
@@ -133,6 +143,7 @@ function deps(more: Partial<DeletionJobDeps> = {}): DeletionJobDeps & { lines: L
     log: r.log as unknown as DeletionJobDeps["log"],
     now: () => new Date(clock),
     batchRows: 2,
+    mail: h.deps,
     lines: r.lines,
     ...more,
   };
@@ -167,6 +178,15 @@ beforeAll(async () => {
   adminId = await h.createUser("admin@dw6.test", "admin");
   fixtures = await probeFixtures();
   live = await seed("Live workspace");
+  // Review M2: the probe's in-flight run (no lease) is what the harness's own run sweeper
+  // recovers, on its timer, in every team. Ended here, the live Workspace holds nothing any
+  // background job acts on, so its counts change only if the deletion job touches it.
+  await asReplica(
+    `UPDATE runs SET status = 'completed', ended_at = now(), started_at = COALESCE(started_at, now()),
+            queue_pos = NULL, stop_mode = NULL, stop_requested_at = NULL
+      WHERE team_id = $1 AND ended_at IS NULL`,
+    [live],
+  );
   liveBefore = await counts(live);
 }, 300_000);
 
@@ -336,6 +356,12 @@ describe("the workspace-deletion job (KOBE-793)", () => {
       lastError: null,
     });
     expect(view.json.deletion.actions.confirm).toBe(true);
+    // Site admins are emailed once per halt (review M3), not on every tick.
+    await runDeletionPass(deps());
+    const mails = await haltMails("Hold");
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatch(/legal hold/);
+    expect(mails[0]).not.toMatch(/dj-/);
 
     // Released, but not confirmed again: still halted.
     await releaseHold(hold);
@@ -386,6 +412,9 @@ describe("the workspace-deletion job (KOBE-793)", () => {
     });
     await runDeletionPass(failing());
     expect((await teamRow(going)).progress.failures).toBe(10);
+    const mails = await haltMails("Failing");
+    expect(mails).toHaveLength(1);
+    expect(mails[0]).toMatch(/failed 10 times in a row/);
 
     const confirmed = await asAdmin(() =>
       confirmDeletion(h.deps.database.db, { teamId: going, by: adminId }),
@@ -398,6 +427,82 @@ describe("the workspace-deletion job (KOBE-793)", () => {
       unit: "step:object-storage",
     });
   }, 600_000);
+
+  it("starts over at the freeze check when the recorded step left the plan, without spinning (review M1)", async () => {
+    const going = await seed("Upgraded");
+    await makeDue(going);
+    let n = 0;
+    await runDeletionPass(
+      deps({
+        beforeCommit: (u: DeletionUnit) => {
+          if (u.key === "table:threads") n += 1;
+        },
+      }),
+      { stop: () => n >= 1 },
+    );
+    // An upgrade renamed the table this Workspace was on.
+    await h.admin.query(
+      `UPDATE teams SET deletion_progress = jsonb_set(deletion_progress, '{unit}', '"table:gone"')
+        WHERE id = $1`,
+      [going],
+    );
+    const units: string[] = [];
+    const d = deps({ beforeCommit: (u: DeletionUnit) => void units.push(u.key) });
+    const started = Date.now();
+    await runDeletionPass(d);
+    expect(Date.now() - started).toBeLessThan(30_000);
+    expect(units).toEqual([]);
+    expect((await teamRow(going)).progress).toMatchObject({
+      unit: "freeze",
+      failures: 1,
+      lastError: { step: "plan" },
+    });
+    // After the backoff it starts over and finishes.
+    clock += 2 * 60_000;
+    await runDeletionPass(deps());
+    expect((await teamRow(going)).progress).toMatchObject({
+      unit: "step:object-storage",
+      failures: 0,
+    });
+    const left = Object.entries(await counts(going)).filter(
+      ([t, c]) => c > 0 && t !== "retention_blob_deletions",
+    );
+    expect(left).toEqual([]);
+  }, 300_000);
+
+  it("treats rows held by another transaction as busy: no failure reset, no batch (review L2)", async () => {
+    const going = await seed("Busy");
+    await makeDue(going);
+    await runDeletionPass(deps(), { stop: () => true }); // started, no batch yet
+    expect((await teamRow(going)).state).toBe("deleting");
+    await h.admin.query(
+      `UPDATE teams SET deletion_progress = deletion_progress
+              || '{"failures": 2, "unit": "table:team_invitations"}'::jsonb
+        WHERE id = $1`,
+      [going],
+    );
+    const locker = new pg.Client({ connectionString: h.adminUrl });
+    await locker.connect();
+    try {
+      await locker.query("BEGIN");
+      await locker.query(`SELECT 1 FROM team_invitations WHERE team_id = $1 FOR UPDATE`, [going]);
+      await runDeletionPass(deps());
+      const p = (await teamRow(going)).progress;
+      expect(p.unit).toBe("table:team_invitations");
+      expect(p.failures).toBe(2);
+      expect(p.busySince).not.toBeNull();
+    } finally {
+      await locker.query("ROLLBACK");
+      await locker.end();
+    }
+    clock += 2 * 3_600_000;
+    await runDeletionPass(deps());
+    expect((await teamRow(going)).progress).toMatchObject({
+      unit: "step:object-storage",
+      failures: 0,
+      busySince: null,
+    });
+  }, 300_000);
 
   it("does nothing while KAIJU_RETENTION_PAUSED is set (ac-4)", async () => {
     const going = await seed("Paused");

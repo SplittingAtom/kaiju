@@ -200,7 +200,9 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   stopped. It does not start while a legal hold covers the workspace, or while a released hold
   still waits for the renewed confirmation.
 - A legal hold placed while it runs **stops it** between two batches; what is left is kept. Once
-  the hold is released, **confirm** the deletion again and it goes on. A step that keeps failing is
+  the hold is released, **confirm** the deletion again and it goes on. A hold that is only
+  requested stops it too, and a denied or withdrawn request also needs that confirmation. Site
+  admins get an email when a deletion stops. A step that keeps failing is
   retried with growing pauses (1 minute up to 1 hour); after 10 failures in a row the deletion
   stops and shows the last error. Fix the cause, then **confirm** again to go on.
 - While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after

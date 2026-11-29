@@ -12,11 +12,14 @@ import {
 import { kaijuMetrics, secondsSince, timeJob } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
+import type { ServerDeps } from "../deps.js";
 import { auditTimeout } from "../retention/locks.js";
 import type { ServerRunOrchestrator } from "../runs/orchestrator.js";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
 import type { TeamHibernator } from "./hibernate.js";
+import { mailDeletionAdmins } from "./notify.js";
 import {
+  afterBusy,
   afterFailure,
   afterSuccess,
   auditStep,
@@ -24,8 +27,10 @@ import {
   errorSummary,
   halt,
   initialProgress,
+  isKnownUnit,
   parseProgress,
   readiness,
+  restartUnknownUnit,
   resumed,
   unitIndex,
   type DeletionProgress,
@@ -76,6 +81,11 @@ export interface DeletionJobDeps {
   readonly batchRows?: number;
   /** DW-7 (object storage), DW-8 (Kubernetes), DW-9 (settlement, verification). */
   readonly laterSteps?: Partial<Record<LaterStep, LaterStepHandler>>;
+  /**
+   * Emails Site admins once per halt (§5.6, §5.16) through `mailDeletionAdmins`; without it (a
+   * process with no mail settings) the halt is in the audit log, the gauge and `GET …/deletion`.
+   */
+  readonly mail?: Pick<ServerDeps, "database" | "mailer" | "background" | "publicUrl">;
   /** Tests: runs inside every batch's transaction, just before its progress is written. */
   readonly beforeCommit?: (unit: DeletionUnit) => void | Promise<void>;
 }
@@ -88,7 +98,8 @@ export interface DeletionPassResult {
   readonly worked: number;
 }
 
-type Outcome = "advanced" | "stop";
+/** `busy`: rows held by other transactions; nothing was done (review L2). */
+type Outcome = "advanced" | "stop" | "busy";
 
 /** The legal hold found in a batch: the transaction rolls back and the Workspace halts. */
 class HoldFound extends Error {}
@@ -212,10 +223,12 @@ async function batch(
     if (row.held) throw new HoldFound();
     const p = row.progress;
     // Another replica moved on meanwhile: nothing to do here, the caller re-reads.
-    if (p.unit !== unit.key || p.halted) {
+    if (unitIndex(p.unit) !== unitIndex(unit.key) || p.halted) {
       return { result: { rows: 0, done: false }, progress: p, stale: true };
     }
     const result = await work(tx);
+    // Nothing done, rows held elsewhere: no progress write, so failures are never reset by it.
+    if (result.busy && result.rows === 0) return { result, progress: p };
     const units = deletionUnits();
     const at = unitIndex(unit.key);
     const next = result.done ? units[at + 1] : unit;
@@ -277,7 +290,47 @@ async function haltForHold(d: DeletionJobDeps, teamId: string, step: string): Pr
       });
     },
   );
-  if (next) d.log.warn({ team_id: teamId, step }, "workspace deletion halted: legal hold");
+  if (next) {
+    d.log.warn({ team_id: teamId, step }, "workspace deletion halted: legal hold");
+    await mailHalt(d, teamId, "legal_hold", step);
+  }
+}
+
+/** Emails the Site admins about a new halt (best effort, in the background). */
+async function mailHalt(
+  d: DeletionJobDeps,
+  teamId: string,
+  reason: "legal_hold" | "failed",
+  step: string,
+): Promise<void> {
+  if (!d.mail) return;
+  const res = await d.db.execute<{ name: string }>(
+    sql`SELECT name FROM teams WHERE id = ${teamId}`,
+  );
+  const name = res.rows[0]?.name;
+  if (name === undefined) return;
+  mailDeletionAdmins(d.mail, { id: teamId, name }, { kind: "halted", reason, step }, d);
+}
+
+/** Rows held by other transactions: an hour of it counts as a failure (review L2). */
+async function recordBusy(d: DeletionJobDeps, teamId: string, step: string): Promise<void> {
+  const now = nowOf(d);
+  const next = await updateProgress(
+    d.db,
+    teamId,
+    (p, row) => afterBusy(p, step, now, row.dbNow),
+    async (tx, p) => {
+      if (p.halted !== "failed") return;
+      await recordAudit(tx, {
+        action: "governance.workspace_deletion.halted",
+        actor: SYSTEM_ACTOR,
+        teamId,
+        target: { reason: "failure", step: auditStep(step) },
+      });
+    },
+  );
+  d.log.info({ team_id: teamId, step }, "workspace deletion busy; next tick");
+  if (next?.halted === "failed") await mailHalt(d, teamId, "failed", step);
 }
 
 async function recordFailure(
@@ -308,6 +361,7 @@ async function recordFailure(
       ? "workspace deletion halted: a step kept failing"
       : "workspace deletion step failed; retrying later",
   );
+  if (next?.halted === "failed") await mailHalt(d, teamId, "failed", step);
 }
 
 /** Runs one unit's batches until it is done, the budget ends or it must stop. */
@@ -354,8 +408,12 @@ async function runUnit(
     const { result, progress, stale } = await batch(d, teamId, unit, (tx) =>
       run ? run(tx, teamId, limit) : Promise.resolve(pre ?? { rows: 0, done: true }),
     );
-    if (stale) return progress.unit !== unit.key && !progress.halted ? "advanced" : "stop";
-    if (result.busy && result.rows === 0) return "stop";
+    if (stale) {
+      return unitIndex(progress.unit) !== unitIndex(unit.key) && !progress.halted
+        ? "advanced"
+        : "stop";
+    }
+    if (result.busy && result.rows === 0) return "busy";
     const table = unit.kind === "table" ? unit.table : null;
     kaijuMetrics.workspaceDeletionRows.inc({ phase: unit.step }, result.rows);
     kaijuMetrics.workspaceDeletionBatchDuration.observe(
@@ -392,15 +450,32 @@ async function runWorkspace(
     await updateProgress(d.db, teamId, (p) => (p.halted ? resumed(p) : undefined));
     d.log.info({ team_id: teamId }, "workspace deletion resumed after a confirmation");
   }
+  if (!isKnownUnit(row.progress.unit)) {
+    // An upgrade renamed or removed the recorded step (review M1): start over, as a failure.
+    const now = nowOf(d);
+    await updateProgress(d.db, teamId, (p, r) =>
+      isKnownUnit(p.unit) ? undefined : restartUnknownUnit(p, now, r.dbNow),
+    );
+    d.log.warn({ team_id: teamId }, "workspace deletion plan changed; starting over");
+    return false;
+  }
   let worked = false;
+  let previous: string | undefined;
   for (;;) {
     const current = await readTeam(d.db, teamId);
     if (current?.state !== "deleting" || current.progress.halted) return worked;
+    // Never spin: a unit that "advanced" must have moved the progress.
+    if (current.progress.unit === previous) return worked;
+    previous = current.progress.unit;
     const unit = deletionUnits()[unitIndex(current.progress.unit)];
     if (!unit) return worked;
     try {
       const outcome = await runUnit(d, teamId, unit, stop);
       worked = true;
+      if (outcome === "busy") {
+        await recordBusy(d, teamId, unit.step);
+        return worked;
+      }
       if (outcome === "stop") return worked;
     } catch (err) {
       if (err instanceof NotDeleting) return worked;
@@ -409,7 +484,7 @@ async function runWorkspace(
         return worked;
       }
       if (isLockConflict(err)) {
-        d.log.info({ team_id: teamId, step: unit.step }, "workspace deletion busy; next tick");
+        await recordBusy(d, teamId, unit.step);
         return worked;
       }
       await recordFailure(d, teamId, unit.step, err);

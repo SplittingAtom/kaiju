@@ -76,11 +76,35 @@ the 10-failure halt, confirm to go on, paused deletions, later steps still to co
 `reference/retention-and-deletion.md` (member view). `docs/metrics.md` rows. No new audit event
 or field, so no `audit:doc` run.
 
+## Review g164 (fixed, additive commit)
+
+- M1: a stored unit missing from the plan (upgrade renamed/removed a table) is reset to `freeze`
+  once, recorded as a failure (`lastError.step = plan`, counts toward the halt); `batch()` compares
+  plan positions; `runWorkspace` stops if a unit "advanced" without moving the progress. A missing
+  relation (42P01) is an ordinary failure. Test "starts over at the freeze check …".
+- M2: the live fixture's in-flight run (what the harness run sweeper recovers in every team) is
+  ended before `liveBefore`; nothing excluded from the comparison. The file passed 4/4 runs together
+  with `workspace-state-jobs.db.test.ts`.
+- M3: a new halt (hold or failure) emails Site admins once via `mailDeletionAdmins` (kind
+  `halted`, `deletionHaltedMessage`); tested in both halt tests (one mail after further ticks).
+- L1: outer deletes bind `team_id`; `done` needs fewer rows picked than the limit and every picked
+  row deleted. L2: lock conflicts and busy batches write no progress (never reset `failures`);
+  `busySince` starts a clock and an hour of busy counts as one failure. Test "treats rows held …".
+- L4: `docs/metrics.md` says to read the halted gauge with `max()`. Info: guide mentions requested
+  holds and halt emails; `kaiju_job_runs_total` lists the job; the plan's `superseded_by` note says
+  leaf-first.
+- Skipped, with reason: L3 (keys of `memory_doc_versions` and files outside a thread are not
+  queued: `retention_blob_deletions` needs a thread or project id, and DW-7's prefix sweep lists both
+  team prefixes; put it in DW-7's brief). L5 (break-glass revocation stays in DW-9's settlement,
+  which its ticket lists; confirm in DW-9's brief). Info: an index on `superseded_by` needs a
+  migration (follow-up if large teams hit the statement timeout); later-step handlers must be
+  idempotent and take `lockLegalHolds` themselves (DW-7..9 briefs); the error-message SQLSTATE
+  allowlist is not done (Site admins only).
+
 ## Open questions (for Chris or the coordinator)
 
-- Halts do not email Site admins yet (§5.6/§5.16 "alerts"); the halt is in the audit log, the
-  gauge and `GET …/deletion`. Add the email here or in DW-10?
-- Halting on a requested (not yet approved) hold is stricter than "a hold approved mid-deletion".
+- Halting on a requested (not yet approved) hold is stricter than "a hold approved mid-deletion"
+  (review accepted it; the guide says so).
 
 ## Evidence (acceptance criteria → test or command output)
 
@@ -96,4 +120,5 @@ or field, so no `audit:doc` run.
   ac-1 test (no names: the Workspace name and slug never appear in the log lines).
 - ac-5: the live Workspace's per-table counts are equal before and after the whole file
   (`afterAll`) and after the first pass; `startup/workspace-state-jobs.db.test.ts` (DW-2 ac-3).
-- Unit: `workspace-deletion/progress.test.ts` (units, backoff, halts, resume, error summary).
+- Unit: `workspace-deletion/progress.test.ts` (units, backoff, halts, resume, error summary,
+  unknown unit, busy clock).

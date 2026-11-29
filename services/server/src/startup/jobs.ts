@@ -317,6 +317,7 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     hibernator: deps.teamHibernator,
     log: o.logger,
     paused: o.retention.paused,
+    mail: deps,
     lock: lockFor(o, WORKSPACE_DELETION_LOCK, "workspace deletion"),
   });
   const memoryReminders = new MemoryReminderJob({
