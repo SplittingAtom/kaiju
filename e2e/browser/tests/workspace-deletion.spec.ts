@@ -233,7 +233,11 @@ test("request, approval, the members' banner and cancel of a workspace deletion"
   } finally {
     // Whatever happened above: the probe ends active with no request (nothing is deleted), and
     // member2 is out of it again (member changes need an active Workspace, so settle first).
-    await settle(page, teamId);
-    await removeMember2(page, teamId, member2.id);
+    // If settling fails the removal is still tried (review R1), so member2 is not left behind.
+    try {
+      await settle(page, teamId);
+    } finally {
+      await removeMember2(page, teamId, member2.id);
+    }
   }
 });
