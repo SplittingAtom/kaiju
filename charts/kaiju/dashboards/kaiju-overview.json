@@ -67,8 +67,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "count by (service, version, build_sha) (kaiju_build_info{namespace=\"$namespace\"})",
-          "legendFormat": "{{service}} {{version}} {{build_sha}}"
+          "expr": "count by (component, version, build_sha) (kaiju_build_info{namespace=\"$namespace\"})",
+          "legendFormat": "{{component}} {{version}} {{build_sha}}"
         }
       ],
       "fieldConfig": {
@@ -823,13 +823,13 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (job) (increase(kaiju_job_runs_total{namespace=\"$namespace\",outcome=\"failed\"}[1h]))",
-          "legendFormat": "{{job}}"
+          "expr": "sum by (task) (increase(kaiju_job_runs_total{namespace=\"$namespace\",outcome=\"failed\"}[1h]))",
+          "legendFormat": "{{task}}"
         },
         {
           "refId": "B",
-          "expr": "histogram_quantile(0.95, sum by (le, job) (rate(kaiju_job_duration_seconds_bucket{namespace=\"$namespace\"}[1h])))",
-          "legendFormat": "p95 {{job}}"
+          "expr": "histogram_quantile(0.95, sum by (le, task) (rate(kaiju_job_duration_seconds_bucket{namespace=\"$namespace\"}[1h])))",
+          "legendFormat": "p95 {{task}}"
         }
       ],
       "fieldConfig": {

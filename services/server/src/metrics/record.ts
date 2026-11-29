@@ -7,8 +7,13 @@ import { kaijuMetrics, secondsSince } from "@kaiju/telemetry";
  * behind `metrics.teamLabel`.
  */
 
-/** A run transition after its commit: starts (queued → running) and final states. */
-export function recordRunTransition(t: RunTransition): void {
+/**
+ * A run transition after its commit: starts (queued → running) and final states. Message runs
+ * only: notebook cells, compactions and branch summaries are created running (they never start
+ * from the queue), so counting their ends would make finished outrun started.
+ */
+export function recordRunTransition(t: RunTransition, kind: string): void {
+  if (kind !== "message") return;
   const team = t.run.team_id;
   if (t.from === "queued" && t.to === "running") {
     kaijuMetrics.runsStarted.inc({ kind: t.run.trigger }, 1, team);
@@ -55,6 +60,6 @@ export function recordTeamReconcile(s: {
 }): void {
   kaijuMetrics.teamReconcileRuns.inc({ outcome: s.failed > 0 ? "failed" : "ok" });
   kaijuMetrics.teamReconcileFailures.inc({}, s.failed);
-  kaijuMetrics.jobRuns.inc({ job: "team-reconcile", outcome: s.failed > 0 ? "failed" : "ok" });
-  kaijuMetrics.jobDuration.observe({ job: "team-reconcile" }, s.durationMs / 1000);
+  kaijuMetrics.jobRuns.inc({ task: "team-reconcile", outcome: s.failed > 0 ? "failed" : "ok" });
+  kaijuMetrics.jobDuration.observe({ task: "team-reconcile" }, s.durationMs / 1000);
 }

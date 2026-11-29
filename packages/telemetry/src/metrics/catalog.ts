@@ -19,7 +19,7 @@ export const kaijuMetrics = {
   buildInfo: metrics.gauge({
     name: "kaiju_build_info",
     help: "Always 1; labels name the running build.",
-    labels: ["service", "version", "build_sha", "build_date"],
+    labels: ["component", "version", "build_sha", "build_date"],
   }),
   httpRequests: metrics.counter({
     name: "kaiju_http_requests_total",
@@ -39,13 +39,13 @@ export const kaijuMetrics = {
   }),
   jobRuns: metrics.counter({
     name: "kaiju_job_runs_total",
-    help: "Background job passes, by job and outcome (ok | failed).",
-    labels: ["job", "outcome"],
+    help: "Background job passes, by task (the job) and outcome (ok | failed).",
+    labels: ["task", "outcome"],
   }),
   jobDuration: metrics.histogram({
     name: "kaiju_job_duration_seconds",
-    help: "Duration of a background job pass, by job.",
-    labels: ["job"],
+    help: "Duration of a background job pass, by task (the job).",
+    labels: ["task"],
     buckets: SECONDS_BUCKETS,
   }),
 
@@ -119,7 +119,7 @@ export const kaijuMetrics = {
   }),
   sandboxesAwake: metrics.gauge({
     name: "kaiju_sandboxes_awake",
-    help: "Sandboxes currently awake (site-wide; set by the hibernation pass).",
+    help: "Sandboxes currently awake (site-wide; set by the scheduler every minute).",
     labels: [],
   }),
   teamReconcileRuns: metrics.counter({
@@ -221,8 +221,11 @@ export function observePool(name: string, pool: PoolCounts): void {
 export async function timeJob<T>(job: string, pass: () => Promise<T>): Promise<T> {
   const startedAt = process.hrtime.bigint();
   const done = (outcome: "ok" | "failed") => {
-    kaijuMetrics.jobRuns.inc({ job, outcome });
-    kaijuMetrics.jobDuration.observe({ job }, Number(process.hrtime.bigint() - startedAt) / 1e9);
+    kaijuMetrics.jobRuns.inc({ task: job, outcome });
+    kaijuMetrics.jobDuration.observe(
+      { task: job },
+      Number(process.hrtime.bigint() - startedAt) / 1e9,
+    );
   };
   try {
     const result = await pass();

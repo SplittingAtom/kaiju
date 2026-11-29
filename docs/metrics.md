@@ -28,7 +28,9 @@ so nothing else opens the metrics port. A namespace selector never matches a tea
 chart adds `kobe.splittingatom.io/team-namespace DoesNotExist` to it whatever you set, so sandboxes
 can never scrape (chart test `charts/kaiju/tests/metrics.test.ts`). The ServiceMonitor, pod
 annotations and Bifrost scraping refuse to render without a scraper selector, since the policy
-would silently drop every scrape. `kubectl port-forward` is not subject to NetworkPolicy.
+would silently drop every scrape. Always set a pod selector too: a namespace selector alone admits
+every pod in that namespace, and when it names Kaiju's own namespace that includes the proxies and
+the model gateway, which sandboxes can drive (the chart refuses that combination). `kubectl port-forward` is not subject to NetworkPolicy.
 
 The listener answers `GET /metrics` only (404 elsewhere, 405 for other methods, 401 without the
 token when one is set). The web serves the build info gauge only: it holds no domain state, and its
@@ -53,7 +55,9 @@ metrics:
 
 With a token, create the Secret in Kaiju's namespace first
 (`kubectl -n kaiju create secret generic kaiju-metrics-token --from-literal=token=$(openssl rand -hex 24)`)
-and set `metrics.bearerTokenSecret: kaiju-metrics-token`; the ServiceMonitor then sends it.
+and set `metrics.bearerTokenSecret: kaiju-metrics-token`; the ServiceMonitor then sends it. Create
+it with `--from-literal` (or `printf`, no trailing newline): the services trim the token but
+Prometheus sends the Secret's bytes as they are, so a trailing newline makes every scrape 401.
 
 ### Without the Operator
 
@@ -87,17 +91,25 @@ Trade-off: that port also serves Bifrost's inference and admin API, so the scrap
 reach those too (inference still needs a member's virtual key). Leave it off unless you want those
 numbers; Kaiju's own `kaiju_model_*` metrics come from the shim either way.
 
+**Not verified yet:** Kaiju runs Bifrost with its admin login on (governance auth), and its open
+source build may protect `/metrics` behind that login (Basic auth only). The ServiceMonitor sends no
+credentials, so the scrape may get 401. Check with a one-off scrape before relying on it; if it is
+protected, Kaiju cannot hand Bifrost's admin password to the scraper, and the shim's metrics are
+the supported source.
+
 ## Metric reference
 
-Every service also has `kaiju_build_info`. Prometheus adds `job`, `namespace`, `pod` and `instance`.
+Every service also has `kaiju_build_info`. Prometheus adds `job`, `namespace`, `pod` and `instance`
+(the Operator also `service` and `endpoint`); Kaiju never uses those names itself, so its own labels
+are `component` (not `service`) and `task` (not `job`).
 Counters only appear once they have counted something.
 
 | Metric                                | Type      | Labels                                                   | Served by                        | Moves when                                                                                                                                                               |
 | ------------------------------------- | --------- | -------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `kaiju_build_info`                    | gauge     | service, version, build_sha, build_date                  | all                              | always 1 (from `KAIJU_BUILD_*`; `unknown` in dev builds)                                                                                                                 |
+| `kaiju_build_info`                    | gauge     | component, version, build_sha, build_date                | all                              | always 1 (from `KAIJU_BUILD_*`; `unknown` in dev builds)                                                                                                                 |
 | `kaiju_http_requests_total`           | counter   | method, route, status                                    | server, scheduler, mcp-proxy, gw | a request is answered; `route` is the matched template (`unmatched` otherwise), never the path                                                                           |
 | `kaiju_http_request_duration_seconds` | histogram | method, route                                            | server, scheduler, mcp-proxy, gw | same; to the response headers for streams                                                                                                                                |
-| `kaiju_runs_started_total`            | counter   | kind (`user` \| `schedule`), [team]                      | server, scheduler                | a run goes from queued to running                                                                                                                                        |
+| `kaiju_runs_started_total`            | counter   | kind (`user` \| `schedule`), [team]                      | server, scheduler                | a message run goes from queued to running (notebook cells, compactions and branch summaries are not counted, here or below)                                              |
 | `kaiju_runs_finished_total`           | counter   | outcome (final run status), [team]                       | server, scheduler                | a run reaches `completed`, `failed`, `interrupted`, `cancelled` or `budget_stopped`                                                                                      |
 | `kaiju_run_duration_seconds`          | histogram | outcome                                                  | server, scheduler                | same; from `started_at` to `ended_at`                                                                                                                                    |
 | `kaiju_tool_calls_total`              | counter   | kind (`pi` \| `kaiju` \| `mcp` \| `unknown`), outcome    | server                           | the server decides a sandbox tool call: `allowed`, `denied`, `approved`, `rejected` (a member was asked), `error`                                                        |
@@ -123,8 +135,8 @@ Counters only appear once they have counted something.
 | `kaiju_db_pool_connections`           | gauge     | pool, state (`in_use` \| `idle`)                         | server, scheduler, egress, gw    | at scrape time (pools: `main`, `events` on the server, `rate` on the gateway)                                                                                            |
 | `kaiju_db_pool_waiting_clients`       | gauge     | pool                                                     | server, scheduler, egress, gw    | at scrape time: queries waiting for a connection                                                                                                                         |
 | `kaiju_listen_reconnects_total`       | counter   | listener (`server` \| `egress-proxy` \| `model-gateway`) | all with LISTEN                  | a Postgres LISTEN connection is re-established after a loss                                                                                                              |
-| `kaiju_job_runs_total`                | counter   | job, outcome (`ok` \| `failed`)                          | server, scheduler                | a background job pass ends (`retention`, `audit-pii`, `scheduler`, `memory-reminders`, `memory-learn-sweep`, `team-reconcile`, `site-gauges`, the skill and eval sweeps) |
-| `kaiju_job_duration_seconds`          | histogram | job                                                      | server, scheduler                | same                                                                                                                                                                     |
+| `kaiju_job_runs_total`                | counter   | task, outcome (`ok` \| `failed`)                         | server, scheduler                | a background job pass ends (`retention`, `audit-pii`, `scheduler`, `memory-reminders`, `memory-learn-sweep`, `team-reconcile`, `site-gauges`, the skill and eval sweeps) |
+| `kaiju_job_duration_seconds`          | histogram | task                                                     | server, scheduler                | same                                                                                                                                                                     |
 
 "gw" is the model gateway. `kaiju_model_*` label the model only once Bifrost accepted the call (so
 the id is in the site catalog and the member's virtual key); a refused call carries
@@ -152,9 +164,11 @@ Enforced in code (`packages/telemetry/src/metrics/naming.ts`, tests in `naming.t
 
 - **Names**: `kaiju_` prefix, lower snake case, the unit in the name (`_seconds`, `_bytes`,
   `_tokens`); counters end in `_total` and nothing else does. A name is defined once.
-- **Label names** come from a closed allowlist (`ALLOWED_LABELS`): service, version, build_sha,
-  build_date, method, route, status, outcome, reason, kind, direction, provider, model, connector,
-  job, pool, state, listener, process, phase, team. Anything that could hold a person or free text
+- **Label names** come from a closed allowlist (`ALLOWED_LABELS`): component, version,
+  build_sha, build_date, method, route, status, outcome, reason, kind, direction, provider, model,
+  connector, task, pool, state, listener, process, phase, team. The labels Prometheus attaches itself
+  (`job`, `instance`, `service`, `namespace`, `pod`, `endpoint`, `container`, `node`, `le`,
+  `quantile`) are refused: a clash would rename ours to `exported_*`. Anything that could hold a person or free text
   is refused at definition, with a clear error: user, thread, run or sandbox ids, prompt, email,
   message, content, text, query, url, path, ip, session, token, secret, name, title, body.
 - **Label values** are identifiers only (letters, digits and `_ . : / { } * @ + -`, at most 128
@@ -162,10 +176,12 @@ Enforced in code (`packages/telemetry/src/metrics/naming.ts`, tests in `naming.t
   not declare are dropped.
 - **Series cap**: at most 500 label sets per metric per process; later new ones are recorded with
   every label `overflow`, so a bug or a hostile caller cannot grow memory or the TSDB without
-  bound.
+  bound. The cap is per process and lasts until it restarts; `overflow` series on a dashboard mean
+  a label is not as bounded as it should be.
 - **Team**: only as the opaque team uuid, only on `kaiju_runs_started_total`,
   `kaiju_runs_finished_total` and `kaiju_model_tokens_total`, and only with
-  `metrics.teamLabel: true` (one series per team and label set; fine for tens of teams).
+  `metrics.teamLabel: true` (one series per team and label set: `kaiju_runs_finished_total` has five outcomes, so the
+  500-series cap is reached at about 100 teams; beyond that, leave it off).
 - Never a user id, thread id, run id, prompt, email or any text a member or a model wrote.
 
 ## Adding a metric (DW-10 and later)

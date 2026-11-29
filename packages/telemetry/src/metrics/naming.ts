@@ -17,7 +17,7 @@ export type MetricKind = "counter" | "histogram" | "gauge";
 
 /** Every label name a Kaiju metric may carry, each bounded by code or by the site's catalog. */
 export const ALLOWED_LABELS = [
-  "service", // fixed per process
+  "component", // build info: kaiju-<service> (`service` is a target label)
   "version", // build info
   "build_sha", // build info
   "build_date", // build info
@@ -31,7 +31,7 @@ export const ALLOWED_LABELS = [
   "provider", // model provider id from the site catalog
   "model", // catalog model id
   "connector", // connector id (site/team registered, bounded by the registry)
-  "job", // background job name (fixed in code)
+  "task", // background job name (fixed in code; `job` is Prometheus's target label)
   "pool", // Postgres pool name (fixed in code)
   "state", // closed enum (pool in_use | idle ...)
   "listener", // LISTEN client name (fixed in code)
@@ -42,7 +42,11 @@ export const ALLOWED_LABELS = [
 
 export type LabelName = (typeof ALLOWED_LABELS)[number];
 
-/** Explicitly refused, with a clearer message than "not allowlisted". */
+/**
+ * Explicitly refused, with a clearer message than "not allowlisted": personal or free-text fields,
+ * and the labels Prometheus attaches itself (a clash renames ours to `exported_*`).
+ */
+const TARGET_LABELS = /^(job|instance|service|namespace|pod|endpoint|container|node|le|quantile)$/;
 const DENIED =
   /user|thread|prompt|e?mail|message|content|text|query|url|path|^ip$|^ip_|_ip$|session|run_?id|sandbox_?id|token|secret|password|^name$|title|body/i;
 
@@ -66,6 +70,9 @@ export function assertLabelNames(metric: string, labels: readonly string[]): voi
   for (const label of labels) {
     if (label === "team") {
       throw new Error(`metric ${metric}: the team label is added by the helper (team: true)`);
+    }
+    if (TARGET_LABELS.test(label)) {
+      throw new Error(`metric ${metric}: label ${label} clashes with a Prometheus target label`);
     }
     if (DENIED.test(label)) {
       throw new Error(`metric ${metric}: label ${label} could carry personal data or free text`);

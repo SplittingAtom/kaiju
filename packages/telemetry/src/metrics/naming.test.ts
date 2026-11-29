@@ -50,6 +50,13 @@ describe("label names (KOBE-854 ac-1: low cardinality, no personal data)", () =>
     expect(() => assertLabelNames("kaiju_x_total", [label])).toThrow(/label/);
   });
 
+  it.each(["job", "service", "instance", "namespace", "pod", "endpoint", "le"])(
+    "rejects %s, a Prometheus target label",
+    (label) => {
+      expect(() => assertLabelNames("kaiju_x_total", [label])).toThrow(/target label/);
+    },
+  );
+
   it("rejects a label outside the allowlist, a duplicate, and team (added by the helper)", () => {
     expect(() => assertLabelNames("kaiju_x_total", ["colour"])).toThrow(/allowlist/);
     expect(() => assertLabelNames("kaiju_x_total", ["outcome", "outcome"])).toThrow(/twice/);

@@ -33,8 +33,8 @@ function transition(from: string, to: string, extra: Record<string, unknown> = {
 describe("run metrics (KOBE-854 ac-3)", () => {
   it("counts a start (queued → running) by trigger", async () => {
     const before = await metrics.value("kaiju_runs_started_total", { kind: "user" });
-    recordRunTransition(transition("queued", "running"));
-    recordRunTransition(transition("waiting_approval", "running"));
+    recordRunTransition(transition("queued", "running"), "message");
+    recordRunTransition(transition("waiting_approval", "running"), "message");
     expect(await metrics.value("kaiju_runs_started_total", { kind: "user" })).toBe(before + 1);
   });
 
@@ -45,9 +45,10 @@ describe("run metrics (KOBE-854 ac-3)", () => {
         started_at: "2026-11-29T00:00:00.000Z",
         ended_at: "2026-11-29T00:00:30.000Z",
       }),
+      "message",
     );
     // A repeated terminal → terminal report is not a second end.
-    recordRunTransition(transition("completed", "completed"));
+    recordRunTransition(transition("completed", "completed"), "message");
     expect(await metrics.value("kaiju_runs_finished_total", { outcome: "completed" })).toBe(
       before + 1,
     );
@@ -56,6 +57,28 @@ describe("run metrics (KOBE-854 ac-3)", () => {
     expect(text).toContain('kaiju_run_duration_seconds_bucket{outcome="completed",le="30"} 1');
     expect(text).not.toContain(TEAM);
     expect(text).not.toContain("t1");
+  });
+});
+
+describe("run metrics count the same runs on both sides (review MEDIUM-2)", () => {
+  it("started equals finished after a mixed set of runs completes", async () => {
+    const started = await metrics.value("kaiju_runs_started_total");
+    const finished = await metrics.value("kaiju_runs_finished_total");
+    const timed = await metrics.value("kaiju_run_duration_seconds");
+    const ended = { started_at: "2026-11-29T00:00:00.000Z", ended_at: "2026-11-29T00:00:02.000Z" };
+    // Two message runs through the queue (one completes, one fails after an approval wait).
+    recordRunTransition(transition("queued", "running"), "message");
+    recordRunTransition(transition("running", "completed", ended), "message");
+    recordRunTransition(transition("queued", "running"), "message");
+    recordRunTransition(transition("running", "waiting_approval"), "message");
+    recordRunTransition(transition("waiting_approval", "failed", ended), "message");
+    // Runs created running (never queued) end through the wire: not counted on either side.
+    for (const kind of ["notebook", "compaction", "branch_summary"]) {
+      recordRunTransition(transition("running", "completed", ended), kind);
+    }
+    expect((await metrics.value("kaiju_runs_started_total")) - started).toBe(2);
+    expect((await metrics.value("kaiju_runs_finished_total")) - finished).toBe(2);
+    expect((await metrics.value("kaiju_run_duration_seconds")) - timed).toBe(2);
   });
 });
 
@@ -89,7 +112,7 @@ describe("team reconcile and site gauges", () => {
     expect(await metrics.value("kaiju_team_reconcile_runs_total", { outcome: "ok" })).toBe(1);
     expect(await metrics.value("kaiju_team_reconcile_runs_total", { outcome: "failed" })).toBe(1);
     expect(await metrics.value("kaiju_team_reconcile_failures_total")).toBe(2);
-    expect(await metrics.value("kaiju_job_runs_total", { job: "team-reconcile" })).toBe(2);
+    expect(await metrics.value("kaiju_job_runs_total", { task: "team-reconcile" })).toBe(2);
   });
 
   it("sets the awake-sandbox and waiting-approval gauges from the site counts", async () => {

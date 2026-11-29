@@ -272,7 +272,9 @@ describe("startServer (KOBE-709)", () => {
       expect(server.metricsPort).not.toBe(server.port);
       const res = await fetch(`http://127.0.0.1:${server.metricsPort}/metrics`);
       const text = await res.text();
-      expect(text).toMatch(/kaiju_build_info\{service="kaiju-scheduler",[^}]*build_sha="0123abcd"/);
+      expect(text).toMatch(
+        /kaiju_build_info\{component="kaiju-scheduler",[^}]*build_sha="0123abcd"/,
+      );
       expect(text).toContain('kaiju_db_pool_connections{pool="main",state="idle"}');
       // The user-facing port serves no metrics.
       expect((await fetch(`http://127.0.0.1:${server.port}/metrics`)).status).toBe(404);

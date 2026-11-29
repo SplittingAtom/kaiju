@@ -19,7 +19,7 @@ export async function startMetrics(
   metrics.configure({ teamLabel: config.teamLabel });
   kaijuMetrics.buildInfo.set(
     {
-      service: config.service,
+      component: config.service,
       version: config.build.version,
       build_sha: config.build.sha,
       build_date: config.build.date,

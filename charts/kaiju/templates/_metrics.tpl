@@ -40,6 +40,10 @@ values from an older release still renders.
 {{- if and $wantsScrape (not $m.enabled) -}}
 {{- fail "metrics.serviceMonitor, metrics.podAnnotations and metrics.bifrost need metrics.enabled" -}}
 {{- end -}}
+{{- $ns := index $m.namespaceSelector "kubernetes.io/metadata.name" | default "" -}}
+{{- if and (eq $ns .Release.Namespace) (not $m.podSelector) -}}
+{{- fail "metrics.scraper.namespaceSelector names Kaiju's own namespace without a podSelector: that would admit every Kaiju pod (the proxies and the model gateway among them) to the metrics port; set metrics.scraper.podSelector" -}}
+{{- end -}}
 {{- if and $wantsScrape (not (include "kaiju.metricsScraperSet" .)) -}}
 {{- fail "metrics.serviceMonitor, metrics.podAnnotations and metrics.bifrost need metrics.scraper.namespaceSelector or metrics.scraper.podSelector: the metrics NetworkPolicy admits nobody else (docs/metrics.md)" -}}
 {{- end -}}

@@ -124,11 +124,14 @@ describe("expiry and run ends", () => {
   it("the sandbox connection closing while pending expires it; the run goes back to running", async () => {
     const w = await world();
     await askRule(w, "bash");
+    const expired = await metrics.value("kaiju_approvals_expired_total");
     const pending = await check(w, "bash", { command: "true" }).pending();
     w.sb.close();
     await expect.poll(async () => (await approvalRow(pending.approval_id)).status).toBe("expired");
     expect((await approvalRow(pending.approval_id)).cause).toBe("run_interrupted");
     expect(await runStatus(w.team, w.runId)).toBe("running");
+    // KOBE-854 review LOW-1: an approval lost with its connection counts as expired.
+    await expect.poll(() => metrics.value("kaiju_approvals_expired_total")).toBe(expired + 1);
   });
 });
 

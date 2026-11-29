@@ -173,6 +173,18 @@ describe("metrics endpoints (KOBE-854 ac-2, ac-4)", () => {
     }
   });
 
+  it("refuses a namespace-only selector on Kaiju's own namespace (would admit every Kaiju pod)", () => {
+    expect(
+      renderError({ "metrics.scraper.namespaceSelector.kubernetes\\.io/metadata\\.name": "kaiju" }),
+    ).toMatch(/podSelector/);
+    expect(() =>
+      render({
+        "metrics.scraper.namespaceSelector.kubernetes\\.io/metadata\\.name": "kaiju",
+        "metrics.scraper.podSelector.app": "prom",
+      }),
+    ).not.toThrow();
+  });
+
   it("a pod selector alone admits scraper pods in the release namespace only", () => {
     const ms = render({ "metrics.scraper.podSelector.app": "prom" });
     expect(admitted(ms, podLabels("server"), PORT, {}, { app: "prom" }, true)).toEqual([

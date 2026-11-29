@@ -162,9 +162,14 @@ export class ApprovalBrokerImpl implements ApprovalBroker {
       return deny(why[created.kind]);
     }
     recordApprovalAsked();
+    const askedAt = new Date();
     onPending({ approvalId: created.id, expiresAt: created.expiresAt.toISOString() });
     const row = await this.#wait(req.teamId, created.id, created.expiresAt, req.signal);
-    if (row === "aborted" || row === undefined) return deny("the run's connection closed.");
+    if (row === "aborted" || row === undefined) {
+      // Expired by the connection's close (KOBE-854: asked = answered + expired).
+      recordApprovalSettled({ status: "expired", createdAt: askedAt, decidedAt: new Date() });
+      return deny("the run's connection closed.");
+    }
     recordApprovalSettled(row);
     if (row.status === "allowed" && req.signal.aborted) {
       // Decided as the connection closed: the allow can't be delivered, so it must not stay usable.

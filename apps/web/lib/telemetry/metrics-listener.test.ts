@@ -19,7 +19,7 @@ describe("web metrics listener (KOBE-854)", () => {
 
   it("names the build, with unknown for anything missing or malformed", () => {
     expect(webMetricsText({ KAIJU_BUILD_SHA: "abc123", KAIJU_BUILD_DATE: "a b" })).toContain(
-      'kaiju_build_info{service="kaiju-web",version="unknown",build_sha="abc123",build_date="unknown"} 1',
+      'kaiju_build_info{component="kaiju-web",version="unknown",build_sha="abc123",build_date="unknown"} 1',
     );
   });
 

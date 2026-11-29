@@ -35,11 +35,11 @@ describe("helpers", () => {
   it("timeJob counts a pass by outcome and records its duration", async () => {
     await timeJob("t-job", () => Promise.resolve(1));
     await expect(timeJob("t-job", () => Promise.reject(new Error("x")))).rejects.toThrow("x");
-    expect(await metrics.value("kaiju_job_runs_total", { job: "t-job", outcome: "ok" })).toBe(1);
-    expect(await metrics.value("kaiju_job_runs_total", { job: "t-job", outcome: "failed" })).toBe(
+    expect(await metrics.value("kaiju_job_runs_total", { task: "t-job", outcome: "ok" })).toBe(1);
+    expect(await metrics.value("kaiju_job_runs_total", { task: "t-job", outcome: "failed" })).toBe(
       1,
     );
-    expect(await metrics.value("kaiju_job_duration_seconds", { job: "t-job" })).toBe(2);
+    expect(await metrics.value("kaiju_job_duration_seconds", { task: "t-job" })).toBe(2);
   });
 
   it("observePool reports in-use, idle and waiting connections at scrape time", async () => {
@@ -70,7 +70,7 @@ describe("helpers", () => {
     try {
       const text = await (await fetch(`http://127.0.0.1:${running.port}/metrics`)).text();
       expect(text).toContain(
-        'kaiju_build_info{service="kaiju-server",version="1.2.3",build_sha="abc123",build_date="unknown"} 1',
+        'kaiju_build_info{component="kaiju-server",version="1.2.3",build_sha="abc123",build_date="unknown"} 1',
       );
     } finally {
       await running.close();

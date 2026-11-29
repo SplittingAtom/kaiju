@@ -15,7 +15,7 @@ const label = (v: string | undefined) => (v && LABEL.test(v.trim()) ? v.trim() :
 
 export function webMetricsText(env: Readonly<Record<string, string | undefined>>): string {
   const labels = [
-    `service="kaiju-web"`,
+    `component="kaiju-web"`,
     `version="${label(env.KAIJU_BUILD_VERSION)}"`,
     `build_sha="${label(env.KAIJU_BUILD_SHA)}"`,
     `build_date="${label(env.KAIJU_BUILD_DATE)}"`,

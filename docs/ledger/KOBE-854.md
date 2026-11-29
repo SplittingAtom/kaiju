@@ -54,11 +54,29 @@
 ## Open questions (for Chris or the coordinator)
 
 - Installing Prometheus/Grafana on gate1 is Chris's call (not done).
+- Bifrost `/metrics` behind its governance (admin) login is unverified (review LOW-5): check with
+  a one-off scrape of `<release>-bifrost:80/metrics` from the scraper pod; documented as unverified.
 - `egress-proxy` `src/git/real-git.test.ts` "clones and fetches a larger repository" failed twice
   under the full parallel `pnpm test` (curl 52 empty reply, ~20 s) and passes alone and in the
   package run; the file and the git path are untouched here. Looks load-related; worth a flake
   ticket if CI sees it.
 - `metrics.enabled` defaults to true (listener on, NetworkPolicy closed). Flip if Chris prefers off.
+
+## Review fixes (fix-first, 2026-11-29)
+
+- HIGH-1 `metrics: first-party` in `tools/license-check/inventory.yaml` chartValues;
+  `pnpm license:check` green.
+- MEDIUM-1 labels `service` → `component`, `job` → `task`; Prometheus target labels (`job`,
+  `instance`, `service`, `namespace`, `pod`, `endpoint`, `container`, `node`, `le`, `quantile`)
+  refused in naming.ts (test); dashboard and docs updated.
+- MEDIUM-2 run metrics count message runs only (kind from the row, recorded in
+  `OrchestratorCore.notify`); test that started == finished after a mixed set.
+- LOW-1 an approval lost with its connection counts as expired (DB test). LOW-2 help text fixed.
+  LOW-3 chart refuses a namespace-only selector naming the release namespace (test), docs say to
+  always set a pod selector. LOW-4 gate1 commands scrape every server, scheduler and gateway pod
+  and test sandboxes from inside a sandbox / a throwaway labelled namespace. LOW-5 documented as
+  unverified. INFO: overflow permanence, ~100-team cap and the Secret newline are in docs.
+- Skipped: none.
 
 ## Evidence (acceptance criteria → test or command output)
 
@@ -93,24 +111,33 @@ K="sudo k3s kubectl"; NS=kobe-gate1
 #      metrics: { scraper: { namespaceSelector: { kubernetes.io/metadata.name: kobe-gate1 },
 #                            podSelector: { kaiju-scrape-check: "true" } } }
 $K -n $NS get networkpolicy -o name | grep -- -metrics | xargs $K -n $NS get -o yaml | grep -A12 'ingress:'
-SRV=$($K -n $NS get pod -l app.kubernetes.io/component=server -o jsonpath='{.items[0].status.podIP}')
-GW=$($K -n $NS get pod -l app.kubernetes.io/component=model-gateway -o jsonpath='{.items[0].status.podIP}')
+# Every pod that records runs or model calls (counters are per process: the replica that applied a
+# transition, the scheduler for scheduled runs, each gateway replica for its own calls).
+IPS=$($K -n $NS get pod -l 'app.kubernetes.io/component in (server,scheduler,model-gateway)' \
+  -o jsonpath='{range .items[*]}{.metadata.labels.app\.kubernetes\.io/component}={.status.podIP} {end}')
+echo "$IPS"
 $K -n $NS run scrape-ok --rm -i --restart=Never --labels=kaiju-scrape-check=true \
-  --image=curlimages/curl:8.11.1 -- sh -c \
-  "curl -s -m 5 http://$SRV:9464/metrics | grep -E '^kaiju_(build_info|runs_finished_total|runs_started_total)'; \
-   curl -s -m 5 http://$GW:9464/metrics | grep -E '^kaiju_(build_info|model_calls_total|model_tokens_total)'"
-#    Expect kaiju_build_info{...build_sha="<sha>"} 1 on both; after one conversation (owner sign-in,
-#    one message) kaiju_runs_*_total and kaiju_model_*_total > 0.
-# 2. Same pod without the label: refused (curl times out, exit 28).
+  --image=curlimages/curl:8.11.1 -- sh -c "for p in $IPS; do echo \"== \$p\"; \
+    curl -s -m 5 http://\${p#*=}:9464/metrics | grep -E '^kaiju_(build_info|runs_(started|finished)_total|model_(calls|tokens)_total)'; done"
+#    Expect kaiju_build_info{component=...,build_sha="<sha>"} 1 on every pod; after one
+#    conversation (owner sign-in, one message), summed over the pods, kaiju_runs_*_total and
+#    kaiju_model_*_total > 0.
+SRV=$(echo "$IPS" | tr ' ' '\n' | grep '^server=' | head -1 | cut -d= -f2)
+# 2. A pod in the release namespace without the label: refused (curl times out, exit 28).
 $K -n $NS run scrape-no --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- \
   curl -s -m 5 -o /dev/null -w '%{http_code}\n' http://$SRV:9464/metrics; echo "exit $?"
-# 3. From a sandbox (team) namespace: refused.
+# 3. From a sandbox: exec into a running sandbox pod (its team namespace's egress policy may also
+#    stop it; the receiving-side proof is the chart test). Expect a timeout.
 TEAMNS=$($K get ns -l kobe.splittingatom.io/team-namespace=true -o jsonpath='{.items[0].metadata.name}')
-$K -n $TEAMNS run scrape-team --rm -i --restart=Never --labels=kaiju-scrape-check=true \
+SBX=$($K -n $TEAMNS get pod -o name | head -1)
+$K -n $TEAMNS exec $SBX -c agent -- python3 -c \
+  "import urllib.request;urllib.request.urlopen('http://$SRV:9464/metrics',timeout=5)"; echo "exit $?"
+#    Receiving side only (optional): a throwaway namespace labelled like a team namespace, outside
+#    Kaiju's set, with the scraper label; the curl must time out. Delete it afterwards.
+$K create ns kaiju-np-check && $K label ns kaiju-np-check kobe.splittingatom.io/team-namespace=true
+$K -n kaiju-np-check run scrape-team --rm -i --restart=Never --labels=kaiju-scrape-check=true \
   --image=curlimages/curl:8.11.1 -- curl -s -m 5 -o /dev/null http://$SRV:9464/metrics; echo "exit $?"
-#    The team namespace's admission policy may refuse the pod outright; either way no scrape.
-#    Alternative: exec into a running sandbox pod (`$K -n $TEAMNS get pods`) and
-#    `curl -m 5 http://$SRV:9464/metrics` (or python urllib) → timeout.
+$K delete ns kaiju-np-check
 # 4. Without a selector at all (port-forward bypasses NetworkPolicy):
 $K -n $NS port-forward $($K -n $NS get deploy -l app.kubernetes.io/component=server -o name) 9464:9464 &  # then: curl -s localhost:9464/metrics | head
 ```

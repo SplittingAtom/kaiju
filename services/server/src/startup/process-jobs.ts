@@ -21,10 +21,7 @@ import type { ExternalScanRunner } from "../skills/registry/external-scan.js";
 import type { WorkspaceSync } from "../workspace-sync/index.js";
 import { serverJobs, type ProcessJob, type ServerJobsOptions, type StartSeeds } from "./jobs.js";
 import { timeJob } from "@kaiju/telemetry";
-import {
-  recordRunTransition,
-  recordTeamReconcile as recordTeamReconcileMetrics,
-} from "../metrics/record.js";
+import { recordTeamReconcile as recordTeamReconcileMetrics } from "../metrics/record.js";
 import { readSiteCounts, refreshSiteGauges, SITE_GAUGES_MS } from "../metrics/site-gauges.js";
 
 /** Orbit evals and external scans whose driver died with a server are swept this often. */
@@ -317,8 +314,10 @@ function scheduleJobs(c: ProcessJobsContext, isolationSettled: IsolationSettled)
       }),
     ),
   );
-  // Run starts, ends and durations for /metrics (KOBE-854), on the process that applied them.
-  jobs.push(job("run-metrics", () => deps.runs.onTransition(recordRunTransition)));
+  // Run starts, ends and durations for /metrics (KOBE-854) are recorded by the transition bus
+  // itself (OrchestratorCore.notify, which knows the run's kind); the bus reads transitioned rows
+  // only while someone listens, so this listener keeps it on in every process.
+  jobs.push(job("run-metrics", () => deps.runs.onTransition(() => undefined)));
   return jobs;
 }
 

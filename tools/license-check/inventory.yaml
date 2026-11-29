@@ -709,6 +709,7 @@ chartValues:
   mcpProxy: first-party
   envelope: first-party
   telemetry: [langfuse]
+  metrics: first-party
   egressProxy: first-party
   modelGateway: first-party
   bifrost: [bifrost]
