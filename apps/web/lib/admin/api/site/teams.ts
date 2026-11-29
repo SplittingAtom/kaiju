@@ -1,6 +1,7 @@
 /** Site console: teams (`/v1/site`, site.teams.manage). Responses arrive camelized. */
 import { apiRequest, type ApiResult } from "../../../api/client";
 import type { TeamRole } from "../../../teams";
+import type { WorkspaceState } from "./team-deletion";
 
 const enc = encodeURIComponent;
 
@@ -9,6 +10,15 @@ export interface SiteTeam {
   readonly slug: string;
   readonly name: string;
   readonly createdAt?: string;
+  /** The Workspace's state (KOBE-789); older servers omit it (active). */
+  readonly state?: WorkspaceState;
+  /** A deletion was requested and waits for a decision (KOBE-791). */
+  readonly deletionRequested?: boolean;
+  /** The end of the grace period while pending deletion. */
+  readonly deleteAfter?: string | null;
+  readonly deletedAt?: string | null;
+  /** The deletion job's current step while deleting. */
+  readonly deletionStep?: string | null;
 }
 
 export interface RosterMember {

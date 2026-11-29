@@ -9,6 +9,7 @@ import { createTeamWithAdmin, findTeam, findUserId, listMembers } from "../teams
 import { createTeamSchema, idSchema, renameTeamSchema } from "../teams/schemas.js";
 import { siteTeamDeletionRoutes } from "./site-team-deletion.js";
 import { siteTeamMembersRoutes } from "./site-team-members.js";
+import { progressView } from "../workspace-deletion/progress.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
 
 /**
@@ -33,12 +34,30 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
         slug: teams.slug,
         name: teams.name,
         createdAt: teams.createdAt,
-        // The Site console lists every Workspace with its state (KOBE-789; DW-4 adds filters).
+        // The Site console lists every Workspace with its state (KOBE-789) and, for the state
+        // column and the Deleted filter (KOBE-791), the deletion's dates and current step.
         state: teams.state,
+        deletionRequestedBy: teams.deletionRequestedBy,
+        deleteAfter: teams.deleteAfter,
+        deletedAt: teams.deletedAt,
+        deletionProgress: teams.deletionProgress,
+        deletionStartedAt: teams.deletionStartedAt,
       })
       .from(teams)
       .orderBy(asc(teams.name), asc(teams.slug));
-    return c.json({ teams: rows.map((t) => ({ ...t, createdAt: t.createdAt.toISOString() })) });
+    const iso = (d: Date | null) => d?.toISOString() ?? null;
+    return c.json({
+      teams: rows.map(({ deletionRequestedBy, deletionProgress, deletionStartedAt, ...t }) => ({
+        ...t,
+        // The job's current step (KOBE-793 stores a unit key, mapped to its step by progressView).
+        deletionStep:
+          t.state === "deleting" ? progressView(deletionProgress, deletionStartedAt).step : null,
+        createdAt: t.createdAt.toISOString(),
+        deletionRequested: deletionRequestedBy !== null,
+        deleteAfter: iso(t.deleteAfter),
+        deletedAt: iso(t.deletedAt),
+      })),
+    });
   });
 
   app.post("/", async (c) => {

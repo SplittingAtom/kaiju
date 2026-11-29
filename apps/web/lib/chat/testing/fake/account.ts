@@ -46,7 +46,10 @@ export function accountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     return json(200, {
       activeTeamId: k.activeTeamId,
       lastTeamId: k.lastTeamId,
-      teams: [{ id: k.teamId, slug: "fin", name: "Finance", role: k.teamRole }, ...k.otherTeams],
+      teams: [
+        { id: k.teamId, slug: "fin", name: "Finance", role: k.teamRole, ...k.teamState },
+        ...k.otherTeams,
+      ],
     });
   }
   if (url.pathname === "/v1/me/teams/active" && method === "PUT") {

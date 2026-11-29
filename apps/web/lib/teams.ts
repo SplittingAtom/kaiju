@@ -13,6 +13,13 @@ export interface TeamOption {
   readonly registry: boolean;
   /** Chat can run there: the team has a model enabled. */
   readonly chatReady: boolean;
+  /**
+   * `pending_deletion`: the Workspace is read-only until it is deleted or the deletion is
+   * cancelled (KOBE-789/791). Older servers omit it (active).
+   */
+  readonly state?: "active" | "pending_deletion";
+  /** When a Workspace pending deletion will be deleted; null otherwise. */
+  readonly deleteAfter?: string | null;
 }
 
 export interface MyTeams {
@@ -74,7 +81,13 @@ export function teamToActivate(my: MyTeams, remembered: string | null): string |
 
 /** Reads one team of `/v1/me/teams`; an answer without the hints is a plain working team. */
 function teamOption(raw: TeamOption): TeamOption {
-  return { ...raw, registry: raw.registry === true, chatReady: raw.chatReady !== false };
+  return {
+    ...raw,
+    registry: raw.registry === true,
+    chatReady: raw.chatReady !== false,
+    state: raw.state === "pending_deletion" ? "pending_deletion" : "active",
+    deleteAfter: typeof raw.deleteAfter === "string" ? raw.deleteAfter : null,
+  };
 }
 
 /** The caller's teams, or null when signed out. */

@@ -364,6 +364,7 @@ describe("team invitations (ac-2)", () => {
         registry: false,
         chatReady: false,
         state: "active",
+        deleteAfter: null,
       },
     ]);
   });

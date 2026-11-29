@@ -43,7 +43,13 @@ const person = obj({ id: uuid, name: str });
 const TeamOverview = untyped(
   "TeamOverview",
   obj({
-    team: obj({ id: uuid, slug: str, name: str }),
+    team: obj({
+      id: uuid,
+      slug: str,
+      name: str,
+      state: oneOfStrings("active", "pending_deletion"),
+      deleteAfter: nullable(dateTime),
+    }),
     role,
     memorySteward: bool,
     permissions: arr(oneOfStrings(...Object.keys(TEAM_PERMISSIONS))),
