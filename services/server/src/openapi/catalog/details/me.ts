@@ -136,7 +136,16 @@ export const meDetails: Readonly<Record<string, CatalogDetail>> = {
         activeTeamId: nullable(uuid),
         lastTeamId: nullable(uuid),
         teams: arr(
-          obj({ id: uuid, slug: str, name: str, role: teamRole, registry: bool, chatReady: bool }),
+          obj({
+            id: uuid,
+            slug: str,
+            name: str,
+            role: teamRole,
+            registry: bool,
+            chatReady: bool,
+            state: oneOfStrings("active", "pending_deletion"),
+            deleteAfter: nullable(dateTime),
+          }),
         ),
       }),
     ),

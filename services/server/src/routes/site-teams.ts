@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { asc, eq, teams, teamStateOf, isUniqueViolation } from "@kaiju/db";
+import { asc, eq, sql, teams, teamStateOf, isUniqueViolation } from "@kaiju/db";
 import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import type { AuthVariables } from "../auth/session.js";
 import { recordAudit } from "../audit/record.js";
@@ -33,12 +33,26 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
         slug: teams.slug,
         name: teams.name,
         createdAt: teams.createdAt,
-        // The Site console lists every Workspace with its state (KOBE-789; DW-4 adds filters).
+        // The Site console lists every Workspace with its state (KOBE-789) and, for the state
+        // column and the Deleted filter (KOBE-791), the deletion's dates and current step.
         state: teams.state,
+        deletionRequestedBy: teams.deletionRequestedBy,
+        deleteAfter: teams.deleteAfter,
+        deletedAt: teams.deletedAt,
+        deletionStep: sql<string | null>`${teams.deletionProgress} ->> 'step'`,
       })
       .from(teams)
       .orderBy(asc(teams.name), asc(teams.slug));
-    return c.json({ teams: rows.map((t) => ({ ...t, createdAt: t.createdAt.toISOString() })) });
+    const iso = (d: Date | null) => d?.toISOString() ?? null;
+    return c.json({
+      teams: rows.map(({ deletionRequestedBy, ...t }) => ({
+        ...t,
+        createdAt: t.createdAt.toISOString(),
+        deletionRequested: deletionRequestedBy !== null,
+        deleteAfter: iso(t.deleteAfter),
+        deletedAt: iso(t.deletedAt),
+      })),
+    });
   });
 
   app.post("/", async (c) => {
