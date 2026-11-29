@@ -90,6 +90,10 @@ concept is called your **scratchspace**.
 **Project.** A shared, versioned set of files, instructions, memory and conversations, with owners,
 editors and readers. See [Workspaces, My files and projects](files/workspaces-and-projects.md).
 
+**Pending deletion.** A workspace whose deletion a site admin approved: read-only for 30 days, with
+notices to every member, then deleted unless a site admin cancels. See
+[Retention and deletion](reference/retention-and-deletion.md#when-a-workspace-is-deleted).
+
 **Proposal.** A change the agent suggests to a file; nothing is written until you commit it. See
 [Editing files](files/file-editor.md).
 
@@ -126,6 +130,10 @@ password. See [Signing in with your organization](getting-started/single-sign-on
 
 **Team.** The people of a workspace and their roles. Workspace and team are the same thing seen
 from two sides.
+
+**Workspace deletion approval.** The Site setting that decides who may delete a workspace: two
+site admins (one asks, a second approves) or the Site owner only. See
+[Deleting a workspace](admin/site-admin.md#deleting-a-workspace).
 
 **Thinking level.** How much the model reasons before answering: off, low, medium or high.
 

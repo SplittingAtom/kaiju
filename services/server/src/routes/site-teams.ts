@@ -7,6 +7,7 @@ import { requireSitePermission } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { createTeamWithAdmin, findTeam, findUserId, listMembers } from "../teams/members.js";
 import { createTeamSchema, idSchema, renameTeamSchema } from "../teams/schemas.js";
+import { siteTeamDeletionRoutes } from "./site-team-deletion.js";
 import { siteTeamMembersRoutes } from "./site-team-members.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
 
@@ -91,6 +92,8 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
     return c.json({ members: await listMembers(db, teamId.data) });
   });
 
+  // A Workspace's deletion (KOBE-790): its own permissions, the approval rule in the guard.
+  app.route("/:teamId/deletion", siteTeamDeletionRoutes(deps));
   app.route("/:teamId", siteTeamMembersRoutes(deps));
 
   return app;

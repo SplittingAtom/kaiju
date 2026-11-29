@@ -112,11 +112,30 @@ describe("notification", () => {
       "team.site_admin.member_role_changed",
       "team.site_admin.member_removed",
       "team.site_admin.member_taken_over",
+      "team.deletion.scheduled",
+      "team.deletion.reminder_week",
+      "team.deletion.reminder_day",
       ...MEMORY_NOTIFICATION_KINDS,
       "git.conversion.completed",
       "git.conversion.failed",
       "git.connection.token_expiring",
     ]);
+  });
+  it("a deletion notice names the day, and only a deletion notice does (KOBE-790)", () => {
+    const team = {
+      ...notification,
+      schedule_id: null,
+      thread_id: null,
+      run_id: null,
+      skipped_count: undefined,
+      actor_name: "Ada",
+    };
+    const ok = (n: Record<string, unknown>) => notificationSchema.safeParse(n).success;
+    const at = "2026-12-29T10:00:00.000Z";
+    expect(ok({ ...team, kind: "team.deletion.scheduled", delete_after: at })).toBe(true);
+    expect(ok({ ...team, kind: "team.deletion.reminder_day", delete_after: at })).toBe(true);
+    expect(ok({ ...team, kind: "team.deletion.reminder_week" })).toBe(false);
+    expect(ok({ ...team, kind: "team.member.added", delete_after: at })).toBe(false);
   });
   describe("git kinds (KOBE-819)", () => {
     const git = {

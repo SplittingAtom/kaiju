@@ -16,6 +16,8 @@ const HOLD = "Site admins (`site.legal_hold.manage`); placing and releasing need
 const RETENTION = "Site admins (`site.retention.manage`).";
 const AUDIT = "Site admins (`site.audit.read`).";
 const TEAMS = "Site admins (`site.teams.manage`).";
+const DELETE =
+  "Site admins (`site.teams.delete`), narrowed by the approval rule (enforced by the database). No option deactivates an account.";
 
 /** OpenAPI catalog: Site people and compliance (KOBE-727; routes in `routes/site-*.ts`). */
 export const sitePeopleAreas: readonly CatalogArea[] = [
@@ -66,6 +68,43 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
         "/v1/site/teams/{teamId}/members/{userId}/take-over",
         "Take over a provider-managed team membership",
         "Site admins (`site.teams.manage`).",
+      ],
+      [
+        "get",
+        "/v1/site/teams/{teamId}/deletion",
+        "A Workspace's deletion: state, request, approval, blockers and allowed actions",
+        DELETE,
+      ],
+      [
+        "post",
+        "/v1/site/teams/{teamId}/deletion",
+        "Request a Workspace's deletion (reason and slug as confirmation)",
+        `${DELETE} Emails the Site admins and the Workspace's admins.`,
+      ],
+      [
+        "post",
+        "/v1/site/teams/{teamId}/deletion/approve",
+        "Approve a Workspace's deletion: read-only for the grace period, then deleted",
+        `${DELETE} A second Site admin, or the requester on a single-admin site (flagged); the owner under \`owner_only\`. Stops runs, pauses schedules, hibernates sandboxes, revokes run tokens and invitations, expires approvals and egress requests; notices to every member.`,
+      ],
+      ["post", "/v1/site/teams/{teamId}/deletion/deny", "Deny a deletion request", DELETE],
+      [
+        "post",
+        "/v1/site/teams/{teamId}/deletion/withdraw",
+        "Withdraw your own deletion request",
+        DELETE,
+      ],
+      [
+        "post",
+        "/v1/site/teams/{teamId}/deletion/confirm",
+        "Confirm a deletion again after a legal hold was released",
+        DELETE,
+      ],
+      [
+        "post",
+        "/v1/site/teams/{teamId}/deletion/cancel",
+        "Cancel a Workspace's deletion during the grace period (reason)",
+        "Any Site admin, alone (`site.teams.delete_cancel`). Schedules resume; virtual keys are re-created.",
       ],
       ["get", "/v1/site/users", "List every user on the site", MANAGE],
       [

@@ -27,9 +27,15 @@ import { teams } from "./teams.js";
 /**
  * Why the system paused a schedule: a team admin, the owner's deactivation, or its agent left the
  * roster it ran from, was suspended there or became unavailable (KOBE-565, agents-roster AR11;
- * the spec's `paused_reason`).
+ * the spec's `paused_reason`), or its Workspace's deletion was approved (KOBE-790, spec
+ * delete-workspace §5.4: a cancel resumes exactly these).
  */
-export const SCHEDULE_PAUSED_BY = ["team_admin", "deactivation", "agent_unavailable"] as const;
+export const SCHEDULE_PAUSED_BY = [
+  "team_admin",
+  "deactivation",
+  "agent_unavailable",
+  "workspace_deletion",
+] as const;
 export type SchedulePausedBy = (typeof SCHEDULE_PAUSED_BY)[number];
 
 const list = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));

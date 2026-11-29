@@ -14,7 +14,7 @@ import type {
   SubmitMessageCommand,
   SubmitMessageResult,
 } from "@kaiju/protocol";
-import type { ScheduledCancelReason } from "../cancel-scheduled.js";
+import type { ScheduledCancelReason, TeamCancelReason } from "../cancel-scheduled.js";
 import type { ScheduledSubmit } from "../scheduled-submit.js";
 import type { RunSweepResult } from "../sweeper.js";
 
@@ -99,6 +99,8 @@ export interface ServerRunOrchestrator extends RunOrchestrator {
     userId: string,
     reason: ScheduledCancelReason,
   ): Promise<readonly string[]>;
+  /** KOBE-790: the system cancels every in-flight run of a Workspace whose deletion was approved. */
+  cancelTeamRuns(teamId: string, reason: TeamCancelReason): Promise<readonly string[]>;
   sweep(): Promise<RunSweepResult>;
   /** Resolves once every background task started so far has finished (tests). */
   idle(): Promise<void>;

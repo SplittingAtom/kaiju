@@ -203,10 +203,16 @@ export type ListSchedulesQuery = z.infer<typeof listSchedulesQuerySchema>;
 // --- Responses ----------------------------------------------------------------------------------------
 
 /**
- * Why a schedule is inactive without the owner asking: a team admin, the owner's deactivation, or
- * its agent is no longer runnable from the roster it ran from (agents-roster AR11, KOBE-565).
+ * Why a schedule is inactive without the owner asking: a team admin, the owner's deactivation,
+ * its agent is no longer runnable from the roster it ran from (agents-roster AR11, KOBE-565), or
+ * its Workspace is scheduled for deletion (KOBE-790; a cancelled deletion resumes it).
  */
-export const SCHEDULE_PAUSED_BY = ["team_admin", "deactivation", "agent_unavailable"] as const;
+export const SCHEDULE_PAUSED_BY = [
+  "team_admin",
+  "deactivation",
+  "agent_unavailable",
+  "workspace_deletion",
+] as const;
 export const schedulePausedBySchema = z.enum(SCHEDULE_PAUSED_BY);
 export type SchedulePausedBy = z.infer<typeof schedulePausedBySchema>;
 

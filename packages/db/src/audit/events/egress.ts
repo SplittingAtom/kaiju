@@ -87,6 +87,8 @@ export const EGRESS_EVENTS = {
     enabled: z.boolean(),
     by: z.enum(["team_admin", "site_admin"]).optional(),
     internal: z.literal(true).optional(),
+    /** Closed by an approved Workspace deletion (system; KOBE-790), not by anyone's decision. */
+    cause: z.literal("workspace_deletion").optional(),
   }),
   /** Header injection (KOBE-39) set or replaced for an enabled domain: names only, never values. */
   "egress.header.set": event("team", {

@@ -88,6 +88,15 @@ export const NOTIFICATION_KINDS = [
   "team.site_admin.member_removed",
   "team.site_admin.member_taken_over",
   /**
+   * The Workspace is scheduled for deletion (KOBE-790, spec delete-workspace §5.4): told to every
+   * member when the deletion is approved, and again 7 days and 1 day before. Names the Site admin
+   * who approved it (`actor_name`) and the day it will be deleted (`delete_after`). A cancelled
+   * deletion removes these notices.
+   */
+  "team.deletion.scheduled",
+  "team.deletion.reminder_week",
+  "team.deletion.reminder_day",
+  /**
    * Semantic memory (KOBE-645): every phase's kinds (KOBE-377 `MEMORY_NOTIFICATION_KINDS`). They
    * name no schedule, thread, run or skill; see {@link memoryNotificationFields} for what each names.
    */
@@ -112,6 +121,10 @@ export const SKILL_VERSION_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) =>
 );
 /** Kinds about the team itself (KOBE-638): no schedule, thread, run or skill. */
 export const TEAM_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) => k.startsWith("team."));
+/** The Workspace deletion notices (KOBE-790): they name the deletion day (`delete_after`). */
+export const DELETION_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) =>
+  k.startsWith("team.deletion."),
+);
 /** Kinds about a schedule: they name it (`schedule_id`). */
 export const SCHEDULE_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) =>
   k.startsWith("schedule."),
@@ -196,11 +209,19 @@ export const notificationSchema = z
     git_connection_id: uuidSchema.optional(),
     git_connection_name: z.string().min(1).max(200).optional(),
     git_expires_at: timestampSchema.optional(),
+    /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted (its `delete_after`). */
+    delete_after: timestampSchema.optional(),
     read_at: timestampSchema.nullable(),
     created_at: timestampSchema,
   })
   .refine(
     (n) => {
+      if (
+        (DELETION_NOTIFICATION_KINDS as readonly string[]).includes(n.kind) !==
+        (n.delete_after !== undefined)
+      ) {
+        return false;
+      }
       const git = (GIT_NOTIFICATION_KINDS as readonly string[]).includes(n.kind);
       if (git) return gitNotificationFields(n);
       if (hasGitFields(n)) return false;

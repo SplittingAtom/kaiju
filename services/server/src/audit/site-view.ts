@@ -125,6 +125,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "decision",
   // Workspace deletion (KOBE-788): end of the grace period and objects deleted (counts).
   "deleteAfter",
+  // KOBE-790 (review L4): the reasons site admins wrote for a request and a cancel.
+  "requestReason",
+  "cancelReason",
   "deleted",
   "deprecated",
   "disabled",

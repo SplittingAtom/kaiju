@@ -50,7 +50,8 @@ export async function pauseOwnerSchedulesInTx(
         // An agent coming back must never resume a gone owner's schedule (KOBE-567).
         or(
           eq(schedules.active, true),
-          inArray(schedules.pausedBy, ["team_admin", "agent_unavailable"]),
+          // KOBE-790 review L2: a deletion's pause is never resumed for a gone owner either.
+          inArray(schedules.pausedBy, ["team_admin", "agent_unavailable", "workspace_deletion"]),
         ),
       ),
     )

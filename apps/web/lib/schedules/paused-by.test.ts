@@ -8,6 +8,7 @@ describe("pausedByLabel (KOBE-570)", () => {
       "Paused by a team admin",
       "Paused: owner deactivated or removed",
       "Paused: agent unavailable",
+      "Paused: workspace scheduled for deletion",
     ]);
   });
 });

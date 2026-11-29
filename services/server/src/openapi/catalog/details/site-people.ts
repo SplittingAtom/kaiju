@@ -6,6 +6,11 @@ import {
   target as ssoDiscoveryTargetSchema,
 } from "../../../routes/site-sso.js";
 import { inviteSchema } from "../../../routes/site-invites.js";
+import {
+  deletionApproveSchema,
+  deletionCancelSchema,
+  deletionRequestSchema,
+} from "../../../routes/site-team-deletion.js";
 import { settingsSchema } from "../../../routes/site-settings.js";
 import { expectedStateSchema, purgeBodySchema } from "../../../routes/site-users.js";
 import { createMappingSchema } from "../../../sso/mappings.js";
@@ -33,6 +38,45 @@ import { SiteSessions } from "./session-usage.js";
 const teamRole = oneOfStrings(...TEAM_ROLES);
 const teamSummary = obj({ id: uuid, slug: str, name: str });
 const SiteTeam = untyped("SiteTeamResponse", obj({ team: teamSummary }));
+
+/** A Workspace's deletion (KOBE-790, `routes/site-team-deletion.ts`). */
+const person = nullable(obj({ id: uuid, name: nullable(str) }));
+const workspaceDeletion = obj({
+  teamId: uuid,
+  slug: str,
+  name: str,
+  state: oneOfStrings("active", "pending_deletion", "deleting", "deleted"),
+  rule: oneOfStrings("two_admins", "owner_only"),
+  blockers: arr(oneOfStrings("registry_team", "last_workspace", "legal_hold")),
+  request: nullable(obj({ requestedBy: person, requestedAt: dateTime, reason: str })),
+  approval: nullable(
+    obj({
+      requestedBy: person,
+      requestedAt: dateTime,
+      reason: str,
+      approvedBy: person,
+      approvedAt: dateTime,
+      selfApproved: bool,
+      deleteAfter: dateTime,
+      confirmedBy: person,
+      confirmedAt: nullable(dateTime),
+    }),
+  ),
+  actions: obj({
+    request: bool,
+    approve: bool,
+    deny: bool,
+    withdraw: bool,
+    cancel: bool,
+    confirm: bool,
+  }),
+});
+const WorkspaceDeletion = untyped(
+  "WorkspaceDeletionResponse",
+  obj({ deletion: workspaceDeletion }),
+);
+const DELETION_ERRORS =
+  "403 `not_allowed`: the approval rule refuses you; 409 `refused` (Registry team, last workspace, grace period), `legal_hold`, `busy` (try again); 400 `slug_mismatch`.";
 
 const teamMember = obj({
   userId: uuid,
@@ -231,6 +275,61 @@ export const sitePeopleDetails: Readonly<Record<string, CatalogDetail>> = {
     ),
     responseDescription: "Active, verified users not yet in the team (never the caller).",
     errors: ["404"],
+  },
+  "get /v1/site/teams/{teamId}/deletion": {
+    response: WorkspaceDeletion,
+    errors: ["404"],
+  },
+  "post /v1/site/teams/{teamId}/deletion": {
+    body: named("RequestWorkspaceDeletionBody", deletionRequestSchema),
+    status: 201,
+    response: WorkspaceDeletion,
+    responseDescription: DELETION_ERRORS,
+    errors: ["400", "403", "404", "409"],
+  },
+  "post /v1/site/teams/{teamId}/deletion/approve": {
+    body: named("ApproveWorkspaceDeletionBody", deletionApproveSchema),
+    response: untyped(
+      "WorkspaceDeletionApproved",
+      obj({
+        deletion: workspaceDeletion,
+        effects: obj({
+          done: obj({}),
+          failed: arr(str),
+          sandboxesLeft: int,
+          stopped: bool,
+        }),
+      }),
+    ),
+    responseDescription: `What each stop did (\`effects.done\`, counts) and which failed (retried by the notices job). ${DELETION_ERRORS}`,
+    errors: ["400", "403", "404", "409"],
+  },
+  "post /v1/site/teams/{teamId}/deletion/deny": {
+    body: null,
+    response: WorkspaceDeletion,
+    errors: ["403", "404", "409"],
+  },
+  "post /v1/site/teams/{teamId}/deletion/withdraw": {
+    body: null,
+    response: WorkspaceDeletion,
+    errors: ["403", "404", "409"],
+  },
+  "post /v1/site/teams/{teamId}/deletion/confirm": {
+    body: null,
+    response: WorkspaceDeletion,
+    responseDescription: DELETION_ERRORS,
+    errors: ["403", "404", "409"],
+  },
+  "post /v1/site/teams/{teamId}/deletion/cancel": {
+    body: named("CancelWorkspaceDeletionBody", deletionCancelSchema),
+    response: untyped(
+      "WorkspaceDeletionCancelled",
+      obj({
+        deletion: workspaceDeletion,
+        effects: obj({ schedulesResumed: int, noticesRemoved: int, failed: arr(str) }),
+      }),
+    ),
+    errors: ["400", "403", "404", "409"],
   },
   "get /v1/site/teams/{teamId}/members": {
     response: untyped("SiteTeamMemberList", obj({ members: arr(teamMember) })),

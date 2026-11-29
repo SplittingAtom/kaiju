@@ -42,6 +42,8 @@ export interface KaijuNotification {
   readonly gitConnectionId?: string | undefined;
   readonly gitConnectionName?: string | undefined;
   readonly gitExpiresAt?: string | undefined;
+  /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted. */
+  readonly deleteAfter?: string | undefined;
   readonly readAt: string | null;
   readonly createdAt: string;
 }

@@ -29,7 +29,12 @@ import { notebookComplete } from "../notebooks/completion.js";
 import { recordAudit } from "../audit/record.js";
 import { AppendError, appendRunEvents } from "../event-stream/append.js";
 import { findThread } from "../threads/repository.js";
-import { cancelScheduledRuns, type ScheduledCancelReason } from "./cancel-scheduled.js";
+import {
+  cancelScheduledRuns,
+  cancelTeamRuns,
+  type ScheduledCancelReason,
+  type TeamCancelReason,
+} from "./cancel-scheduled.js";
 import { RunError } from "./errors.js";
 import { rewriteMentions } from "./mentions.js";
 import { compactThread, type CompactionHost } from "./compaction.js";
@@ -428,8 +433,16 @@ export class DbRunOrchestrator implements ServerRunOrchestrator {
     userId: string,
     reason: ScheduledCancelReason,
   ): Promise<readonly string[]> {
+    return cancelScheduledRuns(this.#cancelContext(), teamId, userId, reason);
+  }
+
+  cancelTeamRuns(teamId: string, reason: TeamCancelReason): Promise<readonly string[]> {
+    return cancelTeamRuns(this.#cancelContext(), teamId, reason);
+  }
+
+  #cancelContext() {
     const core = this.#core;
-    const ctx = {
+    return {
       db: core.db,
       withRetry: <T>(fn: () => Promise<T>) => core.withRetry(fn),
       emit: (team: string, transitions: readonly AppliedTransition[]) =>
@@ -437,7 +450,6 @@ export class DbRunOrchestrator implements ServerRunOrchestrator {
       stopThenAdvance: (target: StopTarget) => core.track(core.dispatch.stopThenAdvance(target)),
       log: core.log,
     };
-    return cancelScheduledRuns(ctx, teamId, userId, reason);
   }
 
   markSandboxLost(teamId: string, sandboxId: string): Promise<readonly string[]> {

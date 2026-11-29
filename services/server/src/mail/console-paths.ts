@@ -11,6 +11,8 @@ export const CONSOLE_PATHS = {
   siteConnectors: `${SITE_CONSOLE}/connectors`,
   siteEgress: `${SITE_CONSOLE}/egress`,
   siteSso: `${SITE_CONSOLE}/sso`,
+  /** Teams: a Workspace's deletion is requested, approved and cancelled there (KOBE-790). */
+  siteTeams: `${SITE_CONSOLE}/teams`,
   sitePortableBreakGlass: `${SITE_CONSOLE}/portable-break-glass`,
   siteUsage: `${SITE_CONSOLE}/usage`,
   teamAudit: `${TEAM_CONSOLE}/audit`,
