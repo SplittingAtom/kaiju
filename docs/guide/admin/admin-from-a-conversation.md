@@ -1,6 +1,6 @@
 ---
 title: Admin from a conversation
-summary: How team and site admins let agents read and change Kaiju's settings from a conversation through the built-in Kaiju connector, with an approval card for every change, read-only workspace and Site memories for curators, audit "via agent" and what stays console-only.
+summary: How team and site admins let agents read and change Kaiju's settings from a conversation through the built-in Kaiju connector, with an approval card for every change, read-only workspace and Site memories for curators, audit "via agent" and what stays console-only (workspace deletion included).
 section: Team admin
 order: 2
 audience: admin
@@ -64,7 +64,8 @@ Reads run without asking. Every change asks first (see below).
 | Usage and audit         | Read usage and the team audit log, page by page.                                                                                                                                                                                                                                                                                                                                                                |
 
 With a site role, the agent can also work on the Site console: list, deactivate and reactivate
-users; list and create teams; list a team's members, add existing users to it, change their team
+users; list and create teams (the list shows each team's state: active, pending deletion with
+the date it will be deleted, deleting or deleted); list a team's members, add existing users to it, change their team
 role or remove them; site invitations; the model catalog (labels, prices, limits);
 connector status; the egress ceiling and site access requests; the skill blocklist; site grants
 (Skill reviewer and Site memory steward); Site memories, Policy included (read only); the Site
@@ -104,7 +105,11 @@ console's Memory page) yourself.
 There is no tool for high-consequence or two-person actions. The agent can explain them and link
 to the console page, but you do them yourself:
 
-- break-glass access, ownership transfer, site roles, legal hold, retention and every deletion;
+- break-glass access, ownership transfer, site roles, legal hold, retention and every deletion,
+  including deleting a workspace: no tool asks for, approves, denies, cancels or confirms a
+  workspace deletion or changes **Workspace deletion approval**; the agent can say which
+  workspaces are pending deletion and link to Site console › Teams
+  ([Deleting a workspace](site-admin.md#deleting-a-workspace));
 - registering or editing connectors (they need a probe with an admin's key), model providers and
   keys, adding catalog models;
 - egress injected headers, and disabling a domain that has them (their values would be lost);

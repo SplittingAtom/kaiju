@@ -906,8 +906,18 @@ verifies the chain with `audit_log_chain_problem()` (the SQL twin of `verifyAudi
 A legal hold (spec D18, KOBE-17) suspends every purge of a team's data, or of one user's data in a
 team, and the erasure of IP addresses and user agents. For audit rows a hold covers the rows of the
 held team (`team_id`) and every row whose actor is a held user (their sign-ins too). Site admins
-place and release holds in the console (`/v1/site/legal-hold`); both need a second install
+place and release holds in the console (`/v1/site/legal-hold`); both need a second site
 admin, as for break-glass. The `governance.legal_hold.*` events above record every step.
+
+**A hold on a Workspace in deletion keeps what is left** (spec delete-workspace D10). A requested
+or active hold that covers a Workspace (on it, on one of its members, or Site-wide) refuses its
+deletion request and approval; during the 30-day grace period it keeps the Workspace pending and
+read-only, and once released someone the approval rule allows must confirm again; while the
+deletion job runs, every batch takes the legal-hold lock first, so the job halts between two
+batches (`governance.workspace_deletion.halted`, reason `legal_hold`) and deletes nothing more.
+Rows already deleted are gone; nothing else is deleted until the hold is released and the deletion
+is confirmed again (`governance.workspace_deletion.resumed`). The audit log itself is never part of
+a deletion: a deleted Workspace's rows stay, readable in the Site log.
 
 ## Anchoring the chain
 

@@ -1,12 +1,24 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. Site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
 ---
 
 What changed in the latest release, in short, with a link to the page that explains each part.
+
+## Deleting a workspace
+
+Site admins can now delete a workspace from **Site console › Teams**. Who may do it is the Site
+setting **Workspace deletion approval**: two site admins (one asks, another approves) or the Site
+owner only. Once approved, the workspace is read-only for 30 days: members see a banner with the
+date, can read everything and download their own data with **Export my data**, and get a notice at
+the approval, 7 days and 1 day before; any site admin can cancel. Then Kaiju deletes the
+workspace's contents and keeps only a record with its name and totals. Accounts stay active, the
+audit log keeps its events, and the site's backups keep the data until they age out. See
+[When a workspace is deleted](reference/retention-and-deletion.md#when-a-workspace-is-deleted)
+and [Deleting a workspace](admin/site-admin.md#deleting-a-workspace).
 
 ## Health and usage tiles on the console homes
 
