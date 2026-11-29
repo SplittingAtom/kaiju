@@ -210,7 +210,10 @@ function ApproveForm({
       {(deletion) => {
         const request = deletion.request;
         const own = request?.requestedBy?.id === viewerId;
-        const ready = deletion.actions.approve && slug.trim() === team.slug;
+        // A blocker (a hold placed after the request, the last workspace) refuses the approval:
+        // the summary lists it with its link, and there is nothing to type (review g163 M1).
+        const allowed = deletion.actions.approve && deletion.blockers.length === 0;
+        const ready = allowed && slug.trim() === team.slug;
         async function submit(e: FormEvent) {
           e.preventDefault();
           if (!ready) return;
@@ -232,7 +235,7 @@ function ApproveForm({
               </p>
             ) : null}
             <DeletionSummaryView deletion={deletion} />
-            {deletion.actions.approve ? (
+            {allowed ? (
               <div className="mt-4 flex flex-col gap-3">
                 {own && deletion.rule === "two_admins" ? (
                   <Notice tone="warn" role="note">
@@ -242,14 +245,14 @@ function ApproveForm({
                 ) : null}
                 <SlugField slug={team.slug} value={slug} onChange={setSlug} />
               </div>
-            ) : (
+            ) : deletion.blockers.length > 0 ? null : (
               <Notice tone="info" role="note" className="mt-3">
                 The site&apos;s approval rule doesn&apos;t let you approve this deletion.
               </Notice>
             )}
             {mutation.error ? <ErrorNotice error={mutation.error} /> : null}
             <Actions>
-              {deletion.actions.approve ? (
+              {allowed ? (
                 <Button type="submit" variant="danger" disabled={!ready || mutation.pending}>
                   Approve deletion
                 </Button>

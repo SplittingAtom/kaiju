@@ -61,6 +61,8 @@ export interface WorkspaceDeletion {
     readonly requestedBy: DeletionPerson | null;
     readonly requestedAt: string | null;
     readonly reason: string | null;
+    /** The requester still passes the stored rule; otherwise the request can only be denied. */
+    readonly requesterMayAct?: boolean;
   } | null;
   readonly approval: {
     readonly requestedBy: DeletionPerson | null;

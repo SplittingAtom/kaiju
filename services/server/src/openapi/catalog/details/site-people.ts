@@ -74,7 +74,9 @@ const workspaceDeletion = obj({
       description: "When the grace period ends: if approved now, or the stored date once approved.",
     },
   }),
-  request: nullable(obj({ requestedBy: person, requestedAt: dateTime, reason: str })),
+  request: nullable(
+    obj({ requestedBy: person, requestedAt: dateTime, reason: str, requesterMayAct: bool }),
+  ),
   approval: nullable(
     obj({
       requestedBy: person,

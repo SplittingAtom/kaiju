@@ -20,6 +20,7 @@ import { ConsoleNav } from "./console-nav";
 import { ConsoleThemeToggle } from "./console-theme-toggle";
 import { ErrorNotice } from "./error-notice";
 import { IsolationBanner } from "./isolation-banner";
+import { WORKSPACE_STATE_EVENT } from "../../lib/workspace-deletion";
 import { TeamDeletionBanner } from "./team-deletion-banner";
 import { Brand } from "../shell/brand";
 import { AppName } from "../shell/branding-context";
@@ -77,6 +78,15 @@ export function ConsoleShell({
     window.addEventListener(ACTIVE_TEAM_EVENT, retry);
     return () => window.removeEventListener(ACTIVE_TEAM_EVENT, retry);
   }, []);
+
+  // The Workspace turned read-only meanwhile (a 409 `workspace_pending_deletion`, KOBE-791): ask
+  // again quietly, so the deletion banner appears and the open page keeps its state.
+  useEffect(() => {
+    if (kind !== "team") return;
+    const refresh = () => setAttempt((n) => n + 1);
+    window.addEventListener(WORKSPACE_STATE_EVENT, refresh);
+    return () => window.removeEventListener(WORKSPACE_STATE_EVENT, refresh);
+  }, [kind]);
 
   useEffect(() => {
     let current = true;

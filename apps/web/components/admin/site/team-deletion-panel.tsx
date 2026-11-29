@@ -199,6 +199,12 @@ function Status({
         <p className="m-0 mt-1">
           Reason: <q>{d.request.reason}</q>
         </p>
+        {d.request.requesterMayAct === false ? (
+          <p className="m-0 mt-1">
+            {nameOf(d.request.requestedBy)} can no longer ask for this deletion under the approval
+            rule, so it can&apos;t be approved: deny it, and ask again if it is still needed.
+          </p>
+        ) : null}
       </div>
     );
   }

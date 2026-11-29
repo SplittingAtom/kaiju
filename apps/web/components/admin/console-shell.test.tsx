@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { useEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiResult } from "../../lib/api/client";
 import type { ConsoleAccess, SiteAccess, TeamAccess } from "../../lib/admin/nav/types";
 import { ACTIVE_TEAM_EVENT } from "../../lib/teams";
+import { WORKSPACE_STATE_EVENT } from "../../lib/workspace-deletion";
 import { must } from "../../lib/testing/must";
 import { ConsoleShell } from "./console-shell";
 import { ISOLATION_EVENT } from "./isolation-banner";
@@ -204,6 +206,42 @@ describe("team console", () => {
     const banner = screen.getByText("This workspace is scheduled for deletion").closest("div");
     expect(banner?.parentElement?.textContent).toMatch(/Only a site admin can cancel/);
     expect(banner?.parentElement?.querySelector("button")).toBeNull();
+  });
+
+  it("shows the banner without remounting the page after a 409 workspace_pending_deletion (review L3)", async () => {
+    let pending = false;
+    const load = () =>
+      ok<ConsoleAccess>({
+        console: "team",
+        user,
+        team: {
+          id: "t-1",
+          slug: "fin",
+          name: "Finance",
+          state: pending ? "pending_deletion" : "active",
+          deleteAfter: pending ? "2026-12-29T10:00:00.000Z" : null,
+        },
+        role: "team_admin",
+        permissions: TEAM_ADMIN,
+      });
+    const mounts = vi.fn();
+    function Mounted() {
+      useEffect(() => mounts(), []);
+      return <h1>The page</h1>;
+    }
+    render(
+      <ConsoleShell kind="team" pathname="/admin/team/members" loadAccess={load}>
+        <Mounted />
+      </ConsoleShell>,
+    );
+    expect(await screen.findByRole("heading", { name: "The page" })).toBeTruthy();
+    expect(screen.queryByText("This workspace is scheduled for deletion")).toBeNull();
+    pending = true;
+    act(() => {
+      window.dispatchEvent(new Event(WORKSPACE_STATE_EVENT));
+    });
+    expect(await screen.findByText("This workspace is scheduled for deletion")).toBeTruthy();
+    expect(mounts).toHaveBeenCalledTimes(1);
   });
 
   it("shows no deletion banner in an active workspace", async () => {

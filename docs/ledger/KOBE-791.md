@@ -66,11 +66,31 @@ workspace_deletion_grace()` before approval (so a shortened test grace shows cor
   settings) are not hidden one by one: the server refuses them and its message ("…scheduled for
   deletion and is read-only…") is shown where errors already show.
 - **Browser spec** (`e2e/browser/tests/workspace-deletion.spec.ts`): its own Workspace
-  `e2e-deletion-probe` (created once with member2 as first team admin, then reused, since a
-  Workspace only goes away by deletion): request, approval, member2's chat banner with Export my
-  data and no composer and a 409 on a write, the Team console banner without actions, cancel. Its
+  `e2e-deletion-probe` (see the review section for who is in it): request, approval, member2's chat banner with Export my
+  data and no composer and a 409 on a write, cancel. Its
   `finally` always returns the probe to active with no request (cancel, withdraw or deny). If the
   rule needs another admin to approve, it skips after the request and withdraws.
+
+## Review g163 (fixed, additive commit)
+
+- M1: `actions.request`, `approve` (and `confirm`, L2) are false while any blocker stands (a hold
+  placed after the request, the last Workspace); the approve dialog then shows the blockers with
+  their links and no slug field or button, even if a server said otherwise.
+- M2: the browser spec reads `grace.seconds` after the request and skips (withdrawing) when the
+  grace is under a day; `finally` always settles the probe (cancel, withdraw or deny).
+- L1: `request.requesterMayAct` (`workspace_deletion_may_act(stored rule, requester)`) gates
+  approve; the panel says the request can only be denied and asked again.
+- L2: confirm is not offered while another hold is still active.
+- L3: the Team console re-reads its access quietly on `kaiju:workspace-state` (banner appears, the
+  page keeps its state).
+- L4: the probe is now created with `KAIJU_USER` as its only team admin (a team needs one, so
+  member2 could never be removed); member2 joins as a plain member for the run and is removed in
+  `finally` (after the probe is active again; members change only then), with their active team
+  put back (earlier team, else their other non-Registry one). Cost: `KAIJU_USER` stays a team admin
+  of the probe (README fixture note). The spec no longer checks the Team console banner in the
+  browser (member2 is not a team admin there); unit-tested in `console-shell.test.tsx`.
+- Not changed: I1 (deactivated people listed among those left without a Workspace), I3 (summary on
+  every POST answer).
 
 ## Docs (guide)
 

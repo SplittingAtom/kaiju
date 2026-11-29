@@ -108,6 +108,8 @@ interface ViewerFacts {
   readonly endsIfApprovedNow: Date;
   /** A hold was released since the approval (or the last confirmation): confirm again (§5.6). */
   readonly confirmationNeeded: boolean;
+  /** The requester still passes the stored rule (the guard refuses the approval otherwise). */
+  readonly requesterMayAct: boolean;
 }
 
 async function viewerFacts(
@@ -123,13 +125,15 @@ async function viewerFacts(
     grace_seconds: string | number;
     ends: Date | string;
     released: boolean;
+    requester_may_act: boolean;
   }>(sql`
     SELECT public.workspace_deletion_may_act(${rule}, ${viewerId}::uuid) AS may_act,
            EXISTS (SELECT 1 FROM site_roles r JOIN users u ON u.id = r.user_id
                     WHERE r.user_id <> ${viewerId}::uuid AND u.deactivated_at IS NULL) AS other_admin,
            extract(epoch FROM public.workspace_deletion_grace()) AS grace_seconds,
            now() + public.workspace_deletion_grace() AS ends,
-           ${since === null ? sql`false` : sql`public.workspace_hold_released_since(${row.id}::uuid, ${since.toISOString()}::timestamptz)`} AS released`);
+           ${since === null ? sql`false` : sql`public.workspace_hold_released_since(${row.id}::uuid, ${since.toISOString()}::timestamptz)`} AS released,
+           public.workspace_deletion_may_act(${rule}, ${row.deletionRequestedBy}::uuid) AS requester_may_act`);
   const r = res.rows[0];
   return {
     mayAct: r?.may_act === true,
@@ -137,6 +141,7 @@ async function viewerFacts(
     graceSeconds: Number(r?.grace_seconds ?? 0),
     endsIfApprovedNow: new Date(r?.ends ?? Date.now()),
     confirmationNeeded: row.state === "pending_deletion" && r?.released === true,
+    requesterMayAct: r?.requester_may_act === true,
   };
 }
 
@@ -161,6 +166,7 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
   const facts = await viewerFacts(db, row, rule, viewerId);
   const visible = row.state === "active" || row.state === "pending_deletion";
   const blockers = await blockersOf(db, row);
+  const clear = blockers.length === 0;
   return {
     teamId: row.id,
     slug: row.slug,
@@ -180,6 +186,7 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
           requestedBy: person(row.deletionRequestedBy),
           requestedAt: iso(row.deletionRequestedAt),
           reason: row.deletionReason,
+          requesterMayAct: facts.requesterMayAct,
         }
       : null,
     approval:
@@ -198,12 +205,19 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
           }
         : null,
     actions: {
-      request: row.state === "active" && !requested && facts.mayAct,
-      approve: requested && facts.mayAct && (!own || rule === "owner_only" || !facts.otherAdmin),
+      // Never what the guard would refuse (review g163 M1, L1, L2): a blocker (a hold placed after
+      // the request, the last Workspace), a requester the rule no longer allows, an active hold.
+      request: row.state === "active" && !requested && facts.mayAct && clear,
+      approve:
+        requested &&
+        clear &&
+        facts.mayAct &&
+        facts.requesterMayAct &&
+        (!own || rule === "owner_only" || !facts.otherAdmin),
       deny: requested && !own && facts.mayAct,
       withdraw: requested && own,
       cancel: row.state === "pending_deletion",
-      confirm: facts.confirmationNeeded && facts.mayAct,
+      confirm: facts.confirmationNeeded && facts.mayAct && clear,
     },
   };
 }

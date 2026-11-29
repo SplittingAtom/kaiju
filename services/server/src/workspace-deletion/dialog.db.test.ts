@@ -223,3 +223,88 @@ describe("what members see during the grace period (ac-4)", () => {
     }
   });
 });
+
+/** Superuser writes that skip the guards' triggers: test setup only. */
+async function raw(text: string, params: unknown[] = []) {
+  await h.admin.query(`SET session_replication_role = replica`);
+  try {
+    await h.admin.query(text, params);
+  } finally {
+    await h.admin.query(`SET session_replication_role = origin`);
+  }
+}
+
+describe("actions never offer what the guard refuses (review g163 M1, L1, L2)", () => {
+  it("offers no request or approval while a legal hold placed after the request stands", async () => {
+    expect((await as.a1.post(path(teamA), { reason: REASON, slug: "dw4-a" })).status).toBe(201);
+    await raw(
+      `INSERT INTO legal_holds (id, team_id, reason, placed_by) VALUES ('00000000-0000-4000-8000-0000000000a1', $1, 'matter', $2)`,
+      [teamA, ids.owner],
+    );
+    try {
+      const d = (await as.a2.get(path(teamA))).json.deletion;
+      expect(d.blockers).toContain("legal_hold");
+      expect(d.actions).toMatchObject({ approve: false, deny: true });
+      expect((await as.a2.get(path(teamB))).json.deletion.actions.request).toBe(true);
+    } finally {
+      await raw(`DELETE FROM legal_holds WHERE id = '00000000-0000-4000-8000-0000000000a1'`);
+    }
+    expect((await as.a2.get(path(teamA))).json.deletion.actions.approve).toBe(true);
+    expect((await as.a1.post(path(teamA, "/withdraw"))).status).toBe(200);
+  });
+
+  it("offers no request on a Workspace a hold covers", async () => {
+    await raw(
+      `INSERT INTO legal_holds (id, team_id, reason, placed_by) VALUES ('00000000-0000-4000-8000-0000000000a2', $1, 'matter', $2)`,
+      [teamA, ids.owner],
+    );
+    try {
+      expect((await as.a1.get(path(teamA))).json.deletion.actions.request).toBe(false);
+    } finally {
+      await raw(`DELETE FROM legal_holds WHERE id = '00000000-0000-4000-8000-0000000000a2'`);
+    }
+  });
+
+  it("offers no approval once the requester may no longer request", async () => {
+    expect((await as.a1.post(path(teamA), { reason: REASON, slug: "dw4-a" })).status).toBe(201);
+    await raw(`DELETE FROM site_roles WHERE user_id = $1`, [ids.a1]);
+    try {
+      const d = (await as.a2.get(path(teamA))).json.deletion;
+      expect(d.request.requesterMayAct).toBe(false);
+      expect(d.actions).toMatchObject({ approve: false, deny: true });
+    } finally {
+      await raw(`INSERT INTO site_roles (user_id, role) VALUES ($1, 'admin')`, [ids.a1]);
+    }
+    expect((await as.a1.post(path(teamA, "/withdraw"))).status).toBe(200);
+  });
+
+  it("offers no confirmation while another hold is still active", async () => {
+    expect((await as.a1.post(path(teamA), { reason: REASON, slug: "dw4-a" })).status).toBe(201);
+    expect((await as.a2.post(path(teamA, "/approve"), { slug: "dw4-a" })).status).toBe(200);
+    // One hold released during the grace period, another still in force.
+    await raw(
+      `INSERT INTO legal_holds (id, team_id, reason, placed_by, status, approved_by, approved_at,
+                                released_by, released_at)
+       VALUES ('00000000-0000-4000-8000-0000000000a3', $1, 'old', $2, 'released', $3, now(),
+               $3, now() + interval '1 second')`,
+      [teamA, ids.owner, ids.a1],
+    );
+    await raw(
+      `INSERT INTO legal_holds (id, team_id, reason, placed_by) VALUES ('00000000-0000-4000-8000-0000000000a4', $1, 'new', $2)`,
+      [teamA, ids.owner],
+    );
+    try {
+      const held = (await as.a1.get(path(teamA))).json.deletion;
+      expect(held.approval.confirmationNeeded).toBe(true);
+      expect(held.blockers).toEqual(["legal_hold"]);
+      expect(held.actions.confirm).toBe(false);
+      await raw(`DELETE FROM legal_holds WHERE id = '00000000-0000-4000-8000-0000000000a4'`);
+      expect((await as.a1.get(path(teamA))).json.deletion.actions.confirm).toBe(true);
+    } finally {
+      await raw(
+        `DELETE FROM legal_holds WHERE id::text LIKE '00000000-0000-4000-8000-0000000000a%'`,
+      );
+      expect((await as.a1.post(path(teamA, "/cancel"), { reason: REASON })).status).toBe(200);
+    }
+  });
+});

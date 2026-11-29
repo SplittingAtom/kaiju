@@ -290,6 +290,49 @@ describe("the deletion panel: approve, deny, cancel (ac-1, ac-3)", () => {
     expect(JSON.parse(String(post.body))).toEqual({ slug: "ops" });
   });
 
+  it("shows a blocker instead of the slug field when one stands at approval (review M1)", async () => {
+    stubApi({
+      "GET /v1/site/teams": [200, TEAMS],
+      "GET /v1/site/users": [200, USERS],
+      "GET /v1/site/settings": settings("two_admins"),
+      "GET /v1/site/teams/t-2/deletion": [
+        200,
+        { deletion: { ...requested, blockers: ["legal_hold"] } },
+      ],
+    });
+    renderSite(<TeamsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Deletion of Ops" }));
+    const panel = await screen.findByRole("region", { name: "Deletion of Ops" });
+    await userEvent.click(await within(panel).findByRole("button", { name: "Approve deletion…" }));
+    const dialog = await screen.findByRole("dialog", { name: "Approve the deletion of Ops?" });
+    expect(await within(dialog).findByRole("link", { name: "Open Legal hold" })).toBeTruthy();
+    expect(within(dialog).queryByLabelText(/slug to confirm/)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Approve deletion" })).toBeNull();
+  });
+
+  it("says when the requester may no longer ask (review L1)", async () => {
+    stubApi({
+      "GET /v1/site/teams": [200, TEAMS],
+      "GET /v1/site/users": [200, USERS],
+      "GET /v1/site/settings": settings("two_admins"),
+      "GET /v1/site/teams/t-2/deletion": [
+        200,
+        {
+          deletion: {
+            ...requested,
+            request: { ...requested.request, requesterMayAct: false },
+            actions: { ...NONE, deny: true },
+          },
+        },
+      ],
+    });
+    renderSite(<TeamsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Deletion of Ops" }));
+    const panel = await screen.findByRole("region", { name: "Deletion of Ops" });
+    expect(await within(panel).findByText(/can no longer ask for this deletion/)).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Approve deletion…" })).toBeNull();
+  });
+
   it("shows only the actions the server allows: a viewer the rule excludes gets none", async () => {
     stubApi({
       "GET /v1/site/teams": [200, TEAMS],
