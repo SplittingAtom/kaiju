@@ -30,6 +30,24 @@ export function canTurnOffRequiredSso(role: SiteRole): boolean {
   return role === "owner";
 }
 
+/**
+ * Delete workspace… (KOBE-791, spec delete-workspace §5.2): under `two_admins` any Site admin (or
+ * the owner) may ask, under `owner_only` the Site owner only. An unknown rule shows the button to
+ * both: the server's guard decides either way.
+ */
+export function canAskToDeleteWorkspace(
+  role: SiteRole,
+  rule: "two_admins" | "owner_only" | null,
+): boolean {
+  if (role === "user") return false;
+  return rule === "owner_only" ? role === "owner" : true;
+}
+
+/** Only the Site owner changes who may delete a Workspace (site.settings.workspace_deletion). */
+export function canChangeWorkspaceDeletionRule(role: SiteRole): boolean {
+  return role === "owner";
+}
+
 /** Suggests a team slug from its name, in the server's format (≤ 32, [a-z0-9-], no edge hyphens). */
 export function slugFromTeamName(name: string): string {
   return name

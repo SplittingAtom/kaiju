@@ -6,6 +6,7 @@
 import { setTeamHeader } from "../teams";
 import { camelizeKeys } from "./casing";
 import { isSameOriginPath } from "../security/same-origin-path";
+import { WORKSPACE_PENDING_DELETION, announceWorkspaceState } from "../workspace-deletion";
 
 export interface ApiError {
   readonly status: number;
@@ -203,6 +204,9 @@ export async function apiRequest<T>(
   const parsed = await readJson(res);
   if (!res.ok) {
     const error = toError(res.status, parsed);
+    // The Workspace turned read-only meanwhile (KOBE-791): the chat and the Team console read the
+    // active team again, so the banner and the read-only composer appear instead of more errors.
+    if (error.code === WORKSPACE_PENDING_DELETION) announceWorkspaceState();
     const shown = res.status < 500 || SHOWN_5XX_CODES.has(error.code);
     const keep = errorDetails && shown && parsed !== null && typeof parsed === "object";
     return {

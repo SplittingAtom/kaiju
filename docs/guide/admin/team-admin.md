@@ -30,6 +30,15 @@ roles (owner, editor, reader) are separate; team admins can do everything in eve
 Team admins see **Team console** on the rail's top line (`/admin/team`). It acts on the active
 workspace; switch workspace first to manage another.
 
+While the workspace is scheduled for deletion, every Team console page opens with the banner
+"This workspace is scheduled for deletion" and the date. The workspace is read-only until then: you
+can see its settings, members and audit log, but nothing can be changed and no runs start, and the
+Team console offers no way to stop the deletion. Only a site admin can cancel it, in Site console
+› Teams; team admins cannot start a deletion either. Members download their own data with
+**Export my data** in the chat's banner; Workspace memories can still be exported from
+**Memory**. See
+[When a workspace is deleted](../reference/retention-and-deletion.md#when-a-workspace-is-deleted).
+
 ### Needs your attention
 
 The Team console's home page opens with **Needs your attention**: one card per queue that is

@@ -35,6 +35,12 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   may be missing after a long sleep or after the member rebuilt a lost workspace from its last
   sync (empty folders and recent unsynced changes are missing then too): recreate them if needed.
 
+- A workspace scheduled for deletion is read-only for its grace period: its runs are stopped, its
+  sandboxes put to sleep, and no new run starts there. Any change asked of Kaiju in it (a message,
+  a run, an admin tool) is refused with `409 workspace_pending_deletion` and the message "This
+  workspace is scheduled for deletion and is read-only". Tell the user so instead of retrying; they
+  can still read the workspace and download their own data with **Export my data**.
+
 ## Every tool call is decided by the server
 
 Before any tool runs, Kaiju's server checks it against the site's and team's deny, ask and allow

@@ -1,6 +1,10 @@
 import { Hono } from "hono";
 import {
+  and,
+  eq,
   getMembership,
+  inArray,
+  teams as teamsTable,
   listTeamChoices,
   teamStateOf,
   readLastTeam,
@@ -31,6 +35,20 @@ export function myTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables
       readActiveTeamId(deps, c.get("sessionId")),
       readLastTeam(db, userId),
     ]);
+    // The end of the grace period, for the banner of a Workspace pending deletion (KOBE-791).
+    const pendingIds = choices.filter((m) => m.state === "pending_deletion").map((m) => m.teamId);
+    const ends = new Map(
+      pendingIds.length === 0
+        ? []
+        : (
+            await db
+              .select({ id: teamsTable.id, deleteAfter: teamsTable.deleteAfter })
+              .from(teamsTable)
+              .where(
+                and(inArray(teamsTable.id, pendingIds), eq(teamsTable.state, "pending_deletion")),
+              )
+          ).map((r) => [r.id, r.deleteAfter?.toISOString() ?? null]),
+    );
     const teams = choices.map((m) => ({
       id: m.teamId,
       slug: m.slug,
@@ -40,6 +58,7 @@ export function myTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables
       chatReady: m.chatReady,
       // `pending_deletion`: read-only until it is deleted or the deletion is cancelled (KOBE-789).
       state: m.state,
+      deleteAfter: ends.get(m.teamId) ?? null,
     }));
     // A pointer to a team the user has since left is reported as no team.
     const member = (id: string | null) => (teams.some((t) => t.id === id) ? id : null);

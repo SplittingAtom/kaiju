@@ -493,6 +493,45 @@ describe("Teams: keyboard flow of rename", () => {
   });
 });
 
+describe("Settings: Workspace deletion approval (KOBE-791)", () => {
+  it("lets the Site owner change the rule", async () => {
+    const calls = stubApi({
+      "GET /v1/site/settings": [
+        200,
+        { requireTwoFactor: false, workspaceDeletionRule: "two_admins" },
+      ],
+      "PUT /v1/site/settings": [
+        200,
+        { requireTwoFactor: false, workspaceDeletionRule: "owner_only" },
+      ],
+    });
+    renderSite(<SettingsPage />, "owner");
+    const form = await screen.findByRole("form", { name: "Workspace deletion approval" });
+    await userEvent.click(within(form).getByLabelText("Site owner only"));
+    await userEvent.click(within(form).getByRole("button", { name: "Save approval rule" }));
+    await screen.findByText("Workspace deletion approval: Site owner only.");
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body))).toEqual({ workspaceDeletionRule: "owner_only" });
+  });
+
+  it("shows it read-only to a Site admin", async () => {
+    stubApi({
+      "GET /v1/site/settings": [
+        200,
+        { requireTwoFactor: false, workspaceDeletionRule: "two_admins" },
+      ],
+    });
+    renderSite(<SettingsPage />, "admin");
+    const form = await screen.findByRole("form", { name: "Workspace deletion approval" });
+    expect((within(form).getByLabelText("Two site admins") as HTMLInputElement).checked).toBe(true);
+    expect((within(form).getByLabelText("Site owner only") as HTMLInputElement).disabled).toBe(
+      true,
+    );
+    expect(within(form).queryByRole("button", { name: "Save approval rule" })).toBeNull();
+    expect(form.textContent).toMatch(/Only the Site owner can change this/);
+  });
+});
+
 describe("Settings", () => {
   it("doesn't let an Admin turn required 2FA off", async () => {
     stubApi({

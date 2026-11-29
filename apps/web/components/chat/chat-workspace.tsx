@@ -45,6 +45,7 @@ import { useKaijuRuntime } from "./kaiju-runtime";
 import { ThreadMarkersProvider } from "./markers";
 import { ThreadUsageProvider } from "./message-footer";
 import { RetentionNotice } from "./retention-notice";
+import { WorkspaceDeletionBanner } from "./workspace-deletion-banner";
 import { SavedSkillNotice } from "./saved-skill-notice";
 import { ThreadActivityWatch } from "./thread-activity";
 import { ThreadOnScreenContext } from "./thread-on-screen";
@@ -225,6 +226,7 @@ export function ChatWorkspace({
     <AssistantRuntimeProvider aui={aui} runtime={runtime}>
       {/* What each action does now: the `/` menu (KOBE-224), the palette and keys (KOBE-225). */}
       <CommandBindingsProvider>
+        <WorkspaceDeletionBanner />
         <RetentionNotice />
         <SavedSkillNotice />
         <ThreadGroupsProvider fetchFn={fetchFn}>

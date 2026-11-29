@@ -24,7 +24,7 @@ import {
   transferOwnershipSchema,
 } from "../../../teams/schemas.js";
 import { jsonSchemaOf, named, untyped, type CatalogDetail } from "../build.js";
-import { arr, bool, dateTime, int, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
+import { arr, bool, dateTime, int, nullable, num, obj, oneOfStrings, str, uuid } from "../json.js";
 import { SiteSessions } from "./session-usage.js";
 
 /**
@@ -48,7 +48,35 @@ const workspaceDeletion = obj({
   state: oneOfStrings("active", "pending_deletion", "deleting", "deleted"),
   rule: oneOfStrings("two_admins", "owner_only"),
   blockers: arr(oneOfStrings("registry_team", "last_workspace", "legal_hold")),
-  request: nullable(obj({ requestedBy: person, requestedAt: dateTime, reason: str })),
+  summary: {
+    ...nullable(
+      obj({
+        members: int,
+        leftWithoutWorkspace: arr(obj({ id: uuid, name: str, email: str })),
+        threads: int,
+        projects: int,
+        files: int,
+        bytes: int,
+        agents: int,
+        skills: int,
+        schedules: int,
+        connectors: int,
+      }),
+    ),
+    description:
+      "What the Workspace holds and the members in no other active Workspace (their accounts stay active); null once deleting.",
+  },
+  grace: obj({
+    days: int,
+    seconds: num,
+    endsAt: {
+      ...dateTime,
+      description: "When the grace period ends: if approved now, or the stored date once approved.",
+    },
+  }),
+  request: nullable(
+    obj({ requestedBy: person, requestedAt: dateTime, reason: str, requesterMayAct: bool }),
+  ),
   approval: nullable(
     obj({
       requestedBy: person,
@@ -60,6 +88,7 @@ const workspaceDeletion = obj({
       deleteAfter: dateTime,
       confirmedBy: person,
       confirmedAt: nullable(dateTime),
+      confirmationNeeded: bool,
     }),
   ),
   progress: nullable(
@@ -267,7 +296,21 @@ export const sitePeopleDetails: Readonly<Record<string, CatalogDetail>> = {
   "get /v1/site/teams": {
     response: untyped(
       "SiteTeamList",
-      obj({ teams: arr(obj({ id: uuid, slug: str, name: str, createdAt: dateTime })) }),
+      obj({
+        teams: arr(
+          obj({
+            id: uuid,
+            slug: str,
+            name: str,
+            createdAt: dateTime,
+            state: oneOfStrings("active", "pending_deletion", "deleting", "deleted"),
+            deletionRequested: bool,
+            deleteAfter: nullable(dateTime),
+            deletedAt: nullable(dateTime),
+            deletionStep: nullable(str),
+          }),
+        ),
+      }),
     ),
   },
   "post /v1/site/teams": {

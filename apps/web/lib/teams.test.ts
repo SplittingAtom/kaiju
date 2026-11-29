@@ -87,7 +87,16 @@ describe("roleLabel", () => {
 describe("fetchMyTeams", () => {
   it("returns the caller's teams", async () => {
     const body: MyTeams = { activeTeamId: finance.id, lastTeamId: ops.id, teams: [finance] };
-    expect(await fetchMyTeams(respond(200, body))).toEqual(body);
+    expect(await fetchMyTeams(respond(200, body))).toEqual({
+      ...body,
+      teams: [{ ...finance, state: "active", deleteAfter: null }],
+    });
+  });
+
+  it("keeps a Workspace pending deletion with its end date (KOBE-791)", async () => {
+    const pending = { ...finance, state: "pending_deletion", deleteAfter: "2026-12-29T10:00:00Z" };
+    const body = { activeTeamId: finance.id, lastTeamId: null, teams: [pending] };
+    expect((await fetchMyTeams(respond(200, body)))?.teams).toEqual([pending]);
   });
 
   it("reads an answer without the default-team hints as plain working teams", async () => {
@@ -95,7 +104,18 @@ describe("fetchMyTeams", () => {
     expect(await fetchMyTeams(respond(200, body))).toEqual({
       activeTeamId: null,
       lastTeamId: null,
-      teams: [{ id: "t", slug: "t", name: "T", role: "member", registry: false, chatReady: true }],
+      teams: [
+        {
+          id: "t",
+          slug: "t",
+          name: "T",
+          role: "member",
+          registry: false,
+          chatReady: true,
+          state: "active",
+          deleteAfter: null,
+        },
+      ],
     });
   });
 
