@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { skippedActionsSchema, type PolicyDecision } from "@kaiju/protocol";
 import { createDb, withTeam, type KaijuDatabase } from "@kaiju/db";
+import { metrics } from "@kaiju/telemetry";
 import { approvalKeyring } from "./index.js";
 import { createPolicyEngine } from "../policy/engine.js";
 import { createToolRegistry } from "../policy/registry.js";
@@ -192,10 +193,17 @@ describe("a write that would ask is skipped and reported (ac-1)", () => {
       },
     ]);
     // A second, plain (unlisted) write is skipped too; a read still runs.
+    const allowed = { kind: "pi", outcome: "allowed" };
+    const before = await metrics.value("kaiju_tool_calls_total", allowed);
     expect((await check(w, "write", { path: "a.txt", content: "x" }).result()).decision).toBe(
       "deny",
     );
     expect((await check(w, "grep", { pattern: "x" }).result()).decision).toBe("allow");
+    // KOBE-854: the decision is counted by tool source and outcome.
+    expect(await metrics.value("kaiju_tool_calls_total", allowed)).toBe(before + 1);
+    expect(
+      await metrics.value("kaiju_tool_calls_total", { kind: "pi", outcome: "denied" }),
+    ).toBeGreaterThan(0);
 
     await settle(w);
     const payload = await terminalPayload(w);

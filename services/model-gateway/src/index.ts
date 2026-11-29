@@ -25,7 +25,13 @@ import { adoptLegacyEnv } from "@kaiju/protocol/legacy-env";
 import { deriveTraceSpanKey } from "@kaiju/protocol/node";
 import type { ThinkingLevel } from "@kaiju/protocol";
 import { verifySessionToken } from "@kaiju/session-token";
-import { initTelemetry, loadTelemetryConfig } from "@kaiju/telemetry";
+import {
+  initTelemetry,
+  loadMetricsConfig,
+  loadTelemetryConfig,
+  observePool,
+  startMetrics,
+} from "@kaiju/telemetry";
 import { loadConfig } from "./config.js";
 import { createModelGateway } from "./gateway.js";
 import { TtlCache } from "./cache.js";
@@ -48,10 +54,18 @@ const RESYNC_EVERY_MS = 5_000;
 adoptLegacyEnv(process.env);
 const config = loadConfig(process.env);
 const telemetry = initTelemetry(loadTelemetryConfig(process.env, "model-gateway"));
+// Prometheus metrics (KOBE-854) on their own port; a port in use stops the start.
+const metricsServer = startMetrics(loadMetricsConfig(process.env, "model-gateway"), {
+  onError: (err) => logger.warn({ err }, "metrics scrape failed"),
+}).catch((err: unknown) => {
+  logger.error({ err }, "metrics listener failed to start");
+  process.exit(1);
+});
 const database = createDb(config.databaseUrl, {
   max: config.dbPoolMax,
   applicationName: "kaiju-gateway",
 });
+observePool("main", database.pool);
 const db = database.db;
 /** The member rate limiter's own small pool: fails within about 2 s (KOBE-810). */
 const rateDatabase = createDb(config.databaseUrl, {
@@ -59,6 +73,7 @@ const rateDatabase = createDb(config.databaseUrl, {
   max: config.ratePoolMax,
   applicationName: "kaiju-gateway-rate",
 });
+observePool("rate", rateDatabase.pool);
 
 const principals = new PrincipalCache(
   {
@@ -221,6 +236,7 @@ async function shutdown(signal: string): Promise<void> {
   await database.close();
   await rateDatabase.close();
   await telemetry.shutdown();
+  await (await metricsServer)?.close();
   process.exit(0);
 }
 

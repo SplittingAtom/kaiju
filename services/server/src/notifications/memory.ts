@@ -4,6 +4,7 @@ import type { Logger } from "pino";
 import { logger } from "../logger.js";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
 import { relaySiteProposals } from "./site-proposal-relay.js";
+import { timeJob } from "@kaiju/telemetry";
 
 /**
  * Memory notifications (KOBE-645, v1.3 Semantic Memory SM22): the one way semantic memory tells
@@ -485,7 +486,7 @@ export class MemoryReminderJob {
     const run = () => {
       if (this.running) return;
       this.running = true;
-      this.current = this.runOnce()
+      this.current = timeJob("memory-reminders", () => this.runOnce())
         .catch((err: unknown) => this.o.logger.error({ err }, "memory reminder pass failed"))
         .finally(() => {
           this.running = false;

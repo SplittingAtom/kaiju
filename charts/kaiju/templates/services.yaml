@@ -1,4 +1,5 @@
 {{- include "kaiju.validateDatabase" . -}}
+{{- include "kaiju.validateMetrics" . -}}
 {{- $fullname := include "kaiju.fullname" . -}}
 {{- $dbAnnotations := include "kaiju.dbChecksumAnnotations" . -}}
 {{- $common := printf "%s\n%s" (include "kaiju.databaseEnv" .) (include "kaiju.s3Env" .) -}}

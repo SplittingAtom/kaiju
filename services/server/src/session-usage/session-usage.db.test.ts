@@ -7,7 +7,8 @@ import { SETTINGS } from "../testing/sandbox-fixtures.js";
 import { KubeApiError } from "../sandbox/kube.js";
 import { createMetricsReader, METRICS_API_VERSION, type MetricsReader } from "./metrics.js";
 import { siteSessionReport } from "./report.js";
-import { readTeamSessions } from "./store.js";
+import { readSiteSessionCounts, readTeamSessions } from "./store.js";
+import { readSiteCounts } from "../metrics/site-gauges.js";
 
 // KOBE-851: active sessions on the console homes. The Workspace home lists its awake sandboxes and
 // active runs with member, agent, state and CPU/memory, never a thread title; a Team admin never
@@ -233,6 +234,14 @@ describe("session reads under RLS", () => {
 });
 
 describe("GET /v1/site/sessions", () => {
+  it("the metrics gauges count the same awake sandboxes site-wide (KOBE-854)", async () => {
+    const sessions = await readSiteSessionCounts(h.deps.database.db);
+    const counts = await readSiteCounts(h.deps.database.db);
+    expect(counts.awakeSandboxes).toBe(sessions.reduce((n, t) => n + t.awakeSandboxes, 0));
+    expect(counts.awakeSandboxes).toBeGreaterThan(0);
+    expect(counts.waitingApprovals).toBeGreaterThanOrEqual(0);
+  });
+
   it("totals per Workspace with node usage, for Site admins only", async () => {
     kube.seed({
       apiVersion: METRICS_API_VERSION,

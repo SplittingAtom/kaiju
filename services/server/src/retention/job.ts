@@ -76,6 +76,7 @@ import {
   type PurgeOutcome,
   type PurgeSelection,
 } from "./purge.js";
+import { timeJob } from "@kaiju/telemetry";
 
 /**
  * The nightly retention job (spec D18, KOBE-18). For every team, in short batches:
@@ -677,7 +678,7 @@ export class RetentionJob {
     }
     const run = () => {
       if (this.running) return;
-      this.running = this.tick()
+      this.running = timeJob("retention", () => this.tick())
         .catch((err: unknown) => this.options.logger.error({ err }, "retention job failed"))
         .finally(() => {
           this.running = undefined;

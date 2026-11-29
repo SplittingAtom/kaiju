@@ -1,0 +1,195 @@
+# Metrics (Prometheus)
+
+Every Kaiju service serves Prometheus metrics at `/metrics` on a port of its own (KOBE-854): the
+server, the scheduler, the MCP proxy, the egress proxy, the model gateway shim and the web. Metrics
+are counted in memory by the OpenTelemetry metrics SDK and exposed by its Prometheus exporter
+(`packages/telemetry/src/metrics`); nothing is pushed anywhere. Traces stay as they are
+([tracing.md](tracing.md)).
+
+## Where the endpoint is, and who may reach it
+
+| Setting                             | Default | What it does                                                                                                          |
+| ----------------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
+| `metrics.enabled`                   | `true`  | Each pod listens on `metrics.port` (container port and Service port `metrics`).                                       |
+| `metrics.port`                      | `9464`  | Never the Service's `http` port, which is the only port the ingress routes. 8080–8083 are refused.                    |
+| `metrics.scraper.namespaceSelector` | `{}`    | matchLabels of the namespace your Prometheus runs in.                                                                 |
+| `metrics.scraper.podSelector`       | `{}`    | matchLabels of the Prometheus pods (alone: pods in Kaiju's namespace).                                                |
+| `metrics.bearerTokenSecret`         | `""`    | Existing Secret with key `token` (at least 16 characters): scrapes must send `Authorization: Bearer <token>`.         |
+| `metrics.teamLabel`                 | `false` | Adds the opaque team id as `team` on run and token counters (see [Cardinality](#cardinality-rules)).                  |
+| `metrics.podAnnotations`            | `false` | `prometheus.io/scrape`, `/port` and `/path` pod annotations.                                                          |
+| `metrics.serviceMonitor.enabled`    | `false` | A `monitoring.coreos.com/v1` ServiceMonitor (Prometheus Operator CRDs needed); `interval`, `scrapeTimeout`, `labels`. |
+| `metrics.grafanaDashboard.enabled`  | `false` | The starter dashboard as a ConfigMap labelled `grafana_dashboard: "1"` for Grafana's sidecar (`namespace`, `labels`). |
+| `metrics.bifrost.enabled`           | `false` | Lets the scraper read Bifrost's own `/metrics` ([below](#bifrost)).                                                   |
+
+**Default deny.** The NetworkPolicy `<release>-metrics` selects every metrics-serving pod and admits
+`metrics.port` only from the configured scraper. With no scraper selector it admits nobody (the
+endpoints exist but nothing can reach them). Every other policy on those pods names its own ports,
+so nothing else opens the metrics port. A namespace selector never matches a team namespace: the
+chart adds `kobe.splittingatom.io/team-namespace DoesNotExist` to it whatever you set, so sandboxes
+can never scrape (chart test `charts/kaiju/tests/metrics.test.ts`). The ServiceMonitor, pod
+annotations and Bifrost scraping refuse to render without a scraper selector, since the policy
+would silently drop every scrape. Always set a pod selector too: a namespace selector alone admits
+every pod in that namespace, and when it names Kaiju's own namespace that includes the proxies and
+the model gateway, which sandboxes can drive (the chart refuses that combination). `kubectl port-forward` is not subject to NetworkPolicy.
+
+The listener answers `GET /metrics` only (404 elsewhere, 405 for other methods, 401 without the
+token when one is set). The web serves the build info gauge only: it holds no domain state, and its
+requests reach the server's API, which counts them.
+
+## Scrape setup
+
+### With the Prometheus Operator (kube-prometheus-stack)
+
+```yaml
+metrics:
+  scraper:
+    namespaceSelector: { kubernetes.io/metadata.name: monitoring }
+    podSelector: { app.kubernetes.io/name: prometheus }
+  serviceMonitor:
+    enabled: true
+    labels: { release: kube-prometheus-stack } # whatever your Prometheus selects ServiceMonitors by
+  grafanaDashboard:
+    enabled: true
+    namespace: monitoring # where Grafana's dashboard sidecar looks
+```
+
+With a token, create the Secret in Kaiju's namespace first
+(`kubectl -n kaiju create secret generic kaiju-metrics-token --from-literal=token=$(openssl rand -hex 24)`)
+and set `metrics.bearerTokenSecret: kaiju-metrics-token`; the ServiceMonitor then sends it. Create
+it with `--from-literal` (or `printf`, no trailing newline): the services trim the token but
+Prometheus sends the Secret's bytes as they are, so a trailing newline makes every scrape 401.
+
+### Without the Operator
+
+Either set `metrics.podAnnotations: true` and use the usual `kubernetes-pods` job, or add a job
+that discovers the Services' `metrics` port:
+
+```yaml
+- job_name: kaiju
+  kubernetes_sd_configs: [{ role: endpoints, namespaces: { names: [kaiju] } }]
+  relabel_configs:
+    - source_labels: [__meta_kubernetes_endpoint_port_name]
+      regex: metrics
+      action: keep
+    - source_labels: [__meta_kubernetes_service_label_app_kubernetes_io_component]
+      target_label: job
+      replacement: kaiju-$1
+    - source_labels: [__meta_kubernetes_namespace]
+      target_label: namespace
+  # authorization: { credentials_file: /etc/prometheus/kaiju-token } # with bearerTokenSecret
+```
+
+The scraper selector is needed either way.
+
+### Bifrost
+
+Bifrost (the model gateway behind Kaiju's shim) has its own Prometheus endpoint: `/metrics` on its
+API port 8080 (provider-level latency, token and cost counters, `bifrost_*`). Kaiju does not
+re-implement them. `metrics.bifrost.enabled: true` admits the scraper to Bifrost's port 8080 and,
+with `serviceMonitor.enabled`, adds a second ServiceMonitor (port `http`, path `/metrics`).
+Trade-off: that port also serves Bifrost's inference and admin API, so the scraper's pods can then
+reach those too (inference still needs a member's virtual key). Leave it off unless you want those
+numbers; Kaiju's own `kaiju_model_*` metrics come from the shim either way.
+
+**Not verified yet:** Kaiju runs Bifrost with its admin login on (governance auth), and its open
+source build may protect `/metrics` behind that login (Basic auth only). The ServiceMonitor sends no
+credentials, so the scrape may get 401. Check with a one-off scrape before relying on it; if it is
+protected, Kaiju cannot hand Bifrost's admin password to the scraper, and the shim's metrics are
+the supported source.
+
+## Metric reference
+
+Every service also has `kaiju_build_info`. Prometheus adds `job`, `namespace`, `pod` and `instance`
+(the Operator also `service` and `endpoint`); Kaiju never uses those names itself, so its own labels
+are `component` (not `service`) and `task` (not `job`).
+Counters only appear once they have counted something.
+
+| Metric                                | Type      | Labels                                                   | Served by                        | Moves when                                                                                                                                                               |
+| ------------------------------------- | --------- | -------------------------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `kaiju_build_info`                    | gauge     | component, version, build_sha, build_date                | all                              | always 1 (from `KAIJU_BUILD_*`; `unknown` in dev builds)                                                                                                                 |
+| `kaiju_http_requests_total`           | counter   | method, route, status                                    | server, scheduler, mcp-proxy, gw | a request is answered; `route` is the matched template (`unmatched` otherwise), never the path                                                                           |
+| `kaiju_http_request_duration_seconds` | histogram | method, route                                            | server, scheduler, mcp-proxy, gw | same; to the response headers for streams                                                                                                                                |
+| `kaiju_runs_started_total`            | counter   | kind (`user` \| `schedule`), [team]                      | server, scheduler                | a message run goes from queued to running (notebook cells, compactions and branch summaries are not counted, here or below)                                              |
+| `kaiju_runs_finished_total`           | counter   | outcome (final run status), [team]                       | server, scheduler                | a run reaches `completed`, `failed`, `interrupted`, `cancelled` or `budget_stopped`                                                                                      |
+| `kaiju_run_duration_seconds`          | histogram | outcome                                                  | server, scheduler                | same; from `started_at` to `ended_at`                                                                                                                                    |
+| `kaiju_tool_calls_total`              | counter   | kind (`pi` \| `kaiju` \| `mcp` \| `unknown`), outcome    | server                           | the server decides a sandbox tool call: `allowed`, `denied`, `approved`, `rejected` (a member was asked), `error`                                                        |
+| `kaiju_approvals_requested_total`     | counter   | –                                                        | server                           | a member is asked to approve                                                                                                                                             |
+| `kaiju_approvals_answered_total`      | counter   | outcome (`approved` \| `denied`)                         | server                           | the asking replica sees the answer                                                                                                                                       |
+| `kaiju_approvals_expired_total`       | counter   | –                                                        | server                           | an approval expires unanswered (TTL, run end, lost connection)                                                                                                           |
+| `kaiju_approval_wait_seconds`         | histogram | outcome (`approved` \| `denied` \| `expired`)            | server                           | same; from asking to the decision                                                                                                                                        |
+| `kaiju_approvals_waiting`             | gauge     | –                                                        | scheduler                        | every 60 s: pending approvals over all teams                                                                                                                             |
+| `kaiju_sandbox_wakes_total`           | counter   | outcome (`ok` \| `failed`)                               | server                           | a sandbox is resumed from hibernation (ensuring a running one is not a wake)                                                                                             |
+| `kaiju_sandbox_wake_duration_seconds` | histogram | –                                                        | server                           | a wake finishes: from the request to a ready sandbox                                                                                                                     |
+| `kaiju_sandbox_hibernations_total`    | counter   | reason (`idle` \| `operator`)                            | server                           | a sandbox is hibernated                                                                                                                                                  |
+| `kaiju_sandboxes_awake`               | gauge     | –                                                        | scheduler                        | every 60 s: running sandboxes over all teams                                                                                                                             |
+| `kaiju_team_reconcile_runs_total`     | counter   | outcome (`ok` \| `failed`)                               | server                           | a team namespace reconcile pass ends (`failed`: at least one team failed)                                                                                                |
+| `kaiju_team_reconcile_failures_total` | counter   | –                                                        | server                           | same; by the number of teams that failed                                                                                                                                 |
+| `kaiju_model_calls_total`             | counter   | provider, model, outcome                                 | model gateway                    | a model call through the shim ends: `ok`, `refused`, `rate_limited`, `budget`, `upstream_error`, `aborted`                                                               |
+| `kaiju_model_errors_total`            | counter   | provider, model, reason                                  | model gateway                    | same, when the outcome is not `ok` (reason = outcome)                                                                                                                    |
+| `kaiju_model_tokens_total`            | counter   | provider, model, direction (`in` \| `out`), [team]       | model gateway                    | a call reports or is estimated usage                                                                                                                                     |
+| `kaiju_model_call_duration_seconds`   | histogram | provider, model                                          | model gateway                    | a model call ends                                                                                                                                                        |
+| `kaiju_model_call_tokens`             | histogram | direction                                                | model gateway                    | tokens per call                                                                                                                                                          |
+| `kaiju_egress_requests_total`         | counter   | outcome (`allowed` \| `denied` \| `failed`), reason      | egress proxy                     | a CONNECT or proxied request ends (reason: the audit's closed enum, `none` when allowed)                                                                                 |
+| `kaiju_mcp_calls_total`               | counter   | connector, outcome                                       | mcp-proxy                        | a `tools/call` ends (`ok`, `refused`, `denied`, `upstream_failed`, ...)                                                                                                  |
+| `kaiju_mcp_call_duration_seconds`     | histogram | connector                                                | mcp-proxy                        | same                                                                                                                                                                     |
+| `kaiju_db_pool_connections`           | gauge     | pool, state (`in_use` \| `idle`)                         | server, scheduler, egress, gw    | at scrape time (pools: `main`, `events` on the server, `rate` on the gateway)                                                                                            |
+| `kaiju_db_pool_waiting_clients`       | gauge     | pool                                                     | server, scheduler, egress, gw    | at scrape time: queries waiting for a connection                                                                                                                         |
+| `kaiju_listen_reconnects_total`       | counter   | listener (`server` \| `egress-proxy` \| `model-gateway`) | all with LISTEN                  | a Postgres LISTEN connection is re-established after a loss                                                                                                              |
+| `kaiju_job_runs_total`                | counter   | task, outcome (`ok` \| `failed`)                         | server, scheduler                | a background job pass ends (`retention`, `audit-pii`, `scheduler`, `memory-reminders`, `memory-learn-sweep`, `team-reconcile`, `site-gauges`, the skill and eval sweeps) |
+| `kaiju_job_duration_seconds`          | histogram | task                                                     | server, scheduler                | same                                                                                                                                                                     |
+
+"gw" is the model gateway. `kaiju_model_*` label the model only once Bifrost accepted the call (so
+the id is in the site catalog and the member's virtual key); a refused call carries
+`model="unlisted"`, `provider="unknown"`. The provider is the catalog id's `provider/` prefix.
+`kaiju_mcp_*` name the connector only for calls the server allowed; others carry
+`connector="unverified"` (the id in the URL is the sandbox's word until then).
+
+Useful queries: run failure ratio
+`sum(rate(kaiju_runs_finished_total{outcome!="completed"}[1h])) / sum(rate(kaiju_runs_finished_total[1h]))`;
+p95 wake latency
+`histogram_quantile(0.95, sum by (le) (rate(kaiju_sandbox_wake_duration_seconds_bucket[30m])))`;
+tokens per model per day `sum by (model) (increase(kaiju_model_tokens_total[1d]))`.
+
+## Starter dashboard
+
+`charts/kaiju/dashboards/kaiju-overview.json` (Grafana, uid `kaiju-overview`, data source and
+namespace variables): builds, sandboxes awake, approvals waiting, HTTP rates and latency, runs,
+tools, approvals, models, sandboxes, team reconcile, egress, MCP, pools, LISTEN reconnects and job
+failures. Import it by hand or set `metrics.grafanaDashboard.enabled`.
+
+## Cardinality rules
+
+Enforced in code (`packages/telemetry/src/metrics/naming.ts`, tests in `naming.test.ts` and
+`registry.test.ts`):
+
+- **Names**: `kaiju_` prefix, lower snake case, the unit in the name (`_seconds`, `_bytes`,
+  `_tokens`); counters end in `_total` and nothing else does. A name is defined once.
+- **Label names** come from a closed allowlist (`ALLOWED_LABELS`): component, version,
+  build_sha, build_date, method, route, status, outcome, reason, kind, direction, provider, model,
+  connector, task, pool, state, listener, process, phase, team. The labels Prometheus attaches itself
+  (`job`, `instance`, `service`, `namespace`, `pod`, `endpoint`, `container`, `node`, `le`,
+  `quantile`) are refused: a clash would rename ours to `exported_*`. Anything that could hold a person or free text
+  is refused at definition, with a clear error: user, thread, run or sandbox ids, prompt, email,
+  message, content, text, query, url, path, ip, session, token, secret, name, title, body.
+- **Label values** are identifiers only (letters, digits and `_ . : / { } * @ + -`, at most 128
+  characters); anything else is recorded as `invalid`. Labels a call site passes but the metric did
+  not declare are dropped.
+- **Series cap**: at most 500 label sets per metric per process; later new ones are recorded with
+  every label `overflow`, so a bug or a hostile caller cannot grow memory or the TSDB without
+  bound. The cap is per process and lasts until it restarts; `overflow` series on a dashboard mean
+  a label is not as bounded as it should be.
+- **Team**: only as the opaque team uuid, only on `kaiju_runs_started_total`,
+  `kaiju_runs_finished_total` and `kaiju_model_tokens_total`, and only with
+  `metrics.teamLabel: true` (one series per team and label set: `kaiju_runs_finished_total` has five outcomes, so the
+  500-series cap is reached at about 100 teams; beyond that, leave it off).
+- Never a user id, thread id, run id, prompt, email or any text a member or a model wrote.
+
+## Adding a metric (DW-10 and later)
+
+1. Define it in `packages/telemetry/src/metrics/catalog.ts` with `metrics.counter`, `.histogram`,
+   `.gauge` or `.observe` (a new label name goes into `ALLOWED_LABELS` with what bounds it, and into
+   the list above).
+2. Record it where the event happens (`kaijuMetrics.<name>.inc(...)`); `timeJob(name, pass)` times
+   a background job pass and `secondsSince(date)` gives a duration.
+3. Add a row to the reference above (a test fails on a defined metric missing here) and a test that
+   the metric moves when the event happens (`await metrics.value(name, labels)`).

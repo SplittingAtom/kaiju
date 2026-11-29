@@ -7,7 +7,13 @@ import {
   loadTeamEgressHeaders,
   openHeaders,
 } from "@kaiju/db";
-import { initTelemetry, loadTelemetryConfig } from "@kaiju/telemetry";
+import {
+  initTelemetry,
+  loadMetricsConfig,
+  loadTelemetryConfig,
+  observePool,
+  startMetrics,
+} from "@kaiju/telemetry";
 import { AddressPolicy } from "./address-policy.js";
 import { AllowlistCache } from "./allowlist.js";
 import { egressTokenVerifier, siteTokenVerifier } from "./auth.js";
@@ -32,10 +38,18 @@ const DRAIN_TIMEOUT_MS = 20_000;
 adoptLegacyEnv(process.env);
 const config = loadConfig(process.env);
 const telemetry = initTelemetry(loadTelemetryConfig(process.env, "egress-proxy"));
+// Prometheus metrics (KOBE-854) on their own port; a port in use stops the start.
+const metricsServer = startMetrics(loadMetricsConfig(process.env, "egress-proxy"), {
+  onError: (err) => logger.warn({ err }, "metrics scrape failed"),
+}).catch((err: unknown) => {
+  logger.error({ err }, "metrics listener failed to start");
+  process.exit(1);
+});
 const database = createDb(config.databaseUrl, {
   max: config.dbPoolMax,
   applicationName: "kaiju-egress-proxy",
 });
+observePool("main", database.pool);
 const db = database.db;
 
 const cache = new AllowlistCache(
@@ -186,6 +200,7 @@ async function shutdown(signal: string): Promise<void> {
   await listener.close();
   await database.close();
   await telemetry.shutdown();
+  await (await metricsServer)?.close();
   process.exit(0);
 }
 

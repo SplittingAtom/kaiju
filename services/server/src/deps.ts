@@ -112,6 +112,7 @@ import { SSO_OFF, ssoNet, type SsoSettings } from "./sso/settings.js";
 import { createListenClient, type ListenClient } from "./pg-listen.js";
 import { registerSaveEmbedder } from "./memory/embeddings/save-hook.js";
 import type { ServerDepsOptions } from "./deps-options.js";
+import { observePool } from "@kaiju/telemetry";
 
 export type { ServerDepsOptions } from "./deps-options.js";
 
@@ -311,6 +312,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     ...(options.dbPool?.max === undefined ? {} : { max: options.dbPool.max }),
     applicationName: options.dbPool?.applicationName ?? "kaiju-server",
   });
+  observePool("main", database.pool);
   const authAttempts = new AuthAttemptAudit(database.db);
   authAttempts.start();
   const background = options.background ?? new BackgroundTasks();

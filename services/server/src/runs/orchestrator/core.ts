@@ -3,6 +3,7 @@ import { withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import type { Logger } from "pino";
 import { appendRunEventsInTx } from "../../event-stream/append.js";
 import { logger as rootLogger } from "../../logger.js";
+import { recordRunTransition } from "../../metrics/record.js";
 import { MODEL_TOKEN_DEFAULTS, type ModelTokenDefaults } from "../../models/token-limits.js";
 import type { NotebookFiles } from "../../notebooks/files.js";
 import type { SandboxRouter } from "../../sandbox-wire/types.js";
@@ -216,6 +217,8 @@ export class RunCore {
       cause: t.cause,
       at: new Date().toISOString(),
     };
+    // KOBE-854: run metrics need the run's kind, which the snapshot does not carry.
+    recordRunTransition(transition, row.kind);
     for (const listener of this.#listeners) {
       try {
         listener(transition);

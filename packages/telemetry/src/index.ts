@@ -47,3 +47,4 @@ export {
   type ScoreSinkOptions,
   type TraceScore,
 } from "./scores.js";
+export * from "./metrics/index.js";

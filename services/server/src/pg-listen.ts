@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { logger as rootLogger } from "./logger.js";
+import { kaijuMetrics } from "@kaiju/telemetry";
 
 /**
  * One Postgres LISTEN connection per server process for every channel (KOBE-704, storage review
@@ -176,6 +177,7 @@ export function createListenClient(options: ListenClientOptions): ListenClient {
   const log: ListenLog = options.log ?? rootLogger.child({ component: "pg-listen" });
   const createClient = options.createClient ?? pgListenConnection;
   const byChannel = new Map<string, Set<Entry>>();
+  let connectedBefore = false;
   /** Channels LISTENed (or being LISTENed) on the current connection. */
   const listened = new Set<string>();
   /** Of those, the ones whose LISTEN has not completed yet (announced on completion). */
@@ -358,6 +360,9 @@ export function createListenClient(options: ListenClientOptions): ListenClient {
     }
     state = "listening";
     attempt = 0;
+    // KOBE-854: a connection after the first is a reconnect.
+    if (connectedBefore) kaijuMetrics.listenReconnects.inc({ listener: "server" });
+    connectedBefore = true;
     const s: Session = {
       active: true,
       query: <R>(text: string, values?: unknown[]) => {

@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { SANDBOX_CLOSE_CODES } from "@kaiju/protocol/sandbox-wire";
 import { SYSTEM_ACTOR, runs, threads, withTeam } from "@kaiju/db";
+import { metrics } from "@kaiju/telemetry";
 import { recordAuditAfter } from "../audit/record.js";
 import { IsolationRuntimeMissingError } from "../isolation/gate.js";
 import {
@@ -230,9 +231,14 @@ describe("hibernation policy (D14)", () => {
     const sb = await awake(w);
     await sb.ready();
     await idleFor(w, 16);
+    const idle = await metrics.value("kaiju_sandbox_hibernations_total", { reason: "idle" });
     const result = await lifecycle().sweep();
     expect(result.hibernated).toContainEqual(w.target);
     expect(provider.calls).toContain(`hibernate:${w.owner.id}`);
+    // KOBE-854: counted by reason.
+    expect(await metrics.value("kaiju_sandbox_hibernations_total", { reason: "idle" })).toBe(
+      idle + 1,
+    );
     expect(await sandboxRow(w)).toMatchObject({ state: "hibernated" });
     expect((await sb.waitClosed()).code).toBe(SANDBOX_CLOSE_CODES.hibernating);
     const [audit] = await audits(w, "sandbox.hibernated");
@@ -402,6 +408,7 @@ describe("wake (router → waker → provider)", () => {
     const w = await world();
     await hibernated(w);
     provider.calls.length = 0;
+    const wakes = await metrics.value("kaiju_sandbox_wakes_total", { outcome: "ok" });
     const result = getState(w);
     await expect.poll(() => provider.calls, { timeout: 5_000 }).toContain(`wake:${w.owner.id}`);
     expect(await sandboxRow(w)).toMatchObject({
@@ -412,6 +419,9 @@ describe("wake (router → waker → provider)", () => {
     const sb = await connect(w, 0);
     await sb.ready();
     await expect(result).resolves.toMatchObject({ ok: true });
+    // KOBE-854: the wake and its latency are counted.
+    expect(await metrics.value("kaiju_sandbox_wakes_total", { outcome: "ok" })).toBe(wakes + 1);
+    expect(await metrics.value("kaiju_sandbox_wake_duration_seconds")).toBeGreaterThan(0);
     const [woken] = await audits(w, "sandbox.woken");
     expect(woken?.target).toEqual({
       sandboxId: provider.sandboxIdOf(w.owner.id),

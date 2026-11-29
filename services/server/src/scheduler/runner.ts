@@ -8,6 +8,7 @@ import type { ServerRunOrchestrator } from "../runs/orchestrator.js";
 import { recordSkip, ScheduleSkip, scheduledFire, type DueSchedule } from "./fire.js";
 import { sweepInactiveOwners } from "./owner-sweep.js";
 import { sweepAgentSchedules } from "../agents/roster-schedules.js";
+import { timeJob } from "@kaiju/telemetry";
 
 export interface SchedulerRunnerOptions {
   readonly db: KaijuDb;
@@ -62,7 +63,7 @@ export class SchedulerRunner {
     const run = () => {
       if (this.#running) return;
       this.#running = true;
-      this.#current = this.tick()
+      this.#current = timeJob("scheduler", () => this.tick())
         .catch((err: unknown) => this.#log.error({ err }, "scheduler tick failed"))
         .finally(() => {
           this.#running = false;

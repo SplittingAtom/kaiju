@@ -14,6 +14,7 @@ import {
 } from "@kaiju/protocol";
 import { type PolicyCheckFrame, type PolicyResultFrame } from "@kaiju/protocol/sandbox-wire";
 import { eq, getMembership, sql, users, withTeam, type KaijuDb } from "@kaiju/db";
+import { kaijuMetrics } from "@kaiju/telemetry";
 import { isArtifactTool } from "../artifacts/allowed.js";
 import { logger } from "../logger.js";
 import { appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
@@ -774,8 +775,51 @@ export async function decidePolicyCheck(
   mayRecordDenied: () => boolean = () => true,
   onDeferred?: () => void,
 ): Promise<PolicyResultFrame> {
+  // KOBE-854: count the decision by tool source and outcome (never the tool's name).
+  const seen: ToolCallSeen = { kind: "unknown", asked: false, failed: false };
+  const result = await decideCounted(
+    deps,
+    target,
+    frame,
+    signal,
+    (pending) => {
+      seen.asked = true;
+      onPending(pending);
+    },
+    mayRecordDenied,
+    onDeferred,
+    seen,
+  );
+  kaijuMetrics.toolCalls.inc({ kind: seen.kind, outcome: toolCallOutcome(result, seen) });
+  return result;
+}
+
+interface ToolCallSeen {
+  kind: string;
+  asked: boolean;
+  failed: boolean;
+}
+
+/** allowed | denied (by rule) | approved | rejected (a member was asked: `policy.pending`) | error. */
+function toolCallOutcome(result: PolicyResultFrame, seen: ToolCallSeen): string {
+  if (seen.failed) return "error";
+  if (result.decision === "allow") return seen.asked ? "approved" : "allowed";
+  return seen.asked ? "rejected" : "denied";
+}
+
+async function decideCounted(
+  deps: PolicyCheckDeps,
+  target: PolicyCheckTarget,
+  frame: PolicyCheckFrame,
+  signal: AbortSignal,
+  onPending: (pending: { approvalId: string; expiresAt: string }) => void,
+  mayRecordDenied: () => boolean,
+  onDeferred: (() => void) | undefined,
+  seen: ToolCallSeen,
+): Promise<PolicyResultFrame> {
   try {
     const evaluated = await evaluateWithRetry(deps, target, frame);
+    if (!("reason" in evaluated)) seen.kind = evaluated.input.tool.source;
     if ("reason" in evaluated) {
       const input = evaluated.reason;
       if (input.code === "unknown_tool") {
@@ -804,6 +848,7 @@ export async function decidePolicyCheck(
     }
     return await askOutcome(d, evaluated.input, decision, { signal, onPending, onDeferred });
   } catch (err) {
+    seen.failed = true;
     logger.error({ err, runId: frame.run_id, tool: frame.tool }, "policy.check denied on error");
     return denyFrame(
       frame,

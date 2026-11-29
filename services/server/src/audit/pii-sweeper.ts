@@ -8,6 +8,7 @@ import {
 } from "@kaiju/db";
 import { logger } from "../logger.js";
 import { recordAudit } from "./record.js";
+import { timeJob } from "@kaiju/telemetry";
 
 /** How often each replica runs the sweep (KOBE-17); one replica at a time does the work. */
 export const AUDIT_PII_SWEEP_INTERVAL_MS = 10 * 60_000;
@@ -105,7 +106,7 @@ export class AuditPiiSweeper {
     const run = () => {
       if (this.running) return;
       this.running = true;
-      this.current = this.runOnce()
+      this.current = timeJob("audit-pii", () => this.runOnce())
         .then(({ erased }) => {
           if (erased > 0) logger.info({ erased }, "audit IP and user agent erased");
         })

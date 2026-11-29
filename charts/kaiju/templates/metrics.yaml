@@ -1,0 +1,134 @@
+{{- $m := include "kaiju.metricsValues" . | fromJson -}}
+{{- if $m.enabled }}
+{{- $fullname := include "kaiju.fullname" . -}}
+{{- $scraperSet := include "kaiju.metricsScraperSet" . -}}
+{{- $sm := $m.serviceMonitor -}}
+{{- $bifrost := eq (toString $m.bifrost.enabled) "true" -}}
+# Metrics port (KOBE-854): default deny. Every other policy on these pods names its own ports, so
+# this is the only rule that admits metrics.port: from the configured scraper, never from a team
+# namespace (sandboxes) and never through the ingress (the Service's `http` port is the only one it
+# routes). With no scraper configured it admits nobody.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-metrics
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "kaiju.appName" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: {{ include "kaiju.metricsComponents" . }}
+  policyTypes: ["Ingress"]
+  {{- if $scraperSet }}
+  ingress:
+    - from:
+        {{- include "kaiju.metricsScraperPeer" . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: {{ $m.port }}
+  {{- else }}
+  ingress: []
+  {{- end }}
+{{- if and $bifrost $scraperSet }}
+---
+# Bifrost's own Prometheus endpoint (metrics.bifrost.enabled): Bifrost serves /metrics on its API
+# port, so this admits the scraper to Bifrost's port 8080 (docs/metrics.md explains the trade-off).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-bifrost-metrics
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "kaiju.selectorLabels" (dict "root" . "component" "bifrost") | nindent 6 }}
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        {{- include "kaiju.metricsScraperPeer" . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 8080
+{{- end }}
+{{- if eq (toString $sm.enabled) "true" }}
+---
+# Prometheus Operator scrape config (metrics.serviceMonitor.enabled; needs the Operator's CRDs).
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+    {{- with $sm.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ include "kaiju.appName" . }}
+      app.kubernetes.io/instance: {{ .Release.Name }}
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: {{ include "kaiju.metricsComponents" . }}
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace | quote }}]
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: {{ $sm.interval | default "30s" }}
+      scrapeTimeout: {{ $sm.scrapeTimeout | default "10s" }}
+      {{- if $m.bearerTokenSecret }}
+      authorization:
+        type: Bearer
+        credentials:
+          name: {{ $m.bearerTokenSecret | quote }}
+          key: token
+      {{- end }}
+{{- if $bifrost }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ $fullname }}-bifrost
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+    {{- with $sm.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "kaiju.selectorLabels" (dict "root" . "component" "bifrost") | nindent 6 }}
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace | quote }}]
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: {{ $sm.interval | default "30s" }}
+      scrapeTimeout: {{ $sm.scrapeTimeout | default "10s" }}
+{{- end }}
+{{- end }}
+{{- $gd := $m.grafanaDashboard -}}
+{{- if eq (toString $gd.enabled) "true" }}
+---
+# Starter Grafana dashboard (metrics.grafanaDashboard.enabled), for Grafana's dashboard sidecar.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $fullname }}-grafana-dashboard
+  namespace: {{ $gd.namespace | default .Release.Namespace }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+    {{- toYaml ($gd.labels | default (dict "grafana_dashboard" "1")) | nindent 4 }}
+data:
+  kaiju-overview.json: |-
+    {{- .Files.Get "dashboards/kaiju-overview.json" | nindent 4 }}
+{{- end }}
+{{- end }}

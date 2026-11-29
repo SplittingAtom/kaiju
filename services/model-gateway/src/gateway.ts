@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { withRenamedHeaders, type ServerCallClaims } from "@kaiju/protocol";
-import { telemetryState, traceNodeRequest, type RequestSpan } from "@kaiju/telemetry";
+import {
+  countNodeRequest,
+  telemetryState,
+  traceNodeRequest,
+  type RequestSpan,
+} from "@kaiju/telemetry";
 import type { Resolution } from "./principals.js";
 import { resolveRunAttribution } from "./run-attribution.js";
 import { placeRequestSpan } from "./trace-placement.js";
@@ -56,6 +61,14 @@ interface InferenceRequest {
 
 type Resolved = Extract<Resolution, { ok: true }>;
 
+/** The request's route template for /metrics (KOBE-854): a known path, else `unmatched`. */
+function metricsRoute(req: IncomingMessage): string {
+  const pathname = (req.url ?? "/").split("?")[0] ?? "/";
+  if (pathname === "/healthz") return "/healthz";
+  const route = classify(req.method ?? "GET", pathname, true);
+  return route ? routeTemplate(route) : "unmatched";
+}
+
 export function createModelGateway(options: GatewayOptions): Server {
   const { logger } = options;
   const upstream = createUpstream(options);
@@ -66,6 +79,7 @@ export function createModelGateway(options: GatewayOptions): Server {
     // and servers built before the rename count as the new ones for one release (KOBE-749; removed
     // in KOBE-754), so every check below reads only the new names.
     req.headers = withRenamedHeaders(req.headers);
+    countNodeRequest(req, res, metricsRoute(req));
     traceNodeRequest("model_gateway.request", req, res, (span) =>
       handle(gateway, req, res, span),
     ).catch((err: unknown) => {

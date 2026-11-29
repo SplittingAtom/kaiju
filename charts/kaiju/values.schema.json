@@ -743,6 +743,55 @@
         }
       }
     },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Prometheus metrics (KOBE-854): /metrics on its own port, NetworkPolicy closed unless a scraper is selected.",
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "port": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "not": { "enum": [8080, 8081, 8082, 8083] }
+        },
+        "scraper": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "namespaceSelector": { "type": "object", "additionalProperties": { "type": "string" } },
+            "podSelector": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        },
+        "bearerTokenSecret": { "type": "string" },
+        "teamLabel": { "type": "boolean" },
+        "podAnnotations": { "type": "boolean" },
+        "serviceMonitor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "interval": { "type": "string" },
+            "scrapeTimeout": { "type": "string" },
+            "labels": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        },
+        "grafanaDashboard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "namespace": { "type": "string" },
+            "labels": { "type": "object", "additionalProperties": { "type": "string" } }
+          }
+        },
+        "bifrost": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": { "enabled": { "type": "boolean" } }
+        }
+      }
+    },
     "telemetry": {
       "type": "object",
       "additionalProperties": false,

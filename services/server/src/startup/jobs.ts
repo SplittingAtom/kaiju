@@ -48,6 +48,7 @@ import { startKaijuSeed } from "../skills/kaiju-seed.js";
 import { rescanOnce, startSkillRescan } from "../skills/rescan.js";
 import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapshot.js";
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
+import { timeJob } from "@kaiju/telemetry";
 
 const OFFBOARDING_SWEEP_MS = 10 * 60_000;
 const LEARN_SWEEP_MS = 60_000;
@@ -366,9 +367,9 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
       () => {
         let current: Promise<unknown> = Promise.resolve();
         const sweep = () => {
-          current = deps.learningPasses
-            .sweep()
-            .catch((err: unknown) => o.logger.warn({ err }, "learning pass sweep failed"));
+          current = timeJob("memory-learn-sweep", () => deps.learningPasses.sweep()).catch(
+            (err: unknown) => o.logger.warn({ err }, "learning pass sweep failed"),
+          );
         };
         sweep();
         const timer = setInterval(sweep, LEARN_SWEEP_MS);

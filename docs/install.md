@@ -1670,6 +1670,27 @@ the stored row's `hash` and `prev_hash`: the links between events check in the S
 itself is recomputed with `GET /v1/site/audit/integrity`. Details:
 [Export and forwarding](audit-log.md#export-and-forwarding).
 
+### Metrics (Prometheus)
+
+Every Kaiju service serves Prometheus metrics at `/metrics` on its own port (`metrics.port`, 9464),
+which the ingress never routes. A NetworkPolicy admits that port only from the Prometheus you
+select, and never from a team namespace; until you select one, nobody can scrape:
+
+```yaml
+metrics:
+  scraper:
+    namespaceSelector: { kubernetes.io/metadata.name: monitoring }
+    podSelector: { app.kubernetes.io/name: prometheus }
+  serviceMonitor: { enabled: true } # Prometheus Operator; or podAnnotations: true
+  bearerTokenSecret: "" # optional Secret (key `token`) a scrape must present
+  grafanaDashboard: { enabled: false } # the starter dashboard for Grafana's sidecar
+```
+
+The metric reference, scrape setups with and without the Operator, Bifrost's own endpoint, the
+starter Grafana dashboard and the cardinality rules are in [metrics.md](metrics.md). Check a scrape
+without a Prometheus: `kubectl -n <ns> port-forward deploy/<release>-server 9464` and
+`curl -s localhost:9464/metrics | grep kaiju_build_info` (port-forward bypasses NetworkPolicy).
+
 ### Private certificate authorities
 
 When a service the server calls over TLS (a syslog or OTLP collector for audit forwarding, an OIDC
@@ -1829,6 +1850,10 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Prometheus metrics (KOBE-854).** Every service now listens on `metrics.port` (9464; container
+  and Service port `metrics`) and a new NetworkPolicy `<release>-metrics` admits it from
+  `metrics.scraper` only (nobody by default). Nothing else changes; set a scraper selector to
+  scrape, or `metrics.enabled: false` to drop the port. See [Metrics](#metrics-prometheus).
 - **Summary tile indexes (KOBE-852, migration `0264_admin_summary_indexes`).** Builds
   `runs_team_created_idx` on `runs (team_id, created_at)` and `approvals_team_created_idx` on
   `approvals (team_id, created_at)` `CONCURRENTLY` (reads and writes continue), plus the partial

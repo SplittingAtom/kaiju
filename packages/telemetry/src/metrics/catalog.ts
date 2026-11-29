@@ -1,0 +1,244 @@
+import { MetricsRegistry, SECONDS_BUCKETS } from "./registry.js";
+
+/**
+ * Every Kaiju metric (KOBE-854), defined once on the process-wide registry and documented in
+ * docs/metrics.md (a test fails on a metric missing there). Recording is in memory and cheap, so
+ * call sites record whether or not the listener is on.
+ *
+ * Adding metrics (DW-10 workspace deletion, ...): define them here with the helper (names and
+ * labels follow naming.ts; a test rejects personal or free-text labels), record at the call
+ * site, document them in docs/metrics.md, and add a test that the metric moves.
+ */
+export const metrics = new MetricsRegistry();
+
+const TOKEN_BUCKETS = [100, 1_000, 4_000, 16_000, 64_000, 256_000, 1_000_000];
+const LONG_SECONDS = [1, 5, 15, 30, 60, 120, 300, 600, 1_800, 3_600, 7_200];
+
+export const kaijuMetrics = {
+  // ---- every service --------------------------------------------------------------------------
+  buildInfo: metrics.gauge({
+    name: "kaiju_build_info",
+    help: "Always 1; labels name the running build.",
+    labels: ["component", "version", "build_sha", "build_date"],
+  }),
+  httpRequests: metrics.counter({
+    name: "kaiju_http_requests_total",
+    help: "HTTP requests answered, by method, route template and status code.",
+    labels: ["method", "route", "status"],
+  }),
+  httpRequestDuration: metrics.histogram({
+    name: "kaiju_http_request_duration_seconds",
+    help: "Time to answer an HTTP request (to the response headers for streams).",
+    labels: ["method", "route"],
+    buckets: SECONDS_BUCKETS,
+  }),
+  listenReconnects: metrics.counter({
+    name: "kaiju_listen_reconnects_total",
+    help: "Postgres LISTEN connections re-established after a loss, by listener.",
+    labels: ["listener"],
+  }),
+  jobRuns: metrics.counter({
+    name: "kaiju_job_runs_total",
+    help: "Background job passes, by task (the job) and outcome (ok | failed).",
+    labels: ["task", "outcome"],
+  }),
+  jobDuration: metrics.histogram({
+    name: "kaiju_job_duration_seconds",
+    help: "Duration of a background job pass, by task (the job).",
+    labels: ["task"],
+    buckets: SECONDS_BUCKETS,
+  }),
+
+  // ---- runs, tools, approvals (server) -------------------------------------------------------
+  runsStarted: metrics.counter({
+    name: "kaiju_runs_started_total",
+    help: "Runs handed to a sandbox, by kind.",
+    labels: ["kind"],
+    team: true,
+  }),
+  runsFinished: metrics.counter({
+    name: "kaiju_runs_finished_total",
+    help: "Runs that reached a final state, by outcome.",
+    labels: ["outcome"],
+    team: true,
+  }),
+  runDuration: metrics.histogram({
+    name: "kaiju_run_duration_seconds",
+    help: "Run duration from start to its final state, by outcome.",
+    labels: ["outcome"],
+    buckets: LONG_SECONDS,
+  }),
+  toolCalls: metrics.counter({
+    name: "kaiju_tool_calls_total",
+    help: "Tool calls the server decided, by tool kind and outcome.",
+    labels: ["kind", "outcome"],
+  }),
+  approvalsRequested: metrics.counter({
+    name: "kaiju_approvals_requested_total",
+    help: "Approvals asked of a member.",
+    labels: [],
+  }),
+  approvalsAnswered: metrics.counter({
+    name: "kaiju_approvals_answered_total",
+    help: "Approvals answered, by outcome (approved | denied).",
+    labels: ["outcome"],
+  }),
+  approvalsExpired: metrics.counter({
+    name: "kaiju_approvals_expired_total",
+    help: "Approvals that expired unanswered.",
+    labels: [],
+  }),
+  approvalWait: metrics.histogram({
+    name: "kaiju_approval_wait_seconds",
+    help: "Time from asking to answer or expiry, by outcome (approved | denied | expired).",
+    labels: ["outcome"],
+    buckets: LONG_SECONDS,
+  }),
+  approvalsWaiting: metrics.gauge({
+    name: "kaiju_approvals_waiting",
+    help: "Approvals currently waiting for an answer (site-wide; set by the scheduler).",
+    labels: [],
+  }),
+
+  // ---- sandboxes and teams --------------------------------------------------------------------
+  sandboxWakes: metrics.counter({
+    name: "kaiju_sandbox_wakes_total",
+    help: "Sandbox wakes, by outcome (ok | failed).",
+    labels: ["outcome"],
+  }),
+  sandboxWakeDuration: metrics.histogram({
+    name: "kaiju_sandbox_wake_duration_seconds",
+    help: "Time from wake request to a ready sandbox.",
+    labels: [],
+    buckets: SECONDS_BUCKETS,
+  }),
+  sandboxHibernations: metrics.counter({
+    name: "kaiju_sandbox_hibernations_total",
+    help: "Sandboxes hibernated, by reason.",
+    labels: ["reason"],
+  }),
+  sandboxesAwake: metrics.gauge({
+    name: "kaiju_sandboxes_awake",
+    help: "Sandboxes currently awake (site-wide; set by the scheduler every minute).",
+    labels: [],
+  }),
+  teamReconcileRuns: metrics.counter({
+    name: "kaiju_team_reconcile_runs_total",
+    help: "Team namespace reconcile passes, by outcome (ok | failed).",
+    labels: ["outcome"],
+  }),
+  teamReconcileFailures: metrics.counter({
+    name: "kaiju_team_reconcile_failures_total",
+    help: "Teams whose namespace failed to reconcile in a pass.",
+    labels: [],
+  }),
+
+  // ---- model gateway --------------------------------------------------------------------------
+  modelCalls: metrics.counter({
+    name: "kaiju_model_calls_total",
+    help: "Model calls forwarded to Bifrost, by provider, catalog model id and outcome.",
+    labels: ["provider", "model", "outcome"],
+  }),
+  modelTokens: metrics.counter({
+    name: "kaiju_model_tokens_total",
+    help: "Model tokens, by provider, catalog model id and direction (in | out).",
+    labels: ["provider", "model", "direction"],
+    team: true,
+  }),
+  modelErrors: metrics.counter({
+    name: "kaiju_model_errors_total",
+    help: "Model calls that failed, by provider, catalog model id and reason.",
+    labels: ["provider", "model", "reason"],
+  }),
+  modelCallDuration: metrics.histogram({
+    name: "kaiju_model_call_duration_seconds",
+    help: "Model call duration through the gateway, by provider and catalog model id.",
+    labels: ["provider", "model"],
+    buckets: SECONDS_BUCKETS,
+  }),
+  modelCallTokens: metrics.histogram({
+    name: "kaiju_model_call_tokens",
+    help: "Tokens per model call, by direction (in | out).",
+    labels: ["direction"],
+    buckets: TOKEN_BUCKETS,
+  }),
+
+  // ---- proxies --------------------------------------------------------------------------------
+  egressRequests: metrics.counter({
+    name: "kaiju_egress_requests_total",
+    help: "Egress proxy requests, by outcome (allowed | denied) and reason.",
+    labels: ["outcome", "reason"],
+  }),
+  mcpCalls: metrics.counter({
+    name: "kaiju_mcp_calls_total",
+    help: "MCP proxy tool calls, by connector id and outcome.",
+    labels: ["connector", "outcome"],
+  }),
+  mcpCallDuration: metrics.histogram({
+    name: "kaiju_mcp_call_duration_seconds",
+    help: "MCP proxy tool call duration, by connector id.",
+    labels: ["connector"],
+    buckets: SECONDS_BUCKETS,
+  }),
+} as const;
+
+/** A Postgres pool as `pg` exposes it. */
+export interface PoolCounts {
+  readonly totalCount: number;
+  readonly idleCount: number;
+  readonly waitingCount: number;
+}
+
+const pools = new Map<string, PoolCounts>();
+
+metrics.observe(
+  {
+    name: "kaiju_db_pool_connections",
+    help: "Postgres pool connections, by pool and state (in_use | idle).",
+    labels: ["pool", "state"],
+  },
+  () =>
+    [...pools].flatMap(([pool, p]) => [
+      { labels: { pool, state: "in_use" }, value: p.totalCount - p.idleCount },
+      { labels: { pool, state: "idle" }, value: p.idleCount },
+    ]),
+);
+metrics.observe(
+  {
+    name: "kaiju_db_pool_waiting_clients",
+    help: "Queries waiting for a Postgres pool connection, by pool.",
+    labels: ["pool"],
+  },
+  () => [...pools].map(([pool, p]) => ({ labels: { pool }, value: p.waitingCount })),
+);
+
+/** Reports a pool's connections at scrape time under a fixed name (main, rate, events ...). */
+export function observePool(name: string, pool: PoolCounts): void {
+  pools.set(name, pool);
+}
+
+/** Times a background job pass: counts it by outcome, records its duration, rethrows. */
+export async function timeJob<T>(job: string, pass: () => Promise<T>): Promise<T> {
+  const startedAt = process.hrtime.bigint();
+  const done = (outcome: "ok" | "failed") => {
+    kaijuMetrics.jobRuns.inc({ task: job, outcome });
+    kaijuMetrics.jobDuration.observe(
+      { task: job },
+      Number(process.hrtime.bigint() - startedAt) / 1e9,
+    );
+  };
+  try {
+    const result = await pass();
+    done("ok");
+    return result;
+  } catch (err) {
+    done("failed");
+    throw err;
+  }
+}
+
+/** Seconds since a `Date` (or epoch ms), for duration histograms; never negative. */
+export function secondsSince(start: Date | number, now = Date.now()): number {
+  const t = typeof start === "number" ? start : start.getTime();
+  return Math.max(0, (now - t) / 1000);
+}

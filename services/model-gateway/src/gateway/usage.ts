@@ -1,6 +1,7 @@
 import type { ThinkingLevel } from "@kaiju/protocol";
 import { contentAttributes, idAttributes, type Context, type RequestSpan } from "@kaiju/telemetry";
 import type { CallContext } from "../seams.js";
+import { recordModelCall } from "./metrics.js";
 import type { UsageReading } from "../usage/meter.js";
 import type { GatewayOptions } from "./options.js";
 
@@ -107,6 +108,13 @@ export function finishRequest(
   state.releaseGate?.(usage !== undefined && call?.model !== undefined);
   options.bytes.give(state.limitKey, state.bytesHeld);
   if (call) {
+    recordModelCall({
+      call,
+      status: state.status,
+      aborted: state.aborted,
+      usage,
+      durationMs: Date.now() - state.started,
+    });
     options.sink.record({
       ...call,
       status: state.status,

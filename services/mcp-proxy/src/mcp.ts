@@ -19,6 +19,7 @@ import { annotate, contentAttributes, idAttributes, withSpan } from "@kaiju/tele
 import type { Limiter } from "./limits.js";
 import type { BuiltinServer, ExposedTool, PolicyServer } from "./server-client.js";
 import type { UpstreamClient, UpstreamFailure } from "./upstream.js";
+import { recordMcpCall } from "./mcp-metrics.js";
 
 /**
  * The sandbox-facing MCP endpoint (D27): `POST /v1/mcp/{connector_id}`, MCP Streamable HTTP,
@@ -325,7 +326,8 @@ async function callKaiju(
       },
       builtinOf(ctx) ?? "kaiju",
     );
-    const log = (outcome: string, reason?: string) =>
+    const log = (outcome: string, reason?: string) => {
+      recordMcpCall(ctx.connectorId, outcome, started);
       deps.log.info(
         {
           sandboxId: ctx.sandboxId,
@@ -338,6 +340,7 @@ async function callKaiju(
         },
         "mcp tools/call",
       );
+    };
     if (!answered.ok) {
       log("refused", answered.failure);
       if (answered.failure === "unavailable") {
@@ -379,6 +382,7 @@ async function decideAndForward(
   if (!release) return [rpcError(id, JSONRPC_ERRORS.internal, "Too many calls in flight."), 429];
   const started = Date.now();
   const log = (fields: Record<string, unknown>) => {
+    recordMcpCall(ctx.connectorId, String(fields.outcome), started);
     annotate(
       {},
       { "kaiju.outcome": String(fields.outcome), "kaiju.duration_ms": Date.now() - started },

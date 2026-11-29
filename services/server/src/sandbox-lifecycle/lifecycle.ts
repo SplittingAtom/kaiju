@@ -40,6 +40,7 @@ import {
   markHibernated,
   recordSandboxIdentity,
 } from "./store.js";
+import { kaijuMetrics } from "@kaiju/telemetry";
 
 /** Cold-start spans (KOBE-525) in the trace of the first run that waited for the wake. */
 function recordWakeSpans(spans: readonly TimingSpan[], runId: string | undefined): void {
@@ -347,6 +348,8 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
     );
     const ms = Date.now() - started;
     if (resumed) {
+      kaijuMetrics.sandboxWakes.inc({ outcome: "ok" });
+      kaijuMetrics.sandboxWakeDuration.observe({}, ms / 1000);
       metrics.woken += 1;
       metrics.wakeMs.push(ms);
       if (metrics.wakeMs.length > WAKE_SAMPLES) metrics.wakeMs.shift();
@@ -384,6 +387,7 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
       entry.promise = wakeOnce(target, entry)
         .catch((err: unknown) => {
           metrics.wakeFailures += 1;
+          kaijuMetrics.sandboxWakes.inc({ outcome: "failed" });
           throw err;
         })
         .finally(() => inflight.delete(key));
@@ -540,6 +544,7 @@ export function createSandboxLifecycle(options: LifecycleOptions): SandboxLifecy
     });
     if (done) {
       metrics.hibernated += 1;
+      kaijuMetrics.sandboxHibernations.inc({ reason: force ? "operator" : "idle" });
       log.info({ team_id: target.teamId, idle_minutes: idleMinutes, force }, "sandbox hibernated");
     }
     return done;

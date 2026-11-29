@@ -474,6 +474,43 @@ telemetry:
   headersSecret: ""
   captureContent: false
 
+# Prometheus metrics (KOBE-854; docs/metrics.md). Every Kaiju service and the web serve /metrics on
+# `port`, a port of its own the ingress never routes. A NetworkPolicy admits that port only from the
+# scraper selected below (never from a team namespace); with no scraper set it admits nobody.
+metrics:
+  enabled: true
+  port: 9464
+  # The Prometheus that may scrape: matchLabels of its namespace and/or its pods. A pod selector
+  # alone means pods in the release namespace. Example (kube-prometheus-stack in `monitoring`):
+  #   namespaceSelector: { kubernetes.io/metadata.name: monitoring }
+  #   podSelector: { app.kubernetes.io/name: prometheus }
+  scraper:
+    namespaceSelector: {}
+    podSelector: {}
+  # Existing Secret with key `token`: scrapes must then send `Authorization: Bearer <token>`.
+  bearerTokenSecret: ""
+  # Add the opaque team id as a label on run and token counters (one series per team).
+  teamLabel: false
+  # prometheus.io/scrape, /port and /path pod annotations, for annotation-based scraping.
+  podAnnotations: false
+  # A ServiceMonitor for the Prometheus Operator (needs its CRDs).
+  serviceMonitor:
+    enabled: false
+    interval: 30s
+    scrapeTimeout: 10s
+    # Extra labels, e.g. the `release` your Prometheus selects ServiceMonitors by.
+    labels: {}
+  # The starter dashboard as a ConfigMap for Grafana's dashboard sidecar.
+  grafanaDashboard:
+    enabled: false
+    namespace: ""
+    labels:
+      grafana_dashboard: "1"
+  # Scrape Bifrost's own /metrics (provider-level latency, tokens, cost). Bifrost serves it on its
+  # API port, so this admits the scraper to Bifrost's port 8080 (docs/metrics.md).
+  bifrost:
+    enabled: false
+
 # Default-deny egress proxy (spec D28): sandboxes reach the internet only through it, HTTPS only,
 # to domains their team enabled within the site's egress ceiling (admin consoles).
 egressProxy:
