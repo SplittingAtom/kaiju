@@ -249,7 +249,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `governance.site_legal_hold.requested` | site | `holdId` | A site admin asked for a Site-wide legal hold on the Site's own memory (KOBE-647, SM28; the id only) |
 | `governance.site_legal_hold.withdrawn` | site | `holdId` | The requester withdrew it while pending |
 | `governance.workspace.deleted` | team | `rows`, `objects` | The deletion job verified the Workspace empty; its `teams` row is now the tombstone (system; KOBE-788) |
-| `governance.workspace_deletion.approved` | team | `rule`, `selfApproved`, `deleteAfter` | A second site admin (rule `two_admins`; a single-admin Site self-approves, flagged) or the Site owner (`owner_only`) approved: the grace period (30 days unless shortened at the database level for a test install) runs to `deleteAfter` |
+| `governance.workspace_deletion.approved` | team | `rule`, `selfApproved`, `deleteAfter` | A second site admin (rule `two_admins`; a single-admin Site self-approves, flagged) or the Site owner (`owner_only`) approved: the grace period (30 days unless shortened at the database level on a test site) runs to `deleteAfter` |
 | `governance.workspace_deletion.cancelled` | team | `rule` | A site admin cancelled the deletion during the grace period; the Workspace is active again |
 | `governance.workspace_deletion.denied` | team | `rule` | Another site admin denied the request |
 | `governance.workspace_deletion.halted` | team | `reason` (legal_hold, failure), `step?` | The deletion job stopped for a legal hold or a failing step (system) |
