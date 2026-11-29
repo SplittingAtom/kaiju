@@ -100,6 +100,36 @@ export function deletionCancelledMessage(
   };
 }
 
+/**
+ * The deletion job stopped (KOBE-793, spec delete-workspace §5.6, §5.16): to Site admins (and
+ * the Workspace's admins, though their memberships are usually gone by then). Once per halt.
+ */
+export function deletionHaltedMessage(
+  input: Common & {
+    readonly reason: "legal_hold" | "failed";
+    readonly step: string;
+    readonly consoleUrl: string;
+  },
+): MailMessage {
+  const team = oneLine(input.teamName);
+  const app = mailAppName(input.appName);
+  const why =
+    input.reason === "legal_hold"
+      ? [
+          `A legal hold now covers the ${team} workspace on ${app}, so its deletion stopped during the "${oneLine(input.step)}" step. What is left of the workspace is kept.`,
+          "Once the hold is released, a person the site's approval rule allows must confirm the deletion again before it goes on.",
+        ]
+      : [
+          `The deletion of the ${team} workspace on ${app} stopped: the "${oneLine(input.step)}" step failed 10 times in a row.`,
+          "The deletion's status shows the last error. Fix the cause, then confirm the deletion again to go on.",
+        ];
+  return {
+    to: input.to,
+    subject: `The deletion of the ${team} workspace stopped (${app})`,
+    text: [...why, "", `Site console, Teams: ${input.consoleUrl}`, ADMIN_FOOTER(team)].join("\n"),
+  };
+}
+
 export type MemberNotice = "scheduled" | "reminder_week" | "reminder_day";
 
 /** A member's notice (at approval, 7 days and 1 day before), the email copy of the bell notice. */

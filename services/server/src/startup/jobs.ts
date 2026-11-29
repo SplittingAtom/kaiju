@@ -50,6 +50,10 @@ import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapsh
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
 import { timeJob } from "@kaiju/telemetry";
 import { DeletionNoticesJob, WORKSPACE_DELETION_NOTICES_LOCK } from "../workspace-deletion/job.js";
+import {
+  WORKSPACE_DELETION_LOCK,
+  WorkspaceDeletionJob,
+} from "../workspace-deletion/deletion-job.js";
 
 const OFFBOARDING_SWEEP_MS = 10 * 60_000;
 const LEARN_SWEEP_MS = 60_000;
@@ -306,6 +310,16 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     log: o.logger,
     lock: lockFor(o, WORKSPACE_DELETION_NOTICES_LOCK, "workspace deletion notices"),
   });
+  // Workspaces past their grace period are deleted table by table (KOBE-793), one replica at a time.
+  const workspaceDeletion = new WorkspaceDeletionJob({
+    db,
+    runs: deps.runs,
+    hibernator: deps.teamHibernator,
+    log: o.logger,
+    paused: o.retention.paused,
+    mail: deps,
+    lock: lockFor(o, WORKSPACE_DELETION_LOCK, "workspace deletion"),
+  });
   const memoryReminders = new MemoryReminderJob({
     db,
     lock: lockFor(o, MEMORY_REMINDER_LOCK, "memory reminders"),
@@ -379,6 +393,14 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
         return () => deletionNotices.stop();
       },
       () => deletionNotices.runOnce(),
+    ),
+    job(
+      "workspace-deletion",
+      () => {
+        workspaceDeletion.start();
+        return () => workspaceDeletion.stop();
+      },
+      () => workspaceDeletion.runOnce(),
     ),
     // Learning passes a stopped server left running are failed (KOBE-393; Retry offered): at
     // start and every minute, once they are past MEMORY_PASS_MAX_MS. Idempotent on every replica.

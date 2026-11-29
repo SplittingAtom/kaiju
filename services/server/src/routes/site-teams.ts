@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { asc, eq, sql, teams, teamStateOf, isUniqueViolation } from "@kaiju/db";
+import { asc, eq, teams, teamStateOf, isUniqueViolation } from "@kaiju/db";
 import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import type { AuthVariables } from "../auth/session.js";
 import { recordAudit } from "../audit/record.js";
@@ -9,6 +9,7 @@ import { createTeamWithAdmin, findTeam, findUserId, listMembers } from "../teams
 import { createTeamSchema, idSchema, renameTeamSchema } from "../teams/schemas.js";
 import { siteTeamDeletionRoutes } from "./site-team-deletion.js";
 import { siteTeamMembersRoutes } from "./site-team-members.js";
+import { progressView } from "../workspace-deletion/progress.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
 
 /**
@@ -39,14 +40,18 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
         deletionRequestedBy: teams.deletionRequestedBy,
         deleteAfter: teams.deleteAfter,
         deletedAt: teams.deletedAt,
-        deletionStep: sql<string | null>`${teams.deletionProgress} ->> 'step'`,
+        deletionProgress: teams.deletionProgress,
+        deletionStartedAt: teams.deletionStartedAt,
       })
       .from(teams)
       .orderBy(asc(teams.name), asc(teams.slug));
     const iso = (d: Date | null) => d?.toISOString() ?? null;
     return c.json({
-      teams: rows.map(({ deletionRequestedBy, ...t }) => ({
+      teams: rows.map(({ deletionRequestedBy, deletionProgress, deletionStartedAt, ...t }) => ({
         ...t,
+        // The job's current step (KOBE-793 stores a unit key, mapped to its step by progressView).
+        deletionStep:
+          t.state === "deleting" ? progressView(deletionProgress, deletionStartedAt).step : null,
         createdAt: t.createdAt.toISOString(),
         deletionRequested: deletionRequestedBy !== null,
         deleteAfter: iso(t.deleteAfter),

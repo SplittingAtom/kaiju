@@ -221,6 +221,24 @@ nothing to change; their audit log and records are kept).
 - A legal hold placed during the 30 days keeps the workspace pending and read-only. Once the hold
   is released, the panel asks someone the approval rule allows to **Confirm deletion** again before
   it can go ahead; the 30 days do not restart.
+- **After the 30 days** the deletion runs by itself, in small batches (a large workspace can take
+  a while): memberships go first, so nobody can open the workspace any more, then files,
+  conversations, projects, memories, agents and skills, schedules and notifications, Scratchspace
+  records, usage and budgets, and settings. The audit log, legal-hold and break-glass records are
+  kept. The deletion panel (and its `GET`) shows its progress: the step, rows deleted per step, and why it
+  stopped. It does not start while a legal hold covers the workspace, or while a released hold
+  still waits for the renewed confirmation.
+- A legal hold placed while it runs **stops it** between two batches; what is left is kept. Once
+  the hold is released, **Confirm deletion** again in the panel and it goes on. A hold that is only
+  requested stops it too, and a denied or withdrawn request also needs that confirmation. Site
+  admins get an email when a deletion stops. A step that keeps failing is
+  retried with growing pauses (1 minute up to 1 hour); after 10 failures in a row the deletion
+  stops and shows the last error. Fix the cause, then **Confirm deletion** again to go on.
+- While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
+  restoring a backup), nothing is deleted and no deletion starts.
+- Removing the workspace's stored files, its Kubernetes namespace and the final "deleted" record
+  are later steps still on their way: until they arrive, a workspace whose rows are all gone
+  stays in Deleting.
 - Nothing offers to deactivate anyone, in the dialog or anywhere else: accounts stay active, also
   for people for whom this was their only workspace. Deactivate them in **Users** afterwards if you
   need to.

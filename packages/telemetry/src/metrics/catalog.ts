@@ -133,6 +133,24 @@ export const kaijuMetrics = {
     labels: [],
   }),
 
+  // ---- workspace deletion (server; KOBE-793, spec delete-workspace §5.16) ----------------------
+  workspaceDeletionRows: metrics.counter({
+    name: "kaiju_workspace_deletion_rows_total",
+    help: "Rows the workspace deletion job deleted, by phase (the deletion step).",
+    labels: ["phase"],
+  }),
+  workspaceDeletionBatchDuration: metrics.histogram({
+    name: "kaiju_workspace_deletion_batch_duration_seconds",
+    help: "Duration of one workspace deletion batch, by phase (the deletion step).",
+    labels: ["phase"],
+    buckets: SECONDS_BUCKETS,
+  }),
+  workspaceDeletionHalted: metrics.gauge({
+    name: "kaiju_workspace_deletion_halted",
+    help: "Workspace deletions halted, by reason (legal_hold | failed); set by the job's leader.",
+    labels: ["reason"],
+  }),
+
   // ---- model gateway --------------------------------------------------------------------------
   modelCalls: metrics.counter({
     name: "kaiju_model_calls_total",

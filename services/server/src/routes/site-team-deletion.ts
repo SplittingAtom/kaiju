@@ -17,6 +17,7 @@ import { logger } from "../logger.js";
 import { teamSlugSchema } from "../teams/schemas.js";
 import { applyApprovalEffects, applyCancelEffects } from "../workspace-deletion/effects.js";
 import { mailDeletionAdmins, noticeMembers } from "../workspace-deletion/notify.js";
+import { progressView } from "../workspace-deletion/progress.js";
 import { deletionSummaryOf } from "../workspace-deletion/summary.js";
 import {
   approveDeletion,
@@ -81,6 +82,13 @@ async function namesOf(db: KaijuDb, ids: readonly (string | null)[]) {
  * keeps the Workspace pending and needs a new confirmation after its release, §5.6).
  */
 async function blockersOf(db: KaijuDb, row: DeletionRow): Promise<string[]> {
+  if (row.state === "deleting") {
+    // A halted deletion resumes only once no hold covers it (the guard refuses `/confirm` then).
+    const held = await db.execute<{ held: boolean }>(
+      sql`SELECT public.workspace_hold_blocks(${row.id}::uuid) AS held`,
+    );
+    return held.rows[0]?.held ? ["legal_hold"] : [];
+  }
   if (row.state !== "active" && row.state !== "pending_deletion") return [];
   const res = await db.execute<{ last: boolean; held: boolean }>(sql`
     SELECT NOT EXISTS (
@@ -167,6 +175,8 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
   const visible = row.state === "active" || row.state === "pending_deletion";
   const blockers = await blockersOf(db, row);
   const clear = blockers.length === 0;
+  const progress =
+    row.state === "deleting" ? progressView(row.deletionProgress, row.deletionStartedAt) : null;
   return {
     teamId: row.id,
     slug: row.slug,
@@ -204,6 +214,8 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
             confirmationNeeded: facts.confirmationNeeded,
           }
         : null,
+    // The deletion job's progress (KOBE-793): step, counts, a halt and the last error's message.
+    progress,
     actions: {
       // Never what the guard would refuse (review g163 M1, L1, L2): a blocker (a hold placed after
       // the request, the last Workspace), a requester the rule no longer allows, an active hold.
@@ -217,7 +229,8 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
       deny: requested && !own && facts.mayAct,
       withdraw: requested && own,
       cancel: row.state === "pending_deletion",
-      confirm: facts.confirmationNeeded && facts.mayAct && clear,
+      // Pending with a released hold to confirm, or a halted deletion to resume (KOBE-793).
+      confirm: (facts.confirmationNeeded || progress?.halted != null) && facts.mayAct && clear,
     },
   };
 }

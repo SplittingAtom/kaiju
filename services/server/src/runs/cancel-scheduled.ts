@@ -47,12 +47,16 @@ export async function cancelScheduledRuns(
   return cancelSystemRuns(ctx, teamId, { userId }, reason);
 }
 
+/** States in which a deletion cancels a team's runs (an active one is left alone). */
+const DELETION_CANCEL_STATES: readonly string[] = ["pending_deletion", "deleting"];
+
 /**
  * Cancels every in-flight run of the team (queued, running or waiting for an approval; any
  * trigger, any owner): KOBE-790, the Workspace's deletion was approved (spec delete-workspace
- * §5.4). The same path as {@link cancelScheduledRuns}: each run ends like a Stop with the cause
- * `system_cancelled` (its pending approvals expire, its run tokens are revoked by the runs
- * trigger), audited as the system with the reason.
+ * §5.4), or KOBE-793, the deletion job's freeze check in `deleting`. The same path as
+ * {@link cancelScheduledRuns}: each run ends like a Stop with the cause `system_cancelled` (its
+ * pending approvals expire, its run tokens are revoked by the runs trigger), audited as the system
+ * with the reason.
  */
 export async function cancelTeamRuns(
   ctx: CancelScheduledContext,
@@ -87,9 +91,10 @@ async function cancelSystemRuns(
         withAppendTx(ctx.db, teamId, async (tx) => {
           // A deletion's cancel may commit meanwhile (KOBE-790 review L1): under the share lock,
           // a run of a Workspace that is active again is left alone.
+          // KOBE-793: the deletion job's freeze check cancels what slipped through in `deleting`.
           if (
             reason === "workspace_deletion" &&
-            (await teamStateOf(tx, teamId, { lock: true })) !== "pending_deletion"
+            !DELETION_CANCEL_STATES.includes((await teamStateOf(tx, teamId, { lock: true })) ?? "")
           ) {
             return undefined;
           }

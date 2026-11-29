@@ -53,7 +53,10 @@ depending on the site's rule) approves. From the approval you have **30 days**:
 - A site admin can cancel the deletion during the 30 days; the workspace then works as before and
   paused schedules resume.
 
-Kaiju never deletes anything in a workspace before the 30 days are over. Copies outside Kaiju
+Kaiju never deletes anything in a workspace before the 30 days are over. Then the deletion runs
+on its own: your membership goes first, so the workspace leaves your list, then its
+conversations, files, projects, memories, agents, skills and settings, a little at a time (a large
+workspace can take a while). A legal hold placed meanwhile stops it, and what is left is kept. Copies outside Kaiju
 (backups, audit events your site already forwarded, repositories on a git host) are not touched.
 
 ## When the bytes are gone

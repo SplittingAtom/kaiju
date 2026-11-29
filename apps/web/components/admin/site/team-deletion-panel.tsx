@@ -128,11 +128,15 @@ export function TeamDeletionPanel({
                       {
                         title: `Confirm the deletion of ${team.name} again?`,
                         description:
-                          "A legal hold was released during the grace period. Confirming lets the deletion go ahead when the grace period ends.",
+                          d.state === "deleting"
+                            ? "The deletion stopped (a legal hold, or a step that kept failing) and nothing more was deleted. Confirming resumes it where it stopped."
+                            : "A legal hold was released during the grace period. Confirming lets the deletion go ahead when the grace period ends.",
                         confirmLabel: "Confirm deletion",
                       },
                       () => confirmWorkspaceDeletion(team.id),
-                      `The deletion of ${team.name} is confirmed again.`,
+                      d.state === "deleting"
+                        ? `The deletion of ${team.name} resumes.`
+                        : `The deletion of ${team.name} is confirmed again.`,
                     )
                   }
                 >

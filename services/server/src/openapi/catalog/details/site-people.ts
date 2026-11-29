@@ -91,6 +91,20 @@ const workspaceDeletion = obj({
       confirmationNeeded: bool,
     }),
   ),
+  progress: nullable(
+    obj({
+      startedAt: nullable(dateTime),
+      step: str,
+      waiting: nullable(str),
+      halted: nullable(oneOfStrings("legal_hold", "failed")),
+      haltedAt: nullable(dateTime),
+      failures: int,
+      nextAttemptAt: nullable(dateTime),
+      lastError: nullable(obj({ step: str, message: str, at: dateTime })),
+      /** Rows deleted per step. */
+      rows: { type: "object", additionalProperties: int },
+    }),
+  ),
   actions: obj({
     request: bool,
     approve: bool,

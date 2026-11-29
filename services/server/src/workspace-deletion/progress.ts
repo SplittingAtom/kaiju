@@ -1,0 +1,259 @@
+import { z } from "zod";
+import { deletionSequence, type DeletionStep, type TeamTable } from "@kaiju/db";
+
+/**
+ * The deletion job's progress (KOBE-793, spec delete-workspace §5.7, §5.16), stored in
+ * `teams.deletion_progress` in the same transaction as each batch's work, so a crash or a new
+ * leader resumes exactly where it stopped. Pure: no database here.
+ */
+
+/** Steps after the table steps, each owned by a later ticket (hooks in the job). */
+export const LATER_STEPS = ["object-storage", "kubernetes", "settlement", "verify"] as const;
+export type LaterStep = (typeof LATER_STEPS)[number];
+
+export type UnitStep = "freeze" | Exclude<DeletionStep, "object-storage"> | LaterStep;
+
+/** One resumable piece of the job, in run order; `key` is what the progress stores. */
+export type DeletionUnit =
+  | { readonly key: "freeze"; readonly kind: "freeze"; readonly step: "freeze" }
+  | {
+      readonly key: `table:${string}`;
+      readonly kind: "table";
+      readonly step: Exclude<DeletionStep, "object-storage">;
+      readonly table: TeamTable;
+    }
+  | { readonly key: `step:${string}`; readonly kind: "later"; readonly step: LaterStep };
+
+let units: readonly DeletionUnit[] | undefined;
+
+/**
+ * Step 1 (freeze check), every table the steps 2-11 delete themselves in plan order
+ * (`deletionSequence()`, packages/db deletion-plan.ts), then the object storage (DW-7),
+ * Kubernetes (DW-8), site-level settlement and verification (DW-9) steps.
+ */
+export function deletionUnits(): readonly DeletionUnit[] {
+  units ??= [
+    { key: "freeze", kind: "freeze", step: "freeze" },
+    ...deletionSequence().flatMap((e): DeletionUnit[] =>
+      e.step === "object-storage"
+        ? []
+        : [{ key: `table:${e.table}`, kind: "table", step: e.step, table: e.table }],
+    ),
+    ...LATER_STEPS.map((step): DeletionUnit => ({ key: `step:${step}`, kind: "later", step })),
+  ];
+  return units;
+}
+
+/** The unit's position; an unknown key (the plan changed in an upgrade) starts over at 0. */
+export function unitIndex(key: string): number {
+  const i = deletionUnits().findIndex((u) => u.key === key);
+  return i < 0 ? 0 : i;
+}
+
+/** Whether the key names a unit of this build's plan. */
+export function isKnownUnit(key: string): boolean {
+  return deletionUnits().some((u) => u.key === key);
+}
+
+export const MAX_FAILURES = 10;
+/** Busy (rows held by other transactions) this long counts as one failure (review L2). */
+export const BUSY_LIMIT_MS = 60 * 60_000;
+const MINUTE = 60_000;
+
+export type Halt = "legal_hold" | "failed";
+
+const progressSchema = z.object({
+  unit: z.string().min(1).max(128),
+  /** Rows deleted per step (counts only). */
+  rows: z.record(z.string(), z.number().int().nonnegative()),
+  failures: z.number().int().nonnegative(),
+  nextAttemptAt: z.iso.datetime({ offset: true }).nullable(),
+  lastError: z
+    .object({
+      step: z.string(),
+      code: z.string().nullable(),
+      message: z.string(),
+      at: z.iso.datetime({ offset: true }),
+    })
+    .nullable(),
+  halted: z.enum(["legal_hold", "failed"]).nullable(),
+  haltedAt: z.iso.datetime({ offset: true }).nullable(),
+  /** A later step this build does not run yet (DW-7..9): the job waits there. */
+  waiting: z.string().nullable(),
+  /** Since when every attempt found its rows held by other transactions (database clock). */
+  busySince: z.iso.datetime({ offset: true }).nullable().default(null),
+});
+export type DeletionProgress = z.infer<typeof progressSchema>;
+
+export function initialProgress(): DeletionProgress {
+  return {
+    unit: "freeze",
+    rows: {},
+    failures: 0,
+    nextAttemptAt: null,
+    lastError: null,
+    halted: null,
+    haltedAt: null,
+    waiting: null,
+    busySince: null,
+  };
+}
+
+/** What the column holds, or the start (a missing or unreadable value: every step is idempotent). */
+export function parseProgress(raw: unknown): DeletionProgress {
+  const parsed = progressSchema.safeParse(raw);
+  return parsed.success ? parsed.data : initialProgress();
+}
+
+/** 1 min, doubling, at most 1 h (§5.16). */
+export function backoffMs(failures: number): number {
+  return Math.min(60 * MINUTE, MINUTE * 2 ** Math.max(0, failures - 1));
+}
+
+export interface ErrorSummary {
+  readonly code: string | null;
+  readonly message: string;
+}
+
+/** A step's own refusal (its text is ours, no content). */
+export class StepError extends Error {
+  override name = "StepError";
+}
+
+const MESSAGE_MAX = 300;
+
+/**
+ * The error as the progress keeps it: the Postgres SQLSTATE and message (never its detail, which
+ * can quote row values, nor Drizzle's wrapper, which quotes the query's parameters), our own
+ * step errors' text, and only the class of anything else.
+ */
+export function errorSummary(err: unknown): ErrorSummary {
+  for (let e: unknown = err, depth = 0; e && depth < 5; depth += 1) {
+    const { code, message } = e as { code?: unknown; message?: unknown };
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) {
+      return { code, message: String(message ?? "").slice(0, MESSAGE_MAX) };
+    }
+    e = (e as { cause?: unknown }).cause;
+  }
+  if (err instanceof StepError) return { code: null, message: err.message.slice(0, MESSAGE_MAX) };
+  const kind = err instanceof Error ? err.name : typeof err;
+  return { code: null, message: `unexpected error (${kind})` };
+}
+
+/**
+ * `now` is the job's clock (the backoff is compared with it); `haltedAt` is the database's, since
+ * the guard stamps the confirmation that ends a halt with the database's `now()`.
+ */
+export function afterFailure(
+  p: DeletionProgress,
+  err: ErrorSummary,
+  step: string,
+  now: Date,
+  haltedAt: Date = now,
+): DeletionProgress {
+  const failures = p.failures + 1;
+  const halt = failures >= MAX_FAILURES;
+  return {
+    ...p,
+    failures,
+    lastError: { step, code: err.code, message: err.message, at: now.toISOString() },
+    nextAttemptAt: halt ? null : new Date(now.getTime() + backoffMs(failures)).toISOString(),
+    halted: halt ? "failed" : p.halted,
+    haltedAt: halt ? haltedAt.toISOString() : p.haltedAt,
+  };
+}
+
+export function afterSuccess(p: DeletionProgress): DeletionProgress {
+  return { ...p, failures: 0, nextAttemptAt: null, lastError: null, busySince: null };
+}
+
+/**
+ * A batch found its rows held (lock timeout, deadlock, locked threads): the first time starts the
+ * clock; past {@link BUSY_LIMIT_MS} it counts as a failure toward the halt and the clock restarts;
+ * otherwise nothing changes (`undefined`), and the failure count is never reset by it.
+ */
+export function afterBusy(
+  p: DeletionProgress,
+  step: string,
+  now: Date,
+  dbNow: Date,
+): DeletionProgress | undefined {
+  if (!p.busySince) return { ...p, busySince: dbNow.toISOString() };
+  if (dbNow.getTime() - Date.parse(p.busySince) < BUSY_LIMIT_MS) return undefined;
+  const message = "rows stayed held by other transactions for more than an hour";
+  return {
+    ...afterFailure(p, { code: null, message }, step, now, dbNow),
+    busySince: dbNow.toISOString(),
+  };
+}
+
+/**
+ * The stored unit is not in this build's plan (a table renamed or removed by an upgrade while the
+ * Workspace was in deletion, review M1): start over at the freeze check (every batch is
+ * idempotent), recorded as a failure so it is visible and counts toward the halt.
+ */
+export function restartUnknownUnit(p: DeletionProgress, now: Date, dbNow: Date): DeletionProgress {
+  const message = "the deletion plan changed since this step was recorded; starting over";
+  return { ...afterFailure(p, { code: null, message }, "plan", now, dbNow), unit: "freeze" };
+}
+
+/** `at`: the database's time (see {@link afterFailure}). */
+export function halt(p: DeletionProgress, reason: Halt, at: Date): DeletionProgress {
+  return { ...p, halted: reason, haltedAt: at.toISOString(), nextAttemptAt: null };
+}
+
+export function resumed(p: DeletionProgress): DeletionProgress {
+  return { ...p, halted: null, haltedAt: null, failures: 0, nextAttemptAt: null, lastError: null };
+}
+
+export interface HaltContext {
+  /** `teams.deletion_confirmed_at`: the renewed confirmation (§5.6). */
+  readonly confirmedAt: Date | null;
+  /** A requested or active legal hold covers the Workspace (`workspace_hold_blocks`). */
+  readonly held: boolean;
+}
+
+/**
+ * `run`, `wait` (backoff), `halted`, or `resume`: a halted deletion goes on only after a person
+ * the approval rule allows confirmed it again after the halt and, for a hold, once no hold covers
+ * the Workspace (the guard refuses that confirmation under a hold anyway).
+ */
+export function readiness(
+  p: DeletionProgress,
+  now: Date,
+  ctx: HaltContext,
+): "run" | "wait" | "halted" | "resume" {
+  if (p.halted) {
+    const haltedAt = p.haltedAt ? Date.parse(p.haltedAt) : 0;
+    const confirmed = ctx.confirmedAt !== null && ctx.confirmedAt.getTime() > haltedAt;
+    if (!confirmed) return "halted";
+    return p.halted === "legal_hold" && ctx.held ? "halted" : "resume";
+  }
+  if (p.nextAttemptAt && Date.parse(p.nextAttemptAt) > now.getTime()) return "wait";
+  return "run";
+}
+
+/** The audit log's step name (`[a-z][a-z0-9_]*`). */
+export const auditStep = (step: string): string => step.replace(/-/g, "_");
+
+/**
+ * The progress as Site admins see it (`GET …/deletion`): the step, counts, halts and the last
+ * error's message; never row content.
+ */
+export function progressView(raw: unknown, startedAt: Date | null) {
+  const p = parseProgress(raw);
+  const unit = deletionUnits()[unitIndex(p.unit)];
+  return {
+    startedAt: startedAt?.toISOString() ?? null,
+    step: unit?.step ?? "freeze",
+    waiting: p.waiting,
+    halted: p.halted,
+    haltedAt: p.haltedAt,
+    failures: p.failures,
+    nextAttemptAt: p.nextAttemptAt,
+    lastError: p.lastError
+      ? { step: p.lastError.step, message: p.lastError.message, at: p.lastError.at }
+      : null,
+    rows: p.rows,
+  };
+}

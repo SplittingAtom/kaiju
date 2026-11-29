@@ -8,6 +8,7 @@ import type { MailMessage, Mailer } from "../mail/mailer.js";
 import {
   deletionApprovedMessage,
   deletionCancelledMessage,
+  deletionHaltedMessage,
   deletionNoticeMessage,
   deletionRequestedMessage,
   type MemberNotice,
@@ -80,7 +81,9 @@ type AdminMail =
       readonly ownerOnly: boolean;
     }
   | { readonly kind: "approved"; readonly by: string; readonly deleteAfter: Date }
-  | { readonly kind: "cancelled"; readonly by: string; readonly reason: string };
+  | { readonly kind: "cancelled"; readonly by: string; readonly reason: string }
+  /** The deletion job stopped (KOBE-793): no person did it. */
+  | { readonly kind: "halted"; readonly reason: "legal_hold" | "failed"; readonly step: string };
 
 /** Emails the Site admins and the Workspace's admins, in the background. */
 export function mailDeletionAdmins(deps: Deps, team: Team, mail: AdminMail, n: NoticeLog): void {
@@ -92,7 +95,7 @@ export function mailDeletionAdmins(deps: Deps, team: Team, mail: AdminMail, n: N
       const [to, appName, actor] = await Promise.all([
         deletionAdminAddresses(db, team.id),
         readMailAppName(db),
-        nameOf(db, mail.by),
+        mail.kind === "halted" ? Promise.resolve("") : nameOf(db, mail.by),
       ]);
       const consoleUrl = `${deps.publicUrl}${CONSOLE_PATHS.siteTeams}`;
       const common = (addr: string) => ({ to: addr, appName, teamName: team.name, consoleUrl });
@@ -117,6 +120,8 @@ export function mailDeletionAdmins(deps: Deps, team: Team, mail: AdminMail, n: N
               cancellerName: actor,
               reason: mail.reason,
             });
+          case "halted":
+            return deletionHaltedMessage({ ...common(addr), reason: mail.reason, step: mail.step });
         }
       });
       await sendAll(deps.mailer, messages, n.log, team.id);
