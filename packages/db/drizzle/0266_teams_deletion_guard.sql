@@ -24,8 +24,8 @@
 -- Blockers, checked at the request and again at approval: the Registry team; the last
 -- non-Registry Workspace still active (Q9; serialised by an advisory lock so two approvals can't
 -- both see the other one active); any requested or active legal hold on the Workspace, on a member
--- in it, or Site-wide (§5.6). `deleting` is refused before `delete_after` (approval + 30 days,
--- Q1), while such a hold exists, and while a hold released after the last confirmation (or the
+-- in it, or Site-wide (§5.6). `deleting` is refused before `delete_after` (approval + the grace period,
+-- 30 days, Q1), while such a hold exists, and while a hold released after the last confirmation (or the
 -- approval) has not been confirmed again; it takes the legal-hold lock shared first, as purges do.
 
 CREATE FUNCTION "public"."workspace_deletion_rule"() RETURNS text
@@ -117,6 +117,39 @@ BEGIN
 END;
 $$;--> statement-breakpoint
 
+-- The grace period (Q1: 30 days). For a test install (spec §8 item 1) the database owner or a
+-- superuser may shorten it with `ALTER DATABASE <db> SET kaiju.workspace_deletion_grace =
+-- '<interval>'` (coordinator decision, KOBE-788). Only that database-level default counts: it is
+-- read from pg_db_role_setting (database row, no role), never through current_setting(), so a
+-- session SET or a role default the app role can write is ignored, and the app role (not the
+-- database owner) cannot ALTER DATABASE. Read at approval, so it applies at once; below one minute
+-- it is clamped to one minute; a value that is not an interval refuses the approval. No API, CLI
+-- or chart value sets it. A non-default grace raises a WARNING (server log) at request and approval.
+CREATE FUNCTION "public"."workspace_deletion_grace"() RETURNS interval
+  LANGUAGE plpgsql STABLE SET search_path = pg_catalog, public AS $$
+DECLARE
+  raw text;
+  grace interval;
+BEGIN
+  SELECT substr(c, length('kaiju.workspace_deletion_grace=') + 1) INTO raw
+    FROM pg_catalog.pg_db_role_setting s
+    JOIN pg_catalog.pg_database d ON d.oid = s.setdatabase,
+         unnest(s.setconfig) AS c
+   WHERE d.datname = current_database() AND s.setrole = 0
+     AND c LIKE 'kaiju.workspace\_deletion\_grace=%'
+   LIMIT 1;
+  IF raw IS NULL THEN
+    RETURN interval '30 days';
+  END IF;
+  BEGIN
+    grace := raw::interval;
+  EXCEPTION WHEN others THEN
+    RAISE EXCEPTION 'kaiju.workspace_deletion_grace is not an interval: %', raw USING ERRCODE = '22023';
+  END;
+  RETURN greatest(grace, interval '1 minute');
+END;
+$$;--> statement-breakpoint
+
 CREATE FUNCTION "public"."teams_deletion_guard"() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE
@@ -176,6 +209,10 @@ BEGIN
         RAISE EXCEPTION 'a workspace deletion request needs a reason' USING ERRCODE = '23514';
       END IF;
       PERFORM "public"."workspace_deletion_check_blockers"(OLD.id, OLD.registry);
+      IF "public"."workspace_deletion_grace"() <> interval '30 days' THEN
+        RAISE WARNING 'workspace % deletion requested under a non-default grace period of %',
+          OLD.id, "public"."workspace_deletion_grace"();
+      END IF;
       NEW.deletion_rule := rule;
       NEW.deletion_requested_at := now();
       RETURN NEW;
@@ -222,7 +259,11 @@ BEGIN
     END IF;
     PERFORM "public"."workspace_deletion_check_blockers"(OLD.id, OLD.registry);
     NEW.deletion_approved_at := now();
-    NEW.delete_after := now() + interval '30 days';
+    NEW.delete_after := now() + "public"."workspace_deletion_grace"();
+    IF NEW.delete_after <> now() + interval '30 days' THEN
+      RAISE WARNING 'workspace % deletion approved under a non-default grace period: deleted after %',
+        OLD.id, NEW.delete_after;
+    END IF;
     RETURN NEW;
   END IF;
 

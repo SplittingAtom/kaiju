@@ -535,6 +535,93 @@ describe("the rule setting (ac-3)", () => {
   });
 });
 
+/** Sets (or with null resets) the grace length the way an operator does: ALTER DATABASE. */
+async function setGrace(value: string | null): Promise<void> {
+  const { rows } = await admin.query<{ db: string }>(`SELECT current_database() AS db`);
+  const name = `"${rows[0]?.db ?? ""}"`;
+  await admin.query(
+    value === null
+      ? `ALTER DATABASE ${name} RESET kaiju.workspace_deletion_grace`
+      : `ALTER DATABASE ${name} SET kaiju.workspace_deletion_grace = '${value}'`,
+  );
+}
+
+async function graceSecondsOf(id: string): Promise<number> {
+  const r = await row(id);
+  return (r.delete_after.getTime() - r.deletion_approved_at.getTime()) / 1000;
+}
+
+describe("grace length (coordinator decision: a database-level setting)", () => {
+  it("is 30 days when unset", async () => {
+    await setGrace(null);
+    const id = await team();
+    await pending(id);
+    expect(await graceSecondsOf(id)).toBe(30 * 24 * 3600);
+    await cancel(id);
+  });
+
+  it("honours ALTER DATABASE ... SET kaiju.workspace_deletion_grace, at once", async () => {
+    await setGrace("2 minutes");
+    try {
+      const id = await team();
+      await pending(id);
+      expect(await graceSecondsOf(id)).toBe(120);
+      await cancel(id);
+    } finally {
+      await setGrace(null);
+    }
+  });
+
+  it("clamps a grace below one minute to one minute, and refuses garbage", async () => {
+    try {
+      await setGrace("1 second");
+      const id = await team();
+      await pending(id);
+      expect(await graceSecondsOf(id)).toBe(60);
+      await cancel(id);
+      await setGrace("-5 days");
+      await pending(id);
+      expect(await graceSecondsOf(id)).toBe(60);
+      await cancel(id);
+      await request(id);
+      await setGrace("soon");
+      expect(await codeOf(approve(id))).toBe("22023");
+      expect(await codeOf(request(await team()))).toBe("22023");
+      await withdraw(id);
+    } finally {
+      await setGrace(null);
+    }
+  });
+
+  it("ignores what the app role can set: a session SET or its own role default", async () => {
+    await setGrace(null);
+    const id = await team();
+    await app.query(`SET kaiju.workspace_deletion_grace = '1 minute'`);
+    await app
+      .query(`ALTER ROLE CURRENT_USER SET kaiju.workspace_deletion_grace = '1 minute'`)
+      .catch(() => undefined);
+    try {
+      await pending(id);
+      expect(await graceSecondsOf(id)).toBe(30 * 24 * 3600);
+      await cancel(id);
+    } finally {
+      await app.query(`RESET kaiju.workspace_deletion_grace`);
+      await admin.query(`ALTER ROLE ${db?.appRole ?? ""} RESET kaiju.workspace_deletion_grace`);
+    }
+  });
+
+  it("does not let the app role change the database setting", async () => {
+    const { rows } = await app.query<{ db: string }>(`SELECT current_database() AS db`);
+    expect(
+      await codeOf(
+        app.query(
+          `ALTER DATABASE "${rows[0]?.db ?? ""}" SET kaiju.workspace_deletion_grace = '1 minute'`,
+        ),
+      ),
+    ).toBe("42501");
+  });
+});
+
 describe("blockers (ac-4)", () => {
   it("refuses the Registry team", async () => {
     const registry = await team(true);

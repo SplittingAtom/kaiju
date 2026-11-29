@@ -65,11 +65,19 @@
   mislead. DW-4 adds the Settings control and the Site admin guide text (§5.17 list). The audit
   table (`docs/audit-log.md`) is regenerated with the new rows.
 
+- **Grace length (coordinator decision, 2026-11-28):** unset = 30 days. The database owner or a
+  superuser may shorten it for a test install with `ALTER DATABASE <db> SET
+kaiju.workspace_deletion_grace = '<interval>'`. `workspace_deletion_grace()` reads only the
+  database-level row of `pg_db_role_setting` (never `current_setting()`), so a session `SET` or an
+  `ALTER ROLE` default by the app role is ignored, and the app role cannot `ALTER DATABASE`
+  (tests). Clamped to at least 1 minute; a non-interval value refuses request and approval
+  (22023). A non-default grace raises a WARNING (server log) at request and approval; the
+  effective `delete_after` is on the row and in the `.approved` event. No API, CLI or chart value
+  sets it. Named `kaiju.` (new setting), so no rename allowlist entry. **DW-10:** document it in
+  the runbook/test notes only.
+
 ## Open questions (for Chris or the coordinator)
 
-- Shortened grace for DW-11's browser spec (§8 item 1): the guard fixes 30 days in SQL. DB tests
-  backdate `delete_after` as the superuser. A test-install knob would need a decision (spec §7
-  says the grace period is not configurable).
 - Under REPEATABLE READ a concurrent second approval could miss the first (the last-Workspace
   check relies on READ COMMITTED's per-statement snapshot after the lock). The server uses READ
   COMMITTED; noted for DW-3.
