@@ -1,7 +1,14 @@
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
-import { inArray, readWorkspaceDeletionRule, sql, users, type KaijuDb } from "@kaiju/db";
+import {
+  inArray,
+  readWorkspaceDeletionRule,
+  sql,
+  users,
+  type KaijuDb,
+  type WorkspaceDeletionRule,
+} from "@kaiju/db";
 import type { AuthVariables } from "../auth/session.js";
 import { requireSitePermission } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
@@ -11,6 +18,7 @@ import { teamSlugSchema } from "../teams/schemas.js";
 import { applyApprovalEffects, applyCancelEffects } from "../workspace-deletion/effects.js";
 import { mailDeletionAdmins, noticeMembers } from "../workspace-deletion/notify.js";
 import { progressView } from "../workspace-deletion/progress.js";
+import { deletionSummaryOf } from "../workspace-deletion/summary.js";
 import {
   approveDeletion,
   cancelDeletion,
@@ -70,9 +78,18 @@ async function namesOf(db: KaijuDb, ids: readonly (string | null)[]) {
 /**
  * What stands in the way of a request or approval right now, from the guard's own helpers (the
  * guard checks them again on the write): the Registry team, the last active Workspace, a legal
- * hold (Workspace, member in it, or Site-wide).
+ * hold (Workspace, member in it, or Site-wide). During the grace period only a hold matters (it
+ * keeps the Workspace pending and needs a new confirmation after its release, §5.6).
  */
 async function blockersOf(db: KaijuDb, row: DeletionRow): Promise<string[]> {
+  if (row.state === "deleting") {
+    // A halted deletion resumes only once no hold covers it (the guard refuses `/confirm` then).
+    const held = await db.execute<{ held: boolean }>(
+      sql`SELECT public.workspace_hold_blocks(${row.id}::uuid) AS held`,
+    );
+    return held.rows[0]?.held ? ["legal_hold"] : [];
+  }
+  if (row.state !== "active" && row.state !== "pending_deletion") return [];
   const res = await db.execute<{ last: boolean; held: boolean }>(sql`
     SELECT NOT EXISTS (
              -- team-walker-ok: counts the other active Workspaces (the guard's last-Workspace rule).
@@ -80,6 +97,7 @@ async function blockersOf(db: KaijuDb, row: DeletionRow): Promise<string[]> {
               WHERE o.id <> ${row.id} AND NOT o.registry AND o.state = 'active') AS last,
            public.workspace_hold_blocks(${row.id}::uuid) AS held`);
   const r = res.rows[0];
+  if (row.state === "pending_deletion") return r?.held ? ["legal_hold"] : [];
   return [
     ...(row.registry ? ["registry_team"] : []),
     ...(r?.last ? ["last_workspace"] : []),
@@ -87,7 +105,62 @@ async function blockersOf(db: KaijuDb, row: DeletionRow): Promise<string[]> {
   ];
 }
 
-/** The deletion as Site admins see it, with what the viewer may try (a courtesy; the guard decides). */
+interface ViewerFacts {
+  /** The rule lets the viewer request, approve, deny or confirm (the guard's own helper). */
+  readonly mayAct: boolean;
+  /** Another active Site admin or owner exists, so the viewer cannot approve their own request. */
+  readonly otherAdmin: boolean;
+  /** The grace period in force (30 days unless a test site shortened it), in seconds. */
+  readonly graceSeconds: number;
+  /** When the grace period would end if the deletion were approved now. */
+  readonly endsIfApprovedNow: Date;
+  /** A hold was released since the approval (or the last confirmation): confirm again (§5.6). */
+  readonly confirmationNeeded: boolean;
+  /** The requester still passes the stored rule (the guard refuses the approval otherwise). */
+  readonly requesterMayAct: boolean;
+}
+
+async function viewerFacts(
+  db: KaijuDb,
+  row: DeletionRow,
+  rule: WorkspaceDeletionRule,
+  viewerId: string,
+): Promise<ViewerFacts> {
+  const since = row.deletionConfirmedAt ?? row.deletionApprovedAt;
+  const res = await db.execute<{
+    may_act: boolean;
+    other_admin: boolean;
+    grace_seconds: string | number;
+    ends: Date | string;
+    released: boolean;
+    requester_may_act: boolean;
+  }>(sql`
+    SELECT public.workspace_deletion_may_act(${rule}, ${viewerId}::uuid) AS may_act,
+           EXISTS (SELECT 1 FROM site_roles r JOIN users u ON u.id = r.user_id
+                    WHERE r.user_id <> ${viewerId}::uuid AND u.deactivated_at IS NULL) AS other_admin,
+           extract(epoch FROM public.workspace_deletion_grace()) AS grace_seconds,
+           now() + public.workspace_deletion_grace() AS ends,
+           ${since === null ? sql`false` : sql`public.workspace_hold_released_since(${row.id}::uuid, ${since.toISOString()}::timestamptz)`} AS released,
+           public.workspace_deletion_may_act(${rule}, ${row.deletionRequestedBy}::uuid) AS requester_may_act`);
+  const r = res.rows[0];
+  return {
+    mayAct: r?.may_act === true,
+    otherAdmin: r?.other_admin === true,
+    graceSeconds: Number(r?.grace_seconds ?? 0),
+    endsIfApprovedNow: new Date(r?.ends ?? Date.now()),
+    confirmationNeeded: row.state === "pending_deletion" && r?.released === true,
+    requesterMayAct: r?.requester_may_act === true,
+  };
+}
+
+/**
+ * The deletion as Site admins see it. `actions` are what the viewer may try (a courtesy that
+ * mirrors the guard; the guard decides): request, approve, deny and confirm only for the people
+ * the approval rule allows (the stored rule once requested), approve not for the requester while
+ * another Site admin could approve, withdraw for the requester, cancel for any Site admin.
+ * `summary` (counts, people left with no Workspace) is recomputed on every read while the
+ * Workspace is active or pending, so the approver sees the same summary, up to date (§5.3).
+ */
 async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
   const names = await namesOf(db, [
     row.deletionRequestedBy,
@@ -98,18 +171,32 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
   const requested = row.state === "active" && row.deletionRequestedBy !== null;
   const own = row.deletionRequestedBy === viewerId;
   const rule = row.deletionRule ?? (await readWorkspaceDeletionRule(db));
+  const facts = await viewerFacts(db, row, rule, viewerId);
+  const visible = row.state === "active" || row.state === "pending_deletion";
+  const blockers = await blockersOf(db, row);
+  const clear = blockers.length === 0;
+  const progress =
+    row.state === "deleting" ? progressView(row.deletionProgress, row.deletionStartedAt) : null;
   return {
     teamId: row.id,
     slug: row.slug,
     name: row.name,
     state: row.state,
     rule,
-    blockers: row.state === "active" ? await blockersOf(db, row) : [],
+    blockers,
+    summary: visible ? await deletionSummaryOf(db, row.id) : null,
+    grace: {
+      days: Math.round(facts.graceSeconds / 86_400),
+      seconds: facts.graceSeconds,
+      // The end date the dialog shows: if approved now, or the stored one once approved.
+      endsAt: iso(row.deleteAfter) ?? facts.endsIfApprovedNow.toISOString(),
+    },
     request: requested
       ? {
           requestedBy: person(row.deletionRequestedBy),
           requestedAt: iso(row.deletionRequestedAt),
           reason: row.deletionReason,
+          requesterMayAct: facts.requesterMayAct,
         }
       : null,
     approval:
@@ -124,18 +211,26 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
             deleteAfter: iso(row.deleteAfter),
             confirmedBy: person(row.deletionConfirmedBy),
             confirmedAt: iso(row.deletionConfirmedAt),
+            confirmationNeeded: facts.confirmationNeeded,
           }
         : null,
     // The deletion job's progress (KOBE-793): step, counts, a halt and the last error's message.
-    progress:
-      row.state === "deleting" ? progressView(row.deletionProgress, row.deletionStartedAt) : null,
+    progress,
     actions: {
-      request: row.state === "active" && !requested,
-      approve: requested,
-      deny: requested && !own,
+      // Never what the guard would refuse (review g163 M1, L1, L2): a blocker (a hold placed after
+      // the request, the last Workspace), a requester the rule no longer allows, an active hold.
+      request: row.state === "active" && !requested && facts.mayAct && clear,
+      approve:
+        requested &&
+        clear &&
+        facts.mayAct &&
+        facts.requesterMayAct &&
+        (!own || rule === "owner_only" || !facts.otherAdmin),
+      deny: requested && !own && facts.mayAct,
       withdraw: requested && own,
       cancel: row.state === "pending_deletion",
-      confirm: row.state === "pending_deletion" || row.state === "deleting",
+      // Pending with a released hold to confirm, or a halted deletion to resume (KOBE-793).
+      confirm: (facts.confirmationNeeded || progress?.halted != null) && facts.mayAct && clear,
     },
   };
 }

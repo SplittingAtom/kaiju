@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { eq, teams } from "@kaiju/db";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import { teamPermissionsFor } from "../authz/permissions.js";
 import type { ServerDeps } from "../deps.js";
@@ -23,9 +24,22 @@ export function teamRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables }>
   // `memorySteward` (KOBE-380): a Workspace memory steward also holds `team.memory.curate`.
   app.get("/", async (c) => {
     const { id, slug, name, role } = c.get("team");
-    const memorySteward = await isWorkspaceSteward(db, id, c.get("user").id);
+    const [memorySteward, [row]] = await Promise.all([
+      isWorkspaceSteward(db, id, c.get("user").id),
+      // The state and the grace period's end, for the Team console's banner (KOBE-791).
+      db
+        .select({ state: teams.state, deleteAfter: teams.deleteAfter })
+        .from(teams)
+        .where(eq(teams.id, id)),
+    ]);
     return c.json({
-      team: { id, slug, name },
+      team: {
+        id,
+        slug,
+        name,
+        state: row?.state ?? "active",
+        deleteAfter: row?.deleteAfter?.toISOString() ?? null,
+      },
       role,
       memorySteward,
       permissions: teamPermissionsFor(role, { memorySteward }),

@@ -10,7 +10,11 @@ import {
   type KaijuMcpMode,
   type SiteSettings,
 } from "../../../lib/admin/api/site/settings";
-import { canTurnOffRequiredTwoFactor } from "../../../lib/admin/rules";
+import {
+  canChangeWorkspaceDeletionRule,
+  canTurnOffRequiredTwoFactor,
+} from "../../../lib/admin/rules";
+import { RULE_LABELS } from "../../../lib/workspace-deletion";
 import {
   Button,
   Checkbox,
@@ -29,8 +33,8 @@ import { MemorySwitchesSection } from "./memory-switches";
 
 /**
  * Site settings (`/v1/site/settings`): required two-factor authentication (D7), how long audit
- * events keep the client IP address and user agent (KOBE-17), the Kaiju MCP switch (KOBE-623) and
- * Workspace git connections (KOBE-757, KOBE-761).
+ * events keep the client IP address and user agent (KOBE-17), the Kaiju MCP switch (KOBE-623),
+ * Workspace git connections (KOBE-757, KOBE-761) and who may delete a Workspace (KOBE-791).
  */
 export function SettingsPage() {
   const { state, reload } = useResource(getSiteSettings);
@@ -61,6 +65,9 @@ export function SettingsPage() {
                   onSaved={reload}
                 />
               )}
+            {settings.workspaceDeletionRule !== undefined && (
+              <WorkspaceDeletionRuleForm rule={settings.workspaceDeletionRule} onSaved={reload} />
+            )}
             <MemorySwitchesSection />
           </>
         )}
@@ -301,6 +308,73 @@ function KaijuLimitsForm({
       >
         Save Kaiju limits
       </Button>
+      <MutationStatus error={mutation.error} notice={mutation.notice} />
+    </form>
+  );
+}
+
+type DeletionRule = keyof typeof RULE_LABELS;
+
+const RULE_HINTS: Readonly<Record<DeletionRule, string>> = {
+  two_admins:
+    "A site admin asks to delete a workspace and a second site admin approves. On a site with a single admin, that admin approves their own request and the approval is marked as a self-approval.",
+  owner_only:
+    "Only the Site owner can ask to delete a workspace and approve it. Site admins can't.",
+};
+
+/**
+ * Workspace deletion approval (KOBE-788/791, spec delete-workspace §5.2): two site admins (the
+ * default) or the Site owner only. Only the Site owner can change it; others see it read-only. A
+ * deletion already requested keeps the rule it began under. Any site admin can always cancel.
+ * Audited by the server.
+ */
+function WorkspaceDeletionRuleForm({
+  rule,
+  onSaved,
+}: {
+  readonly rule: DeletionRule;
+  readonly onSaved: () => void;
+}) {
+  const access = useSiteAccess();
+  const mutation = useMutation();
+  const [choice, setChoice] = useState<DeletionRule>(rule);
+  const editable = canChangeWorkspaceDeletionRule(access.siteRole);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const done = await mutation.run(
+      () => putSiteSettings({ workspaceDeletionRule: choice }),
+      (saved) =>
+        `Workspace deletion approval: ${RULE_LABELS[saved.workspaceDeletionRule ?? choice]}.`,
+    );
+    if (done) onSaved();
+  }
+
+  return (
+    <form onSubmit={onSubmit} aria-label="Workspace deletion approval">
+      <ChoiceGroup legend="Workspace deletion approval" stacked className="my-4">
+        {(Object.keys(RULE_LABELS) as DeletionRule[]).map((r) => (
+          <Radio
+            key={r}
+            name="workspace-deletion-rule"
+            label={RULE_LABELS[r]}
+            hint={RULE_HINTS[r]}
+            checked={choice === r}
+            disabled={!editable || mutation.pending}
+            onChange={() => setChoice(r)}
+          />
+        ))}
+      </ChoiceGroup>
+      <p className="m-0 mb-3 text-sm text-console-muted">
+        {editable
+          ? "A deletion already requested keeps the rule it began under. Under either rule any site admin can cancel a deletion during its 30-day grace period."
+          : "Only the Site owner can change this. Under either rule any site admin can cancel a deletion during its 30-day grace period."}
+      </p>
+      {editable && (
+        <Button type="submit" variant="primary" disabled={mutation.pending || choice === rule}>
+          Save approval rule
+        </Button>
+      )}
       <MutationStatus error={mutation.error} notice={mutation.notice} />
     </form>
   );
