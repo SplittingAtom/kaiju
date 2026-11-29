@@ -30,7 +30,8 @@ import { serverJobs } from "./jobs.js";
  * replica starts, with every optional job configured) runs against four Workspaces, one in each
  * state, each seeded with a row in every team table (the probe fixtures) and aged by 400 days, so
  * that whatever a job sweeps, expires, sends or deletes is due. A Workspace that is not `active`
- * must come out unchanged; the active one must change (proof that the seed gives the jobs work).
+ * must come out unchanged (but for the deleting one's rows, which the deletion job deletes,
+ * KOBE-793); the active one must change (proof that the seed gives the jobs work).
  * A new job is covered as soon as it is in `serverJobs`; one that writes to a Workspace in
  * deletion fails here until its walker filters on the state (or is listed below with a reason).
  *
@@ -53,7 +54,8 @@ const byState: Record<TeamState, string> = {
 
 /**
  * Team tables a job may still write in a Workspace pending deletion, with the reason (the
- * walker's choice is in docs/ledger/KOBE-789.md). Nothing here for `deleting` or `deleted`.
+ * walker's choice is in docs/ledger/KOBE-789.md). Nothing here for `deleting` (only the deletion
+ * job writes there, listed below) or `deleted`.
  */
 const PENDING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
   // Scheduled-run emails still go out in the grace period (deletion notices are mailed directly
@@ -82,6 +84,15 @@ const PENDING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
   ],
   // Idle sandboxes are hibernated (the safe direction); nothing is reclaimed or rebuilt.
   hibernation: ["sandboxes"],
+};
+
+/**
+ * The one job that writes a Workspace in `deleting`: the deletion job itself (KOBE-793), which
+ * deletes its rows (queueing their object keys) and records its progress on the `teams` row. It
+ * must leave the pending and deleted ones alone like every other job.
+ */
+const DELETING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
+  "workspace-deletion": [...TEAM_TABLES, "teams"],
 };
 
 /**
@@ -378,7 +389,11 @@ describe("server jobs and the Workspace state (KOBE-789, ac-3)", () => {
             continue;
           }
           const allowed =
-            state === "pending_deletion" ? (PENDING_WRITES_ALLOWED[job.name] ?? []) : [];
+            state === "pending_deletion"
+              ? (PENDING_WRITES_ALLOWED[job.name] ?? [])
+              : state === "deleting"
+                ? (DELETING_WRITES_ALLOWED[job.name] ?? [])
+                : [];
           for (const t of changed.filter((t) => !allowed.includes(t)))
             problems.push(`${job.name} wrote ${t} in the ${state} Workspace`);
         }
@@ -395,6 +410,12 @@ describe("server jobs and the Workspace state (KOBE-789, ac-3)", () => {
     }
     expect(problems).toEqual([]);
     expect(activeChanged.size, "the seed gave the jobs nothing to do").toBeGreaterThan(0);
+    // The deletion job emptied the deleting Workspace's tables (steps 1-11; the queued object
+    // keys wait for the object storage step, DW-7).
+    const left = [...(await snapshot(byState.deleting))].filter(
+      ([t, rows]) => t !== "teams" && t !== "retention_blob_deletions" && rows.length > 0,
+    );
+    expect(left.map(([t]) => t)).toEqual([]);
     for (const [state, id] of states) {
       if (state !== "active")
         expect(keysOf(id), `objects of the ${state} Workspace`).toBe(objectsBefore.get(state));

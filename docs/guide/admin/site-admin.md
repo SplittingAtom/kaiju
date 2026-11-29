@@ -192,6 +192,22 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
 - A legal hold placed during the 30 days keeps the workspace pending and read-only. Once the
   hold is released, someone the approval rule allows must **confirm** the deletion again before
   it can go ahead; the 30 days do not restart.
+- **After the 30 days** the deletion runs by itself, in small batches (a large workspace can take
+  a while): memberships go first, so nobody can open the workspace any more, then files,
+  conversations, projects, memories, agents and skills, schedules and notifications, Scratchspace
+  records, usage and budgets, and settings. The audit log, legal-hold and break-glass records are
+  kept. The deletion's `GET` shows its progress: the step, rows deleted per step, and why it
+  stopped. It does not start while a legal hold covers the workspace, or while a released hold
+  still waits for the renewed confirmation.
+- A legal hold placed while it runs **stops it** between two batches; what is left is kept. Once
+  the hold is released, **confirm** the deletion again and it goes on. A step that keeps failing is
+  retried with growing pauses (1 minute up to 1 hour); after 10 failures in a row the deletion
+  stops and shows the last error. Fix the cause, then **confirm** again to go on.
+- While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
+  restoring a backup), nothing is deleted and no deletion starts.
+- Removing the workspace's stored files, its Kubernetes namespace and the final "deleted" record
+  are later steps still on their way: until they arrive, a workspace whose rows are all gone
+  stays in Deleting.
 - No step deactivates anyone: accounts stay active, also for people for whom this was their only
   workspace. Deactivate them yourself afterwards if you need to.
 
