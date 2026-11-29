@@ -35,16 +35,18 @@ npx playwright install chromium   # once, unless you use the Playwright containe
 KAIJU_BASE_URL=https://kaiju.example.org KAIJU_USER=member@example.org KAIJU_PW='…' npx playwright test
 ```
 
-| Variable         | Meaning                                                                                                                                                 |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `KAIJU_BASE_URL` | The deployment's URL (required).                                                                                                                        |
-| `KAIJU_USER`     | A member who can sign in with a password, can run conversations and (for the theme spec) can open the team admin console.                               |
-| `KAIJU_PW`       | That member's password. Pass it from a secret store; never write it to a file or a log.                                                                 |
-| `KAIJU_USER2`    | A second member of the same team (password sign-in, only that team), for the sharing spec; optional.                                                    |
-| `KAIJU_PW2`      | That member's password; same rules as `KAIJU_PW`.                                                                                                       |
-| `KAIJU_USER3`    | Another Team admin of the same team (password sign-in) who confirms in the Site proposals spec, so `KAIJU_USER` may decide; without it that spec skips. |
-| `KAIJU_PW3`      | That admin's password; same rules as `KAIJU_PW`.                                                                                                        |
-| `KAIJU_WORKERS`  | Specs in parallel (default 1: each one starts a sandbox and spends tokens).                                                                             |
+| Variable          | Meaning                                                                                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KAIJU_BASE_URL`  | The deployment's URL (required).                                                                                                                        |
+| `KAIJU_USER`      | A member who can sign in with a password, can run conversations and (for the theme spec) can open the team admin console.                               |
+| `KAIJU_PW`        | That member's password. Pass it from a secret store; never write it to a file or a log.                                                                 |
+| `KAIJU_USER2`     | A second member of the same team (password sign-in, only that team), for the sharing spec; optional.                                                    |
+| `KAIJU_PW2`       | That member's password; same rules as `KAIJU_PW`.                                                                                                       |
+| `KAIJU_USER3`     | Another Team admin of the same team (password sign-in) who confirms in the Site proposals spec, so `KAIJU_USER` may decide; without it that spec skips. |
+| `KAIJU_PW3`       | That admin's password; same rules as `KAIJU_PW`.                                                                                                        |
+| `KAIJU_LONE_USER` | A password account in no Workspace, for the full workspace deletion spec (ac-5); optional.                                                              |
+| `KAIJU_LONE_PW`   | That account's password; same rules as `KAIJU_PW`.                                                                                                      |
+| `KAIJU_WORKERS`   | Specs in parallel (default 1: each one starts a sandbox and spends tokens).                                                                             |
 
 One spec: `npx playwright test theme` (by file name) or `-g "Compact now"` (by title). The
 **Regenerate with** spec skips itself when the team has only one enabled model.
@@ -333,7 +335,39 @@ the run, so it skips and withdraws instead. The approval also needs the rule to 
 approve their own request (the Site owner under "Site owner only", or the only Site admin under
 "Two site admins"); otherwise the spec skips after the request and withdraws it. The approval
 emails every Site admin and the probe's members. No model tokens:
-`npx playwright test workspace-deletion`.
+`npx playwright test workspace-deletion.spec` (plain `workspace-deletion` also picks the full
+spec below, which skips itself on a site with the full grace period).
+
+## Full workspace deletion (`workspace-deletion-full.spec.ts`, KOBE-798)
+
+The whole flow of spec delete-workspace §8 on a test site: `KAIJU_USER` creates a throwaway
+Workspace `e2e-del-<time>` (a fresh slug per run), uses it from a second session of their own (a
+project with a file, a titled thread, an upload; no model), adds member2 as a plain member, asks to
+delete it and approves in Site console › Teams, checks member2's banner (Export my data, no
+composer, writes refused with `workspace_pending_deletion`) and the owner's read-only state, then
+waits up to 15 minutes for `deleted`: no halt, the slug released, the tombstone's totals and the
+audit trail (requested, approved, started, step completed, deleted). It then checks that
+`KAIJU_USER`'s active Workspace has the same members, threads and projects as before and that
+nobody was deactivated, makes a new Workspace with the old slug and deletes that one too (request
+and approval, no wait).
+
+It runs only where the grace period is under an hour; otherwise it skips before writing anything.
+Shorten it on the test database first, and put it back afterwards:
+
+```sql
+ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '2 minutes';
+-- after the run
+ALTER DATABASE <db> RESET kaiju.workspace_deletion_grace;
+```
+
+It applies at once (read from the database's settings at each request and approval). The approval rule must let `KAIJU_USER` approve their own request (as above), else it
+skips before creating anything. `KAIJU_LONE_USER` / `KAIJU_LONE_PW` (optional) name a password
+account in no Workspace: it joins the throwaway Workspace and, after the deletion, signs in to the
+"You are not in any team yet" screen (ac-5). Kaiju has no sign-up and invitation links go only by
+email, so the operator makes that account once; it is in no Workspace again after every run.
+Without it ac-5 is checked at the API level only (an annotation says so). A failure before the
+approval leaves the throwaway Workspace active (annotation `leftover`); after the approval the
+deletion finishes on its own. No model tokens: `npx playwright test workspace-deletion-full`.
 
 ## Writing specs
 
