@@ -38,7 +38,8 @@ import { serverJobs } from "./jobs.js";
  * Bifrost (no team or virtual key of a non-active Workspace), the object store (no key under a
  * non-active Workspace's id changes), the server log (no job logs an error naming a non-active
  * Workspace; errors about the active one are listed with their reason). The process jobs that
- * are not `ServerJob`s and walk every team run in the same pass: the scheduler tick (a recording
+ * are not `ServerJob`s and walk every team run in the same pass: the run orchestrator's sweep, the
+ * scheduler tick (a recording
  * run orchestrator: nothing submitted for a non-active Workspace), the team reconcile (fake kube,
  * the DB-backed `activeTeams` the runtime wires), the hibernation sweep and the workspace blob GC.
  */
@@ -178,6 +179,8 @@ function processPasses(submitted: string[]): { name: string; once: () => Promise
   });
   return [
     { name: "scheduler", once: () => scheduler.tick() },
+    // The run orchestrator's sweep (every replica, on a timer): lost starts, stops, stalled queues.
+    { name: "run-sweep", once: () => h.deps.runs.sweep() },
     {
       name: "team-reconciler",
       once: async () => {

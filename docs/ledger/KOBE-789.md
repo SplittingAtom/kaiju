@@ -42,7 +42,7 @@ state, message}`. `deleting`/`deleted`: every request refused with the same code
   (`not_allowed`). `/v1/sandbox/session` refuses `deleting`/`deleted` with 409
   `workspace_pending_deletion` but still mints for `pending_deletion`, so a sandbox stopping at the
   approval can finish its last workspace sync (workspace sync auth is unchanged for the same
-  reason). Sandbox-wire `isLive` unchanged (DW-3's cancel path talks to the sandbox over the wire).
+  reason; since review R2 it refuses `deleting`/`deleted`). Sandbox-wire `isLive` unchanged (DW-3's cancel path talks to the sandbox over the wire).
 - **Site console writes (review M3, L2–L4):** the gallery eval (`startGalleryEval`) and a site
   admin's egress decision (`decideEgressRequest`, share-locked in its team transaction) refuse a
   non-active Workspace with 409. Membership changes re-check under a share lock inside the
@@ -80,7 +80,8 @@ VISIBLE: hibernation sweep (hibernates in pending, the safe direction; no reclai
 egress header re-seal (keeps values readable for a cancel), notification email sweep (deletion
 notices are mailed in the grace period), site egress request list, connector enablement list,
 `liveSandboxTeams` (stopping a deactivated user's sandbox), skill usage snapshot (aggregate reads),
-run sweeper (review L6: a lost run fails instead of "running" for 30 days), departed connector
+run sweeper for unanswered stops only (review L6/R1: lost starts, stale compactions and stalled
+queues would re-dispatch or promote queued work, so those stay active-only), departed connector
 grants (review L5: a departed member's credential goes at once, as `dropConnectorGrants`).
 LIVE: `dropConnectorGrants` (a removed connector leaves no stored credential), Site break-glass
 `workspacesOf` (admins of a Workspace in deletion still get the audit row). By-id lookups and joins
@@ -123,15 +124,16 @@ DW-4/DW-10; DW-4 should document `workspace_pending_deletion` and the switcher's
 - ac-2: list above; `startup/team-walkers.test.ts`; `packages/db/src/team-scan.db.test.ts`.
 - ac-3: `startup/workspace-state-jobs.db.test.ts`: four Workspaces (one per state) seeded with every
   probe fixture, aged 400 days, plus objects under each id; every `serverJobs()` `.once()` plus the
-  scheduler tick, team reconcile (fake kube, DB `activeTeams`), hibernation sweep and blob GC.
+  run orchestrator sweep (review R1), scheduler tick, team reconcile (fake kube, DB `activeTeams`), hibernation sweep and blob GC.
   Snapshot after each job: deleting/deleted unchanged; pending changes only in tables listed per
   job with a reason; no object key under a non-active id changes; the fake Bifrost has no team or
   key of one; the scheduler submits nothing for one; reconcile converges 1, skips 3; any
   error-level log fails unless it is about the active Workspace and listed (two probe-data
-  errors). Mutation-checked (retention filter, scheduler filter). New jobs are covered automatically.
+  errors). Mutation-checked (retention filter, scheduler filter, run sweeper acting on pending). New jobs are covered automatically.
 - Review fixes: `thread-file-links.db.test.ts` (backfill skips pending/deleting),
   `mcp.calls.db.test.ts` (sandbox token refused, mutation-checked), `routes/sandbox.test.ts`
-  (session), `workspace-state.db.test.ts` (site egress decision, gallery eval).
+  (session), `workspace-state.db.test.ts` (site egress decision, gallery eval, in-transaction
+  membership checks), `workspace-sync.db.test.ts` (sync refused for deleting/deleted, review R2).
 - ac-4: `sandbox/team-reconcile.test.ts` "a Workspace in deletion"; `sandbox-lifecycle.db.test.ts`
   (wake refused in pending/deleting, idle hibernation still runs in pending).
 - ac-5: `models/models.db.test.ts` "drops a Workspace in deletion" (team and keys removed in

@@ -178,13 +178,21 @@ export async function sweepRuns(
   const stops: PendingStop[] = [];
   const stalled: { teamId: string; threadId: string }[] = [];
   let failedTeams = 0;
-  const all = await db.select({ id: teams.id }).from(teams).where(teamStateIn(VISIBLE_TEAM_STATES));
-  for (const { id: teamId } of all) {
+  // Pending deletion too, but only for stops (KOBE-789): re-sending an unanswered stop is the safe
+  // direction. Lost starts, stale compactions and stalled queues are acted on by re-dispatching or
+  // promoting queued work, which must never start in a read-only Workspace (review R1); DW-3's
+  // approval cancels those runs.
+  const all = await db
+    .select({ id: teams.id, state: teams.state })
+    .from(teams)
+    .where(teamStateIn(VISIBLE_TEAM_STATES));
+  for (const { id: teamId, state } of all) {
     try {
       await withTeam(db, teamId, async (tx) => {
+        stops.push(...(await pendingStops(tx, teamId, tuning.stopResendMs)));
+        if (state !== "active") return;
         lost.push(...(await lostStarts(tx, teamId, tuning.startDeadlineMs)));
         compactions.push(...(await staleCompactions(tx, teamId, tuning.compactionDeadlineMs)));
-        stops.push(...(await pendingStops(tx, teamId, tuning.stopResendMs)));
         stalled.push(...(await stalledThreads(tx, teamId, tuning.stallMs)));
       });
     } catch (err) {
