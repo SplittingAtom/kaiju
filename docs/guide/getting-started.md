@@ -42,6 +42,11 @@ rail shows the current one with your role (for example "Member"); open it and pi
 files, agents, memory) belongs to it. If Kaiju says "You are not in any team yet", ask an admin to
 add you. See [Workspaces, My files and projects](files/workspaces-and-projects.md).
 
+If a workspace shows the banner "This workspace will be deleted on _date_", a site admin has
+scheduled it for deletion: it is read-only until then, and **Export my data** in the banner
+downloads your own conversations. See
+[When a workspace is deleted](reference/retention-and-deletion.md#when-a-workspace-is-deleted).
+
 ## Have your first conversation
 
 1. Press **New conversation** at the top of the rail (or Ctrl+Shift+O, Cmd+Shift+O on a Mac).

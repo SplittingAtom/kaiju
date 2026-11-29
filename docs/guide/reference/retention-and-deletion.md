@@ -1,6 +1,6 @@
 ---
 title: Retention and deletion
-summary: When Kaiju deletes threads and memories, and how long deleted file contents can stay in the site's storage.
+summary: When Kaiju deletes threads and memories, what members see while their workspace is scheduled for deletion (banner, read-only, Export my data), and how long deleted file contents can stay in the site's storage.
 section: Reference
 order: 4
 audience: member
@@ -41,10 +41,13 @@ A site admin can ask to delete a whole workspace; a second site admin (or the Si
 depending on the site's rule) approves. From the approval you have **30 days**:
 
 - You get a notice in Kaiju and by email at the approval, 7 days before and 1 day before the date.
+- A banner at the top of the workspace says "This workspace will be deleted on _date_", with
+  **Export my data**, which downloads your own conversations from it.
 - The workspace is **read-only**: you can open it, read your threads, files, projects and
   memories, and download your own data with **Export my data**, but you can't start
-  conversations, run agents, upload or change anything. Runs that were going are stopped and
-  schedules paused.
+  conversations, run agents, upload or change anything. The message box is replaced by a note
+  saying so, and anything else you try is refused with that message. Runs that were going are
+  stopped and schedules paused.
 - Your **account stays active**. If this was your only workspace, you'll see that you are not in
   any workspace yet until a site admin adds you to another.
 - A site admin can cancel the deletion during the 30 days; the workspace then works as before and
