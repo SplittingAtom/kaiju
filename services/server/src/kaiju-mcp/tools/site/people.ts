@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { cursorSchema, kaijuTool, page } from "../../catalog.js";
-import { teamNameSchema, teamSlugSchema } from "../../../teams/schemas.js";
+import { newTeamSlugSchema, teamNameSchema } from "../../../teams/schemas.js";
 import { clip, matches, missing, querySchema, readAs } from "./shared.js";
 
 /**
@@ -236,7 +236,7 @@ export const siteTeamsCreate = kaijuTool({
   permission: "site.teams.manage",
   readOnly: false,
   destructive: false,
-  input: z.strictObject({ slug: teamSlugSchema, name: teamNameSchema, admin_user_id: z.uuid() }),
+  input: z.strictObject({ slug: newTeamSlugSchema, name: teamNameSchema, admin_user_id: z.uuid() }),
   output: z.strictObject({
     team_id: z.uuid(),
     slug: z.string().max(32),

@@ -175,6 +175,73 @@ export function advanceSweep(
   return { ...base, phase: "finish", cursor: null, kept: passKept };
 }
 
+/**
+ * What the Workspace held when its deletion began (KOBE-796, §5.14, Q7), taken by the freeze
+ * check before any row goes, so the tombstone can carry totals of rows that are gone by then:
+ * counts per area, bytes in storage, spend and tokens by month, first and last activity.
+ */
+export const snapshotSchema = z.object({
+  takenAt: isoTime,
+  counts: z.object({
+    members: count,
+    threads: count,
+    projects: count,
+    files: count,
+    agents: count,
+    skills: count,
+    schedules: count,
+    connectors: count,
+  }),
+  bytes: count,
+  spendByMonth: z
+    .array(
+      z.object({
+        month: z.string().regex(/^\d{4}-\d{2}$/),
+        costUsd: z.number().nonnegative(),
+        tokens: count,
+      }),
+    )
+    .max(1200),
+  firstActivityAt: isoTime.nullable(),
+  lastActivityAt: isoTime.nullable(),
+});
+export type DeletionSnapshot = z.infer<typeof snapshotSchema>;
+
+/**
+ * The site-level settlement's own record (KOBE-796, §5.10): its phase and what it settled. Site
+ * memory proposals still open are withdrawn (decided ones kept), pending Registry submissions
+ * withdrawn, open break-glass grants revoked, SSO access mappings deleted, session pointers cleared.
+ */
+export const settlementSchema = z.object({
+  phase: z.enum(["proposals", "submissions", "access", "done"]),
+  proposalsWithdrawn: count,
+  proposalsKept: count,
+  submissionsWithdrawn: count,
+  grantsRevoked: count,
+  mappingsDeleted: count,
+  pointersCleared: count,
+});
+export type SettlementProgress = z.infer<typeof settlementSchema>;
+
+export function initialSettlement(): SettlementProgress {
+  return {
+    phase: "proposals",
+    proposalsWithdrawn: 0,
+    proposalsKept: 0,
+    submissionsWithdrawn: 0,
+    grantsRevoked: 0,
+    mappingsDeleted: 0,
+    pointersCleared: 0,
+  };
+}
+
+/** The last failed nothing-left check (KOBE-796, §5.11) and how many in a row failed. */
+export const verificationSchema = z.object({
+  failed: z.string().max(128),
+  attempts: count,
+  at: isoTime,
+});
+
 const progressSchema = z.object({
   unit: z.string().min(1).max(128),
   /** Rows deleted per step (counts only). */
@@ -200,6 +267,12 @@ const progressSchema = z.object({
   /** The object storage step's cursor and counts (KOBE-794); null before it starts. */
   // An unreadable value restarts the object step only (idempotent), never the whole progress.
   objects: objectsSchema.nullable().default(null).catch(null),
+  /** KOBE-796: taken by the freeze check; kept through restarts (it never changes after). */
+  snapshot: snapshotSchema.nullable().default(null).catch(null),
+  /** KOBE-796: the site-level settlement step; null before it starts. */
+  settlement: settlementSchema.nullable().default(null).catch(null),
+  /** KOBE-796: the last failed verification; null while none failed. */
+  verification: verificationSchema.nullable().default(null).catch(null),
 });
 export type DeletionProgress = z.infer<typeof progressSchema>;
 
@@ -216,6 +289,9 @@ export function initialProgress(): DeletionProgress {
     busySince: null,
     kubernetes: null,
     objects: null,
+    snapshot: null,
+    settlement: null,
+    verification: null,
   };
 }
 
@@ -389,6 +465,25 @@ export function progressView(raw: unknown, startedAt: Date | null) {
           deleted: p.objects.drained + p.objects.deleted,
           kept: p.objects.kept,
           keptKeys: p.objects.keptKeys,
+        }
+      : null,
+    /** KOBE-796: what the site-level settlement withdrew, revoked and cleared. */
+    settlement: p.settlement
+      ? {
+          proposalsWithdrawn: p.settlement.proposalsWithdrawn,
+          proposalsKept: p.settlement.proposalsKept,
+          submissionsWithdrawn: p.settlement.submissionsWithdrawn,
+          grantsRevoked: p.settlement.grantsRevoked,
+          mappingsDeleted: p.settlement.mappingsDeleted,
+          pointersCleared: p.settlement.pointersCleared,
+        }
+      : null,
+    /** KOBE-796: the nothing-left check that failed last (`table:<name>`, `objects`, ...). */
+    verification: p.verification
+      ? {
+          failedCheck: p.verification.failed,
+          attempts: p.verification.attempts,
+          at: p.verification.at,
         }
       : null,
   };

@@ -692,15 +692,14 @@ as-of date, and for tags a count and a fingerprint (not the tags themselves). A 
 as it lasts (edits still work; nothing of those memories is pruned or cleaned up). A hold on a whole
 workspace covers that workspace's memories, not the Site's.
 
-**Workspaces with Site proposals are not deleted.** A workspace's deletion (see
-[Deleting a workspace](admin/site-admin.md#deleting-a-workspace)) is refused while a legal hold
-covers it, and the workspace's record is never removed. The database refuses to delete one that has ever proposed something to the Site, whatever state
-its proposals are in (waiting, withdrawn, expired or decided), so a proposal never disappears
-with its workspace behind a legal hold's back. Deleting a workspace's contents has to check
-legal holds first (a Site-wide hold, a hold on the workspace, or a hold on a person who made or
-decided one of its proposals) and refuse while one is in force; only then may it settle the
-workspace's open Site proposals (withdraw or expire them, with the usual notices and audit
-entries) and remove them before it deletes the workspace.
+**Site proposals outlive their workspace.** A workspace's deletion (see
+[Deleting a workspace](admin/site-admin.md#deleting-a-workspace)) is refused, or stops, while a
+legal hold covers it (a Site-wide hold, a hold on the workspace or on a person in it). Once its
+contents are gone, its proposals still waiting (for the workspace's confirmation, for the Site,
+or sent back for changes) are withdrawn by Kaiju, recorded in the audit log as withdrawn because
+the workspace was deleted. Decided proposals (approved, merged, rejected or expired) are kept as
+they are, and no proposal is ever removed: the workspace's record stays, so every proposal still
+names where it came from.
 
 ## How long memories are kept
 

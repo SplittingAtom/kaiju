@@ -220,8 +220,29 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   finished removing it after 30 minutes, Site admins get one email and the deletion's `GET` shows
   what is left (`progress.kubernetes`); the deletion waits and goes on by itself once your cluster
   operator has fixed it (the install guide's "A namespace stays Terminating").
-- The final "deleted" record is a later step still on its way: until it arrives, a workspace whose
-  rows, files and namespace are all gone stays in Deleting.
+- Then the site-wide records that name the workspace are settled: its Site memory proposals
+  still waiting (for the workspace or the Site, or sent back for changes) are withdrawn, while
+  decided ones (approved, merged, rejected, expired) are kept; its team skills' Registry
+  submissions still waiting for review are withdrawn (the review history says why), while skills
+  already in the catalog stay there, and reviewers see where they came from as "deleted
+  workspace <name>"; open break-glass requests and grants on it end (the requester is told);
+  single sign-on access mappings to it are removed; and nobody's session points at it any more.
+- Last, Kaiju checks that nothing is left: no row in any workspace table, no file in its folders
+  other than the ones reported as left on purpose, no namespace and no models gateway entry. If
+  something is found, the deletion stays in Deleting, its `GET` names what was found
+  (`progress.verification.failedCheck`, for example `table:threads`, `objects`, `namespace` or
+  `gateway`, and the last error), and the step that owns it runs again; after three such checks
+  in a row it stops going back and, if the problem stays, halts after 10 failures like any step.
+- When the check is clean the workspace is **Deleted**. What stays is a record: its id, name,
+  creation date, who requested and approved the deletion, when it was deleted, and totals
+  (`GET` shows them under `tombstone`): counts of members, conversations, projects, files,
+  agents, skills, schedules and connectors when the deletion began, rows deleted per step, files
+  deleted and left, bytes in storage, spend and tokens by month, and the first and last activity.
+  Its settings are cleared. Its slug is released (the record's slug becomes
+  `deleted-<20 characters of its id>`), so a new workspace can use the old one; slugs starting
+  with `deleted-` are kept for these records. A deleted workspace stays in the list of teams
+  with the state `deleted`, under its old name, and can no longer be renamed, changed or opened
+  with break-glass. The audit log keeps every one of its events, readable in the Site log.
 - No step deactivates anyone: accounts stay active, also for people for whom this was their only
   workspace. Deactivate them yourself afterwards if you need to.
 

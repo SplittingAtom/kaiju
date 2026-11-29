@@ -55,6 +55,10 @@ on its own: your membership goes first, so the workspace leaves your list, then 
 conversations, files, projects, memories, agents, skills and settings, a little at a time (a large
 workspace can take a while), and then the contents of its files in the site's object storage. A legal hold placed meanwhile stops it, and what is left is kept. Copies outside Kaiju
 (backups, audit events your site already forwarded, repositories on a git host) are not touched.
+When nothing is left, only a record of the workspace stays for the site admins (its name, dates
+and totals such as counts and spend, never content), and its name in the address (the slug) can
+be used for a new workspace. Skills it published to the site catalog stay in the catalog; Site
+memory proposals it made stay as they were decided, and those still waiting are withdrawn.
 
 ## When the bytes are gone
 

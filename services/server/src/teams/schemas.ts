@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TEAM_ROLES, type TeamRole } from "@kaiju/db";
+import { isReservedTeamSlug } from "../workspace-deletion/tombstone.js";
 
 /** Mirrors the `teams_slug_format` check: names the namespace `<prefix><slug>` (≤ 63 chars). */
 export const teamSlugSchema = z
@@ -9,6 +10,14 @@ export const teamSlugSchema = z
     "slug must be 1-32 lowercase letters, digits or hyphens, starting and ending alphanumeric",
   );
 
+/**
+ * A new Workspace's slug: never `deleted-…`, which only a deleted Workspace's tombstone takes
+ * (KOBE-796, spec delete-workspace §5.14), so a new one can never block a tombstone's slug.
+ */
+export const newTeamSlugSchema = teamSlugSchema.refine((slug) => !isReservedTeamSlug(slug), {
+  message: "slugs starting with deleted- are kept for deleted workspaces",
+});
+
 export const teamNameSchema = z.string().trim().min(1, "name is required").max(100);
 
 export const teamRoleSchema = z.enum(TEAM_ROLES as [TeamRole, ...TeamRole[]]);
@@ -16,7 +25,7 @@ export const teamRoleSchema = z.enum(TEAM_ROLES as [TeamRole, ...TeamRole[]]);
 export const idSchema = z.uuid();
 
 export const createTeamSchema = z
-  .object({ slug: teamSlugSchema, name: teamNameSchema, adminUserId: idSchema })
+  .object({ slug: newTeamSlugSchema, name: teamNameSchema, adminUserId: idSchema })
   .strict();
 
 export const renameTeamSchema = z.object({ name: teamNameSchema }).strict();

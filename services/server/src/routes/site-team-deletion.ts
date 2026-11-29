@@ -129,6 +129,11 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
     // The deletion job's progress (KOBE-793): step, counts, a halt and the last error's message.
     progress:
       row.state === "deleting" ? progressView(row.deletionProgress, row.deletionStartedAt) : null,
+    // The tombstone (KOBE-796, §5.14): when the Workspace was deleted and the totals it keeps.
+    tombstone:
+      row.state === "deleted"
+        ? { deletedAt: iso(row.deletedAt), summary: row.deletionSummary ?? null }
+        : null,
     actions: {
       request: row.state === "active" && !requested,
       approve: requested,

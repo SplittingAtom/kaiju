@@ -146,8 +146,8 @@ export const MEMORY_EVENT_DOCS = {
   },
   "memory.site_proposal.withdrawn": {
     fields:
-      "`proposalId`, `proposerId`, `by` (proposer, team_admin), `fromState` (awaiting_team, awaiting_site)",
-    when: "A Site proposal was withdrawn before the Site decided",
+      "`proposalId`, `proposerId`, `by` (proposer, team_admin, workspace_deletion), `fromState` (awaiting_team, awaiting_site, changes_requested)",
+    when: "A Site proposal was withdrawn before the Site decided; `workspace_deletion` (system): its Workspace was deleted (KOBE-796)",
   },
   "memory.site_settings_changed": {
     fields: "`memoryEnabled`, `projectMemoryEnabled`",

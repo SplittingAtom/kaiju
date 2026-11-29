@@ -74,6 +74,26 @@ const workspaceDeletion = obj({
       lastError: nullable(obj({ step: str, message: str, at: dateTime })),
       /** Rows deleted per step. */
       rows: { type: "object", additionalProperties: int },
+      /** What the site-level settlement withdrew, revoked and cleared (KOBE-796). */
+      settlement: nullable(
+        obj({
+          proposalsWithdrawn: int,
+          proposalsKept: int,
+          submissionsWithdrawn: int,
+          grantsRevoked: int,
+          mappingsDeleted: int,
+          pointersCleared: int,
+        }),
+      ),
+      /** The nothing-left check that failed last (KOBE-796): `table:<name>`, `objects`, ... */
+      verification: nullable(obj({ failedCheck: str, attempts: int, at: dateTime })),
+    }),
+  ),
+  /** A deleted Workspace's tombstone (KOBE-796): when, and the totals it keeps. */
+  tombstone: nullable(
+    obj({
+      deletedAt: dateTime,
+      summary: nullable({ type: "object", additionalProperties: true }),
     }),
   ),
   actions: obj({

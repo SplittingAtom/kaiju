@@ -38,6 +38,7 @@ import {
   type KubernetesProgress,
   type LaterStep,
 } from "./progress.js";
+import { takeSnapshot } from "./snapshot.js";
 import { BATCH_ROWS, tableBatch, type BatchResult } from "./table-steps.js";
 
 /**
@@ -282,6 +283,11 @@ async function batch(
       unit: next?.key ?? unit.key,
       rows,
       waiting: null,
+      // KOBE-796: the tombstone's totals, read once before any row goes (kept on a restart).
+      snapshot:
+        unit.kind === "freeze" && p.snapshot === null
+          ? await takeSnapshot(tx, teamId, nowOf(d))
+          : p.snapshot,
     };
     await auditTimeout(tx);
     if (result.done && next?.step !== unit.step) {

@@ -333,6 +333,77 @@ describe("break_glass_grants guard trigger", () => {
     ).toBe("42501");
   });
 
+  describe("and Workspace deletion (KOBE-796)", () => {
+    /** Sets the team's state as the superuser (the teams guard is DW-1's, tested on its own). */
+    async function setState(teamId: string, state: string): Promise<void> {
+      await admin.query(`SET session_replication_role = replica`);
+      try {
+        await admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [teamId, state]);
+      } finally {
+        await admin.query(`SET session_replication_role = origin`);
+      }
+    }
+    const systemRevoke = (id: string) =>
+      appClient.query(
+        `UPDATE break_glass_grants SET status = 'revoked', decided_by = NULL WHERE id = $1`,
+        [id],
+      );
+
+    it("refuses a revocation without a person while the Workspace is active or pending deletion", async () => {
+      const t = await team();
+      const id = await approved({ teamId: t });
+      expect(await errorCode(systemRevoke(id))).toBe("42501");
+      await setState(t, "pending_deletion");
+      expect(await errorCode(systemRevoke(id))).toBe("42501");
+      expect(await grantRow(id)).toMatchObject({ status: "approved" });
+    });
+
+    it("lets the deletion job revoke open grants, as the system, while the Workspace is deleting", async () => {
+      const t = await team();
+      const active = await approved({ teamId: t });
+      const pending = await request({ teamId: t });
+      await setState(t, "deleting");
+      await systemRevoke(active);
+      await systemRevoke(pending);
+      for (const id of [active, pending]) {
+        const row = await grantRow(id);
+        expect(row).toMatchObject({ status: "revoked", decided_by: null });
+        expect(row.decided_at).not.toBeNull();
+        expect(row.ended_at).not.toBeNull();
+      }
+      // Revocation never grants: nothing else may change on the way, and it is final.
+      const other = await approved({ teamId: t });
+      expect(
+        await errorCode(
+          appClient.query(
+            `UPDATE break_glass_grants SET status = 'revoked', decided_by = NULL,
+                    expires_at = now() + interval '20 hours' WHERE id = $1`,
+            [other],
+          ),
+        ),
+      ).toBe("55000");
+      expect(
+        await errorCode(
+          appClient.query(`UPDATE break_glass_grants SET status = 'approved' WHERE id = $1`, [
+            active,
+          ]),
+        ),
+      ).toBe("55000");
+      // Another team's grant is not reachable this way.
+      const live = await approved({ teamId: teamB });
+      expect(await errorCode(systemRevoke(live))).toBe("42501");
+    });
+
+    it("takes no request and approves none on a deleted Workspace", async () => {
+      const t = await team();
+      const id = await request({ teamId: t });
+      await setState(t, "deleted");
+      expect(await errorCode(request({ teamId: t }))).toBe("55000");
+      expect(await errorCode(approve(id))).toBe("55000");
+      expect(await grantRow(id)).toMatchObject({ status: "pending" });
+    });
+  });
+
   it("lets a single-admin site self-approve, flagged (D10)", async () => {
     // Every other site role is removed for the duration of this test.
     const { rows } = await admin.query<{ user_id: string; role: string }>(

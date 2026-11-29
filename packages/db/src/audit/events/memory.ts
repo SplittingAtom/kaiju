@@ -278,12 +278,16 @@ export const MEMORY_EVENTS = {
   }),
   /** A Workspace curator endorsed it (the Site sees the flag). */
   "memory.site_proposal.endorsed": event("team", { proposalId: id, proposerId: id }),
-  /** Withdrawn before the Site decided, by its proposer or a Team admin. */
+  /**
+   * Withdrawn before the Site decided, by its proposer or a Team admin, or (system, KOBE-796) by
+   * the deletion of its Workspace (`workspace_deletion`), which also withdraws one sent back for
+   * changes.
+   */
   "memory.site_proposal.withdrawn": event("team", {
     proposalId: id,
     proposerId: id,
-    by: z.enum(["proposer", "team_admin"]),
-    fromState: z.enum(["awaiting_team", "awaiting_site"]),
+    by: z.enum(["proposer", "team_admin", "workspace_deletion"]),
+    fromState: z.enum(["awaiting_team", "awaiting_site", "changes_requested"]),
   }),
   /**
    * A Site curator approved it as Site memory `itemId`, or merged it into that memory as its

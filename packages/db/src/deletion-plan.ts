@@ -284,7 +284,7 @@ export const SAME_STATEMENT_EDGES: readonly {
 /** What happens to a site-wide row that references the Workspace (§2.2, §5.10, D3). */
 export interface SiteReferencePlan {
   readonly disposition: "keep" | "delete" | "clear" | "settle";
-  /** The job step that acts on it (`memberships` or the site-level settlement, DW-9). */
+  /** The job step that acts on it: the site-level settlement (KOBE-796), or none (kept as is). */
   readonly step: "memberships" | "settlement" | null;
   readonly note: string;
 }
@@ -294,8 +294,8 @@ export const SITE_REFERENCE_PLAN: Readonly<Partial<Record<SiteWideTable, SiteRef
   legal_holds: { disposition: "keep", step: null, note: "never deleted; points at the tombstone" },
   break_glass_grants: {
     disposition: "keep",
-    step: "memberships",
-    note: "active grants revoked, rows kept",
+    step: "settlement",
+    note: "open grants revoked by the system (KOBE-796, migration 0269), rows kept",
   },
   site_memory_proposals: {
     disposition: "settle",
@@ -304,17 +304,17 @@ export const SITE_REFERENCE_PLAN: Readonly<Partial<Record<SiteWideTable, SiteRef
   },
   session_active_teams: {
     disposition: "clear",
-    step: "memberships",
-    note: "repointed to another membership or cleared",
+    step: "settlement",
+    note: "cleared (a session then starts in another membership, or in none)",
   },
   user_last_teams: {
     disposition: "clear",
-    step: "memberships",
-    note: "repointed to another membership or cleared",
+    step: "settlement",
+    note: "cleared (a new session then starts in another membership, or in none)",
   },
   sso_access_mappings: {
     disposition: "delete",
-    step: "memberships",
+    step: "settlement",
     note: "site configuration naming a team role; audited",
   },
   budget_alerts: { disposition: "keep", step: null, note: "insert-only history" },
