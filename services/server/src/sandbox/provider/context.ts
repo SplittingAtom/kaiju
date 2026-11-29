@@ -34,6 +34,8 @@ export interface ProviderContext {
   readonly readyTimeoutMs: number;
   readonly runtimeClassName: string | undefined;
   readonly emit: (event: SandboxAuditEvent) => Promise<void>;
+  /** Of the given team ids, the active Workspaces (KOBE-789); every id without a database. */
+  readonly activeTeams: (teamIds: readonly string[]) => Promise<ReadonlySet<string>>;
   readonly endpointAddresses: () => Promise<EndpointAddresses>;
   readonly stillVerified: (verified: VerifiedIsolation, pod: KubeObject) => Promise<boolean>;
   readonly deleteWithRetry: (target: ObjectRef) => Promise<boolean>;
@@ -57,6 +59,7 @@ export function createProviderContext(options: SandboxProviderOptions): Provider
     readyTimeoutMs = READY_TIMEOUT_MS,
     runtimeClassName,
     audit,
+    activeTeams = (ids) => Promise.resolve(new Set(ids)),
   } = options;
 
   const emit = async (event: SandboxAuditEvent): Promise<void> => {
@@ -145,6 +148,7 @@ export function createProviderContext(options: SandboxProviderOptions): Provider
     readyTimeoutMs,
     runtimeClassName,
     emit,
+    activeTeams,
     endpointAddresses,
     stillVerified,
     deleteWithRetry,

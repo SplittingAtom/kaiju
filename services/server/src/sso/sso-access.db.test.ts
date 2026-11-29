@@ -488,6 +488,40 @@ describe("applyIdpAccess rules (§7, ac-1, ac-6)", () => {
   });
 });
 
+describe("a Workspace in deletion (KOBE-789, spec delete-workspace §5.4)", () => {
+  async function inState(teamId: string, state: string): Promise<void> {
+    await adminPg.query(`SET session_replication_role = replica`);
+    try {
+      await adminPg.query(`UPDATE teams SET state = $2 WHERE id = $1`, [teamId, state]);
+    } finally {
+      await adminPg.query(`SET session_replication_role = origin`);
+    }
+  }
+
+  it("is skipped by applyIdpAccess: nothing is added, changed or removed there", async () => {
+    await apply("carol", ["kaiju.fin.member"]);
+    expect(await row(teams.finance, "carol")).toMatchObject({ role: "member" });
+    try {
+      await inState(teams.finance, "pending_deletion");
+      await inState(teams.marketing, "pending_deletion");
+      const pending = await apply("carol", ["kaiju.fin.admin", "kaiju.mkt.member"]);
+      expect(pending.changes).toEqual([]);
+      expect(pending.memberships).toEqual([{ teamId: teams.finance, role: "member" }]);
+      expect(await row(teams.marketing, "carol")).toBeNull();
+      expect((await apply("carol", [])).changes).toEqual([]);
+      expect(await row(teams.finance, "carol")).toMatchObject({ role: "member" });
+      await inState(teams.finance, "deleting");
+      expect((await apply("carol", [])).changes).toEqual([]);
+      expect(await row(teams.finance, "carol")).toMatchObject({ role: "member" });
+    } finally {
+      await inState(teams.finance, "active");
+      await inState(teams.marketing, "active");
+    }
+    // Active again (a cancel): the mappings apply as before.
+    expect((await apply("carol", [])).changes.map((c) => c.kind)).toEqual(["removed"]);
+  });
+});
+
 describe("managed rows in the Team console (SSO10, ac-3, ac-4)", () => {
   beforeAll(async () => {
     await apply("fred", ["kaiju.fin.builder"]);

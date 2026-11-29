@@ -38,6 +38,13 @@ export const WORKSPACE_VOLUME_LOST_MESSAGE =
 export const WORKSPACE_VOLUME_UNREACHABLE_MESSAGE =
   "Your workspace could not be started because the server that holds its storage is not answering. It may come back with your files; if it stays down, Kaiju offers to rebuild the workspace from the last sync. Try again later.";
 
+/**
+ * KOBE-789: the Workspace (the team) is pending deletion or being deleted: no sandbox wakes there.
+ * Same text as `FAILURE_MESSAGES.workspace_not_active`.
+ */
+export const WORKSPACE_NOT_ACTIVE_MESSAGE =
+  "This workspace is scheduled for deletion, so nothing new can run in it. You can still read it and download your export.";
+
 /** KOBE-739: a confirmed rebuild is still removing the old storage. Same text as `FAILURE_MESSAGES`. */
 export const WORKSPACE_REBUILDING_MESSAGE =
   "Your workspace is being rebuilt from the last sync. Send your message again in a few minutes.";

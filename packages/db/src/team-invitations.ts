@@ -3,6 +3,7 @@ import type { KaijuDb } from "./client.js";
 import type { TeamRole } from "./memberships.js";
 import { teamInvitations, users } from "./schema/index.js";
 import { scanTeams } from "./team-scan.js";
+import { WORKING_TEAM_STATES } from "./team-states.js";
 
 export interface PendingTeamInvitation {
   readonly id: string;
@@ -23,7 +24,7 @@ export async function listTeamInvitationsFor(
   email: string,
 ): Promise<PendingTeamInvitation[]> {
   const address = email.trim().toLowerCase();
-  return scanTeams(db, "listTeamInvitationsFor", async (tx, team) => {
+  return scanTeams(db, "listTeamInvitationsFor", WORKING_TEAM_STATES, async (tx, team) => {
     const [row] = await tx
       .select({
         id: teamInvitations.id,

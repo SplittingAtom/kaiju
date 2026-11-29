@@ -4,6 +4,7 @@ import {
   currentModelSql,
   scanTeams,
   sql,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type KaijuDb,
   type KaijuTx,
@@ -284,7 +285,7 @@ function mergeBy<T extends UsageTotals>(
  * Per-agent rows are summed by agent id; a user in several teams is one row.
  */
 export async function siteUsage(db: KaijuDb, range: UsageRange): Promise<SiteUsageReport> {
-  const teams = await scanTeams(db, "siteUsage", async (tx, team) => ({
+  const teams = await scanTeams(db, "siteUsage", VISIBLE_TEAM_STATES, async (tx, team) => ({
     team,
     report: await teamReport(tx, team.id, range, null),
   }));

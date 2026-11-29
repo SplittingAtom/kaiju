@@ -8,11 +8,13 @@ import {
   sql,
   SYSTEM_ACTOR,
   teams,
+  teamStateIn,
   users,
   withTeam,
   type AuditActor,
   type KaijuDb,
   type KaijuTx,
+  VISIBLE_TEAM_STATES,
 } from "@kaiju/db";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
@@ -154,7 +156,12 @@ export async function sweepDepartedGrants(
 ): Promise<number> {
   const limit = options.limit ?? GRANT_SWEEP_LIMIT;
   let deleted = 0;
-  for (const team of await db.select({ id: teams.id }).from(teams)) {
+  // Pending deletion too (KOBE-789 review L5): a departed member's stored credential is removed
+  // at once, the safe direction, as dropConnectorGrants does.
+  for (const team of await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(VISIBLE_TEAM_STATES))) {
     try {
       deleted += await withTeam(db, team.id, (tx) => sweepTeamInTx(tx, team.id, limit));
     } catch (err) {

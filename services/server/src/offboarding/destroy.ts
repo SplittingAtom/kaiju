@@ -1,4 +1,12 @@
-import { SYSTEM_ACTOR, eq, sql, teams, withTeam } from "@kaiju/db";
+import {
+  eq,
+  sql,
+  SYSTEM_ACTOR,
+  teams,
+  teamStateIn,
+  VISIBLE_TEAM_STATES,
+  withTeam,
+} from "@kaiju/db";
 import { currentAuditContext } from "../audit/context.js";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
@@ -109,7 +117,11 @@ export async function offboardSandbox(
  * (a member who returned, KOBE-386 review H1): a deactivation starts a fresh 30 days there too.
  */
 export async function liveSandboxTeams(ctx: OffboardingContext, userId: string): Promise<string[]> {
-  const all = await ctx.db.select({ id: teams.id }).from(teams);
+  // Pending deletion too: stopping a deactivated user's sandbox is the safe direction (KOBE-789).
+  const all = await ctx.db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(VISIBLE_TEAM_STATES));
   const found: string[] = [];
   for (const team of all) {
     const rows = await withTeam(ctx.db, team.id, (tx) =>

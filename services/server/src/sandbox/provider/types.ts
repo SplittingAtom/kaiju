@@ -76,6 +76,13 @@ export interface SandboxProviderOptions {
   readonly runtimeClassName?: string;
   /** Receives audit events; must not throw (failures are the recorder's to log). */
   readonly audit?: (event: SandboxAuditEvent) => Promise<void> | void;
+  /**
+   * Of the given team ids, those whose Workspace is `active` (KOBE-789, spec delete-workspace
+   * §5.9): team setup refuses any other with `workspace_not_active`, and the team reconcile skips
+   * them, so nothing re-creates objects in a Workspace in deletion. Without it every team counts
+   * as active (tests without a database).
+   */
+  readonly activeTeams?: (teamIds: readonly string[]) => Promise<ReadonlySet<string>>;
 }
 
 /** Audit events the provider emits (recorded by the caller: packages/db `sandbox.*`). */

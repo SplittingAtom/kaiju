@@ -1,5 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, isNotNull, lte, schedules, teams, withTeam, type KaijuDb } from "@kaiju/db";
+import {
+  and,
+  asc,
+  eq,
+  isNotNull,
+  lte,
+  schedules,
+  teams,
+  teamStateIn,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+} from "@kaiju/db";
 import type { ActorContext } from "@kaiju/protocol";
 import type { Logger } from "pino";
 import { logger as rootLogger } from "../logger.js";
@@ -89,7 +101,10 @@ export class SchedulerRunner {
     let fired = 0;
     let skipped = 0;
     let failed = 0;
-    const all = await this.#opts.db.select({ id: teams.id }).from(teams);
+    const all = await this.#opts.db
+      .select({ id: teams.id })
+      .from(teams)
+      .where(teamStateIn(WORKING_TEAM_STATES));
     for (const { id: teamId } of all) {
       try {
         for (const due of await this.#due(teamId)) {

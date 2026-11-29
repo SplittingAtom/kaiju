@@ -4,6 +4,7 @@ import type { ServerDeps } from "../deps.js";
 import { deliverEgressRequestNotifications } from "./request-notify.js";
 import { decideEgressRequest, type DecideInput } from "./request-store.js";
 import { notFound } from "../http/request.js";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 
 /**
  * Body of a decision on an access request from the blocked card or the Site console (KOBE-602,
@@ -28,6 +29,8 @@ export async function decideAndRespond(
   switch (result.kind) {
     case "not_found":
       return notFound(c, "request_not_found", "That request does not exist.");
+    case "workspace_not_active":
+      return c.json(workspaceNotActiveBody(result.state), WORKSPACE_PENDING_DELETION.status);
     case "site_admin_required":
       return c.json(
         {

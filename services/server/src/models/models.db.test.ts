@@ -715,6 +715,37 @@ describe("gateway sync", () => {
     expect(status.json.gateway).toMatchObject({ in_sync: true, last_error: null });
   });
 
+  it("drops a Workspace in deletion: its Bifrost team and keys go, a cancel brings them back (KOBE-789)", async () => {
+    const setState = async (state: string) => {
+      await h.admin.query(`SET session_replication_role = replica`);
+      try {
+        await h.admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [finance, state]);
+      } finally {
+        await h.admin.query(`SET session_replication_role = origin`);
+      }
+    };
+    const bifrost = new FakeBifrost();
+    const sync = newSync(bifrost);
+    expect((await sync.runOnce()).errors).toEqual([]);
+    const teamNames = () => [...bifrost.teams.values()].map((t) => t.name);
+    const keyNames = () => [...bifrost.virtualKeys.values()].map((v) => v.name);
+    expect(teamNames()).toContain(gatewayTeamName(finance));
+    try {
+      for (const state of ["pending_deletion", "deleting"]) {
+        await setState(state);
+        expect((await sync.runOnce()).errors).toEqual([]);
+        expect(teamNames()).toEqual([gatewayTeamName(marketing)]);
+        expect(keyNames().filter((n) => n.includes(finance))).toEqual([]);
+        expect(keyNames()).toContain(virtualKeyName(marketing, ids.dave));
+      }
+    } finally {
+      await setState("active");
+    }
+    expect((await sync.runOnce()).errors).toEqual([]);
+    expect(teamNames()).toContain(gatewayTeamName(finance));
+    expect(keyNames()).toContain(virtualKeyName(finance, ids.bob));
+  });
+
   it("registers the chart's local embedding service as kaiju-local; removes it when off (KOBE-659)", async () => {
     const bifrost = new FakeBifrost();
     const withLocal = new ModelGatewaySync({

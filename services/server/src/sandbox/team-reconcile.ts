@@ -10,7 +10,10 @@ export interface TeamReconcileSummary {
   readonly namespaces: number;
   /** Converged without error (idempotent: unchanged ones count too). */
   readonly converged: number;
-  /** Not touched: being deleted, or labelled with an invalid team (never ours to converge). */
+  /**
+   * Not touched: being deleted, labelled with an invalid team (never ours to converge), or of a
+   * Workspace that is not active (pending deletion or being deleted, KOBE-789).
+   */
   readonly skipped: number;
   readonly failed: number;
   /** Namespaces whose NetworkPolicy spec changed; their awake sandboxes now run under new rules. */
@@ -24,6 +27,11 @@ export interface TeamReconcileOptions {
   readonly names: SandboxNames;
   /** The provider's own convergence function (the one sandbox setup uses). */
   readonly converge: (team: TeamRef) => Promise<unknown>;
+  /**
+   * Of the given team ids, the active Workspaces (KOBE-789, §5.9): a namespace of any other is
+   * skipped (never converged, never deleted here). Without it every team counts as active.
+   */
+  readonly activeTeams?: (teamIds: readonly string[]) => Promise<ReadonlySet<string>>;
   readonly concurrency?: number;
   readonly now?: () => number;
   /** Per-namespace failure: name and error only, never object content. */
@@ -80,6 +88,11 @@ export async function reconcileTeamNamespaces(
   const started = now();
   const namespaces = await kube.list("v1", "Namespace", undefined, `${LABEL_TEAM_NAMESPACE}=true`);
   const queue = [...namespaces];
+  const ids = namespaces.flatMap((ns) => {
+    const team = teamOfNamespace(ns, names);
+    return team ? [team.id] : [];
+  });
+  const active = options.activeTeams ? await options.activeTeams(ids) : new Set(ids);
   const policyChanged: string[] = [];
   let converged = 0;
   let skipped = 0;
@@ -87,7 +100,7 @@ export async function reconcileTeamNamespaces(
 
   const one = async (ns: KubeObject): Promise<void> => {
     const team = teamOfNamespace(ns, names);
-    if (!team || ns.metadata.deletionTimestamp) {
+    if (!team || ns.metadata.deletionTimestamp || !active.has(team.id)) {
       skipped++;
       return;
     }

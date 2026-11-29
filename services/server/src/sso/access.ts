@@ -1,10 +1,13 @@
 import {
-  SYSTEM_ACTOR,
+  and,
   eq,
   scanTeams,
   ssoAccessMappings,
   ssoProviders,
+  SYSTEM_ACTOR,
   teamMembers,
+  teamStateOf,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type AuditActor,
   type KaijuDb,
@@ -123,8 +126,10 @@ export async function applyIdpAccess(db: KaijuDb, input: IdpAccessInput): Promis
     const desired = desiredTeamRoles(mappings, values);
     const tag = idpAddedVia(provider.id);
 
-    // Where the person is a member now (each team read under its own RLS context).
-    const current = await scanTeams(db, "applyIdpAccess", async (tx, team) => {
+    // Where the person is a member now (each team read under its own RLS context). A Workspace
+    // in its deletion grace period counts here (the person is still a member there), but no
+    // mapping changes it (KOBE-789, spec delete-workspace §5.4): see reconcileTeam.
+    const current = await scanTeams(db, "applyIdpAccess", VISIBLE_TEAM_STATES, async (tx, team) => {
       const [row] = await tx
         .select({ role: teamMembers.role, addedVia: teamMembers.addedVia })
         .from(teamMembers)
@@ -171,6 +176,11 @@ async function reconcileTeam(
     readonly desired: TeamRole | undefined;
   },
 ): Promise<Outcome> {
+  // Only an active Workspace is changed (KOBE-789): one pending deletion is read-only, one being
+  // deleted loses every membership anyway. Share-locked, so an approval waits for this change.
+  if ((await teamStateOf(tx, p.teamId, { lock: true })) !== "active") {
+    return { change: null, role: await currentRole(tx, p.teamId, p.userId) };
+  }
   // Same lock order as every membership change (admin rows, then the target): no deadlocks.
   const lock = await lockForChange(tx, p.teamId, p.userId);
   const row: TeamRow | null =
@@ -213,6 +223,14 @@ async function reconcileTeam(
       return { change: { kind: "removed", teamId: p.teamId, role: plan.role }, role: null };
     }
   }
+}
+
+async function currentRole(tx: KaijuTx, teamId: string, userId: string): Promise<TeamRole | null> {
+  const [row] = await tx
+    .select({ role: teamMembers.role })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
+  return row?.role ?? null;
 }
 
 async function refused(

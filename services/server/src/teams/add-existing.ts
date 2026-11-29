@@ -8,6 +8,7 @@ import {
   sql,
   teamInvitations,
   teamMembers,
+  teamStateOf,
   users,
   withTeam,
   type KaijuDb,
@@ -36,7 +37,9 @@ export type AddMembersError =
    * may be someone else's.
    */
   | "user_unverified"
-  | "already_member";
+  | "already_member"
+  /** KOBE-789: the Workspace is pending deletion or being deleted (read-only, §5.4). */
+  | "workspace_pending_deletion";
 
 export type AddMembersResult =
   | { readonly ok: true; readonly added: readonly string[] }
@@ -83,6 +86,10 @@ async function addInTx(
   userIds: readonly string[],
   input: { readonly role: TeamRole; readonly actorId: string },
 ): Promise<void> {
+  // Share-locked, so a deletion approval waits for an add already past this check (KOBE-789).
+  if ((await teamStateOf(tx, teamId, { lock: true })) !== "active") {
+    throw new Refused("workspace_pending_deletion", userIds[0] ?? "");
+  }
   const found = await tx
     .select({
       id: users.id,

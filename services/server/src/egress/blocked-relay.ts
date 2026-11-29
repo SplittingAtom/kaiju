@@ -9,6 +9,8 @@ import {
   sandboxRunLeases,
   sql,
   teams,
+  teamStateIn,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -198,7 +200,10 @@ export class EgressBlockedRelay {
 
   async sweep(): Promise<void> {
     try {
-      const all = await this.options.db.select({ id: teams.id }).from(teams);
+      const all = await this.options.db
+        .select({ id: teams.id })
+        .from(teams)
+        .where(teamStateIn(WORKING_TEAM_STATES));
       for (const { id } of all) await this.process(id);
     } catch (err) {
       this.log.error({ err }, "egress.blocked sweep failed");

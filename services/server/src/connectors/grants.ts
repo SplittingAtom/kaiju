@@ -2,12 +2,14 @@ import {
   and,
   connectorGrants,
   connectors,
-  eq,
-  sql,
-  withTeam,
   Envelope,
+  eq,
   listMemberships,
+  LIVE_TEAM_STATES,
+  sql,
   teams,
+  teamStateIn,
+  withTeam,
   type ConnectorGrantKind,
   type KaijuDb,
 } from "@kaiju/db";
@@ -377,7 +379,8 @@ export async function dropConnectorGrants(
   connectorId: string,
   name: string,
 ): Promise<number> {
-  const all = await db.select({ id: teams.id }).from(teams);
+  // A Workspace in deletion too (KOBE-789): a removed connector leaves no stored credential.
+  const all = await db.select({ id: teams.id }).from(teams).where(teamStateIn(LIVE_TEAM_STATES));
   let dropped = 0;
   for (const team of all) {
     dropped += await withTeam(db, team.id, async (tx) => {

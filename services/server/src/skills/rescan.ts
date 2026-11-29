@@ -1,11 +1,13 @@
 import { RULE_SET, RULE_SET_VERSION } from "@kaiju/skill-scanner";
 import {
-  RESCAN_SUSPENDED_MAX,
   eq,
   gt,
+  RESCAN_SUSPENDED_MAX,
   skillRescanRuns,
   sql,
   teams,
+  teamStateIn,
+  WORKING_TEAM_STATES,
   type KaijuDatabase,
   type KaijuDb,
   type RescanSuspension,
@@ -166,7 +168,9 @@ async function runPass(
     after = await personalBatch(ctx, tally, after);
     await batchDone(tally);
   } while (after);
-  const teamIds = (await db.select({ id: teams.id }).from(teams)).map((t) => t.id);
+  const teamIds = (
+    await db.select({ id: teams.id }).from(teams).where(teamStateIn(WORKING_TEAM_STATES))
+  ).map((t) => t.id);
   for (const teamId of teamIds) {
     let next: { skillId: string; version: number } | undefined;
     do {

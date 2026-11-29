@@ -1,4 +1,11 @@
-import { scanTeams, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  scanTeams,
+  sql,
+  VISIBLE_TEAM_STATES,
+  withTeam,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import type { SemanticMemoryKind } from "@kaiju/protocol";
 import { notAllowed } from "../items/errors.js";
 import { locate, type Location } from "../items/location.js";
@@ -140,10 +147,15 @@ export async function listItemSignals(
     items = await activeItems(db, loc);
     const ids = items.map((i) => i.id);
     if (ids.length > 0) {
-      const perTeam = await scanTeams(db, "listItemSignals", async (tx, team) => {
-        const { rows } = await tx.execute<UseRow>(usesSql(loc.runs, team.id, ids));
-        return rows;
-      });
+      const perTeam = await scanTeams(
+        db,
+        "listItemSignals",
+        VISIBLE_TEAM_STATES,
+        async (tx, team) => {
+          const { rows } = await tx.execute<UseRow>(usesSql(loc.runs, team.id, ids));
+          return rows;
+        },
+      );
       for (const rows of perTeam) merge(uses, rows);
     }
   } else {

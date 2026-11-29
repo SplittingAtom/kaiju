@@ -63,12 +63,16 @@ async function writeCursor(db: KaijuDb | KaijuTx, value: string): Promise<void> 
     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`);
 }
 
-/** The team ids at or after `from`, in order (teams is site-wide: no team scope needed). */
+/**
+ * The active team ids at or after `from`, in order (teams is site-wide: no team scope needed). A
+ * Workspace in deletion is skipped (KOBE-789): read-only in its grace period, and being emptied
+ * after it; a cancel makes it active again and a later run fills it in.
+ */
 async function teamIds(db: KaijuDb, from: string | undefined): Promise<string[]> {
   const res = await db.execute<{ id: string }>(
     from === undefined
-      ? sql`SELECT id FROM public.teams ORDER BY id`
-      : sql`SELECT id FROM public.teams WHERE id >= ${from} ORDER BY id`,
+      ? sql`SELECT id FROM public.teams WHERE state = 'active' ORDER BY id`
+      : sql`SELECT id FROM public.teams WHERE state = 'active' AND id >= ${from} ORDER BY id`,
   );
   return res.rows.map((r) => r.id);
 }

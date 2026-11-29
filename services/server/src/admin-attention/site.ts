@@ -1,4 +1,4 @@
-import { periodStarts, scanTeams, sql, type KaijuDb } from "@kaiju/db";
+import { periodStarts, scanTeams, sql, VISIBLE_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import type { SiteGrant } from "@kaiju/protocol";
 import {
   siteMemoryAllows,
@@ -120,12 +120,16 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
     // Site-scope requests (outside the ceiling or internal, KOBE-602) live in each team's table.
     count: async ({ db }) =>
       addTallies(
-        await scanTeams(db, "admin attention: site egress requests", (tx, team) =>
-          tally(
-            tx,
-            sql`SELECT count(*)::int AS n, min(created_at) AS oldest FROM egress_requests
+        await scanTeams(
+          db,
+          "admin attention: site egress requests",
+          VISIBLE_TEAM_STATES,
+          (tx, team) =>
+            tally(
+              tx,
+              sql`SELECT count(*)::int AS n, min(created_at) AS oldest FROM egress_requests
                  WHERE team_id = ${team.id} AND status = 'pending' AND scope = 'site'`,
-          ),
+            ),
         ),
       ),
   },

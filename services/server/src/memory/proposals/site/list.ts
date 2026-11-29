@@ -134,6 +134,7 @@ export async function siteItemProvenance(db: KaijuDb, who: MemoryWho, itemId: st
       SELECT v.version, v.proposal_id, p.from_team_id, t.name AS team_name
         FROM site_memory_item_versions v
         LEFT JOIN site_memory_proposals p ON p.id = v.proposal_id
+        -- team-walker-ok: the proposing Workspace's name, for display (DW-9 settles proposals)
         LEFT JOIN teams t ON t.id = p.from_team_id
        WHERE v.item_id = ${itemId} AND v.proposal_id IS NOT NULL
        ORDER BY v.version`);

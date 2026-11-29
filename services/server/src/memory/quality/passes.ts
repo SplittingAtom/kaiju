@@ -1,4 +1,11 @@
-import { scanTeams, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  scanTeams,
+  sql,
+  VISIBLE_TEAM_STATES,
+  withTeam,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import { notAllowed } from "../items/errors.js";
 import { curates, type MemoryWho } from "../items/who.js";
 
@@ -106,10 +113,15 @@ export async function sitePassSignals(
 ): Promise<SitePassSignalsResponse> {
   if (!curates(who, "site"))
     throw notAllowed("Only Site admins and Site memory stewards see Learn's numbers.");
-  const workspaces = await scanTeams(db, "sitePassSignals", async (tx, team) => {
-    const s = await teamSignals(tx, team.id);
-    return s.passes > 0 ? { team_id: team.id, name: team.name, ...s } : undefined;
-  });
+  const workspaces = await scanTeams(
+    db,
+    "sitePassSignals",
+    VISIBLE_TEAM_STATES,
+    async (tx, team) => {
+      const s = await teamSignals(tx, team.id);
+      return s.passes > 0 ? { team_id: team.id, name: team.name, ...s } : undefined;
+    },
+  );
   const totals = Object.fromEntries(
     FIELDS.map((f) => [f, workspaces.reduce((n, w) => n + w[f], 0)]),
   ) as unknown as PassSignals;

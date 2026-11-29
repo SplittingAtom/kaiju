@@ -1,5 +1,6 @@
 import { Hono } from "hono";
-import { asc, eq, teams, isUniqueViolation } from "@kaiju/db";
+import { asc, eq, teams, teamStateOf, isUniqueViolation } from "@kaiju/db";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import type { AuthVariables } from "../auth/session.js";
 import { recordAudit } from "../audit/record.js";
 import { requireSitePermission } from "../authz/middleware.js";
@@ -24,8 +25,16 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
   const userNotFound = { code: "user_not_found", message: "No Kaiju user with that id." } as const;
 
   app.get("/", async (c) => {
+    // team-walker-ok: the Site console's list of every Workspace, with its state.
     const rows = await db
-      .select({ id: teams.id, slug: teams.slug, name: teams.name, createdAt: teams.createdAt })
+      .select({
+        id: teams.id,
+        slug: teams.slug,
+        name: teams.name,
+        createdAt: teams.createdAt,
+        // The Site console lists every Workspace with its state (KOBE-789; DW-4 adds filters).
+        state: teams.state,
+      })
       .from(teams)
       .orderBy(asc(teams.name), asc(teams.slug));
     return c.json({ teams: rows.map((t) => ({ ...t, createdAt: t.createdAt.toISOString() })) });
@@ -52,6 +61,9 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
     if (!teamId.success || !body) return invalidRequest(c);
     // The slug is immutable: it names the team's sandbox namespace.
     const team = await db.transaction(async (tx) => {
+      // A deleted Workspace is final (the DW-1 guard refuses with 55000): answer 409, not 500.
+      // One pending deletion or being deleted may still be renamed (metadata; KOBE-789 review L4).
+      if ((await teamStateOf(tx, teamId.data, { lock: true })) === "deleted") return "deleted";
       const [renamed] = await tx
         .update(teams)
         .set({ name: body.name })
@@ -66,6 +78,9 @@ export function siteTeamsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
       }
       return renamed;
     });
+    if (team === "deleted") {
+      return c.json(workspaceNotActiveBody("deleted"), WORKSPACE_PENDING_DELETION.status);
+    }
     return team ? c.json({ team }) : c.json(teamNotFound, 404);
   });
 

@@ -56,6 +56,7 @@ async function readProjects(client: pg.ClientBase): Promise<RestrictedProject[]>
   }>(
     `SELECT p.team_id, t.slug AS team_slug, t.name AS team_name, p.id, p.slug, p.name,
             p.archived_at IS NOT NULL AS archived
+       -- team-walker-ok: a read-only upgrade report of every restricted project
        FROM projects p JOIN teams t ON t.id = p.team_id
       WHERE p.visibility = 'restricted'
       ORDER BY t.slug, p.slug`,

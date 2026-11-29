@@ -101,6 +101,7 @@ export async function listSiteMappings(
       createdAt: ssoAccessMappings.createdAt,
     })
     .from(ssoAccessMappings)
+    // team-walker-ok: every mapping with its Workspace's name (DW-9 settles a deleted one's).
     .innerJoin(teams, eq(teams.id, ssoAccessMappings.teamId))
     .where(providerId ? eq(ssoAccessMappings.providerId, providerId) : undefined)
     .orderBy(asc(ssoAccessMappings.claimValue), asc(teams.name));

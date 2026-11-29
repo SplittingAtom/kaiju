@@ -66,6 +66,7 @@ async function readRow(db: Db) {
       updatedAt: siteSkillSettings.updatedAt,
     })
     .from(siteSkillSettings)
+    // team-walker-ok: the Registry team's name (it can never be deleted, DW-1 guard).
     .leftJoin(teams, eq(teams.id, siteSkillSettings.registryTeamId))
     .where(eq(siteSkillSettings.id, 1));
   return row;

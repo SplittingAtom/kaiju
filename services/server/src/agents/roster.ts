@@ -6,6 +6,7 @@ import {
   scanTeams,
   siteAgentRoster,
   teamAgentRoster,
+  VISIBLE_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -161,7 +162,7 @@ export async function isRostered(db: KaijuDb, agentId: string): Promise<boolean>
     .where(and(eq(siteAgentRoster.siteAgentId, agentId), ne(siteAgentRoster.state, "removed")))
     .limit(1);
   if (site.length > 0) return true;
-  const teams = await scanTeams(db, "isRostered", async (tx, team) => {
+  const teams = await scanTeams(db, "isRostered", VISIBLE_TEAM_STATES, async (tx, team) => {
     const [row] = await tx
       .select({ id: teamAgentRoster.siteAgentId })
       .from(teamAgentRoster)
@@ -220,7 +221,7 @@ export async function reachOf(
   if (agentIds.length === 0) return reach;
   const add = (agentId: string, item: AgentReach) =>
     reach.set(agentId, [...(reach.get(agentId) ?? []), item]);
-  const perTeam = await scanTeams(db, "reachOf", async (tx, team) => {
+  const perTeam = await scanTeams(db, "reachOf", VISIBLE_TEAM_STATES, async (tx, team) => {
     const rows = await tx
       .select({
         agentId: teamAgentRoster.siteAgentId,

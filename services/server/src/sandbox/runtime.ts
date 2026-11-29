@@ -1,4 +1,4 @@
-import { SYSTEM_ACTOR, type KaijuDb } from "@kaiju/db";
+import { SYSTEM_ACTOR, teamsInStates, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import { currentAuditContext } from "../audit/context.js";
 import { recordAuditAfter, type ServerAuditEvent } from "../audit/record.js";
 import type { IsolationGate } from "../isolation/gate.js";
@@ -86,6 +86,8 @@ export function createSandboxRuntime(
               ...event,
               actor: currentAuditContext()?.actor ?? SYSTEM_ACTOR,
             } as ServerAuditEvent),
+          // KOBE-789: no team setup or reconcile for a Workspace in deletion.
+          activeTeams: (ids: readonly string[]) => teamsInStates(db, ids, WORKING_TEAM_STATES),
         }
       : {}),
   });

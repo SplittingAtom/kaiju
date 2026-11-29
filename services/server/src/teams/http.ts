@@ -13,6 +13,10 @@ const MEMBERSHIP_ERRORS = {
     "The identity provider manages this membership. Take it over first, or change it in the identity provider.",
   ],
   not_managed: [409, "No identity provider manages this membership."],
+  workspace_pending_deletion: [
+    409,
+    "This workspace is scheduled for deletion and is read-only. Nobody is added, changed or removed.",
+  ],
 } as const satisfies Record<MembershipError, readonly [number, string]>;
 
 export function membershipError(c: Context, error: MembershipError) {

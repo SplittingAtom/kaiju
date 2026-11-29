@@ -5,9 +5,11 @@ import {
   notifyEgressChanged,
   openHeaders,
   sealHeaders,
-  teams,
   sql,
   teamEgress,
+  teams,
+  teamStateIn,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type InjectedHeader,
   type KaijuDb,
@@ -93,7 +95,11 @@ export async function clearTeamDomainHeaders(
  */
 export async function resealTeamHeaders(db: KaijuDb, box: SecretBox): Promise<number> {
   let resealed = 0;
-  for (const { id: teamId } of await db.select({ id: teams.id }).from(teams)) {
+  // Pending deletion too: a cancel must not find values only a dropped secret opens (KOBE-789).
+  for (const { id: teamId } of await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(VISIBLE_TEAM_STATES))) {
     resealed += await withTeam(db, teamId, async (tx) => {
       const rows = await tx
         .select({ domain: teamEgress.domain, sealed: teamEgress.headersSealed })

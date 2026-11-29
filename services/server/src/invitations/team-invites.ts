@@ -4,11 +4,13 @@ import {
   eq,
   gt,
   isNull,
+  LIVE_TEAM_STATES,
   scanTeams,
   sql,
   teamInvitations,
   teamMembers,
   users,
+  teamStateOf,
   withTeam,
   type KaijuDb,
   type KaijuTx,
@@ -198,6 +200,9 @@ export async function acceptTeamInvite(
 ): Promise<TeamRole | null> {
   const email = normalizeEmail(user.email);
   return withTeam(db, teamId, async (tx) => {
+    // Nobody joins a Workspace in deletion (KOBE-789, §5.4); same answer as no invitation.
+    // Share-locked, so an approval waits for a join already past this check.
+    if ((await teamStateOf(tx, teamId, { lock: true })) !== "active") return null;
     // Only the user's own verified address counts (review finding 1), re-read here.
     if ((await verifiedEmailOf(tx, user.id)) !== email) return null;
     const [invite] = await tx
@@ -275,7 +280,7 @@ export async function revokeInvitesSentBy(tx: KaijuTx, teamId: string, userId: s
 
 /** Deletes a user's pending invitations in every team (deactivation), team by team under RLS. */
 export async function revokeAllInvitesSentBy(db: KaijuDb, userId: string): Promise<void> {
-  await scanTeams(db, "revokeAllInvitesSentBy", async (tx, team) => {
+  await scanTeams(db, "revokeAllInvitesSentBy", LIVE_TEAM_STATES, async (tx, team) => {
     await revokeInvitesSentBy(tx, team.id, userId);
     return undefined;
   });

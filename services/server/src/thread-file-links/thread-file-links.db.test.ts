@@ -290,4 +290,21 @@ describe("backfill from stored tool calls (TFM3)", () => {
     expect(await linksOf(w.threadId)).toEqual(expected);
     expect(await linksOf(secondThread)).toEqual(expected);
   });
+
+  it.each(["pending_deletion", "deleting"])(
+    "skips a Workspace %s: nothing is written there (KOBE-789)",
+    async (state) => {
+      const w = await world();
+      await liveFile(w.team, w.owner.id, "notes/a.md");
+      await entries(w.team, w.threadId);
+      await fx.admin.query(`SET session_replication_role = replica`);
+      try {
+        await fx.admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [w.team, state]);
+      } finally {
+        await fx.admin.query(`SET session_replication_role = origin`);
+      }
+      expect((await backfillThreadFileLinks(fx.db, { restart: true })).done).toBe(true);
+      expect(await linksOf(w.threadId)).toEqual([]);
+    },
+  );
 });

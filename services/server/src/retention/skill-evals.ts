@@ -1,4 +1,13 @@
-import { lockLegalHolds, sql, teams, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  lockLegalHolds,
+  sql,
+  teams,
+  teamStateIn,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import { logger } from "../logger.js";
 import type { BlobStore } from "./blobs.js";
 
@@ -115,7 +124,10 @@ export async function sweepDepartedSkillEvals(
   retainDays: number,
 ): Promise<number> {
   let runs = 0;
-  for (const team of await db.select({ id: teams.id }).from(teams))
+  for (const team of await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES)))
     runs += (await purgeDepartedSkillEvals(db, blobs, team.id, retainDays)).runs;
   return runs;
 }

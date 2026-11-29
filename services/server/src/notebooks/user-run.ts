@@ -259,6 +259,7 @@ function failureCode(outcome: Extract<CommandOutcome, { ok: false }>): string {
     code === "workspace_volume_lost" ||
     code === "workspace_volume_unreachable" ||
     code === "workspace_rebuilding" ||
+    code === "workspace_not_active" ||
     code === "sandbox_failed" ||
     code === "sandbox_start_failed"
     ? code

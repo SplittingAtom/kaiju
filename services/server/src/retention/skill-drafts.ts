@@ -1,9 +1,11 @@
 import {
-  SYSTEM_ACTOR,
   lockLegalHolds,
   sql,
+  SYSTEM_ACTOR,
   teams,
+  teamStateIn,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -159,7 +161,10 @@ export async function sweepDepartedDrafts(
   options: { readonly stop?: () => boolean } = {},
 ): Promise<number> {
   let deleted = 0;
-  for (const team of await db.select({ id: teams.id }).from(teams)) {
+  for (const team of await db
+    .select({ id: teams.id })
+    .from(teams)
+    .where(teamStateIn(WORKING_TEAM_STATES))) {
     if (options.stop?.()) break;
     deleted += await sweepDepartedDraftsInTeam(db, team.id, retainDays, options);
   }

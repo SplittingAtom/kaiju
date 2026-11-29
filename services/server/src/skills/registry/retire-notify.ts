@@ -1,4 +1,4 @@
-import { scanTeams, sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { scanTeams, sql, WORKING_TEAM_STATES, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { logger } from "../../logger.js";
 import { CONSOLE_PATHS } from "../../mail/console-paths.js";
 import type { Mailer } from "../../mail/mailer.js";
@@ -163,7 +163,9 @@ async function write(tx: KaijuTx, teamId: string, r: Retired, users: ReadonlySet
 
 /** Writes the in-app notices; returns how many teams and members were told and whom to email. */
 export async function notifyRetirement(db: KaijuDb, r: Retired): Promise<Notified> {
-  const parts = await scanTeams(db, "notifyRetirement", (tx, team) => teamPart(tx, team.id, r));
+  const parts = await scanTeams(db, "notifyRetirement", WORKING_TEAM_STATES, (tx, team) =>
+    teamPart(tx, team.id, r),
+  );
   const told = new Set(parts.flat());
   const emailTo = new Set<string>();
   if (r.act === "revoke" || r.act === "unrevoke") for (const u of told) emailTo.add(u);

@@ -120,6 +120,7 @@ const SELECT = sql`
          p.decided_by, du.name AS decider_name,
          p.decided_at, p.reason, p.merged_into, p.expires_at, p.created_at, p.updated_at
     FROM site_memory_proposals p
+    -- team-walker-ok: the proposing Workspace's name, for display (DW-9 settles proposals)
     JOIN teams t ON t.id = p.from_team_id
     JOIN users pu ON pu.id = p.proposer_id
     LEFT JOIN users cu ON cu.id = p.team_confirmed_by

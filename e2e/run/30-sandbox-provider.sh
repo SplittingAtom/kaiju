@@ -4,6 +4,9 @@
 # KOBE-22: the server's sandbox provider creates a team namespace (default-deny NetworkPolicy,
 # quota, warm pool) and a (user, team) sandbox under gVisor; admission policies pin isolation.
 echo "==> sandbox provider (KOBE-22)"
+# KOBE-789: the team reconcile converges only namespaces of active Workspaces, so the e2e team needs
+# its `teams` row (state active by default) before the reconcile check below; 31 adds the rest.
+psql_kaiju "INSERT INTO teams (id, slug, name) VALUES ('$E2E_TEAM_ID', 'e2e', 'E2E') ON CONFLICT DO NOTHING;" >/dev/null
 ensure_sandbox() { # [team-id slug user-id]: defaults to the e2e team and sandbox user
   $KUBECTL -n "$NS" exec deploy/kaiju-server -c server -- node dist/cli/sandbox.js ensure \
     --team-id "${1:-$E2E_TEAM_ID}" --team-slug "${2:-e2e}" --user-id "${3:-$E2E_USER_ID}" 2>&1

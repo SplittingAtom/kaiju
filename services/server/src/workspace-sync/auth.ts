@@ -1,4 +1,4 @@
-import { eq, getMembership, users, type KaijuDb } from "@kaiju/db";
+import { eq, getMembership, teamStateOf, users, type KaijuDb } from "@kaiju/db";
 import type { SessionTokenClaims } from "@kaiju/protocol";
 import type { SandboxLiveness, SessionTokenVerifier } from "../sandbox-wire/types.js";
 
@@ -63,6 +63,11 @@ export function createSandboxAuthenticator(options: {
       .where(eq(users.id, c.userId));
     if (!account || account.deactivatedAt !== null) return false;
     if ((await getMembership(db, c.teamId, c.userId)) === null) return false;
+    // A Workspace being deleted (or deleted) takes no sync and serves no bundle (KOBE-789 review
+    // R2); one pending deletion still does, so a sandbox stopping at the approval finishes its
+    // last sync.
+    const state = await teamStateOf(db, c.teamId);
+    if (state !== "active" && state !== "pending_deletion") return false;
     if (allowed.size > 10_000) allowed.clear();
     if ((generations.get(c.userId) ?? 0) === generation) allowed.set(key, now() + cacheMs);
     return true;

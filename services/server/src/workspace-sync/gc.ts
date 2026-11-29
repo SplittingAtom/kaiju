@@ -1,10 +1,12 @@
 import {
-  SYSTEM_ACTOR,
   isUnderLegalHold,
   lockLegalHolds,
   sql,
+  SYSTEM_ACTOR,
   teams,
+  teamStateIn,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -217,7 +219,7 @@ export async function collectAll(
   options: CollectOptions,
   log: Pick<Logger, "error" | "info">,
 ): Promise<CollectResult> {
-  const all = await db.select({ id: teams.id }).from(teams);
+  const all = await db.select({ id: teams.id }).from(teams).where(teamStateIn(WORKING_TEAM_STATES));
   const total = { blobs: 0, bytes: 0, tombstones: 0 };
   for (const team of all) {
     const owners = await withTeam(db, team.id, (tx) =>

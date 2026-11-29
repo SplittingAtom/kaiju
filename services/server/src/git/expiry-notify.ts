@@ -1,17 +1,18 @@
 import {
-  SYSTEM_ACTOR,
   and,
   eq,
   gitConnections,
   isNotNull,
-  lte,
-  or,
   isNull,
   lt,
+  lte,
+  or,
   readGitConnections,
   scanTeams,
   sql,
+  SYSTEM_ACTOR,
   withTeam,
+  WORKING_TEAM_STATES,
   type GitConnectionRecord,
   type KaijuDb,
   type KaijuTx,
@@ -91,7 +92,7 @@ interface Due {
 
 /** Connections whose token lapses within the window and whose admins were not told yet. */
 function dueOf(db: KaijuDb, before: Date): Promise<Due[][]> {
-  return scanTeams(db, "git expiry notices", async (tx, team) => {
+  return scanTeams(db, "git expiry notices", WORKING_TEAM_STATES, async (tx, team) => {
     const ids = await tx
       .select({ id: gitConnections.id })
       .from(gitConnections)

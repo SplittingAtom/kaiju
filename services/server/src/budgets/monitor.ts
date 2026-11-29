@@ -1,14 +1,16 @@
 import {
   BUDGET_THRESHOLDS,
+  lineUsedUp,
+  loadTeamBudgetLines,
   MODELS_CHANNEL,
   MODELS_SPEND_PREFIX,
-  SYSTEM_ACTOR,
-  loadTeamBudgetLines,
-  lineUsedUp,
-  thresholdReached,
   sql,
+  SYSTEM_ACTOR,
   teams,
+  teamStateIn,
+  thresholdReached,
   withTeam,
+  WORKING_TEAM_STATES,
   type BudgetLine,
   type BudgetScope,
   type BudgetThreshold,
@@ -140,7 +142,10 @@ export class BudgetMonitor {
 
   private async sweepOnce(): Promise<void> {
     try {
-      const all = await this.options.db.select({ id: teams.id }).from(teams);
+      const all = await this.options.db
+        .select({ id: teams.id })
+        .from(teams)
+        .where(teamStateIn(WORKING_TEAM_STATES));
       for (const team of all) {
         if (this.closed) return;
         await this.evaluate(team.id).catch((err: unknown) =>

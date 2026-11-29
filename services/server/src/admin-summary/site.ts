@@ -1,4 +1,4 @@
-import { scanTeams, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { scanTeams, VISIBLE_TEAM_STATES, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { siteRoleAllows, type SiteRole } from "../authz/permissions.js";
 import { runSystemChecks, worstStatus, type SystemCheckContext } from "../system-health/checks.js";
 import {
@@ -73,7 +73,7 @@ async function scanFigures(
       return undefined;
     }
   };
-  return scanTeams(db, "siteSummary", async (tx, team) => {
+  return scanTeams(db, "siteSummary", VISIBLE_TEAM_STATES, async (tx, team) => {
     const runs = await part("runs", tx, (sp) => runFigures(sp, team.id, w));
     const usage = await part("usage", tx, (sp) => usageFigures(sp, team.id, w));
     const approvals = await part("approvals", tx, (sp) => approvalFigures(sp, team.id, w));

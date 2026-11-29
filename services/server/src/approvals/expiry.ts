@@ -1,5 +1,12 @@
 import { isActiveRunStatus } from "@kaiju/protocol";
-import { readBuiltinRenames, renamedBuiltinToolName, scanTeams, sql, withTeam } from "@kaiju/db";
+import {
+  readBuiltinRenames,
+  renamedBuiltinToolName,
+  scanTeams,
+  sql,
+  withTeam,
+  VISIBLE_TEAM_STATES,
+} from "@kaiju/db";
 import { withAppendTx } from "../event-stream/append.js";
 import {
   applyTransition,
@@ -172,14 +179,20 @@ export async function resumeIfNoneWaiting(
  * Returns how many were expired.
  */
 export async function sweepExpired(ctx: ApprovalContext, graceMs: number): Promise<number> {
-  const due = await scanTeams(ctx.db, "approval expiry sweep", async (tx, team) => {
-    const res = await tx.execute<{ id: string }>(sql`
+  const due = await scanTeams(
+    ctx.db,
+    "approval expiry sweep",
+    // Pending deletion too (KOBE-789 review L6): expiring an open approval is the safe direction.
+    VISIBLE_TEAM_STATES,
+    async (tx, team) => {
+      const res = await tx.execute<{ id: string }>(sql`
       SELECT id FROM approvals
        WHERE team_id = ${team.id} AND status = 'pending'
          AND expires_at < ${new Date(ctx.now().getTime() - graceMs).toISOString()}
        ORDER BY expires_at LIMIT 100`);
-    return res.rows.length > 0 ? { teamId: team.id, ids: res.rows.map((r) => r.id) } : undefined;
-  });
+      return res.rows.length > 0 ? { teamId: team.id, ids: res.rows.map((r) => r.id) } : undefined;
+    },
+  );
   let expired = 0;
   for (const team of due) {
     for (const id of team.ids) {

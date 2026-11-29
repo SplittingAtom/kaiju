@@ -268,7 +268,7 @@ describe("teams (ac-1)", () => {
 describe("active team and switcher API (ac-5)", () => {
   it("lists only the caller's teams with their role, and no active team at first", async () => {
     const res = await as.bob.get("/v1/me/teams");
-    const hints = { registry: false, chatReady: false };
+    const hints = { registry: false, chatReady: false, state: "active" };
     expect(res.json).toEqual({
       activeTeamId: null,
       lastTeamId: null,

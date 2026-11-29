@@ -9,8 +9,8 @@ import {
   eq,
   findMatchingPattern,
   gt,
-  isNull,
   inArray,
+  isNull,
   normalizeHost,
   notifyEgressChanged,
   parseDomainPattern,
@@ -20,14 +20,18 @@ import {
   teamEgress,
   teamMembers,
   teams,
+  teamStateIn,
   threads,
   users,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type EgressRequestEvent,
   type EgressRequestScope,
   type EgressRequestStatus,
   type KaijuDb,
   type KaijuTx,
+  teamStateOf,
+  type TeamState,
 } from "@kaiju/db";
 import type { EgressBlockedReason } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
@@ -316,6 +320,8 @@ export type DecideResult =
       readonly internal: boolean;
     }
   | { readonly kind: "not_found" }
+  /** KOBE-789: the Workspace is pending deletion or being deleted (read-only, §5.4). */
+  | { readonly kind: "workspace_not_active"; readonly state: TeamState | null }
   | { readonly kind: "not_in_ceiling" }
   | { readonly kind: "already_decided"; readonly request: EgressRequestView }
   /** A team admin on a site-scope request (EA2). */
@@ -425,6 +431,10 @@ export async function decideEgressRequest(db: KaijuDb, input: DecideInput): Prom
   const approve = input.decision === "approve";
   if (role === "team_admin" && input.internal === true) return { kind: "internal_not_allowed" };
   return withTeam(db, teamId, async (tx) => {
+    // No egress change in a Workspace in deletion (KOBE-789, §5.4); share-locked, so an approval
+    // waits for a decision already past this check.
+    const state = await teamStateOf(tx, teamId, { lock: true });
+    if (state !== "active") return { kind: "workspace_not_active", state };
     const byId = and(eq(egressRequests.teamId, teamId), eq(egressRequests.id, input.requestId));
     const [peek] = await tx
       .select({
@@ -582,7 +592,10 @@ export async function listSiteEgressRequests(
   options: { readonly status?: EgressRequestStatus | "all" } = {},
 ): Promise<SiteEgressRequestView[]> {
   const status = options.status ?? "pending";
-  const all = await db.select({ id: teams.id, name: teams.name }).from(teams);
+  const all = await db
+    .select({ id: teams.id, name: teams.name })
+    .from(teams)
+    .where(teamStateIn(VISIBLE_TEAM_STATES));
   const out: SiteEgressRequestView[] = [];
   for (const team of all) {
     const rows = await withTeam(db, team.id, (tx) =>

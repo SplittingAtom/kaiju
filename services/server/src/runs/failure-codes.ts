@@ -43,6 +43,9 @@ export const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   // KOBE-739: a confirmed rebuild is still removing the old storage.
   workspace_rebuilding:
     "Your workspace is being rebuilt from the last sync. Send your message again in a few minutes.",
+  // KOBE-789: the Workspace (team) is pending deletion or being deleted; nothing new runs there.
+  workspace_not_active:
+    "This workspace is scheduled for deletion, so nothing new can run in it. You can still read it and download your export.",
   // KOBE-636: the sandbox pod ended (evicted, killed) and the wake's one replacement failed too.
   sandbox_failed:
     "Your sandbox stopped (it may have run out of temporary space or memory) and could not be restarted. Your files in /workspace are kept. Send your message again; if this keeps happening, ask your site admin.",

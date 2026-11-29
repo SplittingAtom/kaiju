@@ -184,6 +184,21 @@ describe("authentication", () => {
     expect((await call(fresh, "GET", "/manifest")).status).toBe(401);
   });
 
+  it.each([
+    ["pending_deletion", 200],
+    ["deleting", 401],
+    ["deleted", 401],
+  ] as const)("a Workspace %s: sync answers %i (KOBE-789 review R2)", async (state, status) => {
+    const b = await box(); // fresh sandbox id: no cached positive answer
+    await fx.admin.query(`SET session_replication_role = replica`);
+    try {
+      await fx.admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [b.teamId, state]);
+    } finally {
+      await fx.admin.query(`SET session_replication_role = origin`);
+    }
+    expect((await call(b, "GET", "/manifest")).status).toBe(status);
+  });
+
   it("is served only on the sandbox listener and refuses ingress-forwarded requests", async () => {
     const b = await box();
     const res = await app.request(`${WORKSPACE_SYNC_PATH}/manifest`, {

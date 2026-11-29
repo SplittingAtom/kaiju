@@ -1,6 +1,6 @@
 import { readdir, rm, stat } from "node:fs/promises";
 import path from "node:path";
-import { scanTeams, sql } from "@kaiju/db";
+import { scanTeams, sql, WORKING_TEAM_STATES } from "@kaiju/db";
 import { GIT_CONVERSION_SWEEP_MS, GIT_CONVERSION_WORK_PREFIX } from "./limits.js";
 import { conversionWorkRoot, runConversion, type ConversionDeps } from "./runner.js";
 
@@ -18,7 +18,7 @@ const PROCESS_STARTED_AT = Date.now() - performance.now();
 export async function sweepGitConversions(deps: ConversionDeps): Promise<number> {
   await removeStaleWorkDirs(PROCESS_STARTED_AT);
   const due = (
-    await scanTeams(deps.db, "git conversion sweep", async (tx, team) => {
+    await scanTeams(deps.db, "git conversion sweep", WORKING_TEAM_STATES, async (tx, team) => {
       const res = await tx.execute<{ id: string }>(sql`
         SELECT id FROM git_conversions
          WHERE team_id = ${team.id} AND status = 'running'

@@ -1,4 +1,4 @@
-import { scanTeams, sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { scanTeams, sql, VISIBLE_TEAM_STATES, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { MEMORY_EMBED_MAX_DIMS } from "@kaiju/protocol";
 import { storedVectorModel, storedVectorModelsParam } from "./prefixes.js";
 
@@ -142,7 +142,7 @@ async function countTable(
 
 /** Coverage of every Workspace's items (one team at a time, RLS), portable and Site items. */
 export async function readCoverage(db: KaijuDb, model: string | null): Promise<Coverage> {
-  const teams = await scanTeams(db, "memory vector coverage", (tx, team) =>
+  const teams = await scanTeams(db, "memory vector coverage", VISIBLE_TEAM_STATES, (tx, team) =>
     countTable(tx, "workspace", model, team.id),
   );
   const rest = await db.transaction(async (tx) => [

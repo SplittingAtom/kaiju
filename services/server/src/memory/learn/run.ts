@@ -3,7 +3,9 @@ import {
   isLockTimeout,
   loadMemberBudgetState,
   teams,
+  teamStateIn,
   withTeam,
+  WORKING_TEAM_STATES,
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
@@ -248,7 +250,10 @@ export function createLearningPasses(options: LearningPassesOptions): LearningPa
       };
     },
     async sweep() {
-      const all = await db.select({ id: teams.id }).from(teams);
+      const all = await db
+        .select({ id: teams.id })
+        .from(teams)
+        .where(teamStateIn(WORKING_TEAM_STATES));
       let failed = 0;
       for (const t of all) failed += await withTeam(db, t.id, (tx) => failStalePasses(tx, t.id));
       return failed;

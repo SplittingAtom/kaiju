@@ -5,15 +5,16 @@ import {
   inArray,
   isNull,
   or,
+  pgCodeOf,
   scanTeams,
   siteAgents,
   sql,
   teamMembers,
   users,
+  VISIBLE_TEAM_STATES,
   withTeam,
   type KaijuDb,
   type KaijuTx,
-  pgCodeOf,
 } from "@kaiju/db";
 import type { AgentTransfer, AgentTransferList, AgentTransferView } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
@@ -110,7 +111,7 @@ async function pendingIn(tx: KaijuTx, teamId: string, agentId: string, lock = fa
 
 /** The agent's pending transfer, in whichever team it was offered. Not inside a team transaction. */
 export async function pendingTransfer(db: KaijuDb, agentId: string): Promise<AgentTransfer | null> {
-  const [row] = await scanTeams(db, "pendingTransfer", (tx, team) =>
+  const [row] = await scanTeams(db, "pendingTransfer", VISIBLE_TEAM_STATES, (tx, team) =>
     pendingIn(tx, team.id, agentId).then((r) => r ?? undefined),
   );
   return row ? view(row) : null;
@@ -285,7 +286,7 @@ export async function acceptTransfer(
 
 /** `GET /v1/agents/transfers`: the caller's pending offers, both ways, with slug and name. */
 export async function listTransfers(db: KaijuDb, userId: string): Promise<AgentTransferList> {
-  const perTeam = await scanTeams(db, "listTransfers", async (tx, team) => {
+  const perTeam = await scanTeams(db, "listTransfers", VISIBLE_TEAM_STATES, async (tx, team) => {
     const rows = await tx
       .select(OFFER)
       .from(agentTransfers)
