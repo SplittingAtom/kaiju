@@ -116,7 +116,13 @@ describe.skipIf(backend === undefined)(
         cgi.stdout.on("end", () => res.end());
       });
       const upstreamPort = await listenTls(upstream);
-      h = await startGitProxy({ upstreamPort, upstreamCa: cert.cert });
+      // The harness's 10 s git deadline (production default: 30 min) cut the larger clone on a
+      // loaded CI runner ("curl 52 Empty reply", KOBE-853 follow-up); size it like the test budget.
+      h = await startGitProxy({
+        upstreamPort,
+        upstreamCa: cert.cert,
+        settings: { timeoutMs: 60_000 },
+      });
       const home = path.join(root, "home");
       mkdirSync(home);
       env = {
