@@ -1,5 +1,27 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { SHELL_TIMEOUT_MS } from "./support/constants.js";
+import {
+  REASON,
+  activate,
+  addMembers,
+  auditActions,
+  canSelfApprove,
+  cleanUp,
+  createTeam,
+  deleteRightAway,
+  myTeams,
+  readDeletion,
+  restoreTeam,
+  rosterIds,
+  sessionTeam,
+  siteTeams,
+  siteUsers,
+  uploadToProject,
+  useWorkspace,
+  waitForDeleted,
+  type SiteTeam,
+  type SiteUser,
+} from "./support/deletion.js";
 import { pageApi, secondBrowser, workspaceFile } from "./support/gate5.js";
 import { panelOf } from "./support/panel.js";
 
@@ -7,26 +29,31 @@ import { panelOf } from "./support/panel.js";
  * KOBE-798 (DW-11, spec delete-workspace §8): the whole deletion of a Workspace on a test site,
  * from request to tombstone. Safe on a shared test site:
  *
- * - It runs only where the grace period is shortened (a test setting under an hour:
- *   `ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '2 minutes'`, migration 0266). On a
- *   site with the full grace it skips before writing anything, so it never deletes there.
- * - It deletes only Workspaces it created in this run, with a fresh slug `e2e-del-<time>`. It
- *   checks the approval rule lets KAIJU_USER approve their own request (the Site owner under "Site
- *   owner only", the only Site admin under "Two site admins") before creating anything.
- * - The other Workspace it watches (KAIJU_USER's active team) is only read.
- * - KAIJU_USER works in the throwaway Workspace from a second session of their own, and member2
- *   (KAIJU_USER2) joins it as a plain member for the banner check; both sessions get their active
- *   team back, and member2 keeps their own Workspace (the deletion removes only the throwaway
- *   membership).
+ * - It runs only with a grace period of 2 to 5 minutes (a test setting:
+ *   `ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '3 minutes'`, migration 0266). With
+ *   the full grace (or any grace over 5 minutes, which the wait could not cover) it skips before
+ *   writing anything, so it never deletes there; under 2 minutes the grace could end while the
+ *   read-only state is being checked, so it skips too.
+ * - It deletes only Workspaces it created in this run (`e2e-del-<time>`, its neighbour
+ *   `e2e-del-<time>a`, and the reused slug). It checks the approval rule lets KAIJU_USER approve
+ *   their own request (the Site owner under "Site owner only", the only Site admin under "Two
+ *   site admins") before creating anything.
+ * - ac-3 watches the neighbour Workspace (slug sorting right after the deleted one, spec §8 item
+ *   2), which the spec owns, so nothing else writes there; KAIJU_USER's own Workspace is only read
+ *   (member2 must still be in it).
+ * - KAIJU_USER works in the throwaway Workspaces from a second session of their own; member2
+ *   (KAIJU_USER2) joins them as a plain member for the banner check. Both sessions get their
+ *   active team back; the deletions remove only the throwaway memberships.
  *
- * ac-5 needs a person whose only Workspace is the throwaway one and who can sign in afterwards:
- * KAIJU_LONE_USER / KAIJU_LONE_PW, a password account in no Workspace (made once by the operator:
- * Kaiju has no sign-up and the invitation link only goes by email, which the browser cannot read).
- * After the run they are again in no Workspace, so the same account serves every run. Without it
- * ac-5 is checked at the API level only (no one deactivated, member2 still in their Workspace) and
- * the test records an annotation saying so.
+ * ac-5 is exercised only with KAIJU_LONE_USER / KAIJU_LONE_PW: a password account in no Workspace
+ * (made once by the operator: Kaiju has no sign-up and the invitation link only goes by email,
+ * which the browser cannot read). It joins the deleted Workspace only, and is again in no
+ * Workspace after the run, so the same account serves every run. Without it (or when it turns out
+ * to be in another Workspace) the test still passes but records an `ac-5-not-covered` annotation:
+ * no one was left without a Workspace.
  *
- * No model tokens. About 5-15 minutes, mostly waiting for the deletion job (every minute):
+ * KAIJU_RETENTION_PAUSED on the server also pauses the deletion job: the wait then times out.
+ * No model tokens. About 10-20 minutes, mostly waiting for the deletion job (every minute):
  * `npx playwright test workspace-deletion-full`.
  */
 const USER = process.env["KAIJU_USER"];
@@ -36,159 +63,15 @@ const PW2 = process.env["KAIJU_PW2"];
 const LONE_USER = process.env["KAIJU_LONE_USER"];
 const LONE_PW = process.env["KAIJU_LONE_PW"];
 
-const REASON = "Browser spec KOBE-798: deletes its own throwaway workspace end to end.";
-/** At or above this grace period the spec does not run (it would never see the deletion). */
-const MAX_GRACE_SECONDS = 3_600;
-/** The deletion job ticks every minute; the steps (namespace included) take a few minutes. */
-const DELETION_TIMEOUT_MS = 15 * 60_000;
-const POLL_MS = 5_000;
+/** Below this the grace could end while the read-only state is checked after the approval. */
+const MIN_GRACE_SECONDS = 120;
+/** Above this the wait (grace + steps) gets too long for one run; the full grace is 30 days. */
+const MAX_GRACE_SECONDS = 300;
+/** The job's steps after the grace (it ticks every minute; the namespace takes a while). */
+const STEPS_MS = 12 * 60_000;
+/** Everything but the two waits: sign-ins, set-up, console dialogs, checks. */
+const SETUP_MS = 10 * 60_000;
 const NO_TEAM_TEXT = "You are not in any team yet. Ask an admin to add you to one.";
-const TEAM_KEY = "kaiju.lastTeamId";
-
-interface SiteTeam {
-  readonly id: string;
-  readonly slug: string;
-  readonly name: string;
-  readonly state?: string;
-}
-
-interface SiteUser {
-  readonly id: string;
-  readonly name: string;
-  readonly email: string;
-  readonly siteRole: string;
-  readonly deactivatedAt: string | null;
-}
-
-interface Summary {
-  readonly members: number;
-  readonly leftWithoutWorkspace: readonly { readonly id: string }[];
-  readonly threads: number;
-  readonly projects: number;
-  readonly files: number;
-}
-
-interface Deletion {
-  readonly state: string;
-  readonly slug: string;
-  readonly rule: string;
-  readonly blockers: readonly string[];
-  readonly summary: Summary | null;
-  readonly grace: { readonly seconds: number };
-  readonly request: object | null;
-  readonly approval: { readonly selfApproved: boolean } | null;
-  readonly progress: {
-    readonly step: string;
-    readonly halted: string | null;
-    readonly lastError: { readonly message: string } | null;
-  } | null;
-  readonly tombstone: {
-    readonly deletedAt: string | null;
-    readonly summary: {
-      readonly counts: { readonly threads: number; readonly projects: number } | null;
-      readonly rowsTotal: number;
-    } | null;
-  } | null;
-  readonly actions: Record<string, boolean>;
-}
-
-const deletionPath = (teamId: string, step = "") => `/v1/site/teams/${teamId}/deletion${step}`;
-
-async function readDeletion(page: Page, teamId: string): Promise<Deletion> {
-  const r = await pageApi<{ deletion: Deletion }>(page, "GET", deletionPath(teamId));
-  expect(r.status, `deletion of ${teamId}`).toBe(200);
-  return r.json.deletion;
-}
-
-async function siteUsers(page: Page): Promise<SiteUser[]> {
-  return (await pageApi<{ users: SiteUser[] }>(page, "GET", "/v1/site/users")).json.users;
-}
-
-async function rosterIds(page: Page, teamId: string): Promise<string[]> {
-  const r = await pageApi<{ members: { userId: string }[] }>(
-    page,
-    "GET",
-    `/v1/site/teams/${teamId}/members`,
-  );
-  return r.json.members.map((m) => m.userId).sort();
-}
-
-/** What ac-3 compares before and after: state, members and the Workspace's own counts. */
-async function snapshotOf(page: Page, teamId: string) {
-  const d = await readDeletion(page, teamId);
-  return {
-    state: d.state,
-    members: await rosterIds(page, teamId),
-    threads: d.summary?.threads,
-    projects: d.summary?.projects,
-  };
-}
-
-/** Makes `teamId` the session's active team (server and the page's stored header). */
-async function activate(page: Page, teamId: string): Promise<void> {
-  const put = await pageApi(page, "PUT", "/v1/me/teams/active", { teamId });
-  expect(put.status, "switch the active team").toBe(200);
-  await page.evaluate(([key, id]) => window.localStorage.setItem(key, id), [TEAM_KEY, teamId]);
-}
-
-/** Puts a session back on `teamId` without throwing (used in `finally`, not to hide the cause). */
-async function restoreTeam(page: Page, teamId: string): Promise<void> {
-  try {
-    await activate(page, teamId);
-  } catch (err) {
-    test.info().annotations.push({ type: "restore-failed", description: String(err) });
-  }
-}
-
-/** The approval rule lets KAIJU_USER approve their own request (checked before writing). */
-function canSelfApprove(rule: string, me: SiteUser, users: readonly SiteUser[]): boolean {
-  if (rule === "owner_only") return me.siteRole === "owner";
-  const otherAdmin = users.some(
-    (u) => u.id !== me.id && u.siteRole !== "user" && u.deactivatedAt === null,
-  );
-  return me.siteRole !== "user" && !otherAdmin;
-}
-
-async function addMembers(page: Page, teamId: string, userIds: string[]): Promise<void> {
-  const added = await pageApi(page, "POST", `/v1/site/teams/${teamId}/members`, {
-    userIds,
-    role: "member",
-  });
-  expect(added.status, JSON.stringify(added.json)).toBeLessThan(300);
-}
-
-/** A project with a file, a titled thread in it and an upload: model-free use of the Workspace. */
-async function useWorkspace(owner: Page, slug: string): Promise<string> {
-  const project = await pageApi<{ id: string }>(owner, "POST", "/v1/projects", {
-    name: `KOBE-798 ${slug}`,
-  });
-  expect(project.status, JSON.stringify(project.json)).toBe(201);
-  expect(await uploadToProject(owner, project.json.id, "notes.md", "# KOBE-798\n")).toBe(201);
-  const thread = await pageApi<{ thread_id: string }>(owner, "POST", "/v1/threads", {
-    project_id: project.json.id,
-    title: `KOBE-798 ${slug}`,
-  });
-  expect(thread.status, JSON.stringify(thread.json)).toBe(201);
-  expect(await workspaceFile(owner, `uploads/${slug}.txt`, "KOBE-798 upload")).toBeLessThan(300);
-  return project.json.id;
-}
-
-async function uploadToProject(page: Page, projectId: string, name: string, text: string) {
-  return page.evaluate(
-    async ({ projectId, name, text, teamKey }) => {
-      const team = window.localStorage.getItem(teamKey);
-      const form = new FormData();
-      form.set("file", new File([text], name, { type: "text/markdown" }));
-      const res = await fetch(`/v1/projects/${projectId}/files`, {
-        method: "POST",
-        headers: team ? { "x-kaiju-team": team } : {},
-        body: form,
-      });
-      return res.status;
-    },
-    { projectId, name, text, teamKey: TEAM_KEY },
-  );
-}
 
 /** Request and approval in Site console › Teams, as a Site admin does it (ac-1). */
 async function requestAndApproveInConsole(page: Page, team: SiteTeam, lone?: SiteUser) {
@@ -220,28 +103,19 @@ async function requestAndApproveInConsole(page: Page, team: SiteTeam, lone?: Sit
   });
 }
 
-/** member2 sees the banner, Export my data and no composer; a write is refused (ac-1). */
-async function checkMemberBanner(browser: Browser, teamId: string): Promise<void> {
-  const second = await secondBrowser(browser, USER2, PW2);
-  const before = (await pageApi<{ activeTeamId: string | null }>(second, "GET", "/v1/me/teams"))
-    .json.activeTeamId;
-  try {
-    await activate(second, teamId);
-    await second.goto("/");
-    await expect(second.getByText(/This workspace will be deleted/)).toBeVisible({
-      timeout: SHELL_TIMEOUT_MS,
-    });
-    await expect(second.getByRole("link", { name: "Export my data" })).toBeVisible();
-    await expect(second.getByText(/This workspace is read-only until it is deleted/)).toBeVisible();
-    await expect(second.getByRole("textbox", { name: "Message", exact: true })).toHaveCount(0);
-    const refused = await pageApi<{ code: string }>(second, "POST", "/v1/threads", {});
-    expect(refused.status).toBe(409);
-    expect(refused.json.code).toBe("workspace_pending_deletion");
-  } finally {
-    // member2's sessions land where they did before (their own Workspace).
-    if (before && before !== teamId) await restoreTeam(second, before);
-    await second.context().close();
-  }
+/** member2 (signed in before the approval) sees the banner and no composer; writes refused. */
+async function checkMemberBanner(member: Page, teamId: string): Promise<void> {
+  await activate(member, teamId);
+  await member.goto("/");
+  await expect(member.getByText(/This workspace will be deleted/)).toBeVisible({
+    timeout: SHELL_TIMEOUT_MS,
+  });
+  await expect(member.getByRole("link", { name: "Export my data" })).toBeVisible();
+  await expect(member.getByText(/This workspace is read-only until it is deleted/)).toBeVisible();
+  await expect(member.getByRole("textbox", { name: "Message", exact: true })).toHaveCount(0);
+  const refused = await pageApi<{ code: string }>(member, "POST", "/v1/threads", {});
+  expect(refused.status).toBe(409);
+  expect(refused.json.code).toBe("workspace_pending_deletion");
 }
 
 /** The owner's second session: reads still work, uploads are refused (ac-1 read-only state). */
@@ -256,35 +130,42 @@ async function checkOwnerReadOnly(owner: Page, projectId: string, slug: string):
   expect(await workspaceFile(owner, `uploads/${slug}-late.txt`, "refused")).toBe(409);
 }
 
-/**
- * Waits for `deleted` (ac-2), failing at once on a halt. Returns the states seen; `deleting` can
- * pass between two polls when the job finishes within one tick, so the audit trail is the proof
- * that it ran (checked by the caller).
- */
-async function waitForDeleted(page: Page, teamId: string): Promise<Set<string>> {
-  const seen = new Set<string>();
-  const deadline = Date.now() + DELETION_TIMEOUT_MS;
-  for (;;) {
-    const d = await readDeletion(page, teamId);
-    seen.add(d.state);
-    expect(
-      d.progress?.halted ?? null,
-      `halted: ${d.progress?.lastError?.message ?? ""}`,
-    ).toBeNull();
-    if (d.state === "deleted") return seen;
-    expect(Date.now(), `still ${d.state} (step ${d.progress?.step ?? "-"})`).toBeLessThan(deadline);
-    await page.waitForTimeout(POLL_MS);
-  }
+/** What ac-3 compares before and after for the neighbour Workspace. */
+async function snapshotOf(page: Page, teamId: string) {
+  const d = await readDeletion(page, teamId);
+  const listed = (await siteTeams(page)).find((t) => t.id === teamId);
+  return {
+    state: d.state,
+    listed: { slug: listed?.slug, state: listed?.state },
+    members: await rosterIds(page, teamId),
+    threads: d.summary?.threads,
+    projects: d.summary?.projects,
+    files: d.summary?.files,
+  };
 }
 
-async function auditActions(page: Page, teamId: string): Promise<string[]> {
-  const r = await pageApi<{ events: { action: string }[] }>(
-    page,
-    "GET",
-    `/v1/site/audit?teamId=${teamId}&limit=200`,
-  );
-  expect(r.status).toBe(200);
-  return r.json.events.map((e) => e.action);
+/** ac-2: deleted, verified (the verify step's audit row), the tombstone's totals, no halt. */
+async function checkDeleted(page: Page, team: SiteTeam, seen: Set<string>): Promise<void> {
+  const done = await readDeletion(page, team.id);
+  expect(done.state).toBe("deleted");
+  expect(done.slug, "the slug is released").toMatch(/^deleted-[0-9a-f]{20}$/);
+  expect(done.tombstone?.deletedAt).toBeTruthy();
+  expect(done.tombstone?.summary?.counts?.threads).toBeGreaterThanOrEqual(1);
+  expect(done.tombstone?.summary?.counts?.projects).toBeGreaterThanOrEqual(1);
+  expect(done.tombstone?.summary?.rowsTotal).toBeGreaterThan(0);
+  const actions = await auditActions(page, team.id);
+  for (const action of [
+    "governance.workspace_deletion.requested",
+    "governance.workspace_deletion.approved",
+    "governance.workspace_deletion.started",
+    "governance.workspace_deletion.step_completed",
+    "governance.workspace.deleted",
+  ]) {
+    expect(actions, `audit trail of ${team.slug}`).toContain(action);
+  }
+  expect(actions).not.toContain("governance.workspace_deletion.halted");
+  test.info().annotations.push({ type: "states", description: [...seen].join(" → ") });
+  expect(await rosterIds(page, team.id), "every membership is gone").toHaveLength(0);
 }
 
 /** ac-5: the lone member is active, signs in and sees the no-team screen. */
@@ -303,87 +184,24 @@ async function checkLoneMember(browser: Browser, page: Page, lone: SiteUser): Pr
     });
     await p.goto("/");
     await expect(p.getByText(NO_TEAM_TEXT).first()).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
-    const mine = await pageApi<{ teams: { registry?: boolean }[] }>(p, "GET", "/v1/me/teams");
-    expect(mine.json.teams.filter((t) => !t.registry)).toHaveLength(0);
+    const mine = await myTeams(p);
+    expect(mine.teams.filter((t) => !t.registry)).toHaveLength(0);
   } finally {
     await context.close();
   }
 }
 
-/**
- * ac-4: the released slug makes a new Workspace. It is deleted again at once (request and
- * approval through the API, no wait): the grace is short in this run, so the job removes it
- * within minutes, and leaving it would add one Workspace per run (its slug is unique per run, so
- * it could never serve as a reusable probe).
- */
-async function reuseSlug(page: Page, slug: string, adminUserId: string): Promise<void> {
-  const created = await pageApi<{ team: SiteTeam }>(page, "POST", "/v1/site/teams", {
-    slug,
-    name: `E2E deletion reuse ${slug}`,
-    adminUserId,
-  });
-  expect(created.status, JSON.stringify(created.json)).toBe(201);
-  await deleteRightAway(page, created.json.team);
-}
-
-async function deleteRightAway(page: Page, team: SiteTeam): Promise<void> {
-  const asked = await pageApi(page, "POST", deletionPath(team.id), {
-    reason: REASON,
-    slug: team.slug,
-  });
-  expect(asked.status, JSON.stringify(asked.json)).toBe(201);
-  const approved = await pageApi<{ deletion: Deletion }>(
-    page,
-    "POST",
-    deletionPath(team.id, "/approve"),
-    {
-      slug: team.slug,
-    },
-  );
-  expect(approved.status, JSON.stringify(approved.json)).toBe(200);
-  expect(approved.json.deletion.state).toBe("pending_deletion");
-}
-
-/**
- * After a failure before the approval, the throwaway Workspace is left active with no request
- * and member2 out of it (it then stays, named `e2e-del-*`, for an operator to delete). After the
- * approval nothing is undone: the deletion goes on by itself and removes the memberships.
- */
-async function cleanUp(page: Page, teamId: string, guests: string[]): Promise<void> {
-  // Never throws: an error here would hide the failure that brought the test here.
-  try {
-    await settleThrowaway(page, teamId, guests);
-  } catch (err) {
-    test.info().annotations.push({ type: "cleanup-failed", description: String(err) });
-  }
-}
-
-async function settleThrowaway(page: Page, teamId: string, guests: string[]): Promise<void> {
-  const d = (await pageApi<{ deletion: Deletion }>(page, "GET", deletionPath(teamId))).json
-    .deletion;
-  if (d.state !== "active") return;
-  if (d.request) {
-    await pageApi(
-      page,
-      "POST",
-      deletionPath(teamId, d.actions["withdraw"] ? "/withdraw" : "/deny"),
-    );
-  }
-  const roster = await rosterIds(page, teamId);
-  for (const id of guests.filter((g) => roster.includes(g))) {
-    await pageApi(page, "DELETE", `/v1/site/teams/${teamId}/members/${id}?expectedRole=member`);
-  }
+function ac5NotCovered(why: string): void {
   test.info().annotations.push({
-    type: "leftover",
-    description: `Workspace ${d.slug} stays active (failed before approval); delete it by hand.`,
+    type: "ac-5-not-covered",
+    description: `No one was left without a workspace; ac-5 not verified (${why}).`,
   });
 }
 
-test("a workspace goes from request to deleted; others untouched; slug reusable", async ({
+test("a workspace goes from request to deleted; its neighbour untouched; slug reusable", async ({
   page,
   browser,
 }) => {
-  test.setTimeout(DELETION_TIMEOUT_MS + 10 * 60_000);
   test.skip(!USER || !PW || !USER2 || !PW2, "KAIJU_USER/PW and KAIJU_USER2/PW2 are required");
   const panel = panelOf(page);
   await page.goto("/admin/site/teams");
@@ -391,18 +209,20 @@ test("a workspace goes from request to deleted; others untouched; slug reusable"
     timeout: SHELL_TIMEOUT_MS,
   });
 
-  // The other Workspace (ac-3): KAIJU_USER's active team, only read. Its deletion view also gives
-  // the site's grace period and approval rule before anything is written.
-  const homeId = (await pageApi<{ activeTeamId: string | null }>(page, "GET", "/v1/me/teams")).json
-    .activeTeamId;
-  expect(homeId, "KAIJU_USER has an active team").toBeTruthy();
+  // KAIJU_USER's own Workspace, only read: its deletion view gives the grace and the rule before
+  // anything is written, and member2 must still be in it at the end.
+  const homeId = await sessionTeam(page);
+  expect(homeId, "KAIJU_USER has a team").toBeTruthy();
   if (!homeId) return;
   const home = await readDeletion(page, homeId);
+  const grace = home.grace.seconds;
   test.skip(
-    home.grace.seconds >= MAX_GRACE_SECONDS,
-    `The site's grace period is ${home.grace.seconds} s: run only with a shortened grace ` +
-      "(ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '2 minutes').",
+    grace > MAX_GRACE_SECONDS || grace < MIN_GRACE_SECONDS,
+    `The site's grace period is ${grace} s: run only with 2-5 minutes ` +
+      "(ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '3 minutes').",
   );
+  const waitMs = grace * 1000 + STEPS_MS;
+  test.setTimeout(SETUP_MS + 2 * waitMs);
   const users = await siteUsers(page);
   const myId = (await pageApi<{ user: { id: string } }>(page, "GET", "/v1/me")).json.user.id;
   const me = users.find((u) => u.id === myId);
@@ -416,26 +236,34 @@ test("a workspace goes from request to deleted; others untouched; slug reusable"
     "The approval rule needs another site admin to approve: not starting.",
   );
   if (LONE_USER) expect(lone, "KAIJU_LONE_USER is a Kaiju user").toBeTruthy();
-  const homeBefore = await snapshotOf(page, homeId);
-  expect(homeBefore.members, "member2 is in the other Workspace").toContain(member2.id);
+  expect(await rosterIds(page, homeId), "member2 is in KAIJU_USER's Workspace").toContain(
+    member2.id,
+  );
 
-  // The throwaway Workspace, KAIJU_USER its team admin.
+  // The Workspace to delete and its neighbour (slug sorting right after it), KAIJU_USER admin of
+  // both; every Workspace made here is cleaned up in `finally`.
   const slug = `e2e-del-${Date.now().toString(36)}`;
-  const created = await pageApi<{ team: SiteTeam }>(page, "POST", "/v1/site/teams", {
-    slug,
-    name: `E2E deletion ${slug}`,
-    adminUserId: me.id,
-  });
-  expect(created.status, JSON.stringify(created.json)).toBe(201);
-  const team = created.json.team;
+  const made: { team: SiteTeam; guests: string[] }[] = [];
+  const make = async (s: string, name: string, guests: string[]) => {
+    const t = await createTeam(page, s, name, me.id);
+    made.push({ team: t, guests });
+    return t;
+  };
   const guests = [member2.id, ...(lone ? [lone.id] : [])];
-
-  // Whether the lone member's only Workspace is the throwaway one (read before the request).
+  const team = await make(slug, `E2E deletion ${slug}`, guests);
   const ac5 = { loneAlone: false };
+
   try {
-    // ac-1: use it from a second session of KAIJU_USER (the main session's team stays put).
+    const neighbour = await make(`${slug}a`, `E2E deletion neighbour ${slug}a`, [member2.id]);
     const owner = await secondBrowser(browser, USER, PW);
+    const member = await secondBrowser(browser, USER2, PW2);
+    const memberBefore = await sessionTeam(member);
+    const throwaways = [team.id, neighbour.id];
     try {
+      // ac-1: use both from KAIJU_USER's second session (the main session's team stays put).
+      await activate(owner, neighbour.id);
+      await useWorkspace(owner, neighbour.slug);
+      await addMembers(page, neighbour.id, [member2.id]);
       await activate(owner, team.id);
       const projectId = await useWorkspace(owner, slug);
       await addMembers(page, team.id, guests);
@@ -444,69 +272,49 @@ test("a workspace goes from request to deleted; others untouched; slug reusable"
       expect(summary?.projects).toBeGreaterThanOrEqual(1);
       expect(summary?.files).toBeGreaterThanOrEqual(2);
       ac5.loneAlone = !!lone && !!summary?.leftWithoutWorkspace.some((u) => u.id === lone.id);
-      if (lone && !ac5.loneAlone) {
-        test.info().annotations.push({
-          type: "ac-5",
-          description: "KAIJU_LONE_USER is in another Workspace: the sign-in check is skipped.",
-        });
-      }
+      const neighbourBefore = await snapshotOf(page, neighbour.id);
 
+      // Request and approve; from here the grace runs, so only quick checks follow.
       await requestAndApproveInConsole(page, team, ac5.loneAlone ? lone : undefined);
       const approved = await readDeletion(page, team.id);
       expect(approved.state).toBe("pending_deletion");
       expect(approved.approval?.selfApproved).toBe(home.rule === "two_admins");
-
-      await checkMemberBanner(browser, team.id);
+      await checkMemberBanner(member, team.id);
       await checkOwnerReadOnly(owner, projectId, slug);
+      expect((await readDeletion(page, team.id)).state, "the grace ended mid-check").toBe(
+        "pending_deletion",
+      );
+
+      // ac-2: deleting, then deleted.
+      await checkDeleted(page, team, await waitForDeleted(page, team.id, waitMs));
+
+      // ac-3: the neighbour is as it was; member2 is still in KAIJU_USER's Workspace.
+      expect(await snapshotOf(page, neighbour.id)).toEqual(neighbourBefore);
+      expect(await rosterIds(page, homeId)).toContain(member2.id);
     } finally {
-      await restoreTeam(owner, homeId);
+      await restoreTeam(member, memberBefore, throwaways);
+      await restoreTeam(owner, homeId, throwaways);
+      await member.context().close();
       await owner.context().close();
     }
-
-    // ac-2: deleting, then deleted, verified, with the tombstone's totals and no halt.
-    const seen = await waitForDeleted(page, team.id);
-    const done = await readDeletion(page, team.id);
-    expect(done.state).toBe("deleted");
-    expect(done.slug, "the slug is released").toMatch(/^deleted-[0-9a-f]{20}$/);
-    expect(done.tombstone?.deletedAt).toBeTruthy();
-    expect(done.tombstone?.summary?.counts?.threads).toBeGreaterThanOrEqual(1);
-    expect(done.tombstone?.summary?.counts?.projects).toBeGreaterThanOrEqual(1);
-    expect(done.tombstone?.summary?.rowsTotal).toBeGreaterThan(0);
-    const actions = await auditActions(page, team.id);
-    for (const action of [
-      "governance.workspace_deletion.requested",
-      "governance.workspace_deletion.approved",
-      "governance.workspace_deletion.started",
-      "governance.workspace_deletion.step_completed",
-      "governance.workspace.deleted",
-    ]) {
-      expect(actions, `audit trail of ${slug}`).toContain(action);
-    }
-    expect(actions).not.toContain("governance.workspace_deletion.halted");
-    test.info().annotations.push({ type: "states", description: [...seen].join(" → ") });
-    expect(await rosterIds(page, team.id), "every membership is gone").toHaveLength(0);
-
-    // ac-3: the other Workspace is as it was, and member2 is still in it.
-    expect(await snapshotOf(page, homeId)).toEqual(homeBefore);
 
     // ac-5: nobody was deactivated; the lone member signs in to the no-team screen.
     const now = await siteUsers(page);
     for (const id of [me.id, ...guests]) {
       expect(now.find((u) => u.id === id)?.deactivatedAt, `user ${id} active`).toBeNull();
     }
-    if (lone && ac5.loneAlone) await checkLoneMember(browser, page, lone);
-    else if (!lone) {
-      test.info().annotations.push({
-        type: "ac-5",
-        description:
-          "Checked at the API level only (no one deactivated): set KAIJU_LONE_USER/KAIJU_LONE_PW " +
-          "to a password account in no Workspace for the sign-in check.",
-      });
-    }
+    if (!lone) ac5NotCovered("KAIJU_LONE_USER is not set");
+    else if (!ac5.loneAlone) ac5NotCovered("KAIJU_LONE_USER is in another Workspace");
+    else await checkLoneMember(browser, page, lone);
 
-    // ac-4: the old slug makes a new Workspace (deleted again right away, see reuseSlug).
-    await reuseSlug(page, slug, me.id);
+    // ac-4: the old slug makes a new Workspace. It and the neighbour are deleted too (grace is
+    // short in this run; leaving them would add Workspaces every run, and their slugs are unique,
+    // so they could never be reusable probes), and followed to `deleted` so a halt is seen.
+    const reused = await make(slug, `E2E deletion reuse ${slug}`, []);
+    await deleteRightAway(page, reused);
+    await deleteRightAway(page, neighbour);
+    await Promise.all([reused, neighbour].map((t) => waitForDeleted(page, t.id, waitMs)));
   } finally {
-    await cleanUp(page, team.id, guests);
+    for (const m of made) await cleanUp(page, m.team.id, m.guests);
   }
 });

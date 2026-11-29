@@ -14,7 +14,7 @@
   It deletes only a Workspace it created in the run (`e2e-del-<base36 time>`), with
   `KAIJU_USER` (the Site owner) as its team admin.
 - **Safety gates before any write:** skips when the deletion view of `KAIJU_USER`'s active
-  Workspace reports a grace of an hour or more (so it never deletes on a full-grace site, CI's
+  Workspace reports a grace outside 2-5 minutes (review M1/M2; so it never deletes on a full-grace site, CI's
   k3d included), and when the approval rule would not let `KAIJU_USER` approve their own request
   (Site owner under `owner_only`; the only active Site admin under `two_admins`). The UI's
   Approve button is still required after the request.
@@ -28,7 +28,7 @@
   no composer, and `POST /v1/threads` → 409 `workspace_pending_deletion`; the owner's session
   sees the banner, reads a project (200) and gets 409 on project and workspace uploads.
   `approval.selfApproved` is checked against the rule.
-- **ac-2:** polls the deletion GET every 5 s for up to 15 minutes (job every minute,
+- **ac-2:** polls the deletion GET every 5 s for up to grace + 12 minutes (job every minute,
   `WORKSPACE_DELETION_MS`), failing at once on `progress.halted`. Since `deleting` can pass
   between two polls, the proof it ran is the audit trail (`requested`, `approved`, `started`,
   `step_completed`, `governance.workspace.deleted`, no `halted`) plus the tombstone
@@ -48,7 +48,7 @@
   left with no workspace" (else the check is skipped with an annotation), stays active, and
   after the deletion signs in to "You are not in any team yet. Ask an admin to add you to one."
   (`apps/web/components/chat/chat-app.tsx`) with no non-Registry team in `/v1/me/teams`.
-  Without it: API level only (nobody of the throwaway's members deactivated) plus an annotation.
+  Without it ac-5 is not covered (annotation `ac-5-not-covered`, review M4).
 - **Clean-up:** after a failure before the approval the request is withdrawn (or denied) and
   member2/the lone user removed; the throwaway stays active (annotation `leftover`). After the
   approval nothing is undone: the deletion finishes on its own. Clean-up never throws, so the
@@ -56,11 +56,37 @@
 - **README:** new section and the two env vars; the DW-4 command is now
   `npx playwright test workspace-deletion.spec` (plain `workspace-deletion` matches both files).
 
+## Review g169 (fixed, additive commit)
+
+- **M1:** the spec runs only with a grace of 2-5 minutes (skips otherwise, before any write);
+  every wait is grace + 12 minutes and the test timeout follows (10 min + two waits).
+- **M2:** member2 signs in before the request; after the approval only the switch and the quick
+  checks remain; the spec then asserts the Workspace is still `pending_deletion` ("the grace
+  ended mid-check"); under 2 minutes it skips.
+- **M3:** ac-3 now watches a neighbour Workspace the spec owns, slug `<slug>a` (sorts right after,
+  §8 item 2), used the same way with member2 in it: state, listed slug/state, members, threads,
+  projects, files equal before and after. KAIJU_USER's Workspace only for "member2 still in it".
+- **M4:** without `KAIJU_LONE_USER`, or when it is in another Workspace, the annotation is
+  `ac-5-not-covered`: "No one was left without a workspace; ac-5 not verified". ac-5 counts only
+  from a run with that account (the coordinator makes it once: Site invite, Mailpit link).
+- **M5:** the reused-slug Workspace and the neighbour are deleted through the API and both
+  followed to `deleted` (halts fail the run).
+- **L1/L4:** every Workspace made is cleaned up in `finally` and named in a `leftover` annotation
+  (active: withdrawn, guests removed; pending: deletes itself; deleting: step, halt, last error).
+- **L2:** the timeout message carries the job's last error. **L3:** README says
+  `KAIJU_RETENTION_PAUSED` means a timeout. **L5:** status checked on every read; the poll
+  tolerates 2 failed reads in a row. **L6/L7:** session team falls back to the stored team, then
+  the first non-Registry team; member2's and the owner's restore never land on a throwaway.
+- Helpers moved to `e2e/browser/tests/support/deletion.ts` (spec 320 lines).
+- ac-2's objects, namespace and Bifrost checks (§8.1) rest on the server's verify step: `deleted`
+  is written only after it passes, and its `step_completed` and `governance.workspace.deleted`
+  rows are asserted.
+
 ## Coordinator: before running on gate1
 
 ```sql
-ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '2 minutes';
--- after the run
+ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '3 minutes';
+-- right after the run (first step)
 ALTER DATABASE <db> RESET kaiju.workspace_deletion_grace;
 ```
 

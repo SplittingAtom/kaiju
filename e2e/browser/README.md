@@ -340,34 +340,40 @@ spec below, which skips itself on a site with the full grace period).
 
 ## Full workspace deletion (`workspace-deletion-full.spec.ts`, KOBE-798)
 
-The whole flow of spec delete-workspace §8 on a test site: `KAIJU_USER` creates a throwaway
-Workspace `e2e-del-<time>` (a fresh slug per run), uses it from a second session of their own (a
-project with a file, a titled thread, an upload; no model), adds member2 as a plain member, asks to
-delete it and approves in Site console › Teams, checks member2's banner (Export my data, no
-composer, writes refused with `workspace_pending_deletion`) and the owner's read-only state, then
-waits up to 15 minutes for `deleted`: no halt, the slug released, the tombstone's totals and the
-audit trail (requested, approved, started, step completed, deleted). It then checks that
-`KAIJU_USER`'s active Workspace has the same members, threads and projects as before and that
-nobody was deactivated, makes a new Workspace with the old slug and deletes that one too (request
-and approval, no wait).
+The whole flow of spec delete-workspace §8 on a test site. `KAIJU_USER` creates a throwaway
+Workspace `e2e-del-<time>` and its neighbour `e2e-del-<time>a` (the slug that sorts right after),
+uses both from a second session of their own (a project with a file, a titled thread, an upload; no
+model), adds member2 to both as a plain member, then asks to delete the first and approves in Site
+console › Teams. Right after the approval it checks member2's banner (Export my data, no composer,
+writes refused with `workspace_pending_deletion`) and the owner's read-only state, and that the
+grace has not ended meanwhile. It waits for `deleted` (grace + 12 minutes): no halt, the slug
+released, the tombstone's totals, the audit trail (requested, approved, started, step completed,
+deleted) and no members left. The neighbour must be unchanged (state, slug, members, threads,
+projects, files) and member2 still in `KAIJU_USER`'s own Workspace; nobody is deactivated. A new
+Workspace then takes the old slug, and it and the neighbour are deleted too and followed to
+`deleted`.
 
-It runs only where the grace period is under an hour; otherwise it skips before writing anything.
-Shorten it on the test database first, and put it back afterwards:
+It runs only with a grace period of 2 to 5 minutes; otherwise it skips before writing anything.
+Shorten it on the test database first, and put it back as the first step after the run (while it
+is short, any real approval on that site gets the short grace too):
 
 ```sql
-ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '2 minutes';
--- after the run
+ALTER DATABASE <db> SET kaiju.workspace_deletion_grace = '3 minutes';
+-- right after the run
 ALTER DATABASE <db> RESET kaiju.workspace_deletion_grace;
 ```
 
-It applies at once (read from the database's settings at each request and approval). The approval rule must let `KAIJU_USER` approve their own request (as above), else it
-skips before creating anything. `KAIJU_LONE_USER` / `KAIJU_LONE_PW` (optional) name a password
-account in no Workspace: it joins the throwaway Workspace and, after the deletion, signs in to the
-"You are not in any team yet" screen (ac-5). Kaiju has no sign-up and invitation links go only by
-email, so the operator makes that account once; it is in no Workspace again after every run.
-Without it ac-5 is checked at the API level only (an annotation says so). A failure before the
-approval leaves the throwaway Workspace active (annotation `leftover`); after the approval the
-deletion finishes on its own. No model tokens: `npx playwright test workspace-deletion-full`.
+It applies at once (read from the database's settings at each request and approval). The approval
+rule must let `KAIJU_USER` approve their own request (as above), else it skips before creating
+anything. ac-5 (a person left with no Workspace stays active and sees "You are not in any team
+yet") is covered only with `KAIJU_LONE_USER` / `KAIJU_LONE_PW`: a password account in no Workspace,
+which joins the deleted Workspace and signs in afterwards. Kaiju has no sign-up and invitation
+links go only by email, so the operator makes that account once; it is in no Workspace again after
+every run. Without it the test passes with an `ac-5-not-covered` annotation. Workspaces left behind
+by a failure are named in `leftover` annotations (active ones need deleting by hand; pending or
+deleting ones finish on their own unless halted). A server with `KAIJU_RETENTION_PAUSED` also
+pauses the deletion job, so the wait times out. Keep `retries: 0`: a retry would make more
+throwaways. No model tokens, 10-20 minutes: `npx playwright test workspace-deletion-full`.
 
 ## Writing specs
 
