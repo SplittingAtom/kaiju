@@ -221,7 +221,8 @@ describe("isolation preflight (ac-2)", () => {
 
   it("gates the scheduler with a preflight initContainer (Helm flags can't skip it)", () => {
     const spec = find(ms, "Deployment", "kaiju-scheduler")?.spec.template.spec;
-    expect(spec.serviceAccountName).toBe("kaiju-server");
+    // Its own ServiceAccount: no namespace delete (KOBE-795 review M2).
+    expect(spec.serviceAccountName).toBe("kaiju-scheduler");
     expect(spec.initContainers[0]).toEqual(
       expect.objectContaining({
         name: "isolation-preflight",

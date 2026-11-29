@@ -77,6 +77,13 @@ export interface LaterStepContext {
     change: (p: DeletionProgress) => DeletionProgress | undefined,
   ): Promise<DeletionProgress | undefined>;
   alertNamespaceStuck(record: KubernetesProgress): Promise<void>;
+  /**
+   * Runs `fn` (an irreversible delete outside Postgres) inside a short team transaction that
+   * holds the legal-hold lock and the `teams` row (FOR UPDATE), after checking that no hold covers
+   * the Workspace; a hold halts the deletion (`legal_hold`) and `fn` never runs (review H1). A
+   * hold approval waits for the lock, so none can slip in between the check and `fn`.
+   */
+  underHoldLock<T>(fn: () => Promise<T>): Promise<T>;
   now(): Date;
 }
 
@@ -272,6 +279,18 @@ async function batch(
   });
 }
 
+/** {@link LaterStepContext.underHoldLock}: the hold check and lock of a batch around `fn`. */
+function underHoldLock<T>(d: DeletionJobDeps, teamId: string, fn: () => Promise<T>): Promise<T> {
+  return withTeam(d.db, teamId, async (tx) => {
+    await tx.execute(sql.raw(`SET LOCAL lock_timeout = '5s'`));
+    await lockLegalHolds(tx);
+    const row = await readTeam(tx, teamId, true);
+    if (row?.state !== "deleting") throw new NotDeleting();
+    if (row.held) throw new HoldFound();
+    return fn();
+  });
+}
+
 /** Step 1: runs that slipped through are cancelled and sandboxes stopped (§5.7). */
 async function freeze(d: DeletionJobDeps, teamId: string): Promise<BatchResult> {
   // Each cancelled run is audited (`run.cancelled`, reason workspace_deletion) by the cancel path.
@@ -414,6 +433,8 @@ async function runUnit(
     }
     const current = await readTeam(d.db, teamId);
     if (current?.state !== "deleting") return "stop";
+    // Like every batch: a hold covering the Workspace stops the later steps too (review H1).
+    if (current.held) throw new HoldFound();
     const { done } = await handler(teamId, {
       progress: current.progress,
       update: (change) => updateProgress(d.db, teamId, (p) => change(p)),
@@ -423,6 +444,7 @@ async function runUnit(
           namespace: record.namespace,
           remaining: [...record.remaining, ...record.finalizers.map((f) => `finalizer ${f}`)],
         }),
+      underHoldLock: (fn) => underHoldLock(d, teamId, fn),
       now: () => nowOf(d),
     });
     if (!done) return "stop";

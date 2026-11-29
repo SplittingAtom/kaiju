@@ -315,6 +315,20 @@ describe("admission self-check (fail closed)", () => {
     expect(kube.all("Namespace")).toHaveLength(0);
   });
 
+  it("refuses to provision when the label rule lets an unlabelled namespace under the prefix be deleted", async () => {
+    const { kube, provider } = setup();
+    kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: "kaiju-team-handmade" } });
+    kube.deleteDryRun = (ref) => {
+      if (!ref.name.startsWith("kaiju-team-")) {
+        throw new KubeApiError(403, "denied: Kaiju may only manage kaiju-team-* namespaces");
+      }
+    };
+    await expect(provider.ensureSandbox(TEAM, USER)).rejects.toThrow(
+      /not labelled as a team namespace/,
+    );
+    expect(kube.all("SandboxClaim")).toHaveLength(0);
+  });
+
   it("provisions when RBAC grants no namespace delete at all (a chart without the verb)", async () => {
     const { kube, provider } = setup();
     kube.deleteDryRun = () => {

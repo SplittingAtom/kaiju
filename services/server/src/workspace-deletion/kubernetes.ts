@@ -41,7 +41,7 @@ const REMAINING_CONDITIONS = new Set([
 ]);
 
 export interface NamespaceTeardownDeps {
-  readonly kube: Pick<KubeClient, "get" | "delete">;
+  readonly kube: Pick<KubeClient, "get" | "delete" | "list">;
   readonly prefix: TeamNamespacePrefix;
   /** The release namespace: the admission self-check's dry-run delete target. */
   readonly releaseNamespace: string;
@@ -68,7 +68,13 @@ export function remainingOf(ns: KubeObject): Pick<KubernetesProgress, "remaining
   const remaining = (status.conditions ?? [])
     .filter((c) => typeof c.type === "string" && REMAINING_CONDITIONS.has(c.type))
     .filter((c) => c.status === "True" && typeof c.message === "string")
-    .map((c) => `${String(c.type)}: ${String(c.message)}`.slice(0, 500))
+    // The controller's messages can name the namespace, which carries the slug (review L1).
+    .map((c) =>
+      `${String(c.type)}: ${String(c.message).split(ns.metadata.name).join("<namespace>")}`.slice(
+        0,
+        500,
+      ),
+    )
     .slice(0, 20);
   const spec = (ns.spec ?? {}) as { finalizers?: readonly unknown[] };
   const finalizers = [...(ns.metadata.finalizers ?? []), ...(spec.finalizers ?? [])]
@@ -87,7 +93,11 @@ const isOurs = (ns: KubeObject, teamId: string): boolean =>
  * `checkAdmission` runs before a real delete (the caller caches its result).
  */
 export async function teardownNamespace(
-  d: NamespaceTeardownDeps & { readonly checkAdmission: () => Promise<void> },
+  d: NamespaceTeardownDeps & {
+    readonly checkAdmission: () => Promise<void>;
+    /** The job's legal-hold lock and check around the delete (review H1). */
+    readonly underHoldLock: <T>(fn: () => Promise<T>) => Promise<T>;
+  },
   team: { readonly id: string; readonly slug: string },
   prev: KubernetesProgress | null,
   now: Date,
@@ -128,12 +138,14 @@ export async function teardownNamespace(
   await d.checkAdmission();
   const uid = ns.metadata.uid;
   const resourceVersion = ns.metadata.resourceVersion;
-  if (!uid || !resourceVersion)
-    throw new StepError(`namespace ${namespace} has no uid to delete by`);
+  if (!uid || !resourceVersion) throw new StepError("the namespace has no uid to delete by");
   try {
-    await d.kube.delete(
-      { apiVersion: "v1", kind: "Namespace", name: namespace },
-      { preconditions: { uid, resourceVersion }, propagationPolicy: "Foreground" },
+    // Under the legal-hold lock: a hold approved since the step started halts it here.
+    await d.underHoldLock(() =>
+      d.kube.delete(
+        { apiVersion: "v1", kind: "Namespace", name: namespace },
+        { preconditions: { uid, resourceVersion }, propagationPolicy: "Foreground" },
+      ),
     );
   } catch (err) {
     // Changed or replaced since it was read: read it again on the next tick.
@@ -155,6 +167,7 @@ export interface KubernetesStepContext {
     change: (p: DeletionProgress) => DeletionProgress | undefined,
   ): Promise<DeletionProgress | undefined>;
   alertNamespaceStuck(record: KubernetesProgress): Promise<void>;
+  underHoldLock<T>(fn: () => Promise<T>): Promise<T>;
   now(): Date;
 }
 
@@ -200,7 +213,7 @@ export function kubernetesStep(
     if (slug === undefined) throw new StepError("the workspace row is missing");
     const prev = ctx.progress.kubernetes;
     const result = await teardownNamespace(
-      { ...d, checkAdmission },
+      { ...d, checkAdmission, underHoldLock: (fn) => ctx.underHoldLock(fn) },
       { id: teamId, slug },
       prev,
       ctx.now(),
@@ -215,7 +228,7 @@ export function kubernetesStep(
           // No namespace name in logs (it carries the slug, spec §5.16); `GET …/deletion` has it.
           {
             team_id: teamId,
-            remaining: result.record.remaining,
+            conditions: result.record.remaining.map((r) => r.split(":")[0]),
             finalizers: result.record.finalizers,
           },
           "workspace deletion: namespace stuck terminating for more than 30 minutes",

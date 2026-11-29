@@ -209,13 +209,17 @@ export function createFakeKube(): FakeKube {
     async list(apiVersion, kind, namespace, labelSelector) {
       fake.calls.push({ verb: "list", kind, ...(namespace ? { namespace } : {}) });
       maybeFail("list", kind);
-      const [lk, lv] = (labelSelector ?? "").split("=");
+      const selector = labelSelector ?? "";
+      // `key=value`, or `!key` (no such label).
+      const absent = selector.startsWith("!") ? selector.slice(1) : undefined;
+      const [lk, lv] = absent === undefined ? selector.split("=") : [];
       return [...store.values()]
         .filter(
           (o) =>
             o.apiVersion === apiVersion &&
             o.kind === kind &&
             o.metadata.namespace === namespace &&
+            (absent === undefined || o.metadata.labels?.[absent] === undefined) &&
             (!lk || o.metadata.labels?.[lk] === lv),
         )
         .map(clone);
@@ -245,6 +249,17 @@ export function createFakeKube(): FakeKube {
           throw new KubeApiError(
             403,
             `admission webhook denied: Kaiju may only manage ${fake.admissionPrefix}* namespaces, not ${r.name}`,
+          );
+        }
+        const labels = store.get(key(r))?.metadata.labels ?? {};
+        if (
+          r.kind === "Namespace" &&
+          (labels["kobe.splittingatom.io/team-namespace"] !== "true" ||
+            !labels["kobe.splittingatom.io/team-id"])
+        ) {
+          throw new KubeApiError(
+            403,
+            "admission webhook denied: Kaiju may only delete namespaces labelled as team namespaces with a team id",
           );
         }
         return;

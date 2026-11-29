@@ -147,9 +147,11 @@ export function serverRoleBindingManifest(namespace: string, s: SandboxSettings)
       kind: "ClusterRole",
       name: s.managerClusterRole,
     },
+    // The scheduler wakes sandboxes too, under its own ServiceAccount (KOBE-795).
     subjects: [
-      { kind: "ServiceAccount", name: s.serverServiceAccount, namespace: s.releaseNamespace },
-    ],
+      s.serverServiceAccount,
+      ...(s.schedulerServiceAccount ? [s.schedulerServiceAccount] : []),
+    ].map((name) => ({ kind: "ServiceAccount", name, namespace: s.releaseNamespace })),
   };
 }
 

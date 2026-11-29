@@ -30,4 +30,7 @@ subjects:
   - kind: ServiceAccount
     name: {{ include "kaiju.serverServiceAccount" . }}
     namespace: {{ .Release.Namespace }}
+  - kind: ServiceAccount
+    name: {{ include "kaiju.schedulerServiceAccount" . }}
+    namespace: {{ .Release.Namespace }}
 {{- end }}

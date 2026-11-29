@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createFakeKube } from "../testing/fake-kube.js";
 import { KubeApiError } from "./kube.js";
+import { LABEL_TEAM_ID, LABEL_TEAM_NAMESPACE, TEAM_NAMESPACE_PREFIXES } from "./constants.js";
 import { checkNamespaceDeleteAdmission } from "./namespace-delete-check.js";
 
 /** KOBE-795: the dry-run delete that proves the admission policy confines namespace deletes. */
@@ -13,13 +14,51 @@ describe("checkNamespaceDeleteAdmission", () => {
     );
     expect(kube.dryRunDeletes).toEqual([{ apiVersion: "v1", kind: "Namespace", name: "kaiju" }]);
     expect(kube.all("Namespace")).toHaveLength(1);
+    // Only dry runs: never a real delete.
+    expect(kube.calls.filter((c) => c.verb === "delete")).toEqual([]);
+  });
+
+  // Review M3: the label rule, against an unlabelled namespace under the prefix when one exists.
+  it("also dry-runs a delete of an unlabelled namespace under the prefix, which the label rule must refuse", async () => {
+    const kube = createFakeKube();
+    kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: "kaiju-team-handmade" } });
+    kube.seed({
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: {
+        name: "kaiju-team-real",
+        labels: { [LABEL_TEAM_NAMESPACE]: "true", [LABEL_TEAM_ID]: "t" },
+      },
+    });
+    await expect(checkNamespaceDeleteAdmission(kube, "kaiju-team-", "kaiju")).resolves.toBe(
+      "confined",
+    );
+    expect(kube.dryRunDeletes.map((r) => r.name)).toEqual(["kaiju", "kaiju-team-handmade"]);
+    expect(kube.calls.filter((c) => c.verb === "delete")).toEqual([]);
+    expect(kube.all("Namespace")).toHaveLength(2);
+  });
+
+  it("refuses when the policy lets an unlabelled namespace under the prefix be deleted", async () => {
+    const kube = createFakeKube();
+    kube.seed({ apiVersion: "v1", kind: "Namespace", metadata: { name: "kaiju-team-handmade" } });
+    kube.deleteDryRun = (ref) => {
+      if (!ref.name.startsWith("kaiju-team-")) {
+        throw new KubeApiError(403, "denied: Kaiju may only manage kaiju-team-* namespaces");
+      }
+    };
+    await expect(checkNamespaceDeleteAdmission(kube, "kaiju-team-", "kaiju")).rejects.toThrow(
+      /not labelled as a team namespace/,
+    );
+    expect(kube.all("Namespace")).toHaveLength(1);
   });
 
   it("refuses when the policy pins another prefix", async () => {
     const kube = createFakeKube();
-    kube.admissionPrefix = "kobe-team-";
+    // The pre-rename prefix (TEAM_NAMESPACE_PREFIXES[1]).
+    const kept = TEAM_NAMESPACE_PREFIXES[1];
+    kube.admissionPrefix = kept;
     await expect(checkNamespaceDeleteAdmission(kube, "kaiju-team-", "kaiju")).rejects.toThrow(
-      /confines the server to kobe-team-\* namespaces/,
+      `confines the server to ${kept}* namespaces`,
     );
   });
 

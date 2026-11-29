@@ -19,6 +19,12 @@ server_sa="system:serviceaccount:$NS:kaiju-server"
 contains "the server's ServiceAccount cannot delete a namespace outside the team prefix (dry run)" \
   'only manage [a-z-]+\* namespaces' \
   "$($KUBECTL delete namespace "$NS" --as="$server_sa" --dry-run=server 2>&1 || true)"
+# Review M2: only the server (which runs the deletion job) may delete namespaces; the scheduler
+# has its own ServiceAccount without the verb.
+contains "the server's ServiceAccount may delete namespaces" '^yes$' \
+  "$($KUBECTL auth can-i delete namespaces --as="$server_sa" 2>&1 || true)"
+contains "the scheduler's ServiceAccount may not delete namespaces" '^no' \
+  "$($KUBECTL auth can-i delete namespaces --as="system:serviceaccount:$NS:kaiju-scheduler" 2>&1 || true)"
 DW8_BARE_NS="${TEAM_NS%e2e}e2e-dw8-unlabelled"
 $KUBECTL create namespace "$DW8_BARE_NS" --dry-run=client -o yaml | $KUBECTL apply -f - >/dev/null
 contains "the server's ServiceAccount cannot delete an unlabelled namespace under the prefix (dry run)" \

@@ -91,6 +91,15 @@ function deps(kube: FakeKube | undefined): DeletionJobDeps {
   };
 }
 
+async function placeHold(teamId: string): Promise<void> {
+  await asReplica(
+    `INSERT INTO legal_holds (id, team_id, reason, status, placed_by, approved_by, approved_at,
+                              self_approved)
+     VALUES ($1, $2, 'probe hold', 'active', $3, $3, now(), true)`,
+    [randomUUID(), teamId, adminId],
+  );
+}
+
 async function stuckMails(name: string): Promise<string[]> {
   await h.deps.background.idle();
   return h.mailer
@@ -147,6 +156,60 @@ describe("the workspace deletion's Kubernetes step (KOBE-795)", () => {
     expect(r.progress).toMatchObject({ unit: "step:settlement", waiting: "settlement" });
     expect(kube.all("PersistentVolumeClaim").map((p) => p.metadata.namespace)).toEqual([other]);
     expect(kube.peek({ apiVersion: "v1", kind: "Namespace", name: other })).toBeDefined();
+  });
+
+  // Review H1: a hold approved after the table steps stops the Kubernetes step too.
+  it("halts on a hold that covers the Workspace at the Kubernetes step; namespace and PVCs stay", async () => {
+    const going = await dueWorkspace("Held at K8s");
+    const kube = createFakeKube();
+    const ns = seedNamespace(kube, going.slug, going.id);
+    // Let the job reach the Kubernetes step without a client, then hold it there.
+    const objectStorage = deps(kube);
+    let reached = false;
+    await runDeletionPass({
+      ...objectStorage,
+      laterSteps: {
+        ...objectStorage.laterSteps,
+        kubernetes: async () => {
+          reached = true;
+          return { done: false };
+        },
+      },
+    });
+    expect(reached).toBe(true);
+    await placeHold(going.id);
+    clock += 60_000;
+    await runDeletionPass(deps(kube));
+    const r = await row(going.id);
+    expect(r.progress).toMatchObject({ unit: "step:kubernetes", halted: "legal_hold" });
+    expect(kube.calls.filter((c) => c.verb === "delete")).toEqual([]);
+    expect(kube.peek({ apiVersion: "v1", kind: "Namespace", name: ns })).toBeDefined();
+    expect(kube.all("PersistentVolumeClaim")).toHaveLength(1);
+  });
+
+  it("halts when a hold is approved between reading the namespace and deleting it", async () => {
+    const going = await dueWorkspace("Held mid-step");
+    const kube = createFakeKube();
+    const ns = seedNamespace(kube, going.slug, going.id);
+    // The hold lands right after the step read the namespace (before the delete's lock).
+    let held = false;
+    const racing = {
+      ...kube,
+      get: async (ref: Parameters<FakeKube["get"]>[0]) => {
+        const out = await kube.get(ref);
+        if (ref.kind === "Namespace" && ref.name === ns && !held) {
+          held = true;
+          await placeHold(going.id);
+        }
+        return out;
+      },
+    } as FakeKube;
+    await runDeletionPass(deps(racing));
+    const r = await row(going.id);
+    expect(held).toBe(true);
+    expect(r.progress).toMatchObject({ unit: "step:kubernetes", halted: "legal_hold" });
+    expect(kube.calls.filter((c) => c.verb === "delete")).toEqual([]);
+    expect(kube.all("PersistentVolumeClaim")).toHaveLength(1);
   });
 
   it("passes a Workspace with no namespace straight through (ac-4)", async () => {

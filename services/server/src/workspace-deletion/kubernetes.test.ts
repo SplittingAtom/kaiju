@@ -32,6 +32,7 @@ function seedNamespace(
 
 function deps(kube: FakeKube) {
   let checks = 0;
+  let locked = 0;
   return {
     kube,
     prefix: "kaiju-team-" as const,
@@ -40,7 +41,12 @@ function deps(kube: FakeKube) {
     checkAdmission: async () => {
       checks += 1;
     },
+    underHoldLock: <T>(fn: () => Promise<T>) => {
+      locked += 1;
+      return fn();
+    },
     checks: () => checks,
+    locked: () => locked,
   };
 }
 
@@ -81,6 +87,8 @@ describe("teardownNamespace (KOBE-795)", () => {
       },
     ]);
     expect(d.checks()).toBe(1);
+    // The delete ran under the job's legal-hold lock (review H1).
+    expect(d.locked()).toBe(1);
     // Terminating: polled, never deleted again.
     const second = await teardownNamespace(d, TEAM, first.record, later(60_000));
     expect(second).toEqual({ done: false, record: first.record, stuckNow: false });
@@ -221,6 +229,26 @@ describe("teardownNamespace (KOBE-795)", () => {
     const r = await teardownNamespace(deps(kube), TEAM, null, T0);
     expect(r.record?.deleteRequestedAt).toBe(T0.toISOString());
     expect(deletes(kube)).toEqual([]);
+  });
+
+  it("keeps the namespace name (it carries the slug) out of what it records", () => {
+    const out = remainingOf({
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: { name: NS },
+      status: {
+        conditions: [
+          {
+            type: "NamespaceDeletionContentFailure",
+            status: "True",
+            message: `unexpected items still remain in namespace: ${NS} for gvr: /v1, Resource=pods`,
+          },
+        ],
+      },
+    });
+    expect(out.remaining).toEqual([
+      "NamespaceDeletionContentFailure: unexpected items still remain in namespace: <namespace> for gvr: /v1, Resource=pods",
+    ]);
   });
 
   it("keeps only names and messages, bounded", () => {

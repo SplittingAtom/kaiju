@@ -102,7 +102,7 @@ export interface ServerJobsOptions {
    */
   readonly teamNamespaces?:
     | {
-        readonly kube: Pick<KubeClient, "get" | "delete">;
+        readonly kube: Pick<KubeClient, "get" | "delete" | "list">;
         readonly prefix: TeamNamespacePrefix;
         readonly releaseNamespace: string;
       }
