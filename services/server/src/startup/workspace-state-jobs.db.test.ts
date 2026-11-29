@@ -1,12 +1,29 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
+import { Readable } from "node:stream";
+import { pino, symbols } from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { quoteIdent, TEAM_TABLES, withTeam, type KaijuTx, type TeamState } from "@kaiju/db";
+import {
+  quoteIdent,
+  TEAM_TABLES,
+  teamsInStates,
+  withTeam,
+  WORKING_TEAM_STATES,
+  type KaijuTx,
+  type TeamState,
+} from "@kaiju/db";
 import { logger } from "../logger.js";
+import { gatewayTeamName } from "../models/desired.js";
 import { FakeBifrost } from "../models/testing/fake-bifrost.js";
+import { createSandboxProvider } from "../sandbox/provider.js";
+import { createSandboxLifecycle } from "../sandbox-lifecycle/index.js";
+import { SchedulerRunner } from "../scheduler/runner.js";
+import { createFakeKube } from "../testing/fake-kube.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
-import { serverJobs, type ServerJob } from "./jobs.js";
+import { SETTINGS, gateFor, seedCluster } from "../testing/sandbox-fixtures.js";
+import { collectAll } from "../workspace-sync/gc.js";
+import { serverJobs } from "./jobs.js";
 
 /**
  * KOBE-789 (spec delete-workspace §12, ac-3): every server job's pass (`serverJobs`, the list a
@@ -16,6 +33,14 @@ import { serverJobs, type ServerJob } from "./jobs.js";
  * must come out unchanged; the active one must change (proof that the seed gives the jobs work).
  * A new job is covered as soon as it is in `serverJobs`; one that writes to a Workspace in
  * deletion fails here until its walker filters on the state (or is listed below with a reason).
+ *
+ * Besides the team tables (snapshotted after every job, so a failure names the job): the fake
+ * Bifrost (no team or virtual key of a non-active Workspace), the object store (no key under a
+ * non-active Workspace's id changes), the server log (no job logs an error naming a non-active
+ * Workspace; errors about the active one are listed with their reason). The process jobs that
+ * are not `ServerJob`s and walk every team run in the same pass: the scheduler tick (a recording
+ * run orchestrator: nothing submitted for a non-active Workspace), the team reconcile (fake kube,
+ * the DB-backed `activeTeams` the runtime wires), the hibernation sweep and the workspace blob GC.
  */
 let h: Harness;
 const byState: Record<TeamState, string> = {
@@ -29,11 +54,28 @@ const byState: Record<TeamState, string> = {
  * Team tables a job may still write in a Workspace pending deletion, with the reason (the
  * walker's choice is in docs/ledger/KOBE-789.md). Nothing here for `deleting` or `deleted`.
  */
-const PENDING_WRITES_ALLOWED: Readonly<Record<string, string>> = {
-  // The notification email sweep marks queued emails sent: the deletion notices (§5.4: at
-  // approval, 7 days and 1 day before) are mailed during the grace period.
-  notification_emails: "notification-emails sweep delivers notices during the grace period",
+const PENDING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
+  // The deletion notices (§5.4: at approval, 7 days and 1 day before) are mailed in the grace period.
+  "notification-emails": ["notification_emails"],
+  // Review L6: open approvals expire, lost runs fail (the safe direction; no thread "running" for
+  // 30 days).
+  approvals: ["approvals", "runs", "run_events", "thread_entries", "threads"],
+  // Review L5: a departed member's stored connector credential is removed at once.
+  offboarding: ["connector_grants"],
+  // Idle sandboxes are hibernated (the safe direction); nothing is reclaimed or rebuilt.
+  hibernation: ["sandboxes"],
 };
+
+/**
+ * Error logs a job may write about the ACTIVE Workspace in this seed (probe rows are not real
+ * data for every job), each with the reason. An error naming a non-active one always fails.
+ */
+const ACTIVE_ERRORS_ALLOWED: readonly RegExp[] = [
+  // The probe's conversion row has no plan (null): the resume refuses it, as it should.
+  /"type":"ZodError".*expected object, received null/s,
+  // The probe's skill versions name bundles nobody stored: the recompute reports them.
+  /skills: stored bundle unreadable during recompute/,
+];
 
 type Fixture = (tx: KaijuTx, teamId: string) => Promise<void>;
 
@@ -99,35 +141,121 @@ function changedTables(before: Map<string, string[]>, after: Map<string, string[
   );
 }
 
-function jobs(): ServerJob[] {
-  return serverJobs({
-    deps: h.deps,
-    logger,
-    auditForwarding: {
-      syslog: { host: "127.0.0.1", port: 9, tls: false },
-      otlp: { url: "http://127.0.0.1:9/v1/logs", headers: {} },
-    },
-    retention: { hourUtc: new Date().getUTCHours(), paused: false, uploadOrphanHours: 24 },
-    connectorRefreshSeconds: 3600,
-    models: {
-      admin: new FakeBifrost(),
-      config: {
-        bifrostUrl: "http://bifrost.invalid",
-        adminUsername: "admin",
-        adminPassword: "p".repeat(32),
-        providerKeySecrets: ["k".repeat(48)],
-        virtualKeySecrets: ["v".repeat(48)],
-        allowUnsafeEndpoints: false,
-        syncIntervalMs: 3_600_000,
+const bifrost = new FakeBifrost();
+const objects = new MemoryObjects();
+
+/** The process's own passes that walk every team but are not `ServerJob`s (see the header). */
+function processPasses(submitted: string[]): { name: string; once: () => Promise<unknown> }[] {
+  const db = h.deps.database.db;
+  const scheduler = new SchedulerRunner({
+    db,
+    graceMs: 3_600_000,
+    runs: {
+      submitMessage: (actor, ...rest) => {
+        submitted.push(actor.team_id);
+        return h.deps.runs.submitMessage(actor, ...rest);
       },
+      cancelScheduledRuns: (...args) => h.deps.runs.cancelScheduledRuns(...args),
     },
   });
+  const kube = createFakeKube();
+  seedCluster(kube);
+  const gate = gateFor(kube);
+  const unchecked = createSandboxProvider({ kube, isolation: gate, settings: SETTINGS });
+  const provider = createSandboxProvider({
+    kube,
+    isolation: gate,
+    settings: SETTINGS,
+    activeTeams: (ids) => teamsInStates(db, ids, WORKING_TEAM_STATES),
+  });
+  const lifecycle = createSandboxLifecycle({
+    db,
+    idleMinutes: 15,
+    provider: {
+      wakeSandbox: () => Promise.reject(new Error("no wakes in this test")),
+      hibernateSandbox: () => Promise.resolve("suspended" as const),
+    },
+  });
+  return [
+    { name: "scheduler", once: () => scheduler.tick() },
+    {
+      name: "team-reconciler",
+      once: async () => {
+        // Every Workspace had a namespace before its deletion was approved.
+        const verified = await gate.require();
+        for (const id of Object.values(byState))
+          await unchecked.ensureTeam({ id, slug: `j-${id.slice(0, 8)}` }, verified);
+        reconciled = await provider.reconcileTeams();
+      },
+    },
+    { name: "hibernation", once: () => lifecycle.sweep() },
+    {
+      name: "workspace-gc",
+      once: () =>
+        collectAll(
+          db,
+          objects,
+          { prefix: "kaiju/", blobGraceMs: 0, tombstoneTtlMs: 0, batch: 100, budgetMs: 10_000 },
+          logger,
+        ),
+    },
+  ];
+}
+let reconciled: { converged: number; skipped: number } | undefined;
+
+/** Error lines the server log gets meanwhile (the root logger's stream, children included). */
+function captureErrors(): { lines: string[]; stop: () => void } {
+  const target = logger as unknown as Record<symbol, { write(s: string): unknown }>;
+  const original = target[symbols.streamSym];
+  if (!original) throw new Error("pino stream not found");
+  const lines: string[] = [];
+  const tee = Object.create(original) as { write(s: string): unknown };
+  tee.write = (line: string) => {
+    if ((JSON.parse(line) as { level: number }).level >= (pino.levels.values.error ?? 50))
+      lines.push(line);
+    return original.write(line);
+  };
+  target[symbols.streamSym] = tee;
+  return { lines, stop: () => (target[symbols.streamSym] = original) };
+}
+
+/** Object keys under a Workspace's id, with their content. */
+const keysOf = (teamId: string) =>
+  JSON.stringify(
+    objects
+      .keys()
+      .filter((k) => k.includes(teamId))
+      .sort()
+      .map((k) => [k, objects.objects.get(k)?.toString("base64")]),
+  );
+
+/** One object under each Workspace, and one at every text `*key*` value of its rows. */
+async function seedObjects(): Promise<void> {
+  const put = (key: string) => objects.put(key, Readable.from([Buffer.from(key)]), key.length);
+  for (const id of Object.values(byState)) {
+    await put(`kaiju/teams/${id}/probe.bin`);
+    await put(`kaiju/workspaces/${id}/probe.bin`);
+  }
+  const { rows } = await h.admin.query<{ table: string; column: string }>(
+    `SELECT table_name AS table, column_name AS column FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = ANY($1) AND column_name LIKE '%key%'
+        AND data_type = 'text'`,
+    [[...TEAM_TABLES]],
+  );
+  for (const { table, column } of rows) {
+    const res = await h.admin.query<{ v: string | null; t: string }>(
+      `SELECT ${quoteIdent(column)} AS v, team_id::text AS t FROM ${quoteIdent(table)}
+        WHERE team_id = ANY($1)`,
+      [Object.values(byState)],
+    );
+    for (const { v, t } of res.rows) if (v) await put(v.includes(t) ? v : `kaiju/teams/${t}/${v}`);
+  }
 }
 
 beforeAll(async () => {
   h = await openHarness({
     egressHeaderSecrets: ["e".repeat(48)],
-    blobs: { objects: new MemoryObjects(), prefix: "kaiju/" },
+    blobs: { objects, prefix: "kaiju/" },
   });
   // The guard needs a Site owner for nothing here (states are set directly), but the jobs that
   // mail Site admins should find one.
@@ -146,6 +274,7 @@ beforeAll(async () => {
     }
   }
   await age();
+  await seedObjects();
   // The guard's steps (request, approval, grace) are DW-1's tests; here only the state matters.
   for (const [state, id] of Object.entries(byState)) {
     await asReplica(`UPDATE teams SET state = $2 WHERE id = $1`, [id, state]);
@@ -158,32 +287,100 @@ afterAll(async () => {
 
 describe("server jobs and the Workspace state (KOBE-789, ac-3)", () => {
   it("write nothing to a Workspace that is not active; the active one gets their work", async () => {
-    const before = new Map<TeamState, Map<string, string[]>>();
-    for (const [state, id] of Object.entries(byState) as [TeamState, string][]) {
-      before.set(state, await snapshot(id));
-    }
-    const list = jobs();
+    const states = Object.entries(byState) as [TeamState, string][];
+    const snap = async () =>
+      new Map(await Promise.all(states.map(async ([s, id]) => [s, await snapshot(id)] as const)));
+    const objectsBefore = new Map(states.map(([s, id]) => [s, keysOf(id)]));
+    const submitted: string[] = [];
+    const list = [
+      ...serverJobs({
+        deps: h.deps,
+        logger,
+        auditForwarding: {
+          syslog: { host: "127.0.0.1", port: 9, tls: false },
+          otlp: { url: "http://127.0.0.1:9/v1/logs", headers: {} },
+        },
+        retention: { hourUtc: new Date().getUTCHours(), paused: false, uploadOrphanHours: 24 },
+        connectorRefreshSeconds: 3600,
+        models: {
+          admin: bifrost,
+          config: {
+            bifrostUrl: "http://bifrost.invalid",
+            adminUsername: "admin",
+            adminPassword: "p".repeat(32),
+            providerKeySecrets: ["k".repeat(48)],
+            virtualKeySecrets: ["v".repeat(48)],
+            allowUnsafeEndpoints: false,
+            syncIntervalMs: 3_600_000,
+          },
+        },
+      }),
+      ...processPasses(submitted),
+    ];
     expect(list.map((j) => j.name)).toEqual(
-      expect.arrayContaining(["retention", "model-gateway-sync", "skill-default-sync"]),
+      expect.arrayContaining([
+        "retention",
+        "model-gateway-sync",
+        "skill-default-sync",
+        "scheduler",
+      ]),
     );
-    for (const job of list) {
-      await job.once().catch((err: unknown) => {
-        throw new Error(`${job.name} failed: ${String(err)}`, { cause: err });
-      });
+    const activeChanged = new Set<string>();
+    const problems: string[] = [];
+    const errors = captureErrors();
+    try {
+      let before = await snap();
+      for (const job of list) {
+        const logged = errors.lines.length;
+        await job.once().catch((err: unknown) => {
+          throw new Error(`${job.name} failed: ${String(err)}`, { cause: err });
+        });
+        // Work a job left in the background (mail, hints) counts as the job's.
+        await h.deps.background.idle();
+        const after = await snap();
+        for (const [state] of states) {
+          const changed = changedTables(
+            before.get(state) ?? new Map(),
+            after.get(state) ?? new Map(),
+          );
+          if (state === "active") {
+            changed.forEach((t) => activeChanged.add(`${job.name}: ${t}`));
+            continue;
+          }
+          const allowed =
+            state === "pending_deletion" ? (PENDING_WRITES_ALLOWED[job.name] ?? []) : [];
+          for (const t of changed.filter((t) => !allowed.includes(t)))
+            problems.push(`${job.name} wrote ${t} in the ${state} Workspace`);
+        }
+        for (const line of errors.lines.slice(logged)) {
+          const named = states.find(([s, id]) => s !== "active" && line.includes(id));
+          if (named) problems.push(`${job.name} logged an error about ${named[0]}: ${line}`);
+          else if (!ACTIVE_ERRORS_ALLOWED.some((r) => r.test(line)))
+            problems.push(`${job.name} logged an error: ${line}`);
+        }
+        before = after;
+      }
+    } finally {
+      errors.stop();
     }
-    const changed = new Map<TeamState, string[]>();
-    for (const [state, id] of Object.entries(byState) as [TeamState, string][]) {
-      const prior = before.get(state);
-      if (!prior) throw new Error(state);
-      changed.set(state, changedTables(prior, await snapshot(id)));
+    expect(problems).toEqual([]);
+    expect(activeChanged.size, "the seed gave the jobs nothing to do").toBeGreaterThan(0);
+    for (const [state, id] of states) {
+      if (state !== "active")
+        expect(keysOf(id), `objects of the ${state} Workspace`).toBe(objectsBefore.get(state));
     }
-    expect(changed.get("active")?.length, "the seed gave the jobs nothing to do").toBeGreaterThan(
-      0,
-    );
-    expect(changed.get("pending_deletion")?.filter((t) => !(t in PENDING_WRITES_ALLOWED))).toEqual(
-      [],
-    );
-    expect(changed.get("deleting")).toEqual([]);
-    expect(changed.get("deleted")).toEqual([]);
+    // The model sync ran for the active Workspace only.
+    const teamNames = [...bifrost.teams.values()].map((t) => t.name);
+    expect(teamNames).toContain(gatewayTeamName(byState.active));
+    for (const [state, id] of states) {
+      if (state === "active") continue;
+      expect(teamNames, state).not.toContain(gatewayTeamName(id));
+      expect(
+        [...bifrost.virtualKeys.values()].filter((v) => v.name.includes(id)),
+        state,
+      ).toEqual([]);
+    }
+    expect(submitted.filter((t) => t !== byState.active)).toEqual([]);
+    expect(reconciled).toMatchObject({ converged: 1, skipped: 3 });
   });
 });

@@ -9,6 +9,7 @@ import { verifySessionToken } from "../sandbox/session-token.js";
 import { SESSION_WAIT } from "../sandbox/session-hold.js";
 import { createSandboxApp } from "./sandbox.js";
 import { KEYS, TEAM, USER, VERIFY_KEYS, must } from "../testing/sandbox-fixtures.js";
+import type { TeamState } from "@kaiju/db";
 
 const SANDBOX_ID = "4f9c2d5a-6b7e-4f90-8bc2-4d5e6f708192";
 const ASSIGNED: BootstrapIdentity = {
@@ -198,6 +199,31 @@ function waiting(
 /** An unsigned JWT-shaped token expiring at `expMs` (epoch). */
 const jwt = (expMs: number) =>
   `eyJhbGciOiJSUzI1NiJ9.${Buffer.from(JSON.stringify({ exp: Math.floor(expMs / 1000) })).toString("base64url")}.c2lnbmF0dXJlLXZhbHVl`;
+
+describe("POST /v1/sandbox/session and the Workspace state (KOBE-789)", () => {
+  const withState = (state: TeamState | null) =>
+    createSandboxApp({
+      provider: { identifyBootstrapToken: async () => ASSIGNED },
+      sessionKeys: KEYS,
+      teamState: async () => state,
+    });
+
+  it.each(["deleting", "deleted"] as const)(
+    "refuses session tokens in a Workspace %s",
+    async (state) => {
+      const res = await post(withState(state));
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({ code: "workspace_pending_deletion", state });
+    },
+  );
+
+  it.each(["active", "pending_deletion"] as const)(
+    "still issues them while %s (a stopping sandbox finishes its last sync)",
+    async (state) => {
+      expect((await post(withState(state))).status).toBe(200);
+    },
+  );
+});
 
 describe("POST /v1/sandbox/session long-poll while unassigned (KOBE-417)", () => {
   it("reviews the token once, then rechecks only the pod until the claim lands", async () => {

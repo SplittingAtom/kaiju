@@ -18,6 +18,7 @@ import { createSandboxAuthenticator, type WorkspaceSync } from "../workspace-syn
 import { DRAIN_TIMEOUT_MS } from "./process-jobs.js";
 import { createMetricsReader } from "../session-usage/metrics.js";
 import { createDeploymentReader } from "../system-health/deployments.js";
+import { teamStateOf } from "@kaiju/db";
 
 type NodeServer = ReturnType<typeof serve>;
 
@@ -110,6 +111,7 @@ function sandboxListener(
         ...sandbox,
         sessionTokenTtlSeconds: i.config.sessionTokenTtlSeconds,
         closing,
+        teamState: (teamId: string) => teamStateOf(deps.database.db, teamId),
         ...(i.workspaceSync ? { workspace: i.workspaceSync.routes(sandboxAuth) } : {}),
         ...skillRoutes,
       }).fetch,

@@ -37,43 +37,64 @@ state, message}`. `deleting`/`deleted`: every request refused with the same code
   Workspace has no Bifrost team or virtual keys after the next pass (the reconcile deletes them);
   its sealed `model_gateway_keys` rows are left for the deletion job (no write to a non-active
   Workspace); a cancel re-creates keys (the next pass upserts new vk ids).
-- **Not changed:** rename of a pending Workspace in the Site console (metadata; the guard allows it,
-  DW-4 decides); invitation decline (deleting one's own invitation); sandbox-wire `isLive` (DW-3's
-  cancel path may still need the wire at approval). Race: a write that passed `requireTeam` just
-  before an approval commits can still land; DW-3 cancels runs etc. after approval.
+- **Sandbox tokens (review M4):** `authenticateSandbox` (internal MCP endpoint, tools, calls,
+  grants, results; git credential/transport routes) refuses any non-active Workspace
+  (`not_allowed`). `/v1/sandbox/session` refuses `deleting`/`deleted` with 409
+  `workspace_pending_deletion` but still mints for `pending_deletion`, so a sandbox stopping at the
+  approval can finish its last workspace sync (workspace sync auth is unchanged for the same
+  reason). Sandbox-wire `isLive` unchanged (DW-3's cancel path talks to the sandbox over the wire).
+- **Site console writes (review M3, L2–L4):** the gallery eval (`startGalleryEval`) and a site
+  admin's egress decision (`decideEgressRequest`, share-locked in its team transaction) refuse a
+  non-active Workspace with 409. Membership changes re-check under a share lock inside the
+  transaction (`lockForChange` → `MembershipError "workspace_pending_deletion"`, and
+  `addExistingMembers`). The owner's withdraw from another team's roster refuses a non-active
+  target. Renaming a `deleted` Workspace answers 409 instead of 500; renaming one pending or being
+  deleted stays allowed (metadata; DW-4 may decide otherwise).
+- **Not changed:** invitation decline (deleting one's own invitation). Race (review L1): a write
+  that passed `requireTeam` just before an approval commits can still land; DW-3 must set the
+  state first, then cancel runs, and sweep once more (open question below).
 - **Portable/Site memory writes** go through `requireTeam` when the session has an active
   Workspace; with a pending one active they are refused until the member switches. Acceptable.
 
 ## Walkers (ac-2): every walker of all teams and its states
 
-`scanTeams` callers: WORKING: model gateway sync, approval expiry sweep, memory vector build,
+`scanTeams` callers: WORKING: model gateway sync, memory vector build,
 git mirror, git expiry notices, git health, git conversion sweep, `syncAgentSchedulesEverywhere`,
 registry retire notices, skill late scan, `listTeamInvitationsFor`. VISIBLE (reads/counts):
 `listMemberships`, `listTeamChoices` (switcher), site usage, item signals, vector coverage, pass
 signals, site gauges, `isRostered`, `reachOf`, `pendingTransfer`, `listTransfers`, site summary,
 site session counts, admin attention egress requests, sealed key check (a cancel must not meet
-values only a dropped secret opens), `applyIdpAccess` reads (changes only active, above). LIVE:
+values only a dropped secret opens), `applyIdpAccess` reads (changes only active, above), approval
+expiry sweep (review L6: expiring is the safe direction). LIVE:
 `revokeAllInvitesSentBy` (deactivation clean-up).
 
-Other walkers (`.from(teams)` / raw SQL): WORKING: run sweeper, retention pass, retention
+Other walkers (`.from(teams)` / raw SQL): WORKING: retention pass, retention
 shortening notices, egress blocked relay, departed skill drafts, egress request notifications,
 scheduler tick, departed skill evals, learning pass sweep, budget emails, budget monitor,
 sandbox-wire sweeper, Orbit eval sweep, skill hash recompute, Default sync (batch and
 `teamsTotal`), skill eval runner, workspace-sync repair (all teams), offboarding sweeps
-(reopen, due purges, departed, memory owners, `reopen(user)`), departed connector grants,
-workspace blob GC, skill eval reaper, memory reminders, skill rescan, Site proposal relay.
+(reopen, due purges, departed, memory owners, `reopen(user)`), workspace blob GC, skill eval
+reaper, memory reminders, skill rescan, Site proposal relay, `kaiju thread-file-links-backfill`
+(review M2: it re-filled a Workspace being emptied).
 VISIBLE: hibernation sweep (hibernates in pending, the safe direction; no reclaim/rebuild there),
 egress header re-seal (keeps values readable for a cancel), notification email sweep (deletion
 notices are mailed in the grace period), site egress request list, connector enablement list,
-`liveSandboxTeams` (stopping a deactivated user's sandbox), skill usage snapshot (aggregate reads).
+`liveSandboxTeams` (stopping a deactivated user's sandbox), skill usage snapshot (aggregate reads),
+run sweeper (review L6: a lost run fails instead of "running" for 30 days), departed connector
+grants (review L5: a departed member's credential goes at once, as `dropConnectorGrants`).
 LIVE: `dropConnectorGrants` (a removed connector leaves no stored credential), Site break-glass
 `workspacesOf` (admins of a Workspace in deletion still get the audit row). By-id lookups and joins
 are not walkers. Retention and the other writers skip pending: nothing is deleted in the grace
 period (§5.4); a cancel resumes them, the deletion job removes everything otherwise.
 
 **Guards:** `startup/team-walkers.test.ts` fails on any query on `teams` (drizzle or raw SQL, in
-`packages/db` and `services/server`) that neither names one Workspace nor filters on state (or
-carries `team-walker-ok: <reason>`; one use: the Site console list). Mutation-checked.
+`packages/db`, `services/server` and `packages/cli`) that neither names one Workspace nor filters
+on its state, or carries `team-walker-ok: <reason>`. Since review M1 it reads only the query
+(the drizzle call chain from the match, or the template literal around it), matches
+`public.teams`, counts only `teams.state`/`<alias>.state` (bare `state` only when teams is the
+only table), and requires a join to bind one team to a variable. Reasons given: the session's
+active team (middleware), the Site console list, Site proposal displays, SSO mapping list,
+Registry team name, the CLI's restricted-project report. Mutation-checked.
 
 ## Docs (guide)
 
@@ -86,8 +107,13 @@ DW-4/DW-10; DW-4 should document `workspace_pending_deletion` and the switcher's
 
 - DW-3: at cancel, also re-run `syncAgentSchedules` for the Workspace (a site agent removed during
   the grace period did not pause its schedules there, the walker skipped it).
-- Process jobs that are not `ServerJob`s (scheduler, team reconcile, hibernation, blob GC, eval
-  runner/reaper, late scan) are covered by the walker guard and unit/DB tests, not by ac-3's run.
+- DW-3 (review L1): approval must set the state first, then cancel runs and expire approvals, and
+  sweep once more for runs started in the window before the commit.
+- Review I1/I3 for DW-10/DW-4: rotation of the virtual-key secret during a grace period logs
+  "unknown key" for the pending Workspace's stored keys (harmless; a cancel re-creates them);
+  DW-4 documents `state`, `workspace_pending_deletion` and the `workspace_not_active` run text.
+- Not in ac-3's run: the Orbit eval runner/reaper, skill late scan and mirror (they need a sandbox
+  runtime or registry setup); covered by the walker guard and their WORKING filters.
 
 ## Evidence (acceptance criteria → test or command output)
 
@@ -96,9 +122,16 @@ DW-4/DW-10; DW-4 should document `workspace_pending_deletion` and the switcher's
   `teams/my-teams.db.test.ts` updated for `state`.
 - ac-2: list above; `startup/team-walkers.test.ts`; `packages/db/src/team-scan.db.test.ts`.
 - ac-3: `startup/workspace-state-jobs.db.test.ts`: four Workspaces (one per state) seeded with every
-  probe fixture and aged 400 days; every `serverJobs()` `.once()`; the active one changes in 20+
-  tables, pending only in `notification_emails` (listed with reason), deleting/deleted in none.
-  Removing the retention filter makes it fail. New jobs are covered automatically.
+  probe fixture, aged 400 days, plus objects under each id; every `serverJobs()` `.once()` plus the
+  scheduler tick, team reconcile (fake kube, DB `activeTeams`), hibernation sweep and blob GC.
+  Snapshot after each job: deleting/deleted unchanged; pending changes only in tables listed per
+  job with a reason; no object key under a non-active id changes; the fake Bifrost has no team or
+  key of one; the scheduler submits nothing for one; reconcile converges 1, skips 3; any
+  error-level log fails unless it is about the active Workspace and listed (two probe-data
+  errors). Mutation-checked (retention filter, scheduler filter). New jobs are covered automatically.
+- Review fixes: `thread-file-links.db.test.ts` (backfill skips pending/deleting),
+  `mcp.calls.db.test.ts` (sandbox token refused, mutation-checked), `routes/sandbox.test.ts`
+  (session), `workspace-state.db.test.ts` (site egress decision, gallery eval).
 - ac-4: `sandbox/team-reconcile.test.ts` "a Workspace in deletion"; `sandbox-lifecycle.db.test.ts`
   (wake refused in pending/deleting, idle hibernation still runs in pending).
 - ac-5: `models/models.db.test.ts` "drops a Workspace in deletion" (team and keys removed in

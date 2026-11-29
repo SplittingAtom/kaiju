@@ -8,6 +8,7 @@ import type { AgentRecord } from "../store.js";
 import { getVersion } from "../versions.js";
 import type { EvalRunner } from "./service.js";
 import { createEval, type EvalRecord } from "./store.js";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../../authz/workspace-state.js";
 
 /**
  * A site admin runs the Orbit eval for a gallery agent's current version (KOBE-94). It runs in
@@ -41,7 +42,7 @@ export async function startGalleryEval(input: {
     return refused(503, "eval_unavailable", "Evals are not set up on this site.");
   }
   const [team] = await db
-    .select({ id: teams.id, slug: teams.slug })
+    .select({ id: teams.id, slug: teams.slug, state: teams.state })
     .from(teams)
     .where(eq(teams.id, input.teamId));
   const member = team
@@ -56,6 +57,11 @@ export async function startGalleryEval(input: {
   // One answer for "no such team" and "not your team": no probing of teams.
   if (!team || !member) {
     return refused(404, "team_not_found", "Pick a team you belong to to run the eval in.");
+  }
+  // No eval runs in a Workspace in deletion (KOBE-789, §5.4): its row would never finish there.
+  if (team.state !== "active") {
+    const body = workspaceNotActiveBody(team.state);
+    return refused(WORKSPACE_PENDING_DELETION.status, body.code, body.message);
   }
   const version = agent.currentVersion;
   if (agent.archivedAt || version === null) {

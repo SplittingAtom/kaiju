@@ -36,6 +36,10 @@ const ADD_ERRORS = {
     "That account's email address is not verified, so it can't be added. Invite the person instead.",
   ],
   already_member: [409, "That user is already a member of this team."],
+  workspace_pending_deletion: [
+    409,
+    "This workspace is scheduled for deletion and is read-only. Nobody is added to it.",
+  ],
 } as const satisfies Record<AddMembersError, readonly [number, string]>;
 
 const selfRefused = {

@@ -23,6 +23,8 @@ import {
 import { issueSessionTokens } from "../sandbox/session-token.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { notFound } from "../http/request.js";
+import type { TeamState } from "@kaiju/db";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 
 /** How long an unclaimed warm-pool pod waits before asking again (a client that did not wait). */
 export const UNASSIGNED_RETRY_MS = 2_000;
@@ -61,6 +63,12 @@ export interface SandboxRoutesDeps {
   readonly skills?: Hono;
   /** A skill eval case's fixtures for its own sandbox (KOBE-325). */
   readonly evalFixtures?: Hono;
+  /**
+   * The Workspace's state (KOBE-789): no session tokens for a sandbox of a Workspace being
+   * deleted or deleted. One pending deletion still gets them, so a sandbox stopping at the
+   * approval can finish its last workspace sync. Without it every team counts as active.
+   */
+  readonly teamState?: (teamId: string) => Promise<TeamState | null>;
 }
 
 function peerAddress(c: Context): string {
@@ -190,6 +198,14 @@ export function sandboxRoutes(deps: SandboxRoutesDeps): Hono {
         );
       }
       const { principal } = identity;
+      const state = (await deps.teamState?.(principal.teamId)) ?? "active";
+      if (state !== "active" && state !== "pending_deletion") {
+        logger.warn(
+          { sandboxId: principal.sandboxId, teamId: principal.teamId, state },
+          "sandbox session refused: the workspace is being deleted",
+        );
+        return c.json(workspaceNotActiveBody(state), WORKSPACE_PENDING_DELETION.status);
+      }
       const issued = issueSessionTokens(principal, sessionKeys, now(), sessionTokenTtlSeconds);
       logger.info(
         { sandboxId: principal.sandboxId, teamId: principal.teamId, pod: identity.podName },

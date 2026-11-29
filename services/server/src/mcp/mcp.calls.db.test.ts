@@ -97,6 +97,25 @@ describe("internal listener authentication", () => {
     const token = mcpToken({ sandboxId, teamId: w.team, userId: other.id });
     expect((await listTools(w, token)).json).toMatchObject({ message: "not_allowed" });
   });
+
+  it.each(["pending_deletion", "deleting"])(
+    "refuses a live member's sandbox once its Workspace is %s (KOBE-789)",
+    async (state) => {
+      const sandboxId = randomUUID();
+      live.add(sandboxId);
+      const token = mcpToken({ sandboxId, teamId: w.team, userId: w.owner.id });
+      // Allowed while active (whatever the connector answers), refused once it is not.
+      expect((await listTools(w, token)).json).not.toMatchObject({ message: "not_allowed" });
+      await fx.admin.query(`SET session_replication_role = replica`);
+      try {
+        await fx.admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [w.team, state]);
+        expect((await listTools(w, token)).json).toMatchObject({ message: "not_allowed" });
+      } finally {
+        await fx.admin.query(`UPDATE teams SET state = 'active' WHERE id = $1`, [w.team]);
+        await fx.admin.query(`SET session_replication_role = origin`);
+      }
+    },
+  );
 });
 
 describe("registered connector URL for the proxy's internal routes (KOBE-693)", () => {

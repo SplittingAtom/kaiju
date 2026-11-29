@@ -9,7 +9,8 @@ import {
   updateAgentRosterEntryRequestSchema,
   type AgentRosterErrorCode,
 } from "@kaiju/protocol";
-import { withTeam } from "@kaiju/db";
+import { teamStateOf, withTeam } from "@kaiju/db";
+import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import type { RosterActor, RosterTarget, SiteRosterActor } from "../agents/access.js";
 import { entryView, teamEntry } from "../agents/roster.js";
 import { decodeCursor, listRoster } from "../agents/roster-list.js";
@@ -139,6 +140,13 @@ export function mountAgentRosterRoutes(
     if (!id.success) return rosterError(c, "agent_not_found");
     if (!(await withinRate(deps, c.get("user").id))) return rosterError(c, "rate_limited");
     const actor = teamActor(c);
+    // Another team's roster is read-only once that Workspace is in deletion (KOBE-789 review L3).
+    if (teamId.data && teamId.data !== actor.teamId) {
+      const state = await teamStateOf(db, teamId.data);
+      if (state !== null && state !== "active") {
+        return c.json(workspaceNotActiveBody(state), WORKSPACE_PENDING_DELETION.status);
+      }
+    }
     const result = await withdrawAgent(
       db,
       actor,

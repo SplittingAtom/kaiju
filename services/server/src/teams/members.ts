@@ -7,6 +7,7 @@ import {
   notifyEgressUserChanged,
   ssoProviders,
   teamMembers,
+  teamStateOf,
   teams,
   users,
   withTeam,
@@ -56,7 +57,9 @@ export type MembershipError =
   /** The row is managed by an identity provider's mappings (SSO10): take it over first. */
   | "managed_by_idp"
   /** Take over of a row no identity provider manages. */
-  | "not_managed";
+  | "not_managed"
+  /** KOBE-789: the Workspace is pending deletion or being deleted (read-only, §5.4). */
+  | "workspace_pending_deletion";
 
 /** `team_members.added_via` of a row the provider's access mappings manage (spec sso §7). */
 export const idpAddedVia = (providerId: string): string => `idp:${providerId}`;
@@ -178,7 +181,10 @@ export async function lockForChange(
   current: TeamRole | null;
   targetActive: boolean;
   addedVia: string | null;
+  /** The Workspace is `active` (KOBE-789); its row is share-locked so an approval waits. */
+  workspaceActive: boolean;
 }> {
+  const workspaceActive = (await teamStateOf(tx, teamId, { lock: true })) === "active";
   const admins = await tx
     .select({ userId: teamMembers.userId, deactivatedAt: users.deactivatedAt })
     .from(teamMembers)
@@ -200,6 +206,7 @@ export async function lockForChange(
     current: target?.role ?? null,
     targetActive: target?.deactivatedAt === null,
     addedVia: target?.addedVia ?? null,
+    workspaceActive,
   };
 }
 
@@ -258,6 +265,7 @@ export async function setMemberRoleInTx(
   } = {},
 ): Promise<MembershipResult> {
   const lock = await lockForChange(tx, teamId, userId);
+  if (!lock.workspaceActive) return fail("workspace_pending_deletion");
   if (lock.current === null) return fail("not_a_member");
   if (opts.expected !== undefined && lock.current !== opts.expected)
     return fail("changed_since_approval");
@@ -324,6 +332,7 @@ export async function removeMemberInTx(
   origin?: MemberChangeOrigin,
 ): Promise<MembershipResult> {
   const lock = await lockForChange(tx, teamId, userId);
+  if (!lock.workspaceActive) return fail("workspace_pending_deletion");
   if (lock.current === null) return fail("not_a_member");
   if (expected !== undefined && lock.current !== expected) return fail("changed_since_approval");
   const refusal = managedRefusal(lock, via);
@@ -375,6 +384,7 @@ export async function takeOverMember(
 ): Promise<MembershipResult> {
   return withTeam(db, teamId, async (tx) => {
     const lock = await lockForChange(tx, teamId, userId);
+    if (!lock.workspaceActive) return fail("workspace_pending_deletion");
     if (lock.current === null) return fail("not_a_member");
     const providerId = idpProviderOf(lock.addedVia);
     if (providerId === null) return fail("not_managed");

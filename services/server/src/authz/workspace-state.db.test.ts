@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { openHarness, type Harness } from "../testing/harness.js";
 import type { TestBrowser } from "../testing/browser.js";
+import { startGalleryEval } from "../agents/eval/gallery-start.js";
+import { addExistingMembers } from "../teams/add-existing.js";
+import { removeMember } from "../teams/members.js";
+import type { EvalRunner } from "../agents/eval/service.js";
+import type { AgentRecord } from "../agents/store.js";
 
 /**
  * KOBE-789 (spec delete-workspace §5.4, ac-1): a Workspace that is not `active` refuses changes
@@ -127,6 +132,46 @@ describe("a Workspace pending deletion is read-only (ac-1)", () => {
     expect(list.json.teams).toContainEqual(
       expect.objectContaining({ id: team, state: "pending_deletion" }),
     );
+  });
+});
+
+describe("Site console writes into a Workspace pending deletion (review M3)", () => {
+  beforeEach(() => inState("pending_deletion"));
+
+  it("refuses a site admin's egress decision before looking at the request", async () => {
+    const owner = await h.signIn(EMAIL.owner);
+    const res = await owner.post(
+      `/v1/site/egress-ceiling/requests/${team}/${randomUUID()}/decision`,
+      { decision: "deny" },
+    );
+    expect(res).toMatchObject(REFUSED);
+  });
+
+  it("re-checks membership changes inside their transaction (review L2)", async () => {
+    const db = h.deps.database.db;
+    expect(
+      await addExistingMembers(db, team, {
+        userIds: [ids.bob],
+        role: "member",
+        actorId: ids.owner,
+      }),
+    ).toMatchObject({ ok: false, error: "workspace_pending_deletion" });
+    expect(await removeMember(db, team, ids.alice)).toMatchObject({
+      ok: false,
+      error: "workspace_pending_deletion",
+    });
+  });
+
+  it("refuses a gallery agent's eval there (the run could never finish)", async () => {
+    const outcome = await startGalleryEval({
+      db: h.deps.database.db,
+      runner: { available: true } as unknown as EvalRunner,
+      background: h.deps.background,
+      userId: ids.alice,
+      teamId: team,
+      agent: { id: randomUUID(), currentVersion: 1, archivedAt: null } as unknown as AgentRecord,
+    });
+    expect(outcome).toMatchObject({ ok: false, status: 409, code: "workspace_pending_deletion" });
   });
 });
 

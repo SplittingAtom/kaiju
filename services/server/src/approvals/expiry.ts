@@ -5,7 +5,7 @@ import {
   scanTeams,
   sql,
   withTeam,
-  WORKING_TEAM_STATES,
+  VISIBLE_TEAM_STATES,
 } from "@kaiju/db";
 import { withAppendTx } from "../event-stream/append.js";
 import {
@@ -182,7 +182,8 @@ export async function sweepExpired(ctx: ApprovalContext, graceMs: number): Promi
   const due = await scanTeams(
     ctx.db,
     "approval expiry sweep",
-    WORKING_TEAM_STATES,
+    // Pending deletion too (KOBE-789 review L6): expiring an open approval is the safe direction.
+    VISIBLE_TEAM_STATES,
     async (tx, team) => {
       const res = await tx.execute<{ id: string }>(sql`
       SELECT id FROM approvals

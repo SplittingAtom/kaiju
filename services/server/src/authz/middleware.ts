@@ -148,6 +148,7 @@ export function requireTeam(deps: ServerDeps) {
     if (claimed !== undefined && !uuid.safeParse(claimed).success) {
       return c.json({ code: "invalid_request", message: `${TEAM_HEADER} must be a team id.` }, 400);
     }
+    // team-walker-ok: the session's one active team; its state is checked below.
     const [row] = await deps.database.db
       .select({ id: teams.id, slug: teams.slug, name: teams.name, state: teams.state })
       .from(sessionActiveTeams)
