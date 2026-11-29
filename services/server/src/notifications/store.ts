@@ -78,6 +78,7 @@ type Row = {
   git_connection_id: string | null;
   git_connection_name: string | null;
   git_expires_at: Date | string | null;
+  delete_after: Date | string | null;
   read_at: Date | null;
   created_at: Date;
   created_key: string;
@@ -111,6 +112,7 @@ function toNotification(row: Row): Notification {
     ...(row.item_count !== null ? { item_count: row.item_count } : {}),
     ...(row.project_id !== null ? { project_id: row.project_id } : {}),
     ...gitFields(row),
+    ...(row.delete_after !== null ? { delete_after: iso(row.delete_after) } : {}),
     read_at: row.read_at === null ? null : iso(row.read_at),
     created_at: iso(row.created_at),
   };
@@ -153,6 +155,11 @@ const failureOf = (code: string): GitConversionFailure =>
     ? (code as GitConversionFailure)
     : "internal_error";
 
+// A deletion notice (KOBE-790) names the day its Workspace will be deleted; a cancel removes the
+// notices with that day, so one without it is never listed.
+// team-walker-ok: the notification's own Workspace (`team_id` of the row), one team.
+const deleteAfter = sql`(SELECT t.delete_after FROM teams t WHERE t.id = notifications.team_id)`;
+
 // A schedule notification needs its schedule (the contract names it); a skill notification
 // (KOBE-338) names a catalog skill instead, and a Site admin's new version (KOBE-495) its version
 // and the admin; a team notification (KOBE-638) the admin and, for team admins, the member; a
@@ -161,7 +168,8 @@ const mine = (v: Viewer) =>
   sql`team_id = ${v.teamId} AND user_id = ${v.userId}
     AND (schedule_id IS NOT NULL
       OR kind IN ('skill.member_add.blocked', 'skill.version.site_published')
-      OR kind LIKE 'team.%' OR kind LIKE 'memory.%' OR kind LIKE 'git.%')`;
+      OR kind LIKE 'team.%' OR kind LIKE 'memory.%' OR kind LIKE 'git.%')
+    AND (kind NOT LIKE 'team.deletion.%' OR ${deleteAfter} IS NOT NULL)`;
 
 async function unreadCount(tx: KaijuTx, v: Viewer): Promise<number> {
   const res = await tx.execute<{ n: number }>(sql`
@@ -187,6 +195,7 @@ export async function listNotifications(
                AS subject_name,
              team_role, memory_scope, memory_object_id, related_kind, item_count, project_id,
              git_conversion_id, git_failure, git_connection_id, git_expires_at,
+             CASE WHEN kind LIKE 'team.deletion.%' THEN ${deleteAfter} END AS delete_after,
              (SELECT c.organization || '/' || c.repository_name FROM git_conversions c
                WHERE c.team_id = notifications.team_id AND c.id = notifications.git_conversion_id)
                AS git_repository,

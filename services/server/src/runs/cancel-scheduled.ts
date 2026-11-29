@@ -15,6 +15,8 @@ import {
 
 /** Why the system cancels a user's scheduled runs (audit `run.cancelled.reason`). */
 export type ScheduledCancelReason = "owner_deactivated" | "member_removed";
+/** Why the system cancels every run of a team (KOBE-790: its Workspace's deletion was approved). */
+export type TeamCancelReason = "workspace_deletion";
 
 export interface CancelScheduledContext {
   readonly db: KaijuDb;
@@ -42,12 +44,37 @@ export async function cancelScheduledRuns(
   userId: string,
   reason: ScheduledCancelReason,
 ): Promise<readonly string[]> {
+  return cancelSystemRuns(ctx, teamId, { userId }, reason);
+}
+
+/**
+ * Cancels every in-flight run of the team (queued, running or waiting for an approval; any
+ * trigger, any owner): KOBE-790, the Workspace's deletion was approved (spec delete-workspace
+ * §5.4). The same path as {@link cancelScheduledRuns}: each run ends like a Stop with the cause
+ * `system_cancelled` (its pending approvals expire, its run tokens are revoked by the runs
+ * trigger), audited as the system with the reason.
+ */
+export async function cancelTeamRuns(
+  ctx: CancelScheduledContext,
+  teamId: string,
+  reason: TeamCancelReason,
+): Promise<readonly string[]> {
+  return cancelSystemRuns(ctx, teamId, {}, reason);
+}
+
+async function cancelSystemRuns(
+  ctx: CancelScheduledContext,
+  teamId: string,
+  only: { readonly userId?: string },
+  reason: ScheduledCancelReason | TeamCancelReason,
+): Promise<readonly string[]> {
+  const scheduledOf = only.userId;
   const candidates = await withTeam(ctx.db, teamId, async (tx) => {
-    const res = await tx.execute<{ id: string; thread_id: string }>(sql`
-      SELECT r.id, r.thread_id
+    const res = await tx.execute<{ id: string; thread_id: string; owner_user_id: string }>(sql`
+      SELECT r.id, r.thread_id, t.owner_user_id
         FROM runs r JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
        WHERE r.team_id = ${teamId} AND t.team_id = ${teamId}
-         AND t.owner_user_id = ${userId} AND r.trigger = 'schedule'
+         ${scheduledOf === undefined ? sql`` : sql`AND t.owner_user_id = ${scheduledOf} AND r.trigger = 'schedule'`}
          AND r.status IN ('queued', 'running', 'waiting_approval')
        ORDER BY r.status <> 'queued'`);
     return res.rows;
@@ -89,11 +116,16 @@ export async function cancelScheduledRuns(
     cancelled.push(c.id);
     if (outcome.transition) ctx.emit(teamId, [outcome.transition]);
     if (outcome.wasActive) {
-      ctx.stopThenAdvance({ teamId, ownerUserId: userId, runId: c.id, threadId: c.thread_id });
+      ctx.stopThenAdvance({
+        teamId,
+        ownerUserId: c.owner_user_id,
+        runId: c.id,
+        threadId: c.thread_id,
+      });
     }
   }
   if (failures > 0) {
-    throw new Error(`${failures} of ${candidates.length} scheduled runs could not be cancelled`);
+    throw new Error(`${failures} of ${candidates.length} runs could not be cancelled`);
   }
   return cancelled;
 }

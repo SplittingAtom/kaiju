@@ -63,6 +63,29 @@ describe("notification words (KOBE-181)", () => {
     expect(notificationLabel(added, null)).toBe("Team membership");
   });
 
+  it("tells members when their workspace will be deleted (KOBE-790)", () => {
+    const notice = {
+      ...base,
+      scheduleId: null,
+      threadId: null,
+      runId: null,
+      actorName: "Ada",
+      deleteAfter: "2026-12-29T10:00:00.000Z",
+    } as const;
+    expect(notificationTitle({ ...notice, kind: "team.deletion.scheduled" })).toBe(
+      "Ada (site admin) scheduled this workspace for deletion on 2026-12-29. Download your export before then.",
+    );
+    expect(notificationTitle({ ...notice, kind: "team.deletion.reminder_week" })).toBe(
+      "This workspace will be deleted in 7 days, on 2026-12-29. Download your export before then.",
+    );
+    expect(notificationTitle({ ...notice, kind: "team.deletion.reminder_day" })).toBe(
+      "This workspace will be deleted tomorrow, 2026-12-29. Download your export now.",
+    );
+    expect(notificationLabel({ ...notice, kind: "team.deletion.reminder_day" }, null)).toBe(
+      "Workspace deletion",
+    );
+  });
+
   it("tells team admins what a site admin changed (KOBE-638 review M1)", () => {
     const told = {
       ...base,

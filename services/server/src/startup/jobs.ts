@@ -49,6 +49,7 @@ import { rescanOnce, startSkillRescan } from "../skills/rescan.js";
 import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapshot.js";
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
 import { timeJob } from "@kaiju/telemetry";
+import { DeletionNoticesJob, WORKSPACE_DELETION_NOTICES_LOCK } from "../workspace-deletion/job.js";
 
 const OFFBOARDING_SWEEP_MS = 10 * 60_000;
 const LEARN_SWEEP_MS = 60_000;
@@ -296,6 +297,15 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
   const egressRequests = new EgressRequestSweeper(deps);
   const notificationEmails = new NotificationEmailSweeper(deps);
   // Memory review reminders (KOBE-645): one replica sends what is due.
+  const deletionNotices = new DeletionNoticesJob({
+    db,
+    runs: deps.runs,
+    hibernator: deps.teamHibernator,
+    mailer: deps.mailer,
+    publicUrl: deps.publicUrl,
+    log: o.logger,
+    lock: lockFor(o, WORKSPACE_DELETION_NOTICES_LOCK, "workspace deletion notices"),
+  });
   const memoryReminders = new MemoryReminderJob({
     db,
     lock: lockFor(o, MEMORY_REMINDER_LOCK, "memory reminders"),
@@ -359,6 +369,16 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
         return () => memoryReminders.stop();
       },
       () => memoryReminders.runOnce(),
+    ),
+    // A Workspace pending deletion (KOBE-790): its members' notices (approval, 7 days, 1 day) and
+    // a repeat of the approval's stops, one replica at a time.
+    job(
+      "workspace-deletion-notices",
+      () => {
+        deletionNotices.start();
+        return () => deletionNotices.stop();
+      },
+      () => deletionNotices.runOnce(),
     ),
     // Learning passes a stopped server left running are failed (KOBE-393; Retry offered): at
     // start and every minute, once they are past MEMORY_PASS_MAX_MS. Idempotent on every replica.

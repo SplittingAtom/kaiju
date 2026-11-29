@@ -29,6 +29,9 @@ const asRole = (n: KaijuNotification) => (n.teamRole ? ` as ${roleLabel(n.teamRo
 /** The day of an instant (UTC), as the expiry email says it. */
 const day = (iso: string) => iso.slice(0, 10);
 
+/** The day a Workspace pending deletion will be deleted (KOBE-790). */
+const deletionDay = (n: KaijuNotification) => (n.deleteAfter ? day(n.deleteAfter) : "a date soon");
+
 /**
  * Git notices (KOBE-819), in the Files panel's words (KOBE-768): a conversion names its project,
  * an expiry its connection and the day the credential expires (or expired, when it had already
@@ -114,6 +117,12 @@ export function notificationTitle(n: KaijuNotification): string {
       return `${siteAdmin(n)} removed ${member(n)} from this team`;
     case "team.site_admin.member_taken_over":
       return `${siteAdmin(n)} took over ${member(n)}'s membership from the identity provider`;
+    case "team.deletion.scheduled":
+      return `${siteAdmin(n)} scheduled this workspace for deletion on ${deletionDay(n)}. Download your export before then.`;
+    case "team.deletion.reminder_week":
+      return `This workspace will be deleted in 7 days, on ${deletionDay(n)}. Download your export before then.`;
+    case "team.deletion.reminder_day":
+      return `This workspace will be deleted tomorrow, ${deletionDay(n)}. Download your export now.`;
     case "skill.member_add.blocked":
       return `A Team admin blocked ${n.skillName ?? "a catalog skill"} in this team; your Add for me was removed`;
     default:
@@ -127,6 +136,7 @@ export function notificationLabel(
   known: ReadonlyMap<string, ScheduleWhen> | null,
 ): string {
   if (n.kind.startsWith("skill.")) return `Catalog skill ${n.skillName ?? ""}`.trim();
+  if (n.kind.startsWith("team.deletion.")) return "Workspace deletion";
   if (n.kind.startsWith("team.")) return "Team membership";
   if (n.kind.startsWith("memory.")) return memoryNotificationLabel(n);
   if (n.kind.startsWith("git.conversion.")) return `Repo ${n.gitRepository ?? ""}`.trim();

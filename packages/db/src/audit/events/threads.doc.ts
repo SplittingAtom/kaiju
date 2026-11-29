@@ -80,8 +80,8 @@ export const THREADS_EVENT_DOCS = {
     when: "**Retired** (KOBE-587): no longer written, since every workspace member reads every project; rows written before stay. Project visibility changed (Workspaces PR2, KOBE-577)",
   },
   "schedule.activated": {
-    fields: "`scheduleId`, `by` (owner, team_admin, agent_available)",
-    when: "Schedule resumed; `agent_available` (system): its lent agent is runnable again (KOBE-567)",
+    fields: "`scheduleId`, `by` (owner, team_admin, agent_available, workspace_deletion)",
+    when: "Schedule resumed; `agent_available` (system): its lent agent is runnable again (KOBE-567); `workspace_deletion` (system): its Workspace's deletion was cancelled (KOBE-790)",
   },
   "schedule.created": {
     fields: "`scheduleId`, `agentId`, `active`",
@@ -89,8 +89,8 @@ export const THREADS_EVENT_DOCS = {
   },
   "schedule.deactivated": {
     fields:
-      "`scheduleId`, `by` (owner, team_admin, deactivation, member_removed, agent_unavailable)",
-    when: "Schedule paused; `deactivation`/`member_removed` (system): the owner was deactivated or left the team (KOBE-180); `agent_unavailable` (system): its lent agent left the roster, was suspended or became unavailable (KOBE-567)",
+      "`scheduleId`, `by` (owner, team_admin, deactivation, member_removed, agent_unavailable, workspace_deletion)",
+    when: "Schedule paused; `deactivation`/`member_removed` (system): the owner was deactivated or left the team (KOBE-180); `agent_unavailable` (system): its lent agent left the roster, was suspended or became unavailable (KOBE-567); `workspace_deletion` (system): its Workspace's deletion was approved (KOBE-790)",
   },
   "schedule.deleted": { fields: "`scheduleId`", when: "Schedule deleted" },
   "schedule.updated": {

@@ -138,9 +138,8 @@ tile that could not be loaded says so while the others show.
 
 ## Teams and agents
 
-- **Teams**: create teams (workspaces) with their first team admin and rename them (Kaiju has no
-  way to delete a workspace; see [Legal hold on Site memory](../memory.md#legal-hold-on-site-memory)
-  for what a deletion would have to respect). **Manage
+- **Teams**: create teams (workspaces) with their first team admin, rename them, and delete them
+  (see [Deleting a workspace](#deleting-a-workspace) below). **Manage
   members** opens a team's members: name, email, team role, how they joined (invitation, site
   admin, or "Managed by _provider_" for single sign-on) and whether the account is active. From
   there you can:
@@ -167,6 +166,38 @@ tile that could not be loaded says so while the others show.
   [Agents](../agents/agents.md#adopt-an-agent-into-a-roster)).
 - **Skill Registry**, **Skill reviews** and **Skill tags**: the registry's rules and judge, the
   review queue for submitted skills, and topic tags and site default skills.
+
+### Deleting a workspace
+
+Deleting a workspace takes two steps and 30 days. The Site setting
+**Workspace deletion approval** (changed by the Site owner only) decides who may do it: **two
+site admins** (the default: one asks, a second approves; on a site with a single admin, that
+admin approves their own request and the approval is flagged in the audit log), or **the Site
+owner only**. Under both rules any site admin can cancel, alone, during the 30 days.
+
+- **Request**: give a reason and type the workspace's slug. Nothing changes yet; every site
+  admin and the workspace's admins get an email with the reason. The request is refused for the
+  Registry team, for the site's last workspace, and while a legal hold (on the workspace, on one
+  of its members, or Site-wide) is requested or in force. The requester can withdraw it; another
+  site admin (the owner, under the owner-only rule) can deny it.
+- **Approve**: type the slug again. The workspace becomes read-only for 30 days: runs stop,
+  schedules pause (shown as "Paused: workspace scheduled for deletion"), sandboxes are put to
+  sleep (their files stay), open invitations are revoked, waiting approvals and internet access
+  requests close, and its models are switched off. Members can still read everything and
+  download their own data with **Export my data**. Every member gets a notice in Kaiju and by
+  email at the approval, 7 days before and 1 day before; the admins get the approval email.
+- **Cancel** (with a reason, emailed to the admins): the workspace is active again at once, its
+  paused schedules resume and its models come back; sandboxes start on next use. Revoked
+  invitations stay revoked.
+- A legal hold placed during the 30 days keeps the workspace pending and read-only. Once the
+  hold is released, someone the approval rule allows must **confirm** the deletion again before
+  it can go ahead; the 30 days do not restart.
+- No step deactivates anyone: accounts stay active, also for people for whom this was their only
+  workspace. Deactivate them yourself afterwards if you need to.
+
+The Site console's controls for these steps are on their way; until then site admins use the
+API: `/v1/site/teams/{teamId}/deletion` (`GET`, `POST` to request) and its `/approve`, `/deny`,
+`/withdraw`, `/cancel` and `/confirm` (see the API reference).
 
 ## Models and connectors
 

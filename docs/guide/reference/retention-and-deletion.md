@@ -35,6 +35,24 @@ hold on a whole workspace you are a member of, also keeps your unfinished person
 since a personal skill belongs to no workspace; they are removed by a later clean-up once no such
 hold is left.
 
+## When a workspace is deleted
+
+A site admin can ask to delete a whole workspace; a second site admin (or the Site owner,
+depending on the site's rule) approves. From the approval you have **30 days**:
+
+- You get a notice in Kaiju and by email at the approval, 7 days before and 1 day before the date.
+- The workspace is **read-only**: you can open it, read your threads, files, projects and
+  memories, and download your own data with **Export my data**, but you can't start
+  conversations, run agents, upload or change anything. Runs that were going are stopped and
+  schedules paused.
+- Your **account stays active**. If this was your only workspace, you'll see that you are not in
+  any workspace yet until a site admin adds you to another.
+- A site admin can cancel the deletion during the 30 days; the workspace then works as before and
+  paused schedules resume.
+
+Kaiju never deletes anything in a workspace before the 30 days are over. Copies outside Kaiju
+(backups, audit events your site already forwarded, repositories on a git host) are not touched.
+
 ## When the bytes are gone
 
 A deletion removes the data at once from Kaiju and its database. File contents in the site's object

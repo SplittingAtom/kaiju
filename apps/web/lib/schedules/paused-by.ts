@@ -4,6 +4,7 @@ const LABELS: Readonly<Record<SchedulePausedBy, string>> = {
   team_admin: "Paused by a team admin",
   deactivation: "Paused: owner deactivated or removed",
   agent_unavailable: "Paused: agent unavailable",
+  workspace_deletion: "Paused: workspace scheduled for deletion",
 };
 
 /**

@@ -55,6 +55,7 @@ import {
 import type { RunAgentResolver } from "./runs/seams.js";
 import { createOffboarding, type Offboarding } from "./offboarding/index.js";
 import { createWorkspaceRebuild, type WorkspaceRebuild } from "./sandbox-lifecycle/rebuild.js";
+import { createTeamHibernator, type TeamHibernator } from "./workspace-deletion/hibernate.js";
 import { stopUserSchedules } from "./schedules/offboard.js";
 import { endUserShares } from "./threads/share-scope.js";
 import { UserLifecycle } from "./users/lifecycle.js";
@@ -184,6 +185,11 @@ export interface ServerDeps {
    * the last sync. The sandbox provider is set later (index.ts), like offboarding's.
    */
   readonly workspaceRebuild: WorkspaceRebuild;
+  /**
+   * Hibernates every sandbox of a Workspace whose deletion was approved (KOBE-790). The sandbox
+   * lifecycle is set later (startup/server.ts), like offboarding's provider.
+   */
+  readonly teamHibernator: TeamHibernator;
   /**
    * Sandbox connection registry and routing (KOBE-24): `router` sends commands to any (user, team)
    * sandbox from any replica; `attach` serves the WebSocket on the sandbox listener only.
@@ -677,6 +683,10 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     db: database.db,
     log: logger.child({ component: "workspace-rebuild" }),
   });
+  const teamHibernator = createTeamHibernator(
+    database.db,
+    logger.child({ component: "workspace-deletion" }),
+  );
   // Deactivation destroys the user's sandboxes in every team now; volumes stay 30 days (D12).
   lifecycle.on("deactivated", {
     name: "sandbox-offboarding",
@@ -719,6 +729,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     lifecycle,
     offboarding,
     workspaceRebuild,
+    teamHibernator,
     sandboxWire,
     runs,
     runAgents,

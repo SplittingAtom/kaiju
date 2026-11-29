@@ -53,6 +53,14 @@ export const SITE_PERMISSIONS = {
   "site.break_glass.request": "admin",
   // D10: a second Admin or the Owner approves (enforced again by the database trigger).
   "site.break_glass.approve": "admin",
+  /**
+   * Request, approve, deny, withdraw and confirm a Workspace deletion (KOBE-790, delete-workspace
+   * §5.15): Site admins and the owner, narrowed by the approval rule, which the `teams` guard
+   * trigger enforces (under `owner_only` it refuses everyone but the owner).
+   */
+  "site.teams.delete": "admin",
+  /** Cancel a Workspace deletion during the grace period: any Site admin, alone (§5.2). */
+  "site.teams.delete_cancel": "admin",
   /** Who may delete a Workspace (KOBE-788, delete-workspace §5.2): the Site owner alone. */
   "site.settings.workspace_deletion": "owner",
   "site.roles.manage": "owner",

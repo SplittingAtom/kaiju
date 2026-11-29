@@ -153,7 +153,7 @@ export const GOVERNANCE_EVENT_DOCS = {
   },
   "governance.workspace_deletion.cancelled": {
     fields: "`rule`",
-    when: "A site admin cancelled the deletion during the grace period; the Workspace is active again",
+    when: "A site admin cancelled the deletion during the grace period; the Workspace is active again (KOBE-790: the reason is emailed to the Site and Workspace admins, never stored)",
   },
   "governance.workspace_deletion.denied": {
     fields: "`rule`",
@@ -169,7 +169,7 @@ export const GOVERNANCE_EVENT_DOCS = {
   },
   "governance.workspace_deletion.resumed": {
     fields: "`confirmed`",
-    when: "The deletion job went on; `confirmed` is true when it follows the renewed confirmation that a released legal hold requires",
+    when: "The deletion job went on; `confirmed` is true when it follows the renewed confirmation that a released legal hold requires (KOBE-790: also written when a person the approval rule allows gives that confirmation during the grace period)",
   },
   "governance.workspace_deletion.started": {
     fields: "`rule`",

@@ -35,7 +35,7 @@ export const RUNS_EVENT_DOCS = {
   },
   "run.cancelled": {
     fields: "`runId`, `threadId`, `wasActive`, `queuePaused?`, `reason?`",
-    when: "The owner stopped a run or deleted a queued message (D17); `queuePaused: true` when the Stop paused the messages queued behind it (KOBE-26); `reason` (owner_deactivated, member_removed; system): a scheduled run cancelled because its owner was deactivated or left the team (KOBE-180)",
+    when: "The owner stopped a run or deleted a queued message (D17); `queuePaused: true` when the Stop paused the messages queued behind it (KOBE-26); `reason` (owner_deactivated, member_removed; system): a scheduled run cancelled because its owner was deactivated or left the team (KOBE-180); `reason` workspace_deletion (system): any run of a Workspace whose deletion was approved (KOBE-790)",
   },
   "run.editor_read": {
     fields:

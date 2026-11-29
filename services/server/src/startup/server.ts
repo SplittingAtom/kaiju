@@ -389,6 +389,8 @@ export async function startServer(
         })
       : undefined;
   if (lifecycle) waker.set(lifecycle.waker);
+  // An approved Workspace deletion hibernates the Workspace's sandboxes (KOBE-790).
+  if (lifecycle && deps) deps.teamHibernator.set(lifecycle);
   const context: ProcessJobsContext = {
     config,
     log,

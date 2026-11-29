@@ -19,8 +19,11 @@ export const RUNS_EVENTS = {
     threadId: id,
     wasActive: z.boolean(),
     queuePaused: z.literal(true).optional(),
-    /** A scheduled run the system cancelled because its owner was deactivated or removed (KOBE-180). */
-    reason: z.enum(["owner_deactivated", "member_removed"]).optional(),
+    /**
+     * A scheduled run the system cancelled because its owner was deactivated or removed (KOBE-180),
+     * or any run of a Workspace whose deletion was approved (KOBE-790).
+     */
+    reason: z.enum(["owner_deactivated", "member_removed", "workspace_deletion"]).optional(),
   }),
   /** The owner paused the queue: `queued` messages wait until resumed; retries run anyway (KOBE-206). */
   "run.queue_paused": event("team", { threadId: id, queued: count }),
