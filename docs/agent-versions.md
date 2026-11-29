@@ -56,8 +56,10 @@ ALTER TABLE site_agent_versions ENABLE TRIGGER site_agent_versions_immutable;
 COMMIT;
 ```
 
-For a team agent, use `team_agent_versions`, its trigger `team_agent_versions_immutable`,
-`threads.team_agent_id` and `team_agents`, and add `AND team_id = :'team'` to every statement.
+For a team agent, use `team_agent_versions`, `threads.team_agent_id` and `team_agents`, and add
+`AND team_id = :'team'` to every statement. Its guard is two triggers: disable both
+`team_agent_versions_immutable` (UPDATE) and `team_agent_versions_immutable_delete` (DELETE, which
+is skipped only while the agent's Workspace is being deleted, migration 0267), and enable both again.
 
 Deleting a whole team needs none of this. The team's cascade deletes its agents, versions and
 threads, and the trigger lets cascades through.

@@ -72,11 +72,14 @@ reach before DW-3/DW-6. The §5.17 docs land with DW-10.
 
 - Coordinator, 2026-11-28: the hold-copy guards stay as they are (a deviation from the §5.7 text,
   for the reason under Decisions). Files before threads is accepted; the FK-order test is the proof.
-- **CLAUDE.md, waiting for Chris:** the coordinator asked for a note in the `run_usage` bullet and
-  wherever the immutable guards are described: their DELETE triggers are skipped only while
-  `kobe_team_deleting(team)` is true. An agent message cannot authorise a CLAUDE.md change, so
-  I did not edit it; Chris should approve or make the edit. A DB test already fails if any other
-  trigger, function, policy, view, default or check names the function.
+- **CLAUDE.md exception recorded:** user-approved 2026-11-29, written by the coordinator in
+  commit 8947663c7 on this branch (the `run_usage` bullet and the immutable guards).
+- **Review Lows folded in (2026-11-29):** the "no other caller" test also fails on a function that
+  mentions `deleting` anywhere (so also a dynamic-SQL name built around it; allowlist: `teams_deletion_guard`,
+  `kobe_team_deleting`), and on a trigger WHEN or a policy comparing to `'deleting'`. Limits: it is
+  a text scan, so `deleting` itself split up, or the state compared through a variable, gets
+  past it; review must catch those. The FK-order test also refuses a SET NULL/DEFAULT that sets a
+  NOT NULL column. `docs/agent-versions.md` names both team-agent version triggers.
 
 ## Evidence (acceptance criteria → test or command output)
 

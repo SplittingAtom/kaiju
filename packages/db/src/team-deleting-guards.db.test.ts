@@ -251,6 +251,28 @@ describe("what the guard change leaves alone (ac-3)", () => {
         WHERE n.nspname = 'public' AND p.prosrc LIKE '%kobe_team_deleting%'`,
     );
     expect(fns.rows).toEqual([]);
+    // Nor a look-alike: the predicate written inline (`state = 'deleting'`) or the function's name
+    // built up for dynamic SQL (any split that keeps "deleting" whole). Only the teams guard and
+    // the function itself may mention the word. Limit: "deleting" itself split up, or the state
+    // compared through a variable, is beyond a text scan; review still has to catch those.
+    const lookalikes = await admin.query<{ name: string }>(
+      `SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+        WHERE n.nspname = 'public'
+          AND p.prosrc ~* 'deleting'
+        ORDER BY 1`,
+    );
+    expect(lookalikes.rows.map((r) => r.name)).toEqual([
+      "kobe_team_deleting",
+      "teams_deletion_guard",
+    ]);
+    const quals = await admin.query<{ what: string }>(
+      `SELECT 'trigger ' || tgname AS what FROM pg_trigger
+        WHERE NOT tgisinternal AND pg_get_triggerdef(oid) ~* '''deleting'''
+       UNION ALL
+       SELECT 'policy ' || tablename || '.' || policyname FROM pg_policies
+        WHERE coalesce(qual, '') || coalesce(with_check, '') ~* '''deleting'''`,
+    );
+    expect(quals.rows).toEqual([]);
     // Nor any RLS policy, view, column default or check constraint: the exception can't spread.
     const other = await admin.query<{ what: string }>(
       `SELECT 'policy ' || tablename || '.' || policyname AS what FROM pg_policies

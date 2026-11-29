@@ -83,6 +83,22 @@ describe("FK order (ac-2)", () => {
     expect(wrong).toEqual([]);
   });
 
+  it("treats SET NULL / SET DEFAULT as safe only when every column it sets is nullable", async () => {
+    // A whole-key SET NULL that includes team_id NOT NULL would fail mid-deletion.
+    const { rows } = await admin.query<{ name: string; col: string }>(
+      `SELECT con.conname AS name, a.attname AS col
+         FROM pg_constraint con
+         JOIN pg_attribute a ON a.attrelid = con.conrelid
+          AND a.attnum = ANY (CASE WHEN cardinality(con.confdelsetcols) > 0
+                                   THEN con.confdelsetcols ELSE con.conkey END)
+        WHERE con.contype = 'f' AND con.confdeltype IN ('n', 'd')
+          AND con.connamespace = 'public'::regnamespace AND a.attnotnull
+          AND con.conrelid::regclass::text = ANY ($1)`,
+      [TEAM_TABLES],
+    );
+    expect(rows.map((r) => `${r.name}.${r.col}`)).toEqual([]);
+  });
+
   it("lists no same-statement edge the schema does not have", () => {
     const real = new Set(
       teamEdges()
