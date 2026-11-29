@@ -34,7 +34,7 @@
   `bumpModelsConfig`, so the model sync drops the gateway team and keys on commit). Then, after
   commit, in §5.4's order (`effects.ts`): cancel runs (new `cancelTeamRuns`, the scheduled-cancel
   path generalised: every queued/running/waiting run, `system_cancelled`, audit `run.cancelled
-  reason=workspace_deletion`; approvals expire and run tokens are revoked by that path), pause
+reason=workspace_deletion`; approvals expire and run tokens are revoked by that path), pause
   active schedules (`paused_by = workspace_deletion`, audit `schedule.deactivated`), hibernate
   sandboxes (`deps.teamHibernator`, set from the lifecycle in `startup/server.ts`, `force`), revoke
   remaining run tokens, revoke invitations (audit `identity.team_invitation.revoked`, system),
@@ -61,7 +61,7 @@
 - **Notices (ac-4):** members (admins included, active accounts) get a bell notice
   (`team.deletion.*`, actor = approver, `delete_after` joined in the list API) and an email at the
   approval, 7 days and 1 day before. The notice row is the claim (`ON CONFLICT DO NOTHING
-  RETURNING`): only new rows are emailed. A reminder whose moment fell before the approval (short
+RETURNING`): only new rows are emailed. A reminder whose moment fell before the approval (short
   test grace) is skipped. A process without a mail relay writes none (as git expiry). Workspace
   admins get the admins' approval email instead of a second member email.
 - **Emails:** request, approval and cancel to every active Site admin and the Workspace's active
