@@ -1877,6 +1877,13 @@
       "when": 1795916320545,
       "tag": "0267_team_deleting_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1795955060174,
+      "tag": "0268_workspace_deletion_notices",
+      "breakpoints": true
     }
   ]
 }

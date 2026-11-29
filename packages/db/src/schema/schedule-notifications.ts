@@ -60,6 +60,15 @@ export const NOTIFICATION_KINDS = [
   "team.site_admin.member_removed",
   "team.site_admin.member_taken_over",
   /**
+   * The Workspace's deletion was approved (KOBE-790, spec delete-workspace §5.4): told to every
+   * member at the approval and again 7 days and 1 day before `teams.delete_after`; names the
+   * approver (`actor_user_id`). One of each per member (`notifications_deletion_uniq`); a cancel
+   * deletes them, so a later approval notices again.
+   */
+  "team.deletion.scheduled",
+  "team.deletion.reminder_week",
+  "team.deletion.reminder_day",
+  /**
    * Semantic memory (v1.3, KOBE-645): every phase's kinds at once, so later phases need no CHECK
    * change. Same names and order as `MEMORY_NOTIFICATION_KINDS` in @kaiju/protocol (a server test
    * compares them). Columns: `memory_scope` (near_full), `memory_object_id` (the proposal,
@@ -277,6 +286,10 @@ export const notifications = pgTable(
     uniqueIndex("notifications_run_kind_uniq")
       .on(t.teamId, t.runId, t.kind)
       .where(sql`${t.runId} IS NOT NULL`),
+    // One deletion notice of each kind per member (KOBE-790): a repeated pass writes nothing.
+    uniqueIndex("notifications_deletion_uniq")
+      .on(t.teamId, t.userId, t.kind)
+      .where(sql`${t.kind} LIKE 'team.deletion.%'`),
     // A user's list, newest first, and the unread count behind the badge.
     index("notifications_user_idx").on(t.teamId, t.userId, t.createdAt.desc()),
     // The retention sweep's (KOBE-741) `notifications_read_idx` on (team_id, read_at) WHERE read_at IS
