@@ -57,6 +57,7 @@ import {
   WORKSPACE_DELETION_LOCK,
   WorkspaceDeletionJob,
 } from "../workspace-deletion/deletion-job.js";
+import { objectStorageStep } from "../workspace-deletion/object-storage.js";
 
 const OFFBOARDING_SWEEP_MS = 10 * 60_000;
 const LEARN_SWEEP_MS = 60_000;
@@ -332,8 +333,10 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     log: o.logger,
     paused: o.retention.paused,
     mail: deps,
+    // Step 12 (KOBE-794): the release queue, then the two team prefixes.
     laterSteps: {
-      // The namespace goes (KOBE-795); polled every tick until it is gone.
+      "object-storage": objectStorageStep({ db, blobs: deps.blobs, log: o.logger }),
+      // Step 13 (KOBE-795): the namespace goes; polled every tick until it is gone.
       kubernetes: kubernetesStep(
         db,
         o.teamNamespaces ? { ...o.teamNamespaces, log: o.logger } : undefined,

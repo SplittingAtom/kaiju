@@ -89,6 +89,19 @@ finalizers}` (new optional schema field, default null). `deleteRequestedAt` is t
   `LaterStepContext` and keep both sides. The ledger line saying a one-argument DW-7 handler still
   type-checks was wrong (DW-7's handler takes `stop` as its second argument).
 
+## Merge with DW-7 (group-165, review M1 resolved)
+
+- `LaterStepContext` gains `stop()`; DW-7's `objectStorageStep` takes `(teamId, ctx)` and calls
+  `ctx.stop()`. Both `laterSteps` keys in `startup/jobs.ts`; both progress fields (`objects`,
+  `kubernetes`, the latter now `.catch(null)` like `objects`) and both `progressView` keys; both
+  metrics and `docs/metrics.md` rows; one site-admin bullet per step, only "deleted" still to come.
+- One legal-hold helper: `underHoldLock` now runs DW-7's `lockDeletingTeam` (lock timeout,
+  statement timeout, `lockLegalHolds`, `teams` FOR UPDATE, state and hold check) instead of its own
+  copy.
+- After the merge: server unit 4820 passed; chart 454; telemetry 89; DB `src/workspace-deletion`
+  (object storage included), `workspace-state-jobs`, `startup-seeds` and the fake-kube DB tests 72
+  passed; typecheck + lint, prettier, rename guard, site wording, public hygiene ok.
+
 ## Docs
 
 `docs/install.md`: Isolation paragraph (delete confined, two dry runs), new section "Workspace

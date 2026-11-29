@@ -69,7 +69,9 @@ export const WORKSPACE_DELETION_BUDGET_MS = 10 * 60_000;
 /**
  * What the job hands a later step: the progress as it was read, a locked update of it (returns
  * the progress written, undefined when `change` declined or the Workspace left `deleting`), the
- * job's clock and the Site admin alert for a stuck namespace (KOBE-795).
+ * job's clock, `stop()` (budget or shutdown: stop between batches) and the Site admin alert for a
+ * stuck namespace (KOBE-795). A step that writes progress in the same transaction as its work
+ * uses {@link lockDeletingTeam} and {@link writeProgress} itself (DW-7).
  */
 export interface LaterStepContext {
   readonly progress: DeletionProgress;
@@ -78,12 +80,14 @@ export interface LaterStepContext {
   ): Promise<DeletionProgress | undefined>;
   alertNamespaceStuck(record: KubernetesProgress): Promise<void>;
   /**
-   * Runs `fn` (an irreversible delete outside Postgres) inside a short team transaction that
-   * holds the legal-hold lock and the `teams` row (FOR UPDATE), after checking that no hold covers
-   * the Workspace; a hold halts the deletion (`legal_hold`) and `fn` never runs (review H1). A
-   * hold approval waits for the lock, so none can slip in between the check and `fn`.
+   * Runs `fn` (an irreversible delete outside Postgres) inside a short team transaction locked by
+   * {@link lockDeletingTeam} (legal-hold lock, `teams` row FOR UPDATE, hold check); a hold halts
+   * the deletion (`legal_hold`) and `fn` never runs (review H1). A hold approval waits for the
+   * lock, so none can slip in between the check and `fn`.
    */
   underHoldLock<T>(fn: () => Promise<T>): Promise<T>;
+  /** True once the tick's budget is spent or the job is stopping. */
+  stop(): boolean;
   now(): Date;
 }
 
@@ -127,9 +131,9 @@ export interface DeletionPassResult {
 type Outcome = "advanced" | "stop" | "busy";
 
 /** The legal hold found in a batch: the transaction rolls back and the Workspace halts. */
-class HoldFound extends Error {}
+export class HoldFound extends Error {}
 /** The Workspace left `deleting` (it cannot, but never act on another state). */
-class NotDeleting extends Error {}
+export class NotDeleting extends Error {}
 
 const nowOf = (d: DeletionJobDeps) => d.now?.() ?? new Date();
 
@@ -200,7 +204,11 @@ async function readTeam(db: KaijuDb | KaijuTx, teamId: string, lock = false) {
   };
 }
 
-async function writeProgress(tx: KaijuTx, teamId: string, p: DeletionProgress): Promise<void> {
+export async function writeProgress(
+  tx: KaijuTx,
+  teamId: string,
+  p: DeletionProgress,
+): Promise<void> {
   await tx.execute(sql`
     UPDATE teams SET deletion_progress = ${JSON.stringify(p)}::jsonb
      WHERE id = ${teamId} AND state = 'deleting'`);
@@ -225,6 +233,24 @@ async function updateProgress(
 }
 
 /**
+ * The start of every batch, in the caller's `withTeam` transaction: `lock_timeout` 5 s, the job
+ * statement timeout, the legal-hold lock (shared), then the `teams` row FOR UPDATE (overlapping
+ * leaders serialise). Throws {@link NotDeleting} unless the Workspace is `deleting`, and
+ * {@link HoldFound} while a requested or active hold covers it (the job halts it). Returns the
+ * progress, to be written back with {@link writeProgress} in the same transaction.
+ */
+export async function lockDeletingTeam(tx: KaijuTx, teamId: string): Promise<DeletionProgress> {
+  // Before the hold lock: a pending hold approval must not make a batch wait without bound.
+  await tx.execute(sql.raw(`SET LOCAL lock_timeout = '5s'`));
+  await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${JOB_STATEMENT_TIMEOUT}'`));
+  await lockLegalHolds(tx);
+  const row = await readTeam(tx, teamId, true);
+  if (row?.state !== "deleting") throw new NotDeleting();
+  if (row.held) throw new HoldFound();
+  return row.progress;
+}
+
+/**
  * One batch of `unit` in its own team transaction (see the module comment). `work` runs after
  * the hold check; the progress moves on when it says the unit is done.
  */
@@ -239,14 +265,7 @@ async function batch(
   readonly stale?: boolean;
 }> {
   return withTeam(d.db, teamId, async (tx) => {
-    // Before the hold lock: a pending hold approval must not make a batch wait without bound.
-    await tx.execute(sql.raw(`SET LOCAL lock_timeout = '5s'`));
-    await tx.execute(sql.raw(`SET LOCAL statement_timeout = '${JOB_STATEMENT_TIMEOUT}'`));
-    await lockLegalHolds(tx);
-    const row = await readTeam(tx, teamId, true);
-    if (row?.state !== "deleting") throw new NotDeleting();
-    if (row.held) throw new HoldFound();
-    const p = row.progress;
+    const p = await lockDeletingTeam(tx, teamId);
     // Another replica moved on meanwhile: nothing to do here, the caller re-reads.
     if (unitIndex(p.unit) !== unitIndex(unit.key) || p.halted) {
       return { result: { rows: 0, done: false }, progress: p, stale: true };
@@ -282,11 +301,7 @@ async function batch(
 /** {@link LaterStepContext.underHoldLock}: the hold check and lock of a batch around `fn`. */
 function underHoldLock<T>(d: DeletionJobDeps, teamId: string, fn: () => Promise<T>): Promise<T> {
   return withTeam(d.db, teamId, async (tx) => {
-    await tx.execute(sql.raw(`SET LOCAL lock_timeout = '5s'`));
-    await lockLegalHolds(tx);
-    const row = await readTeam(tx, teamId, true);
-    if (row?.state !== "deleting") throw new NotDeleting();
-    if (row.held) throw new HoldFound();
+    await lockDeletingTeam(tx, teamId);
     return fn();
   });
 }
@@ -445,6 +460,7 @@ async function runUnit(
           remaining: [...record.remaining, ...record.finalizers.map((f) => `finalizer ${f}`)],
         }),
       underHoldLock: (fn) => underHoldLock(d, teamId, fn),
+      stop,
       now: () => nowOf(d),
     });
     if (!done) return "stop";
