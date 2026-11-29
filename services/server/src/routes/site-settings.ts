@@ -13,10 +13,15 @@ import {
   siteSettings,
   readAuditPiiRetentionHours,
   type KaijuTx,
+  WORKSPACE_DELETION_RULES,
+  readWorkspaceDeletionRule,
+  setWorkspaceDeletionRule,
+  WorkspaceDeletionRuleError,
 } from "@kaiju/db";
 import { REQUIRE_TWO_FACTOR, readRequireTwoFactor, type AuthVariables } from "../auth/session.js";
 import { recordAudit } from "../audit/record.js";
 import { requireSitePermission } from "../authz/middleware.js";
+import { siteRoleAllows } from "../authz/permissions.js";
 import type { ServerDeps } from "../deps.js";
 import {
   KAIJU_LIMIT_MAX,
@@ -43,6 +48,11 @@ export const settingsSchema = z
     gitConnectionsEnabled: z.boolean().optional(),
     /** Hosts Workspaces may connect to (`github.com`, `*.example.com`); [] = any host. */
     gitAllowedHosts: gitAllowedHostsSchema.optional(),
+    /**
+     * Who may delete a Workspace (KOBE-788, delete-workspace §5.2): `two_admins` (default; a Site
+     * admin requests, a second approves) or `owner_only`. Changed by the Site owner only.
+     */
+    workspaceDeletionRule: z.enum(WORKSPACE_DELETION_RULES).optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -57,7 +67,8 @@ export const settingsSchema = z
       (v.kaijuReadsPerMinute ?? v.kobeReadsPerMinute) !== undefined ||
       (v.kaijuWritesPerHour ?? v.kobeWritesPerHour) !== undefined ||
       v.gitConnectionsEnabled !== undefined ||
-      v.gitAllowedHosts !== undefined,
+      v.gitAllowedHosts !== undefined ||
+      v.workspaceDeletionRule !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -87,6 +98,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       kaijuWritesPerHour: limits.writesPerHour,
       gitConnectionsEnabled: git.enabled,
       gitAllowedHosts: git.allowedHosts,
+      workspaceDeletionRule: await readWorkspaceDeletionRule(db),
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -107,13 +119,19 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "Send requireTwoFactor (true or false), auditPiiRetentionHours (1-8760) and/or " +
             "kaijuMcpMode (off, docs or admin), kaijuReadsPerMinute and/or kaijuWritesPerHour (1-10000), " +
             "gitConnectionsEnabled (true or false) and/or gitAllowedHosts (up to 50 host names " +
-            "such as github.com or *.example.com).",
+            "such as github.com or *.example.com), and/or workspaceDeletionRule (two_admins or " +
+            "owner_only).",
         },
         400,
       );
     }
-    const { requireTwoFactor, auditPiiRetentionHours, gitConnectionsEnabled, gitAllowedHosts } =
-      parsed.data;
+    const {
+      requireTwoFactor,
+      auditPiiRetentionHours,
+      gitConnectionsEnabled,
+      gitAllowedHosts,
+      workspaceDeletionRule,
+    } = parsed.data;
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
     const kaijuWritesPerHour = parsed.data.kaijuWritesPerHour ?? parsed.data.kobeWritesPerHour;
@@ -124,39 +142,72 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         403,
       );
     }
-    await db.transaction(async (tx) => {
-      // Audit last: every write first, then one event per submitted setting.
-      if (requireTwoFactor !== undefined) {
-        await store(tx, REQUIRE_TWO_FACTOR, String(requireTwoFactor));
-      }
-      // Requiring 2FA ends every SSO session whose sign-in did not prove MFA (KOBE-629 review
-      // M1): such a session could never pass again, and must not live on at /api/auth/*.
-      if (requireTwoFactor === true) await endSsoSessionsWithoutMfa(tx);
-      if (auditPiiRetentionHours !== undefined) {
-        await store(tx, AUDIT_PII_RETENTION_KEY, String(auditPiiRetentionHours));
-      }
-      if (requireTwoFactor !== undefined) {
-        await recordAudit(tx, {
-          action: "site.settings.updated",
-          target: { setting: "require_two_factor", value: requireTwoFactor },
-        });
-      }
-      if (auditPiiRetentionHours !== undefined) {
-        await recordAudit(tx, {
-          action: "site.settings.updated",
-          target: { setting: "audit_pii_retention_hours", value: auditPiiRetentionHours },
-        });
-      }
-      if (kaijuMcpMode !== undefined) await storeKaijuMode(tx, kaijuMcpMode);
-      if (kaijuReadsPerMinute !== undefined) await storeKaijuLimit(tx, "read", kaijuReadsPerMinute);
-      if (kaijuWritesPerHour !== undefined) await storeKaijuLimit(tx, "write", kaijuWritesPerHour);
-      if (gitConnectionsEnabled !== undefined || gitAllowedHosts !== undefined) {
-        await storeGitSiteSettings(tx, {
-          ...(gitConnectionsEnabled !== undefined ? { enabled: gitConnectionsEnabled } : {}),
-          ...(gitAllowedHosts !== undefined ? { allowedHosts: gitAllowedHosts } : {}),
-        });
-      }
-    });
+    // Who may delete a Workspace: Owner only (setWorkspaceDeletionRule checks it again).
+    if (
+      workspaceDeletionRule !== undefined &&
+      !siteRoleAllows(c.get("siteRole"), "site.settings.workspace_deletion")
+    ) {
+      return c.json(
+        {
+          code: "forbidden",
+          message: "Only the Site owner can change who may delete a workspace.",
+        },
+        403,
+      );
+    }
+    try {
+      await db.transaction(async (tx) => {
+        // Audit last: every write first, then one event per submitted setting.
+        if (requireTwoFactor !== undefined) {
+          await store(tx, REQUIRE_TWO_FACTOR, String(requireTwoFactor));
+        }
+        // Requiring 2FA ends every SSO session whose sign-in did not prove MFA (KOBE-629 review
+        // M1): such a session could never pass again, and must not live on at /api/auth/*.
+        if (requireTwoFactor === true) await endSsoSessionsWithoutMfa(tx);
+        if (auditPiiRetentionHours !== undefined) {
+          await store(tx, AUDIT_PII_RETENTION_KEY, String(auditPiiRetentionHours));
+        }
+        if (requireTwoFactor !== undefined) {
+          await recordAudit(tx, {
+            action: "site.settings.updated",
+            target: { setting: "require_two_factor", value: requireTwoFactor },
+          });
+        }
+        if (auditPiiRetentionHours !== undefined) {
+          await recordAudit(tx, {
+            action: "site.settings.updated",
+            target: { setting: "audit_pii_retention_hours", value: auditPiiRetentionHours },
+          });
+        }
+        if (kaijuMcpMode !== undefined) await storeKaijuMode(tx, kaijuMcpMode);
+        if (kaijuReadsPerMinute !== undefined)
+          await storeKaijuLimit(tx, "read", kaijuReadsPerMinute);
+        if (kaijuWritesPerHour !== undefined)
+          await storeKaijuLimit(tx, "write", kaijuWritesPerHour);
+        if (gitConnectionsEnabled !== undefined || gitAllowedHosts !== undefined) {
+          await storeGitSiteSettings(tx, {
+            ...(gitConnectionsEnabled !== undefined ? { enabled: gitConnectionsEnabled } : {}),
+            ...(gitAllowedHosts !== undefined ? { allowedHosts: gitAllowedHosts } : {}),
+          });
+        }
+        if (workspaceDeletionRule !== undefined) {
+          const change = await setWorkspaceDeletionRule(tx, {
+            actorId: c.get("user").id,
+            rule: workspaceDeletionRule,
+          });
+          if (change.changed) {
+            await recordAudit(tx, {
+              action: "governance.workspace_deletion_rule.changed",
+              target: { rule: change.rule, previous: change.previous },
+            });
+          }
+        }
+      });
+    } catch (err) {
+      // The owner lost the role between the check above and the write.
+      if (!(err instanceof WorkspaceDeletionRuleError)) throw err;
+      return c.json({ code: err.code, message: err.message }, 403);
+    }
     return c.json(await current());
   });
 

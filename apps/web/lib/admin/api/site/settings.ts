@@ -19,6 +19,11 @@ export interface SiteSettings {
   readonly gitConnectionsEnabled?: boolean;
   /** Hosts Workspaces may connect to (`github.com`, `*.example.com`); empty = any host. */
   readonly gitAllowedHosts?: readonly string[];
+  /**
+   * Who may delete a Workspace (KOBE-788, spec delete-workspace §5.2): `two_admins` (default) or
+   * `owner_only`. Only the Site owner changes it. Absent on older servers.
+   */
+  readonly workspaceDeletionRule?: "two_admins" | "owner_only";
 }
 
 /** Bounds and defaults of the Kaiju admin limits (the server validates them again). */

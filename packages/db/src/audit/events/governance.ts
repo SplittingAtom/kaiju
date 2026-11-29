@@ -15,6 +15,11 @@ import {
   type AuditEventDef,
 } from "./fragments.js";
 import { RETENTION_PURGE_REASONS } from "./vocab.js";
+import { WORKSPACE_DELETION_RULES } from "../../schema/teams.js";
+
+const workspaceDeletionRule = z.enum(WORKSPACE_DELETION_RULES);
+/** A deletion job step name (DW-5's plan registry), e.g. `threads`. */
+const workspaceDeletionStep = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 
 export const GOVERNANCE_EVENTS = {
   // ── retention: periods, purges and compaction (D18, KOBE-18); counts only, never content ──
@@ -290,6 +295,44 @@ export const GOVERNANCE_EVENTS = {
   "governance.site_legal_hold.released": event("site", {
     ...legalHoldRef,
     selfApproved: z.boolean(),
+  }),
+
+  // ── governance: Workspace deletion (KOBE-788, spec delete-workspace §5.12, D15); team scope
+  // (`teamId` = the Workspace), so the Site log shows them and they stay after the Workspace is
+  // gone. Ids, the rule, counts and step names only: never the reason (the teams row keeps it).
+  /** A site admin (rule `two_admins`) or the Site owner (`owner_only`) asked to delete it. */
+  "governance.workspace_deletion.requested": event("team", { rule: workspaceDeletionRule }),
+  /** Approved: the grace period runs to `deleteAfter`; `selfApproved` flags a single-admin Site. */
+  "governance.workspace_deletion.approved": event("team", {
+    rule: workspaceDeletionRule,
+    selfApproved: z.boolean(),
+    deleteAfter: z.iso.datetime({ offset: true }),
+  }),
+  "governance.workspace_deletion.denied": event("team", { rule: workspaceDeletionRule }),
+  "governance.workspace_deletion.withdrawn": event("team", { rule: workspaceDeletionRule }),
+  /** A site admin cancelled it during the grace period: the Workspace is active again. */
+  "governance.workspace_deletion.cancelled": event("team", { rule: workspaceDeletionRule }),
+  /** The grace period ended and the deletion job began (system). */
+  "governance.workspace_deletion.started": event("team", { rule: workspaceDeletionRule }),
+  /** The deletion stopped: a legal hold, or a step that keeps failing (system). */
+  "governance.workspace_deletion.halted": event("team", {
+    reason: z.enum(["legal_hold", "failure"]),
+    step: workspaceDeletionStep.optional(),
+  }),
+  /** It went on again; `confirmed`: after the renewed confirmation a released hold needs. */
+  "governance.workspace_deletion.resumed": event("team", { confirmed: z.boolean() }),
+  /** One step of the deletion job finished, with what it deleted (system). */
+  "governance.workspace_deletion.step_completed": event("team", {
+    step: workspaceDeletionStep,
+    rows: count,
+    objects: count.optional(),
+  }),
+  /** Verified empty: the `teams` row is now the tombstone (system). */
+  "governance.workspace.deleted": event("team", { rows: count, objects: count }),
+  /** The Site owner changed who may delete a Workspace (§5.2). */
+  "governance.workspace_deletion_rule.changed": event("site", {
+    rule: workspaceDeletionRule,
+    previous: workspaceDeletionRule,
   }),
 
   // ── audit: the audit log's own maintenance (KOBE-17; actor: system) ──

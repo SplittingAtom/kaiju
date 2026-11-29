@@ -53,6 +53,8 @@ export const SITE_PERMISSIONS = {
   "site.break_glass.request": "admin",
   // D10: a second Admin or the Owner approves (enforced again by the database trigger).
   "site.break_glass.approve": "admin",
+  /** Who may delete a Workspace (KOBE-788, delete-workspace §5.2): the Site owner alone. */
+  "site.settings.workspace_deletion": "owner",
   "site.roles.manage": "owner",
   "site.ownership.transfer": "owner",
 } as const satisfies Record<`site.${string}`, SiteLevel>;
