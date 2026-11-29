@@ -10,6 +10,7 @@ import { ChatSession } from "../../lib/chat/session";
 import type { EventSourceFactory } from "../../lib/chat/stream";
 import type { UploadTransport } from "../../lib/chat/uploads";
 import { useActiveTeam } from "../../lib/chat/use-active-team";
+import { PendingDeletionContext } from "./workspace-deletion-banner";
 import { useHistoryRoute, type WorkspaceRoute } from "../../lib/chat/use-history-route";
 import { openThreadInChat } from "../../lib/chat/use-thread-url";
 import { requestShowFiles } from "../../lib/shell/files-request";
@@ -139,19 +140,23 @@ export function ChatApp({
   } else if (session) {
     body = (
       <ChatSessionContext.Provider value={session}>
-        {/* The ghost chip of a pointer drag out of an app frame (KOBE-553). */}
-        <FrameDragGhost />
-        <ChatWorkspace
-          key={session.teamId}
-          session={session}
-          teamName={team.status === "ready" ? team.teamName : ""}
-          fetchFn={fetchFn}
-          activityPollMs={activityPollMs}
-          pathname={pathname}
-          replace={route.replace}
-          onClosePanel={closePanel}
-          layout={layout}
-        />
+        <PendingDeletionContext
+          value={team.status === "ready" ? (team.pendingDeletion ?? null) : null}
+        >
+          {/* The ghost chip of a pointer drag out of an app frame (KOBE-553). */}
+          <FrameDragGhost />
+          <ChatWorkspace
+            key={session.teamId}
+            session={session}
+            teamName={team.status === "ready" ? team.teamName : ""}
+            fetchFn={fetchFn}
+            activityPollMs={activityPollMs}
+            pathname={pathname}
+            replace={route.replace}
+            onClosePanel={closePanel}
+            layout={layout}
+          />
+        </PendingDeletionContext>
       </ChatSessionContext.Provider>
     );
   }

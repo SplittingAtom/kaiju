@@ -183,3 +183,30 @@ describe("errorKind", () => {
     expect(errorKind({ ...error, message: "" })).toBe(kind);
   });
 });
+
+describe("a Workspace that turned read-only (KOBE-791)", () => {
+  it("shows the server's message and tells the page to read the active team again", async () => {
+    const target = new EventTarget();
+    const heard = vi.fn();
+    target.addEventListener("kaiju:workspace-state", heard);
+    vi.stubGlobal("window", target);
+    try {
+      const message =
+        "This workspace is scheduled for deletion and is read-only. You can still read it and download your export.";
+      const res = await apiRequest("/v1/threads", {
+        method: "POST",
+        json: {},
+        fetchFn: respond(409, { code: "workspace_pending_deletion", message }),
+      });
+      expect(res).toEqual({
+        ok: false,
+        error: { status: 409, code: "workspace_pending_deletion", message },
+      });
+      expect(heard).toHaveBeenCalledTimes(1);
+      await apiRequest("/v1/threads", { fetchFn: respond(409, { code: "conflict" }) });
+      expect(heard).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});

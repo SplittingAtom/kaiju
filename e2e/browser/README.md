@@ -318,6 +318,23 @@ show the summed runs, the top Workspaces and a status per system health check. T
 the tiles for 60 s, so the spec waits up to 150 s. One model call:
 `npx playwright test admin-summary`.
 
+## Workspace deletion (`workspace-deletion.spec.ts`, KOBE-791)
+
+`KAIJU_USER` (a Site admin; the gate1 Owner) asks to delete a throwaway Workspace in Site console ›
+Teams (the dialog's summary, a reason, the slug), approves it, checks that member2 (`KAIJU_USER2`)
+sees the banner with Export my data and no composer in the chat, then cancels the deletion. It
+never touches an existing Workspace: it creates `e2e-deletion-probe` on its first run with
+`KAIJU_USER` as its only team admin and reuses it (fixture note: `KAIJU_USER` stays a team admin
+of the probe). member2 is added to the probe as a plain member for the run and removed at the end,
+with their active team put back, so member2 keeps their one Workspace. The spec always leaves the
+probe active with no request (cancel, or withdraw), so nothing is deleted. It does not approve when
+the site's grace period is shortened below a day (a test setting): the deletion could start during
+the run, so it skips and withdraws instead. The approval also needs the rule to let `KAIJU_USER`
+approve their own request (the Site owner under "Site owner only", or the only Site admin under
+"Two site admins"); otherwise the spec skips after the request and withdraws it. The approval
+emails every Site admin and the probe's members. No model tokens:
+`npx playwright test workspace-deletion`.
+
 ## Writing specs
 
 - Select by role and accessible name, labels and `data-kaiju-*` attributes (`data-kaiju-steering`,

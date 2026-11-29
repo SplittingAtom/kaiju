@@ -373,7 +373,8 @@ describe("the workspace-deletion job (KOBE-793)", () => {
       failures: 0,
       lastError: null,
     });
-    expect(view.json.deletion.actions.confirm).toBe(true);
+    // Not while the hold still covers it: the guard would refuse the confirmation.
+    expect(view.json.deletion.actions.confirm).toBe(false);
     // Site admins are emailed once per halt (review M3), not on every tick.
     await runDeletionPass(deps());
     const mails = await haltMails("Hold");
@@ -386,6 +387,9 @@ describe("the workspace-deletion job (KOBE-793)", () => {
     await runDeletionPass(deps());
     expect((await teamRow(going)).progress.halted).toBe("legal_hold");
     expect(await total(going)).toBe(before);
+    // Released: the panel offers Confirm deletion to resume it.
+    const resumable = await browser.get(`/v1/site/teams/${going}/deletion`);
+    expect(resumable.json.deletion.actions.confirm).toBe(true);
 
     const confirmed = await asAdmin(() =>
       confirmDeletion(h.deps.database.db, { teamId: going, by: adminId }),

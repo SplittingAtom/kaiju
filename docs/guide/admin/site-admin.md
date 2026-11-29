@@ -170,27 +170,56 @@ tile that could not be loaded says so while the others show.
 ### Deleting a workspace
 
 Deleting a workspace takes two steps and 30 days. The Site setting
-**Workspace deletion approval** (changed by the Site owner only) decides who may do it: **two
-site admins** (the default: one asks, a second approves; on a site with a single admin, that
-admin approves their own request and the approval is flagged in the audit log), or **the Site
-owner only**. Under both rules any site admin can cancel, alone, during the 30 days.
+**Workspace deletion approval** (**Settings**, changed by the Site owner only; other site admins
+see it read-only) decides who may do it: **Two site admins** (the default: one asks, a second
+approves; on a site with a single admin, that admin approves their own request and the approval is
+flagged as a self-approval in the audit log), or **Site owner only**. A deletion already requested
+keeps the rule it began under. Under both rules any site admin can cancel, alone, during the 30
+days.
 
-- **Request**: give a reason and type the workspace's slug. Nothing changes yet; every site
-  admin and the workspace's admins get an email with the reason. The request is refused for the
-  Registry team, for the site's last workspace, and while a legal hold (on the workspace, on one
-  of its members, or Site-wide) is requested or in force. The requester can withdraw it; another
-  site admin (the owner, under the owner-only rule) can deny it.
-- **Approve**: type the slug again. The workspace becomes read-only for 30 days: runs stop,
-  schedules pause (shown as "Paused: workspace scheduled for deletion"), sandboxes are put to
-  sleep (their files stay), open invitations are revoked, waiting approvals and internet access
-  requests close, and its models are switched off. Members can still read everything and
-  download their own data with **Export my data**. Every member gets a notice in Kaiju and by
-  email at the approval, 7 days before and 1 day before; the admins get the approval email.
-- **Cancel** (with a reason, emailed to the admins): the workspace is active again at once, its
-  paused schedules resume and its models come back; sandboxes start on next use. Revoked
-  invitations stay revoked.
-- A legal hold placed during the 30 days keeps the workspace pending and read-only. Once the
-  hold is released, someone the approval rule allows must **confirm** the deletion again before
+In **Teams**, the **State** column shows where each workspace stands: **Active**, **Deletion
+requested**, **Pending deletion until** _date_, **Deleting** (with the current step) or
+**Deleted**. **Show** filters the list: **Current** (every workspace not yet deleted, the default),
+**Deletion requested or pending**, and **Deleted**, where deleted workspaces are listed (they offer
+nothing to change; their audit log and records are kept).
+
+1. **Delete workspace…** (in the workspace's row, shown only to the people the rule allows) opens
+   a dialog that shows, before anything is written:
+   - what would be deleted: members (and how many are in no other workspace), conversations (Trash
+     included), projects, files in storage and their size, agents, skills, schedules and enabled
+     connectors;
+   - anything that blocks the deletion, with a link to where it is resolved: a requested or active
+     legal hold (on the workspace, one of its members, or Site-wide), the Registry team, or the
+     site's last workspace;
+   - what is kept: the audit log, legal-hold and break-glass records, Site memory proposals, catalog
+     skills promoted from the workspace, and a record of the deleted workspace with its totals;
+   - what Kaiju can't delete: backups and versioned copies in the storage bucket until they age
+     out, audit events already forwarded, anything at connector or git hosts. For a full copy
+     before approving, run `kaiju backup` (see **Backup and restore**);
+   - the people left with no workspace, by name: their accounts stay active;
+   - the 30 days and the date the workspace would be deleted.
+
+   Give a **Reason** (10 to 2000 characters, kept in the audit log) and type the workspace's slug,
+   then **Ask to delete**. Nothing changes yet; every site admin and the workspace's admins get an
+   email with the reason.
+
+2. **Deletion** in the row opens the deletion's panel: who asked, when and why, and the actions you
+   may take. **Approve deletion…** (for someone the rule allows; not the person who asked while
+   another site admin could approve) shows the same summary again, recomputed, and asks for the
+   slug once more. **Deny** clears someone else's request; **Withdraw request** clears your own.
+3. After the approval the workspace is read-only for 30 days: runs stop, schedules pause (shown as
+   "Paused: workspace scheduled for deletion"), sandboxes are put to sleep (their files stay),
+   open invitations are revoked, waiting approvals and internet access requests close, and its
+   models are switched off. Members see a banner with the date and can still read everything and
+   download their own data with **Export my data**; the workspace's admins see the banner in the
+   Team console too, with nothing to change. Every member gets a notice in Kaiju and by email at
+   the approval, 7 days before and 1 day before; the admins get the approval email.
+4. **Cancel deletion…** in the panel (any site admin, with a reason emailed to the admins): the
+   workspace is active again at once, its paused schedules resume and its models come back;
+   sandboxes start on next use. Revoked invitations stay revoked.
+
+- A legal hold placed during the 30 days keeps the workspace pending and read-only. Once the hold
+  is released, the panel asks someone the approval rule allows to **Confirm deletion** again before
   it can go ahead; the 30 days do not restart.
 - **After the 30 days** the deletion runs by itself, in small batches (a large workspace can take
   a while): memberships go first, so nobody can open the workspace any more, then files,
@@ -201,16 +230,18 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   `skills/drafts/<workspace id>/`, inside the site's key prefix), in batches of 100; nothing else
   in the bucket is touched, so a bucket shared with other workspaces or other software is safe.
   A file that a site-wide record still points at (a personal or catalog skill version), and an
-  odd key such as a folder marker made in a storage console, is left and reported. The audit log, legal-hold and break-glass records are kept. The deletion's `GET`
-  shows its progress: the step, rows deleted per step, files deleted and left (`objects`, with a
-  few of the left files' keys), and why it stopped. It does not start while a legal hold covers the workspace, or while a released hold
+  odd key such as a folder marker made in a storage console, is left and reported. The audit log,
+  legal-hold and break-glass records are kept. The deletion panel shows the current step; the
+  deletion's `GET` shows the full progress: the step, rows deleted per step, files deleted and
+  left (`objects`, with a few of the left files' keys), and why it stopped. It does not start while a legal hold covers the
+  workspace, or while a released hold
   still waits for the renewed confirmation.
 - A legal hold placed while it runs **stops it** between two batches; what is left is kept. Once
-  the hold is released, **confirm** the deletion again and it goes on. A hold that is only
+  the hold is released, **Confirm deletion** again in the panel and it goes on. A hold that is only
   requested stops it too, and a denied or withdrawn request also needs that confirmation. Site
   admins get an email when a deletion stops. A step that keeps failing is
   retried with growing pauses (1 minute up to 1 hour); after 10 failures in a row the deletion
-  stops and shows the last error. Fix the cause, then **confirm** again to go on.
+  stops and shows the last error. Fix the cause, then **Confirm deletion** again to go on.
 - While the site's operators pause deletions (`KAIJU_RETENTION_PAUSED`, for example after
   restoring a backup), nothing is deleted and no deletion starts.
 - On versioned storage the deleted files become old versions, which the bucket's lifecycle rule
@@ -243,12 +274,13 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   with `deleted-` are kept for these records. A deleted workspace stays in the list of teams
   with the state `deleted`, under its old name, and can no longer be renamed, changed or opened
   with break-glass. The audit log keeps every one of its events, readable in the Site log.
-- No step deactivates anyone: accounts stay active, also for people for whom this was their only
-  workspace. Deactivate them yourself afterwards if you need to.
-
-The Site console's controls for these steps are on their way; until then site admins use the
-API: `/v1/site/teams/{teamId}/deletion` (`GET`, `POST` to request) and its `/approve`, `/deny`,
-`/withdraw`, `/cancel` and `/confirm` (see the API reference).
+- Nothing offers to deactivate anyone, in the dialog or anywhere else: accounts stay active, also
+  for people for whom this was their only workspace. Deactivate them in **Users** afterwards if you
+  need to.
+- The same steps are in the API: `/v1/site/teams/{teamId}/deletion` (`GET` for the summary and
+  your allowed actions, `POST` to request) and its `/approve`, `/deny`, `/withdraw`, `/cancel` and
+  `/confirm` (see the API reference). The rule is `workspaceDeletionRule` in
+  `/v1/site/settings`.
 
 Your site's operators can also follow a deletion from the command line with
 `kaiju workspace deletion-status` (state, step, counts, why it stopped and the last error) and
@@ -381,7 +413,9 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Appearance**: the site name (also used in email subjects and text), logo, dark logo, favicon
   and style preset. See
   [Appearance](../appearance.md).
-- **Settings**: site-wide settings such as required two-factor authentication (local accounts
+- **Settings**: site-wide settings such as **Workspace deletion approval** (who may delete a
+  workspace, Site owner only to change; see [Deleting a workspace](#deleting-a-workspace)),
+  required two-factor authentication (local accounts
   enrol an authenticator app; a single sign-on sign-in counts only when the identity provider
   proved multi-factor authentication, for Microsoft Entra through a Conditional Access
   authentication context, and is refused otherwise; see

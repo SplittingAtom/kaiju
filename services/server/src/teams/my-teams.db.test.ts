@@ -69,6 +69,7 @@ describe("/v1/me/teams default-team hints (KOBE-456)", () => {
           registry: true,
           chatReady: false,
           state: "active",
+          deleteAfter: null,
         },
         {
           id: team1,
@@ -78,6 +79,7 @@ describe("/v1/me/teams default-team hints (KOBE-456)", () => {
           registry: false,
           chatReady: false,
           state: "active",
+          deleteAfter: null,
         },
         {
           id: team2,
@@ -87,6 +89,7 @@ describe("/v1/me/teams default-team hints (KOBE-456)", () => {
           registry: false,
           chatReady: true,
           state: "active",
+          deleteAfter: null,
         },
       ],
     });
