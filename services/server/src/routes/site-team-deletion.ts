@@ -10,6 +10,7 @@ import { logger } from "../logger.js";
 import { teamSlugSchema } from "../teams/schemas.js";
 import { applyApprovalEffects, applyCancelEffects } from "../workspace-deletion/effects.js";
 import { mailDeletionAdmins, noticeMembers } from "../workspace-deletion/notify.js";
+import { progressView } from "../workspace-deletion/progress.js";
 import {
   approveDeletion,
   cancelDeletion,
@@ -125,6 +126,9 @@ async function deletionJson(db: KaijuDb, row: DeletionRow, viewerId: string) {
             confirmedAt: iso(row.deletionConfirmedAt),
           }
         : null,
+    // The deletion job's progress (KOBE-793): step, counts, a halt and the last error's message.
+    progress:
+      row.state === "deleting" ? progressView(row.deletionProgress, row.deletionStartedAt) : null,
     actions: {
       request: row.state === "active" && !requested,
       approve: requested,

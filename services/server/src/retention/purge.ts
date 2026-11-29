@@ -47,7 +47,13 @@ export type PurgeSelection =
   /** Every thread a user owns in the team (offboarding, KOBE-28). */
   | { readonly kind: "user"; readonly userId: string }
   /** One thread of the owner's Trash ("Delete forever"). */
-  | { readonly kind: "thread"; readonly threadId: string; readonly ownerUserId: string };
+  | { readonly kind: "thread"; readonly threadId: string; readonly ownerUserId: string }
+  /**
+   * Every thread of the team, Trash included: the Workspace's deletion (KOBE-793, spec
+   * delete-workspace §5.7 step 3). Held threads and threads with a pending run are still skipped
+   * here; the deletion job halts on a hold and cancels runs first.
+   */
+  | { readonly kind: "team" };
 
 export interface PurgeCounts {
   readonly threads: number;
@@ -97,6 +103,8 @@ function predicate(selection: PurgeSelection, retentionDays: number) {
     case "thread":
       return sql`t.id = ${selection.threadId} AND t.owner_user_id = ${selection.ownerUserId}
         AND t.deleted_at IS NOT NULL`;
+    case "team":
+      return sql`TRUE`;
   }
 }
 

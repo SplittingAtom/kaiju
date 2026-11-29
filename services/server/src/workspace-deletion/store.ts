@@ -55,6 +55,9 @@ export interface DeletionRow {
   readonly deleteAfter: Date | null;
   readonly deletionConfirmedBy: string | null;
   readonly deletionConfirmedAt: Date | null;
+  /** When the deletion job began, and its progress (KOBE-793). */
+  readonly deletionStartedAt: Date | null;
+  readonly deletionProgress: Record<string, unknown> | null;
 }
 
 export type DeletionResult =
@@ -77,6 +80,8 @@ const COLUMNS = {
   deleteAfter: teams.deleteAfter,
   deletionConfirmedBy: teams.deletionConfirmedBy,
   deletionConfirmedAt: teams.deletionConfirmedAt,
+  deletionStartedAt: teams.deletionStartedAt,
+  deletionProgress: teams.deletionProgress,
 };
 
 /** Every request and approval field cleared: a denial, a withdrawal (request fields only), a cancel. */
