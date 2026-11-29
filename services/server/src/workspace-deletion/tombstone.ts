@@ -1,5 +1,11 @@
 import { DELETION_PLAN, deletionRoot, type TeamTable } from "@kaiju/db";
-import { StepError, isKnownUnit, type DeletionProgress } from "./progress.js";
+import {
+  MAX_KEPT_KEYS,
+  StepError,
+  isKnownUnit,
+  type CarriedCounts,
+  type DeletionProgress,
+} from "./progress.js";
 
 /**
  * The tombstone of a deleted Workspace (KOBE-796, spec delete-workspace §5.11, §5.14, Q4, Q7):
@@ -71,8 +77,29 @@ export function afterVerifyFailure(
     ...p,
     unit: target.unit,
     verification,
+    carried: carry(p, target.reset),
     ...(target.reset ? { [target.reset]: null } : {}),
   };
+}
+
+/** The counts of the record a rewind clears, added to what was carried (review g167 L1). */
+function carry(p: DeletionProgress, reset: RewindTarget["reset"]): CarriedCounts {
+  const c = p.carried;
+  if (reset === "objects" && p.objects) {
+    return { ...c, objectsDeleted: c.objectsDeleted + p.objects.drained + p.objects.deleted };
+  }
+  if (reset === "settlement" && p.settlement) {
+    const s = p.settlement;
+    return {
+      ...c,
+      proposalsWithdrawn: c.proposalsWithdrawn + s.proposalsWithdrawn,
+      submissionsWithdrawn: c.submissionsWithdrawn + s.submissionsWithdrawn,
+      grantsRevoked: c.grantsRevoked + s.grantsRevoked,
+      mappingsDeleted: c.mappingsDeleted + s.mappingsDeleted,
+      pointersCleared: c.pointersCleared + s.pointersCleared,
+    };
+  }
+  return c;
 }
 
 export interface DeletionSummary {
@@ -86,6 +113,8 @@ export interface DeletionSummary {
   readonly firstActivityAt: string | null;
   readonly lastActivityAt: string | null;
   readonly settlement: Omit<NonNullable<DeletionProgress["settlement"]>, "phase"> | null;
+  /** The freeze check's snapshot could not be read back: counts, bytes and spend are missing. */
+  readonly snapshotUnreadable?: true;
 }
 
 /** Rounds a dollar sum to the column's ten decimals (floating sums drift). */
@@ -98,15 +127,17 @@ const dollars = (n: number) => Math.round(n * 1e10) / 1e10;
  */
 export function buildSummary(p: DeletionProgress): DeletionSummary {
   const snap = p.snapshot;
+  const c = p.carried;
   const spendByMonth = snap?.spendByMonth ?? [];
   const settlement = p.settlement
     ? {
-        proposalsWithdrawn: p.settlement.proposalsWithdrawn,
+        proposalsWithdrawn: c.proposalsWithdrawn + p.settlement.proposalsWithdrawn,
         proposalsKept: p.settlement.proposalsKept,
-        submissionsWithdrawn: p.settlement.submissionsWithdrawn,
-        grantsRevoked: p.settlement.grantsRevoked,
-        mappingsDeleted: p.settlement.mappingsDeleted,
-        pointersCleared: p.settlement.pointersCleared,
+        submissionsWithdrawn: c.submissionsWithdrawn + p.settlement.submissionsWithdrawn,
+        grantsRevoked: c.grantsRevoked + p.settlement.grantsRevoked,
+        grantsLeftToLapse: p.settlement.grantsLeftToLapse,
+        mappingsDeleted: c.mappingsDeleted + p.settlement.mappingsDeleted,
+        pointersCleared: c.pointersCleared + p.settlement.pointersCleared,
       }
     : null;
   return {
@@ -114,7 +145,7 @@ export function buildSummary(p: DeletionProgress): DeletionSummary {
     rows: p.rows,
     rowsTotal: Object.values(p.rows).reduce((a, b) => a + b, 0),
     objects: {
-      deleted: (p.objects?.drained ?? 0) + (p.objects?.deleted ?? 0),
+      deleted: c.objectsDeleted + (p.objects?.drained ?? 0) + (p.objects?.deleted ?? 0),
       kept: p.objects?.kept ?? 0,
     },
     bytes: snap?.bytes ?? null,
@@ -126,5 +157,25 @@ export function buildSummary(p: DeletionProgress): DeletionSummary {
     firstActivityAt: snap?.firstActivityAt ?? null,
     lastActivityAt: snap?.lastActivityAt ?? null,
     settlement,
+    ...(p.snapshotUnreadable ? { snapshotUnreadable: true as const } : {}),
   };
+}
+
+/**
+ * Whether what the verification found kept in the Workspace's folders is what the object storage
+ * step recorded keeping (review g165 L3, g167 L2): no more keys than its exact count, and every
+ * odd-shaped key (never deleted, so only acceptable when reported) among its recorded sample,
+ * unless that sample was cut at {@link MAX_KEPT_KEYS}. Referenced keys are checked against the
+ * rows by the caller.
+ */
+export function keepsMatch(input: {
+  readonly odd: readonly string[];
+  readonly referenced: readonly string[];
+  readonly recorded: { readonly kept: number; readonly keptKeys: readonly string[] } | null;
+}): boolean {
+  const kept = input.recorded?.kept ?? 0;
+  const sample = input.recorded?.keptKeys ?? [];
+  if (input.odd.length + input.referenced.length > kept) return false;
+  if (sample.length >= MAX_KEPT_KEYS) return true;
+  return input.odd.every((k) => sample.includes(k));
 }

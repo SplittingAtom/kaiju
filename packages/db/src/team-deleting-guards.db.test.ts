@@ -245,14 +245,12 @@ describe("what the guard change leaves alone (ac-3)", () => {
       expect(r.def).toMatch(/BEFORE DELETE ON/);
       expect(r.def).toMatch(/WHEN \(\(NOT kobe_team_deleting\(old\.team_id\)\)\) EXECUTE/);
     }
-    // No function body (KH001 guards, the audit-log guard, ...) consults the deleting state,
-    // except the break-glass guard (KOBE-796, migration 0269): there it lets the deletion job
-    // revoke a Workspace's open grants as the system, which only ever narrows access.
+    // No function body (KH001 guards, the audit-log guard, ...) consults the deleting state.
     const fns = await admin.query<{ name: string }>(
       `SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
         WHERE n.nspname = 'public' AND p.prosrc LIKE '%kobe_team_deleting%'`,
     );
-    expect(fns.rows).toEqual([{ name: "break_glass_grants_guard" }]);
+    expect(fns.rows).toEqual([]);
     // Nor a look-alike: the predicate written inline (`state = 'deleting'`) or the function's name
     // built up for dynamic SQL (any split that keeps "deleting" whole). Only the teams guard and
     // the function itself may mention the word. Limit: "deleting" itself split up, or the state
@@ -264,7 +262,6 @@ describe("what the guard change leaves alone (ac-3)", () => {
         ORDER BY 1`,
     );
     expect(lookalikes.rows.map((r) => r.name)).toEqual([
-      "break_glass_grants_guard",
       "kobe_team_deleting",
       "teams_deletion_guard",
     ]);

@@ -349,49 +349,37 @@ describe("break_glass_grants guard trigger", () => {
         [id],
       );
 
-    it("refuses a revocation without a person while the Workspace is active or pending deletion", async () => {
+    it("never takes a revocation without a person, in any Workspace state", async () => {
       const t = await team();
       const id = await approved({ teamId: t });
-      expect(await errorCode(systemRevoke(id))).toBe("42501");
-      await setState(t, "pending_deletion");
-      expect(await errorCode(systemRevoke(id))).toBe("42501");
+      for (const state of ["active", "pending_deletion", "deleting"]) {
+        await setState(t, state);
+        expect(await errorCode(systemRevoke(id)), state).toBe("42501");
+      }
       expect(await grantRow(id)).toMatchObject({ status: "approved" });
     });
 
-    it("lets the deletion job revoke open grants, as the system, while the Workspace is deleting", async () => {
+    it("lets a site admin other than the subject revoke while the Workspace is deleting", async () => {
       const t = await team();
-      const active = await approved({ teamId: t });
+      const subjectAdmin = await user("Subject admin 3", "admin");
+      const active = await approved({ teamId: t, userId: subjectAdmin });
       const pending = await request({ teamId: t });
       await setState(t, "deleting");
-      await systemRevoke(active);
-      await systemRevoke(pending);
-      for (const id of [active, pending]) {
-        const row = await grantRow(id);
-        expect(row).toMatchObject({ status: "revoked", decided_by: null });
-        expect(row.decided_at).not.toBeNull();
-        expect(row.ended_at).not.toBeNull();
-      }
-      // Revocation never grants: nothing else may change on the way, and it is final.
-      const other = await approved({ teamId: t });
       expect(
         await errorCode(
           appClient.query(
-            `UPDATE break_glass_grants SET status = 'revoked', decided_by = NULL,
-                    expires_at = now() + interval '20 hours' WHERE id = $1`,
-            [other],
+            `UPDATE break_glass_grants SET status = 'revoked', decided_by = $2 WHERE id = $1`,
+            [active, subjectAdmin],
           ),
         ),
-      ).toBe("55000");
-      expect(
-        await errorCode(
-          appClient.query(`UPDATE break_glass_grants SET status = 'approved' WHERE id = $1`, [
-            active,
-          ]),
-        ),
-      ).toBe("55000");
-      // Another team's grant is not reachable this way.
-      const live = await approved({ teamId: teamB });
-      expect(await errorCode(systemRevoke(live))).toBe("42501");
+      ).toBe("42501");
+      for (const id of [active, pending]) {
+        await appClient.query(
+          `UPDATE break_glass_grants SET status = 'revoked', decided_by = $2 WHERE id = $1`,
+          [id, approver],
+        );
+        expect(await grantRow(id)).toMatchObject({ status: "revoked", decided_by: approver });
+      }
     });
 
     it("takes no request and approves none on a deleted Workspace", async () => {

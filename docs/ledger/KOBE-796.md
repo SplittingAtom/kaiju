@@ -33,19 +33,22 @@
      as "deleted workspace <name>".
   3. Access, one site-wide transaction (the break-glass outbox reads team admins in its own team
      context, so not inside `withTeam`): open break-glass grants (pending in time, approved in
-     window) revoked **by the system**, audited `governance.break_glass.revoked` with the usual
-     notifications (email text: "It ended because the workspace was deleted."); SSO access
+     window) revoked through the guard's existing rule (H1): in the name of the deletion's approver,
+     or of another active site admin when the approver is the grant's subject (`pickRevoker`,
+     lowest id); none eligible (only admin is the subject): left to lapse within 24 h, counted
+     `grantsLeftToLapse`, logged, and not counted by the verification. Audited
+     `governance.break_glass.revoked {reason: workspace_deletion}` as the system (new optional
+     field, `audit:doc` run); notifications as usual, the email says "It ended because the
+     workspace was deleted." when the grant was revoked after the deletion started
+     (`GrantDetail.endReason`; notifications carry no reason column); SSO access
      mappings deleted, audited `identity.sso.mapping.deleted`; session pointers cleared (not
      repointed: memberships of other teams are behind RLS; a cleared pointer already makes the
      app pick another membership); `notifyEgressChanged(team)` (the mcp-proxy has no LISTEN).
      Then `step_completed {step: settlement}`.
-- **Migration 0269 (custom, break-glass guard).** A revocation with `decided_by NULL` is allowed
-  only while `kobe_team_deleting(team)`; a `deleted` Workspace takes no new request and approves
-  none. Grants stay usable while pending deletion or deleting, because a hold halts a deletion
-  and may need break-glass on what it keeps; settlement runs after every row is gone (g164 L5:
-  revoked in settlement as the brief says). `team-deleting-guards.db.test.ts` pinned "no function
-  body names `kobe_team_deleting`"; it now allows exactly `break_glass_grants_guard` (narrows
-  access only). **Reviewer: please confirm this exception.**
+- **Migration 0269 (custom, break-glass guard)**, after review g167 H1: only narrows (a
+  `deleted` Workspace takes no new request and approves none). No system revocation and no use of
+  `kobe_team_deleting` (the KOBE-792 exception is DELETE-only and user-approved; the pinned
+  `team-deleting-guards` test is unchanged).
 - **Verification (`verify.ts`, the `verify` hook).** Order: `objects` (list the three folders;
   accept odd-shaped keys and keys a blob column still references, re-checked with DW-7's
   `referenced()`; more than 1000 keys fails; g165 L3), `namespace` (labelled for this team),
@@ -69,6 +72,17 @@
 {deletedAt, summary}` for a deleted Workspace (OpenAPI catalog updated).
 - `SITE_REFERENCE_PLAN`: break-glass, pointers and mappings now name step `settlement`.
 - Not done: a Site console "Deleted" filter (DW-4's UI); the list API already returns `state`.
+
+## Review g167 (fixed, additive commit)
+
+- H1: see the Access and Migration 0269 bullets above.
+- L1: a rewind folds the cleared `objects` / `settlement` counts into `progress.carried`;
+  `buildSummary` adds them (`tombstone.test.ts` "carries a rewound step's counts").
+- L2: verification counts odd-shaped and referenced keys and fails `objects` when they exceed
+  DW-7's `objects.kept`, or an odd key is not in `keptKeys` (unless that sample is full at 20)
+  (`keepsMatch`, unit tests).
+- L3: `costUsd` may be negative; a stored snapshot that no longer parses sets
+  `snapshotUnreadable` (kept, in the summary, logged at the tombstone) instead of vanishing.
 
 ## Docs
 

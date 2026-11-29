@@ -183,10 +183,15 @@ export const GOVERNANCE_EVENTS = {
     ...notified,
   }),
   "governance.break_glass.denied": event("team", { grantId: id, ...notified }),
-  /** Withdrawn while pending (`wasActive` false) or revoked during its window. */
+  /**
+   * Withdrawn while pending (`wasActive` false) or revoked during its window; `reason:
+   * workspace_deletion` (system, KOBE-796): the Workspace's deletion ended it (its grant row names
+   * the site admin the deletion revoked it as).
+   */
   "governance.break_glass.revoked": event("team", {
     grantId: id,
     wasActive: z.boolean(),
+    reason: z.literal("workspace_deletion").optional(),
     ...notified,
   }),
   /** The window ended (`wasActive`) or the request lapsed undecided (actor: system). */

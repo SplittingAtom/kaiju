@@ -6,6 +6,7 @@ import { gatewayTeamName } from "../models/desired.js";
 import { FakeBifrost } from "../models/testing/fake-bifrost.js";
 import type { BlobStore } from "../retention/blobs.js";
 import { LABEL_TEAM_ID, LABEL_TEAM_NAMESPACE } from "../sandbox/constants.js";
+import { deliverBreakGlassNotifications } from "../break-glass/outbox.js";
 import { reviewDetail } from "../skills/registry/review-detail.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { createFakeKube, type FakeKube } from "../testing/fake-kube.js";
@@ -143,16 +144,31 @@ async function submission(
   return rows[0]?.id ?? "";
 }
 
-/** An approved break-glass grant in its window (`active`) or a pending request on `team`. */
-async function grant(team: string, active: boolean): Promise<string> {
+/**
+ * An approved break-glass grant in its window (`active`) or a pending request on `team`, asked by
+ * admin2 (approved by the owner); `subject` narrows it to one person.
+ */
+async function grant(
+  team: string,
+  active: boolean,
+  subject: string | null = null,
+): Promise<string> {
   const id = randomUUID();
   await asReplica(
-    `INSERT INTO break_glass_grants (id, team_id, admin_id, approver_id, reason, status,
+    `INSERT INTO break_glass_grants (id, team_id, admin_id, approver_id, user_id, reason, status,
        self_approved, request_expires_at, decided_at, decided_by, starts_at, expires_at)
-     VALUES ($1, $2, $3, $4, 'probe access', $5, false, now() + interval '24 hours',
+     VALUES ($1, $2, $3, $4, $7, 'probe access', $5, false, now() + interval '24 hours',
        CASE WHEN $6 THEN now() END, CASE WHEN $6 THEN $4::uuid END,
        CASE WHEN $6 THEN now() END, CASE WHEN $6 THEN now() + interval '1 hour' END)`,
-    [id, team, ids.admin, active ? ids.admin2 : null, active ? "approved" : "pending", active],
+    [
+      id,
+      team,
+      ids.admin2,
+      active ? ids.owner : null,
+      active ? "approved" : "pending",
+      active,
+      subject,
+    ],
   );
   return id;
 }
@@ -307,7 +323,8 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
     const pending = [await submission(going, "submitted"), await submission(going, "in_review")];
     const catalog = await submission(going, "approved");
     const personal = await submission(going, "submitted", "personal");
-    const grants = [await grant(going, true), await grant(going, false)];
+    // The deletion's approver (admin) is the subject of the first: another admin revokes that one.
+    const grants = [await grant(going, true, ids.admin), await grant(going, false)];
     await mapping(going);
     await pointers(going);
     // The live Workspace's own, which must not change.
@@ -373,6 +390,7 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
         proposalsKept: 3,
         submissionsWithdrawn: 2,
         grantsRevoked: 2,
+        grantsLeftToLapse: 0,
         mappingsDeleted: 1,
         pointersCleared: 2,
       },
@@ -445,14 +463,26 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
     const detail = await reviewDetail(h.deps.database.db, catalog, ids.admin ?? "");
     expect(detail?.source.teamName).toBe("deleted workspace Going finance");
     // Break-glass revoked by the system (rows kept), mappings and pointers gone.
-    for (const id of grants) {
+    // Revoked through the existing rule, in a site admin's name (never the subject's).
+    const other = [ids.owner ?? "", ids.admin2 ?? ""].sort()[0];
+    for (const [id, by] of [
+      [grants[0], other],
+      [grants[1], ids.admin],
+    ] as const) {
       const g = await one<{ status: string; decided_by: string | null; ended_at: Date | null }>(
         `SELECT status, decided_by, ended_at FROM break_glass_grants WHERE id = $1`,
         [id],
       );
-      expect(g).toMatchObject({ status: "revoked", decided_by: null });
+      expect(g).toMatchObject({ status: "revoked", decided_by: by });
       expect(g.ended_at).not.toBeNull();
     }
+    // The people told hear why it ended.
+    await deliverBreakGlassNotifications(h.deps);
+    const told = h.mailer.sent.filter((m) =>
+      m.subject.includes("Break-glass access to the Going finance team was revoked"),
+    );
+    expect(told.length).toBeGreaterThan(0);
+    for (const m of told) expect(m.text).toContain("It ended because the workspace was deleted.");
     for (const t of ["sso_access_mappings", "session_active_teams", "user_last_teams"]) {
       expect(
         (
@@ -485,7 +515,12 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
         }),
       ),
     );
-    expect(actions.filter((a) => a === "governance.break_glass.revoked")).toHaveLength(2);
+    expect(
+      events.filter(
+        (e) =>
+          e.action === "governance.break_glass.revoked" && e.target.reason === "workspace_deletion",
+      ),
+    ).toHaveLength(2);
     expect(actions).toContain("identity.sso.mapping.deleted");
     const steps = events
       .filter((e) => e.action === "governance.workspace_deletion.step_completed")

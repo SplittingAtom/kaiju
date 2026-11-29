@@ -352,6 +352,11 @@ export interface GrantDetail {
   readonly approvedBy: Person | null;
   readonly decidedBy: Person | null;
   readonly subject: Person | null;
+  /**
+   * Why the grant ended early, when not a person's own choice: `workspace_deletion` for a grant
+   * revoked once its Workspace's deletion had started (the deletion revokes open grants, KOBE-796).
+   */
+  readonly endReason: "workspace_deletion" | null;
 }
 
 /** Joins each grant's people and team (two queries, whatever the page size). */
@@ -371,7 +376,12 @@ async function withDetails(db: KaijuDb, rows: readonly GrantRow[]): Promise<Gran
       .from(users)
       .where(inArray(users.id, userIds)),
     db
-      .select({ id: teams.id, slug: teams.slug, name: teams.name })
+      .select({
+        id: teams.id,
+        slug: teams.slug,
+        name: teams.name,
+        deletionStartedAt: teams.deletionStartedAt,
+      })
       .from(teams)
       .where(inArray(teams.id, teamIds)),
   ]);
@@ -382,9 +392,16 @@ async function withDetails(db: KaijuDb, rows: readonly GrantRow[]): Promise<Gran
     const team = teamById.get(grant.teamId);
     const requestedBy = byId.get(grant.adminId);
     if (!team || !requestedBy) throw new Error("break-glass grant references a missing row");
+    const { deletionStartedAt, ...teamRef } = team;
+    const endedByDeletion =
+      grant.status === "revoked" &&
+      deletionStartedAt !== null &&
+      grant.decidedAt !== null &&
+      grant.decidedAt >= deletionStartedAt;
     return {
       grant,
-      team,
+      team: teamRef,
+      endReason: endedByDeletion ? ("workspace_deletion" as const) : null,
       requestedBy,
       approvedBy: find(grant.approverId),
       decidedBy: find(grant.decidedBy),

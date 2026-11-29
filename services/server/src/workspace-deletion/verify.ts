@@ -22,8 +22,14 @@ import type { KubeClient } from "../sandbox/kube.js";
 import { teamNamespaceName } from "../sandbox/manifests.js";
 import { lockDeletingTeam, type LaterStepContext, type LaterStepHandler } from "./deletion-job.js";
 import { inRoot, referenced, teamRoots } from "./object-storage.js";
-import { StepError, afterSuccess } from "./progress.js";
-import { afterVerifyFailure, buildSummary, tombstoneSlug, type VerifyCheck } from "./tombstone.js";
+import { StepError, afterSuccess, type DeletionProgress } from "./progress.js";
+import {
+  afterVerifyFailure,
+  buildSummary,
+  keepsMatch,
+  tombstoneSlug,
+  type VerifyCheck,
+} from "./tombstone.js";
 
 /**
  * Step 15 of a Workspace's deletion (KOBE-796, spec delete-workspace §5.11, §5.14, D17), the
@@ -66,11 +72,20 @@ export interface VerifyDeps {
   readonly log: Pick<Logger, "info" | "warn">;
 }
 
-/** Every listed key of the three folders is one the object storage step keeps on purpose. */
-async function objectsLeft(d: VerifyDeps, teamId: string): Promise<boolean> {
+/**
+ * Every listed key of the three folders is one the object storage step keeps on purpose and
+ * recorded (`progress.objects`): odd-shaped keys it reported, and keys a blob column still
+ * references (checked again here), no more than its exact count ({@link keepsMatch}).
+ */
+async function objectsLeft(
+  d: VerifyDeps,
+  teamId: string,
+  recorded: DeletionProgress["objects"],
+): Promise<boolean> {
   const store = d.blobs;
   if (!store) return false;
   const keys: string[] = [];
+  const odd: string[] = [];
   for (const root of teamRoots(store.prefix, teamId)) {
     let cursor: string | undefined;
     do {
@@ -79,15 +94,16 @@ async function objectsLeft(d: VerifyDeps, teamId: string): Promise<boolean> {
         ...(cursor === undefined ? {} : { cursor }),
       });
       for (const o of page.objects) {
+        if (!o.key.startsWith(root)) continue;
         // Odd shapes are never deleted and are reported as kept (KOBE-794 review L1).
-        if (o.key.startsWith(root) && inRoot(root, o.key)) keys.push(o.key);
+        (inRoot(root, o.key) ? keys : odd).push(o.key);
       }
       // More than the step ever keeps on purpose would be a leftover anyway.
-      if (keys.length > VERIFY_MAX_KEYS) return true;
+      if (keys.length + odd.length > VERIFY_MAX_KEYS) return true;
       cursor = page.next;
     } while (cursor !== undefined);
   }
-  if (keys.length === 0) return false;
+  if (keys.length === 0) return !keepsMatch({ odd, referenced: [], recorded });
   const kept = await withTeam(d.db, teamId, async (tx) => {
     await tx.execute(sql.raw(`SET TRANSACTION READ ONLY`));
     const out = new Set<string>();
@@ -96,7 +112,8 @@ async function objectsLeft(d: VerifyDeps, teamId: string): Promise<boolean> {
     }
     return out;
   });
-  return keys.some((k) => !kept.has(k));
+  if (keys.some((k) => !kept.has(k))) return true;
+  return !keepsMatch({ odd, referenced: keys, recorded });
 }
 
 async function namespaceLeft(d: VerifyDeps, team: { id: string; slug: string }) {
@@ -139,10 +156,14 @@ const SITE_CHECKS: readonly {
     exists: (t) => sql`SELECT 1 FROM user_last_teams WHERE team_id = ${t}`,
   },
   {
+    // Open grants the settlement could revoke: one whose subject is the only active site admin
+    // is left to lapse (it reads nothing; review g167 H1) and does not count.
     check: "site:break_glass_grants",
-    exists: (t) => sql`SELECT 1 FROM break_glass_grants WHERE team_id = ${t}
-      AND ((status = 'pending' AND request_expires_at > now())
-        OR (status = 'approved' AND expires_at > now()))`,
+    exists: (t) => sql`SELECT 1 FROM break_glass_grants g WHERE g.team_id = ${t}
+      AND ((g.status = 'pending' AND g.request_expires_at > now())
+        OR (g.status = 'approved' AND g.expires_at > now()))
+      AND EXISTS (SELECT 1 FROM site_roles r JOIN users u ON u.id = r.user_id
+                   WHERE u.deactivated_at IS NULL AND r.user_id IS DISTINCT FROM g.user_id)`,
   },
   {
     check: "site:site_memory_proposals",
@@ -186,6 +207,13 @@ function tombstone(d: VerifyDeps, teamId: string): Promise<Outcome> {
     const left = await rowsLeft(tx, teamId);
     if (left) return left;
     const summary = buildSummary(p);
+    if (p.snapshotUnreadable) {
+      // Review g167 L3: never silent. The summary carries the flag too.
+      d.log.warn(
+        { team_id: teamId },
+        "workspace deletion: the snapshot could not be read; the tombstone lacks counts, bytes and spend",
+      );
+    }
     const final = { ...afterSuccess(p), waiting: null, verification: null };
     await auditTimeout(tx);
     await recordAudit(tx, {
@@ -238,7 +266,9 @@ export function verifyStep(d: VerifyDeps): LaterStepHandler {
     );
     const slug = res.rows[0]?.slug;
     if (slug === undefined) return { done: false };
-    if (await objectsLeft(d, teamId)) return fail(d, teamId, ctx, "objects");
+    if (await objectsLeft(d, teamId, ctx.progress.objects)) {
+      return fail(d, teamId, ctx, "objects");
+    }
     if (await namespaceLeft(d, { id: teamId, slug })) return fail(d, teamId, ctx, "namespace");
     if (await gatewayLeft(d, teamId)) return fail(d, teamId, ctx, "gateway");
     const outcome = await tombstone(d, teamId);

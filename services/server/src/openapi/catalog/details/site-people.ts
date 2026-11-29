@@ -81,6 +81,7 @@ const workspaceDeletion = obj({
           proposalsKept: int,
           submissionsWithdrawn: int,
           grantsRevoked: int,
+          grantsLeftToLapse: int,
           mappingsDeleted: int,
           pointersCleared: int,
         }),

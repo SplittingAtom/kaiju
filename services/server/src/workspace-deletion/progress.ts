@@ -197,7 +197,8 @@ export const snapshotSchema = z.object({
     .array(
       z.object({
         month: z.string().regex(/^\d{4}-\d{2}$/),
-        costUsd: z.number().nonnegative(),
+        // A spend correction can make a month negative (review g167 L3): keep it as it is.
+        costUsd: z.number(),
         tokens: count,
       }),
     )
@@ -218,6 +219,8 @@ export const settlementSchema = z.object({
   proposalsKept: count,
   submissionsWithdrawn: count,
   grantsRevoked: count,
+  /** Open grants no site admin could revoke (the only one is the subject): they lapse in 24 h. */
+  grantsLeftToLapse: count.default(0),
   mappingsDeleted: count,
   pointersCleared: count,
 });
@@ -228,6 +231,32 @@ export function initialSettlement(): SettlementProgress {
     phase: "proposals",
     proposalsWithdrawn: 0,
     proposalsKept: 0,
+    submissionsWithdrawn: 0,
+    grantsRevoked: 0,
+    grantsLeftToLapse: 0,
+    mappingsDeleted: 0,
+    pointersCleared: 0,
+  };
+}
+
+/**
+ * Counts of a step's record the verification cleared to run the step again (review g167 L1), so
+ * the tombstone still totals what the first run did.
+ */
+export const carriedSchema = z.object({
+  objectsDeleted: count,
+  proposalsWithdrawn: count,
+  submissionsWithdrawn: count,
+  grantsRevoked: count,
+  mappingsDeleted: count,
+  pointersCleared: count,
+});
+export type CarriedCounts = z.infer<typeof carriedSchema>;
+
+export function noCarried(): CarriedCounts {
+  return {
+    objectsDeleted: 0,
+    proposalsWithdrawn: 0,
     submissionsWithdrawn: 0,
     grantsRevoked: 0,
     mappingsDeleted: 0,
@@ -273,6 +302,13 @@ const progressSchema = z.object({
   settlement: settlementSchema.nullable().default(null).catch(null),
   /** KOBE-796: the last failed verification; null while none failed. */
   verification: verificationSchema.nullable().default(null).catch(null),
+  /** KOBE-796 (review g167 L1): counts of records a rewind cleared. */
+  carried: carriedSchema.default(noCarried).catch(noCarried),
+  /**
+   * KOBE-796 (review g167 L3): a stored snapshot could not be read (so `snapshot` is null); kept
+   * once set, logged by the verification and shown in the tombstone summary.
+   */
+  snapshotUnreadable: z.boolean().default(false),
 });
 export type DeletionProgress = z.infer<typeof progressSchema>;
 
@@ -292,13 +328,19 @@ export function initialProgress(): DeletionProgress {
     snapshot: null,
     settlement: null,
     verification: null,
+    carried: noCarried(),
+    snapshotUnreadable: false,
   };
 }
 
 /** What the column holds, or the start (a missing or unreadable value: every step is idempotent). */
 export function parseProgress(raw: unknown): DeletionProgress {
   const parsed = progressSchema.safeParse(raw);
-  return parsed.success ? parsed.data : initialProgress();
+  if (!parsed.success) return initialProgress();
+  // A snapshot that was written but no longer parses is flagged, never silently dropped (L3).
+  const stored = (raw as { snapshot?: unknown }).snapshot;
+  const lost = stored !== undefined && stored !== null && parsed.data.snapshot === null;
+  return lost ? { ...parsed.data, snapshotUnreadable: true } : parsed.data;
 }
 
 /** 1 min, doubling, at most 1 h (§5.16). */
@@ -474,6 +516,7 @@ export function progressView(raw: unknown, startedAt: Date | null) {
           proposalsKept: p.settlement.proposalsKept,
           submissionsWithdrawn: p.settlement.submissionsWithdrawn,
           grantsRevoked: p.settlement.grantsRevoked,
+          grantsLeftToLapse: p.settlement.grantsLeftToLapse,
           mappingsDeleted: p.settlement.mappingsDeleted,
           pointersCleared: p.settlement.pointersCleared,
         }

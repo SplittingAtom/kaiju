@@ -1,17 +1,10 @@
--- KOBE-796 (DW-9, spec delete-workspace §5.10, §5.14; review g164 L5): break-glass and Workspace
--- deletion. Custom, so db:rebase keeps this SQL as written. break_glass_grants_guard() as 0091 left
--- it, with three additions:
---   1. A grant still open (pending, or approved) on a Workspace in `deleting` may be revoked by the
---      system (decided_by NULL): the deletion job's settlement step ends access to what is left
---      once every row is gone. `kobe_team_deleting` (0267) reads the site-wide teams row only;
---      only the teams guard (0266) sets `deleting`, after approval, the grace period and the hold
---      check, so the app role cannot use this on a live Workspace. Revoking stays the safe
---      direction: it never grants anything.
---   2. A Workspace in state `deleted` takes no new request, and
---   3. no pending request on one is approved: nothing is left to read.
--- Grants stay readable and approvable while the Workspace is pending deletion or deleting (a hold
--- halts a deletion and may need break-glass on what it keeps). Invoker rights, pinned
--- search_path, no team table and no team setting, as before.
+-- KOBE-796 (DW-9, spec delete-workspace §5.10, §5.14): break-glass and a deleted Workspace.
+-- Custom, so db:rebase keeps this SQL as written. break_glass_grants_guard() as 0091 left it, with
+-- two additions that only narrow: a Workspace in state `deleted` (the tombstone) takes no new
+-- request, and no pending request on one is approved; nothing is left to read. The deletion job
+-- revokes a Workspace's open grants through the existing path (a site admin other than the
+-- subject decides), so no new revocation rule is added. Invoker rights, pinned search_path, no
+-- team table and no team setting, as before.
 CREATE OR REPLACE FUNCTION public.break_glass_grants_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -96,16 +89,6 @@ BEGIN
   IF NEW.approver_id IS DISTINCT FROM OLD.approver_id OR NEW.self_approved <> OLD.self_approved
      OR NEW.starts_at IS DISTINCT FROM OLD.starts_at OR NEW.expires_at IS DISTINCT FROM OLD.expires_at THEN
     RAISE EXCEPTION 'only an approval sets the approver and the window' USING ERRCODE = '55000';
-  END IF;
-
-  -- KOBE-796: the deletion job's site-level settlement revokes the open grants of a Workspace in
-  -- `deleting` as the system (no person: decided_by stays NULL). Only `deleting` allows it, which
-  -- only the teams guard can set (approval, grace period, hold check).
-  IF OLD.status IN ('pending', 'approved') AND NEW.status = 'revoked' AND NEW.decided_by IS NULL
-     AND "public"."kobe_team_deleting"(OLD.team_id) THEN
-    NEW.decided_at := now();
-    NEW.ended_at := now();
-    RETURN NEW;
   END IF;
 
   IF (OLD.status = 'pending' AND NEW.status IN ('denied', 'revoked'))

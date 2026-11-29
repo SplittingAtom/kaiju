@@ -295,7 +295,7 @@ export const SITE_REFERENCE_PLAN: Readonly<Partial<Record<SiteWideTable, SiteRef
   break_glass_grants: {
     disposition: "keep",
     step: "settlement",
-    note: "open grants revoked by the system (KOBE-796, migration 0269), rows kept",
+    note: "open grants revoked in a site admin's name (KOBE-796), rows kept",
   },
   site_memory_proposals: {
     disposition: "settle",

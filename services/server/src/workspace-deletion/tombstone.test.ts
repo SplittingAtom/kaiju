@@ -4,6 +4,7 @@ import {
   afterVerifyFailure,
   buildSummary,
   isReservedTeamSlug,
+  keepsMatch,
   rewindTarget,
   tombstoneSlug,
 } from "./tombstone.js";
@@ -151,6 +152,7 @@ describe("the tombstone summary (KOBE-796, spec §5.14, Q7)", () => {
               proposalsKept: 1,
               submissionsWithdrawn: 1,
               grantsRevoked: 1,
+              grantsLeftToLapse: 0,
               mappingsDeleted: 1,
               pointersCleared: 2,
             },
@@ -185,6 +187,7 @@ describe("the tombstone summary (KOBE-796, spec §5.14, Q7)", () => {
         proposalsKept: 1,
         submissionsWithdrawn: 1,
         grantsRevoked: 1,
+        grantsLeftToLapse: 0,
         mappingsDeleted: 1,
         pointersCleared: 2,
       },
@@ -202,5 +205,121 @@ describe("the tombstone summary (KOBE-796, spec §5.14, Q7)", () => {
       firstActivityAt: null,
       lastActivityAt: null,
     });
+  });
+});
+
+describe("review g167 (KOBE-796)", () => {
+  const objectsDone = {
+    phase: "done" as const,
+    root: 2,
+    cursor: null,
+    pass: 1,
+    passDeleted: 0,
+    passKept: 0,
+    drained: 3,
+    deleted: 4,
+    kept: 0,
+    keptKeys: [],
+  };
+
+  it("carries a rewound step's counts into the summary (L1)", () => {
+    const settled = {
+      phase: "done" as const,
+      proposalsWithdrawn: 2,
+      proposalsKept: 1,
+      submissionsWithdrawn: 1,
+      grantsRevoked: 1,
+      grantsLeftToLapse: 0,
+      mappingsDeleted: 1,
+      pointersCleared: 2,
+    };
+    let p = afterVerifyFailure(
+      atVerify({ objects: objectsDone, settlement: settled }),
+      "objects",
+      now,
+    );
+    expect(p.objects).toBeNull();
+    p = afterVerifyFailure({ ...p, unit: "step:verify" }, "site:user_last_teams", now);
+    expect(p.settlement).toBeNull();
+    // The re-runs find nothing more.
+    const rerun = {
+      ...p,
+      objects: { ...objectsDone, drained: 0, deleted: 0 },
+      settlement: {
+        ...settled,
+        proposalsWithdrawn: 0,
+        submissionsWithdrawn: 0,
+        grantsRevoked: 0,
+        mappingsDeleted: 0,
+        pointersCleared: 0,
+      },
+    };
+    const s = buildSummary(parseProgress(JSON.parse(JSON.stringify(rerun))));
+    expect(s.objects.deleted).toBe(7);
+    expect(s.settlement).toMatchObject({
+      proposalsWithdrawn: 2,
+      proposalsKept: 1,
+      submissionsWithdrawn: 1,
+      grantsRevoked: 1,
+      mappingsDeleted: 1,
+      pointersCleared: 2,
+    });
+  });
+
+  it("keeps a snapshot with a negative spend month, and flags one it cannot read (L3)", () => {
+    const snapshot = {
+      takenAt: now.toISOString(),
+      counts: {
+        members: 1,
+        threads: 0,
+        projects: 0,
+        files: 0,
+        agents: 0,
+        skills: 0,
+        schedules: 0,
+        connectors: 0,
+      },
+      bytes: 0,
+      spendByMonth: [{ month: "2026-10", costUsd: -0.25, tokens: 0 }],
+      firstActivityAt: null,
+      lastActivityAt: null,
+    };
+    const ok = parseProgress({ ...atVerify(), snapshot });
+    expect(ok.snapshot?.spendByMonth[0]?.costUsd).toBe(-0.25);
+    expect(ok.snapshotUnreadable).toBe(false);
+    const bad = parseProgress({ ...atVerify(), snapshot: { ...snapshot, bytes: "lots" } });
+    expect(bad.snapshot).toBeNull();
+    expect(bad.snapshotUnreadable).toBe(true);
+    // Flagged for good once written back, and in the summary.
+    expect(parseProgress(JSON.parse(JSON.stringify(bad))).snapshotUnreadable).toBe(true);
+    expect(buildSummary(bad).snapshotUnreadable).toBe(true);
+  });
+});
+
+describe("objects left on purpose must be the ones the object storage step recorded (review g167 L2)", () => {
+  const recorded = { kept: 2, keptKeys: ["p/teams/x/marker/", "p/teams/x/skills/a"] };
+
+  it("accepts the recorded keeps", () => {
+    expect(
+      keepsMatch({ odd: ["p/teams/x/marker/"], referenced: ["p/teams/x/skills/a"], recorded }),
+    ).toBe(true);
+    expect(keepsMatch({ odd: [], referenced: [], recorded: null })).toBe(true);
+  });
+
+  it("refuses more keeps than recorded, or an odd key the step never reported", () => {
+    expect(
+      keepsMatch({
+        odd: ["p/teams/x/marker/", "p/teams/x//late"],
+        referenced: ["p/teams/x/skills/a"],
+        recorded,
+      }),
+    ).toBe(false);
+    expect(keepsMatch({ odd: ["p/teams/x//late"], referenced: [], recorded })).toBe(false);
+    expect(keepsMatch({ odd: ["p/teams/x//late"], referenced: [], recorded: null })).toBe(false);
+  });
+
+  it("cannot check the names once the recorded sample was cut at its limit, only the count", () => {
+    const many = { kept: 25, keptKeys: Array.from({ length: 20 }, (_, i) => `k${i}`) };
+    expect(keepsMatch({ odd: ["unlisted/"], referenced: [], recorded: many })).toBe(true);
   });
 });

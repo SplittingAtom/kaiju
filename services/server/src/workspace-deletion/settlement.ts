@@ -12,7 +12,8 @@ import {
 } from "@kaiju/db";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
-import { enqueueNotifications } from "../break-glass/outbox.js";
+import { enqueueNotifications, type QueuedCounts } from "../break-glass/outbox.js";
+import { activeSiteAdmins, type GrantRow } from "../break-glass/store.js";
 import { auditTimeout } from "../retention/locks.js";
 import { inRegistryTx } from "../skills/registry/registry-tx.js";
 import { cancelOpenReruns } from "../skills/registry/rerun.js";
@@ -40,8 +41,10 @@ import {
  *    a reviewer's decision is; the review history names the deletion's approver with a note.
  *    Approved catalog versions stay; reviewers see the source as "deleted workspace <name>".
  * 3. **Access**, in one transaction: break-glass grants still open (pending, or approved and in
- *    their window) are revoked by the system (`governance.break_glass.revoked`, rows kept;
- *    the guard allows a revocation without a person only while the Workspace is `deleting`), SSO
+ *    their window) are revoked through the guard's existing rule, as the deletion's approver or
+ *    another active site admin who is not the grant's subject ({@link pickRevoker}; audited
+ *    `governance.break_glass.revoked {reason: workspace_deletion}` as the system, rows kept); a
+ *    grant nobody may revoke is left to lapse (it reads nothing; counted, logged), SSO
  *    access mappings naming the Workspace are deleted (`identity.sso.mapping.deleted`), session
  *    pointers are cleared (a session then starts in another of the person's Workspaces, or in
  *    none), the egress proxies get the team hint, and the step's `step_completed` row is written.
@@ -166,12 +169,28 @@ async function submissionsBatch(
   };
 }
 
+/**
+ * Who the deletion revokes a break-glass grant as (review g167 H1): no new rule in the grants
+ * guard, so the existing one applies, which lets any active site admin but the grant's subject
+ * revoke. The deletion's approver when they still qualify, else the first other active site admin
+ * (by id, so overlapping leaders agree); null when the only active site admin is the subject.
+ */
+export function pickRevoker(input: {
+  readonly approver: string | null;
+  readonly subject: string | null;
+  readonly admins: readonly string[];
+}): string | null {
+  const eligible = input.admins.filter((a) => a !== input.subject);
+  if (input.approver !== null && eligible.includes(input.approver)) return input.approver;
+  return [...eligible].sort()[0] ?? null;
+}
+
 /** Break-glass, SSO mappings, session pointers and the proxies' hint, in one transaction. */
 async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
   // Open as `effectiveStatus` reads it: a lapsed request or an ended window is the sweep's to expire.
-  const grants = await tx
-    .update(breakGlassGrants)
-    .set({ status: "revoked", decidedBy: null })
+  const open = await tx
+    .select()
+    .from(breakGlassGrants)
     .where(
       and(
         eq(breakGlassGrants.teamId, teamId),
@@ -179,7 +198,36 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
           OR (${breakGlassGrants.status} = 'approved' AND ${breakGlassGrants.expiresAt} > now()))`,
       ),
     )
-    .returning();
+    .orderBy(breakGlassGrants.id)
+    .for("update");
+  const approver = await tx.execute<{ by: string | null }>(
+    sql`SELECT deletion_approved_by AS by FROM teams WHERE id = ${teamId}`,
+  );
+  const admins = (await activeSiteAdmins(tx)).map((a) => a.id);
+  const revoked: { g: GrantRow; by: string; wasActive: boolean; n: QueuedCounts }[] = [];
+  let left = 0;
+  for (const g of open) {
+    const by = pickRevoker({ approver: approver.rows[0]?.by ?? null, subject: g.userId, admins });
+    if (by === null) {
+      // It reads nothing (every row is gone) and lapses within 24 h through the sweep.
+      left += 1;
+      continue;
+    }
+    const [row] = await tx
+      .update(breakGlassGrants)
+      .set({ status: "revoked", decidedBy: by })
+      .where(eq(breakGlassGrants.id, g.id))
+      .returning();
+    if (!row) throw new Error("settlement: break-glass revocation returned no row");
+    // `approved` rows were picked inside their window: access was live until now.
+    const wasActive = g.status === "approved";
+    revoked.push({
+      g: row,
+      by,
+      wasActive,
+      n: await enqueueNotifications(tx, row, "revoked", { actorId: by, wasActive }),
+    });
+  }
   const mappings = await tx.execute<{ id: string; provider_id: string; role: string }>(sql`
     DELETE FROM sso_access_mappings WHERE team_id = ${teamId} RETURNING id, provider_id, role`);
   const sessions = await tx.execute(
@@ -189,31 +237,22 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
   const pointers = (sessions.rowCount ?? 0) + (last.rowCount ?? 0);
   // The egress proxies drop what they cached for the team (the mcp-proxy asks the server).
   await notifyEgressChanged(tx, teamId);
-  const queued = [];
-  for (const g of grants) {
-    // `approved` rows were picked inside their window: access was live until now.
-    const wasActive = g.approverId !== null;
-    queued.push({
-      g,
-      wasActive,
-      n: await enqueueNotifications(tx, g, "revoked", { actorId: null, wasActive }),
-    });
-  }
   const next: SettlementProgress = {
     ...s,
     phase: "done",
-    grantsRevoked: s.grantsRevoked + grants.length,
+    grantsRevoked: s.grantsRevoked + revoked.length,
+    grantsLeftToLapse: left,
     mappingsDeleted: s.mappingsDeleted + mappings.rows.length,
     pointersCleared: s.pointersCleared + pointers,
   };
-  const rows = grants.length + mappings.rows.length + pointers;
+  const rows = revoked.length + mappings.rows.length + pointers;
   await auditTimeout(tx);
-  for (const { g, wasActive, n } of queued) {
+  for (const { g, wasActive, n } of revoked) {
     await recordAudit(tx, {
       action: "governance.break_glass.revoked",
       actor: SYSTEM_ACTOR,
       teamId,
-      target: { grantId: g.id, wasActive, ...n },
+      target: { grantId: g.id, wasActive, reason: "workspace_deletion", ...n },
     });
   }
   for (const m of mappings.rows) {
@@ -228,7 +267,7 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
       },
     });
   }
-  return { s: next, rows };
+  return { s: next, rows, left };
 }
 
 /** Runs the batch for the record's phase under the deletion's lock; undefined when stale. */
@@ -295,11 +334,18 @@ export function settlementStep(d: SettlementDeps): LaterStepHandler {
             proposals_withdrawn: s.proposalsWithdrawn,
             submissions_withdrawn: s.submissionsWithdrawn,
             grants_revoked: s.grantsRevoked,
+            grants_left_to_lapse: s.grantsLeftToLapse,
             mappings_deleted: s.mappingsDeleted,
             pointers_cleared: s.pointersCleared,
           },
           "workspace deletion settled",
         );
+        if (s.grantsLeftToLapse > 0) {
+          d.log.warn(
+            { team_id: teamId, grants: s.grantsLeftToLapse },
+            "workspace deletion: break-glass grants left to lapse (no site admin but their subject)",
+          );
+        }
         return { done: true };
       }
     }
