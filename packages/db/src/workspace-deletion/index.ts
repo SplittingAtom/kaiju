@@ -6,13 +6,17 @@ import { WORKSPACE_DELETION_RULES, type WorkspaceDeletionRule } from "../schema/
 /**
  * Workspace deletion (KOBE-788, spec delete-workspace §5.1, §5.2). The rules live in the
  * `teams_deletion_guard` trigger (migration `*_teams_deletion_guard.sql`); this module holds the
- * approval-rule Site setting and the fixed grace period.
+ * approval-rule Site setting and the default grace period.
  */
 
 /** The `site_settings` key of the approval rule; the guard trigger reads it at each request. */
 export const WORKSPACE_DELETION_RULE_KEY = "workspace_deletion_rule";
 export const DEFAULT_WORKSPACE_DELETION_RULE: WorkspaceDeletionRule = "two_admins";
-/** Fixed (Q1): the guard sets `delete_after` to approval + this many days. */
+/**
+ * The default grace period (Q1). A test install may shorten it at the database level
+ * (`kaiju.workspace_deletion_grace`, see the guard migration), so never compute a date from this:
+ * read the row's `delete_after`, which the guard sets at approval.
+ */
 export const WORKSPACE_DELETION_GRACE_DAYS = 30;
 
 export { WORKSPACE_DELETION_RULES, type WorkspaceDeletionRule };

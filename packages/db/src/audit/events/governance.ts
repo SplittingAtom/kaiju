@@ -319,7 +319,7 @@ export const GOVERNANCE_EVENTS = {
     reason: z.enum(["legal_hold", "failure"]),
     step: workspaceDeletionStep.optional(),
   }),
-  /** It went on again; `confirmed`: after the renewed confirmation a released hold needs. */
+  /** It went on again; `confirmed`: after the renewed confirmation a released hold requires. */
   "governance.workspace_deletion.resumed": event("team", { confirmed: z.boolean() }),
   /** One step of the deletion job finished, with what it deleted (system). */
   "governance.workspace_deletion.step_completed": event("team", {
