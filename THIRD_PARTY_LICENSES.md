@@ -27,7 +27,7 @@ Chris (`pnpm license:gate` fails while it is not empty):
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-937 packages, 637 of them shipped in an image.
+938 packages, 638 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -237,6 +237,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @opentelemetry/context-async-hooks | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/context-async-hooks@2.12.0/LICENSE) |
 | @opentelemetry/core | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/core@2.0.0/LICENSE) |
 | @opentelemetry/core | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/core@2.12.0/LICENSE) |
+| @opentelemetry/exporter-prometheus | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-prometheus@0.223.0/LICENSE) |
 | @opentelemetry/exporter-trace-otlp-http | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.200.0/LICENSE) |
 | @opentelemetry/exporter-trace-otlp-http | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.223.0/LICENSE) |
 | @opentelemetry/otlp-exporter-base | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.200.0/LICENSE) |
