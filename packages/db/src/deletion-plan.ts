@@ -1,0 +1,365 @@
+/**
+ * Workspace deletion plan registry (KOBE-792, DW-5; spec docs/specs/delete-workspace.md §5.7, D8).
+ *
+ * Every team table maps to exactly one entry: deleted by a step in batches (`batch-delete`), by a
+ * step with its own logic (`custom`), or removed by another table's deletion (`purged-by`: an
+ * FK cascade, or the same statement as its purger). `deletion-plan.test.ts` fails when a team
+ * table has no entry; `deletion-plan.db.test.ts` checks the order against the FK graph in
+ * pg_constraint and runs the plan on a Workspace seeded with every probe fixture.
+ *
+ * The job itself (DW-6) runs the steps in `DELETION_STEPS` order inside `withTeam(teamId)` while
+ * the Workspace is in state `deleting`; the immutable guards let its DELETEs through then
+ * (migration 0267, `kobe_team_deleting`). Steps before and after the table steps (freeze check,
+ * Kubernetes, site-level settlement, verification) own no team table and are not listed here.
+ *
+ * Order differs from the spec's list in one place: files, artifacts and file memory go before the
+ * threads, because `files.run_id` and `artifact_versions.run_id` reference runs with NO ACTION and
+ * `memory_docs.project_id` references projects with RESTRICT (the FK test enforces it).
+ */
+import type { SiteWideTable, TeamTable } from "./tenancy.js";
+
+/** The table steps, in the order the deletion job runs them. */
+export const DELETION_STEPS = [
+  "memberships",
+  "files",
+  "threads",
+  "projects",
+  "semantic-memory",
+  "agents-skills",
+  "schedules-notifications",
+  "scratchspace",
+  "usage-budgets",
+  "settings",
+  "object-storage",
+] as const;
+export type DeletionStep = (typeof DELETION_STEPS)[number];
+
+interface PlanNote {
+  /**
+   * Set when the table references itself with NO ACTION or RESTRICT: why batches stay safe (or
+   * what the step must do). The FK test fails on an unacknowledged or stale self-reference.
+   */
+  readonly selfReference?: string;
+}
+
+/** The step deletes the table's rows in bounded batches. */
+export interface BatchDelete extends PlanNote {
+  readonly kind: "batch-delete";
+  readonly step: DeletionStep;
+  /** Position inside the step (unique per step). */
+  readonly order: number;
+}
+
+/** The step deletes the table with its own logic (an existing purge module, queued keys, ...). */
+export interface CustomDelete extends PlanNote {
+  readonly kind: "custom";
+  readonly step: DeletionStep;
+  readonly order: number;
+  /** Tables removed in the same statement (keys that point both ways with NO ACTION). */
+  readonly deletes?: readonly TeamTable[];
+  readonly note: string;
+}
+
+/** Removed when `by` is deleted: through a NOT NULL cascade path, or in `by`'s statement. */
+export interface PurgedBy extends PlanNote {
+  readonly kind: "purged-by";
+  readonly by: TeamTable;
+  readonly via: "cascade" | "statement";
+}
+
+export type TablePlan = BatchDelete | CustomDelete | PurgedBy;
+
+const batch = (step: DeletionStep, order: number, more: PlanNote = {}): BatchDelete => ({
+  kind: "batch-delete",
+  step,
+  order,
+  ...more,
+});
+const cascade = (by: TeamTable, more: PlanNote = {}): PurgedBy => ({
+  kind: "purged-by",
+  by,
+  via: "cascade",
+  ...more,
+});
+
+/** Typed as a Record over TeamTable: a team table without an entry fails to compile. */
+export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
+  // 2. Memberships and access; team_members last, so the authz middleware refuses everyone after.
+  team_invitations: batch("memberships", 1),
+  connector_grants: batch("memberships", 2), // members' sealed keys; no upstream revoke (D13)
+  team_egress: batch("memberships", 3), // sealed injected headers
+  git_connections: batch("memberships", 4), // sealed host credentials (Workspace git)
+  model_gateway_keys: batch("memberships", 5),
+  run_tokens: batch("memberships", 6),
+  budget_reservations: batch("memberships", 7),
+  team_members: batch("memberships", 8),
+
+  // Files, artifacts, uploads, file memory (blob keys queued in retention_blob_deletions).
+  files: batch("files", 1),
+  artifacts: batch("files", 2),
+  artifact_versions: cascade("artifacts"),
+  memory_docs: batch("files", 3),
+  memory_doc_versions: cascade("memory_docs"),
+
+  // 3. Threads: purgeThreads with { kind: "team" } cascades the thread's rows.
+  threads: {
+    kind: "custom",
+    step: "threads",
+    order: 1,
+    note: "purgeThreads({ kind: 'team' }) in batches; blob keys queued",
+  },
+  thread_entries: cascade("threads", {
+    selfReference:
+      "parent_id stays inside its thread (the key carries thread_id): a thread's entries go in one statement",
+  }),
+  runs: cascade("threads", {
+    selfReference:
+      "retry_of_run_id names a run of the same thread: a thread's runs go in one statement",
+  }),
+  run_events: cascade("runs"),
+  answer_feedback: cascade("threads"),
+  answer_feedback_history: cascade("threads"),
+  thread_app_results: cascade("threads"),
+  thread_branch_labels: cascade("threads"),
+  thread_file_links: cascade("threads"),
+  approvals: cascade("threads"),
+  sandbox_commands: cascade("threads"),
+  sandbox_run_leases: cascade("threads"),
+  sandbox_eval_connections: cascade("threads"),
+  thread_connectors_off: cascade("threads"),
+  memory_dismissals: cascade("threads"),
+  memory_learning_watermarks: cascade("threads"),
+  run_skipped_actions: cascade("runs"),
+  run_memory_items: cascade("runs"),
+  run_portable_memory_items: cascade("runs"),
+  run_site_memory_items: cascade("runs"),
+  events: batch("threads", 2),
+
+  // 4. Projects with Repo state from Workspace git; project objects queued (project-key rule).
+  git_conversions: batch("projects", 1),
+  git_repositories: batch("projects", 2),
+  git_repository_commits: cascade("git_repositories"),
+  git_commit_branches: cascade("git_repositories"),
+  projects: {
+    kind: "custom",
+    step: "projects",
+    order: 3,
+    note: "by id, queueing each project's object keys; members, files, commits, tree entries, checkouts and working copies cascade",
+  },
+  project_members: cascade("projects"),
+  project_files: cascade("projects"),
+  project_commits: cascade("projects"),
+  project_tree_entries: cascade("project_commits"),
+  project_checkouts: cascade("projects"),
+  git_working_copies: cascade("projects"),
+
+  // 6. Semantic memory (versions and embeddings go with their items).
+  memory_learning_passes: batch("semantic-memory", 1),
+  memory_candidates: cascade("memory_learning_passes"),
+  memory_proposals: batch("semantic-memory", 2),
+  memory_project_suggestions: batch("semantic-memory", 3),
+  memory_reminders: batch("semantic-memory", 4),
+  memory_stewards: batch("semantic-memory", 5),
+  semantic_memory_items: batch("semantic-memory", 6, {
+    selfReference:
+      "superseded_by: the step deletes a batch's successors with it, or clears the pointer first",
+  }),
+  semantic_memory_item_versions: cascade("semantic_memory_items"),
+
+  // 7. Agents and skills; hold-copy tables after the tables whose triggers copy into them.
+  agent_eval_cases: batch("agents-skills", 1),
+  agent_eval_case_history: batch("agents-skills", 2),
+  orbit_evals: batch("agents-skills", 3),
+  skill_eval_runs: batch("agents-skills", 4),
+  skill_eval_results: cascade("skill_eval_runs"),
+  skill_drafts: batch("agents-skills", 5),
+  skill_draft_files: cascade("skill_drafts"),
+  skill_draft_history: batch("agents-skills", 6),
+  skill_draft_file_history: batch("agents-skills", 7),
+  skill_promotion_requests: batch("agents-skills", 8),
+  team_skill_requests: batch("agents-skills", 9),
+  team_skill_installs: batch("agents-skills", 10),
+  team_skill_optouts: batch("agents-skills", 11),
+  team_skill_blocks: batch("agents-skills", 12),
+  member_skill_enablements: batch("agents-skills", 13),
+  team_skill_reviews: batch("agents-skills", 14),
+  team_skill_settings: batch("agents-skills", 15),
+  team_agent_roster: batch("agents-skills", 16),
+  agent_transfers: batch("agents-skills", 17),
+  team_agent_suspensions: batch("agents-skills", 18),
+  team_skill_versions: batch("agents-skills", 19),
+  team_skills: batch("agents-skills", 20),
+  team_agents: {
+    kind: "custom",
+    step: "agents-skills",
+    order: 21,
+    deletes: ["team_agent_versions"],
+    note: "an agent and its versions in one statement: current_version and agent_id point both ways with NO ACTION",
+  },
+  team_agent_versions: { kind: "purged-by", by: "team_agents", via: "statement" },
+
+  // 8. Schedules and notifications.
+  schedules: batch("schedules-notifications", 1),
+  notifications: batch("schedules-notifications", 2),
+  notification_emails: cascade("notifications"),
+
+  // 9. Scratchspace rows (the sandboxes themselves were destroyed in the freeze check).
+  workspace_moves: batch("scratchspace", 1),
+  workspace_sync_conflicts: batch("scratchspace", 2),
+  workspace_files: batch("scratchspace", 3),
+  workspace_file_hold_history: batch("scratchspace", 4),
+  workspace_blobs: batch("scratchspace", 5),
+  workspace_sync: batch("scratchspace", 6),
+  sandbox_connections: batch("scratchspace", 7),
+  sandboxes: batch("scratchspace", 8),
+
+  // 10. Usage and budgets (tombstone totals computed first, §5.14).
+  run_usage: batch("usage-budgets", 1),
+  model_spend_daily: batch("usage-budgets", 2),
+  team_budgets: batch("usage-budgets", 3),
+  team_models: batch("usage-budgets", 4),
+
+  // 11. Settings.
+  tool_rules: batch("settings", 1),
+  egress_requests: batch("settings", 2),
+  egress_request_notifications: cascade("egress_requests"),
+  team_connectors: batch("settings", 3),
+  team_storage_quotas: batch("settings", 4),
+  team_memory_settings: batch("settings", 5),
+  team_eval_settings: batch("settings", 6),
+  team_retention: batch("settings", 7),
+  thread_folders: batch("settings", 8),
+
+  // 12. Object storage: drain the release queue the earlier steps filled, then the prefixes.
+  retention_blob_deletions: {
+    kind: "custom",
+    step: "object-storage",
+    order: 1,
+    note: "drained by the bounded deleter before both prefixes are swept (DW-7)",
+  },
+};
+
+/**
+ * NO ACTION keys between two tables of one purge, satisfied because both rows go in the same
+ * statement (checked at its end). The FK test fails on an unlisted or stale one.
+ */
+export const SAME_STATEMENT_EDGES: readonly {
+  readonly child: TeamTable;
+  readonly parent: TeamTable;
+  readonly reason: string;
+}[] = [
+  {
+    child: "threads",
+    parent: "thread_entries",
+    reason: "leaf_entry_id names an entry of the same thread, which cascades with it",
+  },
+  {
+    child: "projects",
+    parent: "project_commits",
+    reason: "head_commit_id names a commit of the same project, which cascades with it",
+  },
+  {
+    child: "project_checkouts",
+    parent: "project_commits",
+    reason: "the key carries project_id: checkout and base commit cascade with the same project",
+  },
+  {
+    child: "semantic_memory_items",
+    parent: "semantic_memory_item_versions",
+    reason:
+      "current_version is deferred and names a version of the same item, which cascades with it",
+  },
+  {
+    child: "team_agents",
+    parent: "team_agent_versions",
+    reason: "current_version: the agent step deletes the agent and its versions in one statement",
+  },
+  {
+    child: "team_agent_versions",
+    parent: "team_agents",
+    reason: "agent_id: the agent step deletes the agent and its versions in one statement",
+  },
+];
+
+/** What happens to a site-wide row that references the Workspace (§2.2, §5.10, D3). */
+export interface SiteReferencePlan {
+  readonly disposition: "keep" | "delete" | "clear" | "settle";
+  /** The job step that acts on it (`memberships` or the site-level settlement, DW-9). */
+  readonly step: "memberships" | "settlement" | null;
+  readonly note: string;
+}
+
+export const SITE_REFERENCE_PLAN: Readonly<Partial<Record<SiteWideTable, SiteReferencePlan>>> = {
+  audit_log: { disposition: "keep", step: null, note: "append-only; every row kept (D15)" },
+  legal_holds: { disposition: "keep", step: null, note: "never deleted; points at the tombstone" },
+  break_glass_grants: {
+    disposition: "keep",
+    step: "memberships",
+    note: "active grants revoked, rows kept",
+  },
+  site_memory_proposals: {
+    disposition: "settle",
+    step: "settlement",
+    note: "open ones withdrawn or expired, decided ones kept (Q6); RESTRICT holds via the tombstone",
+  },
+  session_active_teams: {
+    disposition: "clear",
+    step: "memberships",
+    note: "repointed to another membership or cleared",
+  },
+  user_last_teams: {
+    disposition: "clear",
+    step: "memberships",
+    note: "repointed to another membership or cleared",
+  },
+  sso_access_mappings: {
+    disposition: "delete",
+    step: "memberships",
+    note: "site configuration naming a team role; audited",
+  },
+  budget_alerts: { disposition: "keep", step: null, note: "insert-only history" },
+  site_skill_settings: {
+    disposition: "keep",
+    step: null,
+    note: "names the Registry team, which cannot be deleted (D18)",
+  },
+};
+
+/** The table whose deletion removes `table` (itself unless purged-by). */
+export function deletionRoot(table: TeamTable): TeamTable {
+  const seen = new Set<TeamTable>();
+  let current = table;
+  for (;;) {
+    const plan = DELETION_PLAN[current];
+    if (plan.kind !== "purged-by") return current;
+    if (seen.has(current)) throw new Error(`deletion plan: purged-by cycle at ${current}`);
+    seen.add(current);
+    current = plan.by;
+  }
+}
+
+/** [step index, order] of the statement that removes `table`. */
+export function deletionPosition(table: TeamTable): readonly [number, number] {
+  const plan = DELETION_PLAN[deletionRoot(table)];
+  if (plan.kind === "purged-by") throw new Error(`deletion plan: ${table} has no step`);
+  return [DELETION_STEPS.indexOf(plan.step), plan.order];
+}
+
+export interface DeletionSequenceEntry {
+  readonly table: TeamTable;
+  readonly step: DeletionStep;
+  readonly plan: BatchDelete | CustomDelete;
+}
+
+/** The tables the steps delete themselves, in run order. */
+export function deletionSequence(): readonly DeletionSequenceEntry[] {
+  const out: DeletionSequenceEntry[] = [];
+  for (const [table, plan] of Object.entries(DELETION_PLAN) as [TeamTable, TablePlan][]) {
+    if (plan.kind !== "purged-by") out.push({ table, step: plan.step, plan });
+  }
+  return out.sort(
+    (a, b) =>
+      DELETION_STEPS.indexOf(a.step) - DELETION_STEPS.indexOf(b.step) ||
+      a.plan.order - b.plan.order,
+  );
+}

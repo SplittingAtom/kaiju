@@ -134,6 +134,19 @@ export {
   rememberLastTeam,
   type TeamChoice,
 } from "./team-choices.js";
+export {
+  DELETION_PLAN,
+  DELETION_STEPS,
+  SAME_STATEMENT_EDGES,
+  SITE_REFERENCE_PLAN,
+  deletionPosition,
+  deletionRoot,
+  deletionSequence,
+  type DeletionSequenceEntry,
+  type DeletionStep,
+  type SiteReferencePlan,
+  type TablePlan,
+} from "./deletion-plan.js";
 export * from "./schema/index.js";
 export {
   BREAK_GLASS_ACTOR_SETTING,
