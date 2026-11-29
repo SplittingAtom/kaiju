@@ -231,9 +231,9 @@ nothing to change; their audit log and records are kept).
   in the bucket is touched, so a bucket shared with other workspaces or other software is safe.
   A file that a site-wide record still points at (a personal or catalog skill version), and an
   odd key such as a folder marker made in a storage console, is left and reported. The audit log,
-  legal-hold and break-glass records are kept. The deletion panel (and its `GET`) shows its
-  progress: the step, rows deleted per step, files deleted and left (`objects`, with a few of the
-  left files' keys), and why it stopped. It does not start while a legal hold covers the
+  legal-hold and break-glass records are kept. The deletion panel shows the current step; the
+  deletion's `GET` shows the full progress: the step, rows deleted per step, files deleted and
+  left (`objects`, with a few of the left files' keys), and why it stopped. It does not start while a legal hold covers the
   workspace, or while a released hold
   still waits for the renewed confirmation.
 - A legal hold placed while it runs **stops it** between two batches; what is left is kept. Once
