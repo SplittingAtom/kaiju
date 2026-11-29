@@ -140,9 +140,9 @@ beforeEach(async () => {
   await h.admin.query(`DELETE FROM notifications`);
   await h.admin.query(`DELETE FROM orbit_evals`);
   // run_usage is append-only; the owner connection may drop the test rows.
-  await h.admin.query(`ALTER TABLE run_usage DISABLE TRIGGER run_usage_append_only`);
+  await h.admin.query(`ALTER TABLE run_usage DISABLE TRIGGER run_usage_append_only_delete`);
   await h.admin.query(`DELETE FROM run_usage`);
-  await h.admin.query(`ALTER TABLE run_usage ENABLE TRIGGER run_usage_append_only`);
+  await h.admin.query(`ALTER TABLE run_usage ENABLE TRIGGER run_usage_append_only_delete`);
 });
 
 describe("events", () => {

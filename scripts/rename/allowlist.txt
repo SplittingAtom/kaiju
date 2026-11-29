@@ -52,6 +52,9 @@ packages/db/src/team-setters.test.ts packages/db/src/run-usage-retention-setting
 ** /\b\w*by_kobe\w*/
 ** /\bregistry_(?:skills_kobe_names|versions_kobe_publisher)\b/
 
+== permanent (KOBE-792): `kobe_team_deleting(team)`, the deleting-state check the delete-workspace spec names (§5.7, D9): a new Postgres function, named like the guard functions it gates (kobe_run_usage_append_only, kobe_spend_guard), so the database's functions keep one prefix
+** /\bkobe_team_deleting\b/
+
 == permanent: Signed and persisted identifiers: approval domain, schema ids, key-derivation labels, session-token audiences and issuer, the projected-token audience, the trace-span key label, SSO cookie encryption labels, signed tool names, issued SCIM token prefix, backup format (spec §1 "signed strings", §3 stays 3 and 5)
 ** /\bkobe\.approval\.v1\b/
 ** /\bkobe\\?\.dev\\?\/[\w./-]*/

@@ -184,6 +184,8 @@ describe("catalog: skill version triggers", () => {
     expect(triggers.rows).toEqual([
       { rel: "personal_skill_versions", name: "personal_skill_versions_immutable" },
       { rel: "team_skill_versions", name: "team_skill_versions_immutable" },
+      // KOBE-792: the DELETE side, skipped while the version's Workspace is deleting.
+      { rel: "team_skill_versions", name: "team_skill_versions_immutable_delete" },
     ]);
     const functions = await owner.pool.query<{ name: string }>(
       `SELECT p.proname AS name FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
