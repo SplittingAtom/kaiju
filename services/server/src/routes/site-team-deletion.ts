@@ -235,12 +235,14 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
   const db = deps.database.db;
   const canDelete = requireSitePermission("site.teams.delete");
   const canCancel = requireSitePermission("site.teams.delete_cancel");
-  const effectsDeps = {
+  // Built per call, not at construction: thread reads must not touch `deps.runs` or the
+  // hibernator just because the app was built (threads.list.db.test "Postgres alone").
+  const effectsDeps = () => ({
     db,
     runs: deps.runs,
     hibernator: deps.teamHibernator,
     log,
-  };
+  });
 
   const teamOf = (c: Ctx) => param(c, "teamId", teamIdSchema);
   const viewer = (c: Ctx) => c.get("user").id;
@@ -287,7 +289,7 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
     if (!result.ok) return fail(c, result);
     const team = result.team;
     // The state is pending_deletion and committed: stop what runs, in §5.4's order.
-    const effects = await applyApprovalEffects(effectsDeps, team.id, by);
+    const effects = await applyApprovalEffects(effectsDeps(), team.id, by);
     const deleteAfter = team.deleteAfter ?? new Date();
     mailDeletionAdmins(deps, team, { kind: "approved", by, deleteAfter }, { log });
     deps.background.run(
@@ -328,7 +330,7 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
     const by = viewer(c);
     const result = await cancelDeletion(db, { teamId: teamId.data, by, reason: body.reason });
     if (!result.ok) return fail(c, result);
-    const effects = await applyCancelEffects(effectsDeps, result.team.id);
+    const effects = await applyCancelEffects(effectsDeps(), result.team.id);
     mailDeletionAdmins(deps, result.team, { kind: "cancelled", by, reason: body.reason }, { log });
     return answer(c, result.team, { effects });
   });
