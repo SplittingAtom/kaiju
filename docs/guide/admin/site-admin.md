@@ -200,8 +200,8 @@ owner only**. Under both rules any site admin can cancel, alone, during the 30 d
   `skills/teams/<workspace id>/` and its skill drafts' test bundles under
   `skills/drafts/<workspace id>/`, inside the site's key prefix), in batches of 100; nothing else
   in the bucket is touched, so a bucket shared with other workspaces or other software is safe.
-  A file that a site-wide record still points at (a personal or catalog skill version) is left
-  and reported. The audit log, legal-hold and break-glass records are kept. The deletion's `GET`
+  A file that a site-wide record still points at (a personal or catalog skill version), and an
+  odd key such as a folder marker made in a storage console, is left and reported. The audit log, legal-hold and break-glass records are kept. The deletion's `GET`
   shows its progress: the step, rows deleted per step, files deleted and left (`objects`, with a
   few of the left files' keys), and why it stopped. It does not start while a legal hold covers the workspace, or while a released hold
   still waits for the renewed confirmation.

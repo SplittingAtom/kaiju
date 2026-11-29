@@ -1,11 +1,4 @@
-import {
-  BLOB_REF_COLUMNS,
-  SYSTEM_ACTOR,
-  sql,
-  withTeam,
-  type KaijuDb,
-  type KaijuTx,
-} from "@kaiju/db";
+import { BLOB_REF_COLUMNS, SYSTEM_ACTOR, sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { kaijuMetrics, secondsSince } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
@@ -14,7 +7,6 @@ import { deleteBounded } from "../retention/bounded-delete.js";
 import { auditTimeout } from "../retention/locks.js";
 import { withTeamRecovering } from "../retention/recovering.js";
 import { lockDeletingTeam, writeProgress, type LaterStepHandler } from "./deletion-job.js";
-import { draftFolder } from "./table-steps.js";
 import {
   StepError,
   advanceSweep,
@@ -29,21 +21,18 @@ import {
  * Step 12 of a Workspace's deletion (KOBE-794, spec delete-workspace §5.7, §5.8), the
  * `object-storage` hook of the deletion job:
  *
- * 0. **Draft test bundles** (`<prefix>skills/drafts/<id>/<draft>/`, a folder spec §2.3 missed;
- *    no row holds their keys): the `skill_drafts` table step queued each draft's folder
- *    ({@link draftFolder}, relative to the prefix, `thread_id` = the draft); each is listed and
- *    deleted page by page (exact folder, trailing slash), and its queue row goes with the last page.
  * 1. **Drain** the team's `retention_blob_deletions` with the retention pass's own batch
  *    (`deleteBlobBatchInTx`: reference checks, thread and project trees only).
- * 2. **Sweep** the two team prefixes, `<prefix>teams/<id>/` and `<prefix>skills/teams/<id>/`
+ * 2. **Sweep** the team's folders, `<prefix>teams/<id>/`, `<prefix>skills/teams/<id>/` and
+ *    `<prefix>skills/drafts/<id>/` (draft test bundles, also those orphaned before the job)
  *    (`KAIJU_S3_PREFIX` included, the team id a UUID, each ending in a slash, so another team or
  *    any other key of a shared bucket is never listed): pages of {@link BATCH} keys, each deleted
  *    with `deleteBounded` in a team transaction that holds the legal-hold lock (shared) and the
  *    `teams` row, after checking that the team has no rows left in a `thread: true` blob column
  *    (else the step fails and is retried) and that no blob column references a listed key (a
- *    `site: true` one: personal skills, the catalog; or a team row left behind). A referenced key
- *    is left and reported (count and a sample of keys in the progress, a warning with the count).
- *    Passes repeat until one complete pass of both prefixes deletes nothing.
+ *    `site: true` one: personal skills, the catalog; or a team row left behind). A referenced key,
+ *    or a listed key of an odd shape, is left and reported (count and a sample of keys in the progress, a warning with the count).
+ *    Passes repeat until one complete pass of the folders deletes nothing.
  * 3. **Finish**: the queue's leftovers (keys not due yet, now swept) are deleted, the step's
  *    `step_completed` audit row is written.
  *
@@ -57,10 +46,17 @@ export const BATCH = 100;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-/** The two prefixes a Workspace's objects live under (§2.3). */
-export function teamRoots(prefix: string, teamId: string): readonly [string, string] {
+/**
+ * The folders a Workspace's objects live under: the two of §2.3 and its skill drafts' test
+ * bundles (`skills/drafts/test-bundle.ts`, a folder §2.3 missed; review g165 M1).
+ */
+export function teamRoots(prefix: string, teamId: string): readonly [string, string, string] {
   if (!UUID.test(teamId)) throw new StepError("object storage: the team id is not a UUID");
-  return [`${prefix}teams/${teamId}/`, `${prefix}skills/teams/${teamId}/`];
+  return [
+    `${prefix}teams/${teamId}/`,
+    `${prefix}skills/teams/${teamId}/`,
+    `${prefix}skills/drafts/${teamId}/`,
+  ];
 }
 
 /** Whether `key` lies below `root` (no empty or dot segments, as the retention trees). */
@@ -144,62 +140,6 @@ interface BatchOutcome {
   readonly queueRows: number;
 }
 
-/** The next queued draft folder of the team, if any (relative to the prefix). */
-async function nextDraftFolder(
-  db: KaijuDb,
-  teamId: string,
-): Promise<{ readonly key: string; readonly draftId: string } | undefined> {
-  const res = await withTeam(db, teamId, (tx) =>
-    tx.execute<{ key: string; thread_id: string }>(sql`
-      SELECT key, thread_id::text AS thread_id FROM retention_blob_deletions
-       WHERE team_id = ${teamId} AND starts_with(key, ${`skills/drafts/${teamId}/`})
-       ORDER BY key LIMIT 1`),
-  );
-  const row = res.rows[0];
-  return row ? { key: row.key, draftId: row.thread_id } : undefined;
-}
-
-/**
- * One page of a queued draft folder: up to {@link BATCH} bundles deleted; the queue row goes with
- * the last page. A row whose key is not exactly its draft's folder is dropped, deleting nothing.
- * No blob column holds a bundle key, so there is no reference check; holds: the batch lock.
- */
-async function draftsBatch(
-  d: ObjectStorageDeps,
-  store: BlobStore,
-  teamId: string,
-  seen: ObjectsProgress,
-): Promise<BatchOutcome> {
-  const queued = await nextDraftFolder(d.db, teamId);
-  const valid =
-    queued !== undefined &&
-    UUID.test(queued.draftId) &&
-    queued.key === draftFolder(teamId, queued.draftId);
-  const root = valid ? `${store.prefix}${queued.key}` : undefined;
-  const page = root ? await store.objects.list(root, { limit: BATCH }) : undefined;
-  const keys = root && page ? page.objects.map((o) => o.key).filter((k) => inRoot(root, k)) : [];
-  return withTeamRecovering(d.db, teamId, async (tx) => {
-    const p = await lockDeletingTeam(tx, teamId);
-    const o = current(p, seen);
-    if (!o) return { objects: undefined, deleted: 0, queueRows: 0 };
-    if (queued === undefined) {
-      const objects: ObjectsProgress = { ...o, phase: "drain" };
-      await writeProgress(tx, teamId, next(p, objects));
-      return { objects, deleted: 0, queueRows: 0 };
-    }
-    if (keys.length > 0) await deleteBounded(store.objects, keys, store.deleteTimeoutMs);
-    let queueRows = 0;
-    if (page?.next === undefined) {
-      const res = await tx.execute(sql`
-        DELETE FROM retention_blob_deletions WHERE team_id = ${teamId} AND key = ${queued.key}`);
-      queueRows = res.rowCount ?? 0;
-    }
-    const objects: ObjectsProgress = { ...o, drafts: o.drafts + keys.length };
-    await writeProgress(tx, teamId, next(p, objects, queueRows));
-    return { objects, deleted: keys.length, queueRows };
-  });
-}
-
 /** One drain batch: up to {@link BATCH} queued keys, through the retention pass's own batch. */
 async function drainBatch(
   d: ObjectStorageDeps,
@@ -231,12 +171,17 @@ async function sweepBatch(
   seen: ObjectsProgress,
 ): Promise<BatchOutcome> {
   const root = teamRoots(store.prefix, teamId)[seen.root];
+  if (root === undefined) throw new StepError("object storage: unknown folder in the progress");
   const page = await store.objects.list(root, {
     limit: BATCH,
     ...(seen.cursor === null ? {} : { cursor: seen.cursor }),
   });
-  // The store lists by prefix already; never act on anything else it might return.
-  const keys = page.objects.map((o) => o.key).filter((k) => inRoot(root, k));
+  // The store lists by prefix already; never act on anything else it might return. Keys of an
+  // odd shape below the folder (a console's folder marker, `//`, `..`) are never deleted, but
+  // reported with the kept ones (review L1).
+  const listed = page.objects.map((o) => o.key).filter((k) => k.startsWith(root));
+  const keys = listed.filter((k) => inRoot(root, k));
+  const odd = listed.filter((k) => !inRoot(root, k));
   return withTeamRecovering(d.db, teamId, async (tx) => {
     const p = await lockDeletingTeam(tx, teamId);
     const o = current(p, seen);
@@ -249,7 +194,7 @@ async function sweepBatch(
     if (doomed.length > 0) await deleteBounded(store.objects, doomed, store.deleteTimeoutMs);
     const objects = advanceSweep(o, {
       deleted: doomed.length,
-      kept: keys.filter((k) => keep.has(k)),
+      kept: [...keys.filter((k) => keep.has(k)), ...odd],
       next: page.next,
     });
     await d.beforeCommit?.(objects);
@@ -281,7 +226,7 @@ async function finish(
       target: {
         step: "object_storage",
         rows: progress.rows[STEP] ?? 0,
-        objects: o.drafts + o.drained + o.deleted,
+        objects: o.drained + o.deleted,
       },
     });
     await writeProgress(tx, teamId, progress);
@@ -320,8 +265,6 @@ export function objectStorageStep(d: ObjectStorageDeps): LaterStepHandler {
           d.log.warn({ team_id: teamId }, "workspace deletion: no object storage configured");
         }
         outcome = await finish(d, teamId, o);
-      } else if (o.phase === "drafts") {
-        outcome = await draftsBatch(d, store, teamId, o);
       } else if (o.phase === "drain") {
         outcome = await drainBatch(d, store, teamId, o);
       } else {
@@ -345,7 +288,7 @@ export function objectStorageStep(d: ObjectStorageDeps): LaterStepHandler {
         kaijuMetrics.workspaceDeletionObjects.inc({ outcome: "kept" }, outcome.objects.kept);
         d.log.warn(
           { team_id: teamId, kept: outcome.objects.kept },
-          "workspace deletion left objects that rows still reference",
+          "workspace deletion left objects (referenced, or of an odd shape)",
         );
       }
     }

@@ -66,29 +66,38 @@ const count = z.number().int().nonnegative();
 
 /** Kept keys reported in the progress (the count is exact; the list is a sample). */
 export const MAX_KEPT_KEYS = 20;
+/** Longest list cursor stored; a longer one restarts the current folder (review L2). */
+export const MAX_CURSOR = 8192;
+/** The sweep's folders (`teamRoots`): `teams/<id>/`, `skills/teams/<id>/`, `skills/drafts/<id>/`. */
+export const SWEEP_ROOTS = 3;
 
 /**
- * The object storage step's own cursor and counts (KOBE-794, §5.8): `drafts` deletes the draft
- * test bundle folders the `skill_drafts` step queued, `drain` empties the release
- * queue, `sweep` pages through the two team prefixes (`root` 0: `teams/<id>/`, 1:
- * `skills/teams/<id>/`) from `cursor`, again from the start while a pass deleted anything, and
+ * The object storage step's own cursor and counts (KOBE-794, §5.8): `drain` empties the release
+ * queue, `sweep` pages through the team's folders (`root` 0: `teams/<id>/`, 1:
+ * `skills/teams/<id>/`, 2: `skills/drafts/<id>/`) from `cursor`, again from the start while a pass
+ * deleted anything, and
  * `finish` clears the queue's leftovers; `done` once audited.
  */
 const objectsSchema = z.object({
-  phase: z.enum(["drafts", "drain", "sweep", "finish", "done"]),
-  root: z.union([z.literal(0), z.literal(1)]),
-  cursor: z.string().max(4096).nullable(),
+  phase: z.enum(["drain", "sweep", "finish", "done"]),
+  root: z
+    .number()
+    .int()
+    .min(0)
+    .max(SWEEP_ROOTS - 1),
+  cursor: z.string().max(MAX_CURSOR).nullable(),
   pass: count,
   /** Objects deleted and kept by the current sweep pass. */
   passDeleted: count,
   passKept: count,
-  /** Draft test bundles deleted (the folders the `skill_drafts` step queued). */
-  drafts: count.default(0),
   /** Objects the queue drain deleted. */
   drained: count,
   /** Objects the sweep deleted (every pass). */
   deleted: count,
-  /** Objects left because a site-wide row references them (the last, complete pass). */
+  /**
+   * Objects left (the last, complete pass): referenced by a row, or a listed key of an odd shape
+   * (a folder marker, an empty or dot segment) that is never deleted (review L1).
+   */
   kept: count,
   keptKeys: z.array(z.string().max(1024)).max(MAX_KEPT_KEYS),
 });
@@ -96,13 +105,12 @@ export type ObjectsProgress = z.infer<typeof objectsSchema>;
 
 export function initialObjects(): ObjectsProgress {
   return {
-    phase: "drafts",
+    phase: "drain",
     root: 0,
     cursor: null,
     pass: 0,
     passDeleted: 0,
     passKept: 0,
-    drafts: 0,
     drained: 0,
     deleted: 0,
     kept: 0,
@@ -132,8 +140,12 @@ export function advanceSweep(
     passKept,
     keptKeys: [...o.keptKeys, ...page.kept].slice(0, MAX_KEPT_KEYS),
   };
+  if (page.next !== undefined && page.next.length > MAX_CURSOR) {
+    // Too long to store (review L2): this folder again from its start; never the pass's end.
+    return { ...base, cursor: null, passDeleted: Math.max(passDeleted, 1) };
+  }
   if (page.next !== undefined) return { ...base, cursor: page.next };
-  if (o.root === 0) return { ...base, root: 1, cursor: null };
+  if (o.root < SWEEP_ROOTS - 1) return { ...base, root: o.root + 1, cursor: null };
   if (passDeleted > 0) {
     return {
       ...base,
@@ -169,7 +181,8 @@ const progressSchema = z.object({
   /** Since when every attempt found its rows held by other transactions (database clock). */
   busySince: z.iso.datetime({ offset: true }).nullable().default(null),
   /** The object storage step's cursor and counts (KOBE-794); null before it starts. */
-  objects: objectsSchema.nullable().default(null),
+  // An unreadable value restarts the object step only (idempotent), never the whole progress.
+  objects: objectsSchema.nullable().default(null).catch(null),
 });
 export type DeletionProgress = z.infer<typeof progressSchema>;
 
@@ -346,7 +359,7 @@ export function progressView(raw: unknown, startedAt: Date | null) {
     rows: p.rows,
     objects: p.objects
       ? {
-          deleted: p.objects.drafts + p.objects.drained + p.objects.deleted,
+          deleted: p.objects.drained + p.objects.deleted,
           kept: p.objects.kept,
           keptKeys: p.objects.keptKeys,
         }

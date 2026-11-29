@@ -19,7 +19,8 @@
   `drain` (the retention pass's own `deleteBlobBatchInTx`, 100 keys, its reference and tree
   checks), `sweep`, `finish` (deletes the queue's leftovers: keys not due yet, swept already;
   writes `step_completed {step: object_storage, rows, objects}`), `done`.
-- **Sweep.** Lists `<prefix>teams/<id>/` then `<prefix>skills/teams/<id>/` (`KAIJU_S3_PREFIX`
+- **Sweep.** Lists `<prefix>teams/<id>/`, `<prefix>skills/teams/<id>/`, then
+  `<prefix>skills/drafts/<id>/` (see below) (`KAIJU_S3_PREFIX`
   from `BlobStore.prefix`; the team id must be a UUID; trailing slash, so `<id>x/`, `<id>-old/`
   and the bare folder name never match), 100 keys per page, listed outside the transaction and
   filtered again (`inRoot`: below the root, no empty or dot segments). In the transaction: the
@@ -42,25 +43,38 @@
   already allowlisted); batch duration with `phase="object-storage"`; one `workspace deletion
 batch` line per batch (team id, step, rows = queue rows, objects, ms).
 
-## Spec gap closed: draft test bundles (coordinator, 2026-11-29)
+## Spec gap closed: draft test bundles (coordinator 2026-11-29, review g165 M1)
 
 - Draft test bundles live at `<prefix>skills/drafts/<team id>/<draft id>/…`
-  (`skills/drafts/test-bundle.ts`), a folder spec §2.3 does not list, and no row holds their keys.
-  Decision relayed by the coordinator: a deleted Workspace keeps nothing, so they go.
-- The `skill_drafts` table step (`draftsBatch`, `table-steps.ts`, like `filesBatch`) queues each
-  draft's folder in `retention_blob_deletions` with the batch (key `skills/drafts/<team>/<draft>/`
-  relative to the site's prefix, `thread_id` = the draft, `owner_user_id` = its author).
-- The object storage step's first phase, `drafts` (before the drain, which would drop such rows),
-  takes one queued folder at a time, checks the key is exactly that draft's folder (UUIDs,
-  trailing slash), lists 100 bundles, deletes them with `deleteBounded` under the legal-hold lock
-  and row lock, and deletes the queue row with the last page, all in one transaction (resumable:
-  the queue row is the cursor). Count in `objects.drafts`. No reference check: no blob column
-  holds a bundle key.
-- Limit: a bundle folder whose draft row was already gone before the deletion (a send that raced
-  a delete) is not queued; the retention job's `sweepOrphanDraftBundles` removes those while the
-  Workspace is active. DW-9 verification may want to list `skills/drafts/<id>/`.
-- Test: the DB test's Workspace has 120 bundles of its draft (two pages); all are gone after the
-  job, while the live Workspace's draft bundles and a lookalike `skills/drafts/<id>x/` folder survive.
+  (`skills/drafts/test-bundle.ts`), a folder spec §2.3 does not list; no row holds their keys.
+  A deleted Workspace keeps nothing, so they go.
+- First fix (`bfb5e66c5`): the `skill_drafts` step queued each draft's folder. Review g165 M1:
+  that misses folders orphaned before the job (failed best-effort delete, a send racing a delete,
+  purges), which the retention job's `sweepOrphanDraftBundles` no longer visits once the
+  Workspace leaves `active`. Replaced: `skills/drafts/<team id>/` is the team's own UUID folder,
+  so the sweep lists it as a **third root** with the same rules (exact prefix with trailing slash,
+  reference check, legal-hold lock, batches of 100, cursor, passes). The per-draft queueing and
+  the `drafts` phase are gone (`table-steps.ts` is DW-6's again).
+- Test: 120 bundles of the Workspace's draft plus an orphaned folder are gone after the job; the
+  live Workspace's draft bundles and a lookalike `skills/drafts/<id>x/` folder survive.
+
+## Review g165 lows
+
+- **L1:** listed keys of an odd shape below a folder (a console's folder marker `…/x/`, `//`,
+  `..`) are never deleted and now count as kept (sample in `keptKeys`), so they are reported. The
+  sweep pages with its cursor, so 100+ such keys cannot stall it (tested with 105 markers in the
+  drafts folder).
+- **L2:** a list cursor longer than `MAX_CURSOR` (8192) is not stored: the current folder starts
+  again from its beginning and that pass cannot be the final one (its kept counts reset with the
+  next pass). Also `objects` parses with `.catch(null)`: an unreadable value restarts only the
+  object step, never the whole progress (unit tests for both).
+- **L3 (for DW-9, Hadron-ready note):** "DW-9 verification (§5.11) must accept the objects the
+  object storage step deliberately keeps: `deletion_progress.objects.kept` (exact count) and
+  `objects.keptKeys` (first 20). They are keys under the Workspace's folders that a row still
+  references (a `site: true` column: personal or catalog skill versions) or keys of an odd shape
+  (folder markers, `//`, `..`). Verification should list the three folders `teams/<id>/`,
+  `skills/teams/<id>/`, `skills/drafts/<id>/` and fail only on keys beyond `kept`, or re-run the
+  reference check on what it lists."
 
 ## Docs
 
@@ -80,6 +94,7 @@ skipped, no trailing slash) failed all four. `startup/workspace-state-jobs.db.te
 deleting Workspace's two prefixes are now emptied, every other key naming it stays, and
 `retention_blob_deletions` is empty too.
 
-Runs (2026-11-29): server unit 359 files / 4796 tests green; DB `src/workspace-deletion/` +
-`src/startup/` + `retention/orphans` 8 files / 61 tests green; telemetry 89 green; `tsc`, eslint, prettier clean;
-rename guard ok.
+Runs (2026-11-29, after review g165): workspace-deletion unit 20 green; DB
+`src/workspace-deletion/` + `src/startup/` + `retention/orphans` 8 files / 61 tests green;
+`tsc`, eslint, prettier clean; rename guard ok. (Before the review: server unit 359 files / 4796
+tests green, telemetry 89 green.)

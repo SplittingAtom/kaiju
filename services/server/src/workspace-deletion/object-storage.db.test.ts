@@ -206,8 +206,12 @@ describe("the object storage step of a Workspace's deletion (KOBE-794)", () => {
     const going = await seed("Object Falcon");
     await makeDue(going);
     const keys = teamObjects(going, 230);
-    // Draft test bundles (a folder spec §2.3 missed): queued by the skill_drafts step.
-    const drafts = await draftBundles(going, 120);
+    // Draft test bundles (a folder spec §2.3 missed), of its draft and of one whose row went
+    // before the job (orphaned: review g165 M1).
+    const drafts = [
+      ...(await draftBundles(going, 120)),
+      put(`${PREFIX}skills/drafts/${going}/${randomUUID()}/${hex("orphan")}.r1`),
+    ];
     // A queued key in a thread's tree, as steps 3-5 leave them.
     const thread = randomUUID();
     const queued = put(`${PREFIX}teams/${going}/threads/${thread}/uploads/${randomUUID()}`);
@@ -245,15 +249,14 @@ describe("the object storage step of a Workspace's deletion (KOBE-794)", () => {
     // ac-1: both prefixes list empty; nothing outside them was deleted.
     expect(listAll(going)).toEqual([]);
     expect([...keys, ...drafts, queued].filter((k) => objects.objects.has(k))).toEqual([]);
-    expect(row.progress.objects?.drafts).toBe(drafts.length);
     expect(outside.filter((k) => !objects.objects.has(k))).toEqual([]);
-    const roots = [...teamRoots(PREFIX, going), `${PREFIX}skills/drafts/${going}/`];
+    const roots = teamRoots(PREFIX, going);
     expect(objects.deleted.filter((k) => !roots.some((r) => k.startsWith(r)))).toEqual([]);
     // ac-3: batches of at most 100, every one under the shared legal-hold lock.
     expect(objects.calls.length).toBeGreaterThanOrEqual(3);
     expect(objects.calls.every((c) => c.n <= 100 && c.locked)).toBe(true);
     const o = row.progress.objects;
-    const total = (o?.drafts ?? 0) + (o?.drained ?? 0) + (o?.deleted ?? 0);
+    const total = (o?.drained ?? 0) + (o?.deleted ?? 0);
     expect(total).toBe(keys.length + drafts.length + 1);
     expect(
       await metrics.value("kaiju_workspace_deletion_objects_total", { outcome: "deleted" }),
@@ -270,10 +273,19 @@ describe("the object storage step of a Workspace's deletion (KOBE-794)", () => {
     expect(JSON.stringify(d.warnings)).not.toMatch(/Falcon/);
   }, 300_000);
 
-  it("leaves and reports a key a site-wide blob column references (ac-2)", async () => {
+  it("leaves and reports a key a site-wide blob column references, and odd keys (ac-2, review L1)", async () => {
     const going = await seed("Site key");
     await makeDue(going);
     teamObjects(going, 3);
+    // A console's folder marker and a key with an empty segment: never deleted, reported. More
+    // than a page of them in the drafts folder must not stall the sweep.
+    const odd = [
+      put(`${PREFIX}teams/${going}/folder/`),
+      put(`${PREFIX}teams/${going}/a//b`),
+      ...Array.from({ length: 105 }, (_, i) =>
+        put(`${PREFIX}skills/drafts/${going}/${String(i).padStart(3, "0")}/`),
+      ),
+    ];
     const siteKey = put(`${PREFIX}skills/teams/${going}/${hex("site")}/${randomUUID()}`);
     const { rows } = await h.admin.query<{ id: string }>(
       `INSERT INTO personal_skills (owner_user_id, slug, description, latest_version)
@@ -291,9 +303,12 @@ describe("the object storage step of a Workspace's deletion (KOBE-794)", () => {
 
     const row = await teamRow(going);
     expect(row.progress.unit).toBe("step:kubernetes");
-    expect(row.progress.objects).toMatchObject({ phase: "done", kept: 1, keptKeys: [siteKey] });
-    expect(listAll(going)).toEqual([siteKey]);
-    expect(d.warnings).toContain("workspace deletion left objects that rows still reference");
+    expect(row.progress.objects).toMatchObject({ phase: "done", kept: 1 + odd.length });
+    expect(row.progress.objects?.keptKeys).toContain(siteKey);
+    expect(listAll(going).sort()).toEqual([siteKey, ...odd].sort());
+    expect(d.warnings).toContain(
+      "workspace deletion left objects (referenced, or of an odd shape)",
+    );
   }, 300_000);
 
   it("keeps its cursor and counts in deletion_progress and resumes after a stop and a crash (ac-4)", async () => {
