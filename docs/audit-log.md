@@ -248,6 +248,17 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `governance.site_legal_hold.released` | site | as requested, plus `selfApproved` | A second site admin approved the release (single-admin site: flagged): Site memory purges and version pruning resume |
 | `governance.site_legal_hold.requested` | site | `holdId` | A site admin asked for a Site-wide legal hold on the Site's own memory (KOBE-647, SM28; the id only) |
 | `governance.site_legal_hold.withdrawn` | site | `holdId` | The requester withdrew it while pending |
+| `governance.workspace.deleted` | team | `rows`, `objects` | The deletion job verified the Workspace empty; its `teams` row is now the tombstone (system; KOBE-788) |
+| `governance.workspace_deletion.approved` | team | `rule`, `selfApproved`, `deleteAfter` | A second site admin (rule `two_admins`; a single-admin Site self-approves, flagged) or the Site owner (`owner_only`) approved: the grace period (30 days unless shortened at the database level on a test site) runs to `deleteAfter` |
+| `governance.workspace_deletion.cancelled` | team | `rule` | A site admin cancelled the deletion during the grace period; the Workspace is active again |
+| `governance.workspace_deletion.denied` | team | `rule` | Another site admin denied the request |
+| `governance.workspace_deletion.halted` | team | `reason` (legal_hold, failure), `step?` | The deletion job stopped for a legal hold or a failing step (system) |
+| `governance.workspace_deletion.requested` | team | `rule` | A site admin (rule `two_admins`) or the Site owner (`owner_only`) asked to delete the Workspace (KOBE-788; the reason stays in the `teams` row) |
+| `governance.workspace_deletion.resumed` | team | `confirmed` | The deletion job went on; `confirmed` is true when it follows the renewed confirmation that a released legal hold requires |
+| `governance.workspace_deletion.started` | team | `rule` | The grace period ended and the deletion job began (system) |
+| `governance.workspace_deletion.step_completed` | team | `step`, `rows`, `objects?` | One step of the deletion job finished, with its counts (system) |
+| `governance.workspace_deletion.withdrawn` | team | `rule` | The requester withdrew the request |
+| `governance.workspace_deletion_rule.changed` | site | `rule`, `previous` (two_admins, owner_only) | The Site owner changed who may delete a Workspace (Site setting **Workspace deletion approval**) |
 | `identity.invitation.accepted` | site | `invitationId`, `userId` | Account created from it (actor: the new user) |
 | `identity.invitation.created` | site | `invitationId` | Site invitation sent |
 | `identity.invitation.resent` | site | `invitationId` | Re-sent (new token) |

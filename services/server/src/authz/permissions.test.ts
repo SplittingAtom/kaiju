@@ -88,6 +88,7 @@ describe("site permission matrix (spec D8)", () => {
     ["site.memory.site_proposals.decide", false, true, true],
     ["site.break_glass.request", false, true, true],
     ["site.roles.manage", false, false, true],
+    ["site.settings.workspace_deletion", false, false, true],
     ["site.ownership.transfer", false, false, true],
   ])("%s: user=%s admin=%s owner=%s", (permission, user, admin, owner) => {
     expect(siteRoleAllows(null, permission)).toBe(user);

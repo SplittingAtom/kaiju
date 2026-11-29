@@ -143,6 +143,50 @@ export const GOVERNANCE_EVENT_DOCS = {
     fields: "`holdId`",
     when: "The requester withdrew it while pending",
   },
+  "governance.workspace.deleted": {
+    fields: "`rows`, `objects`",
+    when: "The deletion job verified the Workspace empty; its `teams` row is now the tombstone (system; KOBE-788)",
+  },
+  "governance.workspace_deletion.approved": {
+    fields: "`rule`, `selfApproved`, `deleteAfter`",
+    when: "A second site admin (rule `two_admins`; a single-admin Site self-approves, flagged) or the Site owner (`owner_only`) approved: the grace period (30 days unless shortened at the database level on a test site) runs to `deleteAfter`",
+  },
+  "governance.workspace_deletion.cancelled": {
+    fields: "`rule`",
+    when: "A site admin cancelled the deletion during the grace period; the Workspace is active again",
+  },
+  "governance.workspace_deletion.denied": {
+    fields: "`rule`",
+    when: "Another site admin denied the request",
+  },
+  "governance.workspace_deletion.halted": {
+    fields: "`reason` (legal_hold, failure), `step?`",
+    when: "The deletion job stopped for a legal hold or a failing step (system)",
+  },
+  "governance.workspace_deletion.requested": {
+    fields: "`rule`",
+    when: "A site admin (rule `two_admins`) or the Site owner (`owner_only`) asked to delete the Workspace (KOBE-788; the reason stays in the `teams` row)",
+  },
+  "governance.workspace_deletion.resumed": {
+    fields: "`confirmed`",
+    when: "The deletion job went on; `confirmed` is true when it follows the renewed confirmation that a released legal hold requires",
+  },
+  "governance.workspace_deletion.started": {
+    fields: "`rule`",
+    when: "The grace period ended and the deletion job began (system)",
+  },
+  "governance.workspace_deletion.step_completed": {
+    fields: "`step`, `rows`, `objects?`",
+    when: "One step of the deletion job finished, with its counts (system)",
+  },
+  "governance.workspace_deletion.withdrawn": {
+    fields: "`rule`",
+    when: "The requester withdrew the request",
+  },
+  "governance.workspace_deletion_rule.changed": {
+    fields: "`rule`, `previous` (two_admins, owner_only)",
+    when: "The Site owner changed who may delete a Workspace (Site setting **Workspace deletion approval**)",
+  },
   "retention.blobs_deleted": {
     fields: "`blobs`, `kept`",
     when: "Object-store keys released by purges deleted (`kept`: still referenced elsewhere or outside the team's keys; system, KOBE-18)",

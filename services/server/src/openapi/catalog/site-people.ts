@@ -195,7 +195,8 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
         "put",
         "/v1/site/settings",
         "Change site settings",
-        "Site admins (`site.settings.manage`). Audited; only the Owner may lower the two-factor requirement.",
+        "Site admins (`site.settings.manage`). Audited; only the Owner may lower the two-factor " +
+          "requirement or change `workspaceDeletionRule` (who may delete a Workspace).",
       ],
       ["delete", "/v1/site/branding/assets/{kind}", "Remove a branding asset", SETTINGS],
       ["put", "/v1/site/branding/assets/{kind}", "Upload a branding asset", SETTINGS],

@@ -382,6 +382,67 @@ describe("cross-team references", () => {
   });
 });
 
+/**
+ * KOBE-788 (DW-1, spec delete-workspace §6): a Workspace on its way out (`pending_deletion`,
+ * `deleting`) or gone (`deleted`) widens nothing for another team. Team C is seeded like A and B,
+ * then moved through the states by the superuser (the `teams` guard is tested in
+ * workspace-deletion.db.test.ts); inside withTeam(C) team B's rows stay invisible and untouchable.
+ */
+describe("a Workspace in deletion", () => {
+  const teamC = randomUUID();
+
+  beforeAll(async () => {
+    const owner = createDb(inject("ownerUrl"));
+    await owner.db.insert(teams).values({ id: teamC, slug: `c-${teamC.slice(0, 8)}`, name: "C" });
+    await owner.close();
+    for (const table of TEAM_TABLES) {
+      await withTeam(app.db, teamC, (tx) => PROBE_FIXTURES[table](tx, teamC));
+    }
+  });
+
+  async function inState(state: string): Promise<void> {
+    const admin = new pg.Client({ connectionString: inject("adminUrl") });
+    await admin.connect();
+    try {
+      await admin.query(`SET session_replication_role = replica`);
+      await admin.query(`UPDATE teams SET state = $2 WHERE id = $1`, [teamC, state]);
+    } finally {
+      await admin.end();
+    }
+  }
+
+  describe.each(["pending_deletion", "deleting", "deleted"])("%s", (state) => {
+    beforeAll(() => inState(state));
+
+    it.each(TEAM_TABLES)("%s: shows, changes and deletes none of team B's rows", async (table) => {
+      const t = quoteIdent(table);
+      const before = (await teamIdsIn(table, teamB)).length;
+      const result = await withTeam(app.db, teamC, async (tx) => {
+        const seen = await tx.execute<{ team_id: string }>(sql.raw(`SELECT team_id FROM ${t}`));
+        const updated = await tx.execute(
+          sql.raw(`UPDATE ${t} SET team_id = team_id WHERE team_id = '${teamB}'`),
+        );
+        const deleted = await tx.execute(sql.raw(`DELETE FROM ${t} WHERE team_id = '${teamB}'`));
+        return {
+          seen: [...new Set(seen.rows.map((r) => r.team_id))],
+          changed: [updated.rowCount, deleted.rowCount],
+        };
+      });
+      expect(result.seen.filter((id) => id !== teamC)).toEqual([]);
+      expect(result.changed).toEqual([0, 0]);
+      expect((await teamIdsIn(table, teamB)).length).toBe(before);
+    });
+
+    it("leaves teams undeletable by the app role", async () => {
+      const err: unknown = await app.pool.query(`DELETE FROM teams WHERE id = $1`, [teamC]).then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+      expect((err as { code?: string } | undefined)?.code).toBe("42501");
+    });
+  });
+});
+
 describe("probe suite coverage", () => {
   it("has a fixture for every team table", () => {
     expect(Object.keys(PROBE_FIXTURES).sort()).toEqual([...TEAM_TABLES].sort());
