@@ -1856,6 +1856,20 @@
       "when": 1795903284608,
       "tag": "0264_admin_summary_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1795911574700,
+      "tag": "0265_teams_deletion_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1795911585358,
+      "tag": "0266_teams_deletion_guard",
+      "breakpoints": true
     }
   ]
 }

@@ -40,6 +40,16 @@ export {
   lockLegalHolds,
   type TeamLegalHolds,
 } from "./legal-hold/index.js";
+export {
+  DEFAULT_WORKSPACE_DELETION_RULE,
+  WORKSPACE_DELETION_GRACE_DAYS,
+  WORKSPACE_DELETION_RULE_KEY,
+  WorkspaceDeletionRuleError,
+  isWorkspaceDeletionRule,
+  readWorkspaceDeletionRule,
+  setWorkspaceDeletionRule,
+  type WorkspaceDeletionRuleChange,
+} from "./workspace-deletion/index.js";
 export { BLOB_REF_COLUMNS, type BlobRefColumn } from "./blob-refs.js";
 export {
   JOB_SETTING_KEYS,
