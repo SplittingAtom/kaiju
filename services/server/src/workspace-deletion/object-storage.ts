@@ -1,4 +1,11 @@
-import { BLOB_REF_COLUMNS, SYSTEM_ACTOR, sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import {
+  BLOB_REF_COLUMNS,
+  SYSTEM_ACTOR,
+  sql,
+  withTeam,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
 import { kaijuMetrics, secondsSince } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
@@ -7,6 +14,7 @@ import { deleteBounded } from "../retention/bounded-delete.js";
 import { auditTimeout } from "../retention/locks.js";
 import { withTeamRecovering } from "../retention/recovering.js";
 import { lockDeletingTeam, writeProgress, type LaterStepHandler } from "./deletion-job.js";
+import { draftFolder } from "./table-steps.js";
 import {
   StepError,
   advanceSweep,
@@ -21,6 +29,10 @@ import {
  * Step 12 of a Workspace's deletion (KOBE-794, spec delete-workspace §5.7, §5.8), the
  * `object-storage` hook of the deletion job:
  *
+ * 0. **Draft test bundles** (`<prefix>skills/drafts/<id>/<draft>/`, a folder spec §2.3 missed;
+ *    no row holds their keys): the `skill_drafts` table step queued each draft's folder
+ *    ({@link draftFolder}, relative to the prefix, `thread_id` = the draft); each is listed and
+ *    deleted page by page (exact folder, trailing slash), and its queue row goes with the last page.
  * 1. **Drain** the team's `retention_blob_deletions` with the retention pass's own batch
  *    (`deleteBlobBatchInTx`: reference checks, thread and project trees only).
  * 2. **Sweep** the two team prefixes, `<prefix>teams/<id>/` and `<prefix>skills/teams/<id>/`
@@ -35,8 +47,7 @@ import {
  * 3. **Finish**: the queue's leftovers (keys not due yet, now swept) are deleted, the step's
  *    `step_completed` audit row is written.
  *
- * Objects that are not in either prefix are left alone, among them a team's draft test bundles
- * (`<prefix>skills/drafts/<id>/`), which the spec does not list (see the KOBE-794 ledger).
+ * Nothing outside those folders is listed or deleted.
  *
  * Every batch writes its cursor and counts to `deletion_progress` in the same transaction as its
  * work, so a crash or a new leader resumes at the same page; re-listing a page whose objects are
@@ -133,6 +144,62 @@ interface BatchOutcome {
   readonly queueRows: number;
 }
 
+/** The next queued draft folder of the team, if any (relative to the prefix). */
+async function nextDraftFolder(
+  db: KaijuDb,
+  teamId: string,
+): Promise<{ readonly key: string; readonly draftId: string } | undefined> {
+  const res = await withTeam(db, teamId, (tx) =>
+    tx.execute<{ key: string; thread_id: string }>(sql`
+      SELECT key, thread_id::text AS thread_id FROM retention_blob_deletions
+       WHERE team_id = ${teamId} AND starts_with(key, ${`skills/drafts/${teamId}/`})
+       ORDER BY key LIMIT 1`),
+  );
+  const row = res.rows[0];
+  return row ? { key: row.key, draftId: row.thread_id } : undefined;
+}
+
+/**
+ * One page of a queued draft folder: up to {@link BATCH} bundles deleted; the queue row goes with
+ * the last page. A row whose key is not exactly its draft's folder is dropped, deleting nothing.
+ * No blob column holds a bundle key, so there is no reference check; holds: the batch lock.
+ */
+async function draftsBatch(
+  d: ObjectStorageDeps,
+  store: BlobStore,
+  teamId: string,
+  seen: ObjectsProgress,
+): Promise<BatchOutcome> {
+  const queued = await nextDraftFolder(d.db, teamId);
+  const valid =
+    queued !== undefined &&
+    UUID.test(queued.draftId) &&
+    queued.key === draftFolder(teamId, queued.draftId);
+  const root = valid ? `${store.prefix}${queued.key}` : undefined;
+  const page = root ? await store.objects.list(root, { limit: BATCH }) : undefined;
+  const keys = root && page ? page.objects.map((o) => o.key).filter((k) => inRoot(root, k)) : [];
+  return withTeamRecovering(d.db, teamId, async (tx) => {
+    const p = await lockDeletingTeam(tx, teamId);
+    const o = current(p, seen);
+    if (!o) return { objects: undefined, deleted: 0, queueRows: 0 };
+    if (queued === undefined) {
+      const objects: ObjectsProgress = { ...o, phase: "drain" };
+      await writeProgress(tx, teamId, next(p, objects));
+      return { objects, deleted: 0, queueRows: 0 };
+    }
+    if (keys.length > 0) await deleteBounded(store.objects, keys, store.deleteTimeoutMs);
+    let queueRows = 0;
+    if (page?.next === undefined) {
+      const res = await tx.execute(sql`
+        DELETE FROM retention_blob_deletions WHERE team_id = ${teamId} AND key = ${queued.key}`);
+      queueRows = res.rowCount ?? 0;
+    }
+    const objects: ObjectsProgress = { ...o, drafts: o.drafts + keys.length };
+    await writeProgress(tx, teamId, next(p, objects, queueRows));
+    return { objects, deleted: keys.length, queueRows };
+  });
+}
+
 /** One drain batch: up to {@link BATCH} queued keys, through the retention pass's own batch. */
 async function drainBatch(
   d: ObjectStorageDeps,
@@ -214,7 +281,7 @@ async function finish(
       target: {
         step: "object_storage",
         rows: progress.rows[STEP] ?? 0,
-        objects: o.drained + o.deleted,
+        objects: o.drafts + o.drained + o.deleted,
       },
     });
     await writeProgress(tx, teamId, progress);
@@ -253,6 +320,8 @@ export function objectStorageStep(d: ObjectStorageDeps): LaterStepHandler {
           d.log.warn({ team_id: teamId }, "workspace deletion: no object storage configured");
         }
         outcome = await finish(d, teamId, o);
+      } else if (o.phase === "drafts") {
+        outcome = await draftsBatch(d, store, teamId, o);
       } else if (o.phase === "drain") {
         outcome = await drainBatch(d, store, teamId, o);
       } else {

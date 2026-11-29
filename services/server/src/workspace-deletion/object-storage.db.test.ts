@@ -134,6 +134,19 @@ function teamObjects(teamId: string, uploads: number): string[] {
   return keys.map(put);
 }
 
+/** Test bundles of the team's draft (the probe fixture seeds one per team). */
+async function draftBundles(teamId: string, n: number): Promise<string[]> {
+  const { rows } = await h.admin.query<{ id: string }>(
+    `SELECT id FROM skill_drafts WHERE team_id = $1 LIMIT 1`,
+    [teamId],
+  );
+  const draft = rows[0]?.id;
+  if (!draft) throw new Error("no draft");
+  return Array.from({ length: n }, (_, i) =>
+    put(`${PREFIX}skills/drafts/${teamId}/${draft}/${hex(`d${i}`)}.r1`),
+  );
+}
+
 const listAll = (teamId: string) => teamRoots(PREFIX, teamId).flatMap((root) => objects.keys(root));
 
 let clock = Date.now();
@@ -178,7 +191,7 @@ beforeAll(async () => {
     [live],
   );
   liveBefore = await counts(live);
-  liveKeys = teamObjects(live, 5);
+  liveKeys = [...teamObjects(live, 5), ...(await draftBundles(live, 3))];
 }, 300_000);
 
 afterAll(async () => {
@@ -193,6 +206,8 @@ describe("the object storage step of a Workspace's deletion (KOBE-794)", () => {
     const going = await seed("Object Falcon");
     await makeDue(going);
     const keys = teamObjects(going, 230);
+    // Draft test bundles (a folder spec §2.3 missed): queued by the skill_drafts step.
+    const drafts = await draftBundles(going, 120);
     // A queued key in a thread's tree, as steps 3-5 leave them.
     const thread = randomUUID();
     const queued = put(`${PREFIX}teams/${going}/threads/${thread}/uploads/${randomUUID()}`);
@@ -211,7 +226,7 @@ describe("the object storage step of a Workspace's deletion (KOBE-794)", () => {
       `${PREFIX}teams/${going.slice(0, 35)}/a`,
       `${PREFIX}skills/teams/${going}-old/a`,
       `${PREFIX}skills/users/${adminId}/${hex("p")}/a`,
-      `${PREFIX}skills/drafts/${going}/${randomUUID()}/${hex("d")}.r1`,
+      `${PREFIX}skills/drafts/${going}x/${randomUUID()}/${hex("d")}.r1`,
       `${PREFIX}skills/catalog/${hex("c")}`,
     ].map(put);
     objects.calls.length = 0;
@@ -229,15 +244,17 @@ describe("the object storage step of a Workspace's deletion (KOBE-794)", () => {
     expect((await counts(going)).retention_blob_deletions).toBe(0);
     // ac-1: both prefixes list empty; nothing outside them was deleted.
     expect(listAll(going)).toEqual([]);
-    expect([...keys, queued].filter((k) => objects.objects.has(k))).toEqual([]);
+    expect([...keys, ...drafts, queued].filter((k) => objects.objects.has(k))).toEqual([]);
+    expect(row.progress.objects?.drafts).toBe(drafts.length);
     expect(outside.filter((k) => !objects.objects.has(k))).toEqual([]);
-    const roots = teamRoots(PREFIX, going);
+    const roots = [...teamRoots(PREFIX, going), `${PREFIX}skills/drafts/${going}/`];
     expect(objects.deleted.filter((k) => !roots.some((r) => k.startsWith(r)))).toEqual([]);
     // ac-3: batches of at most 100, every one under the shared legal-hold lock.
     expect(objects.calls.length).toBeGreaterThanOrEqual(3);
     expect(objects.calls.every((c) => c.n <= 100 && c.locked)).toBe(true);
-    const total = (row.progress.objects?.drained ?? 0) + (row.progress.objects?.deleted ?? 0);
-    expect(total).toBe(keys.length + 1);
+    const o = row.progress.objects;
+    const total = (o?.drafts ?? 0) + (o?.drained ?? 0) + (o?.deleted ?? 0);
+    expect(total).toBe(keys.length + drafts.length + 1);
     expect(
       await metrics.value("kaiju_workspace_deletion_objects_total", { outcome: "deleted" }),
     ).toBe(deletedBefore + total);

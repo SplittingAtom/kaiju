@@ -42,16 +42,25 @@
   already allowlisted); batch duration with `phase="object-storage"`; one `workspace deletion
 batch` line per batch (team id, step, rows = queue rows, objects, ms).
 
-## Open question (for the coordinator / Chris)
+## Spec gap closed: draft test bundles (coordinator, 2026-11-29)
 
-- **Draft test bundles** live at `<prefix>skills/drafts/<team id>/<draft id>/…`
-  (`skills/drafts/test-bundle.ts`), a third team folder that spec §2.3 does not list. The
-  `skill_drafts` table step deletes the rows without the bundles, and the retention job's
-  `sweepOrphanDraftBundles` does not visit a deleting Workspace, so they are left. AC-1 says
-  nothing outside the two prefixes is listed, so this ticket leaves them (the DB test pins that).
-  Options: add the drafts folder as a third root here (same checks), or call
-  `deleteDraftBundles` from the `skill_drafts` step. Needs a decision; DW-9 verification should
-  list it either way.
+- Draft test bundles live at `<prefix>skills/drafts/<team id>/<draft id>/…`
+  (`skills/drafts/test-bundle.ts`), a folder spec §2.3 does not list, and no row holds their keys.
+  Decision relayed by the coordinator: a deleted Workspace keeps nothing, so they go.
+- The `skill_drafts` table step (`draftsBatch`, `table-steps.ts`, like `filesBatch`) queues each
+  draft's folder in `retention_blob_deletions` with the batch (key `skills/drafts/<team>/<draft>/`
+  relative to the site's prefix, `thread_id` = the draft, `owner_user_id` = its author).
+- The object storage step's first phase, `drafts` (before the drain, which would drop such rows),
+  takes one queued folder at a time, checks the key is exactly that draft's folder (UUIDs,
+  trailing slash), lists 100 bundles, deletes them with `deleteBounded` under the legal-hold lock
+  and row lock, and deletes the queue row with the last page, all in one transaction (resumable:
+  the queue row is the cursor). Count in `objects.drafts`. No reference check: no blob column
+  holds a bundle key.
+- Limit: a bundle folder whose draft row was already gone before the deletion (a send that raced
+  a delete) is not queued; the retention job's `sweepOrphanDraftBundles` removes those while the
+  Workspace is active. DW-9 verification may want to list `skills/drafts/<id>/`.
+- Test: the DB test's Workspace has 120 bundles of its draft (two pages); all are gone after the
+  job, while the live Workspace's draft bundles and a lookalike `skills/drafts/<id>x/` folder survive.
 
 ## Docs
 

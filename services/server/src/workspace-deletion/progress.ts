@@ -68,19 +68,22 @@ const count = z.number().int().nonnegative();
 export const MAX_KEPT_KEYS = 20;
 
 /**
- * The object storage step's own cursor and counts (KOBE-794, §5.8): `drain` empties the release
+ * The object storage step's own cursor and counts (KOBE-794, §5.8): `drafts` deletes the draft
+ * test bundle folders the `skill_drafts` step queued, `drain` empties the release
  * queue, `sweep` pages through the two team prefixes (`root` 0: `teams/<id>/`, 1:
  * `skills/teams/<id>/`) from `cursor`, again from the start while a pass deleted anything, and
  * `finish` clears the queue's leftovers; `done` once audited.
  */
 const objectsSchema = z.object({
-  phase: z.enum(["drain", "sweep", "finish", "done"]),
+  phase: z.enum(["drafts", "drain", "sweep", "finish", "done"]),
   root: z.union([z.literal(0), z.literal(1)]),
   cursor: z.string().max(4096).nullable(),
   pass: count,
   /** Objects deleted and kept by the current sweep pass. */
   passDeleted: count,
   passKept: count,
+  /** Draft test bundles deleted (the folders the `skill_drafts` step queued). */
+  drafts: count.default(0),
   /** Objects the queue drain deleted. */
   drained: count,
   /** Objects the sweep deleted (every pass). */
@@ -93,12 +96,13 @@ export type ObjectsProgress = z.infer<typeof objectsSchema>;
 
 export function initialObjects(): ObjectsProgress {
   return {
-    phase: "drain",
+    phase: "drafts",
     root: 0,
     cursor: null,
     pass: 0,
     passDeleted: 0,
     passKept: 0,
+    drafts: 0,
     drained: 0,
     deleted: 0,
     kept: 0,
@@ -342,7 +346,7 @@ export function progressView(raw: unknown, startedAt: Date | null) {
     rows: p.rows,
     objects: p.objects
       ? {
-          deleted: p.objects.drained + p.objects.deleted,
+          deleted: p.objects.drafts + p.objects.drained + p.objects.deleted,
           kept: p.objects.kept,
           keptKeys: p.objects.keptKeys,
         }

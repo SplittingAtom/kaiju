@@ -80,6 +80,6 @@ describe("object storage step: sweep progress (KOBE-794)", () => {
     expect(old.unit).toBe("step:object-storage");
     expect(old.objects).toBeNull();
     const withObjects = parseProgress({ ...old, objects: { ...sweep, cursor: "x" } });
-    expect(withObjects.objects).toMatchObject({ phase: "sweep", cursor: "x" });
+    expect(withObjects.objects).toMatchObject({ phase: "sweep", cursor: "x", drafts: 0 });
   });
 });

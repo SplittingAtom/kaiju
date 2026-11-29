@@ -87,6 +87,35 @@ const filesBatch: TableBatch = async (tx, teamId, limit) => {
   return { rows, done: doneWhen(picked, rows, limit) };
 };
 
+/**
+ * The folder of a draft's test bundles as the deletion queues it (KOBE-794): relative to the
+ * site's key prefix, `skills/drafts/<team>/<draft>/`, with `thread_id` = the draft id. No row
+ * holds a bundle key, so the folder is recorded; the object storage step deletes it before its
+ * drain (`object-storage.ts`).
+ */
+export const draftFolder = (teamId: string, draftId: string) =>
+  `skills/drafts/${teamId}/${draftId}/`;
+
+/** Skill drafts: each draft's bundle folder is queued with the batch, then the rows go. */
+const draftsBatch: TableBatch = async (tx, teamId, limit) => {
+  const { picked, rows } = await pickedAndGone(
+    tx,
+    sql`WITH picked AS (
+          SELECT ctid, id, owner_user_id FROM skill_drafts WHERE team_id = ${teamId} LIMIT ${limit}),
+        queued AS (
+          INSERT INTO retention_blob_deletions (team_id, key, thread_id, owner_user_id)
+          SELECT ${teamId}::uuid,
+                 'skills/drafts/' || ${teamId}::text || '/' || p.id::text || '/', p.id, p.owner_user_id
+            FROM picked p
+          ON CONFLICT (team_id, key) DO NOTHING),
+        gone AS (
+          DELETE FROM skill_drafts WHERE team_id = ${teamId} AND ctid IN (SELECT ctid FROM picked)
+          RETURNING 1)
+        SELECT (SELECT count(*) FROM picked)::int AS picked, count(*)::int AS n FROM gone`,
+  );
+  return { rows, done: doneWhen(picked, rows, limit) };
+};
+
 /** Artifacts with their versions (cascade); the versions' keys queued first. */
 const artifactsBatch: TableBatch = async (tx, teamId, limit) => {
   const { picked, rows } = await pickedAndGone(
@@ -224,6 +253,7 @@ const CUSTOM: Partial<Record<TeamTable, TableBatch>> = {
   projects: projectsBatch,
   semantic_memory_items: memoryItemsBatch,
   team_agents: agentsBatch,
+  skill_drafts: draftsBatch,
 };
 
 /** The batch for a table the plan has a step delete itself. */
