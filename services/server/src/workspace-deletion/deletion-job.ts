@@ -576,8 +576,25 @@ async function runWorkspace(
   }
 }
 
-/** Sets the halted and stuck-namespace gauges from the rows (every replica's scrape sees the leader's last pass). */
+/** The deletion states the `kaiju_workspace_deletions` gauge reports (KOBE-797). */
+const GAUGE_STATES = ["requested", "pending_deletion", "deleting", "deleted"] as const;
+
+/**
+ * Sets the deletion gauges from the rows (every replica's scrape sees the leader's last pass):
+ * Workspaces by deletion state (`requested` is an active Workspace with a request waiting for its
+ * approval), halted deletions and stuck namespaces.
+ */
 async function reportHalted(db: KaijuDb): Promise<void> {
+  const states = await db.execute<{ state: string; n: number }>(sql`
+    -- team-walker-ok: counts Workspaces per deletion state for the gauge.
+    SELECT CASE WHEN state = 'active' THEN 'requested' ELSE state::text END AS state,
+           count(*)::int AS n FROM teams
+     WHERE state <> 'active' OR deletion_requested_by IS NOT NULL
+     GROUP BY 1`);
+  const byState = new Map(states.rows.map((r) => [r.state, r.n]));
+  for (const state of GAUGE_STATES) {
+    kaijuMetrics.workspaceDeletions.set({ state }, byState.get(state) ?? 0);
+  }
   const res = await db.execute<{ reason: string; n: number }>(sql`
     -- team-walker-ok: counts halted deletions for the gauge.
     SELECT deletion_progress->>'halted' AS reason, count(*)::int AS n FROM teams

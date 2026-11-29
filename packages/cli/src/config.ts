@@ -3,6 +3,7 @@ import { parseArgs, type ParseArgsOptionsConfig } from "node:util";
 import { adoptLegacyEnv, legacyEnvMessage } from "@kaiju/protocol/legacy-env";
 import { z } from "zod";
 import { parseKeyMaterial } from "./crypto.js";
+import { readSiteApi, type SiteApiSettings } from "./site-api.js";
 
 export const USAGE = `Usage:
   kaiju backup  --out <new directory> [--no-objects]
@@ -10,6 +11,8 @@ export const USAGE = `Usage:
                [--operator <name>] [--expect-audit-head <seq>:<sha256>]
   kaiju projects restricted [--json]
   kaiju sso allow-local-sign-in [--operator <name>]
+  kaiju workspace deletion-status [<slug or id>] [--json]
+  kaiju workspace deletion-resume <slug or id>
 
   --operator           recorded as who ran the restore (default: the OS user)
   --expect-audit-head  an audit chain head recorded off the box (server log, SIEM); the restore
@@ -19,6 +22,13 @@ export const USAGE = `Usage:
   sso allow-local-sign-in
                        break-glass (KOBE-774): stops requiring single sign-on, so password and
                        passkey sign-in work again; audited with --operator (default: OS user)
+  workspace deletion-status
+                       a workspace deletion's state, step, counts, halt and last error (all
+                       workspaces not active when no slug is given); read-only
+  workspace deletion-resume
+                       resumes a halted deletion (the Site console's Confirm deletion), as the
+                       Site admin whose session is given; the approval rule and audit apply.
+                       Requests, approvals and cancels are made in the Site console only
 
 Environment:
   both     KAIJU_BACKUP_KEY_FILE      file with the backup key (openssl rand -base64 32), or
@@ -33,6 +43,10 @@ Environment:
            KAIJU_PG_BIN_DIR           directory with pg_dump, pg_restore and psql (default: PATH)
   restore  KAIJU_TMPDIR               where the decrypted dump is held during the restore
                                      (default: OS temp dir; use a memory-backed volume)
+  workspace
+           KAIJU_PUBLIC_URL           the site's URL (https://kaiju.example.com)
+           KAIJU_SESSION_TOKEN_FILE   file with a Site admin's session cookie value, or
+           KAIJU_SESSION_TOKEN        the value itself (never on the command line)
 
 See docs/backup-restore.md.`;
 
@@ -85,8 +99,27 @@ export interface SsoAllowLocalSignInCommand {
   readonly operator: string | undefined;
 }
 
-export type Command =
+/** `kaiju workspace deletion-status` (KOBE-797): the site's API as a Site admin; read-only. */
+export interface WorkspaceDeletionStatusCommand {
+  readonly command: "workspace-deletion-status";
+  /** A slug or team id; undefined lists every Workspace that is not active. */
+  readonly target: string | undefined;
+  readonly json: boolean;
+  readonly api: SiteApiSettings;
+}
+
+/** `kaiju workspace deletion-resume` (KOBE-797): the API's `/confirm` as a Site admin. */
+export interface WorkspaceDeletionResumeCommand {
+  readonly command: "workspace-deletion-resume";
+  readonly target: string;
+  readonly api: SiteApiSettings;
+}
+
+export type DatabaseCommand =
   BackupCommand | RestoreCommand | ProjectsRestrictedCommand | SsoAllowLocalSignInCommand;
+
+export type Command =
+  DatabaseCommand | WorkspaceDeletionStatusCommand | WorkspaceDeletionResumeCommand;
 
 const OPERATOR = /^[A-Za-z0-9._@-]{1,64}$/;
 
@@ -220,6 +253,59 @@ function parseFlags(args: readonly string[], options: ParseArgsOptionsConfig) {
   }
 }
 
+function parseWithPositionals(args: readonly string[], options: ParseArgsOptionsConfig) {
+  try {
+    return parseArgs({ args: [...args], options, strict: true, allowPositionals: true });
+  } catch (err) {
+    throw usageError((err as Error).message);
+  }
+}
+
+/** A Workspace slug or a team id, as `kaiju workspace` takes it. */
+const WORKSPACE_TARGET =
+  /^(?:[a-z0-9][a-z0-9-]{0,62}|[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})$/;
+
+/**
+ * `kaiju workspace deletion-status [<slug>] [--json]` and `deletion-resume <slug>` (KOBE-797).
+ * There is deliberately no subcommand to request, approve, deny, withdraw or cancel a deletion
+ * (spec delete-workspace §5.15): those stay in the Site console.
+ */
+function parseWorkspace(
+  rest: readonly string[],
+  env: Env,
+  readFile: (path: string) => string,
+): WorkspaceDeletionStatusCommand | WorkspaceDeletionResumeCommand {
+  const [sub, ...args] = rest;
+  if (sub === "deletion-status") {
+    const parsed = parseWithPositionals(args, { json: { type: "boolean", default: false } });
+    if (parsed.positionals.length > 1)
+      throw usageError("deletion-status takes at most one workspace");
+    const target = parsed.positionals[0];
+    if (target !== undefined && !WORKSPACE_TARGET.test(target)) {
+      throw usageError("deletion-status: give a workspace slug or id");
+    }
+    return {
+      command: "workspace-deletion-status",
+      target,
+      json: parsed.values.json === true,
+      api: readSiteApi(env, readFile),
+    };
+  }
+  if (sub === "deletion-resume") {
+    const parsed = parseWithPositionals(args, {});
+    const [target, ...extra] = parsed.positionals;
+    if (target === undefined || extra.length > 0) {
+      throw usageError("deletion-resume needs exactly one workspace slug or id");
+    }
+    if (!WORKSPACE_TARGET.test(target))
+      throw usageError("deletion-resume: give a workspace slug or id");
+    return { command: "workspace-deletion-resume", target, api: readSiteApi(env, readFile) };
+  }
+  throw usageError(
+    "workspace needs a subcommand: workspace deletion-status or workspace deletion-resume",
+  );
+}
+
 /**
  * First thing in `main` (KOBE-748): the old KOBE_* names move to KAIJU_* in `env` for one release
  * (the new name wins when both are set), with one warning naming them, never their values.
@@ -321,5 +407,6 @@ export function parseCommand(
       operator,
     };
   }
+  if (command === "workspace") return parseWorkspace(rest, env, readKeyFile);
   throw usageError(command ? `Unknown command "${command}"` : "No command given");
 }

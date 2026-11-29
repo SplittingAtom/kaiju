@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { randomBytes } from "node:crypto";
-import { adoptEnv, keyFileWarning, parseCommand, readBackupKey, tlsWarning } from "./config.js";
+import {
+  USAGE,
+  adoptEnv,
+  keyFileWarning,
+  parseCommand,
+  readBackupKey,
+  tlsWarning,
+} from "./config.js";
 
 const S3 = {
   KAIJU_S3_ENDPOINT: "https://s3.example.com",
@@ -229,6 +236,73 @@ describe("parseCommand: sso allow-local-sign-in (KOBE-774)", () => {
         KAIJU_DB_MIGRATE_URL: OWNER_URL,
       }),
     ).toThrow(/--operator/);
+  });
+});
+
+describe("parseCommand: workspace deletion-status and deletion-resume (KOBE-797)", () => {
+  const API = {
+    KAIJU_PUBLIC_URL: "https://kaiju.example.com",
+    KAIJU_SESSION_TOKEN: "t".repeat(40),
+  };
+  const api = { url: "https://kaiju.example.com", sessionToken: "t".repeat(40) };
+
+  it("parses deletion-status with and without a workspace, and deletion-resume", () => {
+    expect(parseCommand(["workspace", "deletion-status"], API)).toEqual({
+      command: "workspace-deletion-status",
+      target: undefined,
+      json: false,
+      api,
+    });
+    expect(parseCommand(["workspace", "deletion-status", "finance", "--json"], API)).toEqual({
+      command: "workspace-deletion-status",
+      target: "finance",
+      json: true,
+      api,
+    });
+    expect(parseCommand(["workspace", "deletion-resume", "finance"], API)).toEqual({
+      command: "workspace-deletion-resume",
+      target: "finance",
+      api,
+    });
+  });
+
+  it("needs the site's URL and a session, and one workspace to resume", () => {
+    expect(() => parseCommand(["workspace", "deletion-status"], {})).toThrow(/KAIJU_PUBLIC_URL/);
+    expect(() => parseCommand(["workspace", "deletion-resume"], API)).toThrow(
+      /deletion-resume needs/,
+    );
+    expect(() => parseCommand(["workspace", "deletion-resume", "a", "b"], API)).toThrow(
+      /deletion-resume needs/,
+    );
+    expect(() => parseCommand(["workspace", "deletion-status", "Bad Slug!"], API)).toThrow(
+      /slug or id/,
+    );
+  });
+
+  it("has no command to request, approve, deny, withdraw or cancel a deletion (ac-2)", () => {
+    for (const sub of [
+      "delete",
+      "deletion-request",
+      "deletion-approve",
+      "deletion-deny",
+      "deletion-withdraw",
+      "deletion-cancel",
+      "deletion-confirm",
+      "deactivate",
+    ]) {
+      expect(() => parseCommand(["workspace", sub, "finance"], API), sub).toThrow(
+        /workspace deletion-status|workspace deletion-resume/,
+      );
+    }
+    expect(() =>
+      parseCommand(["workspace", "deletion-resume", "finance", "--deactivate-members"], API),
+    ).toThrow(/Unknown option/);
+    const workspaceLines = USAGE.split("\n").filter((l) => /kaiju workspace/.test(l));
+    expect(workspaceLines.map((l) => l.trim().split(/\s+/)[2])).toEqual([
+      "deletion-status",
+      "deletion-resume",
+    ]);
+    expect(USAGE).not.toMatch(/approve|deletion-cancel|deletion-request/);
   });
 });
 

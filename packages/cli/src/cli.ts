@@ -2,11 +2,22 @@
 import { statSync } from "node:fs";
 import pg from "pg";
 import { runBackup } from "./backup.js";
-import { adoptEnv, keyFileWarning, parseCommand, tlsWarning, type Command } from "./config.js";
+import {
+  adoptEnv,
+  keyFileWarning,
+  parseCommand,
+  tlsWarning,
+  type Command,
+  type DatabaseCommand,
+  type WorkspaceDeletionResumeCommand,
+  type WorkspaceDeletionStatusCommand,
+} from "./config.js";
 import { formatRestrictedProjects, listRestrictedProjects } from "./restricted-projects.js";
 import { defaultOperator, runRestore } from "./restore.js";
 import { s3Lister } from "./s3.js";
+import { siteApi, siteApiWarning } from "./site-api.js";
 import { allowLocalSignIn } from "./sso-break-glass.js";
+import { deletionStatus, formatDeletionStatus, resumeDeletion } from "./workspace-deletion.js";
 
 const log = (message: string): void => {
   process.stderr.write(`kaiju: ${message}\n`);
@@ -25,7 +36,26 @@ async function listRestricted(databaseUrl: string, json: boolean): Promise<void>
   }
 }
 
-async function run(cmd: Command): Promise<void> {
+/** KOBE-797: through the site's API as the Site admin whose session is given. */
+async function workspaceDeletion(
+  cmd: WorkspaceDeletionStatusCommand | WorkspaceDeletionResumeCommand,
+): Promise<void> {
+  const api = siteApi(cmd.api);
+  if (cmd.command === "workspace-deletion-status") {
+    const list = await deletionStatus(api, cmd.target);
+    process.stdout.write(
+      `${cmd.json ? JSON.stringify(list, null, 2) : formatDeletionStatus(list)}\n`,
+    );
+    return;
+  }
+  const status = await resumeDeletion(api, cmd.target);
+  log(
+    `confirmed: the deletion of ${status.slug} goes on at the deletion job's next pass (within a minute), audited as governance.workspace_deletion.resumed`,
+  );
+  process.stdout.write(`${formatDeletionStatus([status])}\n`);
+}
+
+async function run(cmd: DatabaseCommand): Promise<void> {
   if (cmd.command === "projects-restricted") {
     await listRestricted(cmd.databaseUrl, cmd.json);
     return;
@@ -105,6 +135,12 @@ async function main(): Promise<void> {
   } catch (err) {
     log((err as Error).message);
     process.exit(2);
+  }
+  if (cmd.command === "workspace-deletion-status" || cmd.command === "workspace-deletion-resume") {
+    const warning = siteApiWarning(cmd.api.url);
+    if (warning) log(warning);
+    await workspaceDeletion(cmd);
+    return;
   }
   for (const warning of [
     tlsWarning(cmd.databaseUrl),

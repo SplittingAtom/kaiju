@@ -179,6 +179,10 @@ const teamRow = z.object({
   slug: z.string(),
   name: z.string(),
   createdAt: z.string(),
+  // Workspace deletion (KOBE-797, spec delete-workspace D20): the state, and the end of the grace
+  // period once a deletion is approved. Read-only: no tool requests, approves or cancels one.
+  state: z.string().max(32).default("active"),
+  deleteAfter: z.string().nullable().optional(),
 });
 const TEAMS = { method: "GET", path: "/site/teams" } as const;
 const teamOut = z.strictObject({
@@ -186,15 +190,22 @@ const teamOut = z.strictObject({
   slug: z.string().max(32),
   name: z.string().max(100),
   created_at: z.string().max(40),
+  state: z.enum(["active", "pending_deletion", "deleting", "deleted"]),
+  delete_after: z.string().max(40).nullable(),
 });
+
+const TEAM_STATES = new Set(["active", "pending_deletion", "deleting", "deleted"]);
+type TeamState = z.infer<typeof teamOut>["state"];
+const teamStateOf = (s: string): TeamState => (TEAM_STATES.has(s) ? (s as TeamState) : "active");
 
 export const siteTeamsList = kaijuTool({
   name: "site_teams_list",
   title: "List teams",
   description:
-    "Lists every team on the site with its slug and name (Site console › Teams; metadata only, " +
-    "never team content). Optional `query` filters by name or slug. Paged: pass next_cursor back " +
-    "as cursor.",
+    "Lists every team on the site with its slug, name and state (active, pending_deletion with " +
+    "delete_after, deleting or deleted; Site console › Teams; metadata only, never team content). " +
+    "Deleting a workspace is done in the Site console only. Optional `query` filters by name or " +
+    "slug. Paged: pass next_cursor back as cursor.",
   scope: "site",
   permission: "site.teams.manage",
   readOnly: true,
@@ -217,6 +228,8 @@ export const siteTeamsList = kaijuTool({
         slug: t.slug,
         name: clip(t.name, 100),
         created_at: t.createdAt,
+        state: teamStateOf(t.state),
+        delete_after: t.deleteAfter ?? null,
       })),
       total: all.length,
       ...(next_cursor === undefined ? {} : { next_cursor }),

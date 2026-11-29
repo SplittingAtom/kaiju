@@ -6,6 +6,9 @@ import { loadMetricsConfig } from "./config.js";
 import { startMetrics } from "./start.js";
 
 const DOC = fileURLToPath(new URL("../../../../docs/metrics.md", import.meta.url));
+const DASHBOARD = fileURLToPath(
+  new URL("../../../../charts/kaiju/dashboards/kaiju-overview.json", import.meta.url),
+);
 
 describe("the metric catalog (KOBE-854)", () => {
   it("documents every metric in docs/metrics.md", () => {
@@ -15,6 +18,23 @@ describe("the metric catalog (KOBE-854)", () => {
       .map((d) => d.name)
       .filter((name) => !doc.includes(`\`${name}\``));
     expect(missing).toEqual([]);
+  });
+
+  it("the starter dashboard queries only defined metrics, workspace deletion included (KOBE-797)", () => {
+    const dashboard = readFileSync(DASHBOARD, "utf8");
+    const defined = new Set(metrics.definitions().map((d) => d.name));
+    const queried = new Set(
+      [...dashboard.matchAll(/\b(kaiju_[a-z0-9_]+?)(?:_bucket|_sum|_count)?\{/g)].map((m) => m[1]),
+    );
+    expect([...queried].filter((name) => !defined.has(name ?? ""))).toEqual([]);
+    for (const name of [
+      "kaiju_workspace_deletions",
+      "kaiju_workspace_deletion_halted",
+      "kaiju_workspace_deletion_namespaces_stuck",
+      "kaiju_workspace_deletion_rows_total",
+    ]) {
+      expect(queried.has(name), name).toBe(true);
+    }
   });
 
   it("puts the team label only on run and token counters", () => {
