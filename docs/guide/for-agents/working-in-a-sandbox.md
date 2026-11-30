@@ -20,13 +20,9 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   delete or reorganise files they did not ask you to touch.
 - Python 3.12 (pandas, NumPy, DuckDB, PyArrow, Matplotlib, openpyxl, python-docx, ReportLab, pypdf)
   and Node 22 with npm are installed.
-- pypdf is version 7. `PdfReader`, `PdfWriter`, `extract_text()`, `append()` and `write()` work as
-  before, but names deprecated in pypdf 6 now raise errors: use `page.images` (not
-  `page.inline_images`), `add_open_action` (not `add_js`), `remove_duplicates` and
-  `remove_unreferenced` (not `remove_identicals` and `remove_orphans`), `CatalogAttributes` (not
-  `CatalogDictionary`), full filter names such as `/FlateDecode` (not `/Fl`), and
-  `writer.xmp_metadata` (not `XmpInformation.write_to_stream`). Pass `add_outline_item()` its
-  arguments by keyword.
+- pypdf is version 7: names deprecated in pypdf 6 now raise `DeprecationError`, whose message
+  names the replacement (for example `page.images`, not `page.inline_images`; `add_open_action`,
+  not `add_js`). Pass `add_outline_item()` its arguments by keyword.
 - `git` is installed. Repositories in the Workspace's connected git organizations clone and push
   with their normal `https://` URLs and no credential; see
   [Working with git repositories](working-with-git.md).
