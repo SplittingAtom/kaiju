@@ -115,6 +115,7 @@ describe("notification", () => {
       "team.deletion.scheduled",
       "team.deletion.reminder_week",
       "team.deletion.reminder_day",
+      "team.deletion_cancelled",
       ...MEMORY_NOTIFICATION_KINDS,
       "git.conversion.completed",
       "git.conversion.failed",
@@ -136,6 +137,9 @@ describe("notification", () => {
     expect(ok({ ...team, kind: "team.deletion.reminder_day", delete_after: at })).toBe(true);
     expect(ok({ ...team, kind: "team.deletion.reminder_week" })).toBe(false);
     expect(ok({ ...team, kind: "team.member.added", delete_after: at })).toBe(false);
+    // A cancel (KOBE-862) is not a deletion notice: the Workspace has no deletion day any more.
+    expect(ok({ ...team, kind: "team.deletion_cancelled" })).toBe(true);
+    expect(ok({ ...team, kind: "team.deletion_cancelled", delete_after: at })).toBe(false);
   });
   describe("git kinds (KOBE-819)", () => {
     const git = {

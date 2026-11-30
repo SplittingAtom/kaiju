@@ -97,6 +97,11 @@ export const NOTIFICATION_KINDS = [
   "team.deletion.reminder_week",
   "team.deletion.reminder_day",
   /**
+   * A Site admin cancelled the Workspace's approved deletion (KOBE-862): told to every member
+   * once; names who cancelled (`actor_name`). The Workspace is active again; no `delete_after`.
+   */
+  "team.deletion_cancelled",
+  /**
    * Semantic memory (KOBE-645): every phase's kinds (KOBE-377 `MEMORY_NOTIFICATION_KINDS`). They
    * name no schedule, thread, run or skill; see {@link memoryNotificationFields} for what each names.
    */

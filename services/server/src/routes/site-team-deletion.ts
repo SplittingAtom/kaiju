@@ -16,7 +16,11 @@ import { invalidRequest, param, parseBody } from "../http/request.js";
 import { logger } from "../logger.js";
 import { teamSlugSchema } from "../teams/schemas.js";
 import { applyApprovalEffects, applyCancelEffects } from "../workspace-deletion/effects.js";
-import { mailDeletionAdmins, noticeMembers } from "../workspace-deletion/notify.js";
+import {
+  mailCancelNotices,
+  mailDeletionAdmins,
+  noticeMembers,
+} from "../workspace-deletion/notify.js";
 import { progressView } from "../workspace-deletion/progress.js";
 import { deletionSummaryOf } from "../workspace-deletion/summary.js";
 import {
@@ -348,7 +352,29 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
     const by = viewer(c);
     const result = await cancelDeletion(db, { teamId: teamId.data, by, reason: body.reason });
     if (!result.ok) return fail(c, result);
-    const effects = await applyCancelEffects(effectsDeps(), result.team.id);
+    const cancelledId = result.team.id;
+    // Every member hears of the cancel (KOBE-862), in the bell and by email; the admins get the
+    // admins' email below instead of the member one. No mail relay: no notice, as at approval.
+    const notice = deps.mailer.disabled
+      ? undefined
+      : {
+          by,
+          mail: (emails: readonly string[]) => {
+            deps.background.run(
+              "workspace deletion cancel notices failed",
+              () =>
+                mailCancelNotices(
+                  { db, mailer: deps.mailer, publicUrl: deps.publicUrl, log },
+                  cancelledId,
+                  emails,
+                  { skipAdmins: true },
+                ),
+              { team_id: cancelledId },
+            );
+            return Promise.resolve();
+          },
+        };
+    const effects = await applyCancelEffects(effectsDeps(), cancelledId, notice);
     mailDeletionAdmins(deps, result.team, { kind: "cancelled", by, reason: body.reason }, { log });
     return answer(c, result.team, { effects });
   });

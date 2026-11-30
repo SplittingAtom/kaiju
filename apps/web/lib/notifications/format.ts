@@ -123,6 +123,8 @@ export function notificationTitle(n: KaijuNotification): string {
       return `This workspace will be deleted in 7 days, on ${deletionDay(n)}. Download your export before then.`;
     case "team.deletion.reminder_day":
       return `This workspace will be deleted tomorrow, ${deletionDay(n)}. Download your export now.`;
+    case "team.deletion_cancelled":
+      return `${siteAdmin(n)} cancelled the deletion of this workspace; it is active again.`;
     case "skill.member_add.blocked":
       return `A Team admin blocked ${n.skillName ?? "a catalog skill"} in this team; your Add for me was removed`;
     default:
@@ -136,7 +138,7 @@ export function notificationLabel(
   known: ReadonlyMap<string, ScheduleWhen> | null,
 ): string {
   if (n.kind.startsWith("skill.")) return `Catalog skill ${n.skillName ?? ""}`.trim();
-  if (n.kind.startsWith("team.deletion.")) return "Workspace deletion";
+  if (n.kind.startsWith("team.deletion")) return "Workspace deletion";
   if (n.kind.startsWith("team.")) return "Team membership";
   if (n.kind.startsWith("memory.")) return memoryNotificationLabel(n);
   if (n.kind.startsWith("git.conversion.")) return `Repo ${n.gitRepository ?? ""}`.trim();

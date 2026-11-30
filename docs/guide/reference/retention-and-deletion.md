@@ -51,7 +51,9 @@ depending on the site's rule) approves. From the approval you have **30 days**:
 - Your **account stays active**. If this was your only workspace, you'll see that you are not in
   any workspace yet until a site admin adds you to another.
 - A site admin can cancel the deletion during the 30 days; the workspace then works as before and
-  paused schedules resume.
+  paused schedules resume. You get a notice in Kaiju and an email saying "The deletion of
+  _workspace_ was cancelled; it is active again". Invitations revoked at the approval stay
+  revoked.
 
 Kaiju never deletes anything in a workspace before the 30 days are over. Then the deletion runs
 on its own: your membership goes first, so the workspace leaves your list, then its
