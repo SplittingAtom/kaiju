@@ -17,11 +17,7 @@ default), **external** (operated by the site, not shipped by Kaiju), **dev-only*
 
 ## Pending gate review
 
-Outside the allowed family and not decided yet; every gate review clears this list with
-Chris (`pnpm license:gate` fails while it is not empty):
-
-- multidict 6.9.1 (Apache License 2.0, exception in images/orbit-eval/license-exceptions.json): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-04 for 6.7.1, KOBE-92). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, version approval pending.
-- multidict 6.9.1 (Apache License 2.0, exception in images/skill-scan/license-exceptions.json): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-20 for 6.7.1, KOBE-341). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, version approval pending.
+Nothing is pending: every component outside the allowed family has Chris's approval.
 
 ## Web and services: npm packages (pnpm workspace)
 
@@ -1407,7 +1403,7 @@ Documented exceptions (`images/orbit-eval/license-exceptions.json`):
 
 - `agent-client-protocol` 0.12.1 (UNKNOWN): No license metadata, but the wheel ships the Apache License 2.0 text (dist-info/licenses/LICENSE, authors at apache.org). Inspect AI dependency (KOBE-92). Approved by Chris on 2026-10-04.
 - `aiohappyeyeballs` 2.7.1 (Python-2.0): PSF-2.0 (the PyPI classifier maps to Python-2.0): permissive, not copyleft. aiohttp dependency (Inspect AI) (KOBE-92). Approved by Chris on 2026-10-04.
-- `multidict` 6.9.1 (Apache License 2.0): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-04 for 6.7.1, KOBE-92). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, version approval pending. Pending gate review.
+- `multidict` 6.9.1 (Apache License 2.0): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-04 for 6.7.1, KOBE-92). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, approved at the delete-workspace gate (KOBE-799). Approved by Chris on 2026-11-29.
 - `pathlib_abc` 0.5.2 (Python-2.0): PSF-2.0 license text in the wheel: permissive, not copyleft. universal_pathlib dependency (Inspect AI) (KOBE-92). Approved by Chris on 2026-10-04.
 - `regex` 2026.7.10 (Apache-2.0 AND CNRI-Python): Apache-2.0 with code under the CNRI Python license (BSD-like, permissive, GPL-compatible, not copyleft). tiktoken/Inspect AI dependency (KOBE-92). Approved by Chris on 2026-10-04.
 - `tiktoken` 0.13.0 (MIT License): MIT, declared with the full license text in the License field instead of an SPDX id. Inspect AI dependency (KOBE-92). Approved by Chris on 2026-10-04.
@@ -1523,7 +1519,7 @@ What the same script finds in the optional external skill scanner image (`kaiju-
 Documented exceptions (`images/skill-scan/license-exceptions.json`):
 
 - `aiohappyeyeballs` 2.6.1 (Python-2.0): PSF-2.0 (the PyPI classifier maps to Python-2.0): permissive, not copyleft (approved for 2.7.1 in the Orbit eval image). aiohttp dependency (KOBE-341). Approved by Chris on 2026-10-20.
-- `multidict` 6.9.1 (Apache License 2.0): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-20 for 6.7.1, KOBE-341). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, version approval pending. Pending gate review.
+- `multidict` 6.9.1 (Apache License 2.0): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-20 for 6.7.1, KOBE-341). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, approved at the delete-workspace gate (KOBE-799). Approved by Chris on 2026-11-29.
 - `protobuf` 5.29.6 (3-Clause BSD License): BSD-3-Clause declared as a free-text label. Cisco skill-scanner dependency (KOBE-341). Approved by Chris on 2026-10-20.
 - `regex` 2026.4.4 (Apache-2.0 AND CNRI-Python): Apache-2.0 with code under the CNRI Python license (BSD-like, permissive, not copyleft); the same licence was approved for another version in the Orbit eval image. tiktoken dependency (KOBE-341). Approved by Chris on 2026-10-20.
 - `tiktoken` 0.12.0 (MIT License): MIT declared with the license text instead of an SPDX id (approved for 0.13.0 in the Orbit eval image). litellm dependency (KOBE-341). Approved by Chris on 2026-10-20.
