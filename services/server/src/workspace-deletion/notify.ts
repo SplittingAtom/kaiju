@@ -21,9 +21,10 @@ import {
  * - the request, the approval and a cancel: every active Site admin and the Workspace's active
  *   Workspace admins, by email (one per address);
  * - every member (admins included): a bell notice and an email at the approval, 7 days and 1 day
- *   before `delete_after`, and at a cancel of an approved deletion (KOBE-862, written by the
- *   cancel's clean-up, `applyCancelEffects`). A notice row is the claim (`notifications_deletion_uniq`): only the
- *   members a pass actually wrote a row for are emailed, so a repeated pass sends nothing twice.
+ *   before `delete_after`. A notice row is the claim (`notifications_deletion_uniq`): only the
+ *   members a pass actually wrote a row for are emailed, so a repeated pass sends nothing twice;
+ * - every member at a cancel of an approved deletion (KOBE-862): a bell notice written in the
+ *   cancel's own transaction (`cancelDeletion`), and an email to those who are not admins.
  * Best effort after the change committed: a failure is logged, never thrown (the audit log is the
  * record). A process without a mail relay (the scheduler) writes no member notice, so the claim
  * and its email stay together, as for git expiry notices.
@@ -227,21 +228,18 @@ export async function noticeMembers(
 }
 
 /**
- * Emails the members a cancel's clean-up just noticed (KOBE-862). `skipAdmins`: the route mails
- * the admins the cancel with its reason, so they get that instead (as at the approval); the pass
- * finishing a cancel whose route stopped sends nobody that, so it mails every noticed member.
+ * Emails the members a cancel noticed (KOBE-862), from the cancel route after it committed. The
+ * Site admins and the Workspace's admins are left out: they get the admins' cancel email, with
+ * its reason. Best effort, like the other deletion emails: the bell notice is the record.
  */
 export async function mailCancelNotices(
   d: { readonly db: KaijuDb; readonly mailer: Mailer; readonly publicUrl: string } & NoticeLog,
   teamId: string,
   noticed: readonly string[],
-  opts: { readonly skipAdmins: boolean },
 ): Promise<void> {
   if (d.mailer.disabled || noticed.length === 0) return;
-  const skip = opts.skipAdmins
-    ? new Set(await deletionAdminAddresses(d.db, teamId))
-    : new Set<string>();
-  const toMail = noticed.filter((e) => !skip.has(e));
+  const admins = new Set(await deletionAdminAddresses(d.db, teamId));
+  const toMail = noticed.filter((e) => !admins.has(e));
   if (toMail.length === 0) return;
   const [[team], appName] = await Promise.all([
     d.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)),

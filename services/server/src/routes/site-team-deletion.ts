@@ -352,29 +352,20 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
     const by = viewer(c);
     const result = await cancelDeletion(db, { teamId: teamId.data, by, reason: body.reason });
     if (!result.ok) return fail(c, result);
-    const cancelledId = result.team.id;
-    // Every member hears of the cancel (KOBE-862), in the bell and by email; the admins get the
-    // admins' email below instead of the member one. No mail relay: no notice, as at approval.
-    const notice = deps.mailer.disabled
-      ? undefined
-      : {
-          by,
-          mail: (emails: readonly string[]) => {
-            deps.background.run(
-              "workspace deletion cancel notices failed",
-              () =>
-                mailCancelNotices(
-                  { db, mailer: deps.mailer, publicUrl: deps.publicUrl, log },
-                  cancelledId,
-                  emails,
-                  { skipAdmins: true },
-                ),
-              { team_id: cancelledId },
-            );
-            return Promise.resolve();
-          },
-        };
-    const effects = await applyCancelEffects(effectsDeps(), cancelledId, notice);
+    // The cancel wrote every member's notice (KOBE-862); they get its email, except the admins,
+    // who get the admins' email with the reason below instead (as at the approval).
+    const noticed = result.noticed ?? [];
+    deps.background.run(
+      "workspace deletion cancel notices failed",
+      () =>
+        mailCancelNotices(
+          { db, mailer: deps.mailer, publicUrl: deps.publicUrl, log },
+          result.team.id,
+          noticed,
+        ),
+      { team_id: result.team.id },
+    );
+    const effects = await applyCancelEffects(effectsDeps(), result.team.id);
     mailDeletionAdmins(deps, result.team, { kind: "cancelled", by, reason: body.reason }, { log });
     return answer(c, result.team, { effects });
   });

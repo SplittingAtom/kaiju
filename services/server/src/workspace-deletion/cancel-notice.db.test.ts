@@ -116,7 +116,7 @@ describe("cancel of an approved deletion (ac-1)", () => {
     await requestAndApprove();
     const res = await as.a1.post(path("/cancel"), { reason: CANCEL_REASON });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
-    expect(res.json.effects).toMatchObject({ membersNoticed: 3, failed: [] });
+    expect(res.json.effects).toMatchObject({ failed: [] });
     await h.deps.background.idle();
 
     const rows = await cancelNotices();
@@ -163,42 +163,63 @@ describe("cancel of an approved deletion (ac-1)", () => {
     expect(h.mailer.sent.length).toBe(sent);
   });
 
-  it("a cancel whose clean-up never ran is noticed once by the pass, naming the canceller", async () => {
+  it("tells members who saw the banner even if the approval's notices were never written (L1)", async () => {
     await requestAndApprove();
-    // The cancel commits, then the process stops before its clean-up (store only).
-    const cancelled = await runWithAuditContext(
-      { actor: { kind: "user", id: ids.a2 as string }, ip: null, userAgent: null },
-      () =>
-        cancelDeletion(h.deps.database.db, { teamId, by: ids.a2 as string, reason: CANCEL_REASON }),
+    // The approval's background notices failed (or had not run yet) when the cancel came.
+    await h.admin.query(
+      `DELETE FROM notifications WHERE team_id = $1 AND kind LIKE 'team.deletion.%'`,
+      [teamId],
     );
-    expect(cancelled.ok).toBe(true);
-    const count = () =>
-      ["member@cn.test", "member2@cn.test", "wsadmin@cn.test"].map((to) => memberMails(to).length);
-    const [member, member2, wsadmin] = count();
-
-    // Sent in address order ("member2@" sorts first): its refusal does not stop the others.
+    const count = () => ["member@cn.test", "member2@cn.test"].map((to) => memberMails(to).length);
+    const [member, member2] = count();
+    // Sent in address order ("member2@" sorts first): its refusal does not stop the other.
     h.mailer.failNext = new Error("mailbox unavailable");
-    expect((await sweepDeletionNotices(passDeps())).repaired).toBe(1);
+    expect((await as.a2.post(path("/cancel"), { reason: CANCEL_REASON })).status).toBe(200);
     await h.deps.background.idle();
     const fresh = (await cancelNotices()).filter((r) => r.actor_user_id === ids.a2);
     expect(fresh.map((r) => r.user_id).sort()).toEqual(
       [ids.member, ids.member2, ids.wsadmin].sort(),
     );
-    // Nobody sent the admins' email for this cancel, so the Workspace admin gets the member one.
-    expect(count()).toEqual([(member ?? 0) + 1, member2, (wsadmin ?? 0) + 1]);
+    expect(count()).toEqual([(member ?? 0) + 1, member2]);
+  });
 
+  it("a cancel whose route stopped: its notices name the canceller, the pass mails nobody (L2, L3)", async () => {
+    await requestAndApprove();
+    const before = (await cancelNotices()).length;
+    // The cancel commits, then the process stops before its clean-up and emails (store only).
+    const cancelled = await runWithAuditContext(
+      { actor: { kind: "user", id: ids.a1 as string }, ip: null, userAgent: null },
+      () =>
+        cancelDeletion(h.deps.database.db, { teamId, by: ids.a1 as string, reason: CANCEL_REASON }),
+    );
+    expect(cancelled.ok).toBe(true);
+    // Written by the cancel itself, naming who cancelled (a1; a2 approved): a1's first cancel
+    // above wrote three, this one three more.
+    const byA1 = async () =>
+      (await cancelNotices()).filter((r) => r.actor_user_id === ids.a1).length;
+    expect(await byA1()).toBe(6);
+    expect((await cancelNotices()).length - before).toBe(3);
+    expect(cancelled.ok && cancelled.noticed).toEqual([
+      "member2@cn.test",
+      "member@cn.test",
+      "wsadmin@cn.test",
+    ]);
+
+    // The pass finishes the clean-up but writes and sends nothing: no admin gets a second email.
     const sent = h.mailer.sent.length;
-    expect((await sweepDeletionNotices(passDeps())).repaired).toBe(0);
+    expect((await sweepDeletionNotices(passDeps())).repaired).toBe(1);
     await h.deps.background.idle();
-    expect((await cancelNotices()).filter((r) => r.actor_user_id === ids.a2)).toHaveLength(3);
     expect(h.mailer.sent.length).toBe(sent);
+    expect((await cancelNotices()).length - before).toBe(3);
+    expect(await byA1()).toBe(6);
   });
 
   it("each cancel of a new approval notices again", async () => {
     await requestAndApprove();
     expect((await as.a2.post(path("/cancel"), { reason: CANCEL_REASON })).status).toBe(200);
     await h.deps.background.idle();
+    // Four cancels in this file, one notice each.
     const mine = (await cancelNotices()).filter((r) => r.user_id === ids.member);
-    expect(mine).toHaveLength(3);
+    expect(mine).toHaveLength(4);
   });
 });

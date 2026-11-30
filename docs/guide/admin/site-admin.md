@@ -217,9 +217,11 @@ nothing to change; their audit log and records are kept).
 4. **Cancel deletion…** in the panel (any site admin, with a reason emailed to the admins): the
    workspace is active again at once, its paused schedules resume and its models come back;
    sandboxes start on next use. Revoked invitations stay revoked. Every member gets a notice in
-   Kaiju and an email, once, saying the deletion was cancelled and the workspace is active again
-   (without your reason); the admins get the cancel email with the reason instead. Withdrawing or
-   denying a request that was never approved tells members nothing: they never heard of it.
+   Kaiju, once: "_Your name_ (site admin) cancelled the deletion of this workspace; it is active
+   again." Members who are not admins also get an email titled "The deletion of the _workspace_
+   workspace was cancelled; it is active again (_site name_)", without your reason; site admins
+   and the workspace's admins get the cancel email with the reason instead. Withdrawing or denying
+   a request that was never approved tells members nothing: they never heard of it.
 
 - A legal hold placed during the 30 days keeps the workspace pending and read-only. Once the hold
   is released, the panel asks someone the approval rule allows to **Confirm deletion** again before

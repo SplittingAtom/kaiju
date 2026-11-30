@@ -611,7 +611,7 @@ describe("cancel (ac-3)", () => {
     const repaired = await repairCancels(passDeps(), ["broken", "fine"], async (_d, teamId) => {
       seen.push(teamId);
       if (teamId === "broken") throw new Error("database went away");
-      return { schedulesResumed: 0, noticesRemoved: 0, membersNoticed: 0, failed: [] };
+      return { schedulesResumed: 0, noticesRemoved: 0, failed: [] };
     });
     expect(seen).toEqual(["broken", "fine"]);
     expect(repaired).toBe(1);

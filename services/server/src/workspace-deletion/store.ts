@@ -8,6 +8,7 @@ import {
   type KaijuTx,
   type TeamState,
   type WorkspaceDeletionRule,
+  withTeam,
 } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 
@@ -64,7 +65,13 @@ export interface DeletionRow {
 }
 
 export type DeletionResult =
-  | { readonly ok: true; readonly team: DeletionRow; readonly previous: DeletionRow }
+  | {
+      readonly ok: true;
+      readonly team: DeletionRow;
+      readonly previous: DeletionRow;
+      /** A cancel (KOBE-862): the members it wrote a notice for, by address, to email. */
+      readonly noticed?: readonly string[];
+    }
   | { readonly ok: false; readonly error: DeletionErrorCode; readonly message?: string };
 
 const COLUMNS = {
@@ -154,10 +161,14 @@ async function changeTeam(
   teamId: string,
   serialise: boolean,
   change: Change,
+  /** Runs in the Workspace's own `withTeam` transaction, to write its team rows too. */
+  inTeam = false,
 ): Promise<DeletionResult> {
+  const transaction = (fn: (tx: KaijuTx) => Promise<DeletionResult>) =>
+    inTeam ? withTeam(db, teamId, fn) : db.transaction(fn);
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await db.transaction(async (tx): Promise<DeletionResult> => {
+      return await transaction(async (tx): Promise<DeletionResult> => {
         await tx.execute(sql`SELECT set_config('lock_timeout', ${LOCK_TIMEOUT}, true)`);
         if (serialise) {
           await tx.execute(
@@ -332,21 +343,46 @@ export function cancelDeletion(
   db: KaijuDb,
   input: { readonly teamId: string; readonly by: string; readonly reason: string },
 ): Promise<DeletionResult> {
-  return changeTeam(db, input.teamId, false, async (tx, current) => {
-    if (current.state !== "pending_deletion") return { ok: false, error: "not_pending" };
-    const team = await write(tx, input.teamId, CLEARED_ALL);
-    await bumpModelsConfig(tx);
-    await recordAudit(tx, {
-      action: "governance.workspace_deletion.cancelled",
-      teamId: team.id,
-      target: {
-        rule: current.deletionRule ?? "two_admins",
-        cancelReason: input.reason,
-        ...requestReasonOf(current),
-      },
-    });
-    return { ok: true, team, previous: current };
-  });
+  return changeTeam(
+    db,
+    input.teamId,
+    false,
+    async (tx, current) => {
+      if (current.state !== "pending_deletion") return { ok: false, error: "not_pending" };
+      const team = await write(tx, input.teamId, CLEARED_ALL);
+      await bumpModelsConfig(tx);
+      await recordAudit(tx, {
+        action: "governance.workspace_deletion.cancelled",
+        teamId: team.id,
+        target: {
+          rule: current.deletionRule ?? "two_admins",
+          cancelReason: input.reason,
+          ...requestReasonOf(current),
+        },
+      });
+      const noticed = await noticeCancel(tx, input.teamId, input.by);
+      return { ok: true, team, previous: current, noticed };
+    },
+    true,
+  );
+}
+
+/**
+ * Tells every active member of the cancel (KOBE-862, §5.4), in the cancel's own transaction: the
+ * move out of `pending_deletion` happens once per approval, so the notice does too, whether or
+ * not the approval's notices were written yet. Names the Site admin who cancelled. Returns the
+ * addresses written, for the email.
+ */
+async function noticeCancel(tx: KaijuTx, teamId: string, by: string): Promise<string[]> {
+  const res = await tx.execute<{ email: string }>(sql`
+    WITH written AS (
+      INSERT INTO notifications (team_id, user_id, kind, actor_user_id)
+      SELECT tm.team_id, tm.user_id, 'team.deletion_cancelled', ${by}::uuid
+        FROM team_members tm JOIN users u ON u.id = tm.user_id AND u.deactivated_at IS NULL
+       WHERE tm.team_id = ${teamId}
+      RETURNING user_id)
+    SELECT u.email FROM written w JOIN users u ON u.id = w.user_id ORDER BY u.email`);
+  return res.rows.map((r) => r.email);
 }
 
 /**

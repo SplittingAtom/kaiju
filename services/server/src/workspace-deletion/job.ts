@@ -4,7 +4,7 @@ import type { Logger } from "pino";
 import type { Mailer } from "../mail/mailer.js";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
 import { applyApprovalEffects, applyCancelEffects, type DeletionEffectsDeps } from "./effects.js";
-import { mailCancelNotices, noticeMembers, reminderDue } from "./notify.js";
+import { noticeMembers, reminderDue } from "./notify.js";
 
 /**
  * The grace period's own pass (KOBE-790, spec delete-workspace §5.4), one replica at a time, over
@@ -97,22 +97,10 @@ export async function repairCancels(
   let repaired = 0;
   for (const teamId of teamIds) {
     try {
-      // Nobody mailed the admins this cancel: every noticed member gets the member email.
-      const notice = d.mailer.disabled
-        ? undefined
-        : {
-            mail: (emails: readonly string[]) =>
-              mailCancelNotices(d, teamId, emails, { skipAdmins: false }),
-          };
-      const done = await repair(d, teamId, notice);
+      const done = await repair(d, teamId);
       if (done.failed.length === 0) repaired += 1;
       d.log.info(
-        {
-          team_id: teamId,
-          resumed: done.schedulesResumed,
-          notices: done.noticesRemoved,
-          noticed: done.membersNoticed,
-        },
+        { team_id: teamId, resumed: done.schedulesResumed, notices: done.noticesRemoved },
         "workspace deletion: finished a cancel's clean-up",
       );
     } catch (err) {

@@ -226,40 +226,26 @@ async function closeEgressRequests(
 export interface CancelEffects {
   readonly schedulesResumed: number;
   readonly noticesRemoved: number;
-  /** Members told of the cancel in the bell (KOBE-862); 0 when the approval told nobody. */
-  readonly membersNoticed: number;
   readonly failed: readonly ("schedules" | "notices")[];
-}
-
-/** How the members hear of a cancel (KOBE-862); without it no cancel notice is written. */
-export interface CancelNotice {
-  /** Who cancelled (the route knows); the pass reads it from the cancel's audit event. */
-  readonly by?: string;
-  /** Emails the members whose notice was just written, after it committed. */
-  readonly mail: (emails: readonly string[]) => Promise<void>;
 }
 
 /**
  * After a cancel committed (§5.4): schedules paused by the deletion resume (with their next
  * occurrence), then the agent schedules are synced again (a lent agent that left during the grace
  * period pauses its schedules here now; the walker skipped the Workspace then). The deletion
- * notices are removed and, in the same transaction, every active member gets the cancel's notice
- * (KOBE-862): the approval's notices are the claim, so a repeated clean-up (the pass) writes
- * nothing twice, and a deletion whose approval told nobody (no mail relay) tells nobody of its
- * cancel either. Sandboxes wake on next use; the model sync re-creates the virtual keys (told in
- * the cancel's transaction). Invitations and expired approvals stay revoked and expired.
+ * notices are removed; the members' cancel notice (KOBE-862) was written by the cancel itself.
+ * Sandboxes wake on next use; the model sync re-creates the virtual keys (told in the cancel's
+ * transaction). Invitations and expired approvals stay revoked and expired.
  */
 export async function applyCancelEffects(
   d: Pick<DeletionEffectsDeps, "db" | "log">,
   teamId: string,
-  notice?: CancelNotice,
 ): Promise<CancelEffects> {
   const failed: ("schedules" | "notices")[] = [];
   let schedulesResumed = 0;
   let noticesRemoved = 0;
-  let noticed: readonly string[] = [];
   if ((await teamStateOf(d.db, teamId)) !== "active") {
-    return { schedulesResumed, noticesRemoved, membersNoticed: 0, failed };
+    return { schedulesResumed, noticesRemoved, failed };
   }
   try {
     schedulesResumed = await resumeSchedules(d.db, teamId);
@@ -268,58 +254,17 @@ export async function applyCancelEffects(
     d.log.error({ err, team_id: teamId }, "workspace deletion cancel: schedules not resumed");
   }
   try {
-    ({ removed: noticesRemoved, noticed } = await replaceNotices(d.db, teamId, notice));
+    noticesRemoved = await withTeam(d.db, teamId, async (tx) => {
+      if ((await teamStateOf(tx, teamId, { lock: true })) !== "active") return 0;
+      const res = await tx.execute(sql`
+        DELETE FROM notifications WHERE team_id = ${teamId} AND kind LIKE 'team.deletion.%'`);
+      return res.rowCount ?? 0;
+    });
   } catch (err) {
     failed.push("notices");
     d.log.error({ err, team_id: teamId }, "workspace deletion cancel: notices not removed");
   }
-  if (notice && noticed.length > 0) {
-    // The notices committed; a failed email is logged, never undone (as at the approval).
-    try {
-      await notice.mail(noticed);
-    } catch (err) {
-      d.log.error({ err, team_id: teamId }, "workspace deletion cancel: notice emails not sent");
-    }
-  }
-  return { schedulesResumed, noticesRemoved, membersNoticed: noticed.length, failed };
-}
-
-/** Removes the deletion notices; when there were any, notices every active member of the cancel. */
-function replaceNotices(
-  db: KaijuDb,
-  teamId: string,
-  notice: CancelNotice | undefined,
-): Promise<{ removed: number; noticed: string[] }> {
-  return withTeam(db, teamId, async (tx) => {
-    if ((await teamStateOf(tx, teamId, { lock: true })) !== "active") {
-      return { removed: 0, noticed: [] };
-    }
-    const res = await tx.execute<{ actor: string }>(sql`
-      DELETE FROM notifications WHERE team_id = ${teamId} AND kind LIKE 'team.deletion.%'
-      RETURNING actor_user_id AS actor`);
-    const removed = res.rows.length;
-    if (!notice || removed === 0) return { removed, noticed: [] };
-    const actor = notice.by ?? (await cancellerOf(tx, teamId)) ?? res.rows[0]?.actor;
-    const written = await tx.execute<{ email: string }>(sql`
-      WITH written AS (
-        INSERT INTO notifications (team_id, user_id, kind, actor_user_id)
-        SELECT tm.team_id, tm.user_id, 'team.deletion_cancelled', ${actor}::uuid
-          FROM team_members tm JOIN users u ON u.id = tm.user_id AND u.deactivated_at IS NULL
-         WHERE tm.team_id = ${teamId}
-        RETURNING user_id)
-      SELECT u.email FROM written w JOIN users u ON u.id = w.user_id ORDER BY u.email`);
-    return { removed, noticed: written.rows.map((r) => r.email) };
-  });
-}
-
-/** The Site admin of the Workspace's latest cancel, from its audit event. */
-async function cancellerOf(tx: KaijuTx, teamId: string): Promise<string | undefined> {
-  const res = await tx.execute<{ actor: string }>(sql`
-    SELECT actor_id AS actor FROM audit_log
-     WHERE team_id = ${teamId} AND action = 'governance.workspace_deletion.cancelled'
-       AND actor_kind = 'user'
-     ORDER BY seq DESC LIMIT 1`);
-  return res.rows[0]?.actor;
+  return { schedulesResumed, noticesRemoved, failed };
 }
 
 async function resumeSchedules(db: KaijuDb, teamId: string): Promise<number> {
