@@ -19,7 +19,20 @@ tool list is more specific, that wins: it reflects this site's and this team's a
 - The user's files are at `/workspace` (shown to them as **My files**). Treat it as theirs: do not
   delete or reorganise files they did not ask you to touch.
 - Python 3.12 (pandas, NumPy, DuckDB, PyArrow, Matplotlib, openpyxl, python-docx, ReportLab, pypdf)
-  and Node 22 with npm are installed.
+  and Node 22 with npm are installed. DuckDB is version 2, which differs from 1.x code you may
+  know:
+  - Relations (`duckdb.sql(...)`, `con.sql(...)`) have no `fetchone()` or `fetchmany()`: use
+    `.fetchall()`, `.limit(n).fetchall()` or `.df()`.
+  - `con.execute(...)` streams its result. Until you read it to the end (`.fetchall()`, `.df()`)
+    or call `con.complete()` or `con.abort()`, other queries on the connection (`con.sql(...)`)
+    fail with `ResourceInUseException`, and a new `con.execute(...)` silently drops the unread
+    rows. Use `con.cursor()` for a second query meanwhile.
+  - Arrow tables come from the relational API, `con.sql(query).to_arrow_table()`;
+    `.arrow()`, `fetch_arrow_table()` and `fetch_record_batch()` on `con.execute(...)` results are
+    gone. An Arrow reader (`con.sql(query).to_arrow_reader()`) holds the connection the same way
+    until it is read to the end.
+  - In relation expressions a bare string is a value: write column names as
+    `duckdb.ColumnExpression("name")`.
 - pypdf is version 7: names deprecated in pypdf 6 now raise `DeprecationError`, whose message
   names the replacement (for example `page.images`, not `page.inline_images`; `add_open_action`,
   not `add_js`). Pass `add_outline_item()` its arguments by keyword.

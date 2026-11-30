@@ -51,7 +51,21 @@ out = io.BytesIO(); merged.write(out)
 m = PdfReader(io.BytesIO(out.getvalue()))
 assert len(split.pages) == 1 and len(m.pages) == 3 and m.metadata.title == "t" and "first page" in m.pages[2].extract_text()
 print("ok", pypdf.__version__)'
-check "duckdb queries" '^42$' run python3 -c 'import duckdb; print(duckdb.sql("select 42").fetchone()[0])'
+check "duckdb queries" '^42$' run python3 -c 'import duckdb; print(duckdb.sql("select 42").fetchall()[0][0])'
+# duckdb 2 (KOBE-856): the paths agents and the data-analysis skill use. A registered DataFrame read
+# back through execute().df(), Arrow through the relational API (2.0 removed fetch_arrow_table on
+# execute results), and a Parquet write/read round trip.
+check "duckdb 2: DataFrame, Arrow and Parquet paths" '^ok 2\.' run python3 -c '
+import duckdb, pandas as pd
+con = duckdb.connect(":memory:")
+con.register("s", pd.DataFrame({"region": ["n", "s", "s"], "amount": [1.5, 2.0, 3.0]}))
+df = con.execute("select region, sum(amount) a from s group by 1 order by 1").df()
+assert df["a"].tolist() == [1.5, 5.0], df
+t = con.sql("select * from s").to_arrow_table()
+assert t.num_rows == 3, t
+con.execute("copy (select * from s) to " + repr("/tmp/s.parquet") + " (format parquet)")
+assert con.sql("select count(*) from read_parquet(?)", params=["/tmp/s.parquet"]).fetchall() == [(3,)]
+print("ok", duckdb.__version__)'
 check "git and CLIs present" '^ok$' run sh -c 'for b in git curl jq rg unzip zip file; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; echo ok'
 # The agent must start and refuse to run without its server URL (exits non-zero by design).
 check "kaiju-sandbox-agent installed" 'KAIJU_SERVER_URL must be a ws' run sh -c 'node /opt/kaiju/sandbox-agent/dist/index.js 2>&1; true'
