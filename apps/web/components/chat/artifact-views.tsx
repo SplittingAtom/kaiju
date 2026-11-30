@@ -19,6 +19,7 @@ import {
   type ArtifactDetailView,
 } from "../../lib/chat/artifacts";
 import type { ApiError } from "../../lib/api/client";
+import { renderMermaid, svgDataUrl } from "../../lib/chat/mermaid";
 import { ErrorNotice } from "../admin/error-notice";
 import type { TextMode } from "../files/text-modes";
 import { ArtifactTextView } from "./artifact-text-view";
@@ -50,7 +51,7 @@ function useArtifactContent(id: string, version: number, enabled: boolean): Cont
   return state;
 }
 
-/** Mermaid, loaded on demand (it is large); `strict` stops it from running anything in a diagram. */
+/** Mermaid, loaded on demand (it is large); config and safety rules in `lib/chat/mermaid.ts`. */
 function MermaidView({ text, title }: { readonly text: string; readonly title: string }) {
   const base = `m${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [state, setState] = useState<
@@ -65,19 +66,8 @@ function MermaidView({ text, title }: { readonly text: string; readonly title: s
     const id = `${base}r${runs.current}`; // fresh per run: mermaid keeps elements by id
     void (async () => {
       try {
-        const { default: mermaid } = await import("mermaid");
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: "strict",
-          flowchart: { htmlLabels: false },
-        });
-        const { svg } = await mermaid.render(id, text);
-        if (current) {
-          setState({
-            status: "ready",
-            src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-          });
-        }
+        const svg = await renderMermaid(id, text);
+        if (current) setState({ status: "ready", src: svgDataUrl(svg) });
       } catch {
         // mermaid.render leaves its scratch element in <body> when it fails.
         document.getElementById(id)?.remove();

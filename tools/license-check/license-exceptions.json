@@ -19,5 +19,11 @@
     "reason": "CSS colour helpers pulled in by mermaid (KOBE-130). The MIT license is in the repository and its npm metadata, but package.json has no license field, so a fresh pnpm store reports Unknown.",
     "approvedBy": "Chris",
     "approvedOn": "2026-10-17"
+  },
+  "elkjs": {
+    "license": "EPL-2.0 OR GPL-3.0-or-later",
+    "versions": ["0.12.2"],
+    "reason": "Eclipse Layout Kernel, bundled by mermaid 12 as its default layout engine (KOBE-861). Used unmodified as a lazily loaded browser chunk of the web app; Kaiju sets layout dagre, so it loads only for a diagram that asks for an ELK layout. Taken under EPL-2.0 (weak, file-level copyleft like MPL; obligations attach only to changes of its own files). Outside the MIT/Apache/BSD/MPL family, so it needs a decision.",
+    "pending": "gate review"
   }
 }
