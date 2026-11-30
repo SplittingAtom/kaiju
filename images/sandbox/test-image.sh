@@ -28,10 +28,13 @@ check "image default user is 1000:1000" '^1000:1000$' host docker image inspect 
 check "pi is 1.6.x" '(^|[^0-9])1\.6\.[0-9]+' run pi --version
 check "pi's undici is >= 8.12.2 (npm audit high, KOBE-519)" '^8\.(1[2-9]\.([2-9]|[1-9][0-9])|1[3-9]\.[0-9]+|[2-9][0-9]\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/undici/package.json").version'
-# KOBE-855: GHSA-g3hv-75wg-m249 (minimatch < 11.0.1). Pi 1.4.0's own bundle carries its copy inline;
-# this pins the installed package that npm audit and Trivy read, and Pi's unbundled entry imports.
-check "pi's minimatch is >= 11.0.1 (GHSA-g3hv-75wg-m249, KOBE-855)" '^(11\.0\.([1-9]|[1-9][0-9])|11\.([1-9]|[1-9][0-9])\.[0-9]+|1[2-9]\.[0-9]+\.[0-9]+)$' run node -p \
+# KOBE-855: GHSA-g3hv-75wg-m249 (minimatch < 11.0.1). The installed package (what npm audit and
+# Trivy read, and Pi's unbundled entry imports), then the copy Pi's bundle inlines and runs:
+# `slashOrSurrogate` is minimatch 11 code (absent from Pi 1.4.0's bundle, present in 1.6.0's).
+check "pi's installed minimatch is >= 11.0.1 (GHSA-g3hv-75wg-m249, KOBE-855)" '^(11\.0\.([1-9]|[1-9][0-9])|11\.([1-9]|[1-9][0-9])\.[0-9]+|1[2-9]\.[0-9]+\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/minimatch/package.json").version'
+check "pi's bundle runs minimatch 11 (KOBE-855)" '^[1-9][0-9]*$' run sh -c \
+  'grep -l slashOrSurrogate /opt/pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/chunks/*.js | wc -l'
 check "node is 22.x (>= 22.19)" '^v22\.(19|[2-9][0-9])\.' run node --version
 check "python is 3.12" '^Python 3\.12\.' run python3 --version
 check "python data stack imports" '^ok$' run python3 -c \
