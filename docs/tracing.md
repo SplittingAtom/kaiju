@@ -14,12 +14,16 @@ The proxies and the gateway restrict egress by NetworkPolicy: add the collector 
 `mcpProxy.networkPolicy.extraEgress`, `egressProxy.networkPolicy.extraEgress` and
 `modelGateway.networkPolicy.extraEgress`.
 
-Configure tracing only through these values (the `KAIJU_OTEL_*` variables). Since the move to the
+Configure tracing through these values (the `KAIJU_OTEL_*` variables). Since the move to the
 OpenTelemetry JS SDK 3.x (KOBE-859) the services ignore the SDK's own sampler, batch and span-limit
 variables (`OTEL_TRACES_SAMPLER`, `OTEL_BSP_*`, `OTEL_SPAN_*_LIMIT`, `OTEL_ATTRIBUTE_*_LIMIT`):
-every span is sampled and batched with the SDK defaults (batches of up to 512 spans every 5 s, a
-queue of 2048). Spans export only primitive attribute values; any structured value is dropped
-before export.
+spans use the SDK default sampler (parent-based, always on: a span whose incoming parent is
+unsampled is not sampled either) and the SDK's batch defaults (up to 512 spans every 5 s, a queue
+of 2048). The OTLP exporter itself still reads the standard `OTEL_EXPORTER_OTLP_*` variables
+(`_HEADERS`, `_TIMEOUT`, `_COMPRESSION`, the TLS certificate and key variables, and their
+`_TRACES_` forms) if you set them on a pod; headers from `telemetry.headersSecret` win over
+`OTEL_EXPORTER_OTLP_HEADERS`. Span, event and link attributes export only primitive values (and
+arrays of one primitive type); any structured value is dropped before export.
 
 ## What a span holds
 
@@ -27,7 +31,10 @@ Metadata only: span names, opaque ids (`kaiju.team_id`, `kaiju.user_id`, `kaiju.
 `kaiju.agent_id`, `kaiju.run_id`, `kaiju.sandbox_id`), durations, HTTP method, route template, status
 code, byte sizes, token counts (`gen_ai.usage.*`), the model name, outcomes. Never message text,
 prompts, tool input or output, headers, or URLs (HTTP spans record the route template, never the
-raw path; the query string is content). Errors record the error type, never its message.
+raw path; the query string is content). Errors record the error type, never its message: with
+capture off, a recorded exception keeps `exception.type` and its `exception.message` and
+`exception.stacktrace` read `[redacted]`, as does a span status message, whichever library
+recorded them. better-auth's own spans are turned off.
 
 Spans: `<METHOD> <route>` for each HTTP listener, `sandbox.ws.upgrade`, `sandbox.command` (run
 start, steer, stop, compaction), `mcp.tools/call`, `model_gateway.request` (GenAI attributes),
@@ -71,7 +78,8 @@ from the sandbox.
 (the model request body),
 each truncated to 4096 characters. The gate is enforced twice: call sites add content only through
 `contentAttributes()`, and the exporter wrapper (`packages/telemetry/src/content.ts`) drops any
-content-keyed attribute when capture is off, whatever a call site recorded. Model responses are
+content-keyed attribute when capture is off, whatever a call site recorded. With capture on,
+exception messages, stack traces and status messages are exported too, truncated the same way. Model responses are
 not captured. Header values are never exported. With a Langfuse backend it also sends answer-rating comments with their
 scores (below): Langfuse's operators can read them, and they outlive the thread's purge there.
 

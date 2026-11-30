@@ -13,7 +13,7 @@ egress-proxy and model-gateway). All of its `@opentelemetry/*` packages are now 
 
 | Package                                                   | Before         | After                                                          |
 | --------------------------------------------------------- | -------------- | -------------------------------------------------------------- |
-| `@opentelemetry/api`                                      | ^1.9.0 (1.9.1) | ^1.10.0 (1.10.0; core 3.x needs `>=1.10.0 <1.11.0`)            |
+| `@opentelemetry/api`                                      | ^1.9.0 (1.9.1) | ~1.10.0 (1.10.0; core 3.x needs `>=1.10.0 <1.11.0`; review L2) |
 | `@opentelemetry/core`, `resources`, `context-async-hooks` | ^2.0.0         | ^3.1.1                                                         |
 | `@opentelemetry/sdk-metrics`                              | 2.12.0         | 3.1.1                                                          |
 | `@opentelemetry/sdk-trace-base`, `sdk-trace-node`         | ^2.0.0         | removed upstream -> `@opentelemetry/sdk-trace` ^3.1.1          |
@@ -25,10 +25,11 @@ egress-proxy and model-gateway). All of its `@opentelemetry/*` packages are now 
 copies in the lockfile are not ours to move: `assistant-cloud` (pulled by `@assistant-ui/react`,
 web only, unused by Kaiju) brings its own 2.x/0.200 trace exporter stack, which needs
 `@opentelemetry/api <1.10`, so `api@1.9.1` stays for it; drizzle-orm, better-auth, next and vitest
-take `api` as an optional peer and pnpm resolved them to that 1.9.1. Not forced: an override
-would break assistant-cloud's peer range. Harmless at run time: a 1.9 API reading the global
-tracer provider registered by the 1.10 API is accepted (same major, newer minor), exactly as
-before.
+take `api` as an optional peer and pnpm resolved them to that 1.9.1, so it ships in the web image
+(Next.js loads it) and better-auth's copy loads in the server. Not forced: an override would break
+assistant-cloud's peer range. A 1.9 API reading the global tracer provider registered by the 1.10
+API is accepted (same major, newer minor), exactly as before; that is how better-auth's own spans
+reached the exporter (review M1, below).
 
 ## ac-1 Breaking changes and what Kaiju changed
 
@@ -74,6 +75,36 @@ From the upstream 3.0.0 / 3.1.x changelog, the experimental 0.300.0 / 0.301.x ch
    sdk-node and instrumentation API changes; `OTLPExporterNodeConfigBase` moved.** None used by
    Kaiju (grep). Nothing to change.
 
+## Review fixes (`~/.kobe-coord/review-2026-11-20/review-g177.md`)
+
+- **M1 (older than the bump): exception events and status messages bypassed the content guard.**
+  better-auth 1.7 traces every endpoint and adapter call by default and, on an error, records the
+  exception and sets the status message to `err.message`; a failed drizzle query's message is
+  `Failed query: <sql>\nparams: <values>` (emails, session tokens), exported with capture off.
+  Fixed twice: `ContentGuardExporter` now also filters event and link attributes, and with capture
+  off replaces `exception.message` / `exception.stacktrace` and the status message with
+  `[redacted]`, keeping `exception.type` (capture on: kept, truncated to 4096); and `createAuth()`
+  passes `experimental: { instrumentation: { enabled: false } }`, since better-auth's spans were
+  never in the documented span set. Tests: `content.test.ts` reproduces the failed-query span
+  (fails on the old guard), `auth/auth-no-tracing.test.ts` pins the better-auth switch (fails
+  without it). `auth.db.test.ts` still green.
+- **L1: `api` 1.9.1 listed dev-only though it ships.** The inventory's production walk skipped
+  every peer; it now follows a peer that no importer provides (pnpm resolved it for that package,
+  so it is linked next to it), with a fixture test in `lockfile.test.ts`. `api` 1.9.1 is now
+  shipped by web and the services. Conservative side effect: other such peers are now listed as
+  shipped too (assistant-cloud's optional 2.x OpenTelemetry stack and protobufjs for web, `kysely`,
+  `react`/`react-dom` 19.3.0 for the server through better-auth's peers, `@types/node` and
+  `undici-types` for web). The lockfile cannot see Next.js file tracing or which optional peers a
+  package really loads, so the walk over-reports rather than miss a shipped package. All
+  permissive; `NOTICE` unchanged.
+- **L2:** `@opentelemetry/api` pinned `~1.10.0`, moving with the SDK.
+- **L3:** `docs/tracing.md` now names the default sampler as parent-based always-on, says the OTLP
+  exporter still reads `OTEL_EXPORTER_OTLP_*` (configured headers win), and describes the
+  exception/status redaction and that better-auth spans are off.
+- **L4:** `content.test.ts` adds `Uint8Array`/`Buffer`, `null` and nested arrays, a relayed span
+  with a structured value, event and link attributes, and string arrays under a content key, which
+  `truncate()` now truncates element by element when capture is on.
+
 ## Tests
 
 - New `packages/telemetry/src/init.test.ts`: the production path, no injected exporter. A local
@@ -92,9 +123,8 @@ From the upstream 3.0.0 / 3.1.x changelog, the experimental 0.300.0 / 0.301.x ch
 
 `pnpm licenses:update`: in `THIRD_PARTY_LICENSES.md` the services' rows moved to the 3.x / 0.301
 versions (`sdk-trace` 3.1.1 replaces `sdk-trace-base`/`-node`, `api-logs` is gone, `sdk-logs` is
-3.1.1); the remaining 2.x rows and `api` 1.9.1 are now listed dev-only (the assistant-cloud copies),
-so the services ship only the new generation. All Apache-2.0; `NOTICE` unchanged; no new licence
-family.
+3.1.1). After review L1, `api` 1.9.1 and assistant-cloud's 2.x copies are listed as shipped (see
+above). All Apache-2.0; `NOTICE` unchanged; no new licence family.
 No image's Python/npm package list changed, so no image inventory or image test applies (ac-2).
 
 ## Doc evaluation (ac-3)
@@ -104,6 +134,8 @@ No image's Python/npm package list changed, so no image inventory or image test 
   and the sandbox image's Python/npm environment is untouched (the agents' Python environment
   pages stay accurate).
 - `docs/install.md`: no change (no new value or variable).
-- `docs/tracing.md` (operator doc): added a paragraph that only `KAIJU_OTEL_*` / `telemetry.*`
-  configure tracing, that the SDK's own sampler/batch/limit variables are ignored since 3.x, the
-  batch defaults, and that structured attribute values are dropped before export.
+- `docs/tracing.md` (operator doc): added a paragraph on configuration (the SDK's own
+  sampler/batch/limit variables are ignored since 3.x, the default sampler and batch values, the
+  exporter's `OTEL_EXPORTER_OTLP_*` variables) and that structured attribute values are dropped;
+  "What a span holds" now describes exception and status-message redaction and that better-auth
+  spans are off. The guide needs nothing: members and agents see no tracing.
