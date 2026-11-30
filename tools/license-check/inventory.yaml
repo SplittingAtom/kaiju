@@ -649,6 +649,22 @@ sections:
           Font files shipped unmodified inside reportlab's wheel with their license files. The
           DarkGarden font is GPL with the font exception, so PDFs that embed it are not covered by
           the GPL; Kaiju neither modifies nor links it.
+      - id: reportlab-monotype-afm
+        pending: gate review
+        component: Font metric files in reportlab carrying a Monotype notice (reportlab/fonts/_a*.afm, _e*.afm)
+        version: reportlab 5.1.0 and later (5.1.1 in the sandbox image)
+        license: LicenseRef-Monotype-All-Rights-Reserved
+        use: bundled (data files of a Python package)
+        where: sandbox image (reportlab/fonts)
+        link: https://github.com/MrBitBucket/reportlab-mirror/blob/master/LICENSE
+        images: []
+        reason: >-
+          Since reportlab 5.1.0 its wheel ships 16 Adobe Font Metrics (.afm) files whose header reads
+          "(C) Copyright ... The Monotype Corporation. All Rights Reserved." They hold only metrics
+          (character widths and kerning for the Arial and similar core-font substitutes), no glyph
+          outlines, and reportlab ships them unmodified for layout; Kaiju never uses them directly.
+          The reportlab-fonts approval above (KOBE-375) predates them, so their status needs a
+          decision (found in KOBE-867).
 
   - id: fonts
     title: Fonts
