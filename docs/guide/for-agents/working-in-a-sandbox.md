@@ -23,11 +23,14 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   know:
   - Relations (`duckdb.sql(...)`, `con.sql(...)`) have no `fetchone()` or `fetchmany()`: use
     `.fetchall()`, `.limit(n).fetchall()` or `.df()`.
-  - `con.execute(...)` streams its result, and the connection refuses other work until you have
-    read it to the end (`.fetchall()`, `.df()`) or called `con.complete()`; use `con.cursor()` for
-    a second query meanwhile.
+  - `con.execute(...)` streams its result. Until you read it to the end (`.fetchall()`, `.df()`)
+    or call `con.complete()` or `con.abort()`, other queries on the connection (`con.sql(...)`)
+    fail with `ResourceInUseException`, and a new `con.execute(...)` silently drops the unread
+    rows. Use `con.cursor()` for a second query meanwhile.
   - Arrow tables come from the relational API, `con.sql(query).to_arrow_table()`;
-    `fetch_arrow_table()` and `fetch_record_batch()` on `con.execute(...)` results are gone.
+    `.arrow()`, `fetch_arrow_table()` and `fetch_record_batch()` on `con.execute(...)` results are
+    gone. An Arrow reader (`con.sql(query).to_arrow_reader()`) holds the connection the same way
+    until it is read to the end.
   - In relation expressions a bare string is a value: write column names as
     `duckdb.ColumnExpression("name")`.
 - `git` is installed. Repositories in the Workspace's connected git organizations clone and push
