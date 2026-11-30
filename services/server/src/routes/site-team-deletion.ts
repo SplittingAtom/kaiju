@@ -16,7 +16,11 @@ import { invalidRequest, param, parseBody } from "../http/request.js";
 import { logger } from "../logger.js";
 import { teamSlugSchema } from "../teams/schemas.js";
 import { applyApprovalEffects, applyCancelEffects } from "../workspace-deletion/effects.js";
-import { mailDeletionAdmins, noticeMembers } from "../workspace-deletion/notify.js";
+import {
+  mailCancelNotices,
+  mailDeletionAdmins,
+  noticeMembers,
+} from "../workspace-deletion/notify.js";
 import { progressView } from "../workspace-deletion/progress.js";
 import { deletionSummaryOf } from "../workspace-deletion/summary.js";
 import {
@@ -348,6 +352,19 @@ export function siteTeamDeletionRoutes(deps: ServerDeps): Hono<{ Variables: Auth
     const by = viewer(c);
     const result = await cancelDeletion(db, { teamId: teamId.data, by, reason: body.reason });
     if (!result.ok) return fail(c, result);
+    // The cancel wrote every member's notice (KOBE-862); they get its email, except the admins,
+    // who get the admins' email with the reason below instead (as at the approval).
+    const noticed = result.noticed ?? [];
+    deps.background.run(
+      "workspace deletion cancel notices failed",
+      () =>
+        mailCancelNotices(
+          { db, mailer: deps.mailer, publicUrl: deps.publicUrl, log },
+          result.team.id,
+          noticed,
+        ),
+      { team_id: result.team.id },
+    );
     const effects = await applyCancelEffects(effectsDeps(), result.team.id);
     mailDeletionAdmins(deps, result.team, { kind: "cancelled", by, reason: body.reason }, { log });
     return answer(c, result.team, { effects });

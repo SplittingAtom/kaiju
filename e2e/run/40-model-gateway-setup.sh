@@ -89,8 +89,10 @@
       if (process.argv[1] === 'legacy') {
         const [site] = await admin.listCustomers();
         await admin.updateCustomer(site.id, 'kobe-install');
-        const stray = await admin.addCustomer('kobe-site');
-        for (const t of await admin.listTeams()) await admin.updateTeam(t.id, stray.id);
+        // The state KOBE-256's move left behind: the teams stay on the renamed customer and a
+        // stray 'kobe-site' customer exists. (Bifrost v2.2.5 ignored a team's customer on update,
+        // which is how it happened; v2.6 honours it, so the teams are simply not moved here.)
+        await admin.addCustomer('kobe-site');
       }
       const customers = await admin.listCustomers();
       const name = (id) => customers.find((c) => c.id === id)?.name ?? 'none';
@@ -113,7 +115,7 @@
   gw_before=$(gw_customers state)
   contains "Bifrost holds one site customer with every team (before the upgrade check)" \
     '^customers=kobe-site teams_on=kobe-site vks=' "$gw_before"
-  contains "Bifrost v2.2.5 keeps a team's customer on update (KOBE-256's move left the teams behind)" \
+  contains "the legacy state: teams on the renamed kobe-install customer, a stray kobe-site (KOBE-256)" \
     '^customers=kobe-install,kobe-site teams_on=kobe-install vks=' "$(gw_customers legacy)"
   contains "upgrade from kobe-install: the sync pass reports in sync" '^in_sync=true error=-$' "$(gw_pass)"
   contains "upgrade from kobe-install: renamed in place, stray removed, virtual keys unchanged (KOBE-265)" \

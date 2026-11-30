@@ -197,3 +197,26 @@ export function deletionNoticeMessage(
     ].join("\n"),
   };
 }
+
+/**
+ * A site admin cancelled the approved deletion (KOBE-862): the email copy of the member's bell
+ * notice. No reason: that goes to the admins who decide (`deletionCancelledMessage`).
+ */
+export function deletionCancelledNoticeMessage(
+  input: Common & { readonly signInUrl: string },
+): MailMessage {
+  const team = oneLine(input.teamName);
+  const app = mailAppName(input.appName);
+  return {
+    to: input.to,
+    subject: `The deletion of the ${team} workspace was cancelled; it is active again (${app})`,
+    text: [
+      `A site admin cancelled the deletion of the ${team} workspace on ${app}; it is active again.`,
+      "",
+      "You can work there as before: start threads and runs, upload files and commit. Schedules paused by the deletion resume. Invitations revoked when the deletion was approved stay revoked; ask a Workspace admin to invite people again.",
+      "",
+      `Sign in: ${input.signInUrl}`,
+      `You get this as a member of ${team}.`,
+    ].join("\n"),
+  };
+}

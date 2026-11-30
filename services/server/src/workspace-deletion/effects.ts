@@ -233,8 +233,9 @@ export interface CancelEffects {
  * After a cancel committed (§5.4): schedules paused by the deletion resume (with their next
  * occurrence), then the agent schedules are synced again (a lent agent that left during the grace
  * period pauses its schedules here now; the walker skipped the Workspace then). The deletion
- * notices are removed. Sandboxes wake on next use; the model sync re-creates the virtual keys
- * (told in the cancel's transaction). Invitations and expired approvals stay revoked and expired.
+ * notices are removed; the members' cancel notice (KOBE-862) was written by the cancel itself.
+ * Sandboxes wake on next use; the model sync re-creates the virtual keys (told in the cancel's
+ * transaction). Invitations and expired approvals stay revoked and expired.
  */
 export async function applyCancelEffects(
   d: Pick<DeletionEffectsDeps, "db" | "log">,

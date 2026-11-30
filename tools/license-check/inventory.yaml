@@ -435,14 +435,14 @@ sections:
           would have to ship it.
       - id: bifrost
         component: Bifrost model gateway (`maximhq/bifrost`)
-        version: v2.5.1, digest-pinned (images/bifrost/Dockerfile, chart `bifrost.image`)
+        version: v2.6.0, digest-pinned (images/bifrost/Dockerfile, chart `bifrost.image`)
         license: Apache-2.0
         use: separate process (pulled unmodified by the chart)
         where: cluster (Kaiju's namespace)
-        link: https://github.com/maximhq/bifrost/blob/transports/v2.5.1/LICENSE
+        link: https://github.com/maximhq/bifrost/blob/transports/v2.6.0/LICENSE
         images: [maximhq/bifrost]
         reason: >-
-          Checked at transports/v2.5.1: a single LICENSE (Apache-2.0); Kaiju uses none of the
+          Checked at transports/v2.6.0: a single LICENSE (Apache-2.0); Kaiju uses none of the
           enterprise features (docs/licensing.md). Re-check on every bump.
       - id: llama-cpp
         component: llama.cpp server (`ghcr.io/ggml-org/llama.cpp`, `server-*` image)
@@ -697,7 +697,7 @@ sections:
       - id: reportlab-fonts
         approval: { by: Chris, on: 2026-10-17, ref: KOBE-375 }
         component: Fonts in reportlab (Bitstream Vera, DarkGarden, Type 1 core-font substitutes)
-        version: reportlab 5.0.1
+        version: reportlab 5.0.1 and later (5.1.1 in the sandbox image)
         license: Bitstream-Vera AND GPL-2.0-or-later WITH Font-exception-2.0 AND BSD-3-Clause
         use: bundled (data files of a Python package)
         where: sandbox image (reportlab/fonts)
@@ -706,7 +706,30 @@ sections:
         reason: >-
           Font files shipped unmodified inside reportlab's wheel with their license files. The
           DarkGarden font is GPL with the font exception, so PDFs that embed it are not covered by
-          the GPL; Kaiju neither modifies nor links it.
+          the GPL; Kaiju neither modifies nor links it. The Monotype-noticed Type 1 substitutes
+          (_a*, _e*) are back in front of the gate in the row below (KOBE-867).
+      - id: reportlab-monotype-afm
+        pending: gate review
+        component: >-
+          Font files in reportlab carrying "All Rights Reserved" notices: Monotype Arial and Times New
+          Roman (reportlab/fonts/_a*, _e* .pfb outlines and .afm metrics) and Adobe Courier, Symbol,
+          ZapfDingbats and Sans/Serif MM metrics (cob*, com*, coo*, sy*, zd*, zx*, zy* .afm)
+        version: reportlab 5.0.1 and later (5.1.1 in the sandbox image)
+        license: LicenseRef-Monotype-All-Rights-Reserved AND LicenseRef-Adobe-All-Rights-Reserved
+        use: bundled (data files of a Python package)
+        where: sandbox image (reportlab/fonts)
+        link: https://pypi.org/project/reportlab/5.1.1/#files
+        images: []
+        reason: >-
+          reportlab's wheel ships these files unmodified for its standard-font layout; Kaiju never
+          uses them directly. The Type 1 outline programs _a*.pfb and _e*.pfb (Arial and Times New
+          Roman, "(C) ... The Monotype Corporation. All Rights Reserved.") have shipped since at least
+          5.0.1 and were approved with KOBE-375 as "Type 1 core-font substitutes" under BSD-3-Clause,
+          without their Monotype notice being noticed. Since 5.1.0 the wheel adds 16 .afm metrics
+          files: 8 for the same Monotype fonts and 8 Adobe ones with an "All Rights Reserved" notice.
+          Both the outlines and the metrics need a decision at the gate (found in KOBE-867). If they
+          are not approved, the sandbox image can delete reportlab/fonts/_[ae]* and the Adobe .afm
+          files, since nothing in Kaiju selects those fonts.
 
   - id: fonts
     title: Fonts

@@ -1891,6 +1891,13 @@
       "when": 1795965419741,
       "tag": "0269_break_glass_workspace_deletion",
       "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1796045236959,
+      "tag": "0270_workspace_deletion_cancelled_notice",
+      "breakpoints": true
     }
   ]
 }

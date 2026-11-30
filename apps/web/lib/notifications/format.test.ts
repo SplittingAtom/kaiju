@@ -86,6 +86,21 @@ describe("notification words (KOBE-181)", () => {
     );
   });
 
+  it("tells members when a site admin cancelled the deletion (KOBE-862)", () => {
+    const notice = {
+      ...base,
+      scheduleId: null,
+      threadId: null,
+      runId: null,
+      actorName: "Ada",
+      kind: "team.deletion_cancelled",
+    } as const;
+    expect(notificationTitle(notice)).toBe(
+      "Ada (site admin) cancelled the deletion of this workspace; it is active again.",
+    );
+    expect(notificationLabel(notice, null)).toBe("Workspace deletion");
+  });
+
   it("tells team admins what a site admin changed (KOBE-638 review M1)", () => {
     const told = {
       ...base,
