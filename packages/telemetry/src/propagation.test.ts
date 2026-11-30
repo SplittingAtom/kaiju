@@ -1,4 +1,4 @@
-import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
+import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import { afterEach, describe, expect, it } from "vitest";
 import { initTelemetry, type Telemetry } from "./init.js";
 import { extractContext, injectTraceHeaders } from "./propagation.js";

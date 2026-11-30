@@ -27,6 +27,11 @@ export interface HandRow {
   readonly approval?: Approval;
   /** `"gate review"`: outside the allowed family and not decided yet (asked at the next gate). */
   readonly pending?: string;
+  /**
+   * License text to carry into NOTICE, for a shipped component whose notice no package file
+   * brings in (e.g. a library statically linked into a wheel that no longer lists it, KOBE-858).
+   */
+  readonly notice?: string;
 }
 
 export interface HandSection {
@@ -139,6 +144,7 @@ function row(value: unknown, path: string): HandRow {
   const reason = r.reason === undefined ? undefined : str(r.reason, `${path}.reason`);
   const approved = approval(r.approval, `${path}.approval`);
   const pending = r.pending === undefined ? undefined : str(r.pending, `${path}.pending`);
+  const notice = r.notice === undefined ? undefined : str(r.notice, `${path}.notice`);
   if (pending !== undefined && (pending !== PENDING || approved !== undefined)) {
     fail(`${path}.pending`, `must be "${PENDING}", and only on a row without an approval`);
   }
@@ -154,6 +160,7 @@ function row(value: unknown, path: string): HandRow {
     ...(reason === undefined ? {} : { reason }),
     ...(approved === undefined ? {} : { approval: approved }),
     ...(pending === undefined ? {} : { pending }),
+    ...(notice === undefined ? {} : { notice }),
   };
 }
 
@@ -284,5 +291,18 @@ export function pendingRows(inventory: Inventory): string[] {
     section.rows
       .filter((r) => outsideFamily(r) && r.reason && !r.approval && r.pending === PENDING)
       .map((r) => `${r.component} ${r.version} (${r.license}): ${r.reason}`),
+  );
+}
+
+/** NOTICE entries carried by hand-maintained rows (`notice:`), in inventory order. */
+export function handNotices(
+  inventory: Inventory,
+): { component: string; version: string; where: string; text: string }[] {
+  return inventory.sections.flatMap((s) =>
+    s.rows.flatMap((r) =>
+      r.notice === undefined
+        ? []
+        : [{ component: r.component, version: r.version, where: r.where, text: r.notice }],
+    ),
   );
 }

@@ -2,13 +2,13 @@ import { context, propagation, trace } from "@opentelemetry/api";
 import { W3CTraceContextPropagator } from "@opentelemetry/core";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 import { resourceFromAttributes } from "@opentelemetry/resources";
+import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import {
   BatchSpanProcessor,
   SimpleSpanProcessor,
+  TracerProvider,
   type SpanExporter,
-} from "@opentelemetry/sdk-trace-base";
-import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
-import { NodeTracerProvider } from "@opentelemetry/sdk-trace-node";
+} from "@opentelemetry/sdk-trace";
 import type { TelemetryConfig } from "./config.js";
 import { ContentGuardExporter } from "./content.js";
 import { RELAY_QUEUE_DEFAULTS, SpanRelay, type RelayQueueOptions } from "./relay.js";
@@ -60,11 +60,15 @@ export function initTelemetry(config: TelemetryConfig, options: InitOptions = {}
     });
   const exporter = new ContentGuardExporter(inner, config.captureContent);
   const idGenerator = new RunIdGenerator();
-  const provider = new NodeTracerProvider({
+  // SDK 3.x (KOBE-859): the provider and processors read no OTEL_* variables; the context manager,
+  // propagator and provider are registered by hand below (there is no NodeTracerProvider).
+  const provider = new TracerProvider({
     resource: resourceFromAttributes({ "service.name": config.serviceName }),
     idGenerator,
     spanProcessors: [
-      options.exporter ? new SimpleSpanProcessor(exporter) : new BatchSpanProcessor(exporter),
+      options.exporter
+        ? new SimpleSpanProcessor({ exporter })
+        : new BatchSpanProcessor({ exporter }),
     ],
   });
   // Relayed spans: their own exporter instance and bounded queue, behind the same content gate.

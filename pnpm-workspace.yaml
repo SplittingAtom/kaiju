@@ -36,3 +36,7 @@ overrides:
   # the passkey plugin then answers a deactivated account 400 instead of 403. Bump jose here, not
   # only in services/server/package.json; better-auth-single-core.test.ts fails on a split.
   jose: "6.2.18"
+  # elkjs (EPL-2.0 OR GPL-3.0) is a dependency of mermaid 12, used only for ELK layouts, which
+  # Kaiju turns off (`layout` is a mermaid secure key, apps/web/lib/chat/mermaid.ts). A throwing
+  # Apache-2.0 stub takes its place (KOBE-861); re-check mermaid's import path on each bump.
+  elkjs: "link:./tools/elkjs-stub"

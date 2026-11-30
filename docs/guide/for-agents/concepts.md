@@ -85,7 +85,14 @@ markdown, mermaid, code, csv), shown in the **artifact column**, the column of t
 Update it with `update_artifact`. HTML and SVG artifacts, like HTML files the user opens from the
 workspace, run in a locked-down frame: inline scripts and styles only, no network (no fetch, no
 remote images or fonts, no WebRTC), no nested frames or workers. Put data and images inline. The
-frame opens only inside Kaiju; the user downloads a copy to keep it elsewhere.
+frame opens only inside Kaiju; the user downloads a copy to keep it elsewhere. A mermaid artifact
+is drawn with Mermaid 12 and shown as a picture. Use case diagrams start with `usecase-beta`
+(for example `usecase-beta`, `actor User`, `User --> Login`, one per line). Labels are plain
+text (HTML tags in a label show as literal text, never as markup), `click` links and
+callbacks do nothing, and every diagram uses the dagre layout: `layout`, `htmlLabels` and
+`securityLevel` set in front matter or an `%%{init}%%` directive are ignored. The classic look is
+the default; front matter may pick another `theme` or `look`. If it cannot be drawn, the user sees
+its source.
 
 **Proposal.** A file change offered with `propose_file_edit`. Nothing is written until the user
 commits it.

@@ -1,13 +1,13 @@
 # Kaiju sandbox Python data stack (spec D12): top-level pins. Lock with pip-compile (see Dockerfile).
 pandas==3.1.1
 numpy==2.5.5
-duckdb==1.5.6
-pyarrow==25.0.1
+duckdb==2.0.1
+pyarrow==26.0.1
 matplotlib==3.11.2
 openpyxl==3.1.5
 python-docx==1.2.0
 reportlab==5.1.1
-pypdf==6.21.4
+pypdf==7.2.0
 # Notebooks (KOBE-464): the per-thread kernel (docs/specs/notebooks.md). debugpy, ipykernel's
 # debugger, is left out of the lock (--unsafe-package debugpy): no debug adapter in the sandbox.
 ipykernel==7.4.0

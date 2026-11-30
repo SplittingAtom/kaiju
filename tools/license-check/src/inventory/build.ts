@@ -23,7 +23,7 @@ import {
   type PackageFiles,
   type PnpmReport,
 } from "./rows.js";
-import { malformedRows, pendingRows, type Inventory } from "./source.js";
+import { handNotices, malformedRows, pendingRows, type Inventory } from "./source.js";
 
 export interface RepoFiles {
   /** Tracked files, relative to the repository root. */
@@ -125,6 +125,7 @@ export function buildInventory(inventory: Inventory, files: RepoFiles): Built {
       exceptions,
     });
   }
+  notices.push(...handNotices(inventory));
   const appended: Record<string, GeneratedTable[]> = {};
   for (const source of inventory.npmLockfiles) {
     const exceptions = source.exceptions
