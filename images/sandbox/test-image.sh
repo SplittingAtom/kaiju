@@ -66,6 +66,22 @@ assert t.num_rows == 3, t
 con.execute("copy (select * from s) to " + repr("/tmp/s.parquet") + " (format parquet)")
 assert con.sql("select count(*) from read_parquet(?)", params=["/tmp/s.parquet"]).fetchall() == [(3,)]
 print("ok", duckdb.__version__)'
+# The Parquet paths agents and the built-in skills use (KOBE-858): pandas to_parquet/read_parquet
+# (data-analysis, charts), pyarrow.parquet directly, and DuckDB reading the file pyarrow wrote.
+check "parquet round trip (pandas, pyarrow, duckdb)" '^ok$' run python3 -c '
+import pandas as pd, pyarrow as pa, pyarrow.parquet as pq, duckdb
+df = pd.DataFrame({"name": ["a", "b", None], "n": [1, 2, 3], "x": [0.5, None, 2.5]})
+df.to_parquet("/tmp/t.parquet", index=False)
+assert pd.read_parquet("/tmp/t.parquet").equals(df), "pandas round trip"
+t = pq.read_table("/tmp/t.parquet")
+assert t.num_rows == 3 and t.column("n").to_pylist() == [1, 2, 3], "pyarrow read"
+pq.write_table(pa.table({"k": pa.array(["x", "y"]), "v": pa.array([10, 20])}), "/tmp/u.parquet")
+assert duckdb.execute("select sum(v) from read_parquet(?)", ["/tmp/u.parquet"]).fetchone()[0] == 30, "duckdb read"
+print("ok")'
+# pyarrow 26 moved S3 and the AWS SDK into libarrow_s3.so (GH-50194): it must load and link.
+# Anonymous, fixed region, no request: works offline.
+check "pyarrow S3FileSystem loads offline" '^ok$' run python3 -c \
+  'import pyarrow.fs as f; f.S3FileSystem(anonymous=True, region="us-east-1"); print("ok")'
 check "git and CLIs present" '^ok$' run sh -c 'for b in git curl jq rg unzip zip file; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; echo ok'
 # The agent must start and refuse to run without its server URL (exits non-zero by design).
 check "kaiju-sandbox-agent installed" 'KAIJU_SERVER_URL must be a ws' run sh -c 'node /opt/kaiju/sandbox-agent/dist/index.js 2>&1; true'
