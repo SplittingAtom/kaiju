@@ -971,6 +971,16 @@
   ],
   "BlueOak-1.0.0": [
     {
+      "name": "@isaacs/nonrecursive-glob-match",
+      "versions": [
+        "1.1.0"
+      ],
+      "ecosystem": "npm",
+      "locations": [
+        "/opt/pi"
+      ]
+    },
+    {
       "name": "chownr",
       "versions": [
         "3.0.0"
@@ -1043,7 +1053,7 @@
     {
       "name": "minimatch",
       "versions": [
-        "10.2.6"
+        "11.0.3"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -2170,6 +2180,16 @@
       "locations": [
         "/opt/pi",
         "/usr/local/lib"
+      ]
+    },
+    {
+      "name": "brace-expansion",
+      "versions": [
+        "5.1.2"
+      ],
+      "ecosystem": "npm",
+      "locations": [
+        "/opt/pi"
       ]
     },
     {
