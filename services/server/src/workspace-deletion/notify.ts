@@ -1,4 +1,4 @@
-import { sql, users, eq, withTeam, type KaijuDb } from "@kaiju/db";
+import { sql, teams, users, eq, withTeam, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import { activeSiteAdmins } from "../break-glass/store.js";
 import type { ServerDeps } from "../deps.js";
@@ -8,6 +8,7 @@ import type { MailMessage, Mailer } from "../mail/mailer.js";
 import {
   deletionApprovedMessage,
   deletionCancelledMessage,
+  deletionCancelledNoticeMessage,
   deletionHaltedMessage,
   deletionNoticeMessage,
   deletionRequestedMessage,
@@ -21,7 +22,9 @@ import {
  *   Workspace admins, by email (one per address);
  * - every member (admins included): a bell notice and an email at the approval, 7 days and 1 day
  *   before `delete_after`. A notice row is the claim (`notifications_deletion_uniq`): only the
- *   members a pass actually wrote a row for are emailed, so a repeated pass sends nothing twice.
+ *   members a pass actually wrote a row for are emailed, so a repeated pass sends nothing twice;
+ * - every member at a cancel of an approved deletion (KOBE-862): a bell notice written in the
+ *   cancel's own transaction (`cancelDeletion`), and an email to those who are not admins.
  * Best effort after the change committed: a failure is logged, never thrown (the audit log is the
  * record). A process without a mail relay (the scheduler) writes no member notice, so the claim
  * and its email stay together, as for git expiry notices.
@@ -222,6 +225,35 @@ export async function noticeMembers(
     );
   }
   return noticed.length;
+}
+
+/**
+ * Emails the members a cancel noticed (KOBE-862), from the cancel route after it committed. The
+ * Site admins and the Workspace's admins are left out: they get the admins' cancel email, with
+ * its reason. Best effort, like the other deletion emails: the bell notice is the record.
+ */
+export async function mailCancelNotices(
+  d: { readonly db: KaijuDb; readonly mailer: Mailer; readonly publicUrl: string } & NoticeLog,
+  teamId: string,
+  noticed: readonly string[],
+): Promise<void> {
+  if (d.mailer.disabled || noticed.length === 0) return;
+  const admins = new Set(await deletionAdminAddresses(d.db, teamId));
+  const toMail = noticed.filter((e) => !admins.has(e));
+  if (toMail.length === 0) return;
+  const [[team], appName] = await Promise.all([
+    d.db.select({ name: teams.name }).from(teams).where(eq(teams.id, teamId)),
+    readMailAppName(d.db),
+  ]);
+  const signInUrl = `${d.publicUrl}${CONSOLE_PATHS.chat}`;
+  await sendAll(
+    d.mailer,
+    toMail.map((to) =>
+      deletionCancelledNoticeMessage({ to, appName, teamName: team?.name ?? "", signInUrl }),
+    ),
+    d.log,
+    teamId,
+  );
 }
 
 /**
