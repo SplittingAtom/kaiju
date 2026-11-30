@@ -32,6 +32,25 @@ check "node is 22.x (>= 22.19)" '^v22\.(19|[2-9][0-9])\.' run node --version
 check "python is 3.12" '^Python 3\.12\.' run python3 --version
 check "python data stack imports" '^ok$' run python3 -c \
   'import pandas, numpy, duckdb, pyarrow, matplotlib, openpyxl, docx, reportlab, pypdf; matplotlib.use("Agg"); import matplotlib.pyplot as plt; plt.figure(); print("ok")'
+# KOBE-857: the pypdf paths agents' code uses (read text, split, merge, metadata, write) on pypdf 7,
+# with DeprecationWarnings as errors so a future major that drops one of them fails here first.
+check "pypdf 7: read, split, merge, metadata, write" '^ok 7\.' run python3 -c '
+import io, warnings
+from reportlab.pdfgen import canvas
+buf = io.BytesIO(); c = canvas.Canvas(buf)
+for t in ("first page", "second page"): c.drawString(72, 720, t); c.showPage()
+c.save()
+warnings.simplefilter("error", DeprecationWarning)
+import pypdf
+from pypdf import PdfReader, PdfWriter
+r = PdfReader(io.BytesIO(buf.getvalue()))
+assert not r.is_encrypted and len(r.pages) == 2 and "second page" in r.pages[1].extract_text()
+split = PdfWriter(); split.add_page(r.pages[1])
+merged = PdfWriter(); merged.append(r); merged.append(r, pages=(0, 1)); merged.add_metadata({"/Title": "t"})
+out = io.BytesIO(); merged.write(out)
+m = PdfReader(io.BytesIO(out.getvalue()))
+assert len(split.pages) == 1 and len(m.pages) == 3 and m.metadata.title == "t" and "first page" in m.pages[2].extract_text()
+print("ok", pypdf.__version__)'
 check "duckdb queries" '^42$' run python3 -c 'import duckdb; print(duckdb.sql("select 42").fetchone()[0])'
 check "git and CLIs present" '^ok$' run sh -c 'for b in git curl jq rg unzip zip file; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; echo ok'
 # The agent must start and refuse to run without its server URL (exits non-zero by design).
