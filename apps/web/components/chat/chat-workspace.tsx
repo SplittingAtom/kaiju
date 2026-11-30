@@ -49,6 +49,7 @@ import { WorkspaceDeletionBanner } from "./workspace-deletion-banner";
 import { SavedSkillNotice } from "./saved-skill-notice";
 import { ThreadActivityWatch } from "./thread-activity";
 import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
+import { useOpeningThread } from "./use-opening-thread";
 import { ThreadView } from "./thread-view";
 import { TreeHost, type TreeRoute } from "./tree-host";
 import { TeamModelsProvider } from "./use-team-models";
@@ -134,11 +135,11 @@ export function ChatWorkspace({
   const { setOpen: setBarMenuOpen } = useBarMenu();
   useEffect(() => setBarMenuOpen(false), [threadId, setBarMenuOpen]);
   const [listError, setListError] = useState<ApiError | null>(null);
-  // KOBE-866: an address naming a thread that cannot be read leaves the new conversation usable.
-  const [unreadable, setUnreadable] = useState<string | null>(null);
+  // KOBE-866: the thread the address asked for while the runtime has not switched to it yet.
+  const { opening, onFetchFailed, markSwitched } = useOpeningThread(threadId, setThreadId);
   const adapter = useMemo(
-    () => createThreadListAdapter(session, { onError: setListError, onFetchFailed: setUnreadable }),
-    [session],
+    () => createThreadListAdapter(session, { onError: setListError, onFetchFailed }),
+    [session, onFetchFailed],
   );
   // `/?project=<id>` starts the next new conversation inside that project (KOBE-164): on the first
   // load and whenever a link brings the chat back with one (a project page's Open to mount or Open
@@ -154,31 +155,17 @@ export function ChatWorkspace({
     url.searchParams.delete("project");
     window.history.replaceState(window.history.state, "", url);
   }, [session, pathname]);
-  // The thread the runtime itself switched to (a row chosen in the list, a first send): it is on
-  // screen already, a render or two before its state names it, so nothing is awaited.
-  const [switchedTo, setSwitchedTo] = useState<string | undefined>(undefined);
   // NC4: New conversation and opening another conversation end the draft's project (a new draft
   // starts without one); switching workspace builds a new session, which starts without one too.
   const changeThread = useCallback(
     (next: string | undefined) => {
       session.setDraftProject(null);
-      setSwitchedTo(next);
+      // The runtime switched itself (a row chosen, a first send): nothing to await (KOBE-866).
+      markSwitched(next);
       setThreadId(next);
     },
-    [session, setThreadId],
+    [session, setThreadId, markSwitched],
   );
-  // Another thread asked for by the address (Back to a new conversation, a link) ends it, so a
-  // later return to the same thread by the address is awaited again.
-  useEffect(() => {
-    if (threadId !== switchedTo) setSwitchedTo(undefined);
-    // Only when the thread asked for changes.
-  }, [threadId]);
-  // KOBE-866: a thread asked for by the address (a link, a reload, Back, the bell, a search hit)
-  // that the runtime has not switched to yet, unless it cannot be read.
-  const opening =
-    threadId !== undefined && threadId !== unreadable && threadId !== switchedTo
-      ? threadId
-      : undefined;
   const runtime = useKaijuRuntime({
     session,
     adapter,

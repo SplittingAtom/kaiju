@@ -121,8 +121,8 @@ export function Composer({
   const readOnly = extras.state.summary?.readOnly === true || pendingDeletion !== null;
   // KOBE-866: a thread opened by its address is not on screen yet; the runtime's new conversation
   // stands in for it, so nothing may go into a draft until it is (see ComposerOpening).
-  const opening = useThreadOpening() !== undefined;
-  const writable = !readOnly && !inTrash && !opening;
+  const opening = useThreadOpening();
+  const writable = !readOnly && !inTrash && opening === undefined;
   // A workspace row from the Files tree is a mention (KOBE-374); files from the computer attach.
   // An app frame's pointer drag (KOBE-553) drops on the panel too.
   const rowDrop = useComposerMentionDrop({
@@ -169,7 +169,7 @@ export function Composer({
   });
 
   if (pendingDeletion) return <DeletionReadOnlyBanner pending={pendingDeletion} footer={footer} />;
-  if (opening) return <ComposerOpening footer={footer} />;
+  if (opening) return <ComposerOpening key={opening.id} opening={opening} footer={footer} />;
   if (readOnly && !inTrash) return <ReadOnlyBanner footer={footer} />;
   if (inTrash) {
     return <TrashBanner onRestore={() => void aui.threadListItem.unarchive()} footer={footer} />;

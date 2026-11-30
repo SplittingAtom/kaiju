@@ -6,7 +6,7 @@ import type { ProjectRef } from "../projects/project-work";
 import { visibilityOf } from "../../lib/chat/share";
 import { isThreadRunning, queuedRuns } from "../../lib/chat/thread-state";
 import { ChatSessionContext, useKaijuExtras } from "./kaiju-runtime";
-import { ThreadOnScreenContext } from "./thread-on-screen";
+import { ThreadOnScreenContext, useCancelThreadOpening } from "./thread-on-screen";
 
 const noSubscribe = () => () => {};
 const NOT_MOVABLE = "Wait for the current run to finish: it uses the current project.";
@@ -33,6 +33,7 @@ export function useConversationProject() {
   const aui = useAui();
   const extras = useKaijuExtras();
   const threadId = useContext(ThreadOnScreenContext);
+  const cancelOpening = useCancelThreadOpening();
   const draft = useSyncExternalStore(
     session?.subscribeDraftProject ?? noSubscribe,
     () => session?.draftProjectId ?? null,
@@ -47,6 +48,7 @@ export function useConversationProject() {
 
   const newConversationIn = session
     ? (project: ProjectRef) => {
+        cancelOpening();
         session.setDraftProject(null);
         aui.threads.switchToNewThread();
         session.setDraftProject(project.id);

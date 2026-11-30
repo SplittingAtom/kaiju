@@ -32,6 +32,7 @@ import { DroppedAppNotice } from "../apps/queued-app-cards";
 import { ThreadCommands } from "./thread-commands";
 import { AgentStarters, FollowupChips, useAgentStarters } from "./suggestion-chips";
 import { ThreadTitle } from "./thread-title";
+import { useThreadOpening } from "./thread-on-screen";
 import { useFollowLatest } from "./use-follow";
 import { useReveal, useRevealRequests } from "./use-reveal";
 
@@ -172,6 +173,8 @@ function MessagesAndComposer({
 }) {
   const { state } = extras;
   const starters = useAgentStarters(extras);
+  // KOBE-866 review H2: the stand-in new conversation of a thread still opening offers nothing.
+  const opening = useThreadOpening() !== undefined;
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const hasMessages = useAuiState((s) => s.thread.messages.length > 0);
   const follow = useFollowLatest(
@@ -214,7 +217,7 @@ function MessagesAndComposer({
           >
             {state.phase === "loading" && <LoadingSkeleton />}
             <ThreadPrimitive.Empty>
-              {state.phase === "ready" && <ThreadWelcome />}
+              {state.phase === "ready" && !opening && <ThreadWelcome />}
             </ThreadPrimitive.Empty>
             <div className="flex flex-col gap-y-6 empty:hidden">
               <ThreadPrimitive.Messages>
@@ -260,6 +263,7 @@ function MessagesAndComposer({
           </ComposerDictationProvider>
           <AuiIf condition={(s) => s.thread.messages.length === 0 && s.composer.isEmpty}>
             {state.phase === "ready" &&
+              !opening &&
               state.summary?.readOnly !== true &&
               (starters.length > 0 ? <AgentStarters starters={starters} /> : <ThreadSuggestions />)}
           </AuiIf>
@@ -299,6 +303,9 @@ function ThreadViewBody({
   const extras = useKaijuExtras();
   const isEmpty = useAuiState((s) => s.thread.messages.length === 0);
   const glow = useEdgeGlow(extras?.state ?? DRAFT_STATE);
+  // KOBE-866: while a thread opened by its address loads, the new conversation on screen in its
+  // place is not the member's: no project chooser, and the conversation is marked busy.
+  const opening = useThreadOpening() !== undefined;
   if (!extras) return null;
   const { state } = extras;
   const label = statusLabel(state);
@@ -307,13 +314,14 @@ function ThreadViewBody({
   return (
     <ThreadPrimitive.Root
       data-kaiju-thread-root
+      aria-busy={opening || undefined}
       data-kaiju-edge-glow={glow ?? undefined}
       className="bg-card @container relative flex min-h-0 flex-1 flex-col overflow-hidden"
       style={COMPOSER_VARS}
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
         <ThreadTitle state={state} controller={extras.controller} editable={inShell} />
-        {state.threadId === null && inShell && <DraftProjectControl />}
+        {state.threadId === null && inShell && !opening && <DraftProjectControl />}
         {label && (
           <StatusBadge tone={label.tone} pulse={label.pulse}>
             {label.label}

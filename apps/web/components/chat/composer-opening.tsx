@@ -1,29 +1,47 @@
 "use client";
 
+import { useAui } from "@assistant-ui/react";
 import { useEffect, useState, type DragEvent, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
+import { Button } from "../ui/button";
 import { useChatSession } from "./kaiju-runtime";
 import { ComposerFooterRow } from "./composer-parts";
+import type { ThreadOpening } from "./thread-on-screen";
 import panelStyles from "./composer.module.css";
 
 export const COMPOSER_OPENING_NOTE = "Opening the conversation…";
+export const COMPOSER_OPENING_SLOW = "Still opening the conversation.";
 export const COMPOSER_OPENING_DROP_REFUSED =
   "The conversation is still opening: drop it again once it shows.";
 export const COMPOSER_OPENING_MENTION_REFUSED =
   "The conversation is still opening: mention the file again once it shows.";
+export const COMPOSER_OPENING_INSERT_REFUSED =
+  "The conversation is still opening: pick it again once it shows.";
+
+/** How long the opening box waits before it says the conversation is still opening (review L3). */
+export const OPENING_SLOW_MS = 10_000;
 
 /**
  * The composer while a thread opened by its address loads (KOBE-866). Until assistant-ui switches
  * to that thread the runtime shows a new conversation, so a usable composer would put text, chips,
  * mentions and a model choice into the new-conversation draft, gone from the thread once it opens.
- * This box takes nothing instead: the input is disabled and says the conversation is opening, it
- * has no toolbar (no model picker, + menu or attach), a drop on it is refused with a note, and a
- * Files row's "Mention in message" is answered with a note too. The real composer replaces it as
- * soon as the thread is on screen.
+ * This box takes nothing instead: the input is disabled, its status says the conversation is
+ * opening, it has no toolbar (no model picker, + menu or attach), a drop on it and a rail picker's
+ * insert are refused with a note here, and a Files row's "Mention in message" with a note there.
+ * A read that failed (the network) offers Try again; one that has not answered after
+ * `OPENING_SLOW_MS` offers Reload; both offer Start a new conversation. The real composer replaces
+ * it as soon as the thread is on screen.
  */
-export function ComposerOpening({ footer }: { readonly footer?: ReactNode }) {
+export function ComposerOpening({
+  opening,
+  footer,
+}: {
+  readonly opening: ThreadOpening;
+  readonly footer?: ReactNode;
+}) {
   const session = useChatSession();
-  const [note, setNote] = useState("");
+  const aui = useAui();
+  const slow = useSlow(opening.id);
   // The Files rail asks the composer on screen: this one refuses (the latest listener wins).
   useEffect(
     () => session.composerMentions.listen(() => COMPOSER_OPENING_MENTION_REFUSED),
@@ -36,18 +54,30 @@ export function ComposerOpening({ footer }: { readonly footer?: ReactNode }) {
   };
   const onDrop = (e: DragEvent) => {
     e.preventDefault();
-    setNote(COMPOSER_OPENING_DROP_REFUSED);
+    opening.refuse(COMPOSER_OPENING_DROP_REFUSED);
   };
+  const startNew = () => {
+    opening.cancel();
+    aui.threads.switchToNewThread();
+  };
+  const status =
+    opening.error !== null
+      ? `The conversation could not be opened: ${opening.error}`
+      : slow
+        ? COMPOSER_OPENING_SLOW
+        : COMPOSER_OPENING_NOTE;
   return (
     <div className="relative flex w-full flex-col gap-2">
       <div
         data-kaiju-composer-opening
+        role="group"
+        aria-label="Message box"
         aria-busy="true"
         onDragOver={onDragOver}
         onDrop={onDrop}
         className={cn(
           panelStyles.panel,
-          "border-foreground/10 bg-muted/30 flex w-full flex-col gap-2 rounded-2xl border p-2 opacity-70",
+          "border-foreground/10 bg-muted/30 flex w-full flex-col gap-2 rounded-2xl border p-2",
         )}
       >
         <label htmlFor="kaiju-composer" className="sr-only">
@@ -61,18 +91,50 @@ export function ComposerOpening({ footer }: { readonly footer?: ReactNode }) {
           aria-describedby="kaiju-composer-hint"
           className={cn(
             panelStyles.input,
-            "placeholder:text-muted-foreground/60 min-h-10 w-full resize-none border-0 bg-transparent px-2.5 py-1 text-base leading-6 outline-none",
+            "placeholder:text-muted-foreground/60 min-h-10 w-full resize-none border-0 bg-transparent px-2.5 py-1 text-base leading-6 opacity-70 outline-none",
           )}
         />
-        <p
+        <div
           id="kaiju-composer-hint"
           role="status"
-          className="text-muted-foreground m-0 px-2.5 text-xs"
+          className="text-muted-foreground flex flex-col gap-1 px-2.5 text-xs"
         >
-          {note}
-        </p>
+          <span>{status}</span>
+          {opening.note !== "" && <span>{opening.note}</span>}
+        </div>
+        {(opening.error !== null || slow) && (
+          <div className="flex flex-wrap gap-2 px-2.5">
+            {opening.error !== null ? (
+              <Button type="button" size="sm" variant="outline" onClick={opening.retry}>
+                Try again
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => window.location.reload()}
+              >
+                Reload
+              </Button>
+            )}
+            <Button type="button" size="sm" variant="ghost" onClick={startNew}>
+              Start a new conversation
+            </Button>
+          </div>
+        )}
       </div>
       <ComposerFooterRow hint={null} footer={footer} />
     </div>
   );
+}
+
+/** Whether `id` has been opening for `OPENING_SLOW_MS` already. */
+function useSlow(id: string): boolean {
+  const [slowFor, setSlowFor] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlowFor(id), OPENING_SLOW_MS);
+    return () => clearTimeout(timer);
+  }, [id]);
+  return slowFor === id;
 }

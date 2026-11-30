@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuiState } from "@assistant-ui/react";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 /**
  * The thread the chat app is opening or showing (its address), before the runtime's state names
@@ -34,20 +34,44 @@ export function useThreadSettled(
   return matches || expired === key;
 }
 
-/**
- * The thread the chat app is opening by id (its address), unless that thread could not be read:
- * then nothing is awaited and the runtime's new conversation stands (KOBE-866). Undefined outside
- * the chat app (the test panes) and in a new conversation.
- */
-export const ThreadOpeningContext = createContext<string | undefined>(undefined);
+/** A thread the chat app is opening by its address (KOBE-866), and what can be done meanwhile. */
+export interface ThreadOpening {
+  readonly id: string;
+  /** Why the last read failed when a retry may help (the network, 5xx); null otherwise. */
+  readonly error: string | null;
+  /** The latest refusal to show in the opening box (a drop, a picker's insert); "" for none. */
+  readonly note: string;
+  readonly refuse: (note: string) => void;
+  /** Asks assistant-ui to read the thread again. */
+  readonly retry: () => void;
+  /** Stops waiting: the address and the workspace go back to a new conversation. */
+  readonly cancel: () => void;
+}
 
 /**
- * The id of the thread being opened while the runtime still shows a new conversation in its
- * place (KOBE-866): the composer then belongs to neither, so it takes nothing. Undefined once the
- * runtime is on a thread, or when no thread is being opened.
+ * The thread the chat app is opening by its address, unless that thread refused to be read (then
+ * the runtime's new conversation stands). Undefined outside the chat app (the test panes) and in
+ * a new conversation or a thread the runtime switched to itself.
  */
-export function useThreadOpening(): string | undefined {
-  const wanted = useContext(ThreadOpeningContext);
+export const ThreadOpeningContext = createContext<ThreadOpening | undefined>(undefined);
+
+/**
+ * The thread being opened while the runtime still shows a new conversation in its place
+ * (KOBE-866): the composer and the empty thread then belong to neither, so they take nothing.
+ * Undefined once the runtime is on a thread, or when no thread is being opened.
+ */
+export function useThreadOpening(): ThreadOpening | undefined {
+  const opening = useContext(ThreadOpeningContext);
   const remoteId = useAuiState((s) => s.threadListItem.remoteId);
-  return wanted !== undefined && remoteId === undefined ? wanted : undefined;
+  return opening !== undefined && remoteId === undefined ? opening : undefined;
+}
+
+/**
+ * Before a new conversation is started (New conversation, its shortcut, a project's "new
+ * conversation in"): stops waiting for a thread the address asked for, which the runtime would
+ * otherwise still be expected to show (KOBE-866 review H1).
+ */
+export function useCancelThreadOpening(): () => void {
+  const opening = useThreadOpening();
+  return useCallback(() => opening?.cancel(), [opening]);
 }

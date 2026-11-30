@@ -28,12 +28,25 @@ conversation** and when you open a conversation from the **Threads** panel, so y
 straight away. It stays where it is while a dialog or menu is open or when you are typing in
 another field, and on a phone or tablet the keyboard doesn't open by itself when the page loads.
 
-When you open a conversation from a link (or reload the page on one), the message box reads
-"Opening the conversation…" and is greyed out until the conversation has loaded; on a slow
-connection that can take a few seconds. Until then it takes nothing: you can't type, pick a model
-or use the + menu, and a file or item dropped on it, or a file you **Mention in message** from the
-Files panel, is refused with a note asking you to try again once the conversation shows. Nothing
-you do in that moment ends up in a new conversation's draft instead.
+When the page loads on a conversation (a link or a reload), or you go from a new conversation to
+another one by Back or Forward, a notification in the bell, a search result or the command
+palette, the message box reads "Opening the conversation…" and is greyed out until that
+conversation has loaded; on a slow connection that can take a few seconds. (Coming from another
+conversation, that one stays on screen until the next has loaded.) Until then it takes nothing: you can't type, pick a model or agent, or use the
+
+- menu, and no starter suggestions or **Add to a project** are offered. A file or item dropped on
+  the box, an item picked in an app in the side rail, or a file you **Mention in message** from the
+  Files panel is refused with a note asking you to try again once the conversation shows. Opening a
+  conversation from the Threads panel switches straight to it, without this step.
+
+* If the conversation can't be loaded because of the connection, the box says so and offers
+  **Try again**; it stays greyed out meanwhile.
+* If loading takes more than about ten seconds, the box says it is still opening and offers
+  **Reload**.
+* **Start a new conversation** in the box, **New conversation** in the side rail or its shortcut
+  stops waiting and gives you an empty new conversation instead.
+* A conversation that doesn't exist or that you can't see shows a notice in the side rail, and
+  the message box starts a new conversation.
 
 ## When the conversation waits for you
 

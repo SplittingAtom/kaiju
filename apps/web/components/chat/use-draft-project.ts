@@ -4,6 +4,7 @@ import { useCallback, useContext, useEffect, useState, useSyncExternalStore } fr
 import type { DraftProjectIssue } from "../../lib/chat/session";
 import { createProjectsApi, type Project } from "../../lib/projects/api";
 import { ChatSessionContext, useChatSession } from "./kaiju-runtime";
+import { useCancelThreadOpening } from "./thread-on-screen";
 
 /** The draft's project id and the refusal of its last send (NC5), re-read when either changes. */
 export function useDraftProjectState(): {
@@ -75,12 +76,18 @@ export function useDraftProjectName(projectId: string | null): string | null {
 
 /**
  * Ends the draft's project (NC4): what New conversation does before it opens a fresh draft. Needed
- * beyond `onThreadIdChange`, which says nothing when a new draft is already on screen. A no-op
+ * beyond `onThreadIdChange`, which says nothing when a new draft is already on screen. For the
+ * same reason it also stops waiting for a thread the address asked for that has not opened yet
+ * (KOBE-866 review H1): the runtime's new draft is already on screen in its place. A no-op
  * without a chat session.
  */
 export function useEndDraftProject(): () => void {
   const session = useContext(ChatSessionContext);
-  return useCallback(() => session?.setDraftProject(null), [session]);
+  const cancelOpening = useCancelThreadOpening();
+  return useCallback(() => {
+    cancelOpening();
+    session?.setDraftProject(null);
+  }, [session, cancelOpening]);
 }
 
 /** The conversation header's project name (TT1): the same lookup as the draft's. */

@@ -59,8 +59,11 @@ type GenerateTitle = RemoteThreadListAdapter["generateTitle"];
 export interface ThreadListAdapterOptions {
   /** Every failed list or change is reported here (the list shows it as an alert). */
   readonly onError: (error: ApiError) => void;
-  /** A thread asked for by id (the address's) could not be read: it will not open (KOBE-866). */
-  readonly onFetchFailed?: (threadId: string) => void;
+  /**
+   * A thread asked for by id (the address's) could not be read (KOBE-866), with why: a refusal
+   * (403, 404) means it will not open; anything else (status 0 for the network, 5xx) may pass.
+   */
+  readonly onFetchFailed?: (threadId: string, error: ApiError) => void;
 }
 
 /** The refusal of a send in a project (NC5): the mount limit, else the project is unusable. */
@@ -212,7 +215,11 @@ export function createThreadListAdapter(
       try {
         return meta(await unwrap(api.threadSummary(threadId)));
       } catch (err) {
-        onFetchFailed?.(threadId);
+        const error: ApiError =
+          err instanceof ChatApiError
+            ? err.apiError
+            : { status: 0, code: "network_error", message: String(err) };
+        onFetchFailed?.(threadId, error);
         throw err;
       }
     },
