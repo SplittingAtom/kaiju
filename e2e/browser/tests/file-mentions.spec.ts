@@ -58,7 +58,11 @@ test("@file mention: pick a workspace file, the agent reads it by its absolute p
     const list = page.getByRole("listbox", { name: "Workspace files" });
     await expect(list).toBeVisible();
     await expect(list.getByRole("option").first()).toContainText(name);
-    await expect(chat.composer).toHaveAttribute("aria-expanded", "true");
+    // assistant-ui 0.15.37 links the composer with aria-haspopup + aria-controls only (KOBE-822).
+    await expect(chat.composer).toHaveAttribute("aria-haspopup", "listbox");
+    const listId = await list.getAttribute("id");
+    expect(listId).toBeTruthy();
+    await expect(chat.composer).toHaveAttribute("aria-controls", listId ?? "");
     await chat.composer.press("Enter");
     await expect(list).toBeHidden();
     // KOBE-756: the @query left the text; the file is a chip, as a drop from the Files tree.

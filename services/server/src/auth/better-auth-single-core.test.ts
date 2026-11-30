@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 // AUTHENTICATION_FAILED. When the lockfile holds two copies of @better-auth/core (it did after a
 // jose bump left better-auth on one jose version and the passkey plugin's peer set on another),
 // the classes differ and the status a deactivated user sees changes. The sign-in is still refused,
-// but the clear reason is lost. Keep a single copy: dedupe the shared peers (`pnpm update -r
-// --depth 100 <dep>`) when this fails.
+// but the clear reason is lost. jose is pinned for the whole graph by an override in
+// pnpm-workspace.yaml; for another shared peer, dedupe it (`pnpm update -r --depth 100 <dep>`)
+// when this fails.
 const coreErrorFrom = (pkg: string): string => {
   const entry = fileURLToPath(import.meta.resolve(pkg));
   return realpathSync(createRequire(entry).resolve("@better-auth/core/error"));

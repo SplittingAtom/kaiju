@@ -40,12 +40,17 @@
   passes on this one, so the next partial bump of a core peer (jose, kysely, better-call,
   nanostores, ...) fails fast in unit tests instead of in a DB test. A comment at the passkey
   assertion in `account-lifecycle.db.test.ts` points to it.
+- **One jose from now on (review L2):** `pnpm-workspace.yaml` overrides `jose: "6.2.18"` for the
+  whole graph, so a Dependabot bump of the server's (test-only) jose alone cannot split core again;
+  jose is bumped by editing the override. The guard test stays.
 - `THIRD_PARTY_LICENSES.md` regenerated (jose row 6.2.12 -> 6.2.18, MIT).
 
 ### @assistant-ui/react 0.15.26 -> 0.15.37 (#658)
 
-Same packages as the Dependabot lockfile; pnpm resolved the newest patches in range at bump time
-(core 0.3.38, store 0.3.25, tap 0.9.27, assistant-stream 0.3.59, assistant-cloud 0.2.13,
+The same packages as Dependabot's lockfile for #658, but pnpm resolved the newest patches in range
+at bump time, so core, store, tap and assistant-stream are one patch newer than #658's (0.3.37,
+0.3.24, 0.9.26, 0.3.58): here core 0.3.38, store 0.3.25, tap 0.9.27, assistant-stream 0.3.59; also
+assistant-cloud 0.2.13,
 safe-content-frame 0.0.34, secure-json-parse 4.1.1, zustand 5.1.0; all MIT/BSD, inventory
 regenerated). Causes, from the package sources of both versions:
 
@@ -93,10 +98,27 @@ archive focus as the guide already describes them.
   a draft); `@` picker and `/` menu: arrows + Enter pick, also while a run is on (Enter must not
   queue), Escape closes, Up arrow in an empty composer with a menu open moves the highlight;
   Archive from a row menu puts the focus on Archived/Current; Trash restore still works.
-- **Pre-existing, not caused by the bump:** while a thread opened by URL loads, the composer is on
-  the new-conversation draft (`remoteId` undefined), so a chip dropped or a model chosen in that
-  window stays with the new-conversation draft. Seen in both versions in jsdom; worth a small
-  ticket if the browser shows it.
+- **Review fixes:** the browser specs `slash-menu.spec.ts` and `file-mentions.spec.ts` now assert
+  `aria-haspopup="listbox"` and `aria-controls` (= the listbox id) on the composer instead of
+  `aria-expanded` (M1; no other browser spec reads it on the composer). New
+  `composer-handlers.test.ts` covers the four rewired key checks with a menu open and closed (L1).
+  `followRow` keeps its 60-frame wait (L3): a shorter one would give up before a slow list re-read
+  and leave the focus on the page again.
+
+## Follow-up (review M2, for a ticket)
+
+**The composer of a thread opened by URL starts on the new-conversation draft.** Until
+assistant-ui switches the runtime to the URL's thread, `threadListItem.remoteId` is undefined, so
+the composer (draft key `NEW_DRAFT`), its model picker and drops all act on the new conversation.
+Anything done in that window stays with the new-conversation draft and is gone from the thread
+once it opens: a dropped Lakehouse or Files chip, a mention, a model chosen in the picker, typed
+text. The window existed before the bump (in jsdom about 240 ms before, 275 ms after), but since
+0.15.37 the composer is reachable in it, which the unit tests showed. To reproduce on gate1: open
+`/?thread=<id>` of a thread with a long history on a slow connection (DevTools throttling,
+Slow 4G), and as soon as the composer shows drop a file from the Files tree or change the model;
+when the messages appear the chip or choice is gone, and it shows again under New conversation.
+Intended: the composer is not usable (or holds input for the URL's thread) until that thread is
+open; a test should pin it (a chip dropped before the thread opens is not lost silently).
 
 ## Evidence
 
