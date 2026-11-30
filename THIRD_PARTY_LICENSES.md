@@ -27,7 +27,7 @@ Chris (`pnpm license:gate` fails while it is not empty):
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-961 packages, 640 of them shipped in an image.
+963 packages, 666 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -236,30 +236,32 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @next/swc-win32-x64-msvc | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
 | @noble/ciphers | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/ciphers@2.4.0/LICENSE) |
 | @noble/hashes | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/hashes@2.4.0/LICENSE) |
-| @opentelemetry/api-logs | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/api-logs@0.200.0/LICENSE) |
-| @opentelemetry/api-logs | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/api-logs@0.223.0/LICENSE) |
-| @opentelemetry/api | 1.9.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/api@1.9.1/LICENSE) |
-| @opentelemetry/context-async-hooks | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/context-async-hooks@2.12.0/LICENSE) |
-| @opentelemetry/core | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/core@2.0.0/LICENSE) |
-| @opentelemetry/core | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/core@2.12.0/LICENSE) |
-| @opentelemetry/exporter-prometheus | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-prometheus@0.223.0/LICENSE) |
-| @opentelemetry/exporter-trace-otlp-http | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.200.0/LICENSE) |
-| @opentelemetry/exporter-trace-otlp-http | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.223.0/LICENSE) |
-| @opentelemetry/otlp-exporter-base | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.200.0/LICENSE) |
-| @opentelemetry/otlp-exporter-base | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.223.0/LICENSE) |
-| @opentelemetry/otlp-transformer | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.200.0/LICENSE) |
-| @opentelemetry/otlp-transformer | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.223.0/LICENSE) |
-| @opentelemetry/resources | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/resources@2.0.0/LICENSE) |
-| @opentelemetry/resources | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/resources@2.12.0/LICENSE) |
-| @opentelemetry/sdk-logs | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-logs@0.200.0/LICENSE) |
-| @opentelemetry/sdk-logs | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-logs@0.223.0/LICENSE) |
-| @opentelemetry/sdk-metrics | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-metrics@2.0.0/LICENSE) |
-| @opentelemetry/sdk-metrics | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-metrics@2.12.0/LICENSE) |
-| @opentelemetry/sdk-trace-base | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.0.0/LICENSE) |
-| @opentelemetry/sdk-trace-base | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.12.0/LICENSE) |
-| @opentelemetry/sdk-trace-node | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace-node@2.12.0/LICENSE) |
-| @opentelemetry/sdk-trace | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace@2.12.0/LICENSE) |
-| @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/semantic-conventions@1.43.0/LICENSE) |
+| @opentelemetry/api-logs | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/api-logs@0.200.0/LICENSE) |
+| @opentelemetry/api | 1.10.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/api@1.10.0/LICENSE) |
+| @opentelemetry/api | 1.9.1 | Apache-2.0 | linked, bundled | egress-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/api@1.9.1/LICENSE) |
+| @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/context-async-hooks@3.1.1/LICENSE) |
+| @opentelemetry/core | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/core@2.0.0/LICENSE) |
+| @opentelemetry/core | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/core@2.12.0/LICENSE) |
+| @opentelemetry/core | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/core@3.1.1/LICENSE) |
+| @opentelemetry/exporter-prometheus | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-prometheus@0.301.2/LICENSE) |
+| @opentelemetry/exporter-trace-otlp-http | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.200.0/LICENSE) |
+| @opentelemetry/exporter-trace-otlp-http | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.301.2/LICENSE) |
+| @opentelemetry/otlp-exporter-base | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.200.0/LICENSE) |
+| @opentelemetry/otlp-exporter-base | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.301.2/LICENSE) |
+| @opentelemetry/otlp-transformer | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.200.0/LICENSE) |
+| @opentelemetry/otlp-transformer | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.301.2/LICENSE) |
+| @opentelemetry/resources | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/resources@2.0.0/LICENSE) |
+| @opentelemetry/resources | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/resources@2.12.0/LICENSE) |
+| @opentelemetry/resources | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/resources@3.1.1/LICENSE) |
+| @opentelemetry/sdk-logs | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-logs@0.200.0/LICENSE) |
+| @opentelemetry/sdk-logs | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-logs@3.1.1/LICENSE) |
+| @opentelemetry/sdk-metrics | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-metrics@2.0.0/LICENSE) |
+| @opentelemetry/sdk-metrics | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-metrics@3.1.1/LICENSE) |
+| @opentelemetry/sdk-trace-base | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.0.0/LICENSE) |
+| @opentelemetry/sdk-trace-base | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.12.0/LICENSE) |
+| @opentelemetry/sdk-trace | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-trace@2.12.0/LICENSE) |
+| @opentelemetry/sdk-trace | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace@3.1.1/LICENSE) |
+| @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/semantic-conventions@1.43.0/LICENSE) |
 | @oxc-project/types | 0.156.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@oxc-project/types@0.156.0/LICENSE) |
 | @peculiar/asn1-android | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-android@2.10.0/LICENSE) |
 | @peculiar/asn1-asym-key | 2.10.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/asn1-asym-key@2.10.0/LICENSE) |
@@ -278,15 +280,15 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @peculiar/x509 | 1.14.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/x509@1.14.3/LICENSE) |
 | @peculiar/x509 | 2.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/x509@2.1.0/LICENSE) |
 | @pinojs/redact | 0.4.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/@pinojs/redact@0.4.0/LICENSE) |
-| @protobufjs/aspromise | 1.1.2 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/aspromise@1.1.2/LICENSE) |
-| @protobufjs/base64 | 1.1.2 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/base64@1.1.2/LICENSE) |
-| @protobufjs/codegen | 2.0.5 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/codegen@2.0.5/LICENSE) |
-| @protobufjs/eventemitter | 1.1.1 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/eventemitter@1.1.1/LICENSE) |
-| @protobufjs/fetch | 1.1.1 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/fetch@1.1.1/LICENSE) |
-| @protobufjs/float | 1.0.2 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/float@1.0.2/LICENSE) |
-| @protobufjs/path | 1.1.2 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/path@1.1.2/LICENSE) |
-| @protobufjs/pool | 1.1.0 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/pool@1.1.0/LICENSE) |
-| @protobufjs/utf8 | 1.1.2 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/@protobufjs/utf8@1.1.2/LICENSE) |
+| @protobufjs/aspromise | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/aspromise@1.1.2/LICENSE) |
+| @protobufjs/base64 | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/base64@1.1.2/LICENSE) |
+| @protobufjs/codegen | 2.0.5 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/codegen@2.0.5/LICENSE) |
+| @protobufjs/eventemitter | 1.1.1 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/eventemitter@1.1.1/LICENSE) |
+| @protobufjs/fetch | 1.1.1 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/fetch@1.1.1/LICENSE) |
+| @protobufjs/float | 1.0.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/float@1.0.2/LICENSE) |
+| @protobufjs/path | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/path@1.1.2/LICENSE) |
+| @protobufjs/pool | 1.1.0 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/pool@1.1.0/LICENSE) |
+| @protobufjs/utf8 | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/utf8@1.1.2/LICENSE) |
 | @radix-ui/number | 1.1.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/number@1.1.3/LICENSE) |
 | @radix-ui/primitive | 1.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/primitive@1.2.0/LICENSE) |
 | @radix-ui/react-accessible-icon | 1.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/react-accessible-icon@1.2.0/LICENSE) |
@@ -447,7 +449,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @types/mdast | 4.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/mdast@4.0.4/LICENSE) |
 | @types/ms | 2.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/ms@2.1.0/LICENSE) |
 | @types/node | 24.19.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/node@24.19.0/LICENSE) |
-| @types/node | 24.19.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/node@24.19.2/LICENSE) |
+| @types/node | 24.19.2 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/node@24.19.2/LICENSE) |
 | @types/node | 26.6.3 | MIT | linked, bundled | server | [license](https://unpkg.com/@types/node@26.6.3/LICENSE) |
 | @types/pg | 8.23.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/pg@8.23.1/LICENSE) |
 | @types/react-dom | 19.3.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/react-dom@19.3.0/LICENSE) |
@@ -706,7 +708,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | katex | 0.18.10 | MIT | linked, bundled | web | [license](https://unpkg.com/katex@0.18.10/LICENSE) |
 | keyv | 5.6.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/keyv@5.6.0/LICENSE) |
 | khroma | 2.1.0 | MIT (exception) | linked, bundled | web | [license](https://unpkg.com/khroma@2.1.0/license) |
-| kysely | 0.29.6 | MIT | linked, bundled | server, web | [license](https://unpkg.com/kysely@0.29.6/LICENSE) |
+| kysely | 0.29.6 | MIT | linked, bundled | egress-proxy, model-gateway, server, web | [license](https://unpkg.com/kysely@0.29.6/LICENSE) |
 | layout-base | 1.0.2 | MIT | linked, bundled | web | [license](https://unpkg.com/layout-base@1.0.2/LICENSE) |
 | layout-base | 2.0.1 | MIT | linked, bundled | web | [license](https://unpkg.com/layout-base@2.0.1/LICENSE) |
 | levn | 0.4.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/levn@0.4.1/LICENSE) |
@@ -736,7 +738,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | lightningcss | 1.33.0 | MPL-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/lightningcss@1.33.0/LICENSE) |
 | locate-path | 6.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/locate-path@6.0.0/license) |
 | lodash-es | 4.18.1 | MIT | linked, bundled | web | [license](https://unpkg.com/lodash-es@4.18.1/LICENSE) |
-| long | 5.3.2 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/long@5.3.2/LICENSE) |
+| long | 5.3.2 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/long@5.3.2/LICENSE) |
 | longest-streak | 3.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/longest-streak@3.1.0/license) |
 | lru-cache | 11.5.4 | BlueOak-1.0.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/lru-cache@11.5.4/LICENSE.md) |
 | lucide-react | 1.70.0 | ISC | linked, bundled | web | [license](https://unpkg.com/lucide-react@1.70.0/LICENSE) |
@@ -852,7 +854,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | process-warning | 5.1.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/process-warning@5.1.0/LICENSE) |
 | process | 0.11.10 | MIT | linked, bundled | server | [license](https://unpkg.com/process@0.11.10/LICENSE) |
 | property-information | 7.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/property-information@7.2.0/license) |
-| protobufjs | 7.6.6 | BSD-3-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/protobufjs@7.6.6/LICENSE) |
+| protobufjs | 7.6.6 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/protobufjs@7.6.6/LICENSE) |
 | pump | 3.0.4 | MIT | linked, bundled | server | [license](https://unpkg.com/pump@3.0.4/LICENSE) |
 | punycode | 2.3.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/punycode@2.3.1/LICENSE-MIT.txt) |
 | pvtsutils | 1.3.6 | MIT | linked, bundled | server, web | [license](https://unpkg.com/pvtsutils@1.3.6/LICENSE) |
@@ -860,7 +862,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | qified | 0.10.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/qified@0.10.1/LICENSE) |
 | quick-format-unescaped | 4.0.4 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/quick-format-unescaped@4.0.4/LICENSE) |
 | radix-ui | 1.8.1 | MIT | linked, bundled | web | [license](https://unpkg.com/radix-ui@1.8.1/LICENSE) |
-| react-dom | 19.3.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/react-dom@19.3.0/LICENSE) |
+| react-dom | 19.3.0 | MIT | linked, bundled | server | [license](https://unpkg.com/react-dom@19.3.0/LICENSE) |
 | react-dom | 19.3.1 | MIT | linked, bundled | web | [license](https://unpkg.com/react-dom@19.3.1/LICENSE) |
 | react-is | 17.0.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/react-is@17.0.2/LICENSE) |
 | react-markdown | 10.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/react-markdown@10.1.0/license) |
@@ -868,7 +870,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | react-remove-scroll | 2.7.2 | MIT | linked, bundled | web | [license](https://unpkg.com/react-remove-scroll@2.7.2/LICENSE) |
 | react-style-singleton | 2.2.3 | MIT | linked, bundled | web | [license](https://unpkg.com/react-style-singleton@2.2.3/LICENSE) |
 | react-textarea-autosize | 8.5.9 | MIT | linked, bundled | web | [license](https://unpkg.com/react-textarea-autosize@8.5.9/LICENSE) |
-| react | 19.3.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/react@19.3.0/LICENSE) |
+| react | 19.3.0 | MIT | linked, bundled | server | [license](https://unpkg.com/react@19.3.0/LICENSE) |
 | react | 19.3.1 | MIT | linked, bundled | web | [license](https://unpkg.com/react@19.3.1/LICENSE) |
 | readable-stream | 3.6.2 | MIT | linked, bundled | server | [license](https://unpkg.com/readable-stream@3.6.2/LICENSE) |
 | readable-stream | 4.8.0 | MIT | linked, bundled | server | [license](https://unpkg.com/readable-stream@4.8.0/LICENSE) |
@@ -890,7 +892,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | safe-stable-stringify | 2.5.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/safe-stable-stringify@2.5.0/LICENSE) |
 | safer-buffer | 2.1.2 | MIT | linked, bundled | web | [license](https://unpkg.com/safer-buffer@2.1.2/LICENSE) |
 | saxes | 6.0.0 | ISC | dev-only | build, lint and test tooling | [license](https://www.npmjs.com/package/saxes/v/6.0.0) |
-| scheduler | 0.28.0 | MIT | linked, bundled | web | [license](https://unpkg.com/scheduler@0.28.0/LICENSE) |
+| scheduler | 0.28.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/scheduler@0.28.0/LICENSE) |
 | secure-json-parse | 4.1.1 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/secure-json-parse@4.1.1/LICENSE) |
 | semver | 7.8.5 | ISC | dev-only | build, lint and test tooling | [license](https://unpkg.com/semver@7.8.5/LICENSE) |
 | set-cookie-parser | 3.1.2 | MIT | linked, bundled | server, web | [license](https://unpkg.com/set-cookie-parser@3.1.2/LICENSE) |
@@ -952,7 +954,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | typed-array-buffer | 1.0.3 | MIT | linked, bundled | server | [license](https://unpkg.com/typed-array-buffer@1.0.3/LICENSE) |
 | typescript-eslint | 8.73.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/typescript-eslint@8.73.0/LICENSE) |
 | typescript | 6.0.3 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/typescript@6.0.3/LICENSE.txt) |
-| undici-types | 7.24.6 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/undici-types@7.24.6/LICENSE) |
+| undici-types | 7.24.6 | MIT | linked, bundled | web | [license](https://unpkg.com/undici-types@7.24.6/LICENSE) |
 | undici-types | 8.9.0 | MIT | linked, bundled | server | [license](https://unpkg.com/undici-types@8.9.0/LICENSE) |
 | undici | 8.12.4 | MIT | linked, bundled | mcp-proxy, server | [license](https://unpkg.com/undici@8.12.4/LICENSE) |
 | unified | 11.0.5 | MIT | linked, bundled | web | [license](https://unpkg.com/unified@11.0.5/license) |
@@ -1115,7 +1117,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | data-uri-to-buffer | 4.0.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/data-uri-to-buffer/v/4.0.1) |
 | debug | 4.4.3 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi), npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/debug/v/4.4.3) |
 | diff | 8.0.4 | BSD-3-Clause | bundled (npm package) | sandbox: Pi (/opt/pi), npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/diff/v/8.0.4) |
-| duckdb | 1.5.6 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/duckdb/1.5.6/) |
+| duckdb | 2.0.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/duckdb/2.0.1/) |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/ecdsa-sig-formatter/v/1.0.11) |
 | env-paths | 2.2.1 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/env-paths/v/2.2.1) |
 | et_xmlfile | 2.0.0 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/et_xmlfile/2.0.0/) |

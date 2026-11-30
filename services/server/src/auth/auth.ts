@@ -176,6 +176,10 @@ export function createAuth({
     // Reset tokens, 2FA and passkey challenges are stored as SHA-256 hashes, never in plain text.
     verification: { storeIdentifier: "hashed" },
     session: { cookieCache: { enabled: false } },
+    // No better-auth spans (KOBE-859 review M1): on an error they record the exception and its
+    // message, and a failed adapter query's message holds the SQL parameters (emails, tokens).
+    // The documented span set does not include them; the content guard also scrubs exceptions.
+    experimental: { instrumentation: { enabled: false } },
     rateLimit: {
       enabled: true,
       storage: "database",
