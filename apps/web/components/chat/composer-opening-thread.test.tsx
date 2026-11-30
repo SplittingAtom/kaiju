@@ -147,7 +147,11 @@ describe("composer of a thread opened by its address (KOBE-866)", () => {
     const input = await opening();
     expect(input.disabled).toBe(true);
     expect(input.placeholder).toBe(COMPOSER_OPENING_NOTE);
-    expect(box(input).getAttribute("aria-busy")).toBe("true");
+    // The message list is busy, not the box, whose status must stay announced (review N2).
+    expect(
+      document.querySelector('[data-kaiju-scroll="messages"]')?.getAttribute("aria-busy"),
+    ).toBe("true");
+    expect(box(input).hasAttribute("aria-busy")).toBe(false);
     expect(modelPicker()).toBeNull();
     await user.type(input, "lost words");
     expect(input.value).toBe("");

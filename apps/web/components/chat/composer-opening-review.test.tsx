@@ -84,6 +84,8 @@ async function expectUsableNewConversation() {
   await waitFor(async () => expect((await message()).disabled).toBe(false));
   expect(openingBox()).toBeNull();
   expect(addressThread()).toBeNull();
+  // The focus comes to the new conversation's composer, as New conversation does (review N3).
+  await waitFor(async () => expect(document.activeElement).toBe(await message()));
   release();
   await new Promise((r) => setTimeout(r, 300));
   expect(screen.queryByRole("heading", { level: 2, name: "Work" })).toBeNull();
@@ -151,15 +153,15 @@ describe("the stand-in new conversation while a thread opens (H2, L1)", () => {
     expect(screen.queryByRole("button", { name: "Add to a project" })).toBeNull();
     const status = within(must(openingBox())).getByRole("status");
     expect(status.textContent).toContain(COMPOSER_OPENING_NOTE);
-    expect(must(document.querySelector("[data-kaiju-thread-root]")).getAttribute("aria-busy")).toBe(
-      "true",
-    );
+    expect(
+      must(document.querySelector('[data-kaiju-scroll="messages"]')).getAttribute("aria-busy"),
+    ).toBe("true");
 
     release();
     await screen.findByRole("heading", { level: 2, name: "Work" });
-    expect(document.querySelector("[data-kaiju-thread-root]")?.getAttribute("aria-busy")).toBe(
-      null,
-    );
+    expect(
+      document.querySelector('[data-kaiju-scroll="messages"]')?.getAttribute("aria-busy"),
+    ).toBe(null);
   });
 });
 
@@ -178,9 +180,20 @@ describe("a thread that cannot be read right now (M1)", () => {
     expect(box.textContent).toMatch(/unreachable/i);
     expect((await message()).disabled).toBe(true);
 
+    // Try again reads the thread again itself (review N4): no synthetic `online` event.
+    const online = vi.fn();
+    window.addEventListener("online", online);
+    const reads = () =>
+      fake.requests.filter(
+        (r) => r.method === "GET" && r.path.split("?")[0] === `/v1/threads/${t}`,
+      );
+    const before = reads().length;
     await userEvent.setup().click(within(box).getByRole("button", { name: "Try again" }));
     await screen.findByRole("heading", { level: 2, name: "Work" });
     await waitFor(async () => expect((await message()).disabled).toBe(false));
+    window.removeEventListener("online", online);
+    expect(online).not.toHaveBeenCalled();
+    expect(reads().length).toBeGreaterThan(before);
   });
 });
 

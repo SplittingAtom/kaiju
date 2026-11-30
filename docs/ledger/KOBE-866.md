@@ -12,7 +12,7 @@
   takes nothing; once the thread is on screen the real composer replaces it. See Decisions.
 - **ac-2 Web test.** `apps/web/components/chat/composer-opening-thread.test.tsx` holds every
   `GET /v1/threads*` until released, so the thread stays "opening" as on a slow link, and pins:
-  the input is disabled with "Opening the conversation…" and `aria-busy`, typing puts nothing in,
+  the input is disabled with "Opening the conversation…" and the message list `aria-busy`, typing puts nothing in,
   no model picker is reachable; a Lakehouse item dropped on it is taken (no browser text
   insertion, no file navigation) and refused with a note; a Files row dragged onto it is refused
   the same way, and the row menu's **Mention in message** answers with a note in the Files panel;
@@ -54,22 +54,26 @@
 - **A refusal unlocks, anything else keeps the lock (review M1).** The adapter's `fetch` reports
   each failure with its `ApiError` (`onFetchFailed(threadId, error)`). Only 403/404 end the wait
   (the new conversation stands under the list's notice). Network errors and 5xx keep the box
-  locked with the error and **Try again**: assistant-ui retries a controlled thread whose switch
-  failed on the window's `online` event, so Try again dispatches one (public behaviour, no
-  internals). What is known about a thread (failure, note, runtime switch) is cleared whenever the
-  address asks for another thread, so a later return to the same id is awaited again. State lives
-  in `use-opening-thread.ts`.
+  locked with the error and **Try again**, which clears the error and calls the runtime's public
+  `aui.threads.switchToThread(id)`; that reads the thread through the adapter again (re-review N4:
+  no synthetic `online` event, the test asserts none is fired and that the summary is read again).
+  What is known about a thread (failure, note, runtime switch) is cleared whenever the address
+  asks for another thread, so a later return to the same id is awaited again. State lives in
+  `use-opening-thread.ts`.
 - **Leaving the wait (review H1).** assistant-ui's `switchToNewThread()` on its already-new thread
   does not call `onThreadIdChange`, so the address's thread stayed awaited forever. Every "new
   conversation" path now cancels first: `useEndDraftProject` (rail buttons, `new-thread` command
   and its shortcuts) and `newConversationIn` call `useCancelThreadOpening()`, which sets the
   workspace's thread to none (the address drops `?thread=`). The box's **Start a new
-  conversation** does the same. Back/Forward/bell/search/palette go through the address and
+  conversation** does the same. Cancelling also asks the next usable composer to take the focus
+  (re-review N3: the runtime's new conversation was on screen already, so the KOBE-840 request
+  keyed on the thread does not come again). Back/Forward/bell/search/palette go through the address and
   replace or end the wait (Back to `/` tested).
 - **The stand-in new conversation offers nothing (review H2).** While opening, the empty thread
   shows no welcome text, starter suggestions or agent starters, and the header no **Add to a
-  project** (so its palette binding is not bound either); the thread root has `aria-busy`.
-- **Feedback (review lows).** The box is a labelled group with `aria-busy`, and its `role=status`
+  project** (so its palette binding is not bound either); the message list has `aria-busy` (not
+  the box or the thread root, so the box's status stays announced: re-review N2).
+- **Feedback (review lows).** The box is a labelled group, and its `role=status`
   region holds "Opening the conversation…" from mount (L1). A rail picker's insert while opening
   is refused with a note in the box; its model context is not kept (L2). After 10 s with no
   answer the box says "Still opening the conversation." with **Reload** and **Start a new
@@ -109,7 +113,8 @@
    the one it had before step 2.
 7. Reload the thread's address again (Slow 4G) and, while the box shows, click **New
    conversation** in the side rail: the address loses `?thread=`, the composer is usable at once,
-   and the thread does not take its place when the load finishes. Repeat with Ctrl+Shift+O.
+   and the thread does not take its place when the load finishes; the cursor is in the message
+   box. Repeat with Ctrl+Shift+O.
 8. Use DevTools throttling **Offline**, reload the thread's address (the page shell is cached by
    then, or switch Offline on right after the page starts loading): the box says the conversation
    could not be opened, offers **Try again** and stays greyed. Switch back to Slow 4G and press
@@ -123,5 +128,5 @@
 ## Evidence
 
 - `pnpm --filter @kaiju/web exec vitest run components/chat/composer-opening-thread.test.tsx`: 4 passed.
-- Web suite (`pnpm --filter @kaiju/web exec vitest run`): 496 files, 4593 tests passed; after the review fixes 497 files, 4603 tests passed.
+- Web suite (`pnpm --filter @kaiju/web exec vitest run`): 496 files, 4593 tests passed; after the review fixes 497 files, 4603 tests passed; after the re-review fixes again 497 files, 4603 tests passed.
 - `tsc --noEmit` (apps/web), eslint and prettier on the changed areas: clean.

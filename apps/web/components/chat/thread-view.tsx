@@ -203,6 +203,8 @@ function MessagesAndComposer({
           scrollToBottomOnThreadSwitch={false}
           role="region"
           aria-labelledby="kaiju-thread-title"
+          // Only the message list is busy: the opening box's status stays announced (review N2).
+          aria-busy={opening || undefined}
           data-kaiju-scroll="messages"
           data-kaiju-follow={follow}
           onFocusCapture={(e) => remember(e.target)}
@@ -304,7 +306,7 @@ function ThreadViewBody({
   const isEmpty = useAuiState((s) => s.thread.messages.length === 0);
   const glow = useEdgeGlow(extras?.state ?? DRAFT_STATE);
   // KOBE-866: while a thread opened by its address loads, the new conversation on screen in its
-  // place is not the member's: no project chooser, and the conversation is marked busy.
+  // place is not the member's: no project chooser.
   const opening = useThreadOpening() !== undefined;
   if (!extras) return null;
   const { state } = extras;
@@ -314,7 +316,6 @@ function ThreadViewBody({
   return (
     <ThreadPrimitive.Root
       data-kaiju-thread-root
-      aria-busy={opening || undefined}
       data-kaiju-edge-glow={glow ?? undefined}
       className="bg-card @container relative flex min-h-0 flex-1 flex-col overflow-hidden"
       style={COMPOSER_VARS}

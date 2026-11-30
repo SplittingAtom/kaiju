@@ -42,7 +42,7 @@ export interface ThreadOpening {
   /** The latest refusal to show in the opening box (a drop, a picker's insert); "" for none. */
   readonly note: string;
   readonly refuse: (note: string) => void;
-  /** Asks assistant-ui to read the thread again. */
+  /** Clears the failure before the opening box asks the runtime to switch to the thread again. */
   readonly retry: () => void;
   /** Stops waiting: the address and the workspace go back to a new conversation. */
   readonly cancel: () => void;
@@ -74,4 +74,23 @@ export function useThreadOpening(): ThreadOpening | undefined {
 export function useCancelThreadOpening(): () => void {
   const opening = useThreadOpening();
   return useCallback(() => opening?.cancel(), [opening]);
+}
+
+/** Set when the member stopped waiting for a thread: the next usable composer takes the focus. */
+let focusAfterCancel = false;
+
+/** The member left a thread still opening (New conversation, Start a new conversation). */
+export function requestFocusAfterOpening(): void {
+  focusAfterCancel = true;
+}
+
+/**
+ * Whether the composer now usable should take the focus because the member left a thread still
+ * opening (review N3): the runtime's new conversation was on screen already, so the KOBE-840
+ * request keyed on the thread does not come again. True once.
+ */
+export function takeFocusAfterOpening(): boolean {
+  const take = focusAfterCancel;
+  focusAfterCancel = false;
+  return take;
 }

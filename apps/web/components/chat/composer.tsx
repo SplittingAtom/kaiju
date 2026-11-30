@@ -50,7 +50,7 @@ import {
 import panelStyles from "./composer.module.css";
 import { DeletionReadOnlyBanner, usePendingDeletion } from "./workspace-deletion-banner";
 import { ComposerOpening } from "./composer-opening";
-import { useThreadOpening } from "./thread-on-screen";
+import { takeFocusAfterOpening, useThreadOpening } from "./thread-on-screen";
 
 export { INSERT_SETTLE_MS, settlesInsert } from "./composer-app-inserts";
 
@@ -123,6 +123,11 @@ export function Composer({
   // stands in for it, so nothing may go into a draft until it is (see ComposerOpening).
   const opening = useThreadOpening();
   const writable = !readOnly && !inTrash && opening === undefined;
+  // Leaving a thread still opening for a new conversation brings the focus here (review N3).
+  const isOpening = opening !== undefined;
+  useEffect(() => {
+    if (!isOpening && takeFocusAfterOpening()) input.current?.focus();
+  }, [isOpening]);
   // A workspace row from the Files tree is a mention (KOBE-374); files from the computer attach.
   // An app frame's pointer drag (KOBE-553) drops on the panel too.
   const rowDrop = useComposerMentionDrop({

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
-import type { ThreadOpening } from "./thread-on-screen";
+import { requestFocusAfterOpening, type ThreadOpening } from "./thread-on-screen";
 
 /** A read of the thread that says it will never open: gone, or not this member's to see. */
 const REFUSED = new Set([403, 404]);
@@ -16,8 +16,8 @@ const REFUSED = new Set([403, 404]);
  *   list, a first send) is on screen already, a render or two before its state names it: not
  *   awaited.
  * - A refusal (403, 404) ends the wait: the new conversation stands, under the list's notice. Any
- *   other failure (the network, 5xx) keeps it, with the error and Try again: assistant-ui retries
- *   a controlled thread whose switch failed on the window's `online` event, so Try again fires one.
+ *   other failure (the network, 5xx) keeps it, with the error and Try again (`retry` clears the
+ *   error; the opening box then asks the runtime to switch to the thread again).
  * - Another thread asked for by the address (or none) clears what was known, so a later return to
  *   the same thread is awaited again.
  */
@@ -46,11 +46,9 @@ export function useOpeningThread(
             error: failed?.message ?? null,
             note,
             refuse: setNote,
-            retry: () => {
-              setFailure(null);
-              window.dispatchEvent(new Event("online"));
-            },
+            retry: () => setFailure(null),
             cancel: () => {
+              requestFocusAfterOpening();
               setSwitchedTo(undefined);
               setThreadId(undefined);
             },

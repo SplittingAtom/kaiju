@@ -56,6 +56,11 @@ export function ComposerOpening({
     e.preventDefault();
     opening.refuse(COMPOSER_OPENING_DROP_REFUSED);
   };
+  // Try again: the runtime's public switch, which reads the thread through the adapter again.
+  const retry = () => {
+    opening.retry();
+    aui.threads.switchToThread(opening.id);
+  };
   const startNew = () => {
     opening.cancel();
     aui.threads.switchToNewThread();
@@ -72,7 +77,6 @@ export function ComposerOpening({
         data-kaiju-composer-opening
         role="group"
         aria-label="Message box"
-        aria-busy="true"
         onDragOver={onDragOver}
         onDrop={onDrop}
         className={cn(
@@ -105,7 +109,7 @@ export function ComposerOpening({
         {(opening.error !== null || slow) && (
           <div className="flex flex-wrap gap-2 px-2.5">
             {opening.error !== null ? (
-              <Button type="button" size="sm" variant="outline" onClick={opening.retry}>
+              <Button type="button" size="sm" variant="outline" onClick={retry}>
                 Try again
               </Button>
             ) : (
