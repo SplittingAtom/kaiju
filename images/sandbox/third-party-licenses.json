@@ -919,7 +919,7 @@
     {
       "name": "pypdf",
       "versions": [
-        "6.21.4"
+        "7.2.0"
       ],
       "ecosystem": "pypi",
       "locations": [

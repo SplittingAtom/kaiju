@@ -33,6 +33,9 @@ tool list is more specific, that wins: it reflects this site's and this team's a
     until it is read to the end.
   - In relation expressions a bare string is a value: write column names as
     `duckdb.ColumnExpression("name")`.
+- pypdf is version 7: names deprecated in pypdf 6 now raise `DeprecationError`, whose message
+  names the replacement (for example `page.images`, not `page.inline_images`; `add_open_action`,
+  not `add_js`). Pass `add_outline_item()` its arguments by keyword.
 - `git` is installed. Repositories in the Workspace's connected git organizations clone and push
   with their normal `https://` URLs and no credential; see
   [Working with git repositories](working-with-git.md).
