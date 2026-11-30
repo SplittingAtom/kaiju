@@ -32,7 +32,40 @@ check "node is 22.x (>= 22.19)" '^v22\.(19|[2-9][0-9])\.' run node --version
 check "python is 3.12" '^Python 3\.12\.' run python3 --version
 check "python data stack imports" '^ok$' run python3 -c \
   'import pandas, numpy, duckdb, pyarrow, matplotlib, openpyxl, docx, reportlab, pypdf; matplotlib.use("Agg"); import matplotlib.pyplot as plt; plt.figure(); print("ok")'
-check "duckdb queries" '^42$' run python3 -c 'import duckdb; print(duckdb.sql("select 42").fetchone()[0])'
+# KOBE-857: the pypdf paths agents' code uses (read text, split, merge, metadata, write) on pypdf 7,
+# with DeprecationWarnings as errors so a future major that drops one of them fails here first.
+check "pypdf 7: read, split, merge, metadata, write" '^ok 7\.' run python3 -c '
+import io, warnings
+from reportlab.pdfgen import canvas
+buf = io.BytesIO(); c = canvas.Canvas(buf)
+for t in ("first page", "second page"): c.drawString(72, 720, t); c.showPage()
+c.save()
+warnings.simplefilter("error", DeprecationWarning)
+import pypdf
+from pypdf import PdfReader, PdfWriter
+r = PdfReader(io.BytesIO(buf.getvalue()))
+assert not r.is_encrypted and len(r.pages) == 2 and "second page" in r.pages[1].extract_text()
+split = PdfWriter(); split.add_page(r.pages[1])
+merged = PdfWriter(); merged.append(r); merged.append(r, pages=(0, 1)); merged.add_metadata({"/Title": "t"})
+out = io.BytesIO(); merged.write(out)
+m = PdfReader(io.BytesIO(out.getvalue()))
+assert len(split.pages) == 1 and len(m.pages) == 3 and m.metadata.title == "t" and "first page" in m.pages[2].extract_text()
+print("ok", pypdf.__version__)'
+check "duckdb queries" '^42$' run python3 -c 'import duckdb; print(duckdb.sql("select 42").fetchall()[0][0])'
+# duckdb 2 (KOBE-856): the paths agents and the data-analysis skill use. A registered DataFrame read
+# back through execute().df(), Arrow through the relational API (2.0 removed fetch_arrow_table on
+# execute results), and a Parquet write/read round trip.
+check "duckdb 2: DataFrame, Arrow and Parquet paths" '^ok 2\.' run python3 -c '
+import duckdb, pandas as pd
+con = duckdb.connect(":memory:")
+con.register("s", pd.DataFrame({"region": ["n", "s", "s"], "amount": [1.5, 2.0, 3.0]}))
+df = con.execute("select region, sum(amount) a from s group by 1 order by 1").df()
+assert df["a"].tolist() == [1.5, 5.0], df
+t = con.sql("select * from s").to_arrow_table()
+assert t.num_rows == 3, t
+con.execute("copy (select * from s) to " + repr("/tmp/s.parquet") + " (format parquet)")
+assert con.sql("select count(*) from read_parquet(?)", params=["/tmp/s.parquet"]).fetchall() == [(3,)]
+print("ok", duckdb.__version__)'
 # The Parquet paths agents and the built-in skills use (KOBE-858): pandas to_parquet/read_parquet
 # (data-analysis, charts), pyarrow.parquet directly, and DuckDB reading the file pyarrow wrote.
 check "parquet round trip (pandas, pyarrow, duckdb)" '^ok$' run python3 -c '

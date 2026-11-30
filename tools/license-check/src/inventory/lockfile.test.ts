@@ -20,7 +20,7 @@ importers:
   apps/web:
     dependencies:
       '@kaiju/protocol': { specifier: 'workspace:*', version: 'link:../../packages/protocol' }
-      auth: { specifier: ^1, version: 1.0.0(vitest@5.0.3) }
+      auth: { specifier: ^1, version: 1.0.0(otel-api@1.9.1)(vitest@5.0.3) }
       native: { specifier: ^1, version: 1.0.0 }
       string-width-cjs: { specifier: npm:string-width@4.2.3, version: string-width@4.2.3 }
   packages/protocol:
@@ -30,7 +30,8 @@ packages:
   vitest@5.0.3: { resolution: { integrity: x } }
   auth@1.0.0:
     resolution: { integrity: x }
-    peerDependencies: { vitest: '*' }
+    peerDependencies: { vitest: '*', otel-api: '*' }
+  otel-api@1.9.1: { resolution: { integrity: x } }
   native@1.0.0: { resolution: { integrity: x } }
   native-linux-x64@1.0.0:
     resolution: { integrity: x }
@@ -41,9 +42,11 @@ packages:
   zod@4.0.0: { resolution: { integrity: x } }
 snapshots:
   vitest@5.0.3: {}
-  auth@1.0.0(vitest@5.0.3):
+  auth@1.0.0(otel-api@1.9.1)(vitest@5.0.3):
     dependencies:
+      otel-api: 1.9.1
       vitest: 5.0.3
+  otel-api@1.9.1: {}
   native@1.0.0:
     optionalDependencies:
       native-linux-x64: 1.0.0
@@ -80,6 +83,10 @@ describe("classifyPackages", () => {
 
   it("does not ship a peer that only a dev dependency provides", () => {
     expect(byName.vitest?.shippedBy).toEqual([]);
+  });
+
+  it("ships a peer that pnpm auto-installed because no importer provides it", () => {
+    expect(byName["otel-api"]?.shippedBy).toEqual(["apps/web"]);
   });
 
   it("marks platform packages and what only they pull in as platform-only", () => {
