@@ -118,9 +118,10 @@ family. `pnpm license:check` names anything missing.
   and Kaiju ships none of it: no Kaiju image contains pgvector, so no notice is carried. If Kaiju ever
   builds its own Postgres image, that image must ship pgvector's `LICENSE`. CI installs Debian's
   `postgresql-17-pgvector` into the test Postgres of the db-server jobs (`scripts/ci-postgres.sh`).
-- **Pi** (`@earendil-works/pi-coding-agent`, pinned 1.4.0): MIT. Checked at `v1.0.0` and `v1.4.0`
-  (`github.com/earendil-works/pi`): one `LICENSE` (MIT) at the root, the npm package declares MIT,
-  and `packages/mcp/LICENSES` holds the MIT license of the MCP TypeScript SDK it includes.
+- **Pi** (`@earendil-works/pi-coding-agent`, pinned 1.6.0): MIT. Checked at `v1.0.0`, `v1.4.0` and
+  `v1.6.0` (`github.com/earendil-works/pi`): one `LICENSE` (MIT) at the root, every
+  `@earendil-works/pi-*` npm package declares MIT, and the MIT license of the MCP TypeScript SDK it
+  includes is in `packages/mcp/LICENSES` (to 1.4.0) or `packages/mcp/THIRD_PARTY_NOTICES/` (1.6.0).
 - **agent-sandbox** (`kubernetes-sigs/agent-sandbox`, v1.0.4): Apache-2.0, a single `LICENSE` at
   the root of the v1.0.4 tag and no NOTICE. Installed by the site, not shipped by Kaiju.
 - **Orbit and Inspect AI** (Orbit eval image, KOBE-92): Orbit v1.0.3 is Apache-2.0 (`LICENSE` at

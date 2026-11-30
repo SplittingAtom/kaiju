@@ -1,5 +1,5 @@
 /**
- * Pi's built-in commands and what Kaiju does with each (KOBE-450). The sandbox pins Pi 1.4.0
+ * Pi's built-in commands and what Kaiju does with each (KOBE-450). The sandbox pins Pi 1.6.0
  * (`images/sandbox/pi/package.json`); the list is its `BUILTIN_SLASH_COMMANDS`
  * (`dist/core/slash-commands.js`), plus `/llama`, which its docs list. Kaiju runs Pi in RPC mode,
  * where these words are no commands at all, so none is ever passed to Pi: each is a Kaiju command
@@ -8,7 +8,7 @@
  */
 import { COMMANDS, type CommandId } from "./commands";
 
-export const PI_VERSION = "1.4.0";
+export const PI_VERSION = "1.6.0";
 
 export type PiMapping =
   /** Kaiju has a command with this very word. */

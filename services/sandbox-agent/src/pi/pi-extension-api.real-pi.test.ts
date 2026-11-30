@@ -27,7 +27,7 @@ import type { ToolsTransport } from "../kaiju-tools/tools.js";
  * event fields and prompt section names the extensions use. On a bump: re-read Pi's CHANGELOG,
  * re-run the real-Pi suites, then update VERIFIED_PI (docs/ledger/KOBE-511.md has the checklist).
  */
-const VERIFIED_PI = "1.4.0";
+const VERIFIED_PI = "1.6.0";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PI_DIR = path.resolve(HERE, "../../../../images/sandbox/pi");

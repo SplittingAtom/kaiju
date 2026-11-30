@@ -88,7 +88,7 @@ ws.on("message", (raw) => {
     log("started=" + f.run_id);
   } else if (typeof f.command_id === "string") ok(f.command_id);
 });
-send({ type: "hello", sandbox_id: sandboxId, agent_version: "e2e-scripted", pi_version: "1.4.0", runs: [] });
+send({ type: "hello", sandbox_id: sandboxId, agent_version: "e2e-scripted", pi_version: "1.6.0", runs: [] });
 JS
 agent_script=$(printf '%s\n' "$AGENT_JS" | sed 's/^/          /')
 PODS+=("-n $TEAM_NS e2e-agent")

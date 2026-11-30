@@ -185,12 +185,12 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" ]]; then
   $KUBECTL -n "$SANDBOX_NS" wait --for=condition=Ready sandbox/e2e --timeout=240s >/dev/null 2>&1 || true
   sandbox_logs() { $KUBECTL -n "$SANDBOX_NS" logs e2e 2>&1; }
   # `pi --version` boots Pi (seconds under gVisor): wait for its line, not a fixed delay.
-  out=$(wait_for 90 '^1\.4\.' sandbox_logs)
+  out=$(wait_for 90 '^1\.6\.' sandbox_logs)
   contains "agent-sandbox Sandbox becomes Ready" '^True$' \
     "$($KUBECTL -n "$SANDBOX_NS" get sandbox e2e -o jsonpath='{.status.conditions[?(@.type=="Ready")].status}')"
   contains "sandbox boots under gVisor" 'Starting gVisor' "$out"
   contains "sandbox runs as uid 1000" '^1000$' "$out"
-  contains "sandbox has Pi 1.4.x" '^1\.4\.' "$out"
+  contains "sandbox has Pi 1.6.x" '^1\.6\.' "$out"
 elif [[ "${CI:-}" == "true" ]]; then
   fail "KAIJU_SANDBOX_IMAGE is not set (required in CI)"
 else

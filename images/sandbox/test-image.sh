@@ -25,7 +25,7 @@ check() { # name, expected-regex, runner, command...
 check "runs as non-root uid 1000" '^1000$' run id -u
 host() { "$@"; }
 check "image default user is 1000:1000" '^1000:1000$' host docker image inspect --format '{{.Config.User}}' "$IMAGE"
-check "pi is 1.4.x" '(^|[^0-9])1\.4\.[0-9]+' run pi --version
+check "pi is 1.6.x" '(^|[^0-9])1\.6\.[0-9]+' run pi --version
 check "pi's undici is >= 8.12.2 (npm audit high, KOBE-519)" '^8\.(1[2-9]\.([2-9]|[1-9][0-9])|1[3-9]\.[0-9]+|[2-9][0-9]\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/undici/package.json").version'
 # KOBE-855: GHSA-g3hv-75wg-m249 (minimatch < 11.0.1). Pi 1.4.0's own bundle carries its copy inline;
