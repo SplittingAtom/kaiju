@@ -276,6 +276,12 @@ The steps that drive real Pi over RPC:
 `31-sandbox-wire.sh`, `34-runs.sh` and `35-interrupted-runs.sh` use a scripted agent, not real Pi.
 They do not test the Pi change.
 
+**Result (2026-11-30, coordinator):** dispatched on the scratch head 691b1d9c9, run 46436807156.
+All four shards passed with Pi 1.6.0: `suite`, `cold-start`, `executor` and `gate1`, and every
+image built. The `stories` job failed only because a dispatched subset leaves it no gate logs to map
+to U1-U16 (it reports "no gate-log-* artifacts"), and `k3d` is the summary of those jobs; neither
+says anything about Pi.
+
 Test images `kaiju-sandbox:k855-pi16`, `kaiju-sandbox:k855-mm` and `kaiju-sandbox:k855-adopt` were
 removed from the build host.
 
@@ -341,7 +347,7 @@ removed from the build host.
 
 **Adopt Pi 1.6 now, as its own ticket.** Conditions:
 
-- the scratch branch passes the e2e shards above;
+- the scratch branch passes the e2e shards above (done 2026-11-30, run 46436807156);
 - the kaiju-exec grep/find parity change lands in the same PR.
 
 Reasons:
