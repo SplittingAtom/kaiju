@@ -1,0 +1,9 @@
+{
+  "name": "@kaiju/elkjs-stub",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Stands in for elkjs (EPL-2.0 OR GPL-3.0), which mermaid 12 depends on; Kaiju never lays out with ELK (KOBE-861)",
+  "type": "commonjs",
+  "main": "lib/main.js"
+}
