@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ApiError } from "../api/client";
 import { createChatApi } from "./api";
 import { ChatSession, titleFrom } from "./session";
+import { must } from "../testing/must";
 import { FakeKaiju } from "./testing/fake-kaiju";
 import { ChatApiError, createThreadListAdapter } from "./thread-list-adapter";
 
@@ -135,7 +136,8 @@ describe("thread list adapter", () => {
     expect(fake.threads.get(t)?.title).toBe("Y");
     await adapter.archive(t);
     expect(fake.threads.get(t)?.deleted_at).not.toBeNull();
-    await adapter.unarchive(t);
+    // Optional in the adapter type since assistant-ui 0.15.37 (no unarchive: Restore is off).
+    await must(adapter.unarchive, "unarchive")(t);
     expect(fake.threads.get(t)?.deleted_at).toBeNull();
     // Only from Trash (the server refuses a live thread).
     await expect(adapter.delete(t)).rejects.toBeInstanceOf(ChatApiError);

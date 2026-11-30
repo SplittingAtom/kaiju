@@ -83,7 +83,11 @@ function followRow(threadId: string, group: "pinned" | "archived" | null) {
   const step = () => {
     const active = document.activeElement;
     const lost = active === null || active === document.body;
-    if (lost) {
+    // The focus can fall to the page (the menu closed) before the re-read list moves the row
+    // (seen since assistant-ui 0.15.37, KOBE-822): while the row is still the one the menu opened
+    // from, wait for it to move, up to the last frame.
+    const row = rowButton(threadId);
+    if (lost && (row === null || row !== origin || frames === 1)) {
       // An archived row left the list for the tree's Archived node (KOBE-536): the focus goes
       // there, or to Current while Archived is folded inside it.
       const toggle =
@@ -93,9 +97,9 @@ function followRow(threadId: string, group: "pinned" | "archived" | null) {
           : group
             ? document.querySelector<HTMLElement>(`[data-group="${group}"] button[aria-expanded]`)
             : null;
-      const target = rowButton(threadId) ?? toggle;
+      const target = row ?? toggle;
       if (target) return target.focus();
-    } else if (active !== origin) return;
+    } else if (!lost && active !== origin) return;
     frames -= 1;
     if (frames > 0) requestAnimationFrame(step);
   };
