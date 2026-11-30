@@ -45,7 +45,8 @@ describe("the @ picker (ac-1)", () => {
     await user.type(input, "Compare @sal");
     const list = await picker();
     // The input is the combobox of the open listbox (WAI-ARIA editable combobox).
-    expect(input.getAttribute("aria-expanded")).toBe("true");
+    // assistant-ui 0.15.37 dropped aria-expanded from the textarea (not allowed there, KOBE-822).
+    expect(input.getAttribute("aria-haspopup")).toBe("listbox");
     expect(input.getAttribute("aria-controls")).toBe(list.id);
     const options = within(list).getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual([

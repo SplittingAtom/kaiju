@@ -212,11 +212,13 @@ describe("thinking level per conversation (KOBE-260, pills since KOBE-556)", () 
   it("is offered only for a model that allows a choice", async () => {
     const t = fake.addThread("Budget");
     openApp(fake, t);
-    await picker();
+    // The open thread's picker, not the new conversation's shown while the app opens (KOBE-822:
+    // since assistant-ui 0.15.37 that one can still be on screen here).
+    const select = await openPicker();
     expect(
       screen.queryByRole("group", { name: "Thinking level for this conversation" }),
     ).toBeNull();
-    await userEvent.setup().selectOptions(await picker(), "glm");
+    await userEvent.setup().selectOptions(select, "glm");
     const pills = within(await thinkingPicker()).getAllByRole("button");
     expect(pills.map((b) => b.textContent)).toEqual(["Off", "Low", "Medium"]);
     expect(await pressed()).toEqual(["Low"]);

@@ -299,7 +299,9 @@ describe("deactivation (ac-4)", () => {
     // Password + TOTP: the password step reveals nothing new; the session is refused.
     const totp = await signInUmaWithTotp();
     expect(totp.status).toBe(403);
-    // Passkey.
+    // Passkey: the 403 comes from Kaiju's session hook and reaches the client only while the
+    // passkey plugin shares better-auth's @better-auth/core (KOBE-822; see
+    // better-auth-single-core.test.ts). A second copy turns it into 400, still without a session.
     const passkey = await signInUmaWithPasskey();
     expect(passkey.status).toBe(403);
     expect((await passkey.browser.get("/v1/me")).status).toBe(401);

@@ -14,7 +14,11 @@ test("/fork runs the Fork action; an unknown /hello is sent as text", async ({ c
   // "/fo" also offers /folder (Save to folder, KOBE-536), listed first: Enter takes the first.
   await chat.composer.pressSequentially("/fo");
   await expect(actions).toBeVisible();
-  await expect(chat.composer).toHaveAttribute("aria-expanded", "true");
+  // assistant-ui 0.15.37 links the composer with aria-haspopup + aria-controls only (KOBE-822).
+  await expect(chat.composer).toHaveAttribute("aria-haspopup", "listbox");
+  const listId = await actions.getAttribute("id");
+  expect(listId).toBeTruthy();
+  await expect(chat.composer).toHaveAttribute("aria-controls", listId ?? "");
   await expect(actions.getByRole("option", { name: /^\/folder/ })).toBeVisible();
   await chat.composer.pressSequentially("rk");
   await expect(actions.getByRole("option")).toHaveCount(1);
