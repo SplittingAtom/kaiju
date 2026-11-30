@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { attachHostBridge, type HostBridgeHandlers } from "./host-bridge";
 
 /**
- * KOBE-437 review LOW-5: the real ext-apps `App` (2.0.3, a devDependency only) against Kaiju's
+ * KOBE-437 review LOW-5: the real ext-apps `App` (2.0.4, a devDependency only) against Kaiju's
  * host bridge, in one window: the app's messages arrive with the frame's stand-in as `source`
  * and an opaque origin, and the bridge's replies come back with the host's stand-in as `source`.
  */
