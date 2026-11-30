@@ -69,6 +69,12 @@ export const NOTIFICATION_KINDS = [
   "team.deletion.reminder_week",
   "team.deletion.reminder_day",
   /**
+   * A Site admin cancelled the approved deletion (KOBE-862, §5.4): told to every member once per
+   * cancel, naming who cancelled (`actor_user_id`). Outside `team.deletion.%` on purpose: it
+   * outlives the cancel's clean-up, which removes those, and names no `delete_after`.
+   */
+  "team.deletion_cancelled",
+  /**
    * Semantic memory (v1.3, KOBE-645): every phase's kinds at once, so later phases need no CHECK
    * change. Same names and order as `MEMORY_NOTIFICATION_KINDS` in @kaiju/protocol (a server test
    * compares them). Columns: `memory_scope` (near_full), `memory_object_id` (the proposal,
