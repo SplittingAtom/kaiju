@@ -7,7 +7,7 @@ import {
   type Attributes,
   type Context,
 } from "@opentelemetry/api";
-import { RandomIdGenerator, type IdGenerator } from "@opentelemetry/sdk-trace-base";
+import { RandomIdGenerator, type IdGenerator } from "@opentelemetry/sdk-trace";
 import {
   RUN_ROOT_SPAN_NAME,
   TRACE_SESSION_ID_ATTRIBUTE,

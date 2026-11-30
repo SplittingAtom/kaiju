@@ -94,8 +94,10 @@ export function parseLockfile(text: string): Lockfile {
 interface Walk {
   readonly lock: Lockfile;
   readonly skipPlatform: boolean;
-  /** Production closures skip peers (see closure()). */
+  /** Production closures skip peers that an importer provides (see closure()). */
   readonly skipPeers: boolean;
+  /** Package keys some importer depends on directly (any kind of dependency). */
+  readonly direct?: ReadonlySet<string>;
 }
 
 function isPlatform(lock: Lockfile, key: string): boolean {
@@ -129,11 +131,16 @@ function closure(walk: Walk, start: readonly [string, string, string][]): Set<st
     if (walk.skipPlatform && isPlatform(walk.lock, key)) continue;
     found.add(key);
     const snapshot = walk.lock.snapshots[target.key] ?? {};
-    // Peers are provided by whoever depends on the package (already walked when they are
-    // production dependencies there); following them would pull in a sibling's dev peers.
+    // Peers an importer provides are walked from that importer (when they are production
+    // dependencies there); following them here would pull in a sibling's dev peers. A peer no
+    // importer lists was auto-installed by pnpm for this package, so it ships with it
+    // (`@opentelemetry/api` 1.9.1 for next and better-auth, KOBE-859 review L1).
     const peers = (walk.skipPeers && walk.lock.packages[key]?.peerDependencies) || {};
     for (const [n, r] of entries(snapshot.dependencies, snapshot.optionalDependencies)) {
-      if (!(n in peers)) queue.push(resolveRef(n, r, "."));
+      const next = resolveRef(n, r, ".");
+      const providedByImporter =
+        next.kind === "importer" || (walk.direct?.has(packageKey(next.key)) ?? true);
+      if (!(n in peers) || !providedByImporter) queue.push(next);
     }
   }
   return found;
@@ -153,12 +160,18 @@ export function classifyPackages(lock: Lockfile, deployables: readonly string[])
   );
   const reachable = closure({ lock, skipPlatform: false, skipPeers: false }, all);
   const portable = closure({ lock, skipPlatform: true, skipPeers: false }, all);
+  const direct = new Set(
+    all.flatMap(([name, ref, from]) => {
+      const target = resolveRef(name, ref, from);
+      return target.kind === "snapshot" ? [packageKey(target.key)] : [];
+    }),
+  );
   const shipped = new Map<string, string[]>();
   for (const path of deployables) {
     const imp = lock.importers[path];
     if (!imp) throw new Error(`Deployable ${path} is not an importer in pnpm-lock.yaml`);
     const prod = closure(
-      { lock, skipPlatform: false, skipPeers: true },
+      { lock, skipPlatform: false, skipPeers: true, direct },
       edges(path, imp.dependencies, imp.optionalDependencies),
     );
     for (const key of prod) shipped.set(key, [...(shipped.get(key) ?? []), path]);
