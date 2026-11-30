@@ -20,7 +20,6 @@ default), **external** (operated by the site, not shipped by Kaiju), **dev-only*
 Outside the allowed family and not decided yet; every gate review clears this list with
 Chris (`pnpm license:gate` fails while it is not empty):
 
-- elkjs 0.12.2 (EPL-2.0 OR GPL-3.0-or-later, exception in tools/license-check/license-exceptions.json): Eclipse Layout Kernel, bundled by mermaid 12 as its default layout engine (KOBE-861). Used unmodified as a lazily loaded browser chunk of the web app; Kaiju sets layout dagre, so it loads only for a diagram that asks for an ELK layout. Taken under EPL-2.0 (weak, file-level copyleft like MPL; obligations attach only to changes of its own files). Outside the MIT/Apache/BSD/MPL family, so it needs a decision.
 - multidict 6.9.1 (Apache License 2.0, exception in images/orbit-eval/license-exceptions.json): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-04 for 6.7.1, KOBE-92). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, version approval pending.
 - multidict 6.9.1 (Apache License 2.0, exception in images/skill-scan/license-exceptions.json): Apache-2.0 declared as a free-text label (LICENSE file is the Apache 2.0 text; approved by Chris on 2026-10-20 for 6.7.1, KOBE-341). aiohttp dependency. 6.9.1 is the KOBE-691 security bump (CVE-2026-104874): same license, version approval pending.
 
@@ -28,7 +27,7 @@ Chris (`pnpm license:gate` fails while it is not empty):
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-962 packages, 641 of them shipped in an image.
+961 packages, 640 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -599,7 +598,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | drizzle-kit | 0.31.11 | MIT | dev-only | build, lint and test tooling | [license](https://www.npmjs.com/package/drizzle-kit/v/0.31.11) |
 | drizzle-orm | 0.45.3 | Apache-2.0 | linked, bundled | egress-proxy, model-gateway, server | [license](https://www.npmjs.com/package/drizzle-orm/v/0.45.3) |
 | dunder-proto | 1.0.1 | MIT | linked, bundled | server | [license](https://unpkg.com/dunder-proto@1.0.1/LICENSE) |
-| elkjs | 0.12.2 | EPL-2.0 OR GPL-3.0-or-later (exception) | linked, bundled | web | [license](https://unpkg.com/elkjs@0.12.2/LICENSE.md) |
 | end-of-stream | 1.4.5 | MIT | linked, bundled | server | [license](https://unpkg.com/end-of-stream@1.4.5/LICENSE) |
 | enhanced-resolve | 5.26.0 | MIT | linked, bundled | web | [license](https://unpkg.com/enhanced-resolve@5.26.0/LICENSE) |
 | entities | 7.0.1 | BSD-2-Clause | dev-only | build, lint and test tooling | [license](https://unpkg.com/entities@7.0.1/LICENSE) |
@@ -999,7 +997,6 @@ Documented exceptions (`tools/license-check/license-exceptions.json`):
 
 - `argparse` 2.0.1 (Python-2.0): Pulled in by js-yaml (via @kubernetes/client-node). PSF-2.0 is a permissive BSD-style license, not copyleft or source-available (KOBE-6). Approved by Chris on 2026-10-17.
 - `caniuse-lite` 1.0.30001814 (CC-BY-4.0): Browser-compatibility data table required by Next.js/browserslist at build time; an attribution-only data license, not copyleft or source-available (KOBE-5 review). Approved by Chris on 2026-10-17.
-- `elkjs` 0.12.2 (EPL-2.0 OR GPL-3.0-or-later): Eclipse Layout Kernel, bundled by mermaid 12 as its default layout engine (KOBE-861). Used unmodified as a lazily loaded browser chunk of the web app; Kaiju sets layout dagre, so it loads only for a diagram that asks for an ELK layout. Taken under EPL-2.0 (weak, file-level copyleft like MPL; obligations attach only to changes of its own files). Outside the MIT/Apache/BSD/MPL family, so it needs a decision. Pending gate review.
 - `khroma` 2.1.0 (Unknown): CSS colour helpers pulled in by mermaid (KOBE-130). The MIT license is in the repository and its npm metadata, but package.json has no license field, so a fresh pnpm store reports Unknown. Approved by Chris on 2026-10-17.
 
 ## Sandbox image: Python and npm packages

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
+import { createRequire } from "node:module";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { MERMAID_CONFIG, renderMermaid, svgDataUrl } from "./mermaid";
+import { MERMAID_CONFIG, MERMAID_SECURE_KEYS, renderMermaid, svgDataUrl } from "./mermaid";
 
 // The real mermaid (not mocked), so a major bump that changes rendering or sanitising fails here
 // (KOBE-861). Labels carry script and HTML written the way a model might; strict mode must leave
@@ -60,6 +61,9 @@ describe("mermaid rendering (real library)", () => {
       startOnLoad: false,
     });
     expect(Object.isFrozen(MERMAID_CONFIG)).toBe(true);
+    expect(MERMAID_SECURE_KEYS).toEqual(
+      expect.arrayContaining(["secure", "securityLevel", "htmlLabels", "layout"]),
+    );
   });
 
   it("renders a flowchart and neutralises script in a label and a click", async () => {
@@ -86,19 +90,48 @@ describe("mermaid rendering (real library)", () => {
     expectInert(svg);
   });
 
-  it("ignores front matter that tries to loosen the security level", async () => {
+  // Front matter and `%%{init}%%` directives are written by the model too. Locked keys are
+  // stripped: strict stays strict, labels stay SVG text, and layout stays dagre (elkjs is a
+  // throwing stub, so an ELK layout would fail the render).
+  const LABEL = `A["${PAYLOAD.replaceAll('"', "#quot;")}"] --> B[Done]`;
+  const CLICK = `click A "javascript:window.__kaijuPwned=1"`;
+  const frontMatter = (config: string) => `---\nconfig:\n${config}\n---\ngraph LR\n`;
+  const directive = (init: object) => `%%{init: ${JSON.stringify(init)}}%%\ngraph LR\n`;
+  it.each([
+    ["front matter securityLevel", frontMatter("  securityLevel: loose")],
+    ["front matter secure: []", frontMatter("  secure: []\n  securityLevel: loose")],
+    ["directive securityLevel", directive({ securityLevel: "loose" })],
+    ["directive secure: []", directive({ secure: [], securityLevel: "loose" })],
+    ["front matter htmlLabels", frontMatter("  htmlLabels: true")],
+    ["front matter flowchart.htmlLabels", frontMatter("  flowchart:\n    htmlLabels: true")],
+    ["directive htmlLabels", directive({ htmlLabels: true })],
+    ["directive flowchart.htmlLabels", directive({ flowchart: { htmlLabels: true } })],
+    ["front matter layout", frontMatter("  layout: elk")],
+    ["directive layout", directive({ layout: "elk" })],
+    ["directive layout elk.stress", directive({ layout: "elk.stress" })],
+  ])("ignores %s", async (_name, head) => {
     const svg = await renderMermaid(
-      "kflow2",
-      [
-        "---",
-        "config:",
-        "  securityLevel: loose",
-        "---",
-        "graph LR",
-        `  A["${PAYLOAD.replaceAll('"', "#quot;")}"] --> B`,
-        `  click A "javascript:window.__kaijuPwned=1"`,
-      ].join("\n"),
+      `kcfg${Math.random().toString(36).slice(2)}`,
+      [head + `  ${LABEL}`, `  ${CLICK}`].join("\n"),
     );
+    expect(svg).toContain("Done");
+    expectInert(svg);
+  });
+
+  it("resolves mermaid's elkjs to the throwing stub", () => {
+    const fromMermaid = createRequire(createRequire(import.meta.url).resolve("mermaid"));
+    const path = fromMermaid.resolve("elkjs/lib/elk.bundled.js");
+    expect(path).toMatch(/tools[/\\]elkjs-stub[/\\]lib[/\\]elk\.bundled\.js$/);
+    const ELK = fromMermaid("elkjs/lib/elk.bundled.js") as new () => unknown;
+    expect(() => new ELK()).toThrow(/not shipped in Kaiju/);
+  });
+
+  it("renders a use case diagram (usecase-beta, as the agents' guide says)", async () => {
+    const svg = await renderMermaid(
+      "kuse1",
+      ["usecase-beta", "  actor User", "  User --> Login"].join("\n"),
+    );
+    expect(svg).toContain("Login");
     expectInert(svg);
   });
 
