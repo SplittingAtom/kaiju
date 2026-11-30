@@ -49,6 +49,8 @@ import {
 } from "./composer-parts";
 import panelStyles from "./composer.module.css";
 import { DeletionReadOnlyBanner, usePendingDeletion } from "./workspace-deletion-banner";
+import { ComposerOpening } from "./composer-opening";
+import { takeFocusAfterOpening, useThreadOpening } from "./thread-on-screen";
 
 export { INSERT_SETTLE_MS, settlesInsert } from "./composer-app-inserts";
 
@@ -117,17 +119,26 @@ export function Composer({
   // A Workspace pending deletion is read-only for everyone (KOBE-791): no composer at all.
   const pendingDeletion = usePendingDeletion();
   const readOnly = extras.state.summary?.readOnly === true || pendingDeletion !== null;
+  // KOBE-866: a thread opened by its address is not on screen yet; the runtime's new conversation
+  // stands in for it, so nothing may go into a draft until it is (see ComposerOpening).
+  const opening = useThreadOpening();
+  const writable = !readOnly && !inTrash && opening === undefined;
+  // Leaving a thread still opening for a new conversation brings the focus here (review N3).
+  const isOpening = opening !== undefined;
+  useEffect(() => {
+    if (!isOpening && takeFocusAfterOpening()) input.current?.focus();
+  }, [isOpening]);
   // A workspace row from the Files tree is a mention (KOBE-374); files from the computer attach.
   // An app frame's pointer drag (KOBE-553) drops on the panel too.
   const rowDrop = useComposerMentionDrop({
     draft,
     text,
     input,
-    writable: !readOnly && !inTrash,
+    writable,
     panel,
   });
   // A new conversation's draft takes a rail picker's text too (KOBE-460).
-  const appInsert = useAppInserts(input, text, draft, !readOnly && !inTrash);
+  const appInsert = useAppInserts(input, text, draft, writable);
   const { onDragOver, onDrop, onDragLeave } = createDragHandlers(rowDrop, attach, setDragging);
   const queue = createQueue({
     controller,
@@ -163,6 +174,7 @@ export function Composer({
   });
 
   if (pendingDeletion) return <DeletionReadOnlyBanner pending={pendingDeletion} footer={footer} />;
+  if (opening) return <ComposerOpening key={opening.id} opening={opening} footer={footer} />;
   if (readOnly && !inTrash) return <ReadOnlyBanner footer={footer} />;
   if (inTrash) {
     return <TrashBanner onRestore={() => void aui.threadListItem.unarchive()} footer={footer} />;

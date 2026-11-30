@@ -62,7 +62,12 @@ export async function streaming(fake: FakeKaiju, runId?: string) {
 
 export async function composer() {
   await closeThreads();
-  return (await screen.findByLabelText("Message")) as HTMLTextAreaElement;
+  // A thread opened by its address shows a disabled composer until it is open (KOBE-866).
+  return waitFor(() => {
+    const input = screen.getByLabelText("Message") as HTMLTextAreaElement;
+    expect(input.disabled).toBe(false);
+    return input;
+  });
 }
 
 /** Closes the Threads panel (KOBE-453) if it is open, as its Close button does. */

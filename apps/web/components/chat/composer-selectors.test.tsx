@@ -55,7 +55,11 @@ const toolbar = () =>
   waitFor(() => must(document.querySelector<HTMLElement>("[data-composer-toolbar]")), WAIT);
 /** The line under the composer (KOBE-418 gauge; KOBE-450 the selectors after the first prompt). */
 const footer = () =>
-  waitFor(() => must(document.querySelector<HTMLElement>("[data-composer-footer]")), WAIT);
+  waitFor(() => {
+    // The usable composer's line, not the one under the box shown while a thread opens (KOBE-866).
+    must(document.querySelector("[data-kaiju-composer-panel]"));
+    return must(document.querySelector<HTMLElement>("[data-composer-footer]"));
+  }, WAIT);
 
 /** The toolbar's controls in order, by accessible name (a select by its label). */
 function controlNames(root: HTMLElement): string[] {

@@ -7,6 +7,8 @@ import type { AppMessage, BridgeDragEvent } from "../../lib/apps/host-bridge";
 import { NEW_DRAFT } from "../../lib/chat/attachments";
 import type { ChatSession } from "../../lib/chat/session";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
+import { useThreadOpening } from "../chat/thread-on-screen";
+import { COMPOSER_OPENING_INSERT_REFUSED } from "../chat/composer-opening";
 
 /**
  * An app frame's `ui/message` and `ui/update-model-context` (KOBE-439, spec §8): the text goes to
@@ -17,7 +19,9 @@ import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
  *
  * A rail picker (KOBE-460) has no thread of its own: it uses the conversation on screen, and
  * with `newConversation` the new-conversation draft when none is (its chip goes with that
- * conversation's first message). `active: false` refuses both (the picker is not on screen).
+ * conversation's first message), but not while a thread opened by its address loads (KOBE-866:
+ * refused with a note in the opening box; its model context is not kept either).
+ * `active: false` refuses both (the picker is not on screen).
  *
  * A pointer drag out of the frame (KOBE-553) goes to the session's `frameDrag` with the app's
  * title as `from`; the composer on screen takes the drop. A frame with no composer starts none.
@@ -33,15 +37,25 @@ export function useAppComposer(
 ) {
   const session = useChatSession();
   const onScreen = useKaijuExtras()?.state.threadId ?? null;
-  const threadId =
-    options.active === false ? null : (onScreen ?? (options.newConversation ? NEW_DRAFT : null));
+  // KOBE-866: while a thread opened by its address loads, the new conversation is not the member's.
+  const opening = useThreadOpening();
+  const newDraft = options.newConversation === true && opening === undefined;
+  const threadId = options.active === false ? null : (onScreen ?? (newDraft ? NEW_DRAFT : null));
+  // A rail picker's insert while the thread opens is refused with a note in the opening box.
+  const refuse =
+    options.active !== false && options.newConversation === true && onScreen === null
+      ? opening?.refuse
+      : undefined;
   const { appId, connectorId, templateSha256, title } = app;
   const onMessage = useCallback(
     ({ text, items, dropped }: AppMessage) => {
-      if (threadId === null) return false;
+      if (threadId === null) {
+        refuse?.(COMPOSER_OPENING_INSERT_REFUSED);
+        return false;
+      }
       return applyAppMessage(session, threadId, { text, items, dropped }, title);
     },
-    [session, threadId, title],
+    [session, threadId, title, refuse],
   );
   const onModelContext = useCallback(
     (context: ModelContext) =>
