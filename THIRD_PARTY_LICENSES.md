@@ -683,7 +683,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | isomorphic-git | 1.44.2 | MIT | linked, bundled | server | [license](https://unpkg.com/isomorphic-git@1.44.2/LICENSE.md) |
 | isomorphic-ws | 5.0.0 | MIT | linked, bundled | server | [license](https://unpkg.com/isomorphic-ws@5.0.0/LICENSE) |
 | jiti | 2.7.0 | MIT | linked, bundled | web | [license](https://unpkg.com/jiti@2.7.0/LICENSE) |
-| jose | 6.2.12 | MIT | linked, bundled | server, web | [license](https://unpkg.com/jose@6.2.12/LICENSE.md) |
+| jose | 6.2.18 | MIT | linked, bundled | server, web | [license](https://unpkg.com/jose@6.2.18/LICENSE.md) |
 | js-tokens | 4.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/js-tokens@4.0.0/LICENSE) |
 | js-yaml | 5.4.2 | MIT | linked, bundled | server | [license](https://unpkg.com/js-yaml@5.4.2/LICENSE) |
 | jsep | 1.4.0 | MIT | linked, bundled | server | [license](https://unpkg.com/jsep@1.4.0/LICENSE) |
