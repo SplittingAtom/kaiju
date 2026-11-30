@@ -1092,7 +1092,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | data-uri-to-buffer | 4.0.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/data-uri-to-buffer/v/4.0.1) |
 | debug | 4.4.3 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi), npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/debug/v/4.4.3) |
 | diff | 8.0.4 | BSD-3-Clause | bundled (npm package) | sandbox: Pi (/opt/pi), npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/diff/v/8.0.4) |
-| duckdb | 1.5.6 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/duckdb/1.5.6/) |
+| duckdb | 2.0.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/duckdb/2.0.1/) |
 | ecdsa-sig-formatter | 1.0.11 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/ecdsa-sig-formatter/v/1.0.11) |
 | env-paths | 2.2.1 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/env-paths/v/2.2.1) |
 | et_xmlfile | 2.0.0 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/et_xmlfile/2.0.0/) |

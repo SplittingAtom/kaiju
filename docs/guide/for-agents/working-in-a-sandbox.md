@@ -19,7 +19,17 @@ tool list is more specific, that wins: it reflects this site's and this team's a
 - The user's files are at `/workspace` (shown to them as **My files**). Treat it as theirs: do not
   delete or reorganise files they did not ask you to touch.
 - Python 3.12 (pandas, NumPy, DuckDB, PyArrow, Matplotlib, openpyxl, python-docx, ReportLab, pypdf)
-  and Node 22 with npm are installed.
+  and Node 22 with npm are installed. DuckDB is version 2, which differs from 1.x code you may
+  know:
+  - Relations (`duckdb.sql(...)`, `con.sql(...)`) have no `fetchone()` or `fetchmany()`: use
+    `.fetchall()`, `.limit(n).fetchall()` or `.df()`.
+  - `con.execute(...)` streams its result, and the connection refuses other work until you have
+    read it to the end (`.fetchall()`, `.df()`) or called `con.complete()`; use `con.cursor()` for
+    a second query meanwhile.
+  - Arrow tables come from the relational API, `con.sql(query).to_arrow_table()`;
+    `fetch_arrow_table()` and `fetch_record_batch()` on `con.execute(...)` results are gone.
+  - In relation expressions a bare string is a value: write column names as
+    `duckdb.ColumnExpression("name")`.
 - `git` is installed. Repositories in the Workspace's connected git organizations clone and push
   with their normal `https://` URLs and no credential; see
   [Working with git repositories](working-with-git.md).
