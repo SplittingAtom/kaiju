@@ -14,6 +14,13 @@ The proxies and the gateway restrict egress by NetworkPolicy: add the collector 
 `mcpProxy.networkPolicy.extraEgress`, `egressProxy.networkPolicy.extraEgress` and
 `modelGateway.networkPolicy.extraEgress`.
 
+Configure tracing only through these values (the `KAIJU_OTEL_*` variables). Since the move to the
+OpenTelemetry JS SDK 3.x (KOBE-859) the services ignore the SDK's own sampler, batch and span-limit
+variables (`OTEL_TRACES_SAMPLER`, `OTEL_BSP_*`, `OTEL_SPAN_*_LIMIT`, `OTEL_ATTRIBUTE_*_LIMIT`):
+every span is sampled and batched with the SDK defaults (batches of up to 512 spans every 5 s, a
+queue of 2048). Spans export only primitive attribute values; any structured value is dropped
+before export.
+
 ## What a span holds
 
 Metadata only: span names, opaque ids (`kaiju.team_id`, `kaiju.user_id`, `kaiju.thread_id`,

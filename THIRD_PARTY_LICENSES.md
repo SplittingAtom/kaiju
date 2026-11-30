@@ -27,7 +27,7 @@ Chris (`pnpm license:gate` fails while it is not empty):
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-938 packages, 638 of them shipped in an image.
+940 packages, 635 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -232,28 +232,30 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @noble/ciphers | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/ciphers@2.4.0/LICENSE) |
 | @noble/hashes | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/hashes@2.4.0/LICENSE) |
 | @opentelemetry/api-logs | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/api-logs@0.200.0/LICENSE) |
-| @opentelemetry/api-logs | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/api-logs@0.223.0/LICENSE) |
-| @opentelemetry/api | 1.9.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/api@1.9.1/LICENSE) |
-| @opentelemetry/context-async-hooks | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/context-async-hooks@2.12.0/LICENSE) |
+| @opentelemetry/api | 1.10.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/api@1.10.0/LICENSE) |
+| @opentelemetry/api | 1.9.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/api@1.9.1/LICENSE) |
+| @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/context-async-hooks@3.1.1/LICENSE) |
 | @opentelemetry/core | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/core@2.0.0/LICENSE) |
-| @opentelemetry/core | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/core@2.12.0/LICENSE) |
-| @opentelemetry/exporter-prometheus | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-prometheus@0.223.0/LICENSE) |
+| @opentelemetry/core | 2.12.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/core@2.12.0/LICENSE) |
+| @opentelemetry/core | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/core@3.1.1/LICENSE) |
+| @opentelemetry/exporter-prometheus | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-prometheus@0.301.2/LICENSE) |
 | @opentelemetry/exporter-trace-otlp-http | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.200.0/LICENSE) |
-| @opentelemetry/exporter-trace-otlp-http | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.223.0/LICENSE) |
+| @opentelemetry/exporter-trace-otlp-http | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.301.2/LICENSE) |
 | @opentelemetry/otlp-exporter-base | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.200.0/LICENSE) |
-| @opentelemetry/otlp-exporter-base | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.223.0/LICENSE) |
+| @opentelemetry/otlp-exporter-base | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.301.2/LICENSE) |
 | @opentelemetry/otlp-transformer | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.200.0/LICENSE) |
-| @opentelemetry/otlp-transformer | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.223.0/LICENSE) |
+| @opentelemetry/otlp-transformer | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.301.2/LICENSE) |
 | @opentelemetry/resources | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/resources@2.0.0/LICENSE) |
-| @opentelemetry/resources | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/resources@2.12.0/LICENSE) |
+| @opentelemetry/resources | 2.12.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/resources@2.12.0/LICENSE) |
+| @opentelemetry/resources | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/resources@3.1.1/LICENSE) |
 | @opentelemetry/sdk-logs | 0.200.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-logs@0.200.0/LICENSE) |
-| @opentelemetry/sdk-logs | 0.223.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-logs@0.223.0/LICENSE) |
+| @opentelemetry/sdk-logs | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-logs@3.1.1/LICENSE) |
 | @opentelemetry/sdk-metrics | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-metrics@2.0.0/LICENSE) |
-| @opentelemetry/sdk-metrics | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-metrics@2.12.0/LICENSE) |
+| @opentelemetry/sdk-metrics | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-metrics@3.1.1/LICENSE) |
 | @opentelemetry/sdk-trace-base | 2.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.0.0/LICENSE) |
-| @opentelemetry/sdk-trace-base | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.12.0/LICENSE) |
-| @opentelemetry/sdk-trace-node | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace-node@2.12.0/LICENSE) |
-| @opentelemetry/sdk-trace | 2.12.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace@2.12.0/LICENSE) |
+| @opentelemetry/sdk-trace-base | 2.12.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.12.0/LICENSE) |
+| @opentelemetry/sdk-trace | 2.12.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@opentelemetry/sdk-trace@2.12.0/LICENSE) |
+| @opentelemetry/sdk-trace | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace@3.1.1/LICENSE) |
 | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/semantic-conventions@1.43.0/LICENSE) |
 | @oxc-project/types | 0.156.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@oxc-project/types@0.156.0/LICENSE) |
 | @peculiar/asn1-android | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-android@2.10.0/LICENSE) |

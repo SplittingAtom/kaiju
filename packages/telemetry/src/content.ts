@@ -1,6 +1,6 @@
 import type { Attributes, AttributeValue } from "@opentelemetry/api";
-import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace-base";
-import type { ExportResult } from "@opentelemetry/core";
+import type { ReadableSpan, SpanExporter } from "@opentelemetry/sdk-trace";
+import { isSimpleAttributeValue, type ExportResult } from "@opentelemetry/core";
 
 /** Longest captured value; spans are not a message store. */
 export const MAX_CAPTURED_CHARS = 4096;
@@ -23,11 +23,16 @@ function truncate(value: AttributeValue): AttributeValue {
     : value;
 }
 
-/** Returns a copy of the attributes fit to export: content keys dropped or truncated. */
+/**
+ * Returns a copy of the attributes fit to export: content keys dropped or truncated, and only
+ * simple values (primitives and homogeneous arrays of them). SDK 3.x accepts complex span
+ * attributes (objects, maps, mixed arrays; KOBE-859); dropping them keeps the 2.x guarantee that
+ * no nested structure, which could carry content under a metadata key, leaves the process.
+ */
 export function filterAttributes(attributes: Attributes, captureContent: boolean): Attributes {
   const out: Attributes = {};
   for (const [key, value] of Object.entries(attributes)) {
-    if (value === undefined) continue;
+    if (value === undefined || !isSimpleAttributeValue(value)) continue;
     if (!isContentKey(key)) out[key] = value;
     else if (captureContent) out[key] = truncate(value);
   }

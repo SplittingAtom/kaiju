@@ -36,7 +36,7 @@ export {
 } from "./spans.js";
 export { honoTracing, skipRequestTrace, type HonoTracingOptions } from "./hono.js";
 export { traceNodeRequest, type RequestSpan } from "./node-http.js";
-export { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
+export { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 export type { Attributes, Context, Span } from "@opentelemetry/api";
 export { ROOT_CONTEXT, trace } from "@opentelemetry/api";
 export {
