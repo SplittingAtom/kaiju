@@ -1990,6 +1990,14 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Bifrost v2.6.0 (KOBE-867).** The chart's Bifrost moves from v2.5.1 to v2.6.0 (pinned by
+  digest; Go 1.27.4 and dependency security fixes). On its first start it adds tables and nullable
+  columns to its store on the Bifrost PVC (`config.db`); none rewrite rows, but some are one-way
+  (model routers, datasheet overrides), so **back up the PVC before upgrading** as for v2.5.1 and
+  keep the copy: a rollback is that backup with the v2.5.1 image. No chart setting changes. Bifrost
+  v2.6.0 adds routes Kaiju does not use (`/v1/mcp`, `/gateway/*`, `/elevenlabs`, realtime
+  WebSockets); the model gateway still forwards only the inference paths to Bifrost, and the admin
+  API stays behind the admin password.
 - **Workspace deletion: status and resume CLI, a state gauge (KOBE-797).** Site admins can now
   delete a Workspace (Site console › Teams; 30-day grace period, accounts stay active, backups keep
   the data until they age out). New operator commands `kaiju workspace deletion-status` and

@@ -277,7 +277,8 @@ The Workspace is **read-only, not hidden** (Q3).
   sandboxes are hibernated (pods stop, claims and PVCs stay so a cancel loses nothing); run tokens
   revoked; open approvals and egress requests expire; the model sync drops the Workspace from the
   desired state, so Bifrost removes its team and virtual keys; open invitations are revoked.
-- Member notices (in Kobe and by email) at approval, 7 days before and 1 day before.
+- Member notices (in Kobe and by email) at approval, 7 days before and 1 day before, and once at a
+  cancel of an approved deletion (KOBE-862, decided 2026-11-29; none for a withdrawn or denied request).
 - The member export stays available until `delete_after`; nothing is deleted before then.
 
 **Cancel** (undo): any Site admin, any time before `deleting`; reason required. State back to

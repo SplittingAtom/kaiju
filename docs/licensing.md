@@ -96,9 +96,11 @@ family. `pnpm license:check` names anything missing.
 ## Notes on specific components
 
 - **Bifrost** (`docker.io/maximhq/bifrost`, pinned by tag and digest in the chart and tracked by
-  Dependabot through `images/bifrost/Dockerfile`): Apache-2.0. Checked at v2.5.1
-  (`github.com/maximhq/bifrost`, tag `transports/v2.5.1`, KOBE-600; before that v2.2.5): the
-  repository has a single `LICENSE` (Apache-2.0) at its root and no other license files; the
+  Dependabot through `images/bifrost/Dockerfile`): Apache-2.0. Checked at v2.6.0
+  (`github.com/maximhq/bifrost`, tag `transports/v2.6.0`, KOBE-867; before that v2.5.1 in
+  KOBE-600 and v2.2.5): the repository has a single `LICENSE` (Apache-2.0) at its root, unchanged
+  since v2.5.1, and a `THIRD_PARTY_NOTICES.md` (also unchanged) naming MPL-2.0 Go dependencies
+  used unmodified (within the allowed family) and MIT-derived embedded code; the
   code Kaiju relies on — the HTTP transport (`transports/bifrost-http`), the admin API handlers,
   and the governance plugin
   (`plugins/governance`: customers, teams, virtual keys, budgets, rate limits) — is in that tree.
