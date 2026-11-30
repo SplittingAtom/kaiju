@@ -75,7 +75,8 @@ describe("the / menu lists the bound actions (ac-1)", { timeout: 30_000 }, () =>
     const user = userEvent.setup();
     await user.type(input, "/");
     const list = await menu();
-    expect(input.getAttribute("aria-expanded")).toBe("true");
+    // assistant-ui 0.15.37 dropped aria-expanded from the textarea (not allowed there, KOBE-822).
+    expect(input.getAttribute("aria-haspopup")).toBe("listbox");
     expect(input.getAttribute("aria-controls")).toBe(list.id);
     const options = within(list).getAllByRole("option");
     const names = options.map((o) => o.getAttribute("aria-label"));

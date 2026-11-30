@@ -1,4 +1,4 @@
-import { InMemorySpanExporter } from "@opentelemetry/sdk-trace-base";
+import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initTelemetry, type Telemetry } from "./init.js";
 import { annotate, contentAttributes, withSpan } from "./spans.js";
@@ -91,6 +91,25 @@ describe("content gating", () => {
     expect(span?.status.message).toBeUndefined();
     expect(span?.events).toHaveLength(0);
     expect(span?.attributes["error.type"]).toBe("TypeError");
+  });
+
+  it("drops complex attribute values that SDK 3.x accepts, under any key (KOBE-859)", async () => {
+    const exporter = start(true);
+    await withSpan(
+      "x",
+      {
+        attributes: {
+          "kaiju.run_id": "run-1",
+          "kaiju.tags": ["a", "b"],
+          "kaiju.details": { prompt: SECRET_PROMPT },
+          "kaiju.mixed": ["a", 1],
+          "gen_ai.prompt": { nested: SECRET_PROMPT },
+        },
+      },
+      () => undefined,
+    );
+    const [span] = exporter.getFinishedSpans();
+    expect(span?.attributes).toEqual({ "kaiju.run_id": "run-1", "kaiju.tags": ["a", "b"] });
   });
 
   it("nests child spans under the active span", async () => {

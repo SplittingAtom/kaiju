@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { renderInventory, renderNotice } from "./render.js";
-import { malformedRows, parseInventory, pendingRows } from "./source.js";
+import { handNotices, malformedRows, parseInventory, pendingRows } from "./source.js";
 
 const BASE = `
 notice: Kaiju
@@ -108,6 +108,31 @@ describe("parseInventory", () => {
     );
     expect(malformedRows(approved)).toEqual([]);
     expect(pendingRows(approved)).toEqual([]);
+  });
+
+  // KOBE-858: a component with no NOTICE file of its own (uriparser, statically linked in pyarrow)
+  // carries its license text from its row into NOTICE.
+  it("collects a row's notice text for NOTICE, and rejects an empty one", () => {
+    const inventory = parseInventory(
+      section("        license: BSD-3-Clause\n        notice: |\n          Copyright X\n"),
+    );
+    expect(handNotices(inventory)).toEqual([
+      { component: "Bifrost", version: "v2.2.5", where: "cluster", text: "Copyright X" },
+    ]);
+    expect(handNotices(parseInventory(section("        license: MIT")))).toEqual([]);
+    expect(() => parseInventory(section("        license: MIT\n        notice: ''"))).toThrow(
+      /rows\[0\].notice: must be a non-empty string/,
+    );
+  });
+
+  it("carries uriparser's BSD-3-Clause notice from the committed inventory", () => {
+    const text = readFileSync(new URL("../../inventory.yaml", import.meta.url), "utf8");
+    const uriparser = handNotices(parseInventory(text)).find((n) =>
+      n.component.startsWith("uriparser "),
+    );
+    expect(uriparser?.where).toBe("sandbox image");
+    expect(uriparser?.text).toMatch(/^uriparser - RFC 3986 URI parsing library\n/);
+    expect(uriparser?.text).toContain("Redistributions  in binary  form  must  reproduce");
   });
 
   it("rejects a malformed approval date, an unknown row id and a missing field", () => {
