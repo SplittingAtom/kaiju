@@ -6,7 +6,9 @@
 #
 # Row fields: id, component, version, license (SPDX), use (linked / bundled / separate process /
 # optional / external / dev-only / test-only), where, link (license text), images (normalised
-# repositories the row covers: no tag, digest or docker.io/library prefix). A license outside
+# repositories the row covers: no tag, digest or docker.io/library prefix), and optionally
+# `notice` (license text carried into NOTICE for a shipped component no package file brings it
+# in for, e.g. a library statically linked into a wheel that no longer lists it). A license outside
 # the MIT/Apache/BSD/MPL family also needs `reason` and either `approval: {by, on, ref}` (only
 # what Chris has approved, spec D3) or `pending: gate review`. Don't stop work to ask: add the row
 # as pending; pending items are warnings on every push, listed at the top of
@@ -237,7 +239,7 @@ sections:
       - id: wheel-native-libs
         approval: { by: Chris, on: 2026-10-17, ref: KOBE-375 }
         component: Native libraries bundled in Python wheels (numpy.libs, pillow.libs, pyarrow)
-        version: as shipped in numpy 2.5.3, pillow 12.3.0, pyarrow 26.0.1
+        version: as shipped in numpy 2.5.5, pillow 13.0.0, pyarrow 26.0.1
         license: BSD-3-Clause AND GPL-3.0-or-later WITH GCC-exception-3.1 AND FTL AND IJG AND libpng-2.0 AND libtiff AND MIT AND BSD-2-Clause AND Zlib AND Apache-2.0
         use: linked (by the Python packages that ship them)
         where: sandbox image
@@ -248,7 +250,63 @@ sections:
           Runtime Library Exception, which permits use in non-GPL programs); pillow bundles
           FreeType (FTL, BSD-style), libjpeg-turbo (IJG), libpng, libtiff, libwebp, lcms2,
           harfbuzz, zstd, brotli, libavif, openjpeg, xz and libxcb (permissive); pyarrow bundles
-          Apache Arrow's C++ libraries (Apache-2.0, NOTICE included in NOTICE).
+          Apache Arrow's C++ libraries (Apache-2.0, NOTICE included in NOTICE) with their
+          statically linked dependencies, all permissive: uriparser (BSD-3-Clause, own row below),
+          simdjson (Apache-2.0 OR MIT, new in 26), the AWS SDK for C++ (Apache-2.0, in
+          libarrow_s3.so since 26), gRPC, protobuf, Abseil, RE2, Thrift, zstd, lz4, snappy,
+          brotli, bzip2, zlib, utf8proc, jemalloc, mimalloc and OpenTelemetry (Apache-2.0, BSD,
+          MIT or Zlib).
+      - id: pyarrow-uriparser
+        component: uriparser (statically linked into pyarrow's libarrow)
+        version: 1.0.2, as shipped in pyarrow 26.0.1
+        license: BSD-3-Clause
+        use: linked (by pyarrow)
+        where: sandbox image
+        link: https://github.com/uriparser/uriparser/blob/uriparser-1.0.2/COPYING.BSD-3-Clause
+        images: []
+        reason: >-
+          Arrow 26 builds uriparser as an external dependency (GH-51007) and the pyarrow 26 wheel's
+          LICENSE.txt no longer carries its notice, though libarrow.so still contains it. The
+          library is BSD-3-Clause (uriparser's LGPL-2.1 test suite and Apache-2.0 fuzzers are not
+          built in); its binary-redistribution notice is carried into NOTICE from this row
+          (KOBE-858).
+        notice: |
+          uriparser - RFC 3986 URI parsing library
+
+          Copyright (C) 2007, Weijia Song <songweijia@gmail.com>
+          Copyright (C) 2007, Sebastian Pipping <sebastian@pipping.org>
+          All rights reserved.
+
+          Redistribution and use in source  and binary forms, with or without
+          modification, are permitted provided  that the following conditions
+          are met:
+
+              1. Redistributions  of  source  code   must  retain  the  above
+                 copyright notice, this list  of conditions and the following
+                 disclaimer.
+
+              2. Redistributions  in binary  form  must  reproduce the  above
+                 copyright notice, this list  of conditions and the following
+                 disclaimer  in  the  documentation  and/or  other  materials
+                 provided with the distribution.
+
+              3. Neither the  name of the  copyright holder nor the  names of
+                 its contributors may be used  to endorse or promote products
+                 derived from  this software  without specific  prior written
+                 permission.
+
+          THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+          "AS IS" AND  ANY EXPRESS OR IMPLIED WARRANTIES,  INCLUDING, BUT NOT
+          LIMITED TO,  THE IMPLIED WARRANTIES OF  MERCHANTABILITY AND FITNESS
+          FOR  A  PARTICULAR  PURPOSE  ARE  DISCLAIMED.  IN  NO  EVENT  SHALL
+          THE  COPYRIGHT HOLDER  OR CONTRIBUTORS  BE LIABLE  FOR ANY  DIRECT,
+          INDIRECT, INCIDENTAL, SPECIAL,  EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+          (INCLUDING, BUT NOT LIMITED TO,  PROCUREMENT OF SUBSTITUTE GOODS OR
+          SERVICES; LOSS OF USE, DATA,  OR PROFITS; OR BUSINESS INTERRUPTION)
+          HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,
+          STRICT  LIABILITY,  OR  TORT (INCLUDING  NEGLIGENCE  OR  OTHERWISE)
+          ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
+          OF THE POSSIBILITY OF SUCH DAMAGE.
       - id: pyzmq-native-libs
         component: Native libraries bundled in the pyzmq wheel (pyzmq.libs)
         version: libzmq 4.3.5 and libsodium (libsodium.so.26), as shipped in pyzmq 27.2.0

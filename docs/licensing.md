@@ -80,7 +80,9 @@ drift. The sources:
   site-provided, or the rows it brings in).
 - **NOTICE:** Kaiju's own notice, then the NOTICE file of every bundled component that ships one
   (npm packages shipped in an image, and the `notice` texts in the image reports), as Apache-2.0
-  section 4(d) requires when redistributing them.
+  section 4(d) requires when redistributing them; then the `notice` texts of hand-maintained rows in
+  `inventory.yaml`, for shipped components whose notice no package file carries (uriparser, linked
+  into pyarrow's libarrow, KOBE-858).
 
 Every Kaiju image ships `LICENSE`, `NOTICE` and `THIRD_PARTY_LICENSES.md` under
 `/usr/share/doc/kaiju/`; `scripts/assert-image-licenses.sh` checks that they match the repository

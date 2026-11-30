@@ -45,6 +45,10 @@ assert t.num_rows == 3 and t.column("n").to_pylist() == [1, 2, 3], "pyarrow read
 pq.write_table(pa.table({"k": pa.array(["x", "y"]), "v": pa.array([10, 20])}), "/tmp/u.parquet")
 assert duckdb.execute("select sum(v) from read_parquet(?)", ["/tmp/u.parquet"]).fetchone()[0] == 30, "duckdb read"
 print("ok")'
+# pyarrow 26 moved S3 and the AWS SDK into libarrow_s3.so (GH-50194): it must load and link.
+# Anonymous, fixed region, no request: works offline.
+check "pyarrow S3FileSystem loads offline" '^ok$' run python3 -c \
+  'import pyarrow.fs as f; f.S3FileSystem(anonymous=True, region="us-east-1"); print("ok")'
 check "git and CLIs present" '^ok$' run sh -c 'for b in git curl jq rg unzip zip file; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; echo ok'
 # The agent must start and refuse to run without its server URL (exits non-zero by design).
 check "kaiju-sandbox-agent installed" 'KAIJU_SERVER_URL must be a ws' run sh -c 'node /opt/kaiju/sandbox-agent/dist/index.js 2>&1; true'
