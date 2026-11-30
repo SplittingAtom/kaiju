@@ -4,7 +4,7 @@ predates these keys still renders (KOBE-40). Keep in sync with values.yaml.
 */}}
 {{- define "kaiju.bifrostValues" -}}
 {{- $defaults := dict
-  "image" (dict "repository" "docker.io/maximhq/bifrost" "tag" "v2.5.1" "digest" "sha256:5ec9873acaf1687556b6e4dd854b92b539d9debf87a5a683b66338648b84d3c8")
+  "image" (dict "repository" "docker.io/maximhq/bifrost" "tag" "v2.6.0" "digest" "sha256:5968d007ba4f74ee01bc4ceb071decb9927a0b7bb43dbb9072208f75e2d522e3")
   "replicas" 1
   "persistence" (dict "enabled" true "size" "1Gi" "storageClass" "")
   "keysSecret" ""

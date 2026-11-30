@@ -64,7 +64,7 @@ describe("Bifrost", () => {
 
   it("runs the pinned Apache-2.0 image by digest, one replica, never two at once", () => {
     expect(spec?.containers[0].image).toBe(
-      "docker.io/maximhq/bifrost:v2.5.1@sha256:5ec9873acaf1687556b6e4dd854b92b539d9debf87a5a683b66338648b84d3c8",
+      "docker.io/maximhq/bifrost:v2.6.0@sha256:5968d007ba4f74ee01bc4ceb071decb9927a0b7bb43dbb9072208f75e2d522e3",
     );
     const deployment = find(ms, "Deployment", "kaiju-bifrost");
     expect(deployment?.spec.replicas).toBe(1);
