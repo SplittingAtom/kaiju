@@ -16,29 +16,29 @@ a team namespace with 3 sandboxes and 3 bound 10 GiB volumes, and 11 stored obje
 
 Rule in force: `two_admins` (the `owner_only` rule was exercised on 2026-11-29 by the DW-11 spec).
 
-| Step | Time (UTC) | By |
-|---|---|---|
-| Request | 07:27 | owner (Site admin) |
-| Approve | 13:39:30 | Chris (second Site admin), grace shortened to 3 minutes for the gate and reset after approval |
-| Deletion starts (`deleting`) | 13:42:30 | job |
-| `deleted` | 13:45:11 | job |
+| Step                         | Time (UTC) | By                                                                                            |
+| ---------------------------- | ---------- | --------------------------------------------------------------------------------------------- |
+| Request                      | 07:27      | owner (Site admin)                                                                            |
+| Approve                      | 13:39:30   | Chris (second Site admin), grace shortened to 3 minutes for the gate and reset after approval |
+| Deletion starts (`deleting`) | 13:42:30   | job                                                                                           |
+| `deleted`                    | 13:45:11   | job                                                                                           |
 
 ## §8 checks
 
-| # | Check | Result | Evidence |
-|---|---|---|---|
-| 1 | Every kind of data removed | pass | 0 rows for the team in all 47 tables apart from the kept `audit_log`; `run_usage` 19 → 0 and `model_spend_daily` 2 → 0 under D9 (Site daily spend kept); namespace, PVCs, sandboxes, PVs and Longhorn volumes gone; both object prefixes empty (11 → 0); gateway team and keys gone, member's connector grant gone; schedule gone and never fired |
-| 2 | Other Workspaces unchanged | pass | Team1, stock-analysis and e2e-deletion-probe: row counts, namespaces and gateway entries intact (current counts and namespace ages; no before-counts were taken) |
-| 3 | Second Site admin approves under rule 1 | pass | audit: `requested` by the owner, `approved` by Chris |
-| 4 | Legal holds block | covered by tests | `workspace-deletion.db.test.ts` ("a hold during the grace period blocks the move to deleting…"), `deletion-job.db.test.ts` ("halts on a hold approved mid-deletion…") |
-| 5 | Last Workspace / Registry refused | covered by tests | `workspace-deletion.db.test.ts` (Registry guard, last Workspace) |
-| 6 | Cancel during grace restores | covered | DW-11 browser spec (`workspace-deletion-full.spec.ts`, passed 2026-11-29); members' cancel notice is KOBE-862 |
-| 7 | Leader killed mid-step resumes | covered by tests | `deletion-job.db.test.ts` ("resumes from deletion_progress after a stop and a leader killed mid-step"), e2e step 38 |
-| 8 | Plan coverage test | covered by tests | `packages/db/src/deletion-plan.test.ts` ("deletion plan coverage", KOBE-792) |
-| 9 | Audit verifies and holds every §5.12 event | pass | every expected event present; chain verified over 9,475 rows |
-| 10 | Members stay active | pass | owner and the second member active, no memberships left |
-| 11 | Catalog skills and decided proposals remain | not exercised | none were published from this Workspace; covered by `settlement-verify.db.test.ts` |
-| 12 | Guide pages | pass | DW-10 (#766) |
+| #   | Check                                       | Result           | Evidence                                                                                                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Every kind of data removed                  | pass             | 0 rows for the team in all 47 tables apart from the kept `audit_log`; `run_usage` 19 → 0 and `model_spend_daily` 2 → 0 under D9 (Site daily spend kept); namespace, PVCs, sandboxes, PVs and Longhorn volumes gone; both object prefixes empty (11 → 0); gateway team and keys gone, member's connector grant gone; schedule gone and never fired |
+| 2   | Other Workspaces unchanged                  | pass             | Team1, stock-analysis and e2e-deletion-probe: row counts, namespaces and gateway entries intact (current counts and namespace ages; no before-counts were taken)                                                                                                                                                                                  |
+| 3   | Second Site admin approves under rule 1     | pass             | audit: `requested` by the owner, `approved` by Chris                                                                                                                                                                                                                                                                                              |
+| 4   | Legal holds block                           | covered by tests | `workspace-deletion.db.test.ts` ("a hold during the grace period blocks the move to deleting…"), `deletion-job.db.test.ts` ("halts on a hold approved mid-deletion…")                                                                                                                                                                             |
+| 5   | Last Workspace / Registry refused           | covered by tests | `workspace-deletion.db.test.ts` (Registry guard, last Workspace)                                                                                                                                                                                                                                                                                  |
+| 6   | Cancel during grace restores                | covered          | DW-11 browser spec (`workspace-deletion-full.spec.ts`, passed 2026-11-29); members' cancel notice is KOBE-862                                                                                                                                                                                                                                     |
+| 7   | Leader killed mid-step resumes              | covered by tests | `deletion-job.db.test.ts` ("resumes from deletion_progress after a stop and a leader killed mid-step"), e2e step 38                                                                                                                                                                                                                               |
+| 8   | Plan coverage test                          | covered by tests | `packages/db/src/deletion-plan.test.ts` ("deletion plan coverage", KOBE-792)                                                                                                                                                                                                                                                                      |
+| 9   | Audit verifies and holds every §5.12 event  | pass             | every expected event present; chain verified over 9,475 rows                                                                                                                                                                                                                                                                                      |
+| 10  | Members stay active                         | pass             | owner and the second member active, no memberships left                                                                                                                                                                                                                                                                                           |
+| 11  | Catalog skills and decided proposals remain | not exercised    | none were published from this Workspace; covered by `settlement-verify.db.test.ts`                                                                                                                                                                                                                                                                |
+| 12  | Guide pages                                 | pass             | DW-10 (#766)                                                                                                                                                                                                                                                                                                                                      |
 
 Tombstone: state `deleted`, slug freed (`deleted-<20 hex>`), summary 241 rows and 11 objects. Its
 `bytes` (883) counts user files (`files` and `project_files` sizes) by design, not every stored
