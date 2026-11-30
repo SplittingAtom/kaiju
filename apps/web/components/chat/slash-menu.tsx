@@ -24,6 +24,7 @@ import {
 } from "../../lib/shell/slash";
 import { useBoundCommands, useWantCommands } from "../shell/command-bindings";
 import { useNavigate } from "../shell/use-navigate";
+import { triggerPopoverOpen } from "./trigger-popover-open";
 
 /** The `/` being typed (null when none), read from the composer text and the input's caret. */
 function useSlashQuery(input: RefObject<HTMLTextAreaElement | null>): SlashQuery | null {
@@ -50,7 +51,7 @@ function useBareSlashGuard(input: RefObject<HTMLTextAreaElement | null>, text: s
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") moved.current = true;
       const pick = (e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.isComposing;
-      const open = el.getAttribute("aria-expanded") === "true";
+      const open = triggerPopoverOpen(el);
       if (pick && open && el.value.trim() === SLASH_TRIGGER && !moved.current) e.preventDefault();
     };
     el.addEventListener("keydown", onKeyDown);

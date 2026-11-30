@@ -33,10 +33,10 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | --- | --- | --- | --- | --- | --- |
 | @alloc/quick-lru | 5.3.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@alloc/quick-lru@5.3.0/license) |
 | @antfu/install-pkg | 2.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@antfu/install-pkg@2.1.0/LICENSE) |
-| @assistant-ui/core | 0.3.25 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/core@0.3.25/LICENSE) |
-| @assistant-ui/react | 0.15.26 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/react@0.15.26/LICENSE) |
-| @assistant-ui/store | 0.3.18 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/store@0.3.18/LICENSE) |
-| @assistant-ui/tap | 0.9.22 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/tap@0.9.22/LICENSE) |
+| @assistant-ui/core | 0.3.38 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/core@0.3.38/LICENSE) |
+| @assistant-ui/react | 0.15.37 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/react@0.15.37/LICENSE) |
+| @assistant-ui/store | 0.3.25 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/store@0.3.25/LICENSE) |
+| @assistant-ui/tap | 0.9.27 | MIT | linked, bundled | web | [license](https://unpkg.com/@assistant-ui/tap@0.9.27/LICENSE) |
 | @aws-sdk/checksums | 3.1002.6 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@aws-sdk/checksums@3.1002.6/LICENSE) |
 | @aws-sdk/client-s3 | 3.1175.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@aws-sdk/client-s3@3.1175.0/LICENSE) |
 | @aws-sdk/core | 3.981.1 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@aws-sdk/core@3.981.1/LICENSE) |
@@ -479,8 +479,8 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | aria-query | 5.3.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/aria-query@5.3.0/LICENSE) |
 | asn1js | 3.0.10 | BSD-3-Clause | linked, bundled | server, web | [license](https://unpkg.com/asn1js@3.0.10/LICENSE) |
 | assertion-error | 2.0.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/assertion-error@2.0.1/LICENSE) |
-| assistant-cloud | 0.2.6 | MIT | linked, bundled | web | [license](https://unpkg.com/assistant-cloud@0.2.6/LICENSE) |
-| assistant-stream | 0.3.49 | MIT | linked, bundled | web | [license](https://unpkg.com/assistant-stream@0.3.49/LICENSE) |
+| assistant-cloud | 0.2.13 | MIT | linked, bundled | web | [license](https://unpkg.com/assistant-cloud@0.2.13/LICENSE) |
+| assistant-stream | 0.3.59 | MIT | linked, bundled | web | [license](https://unpkg.com/assistant-stream@0.3.59/LICENSE) |
 | async-lock | 1.4.1 | MIT | linked, bundled | server | [license](https://unpkg.com/async-lock@1.4.1/LICENSE) |
 | asynckit | 0.4.0 | MIT | linked, bundled | server | [license](https://unpkg.com/asynckit@0.4.0/LICENSE) |
 | atomic-sleep | 1.0.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/atomic-sleep@1.0.0/LICENSE) |
@@ -870,11 +870,11 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | roughjs | 4.6.6 | MIT | linked, bundled | web | [license](https://unpkg.com/roughjs@4.6.6/LICENSE) |
 | rw | 1.3.3 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/rw@1.3.3/LICENSE) |
 | safe-buffer | 5.2.1 | MIT | linked, bundled | server | [license](https://unpkg.com/safe-buffer@5.2.1/LICENSE) |
-| safe-content-frame | 0.0.33 | MIT | linked, bundled | web | [license](https://unpkg.com/safe-content-frame@0.0.33/LICENSE) |
+| safe-content-frame | 0.0.34 | MIT | linked, bundled | web | [license](https://unpkg.com/safe-content-frame@0.0.34/LICENSE) |
 | safe-stable-stringify | 2.5.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/safe-stable-stringify@2.5.0/LICENSE) |
 | safer-buffer | 2.1.2 | MIT | linked, bundled | web | [license](https://unpkg.com/safer-buffer@2.1.2/LICENSE) |
 | scheduler | 0.28.0 | MIT | linked, bundled | web | [license](https://unpkg.com/scheduler@0.28.0/LICENSE) |
-| secure-json-parse | 4.1.0 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/secure-json-parse@4.1.0/LICENSE) |
+| secure-json-parse | 4.1.1 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/secure-json-parse@4.1.1/LICENSE) |
 | semver | 7.8.5 | ISC | dev-only | build, lint and test tooling | [license](https://unpkg.com/semver@7.8.5/LICENSE) |
 | set-cookie-parser | 3.1.2 | MIT | linked, bundled | server, web | [license](https://unpkg.com/set-cookie-parser@3.1.2/LICENSE) |
 | set-function-length | 1.2.2 | MIT | linked, bundled | server | [license](https://unpkg.com/set-function-length@1.2.2/LICENSE) |
@@ -967,7 +967,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | yaml | 2.9.1 | ISC | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server, web | [license](https://unpkg.com/yaml@2.9.1/LICENSE) |
 | yocto-queue | 0.1.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/yocto-queue@0.1.0/license) |
 | zod | 4.6.7 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server, web | [license](https://unpkg.com/zod@4.6.7/LICENSE) |
-| zustand | 5.0.15 | MIT | linked, bundled | web | [license](https://unpkg.com/zustand@5.0.15/LICENSE) |
+| zustand | 5.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/zustand@5.1.0/LICENSE) |
 | zwitch | 2.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/zwitch@2.0.4/license) |
 
 Documented exceptions (`tools/license-check/license-exceptions.json`):

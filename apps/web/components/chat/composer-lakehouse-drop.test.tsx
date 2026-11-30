@@ -34,6 +34,18 @@ function mount(threadId: string) {
   return render(<ChatApp fetchFn={fake.fetch} eventSource={fake.eventSource} />);
 }
 
+/**
+ * Opens a thread "Work" and returns its composer once the thread is open: while it loads, the
+ * composer holds the new-conversation draft, and a chip dropped there leaves with that draft
+ * (since assistant-ui 0.15.37 the drop can land in that window, KOBE-822).
+ */
+async function openWork(): Promise<HTMLTextAreaElement> {
+  mount(fake.addThread("Work"));
+  const input = await composer();
+  await screen.findByRole("heading", { level: 2, name: "Work" });
+  return input;
+}
+
 const panel = () => must(document.querySelector<HTMLElement>("[data-kaiju-composer-panel]"));
 const hint = () => document.getElementById("kaiju-composer-hint")?.textContent;
 const chips = () =>
@@ -81,8 +93,7 @@ function dropOnComposer(dt: ReturnType<typeof transfer>) {
 describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
   it("hovers like a file row; the drop adds the click's chip and no text; the send carries it (ac-1, ac-3)", async () => {
     const user = userEvent.setup();
-    mount(fake.addThread("Work"));
-    const input = await composer();
+    const input = await openWork();
     await user.type(input, "Count rows in");
     input.setSelectionRange(5, 5);
 
@@ -140,8 +151,7 @@ describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
       "Catalog mlb",
     ],
   ])("a %s gets its own chip", async (kind, payload, label) => {
-    mount(fake.addThread("Work"));
-    const input = await composer();
+    const input = await openWork();
     dropOnComposer(item(payload));
     await waitFor(() => expect(chipLabels()).toEqual([`${label}, from Lakehouse Picker; remove`]));
     expect(input.value).toBe("");
@@ -149,8 +159,7 @@ describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
   });
 
   it("the same item twice: one chip, as for two clicks", async () => {
-    mount(fake.addThread("Work"));
-    const input = await composer();
+    const input = await openWork();
     dropOnComposer(item(TABLE));
     await waitFor(() => expect(chipLabels()).toHaveLength(1));
     dropOnComposer(item(TABLE));
@@ -187,8 +196,7 @@ describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
     "refuses %s with a note; nothing goes in, the text/plain copy neither (ac-2)",
     async (_l, payload) => {
       const user = userEvent.setup();
-      mount(fake.addThread("Work"));
-      const input = await composer();
+      const input = await openWork();
       await user.type(input, "Hello");
       const { dropTaken } = dropOnComposer(item(payload));
       expect(dropTaken).toBe(true);
@@ -206,8 +214,7 @@ describe("drop a Lakehouse Picker item into the composer (KOBE-551)", () => {
   );
 
   it("a plain text drag is not ours: no hover, the browser keeps it (ac-1)", async () => {
-    mount(fake.addThread("Work"));
-    const input = await composer();
+    const input = await openWork();
     const { overTaken, dropTaken, hover } = dropOnComposer(
       transfer({ "text/plain": "`mlb.lahman.batting`" }),
     );

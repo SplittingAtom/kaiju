@@ -8,6 +8,7 @@ import type { useComposerDictation } from "./composer-steer";
 import type { useChatSession, KaijuThreadExtras } from "./kaiju-runtime";
 import { IN_TRASH, READ_ONLY } from "../../lib/chat/thread-commands";
 import type { MenuBinding, MenuBindings } from "../../lib/shell/menu";
+import { triggerPopoverOpen } from "./trigger-popover-open";
 
 const NOTHING_TO_STEER = "Nothing is running to steer.";
 
@@ -46,7 +47,7 @@ export function wantsEditLast(e: KeyboardEvent<HTMLTextAreaElement>): boolean {
     el.value === "" &&
     el.selectionStart === 0 &&
     // An open trigger popover (the @ picker, the / menu) owns the arrows.
-    el.getAttribute("aria-expanded") !== "true"
+    !triggerPopoverOpen(el)
   );
 }
 
@@ -172,7 +173,7 @@ export function createKeyDown(k: KeyDownInput) {
     if (
       e.key === "Escape" &&
       state.continueFrom !== undefined &&
-      e.currentTarget.getAttribute("aria-expanded") !== "true"
+      !triggerPopoverOpen(e.currentTarget)
     ) {
       e.preventDefault();
       controller?.clearContinue();
@@ -208,14 +209,14 @@ export function createKeyDown(k: KeyDownInput) {
       !newLine &&
       !e.nativeEvent.isComposing &&
       k.piRefusal !== null &&
-      e.currentTarget.getAttribute("aria-expanded") !== "true"
+      !triggerPopoverOpen(e.currentTarget)
     ) {
       e.preventDefault();
       return;
     }
     if (e.key !== "Enter" || e.nativeEvent.isComposing || !running) return;
     // An open trigger popover (the @ picker, the / menu) takes Enter to pick, not to queue.
-    if (e.currentTarget.getAttribute("aria-expanded") === "true") return;
+    if (triggerPopoverOpen(e.currentTarget)) return;
     if (e.shiftKey && (e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       void k.steer();
