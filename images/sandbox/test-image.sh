@@ -33,6 +33,18 @@ check "python is 3.12" '^Python 3\.12\.' run python3 --version
 check "python data stack imports" '^ok$' run python3 -c \
   'import pandas, numpy, duckdb, pyarrow, matplotlib, openpyxl, docx, reportlab, pypdf; matplotlib.use("Agg"); import matplotlib.pyplot as plt; plt.figure(); print("ok")'
 check "duckdb queries" '^42$' run python3 -c 'import duckdb; print(duckdb.sql("select 42").fetchone()[0])'
+# The Parquet paths agents and the built-in skills use (KOBE-858): pandas to_parquet/read_parquet
+# (data-analysis, charts), pyarrow.parquet directly, and DuckDB reading the file pyarrow wrote.
+check "parquet round trip (pandas, pyarrow, duckdb)" '^ok$' run python3 -c '
+import pandas as pd, pyarrow as pa, pyarrow.parquet as pq, duckdb
+df = pd.DataFrame({"name": ["a", "b", None], "n": [1, 2, 3], "x": [0.5, None, 2.5]})
+df.to_parquet("/tmp/t.parquet", index=False)
+assert pd.read_parquet("/tmp/t.parquet").equals(df), "pandas round trip"
+t = pq.read_table("/tmp/t.parquet")
+assert t.num_rows == 3 and t.column("n").to_pylist() == [1, 2, 3], "pyarrow read"
+pq.write_table(pa.table({"k": pa.array(["x", "y"]), "v": pa.array([10, 20])}), "/tmp/u.parquet")
+assert duckdb.execute("select sum(v) from read_parquet(?)", ["/tmp/u.parquet"]).fetchone()[0] == 30, "duckdb read"
+print("ok")'
 check "git and CLIs present" '^ok$' run sh -c 'for b in git curl jq rg unzip zip file; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; echo ok'
 # The agent must start and refuse to run without its server URL (exits non-zero by design).
 check "kaiju-sandbox-agent installed" 'KAIJU_SERVER_URL must be a ws' run sh -c 'node /opt/kaiju/sandbox-agent/dist/index.js 2>&1; true'

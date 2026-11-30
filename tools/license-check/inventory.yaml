@@ -237,7 +237,7 @@ sections:
       - id: wheel-native-libs
         approval: { by: Chris, on: 2026-10-17, ref: KOBE-375 }
         component: Native libraries bundled in Python wheels (numpy.libs, pillow.libs, pyarrow)
-        version: as shipped in numpy 2.5.3, pillow 12.3.0, pyarrow 25.0.1
+        version: as shipped in numpy 2.5.3, pillow 12.3.0, pyarrow 26.0.1
         license: BSD-3-Clause AND GPL-3.0-or-later WITH GCC-exception-3.1 AND FTL AND IJG AND libpng-2.0 AND libtiff AND MIT AND BSD-2-Clause AND Zlib AND Apache-2.0
         use: linked (by the Python packages that ship them)
         where: sandbox image
