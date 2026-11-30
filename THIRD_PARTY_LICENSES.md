@@ -27,7 +27,7 @@ Chris (`pnpm license:gate` fails while it is not empty):
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-938 packages, 638 of them shipped in an image.
+924 packages, 637 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -183,7 +183,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @floating-ui/react-dom | 2.1.9 | MIT | linked, bundled | web | [license](https://unpkg.com/@floating-ui/react-dom@2.1.9/LICENSE) |
 | @floating-ui/utils | 0.2.12 | MIT | linked, bundled | web | [license](https://unpkg.com/@floating-ui/utils@0.2.12/LICENSE) |
 | @hexagon/base64 | 1.1.28 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@hexagon/base64@1.1.28/LICENSE) |
-| @hono/node-server | 2.1.6 | MIT | linked, bundled | mcp-proxy, server | [license](https://unpkg.com/@hono/node-server@2.1.6/LICENSE) |
+| @hono/node-server | 2.1.11 | MIT | linked, bundled | mcp-proxy, server | [license](https://unpkg.com/@hono/node-server@2.1.11/LICENSE) |
 | @humanfs/core | 0.19.2 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@humanfs/core@0.19.2/LICENSE) |
 | @humanfs/node | 0.16.8 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@humanfs/node@0.16.8/LICENSE) |
 | @humanfs/types | 0.15.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://www.npmjs.com/package/@humanfs/types/v/0.15.0) |
@@ -218,7 +218,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @mermaid-js/parser | 1.2.1 | MIT | linked, bundled | web | [license](https://unpkg.com/@mermaid-js/parser@1.2.1/LICENSE) |
 | @modelcontextprotocol/client | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/client@2.3.1/LICENSE) |
 | @modelcontextprotocol/core | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/core@2.3.1/LICENSE) |
-| @modelcontextprotocol/ext-apps | 2.0.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/ext-apps@2.0.3/LICENSE) |
+| @modelcontextprotocol/ext-apps | 2.0.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/ext-apps@2.0.4/LICENSE) |
 | @napi-rs/wasm-runtime | 1.2.6 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/napi-rs/napi-rs/blob/main/LICENSE) |
 | @next/env | 16.4.6 | MIT | linked, bundled | web | [license](https://www.npmjs.com/package/@next/env/v/16.4.6) |
 | @next/swc-darwin-arm64 | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
@@ -371,24 +371,24 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @smithy/types | 4.20.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/types@4.20.0/LICENSE) |
 | @standard-schema/spec | 1.1.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@standard-schema/spec@1.1.0/LICENSE) |
 | @swc/helpers | 0.5.23 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@swc/helpers@0.5.23/LICENSE) |
-| @tailwindcss/node | 4.3.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/node@4.3.3/LICENSE) |
-| @tailwindcss/oxide-android-arm64 | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-darwin-arm64 | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-darwin-x64 | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-freebsd-x64 | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-linux-arm-gnueabihf | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-linux-arm64-gnu | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-linux-arm64-musl | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-linux-x64-gnu | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-linux-x64-musl | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-wasm32-wasi | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-win32-arm64-msvc | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide-win32-x64-msvc | 4.3.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
-| @tailwindcss/oxide | 4.3.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/oxide@4.3.3/LICENSE) |
-| @tailwindcss/postcss | 4.3.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/postcss@4.3.3/LICENSE) |
+| @tailwindcss/node | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/node@4.3.5/LICENSE) |
+| @tailwindcss/oxide-android-arm64 | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-darwin-arm64 | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-darwin-x64 | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-freebsd-x64 | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-linux-arm-gnueabihf | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-linux-arm64-gnu | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-linux-arm64-musl | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-linux-x64-gnu | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-linux-x64-musl | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-wasm32-wasi | 4.3.5 | MIT | linked, bundled | web | [license](https://www.npmjs.com/package/@tailwindcss/oxide-wasm32-wasi/v/4.3.5) |
+| @tailwindcss/oxide-win32-arm64-msvc | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide-win32-x64-msvc | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
+| @tailwindcss/oxide | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/oxide@4.3.5/LICENSE) |
+| @tailwindcss/postcss | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/postcss@4.3.5/LICENSE) |
 | @testing-library/dom | 10.4.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/dom@10.4.2/LICENSE) |
 | @testing-library/react | 16.3.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/react@16.3.3/LICENSE) |
-| @testing-library/user-event | 14.6.8 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/user-event@14.6.8/LICENSE) |
+| @testing-library/user-event | 14.6.13 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/user-event@14.6.13/LICENSE) |
 | @turbo/darwin-64 | 2.11.10 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/vercel/turborepo/blob/main/LICENSE) |
 | @turbo/darwin-arm64 | 2.11.10 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/vercel/turborepo/blob/main/LICENSE) |
 | @turbo/linux-64 | 2.11.10 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/vercel/turborepo/blob/main/LICENSE) |
@@ -697,38 +697,25 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | layout-base | 1.0.2 | MIT | linked, bundled | web | [license](https://unpkg.com/layout-base@1.0.2/LICENSE) |
 | layout-base | 2.0.1 | MIT | linked, bundled | web | [license](https://unpkg.com/layout-base@2.0.1/LICENSE) |
 | levn | 0.4.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/levn@0.4.1/LICENSE) |
-| lightningcss-android-arm64 | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-android-arm64 | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-darwin-arm64 | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-darwin-x64 | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-darwin-x64 | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-freebsd-x64 | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-freebsd-x64 | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-arm-gnueabihf | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-arm-gnueabihf | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-arm64-gnu | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-arm64-gnu | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-arm64-musl | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-arm64-musl | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-x64-gnu | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-x64-gnu | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-x64-musl | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-win32-arm64-msvc | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-win32-x64-msvc | 1.32.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
-| lightningcss | 1.32.0 | MPL-2.0 | linked, bundled | web | [license](https://unpkg.com/lightningcss@1.32.0/LICENSE) |
-| lightningcss | 1.33.0 | MPL-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/lightningcss@1.33.0/LICENSE) |
+| lightningcss-android-arm64 | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-darwin-arm64 | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-darwin-x64 | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-freebsd-x64 | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-linux-arm-gnueabihf | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-linux-arm64-gnu | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-linux-arm64-musl | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-linux-x64-gnu | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-linux-x64-musl | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-win32-arm64-msvc | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss-win32-x64-msvc | 1.33.0 | MPL-2.0 | linked, bundled (platform build) | web | [license](https://github.com/parcel-bundler/lightningcss/blob/master/LICENSE) |
+| lightningcss | 1.33.0 | MPL-2.0 | linked, bundled | web | [license](https://unpkg.com/lightningcss@1.33.0/LICENSE) |
 | locate-path | 6.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/locate-path@6.0.0/license) |
 | lodash-es | 4.18.1 | MIT | linked, bundled | web | [license](https://unpkg.com/lodash-es@4.18.1/LICENSE) |
 | long | 5.3.2 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/long@5.3.2/LICENSE) |
 | longest-streak | 3.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/longest-streak@3.1.0/license) |
-| lucide-react | 1.70.0 | ISC | linked, bundled | web | [license](https://unpkg.com/lucide-react@1.70.0/LICENSE) |
+| lucide-react | 1.77.0 | ISC | linked, bundled | web | [license](https://unpkg.com/lucide-react@1.77.0/LICENSE) |
 | lz-string | 1.5.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/lz-string@1.5.0/LICENSE) |
-| magic-string | 0.30.21 | MIT | linked, bundled | web | [license](https://unpkg.com/magic-string@0.30.21/LICENSE) |
-| magic-string | 1.4.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/magic-string@1.4.2/LICENSE) |
+| magic-string | 1.4.2 | MIT | linked, bundled | web | [license](https://unpkg.com/magic-string@1.4.2/LICENSE) |
 | markdown-table | 3.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/markdown-table@3.0.4/license) |
 | marked | 16.4.2 | MIT | linked, bundled | web | [license](https://unpkg.com/marked@16.4.2/LICENSE.md) |
 | math-intrinsics | 1.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/math-intrinsics@1.1.0/LICENSE) |
@@ -906,7 +893,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | styled-jsx | 5.1.6 | MIT | linked, bundled | web | [license](https://unpkg.com/styled-jsx@5.1.6/license.md) |
 | stylis | 4.4.0 | MIT | linked, bundled | web | [license](https://unpkg.com/stylis@4.4.0/LICENSE) |
 | tailwind-merge | 3.7.0 | MIT | linked, bundled | web | [license](https://unpkg.com/tailwind-merge@3.7.0/LICENSE.md) |
-| tailwindcss | 4.3.3 | MIT | linked, bundled | web | [license](https://unpkg.com/tailwindcss@4.3.3/LICENSE) |
 | tailwindcss | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/tailwindcss@4.3.5/LICENSE) |
 | tapable | 2.3.3 | MIT | linked, bundled | web | [license](https://unpkg.com/tapable@2.3.3/LICENSE) |
 | tar-fs | 3.1.3 | MIT | linked, bundled | server | [license](https://unpkg.com/tar-fs@3.1.3/LICENSE) |
@@ -1243,7 +1229,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | read-cmd-shim | 7.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/read-cmd-shim/v/7.0.0) |
 | read | 6.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/read/v/6.0.0) |
 | referencing | 0.37.0 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/referencing/0.37.0/) |
-| reportlab | 5.1.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/reportlab/5.1.0/) |
+| reportlab | 5.1.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/reportlab/5.1.1/) |
 | retry | 0.12.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/retry/v/0.12.0) |
 | retry | 0.13.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/retry/v/0.13.1) |
 | rpds-py | 2026.9.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/rpds-py/2026.9.1/) |
@@ -1563,7 +1549,7 @@ What the Helm chart deploys or needs on the cluster, and the services it talks t
 | CloudNativePG operator | chosen by the site | Apache-2.0 | optional, external (`postgres.mode=cnpg`; the chart creates a Cluster resource) | cluster (cnpg-system) | [license](https://github.com/cloudnative-pg/cloudnative-pg/blob/main/LICENSE) |  |
 | PostgreSQL (CloudNativePG image `ghcr.io/cloudnative-pg/postgresql`, or an external server) | 17 | PostgreSQL | separate process (Kaiju's database; bundled image only with postgres.mode=cnpg) | cluster (Kaiju's namespace) or the site's server | [license](https://www.postgresql.org/about/licence/) | A separate server Kaiju talks to over the network; the PostgreSQL License is permissive (MIT/BSD-like). The image's build files (cloudnative-pg/postgres-containers) are Apache-2.0. Approved by Chris on 2026-10-17 (KOBE-375). |
 | pgvector Postgres extension (`vector`; Debian `postgresql-17-pgvector` in CI) | 0.8.x (whatever the site's Postgres ships; optional) | PostgreSQL | optional, separate process (inside the site's Postgres server; Kaiju never ships it) | the site's Postgres (CloudNativePG image or external server); CI db-server jobs | [license](https://github.com/pgvector/pgvector/blob/master/LICENSE) | Vector memory search (KOBE-409) when the site's Postgres has it; keyword search otherwise. Same PostgreSQL License as the approved postgres row (permissive, BSD/MIT-like, spec D3). Kaiju builds no Postgres image, so it carries no pgvector notice; an own image would have to ship it. Approved by Chris on 2026-11-19 (KOBE-401). |
-| Bifrost model gateway (`maximhq/bifrost`) | v2.5.1, digest-pinned (images/bifrost/Dockerfile, chart `bifrost.image`) | Apache-2.0 | separate process (pulled unmodified by the chart) | cluster (Kaiju's namespace) | [license](https://github.com/maximhq/bifrost/blob/transports/v2.5.1/LICENSE) | Checked at transports/v2.5.1: a single LICENSE (Apache-2.0); Kaiju uses none of the enterprise features (docs/licensing.md). Re-check on every bump. |
+| Bifrost model gateway (`maximhq/bifrost`) | v2.6.0, digest-pinned (images/bifrost/Dockerfile, chart `bifrost.image`) | Apache-2.0 | separate process (pulled unmodified by the chart) | cluster (Kaiju's namespace) | [license](https://github.com/maximhq/bifrost/blob/transports/v2.6.0/LICENSE) | Checked at transports/v2.6.0: a single LICENSE (Apache-2.0); Kaiju uses none of the enterprise features (docs/licensing.md). Re-check on every bump. |
 | llama.cpp server (`ghcr.io/ggml-org/llama.cpp`, `server-*` image) | server-b12004, digest-pinned (chart `embeddings.local.image`) | MIT | optional, separate process (on by default; `embeddings.local.enabled`) | cluster (Kaiju's namespace) | [license](https://github.com/ggml-org/llama.cpp/blob/b12004/LICENSE) | The in-cluster CPU embedding server (KOBE-659), pulled unmodified; Kaiju talks to it only through Bifrost over HTTP. The image's distribution packages are the next row. |
 | Ubuntu distribution packages in the llama.cpp server image (ffmpeg, curl) | as shipped in `server-b12004` (Ubuntu base) | GPL-2.0-or-later AND LGPL-2.1-or-later AND curl | optional, separate process (inside the `embeddings.local` image; not run by Kaiju) | cluster (the embedding service's image) | [license](https://ffmpeg.org/legal.html) | The upstream image installs ffmpeg (built with --enable-gpl) and curl from Ubuntu. They are separate, unmodified programs in an image Kaiju pulls as is; Kaiju never runs ffmpeg and never links either (the chart's init container only calls the curl binary to fetch the model). curl itself is under the curl licence (MIT-style). Approved by Chris on 2026-11-19 (KOBE-401). |
 | nomic-embed-text v1.5 model weights (GGUF, `nomic-ai/nomic-embed-text-v1.5-GGUF`) | f16, commit 0188c9bf409793f810680a5a431e7b899c46104c | Apache-2.0 | optional, data (downloaded at install by the embedding service, or preloaded) | cluster (the embedding service's volume) | [license](https://huggingface.co/nomic-ai/nomic-embed-text-v1.5-GGUF) |  |
