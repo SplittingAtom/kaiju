@@ -59,6 +59,8 @@ type GenerateTitle = RemoteThreadListAdapter["generateTitle"];
 export interface ThreadListAdapterOptions {
   /** Every failed list or change is reported here (the list shows it as an alert). */
   readonly onError: (error: ApiError) => void;
+  /** A thread asked for by id (the address's) could not be read: it will not open (KOBE-866). */
+  readonly onFetchFailed?: (threadId: string) => void;
 }
 
 /** The refusal of a send in a project (NC5): the mount limit, else the project is unusable. */
@@ -74,7 +76,7 @@ function projectIssueOf(err: unknown): DraftProjectIssue | null {
 
 export function createThreadListAdapter(
   session: ChatSession,
-  { onError }: ThreadListAdapterOptions,
+  { onError, onFetchFailed }: ThreadListAdapterOptions,
 ): RemoteThreadListAdapter {
   const api = session.api;
   const unwrap = async <T>(call: Promise<ApiResult<T>>): Promise<T> => {
@@ -207,7 +209,12 @@ export function createThreadListAdapter(
       })) as unknown as GenerateTitle,
 
     async fetch(threadId) {
-      return meta(await unwrap(api.threadSummary(threadId)));
+      try {
+        return meta(await unwrap(api.threadSummary(threadId)));
+      } catch (err) {
+        onFetchFailed?.(threadId);
+        throw err;
+      }
     },
   };
 }

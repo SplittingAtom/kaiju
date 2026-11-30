@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuiState } from "@assistant-ui/react";
 import { createContext, useContext, useEffect, useState } from "react";
 
 /**
@@ -31,4 +32,22 @@ export function useThreadSettled(
     return () => clearTimeout(timer);
   }, [matches, key, waitMs]);
   return matches || expired === key;
+}
+
+/**
+ * The thread the chat app is opening by id (its address), unless that thread could not be read:
+ * then nothing is awaited and the runtime's new conversation stands (KOBE-866). Undefined outside
+ * the chat app (the test panes) and in a new conversation.
+ */
+export const ThreadOpeningContext = createContext<string | undefined>(undefined);
+
+/**
+ * The id of the thread being opened while the runtime still shows a new conversation in its
+ * place (KOBE-866): the composer then belongs to neither, so it takes nothing. Undefined once the
+ * runtime is on a thread, or when no thread is being opened.
+ */
+export function useThreadOpening(): string | undefined {
+  const wanted = useContext(ThreadOpeningContext);
+  const remoteId = useAuiState((s) => s.threadListItem.remoteId);
+  return wanted !== undefined && remoteId === undefined ? wanted : undefined;
 }

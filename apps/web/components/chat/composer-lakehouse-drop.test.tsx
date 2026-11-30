@@ -36,8 +36,7 @@ function mount(threadId: string) {
 
 /**
  * Opens a thread "Work" and returns its composer once the thread is open: while it loads, the
- * composer holds the new-conversation draft, and a chip dropped there leaves with that draft
- * (since assistant-ui 0.15.37 the drop can land in that window, KOBE-822).
+ * composer is disabled and refuses drops (KOBE-866, composer-opening-thread.test.tsx).
  */
 async function openWork(): Promise<HTMLTextAreaElement> {
   mount(fake.addThread("Work"));

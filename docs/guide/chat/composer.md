@@ -28,6 +28,13 @@ conversation** and when you open a conversation from the **Threads** panel, so y
 straight away. It stays where it is while a dialog or menu is open or when you are typing in
 another field, and on a phone or tablet the keyboard doesn't open by itself when the page loads.
 
+When you open a conversation from a link (or reload the page on one), the message box reads
+"Opening the conversation…" and is greyed out until the conversation has loaded; on a slow
+connection that can take a few seconds. Until then it takes nothing: you can't type, pick a model
+or use the + menu, and a file or item dropped on it, or a file you **Mention in message** from the
+Files panel, is refused with a note asking you to try again once the conversation shows. Nothing
+you do in that moment ends up in a new conversation's draft instead.
+
 ## When the conversation waits for you
 
 The edge of the conversation glows gold while the agent is stopped waiting for you: an approval

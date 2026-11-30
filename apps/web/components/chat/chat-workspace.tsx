@@ -48,7 +48,7 @@ import { RetentionNotice } from "./retention-notice";
 import { WorkspaceDeletionBanner } from "./workspace-deletion-banner";
 import { SavedSkillNotice } from "./saved-skill-notice";
 import { ThreadActivityWatch } from "./thread-activity";
-import { ThreadOnScreenContext } from "./thread-on-screen";
+import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
 import { ThreadView } from "./thread-view";
 import { TreeHost, type TreeRoute } from "./tree-host";
 import { TeamModelsProvider } from "./use-team-models";
@@ -134,8 +134,10 @@ export function ChatWorkspace({
   const { setOpen: setBarMenuOpen } = useBarMenu();
   useEffect(() => setBarMenuOpen(false), [threadId, setBarMenuOpen]);
   const [listError, setListError] = useState<ApiError | null>(null);
+  // KOBE-866: an address naming a thread that cannot be read leaves the new conversation usable.
+  const [unreadable, setUnreadable] = useState<string | null>(null);
   const adapter = useMemo(
-    () => createThreadListAdapter(session, { onError: setListError }),
+    () => createThreadListAdapter(session, { onError: setListError, onFetchFailed: setUnreadable }),
     [session],
   );
   // `/?project=<id>` starts the next new conversation inside that project (KOBE-164): on the first
@@ -152,15 +154,31 @@ export function ChatWorkspace({
     url.searchParams.delete("project");
     window.history.replaceState(window.history.state, "", url);
   }, [session, pathname]);
+  // The thread the runtime itself switched to (a row chosen in the list, a first send): it is on
+  // screen already, a render or two before its state names it, so nothing is awaited.
+  const [switchedTo, setSwitchedTo] = useState<string | undefined>(undefined);
   // NC4: New conversation and opening another conversation end the draft's project (a new draft
   // starts without one); switching workspace builds a new session, which starts without one too.
   const changeThread = useCallback(
     (next: string | undefined) => {
       session.setDraftProject(null);
+      setSwitchedTo(next);
       setThreadId(next);
     },
     [session, setThreadId],
   );
+  // Another thread asked for by the address (Back to a new conversation, a link) ends it, so a
+  // later return to the same thread by the address is awaited again.
+  useEffect(() => {
+    if (threadId !== switchedTo) setSwitchedTo(undefined);
+    // Only when the thread asked for changes.
+  }, [threadId]);
+  // KOBE-866: a thread asked for by the address (a link, a reload, Back, the bell, a search hit)
+  // that the runtime has not switched to yet, unless it cannot be read.
+  const opening =
+    threadId !== undefined && threadId !== unreadable && threadId !== switchedTo
+      ? threadId
+      : undefined;
   const runtime = useKaijuRuntime({
     session,
     adapter,
@@ -232,82 +250,84 @@ export function ChatWorkspace({
         <ThreadGroupsProvider fetchFn={fetchFn}>
           <WorkspaceProjectsProvider teamId={session.teamId} fetchFn={fetchFn}>
             <ThreadOnScreenContext value={threadId ?? null}>
-              <RailProvider preferences={layout.preferences} onSave={layout.save}>
-                <DetailProvider preferences={layout.preferences} onSave={layout.save}>
-                  <ThreadUsageProvider>
-                    <ThreadBlockedProvider>
-                      <AnswerFeedbackProvider>
-                        <TeamModelsProvider>
-                          <ThreadMarkersProvider>
-                            <ThreadAppsProvider>
-                              <ArtifactPanelProvider
-                                teamId={session.teamId}
-                                threadId={threadId}
-                                preferences={layout.preferences}
-                                onSavePreferences={layout.save}
-                              >
-                                <FileGoneNotice />
-                                {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
-                                <ThreadActivityWatch pollMs={activityPollMs} />
-                                <AppCommands />
-                                {/* CE23 (KOBE-225): the keys, the palette and the `?` sheet run the bindings. */}
-                                <ShortcutKeys />
-                                <CommandPalette onOpenThread={setThreadId} />
-                                <ShortcutSheet />
-                                <ShellSlot name="search">
-                                  <ThreadSearch onOpenThread={setThreadId} />
-                                </ShellSlot>
-                                <ShellSlot name="nav">
-                                  <RailDrawerButton teamName={teamName} />
-                                </ShellSlot>
-                                <TreeHost route={treeRoute} onOpenThread={openFromTree}>
-                                  <ContextViewerHost>
-                                    <WorkspaceGrid
-                                      rail={
-                                        <WorkspaceRail
-                                          teamName={teamName || "Workspace"}
-                                          listError={listError}
-                                          filesApi={filesApi}
-                                        />
-                                      }
-                                      artifact={<ArtifactPanel filesApi={filesApi} />}
-                                      conversation={
-                                        <main
-                                          id="kaiju-chat-main"
-                                          className={styles.main}
-                                          tabIndex={-1}
-                                        >
-                                          <ThreadView onOpenThread={setThreadId} inShell />
-                                        </main>
-                                      }
-                                    />
-                                  </ContextViewerHost>
-                                </TreeHost>
-                                {/* The Threads panel (KOBE-453) needs the thread list: it renders in here. */}
-                                {threadsPanel !== undefined && (
-                                  <WorkspacePanel
-                                    panel={threadsPanel}
-                                    path={pathname}
-                                    onClose={onClosePanel}
-                                  >
-                                    <ThreadsPanelContent
-                                      listError={listError}
-                                      onChosen={chooseThread}
-                                      filesApi={filesApi}
-                                      workspaceName={teamName}
+              <ThreadOpeningContext value={opening}>
+                <RailProvider preferences={layout.preferences} onSave={layout.save}>
+                  <DetailProvider preferences={layout.preferences} onSave={layout.save}>
+                    <ThreadUsageProvider>
+                      <ThreadBlockedProvider>
+                        <AnswerFeedbackProvider>
+                          <TeamModelsProvider>
+                            <ThreadMarkersProvider>
+                              <ThreadAppsProvider>
+                                <ArtifactPanelProvider
+                                  teamId={session.teamId}
+                                  threadId={threadId}
+                                  preferences={layout.preferences}
+                                  onSavePreferences={layout.save}
+                                >
+                                  <FileGoneNotice />
+                                  {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
+                                  <ThreadActivityWatch pollMs={activityPollMs} />
+                                  <AppCommands />
+                                  {/* CE23 (KOBE-225): the keys, the palette and the `?` sheet run the bindings. */}
+                                  <ShortcutKeys />
+                                  <CommandPalette onOpenThread={setThreadId} />
+                                  <ShortcutSheet />
+                                  <ShellSlot name="search">
+                                    <ThreadSearch onOpenThread={setThreadId} />
+                                  </ShellSlot>
+                                  <ShellSlot name="nav">
+                                    <RailDrawerButton teamName={teamName} />
+                                  </ShellSlot>
+                                  <TreeHost route={treeRoute} onOpenThread={openFromTree}>
+                                    <ContextViewerHost>
+                                      <WorkspaceGrid
+                                        rail={
+                                          <WorkspaceRail
+                                            teamName={teamName || "Workspace"}
+                                            listError={listError}
+                                            filesApi={filesApi}
+                                          />
+                                        }
+                                        artifact={<ArtifactPanel filesApi={filesApi} />}
+                                        conversation={
+                                          <main
+                                            id="kaiju-chat-main"
+                                            className={styles.main}
+                                            tabIndex={-1}
+                                          >
+                                            <ThreadView onOpenThread={setThreadId} inShell />
+                                          </main>
+                                        }
+                                      />
+                                    </ContextViewerHost>
+                                  </TreeHost>
+                                  {/* The Threads panel (KOBE-453) needs the thread list: it renders in here. */}
+                                  {threadsPanel !== undefined && (
+                                    <WorkspacePanel
+                                      panel={threadsPanel}
+                                      path={pathname}
                                       onClose={onClosePanel}
-                                    />
-                                  </WorkspacePanel>
-                                )}
-                              </ArtifactPanelProvider>
-                            </ThreadAppsProvider>
-                          </ThreadMarkersProvider>
-                        </TeamModelsProvider>
-                      </AnswerFeedbackProvider>
-                    </ThreadBlockedProvider>
-                  </ThreadUsageProvider>
-                </DetailProvider>
-              </RailProvider>
+                                    >
+                                      <ThreadsPanelContent
+                                        listError={listError}
+                                        onChosen={chooseThread}
+                                        filesApi={filesApi}
+                                        workspaceName={teamName}
+                                        onClose={onClosePanel}
+                                      />
+                                    </WorkspacePanel>
+                                  )}
+                                </ArtifactPanelProvider>
+                              </ThreadAppsProvider>
+                            </ThreadMarkersProvider>
+                          </TeamModelsProvider>
+                        </AnswerFeedbackProvider>
+                      </ThreadBlockedProvider>
+                    </ThreadUsageProvider>
+                  </DetailProvider>
+                </RailProvider>
+              </ThreadOpeningContext>
             </ThreadOnScreenContext>
           </WorkspaceProjectsProvider>
         </ThreadGroupsProvider>

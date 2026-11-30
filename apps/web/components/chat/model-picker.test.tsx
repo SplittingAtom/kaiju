@@ -212,8 +212,7 @@ describe("thinking level per conversation (KOBE-260, pills since KOBE-556)", () 
   it("is offered only for a model that allows a choice", async () => {
     const t = fake.addThread("Budget");
     openApp(fake, t);
-    // The open thread's picker, not the new conversation's shown while the app opens (KOBE-822:
-    // since assistant-ui 0.15.37 that one can still be on screen here).
+    // The open thread's picker (while the thread opens the composer has none, KOBE-866).
     const select = await openPicker();
     expect(
       screen.queryByRole("group", { name: "Thinking level for this conversation" }),
