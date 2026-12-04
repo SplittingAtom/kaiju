@@ -2225,7 +2225,7 @@
     {
       "name": "cross-spawn",
       "versions": [
-        "7.0.6"
+        "7.1.2"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -2914,8 +2914,17 @@
       ],
       "ecosystem": "npm",
       "locations": [
-        "/opt/kaiju/sandbox-agent",
         "/opt/pi"
+      ]
+    },
+    {
+      "name": "ws",
+      "versions": [
+        "8.23.1"
+      ],
+      "ecosystem": "npm",
+      "locations": [
+        "/opt/kaiju/sandbox-agent"
       ]
     },
     {
