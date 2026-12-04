@@ -81,10 +81,12 @@ export function artifactTools(transport: ToolsTransport): ToolDefinitionLike[] {
       name: TOOL_CREATE_ARTIFACT,
       label: "Create artifact",
       description:
-        "Create an artifact: a document, page, diagram, table or code file the user sees next to the chat and can download. Returns artifact_id and version.",
-      promptSnippet: "Show the user a document, web page, SVG, diagram, table or code file",
+        "Create an artifact: one-off output (a chart, a diagram, a table, a snippet) the user sees next to the chat and can download. Send the complete content in this one call. Returns artifact_id and version.",
+      promptSnippet: "Show the user a one-off chart, diagram, table, snippet or page",
       promptGuidelines: [
-        "Use create_artifact for output the user will keep or reuse; a code artifact is shown, not run.",
+        "Use create_artifact for one-off output the user will keep but not revise (a chart, a diagram, a table, a snippet); a code artifact is shown, not run.",
+        "An HTML page or Markdown document the user may revise is one workspace file, not also an artifact: write it under /workspace, show it with open_file, and revise that file (with propose_file_edit while the user has it open). create_artifact refuses a page that equals a file this run wrote (use_file).",
+        "Call create_artifact once, with the complete content; never a placeholder to fill in later (refused as content_required).",
         "Use update_artifact with the artifact_id to change an artifact instead of creating a new one.",
       ],
       parameters: CREATE_PARAMETERS,
@@ -96,7 +98,9 @@ export function artifactTools(transport: ToolsTransport): ToolDefinitionLike[] {
       description:
         "Replace the content of an artifact created earlier in this conversation. Returns artifact_id and the new version.",
       promptSnippet: "Change an artifact created earlier in this conversation",
-      promptGuidelines: [],
+      promptGuidelines: [
+        "update_artifact changes artifacts only: when the content is a workspace file, change the file instead and do not keep an artifact copy in step with it.",
+      ],
       parameters: UPDATE_PARAMETERS,
       execute: (toolCallId, params) => put(transport, toolCallId, TOOL_UPDATE_ARTIFACT, params),
     },
@@ -137,11 +141,11 @@ export function shareFileTool(transport: ToolsTransport): ToolDefinitionLike {
     name: TOOL_SHARE_FILE,
     label: "Share file",
     description:
-      "Share a file from /workspace with the user as a download card. The file is saved first, so later edits do not change what the user gets. Returns the file record.",
+      "Share a file from /workspace with the user as a download card: a copy of the file as it is now, so later edits do not change what the user gets (the card notes when the file has changed since). Returns the file record.",
     promptSnippet: "Give the user a file from the workspace to download",
     promptGuidelines: [
       "Use share_file only when the user wants to download a file or keep a copy of it (a finished report, a spreadsheet, an archive); anything in /workspace can be shared, but not files over 100 MiB.",
-      "To open, show or view a workspace file, use open_file instead of share_file when it is available.",
+      "To open, show or view a workspace file, use open_file instead of share_file when it is available. Do not share a page again after every change: the user sees the file itself; share the current version when they ask for it.",
     ],
     parameters: SHARE_PARAMETERS,
     execute: (toolCallId, params) => share(transport, toolCallId, params),

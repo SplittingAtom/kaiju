@@ -101,6 +101,10 @@ export const ARTIFACT_ERROR_CODES = [
   "invalid_input",
   "too_large",
   "storage_failed",
+  /** KOBE-875 (HI2): `create_artifact` with empty or placeholder content. */
+  "content_required",
+  /** KOBE-875 (HI2): an html/markdown artifact equal to a workspace file the run wrote. */
+  "use_file",
 ] as const;
 const errorCode = z.string().regex(/^[a-z][a-z0-9_]{0,63}$/);
 export const artifactErrorSchema = z.strictObject({

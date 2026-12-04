@@ -222,3 +222,29 @@ describe("frameSizeProblem", () => {
     );
   });
 });
+
+describe("one document per page (KOBE-875, HI1)", () => {
+  const ok: ToolsOutcome = { ok: true, artifact_id: "a", version: 1 } as unknown as ToolsOutcome;
+  const [create, update] = artifactTools(transport(ok).t);
+
+  it("create_artifact keeps pages the user may revise in a workspace file, never a placeholder", () => {
+    const text = [create?.description, ...(create?.promptGuidelines ?? [])].join(" ");
+    expect(text).toMatch(/HTML page or Markdown document the user may revise/);
+    expect(text).toMatch(/workspace file/);
+    expect(text).toMatch(/not also an artifact/);
+    expect(text).toMatch(/complete content/);
+    expect(text).toMatch(/placeholder/);
+  });
+
+  it("update_artifact is for artifacts only, not for a copy of a file", () => {
+    const text = [update?.description, ...(update?.promptGuidelines ?? [])].join(" ");
+    expect(text).toMatch(/change the file instead/);
+  });
+
+  it("share_file is a frozen download copy, not a way to show a page", () => {
+    const share = shareFileTool(transport(ok).t);
+    const text = [share.description, ...share.promptGuidelines].join(" ");
+    expect(text).toMatch(/copy of the file as it is now/);
+    expect(text).toMatch(/do not share a page again after every change/i);
+  });
+});

@@ -271,6 +271,13 @@ describe("file.share: store", () => {
         size: pushed.size,
         mime_type: "application/octet-stream",
         description: "The report",
+        // KOBE-875 (HI3): the source file and the version that was copied.
+        source: {
+          path: "out/report.txt",
+          rev: pushed.rev,
+          sha256: pushed.sha256,
+          shared_at: ok.created_at,
+        },
       },
     ]);
     const audit = await rows<{ target: Record<string, unknown> }>(

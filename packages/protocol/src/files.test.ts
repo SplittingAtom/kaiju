@@ -260,6 +260,27 @@ describe("file.shared event", () => {
     expect(schema.safeParse({ ...withDesc, description: "" }).success).toBe(false);
     expect(schema.safeParse({ ...withDesc, other: 1 }).success).toBe(false);
   });
+
+  it("carries the source file's path, rev, sha256 and time (KOBE-875, HI3)", () => {
+    const source = {
+      path: "trips/markets.html",
+      rev: 3,
+      sha256: "a".repeat(64),
+      shared_at: "2026-12-04T06:09:00.000Z",
+    };
+    const payload = { ...EVENT_PAYLOAD_EXAMPLES["file.shared"], source };
+    expect(schema.safeParse(payload).success).toBe(true);
+    for (const bad of [
+      { ...source, path: "/workspace/a.html" },
+      { ...source, path: "../a.html" },
+      { ...source, rev: 0 },
+      { ...source, sha256: "x" },
+      { ...source, other: 1 },
+      { path: source.path, rev: 3, sha256: source.sha256 },
+    ]) {
+      expect(schema.safeParse({ ...payload, source: bad }).success).toBe(false);
+    }
+  });
 });
 
 describe("workspace move (KOBE-304)", () => {
