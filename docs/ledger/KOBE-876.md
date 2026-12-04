@@ -1,6 +1,6 @@
 # KOBE-876: HTML iteration P3a: workspace_file_versions table (migration, RLS, probes) (HI4, HI5)
 
-- **Status:** in review (PR TBD)
+- **Status:** in review
 - **Branch / worktree:** `kobe-876-file-versions-migration` in `../Kaiju-wt876`
 - **Depends on:** none. KOBE-877 (versions and History) writes and reads the rows.
 
