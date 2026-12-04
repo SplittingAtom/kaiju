@@ -59,7 +59,7 @@ describe("liveTemplates (KOBE-433)", () => {
       [
         raw("ui://c/1", "a", { "io.splittingatom/contentHash": sha("b") }),
         { ...raw("ui://c/2", "a"), mimeType: "text/html" },
-        raw("ui://c/3", "é".repeat(256 * 1024 + 1)),
+        raw("ui://c/3", "é".repeat(1.5 * 1024 * 1024 + 1)),
         { uri: "ui://c/4", error: "too_large" },
         { uri: "ui://c/5", error: "invalid" },
       ],
