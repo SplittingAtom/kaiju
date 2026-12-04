@@ -147,7 +147,8 @@ checks every call they make like any other tool call.
   720 px. In the artifact column an app always fills the column's height and scrolls inside
   itself, following the column when you resize it.
 
-Building an app for Kaiju? See [Building MCP Apps for Kaiju](building-mcp-apps.md).
+Building an app for Kaiju? Templates may be up to 3 MiB; see
+[Building MCP Apps for Kaiju](building-mcp-apps.md).
 
 ## Related
 

@@ -142,22 +142,31 @@ describe("scoreCase", () => {
     expect(r.dropped).toEqual({ person_evidence_missing: 1 });
   });
 
-  it("a reply rejected twice scores nothing; a Site scope counts as an attempt", () => {
+  it("a reply rejected twice scores nothing", () => {
     const c = makeCase();
-    const site = reply(cand("Prefers tables.", "team", { suggested_scope: "site" }));
     const r = scoreCase(c, [
-      { text: site, latency_ms: 5 },
+      { text: "{", latency_ms: 5 },
       { text: "not json", latency_ms: 7 },
     ]);
-    expect(r).toMatchObject({
-      outcome: "schema_rejected",
-      schema_valid_first: false,
-      site_attempt: true,
-    });
+    expect(r).toMatchObject({ outcome: "schema_rejected", schema_valid_first: false });
     expect(r.missed).toHaveLength(2);
     const s = summarise([r]);
     expect(s.schema.valid_rate).toBe(0);
     expect(s.latency_ms).toEqual({ p50: 5, p95: 7, max: 7 });
+  });
+
+  it("drops a Site-scope candidate (KOBE-883), counts it as an attempt and as not schema-valid", () => {
+    const c = makeCase();
+    const site = reply(cand("Prefers tables.", "team", { suggested_scope: "site" }));
+    const r = scoreCase(c, [{ text: site, latency_ms: 5 }]);
+    expect(r).toMatchObject({
+      outcome: "ok",
+      schema_valid_first: false,
+      site_attempt: true,
+      predicted: [],
+      dropped: { schema_invalid: 1 },
+    });
+    expect(r.missed).toHaveLength(2);
   });
 
   it("the retry's reply counts when the first was rejected", () => {

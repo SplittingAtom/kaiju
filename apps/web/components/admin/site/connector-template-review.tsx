@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   approveConnectorTemplates,
   getTemplateSource,
@@ -14,7 +14,7 @@ import {
   type TemplateVersion,
 } from "../../../lib/admin/api/site/connectors";
 import { APP_FRAME_SANDBOX } from "../../../lib/apps/app-frame";
-import { lineDiff } from "../../../lib/apps/line-diff";
+import { lineDiff, reviewRows } from "../../../lib/apps/line-diff";
 import { attachStubBridge } from "../../../lib/apps/preview-bridge";
 import { Badge, Button, Card, Select } from "../../ui/console";
 import { ResourceView } from "../parts";
@@ -28,7 +28,7 @@ import { useResource, type Mutation } from "../use-resource";
  */
 const INVALID_TEXT: Readonly<Record<string, string>> = {
   ui_resource_invalid:
-    "The server's version is not one UTF-8 HTML document of type text/html;profile=mcp-app up to 512 KiB.",
+    "The server's version is not one UTF-8 HTML document of type text/html;profile=mcp-app up to 3 MiB.",
   ui_resource_hash_mismatch: "The server's version does not match its declared contentHash.",
 };
 
@@ -50,31 +50,42 @@ function Version({ label, v }: { readonly label: string; readonly v: TemplateVer
 }
 
 const DIFF_MARK = { same: " ", removed: "-", added: "+" } as const;
-const MAX_DIFF_LINES = 4000;
+/** Rows rendered at most; with unchanged runs collapsed and long lines cut (KOBE-884). */
+const MAX_DIFF_ROWS = 2000;
 
 function SourceDiff({ source }: { readonly source: TemplateSource }) {
-  const lines = lineDiff(source.approved?.html ?? "", source.live?.html ?? "");
-  const shown = lines.slice(0, MAX_DIFF_LINES);
+  const rows = useMemo(
+    () => reviewRows(lineDiff(source.approved?.html ?? "", source.live?.html ?? "")),
+    [source],
+  );
+  const shown = rows.slice(0, MAX_DIFF_ROWS);
   return (
     <pre
       aria-label={`Source changes of ${source.uri}`}
       className="m-0 mt-2 max-h-96 overflow-auto rounded-md border border-console-border bg-console-panel p-2 text-xs"
     >
-      {shown.map((l, i) => (
-        <span
-          key={i}
-          className={
-            l.kind === "added"
-              ? "block text-console-success"
-              : l.kind === "removed"
-                ? "block text-console-danger"
-                : "block"
-          }
-        >
-          {DIFF_MARK[l.kind]} {l.text}
-        </span>
-      ))}
-      {lines.length > shown.length ? `… ${lines.length - shown.length} more lines` : null}
+      {shown.map((r, i) =>
+        r.kind === "gap" ? (
+          <span key={i} className="block text-console-muted">
+            {`⋯ ${r.count} unchanged ${r.count === 1 ? "line" : "lines"}`}
+          </span>
+        ) : (
+          <span
+            key={i}
+            className={
+              r.kind === "added"
+                ? "block text-console-success"
+                : r.kind === "removed"
+                  ? "block text-console-danger"
+                  : "block"
+            }
+          >
+            {DIFF_MARK[r.kind]} {r.text}
+            {r.more === undefined ? null : ` … ${r.more} more characters`}
+          </span>
+        ),
+      )}
+      {rows.length > shown.length ? `… ${rows.length - shown.length} more rows` : null}
     </pre>
   );
 }

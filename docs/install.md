@@ -1990,6 +1990,13 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **MCP App templates up to 3 MiB (KOBE-884).** Migration `0271` raises the check on
+  `connector_ui_resources.html` from 512 KiB to 3 MiB (a constraint swap; it rewrites no rows).
+  mcp-proxy reads a template's `resources/read` answer up to 8 MiB even when
+  `KAIJU_MCP_MAX_RESPONSE_BYTES` is smaller (tool calls keep that cap), and passes on at most
+  12 MiB of templates per probe; the server reads probe answers up to 20 MiB. No chart setting
+  changes. Upgrade the proxy with the server. Templates refused as too large before the upgrade
+  are read again at the connector's next periodic refresh and shown for approval.
 - **Bifrost v2.6.0 (KOBE-867).** The chart's Bifrost moves from v2.5.1 to v2.6.0 (pinned by
   digest; Go 1.27.4 and dependency security fixes). On its first start it adds tables and nullable
   columns to its store on the Bifrost PVC (`config.db`); none rewrite rows, but some are one-way

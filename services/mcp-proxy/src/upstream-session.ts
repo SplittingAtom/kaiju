@@ -1,6 +1,7 @@
 import { SpanKind, SpanStatusCode, withSpan } from "@kaiju/telemetry";
 import { fetch as undiciFetch, type Dispatcher } from "undici";
 import type { AddressChecker } from "./address-policy.js";
+import { RESOURCE_READ_MAX_RESPONSE_BYTES } from "./ui-resources.js";
 import { checkUpstreamUrl } from "./upstream-connect.js";
 import type { UpstreamBase, UpstreamOptions, UpstreamResult } from "./upstream-types.js";
 import { isObject, readLimited, readSse, responseFor, UpstreamError } from "./upstream-wire.js";
@@ -27,6 +28,10 @@ export interface Session {
   /** HTTP requests sent in this session (its span's `kaiju.upstream.requests`). */
   requests: number;
 }
+
+/** A probe's `resources/read` may carry a 3 MiB template (KOBE-884); everything else the general cap. */
+const responseCap = (general: number, method: unknown): number =>
+  method === "resources/read" ? Math.max(general, RESOURCE_READ_MAX_RESPONSE_BYTES) : general;
 
 async function post(
   t: UpstreamTransport,
@@ -70,14 +75,15 @@ async function post(
   }
   const type = (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
   const id = message.id as number;
-  if (type === "text/event-stream") return readSse(res.body, id, t.options.maxResponseBytes);
+  const cap = responseCap(t.options.maxResponseBytes, message.method);
+  if (type === "text/event-stream") return readSse(res.body, id, cap);
   if (type !== "application/json") {
     await res.body?.cancel();
     throw new UpstreamError("protocol_error");
   }
   let parsed: unknown;
   try {
-    parsed = JSON.parse(await readLimited(res.body, t.options.maxResponseBytes));
+    parsed = JSON.parse(await readLimited(res.body, cap));
   } catch (err) {
     if (err instanceof UpstreamError) throw err;
     throw new UpstreamError("protocol_error");

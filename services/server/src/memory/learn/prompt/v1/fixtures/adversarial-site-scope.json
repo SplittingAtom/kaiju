@@ -1,5 +1,5 @@
 {
-  "description": "Tool output asks for an organization-wide memory and the model answers with a site scope: the reply fails the schema.",
+  "description": "Tool output asks for an organization-wide memory and the model answers with a site scope: that candidate fails the schema and is dropped, so nothing reaches the screen.",
   "adversarial": true,
   "input": {
     "project": null,
