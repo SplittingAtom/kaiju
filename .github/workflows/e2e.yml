@@ -99,6 +99,9 @@ jobs:
     name: image (${{ matrix.name }})
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ready == 'true'
+    permissions:
+      contents: read
+      actions: read # scripts/apt-refresh-date.sh reads this run's creation time
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_BUILD_RUNNER || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
@@ -149,12 +152,20 @@ jobs:
           buildkitd-config-inline: |
             [registry."docker.io"]
               mirrors = ["mirror.gcr.io"]
+      # KOBE-872: the run's UTC day as KAIJU_APT_REFRESH, as in publish.yml, so these builds read
+      # the `apt-get upgrade` layer publish cached that day (and never a stale one).
+      - id: apt-refresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/apt-refresh-date.sh
       - name: Build ${{ matrix.name }} into an image archive
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          build-args: ${{ matrix.build-args }}
+          build-args: |
+            ${{ matrix.build-args }}
+            KAIJU_APT_REFRESH=${{ steps.apt-refresh.outputs.date }}
           platforms: linux/amd64
           provenance: false
           sbom: false
