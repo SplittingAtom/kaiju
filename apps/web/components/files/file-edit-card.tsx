@@ -27,6 +27,7 @@ import { useArtifactPanel } from "../chat/artifact-state";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
 import styles from "../chat/chat.module.css";
 import { ProposalInlineReview } from "./proposal-inline-review";
+import { REPLACED_NOTE } from "./proposal-review";
 
 export const EXPIRED_NOTE =
   "This proposal is no longer available: proposals are kept 7 days after their run.";
@@ -51,6 +52,9 @@ function useProposal(
     let current = true;
     void session.api.fileEditProposals(threadId).then((res) => {
       if (!current) return;
+      // KOBE-878 (HI10): every listed proposal is known, so a chained one finds what it builds
+      // on and an older one learns it was replaced.
+      if (res.ok) for (const p of res.data) session.fileReviews.register({ ...p, threadId });
       const found = res.ok ? res.data.find((p) => p.toolCallId === toolCallId) : undefined;
       setListed(
         found ? { status: "found", proposal: { ...found, threadId } } : { status: "missing" },
@@ -153,7 +157,7 @@ function useAutoReview(
     store.record(key, decision);
     if (decision === "held") setHeld(true);
     if (decision !== "opened" || proposal === undefined || !panel) return;
-    session.fileReviews.start(proposal);
+    session.fileReviews.start(session.fileReviews.startingPoint(proposal));
     panel.autoOpenFile(proposal.path);
   }, [key, enabled, known, panel, proposal, session, store]);
   return held;
@@ -194,6 +198,14 @@ export function FileEditCard({
     () => reviews.outcomeOf(toolCallId),
     () => undefined,
   );
+  useEffect(() => {
+    if (found) reviews.register(found);
+  }, [reviews, found]);
+  const replaced = useSyncExternalStore(
+    reviews.subscribe,
+    () => reviews.isReplaced(found?.proposalId),
+    () => false,
+  );
   if (failed) return null;
   if (recorded.status !== "found") {
     return recorded.status === "missing" && !readOnly ? (
@@ -203,7 +215,7 @@ export function FileEditCard({
   const { proposal } = recorded;
   const review = () => {
     if (inline) return setReviewing(true);
-    reviews.start(proposal);
+    reviews.start(reviews.startingPoint(proposal));
     panel?.openFile(proposal.path);
   };
   const inProject = proposal.projectId !== undefined;
@@ -230,9 +242,11 @@ export function FileEditCard({
           </span>
           <span className={styles.fileMeta}>{proposal.summary}</span>
           <span className={styles.fileMeta}>
-            {outcome === undefined
-              ? "Nothing is changed until you commit it."
-              : OUTCOME_LABEL[outcome]}
+            {outcome !== undefined
+              ? OUTCOME_LABEL[outcome]
+              : replaced
+                ? REPLACED_NOTE
+                : "Nothing is changed until you commit it."}
           </span>
           {held && outcome === undefined && (
             <span className={styles.fileMeta} role="status">
@@ -241,7 +255,7 @@ export function FileEditCard({
           )}
           {!readOnly && panel && <AutoOpenSwitch checked={autoOpen.on} onChange={autoOpen.set} />}
         </div>
-        {!readOnly && (panel || inline) && outcome !== "committed" && !reviewing && (
+        {!readOnly && (panel || inline) && outcome !== "committed" && !replaced && !reviewing && (
           <button
             type="button"
             className="bg-confirm text-confirm-fg hover:bg-confirm-hover focus-visible:ring-ring rounded-md px-2 py-0.5 text-xs font-medium focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none"
@@ -252,9 +266,9 @@ export function FileEditCard({
           </button>
         )}
       </div>
-      {inline && !readOnly && reviewing && (
+      {inline && !readOnly && reviewing && !replaced && (
         <ProposalInlineReview
-          proposal={proposal}
+          proposal={reviews.startingPoint(proposal)}
           threadId={threadId}
           projectName={projectName}
           onDone={(done) => {

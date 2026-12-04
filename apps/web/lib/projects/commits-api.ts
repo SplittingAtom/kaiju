@@ -174,6 +174,40 @@ const enc = encodeURIComponent;
 /** A path's segments each encoded, the slashes kept. */
 const encPath = (path: string) => path.split("/").map(enc).join("/");
 
+/**
+ * The document of an HTML file as it was at a commit (KOBE-878, html-iteration HI9), for the
+ * commit Compare's sandboxed iframe (never `srcdoc`). A frame can't send `X-Kaiju-Team`, so the
+ * team goes in the query; the server serves it as the workspace frame.
+ */
+export function projectCommitFrameUrl(
+  projectId: string,
+  seq: number,
+  path: string,
+  teamId: string,
+): string {
+  const query = new URLSearchParams({ path, team: teamId }).toString();
+  return `/v1/projects/${enc(projectId)}/commits/${seq}/frame?${query}`;
+}
+
+export type TreeChange = "added" | "modified" | "deleted";
+
+/** The files that differ between two commits' trees, by path (KOBE-878). */
+export function treeChanges(
+  older: readonly ProjectTreeEntry[],
+  newer: readonly ProjectTreeEntry[],
+): readonly { readonly path: string; readonly change: TreeChange }[] {
+  const before = new Map(older.map((e) => [e.path, e.sha256]));
+  const after = new Map(newer.map((e) => [e.path, e.sha256]));
+  const paths = [...new Set([...before.keys(), ...after.keys()])].sort();
+  return paths.flatMap((path) => {
+    const a = before.get(path);
+    const b = after.get(path);
+    if (a === b) return [];
+    const change: TreeChange = a === undefined ? "added" : b === undefined ? "deleted" : "modified";
+    return [{ path, change }];
+  });
+}
+
 export function createCommitsApi(teamId: string, fetchFn?: typeof fetch): ProjectCommitsApi {
   const call = <T>(path: string, method: "GET" | "POST" | "DELETE" = "GET", json?: unknown) =>
     apiRequest<T>(path, { method, json, teamId, fetchFn });

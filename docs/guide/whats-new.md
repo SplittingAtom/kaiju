@@ -1,12 +1,24 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. Text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. Artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
 ---
 
 What changed in the latest release, in short, with a link to the page that explains each part.
+
+## Compare everywhere, and proposals that build on each other
+
+The **New version**, **Diffs** and **Old version** tabs now also compare two versions of an
+artifact (**Compare with previous**, or any version from **Compare with…** next to the version
+arrows) and two commits of a project (tick two on the project's **History** tab and choose
+**Compare**). When the agent proposes another edit to a file while its earlier proposal from the
+same conversation is still waiting, the new review shows only the new changes on top of it and the
+earlier card says **Replaced by a newer proposal**. A proposal whose file changed since now offers
+**Apply to the current file** when the changes do not overlap, instead of only Discard. See
+[Review the agent's proposed edit](files/file-editor.md#review-the-agents-proposed-edit) and
+[The artifact column](getting-started/layout.md#the-artifact-column).
 
 ## File history
 

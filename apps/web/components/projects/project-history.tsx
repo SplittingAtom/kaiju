@@ -33,6 +33,7 @@ import {
   eventTrigger,
   useConfirm,
 } from "../ui/console";
+import { CommitCompare } from "./commit-compare";
 import { useCommitsApi, useRoster } from "./use-projects";
 
 const CHANGE_LABEL = { added: "Added", modified: "Modified", deleted: "Deleted" } as const;
@@ -58,6 +59,13 @@ export function ProjectHistory({
   const [open, setOpen] = useState<number | null>(null);
   const [olderError, setOlderError] = useState<ApiError | null>(null);
   const [loadingOlder, setLoadingOlder] = useState(false);
+  // KOBE-878 (HI9): two commits chosen to compare; the two most recently ticked stay ticked.
+  const [chosen, setChosen] = useState<readonly number[]>([]);
+  const [comparing, setComparing] = useState<readonly [number, number] | null>(null);
+  const choose = (seq: number) =>
+    setChosen((was) =>
+      was.includes(seq) ? was.filter((s) => s !== seq) : [...was, seq].slice(-2),
+    );
 
   const author = (c: ProjectCommit) =>
     c.authorKind === "agent"
@@ -91,6 +99,9 @@ export function ProjectHistory({
               <Table caption="Commits" hideCaption>
                 <TableHead>
                   <TableRow>
+                    <TableHeader>
+                      <span className="sr-only">Compare</span>
+                    </TableHeader>
                     <TableHeader>Commit</TableHeader>
                     <TableHeader>Message</TableHeader>
                     <TableHeader>Author</TableHeader>
@@ -102,6 +113,14 @@ export function ProjectHistory({
                 <TableBody>
                   {commits.map((c) => (
                     <TableRow key={c.id}>
+                      <TableCell>
+                        <input
+                          type="checkbox"
+                          aria-label={`Choose #${c.seq} to compare`}
+                          checked={chosen.includes(c.seq)}
+                          onChange={() => choose(c.seq)}
+                        />
+                      </TableCell>
                       <TableRowHeader>
                         <Button
                           size="sm"
@@ -123,6 +142,25 @@ export function ProjectHistory({
                   ))}
                 </TableBody>
               </Table>
+              <Button
+                className="mt-2"
+                disabled={chosen.length !== 2}
+                title={chosen.length !== 2 ? "Choose two commits to compare." : undefined}
+                onClick={() => {
+                  const [a, b] = chosen;
+                  if (a !== undefined && b !== undefined) setComparing([a, b]);
+                }}
+              >
+                Compare<span className="sr-only"> the chosen commits</span>
+              </Button>
+              {comparing !== null && (
+                <CommitCompare
+                  key={comparing.join(":")}
+                  project={project}
+                  seqs={comparing}
+                  onClose={() => setComparing(null)}
+                />
+              )}
               {olderError && <ErrorNotice error={olderError} />}
               {next !== null && (
                 <Button className="mt-2" disabled={loadingOlder} onClick={() => void more(next)}>

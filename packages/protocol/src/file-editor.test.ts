@@ -263,6 +263,19 @@ describe("proposals for project files and new files (KOBE-591, PE3)", () => {
     );
   });
 
+  it("a chained proposal names the pending proposal it builds on (KOBE-878, HI10)", () => {
+    expect(
+      fileEditProposedPayloadSchema.safeParse({
+        ...base,
+        base_sha256: SHA,
+        based_on_proposal_id: PROPOSAL,
+      }).success,
+    ).toBe(true);
+    expect(
+      fileEditProposedPayloadSchema.safeParse({ ...base, based_on_proposal_id: "nope" }).success,
+    ).toBe(false);
+  });
+
   it("the listing carries the new fields; the answer may omit base_sha256 (new file)", () => {
     expect(
       fileEditProposalsResponseSchema.safeParse({

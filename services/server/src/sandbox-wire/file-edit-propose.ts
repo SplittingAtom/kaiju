@@ -6,6 +6,7 @@ import {
   jsonByteLength,
   PROJECT_FILE_MAX_BYTES,
   PROJECT_FILES_MAX,
+  fileEditProposedPayloadSchema,
   workspaceToolPath,
   type FileEditProposedPayload,
 } from "@kaiju/protocol";
@@ -151,6 +152,7 @@ export async function proposeFileEdit(
         ? await projectBase(tx, target, frame, path)
         : await workspaceBase(tx, target, path);
     if ("ok" in based) return based;
+    const pending = await pendingProposal(tx, target, frame, path, based);
     const payload: FileEditProposedPayload = {
       tool_call_id: frame.tool_call_id,
       proposal_id: randomUUID(),
@@ -158,6 +160,7 @@ export async function proposeFileEdit(
       ...based,
       content: frame.input.content,
       summary: frame.input.summary,
+      ...(pending === undefined ? {} : { based_on_proposal_id: pending }),
     };
     if (jsonByteLength(payload) > EVENT_PAYLOAD_MAX_BYTES) {
       return refused("too_large", "The proposed content is too large to review.");
@@ -179,6 +182,41 @@ export async function proposeFileEdit(
 }
 
 type Base = Pick<FileEditProposedPayload, "base_sha256" | "project_id" | "base_commit_seq">;
+
+/**
+ * KOBE-878 (html-iteration HI10): the pending proposal this one builds on, if any. Decided here
+ * from the conversation's own events, never from the model's input: the newest earlier proposal
+ * to the same path in a run of the run's own conversation (owned by the run's member), counted
+ * only while it has the same base (the same file version, or still no file, and the same project),
+ * i.e. the file has not changed since it was proposed, so it was not committed. A proposal of any
+ * other conversation is never a base.
+ */
+async function pendingProposal(
+  tx: KaijuTx,
+  target: SandboxTarget,
+  frame: FileEditProposeFrame,
+  path: string,
+  based: Base,
+): Promise<string | undefined> {
+  const res = await tx.execute<{ payload: unknown }>(sql`
+    SELECT e.payload FROM runs cur
+      JOIN threads t ON t.team_id = cur.team_id AND t.id = cur.thread_id
+      JOIN runs r ON r.team_id = t.team_id AND r.thread_id = t.id
+      JOIN run_events e ON e.team_id = r.team_id AND e.run_id = r.id
+     WHERE cur.team_id = ${target.teamId} AND cur.id = ${frame.run_id}
+       AND cur.thread_id = ${frame.thread_id}
+       AND t.team_id = ${target.teamId} AND t.owner_user_id = ${target.userId}
+       AND r.team_id = ${target.teamId} AND e.team_id = ${target.teamId}
+       AND e.type = 'file.edit_proposed' AND e.payload->>'path' = ${path}
+     ORDER BY e.created_at DESC, e.seq DESC
+     LIMIT 1`);
+  const parsed = fileEditProposedPayloadSchema.safeParse(res.rows[0]?.payload);
+  if (!parsed.success) return undefined;
+  const prior = parsed.data;
+  return prior.base_sha256 === based.base_sha256 && prior.project_id === based.project_id
+    ? prior.proposal_id
+    : undefined;
+}
 
 const OTHER_PROJECT = refused(
   "read_only",

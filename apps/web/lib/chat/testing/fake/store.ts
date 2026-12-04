@@ -87,6 +87,8 @@ export class FakeStore {
   readonly skillDraftSaves = new Map<string, readonly Record<string, unknown>[]>();
   /** `GET /v1/threads/{id}/file-edit-proposals` (KOBE-462): the thread's proposals, wire casing. */
   readonly fileEditProposals = new Map<string, readonly Record<string, unknown>[]>();
+  /** KOBE-878: what each proposal (by id) was based on, for `GET /v1/workspace/proposal-base`. */
+  readonly proposalBases = new Map<string, string>();
   /**
    * `GET /v1/threads/{id}/files` (KOBE-488): the agent-written files, wire casing; a thread named
    * in `threadFilesHidden` answers 404 (a shared reader). Counts the reads in `threadFilesReads`.

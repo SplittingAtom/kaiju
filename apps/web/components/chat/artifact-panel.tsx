@@ -43,6 +43,8 @@ import { useModalLayer } from "../shell/use-modal-layer";
 import { ArtifactTabStrip, artifactTabId, artifactTabpanelId } from "./artifact-tab-strip";
 import { ArtifactPanelRequest, useArtifactEventCount, useArtifactPanel } from "./artifact-state";
 import { ArtifactBody } from "./artifact-views";
+import { ArtifactCompare } from "./artifact-compare";
+import { TOOL_BUTTON } from "../files/editor-toolbar";
 import { AddToProject } from "../projects/add-to-project";
 import { artifactProjectFileName } from "../../lib/projects/add-to-project";
 import { useThreadReadOnly } from "./use-thread-read-only";
@@ -80,14 +82,18 @@ function VersionNav({
   versions,
   current,
   onChange,
+  onCompare,
 }: {
   readonly versions: readonly number[];
   readonly current: number;
   readonly onChange: (version: number) => void;
+  /** KOBE-878 (HI9): compare the shown version with another one. */
+  readonly onCompare: (other: number) => void;
 }) {
   const index = versions.indexOf(current);
   const prev = versions[index - 1];
   const next = versions[index + 1];
+  const others = versions.filter((v) => v !== current);
   return (
     <div role="group" aria-label="Versions" className="flex items-center gap-1 text-xs">
       <IconAction
@@ -101,6 +107,33 @@ function VersionNav({
         disabled={next === undefined}
         onClick={() => next !== undefined && onChange(next)}
       />
+      {others.length > 0 && (
+        <>
+          <button
+            type="button"
+            className={TOOL_BUTTON}
+            disabled={prev === undefined}
+            title={prev === undefined ? "This is the first version." : undefined}
+            onClick={() => prev !== undefined && onCompare(prev)}
+          >
+            Compare with previous
+          </button>
+          <select
+            aria-label="Compare with version"
+            className="bg-background rounded-md border px-1 py-0.5 text-xs"
+            value=""
+            onChange={(e) => {
+              const v = Number(e.target.value);
+              if (others.includes(v)) onCompare(v);
+            }}
+          >
+            <option value="">Compare with…</option>
+            {others.map((v) => (
+              <option key={v} value={v}>{`Version ${v}`}</option>
+            ))}
+          </select>
+        </>
+      )}
     </div>
   );
 }
@@ -124,6 +157,7 @@ function PanelContent({
   const detail = useArtifactDetail(id);
   const [pinned, setPinned] = useState<number | null>(initialVersion ?? null);
   const [mode, setMode] = useState<TextMode>("rendered");
+  const [comparing, setComparing] = useState<number | null>(null);
   const readOnly = useThreadReadOnly();
   const artifact = detail.artifact;
   const title = artifact?.title;
@@ -145,7 +179,11 @@ function PanelContent({
             <VersionNav
               versions={versions}
               current={version}
-              onChange={(v) => setPinned(v === latest ? null : v)}
+              onChange={(v) => {
+                setComparing(null);
+                setPinned(v === latest ? null : v);
+              }}
+              onCompare={setComparing}
             />
             <IconAction
               command="artifact-download"
@@ -174,7 +212,15 @@ function PanelContent({
             Could not refresh this artifact; showing the last version loaded.
           </p>
         )}
-        {artifact && (
+        {artifact && comparing !== null && versions.includes(comparing) && (
+          <ArtifactCompare
+            key={`${artifact.id}:${version}:${comparing}`}
+            artifact={artifact}
+            versions={[version, comparing]}
+            onClose={() => setComparing(null)}
+          />
+        )}
+        {artifact && (comparing === null || !versions.includes(comparing)) && (
           <ArtifactBody
             key={`${artifact.id}:${version}`}
             artifact={artifact}

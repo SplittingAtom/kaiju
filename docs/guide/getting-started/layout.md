@@ -79,7 +79,11 @@ Files and artifacts are for different things. A page or document you will want c
 HTML itinerary or a Markdown report, is one file in My files: the agent opens it here and changes
 that file (it proposes the change for you to review while the file is open), and never keeps a
 second copy as an artifact. Artifacts are for one-off output that is not revised, such as a chart,
-a diagram or a table. A file the agent **shares** is a download card in the conversation: a copy
+a diagram or a table. An artifact keeps every version the agent made: step through them with the
+version arrows, and choose **Compare with previous** (or a version in **Compare with…**) to see
+two versions in **New version**, **Diffs** and **Old version** tabs (HTML and SVG in the same
+locked-down frame, Markdown rendered; other kinds show the Diffs alone); **Close Compare** goes
+back. A file the agent **shares** is a download card in the conversation: a copy
 of the file as it was then, which says when the file has changed since; see
 [Shared copies](../files/file-editor.md#shared-copies).
 

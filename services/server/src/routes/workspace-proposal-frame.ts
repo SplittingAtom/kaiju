@@ -11,7 +11,7 @@ import { mayLoadFrame, workspaceFrameDocument } from "../artifacts/frame-documen
 import { FRAME_HEADERS } from "../artifacts/serve.js";
 import { logger } from "../logger.js";
 import { uuidSchema } from "../threads/schemas.js";
-import { isInternalPath } from "../workspace-files/paths.js";
+import { attachmentDisposition, isInternalPath } from "../workspace-files/paths.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { workspaceBlobKey } from "../workspace-sync/keys.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
@@ -37,6 +37,12 @@ export const proposalFrameQuerySchema = z.strictObject({
   thread: uuidSchema,
   team: uuidSchema,
   version: z.enum(["proposed", "base"]).optional(),
+});
+
+/** Strict: the proposal and the conversation it was made in (KOBE-878). */
+export const proposalBaseQuerySchema = z.strictObject({
+  proposal: uuidSchema,
+  thread: uuidSchema,
 });
 
 const notFound = (c: Ctx) => c.json({ code: "not_found", message: "No such proposal." }, 404);
@@ -286,6 +292,69 @@ export function workspaceProposalFrameRoutes(
       return new Response(workspaceFrameDocument(bytes), { headers: FRAME_HEADERS });
     } catch (err) {
       logger.error({ err, teamId: owner.teamId }, "proposal frame base unreadable");
+      return unavailable(c);
+    }
+  });
+
+  /**
+   * `GET /v1/workspace/proposal-base?proposal=&thread=` (KOBE-878, html-iteration HI10): the
+   * content a proposal was based on, of any file, for the review's three-way merge ("Apply to the
+   * current file") once the file has moved on. The same lookup as the frame (the caller's own
+   * proposal in the named conversation; a project file only while the project is viewable), the
+   * same base search, SHA-256 check and 1 MB cap; answered as a download (attachment,
+   * octet-stream, nosniff, no-store) and audited like one.
+   */
+  app.get("/proposal-base", async (c) => {
+    const query = proposalBaseQuerySchema.safeParse(
+      Object.fromEntries(new URL(c.req.url).searchParams),
+    );
+    if (!query.success) {
+      return c.json({ code: "invalid_request", message: "Name the proposal and its thread." }, 400);
+    }
+    const owner = { teamId: c.get("team").id, userId: c.get("user").id };
+    const found = await withTeam(db, owner.teamId, async (tx) => {
+      const proposal = await findOwnProposal(tx, owner, query.data.thread, query.data.proposal);
+      if (!proposal || isInternalPath(proposal.path)) return "not_found" as const;
+      if (proposal.base_sha256 === undefined) return "not_found" as const;
+      if (proposal.project_id !== undefined) {
+        if (!(await loadAccess(tx, owner, proposal.project_id))) return "not_found" as const;
+      }
+      const base = await findBase(tx, deps, sync, owner, {
+        ...proposal,
+        base_sha256: proposal.base_sha256,
+      });
+      if (typeof base === "string") return base;
+      if (base.size > WORKSPACE_FRAME_MAX_BYTES) return "too_large" as const;
+      await recordAudit(tx, {
+        action: "workspace.file_downloaded",
+        teamId: owner.teamId,
+        target: { userId: owner.userId, bytes: base.size },
+      });
+      return { stored: base, sha256: proposal.base_sha256, path: proposal.path };
+    });
+    if (found === "not_found") return notFound(c);
+    if (found === "too_large") return tooLarge(c);
+    if (found === "no_storage") {
+      return c.json(
+        { code: "storage_unavailable", message: "File storage is not configured." },
+        503,
+      );
+    }
+    try {
+      const bytes = await readBase(found.stored, found.sha256);
+      if (bytes === "too_large") return tooLarge(c);
+      if (bytes === "unavailable") return unavailable(c);
+      return new Response(new Uint8Array(bytes), {
+        headers: {
+          "content-type": "application/octet-stream",
+          "content-length": String(bytes.length),
+          "content-disposition": attachmentDisposition(found.path),
+          "x-content-type-options": "nosniff",
+          "cache-control": "private, no-store",
+        },
+      });
+    } catch (err) {
+      logger.error({ err, teamId: owner.teamId }, "proposal base unreadable");
       return unavailable(c);
     }
   });

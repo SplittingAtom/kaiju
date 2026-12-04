@@ -170,6 +170,14 @@ export function workspaceArea(k: FakeCore, req: FakeRequest): FakeAnswer {
   const { method, url } = req;
   const versions = fileVersionsArea(k, req);
   if (versions !== undefined) return versions;
+  if (url.pathname === "/v1/workspace/proposal-base" && method === "GET") {
+    const base = k.proposalBases.get(url.searchParams.get("proposal") ?? "");
+    if (base === undefined) return error(404, "not_found");
+    return new Response(new TextEncoder().encode(base), {
+      status: 200,
+      headers: { "content-type": "application/octet-stream" },
+    });
+  }
   if (url.pathname === "/v1/workspace/files/search" && method === "GET") {
     // KOBE-223: path contains q (case-insensitive), names starting with it first.
     const q = (url.searchParams.get("q") ?? "").toLowerCase();

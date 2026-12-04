@@ -192,6 +192,31 @@ export function projectCommitsOpenApiPaths(): Record<string, Record<string, unkn
         [id, seq, { name: "path", in: "path", required: true, schema: { type: "string" } }],
       ),
     },
+    "/v1/projects/{id}/commits/{seq}/frame": {
+      get: op(
+        "getProjectFileFrameAtCommit",
+        "Get the sandboxed HTML frame of a file as it was at a commit",
+        "KOBE-878 (html-iteration HI9), for the commit Compare's iframe. Anyone who may view the project, in the active team (`team`, required: a frame can't send a header; 409 `team_mismatch` otherwise). `.html`/`.htm` only (400 `not_frameable`), at most 1 MB (413), SHA-256 checked (503 otherwise). Same headers, checks and audit (`workspace.file_downloaded`) as the workspace HTML frame; iframe loads from Kaiju's page only (403 otherwise).",
+        {
+          "200": {
+            description: "The sandboxed HTML document.",
+            content: { "text/html": { schema: { type: "string" } } },
+          },
+        },
+        {},
+        [
+          id,
+          seq,
+          { name: "path", in: "query", required: true, schema: { type: "string" } },
+          {
+            name: "team",
+            in: "query",
+            required: true,
+            schema: { type: "string", format: "uuid" },
+          },
+        ],
+      ),
+    },
     "/v1/projects/{id}/commits/from-proposal": {
       post: op(
         "commitProjectFromProposal",
