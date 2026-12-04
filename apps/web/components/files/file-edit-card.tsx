@@ -52,7 +52,9 @@ function useProposal(
     void session.api.fileEditProposals(threadId).then((res) => {
       if (!current) return;
       const found = res.ok ? res.data.find((p) => p.toolCallId === toolCallId) : undefined;
-      setListed(found ? { status: "found", proposal: { ...found, threadId } } : { status: "missing" });
+      setListed(
+        found ? { status: "found", proposal: { ...found, threadId } } : { status: "missing" },
+      );
     });
     return () => {
       current = false;

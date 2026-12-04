@@ -178,9 +178,7 @@ async function findBase(
     return stored ?? "not_found";
   }
   if (!sync) return "no_storage";
-  return (
-    (await workspaceBase(tx, owner, sync, proposal.path, proposal.base_sha256)) ?? "not_found"
-  );
+  return (await workspaceBase(tx, owner, sync, proposal.path, proposal.base_sha256)) ?? "not_found";
 }
 
 /**

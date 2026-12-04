@@ -144,7 +144,9 @@ describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => 
 
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
     const old = must(shown().querySelector("iframe"));
-    expect(old.getAttribute("src")).toBe(proposalFrameUrl({ id: PROPOSAL_ID, threadId: thread }, fake.teamId, "base"));
+    expect(old.getAttribute("src")).toBe(
+      proposalFrameUrl({ id: PROPOSAL_ID, threadId: thread }, fake.teamId, "base"),
+    );
     expect(decisions()).toHaveLength(2);
 
     await user.click(within(region).getByRole("tab", { name: "Diffs" }));
