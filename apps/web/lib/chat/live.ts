@@ -9,6 +9,13 @@
  */
 import type { KaijuEvent, KaijuEventPayload } from "@kaiju/protocol";
 import { messageContextTokens } from "./context-usage";
+import {
+  observeOffset,
+  toolClockOnEvent,
+  type RunClock,
+  type ToolClock,
+  type ToolClockEvent,
+} from "./tool-clock";
 
 type Payload<T extends KaijuEvent["type"]> = KaijuEventPayload<T>;
 
@@ -40,6 +47,8 @@ export interface ToolActivity {
   readonly fileEdit?: Payload<"file.edit_proposed"> | undefined;
   /** `open_file` opened this workspace file for the run owner (KOBE-484): the card's Open again. */
   readonly fileOpened?: Payload<"file.opened"> | undefined;
+  /** Call, approval-wait and result times by the server's clock (KOBE-871: the live counter). */
+  readonly clock?: ToolClock | undefined;
 }
 
 /** Run-level happenings shown beside the conversation (not tied to a tool call). */
@@ -100,6 +109,8 @@ export interface LiveRun {
   readonly notices: readonly RunNotice[];
   /** `thread.skill_updated` arrived (KOBE-315): the markers have a "Skill updated" row to show. */
   readonly skillsUpdated?: boolean | undefined;
+  /** What the events said about this browser's clock against the server's (KOBE-871). */
+  readonly clock?: RunClock | undefined;
 }
 
 export function newLiveRun(runId: string): LiveRun {
@@ -348,6 +359,32 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
   }
 }
 
+const CLOCK_EVENTS: ReadonlySet<string> = new Set<ToolClockEvent>([
+  "tool.call",
+  "approval.requested",
+  "approval.resolved",
+  "tool.result",
+]);
+
+/** Moves the tool's clock (KOBE-871) on a call, approval or result event with a readable `ts`. */
+function tickToolClock(run: LiveRun, event: KaijuEvent, at: number): LiveRun {
+  if (!CLOCK_EVENTS.has(event.type) || !Number.isFinite(at)) return run;
+  const id = (event.payload as { readonly tool_call_id: string }).tool_call_id;
+  const tool = run.tools[id];
+  const clock = toolClockOnEvent(tool?.clock, event.type as ToolClockEvent, at);
+  if (tool === undefined || clock === tool.clock) return run;
+  return withTool(run, id, (t) => ({ ...t, clock }));
+}
+
+/**
+ * When the batch arrived by this browser's clock, and where the run's replayed history ends
+ * (events above it are live): what the clock offset is learned from (KOBE-871).
+ */
+export interface Receipt {
+  readonly receivedAt: number;
+  readonly historySeq?: number | undefined;
+}
+
 export interface AppliedEvents {
   readonly run: LiveRun;
   /** Entries delivered by `entry.committed`, in order (not yet deduplicated against the tree). */
@@ -355,13 +392,22 @@ export interface AppliedEvents {
 }
 
 /** Applies events in order, dropping any with `seq <= lastSeq` and anything after a terminal. */
-export function applyRunEvents(run: LiveRun, events: readonly KaijuEvent[]): AppliedEvents {
+export function applyRunEvents(
+  run: LiveRun,
+  events: readonly KaijuEvent[],
+  receipt?: Receipt,
+): AppliedEvents {
   let current = run;
   const entries: CommittedEntry[] = [];
   for (const event of events) {
     if (event.run_id !== run.runId || event.seq <= current.lastSeq) continue;
     if (current.terminal !== undefined) continue;
-    current = { ...applyOne(current, event), lastSeq: event.seq };
+    const at = Date.parse(event.ts);
+    current = { ...tickToolClock(applyOne(current, event), event, at), lastSeq: event.seq };
+    if (receipt !== undefined && Number.isFinite(at)) {
+      const live = event.seq > (receipt.historySeq ?? Number.POSITIVE_INFINITY);
+      current = { ...current, clock: observeOffset(current.clock, receipt.receivedAt - at, live) };
+    }
     if (event.type === "entry.committed") {
       entries.push({
         entryId: event.payload.entry_id,

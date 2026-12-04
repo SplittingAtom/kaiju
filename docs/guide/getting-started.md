@@ -53,7 +53,9 @@ downloads your own conversations. See
 2. Type what you want in the message box at the bottom and press **Enter**. Shift+Enter adds a new
    line.
 3. The agent answers as it works. Tool calls (reading a file, running a command, calling a
-   connector) appear as cards in the answer; open one to see what it did.
+   connector) appear as cards in the answer; open one to see what it did. A running card counts
+   its time in tenths of a second; the count pauses while the call waits for your approval, and a
+   finished card shows how long the tool itself ran (4.8 s, 1 min 12.3 s).
 4. If the agent needs your permission, an approval card ("Approval needed to run …") appears
    with **Allow** and **Deny**. See [Approvals](internet-and-approvals/approvals.md).
 5. Press **Stop** (Ctrl+. or Cmd+.) to stop a run at any time.

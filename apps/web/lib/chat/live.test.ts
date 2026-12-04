@@ -344,3 +344,70 @@ describe("notebook events (KOBE-464)", () => {
     expect(after.tools).toEqual(before.tools);
   });
 });
+
+describe("tool clocks (KOBE-871)", () => {
+  const at = (iso: string, e: KaijuEvent): KaijuEvent => ({ ...e, ts: iso });
+  const call = () =>
+    ev("tool.call", { tool_call_id: "tc1", message_id: "m1", tool: "bash", input: {}, risk: "read" });
+  const approval = {
+    approval_id: "00000000-0000-4000-8000-000900000001",
+    tool_call_id: "tc1",
+    tool: "bash",
+    input: {},
+    risk: "write" as const,
+    reasons: [],
+    expires_at: "2026-12-03T11:00:00Z",
+  };
+
+  it("keeps the call, approval wait and result times of each tool call", () => {
+    seq = 0;
+    const { run } = apply(newLiveRun(RUN), [
+      at("2026-12-03T10:00:00.000Z", call()),
+      at("2026-12-03T10:00:01.000Z", ev("approval.requested", approval)),
+      at(
+        "2026-12-03T10:00:31.000Z",
+        ev("approval.resolved", {
+          approval_id: approval.approval_id,
+          tool_call_id: "tc1",
+          decision: "approved",
+        } as KaijuEventPayload<"approval.resolved">),
+      ),
+      at(
+        "2026-12-03T10:00:34.000Z",
+        ev("tool.result", {
+          tool_call_id: "tc1",
+          tool: "bash",
+          is_error: false,
+          preview: "ok",
+          truncated: false,
+        }),
+      ),
+    ]);
+    const clock = run.tools.tc1?.clock;
+    expect(clock?.callAt).toBe(Date.parse("2026-12-03T10:00:00.000Z"));
+    expect(clock?.waitedMs).toBe(30_000);
+    expect(clock?.resultAt).toBe(Date.parse("2026-12-03T10:00:34.000Z"));
+  });
+
+  it("learns this browser's clock offset from live events only (ac-5)", () => {
+    seq = 0;
+    const ts = "2026-12-03T10:00:00.000Z";
+    const received = Date.parse(ts) + 40_000;
+    const replayed = applyRunEvents(newLiveRun(RUN), [at(ts, call())], {
+      receivedAt: received,
+      historySeq: 5,
+    }).run;
+    expect(replayed.clock).toEqual({ replay: 40_000 });
+    const live = applyRunEvents(replayed, [at("2026-12-03T10:00:39.900Z", ev("text.delta", {
+      message_id: "m2",
+      content_index: 0,
+      delta: "x",
+    }, 6))], { receivedAt: received, historySeq: 5 }).run;
+    expect(live.clock).toEqual({ replay: 40_000, live: 100 });
+  });
+
+  it("observes nothing without a receipt time", () => {
+    seq = 0;
+    expect(apply(newLiveRun(RUN), [call()]).run.clock).toBeUndefined();
+  });
+});

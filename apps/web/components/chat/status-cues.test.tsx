@@ -196,6 +196,25 @@ describe("tool steps (ac-4)", () => {
     );
   });
 
+  it("a running card shows its run time, hidden from screen readers; done, the duration (KOBE-871)", async () => {
+    const { runId } = await running();
+    fake.agent.toolCall(runId, "tc1", "bash", { command: "sleep 1" }, "m1");
+    const label = await step("running");
+    const elapsed = must(
+      await waitFor(() =>
+        must(document.querySelector('[data-kaiju-tool-elapsed="running"]')),
+      ),
+    );
+    expect(elapsed.textContent).toMatch(/^\d+\.\d s$/);
+    expect(elapsed.getAttribute("aria-hidden")).toBe("true");
+    expect(label.textContent).toBe("Running…");
+    fake.agent.toolResult(runId, "tc1", "bash", "ok");
+    const done = must(
+      await waitFor(() => must(document.querySelector('[data-kaiju-tool-elapsed="done"]'))),
+    );
+    expect(done.textContent).toMatch(/^\d+\.\d s$/);
+  });
+
   it("Failed and Denied are red", async () => {
     const { runId } = await running();
     fake.agent.toolCall(runId, "tc1", "bash", { command: "false" }, "m1");

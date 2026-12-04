@@ -4,11 +4,12 @@ import { ToolCardApp } from "../apps/tool-card-app";
 import { useAuiState, type ToolCallMessagePartProps } from "@assistant-ui/react";
 import { BanIcon, CheckIcon, CircleAlertIcon, ClockIcon, LoaderIcon } from "lucide-react";
 import { REMEMBER_SCOPE_LABELS } from "@kaiju/protocol";
-import { useEffect, type ComponentType } from "react";
+import { useEffect, type ComponentType, type ReactNode } from "react";
 import { noteUnknownInput } from "../../lib/build/build-watcher";
 import { isKnownToolName } from "../../lib/build/known-tools";
-import { formatDuration, inputSummary } from "../../lib/chat/history";
-import type { ToolActivity } from "../../lib/chat/live";
+import { inputSummary } from "../../lib/chat/history";
+import type { LiveRun, ToolActivity } from "../../lib/chat/live";
+import { clockOffset } from "../../lib/chat/tool-clock";
 import type { KaijuMessageMeta } from "../../lib/chat/tree";
 import { cn } from "../../lib/utils";
 import { toneClass, type StatusTone } from "../ui/status";
@@ -20,6 +21,7 @@ import { FullOutputStatus, Output, PRE, useFullOutput, type FullOutput } from ".
 import { useSkillOfToolCall } from "./skill-badge";
 import { ApprovalSlot, ArtifactSlot, EgressBlocked, FileSlot } from "./slots";
 import { SkillDraftCard } from "./skill-draft-card";
+import { ToolElapsed } from "./tool-elapsed";
 import { SAVE_SKILL_DRAFT_TOOL } from "../../lib/skills/draft-tool-result";
 import { OPEN_FILE_TOOL, PROPOSE_FILE_EDIT_TOOL, SHOW_MEMORY_ITEM_TOOL } from "@kaiju/protocol";
 import { FileEditCard } from "../files/file-edit-card";
@@ -139,7 +141,8 @@ function ToolCardHeader({
   /** The skill this call loaded (KOBE-297): "Read skill <name>" instead of tool and path. */
   readonly skill?: string | undefined;
   readonly outcome: Outcome;
-  readonly took: string | undefined;
+  /** The run time: live counter or final duration ({@link ToolElapsed}). */
+  readonly took: ReactNode;
 }) {
   const Icon = OUTCOME_ICON[outcome];
   const tone = toneClass(OUTCOME_TONE[outcome]);
@@ -172,7 +175,7 @@ function ToolCardHeader({
       <span className={cn("ms-auto shrink-0", tone)} data-kaiju-outcome-label={outcome}>
         {label}
       </span>
-      {took !== undefined && <span className="shrink-0 tabular-nums">{took}</span>}
+      {took}
     </>
   );
 }
@@ -296,6 +299,26 @@ function ToolCardSlots({
 }
 
 /**
+ * The stream's clock of a call (KOBE-871), for a call that runs, waits or has its result there:
+ * a denied call never ran, and a result seen only in the entries is timed by Pi's clock.
+ */
+function liveClock(activity: ToolActivity, outcome: Outcome) {
+  const clock = activity.clock;
+  if (clock === undefined || outcome === "denied") return undefined;
+  return outcome === "running" || outcome === "waiting" || clock.resultAt !== undefined
+    ? clock
+    : undefined;
+}
+
+/** When the run ended (server time), so a call it left without a result stops counting. */
+function endedAt(live: LiveRun | undefined): number | undefined {
+  const ts = live?.terminal?.ts;
+  if (ts === undefined) return undefined;
+  const at = Date.parse(ts);
+  return Number.isFinite(at) ? at : undefined;
+}
+
+/**
  * A tool call and what happened to it (spec §5.3 "tool cards", CE12): collapsed to a header of
  * tool, one-line input, status and duration; open, the full input and output (one the entry
  * list trimmed is read in full then, KOBE-208). Approval, artifact and file slots are filled by
@@ -314,10 +337,14 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
   useEffect(() => {
     if (!isKnownToolName(props.toolName)) noteUnknownInput();
   }, [props.toolName]);
-  const took =
-    timing?.completedAt === undefined
-      ? undefined
-      : formatDuration(timing.completedAt - timing.startedAt);
+  const took = (
+    <ToolElapsed
+      clock={liveClock(activity, outcome)}
+      offset={clockOffset(extras?.state.live?.clock)}
+      endedAt={endedAt(extras?.state.live)}
+      timing={timing}
+    />
+  );
   return (
     <section
       className="kaiju-panel border-border bg-card text-card-foreground my-1 w-full rounded-lg border text-sm whitespace-normal"

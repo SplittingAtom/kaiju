@@ -8,6 +8,14 @@ audience: member
 
 What changed in the latest release, in short, with a link to the page that explains each part.
 
+## Live run time on tool cards
+
+A running tool card now counts its time in tenths of a second instead of only saying "Running…".
+The count pauses while the call waits for your approval and carries on after **Allow**; the
+duration on a finished card is how long the tool itself ran, without the approval wait, and every
+tool card shows its duration in tenths (4.8 s, 1 min 12.3 s), older conversations included. See
+[Working with an answer](chat/composer.md#working-with-an-answer).
+
 ## Deleting a workspace
 
 Site admins can now delete a workspace from **Site console › Teams**. Who may do it is the Site
