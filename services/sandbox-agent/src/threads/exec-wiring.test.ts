@@ -21,7 +21,7 @@ const mode = async (dir: string) => (await stat(dir)).mode & 0o777;
 
 describe("preparePiPrivateDirs (KOBE-196)", () => {
   it("makes agent-owned, Pi-group directories under the scratch volume: home private, tmp world-readable", async () => {
-    const dirs = await preparePiPrivateDirs(base, identity);
+    const dirs = await preparePiPrivateDirs(base, identity, { partnerGid: identity.gid });
     expect(dirs.root).toMatch(new RegExp(`^${base}/${PI_PRIVATE_PREFIX}[0-9a-f]{32}$`));
     expect(dirs.home).toBe(path.join(dirs.root, "home"));
     expect(dirs.tmp).toBe(path.join(dirs.root, "tmp"));
@@ -33,6 +33,21 @@ describe("preparePiPrivateDirs (KOBE-196)", () => {
       expect(info.uid).toBe(process.getuid?.());
       expect(info.gid).toBe(identity.gid);
     }
+  });
+
+  it("KOBE-882: with the executor, an output dir only the partner (tool) uid and the agent reach: 2770, partner's group", async () => {
+    const dirs = await preparePiPrivateDirs(base, identity, { partnerGid: identity.gid });
+    expect(dirs.out).toBe(path.join(dirs.root, "out"));
+    const info = await stat(dirs.out as string);
+    expect(info.mode & 0o7777).toBe(0o2770);
+    expect(info.uid).toBe(process.getuid?.());
+    expect(info.gid).toBe(identity.gid);
+  });
+
+  it("KOBE-882: no output dir without the executor (the tools are Pi's uid and read its TMPDIR)", async () => {
+    const dirs = await preparePiPrivateDirs(base, identity, { partner: false });
+    expect(dirs.out).toBeUndefined();
+    expect(await readdir(dirs.root)).toEqual(["home", "tmp"]);
   });
 
   it("without the executor (KOBE-228) nobody outside the Pi's group gets in: root, home and tmp are 2770", async () => {
@@ -47,10 +62,8 @@ describe("preparePiPrivateDirs (KOBE-196)", () => {
   });
 
   it("without an identity (no uid separation) the directories are 0700 and the agent's", async () => {
-    const dirs = await preparePiPrivateDirs(base, undefined, {
-      partner: false,
-    });
-    for (const dir of [dirs.root, dirs.home, dirs.tmp]) {
+    const dirs = await preparePiPrivateDirs(base, undefined);
+    for (const dir of [dirs.root, dirs.home, dirs.tmp, dirs.out as string]) {
       expect((await stat(dir)).mode & 0o7777).toBe(0o700);
     }
   });
@@ -60,6 +73,7 @@ describe("preparePiPrivateDirs (KOBE-196)", () => {
     await writeFile(path.join(base, `${PI_PRIVATE_PREFIX}squat2`), "a file, not a dir");
     const names = ["squat1", "squat2", "fresh"].map((n) => `${PI_PRIVATE_PREFIX}${n}`);
     const dirs = await preparePiPrivateDirs(base, identity, {
+      partnerGid: identity.gid,
       newName: () => names.shift() ?? "unexpected",
     });
     expect(dirs.root).toBe(path.join(base, `${PI_PRIVATE_PREFIX}fresh`));
@@ -81,7 +95,7 @@ describe("preparePiPrivateDirs (KOBE-196)", () => {
   });
 
   it("is swept at start-up: only its own prefix, with what a Pi left inside", async () => {
-    const dirs = await preparePiPrivateDirs(base, identity);
+    const dirs = await preparePiPrivateDirs(base, identity, { partnerGid: identity.gid });
     await mkdir(path.join(dirs.tmp, "jiti"));
     await writeFile(path.join(dirs.tmp, "jiti", "x.mjs"), "x");
     await mkdir(path.join(base, "keep-me"));

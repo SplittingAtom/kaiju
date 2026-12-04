@@ -7,7 +7,7 @@ import { EGRESS_TOKEN_FILE_NAME, isEgressTemp } from "../egress/egress-wiring.js
 import { GIT_CONFIG_FILE_NAME, isGitConfigTemp } from "../git/git-config.js";
 import { MEMORY_FILE_NAME, isMemoryTemp } from "../memory/context-file.js";
 import { SYSTEM_PROMPT_FILE_NAME } from "../pi/system-prompt-file.js";
-import type { PiIdentities } from "../pi/identities.js";
+import { partnerOf, type PiIdentities } from "../pi/identities.js";
 import { CONTEXT_FILE_NAME, isContextTemp } from "../kaiju-models/context-capture.js";
 
 /**
@@ -230,6 +230,12 @@ export async function removeRuntimeDir(dir: string, identities?: PiIdentities): 
   const identity = identities.byGid(info.gid) ?? identities.byGid(info.uid);
   if (identity === undefined)
     throw new Error(`cannot remove ${dir}: not a Pi identity's directory`);
+  // KOBE-882: Pi's private root holds the tools' output dir, where the partner (tool) uid may
+  // have made owner-only directories only it can empty. Its pass may fail on what it cannot
+  // delete (Pi's files); the Pi's pass and the final rm decide.
+  if (identities.paired) {
+    await identities.removeContents(partnerOf(identity), dir).catch(() => undefined);
+  }
   await identities.removeContents(identity, dir);
   await rm(dir, { recursive: true, force: true });
 }

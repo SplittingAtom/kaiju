@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -83,6 +83,47 @@ describe("files", () => {
     t.send({ id: "w2", op: "write", path: file, data: b64("world"), append: true });
     await t.final("w2");
     expect(await readFile(file, "utf8")).toBe("héllo world");
+  });
+
+  it("KOBE-882: an exclusive write creates a new owner-only file whatever the umask, then appends", async () => {
+    const file = path.join(dir, "pi-mcp-0123456789abcdef.txt");
+    const t = setup();
+    const umask = process.umask(0o002);
+    try {
+      t.send({ id: "x1", op: "write", path: file, data: b64("full "), exclusive: true });
+      expect(await t.final("x1")).toEqual({ id: "x1", ok: true });
+    } finally {
+      process.umask(umask);
+    }
+    t.send({ id: "x2", op: "write", path: file, data: b64("output"), append: true });
+    await t.final("x2");
+    expect(await readFile(file, "utf8")).toBe("full output");
+    expect((await stat(file)).mode & 0o777).toBe(0o600);
+  });
+
+  it("KOBE-882: an exclusive write refuses a path that exists or is a link, and leaves it alone", async () => {
+    const existing = path.join(dir, "taken.txt");
+    await writeFile(existing, "theirs");
+    const target = path.join(dir, "target.txt");
+    await writeFile(target, "target");
+    const link = path.join(dir, "link.txt");
+    await symlink(target, link);
+    const dangling = path.join(dir, "dangling.txt");
+    await symlink(path.join(dir, "nowhere.txt"), dangling);
+    const t = setup();
+    t.send({ id: "e", op: "write", path: existing, data: b64("mine"), exclusive: true });
+    expect(await t.final("e")).toMatchObject({ ok: false, error: { code: "EEXIST" } });
+    t.send({ id: "l", op: "write", path: link, data: b64("mine"), exclusive: true });
+    expect(await t.final("l")).toMatchObject({ ok: false, error: { code: "EEXIST" } });
+    t.send({ id: "d", op: "write", path: dangling, data: b64("mine"), exclusive: true });
+    expect(await t.final("d")).toMatchObject({ ok: false, error: { code: "EEXIST" } });
+    expect(await readFile(existing, "utf8")).toBe("theirs");
+    expect(await readFile(target, "utf8")).toBe("target");
+    await expect(stat(path.join(dir, "nowhere.txt"))).rejects.toThrow();
+    t.send({ id: "b", op: "write", path: existing, data: b64("x"), exclusive: "yes" });
+    expect(await t.final("b")).toMatchObject({ ok: false, error: { code: "invalid" } });
+    t.send({ id: "a", op: "write", path: existing, data: b64("x"), exclusive: true, append: true });
+    expect(await t.final("a")).toMatchObject({ ok: false, error: { code: "invalid" } });
   });
 
   it("creates directories recursively and checks access", async () => {
