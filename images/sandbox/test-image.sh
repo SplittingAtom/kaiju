@@ -32,6 +32,9 @@ check "pi's undici is >= 8.12.2 (npm audit high, KOBE-519)" '^8\.(1[2-9]\.([2-9]
 # this pins the installed package that npm audit and Trivy read, and Pi's unbundled entry imports.
 check "pi's minimatch is >= 11.0.1 (GHSA-g3hv-75wg-m249, KOBE-855)" '^(11\.0\.([1-9]|[1-9][0-9])|11\.([1-9]|[1-9][0-9])\.[0-9]+|1[2-9]\.[0-9]+\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/minimatch/package.json").version'
+# KOBE-885: CVE-2026-137199 / CVE-2026-137198 (cross-spawn < 7.1.0), pinned by the overrides.
+check "pi's cross-spawn is >= 7.1.0 (CVE-2026-137199, KOBE-885)" '^(7\.([1-9]|[1-9][0-9])\.[0-9]+|([89]|[1-9][0-9])\.[0-9]+\.[0-9]+)$' run node -p \
+  'require("/opt/pi/node_modules/cross-spawn/package.json").version'
 check "node is 22.x (>= 22.19)" '^v22\.(19|[2-9][0-9])\.' run node --version
 check "python is 3.12" '^Python 3\.12\.' run python3 --version
 check "python data stack imports" '^ok$' run python3 -c \
