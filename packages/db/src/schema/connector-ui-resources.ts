@@ -15,8 +15,8 @@ import { connectors } from "./connectors.js";
 
 /** MCP Apps (KOBE-433, spec mcp-apps-host §5, MA9): the only template type Kaiju pins. */
 export const UI_RESOURCE_MIME_TYPE = "text/html;profile=mcp-app";
-/** Largest template Kaiju pins (MA9): 512 KiB of UTF-8. */
-export const UI_RESOURCE_MAX_BYTES = 512 * 1024;
+/** Largest template Kaiju pins (MA9 as amended 2026-12-04, KOBE-884): 3 MiB of UTF-8. */
+export const UI_RESOURCE_MAX_BYTES = 3 * 1024 * 1024;
 /** Longest `ui://` URI Kaiju pins. */
 export const UI_RESOURCE_URI_MAX = 2048;
 /** Largest declared `_meta.ui` Kaiju stores (serialized JSON). */
