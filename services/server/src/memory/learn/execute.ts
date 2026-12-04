@@ -3,6 +3,7 @@ import {
   MEMORY_LEARN_SCHEMA_RETRIES,
   SERVER_CALL_LIMITS,
   parseMemoryExtractorOutput,
+  type MemoryExtractorIssue,
   type MemoryExtractorOutput,
   type MemoryPassFailureCode,
   type MemoryPassStage,
@@ -12,7 +13,11 @@ import { isLockTimeout, sql, withTeam, type KaijuDb } from "@kaiju/db";
 import { SpanKind, withSpan, type Span } from "@kaiju/telemetry";
 import type { Logger } from "pino";
 import { appendRunEventsInTx, withAppendTx } from "../../event-stream/append.js";
-import { ServerCallError, type ServerCallClient } from "../../models/gateway-client.js";
+import {
+  ServerCallError,
+  type ServerCallClient,
+  type ServerCallReplyInfo,
+} from "../../models/gateway-client.js";
 import { lockThreadRow } from "../../runs/store.js";
 import { readSwitches } from "../switches.js";
 import { checkCandidates, insertCandidates, readKnownStatements } from "./candidates.js";
@@ -33,8 +38,8 @@ import { selectCandidates } from "./validate.js";
 
 /**
  * One learning pass's work after its row is `running` (KOBE-393, SM15), on BackgroundTasks:
- * progress events, one `memory_learn` call on the learning model (retried once on a schema
- * reject), the screen (screen.ts), selection (validate.ts) and save checks (candidates.ts), then
+ * progress events, one `memory_learn` call on the learning model (retried once when the reply is
+ * refused whole; an invalid candidate or skill hint alone is dropped, KOBE-883), the screen (screen.ts), selection (validate.ts) and save checks (candidates.ts), then
  * in one transaction (under the thread's change lock) the candidates, the completed event, the
  * pass row and the watermark. Any
  * failure fails the pass with a code (never model output) and leaves the watermark where it was.
@@ -126,19 +131,66 @@ function messagesFor(input: LearningPassInput) {
   return { ok: false as const, reason: "nonce_in_content" as const };
 }
 
+/** What the extractor's reply became: the valid output, and how many elements were dropped. */
+interface Extracted {
+  readonly output: MemoryExtractorOutput;
+  readonly nonce: string;
+  readonly invalid: { readonly candidates: number; readonly skill_hints: number };
+}
+
+/**
+ * One refused reply, by shape only (KOBE-883 ac-1): why (`stage`: unreadable, json, shape), the
+ * issue paths and codes, the reply's length and finish reason, and whether the structured format
+ * was asked for. Never the reply's text.
+ */
+function logRefused(
+  ctx: PassContext,
+  pass: RunningPass,
+  fields: {
+    attempt: number;
+    stage: string;
+    issues: readonly MemoryExtractorIssue[];
+    reply: ServerCallReplyInfo | undefined;
+    structured: boolean;
+  },
+): void {
+  ctx.log.info(
+    {
+      pass_id: pass.passId,
+      model_alias: pass.modelAlias,
+      attempt: fields.attempt,
+      stage: fields.stage,
+      issues: fields.issues,
+      reply_chars: fields.reply?.chars ?? null,
+      finish_reason: fields.reply?.finishReason ?? null,
+      structured: fields.structured,
+    },
+    "learning pass reply refused",
+  );
+}
+
 async function extract(
   ctx: PassContext,
   pass: RunningPass,
   input: LearningPassInput,
   target: Extract<LearnTarget, { ok: true }>,
   usage: { attempts: number },
-): Promise<{ output: MemoryExtractorOutput; nonce: string }> {
+): Promise<Extracted> {
   const built = messagesFor(input);
   if (!built.ok) throw new PassFailure("model_error", `input_${built.reason}`);
   const timeoutMs = ctx.timeoutMs ?? SERVER_CALL_LIMITS.memory_learn.timeout_ms;
   for (let attempt = 0; attempt <= MEMORY_LEARN_SCHEMA_RETRIES; attempt += 1) {
     usage.attempts += 1;
+    let info: ServerCallReplyInfo | undefined;
     let reply: string;
+    const refused = (stage: string, issues: readonly MemoryExtractorIssue[] = []) =>
+      logRefused(ctx, pass, {
+        attempt: attempt + 1,
+        stage,
+        issues,
+        reply: info,
+        structured: target.structured,
+      });
     try {
       reply = await ctx.client.complete({
         purpose: "memory_learn",
@@ -153,15 +205,34 @@ async function extract(
         structured: target.structured,
         messages: built.messages,
         signal: AbortSignal.timeout(timeoutMs),
+        onReply: (r) => (info = r),
       });
     } catch (err) {
       const code = err instanceof ServerCallError ? err.code : "internal";
       // An unusable reply (cut off, empty, not a completion) is retried like a schema reject.
-      if (UNREADABLE_REPLY.has(code)) continue;
+      if (UNREADABLE_REPLY.has(code)) {
+        refused(code);
+        continue;
+      }
       throw new PassFailure(failureForCode(code), code);
     }
     const parsed = parseMemoryExtractorOutput(reply);
-    if (parsed.ok) return { output: parsed.output, nonce: built.nonce };
+    if (parsed.ok) {
+      const invalid = parsed.dropped;
+      if (invalid.candidates + invalid.skill_hints > 0)
+        ctx.log.info(
+          {
+            pass_id: pass.passId,
+            model_alias: pass.modelAlias,
+            attempt: attempt + 1,
+            invalid,
+            issues: parsed.issues,
+          },
+          "learning pass dropped invalid reply items",
+        );
+      return { output: parsed.output, nonce: built.nonce, invalid };
+    }
+    refused(parsed.stage, parsed.issues);
   }
   throw new PassFailure("schema_rejected");
 }
@@ -171,15 +242,15 @@ async function finish(
   ctx: PassContext,
   pass: RunningPass,
   input: LearningPassInput,
-  { output, nonce }: { output: MemoryExtractorOutput; nonce: string },
+  extracted: Extracted,
   usage: Record<string, unknown>,
   span: Span,
 ): Promise<void> {
-  const screen = screenExtractorOutput(output, input.prompt, nonce);
+  const screen = screenExtractorOutput(extracted.output, input.prompt, extracted.nonce);
   const tuning = ctx.completion ?? COMPLETION;
   for (let attempt = 0; ; attempt += 1) {
     try {
-      await complete(ctx, pass, input, screen, output, usage, span, tuning.lockTimeoutMs);
+      await complete(ctx, pass, input, screen, extracted, usage, span, tuning.lockTimeoutMs);
       return;
     } catch (err) {
       // Rolled back whole on a lock timeout: running it again is safe. The timeout covers every
@@ -200,7 +271,7 @@ async function complete(
   pass: RunningPass,
   input: LearningPassInput,
   screen: ReturnType<typeof screenExtractorOutput>,
-  output: MemoryExtractorOutput,
+  { output, invalid }: Extracted,
   usage: Record<string, unknown>,
   span: Span,
   lockTimeoutMs: number,
@@ -218,12 +289,18 @@ async function complete(
     const { memory } = await readSwitches(tx, pass.teamId);
     const checked = await checkCandidates(tx, { ...pass, memory }, selection.selected);
     await insertCandidates(tx, pass, checked.kept, pass.promptVersion);
-    const dropped = screen.dropped.length + selection.dropped.length + checked.dropped.length;
+    // Invalid candidates (KOBE-883) count as dropped, like the screen's and the checks' drops.
+    const dropped =
+      invalid.candidates +
+      screen.dropped.length +
+      selection.dropped.length +
+      checked.dropped.length;
     const counts = {
-      replied: output.candidates.length,
+      replied: output.candidates.length + invalid.candidates,
       stored: checked.kept.length,
       dropped,
       skill_hints: screen.skill_hints.length,
+      invalid,
     };
     // Event first: the guard admits it only while the row is still running.
     await appendRunEventsInTx(tx, pass.teamId, pass.runId, [

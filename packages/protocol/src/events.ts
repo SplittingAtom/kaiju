@@ -21,6 +21,7 @@ import { kaijuAdminApprovalSchema } from "./kaiju-mcp.js";
 import { gitApprovalSchema } from "./git-tools.js";
 import { fileEditProposedPayloadSchema } from "./file-editor.js";
 import { fileOpenedPayloadSchema } from "./file-open.js";
+import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 import {
   notebookFinishedPayloadSchema,
   notebookOutputPayloadSchema,
@@ -366,6 +367,19 @@ export const EVENT_PAYLOAD_SCHEMAS = {
     mime_type: z.string().max(255).optional(),
     /** `share_file` description (KOBE-147); absent in older events. */
     description: z.string().min(1).max(500).optional(),
+    /**
+     * The workspace file this is a copy of (KOBE-875, spec html-iteration HI3): its path in the
+     * owner's workspace, the synced `rev` and `sha256` that were copied, and when. The card
+     * compares the owner's current file with `sha256`. Absent in older events.
+     */
+    source: z
+      .strictObject({
+        path: workspacePathSchema,
+        rev: z.number().int().positive(),
+        sha256: sha256HexSchema,
+        shared_at: timestampSchema,
+      })
+      .optional(),
   }),
   "skill.draft_saved": z.strictObject({
     tool_call_id: idSchema,

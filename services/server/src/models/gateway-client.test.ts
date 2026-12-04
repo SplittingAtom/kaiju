@@ -158,6 +158,27 @@ describe("server-call gateway client: a learning pass (KOBE-393)", () => {
     );
   });
 
+  it("tells the caller the finish reason and reply length, also for a cut-off reply (KOBE-883)", async () => {
+    const seenReplies: unknown[] = [];
+    const onReply = (r: unknown) => seenReplies.push(r);
+    const client = createServerCallClient({ url: base, key: KEY });
+    reply = ok('{"candidates": [], "skill_hints": []}');
+    await client.complete(input({ purpose: "memory_learn", passId: PASS, onReply }));
+    reply = ok('{"candidates": [{"statem', "length");
+    await client
+      .complete(input({ purpose: "memory_learn", passId: PASS, onReply }))
+      .catch(() => undefined);
+    reply = ok(null, "content_filter");
+    await client
+      .complete(input({ purpose: "memory_learn", passId: PASS, onReply }))
+      .catch(() => undefined);
+    expect(seenReplies).toEqual([
+      { finishReason: "stop", chars: 37 },
+      { finishReason: "length", chars: 24 },
+      { finishReason: "content_filter", chars: 0 },
+    ]);
+  });
+
   it("refuses a pass id on any other purpose before sending", async () => {
     const client = createServerCallClient({ url: base, key: KEY });
     await expect(client.complete(input({ passId: PASS }))).rejects.toThrow();

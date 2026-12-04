@@ -1,6 +1,6 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. A page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
@@ -13,6 +13,16 @@ What changed in the latest release, in short, with a link to the page that expla
 Connector apps (MCP App templates) may now be up to 3 MiB instead of 512 KiB, so larger apps can
 be approved and shown. Site admins see a long template's source changes with unchanged lines
 collapsed. See [Building MCP Apps for Kaiju](building-mcp-apps.md#your-template).
+
+## One page, one file
+
+A web page or document the agent writes for you and you will want changed is now one file in My
+files: the agent opens it and changes that file, proposing each change while you have it open,
+instead of also keeping an artifact copy that drifts from it. It no longer creates empty
+placeholder artifacts. A shared file's download card now says which file it is a copy of and
+when, and, when the file has changed since, offers **Share the current version** (with the same
+approval as any share). See [Pages the agent writes for you](files/file-editor.md#pages-the-agent-writes-for-you)
+and [Shared copies](files/file-editor.md#shared-copies).
 
 ## Review the agent's HTML pages
 
