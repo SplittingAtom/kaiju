@@ -12,7 +12,7 @@ import {
 
 /**
  * KOBE-433's migration as an upgrade runs it (the owner role): existing connectors keep working,
- * the app role can pin templates, the table's checks hold (ui:// only, the one MIME type, 512 KiB,
+ * the app role can pin templates, the table's checks hold (ui:// only, the one MIME type, 3 MiB (KOBE-884),
  * a proposal only on a drifted row), and deleting a connector deletes its templates.
  */
 const MARKER = 'CREATE TABLE "connector_ui_resources"';
@@ -83,7 +83,13 @@ describe("connector ui resources on upgrade (KOBE-433)", () => {
       await expect(insert(c, { mime_type: "text/html" })).rejects.toThrow(
         /connector_ui_resources_mime_type/,
       );
-      await expect(insert(c, { html: "x".repeat(512 * 1024 + 1) })).rejects.toThrow(
+      // KOBE-884: up to 3 MiB of UTF-8 (MA9 as amended 2026-12-04); a multi-byte template is
+      // measured in bytes, not characters.
+      await insert(c, { html: "x".repeat(3 * 1024 * 1024) });
+      await expect(insert(c, { html: "x".repeat(3 * 1024 * 1024 + 1) })).rejects.toThrow(
+        /connector_ui_resources_html/,
+      );
+      await expect(insert(c, { html: "é".repeat(1.5 * 1024 * 1024 + 1) })).rejects.toThrow(
         /connector_ui_resources_html/,
       );
       await expect(insert(c, { proposed: { invalid: "ui_resource_invalid" } })).rejects.toThrow(
@@ -93,7 +99,7 @@ describe("connector ui resources on upgrade (KOBE-433)", () => {
         /connector_ui_resources_status/,
       );
       const { rows } = await c.query(`SELECT count(*)::int AS n FROM connector_ui_resources`);
-      expect(rows).toEqual([{ n: 2 }]);
+      expect(rows).toEqual([{ n: 3 }]);
       await c.query(`DELETE FROM connectors WHERE id = $1`, [connectorId]);
       const after = await c.query(`SELECT count(*)::int AS n FROM connector_ui_resources`);
       expect(after.rows).toEqual([{ n: 0 }]);

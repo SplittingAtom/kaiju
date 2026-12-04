@@ -1,0 +1,2 @@
+ALTER TABLE "connector_ui_resources" DROP CONSTRAINT "connector_ui_resources_html";--> statement-breakpoint
+ALTER TABLE "connector_ui_resources" ADD CONSTRAINT "connector_ui_resources_html" CHECK (octet_length("connector_ui_resources"."html") <= 3145728);
