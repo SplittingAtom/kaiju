@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR #TBD)
+- **Status:** in review (PR #787)
 - **Branch / worktree:** `kobe-872-publish-gate` in `../Kaiju-wt872`
 - **Depends on:** none
 
