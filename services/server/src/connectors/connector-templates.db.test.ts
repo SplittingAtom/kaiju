@@ -164,7 +164,7 @@ describe("pinning templates (ac-1)", () => {
         "ui_resource_hash_mismatch",
       ],
       ["apps-type", { ...template("ui://x/a", "a"), mimeType: "text/html" }, "ui_resource_invalid"],
-      ["apps-size", template("ui://x/a", "x".repeat(512 * 1024 + 1)), "ui_resource_invalid"],
+      ["apps-size", template("ui://x/a", "x".repeat(3 * 1024 * 1024 + 1)), "ui_resource_invalid"],
       ["apps-proxy", { uri: "ui://x/a", error: "too_large" }, "ui_resource_invalid"],
     ] as const;
     for (const [name, resource, failure] of cases) {
