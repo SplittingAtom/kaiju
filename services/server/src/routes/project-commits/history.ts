@@ -14,7 +14,7 @@ import { mayLoadFrame, workspaceFrameDocument } from "../../artifacts/frame-docu
 import { FRAME_HEADERS } from "../../artifacts/serve.js";
 import { readCappedStream } from "../../http/read-capped.js";
 import { WORKSPACE_FRAME_MAX_BYTES } from "../workspace-frame.js";
-import { attachmentDisposition } from "../../workspace-files/paths.js";
+import { attachmentDisposition, isInternalPath } from "../../workspace-files/paths.js";
 import { invalidRequest, param, parseBody } from "../../http/request.js";
 import {
   idParam,
@@ -114,6 +114,9 @@ export function projectHistoryRoutes(kit: CommitKit): Hono<{ Variables: TeamVari
         409,
       );
     }
+    // As the other frames: an internal path is never served (defence in depth; project trees
+    // normally hold none).
+    if (isInternalPath(path)) return fail(c, 404, "not_found", "No such file at that commit.");
     if (!HTML_FILE.test(path)) {
       return fail(c, 400, "not_frameable", "Only HTML files open in a frame.");
     }

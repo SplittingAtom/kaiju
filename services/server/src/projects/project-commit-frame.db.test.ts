@@ -151,6 +151,8 @@ describe("GET /v1/projects/{id}/commits/{seq}/frame", () => {
     expect(md.json).toMatchObject({ code: "not_frameable" });
     expect(md.headers.get("x-frame-options")).toBe("DENY");
     expect((await w.a.get(frame(w, 1, "missing.html"))).status).toBe(404);
+    // An internal path is never served, even if a tree held one.
+    expect((await w.a.get(frame(w, 1, ".kaiju/a.html"))).status).toBe(404);
     expect((await w.a.get(frame(w, 9, "a.html"))).status).toBe(404);
     expect((await w.a.get(frame(w, "x", "a.html"))).status).toBe(400);
     expect((await w.a.get(frame(w, 1, "../a.html"))).status).toBe(400);
