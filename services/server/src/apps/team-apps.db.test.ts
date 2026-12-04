@@ -564,14 +564,40 @@ describe("hostile inputs (review HIGH-1, MEDIUM-1)", () => {
   it("takes one validation per member at a time: a second is busy (503), not invalid", async () => {
     const id = await connector("apps4-busy");
     const appId = appIdOf(id, "ui://cat/explorer");
-    const slow = appCall(alice, appId, "search", { q: `${"a".repeat(50)}!` });
-    // Give the first call time to reach the pool.
-    await new Promise((r) => setTimeout(r, 30));
-    const busy = await appCall(alice, appId, "search", { q: "fine words" });
-    expect([busy.status, busy.json.error?.code]).toEqual([503, "validation_busy"]);
-    // Bob is not held up by Alice's task.
-    expect((await appCall(bob, appId, "search", { q: "fine words" })).status).toBe(200);
-    expect((await slow).json.error?.code).toBe("invalid_arguments");
+    // The first validation is held open by the test (no sleep): the validator is told when it
+    // has been entered and answers only once released. While it is held, the same member's
+    // next task is refused as the pool does (one per owner), and others go to the real pool.
+    const { validator } = appCallDepsFor(h.deps);
+    const real = validator.validate.bind(validator);
+    const held = new Set<string>();
+    let entered!: () => void;
+    const reached = new Promise<void>((r) => (entered = r));
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const spy = vi
+      .spyOn(validator, "validate")
+      .mockImplementation(async (schema, instance, owner) => {
+        if (held.has(owner)) return "busy";
+        if (owner !== aliceId) return real(schema, instance, owner);
+        held.add(owner);
+        entered();
+        await gate;
+        held.delete(owner);
+        return "invalid";
+      });
+    try {
+      const slow = appCall(alice, appId, "search", { q: "first" });
+      await reached;
+      const busy = await appCall(alice, appId, "search", { q: "fine words" });
+      expect([busy.status, busy.json.error?.code]).toEqual([503, "validation_busy"]);
+      // Bob is not held up by Alice's task.
+      expect((await appCall(bob, appId, "search", { q: "fine words" })).status).toBe(200);
+      release();
+      expect((await slow).json.error?.code).toBe("invalid_arguments");
+    } finally {
+      release();
+      spy.mockRestore();
+    }
     expect((await audits(id)).map((r) => r.target.reason).sort()).toEqual([
       "allowed",
       "invalid_arguments",
