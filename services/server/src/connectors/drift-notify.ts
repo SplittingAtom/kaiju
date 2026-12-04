@@ -71,8 +71,7 @@ export interface InvalidTemplateNote {
 
 /** What each failure code means, for the email (never the template itself). */
 const INVALID_REASONS: Readonly<Record<string, string>> = {
-  ui_resource_invalid:
-    "not one UTF-8 HTML document of type text/html;profile=mcp-app up to 3 MiB",
+  ui_resource_invalid: "not one UTF-8 HTML document of type text/html;profile=mcp-app up to 3 MiB",
   ui_resource_hash_mismatch: "its declared contentHash does not match its bytes",
 };
 

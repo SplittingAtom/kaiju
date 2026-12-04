@@ -108,7 +108,9 @@ describe("createProxyProbe", () => {
       text: "x".repeat(3 * MiB),
       meta: {},
     }));
-    const tools = [{ name: "t", inputSchema: { type: "object" }, description: "d".repeat(7 * MiB) }];
+    const tools = [
+      { name: "t", inputSchema: { type: "object" }, description: "d".repeat(7 * MiB) },
+    ];
     const { probe } = make(() => Response.json({ ok: true, tools, ui_resources: ui }));
     const res = await probe.probe("https://x", undefined, ID);
     expect(res.ok && res.uiResources?.length).toBe(4);

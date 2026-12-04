@@ -67,7 +67,10 @@ describe("reviewRows (KOBE-884: usable for a 3 MiB template)", () => {
   });
 
   it("stays quick and small for two 3 MiB templates with one change", () => {
-    const body = Array.from({ length: 30_000 }, (_, i) => `<div id="r${i}">${"y".repeat(90)}</div>`);
+    const body = Array.from(
+      { length: 30_000 },
+      (_, i) => `<div id="r${i}">${"y".repeat(90)}</div>`,
+    );
     const before = body.join("\n");
     const after = [...body.slice(0, 15_000), "<p>changed</p>", ...body.slice(15_001)].join("\n");
     expect(after.length).toBeGreaterThan(3_000_000);

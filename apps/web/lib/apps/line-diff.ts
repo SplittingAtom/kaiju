@@ -75,8 +75,7 @@ export function lineDiff(before: string, after: string): DiffLine[] {
 
 /** A row of the review: a line (cut to `maxLineChars`, `more` hidden chars) or a collapsed run. */
 export type DiffRow =
-  | (DiffLine & { readonly more?: number })
-  | { readonly kind: "gap"; readonly count: number };
+  (DiffLine & { readonly more?: number }) | { readonly kind: "gap"; readonly count: number };
 
 export interface ReviewRowOptions {
   /** Unchanged lines kept on each side of a change (default 3). */
