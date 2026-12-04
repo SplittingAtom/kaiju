@@ -1,6 +1,6 @@
 ---
 title: Editing files
-summary: How to open, edit and save files in the editor, use Save As and the Rendered/Raw switch, and review the agent's proposed edits.
+summary: How to open, edit and save files in the editor, use Save As and the Rendered/Raw switch, review the agent's proposed edits, and how pages the agent writes and shared copies work.
 section: Files and editing
 order: 2
 audience: member
@@ -169,6 +169,23 @@ propose again. For an HTML file you can still look at the New version and Old ve
   **Compare** (review the difference change by change), **Keep mine** and **Take theirs**.
 - If the agent wrote the file before your save reached it, your version wins and the agent's
   version is kept beside it as `<name>.conflict-<time>`. The agent is told.
+
+## Pages the agent writes for you
+
+When you ask for a web page or a document (an itinerary, a report), the agent writes it as one file
+in My files and opens it here. Ask for changes in the conversation: while the file is open, the
+agent proposes each change for you to review and commit; otherwise it changes the file directly.
+It does not also keep a copy of the page as an artifact, so there is only ever one version to look
+at. Artifacts remain for one-off output such as a chart or a diagram.
+
+## Shared copies
+
+When you ask the agent to share a file, the conversation shows a download card with a copy of the
+file as it was then. The card says "Shared copy of _path_ from _time_". If the file has changed
+since, it says "The file has changed since this was shared" with **Share the current version**,
+which asks the agent to share the file again; that share needs the same approval as any other. If
+the file was moved or deleted, the card says so. Only the conversation's owner sees whether the
+file has changed; people the conversation is shared with see the copy and its source.
 
 ## Good habits
 

@@ -20,6 +20,13 @@ import {
 import { AppendError, appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
 import { logger } from "../logger.js";
 import { threadKey, type BlobStore } from "../retention/blobs.js";
+import {
+  CONTENT_REQUIRED_MESSAGE,
+  fileWrittenByRun,
+  isPlaceholderContent,
+  isRevisablePageKind,
+  useFileMessage,
+} from "./content-checks.js";
 import { artifactBlobKey } from "./keys.js";
 
 /**
@@ -42,7 +49,15 @@ export type PutResult =
   | { readonly ok: true; readonly artifactId: string; readonly version: number }
   | {
       readonly ok: false;
-      readonly code: "not_allowed" | "not_found" | "invalid_input" | "storage_failed";
+      readonly code:
+        | "not_allowed"
+        | "not_found"
+        | "invalid_input"
+        | "storage_failed"
+        /** KOBE-875 (HI2): empty or placeholder content; nothing was created. */
+        | "content_required"
+        /** KOBE-875 (HI2): an html/markdown copy of a file the run wrote. */
+        | "use_file";
       readonly message: string;
       /** Set when the refusal is an authorization one (audited by the caller). */
       readonly refusal?: PutRefusal;
@@ -289,6 +304,11 @@ export async function putArtifact(
   const { teamId } = target;
   const call = parseInput(frame);
   if (!call) return fail("invalid_input", "The artifact input is not valid.");
+  // HI2: never a placeholder artifact to fill in later (the content is checked before the replay
+  // below, so a refused call stays refused).
+  if (call.tool === "create_artifact" && isPlaceholderContent(call.input.content)) {
+    return fail("content_required", CONTENT_REQUIRED_MESSAGE);
+  }
   const blobs = deps.blobs;
   if (!blobs) return fail("storage_failed", "Artifact storage is not available.");
 
@@ -302,6 +322,11 @@ export async function putArtifact(
       !(await artifactInThread(tx, teamId, frame.thread_id, call.input.artifact_id))
     ) {
       return { refused: NOT_FOUND } as const;
+    }
+    // HI1/HI2: a page the member may revise stays the workspace file the run wrote.
+    if (call.tool === "create_artifact" && isRevisablePageKind(call.input.kind)) {
+      const path = await fileWrittenByRun(tx, target, frame.run_id, call.input.content);
+      if (path !== undefined) return { refused: fail("use_file", useFileMessage(path)) } as const;
     }
     return {} as const;
   });
