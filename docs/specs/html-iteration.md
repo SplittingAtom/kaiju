@@ -156,6 +156,10 @@ access.
 | P4    | HI9, HI10 (Compare everywhere; chained proposals and merge)     | web                                        |
 | P5    | HI11, HI12 (edit-list proposals; preview tools)                 | protocol, server, sandbox tools, web       |
 
+Tickets: P1 KOBE-873 (proposal frame route) and KOBE-874 (Raw/Rendered, tabbed review); P2
+KOBE-875; P3 KOBE-876 (migration) and KOBE-877 (versions and History); P4 KOBE-878; P5 KOBE-879
+(edit-list proposals) and KOBE-880 (preview tools).
+
 Each phase updates the guide in the same PR: `files/file-editor.md`, `getting-started/layout.md`
 (artifacts), `for-agents/working-in-a-sandbox.md` (when to use a file, an artifact, a proposal)
 and `whats-new.md`. P3's migration lands in its own PR (schema, RLS, probe fixtures) before the
