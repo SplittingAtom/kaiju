@@ -184,7 +184,12 @@ export function ProposalInlineReview({
       if (!res.ok) return setDecision({ status: "failed", note: failure(res.error) });
       setDecision({ status: "committed", seq: res.data.seq });
     } else {
-      const res = await session.files.save(proposal.path, "", proposal.content);
+      // KOBE-877: the new file's first version names the proposal it came from.
+      const ref =
+        proposal.proposalId !== undefined && threadId !== undefined
+          ? { id: proposal.proposalId, threadId }
+          : undefined;
+      const res = await session.files.save(proposal.path, "", proposal.content, ref);
       if (!res.ok) return setDecision({ status: "failed", note: failure(res.error) });
       setDecision({ status: "committed", seq: null });
     }

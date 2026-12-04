@@ -13,8 +13,8 @@
  * run's output opens below the code in a split (`output`). KOBE-874 (HI7): an HTML file's
  * Rendered mode is the workspace frame of the saved file (`rendered`); Raw edits it as code.
  */
-import { SaveIcon, SaveAllIcon } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { HistoryIcon, SaveIcon, SaveAllIcon } from "lucide-react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import type { OutsideChange } from "./use-outside-change";
 import type { ApiError } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
@@ -36,6 +36,7 @@ import {
 } from "./outside-change-notice";
 import { useDraft, useReview, useSave, type SaveState } from "./editor-save";
 import { EditorToolbar, ModeSwitch, type ToolbarAction } from "./editor-toolbar";
+import { FileHistory } from "./file-history";
 import { ProposalReview } from "./proposal-review";
 import { SaveAsForm } from "./save-as";
 import { SplitPane } from "./split-pane";
@@ -112,6 +113,15 @@ export const saveAsAction = (onSelect: () => void): ToolbarAction => ({
   onSelect,
 });
 
+/** History (KOBE-877, HI6): the file's versions; folds into More when the toolbar is narrow. */
+export const historyAction = (open: boolean, onSelect: () => void): ToolbarAction => ({
+  id: "history",
+  label: open ? "Close History" : "History",
+  icon: HistoryIcon,
+  overflow: true,
+  onSelect,
+});
+
 /** Save's toolbar action: enabled while there is something to save. */
 export function saveAction(
   state: SaveState,
@@ -182,6 +192,25 @@ export interface FileEditorProps {
   readonly rendered?: ReactNode;
   /** The active team, for a proposal review's version frames (KOBE-874). */
   readonly teamId?: string | undefined;
+  /** History's link to a committed proposal's conversation (KOBE-877). */
+  readonly onOpenThread?: ((threadId: string) => void) | undefined;
+}
+
+/**
+ * History open or not (KOBE-877): the toolbar's History toggles it, and the file's ⋯ menu asks for
+ * it through the drafts store (also before this editor mounted).
+ */
+function useHistoryOpen(drafts: EditDraftStore, path: string) {
+  const [open, setOpen] = useState(false);
+  const asked = useSyncExternalStore(
+    drafts.subscribe,
+    () => drafts.historyAsked(path),
+    () => 0,
+  );
+  useEffect(() => {
+    if (asked > 0 && drafts.takeHistoryRequest(path)) setOpen(true);
+  }, [asked, drafts, path]);
+  return [open, setOpen] as const;
 }
 
 export function FileEditor(props: FileEditorProps) {
@@ -201,6 +230,7 @@ export function FileEditor(props: FileEditorProps) {
     if (revealSeq !== undefined) setMode("raw");
   }, [revealSeq]);
   const [savedAs, setSavedAs] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useHistoryOpen(drafts, path);
   const { state, save, reset } = useSave(props.api, path, (saved, version) => {
     // Keystrokes typed while the save was in flight stay unsaved, now based on the new version.
     const latest = drafts.get(path);
@@ -259,12 +289,25 @@ export function FileEditor(props: FileEditorProps) {
   const actions: ToolbarAction[] = [
     ...(blocked === undefined ? [saveAction(state, canSave, saveNow)] : []),
     saveAsAction(() => setSavingAs(true)),
+    // Only files the member may write keep versions (their own files and checkouts).
+    ...(blocked === undefined ? [historyAction(historyOpen, () => setHistoryOpen((o) => !o))] : []),
     ...(extra ?? []),
   ];
   const updated =
     props.outside?.kind === "updated" && props.outside.sha256 === sha256 && draft === undefined;
   const body =
-    outside.comparing && draft !== undefined ? (
+    historyOpen && blocked === undefined ? (
+      <FileHistory
+        path={path}
+        api={props.api}
+        teamId={props.teamId}
+        sha256={sha256}
+        dirty={draft !== undefined}
+        onRestored={(restored, version) => props.onSaved(restored, version)}
+        onClose={() => setHistoryOpen(false)}
+        onOpenThread={props.onOpenThread}
+      />
+    ) : outside.comparing && draft !== undefined ? (
       <CompareView
         api={props.api}
         path={path}

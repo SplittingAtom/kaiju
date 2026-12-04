@@ -335,6 +335,14 @@ function RailFiles({
         return refused;
       }
     : undefined;
+  // History (KOBE-877): the file opens with its versions shown.
+  const historyOf =
+    session && openFile
+      ? (entry: FileEntry) => {
+          session.editDrafts.requestHistory(entry.path);
+          openFile(entry);
+        }
+      : undefined;
   const conversation = useConversationProject();
   // "Used in (N threads)" on files (KOBE-612, TFM4); the drawer makes way for the thread.
   const aui = useAui();
@@ -374,6 +382,7 @@ function RailFiles({
           onRefresh={refresh}
           showFolder={showFolder}
           onOpenFile={openFile}
+          onHistory={historyOf}
           onMoved={panel?.moveFiles}
           onMention={mention}
           activeProjectId={conversation.activeProjectId}

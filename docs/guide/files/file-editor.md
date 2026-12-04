@@ -96,6 +96,7 @@ The editor fills the artifact column, and one toolbar at the top holds its contr
   reason shown above it.
 - For a `.py` file: **Run**, **Run selection**, **Stop** (while code runs), **Start** or
   **Restart**, the run's clock and the kernel's state. See [Notebooks and Python](notebooks.md).
+- **History** shows the file's versions; see [History, Compare and Restore](#history-compare-and-restore).
 
 Under the text, a small bar shows the cursor's line and column ("Ln 3, Col 5") and a **Wrap**
 button for long lines. Wrap is on by default; turning it off makes long lines scroll sideways, and
@@ -121,7 +122,7 @@ hover over a name or press **Ctrl+Shift+Space**. See [Notebooks and Python](note
 The file's header also has **Copy path**: it copies the path the agent sees in its sandbox
 (for example `/workspace/notes/plan.md`), the same one an `@` mention uses, and says "Path copied".
 
-On a narrow column Save As (and for a `.py` file Run selection and Show run pane) moves into the
+On a narrow column Save As and History (and for a `.py` file Run selection and Show run pane) move into the
 **More file actions** menu. A disabled button says why
 in its tooltip.
 
@@ -158,6 +159,41 @@ can edit it first). A reader's agent cannot propose project edits.
 
 If the file changed after the proposal, the review offers only **Discard**; ask the agent to
 propose again. For an HTML file you can still look at the New version and Old version tabs first. Proposals stay available for 7 days after their run.
+
+## History, Compare and Restore
+
+Kaiju keeps a version of a text file (up to 1 MB) in My files, or in a project you have checked
+out, each time you review a change to it:
+
+- each time you **Save** it;
+- each time you commit an agent's proposal to it (**Commit all**, or **Accept** for a proposed new
+  file);
+- each time you restore a version;
+- and, when one of those replaces content that is not already the newest version (the agent wrote
+  the file directly since), that content first, as **Before review**. So the page the agent wrote
+  before you started reviewing is kept, but not every write the agent made along the way.
+
+The agent's own writes (its file tools, files changed by commands) do not add versions.
+
+**History** on the editor toolbar, or **History** in the file's **⋯** menu in Files, lists the
+versions newest first. Each says what made it ("You saved", "You committed the agent's proposal"
+with the proposal's summary and **Open the conversation**, "You restored an earlier version",
+"Before review"), when, and how much bigger or smaller it was than the version before it.
+
+- **Compare**: tick two versions and choose **Compare**. HTML and Markdown files open in the same
+  three tabs as a proposal: **New version** (the newer of the two, rendered; HTML in the same
+  locked-down frame), **Diffs** (the changes from the older to the newer, read-only) and **Old
+  version** (the older one, rendered). Other text files show the Diffs alone. **Back to History**
+  returns to the list.
+- **Restore**: tick one version and choose **Restore**. Its content becomes the file's newest
+  version, recorded as "You restored an earlier version". Nothing is removed or rewritten: every
+  earlier version stays in the list, so a restore can itself be undone by restoring again. Save or
+  discard unsaved changes first; if the file changed since you opened it, nothing is restored and
+  Kaiju asks you to reload it.
+
+Only you see the versions of your files. Versions are kept per file for the newest 50 or for 30
+days, whichever keeps more (your site admin can change both numbers); a legal hold keeps them all.
+See [Retention and deletion](../reference/retention-and-deletion.md).
 
 ## When the file changes under you
 

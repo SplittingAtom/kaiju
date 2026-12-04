@@ -195,7 +195,7 @@ export function ProposalReview({
         type="button"
         className={TOOL_BUTTON}
         disabled={notice !== null || state.status === "saving" || proposed === original}
-        onClick={() => void save(review.baseSha256, proposed)}
+        onClick={() => void save(review.baseSha256, proposed, proposalRef(review))}
       >
         {state.status === "saving" ? "Committing…" : "Commit all"}
       </button>

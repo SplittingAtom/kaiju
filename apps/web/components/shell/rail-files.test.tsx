@@ -334,11 +334,13 @@ describe("Files in the workspace rail (KOBE-198, ac-3)", () => {
     expect(button.className).toMatch(/\bsize-6\b/);
     const menu = await rowMenu("report.csv");
     expect(menu.closest("[data-kaiju-chat]")).not.toBeNull();
-    // Rename and Move to… since the move API (KOBE-304); Mention in message for files (KOBE-374).
+    // Rename and Move to… since the move API (KOBE-304); Mention in message for files (KOBE-374);
+    // History for text files (KOBE-877).
     expect(menuNames(menu)).toEqual([
       "Open",
       "Mention in message",
       "Download",
+      "History",
       "Rename",
       "Move to…",
       "Copy path",

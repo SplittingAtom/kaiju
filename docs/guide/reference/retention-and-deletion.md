@@ -1,6 +1,6 @@
 ---
 title: Retention and deletion
-summary: When Kaiju deletes threads and memories, what members see while their workspace is scheduled for deletion (banner, read-only, Export my data), and how long deleted file contents can stay in the site's storage.
+summary: When Kaiju deletes threads, memories and file versions, what members see while their workspace is scheduled for deletion (banner, read-only, Export my data), and how long deleted file contents can stay in the site's storage.
 section: Reference
 order: 4
 audience: member
@@ -12,6 +12,11 @@ audience: member
   **Delete forever** (see [Threads](../chat/threads-panel.md#archive-delete-and-restore)).
 - **Threads past the workspace's retention period** are deleted for good; your team admin sets it.
 - **Memories** follow that period too (see [Memory](../memory.md#how-long-memories-are-kept)).
+
+- **Versions of your files** (see [History, Compare and Restore](../files/file-editor.md#history-compare-and-restore))
+  are kept per file for the newest 50 or for 30 days, whichever keeps more; the nightly clean-up
+  deletes the rest. Your site admin can change both numbers. They are deleted with your workspace,
+  and when you leave the workspace.
 
 - **Unfinished uploads** (a file or a skill upload that never finished, for example after a
   crash) are removed by the nightly clean-up once they are a day old.

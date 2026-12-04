@@ -185,6 +185,15 @@ describe("save route (KOBE-462)", () => {
     ).toBe(false);
   });
 
+  it("names a committed proposal with its conversation, both or neither (KOBE-877)", () => {
+    const ids = { proposal: RUN, thread: RUN };
+    expect(
+      workspaceSaveQuerySchema.safeParse({ path: "a.md", base_sha256: SHA, ...ids }).success,
+    ).toBe(true);
+    expect(workspaceSaveQuerySchema.safeParse({ path: "a.md", proposal: RUN }).success).toBe(false);
+    expect(workspaceSaveQuerySchema.safeParse({ path: "a.md", thread: RUN }).success).toBe(false);
+  });
+
   it("answers a conflict with the current version, or null when deleted", () => {
     const current = { sha256: SHA, size_bytes: 3, mtime: "2026-10-21T10:00:00.000Z" };
     for (const c of [current, null]) {

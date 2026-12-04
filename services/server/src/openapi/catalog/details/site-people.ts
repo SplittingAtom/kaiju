@@ -259,6 +259,8 @@ const SiteSettings = untyped(
     kaijuWritesPerHour: int,
     gitConnectionsEnabled: bool,
     gitAllowedHosts: arr(str),
+    fileVersionKeepVersions: int,
+    fileVersionKeepDays: int,
   }),
 );
 const Branding = named("SiteBranding", siteBrandingSchema);

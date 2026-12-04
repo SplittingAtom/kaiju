@@ -1,5 +1,7 @@
 import type { FileEntry } from "../../lib/files/api";
+import { isTextPreview } from "../../lib/files/editor";
 import { isReadOnlyPath } from "../../lib/files/format";
+import { previewOf } from "../../lib/files/preview";
 import { hostOf } from "../../lib/admin/git/labels";
 import { hostLink } from "../../lib/projects/repo";
 import type { MenuBindings } from "../../lib/shell/menu";
@@ -11,7 +13,8 @@ import type { useProjectsInTree } from "./workspace-tree";
 
 /**
  * A row's ⋯ menu (KOBE-292, KOBE-304): Open, Mention in message (files, KOBE-374), Download,
- * Rename, Move to…, Copy path, Promote to project… (a My files folder, KOBE-586), Delete.
+ * History (a text file the member may write, KOBE-877), Rename, Move to…, Copy path, Promote to
+ * project… (a My files folder, KOBE-586), Delete.
  */
 export function rowBindings(
   entry: FileEntry,
@@ -26,6 +29,8 @@ export function rowBindings(
     readonly onDelete: () => void;
     /** Present only where the row offers it (PF1: a My files folder, team admins and contributors). */
     readonly onPromote: (() => void) | undefined;
+    /** Opens the file with its History (KOBE-877); absent: no such item. */
+    readonly onHistory?: (() => void) | undefined;
   },
 ): MenuBindings {
   const readOnly = isReadOnlyPath(entry.path, checkedOut);
@@ -41,6 +46,12 @@ export function rowBindings(
       ? { "mention-file": { onSelect: handlers.onMention, movesFocus: true } }
       : {}),
     ...(entry.type === "file" ? { "download-file": { onSelect: handlers.onDownload } } : {}),
+    ...(entry.type === "file" &&
+    !readOnly &&
+    handlers.onHistory &&
+    isTextPreview(previewOf(entry.path))
+      ? { "file-history": { onSelect: handlers.onHistory } }
+      : {}),
     ...(readOnly
       ? {}
       : { "rename-file": change(handlers.onRename), "move-file": change(handlers.onMove) }),

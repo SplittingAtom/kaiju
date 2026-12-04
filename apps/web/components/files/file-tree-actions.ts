@@ -30,6 +30,7 @@ export function treeActions({
   fileLinks,
   focusRow,
   onOpenFile,
+  onHistory,
   onMention,
   canCreateProjects,
   activeProjectId,
@@ -46,6 +47,8 @@ export function treeActions({
   readonly fileLinks: { openThread(threadId: string): void } | undefined;
   readonly focusRow: (path: string) => void;
   readonly onOpenFile: ((entry: FileEntry) => void) | undefined;
+  /** KOBE-877: opens a file with its History. */
+  readonly onHistory?: ((entry: FileEntry) => void) | undefined;
   readonly onMention: ((entry: FileEntry) => string | undefined) | undefined;
   readonly canCreateProjects: boolean;
   readonly activeProjectId: string | null;
@@ -93,6 +96,7 @@ export function treeActions({
               onMove: () => setDialog({ kind: "move", entry }),
               onCopyPath: () => act.copyPath(entry),
               onDelete: () => setDialog({ kind: "delete", entry }),
+              onHistory: onHistory && (() => onHistory(entry)),
               onPromote: offersPromote(entry, canCreateProjects)
                 ? () => setDialog({ kind: "promote", entry })
                 : undefined,

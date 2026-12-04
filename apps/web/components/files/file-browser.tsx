@@ -79,6 +79,8 @@ type FileBrowserProps = {
   readonly onMention?: ((entry: FileEntry) => string | undefined) | undefined;
   /** A file opens in the artifact column (KOBE-268). */
   readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
+  /** A text file opens in the artifact column with its History (KOBE-877). */
+  readonly onHistory?: ((entry: FileEntry) => void) | undefined;
   /** A file or folder moved: open tabs of it follow (KOBE-304, ac-9). */
   readonly onMoved?: ((from: string, to: string) => void) | undefined;
   readonly refreshAfterWakeMs?: number;
@@ -102,6 +104,7 @@ export function FileBrowser({
   wakeKey = 0,
   showFolder = null,
   onOpenFile,
+  onHistory,
   onMoved,
   onMention,
   onRefresh,
@@ -196,6 +199,7 @@ export function FileBrowser({
     fileLinks,
     focusRow,
     onOpenFile,
+    onHistory,
     onMention,
     canCreateProjects,
     activeProjectId,

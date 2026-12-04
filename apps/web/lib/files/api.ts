@@ -26,6 +26,32 @@ export interface FileEntry {
   readonly sha256?: string | undefined;
 }
 
+/** The proposal a save commits (KOBE-877): its id and the conversation it was made in. */
+export interface ProposalRef {
+  readonly id: string;
+  readonly threadId: string;
+}
+
+/** A version of a workspace file (KOBE-877, `@kaiju/protocol` file-versions.ts), camelized. */
+export interface FileVersionView {
+  readonly id: string;
+  readonly version: number;
+  readonly origin: "before_review" | "member_save" | "proposal_commit" | "restore";
+  readonly createdAt: string;
+  readonly sha256: string;
+  readonly sizeBytes: number;
+  /** Bytes more or fewer than the version before; null for the first. */
+  readonly sizeChange: number | null;
+  readonly summary: string | null;
+  readonly threadId: string | null;
+  readonly runId: string | null;
+}
+
+export interface FileVersionList {
+  readonly path: string;
+  readonly versions: readonly FileVersionView[];
+}
+
 export interface FolderListing {
   readonly path: string;
   readonly entries: readonly FileEntry[];
@@ -76,7 +102,21 @@ export interface FilesApi {
    * workspace with `text` when its synced copy still has `baseSha256` (the version the editor
    * loaded). 409 `version_conflict`: it changed or was deleted meanwhile; read-only areas 403.
    */
-  save(path: string, baseSha256: string, text: string): Promise<ApiResult<FileEntry>>;
+  save(
+    path: string,
+    baseSha256: string,
+    text: string,
+    proposal?: ProposalRef,
+  ): Promise<ApiResult<FileEntry>>;
+  /** The file's versions, newest first (KOBE-877, html-iteration HI6). */
+  versions(path: string): Promise<ApiResult<FileVersionList>>;
+  /** One version's first `maxBytes` (KOBE-877). */
+  readVersion(id: string, maxBytes: number): Promise<ApiResult<CappedBytes>>;
+  /**
+   * Writes a version's content as the file's new content (a new version, origin `restore`):
+   * `baseSha256` is the version open now, "" when the file is gone. 409 as the save.
+   */
+  restoreVersion(id: string, baseSha256: string): Promise<ApiResult<FileEntry>>;
   /**
    * The caller's open sync conflicts no thread wrote (KOBE-492, `GET /v1/workspace/sync-conflicts`),
    * newest first: shown in the Files rail. Conflicts of a thread show in that thread.
@@ -129,11 +169,28 @@ export function createFilesApi(teamId: string, fetchFn?: typeof fetch): FilesApi
       apiRequest(`/v1/workspace/files${query({ path })}`, { ...opts, method: "DELETE" }),
     move: (from, to) =>
       apiRequest(`/v1/workspace/files/move`, { ...opts, method: "POST", json: { from, to } }),
-    save: (path, baseSha256, text) =>
-      apiRequest(`/v1/workspace/file${query({ path, base_sha256: baseSha256 })}`, {
+    save: (path, baseSha256, text, proposal) =>
+      apiRequest(
+        `/v1/workspace/file${query({
+          path,
+          base_sha256: baseSha256,
+          proposal: proposal?.id,
+          thread: proposal?.threadId,
+        })}`,
+        {
+          ...opts,
+          method: "PUT",
+          raw: { body: new TextEncoder().encode(text), contentType: "text/plain; charset=utf-8" },
+        },
+      ),
+    versions: (path) => apiRequest(`/v1/workspace/file-versions${query({ path })}`, opts),
+    readVersion: (id, maxBytes) =>
+      apiReadCapped(`/v1/workspace/file-versions/${encodeURIComponent(id)}`, maxBytes, opts),
+    restoreVersion: (id, baseSha256) =>
+      apiRequest(`/v1/workspace/file-versions/${encodeURIComponent(id)}/restore`, {
         ...opts,
-        method: "PUT",
-        raw: { body: new TextEncoder().encode(text), contentType: "text/plain; charset=utf-8" },
+        method: "POST",
+        json: baseSha256 === "" ? {} : { base_sha256: baseSha256 },
       }),
     wake: () => apiRequest(`/v1/workspace/wake`, { ...opts, method: "POST" }),
     syncNow: () => apiRequest(`/v1/workspace/sync`, { ...opts, method: "POST", json: {} }),

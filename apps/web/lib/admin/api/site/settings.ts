@@ -24,7 +24,17 @@ export interface SiteSettings {
    * `owner_only`. Only the Site owner changes it. Absent on older servers.
    */
   readonly workspaceDeletionRule?: "two_admins" | "owner_only";
+  /** File versions kept per file whatever their age (KOBE-877): 1-1000, default 50. */
+  readonly fileVersionKeepVersions?: number;
+  /** Days every file version is kept whatever its number (KOBE-877): 1-3650, default 30. */
+  readonly fileVersionKeepDays?: number;
 }
+
+/** Bounds and defaults of file version retention (the server validates them again). */
+export const FILE_VERSION_RETENTION = {
+  versions: { min: 1, max: 1000, default: 50 },
+  days: { min: 1, max: 3650, default: 30 },
+} as const;
 
 /** Bounds and defaults of the Kaiju admin limits (the server validates them again). */
 export const KAIJU_LIMITS = {

@@ -50,7 +50,10 @@ export interface CodeEditorProps {
   /** The editable region's accessible name. */
   readonly label: string;
   readonly readOnly?: boolean | undefined;
-  /** Review mode: `value` (the proposal) is shown against this content. */
+  /**
+   * Review mode: `value` (the proposal) is shown against this content. With `readOnly`, a plain
+   * diff without Accept and Reject (Compare, KOBE-877).
+   */
   readonly original?: string | undefined;
   onChange?(text: string): void;
   /** Review mode: how many changes are still open (neither accepted nor rejected). */
@@ -491,7 +494,8 @@ export default function CodeEditor({
             ? []
             : unifiedMergeView({
                 original,
-                mergeControls: chunkButton,
+                // A read-only diff (Compare, KOBE-877) has nothing to accept or reject.
+                mergeControls: readOnlyRef.current ? false : chunkButton,
                 highlightChanges: true,
                 gutter: true,
                 syntaxHighlightDeletions: true,

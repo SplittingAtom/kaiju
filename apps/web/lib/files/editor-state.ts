@@ -50,6 +50,34 @@ export class EditDraftStore extends Snapshots<EditDraft> {
    */
   readonly chosenModes = new Map<string, TextViewMode>();
 
+  #historyAsked = new Map<string, number>();
+
+  /**
+   * The file's ⋯ menu asked for its History (KOBE-877): the file's editor opens History when it
+   * mounts or, when it is already open, on the next change of {@link historyAsked}.
+   */
+  requestHistory(path: string): void {
+    this.#historyAsked = new Map(this.#historyAsked).set(
+      path,
+      (this.#historyAsked.get(path) ?? 0) + 1,
+    );
+    this.replace(this.map);
+  }
+
+  /** Pending History requests for this path (a snapshot for `useSyncExternalStore`). */
+  historyAsked(path: string): number {
+    return this.#historyAsked.get(path) ?? 0;
+  }
+
+  /** The editor takes a pending request (true when there was one); nobody is notified. */
+  takeHistoryRequest(path: string): boolean {
+    if (!this.#historyAsked.has(path)) return false;
+    const next = new Map(this.#historyAsked);
+    next.delete(path);
+    this.#historyAsked = next;
+    return true;
+  }
+
   get(path: string): EditDraft | undefined {
     return this.map.get(path);
   }

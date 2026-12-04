@@ -77,11 +77,24 @@ export type RunViewingContext = z.infer<typeof runViewingContextSchema>;
  * content: the current entry, no new revision). 409 {@link workspaceSaveConflictSchema} when the
  * file changed or was deleted meanwhile. The sandbox receives the new content on its next sync.
  */
-export const workspaceSaveQuerySchema = z.strictObject({
-  path: workspacePathSchema,
-  /** Absent: create a new file (KOBE-591, accepting a proposed new file); 409 when it exists. */
-  base_sha256: sha256HexSchema.optional(),
-});
+export const workspaceSaveQuerySchema = z
+  .strictObject({
+    path: workspacePathSchema,
+    /** Absent: create a new file (KOBE-591, accepting a proposed new file); 409 when it exists. */
+    base_sha256: sha256HexSchema.optional(),
+    /**
+     * KOBE-877 (html-iteration HI4): the save commits this `propose_file_edit` proposal (its
+     * `proposal_id`), made in the conversation `thread`; the version it records names the
+     * proposal's run and summary. Both or neither; a proposal the server cannot verify as the
+     * caller's own to this file (expired with its run's events, another member's) is ignored: the
+     * save goes through as a plain member save.
+     */
+    proposal: uuidSchema.optional(),
+    thread: uuidSchema.optional(),
+  })
+  .refine((q) => (q.proposal === undefined) === (q.thread === undefined), {
+    message: "proposal and thread come together",
+  });
 export type WorkspaceSaveQuery = z.infer<typeof workspaceSaveQuerySchema>;
 
 export const workspaceSaveResponseSchema = workspaceFileEntrySchema;
