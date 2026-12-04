@@ -198,3 +198,24 @@ export function imageDataUrl(bytes: Uint8Array, mime: string): string {
 export function workspaceFrameUrl(path: string, teamId: string): string {
   return `/v1/workspace/frame?${new URLSearchParams({ path, team: teamId }).toString()}`;
 }
+
+/**
+ * The document of a proposed edit to an HTML file (KOBE-873, html-iteration HI8): the proposed
+ * page, or with `base` the version the proposal was based on. The server serves only the
+ * caller's own proposal, as the workspace frame (never `srcdoc`).
+ */
+export function proposalFrameUrl(
+  proposalId: string,
+  teamId: string,
+  version: "proposed" | "base" = "proposed",
+): string {
+  const query = new URLSearchParams({ proposal: proposalId, team: teamId });
+  if (version === "base") query.set("version", "base");
+  return `/v1/workspace/proposal-frame?${query.toString()}`;
+}
+
+/** Proposals to these files are reviewed in New version, Diffs and Old version tabs (HI8). */
+export function hasVersionTabs(path: string): boolean {
+  const kind = previewOf(path).kind;
+  return kind === "html" || kind === "markdown";
+}

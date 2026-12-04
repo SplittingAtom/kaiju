@@ -15,9 +15,13 @@ const TEXT_KINDS: ReadonlySet<FilePreview["kind"]> = new Set([
   "json",
   "code",
   "text",
+  "html",
 ]);
 
-/** Text files get Rendered and Raw modes; images, HTML frames and unknown files do not. */
+/**
+ * Text files get Rendered and Raw modes; images, PDFs and unknown files do not. HTML (KOBE-874,
+ * html-iteration HI7) too: Rendered is the locked-down frame, Raw the code editor.
+ */
 export function isTextPreview(preview: FilePreview): boolean {
   return TEXT_KINDS.has(preview.kind);
 }
@@ -63,7 +67,8 @@ export type EditorLanguage =
   | "jsx"
   | "typescript"
   | "tsx"
-  | "yaml";
+  | "yaml"
+  | "html";
 
 const CODE_LANGUAGES: Readonly<Record<string, EditorLanguage>> = {
   python: "python",
@@ -83,6 +88,8 @@ export function editorLanguage(preview: FilePreview): EditorLanguage | null {
     case "csv":
     case "tsv":
       return preview.kind;
+    case "html":
+      return "html";
     case "code":
       return CODE_LANGUAGES[preview.language] ?? null;
     default:

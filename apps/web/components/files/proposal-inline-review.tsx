@@ -6,17 +6,20 @@
  * new file in the project or in My files (Accept creates it). The diff is the proposal against the
  * project's head (a new file: all added). The commit message starts as the agent's summary and is
  * editable (max 500). The server commits exactly the recorded content; this only sends the
- * message. Owner only: the card never mounts this for a shared reader.
+ * message. Owner only: the card never mounts this for a shared reader. KOBE-874 (HI8): an HTML or
+ * Markdown proposal shows New version, Diffs and Old version tabs, opening on New version, with
+ * Accept, Reject and Close on the tab row.
  */
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { COMMIT_MESSAGE_MAX } from "../../lib/projects/commits-api";
 import { lineDiff, type DiffRow } from "../../lib/files/line-diff";
-import { fileName } from "../../lib/files/preview";
+import { fileName, hasVersionTabs, previewOf, proposalFrameUrl } from "../../lib/files/preview";
 import type { ProposalView, ReviewOutcome } from "../../lib/files/editor-state";
 import type { ApiError } from "../../lib/api/client";
 import { useChatSession } from "../chat/kaiju-runtime";
 import styles from "../chat/chat.module.css";
+import { ProposalTabs, VersionView, type VersionSource } from "./proposal-tabs";
 
 export const STALE_NOTE =
   "This file changed after the agent proposed the edit. Ask it to propose again.";
@@ -107,6 +110,36 @@ function Diff({ rows, name }: { readonly rows: readonly DiffRow[]; readonly name
   );
 }
 
+const NEW_FILE_NOTE = "A new file: there is no old version.";
+const NO_PREVIEW_NOTE = "This proposal was recorded before previews: see Diffs.";
+
+/** The New version and Old version tabs' pages: HTML in the proposal frame, Markdown rendered. */
+function inlineSources(
+  proposal: ProposalView,
+  base: string,
+  teamId: string,
+): { readonly next: VersionSource; readonly old: VersionSource } {
+  if (previewOf(proposal.path).kind === "markdown") {
+    return {
+      next: { kind: "text", text: proposal.content },
+      old: proposal.isNew ? { kind: "note", note: NEW_FILE_NOTE } : { kind: "text", text: base },
+    };
+  }
+  const id = proposal.proposalId;
+  if (id === undefined) {
+    return {
+      next: { kind: "note", note: NO_PREVIEW_NOTE },
+      old: { kind: "note", note: NO_PREVIEW_NOTE },
+    };
+  }
+  return {
+    next: { kind: "frame", src: proposalFrameUrl(id, teamId) },
+    old: proposal.isNew
+      ? { kind: "note", note: NEW_FILE_NOTE }
+      : { kind: "frame", src: proposalFrameUrl(id, teamId, "base") },
+  };
+}
+
 export function ProposalInlineReview({
   proposal,
   threadId,
@@ -170,12 +203,73 @@ export function ProposalInlineReview({
     );
   }
   const rows = base.status === "ready" ? lineDiff(base.text, proposal.content) : [];
+  const diff =
+    base.status === "loading" ? (
+      <p className={styles.fileMeta}>Loading the project&apos;s current file…</p>
+    ) : (
+      <Diff rows={rows} name={name} />
+    );
+  const buttons = (
+    <>
+      <button
+        type="button"
+        className="bg-confirm text-confirm-fg hover:bg-confirm-hover rounded-md px-2 py-0.5 text-xs font-medium disabled:opacity-50"
+        disabled={busy || base.status !== "ready"}
+        onClick={() => void accept()}
+      >
+        {busy ? (project ? "Committing…" : "Saving…") : "Accept"}
+      </button>
+      <button
+        type="button"
+        className="hover:bg-muted rounded-md border px-2 py-0.5 text-xs"
+        disabled={busy}
+        onClick={() => onDone("discarded")}
+      >
+        Reject
+      </button>
+      <button
+        type="button"
+        className="hover:bg-muted rounded-md border px-2 py-0.5 text-xs"
+        disabled={busy}
+        onClick={onClose}
+      >
+        Close
+      </button>
+    </>
+  );
+  const tabbed = hasVersionTabs(proposal.path);
+  const sources = tabbed
+    ? inlineSources(proposal, base.status === "ready" ? base.text : "", session.teamId)
+    : undefined;
   return (
     <section aria-label={`Review of ${name}`} className="flex flex-col gap-2 px-2 pb-2">
-      {base.status === "loading" ? (
-        <p className={styles.fileMeta}>Loading the project&apos;s current file…</p>
+      {sources ? (
+        <ProposalTabs
+          name={name}
+          compact
+          actions={buttons}
+          newVersion={
+            <VersionView
+              source={sources.next}
+              path={proposal.path}
+              title={`New version of ${name}`}
+            />
+          }
+          diffs={diff}
+          oldVersion={
+            base.status === "loading" ? (
+              diff
+            ) : (
+              <VersionView
+                source={sources.old}
+                path={proposal.path}
+                title={`Old version of ${name}`}
+              />
+            )
+          }
+        />
       ) : (
-        <Diff rows={rows} name={name} />
+        diff
       )}
       {project && (
         <div className="flex flex-col gap-1">
@@ -196,32 +290,7 @@ export function ProposalInlineReview({
           {decision.note}
         </p>
       )}
-      <div className="flex gap-1">
-        <button
-          type="button"
-          className="bg-confirm text-confirm-fg hover:bg-confirm-hover rounded-md px-2 py-0.5 text-xs font-medium disabled:opacity-50"
-          disabled={busy || base.status !== "ready"}
-          onClick={() => void accept()}
-        >
-          {busy ? (project ? "Committing…" : "Saving…") : "Accept"}
-        </button>
-        <button
-          type="button"
-          className="hover:bg-muted rounded-md border px-2 py-0.5 text-xs"
-          disabled={busy}
-          onClick={() => onDone("discarded")}
-        >
-          Reject
-        </button>
-        <button
-          type="button"
-          className="hover:bg-muted rounded-md border px-2 py-0.5 text-xs"
-          disabled={busy}
-          onClick={onClose}
-        >
-          Close
-        </button>
-      </div>
+      {!sources && <div className="flex gap-1">{buttons}</div>}
     </section>
   );
 }

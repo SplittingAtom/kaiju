@@ -96,6 +96,7 @@ import { meConnectorNoticesRoutes } from "./routes/me-connector-notices.js";
 import { myInvitesRoutes } from "./routes/my-invites.js";
 import { myTeamsRoutes } from "./routes/my-teams.js";
 import { workspaceFileRoutes, type WorkspaceFilesOptions } from "./routes/workspace-files.js";
+import { workspaceProposalFrameRoutes } from "./routes/workspace-proposal-frame.js";
 import { teamWorkspaceRebuildRoutes, workspaceRebuildRoutes } from "./routes/workspace-rebuild.js";
 import { runEventsRoutes } from "./routes/run-events.js";
 import { runRoutes, threadRunRoutes } from "./routes/runs.js";
@@ -367,6 +368,10 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/workspace", workspaceFileThreadRoutes(deps));
   api.route("/workspace/rebuild", workspaceRebuildRoutes(deps));
   api.route("/workspace", workspaceSyncConflictRoutes(deps));
+  api.route(
+    "/workspace",
+    workspaceProposalFrameRoutes(deps, options.workspaceFiles?.sync),
+  );
   api.route("/workspace", workspaceFileRoutes(deps, options.workspaceFiles));
   api.route("/agents", agentRoutes(deps, options.evals ? { runner: options.evals } : {}));
   // Skill evals (KOBE-325): full paths under /skills and /skill-evals, before /skills' `/:id`.

@@ -10,7 +10,8 @@
  * (`proposal-review.tsx`). KOBE-615: the editor fills the artifact column and follows its size;
  * one toolbar at the top holds Save, Save As (also for read-only files, into My files) and the
  * Rendered/Raw switch, plus a runnable file's Run and kernel controls (`actions`, `status`); a
- * run's output opens below the code in a split (`output`).
+ * run's output opens below the code in a split (`output`). KOBE-874 (HI7): an HTML file's
+ * Rendered mode is the workspace frame of the saved file (`rendered`); Raw edits it as code.
  */
 import { SaveIcon, SaveAllIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -174,6 +175,13 @@ export interface FileEditorProps {
   readonly output?: EditorOutput | null | undefined;
   /** A `.py` file's kernel completion in Raw (KOBE-808). */
   readonly kernelCompletion?: KernelCompleter | undefined;
+  /**
+   * Rendered mode shows this instead of the text's renderer: an HTML file's locked-down frame of
+   * the saved file (KOBE-874, HI7).
+   */
+  readonly rendered?: ReactNode;
+  /** The active team, for a proposal review's version frames (KOBE-874). */
+  readonly teamId?: string | undefined;
 }
 
 export function FileEditor(props: FileEditorProps) {
@@ -270,6 +278,16 @@ export function FileEditor(props: FileEditorProps) {
         data-kaiju-editor-body={mode}
         className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto"
       >
+        {mode === "rendered" && props.rendered !== undefined ? (
+          <>
+            {draft !== undefined && (
+              <p role="note" className="text-muted-foreground mb-1 text-xs">
+                Rendered shows the saved file; save to see your changes here.
+              </p>
+            )}
+            {props.rendered}
+          </>
+        ) : (
         <TextModeBody
           mode={mode}
           text={current}
@@ -287,6 +305,7 @@ export function FileEditor(props: FileEditorProps) {
             ...(props.reveal ? { reveal: props.reveal } : {}),
           }}
         />
+        )}
       </div>
     );
   return (
