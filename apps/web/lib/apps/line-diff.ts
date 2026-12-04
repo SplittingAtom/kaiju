@@ -73,48 +73,104 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   return [...same(a.slice(0, head)), ...middle, ...same(a.slice(a.length - tail))];
 }
 
-/** A row of the review: a line (cut to `maxLineChars`, `more` hidden chars) or a collapsed run. */
+/**
+ * A row of the review: a line, or a collapsed run. A line longer than `maxLineChars` shows a
+ * window of it: `start` characters are hidden before it and `more` after it; `full` is the whole
+ * line (the same string, not a copy) for "Show full line".
+ */
 export type DiffRow =
-  (DiffLine & { readonly more?: number }) | { readonly kind: "gap"; readonly count: number };
+  | (DiffLine & { readonly start?: number; readonly more?: number; readonly full?: string })
+  | { readonly kind: "gap"; readonly count: number };
 
 export interface ReviewRowOptions {
   /** Unchanged lines kept on each side of a change (default 3). */
   readonly context?: number;
-  /** Longest line shown; the rest is counted in `more` (default 400). */
+  /** Longest window shown of a line; the rest is counted (default 400). */
   readonly maxLineChars?: number;
+}
+
+/** Characters of a window shown before the first differing one. */
+const LEAD_CHARS = 100;
+
+function firstDifference(a: string, b: string): number {
+  const n = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < n && a.charCodeAt(i) === b.charCodeAt(i)) i += 1;
+  return i;
+}
+
+/**
+ * For each changed line, the index to centre its window on: the first character that differs
+ * from its counterpart (the nth removed line of a changed block against its nth added line);
+ * lines without a counterpart start at 0.
+ */
+function focusPoints(lines: readonly DiffLine[]): Map<number, number> {
+  const focus = new Map<number, number>();
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i]?.kind === "same") {
+      i += 1;
+      continue;
+    }
+    const removed: number[] = [];
+    const added: number[] = [];
+    for (; i < lines.length && lines[i]?.kind !== "same"; i += 1) {
+      (lines[i]?.kind === "removed" ? removed : added).push(i);
+    }
+    for (let k = 0; k < Math.min(removed.length, added.length); k += 1) {
+      const r = removed[k] as number;
+      const a = added[k] as number;
+      const at = firstDifference(lines[r]?.text ?? "", lines[a]?.text ?? "");
+      focus.set(r, at);
+      focus.set(a, at);
+    }
+  }
+  return focus;
 }
 
 /**
  * The diff as the review shows it (KOBE-884, templates up to 3 MiB): unchanged runs collapse to
- * `context` lines around each change, and long lines (minified bundles) are cut, so the rendered
- * text stays small whatever the template's size.
+ * `context` lines around each change, and a long line (a minified bundle) is shown as a window
+ * around its first differing character (KOBE-886), so a change anywhere in it is visible and the
+ * rendered text stays small whatever the template's size.
  */
 export function reviewRows(lines: readonly DiffLine[], options: ReviewRowOptions = {}): DiffRow[] {
   const context = options.context ?? 3;
   const maxLineChars = options.maxLineChars ?? 400;
-  const line = (l: DiffLine): DiffRow =>
-    l.text.length > maxLineChars
-      ? { kind: l.kind, text: l.text.slice(0, maxLineChars), more: l.text.length - maxLineChars }
-      : l;
+  const focus = focusPoints(lines);
+  const line = (l: DiffLine, index: number): DiffRow => {
+    if (l.text.length <= maxLineChars) return l;
+    const at = focus.get(index) ?? 0;
+    const start = Math.max(
+      0,
+      Math.min(at - Math.min(LEAD_CHARS, maxLineChars >> 2), l.text.length - maxLineChars),
+    );
+    return {
+      kind: l.kind,
+      text: l.text.slice(start, start + maxLineChars),
+      ...(start > 0 ? { start } : {}),
+      more: l.text.length - start - maxLineChars,
+      full: l.text,
+    };
+  };
   const rows: DiffRow[] = [];
   let i = 0;
   while (i < lines.length) {
     if (lines[i]?.kind !== "same") {
-      rows.push(line(lines[i] as DiffLine));
+      rows.push(line(lines[i] as DiffLine, i));
       i += 1;
       continue;
     }
     let end = i;
     while (end < lines.length && lines[end]?.kind === "same") end += 1;
-    const run = lines.slice(i, end);
     const keepHead = i === 0 ? 0 : context;
     const keepTail = end === lines.length ? 0 : context;
-    if (run.length <= keepHead + keepTail) {
-      rows.push(...run.map(line));
+    if (end - i <= keepHead + keepTail) {
+      for (let k = i; k < end; k += 1) rows.push(line(lines[k] as DiffLine, k));
     } else {
-      rows.push(...run.slice(0, keepHead).map(line));
-      rows.push({ kind: "gap", count: run.length - keepHead - keepTail });
-      rows.push(...run.slice(run.length - keepTail).map(line));
+      for (let k = i; k < i + keepHead; k += 1) rows.push(line(lines[k] as DiffLine, k));
+      rows.push({ kind: "gap", count: end - i - keepHead - keepTail });
+      for (let k = end - keepTail; k < end; k += 1) rows.push(line(lines[k] as DiffLine, k));
     }
     i = end;
   }

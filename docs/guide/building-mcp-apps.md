@@ -17,9 +17,10 @@ sandboxed frame with an opaque origin. The app talks to Kaiju only over the fram
   served by `resources/read` as `text` or as a base64 `blob`, and listed by `resources/list`.
 - An optional `io.splittingatom/contentHash` in `_meta` (the SHA-256 of the bytes) must match;
   Kaiju hashes the bytes itself either way.
-- Kaiju reads at most 16 templates and 12 MiB of templates per check. Beyond that it does not
-  check the connector's templates for changes (site admins see "App templates not checked for
-  changes") and keeps showing the approved ones.
+- Kaiju reads at most 16 templates per check, in the order your tools name them. The 17th and
+  later are reported to site admins as invalid ("cannot be pinned") and are never shown. If the
+  templates it reads add up to more than 12 MiB, it skips the template check for that run (site
+  admins see "App templates not checked for changes") and keeps showing the approved ones.
 - A new or changed template is shown to no one until a site admin approves it in
   **Site console › Connectors**. A template that breaks these rules cannot be approved.
 
