@@ -94,6 +94,10 @@ async function deleteFiles(
       await tx.execute(sql`
         DELETE FROM workspace_file_hold_history
          WHERE team_id = ${target.teamId} AND user_id = ${target.userId}`);
+      // Versions of the member's files (KOBE-876) go with the manifest (guarded: no hold).
+      await tx.execute(sql`
+        DELETE FROM workspace_file_versions
+         WHERE team_id = ${target.teamId} AND user_id = ${target.userId}`);
       await tx.execute(sql`
         DELETE FROM workspace_moves
          WHERE team_id = ${target.teamId} AND user_id = ${target.userId}`);

@@ -18,8 +18,8 @@ import type { ObjectStore } from "./object-store.js";
 import { lockWorkspace } from "./store.js";
 
 /**
- * Collection (KOBE-27): blobs no live path references any more and tombstones older than their
- * TTL. A blob's grace period runs from when the last path stopped pointing at it
+ * Collection (KOBE-27): blobs no live path and no file version (KOBE-876) references any more,
+ * and tombstones older than their TTL. A blob's grace period runs from when the last path stopped pointing at it
  * (`released_at`), or from its upload if it was never committed — so a reader that resolved an
  * entry just before an overwrite (file download, `shareFile`) still finds the object. Three steps
  * keep S3 and the manifest consistent across crashes and concurrent uploads:
@@ -89,6 +89,9 @@ async function collectBatch(
               SELECT 1 FROM workspace_files f
                WHERE f.team_id = c.team_id AND f.user_id = c.user_id AND f.sha256 = c.sha256
                  AND NOT f.deleted)
+            AND NOT EXISTS (
+              SELECT 1 FROM workspace_file_versions v
+               WHERE v.team_id = c.team_id AND v.user_id = c.user_id AND v.sha256 = c.sha256)
           LIMIT ${options.batch})`);
     const rows = await tx.execute<{ sha256: string; size: string }>(sql`
       SELECT sha256, size FROM workspace_blobs

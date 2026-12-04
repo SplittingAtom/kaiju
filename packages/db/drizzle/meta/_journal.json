@@ -1905,6 +1905,20 @@
       "when": 1796375367941,
       "tag": "0271_connector_ui_resources_3mib",
       "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1796394871077,
+      "tag": "0272_workspace_file_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1796394877406,
+      "tag": "0273_workspace_file_versions_rls",
+      "breakpoints": true
     }
   ]
 }

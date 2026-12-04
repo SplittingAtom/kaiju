@@ -208,10 +208,11 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   workspace_sync_conflicts: batch("scratchspace", 2),
   workspace_files: batch("scratchspace", 3),
   workspace_file_hold_history: batch("scratchspace", 4),
-  workspace_blobs: batch("scratchspace", 5),
-  workspace_sync: batch("scratchspace", 6),
-  sandbox_connections: batch("scratchspace", 7),
-  sandboxes: batch("scratchspace", 8),
+  workspace_file_versions: batch("scratchspace", 5),
+  workspace_blobs: batch("scratchspace", 6),
+  workspace_sync: batch("scratchspace", 7),
+  sandbox_connections: batch("scratchspace", 8),
+  sandboxes: batch("scratchspace", 9),
 
   // 10. Usage and budgets (tombstone totals computed first, §5.14).
   run_usage: batch("usage-budgets", 1),

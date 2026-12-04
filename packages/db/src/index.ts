@@ -52,6 +52,15 @@ export {
 } from "./workspace-deletion/index.js";
 export { BLOB_REF_COLUMNS, type BlobRefColumn } from "./blob-refs.js";
 export {
+  FILE_VERSION_KEEP_DAYS_KEY,
+  FILE_VERSION_KEEP_VERSIONS_KEY,
+  FILE_VERSION_RETENTION_DEFAULTS,
+  FILE_VERSION_RETENTION_LIMITS,
+  parseFileVersionRetention,
+  readFileVersionRetention,
+  type FileVersionRetention,
+} from "./file-versions/retention.js";
+export {
   JOB_SETTING_KEYS,
   STARTUP_SEEDED_ROWS,
   startupSeed,

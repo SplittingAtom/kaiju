@@ -4,6 +4,7 @@ import {
   asc,
   eq,
   gt,
+  readFileVersionRetention,
   siteSettings,
   SYSTEM_ACTOR,
   teams,
@@ -61,6 +62,11 @@ import {
   purgeReleasedWorkspaceHoldHistory,
   type WorkspaceHoldHistoryCounts,
 } from "./workspace-hold-history.js";
+import {
+  NO_FILE_VERSION_PURGE,
+  purgeExpiredFileVersions,
+  type FileVersionPurgeCounts,
+} from "./file-versions.js";
 import { PERIOD_DAYS, effectiveAt } from "./periods.js";
 import { readMaximumLayer, readTeamLayer } from "./settings.js";
 import { compactRunEvents, type CompactionCounts } from "./compaction.js";
@@ -108,6 +114,8 @@ import { timeJob } from "@kaiju/telemetry";
  * 11. sweep tables that otherwise grow for ever, each past its own configured period: processed
  *     events, read notifications, model usage rows, finished agent evals (KOBE-741,
  *     `table-sweeps.ts`; the audit log is kept).
+ * 12. delete workspace file versions past the Site's retention: per file, beyond the newest N and
+ *     older than D days (KOBE-876, HI5, `file-versions.ts`).
  * Every step skips data under legal hold and is audited with counts only (system actor).
  *
  * Every server replica runs the timer; a session-level advisory lock on a dedicated connection
@@ -152,6 +160,8 @@ export interface TeamPassResult {
   readonly evalCases: EvalCasePurgeCounts;
   /** Moved workspace files' old paths kept for a released hold, deleted (KOBE-304). */
   readonly workspaceHoldHistory: WorkspaceHoldHistoryCounts;
+  /** Workspace file versions past the Site's retention, deleted (KOBE-876, HI5). */
+  readonly fileVersions: FileVersionPurgeCounts;
   /** Workbench drafts past the window, deleted (KOBE-320). */
   readonly skillDrafts: DraftPurgeCounts;
   /** Copies of drafts and draft files kept for a released hold, deleted (KOBE-320). */
@@ -408,6 +418,11 @@ async function teamPass(
     : await step("workspace_hold_history", { rows: 0 }, () =>
         purgeReleasedWorkspaceHoldHistory(db, teamId, { stop }),
       );
+  const fileVersions = stop()
+    ? NO_FILE_VERSION_PURGE
+    : await step("file_versions", NO_FILE_VERSION_PURGE, async () =>
+        purgeExpiredFileVersions(db, teamId, await readFileVersionRetention(db), { stop }),
+      );
   const skillDrafts = stop()
     ? NO_DRAFT_PURGE
     : await step("skill_drafts", NO_DRAFT_PURGE, async () => {
@@ -463,6 +478,7 @@ async function teamPass(
     feedbackHistory,
     evalCases,
     workspaceHoldHistory,
+    fileVersions,
     skillDrafts,
     skillDraftHistory,
     skillDraftBundles,

@@ -20,6 +20,8 @@ export const sandbox = defineDomain({
     "workspace_moves",
     // Sync conflicts reported by the sandbox (KOBE-492).
     "workspace_sync_conflicts",
+    // Versions of reviewed workspace file changes (KOBE-876, HTML iteration HI4).
+    "workspace_file_versions",
   ],
   siteWide: [],
   grants: {},

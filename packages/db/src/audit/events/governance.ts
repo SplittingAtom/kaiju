@@ -87,6 +87,11 @@ export const GOVERNANCE_EVENTS = {
    */
   "retention.workspace_hold_history_purged": event("team", { rows: count }),
   /**
+   * Workspace file versions past retention deleted (system; KOBE-876, HTML iteration HI5): per
+   * file, older than the Site's version count and day window. One row per batch, count only.
+   */
+  "retention.file_versions_purged": event("team", { rows: count }),
+  /**
    * Shared eval cases purged (system; KOBE-276): past the team's retention window (`retention`)
    * or copies kept for a released hold (`hold_released`). Counts only, never a member: a departed
    * member's cases go with the offboarding step, unaudited on their own (review S4).
