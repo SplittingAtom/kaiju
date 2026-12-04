@@ -423,9 +423,9 @@ export class ThreadController {
     const live = this.#state.live;
     if (!live || live.runId !== runId) return;
     const wasStarted = live.started;
-    const applied = applyRunEvents(live, events);
-    const now = new Date().toISOString();
     const history = this.#historySeq.get(runId);
+    const applied = applyRunEvents(live, events, { receivedAt: Date.now(), historySeq: history });
+    const now = new Date().toISOString();
     const opened = liveFileRequest("file.opened", runId, live.lastSeq, history, events);
     const proposed = liveFileRequest("file.edit_proposed", runId, live.lastSeq, history, events);
     this.#set((s) => ({
