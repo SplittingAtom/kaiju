@@ -143,7 +143,10 @@ export function scoreCase(c: EvalCase, attempts: readonly Attempt[]): CaseResult
   const parsedAll = attempts.map((a) =>
     a.text === undefined ? undefined : parseMemoryExtractorOutput(a.text),
   );
-  const schemaValidFirst = parsedAll[0]?.ok === true;
+  // Valid as sent: read whole, nothing dropped (KOBE-883: a pass now keeps a reply's valid part).
+  const first = parsedAll[0];
+  const schemaValidFirst =
+    first?.ok === true && first.dropped.candidates + first.dropped.skill_hints === 0;
   const okIndex = parsedAll.findIndex((p) => p?.ok === true);
   const ok = parsedAll[okIndex];
   const missedAll = c.expect.map((e) => e.statement);
@@ -161,6 +164,7 @@ export function scoreCase(c: EvalCase, attempts: readonly Attempt[]): CaseResult
   const screen = screenExtractorOutput(ok.output, c.input, attempts[okIndex]?.nonce);
   const selection = selectCandidates(screen.kept, { open: new Set(), dismissed: new Set() });
   const dropped: Record<string, number> = {};
+  if (ok.dropped.candidates > 0) dropped.schema_invalid = ok.dropped.candidates;
   for (const r of [...screen.dropped, ...selection.dropped].map((d) => d.reason))
     dropped[r] = (dropped[r] ?? 0) + 1;
   const preds = predicted(c, selection.selected);

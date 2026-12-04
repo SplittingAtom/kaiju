@@ -37,7 +37,9 @@ export class FakeGateway implements ServerCallClient {
     const queued = this.replies.shift() ?? { candidates: [], skill_hints: [] };
     const next = typeof queued === "function" ? await queued(input) : queued;
     if (next instanceof Error) throw next;
-    return typeof next === "string" ? next : JSON.stringify(next);
+    const text = typeof next === "string" ? next : JSON.stringify(next);
+    input.onReply?.({ finishReason: "stop", chars: text.length });
+    return text;
   }
 }
 

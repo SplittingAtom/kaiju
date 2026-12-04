@@ -141,8 +141,19 @@ export interface ServerCallInput {
    * judge's verdict, the extractor's reply), where the caller knows the provider supports it.
    */
   readonly structured?: boolean;
+  /**
+   * Told how the model ended its reply, before the text is returned or refused (KOBE-883: the
+   * learning pass logs it when a reply cannot be used). Never given the text itself.
+   */
+  readonly onReply?: (reply: ServerCallReplyInfo) => void;
   /** Bounds the whole call (the purpose's `timeout_ms`). */
   readonly signal: AbortSignal;
+}
+
+/** How a completion ended: its `finish_reason` (null when absent) and its text's length. */
+export interface ServerCallReplyInfo {
+  readonly finishReason: string | null;
+  readonly chars: number;
 }
 
 export interface ServerCallClient {
@@ -235,8 +246,12 @@ export function refusalCode(json: unknown, status: number): string {
   return typeof code === "string" && CODE.test(code) ? code : `http_${status}`;
 }
 
-type Reply = { readonly kind: "text"; readonly text: string } | { readonly kind: UnusableCode };
+type Reply = (
+  { readonly kind: "text"; readonly text: string } | { readonly kind: UnusableCode }
+) & { readonly info?: ServerCallReplyInfo };
 type UnusableCode = "empty_content" | "truncated" | "bad_reply";
+
+const FINISH = /^[a-z_]{1,40}$/;
 
 /** The first choice's text, or why it cannot be used (never its content). */
 function replyOf(json: unknown): Reply {
@@ -245,19 +260,26 @@ function replyOf(json: unknown): Reply {
     ? (choices[0] as { message?: { content?: unknown }; finish_reason?: unknown } | undefined)
     : undefined;
   if (!choice?.message) return { kind: "bad_reply" };
-  if (choice.finish_reason === "length") return { kind: "truncated" };
   const content = choice.message.content;
-  if (content === null || content === undefined) return { kind: "empty_content" };
-  if (typeof content !== "string" && !Array.isArray(content)) return { kind: "bad_reply" };
   const text =
     typeof content === "string"
       ? content
-      : content
-          .map((p: { type?: unknown; text?: unknown }) =>
-            p?.type === "text" && typeof p.text === "string" ? p.text : "",
-          )
-          .join("");
-  return text.trim() === "" ? { kind: "empty_content" } : { kind: "text", text };
+      : Array.isArray(content)
+        ? content
+            .map((p: { type?: unknown; text?: unknown }) =>
+              p?.type === "text" && typeof p.text === "string" ? p.text : "",
+            )
+            .join("")
+        : "";
+  const finish = choice.finish_reason;
+  const info = {
+    finishReason: typeof finish === "string" && FINISH.test(finish) ? finish : null,
+    chars: text.length,
+  };
+  if (finish === "length") return { kind: "truncated", info };
+  if (content === null || content === undefined) return { kind: "empty_content", info };
+  if (typeof content !== "string" && !Array.isArray(content)) return { kind: "bad_reply", info };
+  return text.trim() === "" ? { kind: "empty_content", info } : { kind: "text", text, info };
 }
 
 async function post(
@@ -329,6 +351,7 @@ export function createServerCallClient(options: ServerCallClientOptions): Server
           const model = { model: input.model };
           if (!res.ok) throw new ServerCallError(refusalCode(json, res.status), res.status, model);
           const reply = replyOf(json);
+          if (reply.info) input.onReply?.(reply.info);
           if (reply.kind !== "text") throw new ServerCallError(reply.kind, res.status, model);
           return reply.text;
         },
