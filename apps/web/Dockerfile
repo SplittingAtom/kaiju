@@ -2,8 +2,8 @@
 # No `# syntax=` directive: dockerd's built-in frontend parses this file, so builds don't start
 # the external docker/dockerfile frontend container (it crashed intermittently on CI runners:
 # "frontend grpc server closed unexpectedly").
-# Digest-pinned: Node 24.22.3; since 24.22.1 its root store lacks emSign ECC Root CA - G3 (KOBE-486).
-ARG NODE_IMAGE=node:24-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+# Digest-pinned: Node 24.23.0 (refreshed 2026-12-04, KOBE-872); since 24.22.1 its root store lacks emSign ECC Root CA - G3 (KOBE-486).
+ARG NODE_IMAGE=node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
 ARG PNPM_VERSION=12.8.1
 
 FROM ${NODE_IMAGE} AS build
@@ -26,6 +26,11 @@ ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0
 # Debian security fixes for the base image's own packages (apt, ...) before the pinned digest moves,
 # so a fixed CVE does not fail publish's Trivy gate; npm, npx and corepack go too: the app runs with
 # node only, and the bundled npm carried fixable HIGHs (undici, brace-expansion) (KOBE-539).
+# KOBE-872: the UTC day of the CI run (scripts/apt-refresh-date.sh). This RUN's text and the base
+# digest never change, so without it BuildKit reused the cached upgrade layer from before Debian's
+# fixes shipped and the Trivy gate failed on fixed CVEs; a new day rebuilds this layer and the ones
+# after it, while the build stage stays cached. Any value works locally; empty is fine too.
+ARG KAIJU_APT_REFRESH=""
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && rm -rf /var/lib/apt/lists/* \
