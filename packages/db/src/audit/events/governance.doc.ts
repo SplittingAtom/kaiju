@@ -203,6 +203,10 @@ export const GOVERNANCE_EVENT_DOCS = {
     fields: "`rows`",
     when: "Answer ratings kept for a legal hold (changed or cleared while held) purged once no hold covers the thread's owner or the rater (system, count only, KOBE-275)",
   },
+  "retention.file_versions_purged": {
+    fields: "`rows`",
+    when: "Workspace file versions deleted by the retention pass: per file, beyond the newest N versions and older than D days (Site settings, default 50 versions or 30 days); held members kept (system, a row per batch, count only, KOBE-876)",
+  },
   "retention.maximum.change_cancelled": {
     fields: "`maximum` (the cancelled one), `kept`",
     when: "A site admin cancelled a pending lowering of the maximum (KOBE-18)",

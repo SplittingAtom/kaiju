@@ -30,8 +30,9 @@ import type { ObjectStore } from "../workspace-sync/object-store.js";
  * Project objects (KOBE-579, GV3) use the same queue: `thread_id` then carries the project id and
  * the key must lie in that project's own tree (`<prefix>teams/<team>/projects/<project>/`); such a
  * key goes only while no legal hold covers the team at all (project history's rule) and no
- * project tree, head file or workspace row still names it (members' mounts and working copies
- * point at project objects).
+ * project tree, head file, workspace row or file version (KOBE-876) still names it (members'
+ * mounts and working copies point at project objects). A dropped entry is not lost: deleting the
+ * last version that names the key queues it again (`requeueVersionObjects`).
  * Keys failing the last check are dropped from the queue without touching the bucket. The object
  * delete runs inside the transaction, so an approval of a hold waits for it (bounded: one batch).
  */
@@ -85,7 +86,7 @@ export function projectTreeKey(
     .some((p) => p === "" || p === "." || p === "..");
 }
 
-/** Project keys among `keys` that a project tree, head file or workspace row still names. */
+/** Project keys among `keys` a project tree, head file, workspace row or file version names. */
 async function projectReferenced(
   tx: KaijuTx,
   teamId: string,
@@ -102,6 +103,8 @@ async function projectReferenced(
     UNION SELECT blob_key FROM workspace_files
            WHERE team_id = ${teamId} AND NOT deleted AND blob_key = ANY(${list})
     UNION SELECT blob_key FROM workspace_file_hold_history
+           WHERE team_id = ${teamId} AND blob_key = ANY(${list})
+    UNION SELECT blob_key FROM workspace_file_versions
            WHERE team_id = ${teamId} AND blob_key = ANY(${list})`);
   return new Set(res.rows.map((r) => r.key));
 }

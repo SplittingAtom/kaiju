@@ -11,6 +11,7 @@ import {
   users,
   workspaceBlobs,
   workspaceFileHoldHistory,
+  workspaceFileVersions,
   workspaceFiles,
   workspaceMoves,
   workspaceSync,
@@ -162,6 +163,22 @@ export const sandboxFixtures: Record<(typeof sandbox.team)[number], ProbeFixture
       conflictPath: "notes.conflict-20261023-120000.md",
       memberSha256: PROBE_SHA,
       agentSha256: PROBE_SHA,
+    });
+  },
+  workspace_file_versions: async (tx, teamId) => {
+    const { userId, runId } = await insertRun(tx, teamId);
+    await tx.insert(workspaceFileVersions).values({
+      teamId,
+      userId,
+      path: "page.html",
+      version: 1,
+      sha256: PROBE_SHA,
+      blobKey: `teams/${teamId}/users/${userId}/workspace/${PROBE_SHA}`,
+      size: 3,
+      origin: "proposal_commit",
+      runId,
+      toolCallId: "probe-call",
+      summary: "Probe proposal",
     });
   },
 };

@@ -52,9 +52,11 @@ describe("blob-ref columns on an older schema", () => {
     const names = present.map((c) => `${c.table}.${c.column}`);
     // Added after that level: the hold history (KOBE-304), personal_skill_versions (the 0128
     // rename), the skill package keys (KOBE-310), catalog bytes (KOBE-317), eval bundles
-    // (KOBE-325), MCP App results (KOBE-438) and project history trees (KOBE-577).
+    // (KOBE-325), MCP App results (KOBE-438), project history trees (KOBE-577) and file versions
+    // (KOBE-876).
     const later = (c: { table: string; column: string }) =>
       c.table === "workspace_file_hold_history" ||
+      c.table === "workspace_file_versions" ||
       c.table === "project_tree_entries" ||
       c.table === "thread_app_results" ||
       c.table === "skill_eval_runs" ||

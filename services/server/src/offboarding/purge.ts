@@ -17,6 +17,7 @@ import { purgeDepartedLearningInTx } from "../retention/memory-learning.js";
 import { EVAL_CASE_BATCH, purgeDepartedCasesInTx } from "../retention/eval-cases.js";
 import { deleteBounded } from "../retention/bounded-delete.js";
 import { withTeamRecovering } from "../retention/recovering.js";
+import { requeueVersionObjects } from "../retention/file-versions.js";
 import { workspaceBlobKey } from "../workspace-sync/keys.js";
 import type { Departed, OffboardingContext, TeamIdentity } from "./types.js";
 import { findTeam } from "./destroy.js";
@@ -94,6 +95,15 @@ async function deleteFiles(
       await tx.execute(sql`
         DELETE FROM workspace_file_hold_history
          WHERE team_id = ${target.teamId} AND user_id = ${target.userId}`);
+      // Versions of the member's files (KOBE-876) go with the manifest (guarded: no hold); a
+      // project object a version named is queued for the blob deleter again. Workspace content
+      // goes with the member's blobs (step 3).
+      await tx.execute(sql`
+        WITH gone AS (
+          DELETE FROM workspace_file_versions
+           WHERE team_id = ${target.teamId} AND user_id = ${target.userId}
+          RETURNING user_id, blob_key)
+        ${requeueVersionObjects(target.teamId)}`);
       await tx.execute(sql`
         DELETE FROM workspace_moves
          WHERE team_id = ${target.teamId} AND user_id = ${target.userId}`);
