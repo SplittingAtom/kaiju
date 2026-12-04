@@ -1,7 +1,6 @@
 # Kaiju — Creating and revising HTML pages in a conversation
 
-Status: **draft for Chris, 2026-12-04.** Decisions HI1–HI12 are proposals until Chris answers
-them; open questions are in section 6. Builds on the file editor spec
+Status: **decisions by Chris, 2026-12-04** (section 6). Builds on the file editor spec
 ([file-editor.md](file-editor.md), FE1–FE12), artifacts (D25) and the workspace frame (KOBE-268).
 
 ## 1. Summary
@@ -38,11 +37,11 @@ The case that prompted this spec, from the thread's events and audit log:
 End state: four copies (file, artifact v2, shared copy, pending proposal), none equal; the first
 draft and the hours fix are unrecoverable; the artifact's version 1 is a placeholder.
 
-## 3. Decisions (proposed)
+## 3. Decisions
 
 ### One page, one document
 
-**HI1. A page the member will revise is a workspace file.** For HTML and Markdown the agent keeps
+**HI1. A page the member will revise is a workspace file.** (Chris: file only) For HTML and Markdown the agent keeps
 one file in My files (or the conversation's project) and revises it: directly while the file is
 not open, by `propose_file_edit` while it is (FE7). It does not also create an artifact of the
 same content. Artifacts stay for one-off output (a chart, a snippet) that is not revised.
@@ -61,27 +60,31 @@ version** (the same approval as `share_file`).
 
 ### Versions of workspace files
 
-**HI4. Every change to a workspace file keeps a version.** A new team table
-`workspace_file_versions` (`team_id`, `user_id`, `path`, `version` per path, `sha256`, `size`,
-`origin` = `agent_write` | `agent_edit` | `member_save` | `proposal_commit` | `upload` |
-`restore`, `run_id`, `tool_call_id`, `summary` (a proposal's summary, else null), `created_at`).
-The content stays where it is: content-addressed blobs, which the collector keeps while a version
-references them. RLS as every team table (`team_id`, forced, probe suite).
+**HI4. Reviewed changes keep a version.** (Chris: reviewed changes only) A version is recorded
+when the member saves a file, commits a proposal, or restores a version; the agent's direct
+writes (`write`, `edit`, files changed by commands) are not versioned. The version holds the
+content **before** the change as well as after: the first reviewed change to a file also records
+the content it replaced (origin `before_review`), so the agent's last direct write before a review
+is kept. A new team table `workspace_file_versions` (`team_id`, `user_id`, `path`, `version` per
+path, `sha256`, `size`, `origin` = `before_review` | `member_save` | `proposal_commit` |
+`restore`, `run_id` and `tool_call_id` (a committed proposal's), `summary` (a proposal's summary,
+else null), `created_at`). The content stays where it is: content-addressed blobs, which the
+collector keeps while a version references them. RLS as every team table (`team_id`, forced,
+probe suite). Text files only (the editor's kinds plus HTML), at most the 1 MB text limit.
 
-- Agent writes reach the server through workspace sync, so the version is recorded when the
-  revision lands, attributed to the run that held the sandbox lease (best effort: a version from
-  a sync with no run says "agent" without a run link).
-- Text files only (the editor's kinds plus HTML), at most the 1 MB text limit: binaries and large
-  files keep today's behavior.
+Consequence to know: with reviewed changes only, the Christmas Markets thread would still have
+lost the agent's first draft (overwritten by `edit` before any review); `before_review` keeps
+the state the review started from, not every agent write.
 
-**HI5. Retention.** Per file, the last 50 versions or 30 days, whichever keeps more; a version
+**HI5. Retention.** (default, not separately decided) Per file, the last 50 versions or 30 days, whichever keeps more; a version
 under a legal hold is kept; Workspace deletion removes them with the Workspace (deletion plan).
 The numbers are Site settings with these defaults. Versions count against the workspace quota
 only for content no current file references.
 
 **HI6. History in the editor.** The editor toolbar (and the file's **⋯** menu) gets **History**:
-a list of versions newest first, each with who ("You", "Agent", with the proposal summary and a
-link to the message), when, and the size change. Choose two to **Compare**, or one to **Restore**
+a list of versions newest first, each with what made it ("You saved", "You committed the agent's
+proposal" with its summary and a link to the message, "Before review"), when, and the size
+change. Choose two to **Compare**, or one to **Restore**
 (writes a new version with origin `restore`; never rewrites history). Project files keep their
 existing commit history and get the same Compare view over commits.
 
@@ -91,19 +94,23 @@ existing commit history and get the same Compare view over commits.
 Rendered is today's locked-down frame, Raw is the code editor (HTML language). Editing and Save
 work in Raw like any text file.
 
-**HI8. A proposal to an HTML file is reviewed side by side.** The review opens with three views:
+**HI8. A proposal to an HTML file is reviewed in tabs.** (Chris: a tabbed view) The review has
+three tabs, in this order, opening on the first:
 
-- **Side by side** (default for HTML): Current and Proposed as two rendered frames with synced
-  scrolling;
-- **Changes**: the existing change-by-change review in Raw, with Accept, Reject, Commit all,
-  Discard all;
-- **Proposed only**: the proposed page full width.
+- **New version**: the proposed page, rendered full width;
+- **Diffs**: the existing change-by-change review of the code, with Accept, Reject, Commit all
+  and Discard all;
+- **Old version**: the current page, rendered full width.
+
+**Commit all** and **Discard all** stay visible on every tab (Commit all commits what the Diffs
+tab holds: every change unless some were rejected there). Markdown proposals get the same tabs
+(rendered Markdown); other text files keep the Diffs view alone.
 
 The frame route serves a proposal's content by proposal id
 (`GET /v1/workspace/proposal-frame?proposal=&team=`), with exactly the workspace frame's
 headers, checks and audit (owner from the session; opaque origin; no network; 1 MB cap).
 
-**HI9. One Compare view everywhere.** The same Side by side / Changes view compares two versions
+**HI9. One Compare view everywhere.** The same tabs (New version, Diffs, Old version) compare two versions
 of a workspace file (HI6), two artifact versions (the artifact's version arrows get **Compare
 with previous** and a version picker), and two project commits.
 
@@ -120,7 +127,7 @@ cuts tokens and time for small changes to large pages.
 
 ### Iterating on a page
 
-**HI12. Preview tools on a rendered HTML tab.** In the frame's toolbar:
+**HI12. Preview tools on a rendered HTML tab.** (Chris: later phase, P5) In the frame's toolbar:
 
 - **Width**: Phone (390), Tablet (820), Desktop (full); zoom; **Reload**;
 - **Page errors**: script errors in the page, counted on a badge and listed; **Send to agent**
@@ -143,7 +150,7 @@ access.
 
 | Phase | Content                                                         | Areas                                      |
 | ----- | --------------------------------------------------------------- | ------------------------------------------ |
-| P1    | HI7, HI8 (review HTML proposals; proposal frame route)          | web, server route, security review         |
+| P1    | HI7, HI8 (Raw/Rendered HTML; tabbed review; proposal frame)     | web, server route, security review         |
 | P2    | HI1, HI2, HI3 (one document; placeholders; shared copy status)  | tools, prompt, server, web                 |
 | P3    | HI4, HI5, HI6 (file versions: migration first, then history UI) | db (migration + RLS + probes), server, web |
 | P4    | HI9, HI10 (Compare everywhere; chained proposals and merge)     | web                                        |
@@ -154,12 +161,13 @@ Each phase updates the guide in the same PR: `files/file-editor.md`, `getting-st
 and `whats-new.md`. P3's migration lands in its own PR (schema, RLS, probe fixtures) before the
 feature.
 
-## 6. Open questions for Chris
+## 6. Decisions record (Chris, 2026-12-04)
 
-1. HI1: should the agent stop making artifacts for HTML and Markdown it may revise (files only),
-   or keep artifacts and link them to the file?
-2. HI4/HI5: version every change including the agent's direct writes, with 50 versions / 30 days
-   as the default?
-3. HI8: is Side by side the right default for HTML proposals, or Changes?
-4. HI12: is element picking wanted in the first round, or later?
-5. Order: P1 first (the review gap), then P3 (history), then the rest?
+1. HI1: **file only**. Pages the agent may revise (HTML, Markdown) are one workspace file; no
+   parallel artifact.
+2. HI4: **reviewed changes only** are versioned (saves, committed proposals, restores), plus the
+   state a review started from (`before_review`). Retention keeps the proposed default (50
+   versions or 30 days, Site settings) unless Chris changes it.
+3. HI8: a **tabbed review: New version, Diffs, Old version**.
+4. HI12: element picking and the other preview tools in a **later phase** (P5).
+5. Order: **P1, P2, P3, P4, P5**.
