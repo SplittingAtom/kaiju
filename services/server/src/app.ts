@@ -368,10 +368,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/workspace", workspaceFileThreadRoutes(deps));
   api.route("/workspace/rebuild", workspaceRebuildRoutes(deps));
   api.route("/workspace", workspaceSyncConflictRoutes(deps));
-  api.route(
-    "/workspace",
-    workspaceProposalFrameRoutes(deps, options.workspaceFiles?.sync),
-  );
+  api.route("/workspace", workspaceProposalFrameRoutes(deps, options.workspaceFiles?.sync));
   api.route("/workspace", workspaceFileRoutes(deps, options.workspaceFiles));
   api.route("/agents", agentRoutes(deps, options.evals ? { runner: options.evals } : {}));
   // Skill evals (KOBE-325): full paths under /skills and /skill-evals, before /skills' `/:id`.

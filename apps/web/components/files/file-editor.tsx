@@ -288,23 +288,23 @@ export function FileEditor(props: FileEditorProps) {
             {props.rendered}
           </>
         ) : (
-        <TextModeBody
-          mode={mode}
-          text={current}
-          preview={previewOf(path)}
-          label={`Edit ${name}`}
-          readOnly={blocked !== undefined}
-          autoFocus={openedRaw}
-          onChange={edit}
-          kernel={props.kernelCompletion}
-          keys={{
-            // Mod+S never opens the browser's Save page in the editor (KOBE-805).
-            onSave: saveNow,
-            onSelectionLines: setSelection,
-            ...(onRunKey ? { onRun: (scope) => onRunKey(runContext, scope) } : {}),
-            ...(props.reveal ? { reveal: props.reveal } : {}),
-          }}
-        />
+          <TextModeBody
+            mode={mode}
+            text={current}
+            preview={previewOf(path)}
+            label={`Edit ${name}`}
+            readOnly={blocked !== undefined}
+            autoFocus={openedRaw}
+            onChange={edit}
+            kernel={props.kernelCompletion}
+            keys={{
+              // Mod+S never opens the browser's Save page in the editor (KOBE-805).
+              onSave: saveNow,
+              onSelectionLines: setSelection,
+              ...(onRunKey ? { onRun: (scope) => onRunKey(runContext, scope) } : {}),
+              ...(props.reveal ? { reveal: props.reveal } : {}),
+            }}
+          />
         )}
       </div>
     );

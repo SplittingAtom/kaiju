@@ -87,7 +87,9 @@ async function findBase(
      WHERE team_id = ${owner.teamId} AND user_id = ${owner.userId} AND sha256 = ${sha256}
        AND NOT deleting AND lost_at IS NULL`);
   const blob = held.rows[0];
-  return blob ? { key: workspaceBlobKey(prefix, owner, sha256), size: Number(blob.size) } : undefined;
+  return blob
+    ? { key: workspaceBlobKey(prefix, owner, sha256), size: Number(blob.size) }
+    : undefined;
 }
 
 type Found =
@@ -142,7 +144,10 @@ export function workspaceProposalFrameRoutes(
       Object.fromEntries(new URL(c.req.url).searchParams),
     );
     if (!query.success) {
-      return c.json({ code: "invalid_request", message: "That is not a valid frame request." }, 400);
+      return c.json(
+        { code: "invalid_request", message: "That is not a valid frame request." },
+        400,
+      );
     }
     const { proposal: proposalId, team, version = "proposed" } = query.data;
     const owner = { teamId: c.get("team").id, userId: c.get("user").id };

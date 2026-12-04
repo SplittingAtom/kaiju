@@ -217,7 +217,10 @@ export function ProposalReview({
         disabled={none}
         onClick={() => controls?.next()}
       />
-      <span className="text-muted-foreground px-1 text-xs tabular-nums" data-kaiju-change-position="">
+      <span
+        className="text-muted-foreground px-1 text-xs tabular-nums"
+        data-kaiju-change-position=""
+      >
         {changeText(current, open)}
       </span>
       <RowButton

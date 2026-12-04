@@ -23,14 +23,14 @@ viewers.
 
 ## What opens how
 
-| File                                                | Opens in                                                    |
-| --------------------------------------------------- | ----------------------------------------------------------- |
-| Text, Markdown, CSV, JSON, code (up to 1 MB)        | The editor (larger files: the first 1 MB, read-only)        |
-| Notebooks (`.ipynb`)                                | The notebook view. See [Notebooks and Python](notebooks.md) |
-| PDF (up to 25 MB)                                   | The PDF viewer (below)                                      |
-| Images (PNG, JPEG, GIF, WebP) and SVG (up to 10 MB) | The image viewer                                            |
+| File                                                | Opens in                                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Text, Markdown, CSV, JSON, code (up to 1 MB)        | The editor (larger files: the first 1 MB, read-only)                             |
+| Notebooks (`.ipynb`)                                | The notebook view. See [Notebooks and Python](notebooks.md)                      |
+| PDF (up to 25 MB)                                   | The PDF viewer (below)                                                           |
+| Images (PNG, JPEG, GIF, WebP) and SVG (up to 10 MB) | The image viewer                                                                 |
 | HTML (up to 1 MB)                                   | The editor: Rendered is a locked-down frame with no network access, Raw the code |
-| Anything else, or a file over its limit             | A note saying why, with **Download**                        |
+| Anything else, or a file over its limit             | A note saying why, with **Download**                                             |
 
 This holds wherever the file lives: My files, a project, or a file you attached to a message
 (`uploads/`).

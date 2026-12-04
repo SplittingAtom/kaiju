@@ -137,7 +137,8 @@ describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => 
     expect(next.getAttribute("src")).toBe(proposalFrameUrl(PROPOSAL_ID, fake.teamId));
     expect(next.getAttribute("sandbox")).toBe(ARTIFACT_FRAME_SANDBOX);
     expect(next.hasAttribute("srcdoc")).toBe(false);
-    const decisions = () => ["Commit all", "Discard all"].map((n) => within(region).getByRole("button", { name: n }));
+    const decisions = () =>
+      ["Commit all", "Discard all"].map((n) => within(region).getByRole("button", { name: n }));
     expect(decisions()).toHaveLength(2);
 
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
@@ -213,9 +214,9 @@ describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => 
     );
     expect(await screen.findByText(/changed since the agent proposed this edit/)).toBeTruthy();
     const region = screen.getByRole("region", { name: "Proposed edit to itinerary.html" });
-    expect(within(region).getByRole("button", { name: "Commit all" }).hasAttribute("disabled")).toBe(
-      true,
-    );
+    expect(
+      within(region).getByRole("button", { name: "Commit all" }).hasAttribute("disabled"),
+    ).toBe(true);
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
     expect(
       must(within(region).getByRole("tabpanel").querySelector("iframe")).getAttribute("src"),

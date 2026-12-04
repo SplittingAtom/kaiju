@@ -57,7 +57,12 @@ async function seed(team: string, who: Person, path: string, content: string | B
   const key = workspaceBlobKey("", owner, sha(data));
   objects.objects.set(key, data);
   await withTeam(fx.db, team, (tx) =>
-    sync.putServerFile(tx, owner, { path, sha256: sha(data), size: data.length, blobKey: key }, "user"),
+    sync.putServerFile(
+      tx,
+      owner,
+      { path, sha256: sha(data), size: data.length, blobKey: key },
+      "user",
+    ),
   );
   return key;
 }
@@ -211,9 +216,7 @@ describe("GET /v1/workspace/proposal-frame", () => {
       expect(res.status, site).toBe(403);
       expect(res.json).toMatchObject({ code: "forbidden_origin" });
     }
-    expect((await w.a.get(frame(id, w.team), { origin: "https://evil.example" })).status).toBe(
-      403,
-    );
+    expect((await w.a.get(frame(id, w.team), { origin: "https://evil.example" })).status).toBe(403);
     const top = await w.a.get(frame(id, w.team), {
       "sec-fetch-site": "same-origin",
       "sec-fetch-dest": "document",
