@@ -13,7 +13,7 @@
  *   request   {"id","op":"exec","cwd","command"|"argv","env"?,"timeout_s"?}   stream + final
  *             {"id","op":"cancel","target"}                                    no reply
  *             {"id","op":"read","path","offset","length"}                     {"ok":true,"data","size","eof"}
- *             {"id","op":"write","path","data","append"?}                      {"ok":true}
+ *             {"id","op":"write","path","data","append"?,"exclusive"?}         {"ok":true}
  *             {"id","op":"mkdir","path"}                                       {"ok":true}
  *             {"id","op":"access","path","write"?}                             {"ok":true}
  *             {"id","op":"stat","path"}                                        {"ok":true,"kind","size"}
@@ -38,6 +38,12 @@ export const EXEC_FD = 5;
  * of its file tools against its HOME, so the extension maps the private home to this one.
  */
 export const TOOL_HOME_ENV = "KAIJU_EXEC_TOOL_HOME";
+/**
+ * Env var (KOBE-882) naming the thread's output directory: where kaiju-exec hands the tools the
+ * files Pi writes owner-only in its private TMPDIR (the full text of a truncated result), since
+ * the tools are another uid and cannot open them there. Read once at load and removed.
+ */
+export const OUTPUT_DIR_ENV = "KAIJU_EXEC_OUTPUT_DIR";
 
 export const OP_EXEC = "exec";
 export const OP_CANCEL = "cancel";
@@ -114,6 +120,11 @@ export type ExecRequest =
       readonly path: string;
       readonly data: string;
       readonly append?: boolean;
+      /**
+       * KOBE-882: the first chunk creates a new owner-only (0600) file and fails if anything,
+       * a link included, is already at the path. Never with `append`.
+       */
+      readonly exclusive?: boolean;
     }
   | { readonly id: string; readonly op: typeof OP_MKDIR; readonly path: string }
   | {

@@ -598,6 +598,59 @@ check "--kill-all ends every process of a partner uid, nothing else" '^left=0 pi
    echo \"left=\$(ps -eo uid=,stat= | awk '\$1==3000 && \$2 !~ /^Z/' | wc -l) pi=\$([ \$(pgrep -cu 2000 sleep) -ge 1 ] && echo alive)\""
 check "kaiju-reclaim gives a partner uid's private files to the workspace group" '^1000 660$' run_pair sh -c \
   "$R 3000 sh -c 'umask 077; echo s > /tmp/f'; $R 3000 /opt/kaiju/bin/kaiju-reclaim 1000 /tmp; stat -c '%g %a' /tmp/f"
+# KOBE-882: Pi writes the full text of a truncated result (here a large MCP result, through Pi's own
+# limitMcpContent) owner-only into its private TMPDIR, which the tools (the partner uid) cannot
+# open. The baked kaiju-exec hands it over: Pi's process reads it and the executor, as the partner
+# uid, creates an owner-only copy in the thread's output dir (agent-owned, partner's group, 2770).
+# The agent relays Pi <-> executor over FIFOs here, as it does over fd 5 in a pod.
+SPILL_PROBE=$(cat <<'SH'
+set -eu
+R=/opt/kaiju/bin/kaiju-runas EX=/opt/kaiju/sandbox-agent/dist/exec/executor/main.js
+denied() { if "$@" >/dev/null 2>&1; then echo readable; else echo denied; fi; }
+root=$(node --input-type=module -e 'import { preparePiPrivateDirs as p } from "/opt/kaiju/sandbox-agent/dist/threads/exec-wiring.js"; console.log((await p("/tmp", { uid: 2000, gid: 2000 })).root)')
+export TMPDIR="$root/tmp"
+spilled=$($R 2000 node --input-type=module -e '
+import { limitMcpContent } from "/opt/pi/node_modules/@earendil-works/pi-coding-agent/dist/extensions/mcp/tools.js";
+const big = JSON.stringify({ results: Array.from({ length: 4000 }, (_, i) => ({ i, title: `result ${i}` })) });
+const r = await limitMcpContent([{ type: "text", text: big }]);
+console.log(/\[Full output: (\S+) \(read it/.exec(r.content[0].text)[1]);')
+case "$spilled" in "$root"/tmp/pi-mcp-*.txt) ;; *) echo "unexpected spill path $spilled"; exit 1 ;; esac
+before=$(denied $R 3000 cat "$spilled")
+mkdir -m 0777 /tmp/relay && mkfifo -m 0666 /tmp/relay/req /tmp/relay/rep
+$R 3000 node "$EX" <>/tmp/relay/req >/tmp/relay/rep &
+copy=$($R 2000 node --input-type=module -e '
+import { constants as C, openSync } from "node:fs";
+import net from "node:net";
+import { Duplex } from "node:stream";
+import { ExecClient } from "/opt/kaiju/pi-extensions/kaiju-exec/client.js";
+import { handOverSpills } from "/opt/kaiju/pi-extensions/kaiju-exec/spill.js";
+const [file, outDir] = process.argv.slice(1);
+// Non-blocking FIFO ends on the event loop (a blocked thread-pool read would keep node from exiting).
+const readable = new net.Socket({ fd: openSync("/tmp/relay/rep", C.O_RDWR | C.O_NONBLOCK), readable: true, writable: false });
+let fd;
+for (let i = 0; fd === undefined; i += 1) {
+  try { fd = openSync("/tmp/relay/req", C.O_WRONLY | C.O_NONBLOCK); }
+  catch (e) { if (e.code !== "ENXIO" || i > 100) throw e; await new Promise((r) => setTimeout(r, 50)); }
+}
+const writable = new net.Socket({ fd, readable: false, writable: true });
+const r = await handOverSpills({ content: [{ type: "text", text: `[Full output: ${file} (read it with offset/limit)]` }] },
+  new ExecClient(Duplex.from({ readable, writable })), { piTmp: process.env.TMPDIR, outDir });
+console.log(/\[Full output: (\S+) \(read it/.exec(r.content[0].text)?.[1] ?? JSON.stringify(r));
+process.exit(0);' "$spilled" "$root/out")
+$R 3000 --kill-all
+case "$copy" in "$root"/out/pi-mcp-*.txt) ;; *) echo "unexpected copy $copy"; exit 1 ;; esac
+owner=$(stat -c '%u:%a' "$copy")
+python=$($R 3000 python3 -c 'import json, sys; print(len(json.load(open(sys.argv[1]))["results"]))' "$copy")
+read=$(printf '{"id":"r","op":"read","path":"%s","offset":0,"length":12}\n' "$copy" | $R 3000 node "$EX" | grep -c '"ok":true')
+echo "before=$before owner=$owner tool_cat=$(denied $R 3000 cat "$copy" | sed s/readable/ok/) python=$python read=$read" \
+  "other_tool=$(denied $R 3001 cat "$copy") other_tool_dir=$(denied $R 3001 ls "$root/out") other_pi=$(denied $R 2001 cat "$copy")" \
+  "own_pi=$(denied $R 2000 cat "$copy") pi_copy=$([ -e "$spilled" ] && echo kept || echo gone)" \
+  "removed=$(rm -rf "$root" && [ ! -e "$root" ] && echo yes)"
+SH
+)
+check "KOBE-882: a spilled MCP result is handed to this thread's tool uid only (bash, python, read); Pi's private copy goes" \
+  '^before=denied owner=3000:600 tool_cat=ok python=4000 read=1 other_tool=denied other_tool_dir=denied other_pi=denied own_pi=denied pi_copy=gone removed=yes$' \
+  run_pair sh -c "$SPILL_PROBE"
 run_pair_ws() { docker run "${PAIRED[@]}" --tmpfs /workspace:uid=1000,gid=1000 --entrypoint "$1" "$IMAGE" "${@:2}"; }
 check "git trusts repositories owned by another uid under /workspace only (system safe.directory, root-owned)" \
   '^trusted untrusted root:root$' run_pair_ws sh -c \

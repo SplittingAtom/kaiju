@@ -20,6 +20,7 @@ import { runCommand, type RunningCommand } from "./command.js";
 import {
   OperationError,
   checkAccess,
+  createPrivateFile,
   listDirectory,
   makeDirs,
   readChunk,
@@ -97,7 +98,8 @@ export function serveExecutor(options: ExecutorOptions): Executor {
       case OP_READ:
         return { ...(await readChunk(request.path, request.offset, request.length)) };
       case OP_WRITE:
-        await writeChunk(request.path, request.data, request.append === true);
+        if (request.exclusive === true) await createPrivateFile(request.path, request.data);
+        else await writeChunk(request.path, request.data, request.append === true);
         return {};
       case OP_MKDIR:
         await makeDirs(request.path);

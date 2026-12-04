@@ -143,12 +143,19 @@ export function parseRequest(value: unknown): ExecRequest {
       if (raw.append !== undefined && typeof raw.append !== "boolean") {
         throw new RequestError(id, "append must be a boolean");
       }
+      if (raw.exclusive !== undefined && typeof raw.exclusive !== "boolean") {
+        throw new RequestError(id, "exclusive must be a boolean");
+      }
+      if (raw.exclusive === true && raw.append === true) {
+        throw new RequestError(id, "exclusive creates a file: it cannot append");
+      }
       return {
         id,
         op,
         path: absolutePath(raw, "path", id),
         data,
         ...(raw.append === undefined ? {} : { append: raw.append }),
+        ...(raw.exclusive === undefined ? {} : { exclusive: raw.exclusive }),
       };
     }
     case OP_MKDIR:

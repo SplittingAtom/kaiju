@@ -31,7 +31,7 @@ import {
   removeRuntimeDir,
 } from "../models/runtime-dir.js";
 import type { RunModel } from "../models/types.js";
-import { TOOL_HOME_ENV } from "../kaiju-exec/protocol.js";
+import { OUTPUT_DIR_ENV, TOOL_HOME_ENV } from "../kaiju-exec/protocol.js";
 import type { ExecRelay } from "../exec/relay.js";
 import { assertPaired, openRelay, preparePiPrivateDirs, prepareToolDir } from "./exec-wiring.js";
 import { EGRESS_TOKEN_FILE_NAME, EgressTokenFile, egressEnv } from "../egress/egress-wiring.js";
@@ -154,6 +154,8 @@ export async function spawnPi(
     if (exec !== undefined) {
       // `~` in the file tools is resolved by Pi: tell kaiju-exec where the tools' home is.
       if (toolEnvBase.HOME !== undefined) env[TOOL_HOME_ENV] = toolEnvBase.HOME;
+      // Where kaiju-exec hands Pi's output files to the tools (KOBE-882).
+      if (priv.out !== undefined) env[OUTPUT_DIR_ENV] = priv.out;
     } else {
       if (toolEnvBase.HOME !== undefined) env.KAIJU_TOOL_HOME = toolEnvBase.HOME;
       // No TMPDIR in the launch: the tools' scratch is /tmp, never Pi's private (deleted) one.

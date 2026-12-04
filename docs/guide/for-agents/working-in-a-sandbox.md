@@ -51,6 +51,17 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   may be missing after a long sleep or after the member rebuilt a lost workspace from its last
   sync (empty folders and recent unsynced changes are missing then too): recreate them if needed.
 
+- **Truncated tool output.** When a `bash` result or a connector (`mcp__…`) result is too long to
+  show in full, you get part of it and a path such as
+  `[Full output: /tmp/kaiju-pi-…/out/pi-mcp-….txt (read it with offset/limit)]` or
+  `Full output: /tmp/kaiju-pi-…/out/pi-bash-….log`. That file holds the complete output and is
+  yours to open with any tool: `read` with `offset` and `limit` for a page at a time, or `bash` and
+  Python to search or parse it (for example `json.load` on a large JSON result). Only this
+  conversation's tools can open it, and it may be gone by a later message (it is deleted when this
+  conversation's agent process stops), so copy what you need to keep into `/workspace`. If the result says the full output could not be
+  copied where your tools can read it, no tool can open that path: ask for less (a narrower query,
+  fewer results) instead of retrying.
+
 - A workspace scheduled for deletion is read-only for its grace period: its runs are stopped, its
   sandboxes put to sleep, and no new run starts there. Any change asked of Kaiju in it (a message,
   a run, an admin tool) is refused with `409 workspace_pending_deletion` and the message "This
