@@ -153,6 +153,15 @@ describe("PolicyClient checks", () => {
     );
   });
 
+  it("names the coerced parameters, when there are any (KOBE-881)", async () => {
+    const { client, agent } = await connected();
+    client.ready();
+    void client.check(request({ coercedArgs: ["outputSchema", "data"] }));
+    expect(await sent(agent)).toMatchObject({ coerced_args: ["outputSchema", "data"] });
+    void client.check(request({ toolCallId: "call_2", coercedArgs: [] }));
+    expect(await sent(agent, 2)).not.toHaveProperty("coerced_args");
+  });
+
   it("blocks with the server's message on deny", async () => {
     const { client, agent } = await connected();
     client.ready();

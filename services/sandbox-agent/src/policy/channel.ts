@@ -11,6 +11,7 @@ import {
   MSG_HELLO,
   MSG_READY,
   MSG_REFUSED,
+  MAX_COERCED_ARGS,
   MAX_REQUEST_LINE_BYTES,
 } from "../kaiju-policy/protocol.js";
 
@@ -36,9 +37,9 @@ import {
  * shared with the extension live in `kaiju-policy/protocol.ts`.
  *
  * extension → agent: `{"type":"policy.check","nonce","request_id","tool_call_id",
- *   "parent_tool_call_id"?,"tool","input"}` — the agent adds `run_id` / `thread_id` itself (the
- *   extension cannot name another thread's run), forwards a `policy.check` frame and relays the
- *   server's answer.
+ *   "parent_tool_call_id"?,"tool","input","coerced_args"?}` — the agent adds `run_id` / `thread_id`
+ *   itself (the extension cannot name another thread's run), forwards a `policy.check` frame and
+ *   relays the server's answer. `coerced_args` (KOBE-881) is only logged, never forwarded.
  * agent → extension: the server's `policy.pending` / `policy.result` with the extension's
  *   `request_id` (`v` and any `approval` token removed: the token is a server-to-proxy matter and
  *   never needs to cross a channel tool code might reach), or a sandbox-local
@@ -64,6 +65,8 @@ export const policyChannelCheckSchema = z.strictObject({
   parent_tool_call_id: idSchema.optional(),
   tool: z.string().min(1).max(256),
   input: toolInputSchema,
+  // KOBE-881: parameters kaiju-policy parsed from JSON strings; logged, never sent to the server.
+  coerced_args: z.array(z.string().min(1).max(256)).min(1).max(MAX_COERCED_ARGS).optional(),
 });
 export type PolicyChannelCheck = z.infer<typeof policyChannelCheckSchema>;
 

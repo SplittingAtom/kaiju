@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { approvalSigningString } from "@kaiju/protocol";
+import { approvalSigningString, canonicalJson } from "@kaiju/protocol";
 import { computeApprovalMac, signApproval, verifyApproval } from "@kaiju/protocol/node";
 import { approvalKeyFromSecret, approvalKeyring } from "./keys.js";
 
@@ -98,6 +98,51 @@ describe("tampering", () => {
     ["a rotated key", { keyFor: () => undefined }, "unknown_key"],
   ] as const)("refuses %s", (_label, over, reason) => {
     expect(verify(over)).toEqual({ ok: false, reason });
+  });
+});
+
+describe("approval over a coerced MCP input (KOBE-881)", () => {
+  // kaiju-policy parses JSON-string object/array parameters in Pi's message_end, before Pi validates
+  // the call; the server decides and signs the parsed input, and Pi executes that same object, which
+  // mcp-proxy forwards as `JSON.parse(canonicalJson(arguments))`.
+  const key = approvalKeyFromSecret("s".repeat(40));
+  const now = new Date("2026-12-04T05:19:00.000Z");
+  const outputSchema = { type: "object", properties: { markets: { type: "array" } } };
+  const decided = { query: "Christmas markets", outputSchema };
+  const binding = { ...BINDING, tool: "mcp__exa__agent_run" };
+  const token = signApproval({
+    key,
+    approval_id: "9a000000-0000-4000-8000-000000000881",
+    ...binding,
+    input: decided,
+    now,
+  });
+  const verifyInput = (input: unknown) =>
+    verifyApproval({
+      token,
+      expected: {
+        team_id: binding.team_id,
+        run_id: binding.run_id,
+        tool_call_id: binding.tool_call_id,
+        tool: binding.tool,
+      },
+      input,
+      now: new Date(now.getTime() + 60_000),
+      keyFor: (kid) => (kid === key.kid ? key : undefined),
+    });
+
+  it("verifies against the coerced input the tool executes with", () => {
+    const executed = {
+      outputSchema: { properties: { markets: { type: "array" } }, type: "object" },
+      query: "Christmas markets",
+    };
+    const forwarded = JSON.parse(canonicalJson(executed)) as unknown;
+    expect(verifyInput(forwarded)).toMatchObject({ ok: true });
+  });
+
+  it("refuses the raw JSON-string form the model sent", () => {
+    const raw = { query: "Christmas markets", outputSchema: JSON.stringify(outputSchema) };
+    expect(verifyInput(raw)).toEqual({ ok: false, reason: "bad_mac" });
   });
 });
 

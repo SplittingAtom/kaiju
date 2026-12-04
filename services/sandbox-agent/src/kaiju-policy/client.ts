@@ -38,6 +38,8 @@ export interface CheckRequest {
   readonly input: Record<string, unknown>;
   /** `stableJson(input)` when the caller already has it (the handler's fingerprint). */
   readonly inputJson?: string;
+  /** Parameters parsed from JSON strings before Pi validated the call (KOBE-881), for the log. */
+  readonly coercedArgs?: readonly string[];
   readonly signal?: AbortSignal | undefined;
 }
 
@@ -180,11 +182,15 @@ export class PolicyClient {
       request.parentToolCallId === undefined
         ? ""
         : `,"parent_tool_call_id":${str(request.parentToolCallId)}`;
+    const coerced =
+      request.coercedArgs === undefined || request.coercedArgs.length === 0
+        ? ""
+        : `,"coerced_args":[${request.coercedArgs.map(str).join(",")}]`;
     const input = request.inputJson ?? stableJson(request.input);
     return (
       `{"type":${str(MSG_CHECK)},"nonce":${str(this.#nonce as string)},` +
       `"request_id":${str(requestId)},"tool_call_id":${str(request.toolCallId)}${parent},` +
-      `"tool":${str(request.tool)},"input":${input}}\n`
+      `"tool":${str(request.tool)},"input":${input}${coerced}}\n`
     );
   }
 
