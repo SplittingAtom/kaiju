@@ -17,7 +17,7 @@ export const PIN_MESSAGES: Record<Extract<PinOutcome, { ok: false }>["failure"],
   ambiguous_tool_names:
     "The server lists tools whose names collide once - . and _ are treated alike, so none was pinned.",
   ui_resource_invalid:
-    "An app template (ui://) of the server is not one UTF-8 HTML document of type text/html;profile=mcp-app of at most 512 KiB, so nothing was pinned.",
+    "An app template (ui://) of the server is not one UTF-8 HTML document of type text/html;profile=mcp-app of at most 3 MiB, so nothing was pinned.",
   ui_resource_hash_mismatch:
     "An app template's declared contentHash does not match its bytes, so nothing was pinned.",
   already_pinned: "This connector already has pinned tools; changing them needs re-approval.",

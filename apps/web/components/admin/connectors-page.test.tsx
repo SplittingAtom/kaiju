@@ -314,6 +314,36 @@ describe("app template review (KOBE-434)", () => {
     [`POST ${BASE}/c-1/templates/approve`]: [200, { approved: ["ui://c/explorer"] }] as const,
   };
 
+  it("keeps the source diff of a 3 MiB template small: unchanged runs collapsed (KOBE-884)", async () => {
+    const body = Array.from(
+      { length: 30_000 },
+      (_, i) => `<div id="r${i}">${"y".repeat(90)}</div>`,
+    );
+    const before = body.join("\n");
+    const after = [...body.slice(0, 15_000), "<p>changed</p>", ...body.slice(15_001)].join("\n");
+    stubApi({
+      ...routes,
+      [`GET ${BASE}/c-1/templates/source?uri=${encodeURIComponent("ui://c/explorer")}`]: [
+        200,
+        {
+          source: {
+            uri: "ui://c/explorer",
+            approved: { ...version("1".repeat(64), "a".repeat(64), before.length), html: before },
+            live: { ...version("3".repeat(64), "c".repeat(64), after.length), html: after },
+          },
+        },
+      ] as const,
+    });
+    renderSite(<ConnectorsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /Review/ }));
+    const card = await screen.findByRole("article", { name: "ui://c/explorer" });
+    await userEvent.click(within(card).getByRole("button", { name: /Show source/ }));
+    const diff = await within(card).findByLabelText("Source changes of ui://c/explorer");
+    expect(diff.textContent).toContain("+ <p>changed</p>");
+    expect(diff.textContent).toContain("⋯ 14997 unchanged lines");
+    expect(diff.childElementCount).toBeLessThan(20);
+  });
+
   it("shows hashes, an escaped source diff and a sandboxed preview, and approves by hash", async () => {
     const calls = stubApi(routes);
     renderSite(<ConnectorsPage />);
@@ -453,6 +483,17 @@ describe("refresh skips (KOBE-431)", () => {
     renderSite(<ConnectorsPage />);
     expect(await screen.findByText("App templates not checked for changes")).toBeTruthy();
     expect(screen.getByText(/MCP proxy is older than this server/)).toBeTruthy();
+  });
+
+  it("says why when the app templates are too large to check together (KOBE-884)", async () => {
+    stubApi({
+      [`GET ${BASE}`]: [200, { connectors: [connector({ templatesSkipped: "too_large" })] }],
+    });
+    renderSite(<ConnectorsPage />);
+    expect(await screen.findByText("App templates not checked for changes")).toBeTruthy();
+    expect(
+      screen.getByText(/larger together than Kaiju reads in one check \(12 MiB\)/),
+    ).toBeTruthy();
   });
 
   it("says nothing when the last refresh ran", async () => {

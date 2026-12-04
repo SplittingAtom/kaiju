@@ -14,6 +14,8 @@ const TEMPLATE_SKIPS: Readonly<Record<string, string>> = {
   proxy_outdated:
     "Kaiju's MCP proxy is older than this server and cannot read app templates. Upgrade the proxy.",
   write_failed: "Kaiju could not store the server's app templates.",
+  too_large:
+    "The server's app templates are larger together than Kaiju reads in one check (12 MiB), or it lists too many resources.",
 };
 
 /**

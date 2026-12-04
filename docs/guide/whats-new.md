@@ -8,6 +8,12 @@ audience: member
 
 What changed in the latest release, in short, with a link to the page that explains each part.
 
+## Larger app templates
+
+Connector apps (MCP App templates) may now be up to 3 MiB instead of 512 KiB, so larger apps can
+be approved and shown. Site admins see a long template's source changes with unchanged lines
+collapsed. See [Building MCP Apps for Kaiju](building-mcp-apps.md#your-template).
+
 ## One page, one file
 
 A web page or document the agent writes for you and you will want changed is now one file in My

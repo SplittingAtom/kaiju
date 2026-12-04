@@ -86,8 +86,14 @@ export interface ProxyProbeOptions {
   readonly fetch?: typeof fetch;
 }
 
-/** Largest proxy answer the server reads (16 templates of 512 KiB plus tools fit well). */
-export const PROBE_MAX_ANSWER_BYTES = 16 * 1024 * 1024;
+/**
+ * Largest proxy answer the server reads (KOBE-884): the proxy passes on at most 12 MiB of template
+ * text per probe, counted JSON-escaped (`UI_RESOURCES_MAX_TOTAL_BYTES` in mcp-proxy: four 3 MiB
+ * templates; past it the template part is skipped), plus 8 MiB for the tools and the envelope, as
+ * before. Reading it holds the chunks, their concatenation, the string and the parsed answer at
+ * once: about 5x this, ~100 MiB at worst, briefly, per probe.
+ */
+export const PROBE_MAX_ANSWER_BYTES = 20 * 1024 * 1024;
 
 export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
   const doFetch = options.fetch ?? fetch;
