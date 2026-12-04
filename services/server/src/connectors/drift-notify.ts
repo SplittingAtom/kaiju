@@ -72,7 +72,7 @@ export interface InvalidTemplateNote {
 /** What each failure code means, for the email (never the template itself). */
 const INVALID_REASONS: Readonly<Record<string, string>> = {
   ui_resource_invalid:
-    "not one UTF-8 HTML document of type text/html;profile=mcp-app up to 512 KiB",
+    "not one UTF-8 HTML document of type text/html;profile=mcp-app up to 3 MiB",
   ui_resource_hash_mismatch: "its declared contentHash does not match its bytes",
 };
 
@@ -194,7 +194,9 @@ export function templatesSkippedMessage(
   const why =
     event.reason === "proxy_outdated"
       ? `${app}'s MCP proxy is older than this server and cannot read app templates: upgrade it.`
-      : `The server's app templates could not be read (${oneLine(event.reason ?? "unknown")}).`;
+      : event.reason === "too_large"
+        ? `The server's app templates are larger together than ${app} reads in one check (12 MiB), or it lists too many resources.`
+        : `The server's app templates could not be read (${oneLine(event.reason ?? "unknown")}).`;
   return {
     to,
     subject: `Connector ${name}: app templates are not checked for changes`,

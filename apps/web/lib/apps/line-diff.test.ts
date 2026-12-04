@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineDiff } from "./line-diff";
+import { lineDiff, reviewRows } from "./line-diff";
 
 describe("lineDiff (KOBE-434 escaped source diff)", () => {
   it("marks kept, removed and added lines", () => {
@@ -31,5 +31,50 @@ describe("lineDiff (KOBE-434 escaped source diff)", () => {
     expect(diff[1]).toEqual({ kind: "removed", text: "a0" });
     expect(diff[3001]).toEqual({ kind: "added", text: "b0" });
     expect(diff.at(-1)).toEqual({ kind: "same", text: "end" });
+  });
+});
+
+describe("reviewRows (KOBE-884: usable for a 3 MiB template)", () => {
+  const same = (n: number, from = 0) =>
+    Array.from({ length: n }, (_, i) => ({ kind: "same" as const, text: `s${from + i}` }));
+
+  it("collapses unchanged runs to a few lines of context around each change", () => {
+    const lines = [...same(10), { kind: "added" as const, text: "new" }, ...same(10, 10)];
+    expect(reviewRows(lines, { context: 2 })).toEqual([
+      { kind: "gap", count: 8 },
+      { kind: "same", text: "s8" },
+      { kind: "same", text: "s9" },
+      { kind: "added", text: "new" },
+      { kind: "same", text: "s10" },
+      { kind: "same", text: "s11" },
+      { kind: "gap", count: 8 },
+    ]);
+  });
+
+  it("keeps a short unchanged run between changes whole and shows identical texts as one gap", () => {
+    const lines = [
+      { kind: "removed" as const, text: "a" },
+      ...same(4),
+      { kind: "added" as const, text: "b" },
+    ];
+    expect(reviewRows(lines, { context: 2 })).toEqual(lines);
+    expect(reviewRows(same(5), { context: 2 })).toEqual([{ kind: "gap", count: 5 }]);
+  });
+
+  it("cuts a long line (a minified bundle) and says how much is hidden", () => {
+    const rows = reviewRows([{ kind: "added", text: "x".repeat(1000) }], { maxLineChars: 300 });
+    expect(rows).toEqual([{ kind: "added", text: "x".repeat(300), more: 700 }]);
+  });
+
+  it("stays quick and small for two 3 MiB templates with one change", () => {
+    const body = Array.from({ length: 30_000 }, (_, i) => `<div id="r${i}">${"y".repeat(90)}</div>`);
+    const before = body.join("\n");
+    const after = [...body.slice(0, 15_000), "<p>changed</p>", ...body.slice(15_001)].join("\n");
+    expect(after.length).toBeGreaterThan(3_000_000);
+    const started = performance.now();
+    const rows = reviewRows(lineDiff(before, after));
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(rows.length).toBeLessThan(20);
+    expect(rows).toContainEqual({ kind: "added", text: "<p>changed</p>" });
   });
 });

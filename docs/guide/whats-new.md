@@ -8,6 +8,12 @@ audience: member
 
 What changed in the latest release, in short, with a link to the page that explains each part.
 
+## Larger app templates
+
+Connector apps (MCP App templates) may now be up to 3 MiB instead of 512 KiB, so larger apps can
+be approved and shown. Site admins see a long template's source changes with unchanged lines
+collapsed. See [Building MCP Apps for Kaiju](building-mcp-apps.md#your-template).
+
 ## Live run time on tool cards
 
 A running tool card now counts its time in tenths of a second instead of only saying "Running…".

@@ -156,6 +156,21 @@ describe("pinning templates (ac-1)", () => {
     expect(JSON.stringify(pinned)).not.toContain("Explorer</p>");
   });
 
+  it("pins, stores and serves a 3 MiB template (KOBE-884, MA9 as amended)", async () => {
+    const html = "<p>" + "é".repeat((3 * 1024 * 1024 - 8) / 2) + "</p>\n";
+    expect(Buffer.byteLength(html, "utf8")).toBe(3 * 1024 * 1024);
+    const { id, pin } = await register("apps-3mib", {
+      tools: [appTool("open", "ui://big/app")],
+      resources: [template("ui://big/app", html)],
+    });
+    expect(pin).toMatchObject({ ok: true });
+    const [row] = await rows(id);
+    expect(row).toMatchObject({ status: "pinned", sha256: sha(html) });
+    expect(row?.html === html).toBe(true);
+    const served = await servedTemplate(db(), id, "ui://big/app");
+    expect(served?.html === html).toBe(true);
+  });
+
   it("fails the pin with a clear code on a hash mismatch, a wrong type or a template too large", async () => {
     const cases = [
       [
@@ -165,6 +180,7 @@ describe("pinning templates (ac-1)", () => {
       ],
       ["apps-type", { ...template("ui://x/a", "a"), mimeType: "text/html" }, "ui_resource_invalid"],
       ["apps-size", template("ui://x/a", "x".repeat(3 * 1024 * 1024 + 1)), "ui_resource_invalid"],
+      ["apps-size-utf8", template("ui://x/a", "é".repeat(1.5 * 1024 * 1024 + 1)), "ui_resource_invalid"],
       ["apps-proxy", { uri: "ui://x/a", error: "too_large" }, "ui_resource_invalid"],
     ] as const;
     for (const [name, resource, failure] of cases) {

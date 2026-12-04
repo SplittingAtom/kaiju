@@ -98,6 +98,22 @@ describe("createProxyProbe", () => {
     });
   });
 
+  it("reads an answer with the proxy's full template budget and a large tool list (KOBE-884)", async () => {
+    // The proxy passes on at most 12 MiB of template text, JSON-escaped (four 3 MiB templates).
+    const MiB = 1024 * 1024;
+    expect(PROBE_MAX_ANSWER_BYTES).toBe(20 * MiB);
+    const ui = Array.from({ length: 4 }, (_, i) => ({
+      uri: `ui://c/${i}`,
+      mimeType: "text/html;profile=mcp-app",
+      text: "x".repeat(3 * MiB),
+      meta: {},
+    }));
+    const tools = [{ name: "t", inputSchema: { type: "object" }, description: "d".repeat(7 * MiB) }];
+    const { probe } = make(() => Response.json({ ok: true, tools, ui_resources: ui }));
+    const res = await probe.probe("https://x", undefined, ID);
+    expect(res.ok && res.uiResources?.length).toBe(4);
+  });
+
   it("passes the proxy's failure code through", async () => {
     const { probe } = make(() => Response.json({ ok: false, failure: "auth_required" }));
     expect(await probe.probe("https://x", undefined, ID)).toEqual({
