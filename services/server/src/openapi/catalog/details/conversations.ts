@@ -31,6 +31,7 @@ import { launchNewThreadBodySchema } from "../../../apps/new-thread-draft.js";
 import { CONNECTOR_PROBLEMS } from "../../../connectors/thread-connectors.js";
 import { toggleBodySchema } from "../../../routes/thread-connectors.js";
 import { draftQuerySchema } from "../../../routes/thread-skills.js";
+import { proposalFrameQuerySchema } from "../../../routes/workspace-proposal-frame.js";
 import { runUsageSchema } from "../../usage.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import { any, arr, bool, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
@@ -269,6 +270,13 @@ export const artifactsDetails: Readonly<Record<string, CatalogDetail>> = {
 };
 
 export const workspaceDetails: Readonly<Record<string, CatalogDetail>> = {
+  "get /v1/workspace/proposal-frame": {
+    query: proposalFrameQuerySchema,
+    produces: "text/html",
+    responseDescription:
+      "The sandboxed HTML document of the proposal (or its base version) for the review's iframe.",
+    errors: ["404", "409", "413", "503"],
+  },
   "get /v1/workspace/sync-conflicts": { response: SyncConflicts },
   "post /v1/workspace/sync-conflicts/{conflictId}": {
     body: SyncConflictAction,

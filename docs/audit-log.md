@@ -563,7 +563,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `thread_folder.moved` | team | `folderId`, `from`, `to` (parent ids; null = top level) | A member moved a team thread folder; a position change alone is not audited |
 | `thread_folder.renamed` | team | `folderId`, `from`, `to` (names) | A member renamed a team thread folder |
 | `workspace.file_deleted` | team | `userId`, `files`, `bytes` | The user deleted a file or folder of their own workspace in the file browser; tombstoned in the manifest, refused under a legal hold (KOBE-148; counts only) |
-| `workspace.file_downloaded` | team | `userId`, `bytes` | The user downloaded a file of their own workspace in the file browser (KOBE-148; never the file name) |
+| `workspace.file_downloaded` | team | `userId`, `bytes` | The user downloaded a file of their own workspace in the file browser, or opened one (or an HTML proposal to one, KOBE-873) in a frame (KOBE-148; never the file name) |
 | `workspace.file_moved` | team | `userId`, `files`, `bytes` | The user moved or renamed a file or folder of their own workspace in the file browser (one manifest transaction; under a legal hold it answers as usual and the old paths are kept aside; KOBE-304; counts only) |
 | `workspace.file_saved` | team | `userId`, `bytes` | The user saved an edited file of their own workspace from the file editor (KOBE-462; never the file name or content) |
 | `workspace.file_shared` | team | `userId`, `sharedId`, `bytes` | A workspace file was copied to a durable shared object (`share_file`, KOBE-54) (KOBE-27) |

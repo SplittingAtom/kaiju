@@ -5,11 +5,12 @@
  * workspace (so it works while the sandbox hibernates and shows the last-synced version). The read
  * itself tells whether the file still exists (404: `onGone`, its tab closes; `content_missing`:
  * the file is there but its saved copy is not, so the tab stays and says so, KOBE-475) and its size
- * (Content-Length); files that aren't shown inline (HTML, PDF, unknown) are read headers only. Renderers reuse the artifact views:
+ * (Content-Length); files that aren't shown inline (PDF, unknown) are read headers only. Renderers reuse the artifact views:
  * Markdown, CSV/TSV tables, code and text as fenced blocks, JSON pretty-printed, images and SVG
  * as `<img>` from a `data:` URL (never inline SVG markup) in the image viewer (KOBE-807: zoom,
  * fit, pan, dimensions), HTML in the sandboxed frame served by
- * `/v1/workspace/frame` (same sandbox and CSP as artifact frames), PDFs in the pdf.js viewer
+ * `/v1/workspace/frame` (same sandbox and CSP as artifact frames; KOBE-874: up to 1 MB read whole
+ * too, so the editor's Raw mode edits it as code and Rendered is the frame), PDFs in the pdf.js viewer
  * (KOBE-801, `pdf-viewer.tsx`, loaded on first use; up to 25 MB). Anything else: Cannot preview,
  * with Download; a file over its kind's cap says the limit, with Download (KOBE-807). Text is
  * read up to 1 MB; large images and PDFs are not fetched. Text files
@@ -43,7 +44,6 @@ import {
   type FilePreview,
 } from "../../lib/files/preview";
 import { saveBytes } from "../../lib/files/save";
-import { ARTIFACT_FRAME_SANDBOX } from "../../lib/chat/artifacts";
 import { ErrorNotice } from "../admin/error-notice";
 import { useArtifactPanel } from "../chat/artifact-state";
 import { EditorFallback, FileEditor } from "./file-editor";
@@ -57,6 +57,7 @@ import { IconAction } from "../shell/icon-action";
 import { AddToProject } from "../projects/add-to-project";
 import { CannotPreview } from "./cannot-preview";
 import { ImageViewer } from "./image-viewer";
+import { HtmlFrame } from "./proposal-tabs";
 import { Button } from "../ui/button";
 import { ProjectFileBar } from "../projects/project-file-bar";
 import styles from "../chat/chat.module.css";
@@ -100,8 +101,10 @@ function readPlan(
   if (isNotebook(path)) return { max: NOTEBOOK_FILE_MAX_BYTES, wholeOnly: false };
   switch (preview.kind) {
     case "none":
-    case "html":
       return { max: 0, wholeOnly: true }; // headers only: whether it exists, and its size
+    case "html":
+      // KOBE-874: read whole up to the frame cap, for Raw; the frame itself reads the server's copy.
+      return { max: HTML_FRAME_MAX_BYTES, wholeOnly: true };
     case "image":
     case "svg":
       return { max: IMAGE_PREVIEW_MAX_BYTES, wholeOnly: true };
@@ -126,10 +129,15 @@ async function load(api: FilesApi, path: string, preview: FilePreview): Promise<
   switch (preview.kind) {
     case "none":
       return { status: "none" };
-    case "html":
-      return size !== null && size > HTML_FRAME_MAX_BYTES
-        ? { status: "too_large", reason: tooLargeMessage(preview, size) }
-        : { status: "frame" };
+    case "html": {
+      if (truncated || (size !== null && size > HTML_FRAME_MAX_BYTES)) {
+        return { status: "too_large", reason: tooLargeMessage(preview, size) };
+      }
+      // Not UTF-8 text: the frame alone, no Raw.
+      const text = decodePreviewText(bytes, false);
+      if (text === null) return { status: "frame" };
+      return { status: "text", text, truncated: false, size, sha256: await sha256Hex(bytes) };
+    }
     case "image":
     case "svg":
       return truncated
@@ -216,13 +224,29 @@ function fillsTab(loaded: Loaded, path: string, editor: EditorWiring | undefined
   );
 }
 
+/** An HTML file's page in the sandboxed frame served by `/v1/workspace/frame`. */
+function WorkspaceFrame({
+  path,
+  teamId,
+  version,
+}: {
+  readonly path: string;
+  readonly teamId: string;
+  /** A new version (a save, an outside change) loads the frame again. */
+  readonly version?: string | undefined;
+}) {
+  return <HtmlFrame key={version} title={fileName(path)} src={workspaceFrameUrl(path, teamId)} />;
+}
+
 /** A text file in the editor; a `.py` file with the kernel gets Run and the output split. */
 function TextFileEditor({
   path,
+  teamId,
   loaded,
   editor,
 }: {
   readonly path: string;
+  readonly teamId: string;
   readonly loaded: Extract<Loaded, { status: "text" }>;
   readonly editor: EditorWiring;
 }) {
@@ -242,6 +266,10 @@ function TextFileEditor({
     liveOff: editor.liveOff,
     onOpenPath: editor.onOpenPath,
     takeFocus: editor.takeFocus,
+    teamId,
+    ...(previewOf(path).kind === "html"
+      ? { rendered: <WorkspaceFrame path={path} teamId={teamId} version={loaded.sha256} /> }
+      : {}),
   };
   if (isPython(path) && editor.kernel) {
     return (
@@ -285,15 +313,7 @@ function FileBody({
         </Suspense>
       );
     case "frame":
-      return (
-        <iframe
-          title={name}
-          src={workspaceFrameUrl(path, teamId)}
-          sandbox={ARTIFACT_FRAME_SANDBOX}
-          referrerPolicy="no-referrer"
-          className="h-full min-h-80 w-full rounded-md border bg-white"
-        />
-      );
+      return <WorkspaceFrame path={path} teamId={teamId} />;
     case "image":
       return <ImageViewer src={loaded.src} name={name} size={loaded.size} />;
     case "text":
@@ -330,7 +350,9 @@ function FileBody({
               />
             </Suspense>
           ) : editor && isTextPreview(previewOf(path)) ? (
-            <TextFileEditor path={path} loaded={loaded} editor={editor} />
+            <TextFileEditor path={path} teamId={teamId} loaded={loaded} editor={editor} />
+          ) : previewOf(path).kind === "html" ? (
+            <WorkspaceFrame path={path} teamId={teamId} version={loaded.sha256} />
           ) : (
             <TextView text={loaded.text} preview={previewOf(path)} />
           )}

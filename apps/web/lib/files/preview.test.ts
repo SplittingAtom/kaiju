@@ -3,6 +3,8 @@ import { isTextPreview } from "./editor";
 import {
   decodePreviewText,
   defaultModeOf,
+  hasVersionTabs,
+  proposalFrameUrl,
   fileTabId,
   filePathOfTab,
   cutTextMessage,
@@ -91,6 +93,22 @@ describe("urls", () => {
     expect(workspaceFrameUrl("site/a b.html", "t-1")).toBe(
       "/v1/workspace/frame?path=site%2Fa+b.html&team=t-1",
     );
+  });
+
+  it("builds the proposal frame url, proposed by default or the base version (KOBE-873)", () => {
+    const p = { id: "p-1", threadId: "th-1" };
+    expect(proposalFrameUrl(p, "t-1")).toBe(
+      "/v1/workspace/proposal-frame?proposal=p-1&thread=th-1&team=t-1",
+    );
+    expect(proposalFrameUrl(p, "t-1", "base")).toBe(
+      "/v1/workspace/proposal-frame?proposal=p-1&thread=th-1&team=t-1&version=base",
+    );
+  });
+
+  it("reviews HTML and Markdown proposals in version tabs, other files in Diffs alone (KOBE-874)", () => {
+    for (const p of ["a.html", "b.HTM", "c.md"]) expect(hasVersionTabs(p), p).toBe(true);
+    for (const p of ["a.txt", "a.py", "a.json", "a.csv", "a.svg"])
+      expect(hasVersionTabs(p), p).toBe(false);
   });
 
   it("makes data urls for images (the page CSP allows data:, not blob:)", () => {

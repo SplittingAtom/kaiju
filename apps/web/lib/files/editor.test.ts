@@ -5,7 +5,7 @@ import { editBlockReason, editorLanguage, isTextPreview, sha256Hex } from "./edi
 import { previewOf } from "./preview";
 
 describe("which files the editor opens (KOBE-463)", () => {
-  it("every text preview kind is editable; images, HTML and unknown files are not", () => {
+  it("every text preview kind and HTML (KOBE-874) is editable; images, PDFs and unknown files are not", () => {
     for (const path of [
       "a.txt",
       "a.md",
@@ -15,10 +15,12 @@ describe("which files the editor opens (KOBE-463)", () => {
       "a.py",
       "a.yaml",
       "Makefile",
+      "a.html",
+      "b.HTM",
     ]) {
       expect(isTextPreview(previewOf(path)), path).toBe(true);
     }
-    for (const path of ["a.png", "a.svg", "a.html", "a.pdf", "a.bin"]) {
+    for (const path of ["a.png", "a.svg", "a.pdf", "a.bin"]) {
       expect(isTextPreview(previewOf(path)), path).toBe(false);
     }
   });
@@ -69,6 +71,7 @@ describe("which files the editor opens (KOBE-463)", () => {
   it("picks a language mode for md, json, csv, python, js, ts and yaml; plain text otherwise", () => {
     expect(editorLanguage(previewOf("a.md"))).toBe("markdown");
     expect(editorLanguage(previewOf("a.json"))).toBe("json");
+    expect(editorLanguage(previewOf("site/index.html"))).toBe("html");
     expect(editorLanguage(previewOf("a.ipynb"))).toBe("json");
     expect(editorLanguage(previewOf("a.csv"))).toBe("csv");
     expect(editorLanguage(previewOf("a.tsv"))).toBe("tsv");

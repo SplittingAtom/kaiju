@@ -1,12 +1,22 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. Site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
 ---
 
 What changed in the latest release, in short, with a link to the page that explains each part.
+
+## Review the agent's HTML pages
+
+An HTML file now opens with the **Rendered/Raw** switch: Rendered is the page in its locked-down
+frame, Raw is its code, which you can edit and save. When the agent proposes an edit to an HTML or
+Markdown file, **Review** opens three tabs: **New version** (the proposed page), **Diffs** (accept
+or reject each change) and **Old version** (the page it replaces), with **Commit all** and
+**Discard all** on every tab. Before, reviewing a proposed edit to an HTML page showed only the
+current page, with nothing to commit. See
+[Review the agent's proposed edit](files/file-editor.md#review-the-agents-proposed-edit).
 
 ## Live run time on tool cards
 

@@ -519,9 +519,9 @@ describe("renderers (ac-2)", () => {
     expect(frame.getAttribute("src")).toBe(workspaceFrameUrl("index.html", fake.teamId));
     expect(frame.getAttribute("sandbox")).toBe(ARTIFACT_FRAME_SANDBOX);
     expect(frame.hasAttribute("srcdoc")).toBe(false);
-    // The page only asks whether it exists and how large it is: none of the HTML is read.
+    // KOBE-874: read whole (up to 1 MB) for the Raw editor, once; never run in the page itself.
     expect(reads).toEqual(["index.html"]);
-    expect(pulled.get("index.html") ?? 0).toBeLessThanOrEqual(CHUNK);
+    expect(within(panel).getByRole("switch", { name: "Raw" })).toBeTruthy();
     expect(panel.querySelector("script")).toBeNull();
   });
 
