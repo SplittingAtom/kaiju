@@ -1,8 +1,10 @@
 import { duplexPair, type Duplex } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PolicyClient, type CheckRequest } from "./client.js";
+import { policyChannelCheckSchema } from "../policy/channel.js";
 import {
   FIRST_REPLY_TIMEOUT_MS,
+  MAX_COERCED_ARGS,
   MAX_PENDING_CHECKS,
   MAX_REPLY_LINE_BYTES,
   MAX_REQUEST_LINE_BYTES,
@@ -151,6 +153,27 @@ describe("PolicyClient checks", () => {
     expect(Object.keys(check).sort()).toEqual(
       ["input", "nonce", "request_id", "tool", "tool_call_id", "type"].sort(),
     );
+  });
+
+  it("names the coerced parameters, when there are any (KOBE-881)", async () => {
+    const { client, agent } = await connected();
+    client.ready();
+    void client.check(request({ coercedArgs: ["outputSchema", "data"] }));
+    expect(await sent(agent)).toMatchObject({ coerced_args: ["outputSchema", "data"] });
+    void client.check(request({ toolCallId: "call_2", coercedArgs: [] }));
+    expect(await sent(agent, 2)).not.toHaveProperty("coerced_args");
+  });
+
+  it("sends only coerced names the agent's channel accepts, so a check is never refused for them", async () => {
+    const { client, agent } = await connected();
+    client.ready();
+    const many = Array.from({ length: MAX_COERCED_ARGS + 10 }, (_, i) => `p${i}`);
+    void client.check(request({ coercedArgs: ["", "x".repeat(257), ...many] }));
+    const line = await sent(agent);
+    expect(line.coerced_args).toEqual(many.slice(0, MAX_COERCED_ARGS));
+    expect(policyChannelCheckSchema.safeParse(line).success).toBe(true);
+    void client.check(request({ toolCallId: "call_2", coercedArgs: ["", "y".repeat(300)] }));
+    expect(await sent(agent, 2)).not.toHaveProperty("coerced_args");
   });
 
   it("blocks with the server's message on deny", async () => {

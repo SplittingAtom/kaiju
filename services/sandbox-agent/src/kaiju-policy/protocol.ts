@@ -6,7 +6,7 @@
  *   extension → agent   {"type":"channel.ready","nonce","extension","version"}   load finished
  *   extension → agent   {"type":"channel.refused","nonce","reason"}              self-check failed
  *   extension → agent   {"type":"policy.check","nonce","request_id","tool_call_id",
- *                         "parent_tool_call_id"?,"tool","input"}
+ *                         "parent_tool_call_id"?,"tool","input","coerced_args"?}
  *   extension → agent   {"type":"policy.cancel","nonce","request_id"}   gave up (timeout / Stop)
  *   agent → extension   {"type":"policy.pending","request_id",…}   a human decides; keep waiting
  *   agent → extension   {"type":"policy.result","request_id","decision","reasons","message"?,…}
@@ -57,6 +57,9 @@ export const MAX_ID_LENGTH = 128;
 export const MAX_TOOL_NAME_LENGTH = 256;
 /** JSON nesting the extension accepts in a tool input (`toolInputSchema` allows 128). */
 export const MAX_INPUT_DEPTH = 128;
+/** `coerced_args`: at most this many names (top-level parameters), each a tool-name-sized string. */
+export const MAX_COERCED_ARGS = 64;
+export const MAX_COERCED_ARG_NAME_LENGTH = 256;
 
 export interface ReadyMessage {
   readonly type: typeof MSG_READY;
@@ -79,6 +82,8 @@ export interface CheckMessage {
   readonly parent_tool_call_id?: string;
   readonly tool: string;
   readonly input: Record<string, unknown>;
+  /** Parameters kaiju-policy parsed from JSON strings (KOBE-881); the agent only logs them. */
+  readonly coerced_args?: readonly string[];
 }
 
 /** Ids as `idSchema` accepts them. */
