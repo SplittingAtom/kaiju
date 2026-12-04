@@ -8,6 +8,7 @@ import { createLearningPasses } from "./learn/run.js";
 import { statementHash } from "./learn/validate.js";
 import {
   fx,
+  background,
   owner,
   team,
   LEARNER,
@@ -277,8 +278,18 @@ describe("schema rejects and failures", () => {
 
   it("fails schema_rejected after the retry; the watermark stays put", async () => {
     const s = await seedThread("I prefer metric units.");
-    gateway.replies = ["nope", { candidates: [{ statement: "x" }], skill_hints: [] }];
-    const started = await startAndWait(s);
+    // KOBE-883: only a reply refused whole fails; an invalid candidate alone is dropped.
+    gateway.replies = ["nope", { candidates: [candidate({ statement: "metric" })] }];
+    const lines: { obj: Record<string, unknown>; msg: string }[] = [];
+    const record = (obj: Record<string, unknown>, msg: string) => void lines.push({ obj, msg });
+    const logged = createLearningPasses({
+      db: fx.db,
+      client: gateway,
+      background,
+      log: { info: record, warn: record } as never,
+    });
+    const started = await logged.start(viewer(), s.threadId);
+    await background.idle();
     if (!started.ok) throw new Error(started.code);
     expect(gateway.calls).toHaveLength(2);
     expect(await passRow(started.passId)).toMatchObject({
@@ -303,6 +314,63 @@ describe("schema rejects and failures", () => {
       },
     });
     expectNoContent(audits, "metric", "nope");
+    // KOBE-883 ac-1: each refused reply is logged by shape: stage, issue paths and codes, length
+    // and finish reason; never its text.
+    const attempts = lines.filter((l) => l.msg === "learning pass reply refused");
+    expect(attempts.map((l) => l.obj)).toEqual([
+      expect.objectContaining({
+        pass_id: started.passId,
+        attempt: 1,
+        stage: "json",
+        issues: [],
+        reply_chars: 4,
+        finish_reason: "stop",
+        structured: true,
+      }),
+      expect.objectContaining({
+        attempt: 2,
+        stage: "shape",
+        issues: [{ path: "skill_hints", code: "invalid_type" }],
+        finish_reason: "stop",
+      }),
+    ]);
+    expect(lines.find((l) => l.msg === "learning pass failed")?.obj).toMatchObject({
+      code: "schema_rejected",
+    });
+    const all = JSON.stringify(lines).toLowerCase();
+    for (const t of ["metric", "nope", 'statement":"']) expect(all).not.toContain(t);
+  });
+
+  it("drops an invalid candidate or skill hint and keeps the rest, in one call (KOBE-883 ac-3)", async () => {
+    const s = await seedThread("I prefer kelvin for temperatures.");
+    const kelvin = candidate({
+      statement: "Prefers kelvin for temperatures.",
+      evidence: [{ entry_id: "u1", quote: "I prefer kelvin for temperatures" }],
+    });
+    gateway.replies = [
+      {
+        candidates: [kelvin, { ...kelvin, mood: "x" }],
+        skill_hints: [{ title: "Convert units", summary: "Convert to metric.", confidence: 1 }],
+      },
+    ];
+    const started = await startAndWait(s);
+    if (!started.ok) throw new Error(started.code);
+    expect(gateway.calls).toHaveLength(1);
+    const row = await passRow(started.passId);
+    expect(row).toMatchObject({ status: "completed" });
+    expect(row?.usage).toMatchObject({
+      attempts: 1,
+      counts: {
+        replied: 2,
+        stored: 1,
+        dropped: 1,
+        skill_hints: 0,
+        invalid: { candidates: 1, skill_hints: 1 },
+      },
+    });
+    expect((await candidatesOf(started.passId)).map((c) => c.payload.statement)).toEqual([
+      "Prefers kelvin for temperatures.",
+    ]);
   });
 
   it("maps a gateway budget refusal to budget_exhausted, not retryable (ac-2)", async () => {

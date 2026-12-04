@@ -18,13 +18,15 @@ import {
  *
  * The extractor's reply is {@link memoryExtractorOutputSchema}: asked for with the structured
  * format {@link MEMORY_EXTRACTOR_RESPONSE_SCHEMA} where the provider supports it, and parsed with
- * {@link parseMemoryExtractorOutput} in every case. A reply that fails the schema is retried once
- * ({@link MEMORY_LEARN_SCHEMA_RETRIES}); a second failure fails the pass (`schema_rejected`).
+ * {@link parseMemoryExtractorOutput} in every case. A reply whose envelope fails the schema is
+ * retried once ({@link MEMORY_LEARN_SCHEMA_RETRIES}); a second failure fails the pass
+ * (`schema_rejected`). An invalid candidate or skill hint inside a valid envelope is dropped on its
+ * own (KOBE-883).
  * Nothing in this contract names a model. Audit names for passes, candidates, proposals and
  * suggestions are `RESERVED_MEMORY_AUDIT_ACTIONS` (governance.ts).
  */
 
-/** Most candidates one extractor reply may carry (more fails the schema). */
+/** Most candidates one extractor reply may carry (more fails the whole reply). */
 export const MEMORY_EXTRACTOR_MAX_CANDIDATES = 20;
 /** Evidence quotes per candidate: at least one, at most three. */
 export const MEMORY_EXTRACTOR_EVIDENCE_MIN = 1;
@@ -37,7 +39,7 @@ export const MEMORY_EXTRACTOR_RATIONALE_MAX = 500;
 export const MEMORY_EXTRACTOR_SKILL_HINTS_MAX = 2;
 export const MEMORY_EXTRACTOR_SKILL_HINT_TITLE_MAX = 80;
 export const MEMORY_EXTRACTOR_SKILL_HINT_SUMMARY_MAX = 300;
-/** A reply that fails the schema is asked for again this many times, then the pass fails. */
+/** A reply refused whole is asked for again this many times, then the pass fails. */
 export const MEMORY_LEARN_SCHEMA_RETRIES = 1;
 
 /**
@@ -208,15 +210,76 @@ export const MEMORY_EXTRACTOR_RESPONSE_SCHEMA = {
   },
 } as const;
 
+/** Most validation issues a parse reports (paths and codes only; KOBE-883). */
+export const MEMORY_EXTRACTOR_MAX_ISSUES = 20;
+
+/**
+ * Where a reply failed validation: a path of schema keys and array indexes (`skill_hints.0.summary`)
+ * and zod's issue code. Never a value from the reply, nor a key the schema does not know, so it is
+ * safe to log (KOBE-883 ac-1).
+ */
+export interface MemoryExtractorIssue {
+  readonly path: string;
+  readonly code: string;
+}
+
 export type MemoryExtractorOutcome =
-  | { readonly ok: true; readonly output: MemoryExtractorOutput }
-  | { readonly ok: false; readonly reason: "schema_rejected" };
+  | {
+      readonly ok: true;
+      /** The valid candidates and skill hints, in reply order. */
+      readonly output: MemoryExtractorOutput;
+      /** Elements of the reply that failed their schema and were left out (KOBE-883). */
+      readonly dropped: { readonly candidates: number; readonly skill_hints: number };
+      readonly issues: readonly MemoryExtractorIssue[];
+    }
+  | {
+      readonly ok: false;
+      readonly reason: "schema_rejected";
+      /** `json`: not one JSON value (alone or in one fence); `shape`: not the reply's envelope. */
+      readonly stage: "json" | "shape";
+      readonly issues: readonly MemoryExtractorIssue[];
+    };
 
 const FENCED = /^```(?:json)?[ \t]*\n([\s\S]*?)\n```$/;
 
 /**
- * Parse the extractor's reply: the JSON alone or as exactly one fenced code block. Anything else,
- * or JSON that fails {@link memoryExtractorOutputSchema}, is `schema_rejected` (retried once).
+ * The reply's envelope: both arrays, within their counts, and no other key. A reply that fails it
+ * is refused whole; its elements are checked one by one ({@link parseMemoryExtractorOutput}).
+ */
+const extractorEnvelopeSchema = z.strictObject({
+  candidates: z.array(z.unknown()).max(MEMORY_EXTRACTOR_MAX_CANDIDATES),
+  skill_hints: z.array(z.unknown()).max(MEMORY_EXTRACTOR_SKILL_HINTS_MAX),
+});
+
+function issuesOf(error: z.ZodError, prefix: readonly (string | number)[]): MemoryExtractorIssue[] {
+  return error.issues.map((i) => ({
+    path: [...prefix, ...i.path.map((p) => (typeof p === "symbol" ? "?" : p))].join("."),
+    code: i.code,
+  }));
+}
+
+function keepValid<T>(
+  items: readonly unknown[],
+  schema: z.ZodType<T>,
+  key: "candidates" | "skill_hints",
+  issues: MemoryExtractorIssue[],
+): T[] {
+  const kept: T[] = [];
+  items.forEach((item, index) => {
+    const parsed = schema.safeParse(item);
+    if (parsed.success) kept.push(parsed.data);
+    else issues.push(...issuesOf(parsed.error, [key, index]));
+  });
+  return kept;
+}
+
+/**
+ * Parse the extractor's reply: the JSON alone or as exactly one fenced code block, with the
+ * envelope `{candidates: [...], skill_hints: [...]}` (no other key, within the counts). Anything
+ * else is `schema_rejected` (retried once). Inside the envelope each candidate and skill hint is
+ * checked on its own against {@link memoryExtractorOutputSchema}'s element schemas: an invalid
+ * one is dropped and counted, the rest stand (KOBE-883: one malformed skill hint used to fail the
+ * whole pass). The issues name paths and codes only, never reply text.
  */
 export function parseMemoryExtractorOutput(reply: string): MemoryExtractorOutcome {
   const trimmed = reply.trim();
@@ -225,12 +288,31 @@ export function parseMemoryExtractorOutput(reply: string): MemoryExtractorOutcom
   try {
     value = JSON.parse(body);
   } catch {
-    return { ok: false, reason: "schema_rejected" };
+    return { ok: false, reason: "schema_rejected", stage: "json", issues: [] };
   }
-  const parsed = memoryExtractorOutputSchema.safeParse(value);
-  return parsed.success
-    ? { ok: true, output: parsed.data }
-    : { ok: false, reason: "schema_rejected" };
+  const envelope = extractorEnvelopeSchema.safeParse(value);
+  if (!envelope.success)
+    return {
+      ok: false,
+      reason: "schema_rejected",
+      stage: "shape",
+      issues: issuesOf(envelope.error, []).slice(0, MEMORY_EXTRACTOR_MAX_ISSUES),
+    };
+  const issues: MemoryExtractorIssue[] = [];
+  const { candidates, skill_hints } = envelope.data;
+  const output: MemoryExtractorOutput = {
+    candidates: keepValid(candidates, memoryExtractorCandidateSchema, "candidates", issues),
+    skill_hints: keepValid(skill_hints, memorySkillHintSchema, "skill_hints", issues),
+  };
+  return {
+    ok: true,
+    output,
+    dropped: {
+      candidates: candidates.length - output.candidates.length,
+      skill_hints: skill_hints.length - output.skill_hints.length,
+    },
+    issues: issues.slice(0, MEMORY_EXTRACTOR_MAX_ISSUES),
+  };
 }
 
 // ----------------------------------------------------------------------------- pass events

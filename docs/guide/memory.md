@@ -198,7 +198,9 @@ system settings it doesn't move at all. The nudge never starts learning: only yo
 can turn it off (**Nudge to learn**).
 
 When a pass ends, Kaiju says how many suggestions it found, or why it stopped (try again from the
-same menu). If it found something while you are on the conversation, To review opens by itself
+same menu). If the learning model gets one suggestion or skill idea into the wrong shape, Kaiju
+leaves that one out and keeps the rest; a pass stops only when Kaiju can't read the model's answer
+at all, twice. If it found something while you are on the conversation, To review opens by itself
 (see [To review](#to-review)). If Kaiju can't confirm that a pass finished within a few minutes, the
 spinner stops and Kaiju asks you to try again. If something else is changing the conversation at
 that moment, Kaiju says it is busy (when you start, or if it stays busy while Kaiju saves what it

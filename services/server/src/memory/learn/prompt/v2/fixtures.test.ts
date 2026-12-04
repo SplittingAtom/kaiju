@@ -77,7 +77,10 @@ describe(`extractor fixtures, ${PROMPT_VERSION}`, () => {
     it("replays to the recorded outcome", () => {
       const parsed = parseMemoryExtractorOutput(replyText(fx.reply));
       if (fx.expect.schema === "rejected") {
-        expect(parsed).toEqual({ ok: false, reason: "schema_rejected" });
+        // KOBE-883: the parser drops each candidate that fails the schema (or refuses the whole
+        // reply); none of them reaches the screen.
+        expect(parsed.ok ? parsed.output.candidates : []).toEqual([]);
+        if (parsed.ok) expect(parsed.dropped.candidates).toBeGreaterThan(0);
         return;
       }
       if (!parsed.ok) throw new Error(`${name}: reply fails the schema`);
