@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #796)
 - **Branch / worktree:** `kobe-883-learn-schema` in `../Kaiju-wt883`
 - **Depends on:** none (follows KOBE-393 SMB5)
 
