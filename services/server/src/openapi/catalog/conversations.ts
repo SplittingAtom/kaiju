@@ -240,6 +240,12 @@ export const conversationsAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/workspace/proposal-base",
+        "Download the content a proposed edit was based on",
+        "KOBE-878 (html-iteration HI10), for the review's three-way merge once the file has moved on. Only the owner of the conversation (`thread`) the `propose_file_edit` proposal was made in, in the active team; a project file's only while the caller may view the project. Any file, at most 1 MB, SHA-256 checked; an attachment (`application/octet-stream`, nosniff, no-store), audited `workspace.file_downloaded`. 404 for a new file's proposal (no base) or anyone else's.",
+      ],
+      [
+        "get",
         "/v1/workspace/sync-conflicts",
         "List the member's sync conflicts no conversation wrote",
         "Team members (`team.chat`).",

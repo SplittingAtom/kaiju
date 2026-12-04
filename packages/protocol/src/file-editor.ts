@@ -206,6 +206,15 @@ const fileEditProposedShape = {
     .string()
     .refine((s) => utf8ByteLength(s) <= FILE_EDIT_CONTENT_MAX_BYTES, "content too large"),
   summary: z.string().min(1).max(FILE_EDIT_SUMMARY_MAX),
+  /**
+   * KOBE-878 (html-iteration HI10): the pending proposal of the same conversation this one builds
+   * on. The server decides it from the conversation's own events: the newest earlier proposal to
+   * the same file in a run of this conversation, with the same base (the file has not changed
+   * since, so it was not committed). The review shows this proposal's changes on top of that one,
+   * which the web marks "Replaced by a newer proposal". Committing still saves `content` at
+   * `base_sha256`.
+   */
+  based_on_proposal_id: uuidSchema.optional(),
 } as const;
 
 const projectFieldsTogether = (p: {

@@ -270,6 +270,79 @@ describe("propose_file_edit (KOBE-462, ac-4)", () => {
   });
 });
 
+describe("chained proposals (KOBE-878, html-iteration HI10)", () => {
+  /** Records a proposal of another conversation of the same member (its own run and thread). */
+  async function elsewhere(w: World, path: string, base: string) {
+    const otherRun = await fx.run(w.team, w.owner);
+    const id = randomUUID();
+    await fx.admin.query(
+      `INSERT INTO run_events (team_id, run_id, type, payload)
+       VALUES ($1, $2, 'file.edit_proposed', $3)`,
+      [
+        w.team,
+        otherRun,
+        JSON.stringify({
+          tool_call_id: "other-call",
+          proposal_id: id,
+          path,
+          base_sha256: base,
+          content: "elsewhere\n",
+          summary: "From another conversation",
+        }),
+      ],
+    );
+    return id;
+  }
+
+  it("builds on the conversation's pending proposal to the same file, never on another's", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const base = await seed(w, "page.html", "<p>v1</p>\n");
+    const foreign = await elsewhere(w, "page.html", base);
+    expect(
+      (await allowed(sb, w, "call-1", { path: "page.html", content: "<p>v2</p>\n", summary: "2" }))
+        .ok,
+    ).toBe(true);
+    // Another file of the same conversation does not count.
+    await seed(w, "other.md", "o\n");
+    await allowed(sb, w, "call-x", { path: "other.md", content: "p\n", summary: "x" });
+    expect(
+      (await allowed(sb, w, "call-2", { path: "page.html", content: "<p>v3</p>\n", summary: "3" }))
+        .ok,
+    ).toBe(true);
+    const [first, , second] = await proposalEvents(w.team, w.runId);
+    expect(first).not.toHaveProperty("based_on_proposal_id");
+    expect(second).toMatchObject({ base_sha256: base, based_on_proposal_id: first?.proposal_id });
+    expect(second?.based_on_proposal_id).not.toBe(foreign);
+    // The next one builds on the newest.
+    await allowed(sb, w, "call-3", { path: "page.html", content: "<p>v4</p>\n", summary: "4" });
+    const events = await proposalEvents(w.team, w.runId);
+    expect(events[3]).toMatchObject({ based_on_proposal_id: second?.proposal_id });
+  });
+
+  it("does not build on a proposal once the file changed (committed, or edited since)", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "notes.md", "a\n");
+    await allowed(sb, w, "call-1", { path: "notes.md", content: "b\n", summary: "b" });
+    const now = await seed(w, "notes.md", "b\n"); // the member committed it
+    await allowed(sb, w, "call-2", { path: "notes.md", content: "c\n", summary: "c" });
+    const [, second] = await proposalEvents(w.team, w.runId);
+    expect(second).toMatchObject({ base_sha256: now });
+    expect(second).not.toHaveProperty("based_on_proposal_id");
+  });
+
+  it("chains proposed new files too, while the file still does not exist", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await allowed(sb, w, "call-1", { path: "fresh.md", content: "one\n", summary: "1" });
+    await allowed(sb, w, "call-2", { path: "fresh.md", content: "two\n", summary: "2" });
+    const [first, second] = await proposalEvents(w.team, w.runId);
+    expect(second).not.toHaveProperty("base_sha256");
+    expect(second).toMatchObject({ based_on_proposal_id: first?.proposal_id });
+  });
+});
+
 describe("propose_file_edit in a skill eval (KOBE-325, KOBE-464 review)", () => {
   it("is denied by policy and refused on the wire: an eval never reaches the member's files", async () => {
     const owner = await fx.person(`e${randomBytes(2).toString("hex")}`);

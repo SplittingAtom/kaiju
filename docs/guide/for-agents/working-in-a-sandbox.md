@@ -179,6 +179,12 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
 - **The viewed file.** If your system prompt has "The file the user is looking at", change that
   file only with `propose_file_edit`, sending the complete new content and a one-line summary.
   `write` and `edit` on it are denied (or, where you cannot propose, held for the user). Proposals are limited to 128 KiB of text.
+  A new proposal to a file that still has a pending proposal of yours in this conversation builds
+  on it: the user reviews only your new changes on top of it, and the earlier one is marked
+  replaced. So send the whole file as it should be, including the earlier proposal's changes
+  you still want; committing the new one commits all of it. If the user changed the file after
+  you proposed and the changes do not overlap, they can apply your proposal to the current file;
+  if they overlap, propose again against the file as it is now.
 - **Other files** in My files: write them directly, then call `open_file` if the user should see
   the result. The user's viewer shows text, Markdown, CSV, JSON and code (editable up to 1 MB),
   notebooks, PDFs up to 25 MB, images and SVG up to 10 MB, and HTML up to 1 MB; to hand over a

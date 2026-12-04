@@ -113,6 +113,14 @@ export interface FilesApi {
   /** One version's first `maxBytes` (KOBE-877). */
   readVersion(id: string, maxBytes: number): Promise<ApiResult<CappedBytes>>;
   /**
+   * KOBE-878 (HI10): the content a proposal was based on (`GET /v1/workspace/proposal-base`), for
+   * the review's three-way merge once the file has moved on. The caller's own proposals only.
+   */
+  proposalBase(
+    proposal: { readonly id: string; readonly threadId: string },
+    maxBytes: number,
+  ): Promise<ApiResult<CappedBytes>>;
+  /**
    * Writes a version's content as the file's new content (a new version, origin `restore`):
    * `baseSha256` is the version open now, "" when the file is gone. 409 as the save.
    */
@@ -186,6 +194,15 @@ export function createFilesApi(teamId: string, fetchFn?: typeof fetch): FilesApi
     versions: (path) => apiRequest(`/v1/workspace/file-versions${query({ path })}`, opts),
     readVersion: (id, maxBytes) =>
       apiReadCapped(`/v1/workspace/file-versions/${encodeURIComponent(id)}`, maxBytes, opts),
+    proposalBase: (proposal, maxBytes) =>
+      apiReadCapped(
+        `/v1/workspace/proposal-base?${new URLSearchParams({
+          proposal: proposal.id,
+          thread: proposal.threadId,
+        }).toString()}`,
+        maxBytes,
+        opts,
+      ),
     restoreVersion: (id, baseSha256) =>
       apiRequest(`/v1/workspace/file-versions/${encodeURIComponent(id)}/restore`, {
         ...opts,

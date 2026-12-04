@@ -358,3 +358,64 @@ describe("GET /v1/workspace/proposal-frame", () => {
     }
   });
 });
+
+/**
+ * KOBE-878 (html-iteration HI10): the content a proposal was based on, for the review's
+ * three-way merge ("Apply to the current file") once the file has moved on. Any text file, the
+ * same owner and conversation rules as the proposal frame, a download (never a document).
+ */
+const baseUrl = (proposal: string, thread = threadOf.get(proposal) ?? randomUUID()) =>
+  `/v1/workspace/proposal-base?proposal=${proposal}&thread=${thread}`;
+
+describe("GET /v1/workspace/proposal-base", () => {
+  it("answers the base as an attachment, also after the file moved on, audited", async () => {
+    const w = await world();
+    const base = "# Plan\n\nfirst\n";
+    await seed(w.team, w.alice, "notes/plan.md", base);
+    const id = await propose(w, "notes/plan.md", "# Plan\n\nsecond\n", { base: sha(base) });
+    await fx.admin.query(
+      `INSERT INTO workspace_blobs (team_id, user_id, sha256, size) VALUES ($1, $2, $3, $4)`,
+      [w.team, w.alice.id, sha(base), Buffer.byteLength(base)],
+    );
+    await seed(w.team, w.alice, "notes/plan.md", "# Plan\n\nedited\n");
+    const res = await w.a.get(baseUrl(id));
+    expect(res.status, res.text).toBe(200);
+    expect(res.text).toBe(base);
+    expect(res.headers.get("content-type")).toBe("application/octet-stream");
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment/);
+    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(res.headers.get("cache-control")).toBe("private, no-store");
+    expect(await downloads(w.team)).toEqual([{ userId: w.alice.id, bytes: base.length }]);
+  });
+
+  it("only for the conversation's owner, in the named conversation; a new file has no base", async () => {
+    const w = await world();
+    const base = "secret base\n";
+    await seed(w.team, w.alice, "a.md", base);
+    const id = await propose(w, "a.md", "b\n", { base: sha(base) });
+    const other = await w.b.get(baseUrl(id));
+    expect(other.status).toBe(404);
+    expect(other.text).not.toContain("secret");
+    expect((await w.a.get(baseUrl(id, randomUUID()))).status).toBe(404);
+    expect((await w.a.get(`${baseUrl(id)}&team=${w.team}`)).status).toBe(400);
+    expect((await w.a.get(baseUrl("nope"))).status).toBe(400);
+    const created = await propose(w, "new.md", "n\n");
+    expect((await w.a.get(baseUrl(created))).status).toBe(404);
+    const internal = await propose(w, ".kaiju/state.md", "x", { base: sha(base) });
+    expect((await w.a.get(baseUrl(internal))).status).toBe(404);
+    expect(await downloads(w.team)).toEqual([]);
+  });
+
+  it("refuses a base over the cap, and answers 503 when its content is gone", async () => {
+    const w = await world();
+    const big = Buffer.alloc(WORKSPACE_FRAME_MAX_BYTES + 1, 0x61);
+    await seed(w.team, w.alice, "big.txt", big);
+    const id = await propose(w, "big.txt", "small", { base: sha(big) });
+    expect((await w.a.get(baseUrl(id))).status).toBe(413);
+    const base = "lost\n";
+    const key = await seed(w.team, w.alice, "lost.txt", base);
+    const lost = await propose(w, "lost.txt", "new\n", { base: sha(base) });
+    objects.lost.add(key);
+    expect((await w.a.get(baseUrl(lost))).status).toBe(503);
+  });
+});

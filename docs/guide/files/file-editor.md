@@ -1,6 +1,6 @@
 ---
 title: Editing files
-summary: How to open, edit and save files in the editor, use Save As and the Rendered/Raw switch, review the agent's proposed edits, and how pages the agent writes and shared copies work.
+summary: How to open, edit and save files in the editor, use Save As and the Rendered/Raw switch, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, and how pages the agent writes and shared copies work.
 section: Files and editing
 order: 2
 audience: member
@@ -157,8 +157,28 @@ In a project conversation an editor's agent can propose edits to the project's f
 **Accept** commits the change to the project, with the agent's summary as the commit message (you
 can edit it first). A reader's agent cannot propose project edits.
 
-If the file changed after the proposal, the review offers only **Discard**; ask the agent to
-propose again. For an HTML file you can still look at the New version and Old version tabs first. Proposals stay available for 7 days after their run.
+### Proposals that build on each other
+
+When the agent proposes another edit to a file while its earlier proposal from the same
+conversation is still waiting for you, the new proposal builds on the earlier one: its review
+shows only what changed on top of that proposal (Old version is the earlier proposal), and
+**Commit all** commits the new proposal, earlier changes included. The earlier card then says
+**Replaced by a newer proposal** and has no Review. Only a proposal from the same conversation is
+built on; a proposal you already discarded is not used as the starting point.
+
+### When the file changed after the proposal
+
+If the file changed after the agent proposed the edit (you saved it, or committed something else),
+Kaiju compares the proposal, the file as it was when proposed, and the file now:
+
+- if the changes do not overlap, the review offers **Apply to the current file**: the proposal is
+  merged into the file as it is now, and the Diffs show the merged result for you to accept,
+  reject and commit as usual (New version still shows the proposal as the agent made it);
+- if they overlap, the review offers only **Discard**; ask the agent to propose again.
+
+For an HTML file you can still look at the New version and Old version tabs first. Apply to the
+current file works for files in My files; a stale proposal for a project file offers only
+Discard. Proposals stay available for 7 days after their run.
 
 ## History, Compare and Restore
 
@@ -194,6 +214,12 @@ with the proposal's summary and **Open the conversation**, "You restored an earl
 Only you see the versions of your files. Versions are kept per file for the newest 50 or for 30
 days, whichever keeps more (your site admin can change both numbers); a legal hold keeps them all.
 See [Retention and deletion](../reference/retention-and-deletion.md).
+
+The same Compare tabs also compare two versions of an artifact (see
+[The artifact column](../getting-started/layout.md#the-artifact-column)) and two commits of a
+project: on the project's **History** tab, tick two commits and choose **Compare** to list the
+files that differ between them, then **Compare** on a file to open its two versions (an HTML file
+renders each commit's version in the locked-down frame; other text files show the Diffs).
 
 ## When the file changes under you
 

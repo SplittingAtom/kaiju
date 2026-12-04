@@ -128,7 +128,10 @@ function inlineSources(
   if (previewOf(proposal.path).kind === "markdown") {
     return {
       next: { kind: "text", text: proposal.content },
-      old: proposal.isNew ? { kind: "note", note: NEW_FILE_NOTE } : { kind: "text", text: base },
+      old:
+        proposal.isNew && proposal.basedOnContent === undefined
+          ? { kind: "note", note: NEW_FILE_NOTE }
+          : { kind: "text", text: base },
     };
   }
   const id = proposalRef(proposal);
@@ -138,11 +141,17 @@ function inlineSources(
       old: { kind: "note", note: NO_PREVIEW_NOTE },
     };
   }
+  const older =
+    proposal.basedOnContent !== undefined && proposal.basedOnProposalId !== undefined
+      ? { id: proposal.basedOnProposalId, threadId: id.threadId }
+      : undefined;
   return {
     next: { kind: "frame", src: proposalFrameUrl(id, teamId) },
-    old: proposal.isNew
-      ? { kind: "note", note: NEW_FILE_NOTE }
-      : { kind: "frame", src: proposalFrameUrl(id, teamId, "base") },
+    old: older
+      ? { kind: "frame", src: proposalFrameUrl(older, teamId) }
+      : proposal.isNew
+        ? { kind: "note", note: NEW_FILE_NOTE }
+        : { kind: "frame", src: proposalFrameUrl(id, teamId, "base") },
   };
 }
 
@@ -213,9 +222,11 @@ export function ProposalInlineReview({
       </p>
     );
   }
-  const rows = base.status === "ready" ? lineDiff(base.text, proposal.content) : [];
+  // KOBE-878 (HI10): a chained proposal shows its changes on top of the one it builds on.
+  const from = proposal.basedOnContent ?? (base.status === "ready" ? base.text : undefined);
+  const rows = from === undefined ? [] : lineDiff(from, proposal.content);
   const diff =
-    base.status === "loading" ? (
+    from === undefined ? (
       <p className={styles.fileMeta}>Loading the project&apos;s current file…</p>
     ) : (
       <Diff rows={rows} name={name} />
@@ -249,9 +260,7 @@ export function ProposalInlineReview({
     </>
   );
   const tabbed = hasVersionTabs(proposal.path);
-  const sources = tabbed
-    ? inlineSources(proposal, base.status === "ready" ? base.text : "", session.teamId)
-    : undefined;
+  const sources = tabbed ? inlineSources(proposal, from ?? "", session.teamId) : undefined;
   return (
     <section aria-label={`Review of ${name}`} className="flex flex-col gap-2 px-2 pb-2">
       {sources ? (
@@ -268,7 +277,7 @@ export function ProposalInlineReview({
           }
           diffs={diff}
           oldVersion={
-            base.status === "loading" ? (
+            from === undefined ? (
               diff
             ) : (
               <VersionView
