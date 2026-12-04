@@ -9,15 +9,30 @@
  * - per template, `{uri, error}`: too large, not text or not UTF-8, oversized `_meta`, a refused
  *   or mismatched read, or beyond the {@link MAX_UI_RESOURCES} the probe reads;
  * - for the whole template part, `skipped` with a reason: `resources/list` failed (other than
- *   "method not found", which means no templates) or a transport failure while reading. The
- *   server then leaves the stored templates as they are.
+ *   "method not found", which means no templates), a transport failure while reading, or more
+ *   than {@link UI_RESOURCES_MAX_TOTAL_BYTES} of templates (`too_large`, KOBE-884). The server
+ *   then leaves the stored templates as they are.
  * The server validates and hashes everything itself.
  */
 
 /** Most templates one probe reads; the rest come back as `invalid`. */
 export const MAX_UI_RESOURCES = 16;
-/** Largest template the proxy passes on (MA9: 512 KiB of UTF-8). */
-export const UI_RESOURCE_MAX_BYTES = 512 * 1024;
+/** Largest template the proxy passes on (MA9 as amended 2026-12-04, KOBE-884: 3 MiB of UTF-8). */
+export const UI_RESOURCE_MAX_BYTES = 3 * 1024 * 1024;
+/**
+ * Response cap for one `resources/read` (KOBE-884), used instead of the general response cap when
+ * that is smaller: a 3 MiB template as a base64 `blob` is 4 MiB before JSON, and a `text` grows
+ * with JSON escaping. `tools/call` and `tools/list` keep the general cap.
+ */
+export const RESOURCE_READ_MAX_RESPONSE_BYTES = 8 * 1024 * 1024;
+/**
+ * Most template bytes one probe passes on, counted JSON-escaped as the answer to the server
+ * carries them (KOBE-884): four templates of the largest size. Past it the whole template part is
+ * skipped (`too_large`) and the server leaves the stored templates as they are; reporting only
+ * the rest per template would make the server mark pinned templates drifted. This bounds the
+ * proxy's answer and the server's `PROBE_MAX_ANSWER_BYTES`.
+ */
+export const UI_RESOURCES_MAX_TOTAL_BYTES = 12 * 1024 * 1024;
 /** Largest `_meta` (the kept keys, serialized) the proxy passes on per template. */
 export const UI_RESOURCE_META_MAX_BYTES = 16 * 1024;
 /** Most `resources/list` pages a probe follows; beyond it the template part is skipped. */
@@ -132,6 +147,9 @@ function textOf(content: Record<string, unknown>): string | "too_large" | undefi
   }
 }
 
+/** The text's UTF-8 bytes inside a JSON string, without the quotes. */
+const escapedBytes = (text: string): number => Buffer.byteLength(JSON.stringify(text), "utf8") - 2;
+
 async function readOne(
   request: SessionRequest,
   uri: string,
@@ -177,9 +195,17 @@ export async function readUiResources(
   const list = await listResources(request, new Set(wanted));
   if (!list.ok) return list;
   const resources: UiResource[] = [];
+  let total = 0;
   for (const uri of wanted) {
     const listMeta = list.listed.get(uri);
-    if (listMeta !== undefined) resources.push(await readOne(request, uri, listMeta));
+    if (listMeta === undefined) continue;
+    const resource = await readOne(request, uri, listMeta);
+    if ("text" in resource) {
+      total += escapedBytes(resource.text);
+      // Stop reading: the templates already read are dropped with the rest.
+      if (total > UI_RESOURCES_MAX_TOTAL_BYTES) return { ok: false, skipped: "too_large" };
+    }
+    resources.push(resource);
   }
   // Beyond the cap: reported, never read.
   for (const uri of named.slice(MAX_UI_RESOURCES)) resources.push({ uri, error: "invalid" });

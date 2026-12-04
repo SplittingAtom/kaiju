@@ -72,3 +72,51 @@ export function lineDiff(before: string, after: string): DiffLine[] {
         ];
   return [...same(a.slice(0, head)), ...middle, ...same(a.slice(a.length - tail))];
 }
+
+/** A row of the review: a line (cut to `maxLineChars`, `more` hidden chars) or a collapsed run. */
+export type DiffRow =
+  (DiffLine & { readonly more?: number }) | { readonly kind: "gap"; readonly count: number };
+
+export interface ReviewRowOptions {
+  /** Unchanged lines kept on each side of a change (default 3). */
+  readonly context?: number;
+  /** Longest line shown; the rest is counted in `more` (default 400). */
+  readonly maxLineChars?: number;
+}
+
+/**
+ * The diff as the review shows it (KOBE-884, templates up to 3 MiB): unchanged runs collapse to
+ * `context` lines around each change, and long lines (minified bundles) are cut, so the rendered
+ * text stays small whatever the template's size.
+ */
+export function reviewRows(lines: readonly DiffLine[], options: ReviewRowOptions = {}): DiffRow[] {
+  const context = options.context ?? 3;
+  const maxLineChars = options.maxLineChars ?? 400;
+  const line = (l: DiffLine): DiffRow =>
+    l.text.length > maxLineChars
+      ? { kind: l.kind, text: l.text.slice(0, maxLineChars), more: l.text.length - maxLineChars }
+      : l;
+  const rows: DiffRow[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (lines[i]?.kind !== "same") {
+      rows.push(line(lines[i] as DiffLine));
+      i += 1;
+      continue;
+    }
+    let end = i;
+    while (end < lines.length && lines[end]?.kind === "same") end += 1;
+    const run = lines.slice(i, end);
+    const keepHead = i === 0 ? 0 : context;
+    const keepTail = end === lines.length ? 0 : context;
+    if (run.length <= keepHead + keepTail) {
+      rows.push(...run.map(line));
+    } else {
+      rows.push(...run.slice(0, keepHead).map(line));
+      rows.push({ kind: "gap", count: run.length - keepHead - keepTail });
+      rows.push(...run.slice(run.length - keepTail).map(line));
+    }
+    i = end;
+  }
+  return rows;
+}

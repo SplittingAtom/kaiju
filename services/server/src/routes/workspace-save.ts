@@ -73,13 +73,12 @@ export function registerWorkspaceSave(
       if (isReadOnlyPath(path, found.checkouts)) {
         return fail(c, 403, "read_only", "Project files and thread uploads are read-only here.");
       }
-      let version: VersionIntent = { origin: "member_save" };
-      if (proposal !== undefined) {
-        if (found.committed === undefined || found.committed.path !== path) {
-          return fail(c, 400, "invalid_request", "That is not your proposal to this file.");
-        }
-        version = { origin: "proposal_commit", proposal: found.committed };
-      }
+      // A proposal that cannot be verified (its run's events compacted, another member's or
+      // another file's) never blocks the save and is never named: a plain member save.
+      const version: VersionIntent =
+        found.committed !== undefined && found.committed.path === path
+          ? { origin: "proposal_commit", proposal: found.committed }
+          : { origin: "member_save" };
       const content = Buffer.from(await c.req.arrayBuffer());
       const result = await saveWorkspaceFile(deps.database.db, sync, owner, {
         path,

@@ -14,8 +14,9 @@ console fields for the two retention settings KOBE-876 added; guide.
 - **Writer** (`services/server/src/workspace-files/versions.ts`): called by `saveManifest`
   (`save.ts`) after the base, quota and checkout checks, under the workspace lock it already
   holds, in the same transaction as the manifest row. Refuses (503, nothing saved) when the new
-  content's or the replaced content's `workspace_blobs` row is `deleting` (KOBE-876 rule; gc.ts
-  marks under the same lock). Only callers that pass `version` record: the editor's save route
+  content's `workspace_blobs` row is not held (marked `deleting`, or already freed since the
+  save's pre-check: security review LOW 1) or the replaced content's is marked `deleting`
+  (KOBE-876 rule; gc.ts marks under the same lock; a live row's content is never freed). Only callers that pass `version` record: the editor's save route
   (`member_save` or `proposal_commit`) and Restore; server writes (notebook outputs) do not.
 - **before_review once per review start:** recorded when the replaced live content (≤ 1 MB) is not
   the newest version's content, i.e. the agent wrote the file directly since the last reviewed
@@ -26,7 +27,9 @@ console fields for the two retention settings KOBE-876 added; guide.
   (the editor loaded it as text).
 - **Proposal commit:** the save takes `proposal` + `thread` (both or neither); the server looks the
   proposal up as the proposal frame does (caller's own, non-deleted conversation, not a project
-  file) and requires the same path, else 400. The version stores the event's run, tool call and
+  file) and requires the same path; a proposal it cannot verify (expired with its run's events,
+  another member's or file's) is ignored and the save records a plain `member_save` (security
+  review LOW 2: an expired proposal must not block the save). The version stores the event's run, tool call and
   summary. The web sends them from the review's Commit all and the card's Accept of a new file.
 - **Restore** (`POST /v1/workspace/file-versions/{id}/restore {base_sha256?}`) reads the version's
   object (hash checked) and writes it through `saveWorkspaceFile` (base check, quotas, lock,

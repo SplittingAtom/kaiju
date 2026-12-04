@@ -11,6 +11,18 @@ sandboxed frame with an opaque origin. The app talks to Kaiju only over the fram
 `postMessage` bridge; members see these apps as described in
 [Connectors and apps](connectors-and-apps.md). This page is for the people who build such apps.
 
+## Your template
+
+- One UTF-8 HTML document with `mimeType` exactly `text/html;profile=mcp-app`, at most **3 MiB**,
+  served by `resources/read` as `text` or as a base64 `blob`, and listed by `resources/list`.
+- An optional `io.splittingatom/contentHash` in `_meta` (the SHA-256 of the bytes) must match;
+  Kaiju hashes the bytes itself either way.
+- Kaiju reads at most 16 templates and 12 MiB of templates per check. Beyond that it does not
+  check the connector's templates for changes (site admins see "App templates not checked for
+  changes") and keeps showing the approved ones.
+- A new or changed template is shown to no one until a site admin approves it in
+  **Site console › Connectors**. A template that breaks these rules cannot be approved.
+
 ## What the bridge offers
 
 - **`ui/initialize`** answers with `hostInfo` `{name: "kaiju", version: "1"}`, the host

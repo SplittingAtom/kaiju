@@ -3,8 +3,10 @@ import { withTestLoopback } from "@kaiju/address-policy/testing";
 import { FakeUpstream } from "./testing/fake-upstream.js";
 import {
   MAX_UI_RESOURCES,
+  RESOURCE_READ_MAX_RESPONSE_BYTES,
   UI_RESOURCE_MAX_BYTES,
   UI_RESOURCE_META_MAX_BYTES,
+  UI_RESOURCES_MAX_TOTAL_BYTES,
 } from "./ui-resources.js";
 import { createUpstreamClient, type UpstreamClient } from "./upstream.js";
 
@@ -193,11 +195,45 @@ describe("listTools with ui resources", () => {
     });
   });
 
-  it("reports a read too large for the response cap as that template's error", async () => {
+  it("passes a 3 MiB template as text and as base64 blob past the 2 MiB tools cap (KOBE-884)", async () => {
+    expect(UI_RESOURCE_MAX_BYTES).toBe(3 * 1024 * 1024);
+    const text = "<p>" + "é".repeat((UI_RESOURCE_MAX_BYTES - 8) / 2) + "</p>\n";
+    expect(Buffer.byteLength(text, "utf8")).toBe(UI_RESOURCE_MAX_BYTES);
+    fake.options = {
+      tools: [tool("a", "ui://c/text"), tool("b", "ui://c/blob")],
+      resources: [
+        { uri: "ui://c/text", mimeType: MIME, text },
+        { uri: "ui://c/blob", mimeType: MIME, blob: Buffer.from(text).toString("base64") },
+      ],
+    };
+    const res = await probe();
+    expect(res.ok && res.result.ui_resources).toEqual([
+      { uri: "ui://c/text", mimeType: MIME, text, meta: {} },
+      { uri: "ui://c/blob", mimeType: MIME, text, meta: {} },
+    ]);
+  });
+
+  it("reports a template of 3 MiB + 1 byte as too large, as text or blob", async () => {
+    const over = "x".repeat(UI_RESOURCE_MAX_BYTES + 1);
+    fake.options = {
+      tools: [tool("a", "ui://c/text"), tool("b", "ui://c/blob")],
+      resources: [
+        { uri: "ui://c/text", mimeType: MIME, text: over },
+        { uri: "ui://c/blob", mimeType: MIME, blob: Buffer.from(over).toString("base64") },
+      ],
+    };
+    const res = await probe();
+    expect(res.ok && res.result.ui_resources).toEqual([
+      { uri: "ui://c/text", error: "too_large" },
+      { uri: "ui://c/blob", error: "too_large" },
+    ]);
+  });
+
+  it("reports a read too large for the resources/read cap as that template's error", async () => {
     fake.options = {
       tools: [tool("a", "ui://c/huge"), tool("b", "ui://c/ok")],
       resources: [
-        { uri: "ui://c/huge", mimeType: MIME, text: "x".repeat(3 * 1024 * 1024) },
+        { uri: "ui://c/huge", mimeType: MIME, text: "x".repeat(RESOURCE_READ_MAX_RESPONSE_BYTES) },
         { uri: "ui://c/ok", mimeType: MIME, text: "ok" },
       ],
     };
@@ -206,6 +242,55 @@ describe("listTools with ui resources", () => {
       { uri: "ui://c/huge", error: "too_large" },
       { uri: "ui://c/ok", mimeType: MIME, text: "ok", meta: {} },
     ]);
+  });
+
+  it("keeps tools/list under the general response cap", async () => {
+    fake.options = { tools: [{ ...tool("a"), description: "x".repeat(3 * 1024 * 1024) }] };
+    expect(await probe(false)).toEqual({ ok: false, failure: "too_large" });
+  });
+
+  it("skips the template part once the templates pass the per-probe byte budget", async () => {
+    const perTemplate = UI_RESOURCE_MAX_BYTES;
+    const fits = UI_RESOURCES_MAX_TOTAL_BYTES / perTemplate;
+    expect(Number.isInteger(fits)).toBe(true);
+    const uris = Array.from({ length: fits + 2 }, (_, i) => `ui://c/${i}`);
+    fake.options = {
+      tools: uris.map((u, i) => tool(`t${i}`, u)),
+      resources: uris.map((uri) => ({ uri, mimeType: MIME, text: "x".repeat(perTemplate) })),
+    };
+    expect(await probe()).toEqual({
+      ok: true,
+      result: { tools: expect.any(Array), ui_resources_skipped: "too_large" },
+    });
+    // It stops at the template that passes the budget; the rest are never read.
+    expect(methods().filter((m) => m === "resources/read")).toHaveLength(fits + 1);
+
+    fake.received.length = 0;
+    fake.options = {
+      tools: uris.slice(0, fits).map((u, i) => tool(`t${i}`, u)),
+      resources: uris.map((uri) => ({ uri, mimeType: MIME, text: "x".repeat(perTemplate) })),
+    };
+    const res = await probe();
+    expect(res.ok && (res.result.ui_resources as unknown[]).length).toBe(fits);
+  });
+
+  it("counts the budget in JSON-escaped bytes, as the answer carries them", async () => {
+    // Every quote escapes to two bytes: half the budget's worth of quotes fills it.
+    const quotes = '"'.repeat(UI_RESOURCES_MAX_TOTAL_BYTES / 2 + 1);
+    const chunk = Math.ceil(quotes.length / 5);
+    const uris = Array.from({ length: 5 }, (_, i) => `ui://c/${i}`);
+    fake.options = {
+      tools: uris.map((u, i) => tool(`t${i}`, u)),
+      resources: uris.map((uri, i) => ({
+        uri,
+        mimeType: MIME,
+        text: quotes.slice(i * chunk, (i + 1) * chunk),
+      })),
+    };
+    expect(await probe()).toEqual({
+      ok: true,
+      result: { tools: expect.any(Array), ui_resources_skipped: "too_large" },
+    });
   });
 
   it("passes on only the ui and contentHash _meta keys, and refuses an oversized _meta", async () => {

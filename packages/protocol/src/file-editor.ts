@@ -85,8 +85,9 @@ export const workspaceSaveQuerySchema = z
     /**
      * KOBE-877 (html-iteration HI4): the save commits this `propose_file_edit` proposal (its
      * `proposal_id`), made in the conversation `thread`; the version it records names the
-     * proposal's run and summary. Both or neither; 400 when the proposal is not the caller's own
-     * proposal to this file.
+     * proposal's run and summary. Both or neither; a proposal the server cannot verify as the
+     * caller's own to this file (expired with its run's events, another member's) is ignored: the
+     * save goes through as a plain member save.
      */
     proposal: uuidSchema.optional(),
     thread: uuidSchema.optional(),

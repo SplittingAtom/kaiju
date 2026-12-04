@@ -352,6 +352,11 @@ shows an "Add your key" hint linking to My connector keys.
 and valid UTF-8. Anything else fails to pin, with `ui_resource_invalid`. Catalyst's file is at
 most 300 KB by its own CI (M19).
 
+_Amended 2026-12-04 (Chris, KOBE-884):_ at most **3 MiB** (3 × 1024 × 1024 bytes of UTF-8) instead
+of 512 KiB, as `text` or as a base64 `blob`; Catalyst's `ui://catalyst/lake-query` outgrew
+512 KiB. One probe reads at most 12 MiB of templates (JSON-escaped); beyond it the template part
+is skipped and the stored templates stay as they are.
+
 **MA10. Apps in the conversation: full results, stored with the thread (ticket MA-9).**
 
 - **Capture.** Today the web gets only a text preview of at most 64 KiB (`tool.result.preview`,

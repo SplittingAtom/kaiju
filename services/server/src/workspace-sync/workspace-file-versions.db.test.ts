@@ -8,7 +8,8 @@ import { WEBRTC_GUARD } from "../connectors/app-frame.js";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "../testing/event-stream-fixture.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { RawBody, TestBrowser } from "../testing/browser.js";
-import { currentEntry } from "./store.js";
+import { recordFileVersions } from "../workspace-files/versions.js";
+import { currentEntry, lockWorkspace } from "./store.js";
 import { createWorkspaceSync, workspaceBlobKey, type WorkspaceSync } from "./index.js";
 
 /**
@@ -160,24 +161,65 @@ describe("recording versions (ac-1)", () => {
     expect(rows).toEqual([{ tool_call_id: p.toolCallId }]);
   });
 
-  it("refuses a proposal that is not the caller's own proposal to this file", async () => {
+  it("saves an unverifiable proposal as a plain member save, never naming it", async () => {
     const w = await world();
     const base = await agentWrite(w, w.alice, "a.md", "a\n");
+    // Another file's proposal, and another member's.
     const other = await propose(w, "b.md", "b\n", base);
     const wrongFile = await save(w.a, "a.md", base, "x\n", {
       proposal: other.proposal,
       thread: other.thread,
     });
-    expect(wrongFile.status).toBe(400);
+    expect(wrongFile.status).toBe(200);
     const bobBase = await agentWrite(w, w.bob, "a.md", "a\n");
     const alices = await propose(w, "a.md", "x\n", base);
-    const asBob = await save(w.b, "a.md", bobBase, "x\n", {
+    const asBob = await save(w.b, "a.md", bobBase, "y\n", {
       proposal: alices.proposal,
       thread: alices.thread,
     });
-    expect(asBob.status).toBe(400);
-    expect(await history(w.a, "a.md")).toEqual([]);
-    expect(await history(w.b, "a.md")).toEqual([]);
+    expect(asBob.status).toBe(200);
+    // Alice's own proposal whose run events were compacted (expired).
+    const expired = await propose(w, "a.md", "z\n", sha("x\n"));
+    await fx.admin.query(
+      `DELETE FROM run_events WHERE team_id = $1 AND payload->>'proposal_id' = $2`,
+      [w.team, expired.proposal],
+    );
+    const late = await save(w.a, "a.md", sha("x\n"), "z\n", {
+      proposal: expired.proposal,
+      thread: expired.thread,
+    });
+    expect(late.status).toBe(200);
+    const mine = await history(w.a, "a.md");
+    expect(mine.map((v) => [v.origin, v.summary, v.run_id])).toEqual([
+      ["member_save", null, null],
+      ["member_save", null, null],
+      ["before_review", null, null],
+    ]);
+    expect((await history(w.b, "a.md")).map((v) => [v.origin, v.run_id])).toEqual([
+      ["member_save", null],
+      ["before_review", null],
+    ]);
+  });
+
+  it("refuses written content whose blob is gone, recording nothing", async () => {
+    const w = await world();
+    const owner = { teamId: w.team, userId: w.alice.id };
+    const base = await agentWrite(w, w.alice, "g.md", "old\n");
+    const data = Buffer.from("new\n");
+    // As if a collection freed the content between the save's pre-check and its transaction.
+    const outcome = await withTeam(fx.db, w.team, async (tx) => {
+      await lockWorkspace(tx, owner);
+      const before = await currentEntry(tx, owner, "g.md");
+      return recordFileVersions(tx, owner, "g.md", {
+        before,
+        after: { sha256: sha(data), blobKey: workspaceBlobKey("", owner, sha(data)), size: 4 },
+        bytes: data,
+        intent: { origin: "member_save" },
+      });
+    });
+    expect(outcome).toBe("deleting");
+    expect(await history(w.a, "g.md")).toEqual([]);
+    expect(base).toBe(sha("old\n"));
   });
 
   it("keeps no versions of binary files or files over 1 MB", async () => {
