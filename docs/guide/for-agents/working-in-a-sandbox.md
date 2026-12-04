@@ -118,11 +118,12 @@ example with `run_python`) unless the user asks you to. In scheduled runs these 
 denied: nobody has a file open.
 
 **Connector tool arguments.** Pass a parameter the tool's schema declares as an object or array
-as a JSON object or array, not as a string holding JSON. If you do send such a string, Kaiju
-parses it into the declared type before the call is checked, so the policy decision, the user's
+as a JSON object or array, not as a string holding JSON. If you do send such a string for a
+top-level parameter, Kaiju parses it into the declared type before the call is checked, so the policy decision, the user's
 approval and the call itself all see the parsed value. A string that is not valid JSON of the
-declared type is left as it is and the call fails validation. Parameters declared as strings are
-never parsed, even when their text looks like JSON.
+declared type is left as it is and the call fails validation. Only top-level parameters are
+converted: a JSON string for a field nested inside an object parameter is not, so the call fails.
+Parameters declared as strings are never parsed, even when their text looks like JSON.
 
 You have no built-in web search or URL-reading tool. To fetch from the web, use `bash` (for example
 `curl`) or Python through the egress proxy, which is already configured.

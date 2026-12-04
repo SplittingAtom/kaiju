@@ -46,6 +46,9 @@
   Pi's validation, so a fix there could never run. kaiju-policy is already in every Pi and owns
   the decided input.
 - Only top-level parameters (the ticket's case); nested object fields sent as strings still fail.
+- Review follow-ups: replacement arguments are built with `defineProperty` (a `__proto__`
+  parameter stays an own key); the client sends only `coerced_args` names the channel accepts
+  (1–256 chars, at most 64), so the note can never get a check refused.
 - Info rather than debug log: rare, and useful to see which connectors/models trigger it.
 
 ## Docs

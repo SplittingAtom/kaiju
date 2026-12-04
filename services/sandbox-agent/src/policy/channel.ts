@@ -12,6 +12,7 @@ import {
   MSG_READY,
   MSG_REFUSED,
   MAX_COERCED_ARGS,
+  MAX_COERCED_ARG_NAME_LENGTH,
   MAX_REQUEST_LINE_BYTES,
 } from "../kaiju-policy/protocol.js";
 
@@ -66,7 +67,11 @@ export const policyChannelCheckSchema = z.strictObject({
   tool: z.string().min(1).max(256),
   input: toolInputSchema,
   // KOBE-881: parameters kaiju-policy parsed from JSON strings; logged, never sent to the server.
-  coerced_args: z.array(z.string().min(1).max(256)).min(1).max(MAX_COERCED_ARGS).optional(),
+  coerced_args: z
+    .array(z.string().min(1).max(MAX_COERCED_ARG_NAME_LENGTH))
+    .min(1)
+    .max(MAX_COERCED_ARGS)
+    .optional(),
 });
 export type PolicyChannelCheck = z.infer<typeof policyChannelCheckSchema>;
 

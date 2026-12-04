@@ -59,6 +59,7 @@ export const MAX_TOOL_NAME_LENGTH = 256;
 export const MAX_INPUT_DEPTH = 128;
 /** `coerced_args`: at most this many names (top-level parameters), each a tool-name-sized string. */
 export const MAX_COERCED_ARGS = 64;
+export const MAX_COERCED_ARG_NAME_LENGTH = 256;
 
 export interface ReadyMessage {
   readonly type: typeof MSG_READY;

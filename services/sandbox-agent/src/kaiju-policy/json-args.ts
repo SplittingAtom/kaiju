@@ -106,16 +106,32 @@ export function coerceJsonStringArgs(
   const properties = isRecord(schema) ? own(schema, "properties") : undefined;
   if (!isRecord(properties)) return { args, coerced: [] };
   const coerced: string[] = [];
-  const replaced: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(args)) {
-    if (typeof value !== "string") continue;
+  const entries = Object.entries(args).map(([name, value]): [string, unknown] => {
+    if (typeof value !== "string") return [name, value];
     const parsed = coerceOne(value, own(properties, name));
-    if (parsed === undefined) continue;
-    replaced[name] = parsed;
+    if (parsed === undefined) return [name, value];
     coerced.push(name);
-  }
+    return [name, parsed];
+  });
   if (coerced.length === 0) return { args, coerced };
-  return { args: { ...args, ...replaced }, coerced };
+  return { args: ownDataObject(entries), coerced };
+}
+
+/**
+ * A new object with these own properties, in order. Defined, never assigned: an argument named
+ * `__proto__` stays an own key instead of setting the prototype.
+ */
+function ownDataObject(entries: readonly (readonly [string, unknown])[]): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of entries) {
+    Object.defineProperty(out, name, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return out;
 }
 
 /**

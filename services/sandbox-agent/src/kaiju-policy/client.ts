@@ -5,6 +5,8 @@ import {
   EXTENSION_NAME,
   FIRST_REPLY_TIMEOUT_MS,
   HELLO_TIMEOUT_MS,
+  MAX_COERCED_ARGS,
+  MAX_COERCED_ARG_NAME_LENGTH,
   MAX_PENDING_CHECKS,
   MAX_PENDING_WAIT_MS,
   MAX_REPLY_LINE_BYTES,
@@ -182,10 +184,11 @@ export class PolicyClient {
       request.parentToolCallId === undefined
         ? ""
         : `,"parent_tool_call_id":${str(request.parentToolCallId)}`;
-    const coerced =
-      request.coercedArgs === undefined || request.coercedArgs.length === 0
-        ? ""
-        : `,"coerced_args":[${request.coercedArgs.map(str).join(",")}]`;
+    // Informational: only names the agent's channel schema accepts, so it can never refuse the check.
+    const names = (request.coercedArgs ?? [])
+      .filter((name) => name.length >= 1 && name.length <= MAX_COERCED_ARG_NAME_LENGTH)
+      .slice(0, MAX_COERCED_ARGS);
+    const coerced = names.length === 0 ? "" : `,"coerced_args":[${names.map(str).join(",")}]`;
     const input = request.inputJson ?? stableJson(request.input);
     return (
       `{"type":${str(MSG_CHECK)},"nonce":${str(this.#nonce as string)},` +

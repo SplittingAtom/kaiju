@@ -113,6 +113,24 @@ describe("coerceJsonStringArgs", () => {
     ).toEqual([]);
   });
 
+  it("keeps a parameter named __proto__ an own key, never the prototype", () => {
+    const schema = {
+      type: "object",
+      properties: { ["__proto__"]: { type: "object" }, b: { type: "array" } },
+    };
+    const args = JSON.parse('{"__proto__":"{\\"polluted\\":true}","b":"[1]"}') as Record<
+      string,
+      unknown
+    >;
+    const { args: out, coerced } = coerceJsonStringArgs(args, schema);
+    expect(coerced).toEqual(["__proto__", "b"]);
+    expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
+    expect(Object.keys(out)).toEqual(["__proto__", "b"]);
+    expect(Object.getOwnPropertyDescriptor(out, "__proto__")?.value).toEqual({ polluted: true });
+    expect((out as { polluted?: unknown }).polluted).toBeUndefined();
+    expect(JSON.stringify(out)).toBe('{"__proto__":{"polluted":true},"b":[1]}');
+  });
+
   it("leaves strings over the size bound alone", () => {
     const big = `{"x":"${"a".repeat(1024 * 1024)}"}`;
     expect(coerceJsonStringArgs({ outputSchema: big }, EXA_AGENT_RUN).coerced).toEqual([]);
