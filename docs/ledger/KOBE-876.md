@@ -23,7 +23,19 @@ its guards, and every job that deletes content made aware of it. No writers, no 
   `FILE_EDIT_SUMMARY_MAX`). No DB cap on size: the 1 MB text limit is the writer's (KOBE-877).
 - **Run key** `(team_id, run_id) → runs ON DELETE SET NULL (run_id)`; Postgres refuses a SET NULL
   column outside the key, so the update trigger clears `tool_call_id` with it. The version stays
-  when its thread is purged. Immutable otherwise (`55000`).
+  when its thread is purged. Immutable otherwise (`55000`); clearing `run_id` is allowed only from
+  inside the FK action (`pg_trigger_depth() >= 2`), a direct UPDATE is refused (review LOW).
+- **blob_key in the team's key space** (review MEDIUM): CHECK in 0273: the key's first `teams/`
+  segment is `teams/<team_id>/` (any `s3.prefix` before it) and the key has no `..`.
+- **Freeing objects after a version goes** (review MEDIUM): the blob deleter drops a project
+  object's queue entry while a version names it; deleting a version (retention sweep, offboarding)
+  re-queues every project-tree key it named (`requeueVersionObjects`, after the 1 h project grace),
+  and the deleter frees it if nothing else names it. Workspace content keys need nothing (workspace
+  collection, grace restarted). Workspace deletion: its object-storage step sweeps the whole team
+  prefix, so no re-queue there.
+- **For KOBE-877 (writer):** insert a version inside the workspace lock (`lockWorkspace`) and refuse
+  (or retry after) a `workspace_blobs` row marked `deleting`: collection marks candidates under that
+  lock (gc.ts), so a version written outside it can name a blob whose object is being deleted.
 - **Collector** (`workspace-sync/gc.ts`): a blob a version of the same (team, member) names is
   never marked. **Retention blob queue** (`retention/blobs.ts`): a project object a version names
   is kept. **Offboarding** deletes the member's versions with the manifest (hold-guarded).

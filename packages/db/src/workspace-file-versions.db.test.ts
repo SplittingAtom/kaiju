@@ -47,6 +47,7 @@ interface VersionValues {
   readonly runId?: string | null;
   readonly toolCallId?: string | null;
   readonly summary?: string | null;
+  readonly blobKey?: string;
 }
 
 async function keep(teamId: string, userId: string, v: VersionValues = {}) {
@@ -55,7 +56,8 @@ async function keep(teamId: string, userId: string, v: VersionValues = {}) {
       INSERT INTO workspace_file_versions
         (team_id, user_id, path, version, sha256, blob_key, size, origin, run_id, tool_call_id, summary)
       VALUES (${teamId}, ${userId}, ${v.path ?? "page.html"}, ${v.version ?? 1}, ${v.sha ?? SHA},
-              ${`teams/${teamId}/users/${userId}/workspace/${SHA}`}, 3, ${v.origin ?? "member_save"},
+              ${v.blobKey ?? `teams/${teamId}/users/${userId}/workspace/${SHA}`}, 3,
+              ${v.origin ?? "member_save"},
               ${v.runId ?? null}, ${v.toolCallId ?? null}, ${v.summary ?? null})`),
   );
 }
@@ -172,6 +174,26 @@ describe("workspace_file_versions (KOBE-876)", () => {
     expect(await count(t)).toBe(4);
   });
 
+  it("keeps blob_key inside the row's own team key space", async () => {
+    const t = await team();
+    const other = await team();
+    const ann = await user("Ann");
+    const sha = "e".repeat(64);
+    // Under a configured prefix, a workspace key and a project key of the team are accepted.
+    await keep(t, ann, { blobKey: `kaiju/teams/${t}/users/${ann}/workspace/${sha}` });
+    await keep(t, ann, { version: 2, blobKey: `teams/${t}/projects/${randomUUID()}/blobs/${sha}` });
+    for (const blobKey of [
+      `teams/${other}/users/${ann}/workspace/${sha}`, // another team
+      `kaiju/teams/${other}/projects/${randomUUID()}/x`,
+      `teams/${other}/teams/${t}/x`, // the first teams/ segment decides
+      `xteams/${t}/users/${ann}/workspace/${sha}`, // not a segment
+      `teams/${t}/../${other}/x`,
+      `users/${ann}/workspace/${sha}`,
+    ]) {
+      expect(await errorCode(keep(t, ann, { version: 9, blobKey })), blobKey).toBe("23514");
+    }
+  });
+
   it("refuses a run of another team", async () => {
     const t = await team();
     const other = await team();
@@ -194,11 +216,19 @@ describe("workspace_file_versions (KOBE-876)", () => {
         ),
       ).toBe("55000");
     }
-    expect(
-      await errorCode(
-        exec(t, `UPDATE workspace_file_versions SET tool_call_id = 'c2' WHERE team_id = '${t}'`),
-      ),
-    ).toBe("55000");
+    for (const set of [
+      "tool_call_id = 'c2'",
+      "run_id = NULL",
+      "run_id = NULL, tool_call_id = NULL",
+    ]) {
+      // Only the run key's SET NULL may clear the run; a direct UPDATE may not.
+      expect(
+        await errorCode(
+          exec(t, `UPDATE workspace_file_versions SET ${set} WHERE team_id = '${t}'`),
+        ),
+        set,
+      ).toBe("55000");
+    }
     await admin.query(`DELETE FROM runs WHERE team_id = $1 AND id = $2`, [t, r]);
     const { rows } = await admin.query(
       `SELECT run_id, tool_call_id, summary, origin FROM workspace_file_versions WHERE team_id = $1`,

@@ -8,15 +8,25 @@
 -- ON DELETE SET NULL (column)), and the update trigger below clears tool_call_id with it.
 -- Legal hold: deleting a version, or TRUNCATE, is refused while a hold covers the member (the
 -- retention sweep, offboarding and workspace collection skip held members first).
--- Immutable: history is never rewritten (a restore writes a new version). Only clearing run_id
--- (the run key's SET NULL) may change a row; team_id is left to RLS and the foreign keys (as for
+-- Immutable: history is never rewritten (a restore writes a new version). Only the run key's
+-- SET NULL may change a row (run_id cleared from inside the foreign key's action, trigger depth
+-- above 1; a direct UPDATE is refused); team_id is left to RLS and the foreign keys (as for
 -- workspace_file_hold_history).
+-- Object key: blob_key must lie in the row's own team key space (`<prefix>teams/<team_id>/...`,
+-- the first `teams/` segment of the key) and contain no `..`, so a row can never keep alive or
+-- name another team's objects.
 
 ALTER TABLE "workspace_file_versions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "workspace_file_versions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE POLICY "team_isolation" ON "workspace_file_versions"
   USING ("team_id" = NULLIF(current_setting('kobe.team_id', true), '')::uuid)
   WITH CHECK ("team_id" = NULLIF(current_setting('kobe.team_id', true), '')::uuid);--> statement-breakpoint
+ALTER TABLE "workspace_file_versions" ADD CONSTRAINT "workspace_file_versions_blob_key_team"
+  CHECK (strpos("blob_key", '..') = 0
+    AND strpos("blob_key", 'teams/') > 0
+    AND (strpos("blob_key", 'teams/') = 1
+         OR substr("blob_key", strpos("blob_key", 'teams/') - 1, 1) = '/')
+    AND substr("blob_key", strpos("blob_key", 'teams/'), 43) = 'teams/' || "team_id"::text || '/');--> statement-breakpoint
 ALTER TABLE "workspace_file_versions" ADD CONSTRAINT "workspace_file_versions_run_fk"
   FOREIGN KEY ("team_id", "run_id") REFERENCES "public"."runs" ("team_id", "id")
   ON DELETE SET NULL ("run_id");--> statement-breakpoint
@@ -42,9 +52,15 @@ CREATE TRIGGER "workspace_file_versions_legal_hold_truncate" BEFORE TRUNCATE ON 
 CREATE FUNCTION "public"."workspace_file_versions_immutable"() RETURNS trigger
   LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
-  -- Clearing run_id (the run key's SET NULL) clears the tool call with it; nothing else changes.
-  IF NEW.run_id IS NULL AND OLD.run_id IS NOT NULL AND NEW.tool_call_id IS NOT DISTINCT FROM OLD.tool_call_id THEN
-    NEW.tool_call_id := NULL;
+  -- Clearing run_id clears the tool call with it, and only the run key's SET NULL may do it: that
+  -- action runs as a trigger, so this one fires at depth 2; a direct UPDATE is at depth 1.
+  IF NEW.run_id IS NULL AND OLD.run_id IS NOT NULL THEN
+    IF pg_trigger_depth() < 2 THEN
+      RAISE EXCEPTION 'workspace file versions are immutable' USING ERRCODE = '55000';
+    END IF;
+    IF NEW.tool_call_id IS NOT DISTINCT FROM OLD.tool_call_id THEN
+      NEW.tool_call_id := NULL;
+    END IF;
   END IF;
   IF (NEW.id, NEW.user_id, NEW.path, NEW.version, NEW.sha256, NEW.blob_key, NEW.size, NEW.origin,
       NEW.summary, NEW.created_at)

@@ -31,7 +31,8 @@ import type { ObjectStore } from "../workspace-sync/object-store.js";
  * the key must lie in that project's own tree (`<prefix>teams/<team>/projects/<project>/`); such a
  * key goes only while no legal hold covers the team at all (project history's rule) and no
  * project tree, head file, workspace row or file version (KOBE-876) still names it (members'
- * mounts and working copies point at project objects).
+ * mounts and working copies point at project objects). A dropped entry is not lost: deleting the
+ * last version that names the key queues it again (`requeueVersionObjects`).
  * Keys failing the last check are dropped from the queue without touching the bucket. The object
  * delete runs inside the transaction, so an approval of a hold waits for it (bounded: one batch).
  */

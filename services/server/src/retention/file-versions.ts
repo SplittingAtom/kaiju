@@ -9,6 +9,7 @@ import {
   type KaijuTx,
 } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
+import { PROJECT_BLOB_GRACE } from "../projects/tree.js";
 import { auditTimeout } from "./locks.js";
 
 /**
@@ -23,8 +24,35 @@ import { auditTimeout } from "./locks.js";
  * The content stays a workspace blob: once no version and no live file names it, workspace
  * collection deletes it. The batch restarts that blob's collection grace (`released_at`), as an
  * overwrite of the file would, so a reader that resolved the version just before still finds it.
- * Workspace deletion and offboarding delete versions with the workspace (not here).
+ * A version that named a project object (a file mounted from a project points at the project's
+ * tree) re-queues that object for the retention blob deleter (`requeueVersionObjects`): the
+ * deleter dropped its queue entry while the version still named it, and frees it now if nothing
+ * else does. Offboarding deletes versions the same way; Workspace deletion's object-storage step
+ * sweeps the whole team prefix.
  */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * A data-modifying CTE body for a statement whose CTE `gone` returns deleted versions'
+ * `user_id, blob_key`: queues each key in a project tree of the team
+ * (`<prefix>teams/<team>/projects/<project>/...`, the table's CHECK pins the team segment) for
+ * the retention blob deleter, after the project grace, with the project as its `thread_id` (as
+ * `queueProjectBlobs` does). The deleter re-checks references and holds. Workspace content keys
+ * need nothing: workspace collection frees them once no file or version names them.
+ */
+export function requeueVersionObjects(teamId: string): ReturnType<typeof sql> {
+  if (!UUID.test(teamId)) throw new Error("file versions: team must be a lowercase UUID");
+  const project = `teams/${teamId}/projects/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/`;
+  return sql`
+    INSERT INTO retention_blob_deletions (team_id, key, thread_id, owner_user_id, enqueued_at)
+    SELECT DISTINCT ON (q.key) ${teamId}::uuid, q.key, q.project_id::uuid, q.user_id,
+           now() + ${PROJECT_BLOB_GRACE}
+      FROM (SELECT g.blob_key AS key, g.user_id, substring(g.blob_key from ${project}) AS project_id
+              FROM gone g) q
+     WHERE q.project_id IS NOT NULL
+    ON CONFLICT (team_id, key) DO NOTHING`;
+}
 
 /** Rows one statement deletes at most. */
 export const FILE_VERSION_SWEEP_BATCH = 1000;
@@ -69,7 +97,8 @@ async function sweepBatch(
     ), gone AS (
       DELETE FROM workspace_file_versions v USING doomed d
        WHERE v.team_id = ${teamId} AND v.id = d.id
-      RETURNING v.user_id, v.sha256
+      RETURNING v.user_id, v.sha256, v.blob_key
+    ), requeued AS (${requeueVersionObjects(teamId)}
     ), released AS (
       UPDATE workspace_blobs b SET released_at = now()
         FROM (SELECT DISTINCT user_id, sha256 FROM gone) g

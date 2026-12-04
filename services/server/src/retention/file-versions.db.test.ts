@@ -266,6 +266,86 @@ describe("offboarding deletes the departed member's versions (KOBE-876)", () => 
   });
 });
 
+async function queued(teamId: string, key: string) {
+  const { rows } = await fx.admin.query<{ thread_id: string; due: boolean }>(
+    `SELECT thread_id, enqueued_at > now() AS due FROM retention_blob_deletions
+      WHERE team_id = $1 AND key = $2`,
+    [teamId, key],
+  );
+  return rows.map((r) => ({ projectId: r.thread_id, later: r.due }));
+}
+
+/** Makes queued entries due now and runs one blob deleter batch. */
+async function drainQueue(teamId: string, objects: MemoryObjects) {
+  await fx.admin.query(
+    `UPDATE retention_blob_deletions SET enqueued_at = now() - interval '1 second' WHERE team_id = $1`,
+    [teamId],
+  );
+  return withTeam(fx.db, teamId, (tx) =>
+    deleteBlobBatchInTx(tx, teamId, { objects, prefix: "" }, 10, async () => {}),
+  );
+}
+
+describe("deleting a version frees the project object it named (KOBE-876)", () => {
+  it("the retention sweep queues it again; the deleter then frees it", async () => {
+    const s = await setup();
+    const projectId = randomUUID();
+    const key = `teams/${s.teamId}/projects/${projectId}/blobs/${sha("sweep")}`;
+    await s.objects.put(key, Readable.from([Buffer.from("x")]), 1);
+    await version(s.teamId, s.ann.id, { version: 1, hash: sha("sweep"), key, ageDays: 60 });
+    await version(s.teamId, s.ann.id, { version: 2, hash: sha("newer"), ageDays: 60 });
+    // The object was released while the version named it: its queue entry was dropped.
+    await fx.admin.query(
+      `INSERT INTO retention_blob_deletions (team_id, key, thread_id, owner_user_id)
+       VALUES ($1, $2, $3, $4)`,
+      [s.teamId, key, projectId, s.ann.id],
+    );
+    expect(await drainQueue(s.teamId, s.objects)).toMatchObject({ blobs: 0, kept: 1 });
+    expect(await queued(s.teamId, key)).toEqual([]);
+
+    await purgeExpiredFileVersions(fx.db, s.teamId, { keepVersions: 1, keepDays: 30 });
+    expect(await versions(s.teamId, s.ann.id)).toEqual([2]);
+    expect(await queued(s.teamId, key)).toEqual([{ projectId, later: true }]); // after the grace
+    expect(await drainQueue(s.teamId, s.objects)).toMatchObject({ blobs: 1, kept: 0 });
+    expect(s.objects.objects.has(key)).toBe(false);
+  });
+
+  it("an object another version still names stays", async () => {
+    const s = await setup();
+    const projectId = randomUUID();
+    const key = `teams/${s.teamId}/projects/${projectId}/blobs/${sha("shared")}`;
+    await s.objects.put(key, Readable.from([Buffer.from("x")]), 1);
+    await version(s.teamId, s.ann.id, { version: 1, hash: sha("shared"), key, ageDays: 60 });
+    await version(s.teamId, s.ann.id, { version: 2, hash: sha("shared"), key, ageDays: 60 });
+    await purgeExpiredFileVersions(fx.db, s.teamId, { keepVersions: 1, keepDays: 30 });
+    expect(await drainQueue(s.teamId, s.objects)).toMatchObject({ blobs: 0, kept: 1 });
+    expect(s.objects.objects.has(key)).toBe(true);
+  });
+
+  it("offboarding queues it again with the member's versions", async () => {
+    const s = await setup();
+    const ctx: OffboardingContext = {
+      db: fx.db,
+      provider: () => undefined,
+      blobs: { objects: s.objects, prefix: "" },
+      log: silent as unknown as OffboardingContext["log"],
+    };
+    await fx.admin.query(
+      `INSERT INTO sandboxes (team_id, user_id, sandbox_id, state, retain_until)
+       VALUES ($1, $2, gen_random_uuid(), 'destroyed', now() - interval '1 minute')`,
+      [s.teamId, s.ann.id],
+    );
+    const projectId = randomUUID();
+    const key = `teams/${s.teamId}/projects/${projectId}/blobs/${sha("off")}`;
+    await s.objects.put(key, Readable.from([Buffer.from("x")]), 1);
+    await version(s.teamId, s.ann.id, { version: 1, hash: sha("off"), key });
+    expect(await purgeDeparted(ctx, { teamId: s.teamId, userId: s.ann.id })).toBe("deleted");
+    expect(await queued(s.teamId, key)).toEqual([{ projectId, later: true }]);
+    expect(await drainQueue(s.teamId, s.objects)).toMatchObject({ blobs: 1 });
+    expect(s.objects.objects.has(key)).toBe(false);
+  });
+});
+
 describe("retention blob queue keeps a project object a version names (KOBE-876)", () => {
   it("drops the queue entry without deleting the object", async () => {
     const s = await setup();
