@@ -199,17 +199,18 @@ can turn it off (**Nudge to learn**).
 
 When a pass ends, Kaiju says how many suggestions it found, or why it stopped (try again from the
 same menu). If the learning model gets one suggestion or skill idea into the wrong shape, Kaiju
-leaves that one out and keeps the rest. A pass still stops when the model's whole answer can't be read or has the wrong overall shape
-(after one retry), or when the pass runs out of budget or time, or the model is unavailable. If it found something while you are on the conversation, To review opens by itself
-(see [To review](#to-review)). If Kaiju can't confirm that a pass finished within a few minutes, the
-spinner stops and Kaiju asks you to try again. If something else is changing the conversation at
-that moment, Kaiju says it is busy (when you start, or if it stays busy while Kaiju saves what it
-learned) and you try again. Learn is only for the conversation's author: people it is shared with don't see it,
-and Workbench, agent test and eval chats are refused. When Learn can't run, the menu item stays
-visible and says why: memories or Learn are switched off, no learning model is available (see
-[The learning model](#the-learning-model)), a budget is used up, you already started 20 passes in
-this workspace today, or no reply in the conversation has finished yet. Each pass is charged to
-you like any other model call.
+leaves that one out and keeps the rest. A pass still stops when the model's whole answer can't be
+read or has the wrong overall shape (after one retry), or when the pass runs out of budget or time,
+or the model is unavailable. If it found something while you are on the conversation, To review
+opens by itself (see [To review](#to-review)). If Kaiju can't confirm that a pass finished within a
+few minutes, the spinner stops and Kaiju asks you to try again. If something else is changing the
+conversation at that moment, Kaiju says it is busy (when you start, or if it stays busy while Kaiju
+saves what it learned) and you try again. Learn is only for the conversation's author: people it is
+shared with don't see it, and Workbench, agent test and eval chats are refused. When Learn can't
+run, the menu item stays visible and says why: memories or Learn are switched off, no learning model
+is available (see [The learning model](#the-learning-model)), a budget is used up, you already
+started 20 passes in this workspace today, or no reply in the conversation has finished yet. Each
+pass is charged to you like any other model call.
 
 Learn never suggests, at any level (yours or the Workspace's):
 
