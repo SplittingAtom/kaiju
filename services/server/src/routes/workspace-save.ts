@@ -14,6 +14,7 @@ import { DEFAULT_UPLOAD_SETTINGS } from "../uploads/settings.js";
 import { fileEntry } from "../workspace-files/browse.js";
 import { isInternalPath, isReadOnlyPath } from "../workspace-files/paths.js";
 import { saveWorkspaceFile } from "../workspace-files/save.js";
+import { findCommittedProposal, type VersionIntent } from "../workspace-files/versions.js";
 import { checkoutSlugs } from "../workspace-sync/checkouts.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
 
@@ -31,7 +32,8 @@ const fail = (
  * file editor's save into the caller's own workspace. Whoever may upload may save (`team.chat`,
  * the owner from the session, never the request); the same path rules, size limit, quotas and
  * read-only areas as the browser upload. Agent-internal paths are not found. Without
- * `base_sha256` it creates a new file (KOBE-591: accepting a proposed new file).
+ * `base_sha256` it creates a new file (KOBE-591: accepting a proposed new file). KOBE-877: the
+ * save records the file's versions (`member_save`, or `proposal_commit` with `proposal`/`thread`).
  */
 export function registerWorkspaceSave(
   app: Hono<{ Variables: TeamVariables }>,
@@ -56,15 +58,27 @@ export function registerWorkspaceSave(
       if (!query.success) {
         return fail(c, 400, "invalid_request", "Name the file and the version you edited.");
       }
-      const { path, base_sha256: baseSha256 } = query.data;
+      const { path, base_sha256: baseSha256, proposal, thread } = query.data;
       if (isInternalPath(path)) return fail(c, 404, "not_found", "No such file or folder.");
       const owner = { teamId: c.get("team").id, userId: c.get("user").id };
-      // CM3 (KOBE-579): a path inside the caller's own checkout is writable.
-      const checkouts = await withTeam(deps.database.db, owner.teamId, (tx) =>
-        checkoutSlugs(tx, owner),
-      );
-      if (isReadOnlyPath(path, checkouts)) {
+      // CM3 (KOBE-579): a path inside the caller's own checkout is writable. KOBE-877: a commit
+      // names the caller's own proposal to this file, whose run and summary its version keeps.
+      const found = await withTeam(deps.database.db, owner.teamId, async (tx) => ({
+        checkouts: await checkoutSlugs(tx, owner),
+        committed:
+          proposal !== undefined && thread !== undefined
+            ? await findCommittedProposal(tx, owner, thread, proposal)
+            : undefined,
+      }));
+      if (isReadOnlyPath(path, found.checkouts)) {
         return fail(c, 403, "read_only", "Project files and thread uploads are read-only here.");
+      }
+      let version: VersionIntent = { origin: "member_save" };
+      if (proposal !== undefined) {
+        if (found.committed === undefined || found.committed.path !== path) {
+          return fail(c, 400, "invalid_request", "That is not your proposal to this file.");
+        }
+        version = { origin: "proposal_commit", proposal: found.committed };
       }
       const content = Buffer.from(await c.req.arrayBuffer());
       const result = await saveWorkspaceFile(deps.database.db, sync, owner, {
@@ -73,6 +87,7 @@ export function registerWorkspaceSave(
         content,
         limitBytes: maxBytes,
         teamQuotaDefaultBytes: (deps.uploads ?? DEFAULT_UPLOAD_SETTINGS).defaultQuotaBytes,
+        version,
       }).catch((err: unknown) => {
         logger.error({ err, teamId: owner.teamId }, "workspace save failed");
         return undefined;

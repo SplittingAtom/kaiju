@@ -200,6 +200,14 @@ export function workspaceFrameUrl(path: string, teamId: string): string {
 }
 
 /**
+ * A version of one of the member's HTML files (KOBE-877, html-iteration HI6/HI9): served by the
+ * server as the workspace frame, the caller's own versions only (never `srcdoc`).
+ */
+export function versionFrameUrl(versionId: string, teamId: string): string {
+  return `/v1/workspace/version-frame?${new URLSearchParams({ version: versionId, team: teamId }).toString()}`;
+}
+
+/**
  * The document of a proposed edit to an HTML file (KOBE-873, html-iteration HI8): the proposed
  * page, or with `base` the version the proposal was based on. The server serves only the
  * caller's own proposal, as the workspace frame (never `srcdoc`).

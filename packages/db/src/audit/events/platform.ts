@@ -21,7 +21,8 @@ export const PLATFORM_EVENTS = {
      * `kaiju_reads_per_minute` / `kaiju_writes_per_hour` (KOBE-814): the per-person Kaiju admin limits, value 1-10000.
      * `git_connections` (KOBE-757, Workspace git G3): the Site switch, value true or false.
      * `git_allowed_hosts` (KOBE-757): the host limit, value the number of patterns (0 = any host),
-     * `hosts` the patterns themselves; `previous` / `previousHosts` the values before. */
+     * `hosts` the patterns themselves; `previous` / `previousHosts` the values before.
+     * `file_version_keep_versions` / `file_version_keep_days` (KOBE-877): file version retention. */
     setting: z.enum([
       "require_two_factor",
       "audit_pii_retention_hours",
@@ -30,6 +31,9 @@ export const PLATFORM_EVENTS = {
       "kaiju_writes_per_hour",
       "git_connections",
       "git_allowed_hosts",
+      // KOBE-877 (html-iteration HI5): workspace file version retention, value 1-1000 / 1-3650.
+      "file_version_keep_versions",
+      "file_version_keep_days",
       // The three Kaiju settings as rows recorded before the rename name them (KOBE-826): kept in
       // the append-only log, read as they are and explained by the audit view; never written.
       "kobe_mcp_mode",

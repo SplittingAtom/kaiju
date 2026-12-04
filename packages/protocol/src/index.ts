@@ -20,6 +20,7 @@ export * from "./workspace-changes.js";
 export * from "./workspace-events.js";
 export * from "./skill-draft-tool.js";
 export * from "./file-editor.js";
+export * from "./file-versions.js";
 export * from "./sync-conflicts.js";
 export * from "./file-open.js";
 export * from "./thread-files.js";

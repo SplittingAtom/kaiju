@@ -191,6 +191,10 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
   `create_artifact` refuses `content_required` (empty content or a placeholder such as
   `PLACEHOLDER`: send the complete content) and `use_file` (an HTML or Markdown page equal to a
   file this run wrote: open that file instead).
+- **Versions.** Kaiju keeps a version of a text file each time the user saves it, commits one of
+  your proposals or restores a version, plus the content the review replaced; your own `write`,
+  `edit` and command output add none. The user can compare and restore versions in the file's
+  History, so do not keep backup copies of a page (`page-v2.html`) unless asked.
 - **Shared copies.** `share_file` hands over a copy of the file as it is now; later edits do not
   change it, and its card tells the user when the file has changed since. Do not share a page
   again after every change. When the user asks for the current version (the card's **Share the

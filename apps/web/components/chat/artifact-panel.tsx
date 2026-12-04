@@ -11,7 +11,7 @@
  * (`artifact-views.tsx`). Workspace files open here as tabs too (KOBE-268, `files/file-tab.tsx`).
  * State: `artifact-state.tsx`.
  */
-import { useAuiState } from "@assistant-ui/react";
+import { useAui, useAuiState } from "@assistant-ui/react";
 import {
   useCallback,
   useContext,
@@ -282,6 +282,9 @@ function FileTab({
   const threadId = useAuiState((s) => kaijuExtrasOf(s)?.state.threadId ?? null);
   const readOnly = useThreadReadOnly();
   const changeHint = useFileChangeHint(path, threadId);
+  // History's link to a committed proposal's conversation (KOBE-877).
+  const aui = useAui();
+  const openThread = useCallback((id: string) => aui.threads.switchToThread(id), [aui]);
   const kernel = useMemo(
     () => ({
       threadId,
@@ -311,6 +314,7 @@ function FileTab({
       focusOnOpen={panel?.focusOnOpen(path) ?? true}
       // Save As (KOBE-615): the tab moves to the copy, where the original's tab was.
       onOpenPath={moveFiles && ((to: string) => moveFiles(path, to))}
+      onOpenThread={openThread}
     />
   );
 }

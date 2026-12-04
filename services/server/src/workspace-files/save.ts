@@ -30,6 +30,7 @@ import {
 } from "./upload.js";
 import { checkoutsHold } from "../workspace-sync/checkouts.js";
 import { teamObjectsAllow } from "../uploads/quota.js";
+import { recordFileVersions, type VersionIntent } from "./versions.js";
 
 /** The version a save found instead of its base: null when the file no longer exists. */
 export type SaveConflict = {
@@ -57,7 +58,18 @@ export interface SaveRequest {
   readonly limitBytes: number;
   /** The team's storage quota default (KOBE-143), used when the team has no limit of its own. */
   readonly teamQuotaDefaultBytes: number;
+  /**
+   * KOBE-877 (html-iteration HI4): a reviewed change (the member's save, a committed proposal, a
+   * restore) also records the file's versions; absent for server-side writes (notebook outputs).
+   */
+  readonly version?: VersionIntent | undefined;
 }
+
+const COLLECTING = fail(
+  503,
+  "sandbox_unavailable",
+  "That content is being cleaned up; try again shortly.",
+);
 
 const MTIME_PRECISION = /\.\d+Z$/;
 
@@ -115,7 +127,8 @@ async function newPathTaken(
  *     the workspace already holds that content), the blob recorded;
  *  3. one team transaction: the workspace lock, the base check again (atomic with the write), the
  *     workspace quota for the size change, the team storage quota under its lock, `putServerFile`
- *     (a new revision, origin `server`) and the `workspace.file_saved` audit event.
+ *     (a new revision, origin `server`) and the `workspace.file_saved` audit event; with
+ *     `version` (KOBE-877) also the file's versions (`versions.ts`), in the same transaction.
  * The sandbox pulls the new revision before its next run (as an upload); an agent edit of the old
  * revision becomes a conflict copy on its side, so the member's save is never lost.
  */
@@ -155,9 +168,7 @@ export async function saveWorkspaceFile(
   if (typeof pre === "object") return pre;
   if (pre === "over_quota") return QUOTA;
   if (pre === "over_objects") return OBJECTS;
-  if (pre === "deleting") {
-    return fail(503, "sandbox_unavailable", "That content is being cleaned up; try again shortly.");
-  }
+  if (pre === "deleting") return COLLECTING;
   if (pre === "reserved") {
     const stored = await storeBlob(db, sync, owner, { sha256, blobKey, size, kind: "save" }, () =>
       s3PutSpan("save", "put", () =>
@@ -211,6 +222,16 @@ async function saveManifest(
   const teamRoom = () => teamStorageAllows(tx, owner.teamId, request.teamQuotaDefaultBytes, delta);
   if (!(await lockWaitSpan("save", "team_storage", teamRoom))) {
     return QUOTA;
+  }
+  // KOBE-877: under the workspace lock, so the collector cannot free what a version names.
+  if (request.version !== undefined) {
+    const recorded = await recordFileVersions(tx, owner, request.path, {
+      before: live,
+      after: blob,
+      bytes: request.content,
+      intent: request.version,
+    });
+    if (recorded === "deleting") return COLLECTING;
   }
   const entry = await sync.putServerFile(
     tx,

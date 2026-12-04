@@ -28,13 +28,15 @@ import { useSiteAccess } from "../console-context";
 import { MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
+import { FileVersionsForm } from "./file-versions-form";
 import { GitSiteForm } from "./git-site-form";
 import { MemorySwitchesSection } from "./memory-switches";
 
 /**
  * Site settings (`/v1/site/settings`): required two-factor authentication (D7), how long audit
  * events keep the client IP address and user agent (KOBE-17), the Kaiju MCP switch (KOBE-623),
- * Workspace git connections (KOBE-757, KOBE-761) and who may delete a Workspace (KOBE-791).
+ * Workspace git connections (KOBE-757, KOBE-761), file version history (KOBE-877) and who may
+ * delete a Workspace (KOBE-791).
  */
 export function SettingsPage() {
   const { state, reload } = useResource(getSiteSettings);
@@ -62,6 +64,14 @@ export function SettingsPage() {
                 <GitSiteForm
                   enabled={settings.gitConnectionsEnabled}
                   hosts={settings.gitAllowedHosts}
+                  onSaved={reload}
+                />
+              )}
+            {settings.fileVersionKeepVersions !== undefined &&
+              settings.fileVersionKeepDays !== undefined && (
+                <FileVersionsForm
+                  keepVersions={settings.fileVersionKeepVersions}
+                  keepDays={settings.fileVersionKeepDays}
                   onSaved={reload}
                 />
               )}

@@ -1,12 +1,21 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. A page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. Text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
 ---
 
 What changed in the latest release, in short, with a link to the page that explains each part.
+
+## File history
+
+Every reviewed change to a text file now keeps a version: each save, each agent proposal you
+commit and each restore, plus the content the review replaced. **History** on the editor toolbar
+(or in a file's **⋯** menu) lists them newest first with what made each one, when, and the size
+change. Tick two to **Compare** them in New version, Diffs and Old version tabs, or one to
+**Restore** it as the newest version; nothing is ever rewritten. Site admins set how many versions
+and days are kept. See [History, Compare and Restore](files/file-editor.md#history-compare-and-restore).
 
 ## One page, one file
 

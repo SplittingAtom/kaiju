@@ -532,6 +532,45 @@ describe("Settings: Workspace deletion approval (KOBE-791)", () => {
   });
 });
 
+describe("Settings: file version history (KOBE-877)", () => {
+  it("shows the defaults, refuses values out of range and saves a change", async () => {
+    const calls = stubApi({
+      "GET /v1/site/settings": [
+        [200, { requireTwoFactor: false, fileVersionKeepVersions: 50, fileVersionKeepDays: 30 }],
+        [200, { requireTwoFactor: false, fileVersionKeepVersions: 20, fileVersionKeepDays: 90 }],
+      ],
+      "PUT /v1/site/settings": [
+        200,
+        { requireTwoFactor: false, fileVersionKeepVersions: 20, fileVersionKeepDays: 90 },
+      ],
+    });
+    renderSite(<SettingsPage />, "admin");
+    const form = within(await screen.findByRole("form", { name: "File version history" }));
+    const versions = form.getByLabelText("Versions kept per file") as HTMLInputElement;
+    const days = form.getByLabelText("Days every version is kept") as HTMLInputElement;
+    expect([versions.value, days.value]).toEqual(["50", "30"]);
+    const save = form.getByRole("button", { name: "Save version history" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    await userEvent.clear(versions);
+    await userEvent.type(versions, "1001");
+    expect(save.disabled).toBe(true);
+    expect(form.getByText("A whole number from 1 to 1000.")).toBeTruthy();
+    await userEvent.clear(versions);
+    await userEvent.type(versions, "20");
+    await userEvent.clear(days);
+    await userEvent.type(days, "90");
+    await userEvent.click(save);
+    await screen.findByText(
+      "File versions are now kept for the newest 20 per file or 90 days, whichever keeps more.",
+    );
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body))).toEqual({
+      fileVersionKeepVersions: 20,
+      fileVersionKeepDays: 90,
+    });
+  });
+});
+
 describe("Settings", () => {
   it("doesn't let an Admin turn required 2FA off", async () => {
     stubApi({

@@ -1,5 +1,6 @@
 import {
   AppWindowIcon,
+  HistoryIcon,
   Columns2Icon,
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -480,6 +481,8 @@ const LIST = [
   // The keyboard way to drag a file onto the composer (KOBE-374): an @file mention (KOBE-223).
   { id: "mention-file", name: "Mention in message", icon: AtSignIcon, scope: "file-menu" },
   { id: "download-file", name: "Download", icon: DownloadIcon, scope: "file-menu" },
+  // A text file's History (KOBE-877, html-iteration HI6): opens the file with its versions.
+  { id: "file-history", name: "History", icon: HistoryIcon, scope: "file-menu" },
   { id: "rename-file", name: "Rename", icon: PencilIcon, scope: "file-menu" },
   { id: "move-file", name: "Move to…", icon: FolderInputIcon, scope: "file-menu" },
   { id: "copy-file-path", name: "Copy path", icon: ClipboardCopyIcon, scope: "file-menu" },

@@ -2,6 +2,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import {
   AUDIT_PII_RETENTION_KEY,
+  FILE_VERSION_KEEP_DAYS_KEY,
+  FILE_VERSION_KEEP_VERSIONS_KEY,
+  FILE_VERSION_RETENTION_LIMITS,
   KAIJU_MCP_MODES,
   auditPiiRetentionHoursSchema,
   eq,
@@ -12,6 +15,7 @@ import {
   sessions,
   siteSettings,
   readAuditPiiRetentionHours,
+  readFileVersionRetention,
   type KaijuTx,
   WORKSPACE_DELETION_RULES,
   readWorkspaceDeletionRule,
@@ -53,6 +57,20 @@ export const settingsSchema = z
      * admin requests, a second approves) or `owner_only`. Changed by the Site owner only.
      */
     workspaceDeletionRule: z.enum(WORKSPACE_DELETION_RULES).optional(),
+    /** File versions kept per file whatever their age (KOBE-877, HI5): 1-1000, default 50. */
+    fileVersionKeepVersions: z
+      .number()
+      .int()
+      .min(FILE_VERSION_RETENTION_LIMITS.keepVersions.min)
+      .max(FILE_VERSION_RETENTION_LIMITS.keepVersions.max)
+      .optional(),
+    /** Days every file version is kept whatever its number (KOBE-877): 1-3650, default 30. */
+    fileVersionKeepDays: z
+      .number()
+      .int()
+      .min(FILE_VERSION_RETENTION_LIMITS.keepDays.min)
+      .max(FILE_VERSION_RETENTION_LIMITS.keepDays.max)
+      .optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -68,7 +86,9 @@ export const settingsSchema = z
       (v.kaijuWritesPerHour ?? v.kobeWritesPerHour) !== undefined ||
       v.gitConnectionsEnabled !== undefined ||
       v.gitAllowedHosts !== undefined ||
-      v.workspaceDeletionRule !== undefined,
+      v.workspaceDeletionRule !== undefined ||
+      v.fileVersionKeepVersions !== undefined ||
+      v.fileVersionKeepDays !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -90,6 +110,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
     const limits = await readKaijuLimits(db);
     const git = await readGitSiteSettings(db);
     const kaijuMcpMode = await readKaijuMode(db);
+    const fileVersions = await readFileVersionRetention(db);
     return {
       requireTwoFactor: await readRequireTwoFactor(deps),
       auditPiiRetentionHours: await readAuditPiiRetentionHours(db),
@@ -99,6 +120,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       gitConnectionsEnabled: git.enabled,
       gitAllowedHosts: git.allowedHosts,
       workspaceDeletionRule: await readWorkspaceDeletionRule(db),
+      fileVersionKeepVersions: fileVersions.keepVersions,
+      fileVersionKeepDays: fileVersions.keepDays,
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -119,8 +142,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "Send requireTwoFactor (true or false), auditPiiRetentionHours (1-8760) and/or " +
             "kaijuMcpMode (off, docs or admin), kaijuReadsPerMinute and/or kaijuWritesPerHour (1-10000), " +
             "gitConnectionsEnabled (true or false) and/or gitAllowedHosts (up to 50 host names " +
-            "such as github.com or *.example.com), and/or workspaceDeletionRule (two_admins or " +
-            "owner_only).",
+            "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
+            "owner_only), and/or fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650).",
         },
         400,
       );
@@ -131,6 +154,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       gitConnectionsEnabled,
       gitAllowedHosts,
       workspaceDeletionRule,
+      fileVersionKeepVersions,
+      fileVersionKeepDays,
     } = parsed.data;
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
@@ -190,6 +215,10 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             ...(gitAllowedHosts !== undefined ? { allowedHosts: gitAllowedHosts } : {}),
           });
         }
+        await storeFileVersionRetention(tx, {
+          keepVersions: fileVersionKeepVersions,
+          keepDays: fileVersionKeepDays,
+        });
         if (workspaceDeletionRule !== undefined) {
           const change = await setWorkspaceDeletionRule(tx, {
             actorId: c.get("user").id,
@@ -220,4 +249,31 @@ async function endSsoSessionsWithoutMfa(tx: KaijuTx): Promise<void> {
     .from(sessionSsoContexts)
     .where(eq(sessionSsoContexts.mfaSatisfied, false));
   await tx.delete(sessions).where(inArray(sessions.id, weak));
+}
+
+/**
+ * File version retention (KOBE-877, html-iteration HI5; read by the nightly sweep, KOBE-876): each
+ * given value stored and audited as `site.settings.updated` when it differs from the value in
+ * force (a missing or malformed row counts as the default).
+ */
+async function storeFileVersionRetention(
+  tx: KaijuTx,
+  change: { readonly keepVersions: number | undefined; readonly keepDays: number | undefined },
+): Promise<void> {
+  if (change.keepVersions === undefined && change.keepDays === undefined) return;
+  const now = await readFileVersionRetention(tx);
+  const settings = [
+    [
+      FILE_VERSION_KEEP_VERSIONS_KEY,
+      "file_version_keep_versions",
+      change.keepVersions,
+      now.keepVersions,
+    ],
+    [FILE_VERSION_KEEP_DAYS_KEY, "file_version_keep_days", change.keepDays, now.keepDays],
+  ] as const;
+  for (const [key, setting, value, current] of settings) {
+    if (value === undefined || value === current) continue;
+    await store(tx, key, String(value));
+    await recordAudit(tx, { action: "site.settings.updated", target: { setting, value } });
+  }
 }

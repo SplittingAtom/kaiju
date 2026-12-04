@@ -207,6 +207,8 @@ interface EditorWiring {
   /** Save As saved a copy: this tab opens it (KOBE-615). */
   readonly onOpenPath?: ((path: string) => void) | undefined;
   readonly takeFocus?: boolean | undefined;
+  /** History's link to a committed proposal's conversation (KOBE-877). */
+  readonly onOpenThread?: ((threadId: string) => void) | undefined;
 }
 
 /** The PDF and image viewers fill the tab edge to edge, with their own toolbar and scrolling. */
@@ -266,6 +268,7 @@ function TextFileEditor({
     liveOff: editor.liveOff,
     onOpenPath: editor.onOpenPath,
     takeFocus: editor.takeFocus,
+    onOpenThread: editor.onOpenThread,
     teamId,
     ...(previewOf(path).kind === "html"
       ? { rendered: <WorkspaceFrame path={path} teamId={teamId} version={loaded.sha256} /> }
@@ -409,6 +412,7 @@ export function FileTabContent({
   owner = false,
   focusOnOpen = false,
   onOpenPath,
+  onOpenThread,
 }: {
   readonly path: string;
   readonly api: FilesApi;
@@ -432,6 +436,8 @@ export function FileTabContent({
   readonly focusOnOpen?: boolean | undefined;
   /** Save As saved a copy at `path`: open it in this tab (KOBE-615). */
   readonly onOpenPath?: ((path: string) => void) | undefined;
+  /** History's link to a committed proposal's conversation (KOBE-877). */
+  readonly onOpenThread?: ((threadId: string) => void) | undefined;
 }) {
   const { loaded, reread, saved } = useFilePreview(api, path, reload, onGone);
   // Text files in the editor follow outside changes; notebooks keep today's explicit reload.
@@ -468,6 +474,7 @@ export function FileTabContent({
           liveOff,
           onOpenPath,
           takeFocus: focusOnOpen,
+          onOpenThread,
         }
       : undefined;
   const [downloadError, setDownloadError] = useState<ApiError | null>(null);

@@ -7,7 +7,7 @@
  */
 import { useState, useSyncExternalStore } from "react";
 import type { ApiError } from "../../lib/api/client";
-import type { FilesApi } from "../../lib/files/api";
+import type { FilesApi, ProposalRef } from "../../lib/files/api";
 import { sha256Hex } from "../../lib/files/editor";
 import type { EditDraftStore, FileReviewStore } from "../../lib/files/editor-state";
 import { describeFileError } from "../../lib/files/format";
@@ -49,9 +49,14 @@ export function useSave(
   onSaved: (text: string, sha256: string) => void,
 ) {
   const [state, setState] = useState<SaveState>({ status: "idle" });
-  const save = async (base: string, text: string): Promise<"saved" | "conflict" | "error"> => {
+  /** `proposal`: the save commits that proposal (KOBE-877: its version names it). */
+  const save = async (
+    base: string,
+    text: string,
+    proposal?: ProposalRef,
+  ): Promise<"saved" | "conflict" | "error"> => {
     setState({ status: "saving" });
-    const res = await api.save(path, base, text);
+    const res = await api.save(path, base, text, proposal);
     if (res.ok) {
       onSaved(text, await savedVersion(text, res.data.sha256));
       setState({ status: "saved" });

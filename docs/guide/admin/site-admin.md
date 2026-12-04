@@ -420,6 +420,11 @@ whether one stopped (see the install guide's "Workspace deletion").
   [Appearance](../appearance.md).
 - **Settings**: site-wide settings such as **Workspace deletion approval** (who may delete a
   workspace, Site owner only to change; see [Deleting a workspace](#deleting-a-workspace)),
+  **File version history** (how long the versions of members' files are kept: **Versions kept per
+  file**, 1 to 1000, default 50, and **Days every version is kept**, 1 to 3650, default 30;
+  whichever keeps more wins, the nightly retention pass deletes the rest, and a legal hold keeps
+  all of a member's versions; see
+  [History, Compare and Restore](../files/file-editor.md#history-compare-and-restore)),
   required two-factor authentication (local accounts
   enrol an authenticator app; a single sign-on sign-in counts only when the identity provider
   proved multi-factor authentication, for Microsoft Entra through a Conditional Access

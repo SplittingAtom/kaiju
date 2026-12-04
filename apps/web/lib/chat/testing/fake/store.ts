@@ -125,6 +125,8 @@ export class FakeStore {
   readonly submittedBodies: Json[] = [];
   /** `PUT /v1/workspace/file` saves (KOBE-463): path, base version and the saved text. */
   readonly workspaceSaves: { path: string; base: string; text: string }[] = [];
+  /** File versions per path, oldest first (KOBE-877), recorded by saves and restores. */
+  readonly fileVersions = new Map<string, FakeFileVersion[]>();
   /** When set, a save answers only once it resolves (a save in flight, KOBE-463 review). */
   saveGate: Promise<void> | undefined;
 
@@ -273,4 +275,18 @@ export class FakeStore {
   readonly sources = new Set<FakeEventSource>();
   /** App cards launched during a run, inserted when it ends (KOBE-440), by thread id. */
   readonly queuedCards = new Map<string, { threadId: string; app: Json; ref: string }[]>();
+}
+
+/** A version the fake recorded (KOBE-877), in server casing. */
+export interface FakeFileVersion {
+  readonly id: string;
+  readonly version: number;
+  readonly origin: "before_review" | "member_save" | "proposal_commit" | "restore";
+  readonly created_at: string;
+  readonly sha256: string;
+  readonly size_bytes: number;
+  readonly summary: string | null;
+  readonly thread_id: string | null;
+  readonly run_id: string | null;
+  readonly bytes: Uint8Array;
 }
