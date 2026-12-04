@@ -1898,6 +1898,13 @@
       "when": 1796045236959,
       "tag": "0270_workspace_deletion_cancelled_notice",
       "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1796375367941,
+      "tag": "0271_connector_ui_resources_3mib",
+      "breakpoints": true
     }
   ]
 }
