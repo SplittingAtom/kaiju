@@ -84,6 +84,17 @@ describe("a proposed edit to a project file (ac-1, ac-2)", () => {
     expect(await screen.findByText(/Proposed edit to/)).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/plan\.md in Budget/)).toBeTruthy());
     const user = await review("Review the proposed edit to plan.md");
+    // KOBE-874: a Markdown proposal opens on New version (rendered); Accept shows on every tab.
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((t) => `${t.textContent}:${t.getAttribute("aria-selected")}`)).toEqual([
+      "New version:true",
+      "Diffs:false",
+      "Old version:false",
+    ]);
+    expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Old version" }));
+    expect(await screen.findByText(/alpha\s+beta/)).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Diffs" }));
     const diff = await screen.findByRole("region", { name: "Proposed changes to plan.md" });
     const rows = [...diff.querySelectorAll("[data-diff]")].map(
       (r) => `${r.getAttribute("data-diff")}:${r.textContent}`,
@@ -155,6 +166,9 @@ describe("a proposed new file (ac-3)", () => {
     openApp(fake, thread);
     expect(await screen.findByText("Proposed new file")).toBeTruthy();
     const user = await review("Review the proposed edit to new.md");
+    await user.click(await screen.findByRole("tab", { name: "Old version" }));
+    expect(screen.getByText("A new file: there is no old version.")).toBeTruthy();
+    await user.click(screen.getByRole("tab", { name: "Diffs" }));
     const diff = await screen.findByRole("region", { name: "Proposed changes to new.md" });
     const rows = [...diff.querySelectorAll("[data-diff]")].map((r) => r.getAttribute("data-diff"));
     expect(rows).toEqual(["added", "added"]);

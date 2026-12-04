@@ -78,7 +78,7 @@ export const SANDBOX_WIRE_EVENT_DOCS = {
   },
   "workspace.file_downloaded": {
     fields: "`userId`, `bytes`",
-    when: "The user downloaded a file of their own workspace in the file browser (KOBE-148; never the file name)",
+    when: "The user downloaded a file of their own workspace in the file browser, or opened one (or an HTML proposal to one, KOBE-873) in a frame (KOBE-148; never the file name)",
   },
   "workspace.file_moved": {
     fields: "`userId`, `files`, `bytes`",

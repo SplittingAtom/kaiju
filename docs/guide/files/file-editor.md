@@ -23,14 +23,14 @@ viewers.
 
 ## What opens how
 
-| File                                                | Opens in                                                    |
-| --------------------------------------------------- | ----------------------------------------------------------- |
-| Text, Markdown, CSV, JSON, code (up to 1 MB)        | The editor (larger files: the first 1 MB, read-only)        |
-| Notebooks (`.ipynb`)                                | The notebook view. See [Notebooks and Python](notebooks.md) |
-| PDF (up to 25 MB)                                   | The PDF viewer (below)                                      |
-| Images (PNG, JPEG, GIF, WebP) and SVG (up to 10 MB) | The image viewer                                            |
-| HTML (up to 1 MB)                                   | A locked-down frame with no network access                  |
-| Anything else, or a file over its limit             | A note saying why, with **Download**                        |
+| File                                                | Opens in                                                                         |
+| --------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Text, Markdown, CSV, JSON, code (up to 1 MB)        | The editor (larger files: the first 1 MB, read-only)                             |
+| Notebooks (`.ipynb`)                                | The notebook view. See [Notebooks and Python](notebooks.md)                      |
+| PDF (up to 25 MB)                                   | The PDF viewer (below)                                                           |
+| Images (PNG, JPEG, GIF, WebP) and SVG (up to 10 MB) | The image viewer                                                                 |
+| HTML (up to 1 MB)                                   | The editor: Rendered is a locked-down frame with no network access, Raw the code |
+| Anything else, or a file over its limit             | A note saying why, with **Download**                                             |
 
 This holds wherever the file lives: My files, a project, or a file you attached to a message
 (`uploads/`).
@@ -88,7 +88,9 @@ The editor fills the artifact column, and one toolbar at the top holds its contr
   it?" first. The tab then moves to the copy. Read-only files (a project file you cannot commit, a
   thread upload) offer Save As but not Save; the copy goes into My files.
 - The **Rendered/Raw** switch shows Markdown and similar files rendered, or as raw text to edit.
-  Most files open Rendered; a `.py` file opens Raw, in the code editor with the cursor ready, and
+  An HTML file (up to 1 MB) gets it too: Rendered shows the page in the locked-down frame, Raw
+  shows its code (HTML highlighting and tag completion) to edit and **Save**. Rendered shows the
+  saved file, so save to see your changes there. Most files open Rendered; a `.py` file opens Raw, in the code editor with the cursor ready, and
   Rendered is one click away. Your choice for a file stays while this page is open. A read-only
   Python file (a project file you cannot commit, one over 1 MB) also opens Raw, read-only, with the
   reason shown above it.
@@ -139,12 +141,23 @@ file the agent can also run it (after asking you) and read its run pane: see
    (Reject change).
 4. You can keep typing while you review. **Commit all** saves exactly what you see.
 
+A proposal to an **HTML or Markdown** file opens in three tabs, on the first:
+
+- **New version**: the proposed page, rendered (HTML in the same locked-down frame);
+- **Diffs**: the change-by-change review above, with Accept and Reject;
+- **Old version**: the page as it was when the agent proposed the edit, rendered.
+
+**Commit all** and **Discard all** stay on the tab row, so you can commit from any tab. Commit all
+saves what the Diffs tab holds: every change, unless you rejected some there. Other files show the
+Diffs view alone. The proposal card's own review (a project file, or a proposed new file) has the
+same tabs, with **Accept**, **Reject** and **Close** on the tab row; a new file has no old version.
+
 In a project conversation an editor's agent can propose edits to the project's files; there
 **Accept** commits the change to the project, with the agent's summary as the commit message (you
 can edit it first). A reader's agent cannot propose project edits.
 
 If the file changed after the proposal, the review offers only **Discard**; ask the agent to
-propose again. Proposals stay available for 7 days after their run.
+propose again. For an HTML file you can still look at the New version and Old version tabs first. Proposals stay available for 7 days after their run.
 
 ## When the file changes under you
 

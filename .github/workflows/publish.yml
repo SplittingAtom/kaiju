@@ -25,6 +25,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      actions: read # scripts/apt-refresh-date.sh reads this run's creation time
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 45
     strategy:
@@ -86,6 +87,13 @@ jobs:
               echo "KAIJU_BUILD_INFO_EOF"
             } >> "$GITHUB_OUTPUT"
           fi
+      # KOBE-872: the UTC day this run was created, passed as KAIJU_APT_REFRESH so every image's
+      # `apt-get upgrade` layer rebuilds at least daily (the gha cache had kept one from before
+      # Debian's fixes); a re-run of this run gets the same day and reuses its layers.
+      - id: apt-refresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/apt-refresh-date.sh
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           # BuildKit's own image through the Docker Hub mirror (Docker Hub pulls fail from shared runner IPs).
@@ -105,6 +113,7 @@ jobs:
           build-args: |
             ${{ matrix.build-args }}
             ${{ steps.build-info.outputs.args }}
+            KAIJU_APT_REFRESH=${{ steps.apt-refresh.outputs.date }}
           platforms: linux/amd64
           load: true
           push: false
@@ -138,6 +147,7 @@ jobs:
           build-args: |
             ${{ matrix.build-args }}
             ${{ steps.build-info.outputs.args }}
+            KAIJU_APT_REFRESH=${{ steps.apt-refresh.outputs.date }}
           platforms: linux/amd64
           push: true
           provenance: true

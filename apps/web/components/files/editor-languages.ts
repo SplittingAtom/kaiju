@@ -3,7 +3,8 @@
  * Imported only by `code-editor.tsx`, itself loaded lazily, so none of it is in the chat bundle.
  * KOBE-808: Python and JavaScript/TypeScript come with their packages' completion sources
  * (keywords, snippets, builtins, the file's own names); JSX/TSX without the packages' tag
- * auto-closing, which would change what typing inserts. The other modes have no source.
+ * auto-closing, which would change what typing inserts. HTML (KOBE-874) comes with its package's
+ * tag and attribute completion, also without auto-closing. The other modes have no source.
  */
 import { StreamLanguage, type StreamParser } from "@codemirror/language";
 import type { Extension } from "@codemirror/state";
@@ -66,6 +67,9 @@ export async function languageExtension(language: EditorLanguage | null): Promis
     }
     case "yaml":
       return (await import("@codemirror/lang-yaml")).yamlLanguage;
+    case "html":
+      // KOBE-874: no tag auto-closing, which would change what typing inserts (as JSX).
+      return (await import("@codemirror/lang-html")).html({ autoCloseTags: false });
     case null:
       return [];
   }

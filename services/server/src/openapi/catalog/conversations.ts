@@ -234,6 +234,12 @@ export const conversationsAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/workspace/proposal-frame",
+        "Get the sandboxed HTML frame of a proposed edit, or of the version it was based on",
+        "KOBE-873 (html-iteration HI8). Only the owner of the conversation (`thread`) the `propose_file_edit` proposal was made in, in the active team (`?team=`); a project file's proposal only while the caller may view the project. `.html`/`.htm` only, at most 1 MB; `version=base` serves the version the proposal was based on (a project file's from the project). Same headers, checks and audit (`workspace.file_downloaded`) as the workspace HTML frame; iframe loads from Kaiju's page only.",
+      ],
+      [
+        "get",
         "/v1/workspace/sync-conflicts",
         "List the member's sync conflicts no conversation wrote",
         "Team members (`team.chat`).",
