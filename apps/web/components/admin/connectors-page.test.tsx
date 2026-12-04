@@ -344,6 +344,55 @@ describe("app template review (KOBE-434)", () => {
     expect(diff.childElementCount).toBeLessThan(20);
   });
 
+  const sourceRoute = (before: string, after: string) => ({
+    ...routes,
+    [`GET ${BASE}/c-1/templates/source?uri=${encodeURIComponent("ui://c/explorer")}`]: [
+      200,
+      {
+        source: {
+          uri: "ui://c/explorer",
+          approved: { ...version("1".repeat(64), "a".repeat(64), before.length), html: before },
+          live: { ...version("3".repeat(64), "c".repeat(64), after.length), html: after },
+        },
+      },
+    ] as const,
+  });
+  async function openSource() {
+    renderSite(<ConnectorsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /Review/ }));
+    const card = await screen.findByRole("article", { name: "ui://c/explorer" });
+    await userEvent.click(within(card).getByRole("button", { name: /Show source/ }));
+    return { card, diff: await within(card).findByLabelText("Source changes of ui://c/explorer") };
+  }
+
+  it("shows a change near the end of a 3 MiB one-line template, and the full line in chunks (KOBE-886)", async () => {
+    const body = "z".repeat(3 * 1024 * 1024 - 40);
+    stubApi(sourceRoute(`${body}<b>old</b>tail`, `${body}<b>NEW-CHANGE</b>tail`));
+    const { card, diff } = await openSource();
+    expect(diff.textContent).toContain("<b>NEW-CHANGE</b>");
+    expect(diff.textContent).toContain("characters hidden");
+    expect(diff.textContent?.length).toBeLessThan(5000);
+    await userEvent.click(
+      within(card).getAllByRole("button", { name: "Show full line" })[0] as HTMLElement,
+    );
+    expect(diff.textContent?.length).toBeLessThan(60_000);
+    expect(diff.textContent).toContain("of 3145");
+    expect(within(card).getAllByRole("button", { name: "Earlier characters" }).length).toBe(1);
+  });
+
+  it("pages more than 2000 rows so later changes are reachable (KOBE-886)", async () => {
+    const before = Array.from({ length: 3000 }, (_, i) => `a${i}`).join("\n");
+    const after = Array.from({ length: 3000 }, (_, i) => `b${i}`).join("\n");
+    stubApi(sourceRoute(before, after));
+    const { card, diff } = await openSource();
+    expect(diff.textContent).not.toContain("+ b2999");
+    expect(within(card).getByText(/Showing 2000 of 6000 rows/)).toBeTruthy();
+    for (let n = 0; n < 2; n += 1) {
+      await userEvent.click(within(card).getByRole("button", { name: /more rows/ }));
+    }
+    expect(diff.textContent).toContain("+ b2999");
+  });
+
   it("shows hashes, an escaped source diff and a sandboxed preview, and approves by hash", async () => {
     const calls = stubApi(routes);
     renderSite(<ConnectorsPage />);

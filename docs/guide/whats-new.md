@@ -33,7 +33,10 @@ and days are kept. See [History, Compare and Restore](files/file-editor.md#histo
 
 Connector apps (MCP App templates) may now be up to 3 MiB instead of 512 KiB, so larger apps can
 be approved and shown. Site admins see a long template's source changes with unchanged lines
-collapsed. See [Building MCP Apps for Kaiju](building-mcp-apps.md#your-template).
+collapsed. A long line, such as a minified bundle, shows a window around the first character that
+changed, with its position and a **Show full line** button, and long reviews show more rows on
+request, so no change is out of reach. See
+[Building MCP Apps for Kaiju](building-mcp-apps.md#your-template).
 
 ## One page, one file
 
