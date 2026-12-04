@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { ApiResult } from "../api/client";
 import type { FilesApi, FolderListing } from "./api";
-import { shareCurrentVersionText, sharedCopyStatus } from "./shared-copy";
+import { shareCurrentVersionText, sharedCopyStatus, viewerOwnsThread } from "./shared-copy";
 
 const SHA = "a".repeat(64);
 
@@ -61,5 +61,15 @@ describe("shareCurrentVersionText", () => {
     const text = shareCurrentVersionText("trips/markets.html");
     expect(text).toContain("/workspace/trips/markets.html");
     expect(text).toContain("share_file");
+  });
+});
+
+describe("viewerOwnsThread", () => {
+  it("is true only when the server says the caller owns the thread", () => {
+    expect(viewerOwnsThread({ readOnly: false })).toBe(true);
+    expect(viewerOwnsThread({ readOnly: true })).toBe(false);
+    expect(viewerOwnsThread({})).toBe(false);
+    expect(viewerOwnsThread(null)).toBe(false);
+    expect(viewerOwnsThread(undefined)).toBe(false);
   });
 });

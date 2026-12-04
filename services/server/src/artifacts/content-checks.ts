@@ -10,7 +10,7 @@ import { currentEntries } from "../workspace-sync/store.js";
  * of it drifts from the file at the first edit. Both answers tell the model what to do instead.
  */
 
-/** A single token at most this long (no whitespace) is a placeholder, not content. */
+/** Content longer than this is never a placeholder. */
 export const PLACEHOLDER_MAX_CHARS = 40;
 
 /** Kinds that are pages the member may revise: they belong in a workspace file (HI1). */
@@ -22,22 +22,46 @@ const WRITES_MAX = 200;
 const PATHS_MAX = 50;
 
 export const CONTENT_REQUIRED_MESSAGE =
-  "The artifact has no content (it is empty or a placeholder such as PLACEHOLDER), so nothing was created. Call create_artifact once, with the complete content; never create an artifact first and fill it in later.";
+  "Nothing was created: the content is empty or a placeholder; create the artifact with its real content in one call (never a placeholder to fill in later).";
 
 export function useFileMessage(path: string): string {
   return `This content is the same as /workspace/${path}, a workspace file this run wrote, so no artifact was created: a page the user may revise stays one file. Call open_file with /workspace/${path} to show it to the user, and change that file instead of keeping a copy (with propose_file_edit while the user has it open). Use share_file only if the user wants a copy to download.`;
 }
 
-/** One word, perhaps in brackets or quotes (`PLACEHOLDER`, `<content>`, `{{body}}`), or dots. */
-const PLACEHOLDER_WORD = /^(?:[[<({"'`]*[\p{L}\p{N}_-]+[\]>)}"'`]*|[.\u2026]+)$/u;
-const NUMBER = /^[+-]?\d[\d.,]*$/u;
+/**
+ * Words that stand in for content, lower case. Content is a placeholder when, without surrounding
+ * brackets, quotes and end punctuation, it consists of at most three of these (joined by spaces,
+ * `_` or `-`: `PLACEHOLDER_CONTENT`, `lorem ipsum`), or only dots. Any other word passes, so a
+ * one-word artifact such as "OK" or "Done" is still created.
+ */
+export const PLACEHOLDER_WORDS: readonly string[] = [
+  "placeholder",
+  "todo",
+  "tbd",
+  "tba",
+  "lorem",
+  "ipsum",
+  "xxx",
+  "test",
+  "dummy",
+  "sample",
+  "content",
+  "wip",
+];
+const KNOWN = new Set(PLACEHOLDER_WORDS);
+const MAX_PLACEHOLDER_WORDS = 3;
+const WRAPPING = /^[[<({"'`]+|[\]>)}"'`.:!]+$/gu;
 
-/** Empty, whitespace, or one short placeholder-like word (not a number): `PLACEHOLDER`, `...`. */
+/** Empty, whitespace, only dots, or a known placeholder (`PLACEHOLDER`, `[TODO]`, `lorem ipsum`). */
 export function isPlaceholderContent(content: string): boolean {
   const trimmed = content.trim();
-  if (trimmed === "") return true;
-  if ([...trimmed].length > PLACEHOLDER_MAX_CHARS || NUMBER.test(trimmed)) return false;
-  return PLACEHOLDER_WORD.test(trimmed);
+  if (trimmed === "" || /^[.\u2026]+$/u.test(trimmed)) return true;
+  if ([...trimmed].length > PLACEHOLDER_MAX_CHARS) return false;
+  const words = trimmed
+    .replace(WRAPPING, "")
+    .toLowerCase()
+    .split(/[\s_-]+/u);
+  return words.length <= MAX_PLACEHOLDER_WORDS && words.every((w) => w !== "" && KNOWN.has(w));
 }
 
 export function isRevisablePageKind(kind: string): boolean {

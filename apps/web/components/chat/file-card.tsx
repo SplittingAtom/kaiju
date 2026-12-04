@@ -20,6 +20,7 @@ import {
   shareCurrentVersionText,
   sharedCopyStatus,
   type SharedCopyStatus,
+  viewerOwnsThread,
 } from "../../lib/files/shared-copy";
 import { ChatSessionContext, useKaijuExtras } from "./kaiju-runtime";
 import styles from "./chat.module.css";
@@ -91,7 +92,7 @@ function sharedAt(iso: string): string {
 function useSharedCopyStatus(source: SharedSource): SharedCopyStatus | undefined {
   const files = useContext(ChatSessionContext)?.files;
   const extras = useKaijuExtras();
-  const owner = extras?.state.summary != null && extras.state.summary.readOnly !== true;
+  const owner = viewerOwnsThread(extras?.state.summary);
   const [status, setStatus] = useState<SharedCopyStatus | undefined>(undefined);
   const { path, sha256 } = source;
   useEffect(() => {

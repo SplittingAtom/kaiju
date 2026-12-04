@@ -438,7 +438,7 @@ describe("create_artifact refuses placeholders and copies of files (KOBE-875, HI
     for (const [i, content] of ["", "  \n ", "PLACEHOLDER"].entries()) {
       const res = await allowedPut(sb, w, `ph-${i}`, "create_artifact", create({ content }));
       expect(res).toMatchObject({ ok: false, error: { code: "content_required" } });
-      if (!res.ok) expect(res.error.message).toMatch(/complete content/);
+      if (!res.ok) expect(res.error.message).toMatch(/real content in one call/);
     }
     expect(await versionCount(w.team)).toBe(0);
     expect(objects.objects.size).toBe(before);

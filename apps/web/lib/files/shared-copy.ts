@@ -28,3 +28,15 @@ export async function sharedCopyStatus(
 export function shareCurrentVersionText(path: string): string {
   return `Share the current version of /workspace/${path} with share_file.`;
 }
+
+/**
+ * Whether the viewer owns the thread, so the shared file's path is in their own workspace. The
+ * chat has no viewer id of its own: the server computes `read_only` by comparing the thread's
+ * owner with the caller (`owner_user_id = viewer`). Unknown (no summary yet, or a summary without
+ * `read_only`) counts as not the owner, so no other member's workspace is ever checked.
+ */
+export function viewerOwnsThread(
+  summary: { readonly readOnly?: boolean | undefined } | null | undefined,
+): boolean {
+  return summary?.readOnly === false;
+}

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
+import { call } from "../../lib/chat/testing/fake/contract";
 import { composer, openApp, streaming } from "./testing";
 
 let fake: FakeKaiju;
@@ -102,7 +103,9 @@ describe("the shared copy's source and status (KOBE-875, HI3)", () => {
     await shared("<p>v1</p>");
     expect(await screen.findByText(/Shared copy of trips\/markets\.html from/u)).toBeTruthy();
     await waitFor(() =>
-      expect(fake.requests.some((r) => r.path.startsWith("/v1/workspace/files"))).toBe(true),
+      expect(fake.requests.some((r) => r.path.startsWith("/v1/workspace/files?path=trips"))).toBe(
+        true,
+      ),
     );
     expect(screen.queryByText(/has changed since/u)).toBeNull();
     expect(shareButton()).toBeNull();
@@ -123,6 +126,37 @@ describe("the shared copy's source and status (KOBE-875, HI3)", () => {
   it("says so when the file was moved or deleted, with nothing to share", async () => {
     await shared(undefined);
     expect(await screen.findByText(/moved or deleted since/u)).toBeTruthy();
+    expect(shareButton()).toBeNull();
+  });
+
+  it("does not check the file for a reader of a shared thread (not the owner)", async () => {
+    fake.workspaceFiles.set(PATH, bytes("<p>v2</p>"));
+    const t = fake.addThread("Shared with me");
+    Object.assign(must(fake.threads.get(t)), {
+      read_only: true,
+      visibility: "team",
+      owner_name: "Ann",
+    });
+    const sent = await call(fake, "POST", `/v1/threads/${t}/messages`, { content: "share it" });
+    const runId = (sent.body as { run_id: string }).run_id;
+    openApp(fake, t);
+    await streaming(fake, runId);
+    const source = { path: PATH, rev: 2, sha256: await hex("<p>v1</p>"), shared_at: SHARED_AT };
+    fake.agent.toolCall(runId, "tc1", "share_file", { path: PATH });
+    fake.emit(runId, "file.shared", {
+      file_id: fake.addSharedFile(new Uint8Array([1]), 200),
+      tool_call_id: "tc1",
+      name: "markets.html",
+      size: 1,
+      source,
+    });
+    expect(await screen.findByText(/Shared copy of trips\/markets\.html from/u)).toBeTruthy();
+    // The card never lists the trips folder (the owner's workspace, not the reader's).
+    await new Promise((r) => setTimeout(r, 100));
+    expect(fake.requests.some((r) => r.path.startsWith("/v1/workspace/files?path=trips"))).toBe(
+      false,
+    );
+    expect(screen.queryByText(/has changed since/u)).toBeNull();
     expect(shareButton()).toBeNull();
   });
 

@@ -361,7 +361,8 @@ export class FakeCore extends FakeStore {
       archived_at: thread.archived_at ?? null,
       folder_id: thread.folder_id ?? null,
       visibility: thread.visibility ?? "private",
-      ...(thread.read_only === undefined ? {} : { read_only: thread.read_only }),
+      // Computed for the caller as the server does (`owner_user_id` = viewer): always present.
+      read_only: thread.read_only ?? false,
       owner_name: thread.read_only === true ? (thread.owner_name ?? null) : null,
       agent_id: thread.agent_id ?? null,
       agent_version: thread.agent_version ?? null,

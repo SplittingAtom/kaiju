@@ -19,16 +19,21 @@
   (`frame.workspace`, never from model input). The `files` row is unchanged: nothing server-side
   reads the source; the card is the only consumer. Older events have no `source` and show as before.
 - **Staleness is computed in the web, owner only**: `fileVersion` (parent folder listing, the same
-  metadata read open tabs use) compared with `source.sha256`. A read-only viewer (shared thread)
-  sees the source line but no check, since the path is in the owner's workspace, not theirs.
+  metadata read open tabs use) compared with `source.sha256`. Owner = `summary.readOnly === false`
+  (review LOW): the chat page has no viewer id, and the server computes `read_only` as
+  `owner_user_id !== viewer`; unknown counts as not the owner. A reader sees the source line only.
+  The web fake now always sends `read_only` (false by default), as the server's detail does.
 - **Share the current version** sends a message ("Share the current version of /workspace/<path>
   with share_file.") so the agent calls `share_file` through the normal policy check and approval.
   No new server route, no bypass.
-- **content_required**: empty/whitespace, or one token of at most 40 characters that is a word,
-  perhaps in brackets/quotes (`PLACEHOLDER`, `<content>`, `{{body}}`), or only dots; numbers and
-  anything with markup such as `<p>x</p>` or `print(1)` pass. Checked before replay and DB.
-- **use_file**: html/markdown `create_artifact` only (spec says create; `update_artifact` of an
-  existing artifact is not checked). Matches (trimmed) the content of the run's `write` tool.call
+- **content_required** (review MEDIUM): empty/whitespace, only dots, or at most three words all
+  from `PLACEHOLDER_WORDS` (placeholder, todo, tbd, tba, lorem, ipsum, xxx, test, dummy, sample,
+  content, wip), after stripping brackets/quotes/end punctuation and splitting on space, `_`, `-`
+  (`[placeholder]`, `PLACEHOLDER_CONTENT`, `lorem ipsum`). Any other word passes ("OK", "Done").
+  Checked before replay and DB.
+- **`update_artifact` is not checked on purpose**: HI2 targets the create path (no placeholder or
+  duplicate artifact is ever created); updates of an existing artifact keep working as before.
+- **use_file**: html/markdown `create_artifact` only. Matches (trimmed) the content of the run's `write` tool.call
   events, or the synced workspace copy of any path the run wrote/edited (sha256 of the content,
   trimmed, or trimmed + newline). Limits: 200 newest write/edit calls, 50 paths. Not audited (not
   an authorization refusal). A write over the 64 KiB event input cap is omitted from the event, so
