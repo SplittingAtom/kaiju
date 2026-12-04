@@ -69,13 +69,14 @@ describe("workflows", () => {
 });
 
 describe("scripts/apt-refresh-date.sh", () => {
-  /** Runs the script with only PATH and `env` set; returns what it wrote to GITHUB_OUTPUT. */
+  /** Runs the script with only PATH (and NODE_ENV) and `env` set; returns what it wrote to GITHUB_OUTPUT. */
   const run = (env: Record<string, string>) => {
     const dir = mkdtempSync(join(tmpdir(), "kaiju-apt-refresh-"));
     const output = join(dir, "output");
     try {
       execFileSync(repoPath("scripts/apt-refresh-date.sh"), {
-        env: { PATH: process.env.PATH ?? "", GITHUB_OUTPUT: output, ...env },
+        // NODE_ENV only because Next's ProcessEnv type requires it.
+        env: { NODE_ENV: "test", PATH: process.env.PATH ?? "", GITHUB_OUTPUT: output, ...env },
       });
       return readFileSync(output, "utf8");
     } finally {
