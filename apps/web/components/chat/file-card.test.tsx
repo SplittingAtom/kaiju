@@ -80,3 +80,55 @@ describe("the file.shared download card", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/try again/iu);
   });
 });
+
+describe("the shared copy's source and status (KOBE-875, HI3)", () => {
+  const PATH = "trips/markets.html";
+  const SHARED_AT = "2026-12-04T06:09:00.000Z";
+  const bytes = (text: string) => new TextEncoder().encode(text);
+  const hex = async (text: string) =>
+    [...new Uint8Array(await crypto.subtle.digest("SHA-256", bytes(text)))]
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+
+  async function shared(fileNow: string | undefined) {
+    if (fileNow !== undefined) fake.workspaceFiles.set(PATH, bytes(fileNow));
+    const source = { path: PATH, rev: 2, sha256: await hex("<p>v1</p>"), shared_at: SHARED_AT };
+    return shareFile(new Uint8Array([1]), 200, { source });
+  }
+
+  const shareButton = () => screen.queryByRole("button", { name: "Share the current version" });
+
+  it("names the source file and time, and says nothing more while the file is unchanged", async () => {
+    await shared("<p>v1</p>");
+    expect(await screen.findByText(/Shared copy of trips\/markets\.html from/u)).toBeTruthy();
+    await waitFor(() =>
+      expect(fake.requests.some((r) => r.path.startsWith("/v1/workspace/files"))).toBe(true),
+    );
+    expect(screen.queryByText(/has changed since/u)).toBeNull();
+    expect(shareButton()).toBeNull();
+  });
+
+  it("says the file has changed and shares the current version through the agent", async () => {
+    const { user } = await shared("<p>v2</p>");
+    expect(await screen.findByText("The file has changed since this was shared.")).toBeTruthy();
+    await user.click(must(shareButton()));
+    await waitFor(() => {
+      const sent = fake.requests.filter((r) => r.method === "POST" && /\/messages$/u.test(r.path));
+      expect(JSON.stringify(sent.at(-1)?.body)).toContain(
+        "Share the current version of /workspace/trips/markets.html with share_file.",
+      );
+    });
+  });
+
+  it("says so when the file was moved or deleted, with nothing to share", async () => {
+    await shared(undefined);
+    expect(await screen.findByText(/moved or deleted since/u)).toBeTruthy();
+    expect(shareButton()).toBeNull();
+  });
+
+  it("shows no source line for an older share without one", async () => {
+    await shareFile(new Uint8Array([1]));
+    expect(await screen.findByText("report.csv", { selector: '[class*="fileName"]' })).toBeTruthy();
+    expect(screen.queryByText(/Shared copy of/u)).toBeNull();
+  });
+});

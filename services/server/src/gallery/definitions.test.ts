@@ -24,12 +24,13 @@ describe("the one gallery agent, Kaiju (KOBE-254)", () => {
   const floor = { scope: "site", site: [], team: [], approvalFloor: "auto" } as const;
   const manifest = computeToolManifest(kaiju.frontmatter, floor, new Date());
 
-  it("ships exactly one gallery agent, Kaiju, at generation 6", () => {
+  it("ships exactly one gallery agent, Kaiju, at generation 7", () => {
     // 2: the web-search notice is scoped to requests that need the web (review of #240).
     // 3: no built-in web search any more; research goes through connectors (KOBE-606).
     // 5: renamed Kaiju (KOBE-831); installs that customized it keep their own name.
     // 6: names the guide skill kaiju-guide (KOBE-833).
-    expect(parsed.map((p) => [p.key, p.generation])).toEqual([[KAIJU_GALLERY_KEY, 6]]);
+    // 7: one document per page: revisable pages are workspace files, not artifacts (KOBE-875).
+    expect(parsed.map((p) => [p.key, p.generation])).toEqual([[KAIJU_GALLERY_KEY, 7]]);
     expect(kaiju.frontmatter.skills).toContain("kaiju-guide");
     expect(KAIJU_GALLERY_KEY).toBe("kaiju");
     expect(kaiju.frontmatter.name).toBe("Kaiju");
@@ -76,11 +77,21 @@ describe("the one gallery agent, Kaiju (KOBE-254)", () => {
     expect(research).toMatch(/do not mention it for requests that do not need outside facts/);
   });
 
-  it("carries the Document Drafter's Markdown preview artifact (KOBE-131) and share_file (KOBE-152)", () => {
+  it("keeps a drafted document as one workspace file shown with open_file (KOBE-875, HI1), and share_file (KOBE-152)", () => {
     expect(kaiju.prompt).toMatch(/docx/);
-    expect(kaiju.prompt).toMatch(/create_artifact with kind markdown/);
+    expect(kaiju.prompt).not.toMatch(/create_artifact with kind markdown/);
+    const documents = kaiju.prompt.slice(kaiju.prompt.indexOf("Documents:"));
+    expect(documents).toMatch(/^Documents: draft in a Markdown file in the workspace/);
+    expect(documents).toMatch(/open_file/);
     expect(kaiju.prompt).toMatch(/update_artifact/);
     expect(kaiju.prompt).toMatch(/share_file/);
+  });
+
+  it("makes a page the person may revise one workspace file, never also an artifact (KOBE-875, HI1)", () => {
+    expect(kaiju.prompt).toMatch(/HTML page or Markdown document the person may revise/);
+    expect(kaiju.prompt).toMatch(/never also an artifact/);
+    expect(kaiju.prompt).toMatch(/propose_file_edit/);
+    expect(kaiju.prompt).toMatch(/never a placeholder/);
   });
 
   it("carries the data, code and artifact guidance of the agents it replaced", () => {

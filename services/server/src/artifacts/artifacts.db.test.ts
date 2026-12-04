@@ -1,10 +1,13 @@
-import { randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CAPABILITY_ARTIFACTS, type PolicyEngine } from "@kaiju/protocol";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
+import { withTeam } from "@kaiju/db";
+import { appendRunEventsInTx, withAppendTx } from "../event-stream/append.js";
+import { createWorkspaceSync, workspaceBlobKey } from "../workspace-sync/index.js";
 import { WEBRTC_GUARD } from "../connectors/app-frame.js";
 import { exportZip } from "../retention/export.js";
 import { blobRecorder } from "../retention/job.js";
@@ -23,6 +26,7 @@ const PREFIX = "kaiju/";
 const blobs = { objects, prefix: PREFIX };
 const sandboxes: FakeSandbox[] = [];
 let listener: Awaited<ReturnType<typeof sandboxListener>>;
+let workspace: ReturnType<typeof createWorkspaceSync>;
 
 /** Allows everything except a call titled "deny" (the real engine is covered by policy tests). */
 const engine: PolicyEngine = {
@@ -58,6 +62,13 @@ beforeAll(async () => {
     },
   }));
   listener = await sandboxListener(fx.replica(0).deps, auth);
+  workspace = createWorkspaceSync({
+    db: fx.db,
+    objects,
+    prefix: "",
+    limits: { maxFileBytes: 1024 * 1024, maxWorkspaceBytes: 4 * 1024 * 1024, maxFiles: 50 },
+    log: { error: () => {}, warn: () => {}, info: () => {} },
+  });
 });
 
 afterAll(async () => {
@@ -393,6 +404,106 @@ describe("artifact.put refusals (D-3), each audited without content", () => {
     await expect.poll(async () => (await refusals(w.team)).length, AUDIT_POLL).toBe(1);
     const [row] = await refusals(w.team);
     expect(must(row, "audit row").text).not.toMatch(/SECRET-CONTENT|Plan/);
+  });
+});
+
+/** A `write` or `edit` tool call on the world's run, as the ingest records it. */
+async function toolCall(w: World, callId: string, tool: string, input: Input) {
+  await withAppendTx(fx.db, w.team, (tx) =>
+    appendRunEventsInTx(tx, w.team, w.runId, [
+      { type: "tool.call", payload: { tool_call_id: callId, tool, input, risk: "write" } },
+    ]),
+  );
+}
+
+/** A file in the owner's synced workspace. */
+async function synced(w: World, path: string, content: string) {
+  const data = Buffer.from(content);
+  const owner = { teamId: w.team, userId: w.owner.id };
+  const sha256 = createHash("sha256").update(data).digest("hex");
+  const key = workspaceBlobKey("", owner, sha256);
+  objects.objects.set(key, data);
+  await withTeam(fx.db, w.team, (tx) =>
+    workspace.putServerFile(tx, owner, { path, sha256, size: data.length, blobKey: key }, "user"),
+  );
+}
+
+const PAGE = "<!doctype html><html><body><h1>Markets</h1><p>13-22 Dec</p></body></html>";
+
+describe("create_artifact refuses placeholders and copies of files (KOBE-875, HI2)", () => {
+  it("refuses empty, whitespace and placeholder content with content_required, storing nothing", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const before = objects.objects.size;
+    for (const [i, content] of ["", "  \n ", "PLACEHOLDER"].entries()) {
+      const res = await allowedPut(sb, w, `ph-${i}`, "create_artifact", create({ content }));
+      expect(res).toMatchObject({ ok: false, error: { code: "content_required" } });
+      if (!res.ok) expect(res.error.message).toMatch(/complete content/);
+    }
+    expect(await versionCount(w.team)).toBe(0);
+    expect(objects.objects.size).toBe(before);
+    expect(await eventTypes(w.team, w.runId)).toEqual([]);
+  });
+
+  it("refuses an html page equal to a file the run wrote with use_file, naming open_file", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await toolCall(w, "w-1", "write", {
+      path: "/workspace/trips/markets.html",
+      content: `${PAGE}\n`,
+    });
+    const res = await allowedPut(
+      sb,
+      w,
+      "a-1",
+      "create_artifact",
+      create({ kind: "html", content: PAGE }),
+    );
+    expect(res).toMatchObject({ ok: false, error: { code: "use_file" } });
+    if (!res.ok) {
+      expect(res.error.message).toContain("/workspace/trips/markets.html");
+      expect(res.error.message).toContain("open_file");
+    }
+    expect(await versionCount(w.team)).toBe(0);
+  });
+
+  it("refuses markdown equal to the synced copy of a file the run edited", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await synced(w, "notes/plan.md", "# Plan\nEdited line\n");
+    await toolCall(w, "e-1", "edit", { path: "notes/plan.md", oldText: "a", newText: "b" });
+    const res = await allowedPut(
+      sb,
+      w,
+      "a-2",
+      "create_artifact",
+      create({ content: "# Plan\nEdited line" }),
+    );
+    expect(res).toMatchObject({ ok: false, error: { code: "use_file" } });
+  });
+
+  it("accepts other content, other kinds, and files the run did not write", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await synced(w, "other.html", PAGE);
+    await toolCall(w, "w-2", "write", { path: "chart.svg", content: "<svg></svg> x" });
+    await toolCall(w, "w-3", "write", { path: "page.html", content: "<p>draft</p> one" });
+    const html = await allowedPut(
+      sb,
+      w,
+      "a-3",
+      "create_artifact",
+      create({ kind: "html", content: PAGE }),
+    );
+    expect(html).toMatchObject({ ok: true, version: 1 });
+    const svg = await allowedPut(
+      sb,
+      w,
+      "a-4",
+      "create_artifact",
+      create({ kind: "svg", content: "<svg></svg> x" }),
+    );
+    expect(svg).toMatchObject({ ok: true, version: 1 });
   });
 });
 

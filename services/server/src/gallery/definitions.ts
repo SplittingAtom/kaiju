@@ -29,9 +29,10 @@ export const KAIJU_GALLERY_KEY = "kaiju";
  * (same row, id and versions), and the seed renames it only where a site admin has not customized
  * it (a customized one keeps its name and is offered the update). Generation 6 (KOBE-833) names the
  * guide skill by its new name, `kaiju-guide` (migration 0263 renamed the catalog skill).
+ * Generation 7 (KOBE-875) keeps a page the member may revise as one workspace file, not an artifact.
  */
 export const GALLERY_DEFINITIONS: readonly GalleryDefinition[] = [
-  { key: KAIJU_GALLERY_KEY, generation: 6, file: KAIJU_FILE },
+  { key: KAIJU_GALLERY_KEY, generation: 7, file: KAIJU_FILE },
 ];
 
 export interface ParsedGalleryDefinition {

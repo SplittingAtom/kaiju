@@ -75,6 +75,14 @@ narrower. Below 820 pixels wide it opens as a full-screen sheet over the convers
 to the conversation**. Files open in the editor or a viewer there; see
 [Editing files](../files/file-editor.md).
 
+Files and artifacts are for different things. A page or document you will want changed, such as an
+HTML itinerary or a Markdown report, is one file in My files: the agent opens it here and changes
+that file (it proposes the change for you to review while the file is open), and never keeps a
+second copy as an artifact. Artifacts are for one-off output that is not revised, such as a chart,
+a diagram or a table. A file the agent **shares** is a download card in the conversation: a copy
+of the file as it was then, which says when the file has changed since; see
+[Shared copies](../files/file-editor.md#shared-copies).
+
 ## On a phone
 
 Below 768 pixels wide the rail becomes a drawer. The bar shows a button with the workspace's name

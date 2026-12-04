@@ -23,7 +23,8 @@ import { shareBlobKey } from "./keys.js";
  * server-side copy of the workspace blob to a key in the **thread's own tree**
  * (`teams/<t>/threads/<th>/shared/<file>`, so retention purge and export cover it and it outlives
  * the volume and later workspace edits), then one transaction under the team's storage lock that
- * checks the quota, inserts the `files` row (kind `shared`), audits and appends `file.shared`.
+ * checks the quota, inserts the `files` row (kind `shared`), audits and appends `file.shared`
+ * with its `source` (the workspace path, rev and sha256 copied; KOBE-875, HI3).
  * The key is queued in `retention_blob_deletions` (due in an hour) before the copy and cleared in
  * that transaction, so a crash leaves nothing retention cannot delete.
  */
@@ -279,7 +280,7 @@ async function commit(
       teamId,
       target: { userId, sharedId: s.fileId, bytes: size },
     });
-    await appendShared(tx, deps, teamId, frame, s, size);
+    await appendShared(tx, deps, teamId, frame, s, row.createdAt);
     return toShared(
       { id: s.fileId, name: s.name, mimeType: s.mime, sizeBytes: size, sha256, scanStatus: s.scan },
       row.createdAt,
@@ -293,8 +294,9 @@ async function appendShared(
   teamId: string,
   frame: FileShareFrame,
   s: Stored,
-  size: number,
+  createdAt: Date,
 ): Promise<void> {
+  const { path, rev, sha256, size } = frame.workspace;
   const run = await tx.execute<{ last_seq: number }>(sql`
     SELECT last_seq FROM runs WHERE team_id = ${teamId} AND id = ${frame.run_id}`);
   // Keep room for the terminal event (as the ingest does); the file itself is shared anyway.
@@ -315,6 +317,9 @@ async function appendShared(
           ...(frame.input.description === undefined
             ? {}
             : { description: frame.input.description }),
+          // HI3 (KOBE-875): the verified manifest entry that was copied, so the card can tell
+          // when the file has changed since.
+          source: { path, rev, sha256, shared_at: createdAt.toISOString() },
         },
       },
     ]);

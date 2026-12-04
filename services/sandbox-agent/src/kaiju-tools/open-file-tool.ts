@@ -36,6 +36,7 @@ export function openFileTool(transport: ToolsTransport): ToolDefinitionLike {
     promptGuidelines: [
       "When the user asks to open, show or view a workspace file, call open_file with its path, not share_file, create_artifact or the file's text pasted into your answer.",
       "If open_file says the file does not exist, tell the user; do not create it unless they asked for that.",
+      "To show the user an HTML page or Markdown document you wrote for them, open it with open_file (not an artifact copy): the file is the one document they review and you revise.",
     ],
     parameters: PARAMETERS,
     execute: (toolCallId, params) => open(transport, toolCallId, params),
