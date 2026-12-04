@@ -95,7 +95,7 @@ async function reviewProposal(path: string, base = BASE, proposed = PROPOSED) {
     await screen.findByRole("button", { name: `Review the proposed edit to ${path}` }),
   );
   const region = await screen.findByRole("region", { name: `Proposed edit to ${path}` });
-  return { user, region };
+  return { user, region, thread };
 }
 
 describe("HTML files: Rendered and Raw (874 ac-1)", () => {
@@ -128,13 +128,14 @@ describe("HTML files: Rendered and Raw (874 ac-1)", () => {
 
 describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => {
   it("opens on New version (the proposal frame); Old version is the base frame; Diffs has the changes", async () => {
-    const { user, region } = await reviewProposal("itinerary.html");
+    const { user, region, thread } = await reviewProposal("itinerary.html");
+    const ref = { id: PROPOSAL_ID, threadId: thread };
     const tabs = within(region).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["New version", "Diffs", "Old version"]);
     expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
     const shown = () => must(within(region).getByRole("tabpanel"));
     const next = must(shown().querySelector("iframe"));
-    expect(next.getAttribute("src")).toBe(proposalFrameUrl(PROPOSAL_ID, fake.teamId));
+    expect(next.getAttribute("src")).toBe(proposalFrameUrl(ref, fake.teamId));
     expect(next.getAttribute("sandbox")).toBe(ARTIFACT_FRAME_SANDBOX);
     expect(next.hasAttribute("srcdoc")).toBe(false);
     const decisions = () =>
@@ -143,7 +144,7 @@ describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => 
 
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
     const old = must(shown().querySelector("iframe"));
-    expect(old.getAttribute("src")).toBe(proposalFrameUrl(PROPOSAL_ID, fake.teamId, "base"));
+    expect(old.getAttribute("src")).toBe(proposalFrameUrl({ id: PROPOSAL_ID, threadId: thread }, fake.teamId, "base"));
     expect(decisions()).toHaveLength(2);
 
     await user.click(within(region).getByRole("tab", { name: "Diffs" }));
@@ -220,7 +221,7 @@ describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => 
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
     expect(
       must(within(region).getByRole("tabpanel").querySelector("iframe")).getAttribute("src"),
-    ).toBe(proposalFrameUrl(PROPOSAL_ID, fake.teamId, "base"));
+    ).toBe(proposalFrameUrl({ id: PROPOSAL_ID, threadId: thread }, fake.teamId, "base"));
   });
 });
 

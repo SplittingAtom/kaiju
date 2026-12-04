@@ -26,6 +26,7 @@ import {
   hasVersionTabs,
   previewOf,
   proposalFrameUrl,
+  proposalRef,
   workspaceFrameUrl,
 } from "../../lib/files/preview";
 import type { ReviewControls } from "./code-editor";
@@ -119,7 +120,7 @@ function versionSources(
       old: stale ? { kind: "note", note: OLD_GONE(name) } : { kind: "text", text: original },
     };
   }
-  const id = review.proposalId;
+  const id = proposalRef(review);
   if (teamId === undefined) {
     return { next: { kind: "note", note: NO_PREVIEW }, old: { kind: "note", note: NO_PREVIEW } };
   }

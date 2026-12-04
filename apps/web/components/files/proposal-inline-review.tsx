@@ -14,7 +14,13 @@ import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { COMMIT_MESSAGE_MAX } from "../../lib/projects/commits-api";
 import { lineDiff, type DiffRow } from "../../lib/files/line-diff";
-import { fileName, hasVersionTabs, previewOf, proposalFrameUrl } from "../../lib/files/preview";
+import {
+  fileName,
+  hasVersionTabs,
+  previewOf,
+  proposalFrameUrl,
+  proposalRef,
+} from "../../lib/files/preview";
 import type { ProposalView, ReviewOutcome } from "../../lib/files/editor-state";
 import type { ApiError } from "../../lib/api/client";
 import { useChatSession } from "../chat/kaiju-runtime";
@@ -125,7 +131,7 @@ function inlineSources(
       old: proposal.isNew ? { kind: "note", note: NEW_FILE_NOTE } : { kind: "text", text: base },
     };
   }
-  const id = proposal.proposalId;
+  const id = proposalRef(proposal);
   if (id === undefined) {
     return {
       next: { kind: "note", note: NO_PREVIEW_NOTE },

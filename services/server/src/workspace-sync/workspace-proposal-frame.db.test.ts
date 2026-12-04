@@ -8,6 +8,7 @@ import { WORKSPACE_FRAME_MAX_BYTES } from "../routes/workspace-frame.js";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "../testing/event-stream-fixture.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { TestBrowser } from "../testing/browser.js";
+import { projectBlobKey } from "../projects/tree.js";
 import { createWorkspaceSync, workspaceBlobKey, type WorkspaceSync } from "./index.js";
 
 /**
@@ -17,6 +18,9 @@ import { createWorkspaceSync, workspaceBlobKey, type WorkspaceSync } from "./ind
  * the conversation the proposal was made in, in their active team.
  */
 const fx = new EventStreamFixture();
+const PREFIX = "kaiju/";
+/** The conversation each recorded proposal was made in (the route names it in `thread`). */
+const threadOf = new Map<string, string>();
 const objects = new MemoryObjects();
 const silent = { error: () => {}, warn: () => {}, info: () => {} };
 const LIMITS = { maxFileBytes: 4 * 1024 * 1024, maxWorkspaceBytes: 16 * 1024 * 1024, maxFiles: 50 };
@@ -24,7 +28,7 @@ let sync: WorkspaceSync;
 let app: ReturnType<typeof createApp>;
 
 beforeAll(async () => {
-  await fx.setup([{}]);
+  await fx.setup([{}], () => ({ blobs: { objects, prefix: PREFIX } }));
   sync = createWorkspaceSync({ db: fx.db, objects, prefix: "", limits: LIMITS, log: silent });
   app = createApp(fx.replica(0).deps, {
     workspaceFiles: { sync, waker: { wake: () => Promise.resolve() } },
@@ -72,7 +76,7 @@ async function propose(
   w: World,
   path: string,
   content: string,
-  extra: { base?: string; runId?: string } = {},
+  extra: { base?: string; runId?: string; project?: { id: string; seq: number } } = {},
 ): Promise<string> {
   const proposalId = randomUUID();
   await withTeam(fx.db, w.team, (tx) =>
@@ -85,18 +89,56 @@ async function propose(
         proposal_id: proposalId,
         path,
         ...(extra.base === undefined ? {} : { base_sha256: extra.base }),
+        ...(extra.project === undefined
+          ? {}
+          : { project_id: extra.project.id, base_commit_seq: extra.project.seq }),
         content,
         summary: "Rewrites the page",
       },
     }),
   );
+  const { rows } = await fx.admin.query<{ thread_id: string }>(
+    `SELECT thread_id FROM runs WHERE team_id = $1 AND id = $2`,
+    [w.team, extra.runId ?? w.runId],
+  );
+  threadOf.set(proposalId, rows[0]?.thread_id ?? "");
   return proposalId;
 }
 
-const frame = (proposal: string, team: string | undefined, version?: string) =>
-  `/v1/workspace/proposal-frame?proposal=${proposal}${team === undefined ? "" : `&team=${team}`}${
-    version === undefined ? "" : `&version=${version}`
-  }`;
+const frame = (
+  proposal: string,
+  team: string | undefined,
+  version?: string,
+  thread = threadOf.get(proposal) ?? randomUUID(),
+) =>
+  `/v1/workspace/proposal-frame?proposal=${proposal}&thread=${thread}${
+    team === undefined ? "" : `&team=${team}`
+  }${version === undefined ? "" : `&version=${version}`}`;
+
+/** A project of the world's team with one commit holding `content` at `rel`. */
+async function projectWith(w: World, rel: string, content: string) {
+  const b = browserFor(w.alice);
+  b.team = w.team;
+  const made = await b.post("/v1/projects", { name: `P ${randomBytes(2).toString("hex")}` });
+  expect(made.status, JSON.stringify(made.json)).toBe(201);
+  const project = made.json as { id: string; slug: string };
+  const data = Buffer.from(content);
+  const key = projectBlobKey(PREFIX, w.team, project.id, sha(data));
+  objects.objects.set(key, data);
+  await fx.admin.query(
+    `WITH c AS (
+       INSERT INTO project_commits (team_id, project_id, seq, author_user_id, author_kind,
+                                    message, file_count, bytes)
+       VALUES ($1, $2, 1, $3, 'user', 'first', 1, $7) RETURNING id),
+     e AS (
+       INSERT INTO project_tree_entries (team_id, commit_id, path, sha256, blob_ref, size_bytes,
+                                         mime_type, executable)
+       SELECT $1, c.id, $4, $5, $6, $7, 'text/html', false FROM c)
+     UPDATE projects SET head_commit_id = (SELECT id FROM c) WHERE team_id = $1 AND id = $2`,
+    [w.team, project.id, w.alice.id, rel, sha(data), key, data.length],
+  );
+  return project;
+}
 
 async function downloads(team: string) {
   const { rows } = await fx.admin.query<{ target: Record<string, unknown> }>(
@@ -272,5 +314,47 @@ describe("GET /v1/workspace/proposal-frame", () => {
     expect(res.text).not.toContain("bob");
     const anon = new TestBrowser(app, PUBLIC_URL);
     expect((await anon.get(frame(id, w.team))).status).toBe(401);
+  });
+
+  it("looks a proposal up only in the conversation the request names", async () => {
+    const w = await world();
+    const id = await propose(w, "a.html", "<p>x</p>");
+    const otherRun = await fx.run(w.team, w.alice);
+    const { rows } = await fx.admin.query<{ thread_id: string }>(
+      `SELECT thread_id FROM runs WHERE team_id = $1 AND id = $2`,
+      [w.team, otherRun],
+    );
+    const elsewhere = rows[0]?.thread_id ?? "";
+    expect((await w.a.get(frame(id, w.team, undefined, elsewhere))).status).toBe(404);
+    expect((await w.a.get(frame(id, w.team))).status).toBe(200);
+    expect((await w.a.get(frame(id, w.team).replace(/&thread=[^&]+/, ""))).status).toBe(400);
+  });
+
+  it("a project file: base from the project's storage, and nothing once the project is not viewable", async () => {
+    const w = await world();
+    const base = "<!doctype html><p>head</p>";
+    const project = await projectWith(w, "page.html", base);
+    const path = `projects/${project.slug}/page.html`;
+    const id = await propose(w, path, "<p>proposed</p>", {
+      base: sha(base),
+      project: { id: project.id, seq: 1 },
+    });
+    const old = await w.a.get(frame(id, w.team, "base"));
+    expect(old.status).toBe(200);
+    expect(old.text).toBe(`<!doctype html>${WEBRTC_GUARD}<p>head</p>`);
+    for (const [name, value] of Object.entries(FRAME_HEADERS)) {
+      expect(old.headers.get(name), name).toBe(value);
+    }
+    expect((await w.a.get(frame(id, w.team))).status).toBe(200);
+    // A project the caller can no longer view (here: one that is not there) serves neither.
+    const gone = await propose(w, "projects/gone/page.html", "<p>secret</p>", {
+      base: sha(base),
+      project: { id: randomUUID(), seq: 1 },
+    });
+    for (const version of [undefined, "base"]) {
+      const res = await w.a.get(frame(gone, w.team, version));
+      expect(res.status, version).toBe(404);
+      expect(res.text).not.toContain("secret");
+    }
   });
 });

@@ -96,11 +96,12 @@ describe("urls", () => {
   });
 
   it("builds the proposal frame url, proposed by default or the base version (KOBE-873)", () => {
-    expect(proposalFrameUrl("p-1", "t-1")).toBe(
-      "/v1/workspace/proposal-frame?proposal=p-1&team=t-1",
+    const p = { id: "p-1", threadId: "th-1" };
+    expect(proposalFrameUrl(p, "t-1")).toBe(
+      "/v1/workspace/proposal-frame?proposal=p-1&thread=th-1&team=t-1",
     );
-    expect(proposalFrameUrl("p-1", "t-1", "base")).toBe(
-      "/v1/workspace/proposal-frame?proposal=p-1&team=t-1&version=base",
+    expect(proposalFrameUrl(p, "t-1", "base")).toBe(
+      "/v1/workspace/proposal-frame?proposal=p-1&thread=th-1&team=t-1&version=base",
     );
   });
 

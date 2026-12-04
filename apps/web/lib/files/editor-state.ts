@@ -92,6 +92,8 @@ export interface ProposalView {
   readonly baseCommitSeq?: number | undefined;
   /** A proposed new file: it has no base (`baseSha256` is ""). */
   readonly isNew?: boolean | undefined;
+  /** The conversation it was proposed in: the proposal frame's lookup names it (KOBE-873). */
+  readonly threadId?: string | undefined;
 }
 
 /** Fields the server records only for project files and new files, in web casing. */

@@ -33,8 +33,14 @@
   `threads.owner_user_id = <session user>`, `deleted_at IS NULL`, `team_id` stated on every table
   (break-glass rule). Another member, another team, a deleted conversation and an expired proposal
   (events compacted after 7 days, D18) all get the same 404.
+- **Review fixes (coordinator, security LOW-1..3):** the query names the proposal's `thread`
+  (required), so the lookup goes thread → its runs → `run_events` by `(team_id, run_id)` before
+  the JSON field is compared (no migration); the web carries the thread id on `ProposalView`.
+  A proposal to a project file is served (either version) only while `loadAccess` still gives
+  the caller view access, else 404. A committed or discarded proposal stays viewable: it is the
+  caller's own content and the server records no outcome (comment on `findOwnProposal`).
 - **Base version** (`version=base`, the Old version tab, also after the file moved on): looked up
-  by the proposal's `base_sha256` in the caller's own workspace only: a live file with that content
+  by the proposal's `base_sha256` in the caller's own workspace (for a project file: the project's storage): a live file with that content
   (the proposal's path first), else the workspace's content-addressed blob while held (not
   collecting, not lost). The bytes are re-hashed and must equal `base_sha256` (503 otherwise). A
   new-file proposal has no base (404).
@@ -64,12 +70,9 @@
 
 ## Open questions (for Chris or the coordinator)
 
-- **HTML project-file proposals, Old version:** the base frame looks only in the member's own
-  workspace (live file or held blob by SHA-256). A project file's head content is found when the
-  conversation's project is mounted in the workspace at that version; otherwise the Old version
-  frame gets a 404. Serving project-head content through the frame route would be a P4 (HI9)
-  extension.
-- The ticket asks for an Opus security review of the route: not done inside this ticket.
+- None open. Resolved: an HTML project-file proposal's base now comes from the project's own
+  storage (any commit holding `base_sha256`, key checked with `servable`); the Opus security
+  review passed (LOW-1..3 handled above).
 
 ## Docs
 
@@ -81,9 +84,9 @@
 ## Evidence (acceptance criteria → test or command output)
 
 - 873 ac-1, ac-2: `services/server/src/workspace-sync/workspace-proposal-frame.db.test.ts`
-  (9 tests: headers + guard + audit, base and moved-on base, other member, own-conversation only,
+  (11 tests: headers + guard + audit, base and moved-on base, other member, own-conversation only,
   other/inactive team, expired and deleted conversation, cross-site/top-level, non-HTML and bad
-  parameters, base over 1 MB 413, lost base 503, ex-member 403, no session 401).
+  parameters, base over 1 MB 413, lost base 503, ex-member 403, no session 401, wrong thread 404, project base served, unviewable project 404).
 - 873 ac-3: `openapi/catalog/conversations.ts` + `details/conversations.ts` (detailed line);
   `routes/__snapshots__/route-inventory.app.txt`; `src/openapi` tests pass.
 - 874 ac-1: `apps/web/components/files/html-review.test.tsx` "opens Rendered in the workspace

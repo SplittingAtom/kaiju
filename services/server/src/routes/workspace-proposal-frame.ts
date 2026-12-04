@@ -16,6 +16,10 @@ import type { WorkspaceSync } from "../workspace-sync/service.js";
 import { workspaceBlobKey } from "../workspace-sync/keys.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
 import { readCappedStream } from "../http/read-capped.js";
+import { loadAccess } from "../projects/access.js";
+import { servable } from "../projects/history.js";
+import type { BlobStore } from "../retention/blobs.js";
+import type { ObjectStore } from "../workspace-sync/object-store.js";
 import { WORKSPACE_FRAME_MAX_BYTES } from "./workspace-frame.js";
 
 type Ctx = Context<{ Variables: TeamVariables }>;
@@ -29,6 +33,8 @@ const HTML_FILE = /\.html?$/i;
  */
 export const proposalFrameQuerySchema = z.strictObject({
   proposal: uuidSchema,
+  /** The conversation the proposal was made in (bounds the lookup to its runs). */
+  thread: uuidSchema,
   team: uuidSchema,
   version: z.enum(["proposed", "base"]).optional(),
 });
@@ -40,21 +46,26 @@ const unavailable = (c: Ctx) =>
   c.json({ code: "content_unavailable", message: "The file's content is unavailable." }, 503);
 
 /**
- * The caller's own proposal: recorded in a run of a live conversation the caller owns, in the
- * active team. A run's events are compacted 7 days after it ended (D18): the proposal goes with them.
+ * The caller's own proposal: recorded in a run of the named conversation, which the caller owns
+ * and which is not deleted, in the active team. The thread narrows the scan to that thread's runs
+ * (the `(team_id, run_id, seq)` key) before the JSON field is compared. A run's events are
+ * compacted 7 days after it ended (D18): the proposal goes with them. A proposal already committed
+ * or discarded is still served: it is the caller's own content, and the server keeps no outcome.
  */
 async function findOwnProposal(
   tx: KaijuTx,
   owner: WorkspaceOwner,
+  threadId: string,
   proposalId: string,
 ): Promise<FileEditProposedPayload | undefined> {
   const res = await tx.execute<{ payload: unknown }>(sql`
-    SELECT e.payload FROM run_events e
-      JOIN runs r ON r.team_id = e.team_id AND r.id = e.run_id
-      JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
-     WHERE e.team_id = ${owner.teamId} AND r.team_id = ${owner.teamId}
-       AND t.team_id = ${owner.teamId} AND t.owner_user_id = ${owner.userId}
-       AND t.deleted_at IS NULL
+    SELECT e.payload FROM threads t
+      JOIN runs r ON r.team_id = t.team_id AND r.thread_id = t.id
+      JOIN run_events e ON e.team_id = r.team_id AND e.run_id = r.id
+     WHERE t.team_id = ${owner.teamId} AND t.id = ${threadId}
+       AND t.owner_user_id = ${owner.userId} AND t.deleted_at IS NULL
+       AND r.team_id = ${owner.teamId} AND r.thread_id = ${threadId}
+       AND e.team_id = ${owner.teamId}
        AND e.type = 'file.edit_proposed' AND e.payload->>'proposal_id' = ${proposalId}
      ORDER BY e.created_at, e.seq
      LIMIT 1`);
@@ -62,18 +73,24 @@ async function findOwnProposal(
   return parsed.success ? parsed.data : undefined;
 }
 
+interface Stored {
+  readonly objects: ObjectStore;
+  readonly key: string;
+  readonly size: number;
+}
+
 /**
- * Where the base version's content is kept: a live file of the caller's workspace with that
+ * Where a workspace file's base version is kept: a live file of the caller's workspace with that
  * content (the proposal's own path first), else the workspace's own content-addressed copy while
  * it is held. Undefined when neither holds it any more.
  */
-async function findBase(
+async function workspaceBase(
   tx: KaijuTx,
   owner: WorkspaceOwner,
-  prefix: string,
+  sync: WorkspaceSync,
   path: string,
   sha256: string,
-): Promise<{ readonly key: string; readonly size: number } | undefined> {
+): Promise<Stored | undefined> {
   const live = await tx.execute<{ blob_key: string; size: string | number }>(sql`
     SELECT blob_key, size FROM workspace_files
      WHERE team_id = ${owner.teamId} AND user_id = ${owner.userId}
@@ -81,27 +98,54 @@ async function findBase(
      ORDER BY (path = ${path}) DESC, path
      LIMIT 1`);
   const file = live.rows[0];
-  if (file) return { key: file.blob_key, size: Number(file.size) };
+  if (file) return { objects: sync.objects, key: file.blob_key, size: Number(file.size) };
   const held = await tx.execute<{ size: string | number }>(sql`
     SELECT size FROM workspace_blobs
      WHERE team_id = ${owner.teamId} AND user_id = ${owner.userId} AND sha256 = ${sha256}
        AND NOT deleting AND lost_at IS NULL`);
   const blob = held.rows[0];
   return blob
-    ? { key: workspaceBlobKey(prefix, owner, sha256), size: Number(blob.size) }
+    ? {
+        objects: sync.objects,
+        key: workspaceBlobKey(sync.prefix, owner, sha256),
+        size: Number(blob.size),
+      }
     : undefined;
+}
+
+/**
+ * A project file's base version: the project's own content-addressed object with that SHA-256
+ * (any commit of the project), served only from the project's key space.
+ */
+async function projectBase(
+  tx: KaijuTx,
+  blobs: BlobStore,
+  teamId: string,
+  projectId: string,
+  sha256: string,
+): Promise<Stored | undefined> {
+  const res = await tx.execute<{ blob_ref: string; size_bytes: string | number }>(sql`
+    SELECT e.blob_ref, e.size_bytes FROM project_tree_entries e
+      JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
+     WHERE e.team_id = ${teamId} AND c.team_id = ${teamId} AND c.project_id = ${projectId}
+       AND e.sha256 = ${sha256}
+     ORDER BY e.blob_ref
+     LIMIT 1`);
+  const row = res.rows[0];
+  if (!row || !servable(blobs, teamId, projectId, row.blob_ref)) return undefined;
+  return { objects: blobs.objects, key: row.blob_ref, size: Number(row.size_bytes) };
 }
 
 type Found =
   | { readonly kind: "text"; readonly bytes: Buffer }
-  | { readonly kind: "object"; readonly key: string; readonly sha256: string }
+  | { readonly kind: "object"; readonly stored: Stored; readonly sha256: string }
   | "not_found"
   | "not_frameable"
   | "too_large"
   | "no_storage";
 
-async function readBase(sync: WorkspaceSync, key: string, sha256: string) {
-  const object = await sync.objects.get(key);
+async function readBase(stored: Stored, sha256: string) {
+  const object = await stored.objects.get(stored.key);
   if (!object) return "unavailable" as const;
   if (object.size > WORKSPACE_FRAME_MAX_BYTES) {
     object.body.destroy();
@@ -114,8 +158,33 @@ async function readBase(sync: WorkspaceSync, key: string, sha256: string) {
   return bytes;
 }
 
+/** The proposal's base version, from the project for a project file, else the workspace. */
+async function findBase(
+  tx: KaijuTx,
+  deps: ServerDeps,
+  sync: WorkspaceSync | undefined,
+  owner: WorkspaceOwner,
+  proposal: FileEditProposedPayload & { readonly base_sha256: string },
+): Promise<Stored | "not_found" | "no_storage"> {
+  if (proposal.project_id !== undefined) {
+    if (!deps.blobs) return "no_storage";
+    const stored = await projectBase(
+      tx,
+      deps.blobs,
+      owner.teamId,
+      proposal.project_id,
+      proposal.base_sha256,
+    );
+    return stored ?? "not_found";
+  }
+  if (!sync) return "no_storage";
+  return (
+    (await workspaceBase(tx, owner, sync, proposal.path, proposal.base_sha256)) ?? "not_found"
+  );
+}
+
 /**
- * `GET /v1/workspace/proposal-frame?proposal=&team=[&version=base]` (KOBE-873, spec
+ * `GET /v1/workspace/proposal-frame?proposal=&thread=&team=[&version=base]` (KOBE-873, spec
  * html-iteration HI8): a pending `propose_file_edit` proposal to an HTML file, as the document of
  * the review's New version frame, or with `version=base` the version it was based on (the Old
  * version frame, also once the file has moved on). Served exactly like `GET /v1/workspace/frame`
@@ -124,8 +193,10 @@ async function readBase(sync: WorkspaceSync, key: string, sha256: string) {
  * team the page names, only `.html`/`.htm`, at most {@link WORKSPACE_FRAME_MAX_BYTES}, the WebRTC
  * guard first, and audited like downloads. Only the member who owns the conversation the proposal
  * was made in: the owner comes from the session, never the request; anyone else gets 404.
- * Mounted on its own (the proposed content lives in the run event), so it is there without
- * workspace storage; the base version needs storage (503 without it).
+ * A proposal to a project file is served only while the caller may still view the project; its
+ * base version comes from the project's own storage. Mounted on its own (the proposed content
+ * lives in the run event), so it is there without workspace storage; the base version needs
+ * storage (503 without it).
  */
 export function workspaceProposalFrameRoutes(
   deps: ServerDeps,
@@ -149,7 +220,7 @@ export function workspaceProposalFrameRoutes(
         400,
       );
     }
-    const { proposal: proposalId, team, version = "proposed" } = query.data;
+    const { proposal: proposalId, thread, team, version = "proposed" } = query.data;
     const owner = { teamId: c.get("team").id, userId: c.get("user").id };
     if (team !== owner.teamId) {
       return c.json(
@@ -162,9 +233,13 @@ export function workspaceProposalFrameRoutes(
       );
     }
     const found = await withTeam(db, owner.teamId, async (tx): Promise<Found> => {
-      const proposal = await findOwnProposal(tx, owner, proposalId);
+      const proposal = await findOwnProposal(tx, owner, thread, proposalId);
       if (!proposal || isInternalPath(proposal.path)) return "not_found";
       if (!HTML_FILE.test(proposal.path)) return "not_frameable";
+      // A project file: only while the caller may still view the project (either version).
+      if (proposal.project_id !== undefined) {
+        if (!(await loadAccess(tx, owner, proposal.project_id))) return "not_found";
+      }
       let result: Found;
       let bytes: number;
       if (version === "proposed") {
@@ -174,11 +249,13 @@ export function workspaceProposalFrameRoutes(
         bytes = text.length;
       } else {
         if (proposal.base_sha256 === undefined) return "not_found";
-        if (!sync) return "no_storage";
-        const base = await findBase(tx, owner, sync.prefix, proposal.path, proposal.base_sha256);
-        if (!base) return "not_found";
+        const base = await findBase(tx, deps, sync, owner, {
+          ...proposal,
+          base_sha256: proposal.base_sha256,
+        });
+        if (typeof base === "string") return base;
         if (base.size > WORKSPACE_FRAME_MAX_BYTES) return "too_large";
-        result = { kind: "object", key: base.key, sha256: proposal.base_sha256 };
+        result = { kind: "object", stored: base, sha256: proposal.base_sha256 };
         bytes = base.size;
       }
       await recordAudit(tx, {
@@ -197,7 +274,7 @@ export function workspaceProposalFrameRoutes(
         return tooLarge(c);
       case "no_storage":
         return c.json(
-          { code: "sandbox_unavailable", message: "Workspace storage is not configured." },
+          { code: "storage_unavailable", message: "File storage is not configured." },
           503,
         );
     }
@@ -205,7 +282,7 @@ export function workspaceProposalFrameRoutes(
       return new Response(workspaceFrameDocument(found.bytes), { headers: FRAME_HEADERS });
     }
     try {
-      const bytes = await readBase(sync as WorkspaceSync, found.key, found.sha256);
+      const bytes = await readBase(found.stored, found.sha256);
       if (bytes === "too_large") return tooLarge(c);
       if (bytes === "unavailable") return unavailable(c);
       return new Response(workspaceFrameDocument(bytes), { headers: FRAME_HEADERS });

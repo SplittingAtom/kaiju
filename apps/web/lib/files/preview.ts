@@ -205,13 +205,27 @@ export function workspaceFrameUrl(path: string, teamId: string): string {
  * caller's own proposal, as the workspace frame (never `srcdoc`).
  */
 export function proposalFrameUrl(
-  proposalId: string,
+  proposal: { readonly id: string; readonly threadId: string },
   teamId: string,
   version: "proposed" | "base" = "proposed",
 ): string {
-  const query = new URLSearchParams({ proposal: proposalId, team: teamId });
+  const query = new URLSearchParams({
+    proposal: proposal.id,
+    thread: proposal.threadId,
+    team: teamId,
+  });
   if (version === "base") query.set("version", "base");
   return `/v1/workspace/proposal-frame?${query.toString()}`;
+}
+
+/** What the proposal frame needs to find a proposal; undefined for one recorded without them. */
+export function proposalRef(p: {
+  readonly proposalId?: string | undefined;
+  readonly threadId?: string | undefined;
+}): { readonly id: string; readonly threadId: string } | undefined {
+  return p.proposalId === undefined || p.threadId === undefined
+    ? undefined
+    : { id: p.proposalId, threadId: p.threadId };
 }
 
 /** Proposals to these files are reviewed in New version, Diffs and Old version tabs (HI8). */

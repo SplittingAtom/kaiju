@@ -52,13 +52,15 @@ function useProposal(
     void session.api.fileEditProposals(threadId).then((res) => {
       if (!current) return;
       const found = res.ok ? res.data.find((p) => p.toolCallId === toolCallId) : undefined;
-      setListed(found ? { status: "found", proposal: found } : { status: "missing" });
+      setListed(found ? { status: "found", proposal: { ...found, threadId } } : { status: "missing" });
     });
     return () => {
       current = false;
     };
   }, [session, threadId, toolCallId, live, done]);
-  return live === undefined ? listed : { status: "found", proposal: proposalFromEvent(live) };
+  return live === undefined
+    ? listed
+    : { status: "found", proposal: { ...proposalFromEvent(live), threadId } };
 }
 
 /** A proposal the card reviews itself: a project file (Accept commits) or a new file. */
