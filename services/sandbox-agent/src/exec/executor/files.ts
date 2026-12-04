@@ -68,6 +68,22 @@ export async function writeChunk(path: string, data: string, append: boolean): P
   }
 }
 
+/**
+ * KOBE-882: a new file only this uid can read (0600 whatever the umask), with `data` in it. Fails
+ * with EEXIST if anything is at the path, a link (even a dangling one) included: O_EXCL never
+ * follows one, so an existing file is never overwritten nor a link's target created.
+ */
+export async function createPrivateFile(path: string, data: string): Promise<void> {
+  const flags = FS.O_WRONLY | FS.O_CREAT | FS.O_EXCL | FS.O_NOFOLLOW | FS.O_NONBLOCK;
+  const handle = await open(path, flags, 0o600);
+  try {
+    await handle.chmod(0o600);
+    await handle.write(Buffer.from(data, "base64"));
+  } finally {
+    await handle.close();
+  }
+}
+
 export async function makeDirs(path: string): Promise<void> {
   await mkdir(path, { recursive: true });
 }

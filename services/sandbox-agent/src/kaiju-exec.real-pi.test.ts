@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { SandboxToServerFrame } from "@kaiju/protocol/sandbox-wire";
@@ -40,9 +41,11 @@ async function start(
   entry = EXECUTOR_ENTRY,
   withExec = true,
   egress?: EgressWiring,
+  tmpRoot?: string,
 ): Promise<Harness> {
   h = await startHarness({
     ...(egress === undefined ? {} : { egress }),
+    ...(tmpRoot === undefined ? {} : { tmpRoot }),
     piBin: PI_BIN,
     env: { KAIJU_POLICY_EXTENSION: REAL_POLICY_EXTENSION },
     extensions: [FAUX_MODEL_EXTENSION],
@@ -199,6 +202,32 @@ describe.skipIf(!PI_AVAILABLE || !EXECUTOR_BUILT)(
       expect(await toolEnd(t, "r1")).toEqual({ isError: false, text: "alpha\nbeta\n" });
       expect(await toolEnd(t, "e1")).toMatchObject({ isError: false });
       expect(await readFile(path.join(t.workspace, "notes.txt"), "utf8")).toBe("alpha\nBETA\n");
+    }, 120_000);
+
+    it("KOBE-882: a truncated bash result names a copy of the full output the tools can open, not Pi's private file", async () => {
+      const tmpRoot = await mkdtemp(path.join(tmpdir(), "kaiju-882-"));
+      try {
+        const t = await start(EXECUTOR_ENTRY, true, undefined, tmpRoot);
+        allowAll(t);
+        await run(t, [
+          bash("b1", "seq 1 100000"),
+          bash("b2", 'wc -l < "$(ls "$TMPDIR"/kaiju-pi-*/out/pi-bash-*.log)"'),
+          bash("b3", 'ls "$TMPDIR"/kaiju-pi-*/tmp/ | grep -c "^pi-bash-" || true'),
+        ]);
+        const first = await toolEnd(t, "b1");
+        expect(first.isError).toBe(false);
+        const named = /Full output: (\S+?)\]/.exec(first.text)?.[1] ?? "";
+        expect(named).toMatch(
+          new RegExp(`^${tmpRoot}/kaiju-pi-[0-9a-f]{32}/out/pi-bash-[0-9a-f]{16}\\.log$`),
+        );
+        expect((await toolEnd(t, "b2")).text.trim()).toBe("100000");
+        // Pi's own copy is gone: nothing names it any more.
+        expect((await toolEnd(t, "b3")).text.trim()).toBe("0");
+      } finally {
+        await h?.close();
+        h = undefined;
+        await rm(tmpRoot, { recursive: true, force: true });
+      }
     }, 120_000);
 
     it("fails the call, never runs it in Pi, when the executor dies; the next call gets a new one", async () => {
