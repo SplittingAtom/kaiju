@@ -68,6 +68,9 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # libpcre2-8-0 is already in the base image; naming it pulls the security fix (KOBE-474).
 # `apt-get upgrade` pulls Debian security fixes for the base image's own packages (apt, zlib1g,
 # libbrotli1, ...) before the pinned base digest moves, so a fixed CVE does not fail Trivy (KOBE-539).
+# KOBE-872: the UTC day of the CI run, so this layer rebuilds daily instead of being reused from
+# the layer cache (see services/Dockerfile).
+ARG KAIJU_APT_REFRESH=""
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends \

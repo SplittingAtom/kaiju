@@ -37,6 +37,9 @@ COPY images/orbit-eval/scenarios /opt/kaiju/orbit-eval/scenarios
 # takes the trixie security fix (CVE-2026-103111).
 # `apt-get upgrade` takes Debian security fixes for the base's own packages (apt, zlib1g, ...) before
 # the pinned digest moves (KOBE-539).
+# KOBE-872: the UTC day of the CI run, so this layer rebuilds daily instead of being reused from
+# the layer cache (see services/Dockerfile).
+ARG KAIJU_APT_REFRESH=""
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates libpcre2-8-0 \

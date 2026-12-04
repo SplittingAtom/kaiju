@@ -26,7 +26,7 @@ Chris (`pnpm license:gate` fails while it is not empty):
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-949 packages, 665 of them shipped in an image.
+950 packages, 665 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -970,7 +970,8 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | why-is-node-running | 3.2.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/why-is-node-running@3.2.1/LICENSE) |
 | word-wrap | 1.2.5 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/word-wrap@1.2.5/LICENSE) |
 | wrappy | 1.0.2 | ISC | linked, bundled | server | [license](https://unpkg.com/wrappy@1.0.2/LICENSE) |
-| ws | 8.22.0 | MIT | linked, bundled | sandbox, server | [license](https://unpkg.com/ws@8.22.0/LICENSE) |
+| ws | 8.22.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/ws@8.22.0/LICENSE) |
+| ws | 8.23.1 | MIT | linked, bundled | sandbox, server | [license](https://unpkg.com/ws@8.23.1/LICENSE) |
 | xml-name-validator | 5.0.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/xml-name-validator@5.0.0/LICENSE.txt) |
 | xmlchars | 2.2.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/xmlchars@2.2.0/LICENSE) |
 | xtend | 4.0.2 | MIT | linked, bundled | egress-proxy, model-gateway, server | [license](https://unpkg.com/xtend@4.0.2/LICENSE) |
