@@ -39,13 +39,16 @@ const block = (reason: string): ToolCallBlock => ({
   reason: `${BLOCK_PREFIX} ${reason}`,
 });
 
-export function createToolCallHandler(policy: PolicyChecker) {
+/** The parameters kaiju-policy coerced from JSON strings for a call, once (json-args.ts). */
+export type CoercedArgsLookup = (toolCallId: string) => readonly string[] | undefined;
+
+export function createToolCallHandler(policy: PolicyChecker, coercedArgs?: CoercedArgsLookup) {
   return async (
     event: ToolCallEventLike,
     ctx: ToolCallContextLike,
   ): Promise<ToolCallBlock | undefined> => {
     try {
-      return await decide(policy, event, ctx);
+      return await decide(policy, event, ctx, coercedArgs);
     } catch {
       return block("the policy check failed");
     }
@@ -56,6 +59,7 @@ async function decide(
   policy: PolicyChecker,
   event: ToolCallEventLike,
   ctx: ToolCallContextLike,
+  coercedArgs: CoercedArgsLookup | undefined,
 ): Promise<ToolCallBlock | undefined> {
   const { toolName, toolCallId, parentToolCallId } = event;
   if (typeof toolName !== "string" || toolName === "" || toolName.length > MAX_TOOL_NAME_LENGTH) {
@@ -73,6 +77,8 @@ async function decide(
   const decided = input as Record<string, unknown>;
   deepFreeze(decided);
   const fingerprint = stableJson(decided);
+  // Informational only (the agent logs it): the input decided is `decided`, already coerced.
+  const coerced = coercedArgs?.(toolCallId);
 
   const verdict = await policy.check({
     toolCallId,
@@ -80,6 +86,7 @@ async function decide(
     tool: toolName,
     input: decided,
     inputJson: fingerprint,
+    ...(coerced === undefined || coerced.length === 0 ? {} : { coercedArgs: coerced }),
     signal: ctx.signal,
   });
   if (!verdict.allow) return block(verdict.reason);

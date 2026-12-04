@@ -40,6 +40,8 @@ export const REAL_TOOLS_EXTENSION =
 /** Test-only Pi extensions (scripted model, an input-mutating handler). */
 export const FAUX_MODEL_EXTENSION = path.join(HERE, "pi-extensions/faux-model.mjs");
 export const MUTATE_INPUT_EXTENSION = path.join(HERE, "pi-extensions/mutate-input.mjs");
+/** A stand-in for Exa's MCP `agent_run` with its plain JSON Schema (KOBE-881). */
+export const FAKE_EXA_MCP_EXTENSION = path.join(HERE, "pi-extensions/fake-exa-mcp.mjs");
 export const SHORT_TIMEOUT_POLICY_EXTENSION = path.join(
   HERE,
   "pi-extensions/kaiju-policy-short-timeout.ts",

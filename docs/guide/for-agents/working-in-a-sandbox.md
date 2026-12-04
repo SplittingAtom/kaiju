@@ -51,6 +51,17 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   may be missing after a long sleep or after the member rebuilt a lost workspace from its last
   sync (empty folders and recent unsynced changes are missing then too): recreate them if needed.
 
+- **Truncated tool output.** When a `bash` result or a connector (`mcp__…`) result is too long to
+  show in full, you get part of it and a path such as
+  `[Full output: /tmp/kaiju-pi-…/out/pi-mcp-….txt (read it with offset/limit)]` or
+  `Full output: /tmp/kaiju-pi-…/out/pi-bash-….log`. That file holds the complete output and is
+  yours to open with any tool: `read` with `offset` and `limit` for a page at a time, or `bash` and
+  Python to search or parse it (for example `json.load` on a large JSON result). Only this
+  conversation's tools can open it, and it may be gone by a later message (it is deleted when this
+  conversation's agent process stops), so copy what you need to keep into `/workspace`. If the result says the full output could not be
+  copied where your tools can read it, no tool can open that path: ask for less (a narrower query,
+  fewer results) instead of retrying.
+
 - A workspace scheduled for deletion is read-only for its grace period: its runs are stopped, its
   sandboxes put to sleep, and no new run starts there. Any change asked of Kaiju in it (a message,
   a run, an admin tool) is refused with `409 workspace_pending_deletion` and the message "This
@@ -116,6 +127,14 @@ only when the user's team allows it, otherwise the result says they were withhel
 credential-like names are always hidden. Do not read withheld or hidden values another way (for
 example with `run_python`) unless the user asks you to. In scheduled runs these tools are always
 denied: nobody has a file open.
+
+**Connector tool arguments.** Pass a parameter the tool's schema declares as an object or array
+as a JSON object or array, not as a string holding JSON. If you do send such a string for a
+top-level parameter, Kaiju parses it into the declared type before the call is checked, so the policy decision, the user's
+approval and the call itself all see the parsed value. A string that is not valid JSON of the
+declared type is left as it is and the call fails validation. Only top-level parameters are
+converted: a JSON string for a field nested inside an object parameter is not, so the call fails.
+Parameters declared as strings are never parsed, even when their text looks like JSON.
 
 You have no built-in web search or URL-reading tool. To fetch from the web, use `bash` (for example
 `curl`) or Python through the egress proxy, which is already configured.

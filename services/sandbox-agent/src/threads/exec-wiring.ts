@@ -35,6 +35,8 @@ export async function prepareToolDir(runtimeDir: string, identity: PiIdentity): 
 export interface PrivateDirOptions {
   /** True (default) when the tools are another uid (the executor); false: they share Pi's uid. */
   readonly partner?: boolean;
+  /** Test seam: the output dir's group (default: the identity's partner's group). */
+  readonly partnerGid?: number;
   /** Test seam: the next candidate directory name (default: 128 random bits). */
   readonly newName?: () => string;
 }
@@ -65,6 +67,12 @@ export interface PiPrivateDirs {
   readonly root: string;
   readonly home: string;
   readonly tmp: string;
+  /**
+   * KOBE-882, with the executor only: the tools' copies of Pi's output files (kaiju-exec
+   * spill.ts). Agent-owned with the partner's group, 2770: the partner uid writes and reads its
+   * files there, Pi's uid and every other thread's uid cannot enter.
+   */
+  readonly out?: string;
 }
 
 /** Name prefix of Pi's private directories under the scratch volume (swept at agent start). */
@@ -80,7 +88,11 @@ export const PI_PRIVATE_PREFIX = "kaiju-pi-";
  * no other uid can rename or remove them. Agent-owned with the Pi's group: the root 2755, `home`
  * 2770 (the partner cannot even read it), `tmp` 2775 (the partner may read, never write: the
  * "Full output" files must stay readable to the read tool). The partner's HOME and TMPDIR stay the
- * shared ones.
+ * shared ones. Pi writes those files owner-only (0600) since Pi 1.4, so the tools could not open
+ * them after all (KOBE-882): kaiju-exec copies each one into `out` (2770, agent with the
+ * *partner's* group) as the partner uid, and the result names the copy. `out` sits inside the
+ * private root, so it goes with it when the Pi exits, before the reclaim opens anything to the
+ * workspace group, and no other thread's uid can enter it.
  *
  * KOBE-228: the same directories without the executor (`partner: false`), where the tools are Pi's
  * own uid and mode 2770 keeps every other thread's uid out; the tools get the shared HOME/TMPDIR
@@ -104,17 +116,24 @@ export async function preparePiPrivateDirs(
         : ([0o2770, 0o2770, 0o2770] as const);
   const root = await makeUnguessableDir(base, options.newName ?? randomName);
   const dirs = { root, home: path.join(root, "home"), tmp: path.join(root, "tmp") };
-  const entries = [
-    [root, modes[0]],
-    [dirs.home, modes[1]],
-    [dirs.tmp, modes[2]],
-  ] as const;
-  for (const [dir, mode] of entries) {
+  const gid = identity?.gid;
+  const entries: [string, number, number | undefined][] = [
+    [root, modes[0], gid],
+    [dirs.home, modes[1], gid],
+    [dirs.tmp, modes[2], gid],
+  ];
+  const out = partner ? path.join(root, "out") : undefined;
+  if (out !== undefined) {
+    const outGid =
+      identity === undefined ? undefined : (options.partnerGid ?? partnerOf(identity).gid);
+    entries.push([out, identity === undefined ? 0o700 : 0o2770, outGid]);
+  }
+  for (const [dir, mode, group] of entries) {
     if (dir !== root) await mkdir(dir, { mode: 0o700 });
-    if (identity !== undefined) await chown(dir, -1, identity.gid);
+    if (group !== undefined) await chown(dir, -1, group);
     await chmod(dir, mode);
   }
-  return dirs;
+  return out === undefined ? dirs : { ...dirs, out };
 }
 
 /** What an earlier agent left under `base` (it died before its Pi exited); best effort. */

@@ -190,8 +190,23 @@ export class Agent {
           if (runId !== undefined) this.#traces.piExited(runId);
           this.#reportExit(threadId, runId, exit);
         },
-        policyCheck: (threadId, runId, check, reply) =>
-          this.#broker.check(threadId, runId, check, reply),
+        policyCheck: (threadId, runId, check, reply) => {
+          // KOBE-881: kaiju-policy parsed JSON-string object/array parameters before Pi validated
+          // the call; the input sent to the server is the parsed one.
+          if (check.coerced_args !== undefined) {
+            logger.info(
+              {
+                thread_id: threadId,
+                run_id: runId,
+                tool_call_id: check.tool_call_id,
+                tool: check.tool,
+                coerced_args: check.coerced_args,
+              },
+              "tool arguments coerced from JSON strings",
+            );
+          }
+          this.#broker.check(threadId, runId, check, reply);
+        },
         policyCancel: (threadId, requestId) => {
           this.#broker.cancel(threadId, requestId);
         },
