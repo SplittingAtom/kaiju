@@ -184,7 +184,8 @@ describe("rendering a recorded thread (ac-1)", () => {
     const card = within(message).getByRole("region", { name: "Tool call read_file" });
     const header = within(card).getByRole("button", { expanded: false });
     expect(header.textContent).toContain("sales.csv");
-    expect(header.textContent).toContain("12 s");
+    // KOBE-871 D2: tool-card durations in tenths, old threads included.
+    expect(header.textContent).toContain("12.0 s");
     expect(bodyReads(bigEntry)).toHaveLength(0);
 
     await userEvent.click(header);

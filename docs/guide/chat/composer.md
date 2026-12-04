@@ -125,6 +125,11 @@ as a message.
   See [Sharing, forks and the conversation tree](sharing-and-branches.md).
 - **Show details** opens the steps behind an answer: reasoning and tool cards. Ctrl+Shift+D
   (Cmd+Shift+D) shows or hides all details.
+- A tool card's header shows the tool, its input, its status and its time: while it runs, a
+  counter in tenths of a second (once a second if your system asks for reduced motion), paused
+  while the call waits for approval; when it is done, how long the tool ran, without the approval
+  wait. A conversation you open again later times each card from the agent's own record, which
+  includes any approval wait. Older conversations show their durations in tenths too.
 - Answers that include an app show only the app; the rest is behind **Show response**. See
   [Connectors and apps](../connectors-and-apps.md).
 
