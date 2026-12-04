@@ -20,7 +20,8 @@ export interface ToolClock {
 }
 
 /** The events that move a tool clock. */
-export type ToolClockEvent = "tool.call" | "approval.requested" | "approval.resolved" | "tool.result";
+export type ToolClockEvent =
+  "tool.call" | "approval.requested" | "approval.resolved" | "tool.result";
 
 /** The clock after `type` at server time `at`; unchanged (same object) when it does not apply. */
 export function toolClockOnEvent(
@@ -42,8 +43,7 @@ export function toolClockOnEvent(
       };
     case "tool.result": {
       // A result while still "waiting" (expired, cancelled) ends the wait too.
-      const waited =
-        clock.waitingSince === undefined ? 0 : Math.max(0, at - clock.waitingSince);
+      const waited = clock.waitingSince === undefined ? 0 : Math.max(0, at - clock.waitingSince);
       return {
         ...clock,
         waitedMs: clock.waitedMs + waited,

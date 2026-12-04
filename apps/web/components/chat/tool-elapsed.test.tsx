@@ -3,10 +3,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toolClockOnEvent, type ToolClock } from "../../lib/chat/tool-clock";
 import { tickerRunning } from "../../lib/chat/ticker";
+import { must } from "../../lib/testing/must";
 import { ToolElapsed } from "./tool-elapsed";
 
 const T0 = Date.parse("2026-12-03T10:00:00.000Z");
-const called = (at = T0): ToolClock => toolClockOnEvent(undefined, "tool.call", at)!;
+const called = (at = T0): ToolClock => must(toolClockOnEvent(undefined, "tool.call", at));
 
 function reducedMotion(on: boolean) {
   vi.stubGlobal(
@@ -55,18 +56,18 @@ describe("ToolElapsed (KOBE-871)", () => {
   });
 
   it("pauses while waiting for approval and keeps it out of the final duration (ac-2, ac-3)", () => {
-    const asked = toolClockOnEvent(called(), "approval.requested", T0 + 1_000)!;
+    const asked = must(toolClockOnEvent(called(), "approval.requested", T0 + 1_000));
     vi.setSystemTime(T0 + 20_000);
     const { container, rerender } = render(
       <ToolElapsed clock={asked} offset={0} endedAt={undefined} timing={undefined} />,
     );
     expect(shown(container)).toBe("1.0 s");
     expect(tickerRunning()).toBe(false);
-    const allowed = toolClockOnEvent(asked, "approval.resolved", T0 + 20_000)!;
+    const allowed = must(toolClockOnEvent(asked, "approval.resolved", T0 + 20_000));
     rerender(<ToolElapsed clock={allowed} offset={0} endedAt={undefined} timing={undefined} />);
     act(() => vi.advanceTimersByTime(2_500));
     expect(shown(container)).toBe("3.5 s");
-    const done = toolClockOnEvent(allowed, "tool.result", T0 + 22_500)!;
+    const done = must(toolClockOnEvent(allowed, "tool.result", T0 + 22_500));
     rerender(<ToolElapsed clock={done} offset={0} endedAt={undefined} timing={undefined} />);
     expect(shown(container)).toBe("3.5 s");
     const span = container.querySelector("[data-kaiju-tool-elapsed]");

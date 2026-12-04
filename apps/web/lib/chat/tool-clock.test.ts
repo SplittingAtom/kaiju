@@ -8,6 +8,7 @@ import {
   toolElapsedMs,
   type ToolClock,
 } from "./tool-clock";
+import { must } from "../testing/must";
 
 const T0 = Date.parse("2026-12-03T10:00:00.000Z");
 
@@ -32,7 +33,7 @@ describe("formatToolDuration (KOBE-871 D2)", () => {
 });
 
 describe("tool clock (KOBE-871 D1)", () => {
-  const call: ToolClock = toolClockOnEvent(undefined, "tool.call", T0);
+  const call: ToolClock = must(toolClockOnEvent(undefined, "tool.call", T0));
 
   it("counts from the call", () => {
     expect(toolElapsedMs(call, T0 + 4_800)).toBe(4_800);
@@ -40,13 +41,13 @@ describe("tool clock (KOBE-871 D1)", () => {
   });
 
   it("pauses while waiting for approval and resumes after it", () => {
-    const asked = toolClockOnEvent(call, "approval.requested", T0 + 1_000);
+    const asked = must(toolClockOnEvent(call, "approval.requested", T0 + 1_000));
     expect(toolElapsedMs(asked, T0 + 1_000)).toBe(1_000);
     expect(toolElapsedMs(asked, T0 + 30_000)).toBe(1_000);
-    const allowed = toolClockOnEvent(asked, "approval.resolved", T0 + 31_000);
+    const allowed = must(toolClockOnEvent(asked, "approval.resolved", T0 + 31_000));
     expect(toolElapsedMs(allowed, T0 + 31_000)).toBe(1_000);
     expect(toolElapsedMs(allowed, T0 + 33_500)).toBe(3_500);
-    const done = toolClockOnEvent(allowed, "tool.result", T0 + 34_000);
+    const done = must(toolClockOnEvent(allowed, "tool.result", T0 + 34_000));
     expect(toolDurationMs(done)).toBe(4_000);
     // The finished clock stops at the result.
     expect(toolElapsedMs(done, T0 + 99_000)).toBe(4_000);

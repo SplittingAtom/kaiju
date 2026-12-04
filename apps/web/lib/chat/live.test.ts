@@ -348,7 +348,13 @@ describe("notebook events (KOBE-464)", () => {
 describe("tool clocks (KOBE-871)", () => {
   const at = (iso: string, e: KaijuEvent): KaijuEvent => ({ ...e, ts: iso });
   const call = () =>
-    ev("tool.call", { tool_call_id: "tc1", message_id: "m1", tool: "bash", input: {}, risk: "read" });
+    ev("tool.call", {
+      tool_call_id: "tc1",
+      message_id: "m1",
+      tool: "bash",
+      input: {},
+      risk: "read",
+    });
   const approval = {
     approval_id: "00000000-0000-4000-8000-000900000001",
     tool_call_id: "tc1",
@@ -369,8 +375,10 @@ describe("tool clocks (KOBE-871)", () => {
         ev("approval.resolved", {
           approval_id: approval.approval_id,
           tool_call_id: "tc1",
-          decision: "approved",
-        } as KaijuEventPayload<"approval.resolved">),
+          decision: "allowed",
+          cause: "user",
+          remembered: false,
+        }),
       ),
       at(
         "2026-12-03T10:00:34.000Z",
@@ -398,11 +406,24 @@ describe("tool clocks (KOBE-871)", () => {
       historySeq: 5,
     }).run;
     expect(replayed.clock).toEqual({ replay: 40_000 });
-    const live = applyRunEvents(replayed, [at("2026-12-03T10:00:39.900Z", ev("text.delta", {
-      message_id: "m2",
-      content_index: 0,
-      delta: "x",
-    }, 6))], { receivedAt: received, historySeq: 5 }).run;
+    const live = applyRunEvents(
+      replayed,
+      [
+        at(
+          "2026-12-03T10:00:39.900Z",
+          ev(
+            "text.delta",
+            {
+              message_id: "m2",
+              content_index: 0,
+              delta: "x",
+            },
+            6,
+          ),
+        ),
+      ],
+      { receivedAt: received, historySeq: 5 },
+    ).run;
     expect(live.clock).toEqual({ replay: 40_000, live: 100 });
   });
 

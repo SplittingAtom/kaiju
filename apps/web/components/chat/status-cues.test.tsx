@@ -201,9 +201,7 @@ describe("tool steps (ac-4)", () => {
     fake.agent.toolCall(runId, "tc1", "bash", { command: "sleep 1" }, "m1");
     const label = await step("running");
     const elapsed = must(
-      await waitFor(() =>
-        must(document.querySelector('[data-kaiju-tool-elapsed="running"]')),
-      ),
+      await waitFor(() => must(document.querySelector('[data-kaiju-tool-elapsed="running"]'))),
     );
     expect(elapsed.textContent).toMatch(/^\d+\.\d s$/);
     expect(elapsed.getAttribute("aria-hidden")).toBe("true");
