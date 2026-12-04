@@ -4,6 +4,7 @@ import type { Duplex } from "node:stream";
 import { PolicyClient, type PolicyClientOptions } from "./client.js";
 import {
   createToolCallHandler,
+  type CoercedArgsLookup,
   type PolicyChecker,
   type ToolCallBlock,
   type ToolCallContextLike,
@@ -84,9 +85,10 @@ export async function connectPolicy(deps: KaijuPolicyDeps): Promise<PolicyConnec
 export async function registerKaijuPolicy(
   pi: ExtensionApiLike,
   connection: Promise<PolicyConnection>,
+  coercedArgs?: CoercedArgsLookup,
 ): Promise<void> {
   const { checker, announce } = await connection;
-  pi.on("tool_call", createToolCallHandler(checker));
+  pi.on("tool_call", createToolCallHandler(checker, coercedArgs));
   announce();
 }
 

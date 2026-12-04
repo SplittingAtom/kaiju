@@ -70,6 +70,17 @@ describe("PolicyChannel", () => {
     expect(t.checks.map((c) => c.request_id)).toEqual(["r1"]);
   });
 
+  it("accepts the names of coerced parameters and refuses malformed ones (KOBE-881)", async () => {
+    const t = await readySetup();
+    t.send(t.check("r1", { coerced_args: ["outputSchema"] }));
+    await t.tick();
+    expect(t.checks.map((c) => c.coerced_args)).toEqual([["outputSchema"]]);
+    t.send(t.check("r2", { coerced_args: [1] }));
+    await t.tick();
+    expect(t.checks).toHaveLength(1);
+    expect(t.received.at(-1)).toMatchObject({ request_id: "r2", decision: "deny" });
+  });
+
   it("closes (fail closed) on a request without the right nonce", async () => {
     const t = await readySetup();
     t.send({ ...t.check("r1"), nonce: "forged" });

@@ -37,6 +37,26 @@ describe("kaiju-policy tool_call handler", () => {
     ]);
   });
 
+  it("reports the parameters kaiju-policy coerced for this call, and checks the coerced input (KOBE-881)", async () => {
+    const { policy, requests } = checker(() => ({ allow: true }));
+    const taken: string[] = [];
+    const handler = createToolCallHandler(policy, (id) => {
+      taken.push(id);
+      return id === "call_1" ? ["outputSchema"] : undefined;
+    });
+    const input = { query: "q", outputSchema: { type: "object" } };
+    expect(await handler(event({ toolName: "mcp__exa__agent_run", input }), {})).toBeUndefined();
+    expect(taken).toEqual(["call_1"]);
+    expect(requests[0]).toEqual({
+      toolCallId: "call_1",
+      tool: "mcp__exa__agent_run",
+      input,
+      inputJson: '{"outputSchema":{"type":"object"},"query":"q"}',
+      coercedArgs: ["outputSchema"],
+      signal: undefined,
+    });
+  });
+
   it("blocks with a policy.denied reason on deny", async () => {
     const { policy } = checker(() => ({ allow: false, reason: "Denied by team rule" }));
     const result = await createToolCallHandler(policy)(event(), {});

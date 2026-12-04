@@ -1,7 +1,9 @@
 import * as piCodingAgent from "@earendil-works/pi-coding-agent";
 import type { ExecTransport } from "./client.js";
 import { connect } from "./connect.js";
-import { TOOL_HOME_ENV } from "./protocol.js";
+import { tmpdir } from "node:os";
+import { OUTPUT_DIR_ENV, TOOL_HOME_ENV } from "./protocol.js";
+import { handOverSpills, type SpillDirs, type ToolResultLike } from "./spill.js";
 import { registerExecTools, type ExtensionApiLike, type PiToolFactories } from "./tools.js";
 
 /**
@@ -10,7 +12,8 @@ import { registerExecTools, type ExtensionApiLike, type PiToolFactories } from "
  * (the last extension, so it checks the call before this extension's `execute` runs), then over
  * fd 5 (`KAIJU_EXEC_FD`) to kaiju-sandbox-agent, which relays it to an executor process running as
  * the Pi identity's partner uid. The extension itself never touches the file system or starts a
- * process for a tool.
+ * process for a tool; the one file access it makes is reading (and then deleting) Pi's own output
+ * files to hand them to the tools (KOBE-882, spill.ts).
  *
  * Fail closed: it is loaded only when the agent wants the tools routed. Loaded without a usable
  * channel it still registers all seven tools, each failing with an explanation, because registering
@@ -23,6 +26,7 @@ import { registerExecTools, type ExtensionApiLike, type PiToolFactories } from "
  */
 let transport: ExecTransport | undefined;
 let homes: { piHome: string; toolHome: string } | undefined;
+let spillDirs: SpillDirs | undefined;
 
 export default function kaijuExec(pi: ExtensionApiLike): void {
   transport ??= connect(process.env, (message) => process.stderr.write(`${message}\n`));
@@ -31,6 +35,10 @@ export default function kaijuExec(pi: ExtensionApiLike): void {
   Reflect.deleteProperty(process.env, TOOL_HOME_ENV);
   const piHome = process.env.HOME;
   if (toolHome !== undefined && piHome !== undefined) homes ??= { piHome, toolHome };
+  // KOBE-882: Pi's output files (full text of a truncated result) go to the tools' output dir.
+  const outDir = process.env[OUTPUT_DIR_ENV];
+  Reflect.deleteProperty(process.env, OUTPUT_DIR_ENV);
+  if (outDir !== undefined && outDir.startsWith("/")) spillDirs ??= { piTmp: tmpdir(), outDir };
   registerExecTools(
     pi,
     transport,
@@ -38,4 +46,9 @@ export default function kaijuExec(pi: ExtensionApiLike): void {
     process.cwd(),
     homes,
   );
+  const dirs = spillDirs;
+  const channel = transport;
+  if (dirs !== undefined) {
+    pi.on?.("tool_result", (event) => handOverSpills(event as ToolResultLike, channel, dirs));
+  }
 }

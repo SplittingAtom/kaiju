@@ -6,6 +6,7 @@ import {
   type PolicyConnection,
 } from "./extension.js";
 import { hiddenToolsFrom, applyHiddenTools } from "./hidden-tools.js";
+import { registerJsonArgCoercion } from "./json-args.js";
 
 /**
  * kaiju-policy: the Pi 1.0.x extension that asks the Kaiju server about every tool call (spec D13,
@@ -29,7 +30,11 @@ export default async function kaijuPolicy(pi: ExtensionApiLike): Promise<void> {
     // stderr only: stdout is Pi's RPC stream.
     warn: (message) => process.stderr.write(`${message}\n`),
   });
-  await registerKaijuPolicy(pi, connection);
+  // KOBE-881: MCP calls with object/array parameters sent as JSON strings are parsed in
+  // `message_end`, before Pi validates them, so the call decided below is the one that runs.
+  // Registered before `channel.ready` is announced, so it is in place for the first prompt.
+  const coercer = registerJsonArgCoercion(pi);
+  await registerKaijuPolicy(pi, connection, coercer && ((id) => coercer.take(id)));
   // KOBE-776: built-ins the run's agent may not use are not offered (the server refuses them).
   applyHiddenTools(pi, hiddenToolsFrom(process.env));
 }
