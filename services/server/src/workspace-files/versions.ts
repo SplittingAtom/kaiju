@@ -120,7 +120,8 @@ async function insertVersion(
  * Records the versions of a reviewed change, in the save's transaction and under the workspace
  * lock the caller already holds. `before` is the live row the change replaces (undefined for a
  * new file); `after` the content written, `bytes` its bytes. Answers `deleting` (and records
- * nothing) when either content's blob is being collected: the save must not go ahead either.
+ * nothing) when either content's blob is being collected or already freed: the save must not go
+ * ahead either.
  */
 export async function recordFileVersions(
   tx: KaijuTx,
@@ -143,7 +144,11 @@ export async function recordFileVersions(
     before.blobKey !== null &&
     before.size <= FILE_VERSION_MAX_BYTES &&
     latest?.sha256 !== before.sha256;
-  if ((await blobState(tx, owner, change.after.sha256)) === "deleting") return "deleting";
+  // Under the lock: the written content must still be held, neither marked nor already freed by a
+  // collection that finished since the save's pre-check (the save records its blob first). The
+  // replaced content is the live row's, which collection never frees; refuse it only if marked
+  // (a project object has no blob row at all).
+  if ((await blobState(tx, owner, change.after.sha256)) !== "held") return "deleting";
   if (keepBefore && (await blobState(tx, owner, before.sha256 ?? "")) === "deleting") {
     return "deleting";
   }
