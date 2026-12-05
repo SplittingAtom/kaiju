@@ -640,7 +640,9 @@ for (let i = 0; fd === undefined; i += 1) {
   catch (e) { if (e.code !== "ENXIO" || i > 100) throw e; await new Promise((r) => setTimeout(r, 50)); }
 }
 const writable = new net.Socket({ fd, readable: false, writable: true });
-const r = await handOverSpills({ content: [{ type: "text", text: `[Full output: ${file} (read it with offset/limit)]` }] },
+// As Pi reports it (KOBE-888: the path comes from the result details, never from tool output).
+const r = await handOverSpills({ content: [{ type: "text", text: `[Full output: ${file} (read it with offset/limit)]` }],
+  details: { server: "exa", tool: "agent_run", fullOutputPath: file } },
   new ExecClient(Duplex.from({ readable, writable })), { piTmp: process.env.TMPDIR, outDir });
 console.log(/\[Full output: (\S+) \(read it/.exec(r.content[0].text)?.[1] ?? JSON.stringify(r));
 process.exit(0);' "$spilled" "$root/out")

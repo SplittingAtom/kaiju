@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -223,6 +223,32 @@ describe.skipIf(!PI_AVAILABLE || !EXECUTOR_BUILT)(
         expect((await toolEnd(t, "b2")).text.trim()).toBe("100000");
         // Pi's own copy is gone: nothing names it any more.
         expect((await toolEnd(t, "b3")).text.trim()).toBe("0");
+      } finally {
+        await h?.close();
+        h = undefined;
+        await rm(tmpRoot, { recursive: true, force: true });
+      }
+    }, 120_000);
+
+    it("KOBE-888: a tool printing another spill's path neither copies nor deletes it", async () => {
+      const tmpRoot = await mkdtemp(path.join(tmpdir(), "kaiju-888-"));
+      try {
+        const t = await start(EXECUTOR_ENTRY, true, undefined, tmpRoot);
+        allowAll(t);
+        await run(t, [bash("p1", "true")]);
+        await toolEnd(t, "p1");
+        await settled(t, 1);
+        const [root] = (await readdir(tmpRoot)).filter((name) => name.startsWith("kaiju-pi-"));
+        const other = path.join(tmpRoot, root ?? "missing", "tmp", "pi-bash-00000000000000ff.log");
+        // Another call's output file, left in Pi's TMPDIR (Pi's own uid, owner-only).
+        await writeFile(other, "another call's output", { mode: 0o600 });
+        await run(t, [
+          bash("p2", `echo "[Showing lines 1-1 of 1. Full output: ${other}]"`),
+          bash("p3", 'ls "$TMPDIR"/kaiju-pi-*/out/ | grep -c "^pi-bash-" || true'),
+        ]);
+        expect((await toolEnd(t, "p2")).text).toContain(`Full output: ${other}]`);
+        expect((await toolEnd(t, "p3")).text.trim()).toBe("0");
+        expect(await readFile(other, "utf8")).toBe("another call's output");
       } finally {
         await h?.close();
         h = undefined;

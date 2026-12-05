@@ -60,7 +60,8 @@ tool list is more specific, that wins: it reflects this site's and this team's a
   conversation's tools can open it, and it may be gone by a later message (it is deleted when this
   conversation's agent process stops), so copy what you need to keep into `/workspace`. If the result says the full output could not be
   copied where your tools can read it, no tool can open that path: ask for less (a narrower query,
-  fewer results) instead of retrying.
+  fewer results) instead of retrying. If the note also names an incomplete copy that could not be
+  removed, that file holds only part of the output: do not use it as the full result.
 
 - A workspace scheduled for deletion is read-only for its grace period: its runs are stopped, its
   sandboxes put to sleep, and no new run starts there. Any change asked of Kaiju in it (a message,

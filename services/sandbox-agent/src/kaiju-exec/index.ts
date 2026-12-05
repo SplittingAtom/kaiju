@@ -3,7 +3,7 @@ import type { ExecTransport } from "./client.js";
 import { connect } from "./connect.js";
 import { tmpdir } from "node:os";
 import { OUTPUT_DIR_ENV, TOOL_HOME_ENV } from "./protocol.js";
-import { handOverSpills, type SpillDirs, type ToolResultLike } from "./spill.js";
+import { handOverSpills, outputFilesIn, type SpillDirs, type ToolResultLike } from "./spill.js";
 import { registerExecTools, type ExtensionApiLike, type PiToolFactories } from "./tools.js";
 
 /**
@@ -49,6 +49,25 @@ export default function kaijuExec(pi: ExtensionApiLike): void {
   const dirs = spillDirs;
   const channel = transport;
   if (dirs !== undefined) {
-    pi.on?.("tool_result", (event) => handOverSpills(event as ToolResultLike, channel, dirs));
+    // KOBE-888: the output files already there when a call starts are never that call's.
+    const before = new Map<string, ReadonlySet<string> | undefined>();
+    const idOf = (event: unknown) => (event as { toolCallId?: unknown }).toolCallId;
+    pi.on?.("tool_call", async (event) => {
+      const id = idOf(event);
+      if (typeof id === "string") before.set(id, await outputFilesIn(dirs.piTmp));
+      return undefined;
+    });
+    pi.on?.("tool_result", (event) => {
+      const id = idOf(event);
+      const started = typeof id === "string" ? before.get(id) : undefined;
+      if (typeof id === "string") before.delete(id);
+      return handOverSpills(event as ToolResultLike, channel, dirs, started);
+    });
+    // A call blocked before it ran gets no tool_result.
+    pi.on?.("tool_execution_end", (event) => {
+      const id = idOf(event);
+      if (typeof id === "string") before.delete(id);
+      return undefined;
+    });
   }
 }

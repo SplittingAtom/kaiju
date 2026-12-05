@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, open, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -6,7 +6,7 @@ import { serveExecutor } from "../exec/executor/server.js";
 import { socketPair } from "../testing/socket-pair.js";
 import { ExecClient, unavailableTransport, type ExecTransport } from "./client.js";
 import { CHUNK_BYTES } from "./protocol.js";
-import { handOverSpills, type SpillDirs } from "./spill.js";
+import { handOverSpills, outputFilesIn, type SpillDirs } from "./spill.js";
 
 /**
  * KOBE-882: Pi writes the full text of a truncated tool result (bash output, a large MCP result)
@@ -81,6 +81,7 @@ describe("handOverSpills (KOBE-882)", () => {
   });
 
   it("hands over an MCP result's full text and a saved binary resource, keeping images and other blocks", async () => {
+    const before = await outputFilesIn(dirs.piTmp);
     const full = await spill("pi-mcp-00000000000000aa.txt", '{"results":[1,2,3]}');
     const bin = await spill("pi-mcp-00000000000000bb.png", Buffer.from([0x89, 0x50, 0x4e, 0x47]));
     const image = { type: "image" as const, data: "AAAA", mimeType: "image/png" };
@@ -91,9 +92,11 @@ describe("handOverSpills (KOBE-882)", () => {
           text(`[Binary resource file:///x.png (image/png) saved to ${bin}]`),
           image,
         ],
+        details: { server: "exa", tool: "search", fullOutputPath: full },
       },
       transport,
       dirs,
+      before,
     );
     const fullCopy = path.join(dirs.outDir, "pi-mcp-00000000000000aa.txt");
     const binCopy = path.join(dirs.outDir, "pi-mcp-00000000000000bb.png");
@@ -103,6 +106,7 @@ describe("handOverSpills (KOBE-882)", () => {
       image,
     ]);
     expect(result).not.toHaveProperty("structuredContent");
+    expect(result?.details).toEqual({ server: "exa", tool: "search", fullOutputPath: fullCopy });
     expect(await readFile(fullCopy, "utf8")).toBe('{"results":[1,2,3]}');
     expect([...(await readFile(binCopy))]).toEqual([0x89, 0x50, 0x4e, 0x47]);
   });
@@ -111,7 +115,10 @@ describe("handOverSpills (KOBE-882)", () => {
     const big = Buffer.alloc(CHUNK_BYTES * 2 + 17, "x");
     const file = await spill(NAME, big);
     const result = await handOverSpills(
-      { content: [text(`Full output: ${file}`), text(`again ${file}`)] },
+      {
+        content: [text(`Full output: ${file}`), text(`again ${file}`)],
+        details: { fullOutputPath: file },
+      },
       transport,
       dirs,
     );
@@ -135,6 +142,8 @@ describe("handOverSpills (KOBE-882)", () => {
       { content: [text(`see ${path.join(dirs.piTmp, "jiti", NAME)}`)] },
       { content: [text(`see ${path.join(dirs.piTmp, "notes.txt")}`)] },
       { content: [text(`see ${dirs.piTmp}/pi-bash-0123.log`)] },
+      { content: [text("x")], details: { fullOutputPath: `/workspace/${NAME}` } },
+      { content: [text("x")], details: { fullOutputPath: `${dirs.piTmp}/jiti/${NAME}` } },
     ];
     for (const input of inputs) {
       expect(await handOverSpills(input, transport, dirs)).toBeUndefined();
@@ -148,7 +157,7 @@ describe("handOverSpills (KOBE-882)", () => {
     const link = path.join(dirs.piTmp, NAME);
     await symlink(secret, link);
     const result = await handOverSpills(
-      { content: [text(`Full output: ${link}`)] },
+      { content: [text(`Full output: ${link}`)], details: { fullOutputPath: link } },
       transport,
       dirs,
     );
@@ -177,11 +186,214 @@ describe("handOverSpills (KOBE-882)", () => {
     const file = await spill(NAME, "new");
     await writeFile(path.join(dirs.outDir, NAME), "planted");
     const result = await handOverSpills(
-      { content: [text(`Full output: ${file}`)] },
+      { content: [text(`Full output: ${file}`)], details: { fullOutputPath: file } },
       transport,
       dirs,
     );
     expect((result?.content[1] as { text: string }).text).toMatch(/EEXIST/);
     expect(await readFile(path.join(dirs.outDir, NAME), "utf8")).toBe("planted");
+  });
+});
+
+describe("handOverSpills takes only this call's own files (KOBE-888)", () => {
+  const OTHER = "pi-bash-00000000000000ff.log";
+
+  it("leaves another spill alone when a tool prints its path (text, structured output, binary form)", async () => {
+    const other = await spill(OTHER, "another call's output");
+    const before = await outputFilesIn(dirs.piTmp);
+    const printed = [
+      text(`[Showing lines 1-1 of 1. Full output: ${other}]`),
+      text(`[Binary resource file:///x.png (image/png) saved to ${other}]`),
+    ];
+    const inputs = [
+      // A bash result whose output names the other file: Pi reported no file of its own.
+      { content: printed, details: { truncation: { truncated: false } } },
+      { content: printed, structuredContent: { output: other, full_output_path: other } },
+      // An MCP result naming a file that was there before the call started.
+      { content: printed, details: { server: "exa", tool: "search" } },
+    ];
+    for (const input of inputs) {
+      expect(await handOverSpills(input, transport, dirs, before)).toBeUndefined();
+      expect(await handOverSpills(input, transport, dirs)).toBeUndefined();
+    }
+    expect(requests).toEqual([]);
+    expect(await readFile(other, "utf8")).toBe("another call's output");
+  });
+
+  it("hands over only Pi's own file when a result also prints another spill's path", async () => {
+    const other = await spill(OTHER, "another call's output");
+    const before = await outputFilesIn(dirs.piTmp);
+    const own = await spill(NAME, "own output");
+    const result = await handOverSpills(
+      {
+        content: [text(`cat ${other}\n\n[Full output: ${own}]`)],
+        details: { fullOutputPath: own },
+      },
+      transport,
+      dirs,
+      before,
+    );
+    const copy = path.join(dirs.outDir, NAME);
+    expect(result?.content).toEqual([text(`cat ${other}\n\n[Full output: ${copy}]`)]);
+    expect(await readFile(other, "utf8")).toBe("another call's output");
+    await expect(stat(path.join(dirs.outDir, OTHER))).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
+  it("ignores the binary-resource form outside an MCP result, even for a file new in this call", async () => {
+    const before = await outputFilesIn(dirs.piTmp);
+    const other = await spill("pi-mcp-00000000000000cc.png", "x");
+    const result = await handOverSpills(
+      { content: [text(`[Binary resource file:///x.png (image/png) saved to ${other}]`)] },
+      transport,
+      dirs,
+      before,
+    );
+    expect(result).toBeUndefined();
+    expect(requests).toEqual([]);
+  });
+
+  it("without a snapshot of the call's start hands over only the path Pi reported", async () => {
+    const full = await spill("pi-mcp-00000000000000aa.txt", "full");
+    const bin = await spill("pi-mcp-00000000000000bb.png", "bin");
+    const line = `[Binary resource file:///x.png (image/png) saved to ${bin}]`;
+    const result = await handOverSpills(
+      {
+        content: [text(`[Full output: ${full}]`), text(line)],
+        details: { server: "exa", tool: "search", fullOutputPath: full },
+      },
+      transport,
+      dirs,
+    );
+    const fullCopy = path.join(dirs.outDir, "pi-mcp-00000000000000aa.txt");
+    expect(result?.content).toEqual([text(`[Full output: ${fullCopy}]`), text(line)]);
+    expect(await readFile(bin, "utf8")).toBe("bin");
+  });
+
+  it("refuses a reported path that was already there when the call started", async () => {
+    const old = await spill(NAME, "old");
+    const before = await outputFilesIn(dirs.piTmp);
+    const result = await handOverSpills(
+      { content: [text(`Full output: ${old}`)], details: { fullOutputPath: old } },
+      transport,
+      dirs,
+      before,
+    );
+    expect(result).toBeUndefined();
+    expect(await readFile(old, "utf8")).toBe("old");
+  });
+
+  it("snapshots only Pi's output-file names, and nothing for a directory it cannot list", async () => {
+    await spill(NAME, "x");
+    await writeFile(path.join(dirs.piTmp, "notes.txt"), "x");
+    await mkdir(path.join(dirs.piTmp, "jiti"));
+    expect(await outputFilesIn(dirs.piTmp)).toEqual(new Set([NAME]));
+    expect(await outputFilesIn(path.join(root, "missing"))).toBeUndefined();
+  });
+});
+
+describe("handOverSpills partial copies and streaming (KOBE-888)", () => {
+  /** The test transport, with the n-th request of an op answered by a failure instead. */
+  function failing(op: string, nth: number, code = "EIO"): ExecTransport {
+    let seen = 0;
+    return {
+      request(body, hooks) {
+        if (body.op === op && ++seen === nth) {
+          requests.push(body);
+          return Promise.resolve({ ok: false, error: { code, message: `${code}: disk full` } });
+        }
+        return transport.request(body, hooks);
+      },
+    };
+  }
+
+  it("removes a copy that failed after its first chunk and keeps Pi's file", async () => {
+    const file = await spill(NAME, Buffer.alloc(CHUNK_BYTES + 5, "y"));
+    const copy = path.join(dirs.outDir, NAME);
+    const result = await handOverSpills(
+      { content: [text(`Full output: ${file}`)], details: { fullOutputPath: file } },
+      failing("write", 2),
+      dirs,
+    );
+    expect(result?.content[0]).toEqual(text(`Full output: ${file}`));
+    const note = (result?.content[1] as { text: string }).text;
+    expect(note).toMatch(/no tool can open .*disk full/);
+    expect(note).not.toMatch(/incomplete/);
+    await expect(stat(copy)).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await readFile(file)).length).toBe(CHUNK_BYTES + 5);
+    expect(requests.at(-1)).toMatchObject({ op: "exec", cwd: dirs.outDir });
+  });
+
+  it("says the copy is incomplete when it cannot be removed either", async () => {
+    const file = await spill(NAME, Buffer.alloc(CHUNK_BYTES + 5, "y"));
+    const copy = path.join(dirs.outDir, NAME);
+    const writes = failing("write", 2);
+    const both: ExecTransport = {
+      request(body, hooks) {
+        if (body.op === "exec") {
+          return Promise.resolve({ ok: false, error: { code: "unavailable", message: "gone" } });
+        }
+        return writes.request(body, hooks);
+      },
+    };
+    const result = await handOverSpills(
+      { content: [text(`Full output: ${file}`)], details: { fullOutputPath: file } },
+      both,
+      dirs,
+    );
+    expect((result?.content[1] as { text: string }).text).toContain(
+      `the incomplete copy ${copy} could not be removed`,
+    );
+  });
+
+  it("never removes a file it did not create (the exclusive create failed)", async () => {
+    const file = await spill(NAME, "new");
+    await writeFile(path.join(dirs.outDir, NAME), "planted");
+    await handOverSpills(
+      { content: [text(`Full output: ${file}`)], details: { fullOutputPath: file } },
+      transport,
+      dirs,
+    );
+    expect(requests.filter((r) => r.op === "exec")).toEqual([]);
+    expect(await readFile(path.join(dirs.outDir, NAME), "utf8")).toBe("planted");
+  });
+
+  it("streams Pi's file: a chunk is read only after the one before it was sent", async () => {
+    const file = await spill(NAME, Buffer.alloc(CHUNK_BYTES * 2, "a"));
+    let first = true;
+    const lazy: ExecTransport = {
+      async request(body, hooks) {
+        if (body.op === "write" && first) {
+          first = false;
+          // Change the second chunk while the first is on its way: read whole up front, the copy
+          // would still hold the old bytes.
+          const handle = await open(file, "r+");
+          await handle.write(Buffer.alloc(CHUNK_BYTES, "b"), 0, CHUNK_BYTES, CHUNK_BYTES);
+          await handle.close();
+        }
+        return transport.request(body, hooks);
+      },
+    };
+    await handOverSpills(
+      { content: [text(`Full output: ${file}`)], details: { fullOutputPath: file } },
+      lazy,
+      dirs,
+    );
+    const copy = await readFile(path.join(dirs.outDir, NAME));
+    expect(copy.length).toBe(CHUNK_BYTES * 2);
+    expect(copy.subarray(0, CHUNK_BYTES).every((b) => b === 0x61)).toBe(true);
+    expect(copy.subarray(CHUNK_BYTES).every((b) => b === 0x62)).toBe(true);
+    for (const w of requests.filter((r) => r.op === "write")) {
+      expect(Buffer.from(w.data as string, "base64").length).toBeLessThanOrEqual(CHUNK_BYTES);
+    }
+  });
+
+  it("copies an empty file as an empty copy", async () => {
+    const file = await spill(NAME, "");
+    await handOverSpills(
+      { content: [text(`Full output: ${file}`)], details: { fullOutputPath: file } },
+      transport,
+      dirs,
+    );
+    expect(await readFile(path.join(dirs.outDir, NAME), "utf8")).toBe("");
   });
 });
