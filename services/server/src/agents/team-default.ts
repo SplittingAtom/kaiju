@@ -12,6 +12,7 @@ import type { TeamDefaultAgent, TeamDefaultAgentOption } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
 import { lentAgents } from "./roster-resolution.js";
 import { SITE, TEAM, toRecord, type AgentRecord } from "./store.js";
+import { versionDetails, type Published } from "./version-details.js";
 import { canPinAgent } from "./versions.js";
 
 /**
@@ -40,23 +41,16 @@ export async function readTeamDefaultAgent(
   return value !== null && UUID.test(value) ? value : null;
 }
 
-const option = (
+/** A choice: published (the shared pin rule in `versions.ts`), with its version in effect. */
+const choice = (
   agent: AgentRecord,
   group: TeamDefaultAgentOption["group"],
-): TeamDefaultAgentOption[] =>
+): (Published & { readonly group: TeamDefaultAgentOption["group"] })[] =>
   canPinAgent(agent) && agent.currentVersion !== null
-    ? [
-        {
-          agentId: agent.id,
-          name: agent.frontmatter.name,
-          slug: agent.slug,
-          group,
-          versionInEffect: agent.currentVersion,
-        },
-      ]
+    ? [{ agent, version: agent.currentVersion, group }]
     : [];
 
-/** What a team admin may choose, by name. Inside `withTeam(teamId)`; `team_id` explicit. */
+/** What a team admin may choose, by name (the version in effect's). Inside `withTeam(teamId)`; `team_id` explicit. */
 export async function defaultAgentOptions(
   tx: KaijuTx,
   teamId: string,
@@ -74,11 +68,22 @@ export async function defaultAgentOptions(
   const owned = await tx.select(TEAM).from(teamAgents).where(eq(teamAgents.teamId, teamId));
   const gallery = await tx.select(SITE).from(siteAgents).where(eq(siteAgents.scope, "gallery"));
   const lent = await lentAgents(tx, { teamId, userId: NOBODY });
-  return [
-    ...owned.flatMap((r) => option(toRecord("team", r), "team")),
-    ...lent.flatMap((l) => option(l.record, l.lending.entry.target)),
-    ...gallery.flatMap((r) => option(here(toRecord("gallery", r)), "site")),
-  ].sort((a, b) => a.name.localeCompare(b.name) || a.agentId.localeCompare(b.agentId));
+  const choices = [
+    ...owned.flatMap((r) => choice(toRecord("team", r), "team")),
+    ...lent.flatMap((l) => choice(l.record, l.lending.entry.target)),
+    ...gallery.flatMap((r) => choice(here(toRecord("gallery", r)), "site")),
+  ];
+  // Names from the version in effect, never the unpublished draft (KOBE-909): any member with
+  // team.read reads these. An agent whose version can't be read is not offered.
+  const details = await versionDetails(tx, choices);
+  return choices
+    .flatMap(({ agent, version, group }) => {
+      const d = details.get(agent.id);
+      return d
+        ? [{ agentId: agent.id, name: d.name, slug: agent.slug, group, versionInEffect: version }]
+        : [];
+    })
+    .sort((a, b) => a.name.localeCompare(b.name) || a.agentId.localeCompare(b.agentId));
 }
 
 /** The setting with the choices, for `GET /v1/team/default-agent`. */

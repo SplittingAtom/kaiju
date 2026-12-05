@@ -370,6 +370,57 @@ describe("member-visible fields come from the published version (KOBE-905)", () 
   });
 });
 
+describe("other member-visible names come from the published version (KOBE-909)", () => {
+  it("the default-agent options a member can read show the published name, not a draft edit", async () => {
+    const agent = await published("bob", "team", "Default Option Bot");
+    const edit = await as.bob.request(
+      "PUT",
+      `/v1/agents/${agent}`,
+      { frontmatter: { name: "Unpublished Option Name" }, prompt: "Changed." },
+      ANY,
+    );
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const res = await as.carol.get("/v1/team/default-agent");
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    const options = res.json.options as { agentId: string; name: string }[];
+    expect(options.find((o) => o.agentId === agent)).toMatchObject({ name: "Default Option Bot" });
+    expect(JSON.stringify(res.json)).not.toContain("Unpublished Option Name");
+
+    const pub = await as.bob.request("POST", `/v1/agents/${agent}/publish`, {}, ANY);
+    expect(pub.status, JSON.stringify(pub.json)).toBe(201);
+    const after = (await as.carol.get("/v1/team/default-agent")).json.options as {
+      agentId: string;
+      name: string;
+    }[];
+    expect(after.find((o) => o.agentId === agent)).toMatchObject({
+      name: "Unpublished Option Name",
+    });
+  });
+
+  it("a pinned version that can't be read gives no name and no status", async () => {
+    const agent = await published("bob", "team", "Lost Version Bot");
+    const t = await as.bob.post("/v1/threads", { agent_id: agent });
+    const threadId = t.json.thread_id as string;
+    const admin = new pg.Client({ connectionString: database.adminUrl });
+    await admin.connect();
+    try {
+      // Versions are immutable: bypass the guard triggers to plant a version without a name.
+      await admin.query("BEGIN");
+      await admin.query("SET LOCAL session_replication_role = replica");
+      await admin.query(
+        `UPDATE team_agent_versions SET frontmatter = frontmatter - 'name' WHERE agent_id = $1`,
+        [agent],
+      );
+      await admin.query("COMMIT");
+    } finally {
+      await admin.end();
+    }
+    const detail = await as.bob.get(`/v1/threads/${threadId}`);
+    expect(detail.status, JSON.stringify(detail.json)).toBe(200);
+    expect(detail.json).toMatchObject({ agent_name: null, agent_status: null });
+  });
+});
+
 describe("thread detail names the pinned agent (KOBE-122)", () => {
   it("returns the agent's name and its effective status, including after it is paused or archived", async () => {
     const agent = await published("bob", "team", "Detail Bot");
