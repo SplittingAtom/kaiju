@@ -201,8 +201,9 @@ When a pass ends, Kaiju says how many suggestions it found, or why it stopped (t
 same menu). If the learning model gets one suggestion or skill idea into the wrong shape, Kaiju
 leaves that one out and keeps the rest. A pass still stops when the model's whole answer can't be
 read or has the wrong overall shape (after one retry), or when the pass runs out of budget or time,
-or the model is unavailable. If it found something while you are on the conversation, To review
-opens by itself (see [To review](#to-review)). If Kaiju can't confirm that a pass finished within a
+or the model is unavailable. If it found something while you are on the conversation, a toast
+says so just above the message box, with **Review now** (see
+[New memories toast](#new-memories-toast)). If Kaiju can't confirm that a pass finished within a
 few minutes, the spinner stops and Kaiju asks you to try again. If something else is changing the
 conversation at that moment, Kaiju says it is busy (when you start, or if it stays busy while Kaiju
 saves what it learned) and you try again. Learn is only for the conversation's author: people it is
@@ -262,9 +263,33 @@ consoles' [Quality tab](#memory-quality). Nobody else sees these numbers for you
 
 When you ask Kaiju to learn from a conversation, nothing is saved until you choose. What it found
 waits in **To review**, at the top of the **Memories** tab of **My memory**, for the conversation
-on screen. It opens by itself when the learning finishes while you are on that conversation and
-no other panel is open; otherwise the bell says "3 memories to review" (its **Open To review**
-button opens it) and the count waits for you.
+on screen. When the learning finishes while you are on that conversation, the
+[New memories toast](#new-memories-toast) lets you decide on the spot; otherwise the bell says
+"3 memories to review" (its **Open To review** button opens it) and the count on **+** waits for
+you.
+
+### New memories toast
+
+When a pass you started finds something while you are on the conversation, a toast appears just
+above the message box: **New memory discovered** (or **3 new memories discovered**), the first
+suggestion on one line, **Review now** and **Close**. There is one toast per pass, and none if you
+have moved to another conversation. Screen readers announce it politely.
+
+The toast stays for 30 seconds, then fades out over about 5 seconds and goes. Pointing at it or
+moving the keyboard focus into it (Tab) holds it, fully visible, for as long as you need; it then
+gets its full 30 seconds again. With reduced motion turned on in your system settings it goes
+without fading. **Escape** or **Close** dismisses it. Nothing is lost when it goes: the
+suggestions wait in To review and the count on **+** stays.
+
+**Review now** opens a dialog over the conversation (you stay where you are) with each
+suggestion of that pass: its text, which you can edit, and where to keep it: **Only in this
+workspace**, **All my workspaces** (preferences only) or **Workspace memories**, or **Discard**.
+Only the places To review allows are offered. If you don't curate the Workspace, **Workspace
+memories (ask a curator)** proposes it to the Team admins and memory stewards instead of saving
+it. **Save** applies every choice, with the same checks as To review; one that is refused stays in
+the dialog with the reason (**Open To review** has the full card, with **Save anyway** where the
+checks allow it). **Later** closes the dialog and leaves the suggestions in To review. Afterwards
+the count on **+** and To review show what is left.
 
 Each suggestion is a card with:
 
@@ -828,8 +853,8 @@ when it is your turn. Each notification has a button that opens the place where 
   used) within about 15 minutes; one who belongs to no workspace sees it only in Site memory.
 - **Memories to review**: Kaiju found things to remember in a conversation while you were
   elsewhere ("3 memories to review"); **Open To review** opens that conversation's
-  [To review](#to-review) section. When To review opened by itself, the notification is already
-  read.
+  [To review](#to-review) section. When you chose **Review now** on the
+  [New memories toast](#new-memories-toast), the notification is already read.
 - **A memory is 80% full**: Workspace or Site memory is close to its limit (to its curators).
 - **A reminder**: something you review has waited a week. Each waiting item reminds you once; a
   Site memory proposal reminds the people at its current step (the workspace's Team admins, then
