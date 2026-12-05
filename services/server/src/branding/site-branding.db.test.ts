@@ -108,6 +108,7 @@ describe("GET /v1/site/branding (public, TH6)", () => {
       favicon: null,
       theme: { preset: "default" },
       logoThemeColor: false,
+      logoColors: { light: null, dark: null },
     });
     expect(siteBrandingSchema.safeParse(res.json).success).toBe(true);
     expect(res.headers.get("cache-control")).toBe("no-cache");
@@ -305,6 +306,8 @@ describe("branding files", () => {
       dark: `/v1/site/branding/assets/logo_dark?v=${sha(png())}`,
       darkWidth: 2,
       darkHeight: 2,
+      // The fixture is one colour drawn as a full-size rect (KOBE-899).
+      paint: { oneColour: true, colour: "#2449c7", background: true },
     });
   });
 
@@ -480,6 +483,81 @@ describe("Logo takes the theme colour (KOBE-562)", () => {
   });
 });
 
+describe("Logo colours (KOBE-899)", () => {
+  it("stores, clears and audits each scheme's colour; refuses bad hex and needs the permission", async () => {
+    const put = (body: object) => as.admin.put("/v1/site/branding", body);
+    expect(
+      (await as.alice.put("/v1/site/branding", { logoColors: { light: "#123456" } })).status,
+    ).toBe(403);
+    for (const bad of ["#FFF", "red", "#12345", "url(x)"]) {
+      expect((await put({ logoColors: { light: bad } })).status, bad).toBe(400);
+    }
+    expect((await put({ logoColors: { light: "#123456", extra: "#000000" } })).status).toBe(400);
+    const res = await put({ logoColors: { light: "#123456", dark: "#fedcba" } });
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    expect(res.json.logoColors).toEqual({ light: "#123456", dark: "#fedcba" });
+    // Unchanged: nothing written or audited; a scheme left out stays.
+    await put({ logoColors: { light: "#123456" } });
+    const cleared = await put({ logoColors: { dark: null } });
+    expect(cleared.json.logoColors).toEqual({ light: "#123456", dark: null });
+    expect((await as.anon.get("/v1/site/branding")).json.logoColors).toEqual({
+      light: "#123456",
+      dark: null,
+    });
+    expect(await brandingEvents()).toEqual([
+      { setting: "logo_color_light", value: "#123456" },
+      { setting: "logo_color_dark", value: "#fedcba" },
+      { setting: "logo_color_dark", value: "default" },
+    ]);
+    const rows = await h.admin.query(
+      `SELECT key FROM site_settings WHERE key LIKE 'branding.logo_color%' ORDER BY key`,
+    );
+    expect(rows.rows).toEqual([{ key: "branding.logo_color_light" }]);
+  });
+
+  it("refuses a colour under 3:1 on its scheme's bar, with the ratio, and keeps the old one", async () => {
+    const res = await as.admin.put("/v1/site/branding", {
+      logoColors: { light: "#ffffff", dark: "#202027" },
+    });
+    expect(res.status).toBe(422);
+    expect(res.json.code).toBe("contrast_floor");
+    expect(
+      res.json.failures.map((f: { scheme: string; rule: string }) => [f.rule, f.scheme]),
+    ).toEqual([
+      ["logo_on_bar", "light"],
+      ["logo_on_bar", "dark"],
+    ]);
+    expect(res.json.message).toMatch(/logo colour/i);
+    expect((await as.anon.get("/v1/site/branding")).json.logoColors).toEqual({
+      light: null,
+      dark: null,
+    });
+    expect(await brandingEvents()).toEqual([]);
+  });
+
+  it("puts the colours into the themed favicon's style", async () => {
+    await upload(as.admin, "favicon", svg());
+    await as.admin.put("/v1/site/branding", {
+      logoThemeColor: true,
+      logoColors: { light: "#123456", dark: "#fedcba" },
+    });
+    const url: string = (await as.anon.get("/v1/site/branding")).json.favicon;
+    const markup = Buffer.from((await as.anon.get(url)).bytes).toString();
+    expect(markup).toContain(
+      "svg{color:#123456}@media (prefers-color-scheme: dark){svg{color:#fedcba}}",
+    );
+  });
+
+  it("names an uploaded SVG logo's paints in the public branding", async () => {
+    await upload(as.admin, "logo", svg('<path d="M1 1h4v4z" fill="#fff"/>'));
+    expect((await as.anon.get("/v1/site/branding")).json.logo.paint).toEqual({
+      oneColour: true,
+      colour: "#ffffff",
+      background: false,
+    });
+  });
+});
+
 describe("POST /v1/site/branding/reset (TH12)", () => {
   it("removes the name, files and style, audited per setting", async () => {
     await as.admin.put("/v1/site/branding", {
@@ -487,6 +565,7 @@ describe("POST /v1/site/branding/reset (TH12)", () => {
       showName: false,
       theme: { preset: "forest" },
       logoThemeColor: true,
+      logoColors: { light: "#123456", dark: "#fedcba" },
     });
     for (const [kind, data] of [
       ["logo", png()],
@@ -505,12 +584,15 @@ describe("POST /v1/site/branding/reset (TH12)", () => {
       favicon: null,
       theme: { preset: "default" },
       logoThemeColor: false,
+      logoColors: { light: null, dark: null },
     });
     expect((await brandingEvents()).slice(before)).toEqual([
       { setting: "app_name", value: "Kaiju" },
       { setting: "show_name", value: "true" },
       { setting: "theme", value: "theme:default" },
       { setting: "logo_theme_color", value: "false" },
+      { setting: "logo_color_light", value: "default" },
+      { setting: "logo_color_dark", value: "default" },
       { setting: "logo", value: "removed" },
       { setting: "logo_dark", value: "removed" },
       { setting: "favicon", value: "removed" },
@@ -518,7 +600,7 @@ describe("POST /v1/site/branding/reset (TH12)", () => {
     expect((await h.admin.query(`SELECT 1 FROM site_branding_assets`)).rowCount).toBe(0);
     // Nothing left to reset: nothing audited.
     await as.owner.post("/v1/site/branding/reset");
-    expect((await brandingEvents()).length).toBe(before + 7);
+    expect((await brandingEvents()).length).toBe(before + 9);
   });
 
   it("leaves every other site setting untouched", async () => {

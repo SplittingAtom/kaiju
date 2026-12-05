@@ -1,7 +1,14 @@
 import { createHash } from "node:crypto";
-import { BRANDING_ASSET_KINDS, type BrandingAssetKind, type SiteBranding } from "@kaiju/protocol";
+import {
+  BRANDING_ASSET_KINDS,
+  type BrandingAssetKind,
+  type LogoColors,
+  type LogoPaint,
+  type SiteBranding,
+} from "@kaiju/protocol";
 import { eq, siteBrandingAssets, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { readBrandingSettings, type BrandingSettings } from "./settings.js";
+import { svgPaint } from "./svg-paint.js";
 import { themedFaviconSvg, themedLogoSvg, type ThemedSvg } from "./svg-themed.js";
 
 /**
@@ -64,9 +71,10 @@ const DERIVED_MAX = 16;
 function derive(
   asset: StoredAsset | undefined,
   make: (bytes: Uint8Array) => ThemedSvg,
+  variant = "",
 ): DerivedAsset | null {
   if (asset?.contentType !== SVG) return null;
-  const key = `${asset.kind}:${asset.sha256}`;
+  const key = `${asset.kind}:${asset.sha256}:${variant}`;
   const known = derived.get(key);
   if (known !== undefined) return known;
   const result = make(asset.bytes);
@@ -87,10 +95,30 @@ export function brandingVariants(
   assets: ReadonlyMap<BrandingAssetKind, StoredAsset>,
 ): BrandingVariants {
   if (!settings.logoThemeColor) return NO_VARIANTS;
+  const colours: LogoColors = settings.logoColors;
   return {
     inlineLogo: derive(assets.get("logo"), themedLogoSvg),
-    themedFavicon: derive(assets.get("favicon"), themedFaviconSvg),
+    themedFavicon: derive(
+      assets.get("favicon"),
+      (bytes) => themedFaviconSvg(bytes, colours),
+      `${colours.light ?? ""}/${colours.dark ?? ""}`,
+    ),
   };
+}
+
+/** Paint readings by logo sha256 (a pure function of the bytes), kept per replica. */
+const paints = new Map<string, LogoPaint | null>();
+
+/** What an SVG logo's paints come to (KOBE-899); undefined for a raster or refused logo. */
+export function logoPaint(asset: StoredAsset | undefined): LogoPaint | undefined {
+  if (asset?.contentType !== SVG) return undefined;
+  let value = paints.get(asset.sha256);
+  if (value === undefined) {
+    value = svgPaint(asset.bytes);
+    if (paints.size >= DERIVED_MAX) paints.clear();
+    paints.set(asset.sha256, value);
+  }
+  return value ?? undefined;
 }
 
 export function publicBranding(
@@ -112,6 +140,7 @@ export function publicBranding(
   // An inline logo takes the theme's colours in both schemes: the dark logo is not used (KOBE-562).
   const dark = inlineLogo ? undefined : url("logo_dark");
   const favicon = themedFavicon ? assetUrl("favicon", themedFavicon.sha256) : url("favicon");
+  const paint = logoPaint(assets.get("logo"));
   return {
     appName: settings.appName,
     showName: settings.showName,
@@ -124,10 +153,12 @@ export function publicBranding(
             ...size("logo", "width", "height"),
             ...(dark ? { dark, ...size("logo_dark", "darkWidth", "darkHeight") } : {}),
             ...(inlineLogo ? { inline: inlineLogoUrl(inlineLogo.sha256) } : {}),
+            ...(paint ? { paint } : {}),
           },
     favicon: favicon ?? null,
     theme: settings.theme,
     logoThemeColor: settings.logoThemeColor,
+    logoColors: settings.logoColors,
   };
 }
 

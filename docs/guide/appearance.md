@@ -33,6 +33,29 @@ Site admins set the look for everyone, in the site console's **Appearance** page
 Every style has a light and a dark version, and Kaiju refuses colours that would make text too hard
 to read. Changes reach everyone within about 30 seconds. There are no per-team or per-member styles.
 
+## A one-colour logo in both themes
+
+A logo drawn in one colour on a transparent background, say black, disappears on the dark theme's
+dark bar (and a white one on the light bar). To make it work in both themes:
+
+1. Save the logo as an **SVG** (in Inkscape, choose **Plain SVG**). A PNG, JPEG or WebP logo is
+   always shown exactly as uploaded.
+2. Upload it as the **Logo** in **Appearance**. When Kaiju sees that the logo uses only one colour
+   and has no background of its own, it suggests **Logo takes the theme colour**: press **Turn on
+   Logo takes the theme colour**. If you leave it off and the logo's colour is hard to see on the
+   light or the dark bar, Appearance warns you.
+3. With the switch on, Kaiju draws the logo in the theme's text colour: dark on the light bar,
+   light on the dark bar. It changes colour as soon as anyone switches theme. The SVG favicon
+   follows light and dark browser tabs in the same way. A **Dark logo** is then not needed (it is
+   kept, not deleted).
+4. Optional: give the logo its own colour in each theme under **Logo colour, light theme** and
+   **Logo colour, dark theme** (a colour such as `#1b1b1f`; leave it empty for the theme's text
+   colour), then **Save**. Kaiju refuses a colour that would not stand out from that theme's bar
+   (it needs a contrast of at least 3:1). The favicon uses the same colours.
+
+The **Preview** shows the logo on the light and the dark bar side by side before you save; a
+change to the switch itself shows there once saved.
+
 ## Accessibility
 
 - Kaiju follows your system's reduced-motion setting: glows and animations stay still.

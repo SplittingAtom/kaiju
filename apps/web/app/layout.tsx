@@ -59,7 +59,7 @@ export default async function RootLayout({ children }: { readonly children: Reac
   const brandingStarted = performance.now();
   const branding = await getSiteBranding();
   recordServerTiming(requestHeaders, "branding", performance.now() - brandingStarted);
-  const css = brandingCss(branding.theme);
+  const css = brandingCss(branding.theme, ":root", branding.logoColors);
   const nonce = css === "" ? undefined : (requestHeaders.get("x-nonce") ?? undefined);
   return (
     <html lang="en" className={FACE_CLASSES} data-theme={theme ?? undefined}>

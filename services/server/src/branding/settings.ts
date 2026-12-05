@@ -1,4 +1,5 @@
 import {
+  ACCENT_PATTERN,
   BRANDING_SETTING_KEYS,
   DEFAULT_APP_NAME,
   DEFAULT_LOGO_THEME_COLOR,
@@ -6,6 +7,7 @@ import {
   DEFAULT_THEME,
   appNameSchema,
   themeSettingsSchema,
+  type LogoColors,
   type ThemeSettings,
 } from "@kaiju/protocol";
 import { eq, inArray, siteSettings, type KaijuDb, type KaijuTx } from "@kaiju/db";
@@ -13,7 +15,7 @@ import { logger } from "../logger.js";
 
 /**
  * The branding's `site_settings` keys (§4.1): the name, whether the header shows it, the theme,
- * whether the logo takes the theme colour (KOBE-562).
+ * whether the logo takes the theme colour (KOBE-562) and its light/dark colours (KOBE-899).
  * An unreadable stored value falls back to the default and is logged, never a failed request.
  */
 
@@ -22,6 +24,8 @@ export interface BrandingSettings {
   readonly showName: boolean;
   readonly theme: ThemeSettings;
   readonly logoThemeColor: boolean;
+  /** The themed logo's colour per scheme; null is the theme's text colour (KOBE-899). */
+  readonly logoColors: LogoColors;
 }
 
 export const BRANDING_KEYS = [
@@ -29,6 +33,8 @@ export const BRANDING_KEYS = [
   BRANDING_SETTING_KEYS.showName,
   BRANDING_SETTING_KEYS.theme,
   BRANDING_SETTING_KEYS.logoThemeColor,
+  BRANDING_SETTING_KEYS.logoColorLight,
+  BRANDING_SETTING_KEYS.logoColorDark,
 ] as const;
 
 function fallback<T>(key: string, value: T): T {
@@ -48,6 +54,11 @@ function parseFlag(key: string, fallbackValue: boolean, raw: string | undefined)
   return fallback(key, fallbackValue);
 }
 
+function parseColour(key: string, raw: string | undefined): string | null {
+  if (raw === undefined) return null;
+  return ACCENT_PATTERN.test(raw) ? raw : fallback(key, null);
+}
+
 function parseTheme(raw: string | undefined): ThemeSettings {
   if (raw === undefined) return DEFAULT_THEME;
   try {
@@ -59,7 +70,7 @@ function parseTheme(raw: string | undefined): ThemeSettings {
   return fallback(BRANDING_SETTING_KEYS.theme, DEFAULT_THEME);
 }
 
-/** The four settings, each defaulted when unset or unreadable. */
+/** The settings, each defaulted when unset or unreadable. */
 export async function readBrandingSettings(db: KaijuDb | KaijuTx): Promise<BrandingSettings> {
   const rows = await db
     .select({ key: siteSettings.key, value: siteSettings.value })
@@ -79,6 +90,16 @@ export async function readBrandingSettings(db: KaijuDb | KaijuTx): Promise<Brand
       DEFAULT_LOGO_THEME_COLOR,
       value(BRANDING_SETTING_KEYS.logoThemeColor),
     ),
+    logoColors: {
+      light: parseColour(
+        BRANDING_SETTING_KEYS.logoColorLight,
+        value(BRANDING_SETTING_KEYS.logoColorLight),
+      ),
+      dark: parseColour(
+        BRANDING_SETTING_KEYS.logoColorDark,
+        value(BRANDING_SETTING_KEYS.logoColorDark),
+      ),
+    },
   };
 }
 
@@ -94,6 +115,11 @@ export async function readAppName(db: KaijuDb | KaijuTx): Promise<string> {
 /** The audit label of a theme (TH12): `theme:<preset>` or `theme:custom <accent>`. */
 export function themeLabel(theme: ThemeSettings): string {
   return theme.preset === "custom" ? `theme:custom ${theme.accent}` : `theme:${theme.preset}`;
+}
+
+/** Removes one setting (back to its default). */
+export async function clearSetting(tx: KaijuTx, key: string): Promise<void> {
+  await tx.delete(siteSettings).where(eq(siteSettings.key, key));
 }
 
 /** Writes one setting (insert or update). */

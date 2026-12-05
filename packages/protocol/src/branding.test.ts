@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_LOGO_COLORS,
   DEFAULT_LOGO_THEME_COLOR,
   APP_NAME_MAX_LENGTH,
   BRANDING_ASSET_CONTENT_TYPES,
@@ -120,6 +121,8 @@ describe("site_settings keys and asset limits (TH7)", () => {
       theme: "branding.theme",
       showName: "branding.show_name",
       logoThemeColor: "branding.logo_theme_color",
+      logoColorLight: "branding.logo_color_light",
+      logoColorDark: "branding.logo_color_dark",
     });
     expect(DEFAULT_LOGO_THEME_COLOR).toBe(false);
   });
@@ -201,5 +204,41 @@ describe("public branding (GET /v1/site/branding)", () => {
     expect(siteBrandingSchema.safeParse({ ...ok, logo: { ...logo, inline: "" } }).success).toBe(
       false,
     );
+  });
+
+  it("carries the logo colours (KOBE-899): theme text (null) when a server leaves them out", () => {
+    const ok = {
+      appName: "Kaiju",
+      showName: true,
+      logo: null,
+      favicon: null,
+      theme: DEFAULT_THEME,
+    };
+    expect(DEFAULT_LOGO_COLORS).toEqual({ light: null, dark: null });
+    expect(siteBrandingSchema.parse(ok).logoColors).toEqual({ light: null, dark: null });
+    const colours = { light: "#123456", dark: "#fedcba" };
+    expect(siteBrandingSchema.parse({ ...ok, logoColors: colours }).logoColors).toEqual(colours);
+    for (const bad of ["#FFF", "red", "#12345g", "#1234567"]) {
+      expect(
+        siteBrandingSchema.safeParse({ ...ok, logoColors: { light: bad, dark: null } }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("carries what the server read from an SVG logo's paints (KOBE-899)", () => {
+    const base = { appName: "Kaiju", showName: true, favicon: null, theme: DEFAULT_THEME };
+    const paint = { oneColour: true, colour: "#000000", background: false };
+    const logo = { url: url("logo"), paint };
+    expect(siteBrandingSchema.parse({ ...base, logo }).logo?.paint).toEqual(paint);
+    const none = { ...paint, colour: null };
+    expect(
+      siteBrandingSchema.parse({ ...base, logo: { ...logo, paint: none } }).logo?.paint,
+    ).toEqual(none);
+    expect(
+      siteBrandingSchema.safeParse({
+        ...base,
+        logo: { ...logo, paint: { ...paint, colour: "black" } },
+      }).success,
+    ).toBe(false);
   });
 });
