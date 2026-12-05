@@ -110,6 +110,10 @@ export const THREADS_EVENT_DOCS = {
       "`threadId`, `runId` (the branch summary run), `outcome` (`completed`, `cancelled`, `budget_stopped`, `timed_out`, `interrupted`, or the error code), `focused` (whether a focus was given, never its text; absent when the system ended it)",
     when: "The owner made another branch current and carried a summary of the branch left (CT11, KOBE-548); refusals before the run starts leave no row",
   },
+  "thread.bulk_trashed": {
+    fields: "`count`, `threadIds` (at most 500)",
+    when: "Clean up moved the owner's ticked threads to Trash in one call (KOBE-902); one event per call, only the threads it moved",
+  },
   "thread.compacted": {
     fields:
       "`threadId`, `runId` (the compaction run), `outcome` (`completed`, `cancelled`, `budget_stopped`, `timed_out`, `interrupted`, or the error code), `focused` (whether a focus was given, never its text; absent when the system ended it)",

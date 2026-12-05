@@ -75,6 +75,7 @@ describe("thread scope (this conversation)", () => {
   it.each([
     ["archived, then unarchived", "archive"],
     ["moved to Trash, then restored", "trash"],
+    ["moved to Trash by Clean up, then restored (KOBE-902)", "bulk"],
     ["moved to a project, then back", "move"],
   ] as const)("ends for good when the thread is %s (review S2)", async (_name, how) => {
     const w = await world();
@@ -91,8 +92,12 @@ describe("thread scope (this conversation)", () => {
     if (how === "archive") {
       ok(await w.owner.browser.post(`${t}/archive`));
       ok(await w.owner.browser.post(`${t}/unarchive`));
-    } else if (how === "trash") {
-      ok(await w.owner.browser.delete(t));
+    } else if (how === "trash" || how === "bulk") {
+      ok(
+        how === "trash"
+          ? await w.owner.browser.delete(t)
+          : await w.owner.browser.post("/v1/threads/trash", { thread_ids: [w.threadId] }),
+      );
       ok(await w.owner.browser.post(`${t}/restore`));
     } else {
       const project = await w.owner.browser.post("/v1/projects", { name: "Elsewhere" });
