@@ -47,6 +47,14 @@ describe("tenancy registry", () => {
     }
   });
 
+  it("keeps the model logo overrides site-wide with full privileges and no team_id (KOBE-892)", () => {
+    expect(SITE_WIDE_TABLES).toContain("model_logos");
+    expect(isTeamTable("model_logos")).toBe(false);
+    expect(appPrivilegesFor("model_logos")).toEqual(["SELECT", "INSERT", "UPDATE", "DELETE"]);
+    const table = schemaTables.find((t) => t.name === "model_logos");
+    expect(table?.columns.map((c) => snake(c.name))).not.toContain("team_id");
+  });
+
   it("keeps the branding assets site-wide with full privileges and no team_id (KOBE-497)", () => {
     expect(SITE_WIDE_TABLES).toContain("site_branding_assets");
     expect(isTeamTable("site_branding_assets")).toBe(false);

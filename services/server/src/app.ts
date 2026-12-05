@@ -57,6 +57,7 @@ import {
 import { siteHealthRoutes } from "./routes/site-health.js";
 import { siteIsolationRoutes } from "./routes/site-isolation.js";
 import { siteModelsRoutes } from "./routes/site-models.js";
+import { modelLogoFileRoutes, siteModelLogoRoutes } from "./routes/site-model-logos.js";
 import { siteLegalHoldRoutes } from "./routes/site-legal-hold.js";
 import { siteWideLegalHoldRoutes } from "./routes/site-wide-legal-hold.js";
 import { sitePolicyRoutes } from "./routes/site-policy.js";
@@ -289,6 +290,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/egress", teamEgressRoutes(deps));
   api.route("/team/git", teamGitRoutes(deps));
   api.route("/team/models", teamModelsRoutes(deps));
+  api.route("/model-logos", modelLogoFileRoutes(deps));
   api.route("/team/connectors", teamConnectorsRoutes(deps));
   api.route("/team/apps", teamAppsRoutes(deps));
   api.route("/team/usage", teamUsageRoutes(deps));
@@ -416,6 +418,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   );
   api.route("/site/audit", siteAuditRoutes(deps));
   api.route("/site/egress-ceiling", siteEgressRoutes(deps));
+  api.route("/site/models/logos", siteModelLogoRoutes(deps));
   api.route("/site/models", siteModelsRoutes(deps));
   api.route("/site/usage", siteUsageRoutes(deps));
   api.route("/site/budget", siteBudgetRoutes(deps));

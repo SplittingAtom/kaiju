@@ -26,6 +26,8 @@ export const models = defineDomain({
     "budget_alert_emails",
     "site_budget_reservations",
     "budget_email_daily_counts",
+    // Logo overrides per provider or catalog model (KOBE-892)
+    "model_logos",
   ],
   grants: {
     // Providers and their sealed keys (KOBE-40): no team data; catalog entries RESTRICT deletes.
@@ -34,6 +36,9 @@ export const models = defineDomain({
     // for it: intended (it left the catalog), audited as `models.catalog.changed`, and the only
     // cascade from this table.
     model_catalog: ALL_PRIVILEGES,
+    // KOBE-892: one logo override per provider or catalog model, replaced on change and deleted
+    // on reset; it goes with its provider or model (cascade). No team data.
+    model_logos: ALL_PRIVILEGES,
     // Gateway sync progress (one row, seeded by the migration): read and advanced, never added.
     model_gateway_state: ["SELECT", "UPDATE"],
     // KOBE-42: the site budget and default rate (one row, seeded): read and changed, never added.
