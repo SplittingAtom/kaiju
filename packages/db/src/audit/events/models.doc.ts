@@ -55,4 +55,12 @@ export const MODELS_EVENT_DOCS = {
     fields: "`agentId` (null: the site default), `previousAgentId`",
     when: "A team admin chose the team's default agent for new conversations from its roster, or went back to the site default (KOBE-571)",
   },
+  "team.smart_starters_changed": {
+    fields: "`enabled`, `deletedStarters?`, `deletedResources?`",
+    when: "A Workspace admin turned Smart Starters on or off (KOBE-893, SS2); turning it off deletes the generated starters and resource counts (counts given), an admin's own starters stay",
+  },
+  "team.smart_starters_opt_out_changed": {
+    fields: "`optedOut`",
+    when: "A member kept their conversations out of the Workspace's Smart Starters, or let them count again (KOBE-893, SS2); counted from the next refresh",
+  },
 } satisfies Record<keyof typeof MODELS_EVENTS, AuditEventDoc>;

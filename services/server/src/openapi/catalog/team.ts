@@ -437,6 +437,30 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/team/smart-starters",
+        "Get the Workspace's Smart Starters switch and whether the site allows them",
+        "Team members (`team.read`).",
+      ],
+      [
+        "put",
+        "/v1/team/smart-starters",
+        "Turn the Workspace's Smart Starters on or off",
+        "Team admins (`team.models.manage`). Refused (409) while the site does not allow them; turning off deletes the generated starters. Audited.",
+      ],
+      [
+        "get",
+        "/v1/team/smart-starters/opt-out",
+        "Get whether your conversations are kept out of the Workspace's Smart Starters",
+        "Team members (`team.read`), their own setting.",
+      ],
+      [
+        "put",
+        "/v1/team/smart-starters/opt-out",
+        "Keep your conversations out of the Workspace's Smart Starters, or let them count",
+        "Team members (`team.read`), their own setting. Audited.",
+      ],
+      [
+        "get",
         "/v1/team/sso-mappings",
         "List the single sign-on access mappings that target the team (read-only)",
         "Team admins (`team.members.manage`). Site admins edit them.",

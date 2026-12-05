@@ -230,6 +230,10 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   team_eval_settings: batch("settings", 6),
   team_retention: batch("settings", 7),
   thread_folders: batch("settings", 8),
+  // Smart Starters (KOBE-893): derived chips and counts; opt-outs go with the membership.
+  smart_starters: batch("settings", 9),
+  smart_starter_resources: batch("settings", 10),
+  smart_starter_opt_outs: cascade("team_members"),
 
   // 12. Object storage: drain the release queue the earlier steps filled, then the prefixes.
   retention_blob_deletions: {

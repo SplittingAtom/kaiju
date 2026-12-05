@@ -110,6 +110,17 @@ export const MODELS_EVENTS = {
     previousAgentId: id.nullable(),
   }),
   /**
+   * A Workspace admin turned Smart Starters on or off for the Workspace (KOBE-893, SS2); turning
+   * it off deletes the generated starters and resource counts (`deleted*`, SSD8).
+   */
+  "team.smart_starters_changed": event("team", {
+    enabled: z.boolean(),
+    deletedStarters: count.optional(),
+    deletedResources: count.optional(),
+  }),
+  /** A member kept their conversations out of the Workspace's Smart Starters, or back in (SS2). */
+  "team.smart_starters_opt_out_changed": event("team", { optedOut: z.boolean() }),
+  /**
    * A budget or rate limit was set, changed or removed (KOBE-42, D30): the site's (install
    * admins; no team), the team's or one member's (team admins). Amounts in dollars; null = none.
    */

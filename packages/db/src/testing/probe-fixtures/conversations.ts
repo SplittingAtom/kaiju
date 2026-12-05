@@ -4,10 +4,15 @@ import type { KaijuTx } from "../../client.js";
 import {
   answerFeedback,
   answerFeedbackHistory,
+  connectors,
   events,
   projects,
   runEvents,
   runs,
+  smartStarterOptOuts,
+  smartStarterResources,
+  smartStarters,
+  teamMembers,
   threadAppResults,
   threadBranchLabels,
   threadEntries,
@@ -219,5 +224,55 @@ export const conversationsFixtures: Record<(typeof conversations.team)[number], 
       },
       { teamId, threadId, projectId: project.id, path: "docs/probe.md", access: "read" },
     ]);
+  },
+  smart_starters: async (tx, teamId) => {
+    // A generated chip and an admin's pinned one (KOBE-893).
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    await tx.insert(smartStarters).values([
+      {
+        teamId,
+        origin: "generated",
+        label: "Weekly sales summary",
+        prompt: "Summarise last week's sales by region",
+        memberCount: 3,
+        generatedAt: new Date(),
+      },
+      {
+        teamId,
+        origin: "admin",
+        label: "Open the handbook",
+        prompt: "What does the handbook say about expenses?",
+        pinned: true,
+        createdBy: userId,
+      },
+    ]);
+  },
+  smart_starter_resources: async (tx, teamId) => {
+    // A popular project, one of its files and a connector tool (KOBE-893).
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    const [project] = await tx
+      .insert(projects)
+      .values({ teamId, slug: `probe-${userId.slice(0, 8)}`, name: "Probe", createdBy: userId })
+      .returning({ id: projects.id });
+    if (!project) throw new Error("probe: project insert returned nothing");
+    const [connector] = await tx
+      .insert(connectors)
+      .values({ name: `probe-${randomUUID().slice(0, 8)}`, url: "https://mcp.probe.test/mcp" })
+      .returning({ id: connectors.id });
+    if (!connector) throw new Error("probe: connector insert returned nothing");
+    const counts = { useCount: 5, memberCount: 3, lastUsedAt: new Date() };
+    await tx.insert(smartStarterResources).values([
+      { teamId, kind: "project", projectId: project.id, ...counts },
+      { teamId, kind: "project_file", projectId: project.id, path: "docs/plan.md", ...counts },
+      { teamId, kind: "connector", connectorId: connector.id, item: "query", ...counts },
+    ]);
+  },
+  smart_starter_opt_outs: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
+    await tx.insert(smartStarterOptOuts).values({ teamId, userId });
   },
 };
