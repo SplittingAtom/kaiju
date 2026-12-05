@@ -258,7 +258,7 @@ presets set `initial`, which leaves it unset: it is always read with a fallback 
 so their icons look exactly as before. Buttons get it from `ICON_TINT`
 (`components/ui/icon-tint.ts`): an icon with a colour class of its own (`text-status-failed`,
 `text-destructive`) keeps it, as do logos and other non-lucide drawings and icons in filled
-buttons (primary, destructive, danger); hovered, open (`aria-expanded`, `data-state=open`), pressed,
+buttons (primary, destructive, danger); hovered, open (`aria-expanded`, `data-state=open`),
 current or active, the icon takes the button's text colour, so the state reads even on the grey
 page where a hover fill barely shows. Disabled buttons keep their 50% opacity.
 

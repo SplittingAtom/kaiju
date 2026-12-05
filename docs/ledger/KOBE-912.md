@@ -45,7 +45,7 @@
   Only lucide icons without a `text-*` class of their own are tinted (status icons, logos, agent
   drawings keep theirs; the preview toolbar's error icon got `text-destructive`). Filled buttons
   (primary, destructive, danger) are untouched.
-- **States:** hovered, open, pressed, current or active, the icon switches to the control's text
+- **States:** hovered, open, current or active (not pressed: toggles keep their fill, and the theme toggle is pressed in dark), the icon switches to the control's text
   colour (a custom property on the button, so the state wins regardless of utility order). On the
   grey page a hover fill barely differs, so the colour change is what shows the state. Disabled
   keeps the 50% opacity.

@@ -12,7 +12,7 @@ What changed in the latest release, in short, with a link to the page that expla
 
 The **Default** look's light theme now has a light grey page, as in Catalyst, behind white panels,
 menus and the message box, and the icons on buttons, in menus and in the file lists are blue, the
-colour of links (lighter blue in the dark theme). Hovering, opening or choosing a button turns its
+colour of links (lighter blue in the dark theme). Hovering or opening a button turns its
 icon to the text colour. The **Catalyst** style has blue icons too; the other styles look as
 before. Muted text in the light theme is a little darker, so it stays easy to read on the grey.
 See [Your organization's look](appearance.md#your-organizations-look).

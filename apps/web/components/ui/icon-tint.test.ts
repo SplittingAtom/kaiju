@@ -5,14 +5,13 @@ import { ICON_TINT } from "./icon-tint";
 
 /** KOBE-912: quiet buttons draw their icons in `--kaiju-icon-color` (app/theme.css). */
 describe("icon tint (KOBE-912)", () => {
-  it("tints lucide icons without a colour of their own, and gives way on hover, open, pressed and current", () => {
+  it("tints lucide icons without a colour of their own, and gives way on hover, open and current", () => {
     const classes = ICON_TINT.split(" ");
     expect(classes).toContain("[--kaiju-icon-now:var(--kaiju-icon-color,currentColor)]");
     expect(classes).toContain("[&_svg.lucide:not([class*='text-'])]:text-(--kaiju-icon-now)");
     for (const state of [
       "hover",
       "aria-expanded",
-      "aria-pressed",
       "aria-[current=page]",
       "data-[state=open]",
       "data-[state=on]",
@@ -20,6 +19,7 @@ describe("icon tint (KOBE-912)", () => {
     ]) {
       expect(classes, state).toContain(`${state}:[--kaiju-icon-now:currentColor]`);
     }
+    expect(ICON_TINT).not.toContain("aria-pressed");
   });
 
   it("quiet buttons carry the tint; filled and danger buttons keep their own icon colour", () => {
