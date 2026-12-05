@@ -26,7 +26,8 @@ export const TOOL_NAMES = ["bash", "read", "write", "edit", "ls", "grep", "find"
 export interface ExtensionApiLike {
   registerTool(tool: never): unknown;
   on?(event: "user_bash", handler: () => unknown): unknown;
-  on?(event: "tool_result", handler: (event: unknown) => Promise<unknown>): unknown;
+  on?(event: "tool_result" | "tool_call", handler: (event: unknown) => Promise<unknown>): unknown;
+  on?(event: "tool_execution_end", handler: (event: unknown) => unknown): unknown;
 }
 
 export interface PiToolFactories extends SearchHelpers {
