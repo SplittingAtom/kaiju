@@ -9,6 +9,7 @@ import {
   type ThreadBranchSummaryFrame,
   type ThreadCompactFrame,
 } from "@kaiju/protocol/sandbox-wire";
+import { maskSecrets } from "./pi/stderr-mask.js";
 import { NOTEBOOK_INSPECT_TIMEOUT_MS } from "@kaiju/protocol";
 import type { PiExit, PiRecord } from "./pi/pi-process.js";
 import { PolicyBroker } from "./policy/broker.js";
@@ -794,7 +795,7 @@ export class Agent {
         ...(runId === undefined ? {} : { run_id: runId }),
         code: exit.exitCode,
         signal: exit.signal,
-        stderr_tail: exit.stderrTail.slice(-STDERR_LOG_CHARS),
+        stderr_tail: maskSecrets(exit.stderrTail.slice(-STDERR_LOG_CHARS)),
       },
       "Pi process exited",
     );
