@@ -420,6 +420,10 @@ whether one stopped (see the install guide's "Workspace deletion").
   [Appearance](../appearance.md).
 - **Settings**: site-wide settings such as **Workspace deletion approval** (who may delete a
   workspace, Site owner only to change; see [Deleting a workspace](#deleting-a-workspace)),
+  **Allow Smart Starters** (whether workspace admins may turn on suggestion chips in new
+  conversations; allowed by default, each workspace's own switch is off until its admin turns it
+  on; when not allowed no workspace shows or refreshes them; see
+  [Smart Starters](../chat/smart-starters.md#who-turns-them-on)),
   **File version history** (how long the versions of members' files are kept: **Versions kept per
   file**, 1 to 1000, default 50, and **Days every version is kept**, 1 to 3650, default 30;
   whichever keeps more wins, the nightly retention pass deletes the rest, and a legal hold keeps

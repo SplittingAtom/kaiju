@@ -1,12 +1,25 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. The Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. Smart Starters suggest conversations from what the workspace asks for and opens most (workspace admins turn them on, refresh, hide and pin; members can opt out in My settings); The Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
 ---
 
 What changed in the latest release, in short, with a link to the page that explains each part.
+
+## Smart Starters
+
+New conversations can now show **Smart Starters** under **Suggested in this workspace**: general
+starters for requests at least three members made recently, reworded by the workspace's model and
+never anyone's own words, and the projects, files and connectors the workspace uses most (only
+those you can open). A chip fills the message box; nothing is sent until you press Enter. They are
+off until a workspace admin turns them on in **Team console › Smart Starters**, where admins also
+**Refresh now**, preview, hide suggestions and pin starters of their own; site admins allow them in
+**Site console › Settings**. A refresh sends a few conversation titles to the workspace's model
+provider and is charged to the workspace budget. To keep your conversations out, turn off **Use my
+conversations for Smart Starters** in the new **My settings** page of the profile menu. See
+[Smart Starters](chat/smart-starters.md).
 
 ## Clean up dormant threads
 

@@ -100,6 +100,15 @@ export const MODELS_EVENTS = {
     deletedStarters: count.optional(),
     deletedResources: count.optional(),
   }),
+  /**
+   * A Workspace admin curated the Workspace's Smart Starters (KOBE-896, SSD5): hid a generated
+   * suggestion or showed it again, or added or deleted a starter of their own wording. The
+   * starter's id only, never its wording.
+   */
+  "team.smart_starter_curated": event("team", {
+    starterId: id,
+    change: z.enum(["hidden", "unhidden", "created", "deleted"]),
+  }),
   /** A member kept their conversations out of the Workspace's Smart Starters, or back in (SS2). */
   "team.smart_starters_opt_out_changed": event("team", { optedOut: z.boolean() }),
   /**

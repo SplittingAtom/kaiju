@@ -42,10 +42,20 @@ export interface AgentUsage extends UsageTotals {
 
 /**
  * Who made the calls (KOBE-234 `run_usage.kind`): a run, the server's title / follow-ups, or a
- * skill eval's sandbox and its judge (KOBE-326).
+ * skill eval's sandbox and its judge (KOBE-326), and the other server calls (skill manifests,
+ * memory learning and embeddings, Smart Starters refreshes: KOBE-896 names them).
  */
 export interface KindUsage extends UsageTotals {
-  readonly kind: "run" | "title" | "followups" | "eval" | "eval_judge";
+  readonly kind:
+    | "run"
+    | "title"
+    | "followups"
+    | "eval"
+    | "eval_judge"
+    | "skill_manifest"
+    | "memory_learn"
+    | "memory_embed"
+    | "smart_starters";
 }
 
 export interface TeamUsageSummary extends UsageTotals {

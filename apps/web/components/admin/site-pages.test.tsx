@@ -532,6 +532,30 @@ describe("Settings: Workspace deletion approval (KOBE-791)", () => {
   });
 });
 
+describe("Settings: Smart Starters (KOBE-896)", () => {
+  it("is allowed by default and a Site admin stops allowing it", async () => {
+    const calls = stubApi({
+      "GET /v1/site/settings": [
+        [200, { requireTwoFactor: false, smartStartersAllowed: true }],
+        [200, { requireTwoFactor: false, smartStartersAllowed: false }],
+      ],
+      "PUT /v1/site/settings": [200, { requireTwoFactor: false, smartStartersAllowed: false }],
+    });
+    renderSite(<SettingsPage />, "admin");
+    const form = within(await screen.findByRole("form", { name: "Smart Starters" }));
+    const box = form.getByRole("checkbox", { name: /Allow Smart Starters/ }) as HTMLInputElement;
+    expect(box.checked).toBe(true);
+    expect(form.getByRole("link", { name: "How Smart Starters work" }).getAttribute("href")).toBe(
+      "/docs/chat/smart-starters",
+    );
+    await userEvent.click(box);
+    await userEvent.click(form.getByRole("button", { name: "Save Smart Starters" }));
+    await screen.findByText(/Smart Starters are not allowed on this site/);
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body))).toEqual({ smartStartersAllowed: false });
+  });
+});
+
 describe("Settings: file version history (KOBE-877)", () => {
   it("shows the defaults, refuses values out of range and saves a change", async () => {
     const calls = stubApi({
