@@ -58,7 +58,10 @@ alone** (`serverCallWorkspaceBilled`): the gateway judges and reserves only the 
 budget lines, and the spend trigger books the row on the Workspace's own `model_spend_daily` row
 (`user_id` = nil UUID), so no member line pays for or blocks it. The token names an active member
 (the admin who asked, else a Workspace admin) only as the carrier the gateway needs for a virtual
-key and the liveness check. Model: the Workspace default.
+key and the liveness check. Its in-flight reservation is held on the nil UUID too (KOBE-906), so it
+never counts against the carrier's own line or member share, and the Usage page's by-user
+breakdown groups `kind = smart_starters` rows as one **Smart Starters (Workspace)** line (nil
+UUID), never under the carrier. Model: the Workspace default.
 Limits (`SERVER_CALL_LIMITS.smart_starters`): 1024 / 3072 output tokens, 60 s, messages up to
 24 000 characters, 64 KiB body, temperature 0.2, skipped at **80 %** of a budget line like
 follow-ups. The titles travel between per-call nonce markers as data; the reply is screened by
