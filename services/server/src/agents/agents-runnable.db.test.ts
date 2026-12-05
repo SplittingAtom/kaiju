@@ -299,6 +299,77 @@ describe("the agent's icon comes from the version in effect (KOBE-901)", () => {
   });
 });
 
+describe("member-visible fields come from the published version (KOBE-905)", () => {
+  const draftEdit = (agent: string, frontmatter: Record<string, unknown>) =>
+    as.bob.request("PUT", `/v1/agents/${agent}`, { frontmatter, prompt: "Changed." }, ANY);
+
+  it("a draft edit of name, description and starters shows only once published", async () => {
+    const agent = await published("bob", "team", "Draft Leak Bot", {
+      starters: ["Old starter"],
+      icon: "bot",
+    });
+    const t = await as.bob.post("/v1/threads", { agent_id: agent });
+    const threadId = t.json.thread_id as string;
+    const edit = await draftEdit(agent, {
+      name: "Secret New Name",
+      description: "Unpublished description",
+      starters: ["Unpublished starter"],
+      icon: "brain",
+    });
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const listed = async () =>
+      (await runnable("carol")).json.agents.find((a: Item) => a.id === agent);
+    expect(await listed()).toMatchObject({
+      name: "Draft Leak Bot",
+      description: "Draft Leak Bot does things",
+      starters: ["Old starter"],
+      icon: "bot",
+      currentVersion: 1,
+    });
+    // The thread detail and the hover card name the thread's pinned version, not the draft.
+    expect((await as.bob.get(`/v1/threads/${threadId}`)).json).toMatchObject({
+      agent_name: "Draft Leak Bot",
+    });
+    expect((await as.bob.get(`/v1/threads/${threadId}/card`)).json).toMatchObject({
+      agent_name: "Draft Leak Bot",
+    });
+
+    const pub = await as.bob.request("POST", `/v1/agents/${agent}/publish`, {}, ANY);
+    expect(pub.status, JSON.stringify(pub.json)).toBe(201);
+    expect(await listed()).toMatchObject({
+      name: "Secret New Name",
+      description: "Unpublished description",
+      starters: ["Unpublished starter"],
+      icon: "brain",
+      currentVersion: 2,
+    });
+    // The thread stays on version 1 until it moves: its name too.
+    expect((await as.bob.get(`/v1/threads/${threadId}`)).json).toMatchObject({
+      agent_name: "Draft Leak Bot",
+    });
+  });
+
+  it("a description removed in the draft stays until published", async () => {
+    const agent = await published("bob", "team", "Described Bot");
+    const edit = await draftEdit(agent, { name: "Described Bot" });
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const listed = (await runnable("carol")).json.agents.find((a: Item) => a.id === agent);
+    expect(listed).toMatchObject({ description: "Described Bot does things" });
+  });
+
+  it("refuses an icon longer than the cap on save", async () => {
+    const agent = await published("bob", "team", "Long Icon Bot");
+    const edit = await draftEdit(agent, { name: "Long Icon Bot", icon: "a".repeat(49) });
+    expect(edit.status).toBe(400);
+    const created = await as.bob.post("/v1/agents", {
+      scope: "team",
+      frontmatter: { name: "Long Icon New", icon: "b".repeat(49) },
+      prompt: "x",
+    });
+    expect(created.status).toBe(400);
+  });
+});
+
 describe("thread detail names the pinned agent (KOBE-122)", () => {
   it("returns the agent's name and its effective status, including after it is paused or archived", async () => {
     const agent = await published("bob", "team", "Detail Bot");
