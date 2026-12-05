@@ -16,6 +16,7 @@ import { recordAudit } from "../audit/record.js";
 import type { Mailer } from "../mail/mailer.js";
 import { LeaseLost, SyncFailure, nextJob, runJob, type Job } from "./default-sync-run.js";
 import { lockDefaultSet, type TargetVersion } from "./default-target.js";
+import { withLockConnection } from "../lock-connections.js";
 
 /**
  * The Default sync (KOBE-314, SK6–SK8): background jobs that carry a Default tag change, or a move
@@ -160,27 +161,29 @@ async function drain(deps: DefaultSyncDeps): Promise<number> {
  * attempted, or null when another replica holds the lease.
  */
 export async function defaultSyncOnce(deps: DefaultSyncDeps): Promise<number | null> {
-  const client = await deps.database.pool.connect();
-  let destroy = false;
-  try {
-    const { rows } = await client.query<{ locked: boolean }>(
-      `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
-      [SYNC_LEASE],
-    );
-    if (!rows[0]?.locked) return null;
+  return withLockConnection(deps.database.pool, async (lease) => {
+    const client = lease.client;
+    let destroy = false;
     try {
-      return await drain(deps);
+      const { rows } = await client.query<{ locked: boolean }>(
+        `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
+        [SYNC_LEASE],
+      );
+      if (!rows[0]?.locked) return null;
+      try {
+        return await drain(deps);
+      } finally {
+        await client
+          .query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [SYNC_LEASE])
+          .catch((err: unknown) => {
+            deps.log.warn({ err }, "skills: Default sync unlock failed; dropping the connection");
+            destroy = true;
+          });
+      }
     } finally {
-      await client
-        .query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [SYNC_LEASE])
-        .catch((err: unknown) => {
-          deps.log.warn({ err }, "skills: Default sync unlock failed; dropping the connection");
-          destroy = true;
-        });
+      lease.release(destroy);
     }
-  } finally {
-    client.release(destroy);
-  }
+  });
 }
 
 /** How often each server looks for due jobs (one indexed query when there are none). */

@@ -20,6 +20,7 @@ import type { BlobStore } from "../retention/blobs.js";
 import { readVerified } from "./blob-read.js";
 import { readManifestIn } from "./bundle.js";
 import { parseSkillMd } from "./skill-md.js";
+import { withLockConnection } from "../lock-connections.js";
 
 /**
  * What each stored skill hash is under the KOBE-309 package contract (KOBE-310;
@@ -234,29 +235,35 @@ export async function recomputeOnce(deps: {
   readonly blobs: BlobStore;
   readonly log: Pick<Logger, "info" | "warn" | "error">;
 }): Promise<RecomputeReport | null> {
-  const client = await deps.database.pool.connect();
-  let destroy = false;
-  try {
-    const { rows } = await client.query<{ locked: boolean }>(
-      `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
-      [RECOMPUTE_LOCK],
-    );
-    if (!rows[0]?.locked) return null;
+  return withLockConnection(deps.database.pool, async (lease) => {
+    const client = lease.client;
+    let destroy = false;
     try {
-      return await recomputeSkillHashes({ db: deps.database.db, blobs: deps.blobs, log: deps.log });
-    } finally {
-      await client
-        .query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [RECOMPUTE_LOCK])
-        .catch((err: unknown) => {
-          // A session that can't unlock must not go back to the pool still holding the lock:
-          // destroying it drops the lock (and every replica can run again).
-          deps.log.warn({ err }, "skills: hash recompute unlock failed; dropping the connection");
-          destroy = true;
+      const { rows } = await client.query<{ locked: boolean }>(
+        `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
+        [RECOMPUTE_LOCK],
+      );
+      if (!rows[0]?.locked) return null;
+      try {
+        return await recomputeSkillHashes({
+          db: deps.database.db,
+          blobs: deps.blobs,
+          log: deps.log,
         });
+      } finally {
+        await client
+          .query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [RECOMPUTE_LOCK])
+          .catch((err: unknown) => {
+            // A session that can't unlock must not go back to the pool still holding the lock:
+            // destroying it drops the lock (and every replica can run again).
+            deps.log.warn({ err }, "skills: hash recompute unlock failed; dropping the connection");
+            destroy = true;
+          });
+      }
+    } finally {
+      lease.release(destroy);
     }
-  } finally {
-    client.release(destroy);
-  }
+  });
 }
 
 /** How often each server looks for stored hashes not checked yet (cheap when there are none). */
