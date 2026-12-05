@@ -176,6 +176,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "headerNames",
   "headersRemoved",
   "historyKeep",
+  "hidden",
   "idleMinutes",
   "importedFrom",
   "includeInactive",
@@ -318,6 +319,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "tool",
   "toolGlob",
   "tools",
+  "topics",
   "treeEntries",
   "trigger",
   "truncated",
@@ -352,6 +354,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
  */
 export const SITE_HIDDEN_TARGET_KEYS: ReadonlySet<string> = new Set([
   "threadId",
+  "threadIds", // KOBE-902 thread.bulk_trashed (its `count` is shown)
   "sourceThreadId",
   "fromThreadId",
   "runId",

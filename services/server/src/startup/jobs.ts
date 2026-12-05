@@ -50,6 +50,7 @@ import { ensureUsageSnapshot, startUsageSnapshots } from "../skills/usage-snapsh
 import type { TableSweepSettings } from "../retention/table-sweeps.js";
 import { timeJob } from "@kaiju/telemetry";
 import { DeletionNoticesJob, WORKSPACE_DELETION_NOTICES_LOCK } from "../workspace-deletion/job.js";
+import { SMART_STARTERS_LOCK, SmartStartersJob } from "../smart-starters/job.js";
 import { kubernetesStep } from "../workspace-deletion/kubernetes.js";
 import type { KubeClient } from "../sandbox/kube.js";
 import type { TeamNamespacePrefix } from "../sandbox/constants.js";
@@ -357,6 +358,13 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     },
     lock: lockFor(o, WORKSPACE_DELETION_LOCK, "workspace deletion"),
   });
+  // Smart Starters (KOBE-894): each Workspace with the feature on is refreshed once a day.
+  const smartStarters = new SmartStartersJob({
+    db,
+    starters: deps.smartStarters,
+    lock: lockFor(o, SMART_STARTERS_LOCK, "smart starters"),
+    logger: o.logger,
+  });
   const memoryReminders = new MemoryReminderJob({
     db,
     lock: lockFor(o, MEMORY_REMINDER_LOCK, "memory reminders"),
@@ -420,6 +428,14 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
         return () => memoryReminders.stop();
       },
       () => memoryReminders.runOnce(),
+    ),
+    job(
+      "smart-starters",
+      () => {
+        smartStarters.start();
+        return () => smartStarters.stop();
+      },
+      () => smartStarters.runOnce(),
     ),
     // A Workspace pending deletion (KOBE-790): its members' notices (approval, 7 days, 1 day) and
     // a repeat of the approval's stops, one replica at a time.

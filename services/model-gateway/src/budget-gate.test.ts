@@ -130,6 +130,50 @@ describe("BudgetGate: server calls (KOBE-234)", () => {
     expect(await under.admit(server(randomUUID(), "memory_learn"))).toMatchObject({ ok: true });
   });
 
+  it("judges a Smart Starters call on the Site and team lines only, never a member's (KOBE-894)", async () => {
+    const user = randomUUID();
+    const starters = (): CallContext => ({
+      ...server(user, "title"),
+      runId: undefined,
+      purpose: "smart_starters",
+    });
+    const member = line({ scope: "user", userId: user, limit: 10, spent: 10 });
+    // The carrier member's own budget is used up: the Workspace's call still goes.
+    const { g } = gate(() => ({
+      lines: [member, line({ limit: 1_000, spent: 0 })],
+      requestsPerMinute: 1_000,
+    }));
+    expect(await g.admit(starters())).toMatchObject({ ok: true });
+    // The team line at 80 % stops it (its soft limit), as a member's call is not stopped there.
+    const { g: team } = gate(() => ({
+      lines: [line({ limit: 1_000, spent: 800 })],
+      requestsPerMinute: 1_000,
+    }));
+    expect(await team.admit(starters())).toMatchObject({ ok: false, code: "budget_soft_limit" });
+    // Reservations never carry the member's line.
+    const seen: BudgetLine[][] = [];
+    const store: ReservationStore = {
+      reserve: async (r) => {
+        seen.push([...r.lines]);
+        return { ok: true };
+      },
+      extend: async () => undefined,
+      end: async () => undefined,
+    };
+    const reserved = new BudgetGate(
+      {
+        load: async () => ({
+          lines: [member, line({ limit: 1_000, spent: 0 })],
+          requestsPerMinute: 1_000,
+        }),
+        prices: async () => new Map([["openai/m", { input: 1_000_000, output: 1_000_000 }]]),
+      },
+      { ttlMs: 1_000, now: () => 0, reservations: store },
+    );
+    await reserved.admit(starters());
+    expect(seen[0]?.map((l) => l.scope)).toEqual(["team"]);
+  });
+
   it("stops titles at 100 % like any call", async () => {
     const { g } = gate(() => at(1_000));
     expect(await g.admit(server(randomUUID(), "title"))).toMatchObject({

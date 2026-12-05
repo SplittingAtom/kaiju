@@ -10,6 +10,8 @@ audience: member
 
 - **Threads you delete** go to Trash and are deleted for good after 30 days, or at once with
   **Delete forever** (see [Threads](../chat/threads-panel.md#archive-delete-and-restore)).
+  Threads moved there by **Clean up** are no different (see
+  [Clean up dormant threads](../chat/threads-panel.md#clean-up-dormant-threads)).
 - **Threads past the workspace's retention period** are deleted for good; your team admin sets it.
 - **Memories** follow that period too (see [Memory](../memory.md#how-long-memories-are-kept)).
 
