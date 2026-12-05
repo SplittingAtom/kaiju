@@ -103,6 +103,21 @@ export const MODELS_EVENTS = {
   /** A member kept their conversations out of the Workspace's Smart Starters, or back in (SS2). */
   "team.smart_starters_opt_out_changed": event("team", { optedOut: z.boolean() }),
   /**
+   * A Smart Starters refresh replaced the Workspace's generated starters and resource counts
+   * (KOBE-894, SS1/SS3): nightly (system) or on demand (the admin who asked). Counts only: the
+   * topics found (>= 3 members each), starters written, starters the privacy screen dropped,
+   * matches kept hidden, old starters removed, resource rows. Never a member or any wording.
+   */
+  "team.smart_starters_refreshed": event("team", {
+    trigger: z.enum(["nightly", "on_demand"]),
+    topics: count,
+    starters: count,
+    dropped: count,
+    hidden: count,
+    removed: count,
+    resources: count,
+  }),
+  /**
    * A budget or rate limit was set, changed or removed (KOBE-42, D30): the site's (install
    * admins; no team), the team's or one member's (team admins). Amounts in dollars; null = none.
    */

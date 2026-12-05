@@ -58,7 +58,10 @@ export type ServerCallPurpose = z.infer<typeof serverCallPurposeSchema>;
  * KOBE-390, SM14/SM15: one extractor call per pass, bound to the leaf's last completed run and
  * naming its pass in `pass_id`; semantic-memory/learning.ts), and the embedding calls
  * (`memory_embed`, KOBE-409: `POST /v1/embeddings` only, server-call-embeddings.ts; the run is
- * optional: {@link OPTIONAL_RUN_SERVER_CALL_PURPOSES}). Append new purposes at the end, each
+ * optional: {@link OPTIONAL_RUN_SERVER_CALL_PURPOSES}), and the Smart Starters job's
+ * (`smart_starters`, KOBE-894: a Workspace's nightly or on-demand refresh rewords its popular
+ * topics into generic starters; run-less, paid by a Workspace admin's budget lines and the
+ * Workspace's). Append new purposes at the end, each
  * with its `SERVER_CALL_LIMITS` entry (the compiler insists) and, if it asks for structured output,
  * a `SERVER_CALL_RESPONSE_FORMATS` entry.
  */
@@ -68,16 +71,18 @@ export const SERVER_CALL_TOKEN_PURPOSES = [
   "skill_manifest",
   "memory_learn",
   "memory_embed",
+  "smart_starters",
 ] as const;
 export const serverCallTokenPurposeSchema = z.enum(SERVER_CALL_TOKEN_PURPOSES);
 export type ServerCallTokenPurpose = z.infer<typeof serverCallTokenPurposeSchema>;
 
 /**
- * Purposes a member starts from the UI rather than a completed run (KOBE-564): their token names
- * no `thread_id` or `run_id`, the gateway skips the run check, and the usage row has a NULL
- * `run_id` (its `kind` is the purpose). Every other purpose is bound to a completed run.
+ * Purposes no completed run triggers (KOBE-564: a member's own request; KOBE-894: a Workspace's
+ * Smart Starters refresh): their token names no `thread_id` or `run_id`, the gateway skips the
+ * run check, and the usage row has a NULL `run_id` (its `kind` is the purpose). Every other
+ * purpose is bound to a completed run (or names one optionally).
  */
-export const RUNLESS_SERVER_CALL_PURPOSES = ["skill_manifest"] as const;
+export const RUNLESS_SERVER_CALL_PURPOSES = ["skill_manifest", "smart_starters"] as const;
 export type RunlessServerCallPurpose = (typeof RUNLESS_SERVER_CALL_PURPOSES)[number];
 
 /**
@@ -92,6 +97,27 @@ export const OPTIONAL_RUN_SERVER_CALL_PURPOSES = ["memory_embed"] as const;
 export function serverCallRunOptional(purpose: ServerCallTokenPurpose): boolean {
   return (OPTIONAL_RUN_SERVER_CALL_PURPOSES as readonly string[]).includes(purpose);
 }
+
+/**
+ * Purposes billed to the Workspace alone (KOBE-894, spec smart-starters SSD2): the gateway judges
+ * and reserves only the Site and Workspace budget lines (never a member's line, so no member's
+ * own budget pays for or blocks the call), and the spend trigger books the usage on the
+ * Workspace's own spend row ({@link WORKSPACE_SPEND_USER_ID} in `model_spend_daily`), never on
+ * the token's member. The token still names an active member: the gateway needs one for the
+ * virtual key and the liveness check, and the usage row for its foreign key (the carrier).
+ */
+export const WORKSPACE_BILLED_SERVER_CALL_PURPOSES = ["smart_starters"] as const;
+
+/** Whether a purpose is billed to the Workspace alone (no member budget line applies). */
+export function serverCallWorkspaceBilled(purpose: ServerCallTokenPurpose): boolean {
+  return (WORKSPACE_BILLED_SERVER_CALL_PURPOSES as readonly string[]).includes(purpose);
+}
+
+/**
+ * The `model_spend_daily.user_id` of a Workspace's own spend (the nil UUID, never a user's id):
+ * team lines count it, member lines never do.
+ */
+export const WORKSPACE_SPEND_USER_ID = "00000000-0000-0000-0000-000000000000";
 
 /** Whether a purpose's token must name the completed run (and thread) that triggered the call. */
 export function serverCallBoundToRun(purpose: ServerCallTokenPurpose): boolean {
@@ -224,6 +250,18 @@ export const SERVER_CALL_LIMITS = {
     max_message_chars: MEMORY_EMBED_MAX_INPUT_CHARS,
     max_body_bytes: 384 * 1024,
     temperature: 0,
+  },
+  // KOBE-894 (spec smart-starters SSD2): one call per refresh rewords at most a handful of topics
+  // (each a few short, already-summarised titles) into starters: a small JSON reply. Skipped at
+  // 80 % of a budget line like follow-ups: an optional feature never eats the last of a budget.
+  smart_starters: {
+    max_output_tokens: 1024,
+    reasoning_max_output_tokens: 3072,
+    timeout_ms: 60_000,
+    skip_at_percent: 80,
+    max_message_chars: 24_000,
+    max_body_bytes: SERVER_CALL_MAX_BODY_BYTES,
+    temperature: 0.2,
   },
 } as const satisfies Record<ServerCallTokenPurpose, ServerCallLimit>;
 

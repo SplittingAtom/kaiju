@@ -323,6 +323,35 @@ describe("server calls: accepted (KOBE-234)", () => {
   });
 });
 
+describe("server calls: Smart Starters (KOBE-894)", () => {
+  /** A Workspace's refresh: no run triggered it, so the token names no thread or run. */
+  const startersToken = () =>
+    serverToken({
+      purpose: "smart_starters",
+      thread_id: undefined,
+      run_id: undefined,
+      max_output_tokens: 1024,
+    });
+  const body = {
+    model: MODEL,
+    messages: [
+      { role: "system", content: "Write generic conversation starters as JSON." },
+      { role: "user", content: "Topic 1: weekly sales summary" },
+    ],
+    max_tokens: 1024,
+    temperature: 0.2,
+  };
+
+  it("forwards without a run check and records the call with no run", async () => {
+    const r = await post("/v1/chat/completions", asServer(startersToken()), body);
+    expect(r.status).toBe(200);
+    expect(runChecks).toEqual([]);
+    expect(admitted[0]).toMatchObject({ purpose: "smart_starters", runId: undefined });
+    await expect.poll(() => records.length).toBe(1);
+    expect(records[0]).toMatchObject({ purpose: "smart_starters", runId: undefined, status: 200 });
+  });
+});
+
 describe("server calls: the skill manifest (KOBE-564)", () => {
   /** A member's own call: the token names no thread or run by contract. */
   const manifestToken = (over: Partial<ServerCallClaims> = {}) =>

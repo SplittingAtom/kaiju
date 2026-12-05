@@ -124,6 +124,18 @@ offboarding a member removes their opt-out row with the membership.
    Workspace it serves.
 6. **Off means nothing is derived**: a Workspace with the switch off, or a Site that forbids the
    feature, runs no job and serves no chips.
+7. **What leaves Kaiju** (KOBE-894): to reword the topics, a refresh sends a few **conversation
+   titles, verbatim** (up to 8 topics, 5 titles each, 120 characters each; titles of counted
+   conversations only, rule 3) to the model provider behind the Workspace's default model, the
+   same provider its members' conversations already go to. Nothing else of a conversation is
+   sent, and only reworded starters that pass the privacy screen (rule 2) are stored. The guide
+   must say this where admins turn the feature on (SS-D, KOBE-896).
+8. **Who pays** (SSD2, KOBE-894): the refresh's model call is billed to the **Workspace alone**:
+   the gateway judges and reserves only the Site and Workspace budget lines, and the spend is
+   booked on the Workspace's own spend row (`model_spend_daily.user_id` = the nil UUID), never on
+   a member's. The call's token still names an active member (the admin who asked, else a
+   Workspace admin) only to carry it: the gateway needs a member's virtual key and liveness check,
+   and the usage row a user. Their budget lines neither pay for nor block it.
 
 ## 5. Phases and tickets
 

@@ -50,7 +50,9 @@ export type UsageSource = (typeof USAGE_SOURCES)[number];
  * learning pass's call, bound to the leaf's last completed run: a server call like `title`
  * (no sandbox, run set; migration 0229). `memory_embed` (KOBE-409) is the server's embedding call
  * (`POST /v1/embeddings`): no sandbox, and a run only when a run's start needed it (the selector's
- * query embedding); saves and background jobs name none (migration 0230).
+ * query embedding); saves and background jobs name none (migration 0230). `smart_starters`
+ * (KOBE-894) is the Smart Starters job's call: no run triggers it, so like `skill_manifest` its
+ * row names no sandbox and no run (migration 0276).
  */
 export const USAGE_KINDS = [
   "run",
@@ -61,9 +63,10 @@ export const USAGE_KINDS = [
   "skill_manifest",
   "memory_learn",
   "memory_embed",
+  "smart_starters",
 ] as const;
-/** Server-call kinds whose rows name no run (`run_id` NULL): started by a member, not a run. */
-export const RUNLESS_USAGE_KINDS = ["skill_manifest"] as const;
+/** Server-call kinds whose rows name no run (`run_id` NULL): no completed run triggered them. */
+export const RUNLESS_USAGE_KINDS = ["skill_manifest", "smart_starters"] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
 /** Longest gateway model id kept (`<gateway provider>/<model>`). */
