@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { PROJECT_FILES_MAX } from "@kaiju/protocol";
 import { type FileEditProposeFrame } from "@kaiju/protocol/sandbox-wire";
+import { createFileEditBases } from "../sandbox-wire/file-edit-bases.js";
 import { proposeFileEdit, type ProposeOutcome } from "../sandbox-wire/file-edit-propose.js";
 import { RawBody, type TestBrowser } from "../testing/browser.js";
 import { must } from "../testing/event-stream-fixture.js";
@@ -296,6 +297,52 @@ function saveNew(b: TestBrowser, path: string, content: string) {
     { "content-length": String(Buffer.byteLength(content)) },
   );
 }
+
+describe("edit-list proposals to a project file (KOBE-879, html-iteration HI11)", () => {
+  it("applies the edits to the project head's file and records the whole result", async () => {
+    const w = await world();
+    await projectUpload(w.as.alice, w.project.id, "page.html", "<h1>A</h1>\n<p>B</p>\n");
+    const c = await conversation(w, "bob");
+    const frame: FileEditProposeFrame = {
+      v: 1,
+      type: "file.edit_propose",
+      request_id: `r${calls}`,
+      run_id: c.runId,
+      thread_id: c.threadId,
+      tool_call_id: `call_${calls++}`,
+      tool: "propose_file_edit",
+      input: {
+        path: projectPath(w, "page.html"),
+        edits: [{ old: "<p>B</p>", new: "<p>C</p>" }],
+        summary: "C",
+      },
+    };
+    const bases = createFileEditBases({ objects, prefix: PREFIX });
+    const target = { teamId: w.team, userId: w.people.bob.id };
+    const outcome = await proposeFileEdit(fx.db, target, frame, 10_000, bases);
+    expect(outcome, JSON.stringify(outcome)).toMatchObject({
+      ok: true,
+      baseSha256: sha("<h1>A</h1>\n<p>B</p>\n"),
+    });
+    expect((await proposals(w, c.runId)).at(-1)).toMatchObject({
+      project_id: w.project.id,
+      content: "<h1>A</h1>\n<p>C</p>\n",
+    });
+    // Without a store to read the base from, an edit list is refused, not guessed (a fresh
+    // conversation: nothing pending to build on).
+    const c2 = await conversation(w, "bob");
+    const again = {
+      ...frame,
+      run_id: c2.runId,
+      thread_id: c2.threadId,
+      tool_call_id: `call_${calls++}`,
+    };
+    expect(await proposeFileEdit(fx.db, target, again, 10_000)).toMatchObject({
+      ok: false,
+      code: "storage_failed",
+    });
+  });
+});
 
 describe("Accept commits the proposal (KOBE-591, ac-3)", () => {
   it("commits exactly the recorded bytes as the head with one file replaced; audited; idempotent", async () => {

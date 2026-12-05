@@ -37,7 +37,7 @@ export function viewingContextText(
   const path = `/workspace/${oneLine(viewing.path)}`;
   const intro = [
     VIEWING_HEADER,
-    `The user has ${path} open next to this conversation (version sha256 ${viewing.sha256}, ${viewing.size} bytes). When they ask to change it, use propose_file_edit with its whole new content instead of editing the file yourself; they review the diff and commit it.`,
+    `The user has ${path} open next to this conversation (version sha256 ${viewing.sha256}, ${viewing.size} bytes). When they ask to change it, use propose_file_edit with its whole new content (or, for a small change, edits: exact replacements) instead of editing the file yourself; they review the diff and commit it.`,
   ];
   if (viewing.content === undefined) {
     return [...intro, "It is not a text file, so its content is not shown here."].join("\n");

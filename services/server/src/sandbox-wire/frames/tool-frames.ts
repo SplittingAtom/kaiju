@@ -61,6 +61,7 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
     "file.edit_propose": fileEditProposeSpec({
       db: ctx.db,
       target,
+      ...(ctx.fileEditBases ? { bases: ctx.fileEditBases } : {}),
       runMaxEvents: ctx.tuning.runMaxEvents,
       log: port.log,
       send: (out) => port.send(out),

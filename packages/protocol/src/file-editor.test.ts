@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   BUILTIN_TOOLS,
   FILE_EDIT_CONTENT_MAX_BYTES,
+  FILE_EDIT_EDITS_MAX,
+  FILE_EDIT_PROPOSE_ERROR_CODES,
   VIEWING_CONTENT_MAX_BYTES,
   fileEditProposalsResponseSchema,
   fileEditProposedPayloadSchema,
@@ -53,6 +55,52 @@ describe("propose_file_edit contract (KOBE-462)", () => {
     expect(proposeFileEditInputSchema.safeParse({ ...input, content: `${at}x` }).success).toBe(
       false,
     );
+  });
+
+  it("takes an edit list instead of the content (KOBE-879, HI11): exactly one of them", () => {
+    const { path, summary } = input;
+    const edits = [{ old: "old text", new: "new text" }];
+    expect(proposeFileEditInputSchema.safeParse({ path, summary, edits }).success).toBe(true);
+    // An empty replacement deletes the matched text.
+    expect(
+      proposeFileEditInputSchema.safeParse({ path, summary, edits: [{ old: "x", new: "" }] })
+        .success,
+    ).toBe(true);
+    expect(proposeFileEditInputSchema.safeParse({ ...input, edits }).success).toBe(false);
+    expect(proposeFileEditInputSchema.safeParse({ path, summary }).success).toBe(false);
+    expect(proposeFileEditInputSchema.safeParse({ path, summary, edits: [] }).success).toBe(false);
+    for (const bad of [
+      { old: "", new: "x" },
+      { old: "a", new: "b", extra: 1 },
+      { old: "a\u0000", new: "b" },
+      { old: "a", new: "b\u0000" },
+      { old: "a" },
+    ]) {
+      expect(proposeFileEditInputSchema.safeParse({ path, summary, edits: [bad] }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it("bounds the edit list: count and total UTF-8 bytes", () => {
+    const { path, summary } = input;
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ({ old: `o${i}`, new: "n" }));
+    expect(
+      proposeFileEditInputSchema.safeParse({ path, summary, edits: many(FILE_EDIT_EDITS_MAX) })
+        .success,
+    ).toBe(true);
+    expect(
+      proposeFileEditInputSchema.safeParse({ path, summary, edits: many(FILE_EDIT_EDITS_MAX + 1) })
+        .success,
+    ).toBe(false);
+    const half = "é".repeat(FILE_EDIT_CONTENT_MAX_BYTES / 4);
+    const at = [{ old: half, new: half }];
+    expect(proposeFileEditInputSchema.safeParse({ path, summary, edits: at }).success).toBe(true);
+    const over = [{ old: half, new: `${half}x` }];
+    expect(proposeFileEditInputSchema.safeParse({ path, summary, edits: over }).success).toBe(
+      false,
+    );
+    expect(FILE_EDIT_PROPOSE_ERROR_CODES).toContain("edit_failed");
   });
 
   it("normalizes tool paths to workspace paths", () => {

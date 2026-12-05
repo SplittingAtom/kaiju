@@ -3,6 +3,7 @@ import type { SessionSigningKey } from "@kaiju/session-token";
 import type { QueryEmbedder } from "../memory/embeddings/service.js";
 import type { ServerCallPurpose, ToolRegistry } from "@kaiju/protocol";
 import type { NotebookFiles } from "../notebooks/files.js";
+import type { FileEditBases } from "./file-edit-bases.js";
 import type {
   ARTIFACT_PUT_REFUSALS,
   FILE_SHARE_REFUSALS,
@@ -122,6 +123,8 @@ export interface WireContext {
   readonly skillDrafts?: SkillDraftTool;
   /** Notebook files (KOBE-464, `run_python`); absent: `notebook.run` is refused. */
   readonly notebooks?: NotebookFiles;
+  /** Base versions edit-list proposals apply to (KOBE-879); absent: such proposals are refused. */
+  readonly fileEditBases?: FileEditBases;
   /**
    * The Site's host (`KAIJU_PUBLIC_URL`) for the git no-reply commit email (KOBE-764, GQ10); absent
    * (operator CLI, tests): `run.start` carries no git context.
