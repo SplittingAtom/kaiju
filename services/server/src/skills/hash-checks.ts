@@ -20,6 +20,7 @@ import type { BlobStore } from "../retention/blobs.js";
 import { readVerified } from "./blob-read.js";
 import { readManifestIn } from "./bundle.js";
 import { parseSkillMd } from "./skill-md.js";
+import { connectForLock } from "../lock-connections.js";
 
 /**
  * What each stored skill hash is under the KOBE-309 package contract (KOBE-310;
@@ -234,7 +235,8 @@ export async function recomputeOnce(deps: {
   readonly blobs: BlobStore;
   readonly log: Pick<Logger, "info" | "warn" | "error">;
 }): Promise<RecomputeReport | null> {
-  const client = await deps.database.pool.connect();
+  const lease = await connectForLock(deps.database.pool);
+  const client = lease.client;
   let destroy = false;
   try {
     const { rows } = await client.query<{ locked: boolean }>(
@@ -255,7 +257,7 @@ export async function recomputeOnce(deps: {
         });
     }
   } finally {
-    client.release(destroy);
+    lease.release(destroy);
   }
 }
 

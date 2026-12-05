@@ -1,4 +1,5 @@
 import type pg from "pg";
+import { connectForLock } from "../lock-connections.js";
 
 export const TEAM_RECONCILE_LOCK = "kobe.team-namespace-reconcile";
 
@@ -23,7 +24,8 @@ export function createPgReconcileLock(
 ): ReconcileLock {
   return {
     async runExclusive(fn) {
-      const client = await pool.connect();
+      const lease = await connectForLock(pool);
+      const client = lease.client;
       let locked = false;
       let broken = false;
       const listener = (err: Error) => {
@@ -49,7 +51,7 @@ export function createPgReconcileLock(
           }
         }
         client.off("error", listener);
-        client.release(broken);
+        lease.release(broken);
       }
     },
   };

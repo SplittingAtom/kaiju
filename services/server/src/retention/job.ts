@@ -91,6 +91,7 @@ import {
   type PurgeSelection,
 } from "./purge.js";
 import { timeJob } from "@kaiju/telemetry";
+import { connectForLock } from "../lock-connections.js";
 
 /**
  * The nightly retention job (spec D18, KOBE-18). For every team, in short batches:
@@ -632,7 +633,8 @@ export class RetentionJob {
   async tick(force = false): Promise<TickResult> {
     const { pool, db, logger } = this.options;
     if (this.options.paused) return "paused";
-    const client = await pool.connect();
+    const lease = await connectForLock(pool);
+    const client = lease.client;
     let lost = false;
     // A checked-out client without a listener would crash the process on a failover or an idle
     // kill (unhandled 'error').
@@ -702,7 +704,7 @@ export class RetentionJob {
         }
       }
       client.off("error", onError);
-      client.release(broken);
+      lease.release(broken);
     }
   }
 

@@ -237,6 +237,32 @@ describe("startServer (KOBE-709)", () => {
     await waitForAppSessionsToClose(database.appRole);
   });
 
+  it("stops every job on its own with a small query pool (KOBE-908)", async () => {
+    // Each advisory-lock job holds a pooled connection for its lock and queries on another: with
+    // every connection held for a lock, no pass could finish until the 10 s acquire timeouts, so
+    // stop() cut the jobs off and closed the pool under their pending connects.
+    const lateStops: unknown[] = [];
+    const log = pino(
+      { level: "warn" },
+      {
+        write: (line: string) => {
+          const entry = JSON.parse(line) as { msg?: string; job?: string };
+          if (entry.msg === "server job did not stop in time") lateStops.push(entry.job);
+        },
+      },
+    );
+    const env = { ...(await sandboxEnv()), KAIJU_DB_POOL_MAX: "2" };
+    const server = await startServer(serverConfig(env), {
+      env,
+      log,
+      listRuntimeClasses: () => Promise.resolve(GVISOR),
+    });
+    await server.stop();
+    expect(lateStops).toEqual([]);
+    await settledTimers();
+    await waitForAppSessionsToClose(database.appRole);
+  });
+
   it("starts the scheduler's runner only once the isolation check has settled", async () => {
     const tick = vi.spyOn(SchedulerRunner.prototype, "tick");
     let answer: (classes: RuntimeClassLike[]) => void = () => undefined;

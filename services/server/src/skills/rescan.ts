@@ -25,6 +25,7 @@ import {
   type RowContext,
   type Tally,
 } from "./rescan-rows.js";
+import { connectForLock } from "../lock-connections.js";
 
 /**
  * Rescans on a scanner rule-set change (KOBE-313, spec SK32). Every stored scan records the rule
@@ -201,7 +202,8 @@ async function runPass(
 export async function rescanOnce(deps: RescanDeps): Promise<RescanReport | null> {
   const ruleSet = deps.ruleSet ?? RULE_SET;
   const ruleSetVersion = deps.ruleSetVersion ?? RULE_SET_VERSION;
-  const client = await deps.database.pool.connect();
+  const lease = await connectForLock(deps.database.pool);
+  const client = lease.client;
   let destroy = false;
   try {
     const { rows } = await client.query<{ locked: boolean }>(
@@ -220,7 +222,7 @@ export async function rescanOnce(deps: RescanDeps): Promise<RescanReport | null>
         });
     }
   } finally {
-    client.release(destroy);
+    lease.release(destroy);
   }
 }
 

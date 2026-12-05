@@ -16,6 +16,7 @@ import { recordAudit } from "../audit/record.js";
 import type { Mailer } from "../mail/mailer.js";
 import { LeaseLost, SyncFailure, nextJob, runJob, type Job } from "./default-sync-run.js";
 import { lockDefaultSet, type TargetVersion } from "./default-target.js";
+import { connectForLock } from "../lock-connections.js";
 
 /**
  * The Default sync (KOBE-314, SK6–SK8): background jobs that carry a Default tag change, or a move
@@ -160,7 +161,8 @@ async function drain(deps: DefaultSyncDeps): Promise<number> {
  * attempted, or null when another replica holds the lease.
  */
 export async function defaultSyncOnce(deps: DefaultSyncDeps): Promise<number | null> {
-  const client = await deps.database.pool.connect();
+  const lease = await connectForLock(deps.database.pool);
+  const client = lease.client;
   let destroy = false;
   try {
     const { rows } = await client.query<{ locked: boolean }>(
@@ -179,7 +181,7 @@ export async function defaultSyncOnce(deps: DefaultSyncDeps): Promise<number | n
         });
     }
   } finally {
-    client.release(destroy);
+    lease.release(destroy);
   }
 }
 

@@ -11,6 +11,7 @@ import {
   type RunSkillUse,
 } from "@kaiju/db";
 import { pickCatalogVersion, type CatalogVersion } from "../resolver/catalog-pins.js";
+import { connectForLock } from "../lock-connections.js";
 
 /**
  * The usage aggregates of catalog skills (KOBE-339, SK26), per **closed window**: windows are
@@ -364,7 +365,8 @@ export async function ensureUsageSnapshot(
   const have = await deps.db.execute(sql`
     SELECT 1 FROM skill_usage_snapshots WHERE window_start = ${window.from}::timestamptz`);
   if (have.rows.length > 0) return false;
-  const client = await deps.pool.connect();
+  const lease = await connectForLock(deps.pool);
+  const client = lease.client;
   let destroy = false;
   try {
     const { rows } = await client.query<{ locked: boolean }>(
@@ -392,7 +394,7 @@ export async function ensureUsageSnapshot(
       });
     }
   } finally {
-    client.release(destroy);
+    lease.release(destroy);
   }
 }
 
