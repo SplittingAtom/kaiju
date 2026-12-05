@@ -16,6 +16,7 @@ import type { ThreadController } from "../../lib/chat/thread-controller";
 import { isBusy, type ThreadState } from "../../lib/chat/thread-state";
 import type { MenuBinding } from "../../lib/shell/menu";
 import { useBindCommands } from "../shell/command-bindings";
+import { ModelListbox } from "./model-listbox";
 import { useChatSession } from "./kaiju-runtime";
 import {
   THINKING_LABELS,
@@ -26,6 +27,9 @@ import {
 } from "./thinking-picker";
 import { useThreadTeamModels } from "./use-team-models";
 import styles from "./chat.module.css";
+
+/** The model chooser's accessible name (tests, the command palette and `/model` name it so). */
+const MODEL_LABEL = "Model for this conversation";
 
 /**
  * `/model` (KOBE-224): the picker's own choices and `choose`, or why it can't change now.
@@ -193,11 +197,15 @@ export function useModelPicker({
   };
 }
 
+/** The model's logo by alias (KOBE-892): the team list's, or none (the neutral icon). */
+const aliasLogo = (models: TeamModels, alias: string) =>
+  models.models.find((m) => m.alias === alias)?.logo;
+
 /**
- * The model `<select>` and the thinking level, in the composer's toolbar (KOBE-418). The model is
- * a native select, like assistant-ui's model selector, so keyboard and screen readers come for
- * free; the thinking level is assistant-ui's Reasoning effort pills (KOBE-556). The hints stay
- * short there: a pinned model says so in its description and tooltip.
+ * The model listbox and the thinking level, in the composer's toolbar (KOBE-418). The model is a
+ * listbox with each model's logo (KOBE-892, `ModelListbox`; keyboard and screen readers as a
+ * native select); the thinking level is assistant-ui's Reasoning effort pills (KOBE-556). The
+ * hints stay short there: a pinned model says so in its description and tooltip.
  */
 export function ModelSelects({
   picker,
@@ -208,7 +216,6 @@ export function ModelSelects({
   readonly compact?: boolean;
 }) {
   const { id, models, choices, disabled, thinkingChosen, thinkingDisabled } = picker;
-  const pill = compact ? `${styles.modelPicker} ${styles.compactPicker}` : styles.modelPicker;
   const { enabled, chosen, unavailable, pinned } = choices;
 
   if (pinned !== null) {
@@ -216,12 +223,18 @@ export function ModelSelects({
     const hint = `This agent always uses ${name}.`;
     return (
       <>
-        <label className={pill} title={hint}>
-          <span className={styles.visuallyHidden}>Model for this conversation</span>
-          <select value={pinned} disabled aria-describedby={`${id}-pinned`}>
-            <option value={pinned}>{name}</option>
-          </select>
-        </label>
+        <span className={styles.modelPicker}>
+          <ModelListbox
+            label={MODEL_LABEL}
+            value={pinned}
+            options={[{ value: pinned, label: name, logo: aliasLogo(models, pinned) }]}
+            disabled
+            describedBy={`${id}-pinned`}
+            title={hint}
+            compact={compact}
+            onChoose={() => undefined}
+          />
+        </span>
         <span id={`${id}-pinned`} className={styles.visuallyHidden}>
           {hint}
         </span>
@@ -245,28 +258,31 @@ export function ModelSelects({
     );
   }
 
-  const chosenName = chosen === null ? null : aliasName(models, chosen);
+  const options = pickerOptions(choices).map((o) => ({
+    ...o,
+    logo: o.value === FOLLOW_DEFAULT ? undefined : aliasLogo(models, o.value),
+  }));
+  if (unavailable && chosen !== null) {
+    options.push({
+      value: chosen,
+      label: `${aliasName(models, chosen)} (unavailable)`,
+      logo: aliasLogo(models, chosen),
+    });
+  }
   return (
     <>
-      <label className={pill}>
-        <span className={styles.visuallyHidden}>Model for this conversation</span>
-        <select
+      <span className={styles.modelPicker}>
+        <ModelListbox
+          label={MODEL_LABEL}
           value={pickerValue(choices)}
+          options={options}
           disabled={disabled}
-          aria-invalid={unavailable || undefined}
-          aria-describedby={unavailable ? `${id}-unavailable` : undefined}
-          onChange={(e) => picker.choose(e.target.value)}
-        >
-          {pickerOptions(choices).map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-          {unavailable && chosen !== null && (
-            <option value={chosen}>{chosenName} (unavailable)</option>
-          )}
-        </select>
-      </label>
+          invalid={unavailable}
+          describedBy={unavailable ? `${id}-unavailable` : undefined}
+          compact={compact}
+          onChoose={picker.choose}
+        />
+      </span>
       {!unavailable && (
         <ThinkingPicker
           models={models}

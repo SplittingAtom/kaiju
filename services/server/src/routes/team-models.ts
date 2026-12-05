@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { aliasSchema, teamModelSchema } from "../models/schemas.js";
+import { withModelLogos } from "../models/logos.js";
 import { listTeamModels, setTeamModel } from "../models/team-store.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
 
@@ -16,7 +17,8 @@ export function teamModelsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariab
   app.use(requireTeam(deps));
 
   app.get("/", requireTeamPermission("team.read"), async (c) => {
-    const models = await listTeamModels(db, c.get("team").id);
+    // KOBE-892: each with its logo (the model picker shows it).
+    const models = await withModelLogos(db, await listTeamModels(db, c.get("team").id));
     return c.json({ models, default: models.find((m) => m.is_default)?.alias ?? null });
   });
 
@@ -52,7 +54,8 @@ export function teamModelsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariab
     if (typeof result === "object") {
       return c.json({ code: result.error, message: result.message }, 400);
     }
-    const models = await listTeamModels(db, c.get("team").id);
+    // KOBE-892: each with its logo (the model picker shows it).
+    const models = await withModelLogos(db, await listTeamModels(db, c.get("team").id));
     return c.json({ models, default: models.find((m) => m.is_default)?.alias ?? null });
   });
 
