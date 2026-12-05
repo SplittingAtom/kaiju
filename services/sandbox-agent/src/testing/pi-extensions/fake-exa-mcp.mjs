@@ -13,6 +13,7 @@ export default function (pi) {
         query: { type: "string", minLength: 1 },
         outputSchema: { type: "object", additionalProperties: {} },
         dataSources: { type: "array", items: { type: "string" } },
+        numResults: { type: "number" },
       },
     },
     async execute(_toolCallId, params) {

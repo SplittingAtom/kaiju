@@ -13,6 +13,7 @@ import {
 import { groupAgents } from "../../lib/chat/agent-groups";
 import type { RunnableAgent } from "../../lib/chat/types";
 import { cn } from "../../lib/utils";
+import { AgentIcon } from "../agents/agent-icon";
 import { useChatSession } from "./kaiju-runtime";
 
 type Agents = readonly RunnableAgent[];
@@ -64,6 +65,17 @@ export function useDraftAgentName(): string | null {
     () => null,
   );
   return draft?.name ?? null;
+}
+
+/** The icon of the agent picked for a conversation not created yet (KOBE-901); null: none. */
+export function useDraftAgentIcon(): string | null {
+  const session = useChatSession();
+  const draft = useSyncExternalStore(
+    session.subscribeDraftAgent,
+    () => session.draftAgent,
+    () => null,
+  );
+  return draft?.icon ?? null;
 }
 
 /** Whether the agent picked for a conversation not created yet is a Dangerous agent (KOBE-476). */
@@ -151,6 +163,7 @@ function AgentPicker({
                       onChange={() => choose(agent)}
                     />
                     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+                      <AgentIcon icon={agent.icon} className="size-3.5 text-xs" />
                       <span className="font-medium">{agent.name}</span>
                       {label && (
                         <span className="text-muted-foreground rounded border px-1 text-[0.6875rem] leading-4">

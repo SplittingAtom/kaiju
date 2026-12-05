@@ -145,6 +145,24 @@ describe("routing across replicas", () => {
     expect(sb.frames("run.start")).toHaveLength(1);
   });
 
+  it("wakes a hibernated sandbox still on the previous Pi minor (1.4) and delivers (KOBE-890)", async () => {
+    const w = await world();
+    const pending = fx.replica(1).deps.sandboxWire.router.startRun(w.target, {
+      runId: w.runId,
+      threadId: w.threadId,
+      message: "after wake",
+    });
+    await expect.poll(() => woken).toContain(w.owner.id);
+    const sb = await FakeSandbox.connect(url(0), w.token);
+    if (!isFake(sb)) throw new Error("refused");
+    sandboxes.push(sb);
+    sb.hello(w.sandboxId, [], "1.4.0");
+    await sb.ready();
+    expect(await pending).toEqual({ ok: true });
+    expect(sb.frames("run.start")).toHaveLength(1);
+    expect(sb.closed).toBeUndefined();
+  });
+
   it("times out when no sandbox answers", async () => {
     const w = await world();
     const result = await fx
