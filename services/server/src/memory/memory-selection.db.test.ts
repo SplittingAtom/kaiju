@@ -9,7 +9,7 @@ import {
   threadContextMemoriesSchema,
   type RunMemoryContext,
 } from "@kaiju/protocol";
-import { buildPolicyOnly, buildRunSemantic } from "./items/run-memory.js";
+import { buildPolicyOnly, buildRunSemantic, readQueryContext } from "./items/run-memory.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
@@ -458,6 +458,45 @@ describe("exclusions (ac-3)", () => {
     expect((await records(teamA, offRun.runId)).map((r) => r.item_id)).toEqual([item.policy]);
   });
 });
+
+describe("the memory query names the pinned version's agent (KOBE-909)", () => {
+  it("uses the published name, not an unpublished draft edit", async () => {
+    const agentId = await createAgent("Querier");
+    await publish(agentId);
+    const publishedName = await agentName(agentId);
+    const draft = `Draftname${randomBytes(3).toString("hex")}`;
+    const edit = await runner.browser.request(
+      "PUT",
+      `/v1/agents/${agentId}`,
+      { frontmatter: { name: draft }, prompt: "Changed." },
+      { "if-match": "*" },
+    );
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const queryText = async (agentVersion: number | null) => {
+      const run = await newRun(teamA, runner, {
+        agentId,
+        agentVersion,
+        isTest: agentVersion === null,
+      });
+      const ctx = await withTeam(fx.db, teamA, (tx) =>
+        readQueryContext(tx, { teamId: teamA, userId: runner.id, ...run, message: "hello" }),
+      );
+      await finish(run);
+      return ctx.text;
+    };
+    const pinned = await queryText(1);
+    expect(pinned).toContain(publishedName);
+    expect(pinned).not.toContain(draft);
+    // A builder's test chat pins no version: it runs the draft, so the draft's name applies.
+    expect(await queryText(null)).toContain(draft);
+  });
+});
+
+async function agentName(id: string): Promise<string> {
+  const res = await runner.browser.get(`/v1/agents/${id}`);
+  expect(res.status, JSON.stringify(res.json)).toBe(200);
+  return (res.json as { agent: { frontmatter: { name: string } } }).agent.frontmatter.name;
+}
 
 async function createAgent(name: string): Promise<string> {
   const res = await runner.browser.post("/v1/agents", {

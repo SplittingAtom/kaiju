@@ -1,14 +1,9 @@
 import { AGENT_SLUG_MAX } from "@kaiju/agent-file";
 import {
-  and,
   eq,
-  inArray,
   siteAgents,
-  siteAgentVersions,
-  or,
   teamAgents,
   teamAgentSuspensions,
-  teamAgentVersions,
   withTeam,
   type AgentScope,
   type KaijuDb,
@@ -18,8 +13,7 @@ import { canPinAgent } from "./versions.js";
 import { isDefaultNewThreadAgent, teamDefaultAgentId } from "./default-agent.js";
 import { lentAgents, siteVisibleIn } from "./roster-resolution.js";
 import { SITE, TEAM, toRecord, type AgentRecord } from "./store.js";
-import { manifestIsDangerous } from "./manifest.js";
-import { versionIcon } from "./version-icon.js";
+import { versionDetails, type Published, type VersionDetails } from "./version-details.js";
 
 /**
  * Agents the caller can start a chat with from the active team (KOBE-122): the same set a new
@@ -85,12 +79,6 @@ export type RunnableGroup = "personal" | "team" | "site";
 export interface RunnablePage {
   readonly agents: readonly RunnableAgent[];
   readonly nextCursor: string | null;
-}
-
-/** A published agent: `version` is its current version. */
-interface Published {
-  readonly agent: AgentRecord;
-  readonly version: number;
 }
 
 const afterCursor = ({ agent }: Published, cursor: string | undefined): boolean => {
@@ -180,66 +168,6 @@ export async function listRunnableAgents(
       nextCursor: records.length > limit && last ? `${last.agent.slug}:${last.agent.id}` : null,
     };
   });
-}
-
-type Tx = Parameters<Parameters<typeof withTeam>[2]>[0];
-
-interface VersionDetails {
-  /** The version's name and description (KOBE-905), not the unpublished draft's. */
-  readonly name: string;
-  readonly description?: string;
-  readonly model: string | null;
-  readonly starters: readonly string[];
-  readonly dangerous: boolean;
-  /** The version's icon (KOBE-901), not the unpublished draft's. */
-  readonly icon: string | null;
-}
-
-/** The member-visible fields of each agent's current version (one query per table). */
-async function versionDetails(
-  tx: Tx,
-  page: readonly Published[],
-): Promise<Map<string, VersionDetails>> {
-  const out = new Map<string, VersionDetails>();
-  for (const [t, inTable] of [
-    [teamAgentVersions, page.filter((p) => p.agent.scope === "team")],
-    [siteAgentVersions, page.filter((p) => p.agent.scope !== "team")],
-  ] as const) {
-    if (inTable.length === 0) continue;
-    const rows = await tx
-      .select({ agentId: t.agentId, frontmatter: t.frontmatter, toolManifest: t.toolManifest })
-      .from(t)
-      .where(
-        and(
-          inArray(
-            t.agentId,
-            inTable.map((p) => p.agent.id),
-          ),
-          or(...inTable.map((p) => and(eq(t.agentId, p.agent.id), eq(t.version, p.version)))),
-        ),
-      );
-    for (const r of rows) {
-      const { name, description, model, starters, icon } = r.frontmatter as {
-        name?: unknown;
-        description?: unknown;
-        model?: unknown;
-        starters?: unknown;
-        icon?: unknown;
-      };
-      if (typeof name !== "string") continue;
-      out.set(r.agentId, {
-        name,
-        ...(typeof description === "string" ? { description } : {}),
-        model: typeof model === "string" ? model : null,
-        starters: Array.isArray(starters)
-          ? starters.filter((s): s is string => typeof s === "string")
-          : [],
-        dangerous: manifestIsDangerous(r.toolManifest),
-        icon: versionIcon(icon),
-      });
-    }
-  }
-  return out;
 }
 
 const toRunnable = (

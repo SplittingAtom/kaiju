@@ -52,18 +52,22 @@ export async function pinnedVersionDisplay(tx: KaijuTx, pin: VersionPin): Promis
   };
 }
 
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 /**
  * A version frontmatter's `icon` when it is a non-empty string, else null. Saving refuses an icon
  * over {@link AGENT_FILE_LIMITS.icon} UTF-16 units (`@kaiju/agent-file`); a longer stored value
- * (older rows, direct writes) is clipped here to the cap, at a whole code point (KOBE-905).
+ * (older rows, direct writes) is clipped here to the cap at a whole grapheme (KOBE-905, KOBE-909),
+ * so a flag or a ZWJ emoji is kept whole or dropped, never cut; null when not even one fits.
  */
 export function versionIcon(icon: unknown): string | null {
   if (typeof icon !== "string" || icon.trim() === "") return null;
   if (icon.length <= AGENT_FILE_LIMITS.icon) return icon;
-  let out = "";
-  for (const ch of icon) {
-    if (out.length + ch.length > AGENT_FILE_LIMITS.icon) break;
-    out += ch;
+  let end = 0;
+  for (const { segment, index } of GRAPHEMES.segment(icon)) {
+    if (index + segment.length > AGENT_FILE_LIMITS.icon) break;
+    end = index + segment.length;
   }
-  return out;
+  const out = icon.slice(0, end);
+  return out.trim() === "" ? null : out;
 }

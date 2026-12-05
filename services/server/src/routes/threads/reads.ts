@@ -53,11 +53,13 @@ export function threadReadRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariable
         agentId: found.thread.agentId,
         version: found.thread.agentVersion,
       });
+      const agentName = pinnedAgentName(pinned, found.thread.agentVersion, display);
       return {
         ...(await summarizeOne(tx, viewer, found.thread)),
         read_only: found.access !== "owner",
-        agent_name: pinnedAgentName(pinned, found.thread.agentVersion, display),
-        agent_status: pinned === null ? null : agentStatusOf(pinned),
+        agent_name: agentName,
+        // A pinned version that can't be read names no agent: no status either (KOBE-909).
+        agent_status: pinned === null || agentName === null ? null : agentStatusOf(pinned),
         agent_dangerous: await pinnedVersionIsDangerous(tx, {
           teamId: viewer.teamId,
           scope: found.thread.agentScope,

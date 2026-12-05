@@ -109,12 +109,13 @@ interface ContextRow extends RunMemoryStateRow {
 
 /**
  * In one round trip: the switches and Site settings; whether this run already has records (a
- * start delivered again); the thread's title, agent and project names; the last two user
- * messages on the run's branch (walking up from the run's `parent_entry_id`, else the thread's
- * leaf, so a sibling branch never counts); and the items the thread's previous message run was
- * given (stickiness).
+ * start delivered again); the thread's title, agent and project names (the agent's name from the
+ * thread's pinned version, never an unpublished draft, KOBE-909; a test chat pins none and runs
+ * the draft, so the draft's name); the last two user messages on the run's branch (walking up
+ * from the run's `parent_entry_id`, else the thread's leaf, so a sibling branch never counts); and
+ * the items the thread's previous message run was given (stickiness). Exported for tests.
  */
-async function readQueryContext(tx: KaijuTx, input: RunSemanticInput) {
+export async function readQueryContext(tx: KaijuTx, input: RunSemanticInput) {
   const { teamId, threadId, runId } = input;
   const recorded = (table: string) =>
     sql`EXISTS (SELECT 1 FROM ${sql.raw(table)} WHERE team_id = ${teamId} AND run_id = ${runId})`;
@@ -144,10 +145,17 @@ async function readQueryContext(tx: KaijuTx, input: RunSemanticInput) {
     )
     SELECT t.title,
            CASE WHEN t.agent_id IS NULL THEN NULL
-                WHEN t.agent_scope = 'team' THEN (
+                WHEN t.agent_version IS NULL AND t.agent_scope = 'team' THEN (
                   SELECT a.frontmatter ->> 'name' FROM team_agents a
                    WHERE a.team_id = t.team_id AND a.id = t.agent_id)
-                ELSE (SELECT a.frontmatter ->> 'name' FROM site_agents a WHERE a.id = t.agent_id)
+                WHEN t.agent_version IS NULL THEN (
+                  SELECT a.frontmatter ->> 'name' FROM site_agents a WHERE a.id = t.agent_id)
+                WHEN t.agent_scope = 'team' THEN (
+                  SELECT v.frontmatter ->> 'name' FROM team_agent_versions v
+                   WHERE v.team_id = t.team_id AND v.agent_id = t.agent_id
+                     AND v.version = t.agent_version)
+                ELSE (SELECT v.frontmatter ->> 'name' FROM site_agent_versions v
+                       WHERE v.agent_id = t.agent_id AND v.version = t.agent_version)
            END AS agent_name,
            (SELECT p.name FROM projects p
              WHERE p.team_id = t.team_id AND p.id = t.project_id) AS project_name,
