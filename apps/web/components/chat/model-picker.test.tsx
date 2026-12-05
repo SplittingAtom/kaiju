@@ -419,3 +419,24 @@ describe("thinking level per conversation (KOBE-260, pills since KOBE-556)", () 
     await waitFor(async () => expect(await pressed()).toEqual(["Medium"]));
   });
 });
+
+describe("ModelListbox description (KOBE-892 review)", () => {
+  it("keeps the label as the name and describes the button by the chosen model", () => {
+    render(
+      <ModelListbox
+        label="Model for this conversation"
+        value="claude"
+        options={[
+          { value: "", label: "Team default", logo: undefined },
+          { value: "claude", label: "Claude Sonnet", logo: undefined },
+        ]}
+        describedBy={undefined}
+        onChoose={() => undefined}
+      />,
+    );
+    const button = screen.getByRole("combobox", { name: "Model for this conversation" });
+    const ids = (button.getAttribute("aria-describedby") ?? "").split(" ").filter(Boolean);
+    const text = ids.map((id) => document.getElementById(id)?.textContent ?? "").join(" ");
+    expect(text).toContain("Claude Sonnet");
+  });
+});

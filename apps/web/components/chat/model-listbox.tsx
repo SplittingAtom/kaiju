@@ -3,6 +3,7 @@
 import type { ModelLogo } from "@kaiju/protocol";
 import { CheckIcon, ChevronDownIcon } from "lucide-react";
 import { Select } from "radix-ui";
+import { useId } from "react";
 import { chatPortalContainer } from "../ui/chat-portal";
 import { ModelLogoIcon } from "../ui/model-logo";
 import styles from "./chat.module.css";
@@ -51,6 +52,10 @@ export function ModelListbox({
   readonly compact?: boolean;
   readonly onChoose: (value: string) => void;
 }) {
+  // The chosen model is the button's description, so a screen reader announces it after the
+  // label even where the combobox's own text is not read (KOBE-892 review LOW).
+  const valueId = useId();
+  const described = [valueId, describedBy].filter(Boolean).join(" ");
   return (
     <Select.Root
       value={toItem(value)}
@@ -63,14 +68,16 @@ export function ModelListbox({
       <Select.Trigger
         aria-label={label}
         aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
+        aria-describedby={described}
         title={title}
         data-value={value}
         className={
           compact ? `${styles.modelTrigger} ${styles.compactTrigger}` : styles.modelTrigger
         }
       >
-        <Select.Value />
+        <span id={valueId}>
+          <Select.Value />
+        </span>
         <Select.Icon asChild>
           <ChevronDownIcon aria-hidden className="size-3.5 shrink-0 opacity-70" />
         </Select.Icon>
