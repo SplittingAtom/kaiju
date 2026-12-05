@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CAPABILITY_FILE_EDITS,
   FILE_EDIT_CONTENT_MAX_BYTES,
+  FILE_EDIT_EDITS_MAX,
   FILE_EDIT_SUMMARY_MAX,
   PROPOSE_FILE_EDIT_TOOL,
   kaijuToolsResponseSchema,
@@ -70,6 +71,57 @@ describe("propose_file_edit (KOBE-462)", () => {
       { ...input, extra: true },
       { path: "a.md", content: "x" },
     ]) {
+      await expect(tool.execute("call_1", bad)).rejects.toThrow(/invalid input/);
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it("takes an edit list instead of the content (KOBE-879, HI11)", async () => {
+    expect(P.FILE_EDIT_EDITS_MAX).toBe(FILE_EDIT_EDITS_MAX);
+    const edited = {
+      path: "/workspace/page.html",
+      edits: [{ old: "<h1>Old</h1>", new: "<h1>New</h1>" }],
+      summary: "Renames the page",
+    };
+    expect(proposeFileEditInputSchema.safeParse(edited).success).toBe(true);
+    const { t, calls } = transport(PROPOSED);
+    const tool = proposeFileEditTool(t);
+    await tool.execute("call_e", edited);
+    expect(calls).toEqual([
+      { op: "file.edit_propose", tool_call_id: "call_e", tool: "propose_file_edit", input: edited },
+    ]);
+    const params = tool.parameters as { required: string[]; properties: Record<string, unknown> };
+    expect(params.required).toEqual(["path", "summary"]);
+    expect(params.properties).toHaveProperty("edits");
+    expect(tool.description).toMatch(/edits/);
+    expect(tool.promptGuidelines?.join(" ")).toMatch(/small change.*send edits/i);
+  });
+
+  it("refuses a bad edit list before sending anything", async () => {
+    const { t, calls } = transport(PROPOSED);
+    const tool = proposeFileEditTool(t);
+    const { path, summary } = { path: "a.md", summary: "s" };
+    const many = Array.from({ length: FILE_EDIT_EDITS_MAX + 1 }, (_, i) => ({
+      old: `o${i}`,
+      new: "n",
+    }));
+    for (const bad of [
+      { path, summary },
+      { path, summary, content: "x", edits: [{ old: "a", new: "b" }] },
+      { path, summary, edits: [] },
+      { path, summary, edits: [{ old: "", new: "b" }] },
+      { path, summary, edits: [{ old: "a" }] },
+      { path, summary, edits: [{ old: "a", new: "b", extra: 1 }] },
+      { path, summary, edits: [{ old: "a", new: "b\u0000" }] },
+      { path, summary, edits: "a->b" },
+      { path, summary, edits: many },
+      {
+        path,
+        summary,
+        edits: [{ old: "a", new: "x".repeat(FILE_EDIT_CONTENT_MAX_BYTES) }],
+      },
+    ]) {
+      expect(proposeFileEditInputSchema.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
       await expect(tool.execute("call_1", bad)).rejects.toThrow(/invalid input/);
     }
     expect(calls).toEqual([]);

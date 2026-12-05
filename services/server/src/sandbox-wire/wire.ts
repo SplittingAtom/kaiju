@@ -3,6 +3,7 @@ import type { SessionSigningKey } from "@kaiju/session-token";
 import type { QueryEmbedder } from "../memory/embeddings/service.js";
 import { randomUUID } from "node:crypto";
 import type { NotebookFiles } from "../notebooks/files.js";
+import type { FileEditBases } from "./file-edit-bases.js";
 import type { Server } from "node:http";
 import {
   MAX_RUN_TOKEN_TTL_SECONDS,
@@ -83,6 +84,8 @@ export interface SandboxWireOptions {
   readonly skillDrafts?: SkillDraftTool;
   /** Notebook files (KOBE-464): `run_python` reads cells and saves outputs through them. */
   readonly notebooks?: NotebookFiles;
+  /** Base versions edit-list proposals apply to (KOBE-879); unset: such proposals are refused. */
+  readonly fileEditBases?: FileEditBases;
   /** The Site's host for the git no-reply commit email (KOBE-764); absent: no `run.start.git`. */
   readonly gitSiteHost?: string;
   /**
@@ -356,6 +359,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     },
     ...(options.skillDrafts ? { skillDrafts: options.skillDrafts } : {}),
     ...(options.notebooks ? { notebooks: options.notebooks } : {}),
+    ...(options.fileEditBases ? { fileEditBases: options.fileEditBases } : {}),
     ...(options.gitSiteHost ? { gitSiteHost: options.gitSiteHost } : {}),
     ui: options.ui ?? CANCEL_DIALOGS,
     hooks,

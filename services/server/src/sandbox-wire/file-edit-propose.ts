@@ -3,7 +3,9 @@ import { sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import {
   CAPABILITY_FILE_EDITS,
   EVENT_PAYLOAD_MAX_BYTES,
+  FILE_EDIT_CONTENT_MAX_BYTES,
   jsonByteLength,
+  utf8ByteLength,
   PROJECT_FILE_MAX_BYTES,
   PROJECT_FILES_MAX,
   fileEditProposedPayloadSchema,
@@ -19,6 +21,8 @@ import { headOf, loadTree } from "../projects/tree.js";
 import { pathIsTaken } from "../workspace-files/browse.js";
 import { ancestorsOf, areaOf, isInternalPath, isReadOnlyPath } from "../workspace-files/paths.js";
 import { currentEntry } from "../workspace-sync/store.js";
+import { applyFileEdits } from "./file-edit-apply.js";
+import type { FileEditBases } from "./file-edit-bases.js";
 import type { ToolFrameSpec } from "./gated-frame.js";
 import type { SandboxTarget } from "./types.js";
 
@@ -33,6 +37,8 @@ export interface FileEditProposeConnection {
   readonly db: KaijuDb;
   readonly target: SandboxTarget;
   readonly runMaxEvents: number;
+  /** Base versions edit lists apply to (KOBE-879); absent: edit lists are refused. */
+  readonly bases?: FileEditBases;
   readonly log: Pick<Logger, "error" | "warn">;
   send(frame: ServerToSandboxFrame): boolean;
 }
@@ -111,7 +117,7 @@ export function fileEditProposeSpec(
       }
     },
     act(frame) {
-      void proposeFileEdit(c.db, c.target, frame, c.runMaxEvents)
+      void proposeFileEdit(c.db, c.target, frame, c.runMaxEvents, c.bases)
         .catch((err: unknown): ProposeOutcome => {
           c.log.error({ err, run_id: frame.run_id }, "file.edit_propose failed");
           return refused("storage_failed", "The proposal could not be recorded. Try again.");
@@ -130,12 +136,18 @@ export function fileEditProposeSpec(
  *   may edit it (PE1, their role now): based on the project's head (`base_commit_seq`) and the
  *   file at that head (`base_sha256`, absent for a new file), within the project path rules and
  *   limits. Other projects and thread uploads stay read-only.
+ *
+ * KOBE-879 (html-iteration HI11): an edit list is applied here to the proposal's base, the text
+ * the review compares against: the pending proposal it builds on (HI10), else the base version
+ * just found. The whole result is recorded, so the event is the same as for a whole-content
+ * proposal; an edit that does not match exactly once fails the call and records nothing.
  */
 export async function proposeFileEdit(
   db: KaijuDb,
   target: SandboxTarget,
   frame: FileEditProposeFrame,
   runMaxEvents: number,
+  bases?: FileEditBases,
 ): Promise<ProposeOutcome> {
   const path = workspaceToolPath(frame.input.path);
   if (path === undefined) {
@@ -153,14 +165,20 @@ export async function proposeFileEdit(
         : await workspaceBase(tx, target, path);
     if ("ok" in based) return based;
     const pending = await pendingProposal(tx, target, frame, path, based);
+    const content = await proposedContent(tx, target, frame, path, based, pending, bases);
+    if (typeof content !== "string") return content;
+    if (area === "projects") {
+      const problem = projectContentProblem(based, content);
+      if (problem) return problem;
+    }
     const payload: FileEditProposedPayload = {
       tool_call_id: frame.tool_call_id,
       proposal_id: randomUUID(),
       path,
       ...based,
-      content: frame.input.content,
+      content,
       summary: frame.input.summary,
-      ...(pending === undefined ? {} : { based_on_proposal_id: pending }),
+      ...(pending === undefined ? {} : { based_on_proposal_id: pending.proposal_id }),
     };
     if (jsonByteLength(payload) > EVENT_PAYLOAD_MAX_BYTES) {
       return refused("too_large", "The proposed content is too large to review.");
@@ -183,6 +201,60 @@ export async function proposeFileEdit(
 
 type Base = Pick<FileEditProposedPayload, "base_sha256" | "project_id" | "base_commit_seq">;
 
+interface Pending {
+  readonly proposal_id: string;
+  readonly content: string;
+}
+
+/**
+ * The content to record: the input's `content`, or its `edits` applied to the text the review
+ * compares against (KOBE-879): the pending proposal this one builds on, else the base version.
+ */
+async function proposedContent(
+  tx: KaijuTx,
+  target: SandboxTarget,
+  frame: FileEditProposeFrame,
+  path: string,
+  based: Base,
+  pending: Pending | undefined,
+  bases: FileEditBases | undefined,
+): Promise<string | ProposeOutcome> {
+  const { content, edits } = frame.input;
+  if (content !== undefined) return content;
+  if (edits === undefined) return refused("not_allowed", "Send content or edits.");
+  let baseText: string;
+  if (pending !== undefined) {
+    baseText = pending.content;
+  } else if (based.base_sha256 === undefined) {
+    return refused(
+      "not_found",
+      "There is no such file to edit; propose a new file with its whole content instead.",
+    );
+  } else if (bases === undefined) {
+    return refused("storage_failed", "Edits can't be applied here; send the whole content.");
+  } else {
+    const read = await bases.readText(
+      tx,
+      { teamId: target.teamId, userId: target.userId },
+      { path, base_sha256: based.base_sha256, project_id: based.project_id },
+    );
+    if (!read.ok) return refused(read.code, read.message);
+    baseText = read.text;
+  }
+  const applied = applyFileEdits(baseText, edits);
+  if (!applied.ok) return refused("edit_failed", applied.message);
+  if (applied.content === baseText) {
+    return refused("not_allowed", "The edits leave the file unchanged; nothing was proposed.");
+  }
+  if (utf8ByteLength(applied.content) > FILE_EDIT_CONTENT_MAX_BYTES) {
+    return refused(
+      "too_large",
+      `The edited file would be larger than ${FILE_EDIT_CONTENT_MAX_BYTES} bytes, more than a proposal may hold.`,
+    );
+  }
+  return applied.content;
+}
+
 /**
  * KOBE-878 (html-iteration HI10): the pending proposal this one builds on, if any. Decided here
  * from the conversation's own events, never from the model's input: the newest earlier proposal
@@ -197,7 +269,7 @@ async function pendingProposal(
   frame: FileEditProposeFrame,
   path: string,
   based: Base,
-): Promise<string | undefined> {
+): Promise<Pending | undefined> {
   const res = await tx.execute<{ payload: unknown }>(sql`
     SELECT e.payload FROM runs cur
       JOIN threads t ON t.team_id = cur.team_id AND t.id = cur.thread_id
@@ -213,8 +285,10 @@ async function pendingProposal(
   const parsed = fileEditProposedPayloadSchema.safeParse(res.rows[0]?.payload);
   if (!parsed.success) return undefined;
   const prior = parsed.data;
-  return prior.base_sha256 === based.base_sha256 && prior.project_id === based.project_id
-    ? prior.proposal_id
+  return prior.proposal_id !== undefined &&
+    prior.base_sha256 === based.base_sha256 &&
+    prior.project_id === based.project_id
+    ? { proposal_id: prior.proposal_id, content: prior.content }
     : undefined;
 }
 
@@ -270,22 +344,26 @@ async function projectBase(
   const tree = await loadTree(tx, target.teamId, head?.id ?? null);
   const current = tree.get(rel);
   const base = { project_id: projectId, base_commit_seq: head?.seq ?? 0 };
-  if (current) {
-    if (current.sha256 === sha256Of(frame.input.content)) {
-      return refused("not_allowed", "The proposed content is the file's current content.");
-    }
-    return { ...base, base_sha256: current.sha256 };
-  }
+  if (current) return { ...base, base_sha256: current.sha256 };
   if (isConflictCopy(rel) || clashesInTree(tree, rel)) {
     return refused("invalid_path", "A project can't take a file with that name there.");
   }
   if (tree.size >= PROJECT_FILES_MAX) {
     return refused("project_full", `A project holds at most ${PROJECT_FILES_MAX} files.`);
   }
-  if (Buffer.byteLength(frame.input.content) > PROJECT_FILE_MAX_BYTES) {
-    return refused("too_large", "The proposed content is larger than a project file may be.");
-  }
   return base;
+}
+
+/** A project file's content checks (PE2): a change, and a new file within the file size limit. */
+function projectContentProblem(based: Base, content: string): ProposeOutcome | undefined {
+  if (based.base_sha256 !== undefined) {
+    return based.base_sha256 === sha256Of(content)
+      ? refused("not_allowed", "The proposed content is the file's current content.")
+      : undefined;
+  }
+  return Buffer.byteLength(content) > PROJECT_FILE_MAX_BYTES
+    ? refused("too_large", "The proposed content is larger than a project file may be.")
+    : undefined;
 }
 
 const sha256Of = (content: string): string =>
