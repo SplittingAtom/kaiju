@@ -132,6 +132,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   // Smart Starters (KOBE-893): counts of derived chips and resource rows, never their text.
   "deletedResources",
   "deletedStarters",
+  // KOBE-896 team.smart_starter_curated: the starter's id only, never its wording.
+  "starterId",
   "deprecated",
   "disabled",
   "dismissals",
