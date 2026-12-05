@@ -267,6 +267,7 @@ export function threadItself(
       agent_current_version: thread.agent_current_version ?? null,
       agent_model: thread.agent_model ?? null,
       agent_name: thread.agent_name ?? null,
+      agent_icon: thread.agent_icon ?? null,
       agent_status: thread.agent_status ?? null,
       ...page,
     });

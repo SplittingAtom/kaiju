@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { agentChoices, chatRequests, composer, openApp } from "./testing";
+import { agentChoices, chatRequests, composer, openApp, agentChip } from "./testing";
 
 /**
  * KOBE-458 ac-3: a started conversation with no agent (one a rail launch started before the fix)
@@ -48,7 +48,7 @@ describe("an agentless started thread takes an agent (KOBE-458 ac-3)", () => {
     await user.click(within(await agentChoices()).getByRole("radio", { name: /Kaiju/ }));
     await waitFor(() => expect(chooses()).toHaveLength(1));
     expect(must(chooses()[0]).body).toEqual({ agent_id: KAIJU.id });
-    expect(await screen.findByText("Agent: Kaiju")).toBeTruthy();
+    expect(await agentChip("Kaiju")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Chat with:/ })).toBeNull();
     expect(must(fake.threads.get(t)).agent_id).toBe(KAIJU.id);
     await composer();
@@ -64,7 +64,7 @@ describe("an agentless started thread takes an agent (KOBE-458 ac-3)", () => {
     });
     openApp(fake, t);
     await header();
-    expect(await screen.findByText("Agent: Kaiju")).toBeTruthy();
+    expect(await agentChip("Kaiju")).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Chat with:/ })).toBeNull();
   });
 });

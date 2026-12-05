@@ -32,6 +32,7 @@ export function chooseAgent(k: FakeCore, thread: FakeThread, body: Json | undefi
     agent_id: agent.id,
     agent_model: agent.model,
     agent_name: agent.name,
+    agent_icon: agent.icon ?? null,
     agent_status: "active",
   });
   return json(200, k.summary(thread));

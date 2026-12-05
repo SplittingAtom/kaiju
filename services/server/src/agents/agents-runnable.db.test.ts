@@ -264,6 +264,41 @@ describe("GET /v1/agents/runnable (KOBE-122)", () => {
   });
 });
 
+describe("the agent's icon comes from the version in effect (KOBE-901)", () => {
+  it("runnable and thread detail carry the published icon, not an unpublished draft's", async () => {
+    const agent = await published("bob", "team", "Icon Bot", { icon: "bot" });
+    const t = await as.bob.post("/v1/threads", { agent_id: agent });
+    const id = t.json.thread_id as string;
+    const edit = await as.bob.request(
+      "PUT",
+      `/v1/agents/${agent}`,
+      {
+        frontmatter: { name: "Icon Bot", description: "Icon Bot does things", icon: "brain" },
+        prompt: "You are Icon Bot.",
+      },
+      ANY,
+    );
+    expect(edit.status, JSON.stringify(edit.json)).toBe(200);
+    const listed = (await runnable("bob")).json.agents.find((a: Item) => a.id === agent);
+    expect(listed).toMatchObject({ icon: "bot" });
+    expect((await as.bob.get(`/v1/threads/${id}`)).json).toMatchObject({ agent_icon: "bot" });
+  });
+
+  it("is null without an icon or without an agent", async () => {
+    const agent = await published("bob", "team", "Plain Bot");
+    const t = await as.bob.post("/v1/threads", { agent_id: agent });
+    expect((await as.bob.get(`/v1/threads/${t.json.thread_id}`)).json).toMatchObject({
+      agent_icon: null,
+    });
+    const listed = (await runnable("bob")).json.agents.find((a: Item) => a.id === agent);
+    expect(listed).not.toHaveProperty("icon");
+    const plain = await as.bob.post("/v1/threads", {});
+    expect((await as.bob.get(`/v1/threads/${plain.json.thread_id}`)).json).toMatchObject({
+      agent_icon: null,
+    });
+  });
+});
+
 describe("thread detail names the pinned agent (KOBE-122)", () => {
   it("returns the agent's name and its effective status, including after it is paused or archived", async () => {
     const agent = await published("bob", "team", "Detail Bot");
