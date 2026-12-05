@@ -12,6 +12,7 @@ import { expect } from "vitest";
 import type { UploadTransport } from "../../lib/chat/uploads";
 import type { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { isMacPlatform } from "../../lib/shell/shortcuts";
+import { must } from "../../lib/testing/must";
 import { ChatApp } from "./chat-app";
 
 /** Renders the chat app over the fake server, optionally on a thread (`?thread=`). */
@@ -211,6 +212,39 @@ export async function chooseNode(name: string): Promise<HTMLElement> {
     expect(tree.getByRole("treeitem", { name }).getAttribute("aria-selected")).toBe("true"),
   );
   return panel;
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/**
+ * KOBE-892: the model chooser is a listbox (Radix Select), not a native select: its chosen value
+ * (`data-value`, "" follows the team default), its options' names (opened and closed again), and
+ * choosing by value as `selectOptions` did.
+ */
+export const modelValue = (combobox: HTMLElement): string =>
+  combobox.getAttribute("data-value") ?? "";
+
+async function openModelListbox(user: User, combobox: HTMLElement): Promise<HTMLElement> {
+  await user.click(combobox);
+  return waitFor(() => must(document.querySelector<HTMLElement>('[role="listbox"]')));
+}
+
+export async function modelOptionNames(combobox: HTMLElement, user = userEvent.setup()) {
+  const listbox = await openModelListbox(user, combobox);
+  const names = within(listbox)
+    .getAllByRole("option")
+    .map((o) => o.textContent);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
+  return names;
+}
+
+export async function chooseModel(user: User, combobox: HTMLElement, value: string) {
+  const listbox = await openModelListbox(user, combobox);
+  await user.click(
+    must(listbox.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)),
+  );
+  await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
 }
 
 /**

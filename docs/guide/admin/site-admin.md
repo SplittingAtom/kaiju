@@ -299,7 +299,19 @@ whether one stopped (see the install guide's "Workspace deletion").
 ## Models and connectors
 
 - **Models and providers**: provider keys and the model catalog with aliases. Teams choose from
-  this catalog.
+  this catalog. The **Logo** column shows the logo each provider and model has in the model picker
+  and where it comes from: **Automatic** (a bundled icon Kaiju matched: for a model by its model
+  id's family, such as `claude-…`, `gpt-…`, `gemini-…`, `qwen…`, `llama…`, `kimi…` or `glm-…`;
+  for a provider by its kind, or for an OpenAI-compatible endpoint by its id, name or address,
+  such as Ollama on port 11434), **From the provider** (a model with no family match shows its
+  provider's logo), **Chosen**, **Uploaded** or **Default** (a plain box). Press **Logo** in a
+  row to change it: pick another **Bundled icon** and **Use this icon**, **Upload a logo** (PNG
+  or SVG, at most 256 KiB and 512 × 512 pixels; an SVG with scripts, event handlers or external
+  references is refused with the reason, as for the site logo), or **Reset to automatic**. Each
+  change applies at once, shows in every member's model picker, and is recorded in the audit log
+  (`models.logo.changed`). Removing a provider or model removes its logo. The bundled icons come
+  from the LobeHub icon set (MIT); the logos are trademarks of their owners, shown only to
+  identify each provider or model.
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key), pinned tools, and where their apps open (in the conversation, the
   artifact column or the rail). Select a connector's name to open its details at the side: server

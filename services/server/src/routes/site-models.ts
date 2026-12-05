@@ -27,6 +27,7 @@ import {
   refreshProviderModels,
   type DiscoveryResult,
 } from "../models/discovery.js";
+import { modelLogo, providerLogo, readLogoContext } from "../models/logos.js";
 import { invalidRequest, param, readJson } from "../http/request.js";
 
 /** Parses a JSON body; the 400 names the first problem without echoing input (API keys). */
@@ -121,15 +122,17 @@ export function siteModelsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariab
   app.use(requireSitePermission("site.models.manage"));
 
   app.get("/", async (c) => {
-    const [providers, catalog, gateway] = await Promise.all([
+    const [providers, catalog, gateway, logos] = await Promise.all([
       listProviders(db),
       listCatalog(db),
       gatewayStatus(db),
+      readLogoContext(db),
     ]);
     const d = deps.modelTokenDefaults;
     return c.json({
-      providers,
-      catalog,
+      // KOBE-892: each with its logo in effect and where it comes from.
+      providers: providers.map((p) => ({ ...p, logo: providerLogo(logos, p.id) })),
+      catalog: catalog.map((m) => ({ ...m, logo: modelLogo(logos, m) })),
       gateway,
       configured: deps.models !== undefined,
       // KOBE-259: what a model without its own limits gets (chart values), for the page to show.
