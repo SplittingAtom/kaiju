@@ -655,8 +655,8 @@ sections:
   - id: assets
     title: Assets (icons and fonts)
     intro: >-
-      The web UI ships no images; its icons come from lucide-react (in the npm table) and its
-      font files are listed under Fonts. Fonts reach the sandbox image only inside Python
+      The web UI's icons come from lucide-react (in the npm table), plus the vendored model and
+      provider logos below (KOBE-892); its font files are listed under Fonts. Fonts reach the sandbox image only inside Python
       packages, which use them to render charts and PDFs.
     rows:
       - id: lucide
@@ -668,6 +668,19 @@ sections:
         link: https://github.com/lucide-icons/lucide/blob/main/LICENSE
         images: []
         reason: Lucide is ISC; icons derived from Feather are MIT, as its LICENSE states.
+      - id: lobehub-icons
+        component: LobeHub Icons (`@lobehub/icons-static-svg`), 45 provider and model-family SVGs
+        version: 1.107.0
+        license: MIT
+        use: bundled (vendored, unmodified; web image, served to browsers)
+        where: web image (apps/web/public/model-logos/, with its LICENSE)
+        link: https://github.com/lobehub/lobe-icons/blob/master/LICENSE
+        images: []
+        reason: >-
+          KOBE-892: the model picker and the consoles show a provider's or model family's logo.
+          The SVGs are copied unmodified with the MIT license beside them; the logos are
+          trademarks of their owners, shown only to identify each provider or model
+          (docs/licensing.md).
       - id: pdfjs-bundled-data
         component: Third-party code and data inside pdfjs-dist (Adobe CMaps, OpenJPEG and PDFium JBIG2 decoders)
         version: as shipped in pdfjs-dist 6.5.438

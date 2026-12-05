@@ -33,11 +33,20 @@ async function shoot(page: Page, name: string, target: Locator): Promise<void> {
   await page.evaluate(() => delete document.documentElement.dataset.theme);
 }
 
-/** The vertical centres of the visible controls in `toolbar`: one line when they all agree. */
+/**
+ * The vertical centres of the visible controls in `toolbar`: one line when they all agree. The
+ * model listbox (KOBE-892, Radix Select) keeps a 1 px native `<select aria-hidden>` mirror inside
+ * the composer's form for form semantics; it is not a control anyone sees, so it is skipped.
+ */
 async function centres(toolbar: Locator): Promise<number[]> {
   return toolbar.evaluate((el) =>
     [...el.querySelectorAll<HTMLElement>("button, select")]
-      .filter((c) => c.closest("[hidden]") === null && c.getBoundingClientRect().width > 0)
+      .filter(
+        (c) =>
+          c.closest("[hidden]") === null &&
+          c.closest('[aria-hidden="true"]') === null &&
+          c.getBoundingClientRect().width > 0,
+      )
       .map((c) => {
         const r = c.getBoundingClientRect();
         return Math.round(r.top + r.height / 2);

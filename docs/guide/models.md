@@ -1,6 +1,6 @@
 ---
 title: Models and thinking levels
-summary: How to choose the model and thinking level for a conversation, how the team default model shows as selected, and what budgets and context limits mean for you.
+summary: How to choose the model (each shown with its logo) and thinking level for a conversation, how the team default model shows as selected, and what budgets and context limits mean for you.
 section: Models
 order: 1
 audience: member
@@ -13,7 +13,10 @@ thinks before it answers, and the limits you may run into.
 ## Pick a model
 
 The model pill in the composer's toolbar (**Model for this conversation**) lists every model your
-team enables, by name. A new conversation shows your team's default model as selected: your team
+team enables, by name, each with its logo (the provider's or the model family's, such as Claude,
+OpenAI, Gemini, Qwen or Ollama; a plain box when Kaiju knows no logo for it). Open it with a click,
+or focus it and press the Down arrow, Enter or Space; move with the arrow keys or type the first
+letters of a name, choose with Enter, and close without choosing with Escape. A new conversation shows your team's default model as selected: your team
 admins chose it, and the conversation follows it until you pick another. Picking the default model
 again goes back to following the team default. (If the team's default isn't enabled, the list
 starts with **Default model**.)
@@ -62,6 +65,10 @@ Site admins connect model providers and build the site's model catalog (**Models
 in the site console). Team admins enable models from that catalog for the team and pick the team
 default (**Models** in the team console). Model calls go through Kaiju's model gateway; the
 sandbox never holds a provider key.
+
+Site admins can also change the logo shown for a provider or a model (see
+[Site admin overview](admin/site-admin.md)). The bundled logos are trademarks of their owners and
+are shown only to identify each provider or model.
 
 The gateway names each model `provider/model`, as **Usage and spend** and a run's details show
 it: a vendor's models under the vendor (`openai/…`), an OpenAI-compatible provider's under a

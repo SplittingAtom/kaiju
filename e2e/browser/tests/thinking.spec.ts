@@ -22,12 +22,17 @@ test("thinking off: the answer has no reasoning block and the run records off", 
   const thinking = selectors.getByRole("group", {
     name: "Thinking level for this conversation",
   });
-  const values = await models
-    .locator("option")
-    .evaluateAll((options) => options.map((o) => (o as HTMLOptionElement).value));
+  // KOBE-892: the model chooser is a listbox (Radix Select); its options carry `data-value`.
+  await models.click();
+  const values = await page
+    .getByRole("listbox")
+    .getByRole("option")
+    .evaluateAll((options) => options.map((o) => o.getAttribute("data-value") ?? ""));
+  await page.keyboard.press("Escape");
   let found = false;
   for (const value of values) {
-    await models.selectOption(value);
+    await models.click();
+    await page.locator(`[role="listbox"] [role="option"][data-value="${value}"]`).click();
     if (await thinking.isVisible()) {
       found = true;
       break;

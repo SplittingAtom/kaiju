@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { composer, openApp, streaming } from "../chat/testing";
+import { chooseModel, composer, openApp, streaming } from "../chat/testing";
 import { ContextGauge } from "./context-gauge";
 import { IconActionProvider } from "./icon-action";
 
@@ -168,10 +168,10 @@ describe("context gauge", () => {
     openApp(fake, t);
     const gauge = await meter();
     await waitFor(() => expect(valueOf(gauge).level).toBe("warn"));
-    const picker = (await screen.findByRole("combobox", {
+    const picker = await screen.findByRole("combobox", {
       name: "Model for this conversation",
-    })) as HTMLSelectElement;
-    await userEvent.setup().selectOptions(picker, "glm");
+    });
+    await chooseModel(userEvent.setup(), picker, "glm");
     await waitFor(() =>
       expect(valueOf(gauge)).toEqual({
         now: 150_000,
