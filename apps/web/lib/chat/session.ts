@@ -14,7 +14,7 @@ import { NotebookExecStore } from "../notebooks/executions";
 import { createNotebookApi, type NotebookApi } from "../notebooks/api";
 import { DraftConnectorStore } from "./draft-connectors";
 import { AppCardSignal } from "../apps/app-cards";
-import type { ThinkingLevel } from "@kaiju/protocol";
+import type { SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
 import type { ApiResult } from "../api/client";
 import type { TeamModels } from "../admin/api/team/models";
 import type { ChatApi } from "./api";
@@ -38,6 +38,7 @@ import type { ThreadListSync } from "./thread-list-sync";
 import { createFoldersApi } from "./folders-api";
 import { ThreadFoldersStore } from "./folders-store";
 import { ThreadsPanelMemory } from "./panel-memory";
+import { createThreadCleanupApi, type ThreadCleanupApi } from "./thread-cleanup";
 import type { RunnableAgent, ThreadSummary, ThreadVisibility } from "./types";
 
 export interface ChatSessionOptions {
@@ -93,6 +94,8 @@ export interface AppLaunchDraft {
 
 /** How long the agent list is reused by the picker and the header. */
 export const AGENTS_TTL_MS = 30_000;
+/** How long the Smart Starter chips (KOBE-895) are reused before the welcome screen asks again. */
+export const SMART_STARTERS_TTL_MS = 60_000;
 
 /** A send refused because of the draft's project (NC5): no longer usable, or the mount limit. */
 export interface DraftProjectIssue {
@@ -163,6 +166,8 @@ export class ChatSession {
   readonly searchHits = new SearchHitStore();
   /** The team's thread folders (KOBE-536, TF7): the tree, Save to folder. */
   readonly folders: ThreadFoldersStore;
+  /** Clean up dormant threads (KOBE-902): idle threads and the bulk move to Trash. */
+  readonly cleanup: ThreadCleanupApi;
   /** The Threads panel's chosen node and fold state, for this tab only (TF12). */
   readonly panelMemory = new ThreadsPanelMemory();
   readonly #options: ChatSessionOptions;
@@ -197,6 +202,12 @@ export class ChatSession {
     | undefined;
   #projects:
     { readonly at: number; readonly result: Promise<ApiResult<readonly Project[]>> } | undefined;
+  #smartStarters:
+    | {
+        readonly at: number;
+        readonly result: Promise<readonly SmartStarterChip[]>;
+      }
+    | undefined;
   #models:
     | {
         readonly at: number;
@@ -215,6 +226,7 @@ export class ChatSession {
     this.files = createFilesApi(options.teamId, options.fetchFn);
     this.notebooks = createNotebookApi(options.teamId, options.fetchFn);
     this.folders = new ThreadFoldersStore(createFoldersApi(options.teamId, options.fetchFn));
+    this.cleanup = createThreadCleanupApi(options.teamId, options.fetchFn);
     this.sentFiles = new SentFileCache(this.files);
     this.fileChanges = new WorkspaceChangeFeed({
       teamId: options.teamId,
@@ -511,6 +523,22 @@ export class ChatSession {
     if (!this.#agentTouched) this.#setAgent(this.#defaultAgent);
   }
 
+  /**
+   * The member's Smart Starter chips in this team (KOBE-895), reused for `SMART_STARTERS_TTL_MS`;
+   * none when the request fails (the welcome screen then shows only the agent's starters).
+   */
+  smartStarterChips(): Promise<readonly SmartStarterChip[]> {
+    const now = Date.now();
+    const cached = this.#smartStarters;
+    if (cached && now - cached.at < SMART_STARTERS_TTL_MS) return cached.result;
+    const result = this.api.smartStarterChips().then(
+      (res) => (res.ok ? res.data.chips : []),
+      () => [],
+    );
+    this.#smartStarters = { at: now, result };
+    return result;
+  }
+
   /** Agents the user can run in this team, reused for `AGENTS_TTL_MS`. */
   agents(): Promise<ApiResult<readonly RunnableAgent[]>> {
     const now = Date.now();
@@ -633,6 +661,23 @@ export class ChatSession {
       this.#listChanged(threadId);
       this.#options.listSync?.post(threadId);
       void this.folders.refresh();
+    }
+    return res;
+  }
+
+  /**
+   * Moves the member's ticked threads to Trash in one go (Clean up, KOBE-902; Delete's own move,
+   * 500 per call). Once anything moved, this tab's list and lineage read again, the threads open
+   * here follow, and the other tabs are told.
+   */
+  async trashMany(threadIds: readonly string[]): ReturnType<ThreadCleanupApi["bulkTrashThreads"]> {
+    const res = await this.cleanup.bulkTrashThreads(threadIds);
+    const moved = res.outcome.trashed;
+    if (moved.length > 0) {
+      for (const listener of this.#listChangedListeners) listener();
+      for (const id of moved) void this.peek(id)?.refresh();
+      this.threadTrashChanged();
+      this.#options.listSync?.post(moved[0] ?? "");
     }
     return res;
   }

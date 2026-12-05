@@ -50,6 +50,11 @@ export const THREADS_EVENTS = {
   "thread.trashed": event("team", { threadId: id }),
   "thread.restored": event("team", { threadId: id }),
   /**
+   * Clean up (KOBE-902): the owner moved `count` of their threads to Trash in one call, the ids
+   * listed (each restorable as after `thread.trashed`); ids the call skipped are not recorded.
+   */
+  "thread.bulk_trashed": event("team", { count, threadIds: z.array(id).min(1).max(500) }),
+  /**
    * The owner changed the share scope (D23, CE20): `visibility` after the change, `from` before it
    * (KOBE-221; absent on older rows). `projectId` is the thread's project, null for a thread outside
    * any project (only the team scope needs none). Revoking is a change to `private`.

@@ -35,6 +35,7 @@ export {
   clearTestThreads,
   createThread,
   lockForChange,
+  moveToTrash,
   lockForFiling,
   PENDING_RUN_STATUSES,
   restoreThread,

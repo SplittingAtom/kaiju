@@ -98,6 +98,8 @@ export function threadRoute(
       })),
     });
   }
+  if (id === "idle" && method === "GET") return idleAnswer(k, url);
+  if (id === "trash" && method === "POST") return bulkTrashAnswer(k, body);
   if (id === "trash" && method === "GET") {
     const trash = [...k.threads.values()].filter((t) => t.deleted_at !== null);
     return json(200, { threads: trash.map((t) => k.summary(t)), next_cursor: null });
@@ -168,6 +170,60 @@ export function threadRoute(
   if (!thread) return error(404, "thread_not_found", "No thread with that id.");
   if (action === undefined) return threadItself(k, method, thread, url, body);
   return threadAction(k, method, thread, action, sub, url, body, headers);
+}
+
+/** Clean up (KOBE-902): the caller's own idle threads in a place, oldest first, one page. */
+function idleAnswer(k: FakeCore, url: URL): Response {
+  const days = Number(url.searchParams.get("idle_days"));
+  const place = url.searchParams.get("place");
+  if (!Number.isInteger(days) || days < 1 || days > 3650 || place === null) {
+    return error(400, "invalid_request", "Give idle_days and place.");
+  }
+  const pinned = url.searchParams.get("include_pinned") === "true";
+  const cutoff = new Date(Date.now() - days * 86_400_000).toISOString();
+  const list = [...k.threads.values()]
+    .filter((t) => t.deleted_at === null && t.is_test !== true && t.read_only !== true)
+    .filter((t) => t.status !== "running" && t.last_activity_at < cutoff)
+    .filter((t) => pinned || !t.pinned_at)
+    .filter((t) =>
+      place === "archived"
+        ? Boolean(t.archived_at)
+        : !t.archived_at && (place === "current" ? !t.folder_id : t.folder_id === place),
+    )
+    .sort((a, b) => a.last_activity_at.localeCompare(b.last_activity_at));
+  return json(200, {
+    threads: list.map((t) => ({
+      thread_id: t.thread_id,
+      title: t.title,
+      last_activity_at: t.last_activity_at,
+      pinned: Boolean(t.pinned_at),
+      project_id: t.project_id ?? null,
+      folder_id: t.folder_id ?? null,
+    })),
+    next_cursor: null,
+  });
+}
+
+/** Clean up's move to Trash (KOBE-902): own threads only, busy ones skipped, idempotent. */
+function bulkTrashAnswer(k: FakeCore, body: Json | undefined): Response {
+  const ids = body?.thread_ids;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > 500) {
+    return error(400, "invalid_request", "Give thread_ids: 1 to 500 thread ids.");
+  }
+  const trashed: string[] = [];
+  const skipped: { thread_id: string; reason: string }[] = [];
+  for (const raw of new Set(ids as string[])) {
+    const t = k.threads.get(raw);
+    if (!t) skipped.push({ thread_id: raw, reason: "thread_not_found" });
+    else if (t.read_only === true) skipped.push({ thread_id: raw, reason: "read_only" });
+    else if (t.deleted_at === null && t.status === "running") {
+      skipped.push({ thread_id: raw, reason: "thread_busy" });
+    } else {
+      if (t.deleted_at === null) t.deleted_at = NOW;
+      trashed.push(raw);
+    }
+  }
+  return json(200, { trashed, skipped });
 }
 
 /** Answers its team-scoped paths; undefined for any other. */

@@ -8,7 +8,12 @@ import { createFileLinksApi, type FileLinksApi } from "../threads/file-links";
 
 /** One `app_context` part as sent (KOBE-439). */
 export type AppContextWire = ReturnType<typeof appContextBody>[number];
-import type { ItemReference, MessageViewing, ThinkingLevel } from "@kaiju/protocol";
+import type {
+  ItemReference,
+  MessageViewing,
+  SmartStarterChip,
+  ThinkingLevel,
+} from "@kaiju/protocol";
 import type { SyncConflictView } from "../files/sync-conflicts";
 import type { FileEntry } from "../files/api";
 import { proposalExtras, type ProposalView } from "../files/editor-state";
@@ -304,6 +309,11 @@ export interface ChatApi extends FileLinksApi {
   withdrawEvalCase(caseId: string): Promise<ApiResult<undefined>>;
   /** A tool result's full output, trimmed in the entry list or offloaded (KOBE-208). */
   toolOutput(threadId: string, entryId: string): Promise<ApiResult<ToolOutput>>;
+  /**
+   * The caller's Smart Starter chips for the new-conversation screen (KOBE-895): at most 4,
+   * filtered by the server to what the caller can open; empty while the feature is off.
+   */
+  smartStarterChips(): Promise<ApiResult<{ readonly chips: readonly SmartStarterChip[] }>>;
   /** The member's budgets and how much is used (KOBE-42: the 80 % warning, the 100 % stop). */
   budgetStatus(): Promise<ApiResult<BudgetStatus>>;
   /** One of your approvals with its full input (KOBE-37). */
@@ -542,6 +552,7 @@ export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
       send("POST", `/v1/runs/${enc(runId)}/eval-case`, { ...evalCaseOptionsBody(options), digest }),
     withdrawEvalCase: (caseId) => send("DELETE", `/v1/eval-cases/${enc(caseId)}`),
     toolOutput: (id, entryId) => get(`/v1/threads/${enc(id)}/entries/${enc(entryId)}/output`),
+    smartStarterChips: () => get("/v1/team/smart-starters/chips"),
     budgetStatus: () => get("/v1/team/budgets/status"),
     getApproval: (id) => get(`/v1/approvals/${enc(id)}`),
     requestEgressAccess: (domain, threadId, reason) =>
