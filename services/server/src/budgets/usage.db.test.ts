@@ -8,6 +8,7 @@ import {
   withTeam,
   type ModelUsageRecord,
 } from "@kaiju/db";
+import { WORKSPACE_SPEND_USER_ID } from "@kaiju/protocol";
 import { runWithAuditContext } from "../audit/context.js";
 import { threadUsageResponseSchema } from "../openapi/usage.js";
 import { createTeamWithAdmin } from "../teams/members.js";
@@ -455,6 +456,32 @@ describe("usage kinds (KOBE-219 ac-7, KOBE-234 run-less rows)", () => {
     expect(
       site.json.by_kind.find((k: { kind: string }) => k.kind === "title")?.calls,
     ).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("Smart Starters spend (KOBE-906 ac-1)", () => {
+  it("shows as the Workspace's own line, never under the admin who carried the call", async () => {
+    type Line = { user_id: string; name: string | null; email: string | null; calls: number };
+    const lineOf = (lines: Line[], id: string) => lines.find((u) => u.user_id === id);
+    const before = await as.alice.get("/v1/team/usage");
+    const aliceBefore = lineOf(before.json.by_user, ids.alice)?.calls ?? 0;
+    // A refresh's call: run-less, no sandbox, alice (an admin) only carries it.
+    await recordModelUsage(h.deps.database.db, [
+      usage({ userId: ids.alice, sandboxId: undefined, kind: "smart_starters" }),
+    ]);
+    const team = await as.alice.get("/v1/team/usage");
+    expect(team.status, JSON.stringify(team.json)).toBe(200);
+    expect(lineOf(team.json.by_user, ids.alice)?.calls ?? 0).toBe(aliceBefore);
+    expect(lineOf(team.json.by_user, WORKSPACE_SPEND_USER_ID)).toMatchObject({
+      name: "Smart Starters (Workspace)",
+      email: null,
+      calls: 1,
+    });
+    const site = await as.siteAdmin.get("/v1/site/usage");
+    expect(lineOf(site.json.by_user, WORKSPACE_SPEND_USER_ID)).toMatchObject({
+      name: "Smart Starters (Workspace)",
+      calls: 1,
+    });
   });
 });
 
