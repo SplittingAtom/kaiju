@@ -91,7 +91,7 @@ import {
   type PurgeSelection,
 } from "./purge.js";
 import { timeJob } from "@kaiju/telemetry";
-import { connectForLock } from "../lock-connections.js";
+import { withLockConnection } from "../lock-connections.js";
 
 /**
  * The nightly retention job (spec D18, KOBE-18). For every team, in short batches:
@@ -633,79 +633,80 @@ export class RetentionJob {
   async tick(force = false): Promise<TickResult> {
     const { pool, db, logger } = this.options;
     if (this.options.paused) return "paused";
-    const lease = await connectForLock(pool);
-    const client = lease.client;
-    let lost = false;
-    // A checked-out client without a listener would crash the process on a failover or an idle
-    // kill (unhandled 'error').
-    const onError = (err: Error) => {
-      lost = true;
-      logger.warn({ err }, "retention lock connection lost; stopping the pass");
-    };
-    client.on("error", onError);
-    let locked = false;
-    try {
-      const res = await client.query<{ ok: boolean }>(
-        "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS ok",
-        [RETENTION_LOCK],
-      );
-      locked = res.rows[0]?.ok === true;
-      if (!locked) return "busy";
-      const now = this.options.now?.() ?? new Date();
-      const cursor = (await readSetting(db, CURSOR_KEY)) ?? "";
-      const open = cursor !== "";
-      if (!open) {
-        const last = parseDate(await readSetting(db, LAST_PASS_KEY));
-        if (!force && !passDue(last, now, this.options.hourUtc)) return "not_due";
-        await writeSetting(db, STARTED_KEY, now.toISOString());
-        await writeSetting(db, CURSOR_KEY, "start");
-      }
-      const result = await runRetentionPass(this.options, {
-        ...(this.options.budgetMs === undefined ? {} : { budgetMs: this.options.budgetMs }),
-        abort: () => lost,
-        after: open && cursor !== "start" ? cursor : null,
-        onTeamDone: (id) => writeSetting(db, CURSOR_KEY, id),
-      });
-      if (lost) return "lost";
-      if (result.complete) {
-        await writeSetting(
-          db,
-          LAST_PASS_KEY,
-          (await readSetting(db, STARTED_KEY)) ?? now.toISOString(),
+    return withLockConnection(pool, async (lease) => {
+      const client = lease.client;
+      let lost = false;
+      // A checked-out client without a listener would crash the process on a failover or an idle
+      // kill (unhandled 'error').
+      const onError = (err: Error) => {
+        lost = true;
+        logger.warn({ err }, "retention lock connection lost; stopping the pass");
+      };
+      client.on("error", onError);
+      let locked = false;
+      try {
+        const res = await client.query<{ ok: boolean }>(
+          "SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS ok",
+          [RETENTION_LOCK],
         );
-        await writeSetting(db, CURSOR_KEY, "");
-      }
-      const total = result.teams.reduce(
-        (sum, t) => ({
-          threads: sum.threads + t.trash.threads + t.retention.threads,
-          runs: sum.runs + t.compacted.runs,
-          blobs: sum.blobs + t.blobs.blobs,
-          failed: sum.failed + (t.failed ? 1 : 0),
-        }),
-        { threads: 0, runs: 0, blobs: 0, failed: 0 },
-      );
-      logger.info(
-        { teams: result.teams.length, complete: result.complete, ...total },
-        "retention pass finished",
-      );
-      return "ran";
-    } finally {
-      let broken = lost;
-      if (locked && !lost) {
-        try {
-          await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [
-            RETENTION_LOCK,
-          ]);
-        } catch (err) {
-          // Never return a connection that may still hold the lock to the pool: close it, which
-          // releases a session lock for sure.
-          broken = true;
-          logger.warn({ err }, "retention lock release failed; closing its connection");
+        locked = res.rows[0]?.ok === true;
+        if (!locked) return "busy";
+        const now = this.options.now?.() ?? new Date();
+        const cursor = (await readSetting(db, CURSOR_KEY)) ?? "";
+        const open = cursor !== "";
+        if (!open) {
+          const last = parseDate(await readSetting(db, LAST_PASS_KEY));
+          if (!force && !passDue(last, now, this.options.hourUtc)) return "not_due";
+          await writeSetting(db, STARTED_KEY, now.toISOString());
+          await writeSetting(db, CURSOR_KEY, "start");
         }
+        const result = await runRetentionPass(this.options, {
+          ...(this.options.budgetMs === undefined ? {} : { budgetMs: this.options.budgetMs }),
+          abort: () => lost,
+          after: open && cursor !== "start" ? cursor : null,
+          onTeamDone: (id) => writeSetting(db, CURSOR_KEY, id),
+        });
+        if (lost) return "lost";
+        if (result.complete) {
+          await writeSetting(
+            db,
+            LAST_PASS_KEY,
+            (await readSetting(db, STARTED_KEY)) ?? now.toISOString(),
+          );
+          await writeSetting(db, CURSOR_KEY, "");
+        }
+        const total = result.teams.reduce(
+          (sum, t) => ({
+            threads: sum.threads + t.trash.threads + t.retention.threads,
+            runs: sum.runs + t.compacted.runs,
+            blobs: sum.blobs + t.blobs.blobs,
+            failed: sum.failed + (t.failed ? 1 : 0),
+          }),
+          { threads: 0, runs: 0, blobs: 0, failed: 0 },
+        );
+        logger.info(
+          { teams: result.teams.length, complete: result.complete, ...total },
+          "retention pass finished",
+        );
+        return "ran";
+      } finally {
+        let broken = lost;
+        if (locked && !lost) {
+          try {
+            await client.query("SELECT pg_advisory_unlock(hashtextextended($1, 0))", [
+              RETENTION_LOCK,
+            ]);
+          } catch (err) {
+            // Never return a connection that may still hold the lock to the pool: close it, which
+            // releases a session lock for sure.
+            broken = true;
+            logger.warn({ err }, "retention lock release failed; closing its connection");
+          }
+        }
+        client.off("error", onError);
+        lease.release(broken);
       }
-      client.off("error", onError);
-      lease.release(broken);
-    }
+    });
   }
 
   start(intervalMs: number = RETENTION_CHECK_INTERVAL_MS): void {

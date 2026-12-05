@@ -38,6 +38,25 @@ holders' own queries, so every pass finishes and `stop()` returns once they have
 sites use it (`createPgReconcileLock`, retention, rescan, Default sync, hash recompute, usage
 snapshots).
 
+### Review fixes (Opus review of PR #833)
+
+- **Nested locks (HIGH):** the connector refresh pass holds its own lock and takes each
+  connector's lock on the same pool. With one slot (pool of 2 or 3), the inner lock would have
+  waited forever for the slot its own outer lock held. The API is now `withLockConnection(pool,
+work)`: an `AsyncLocalStorage` marks the holder's async context, and a lock taken inside that
+  work skips the cap (it still takes its own connection). Unrelated holders still queue.
+  Tests: a unit test (one slot, nested lock) and `reconcile-lock.db.test.ts` (pool of 3: outer
+  lock, inner lock, a query inside). Without the bypass the DB test times out after 10 s.
+- **Acquire timeout (MEDIUM):** waiting for a slot ends after the pool's `connectionTimeoutMillis`
+  (10 s by default) with pg-pool's own error, `timeout exceeded when trying to connect`. Callers
+  (admin reprobe, skill mirror) and `isRetryableConnectError` already handle that error. Each
+  background job already catches it, logs it and retries on its next tick, as it did for pg's own
+  timeout. There is a unit test with fake timers.
+- **Setup lock (LOW):** `routes/setup.ts` now destroys the connection when the unlock fails
+  instead of returning it to the pool.
+- Limit (unchanged by this PR): a nested lock plus a query inside it needs three connections, so
+  that pattern cannot run with `KAIJU_DB_POOL_MAX` of 2 or less.
+
 ## Tests
 
 - RED then GREEN: `server.db.test.ts` "stops every job on its own with a small query pool

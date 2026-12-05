@@ -25,7 +25,7 @@ import {
   type RowContext,
   type Tally,
 } from "./rescan-rows.js";
-import { connectForLock } from "../lock-connections.js";
+import { withLockConnection } from "../lock-connections.js";
 
 /**
  * Rescans on a scanner rule-set change (KOBE-313, spec SK32). Every stored scan records the rule
@@ -202,28 +202,29 @@ async function runPass(
 export async function rescanOnce(deps: RescanDeps): Promise<RescanReport | null> {
   const ruleSet = deps.ruleSet ?? RULE_SET;
   const ruleSetVersion = deps.ruleSetVersion ?? RULE_SET_VERSION;
-  const lease = await connectForLock(deps.database.pool);
-  const client = lease.client;
-  let destroy = false;
-  try {
-    const { rows } = await client.query<{ locked: boolean }>(
-      `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
-      [RESCAN_LOCK],
-    );
-    if (!rows[0]?.locked) return null;
+  return withLockConnection(deps.database.pool, async (lease) => {
+    const client = lease.client;
+    let destroy = false;
     try {
-      return await runPass(deps, ruleSet, ruleSetVersion);
+      const { rows } = await client.query<{ locked: boolean }>(
+        `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
+        [RESCAN_LOCK],
+      );
+      if (!rows[0]?.locked) return null;
+      try {
+        return await runPass(deps, ruleSet, ruleSetVersion);
+      } finally {
+        await client
+          .query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [RESCAN_LOCK])
+          .catch((err: unknown) => {
+            deps.log.warn({ err }, "skills: rescan unlock failed; dropping the connection");
+            destroy = true;
+          });
+      }
     } finally {
-      await client
-        .query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [RESCAN_LOCK])
-        .catch((err: unknown) => {
-          deps.log.warn({ err }, "skills: rescan unlock failed; dropping the connection");
-          destroy = true;
-        });
+      lease.release(destroy);
     }
-  } finally {
-    lease.release(destroy);
-  }
+  });
 }
 
 /** How often each server runs a pass (cheap when nothing is stale). */

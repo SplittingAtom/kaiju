@@ -11,7 +11,7 @@ import {
   type RunSkillUse,
 } from "@kaiju/db";
 import { pickCatalogVersion, type CatalogVersion } from "../resolver/catalog-pins.js";
-import { connectForLock } from "../lock-connections.js";
+import { withLockConnection } from "../lock-connections.js";
 
 /**
  * The usage aggregates of catalog skills (KOBE-339, SK26), per **closed window**: windows are
@@ -365,37 +365,40 @@ export async function ensureUsageSnapshot(
   const have = await deps.db.execute(sql`
     SELECT 1 FROM skill_usage_snapshots WHERE window_start = ${window.from}::timestamptz`);
   if (have.rows.length > 0) return false;
-  const lease = await connectForLock(deps.pool);
-  const client = lease.client;
-  let destroy = false;
-  try {
-    const { rows } = await client.query<{ locked: boolean }>(
-      `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
-      [LOCK],
-    );
-    if (!rows[0]?.locked) return false;
+  return withLockConnection(deps.pool, async (lease) => {
+    const client = lease.client;
+    let destroy = false;
     try {
-      const again = await deps.db.execute(sql`
+      const { rows } = await client.query<{ locked: boolean }>(
+        `SELECT pg_try_advisory_lock(hashtextextended($1, 0)) AS locked`,
+        [LOCK],
+      );
+      if (!rows[0]?.locked) return false;
+      try {
+        const again = await deps.db.execute(sql`
         SELECT 1 FROM skill_usage_snapshots WHERE window_start = ${window.from}::timestamptz`);
-      if (again.rows.length > 0) return false;
-      const snapshot = await computeUsageSnapshot(deps.db, window, now);
-      await deps.db.execute(sql`
+        if (again.rows.length > 0) return false;
+        const snapshot = await computeUsageSnapshot(deps.db, window, now);
+        await deps.db.execute(sql`
         INSERT INTO skill_usage_snapshots (window_start, window_end, payload)
         VALUES (${window.from}::timestamptz, ${window.to}::timestamptz,
           ${JSON.stringify(toPayload(snapshot))}::jsonb)
         ON CONFLICT (window_start) DO NOTHING`);
-      await deps.db.execute(sql`
+        await deps.db.execute(sql`
         DELETE FROM skill_usage_snapshots
          WHERE window_start < ${window.from}::timestamptz - make_interval(days => ${USAGE_WINDOW_DAYS})`);
-      return true;
+        return true;
+      } finally {
+        await client
+          .query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [LOCK])
+          .catch(() => {
+            destroy = true;
+          });
+      }
     } finally {
-      await client.query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [LOCK]).catch(() => {
-        destroy = true;
-      });
+      lease.release(destroy);
     }
-  } finally {
-    lease.release(destroy);
-  }
+  });
 }
 
 /**

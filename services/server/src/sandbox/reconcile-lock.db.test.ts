@@ -44,4 +44,22 @@ describe("createPgReconcileLock", () => {
       value: 1,
     });
   });
+  it("takes a lock inside another lock's work on a pool with one lock slot (KOBE-908)", async () => {
+    // Like the connector refresh pass (its own lock, then each connector's): the outer lock's
+    // connection, the inner lock's, and one for the inner work's query. With three connections
+    // there is one lock slot; the inner lock must not wait for the slot its outer lock holds.
+    const small = new pg.Pool({ connectionString: database.appUrl, max: 3 });
+    try {
+      const outer = createPgReconcileLock(small, undefined, "kaiju.test-outer");
+      const inner = createPgReconcileLock(small, undefined, "kaiju.test-inner");
+      const result = await outer.runExclusive(() =>
+        inner.runExclusive(
+          async () => (await small.query<{ one: number }>("SELECT 1 AS one")).rows,
+        ),
+      );
+      expect(result).toEqual({ ran: true, value: { ran: true, value: [{ one: 1 }] } });
+    } finally {
+      await small.end();
+    }
+  });
 });

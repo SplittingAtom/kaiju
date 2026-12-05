@@ -63,6 +63,8 @@ export function setupRoutes(deps: ServerDeps): Hono {
       );
     }
     const client = await deps.database.pool.connect();
+    // A connection that could not unlock may still hold the lock: closed, never pooled again.
+    let destroy = false;
     try {
       await client.query("SELECT pg_advisory_lock($1)", [SETUP_LOCK]);
       if (await ownerExists()) return c.json(complete, 409);
@@ -73,8 +75,10 @@ export function setupRoutes(deps: ServerDeps): Hono {
       );
       return c.json({ userId: owner.id }, 201);
     } finally {
-      await client.query("SELECT pg_advisory_unlock($1)", [SETUP_LOCK]).catch(() => undefined);
-      client.release();
+      await client.query("SELECT pg_advisory_unlock($1)", [SETUP_LOCK]).catch(() => {
+        destroy = true;
+      });
+      client.release(destroy);
     }
   });
 
