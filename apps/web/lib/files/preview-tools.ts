@@ -91,14 +91,19 @@ export function sourceLineOf(source: string | undefined, pick: PreviewPick): num
 /** The chip's words: `<tag> "text" (selector) in file, line N`. */
 export function describePick(pick: PreviewPick, file: string, line: number | undefined): string {
   const text = plain(pick.text);
-  return [
-    `<${pick.element}>`,
-    text === "" ? undefined : `"${text}"`,
-    `(${plain(pick.selector)})`,
-    `in ${file}${line === undefined ? "" : `, line ${line}`}`,
-  ]
-    .filter((p) => p !== undefined)
-    .join(" ");
+  return (
+    [
+      `<${pick.element}>`,
+      text === "" ? undefined : `"${text}"`,
+      `(${plain(pick.selector)})`,
+      `in ${file}${line === undefined ? "" : `, line ${line}`}`,
+    ]
+      .filter((p) => p !== undefined)
+      .join(" ")
+      // The chip goes out as `[Picked in the page: …]`: page text never closes it or fakes another.
+      .replace(/\[/g, "\uFF3B")
+      .replace(/\]/g, "\uFF3D")
+  );
 }
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;

@@ -156,6 +156,27 @@ describe("pick an element (ac-3)", () => {
     expect(button.getAttribute("aria-pressed")).toBe("false");
   });
 
+  it("drops a pick the member did not ask for (the page's own script can post one)", () => {
+    const { session, iframe } = show();
+    session.pagePicks.attach("t1");
+    const pick = {
+      tag,
+      type: "pick",
+      element: "h1",
+      text: "Markets",
+      selector: "main > h1",
+      index: 0,
+    };
+    post(pick, iframe.contentWindow);
+    expect(session.pagePicks.forDraft("t1")).toEqual([]);
+    const button = screen.getByRole("button", { name: "Pick an element" });
+    fireEvent.click(button);
+    post(pick, iframe.contentWindow);
+    // Only one pick per click: a second one from the page is dropped too.
+    post(pick, iframe.contentWindow);
+    expect(session.pagePicks.forDraft("t1")).toHaveLength(1);
+  });
+
   it("turns pick mode off on Escape in the page (pick-end) or a second click", () => {
     const { iframe } = show();
     const sent = (iframe.contentWindow as unknown as { postMessage: ReturnType<typeof vi.fn> })

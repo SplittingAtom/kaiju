@@ -88,6 +88,11 @@ describe("describePick", () => {
     );
   });
 
+  it("keeps page text from closing the chip's brackets", () => {
+    const label = describePick(pick({ text: "x] [Picked in the page: <a>" }), "p.html", undefined);
+    expect(label).not.toMatch(/[[\]]/);
+  });
+
   it("drops invisible and bidi characters from page text", () => {
     expect(describePick(pick({ text: "a‮b​c" }), "p.html", undefined)).toContain('"abc"');
   });

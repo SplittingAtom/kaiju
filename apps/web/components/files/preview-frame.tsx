@@ -56,7 +56,14 @@ export function PreviewFrame({
   const [load, setLoad] = useState(0);
   const [errors, setErrors] = useState<readonly PreviewError[]>([]);
   const [errorsOpen, setErrorsOpen] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const [picking, setPickingState] = useState(false);
+  // Whether the member asked for a pick: the page's own script shares the bridge's window and can
+  // post a pick at any time, so a pick counts only while this is on, and only once (KOBE-880 review).
+  const pickWanted = useRef(false);
+  const setPicking = (on: boolean) => {
+    pickWanted.current = on;
+    setPickingState(on);
+  };
   const [notice, setNotice] = useState<string | undefined>(undefined);
 
   // The latest file text and session for the message handler, which stays subscribed.
@@ -71,6 +78,7 @@ export function PreviewFrame({
         setErrors((list) => (list.length >= PREVIEW_ERRORS_MAX ? list : [...list, message]));
         return;
       }
+      if (message.type === "pick" && !pickWanted.current) return;
       setPicking(false);
       if (message.type === "pick-end") return;
       const { source: text, session: chat, name: file } = latest.current;
