@@ -4,6 +4,7 @@ import { ThreadListPrimitive, useAuiState } from "@assistant-ui/react";
 import {
   useCallback,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -39,6 +40,13 @@ import { SearchHits, useThreadsSearch } from "./threads-search";
 import chat from "../chat/chat.module.css";
 import { FolderColumn, threadPlaces, ThreadsSearchBar } from "./threads-panel-parts";
 import { useThreadFileMapValue } from "./use-thread-file-map";
+import {
+  CleanupBar,
+  CleanupButton,
+  CleanupList,
+  CleanupRows,
+  useThreadCleanup,
+} from "./thread-cleanup";
 
 /** The panel's tree state: the folders placed, the counts, the chosen node and its memory. */
 function useTreeModel() {
@@ -122,6 +130,9 @@ export function ThreadsPanelContent({
     items.find((i) => i.remoteId === threadId)?.title || "Untitled conversation";
   const search = useThreadsSearch(query);
   const searching = query.trim() !== "";
+  // Clean up dormant threads (KOBE-902): the bar under the header, the ticks on the rows.
+  const cleanup = useThreadCleanup(node, announce);
+  const cleanupBarId = useId();
 
   // Thread–file links (KOBE-612): read for the rows on screen before any hover.
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -190,7 +201,13 @@ export function ThreadsPanelContent({
         <ThreadListPrimitive.Root
           className={`flex flex-col gap-2 px-4 py-3 ${threeRails ? "h-full min-h-0" : "min-h-full"}`}
         >
-          <ThreadsSearchBar query={query} setQuery={setQuery} teamId={session.teamId} />
+          <ThreadsSearchBar
+            query={query}
+            setQuery={setQuery}
+            teamId={session.teamId}
+            extra={<CleanupButton cleanup={cleanup} barId={cleanupBarId} />}
+          />
+          {cleanup.open && <CleanupBar cleanup={cleanup} id={cleanupBarId} />}
           <div
             ref={bodyRef}
             style={threeRails ? railStyle(railWidth.width) : undefined}
@@ -233,20 +250,24 @@ export function ThreadsPanelContent({
               )}
               {searching ? (
                 <SearchHits state={search.state} more={search.more} folders={list} />
+              ) : cleanup.showOnly ? (
+                <CleanupList cleanup={cleanup} />
               ) : (
-                <NodeList
-                  node={node}
-                  groups={groups}
-                  archived={archived}
-                  archivedNotes={archivedNotes}
-                  trash={trashIds.map((id, index) => ({ id, index }))}
-                  loading={loading}
-                  hasMore={hasMore && (node.kind === "current" || node.kind === "folder")}
-                  hasSubfolders={(chosenPlaced?.childCount ?? 0) > 0}
-                  isOpen={(g: ThreadGroup) => !memory.flipped(g.key)}
-                  onToggle={(g: ThreadGroup) => memory.flip(g.key)}
-                  onMove={moveByDrop}
-                />
+                <CleanupRows.Provider value={cleanup.rows}>
+                  <NodeList
+                    node={node}
+                    groups={groups}
+                    archived={archived}
+                    archivedNotes={archivedNotes}
+                    trash={trashIds.map((id, index) => ({ id, index }))}
+                    loading={loading}
+                    hasMore={hasMore && (node.kind === "current" || node.kind === "folder")}
+                    hasSubfolders={(chosenPlaced?.childCount ?? 0) > 0}
+                    isOpen={(g: ThreadGroup) => !memory.flipped(g.key)}
+                    onToggle={(g: ThreadGroup) => memory.flip(g.key)}
+                    onMove={moveByDrop}
+                  />
+                </CleanupRows.Provider>
               )}
               <p role="status" className="sr-only" data-kaiju-rail-status="">
                 {announcement}

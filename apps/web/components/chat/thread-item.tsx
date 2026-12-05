@@ -7,6 +7,7 @@ import { useHitNote } from "./hit-note";
 import { placementOf } from "../../lib/chat/thread-groups";
 import { IconAction } from "../shell/icon-action";
 import { ThreadFileMap, useThreadFiles } from "../shell/thread-file-row";
+import { useCleanupRow } from "../shell/thread-cleanup";
 import styles from "./chat.module.css";
 import { ThreadActivityDot, useRowActivity, useRowUnread } from "./thread-activity";
 import { ThreadRowMenu } from "./thread-row-menu";
@@ -37,6 +38,8 @@ function ThreadItem({ archived }: { readonly archived: boolean }) {
   const hitNote = useHitNote(remoteId);
   const inPanel = useContext(ThreadFileMap) !== null;
   const files = useThreadFiles(remoteId, title);
+  // Clean up (KOBE-902): a matching row is bold, with its tick (never the bold alone).
+  const cleanup = useCleanupRow(archived ? undefined : remoteId);
 
   return (
     <li
@@ -55,10 +58,20 @@ function ThreadItem({ archived }: { readonly archived: boolean }) {
       <ThreadListItemPrimitive.Root
         className={`group/row ${styles.threadItem}${inPanel ? ` ${styles.panelRow}` : ""}`}
         data-kaiju-activity={activity}
+        data-kaiju-cleanup={cleanup ? (cleanup.ticked ? "ticked" : "unticked") : undefined}
       >
+        {cleanup && (
+          <input
+            type="checkbox"
+            className="shrink-0"
+            checked={cleanup.ticked}
+            onChange={cleanup.toggle}
+            aria-label={`Move ${title} to Trash`}
+          />
+        )}
         <ThreadActivityDot activity={activity} id={activityId} unread={unread} />
         <ThreadListItemPrimitive.Trigger
-          className={styles.threadTrigger}
+          className={`${styles.threadTrigger}${cleanup ? " font-semibold" : ""}`}
           aria-describedby={described ? activityId : undefined}
         >
           <ThreadListItemPrimitive.Title fallback="Untitled conversation" />
