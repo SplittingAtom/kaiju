@@ -1,3 +1,4 @@
+import { smartStarterChipSchema } from "@kaiju/protocol";
 import { describe, expect, it } from "vitest";
 import type { SmartStarterChip } from "@kaiju/protocol";
 import { clip, mixChips } from "./chips.js";
@@ -42,7 +43,16 @@ describe("clip", () => {
   it("keeps short text and cuts long text with an ellipsis", () => {
     expect(clip("  Plan  ", 80)).toBe("Plan");
     const cut = clip("x".repeat(100), 80);
-    expect([...cut]).toHaveLength(80);
+    expect(cut.length).toBeLessThanOrEqual(80);
     expect(cut.endsWith("…")).toBe(true);
+  });
+
+  it("measures in UTF-16 units like the response schema, never splitting an emoji", () => {
+    // 80 code points with emoji are well over 80 UTF-16 units: the schema would refuse them.
+    const cut = clip("📊".repeat(80), 80);
+    expect(cut.length).toBeLessThanOrEqual(80);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(cut).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+    expect(smartStarterChipSchema.shape.label.safeParse(cut).success).toBe(true);
   });
 });

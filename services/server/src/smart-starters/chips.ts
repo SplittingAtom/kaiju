@@ -57,13 +57,23 @@ type ResourceRow = {
 
 type Viewer = { readonly teamId: string; readonly userId: string };
 
-/** `text` cut to `max` characters, ending in an ellipsis when cut. */
+/**
+ * `text` cut to at most `max` UTF-16 units (what the response schema's zod `.max()` counts),
+ * ending in an ellipsis when cut, never splitting a character (KOBE-895 review: an emoji-heavy
+ * label within the table's code-point check failed the schema and broke every chip).
+ */
 export function clip(text: string, max: number): string {
-  const chars = [...text.trim()];
-  return chars.length <= max ? chars.join("") : `${chars.slice(0, max - 1).join("")}…`;
+  const trimmed = text.trim();
+  if (trimmed.length <= max) return trimmed;
+  let out = "";
+  for (const ch of trimmed) {
+    if (out.length + ch.length > max - 1) break;
+    out += ch;
+  }
+  return `${out}…`;
 }
 
-const fits = (prompt: string) => [...prompt].length <= SMART_STARTER_CHIP_PROMPT_MAX;
+const fits = (prompt: string) => prompt.length <= SMART_STARTER_CHIP_PROMPT_MAX;
 
 async function readStarters(tx: KaijuTx, teamId: string): Promise<StarterRow[]> {
   const res = await tx.execute<StarterRow>(sql`

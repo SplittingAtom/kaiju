@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { smartStarterChipsSchema } from "@kaiju/protocol";
+import { smartStarterChipSchema, smartStarterChipsSchema } from "@kaiju/protocol";
 import { z } from "zod";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
@@ -51,7 +51,9 @@ export function smartStartersRoutes(deps: ServerDeps): Hono<{ Variables: TeamVar
 
   app.get("/chips", requireTeamPermission("team.read"), async (c) => {
     const chips = await readChips(db, { teamId: c.get("team").id, userId: c.get("user").id });
-    return c.json(smartStarterChipsSchema.parse({ chips }));
+    // One chip that fails the contract is dropped, never the whole answer (KOBE-895 review).
+    const valid = chips.filter((chip) => smartStarterChipSchema.safeParse(chip).success);
+    return c.json(smartStarterChipsSchema.parse({ chips: valid }));
   });
 
   app.get("/opt-out", requireTeamPermission("team.read"), async (c) =>
