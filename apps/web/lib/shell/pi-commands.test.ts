@@ -52,7 +52,7 @@ const items = (name: string, arg?: string) => slashItems({ offset: 0, name, arg 
 
 describe("the Pi command mapping (ac-2, ac-6)", () => {
   it("covers every built-in command of the pinned Pi, and /llama from its docs", () => {
-    expect(PI_VERSION).toBe("1.4.0");
+    expect(PI_VERSION).toBe("1.6.1");
     expect(PI_BUILTIN_COMMANDS.map((c) => c.word).sort()).toEqual([...PI_BUILTINS, "llama"].sort());
   });
 

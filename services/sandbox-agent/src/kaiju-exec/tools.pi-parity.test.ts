@@ -11,7 +11,7 @@ import { ExecClient } from "./client.js";
 import { registerExecTools, TOOL_NAMES, type PiToolFactories, type ToolLike } from "./tools.js";
 
 /**
- * Parity with Pi's own tools (KOBE-167): the same operation, run once by Pi 1.0.0's built-in tool
+ * Parity with Pi's own tools (KOBE-167): the same operation, run once by the pinned Pi's built-in tool
  * in this process and once by the routed tool through an executor, must give the same result (or
  * the same error message). Pi comes from the pinned install (images/sandbox/pi); skipped without.
  */
@@ -361,6 +361,18 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
         { pattern: "needle", path: "grep", context: 1 },
         { pattern: "needle", path: "grep", ignoreCase: true, literal: true, limit: 3 },
         { pattern: "needle", path: "grep", glob: "*.md" },
+        // Pi 1.6: globs are relative to path, a leading ./ is dropped, "!" still negates.
+        { pattern: "needle", path: "grep", glob: "sub/*.md" },
+        { pattern: "needle", path: "grep", glob: "./sub/*.md" },
+        { pattern: "needle", path: "grep", glob: "!./sub/*.md" },
+        { pattern: "needle", path: ".", glob: "grep/sub/*.md" },
+        // Context comes from rg (--context), and the last match keeps its trailing context.
+        { pattern: "needle", path: "grep", context: 2, limit: 1 },
+        { pattern: "needle", path: "grep", context: 1.7 },
+        // The limit notice needs proof of one more match; limits below 1 mean 1.
+        { pattern: "needle", path: "grep", limit: 4 },
+        { pattern: "needle", path: "grep", limit: 5 },
+        { pattern: "needle", path: "grep", limit: 0 },
         { pattern: "needle", path: "grep/a.txt" },
         { pattern: "absent", path: "grep" },
         { pattern: "needle", path: "nowhere" },
@@ -375,6 +387,16 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
         expect(actual, JSON.stringify(params)).toEqual(expected);
         expect(all.slice(localCalls), JSON.stringify(params)).toEqual(all.slice(0, localCalls));
       }
+      // Not only equal to Pi's: the 1.6 semantics themselves (KOBE-855).
+      const text = async (params: Params) =>
+        ((await run(routed, "grep", params)) as { content: { text: string }[] }).content[0]?.text;
+      expect(await text({ pattern: "needle", path: "grep", glob: "./sub/*.md", limit: 1 })).toBe(
+        "sub/b.md:1: needle in b\n\n[1 matches limit reached. Use limit=2 for more, or refine pattern]",
+      );
+      expect(await text({ pattern: "two", path: "grep", context: 1 })).toBe(
+        "a.txt-1- one\na.txt:2: needle two\na.txt-3- three",
+      );
+      expect(await text({ pattern: "needle", path: "grep", limit: 5 })).not.toContain("limit");
     });
   });
 
@@ -383,7 +405,17 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
       const dir = path.join(work, "finding");
       await mkdir(path.join(dir, "src"), { recursive: true });
       const listed = path.join(root, "fd-out.txt");
-      await writeFile(listed, [`${dir}/a.ts`, `${dir}/src/b.ts`, `${dir}/src/`, ""].join("\n"));
+      await writeFile(
+        listed,
+        [
+          `${dir}/a.ts`,
+          `${dir}/src/b.ts`,
+          `${dir}/src/`,
+          `${dir}/pkg/src/c.ts`,
+          `${dir}/Upper.TS`,
+          "",
+        ].join("\n"),
+      );
       process.env.FAKE_FD_OUTPUT = listed;
       try {
         await writeFile(log, "");
@@ -391,6 +423,19 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
           { pattern: "*.ts", path: "finding" },
           { pattern: "src/**/*.ts", path: "finding", limit: 2 },
           { pattern: "*.ts", path: "nowhere" },
+          // Pi 1.6: relative path patterns are anchored at the search path, "./" is dropped.
+          { pattern: "src/*.ts", path: "finding" },
+          { pattern: "**/src/*.ts", path: "finding" },
+          { pattern: "./src/*.ts", path: "finding" },
+          { pattern: `${dir}/src/*.ts`, path: "finding" },
+          // Smart case is the pattern's, set explicitly for anchored patterns.
+          { pattern: "*.TS", path: "finding" },
+          { pattern: "**/*.ts", path: "finding" },
+          // One result past the limit; limits below 1 mean 1.
+          { pattern: "*.ts", path: "finding", limit: 3 },
+          { pattern: "*.ts", path: "finding", limit: 4 },
+          { pattern: "*.ts", path: "finding", limit: 0 },
+          { pattern: "*.ts", path: "finding", limit: 1.5 },
         ]) {
           const before = (await invocations()).length;
           const expected = await run(local, "find", params);
@@ -400,6 +445,20 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
           expect(actual, JSON.stringify(params)).toEqual(expected);
           expect(all.slice(localCalls), JSON.stringify(params)).toEqual(all.slice(0, localCalls));
         }
+        // Not only equal to Pi's: the 1.6 semantics themselves (KOBE-855).
+        const text = async (params: Params) =>
+          ((await run(routed, "find", params)) as { content: { text: string }[] }).content[0]?.text;
+        expect(await text({ pattern: "src/*.ts", path: "finding" })).toBe("src/b.ts");
+        expect(await text({ pattern: "./src/*.ts", path: "finding" })).toBe("src/b.ts");
+        expect(await text({ pattern: "**/src/*.ts", path: "finding" })).toBe(
+          "src/b.ts\npkg/src/c.ts",
+        );
+        expect(await text({ pattern: "*.ts", path: "finding", limit: 4 })).toBe(
+          "a.ts\nsrc/b.ts\npkg/src/c.ts\nUpper.TS",
+        );
+        expect(await text({ pattern: "*.ts", path: "finding", limit: 0 })).toBe(
+          "a.ts\n\n[1 results limit reached. Use limit=2 for more, or refine pattern]",
+        );
       } finally {
         delete process.env.FAKE_FD_OUTPUT;
       }

@@ -160,7 +160,7 @@ flowchart LR
   jobs.
 - **Sandbox:** one per member per team, created through the
   [agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox) controller from
-  `images/sandbox` (Python 3.12, Node 22, Pi 1.4 in RPC mode, the data stack). It dials out to the
+  `images/sandbox` (Python 3.12, Node 22, Pi 1.6 in RPC mode, the data stack). It dials out to the
   server over WSS, accepts no inbound connections, has no DNS, and sleeps when idle while keeping
   its volume.
 - **model-gateway** (`services/model-gateway`) checks a sandbox's session token and forwards
