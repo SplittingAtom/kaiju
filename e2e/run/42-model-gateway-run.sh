@@ -59,7 +59,7 @@ const timer = setTimeout(() => controller.abort(), Number(timeoutMs));
 const artifactEvents = [];
 const fileEvents = []; // KOBE-152: file.shared as id:name:size
 const memoryEvents = []; // KOBE-158: memory.updated as doc:path:vN:previous
-let text = "", terminal = "none", code = "-", errorMessage = "-", first = null, waking = "-", startedModel = "-";
+let text = "", terminal = "none", code = "-", errorMessage = "-", reason = "-", first = null, waking = "-", startedModel = "-";
 try {
   const res = await fetch(base + "/v1/runs/" + runId + "/events", { headers: { ...headers(), accept: "text/event-stream" }, signal: controller.signal });
   out("stream", res.status);
@@ -87,6 +87,7 @@ try {
         terminal = type;
         code = payload.error?.code ?? "-";
         errorMessage = payload.error?.message ?? "-";
+        reason = payload.reason ?? "-"; // run.interrupted: sandbox_lost or cancelled (KOBE-911)
       }
     }
   }
@@ -103,10 +104,28 @@ out("memory_events", memoryEvents.join(",") || "-");
 out("terminal", terminal);
 out("code", code);
 out("error_message", errorMessage);
+out("reason", reason);
 out("text", text);
 JS
     chat_run() { # content timeout-ms [model] [agent-id] [thread-id] [approve-all] [file-ids] → the CHAT_JS output (not `chat`: KOBE-40's helper above)
-      $KUBECTL -n "$NS" exec deploy/kaiju-server -c server -- node --input-type=module -e "$CHAT_JS" "$E2E_TEAM_ID" "$1" "$2" "${3:-}" "${4:-}" "${5:-}" "${6:-}" "${7:-}" "${CHAT_PROJECT:-}" "${CHAT_MENTIONS:-}" 2>&1 | tail -17
+      $KUBECTL -n "$NS" exec deploy/kaiju-server -c server -- node --input-type=module -e "$CHAT_JS" "$E2E_TEAM_ID" "$1" "$2" "${3:-}" "${4:-}" "${5:-}" "${6:-}" "${7:-}" "${CHAT_PROJECT:-}" "${CHAT_MENTIONS:-}" 2>&1 | tail -18
+    }
+    # KOBE-911: what a run that did not complete left behind, printed at once (the server pods are
+    # replaced later in the suite, and the Diagnostics step has only log tails): its events, its
+    # audit rows, the member sandboxes' agent warnings and the server's lines naming the run.
+    run_diagnostics() { # run-id
+      local run="${1:-00000000-0000-4000-8000-000000000000}" pod
+      echo "     --- diagnostics for run $run"
+      psql_kaiju "SELECT seq, type, left(payload::text, 300) FROM run_events WHERE run_id = '$run' ORDER BY seq" || true
+      psql_kaiju "SELECT created_at, action, left(target::text, 300) FROM audit_log WHERE target->>'runId' = '$run' ORDER BY created_at" || true
+      for pod in $($KUBECTL -n "$TEAM_NS" get pods -l agents.x-k8s.io/claim-uid -o name 2>/dev/null); do
+        echo "     --- $pod (agent warnings)"
+        $KUBECTL -n "$TEAM_NS" logs "$pod" --tail=-1 2>/dev/null | grep -v '"level":30' | tail -40 || true
+      done
+      for pod in $($KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=server -o name 2>/dev/null); do
+        echo "     --- $pod (server)"
+        $KUBECTL -n "$NS" logs "$pod" -c server --tail=-1 2>/dev/null | grep -E "$run|sandbox-wire|\"level\":(40|50)" | tail -40 || true
+      done
     }
     chat_out=$(chat_run "hello-pi-$RANDOM" 300000)
     printf '     chat: %s\n' "$(printf '%s' "$chat_out" | grep -v '^text=' | tr '\n' ' ')"

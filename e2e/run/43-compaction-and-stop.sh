@@ -272,6 +272,7 @@ JS
     printf '     kaiju documents: %s\n' "$(printf '%s' "$g_out" | tr '\n' ' ' | cut -c1-400)"
     contains "Kaiju documents: the docx and pdf skills produced and read back the files offline" \
       '^text=fake-openai: tool said: 1 docx-and-pdf-produced$' "$g_out"
+    grep -q '^terminal=run.completed$' <<<"$g_out" || run_diagnostics "$(sed -n 's/^run=//p' <<<"$g_out")"
     g_out=$(gallery_run kaiju "bash: $gal_dir && python $(kaiju_dir code-review)/scripts/scan.py $(kaiju_dir code-review)/scripts/sample.py | grep -o '[0-9]* finding' | head -1")
     printf '     kaiju code: %s\n' "$(printf '%s' "$g_out" | tr '\n' ' ' | cut -c1-400)"
     contains "Kaiju code: the code-review skill scanned the sample" '^text=fake-openai: tool said: 4 finding$' "$g_out"
