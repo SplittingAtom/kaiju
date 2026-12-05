@@ -430,6 +430,28 @@ describe("recordModelUsage", () => {
     expect(await shape({ kind: "memory_embed", runId })).toBe("run_usage_kind_shape");
   });
 
+  it("takes a smart_starters row with no sandbox and no run, and never with either (KOBE-894)", async () => {
+    const id = randomUUID();
+    await recordModelUsage(app.db, [
+      record({ id, sandboxId: undefined, runId: undefined, kind: "smart_starters" }),
+    ]);
+    const [row] = await withTeam(app.db, teamA, (tx) =>
+      tx.select().from(runUsage).where(eq(runUsage.id, id)),
+    );
+    expect(row).toMatchObject({ kind: "smart_starters", sandboxId: null, runId: null, userId });
+    expect(row?.costUsd).toBeGreaterThan(0);
+    const shape = async (over: Partial<ModelUsageRecord>) =>
+      (
+        (await recordModelUsage(app.db, [record(over)]).catch((e: unknown) => e)) as {
+          cause?: { constraint?: string };
+        }
+      ).cause?.constraint;
+    expect(await shape({ kind: "smart_starters", sandboxId: undefined, runId: randomUUID() })).toBe(
+      "run_usage_kind_shape",
+    );
+    expect(await shape({ kind: "smart_starters", runId: undefined })).toBe("run_usage_kind_shape");
+  });
+
   it("adds the kind CHECKs NOT VALID: no scan of the ledger under the migration's lock (0099)", async () => {
     const res = await app.db.execute<{ conname: string; convalidated: boolean }>(sql`
       SELECT conname, convalidated FROM pg_constraint

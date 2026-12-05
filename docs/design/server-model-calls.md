@@ -49,6 +49,18 @@ the body cap is in bytes whatever the character count (413), and the budget stop
 100 % one (402 `budget_exhausted`). Should a purpose ever reach the usage sink without a usage kind, its row is dropped with an error log, never written as
 `eval` or `run`.
 
+**Smart Starters (KOBE-894).** Purpose `smart_starters`: one call per Smart Starters refresh of a
+Workspace (nightly, or **Refresh now** by a Workspace admin), rewording its popular topics into
+generic starters (spec [smart-starters.md](../specs/smart-starters.md)). Run-less like
+`skill_manifest` (`RUNLESS_SERVER_CALL_PURPOSES`: no `thread_id` or `run_id`; usage row
+`kind = smart_starters`, no sandbox, NULL `run_id`, migration 0276). Identity: the Workspace and one
+of its admins (the one who asked, else the longest-standing active admin), so the call is charged
+to the Workspace's lines and that admin's user-in-team lines. Model: the Workspace default.
+Limits (`SERVER_CALL_LIMITS.smart_starters`): 1024 / 3072 output tokens, 60 s, messages up to
+24 000 characters, 64 KiB body, temperature 0.2, skipped at **80 %** of a budget line like
+follow-ups. The titles travel between per-call nonce markers as data; the reply is screened by
+`services/server/src/smart-starters/privacy.ts` before anything is stored.
+
 ## Decisions
 
 | Topic         | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

@@ -135,6 +135,7 @@ describe("server-call token", () => {
       "skill_manifest",
       "memory_learn",
       "memory_embed",
+      "smart_starters",
     ]);
     expect(parse({ purpose: "eval_judge", max_output_tokens: 512 })).toBe(true);
     expect(
@@ -160,7 +161,7 @@ describe("server-call token", () => {
     const parse = (claims: Record<string, unknown>) =>
       serverCallClaimsSchema.safeParse(claims).success;
     const { thread_id: _t, run_id: _r, ...runless } = CLAIMS;
-    expect(RUNLESS_SERVER_CALL_PURPOSES).toEqual(["skill_manifest"]);
+    expect(RUNLESS_SERVER_CALL_PURPOSES).toEqual(["skill_manifest", "smart_starters"]);
     expect(serverCallBoundToRun("skill_manifest")).toBe(false);
     for (const p of ["title", "followups", "eval_judge"] as const) {
       expect(serverCallBoundToRun(p)).toBe(true);
@@ -201,6 +202,37 @@ describe("server-call token", () => {
     });
     expect(SERVER_CALL_LIMITS.skill_manifest.max_message_chars).toBeGreaterThanOrEqual(100 * 1024);
     expect(SERVER_CALL_EPILOGUE_MAX_MS).toBe(30_000);
+  });
+});
+
+describe("smart_starters purpose (KOBE-894)", () => {
+  const parse = (claims: Record<string, unknown>) =>
+    serverCallClaimsSchema.safeParse(claims).success;
+  const { thread_id: _t, run_id: _r, ...runless } = CLAIMS;
+
+  it("is run-less, never an epilogue, skipped at 80 % like follow-ups", () => {
+    expect(serverCallBoundToRun("smart_starters")).toBe(false);
+    expect(parse({ ...runless, purpose: "smart_starters", max_output_tokens: 1024 })).toBe(true);
+    expect(parse({ ...CLAIMS, purpose: "smart_starters", max_output_tokens: 1024 })).toBe(false);
+    expect(
+      parse({
+        ...runless,
+        purpose: "smart_starters",
+        max_output_tokens: SERVER_CALL_LIMITS.smart_starters.reasoning_max_output_tokens + 1,
+      }),
+    ).toBe(false);
+    expect(() =>
+      parseEventPayload("run.completed", { leaf_entry_id: null, epilogue: ["smart_starters"] }),
+    ).toThrow();
+    expect(SERVER_CALL_LIMITS.smart_starters).toEqual({
+      max_output_tokens: 1024,
+      reasoning_max_output_tokens: 3072,
+      timeout_ms: 60_000,
+      skip_at_percent: 80,
+      max_message_chars: 24_000,
+      max_body_bytes: 64 * 1024,
+      temperature: 0.2,
+    });
   });
 });
 
