@@ -251,7 +251,10 @@ after saving.
 - **Audit view**: the team's audit events. Events recorded before the rename to Kaiju keep the
   tool and setting names of that time (`mcp__kobe__docs_index`); the view shows today's name next
   to each.
-- **Usage**: spend by user, agent and model.
+- **Usage**: spend by user, agent and model. Smart Starters refreshes are paid by the workspace,
+  not by a member: their spend shows as its own **Smart Starters (Workspace)** line under users,
+  never under the admin whose key carried the call, and counts against the workspace and site
+  budgets only (no member's own budget, not even while the call is in flight).
 - **Break-glass access**: when site admins had time-boxed, read-only access to this team, now and
   in the past. A banner tells members while it is active. When a site admin reads the portable
   preferences of one of your members under a site-level grant, each read also appears in your

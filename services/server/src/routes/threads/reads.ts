@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { type TeamVariables } from "../../authz/middleware.js";
 import { pinnedVersionIsDangerous } from "../../policy/dangerous-mode.js";
-import { pinnedVersionIcon } from "../../agents/version-icon.js";
+import { pinnedAgentName, pinnedVersionDisplay } from "../../agents/version-icon.js";
 import { agentStatusOf, findPinnableAgent, latestPinnedVersion } from "../../agents/versions.js";
 import { KAIJU_ADMIN_RESULT_HIDDEN } from "@kaiju/protocol";
 import { readLineage } from "../../threads/lineage.js";
@@ -46,10 +46,17 @@ export function threadReadRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariable
             found.thread.agentId,
           )
         : null;
+      // Name and icon of the pinned version, not the agent's unpublished draft (KOBE-901, KOBE-905).
+      const display = await pinnedVersionDisplay(tx, {
+        teamId: viewer.teamId,
+        scope: found.thread.agentScope,
+        agentId: found.thread.agentId,
+        version: found.thread.agentVersion,
+      });
       return {
         ...(await summarizeOne(tx, viewer, found.thread)),
         read_only: found.access !== "owner",
-        agent_name: pinned?.frontmatter.name ?? null,
+        agent_name: pinnedAgentName(pinned, found.thread.agentVersion, display),
         agent_status: pinned === null ? null : agentStatusOf(pinned),
         agent_dangerous: await pinnedVersionIsDangerous(tx, {
           teamId: viewer.teamId,
@@ -57,12 +64,7 @@ export function threadReadRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariable
           agentId: found.thread.agentId,
           version: found.thread.agentVersion,
         }),
-        agent_icon: await pinnedVersionIcon(tx, {
-          teamId: viewer.teamId,
-          scope: found.thread.agentScope,
-          agentId: found.thread.agentId,
-          version: found.thread.agentVersion,
-        }),
+        agent_icon: display.icon,
         agent_current_version: latest,
         agent_model: agentModel ?? null,
         entries: page.entries,

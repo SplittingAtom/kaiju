@@ -8,6 +8,7 @@ import {
 } from "@kaiju/db";
 import {
   SERVER_CALL_LIMITS,
+  WORKSPACE_SPEND_USER_ID,
   serverCallWorkspaceBilled,
   type ServerCallTokenPurpose,
 } from "@kaiju/protocol";
@@ -92,6 +93,17 @@ function linesFor(call: CallContext, state: MemberBudgetState): readonly BudgetL
   }
   const evalCall = call.eval === true || call.purpose === "eval_judge";
   return evalCall && state.evalLines?.length ? [...state.lines, ...state.evalLines] : state.lines;
+}
+
+/**
+ * Who a call's reservation is held for. A Workspace-billed call (KOBE-906) holds on the
+ * Workspace's own identity ({@link WORKSPACE_SPEND_USER_ID}, as its spend row), so its hold never
+ * counts against the carrier's own budget line or member share while it is in flight.
+ */
+function holderOf(call: CallContext): string {
+  return call.purpose !== undefined && serverCallWorkspaceBilled(call.purpose)
+    ? WORKSPACE_SPEND_USER_ID
+    : call.userId;
 }
 
 export function budgetMessage(line: BudgetLine): string {
@@ -283,7 +295,7 @@ export class BudgetGate implements CallGate {
       // One atomic check-and-hold against the reservations of every replica.
       verdict = await this.reservations.reserve({
         teamId: call.teamId,
-        userId: call.userId,
+        userId: holderOf(call),
         callId,
         cost: this.costOf(call, prices),
         lines: judged,

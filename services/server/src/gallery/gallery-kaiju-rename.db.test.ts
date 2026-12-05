@@ -119,7 +119,9 @@ describe("the gallery agent renamed where an install has not changed it (KOBE-83
       forkedFrom: { agentId, version: 1 },
     });
     const read = await as.bob.get(`/v1/threads/${threadId}`);
-    expect(read.json).toMatchObject({ agent_id: agentId, agent_name: "Kaiju" });
+    // The thread still pins version 1 (it runs that prompt), so it shows that version's name
+    // until it moves to the new version (KOBE-905); the runnable list shows the current one.
+    expect(read.json).toMatchObject({ agent_id: agentId, agent_name: "Kobe", agent_version: 1 });
     expect((await as.bob.get("/v1/team/default-agent")).json).toMatchObject({ agentId });
     const runnable = await as.bob.get("/v1/agents/runnable");
     const listed = (runnable.json.agents as { id: string; name: string; default?: boolean }[]).find(
