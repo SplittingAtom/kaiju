@@ -369,7 +369,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   Kaiju keep the tool and setting names of that time (`mcp__kobe__docs_index`, `kobe_mcp_mode`);
   the log shows today's name next to each.
 - **Usage and spend**: spend by team, user, agent and model, and the site budget every team's
-  spend counts against.
+  spend counts against. Smart Starters refreshes, paid by each workspace rather than a member,
+  appear as one **Smart Starters (Workspace)** line under users (summed over the workspaces; the
+  per-team rows show each workspace's share).
 - **Retention maximum**: the longest retention any team may choose. What else Kaiju deletes on its
   own is in [Retention and deletion](../reference/retention-and-deletion.md).
 - **Legal hold**: suspend purges for a team or user, or hold the Site's own memory with a
