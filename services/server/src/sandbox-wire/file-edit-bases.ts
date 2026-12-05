@@ -11,7 +11,8 @@ import type { WorkspaceSync } from "../workspace-sync/service.js";
 /** The largest base an edit-list proposal applies to (as the proposal frame's cap). */
 export const FILE_EDIT_BASE_MAX_BYTES = 1024 * 1024;
 
-const DECODER = new TextDecoder("utf-8", { fatal: true });
+// ignoreBOM keeps a leading byte-order mark in the text, so edits never drop it from the file.
+const DECODER = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 export type BaseText =
   | { readonly ok: true; readonly text: string }

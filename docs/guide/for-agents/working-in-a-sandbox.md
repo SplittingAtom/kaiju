@@ -194,7 +194,8 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
   surrounding text to be unique; an empty `new` deletes it. If an `old` is missing or occurs more
   than once, the call fails with `edit_failed`, naming the edit (`edits[1]`) and quoting its
   start, and nothing is proposed: re-read the file and try again. Send `content` or `edits`,
-  never both; a new file needs `content`. The user sees the same diff either way.
+  never both; a new file needs `content` until you have a pending proposal for it. The user sees
+  the same diff either way.
 - **Other files** in My files: write them directly, then call `open_file` if the user should see
   the result. The user's viewer shows text, Markdown, CSV, JSON and code (editable up to 1 MB),
   notebooks, PDFs up to 25 MB, images and SVG up to 10 MB, and HTML up to 1 MB; to hand over a
