@@ -136,8 +136,9 @@ const starters = async (teamId: string) =>
     )
   ).rows;
 
-const refresher = (client: ServerCallClient | undefined) =>
-  createSmartStarters({ db: fx.db, client, log: logger, nonce: () => "n0nce" });
+// No lease between a test's own refreshes (the lease has its own test).
+const refresher = (client: ServerCallClient | undefined, leaseMs = 0) =>
+  createSmartStarters({ db: fx.db, client, log: logger, nonce: () => "n0nce", leaseMs });
 
 /** The sales topic: three members, with names, numbers and a customer in their titles. */
 async function salesTopic(teamId: string): Promise<void> {
@@ -171,7 +172,11 @@ describe("Smart Starters refresh: topics (KOBE-894 ac-1)", () => {
     }
 
     const client = fakeClient(
-      replyOf({ topic: 1, label: "Sales by region", prompt: "Summarise recent sales by region." }),
+      replyOf({
+        topic: 1,
+        label: "Sales overview",
+        prompt: "Summarise recent sales for the week.",
+      }),
     );
     const out = await refresher(client).refresh(teamId, { trigger: "nightly" });
     expect(out).toEqual({
@@ -198,8 +203,8 @@ describe("Smart Starters refresh: topics (KOBE-894 ac-1)", () => {
 
     expect(await starters(teamId)).toEqual([
       {
-        label: "Sales by region",
-        prompt: "Summarise recent sales by region.",
+        label: "Sales overview",
+        prompt: "Summarise recent sales for the week.",
         origin: "generated",
         member_count: 3,
         pinned: false,
@@ -272,13 +277,17 @@ describe("Smart Starters refresh: privacy (KOBE-894 ac-2)", () => {
       replyOf(
         { topic: 1, label: "Sales for Q4", prompt: "Summarise sales for the fourth quarter." },
         { topic: 2, label: "Email a team", prompt: "Write to procurement_team@ about an order." },
-        { topic: 3, label: "Explain a process", prompt: "Walk me through a process step by step." },
+        {
+          topic: 3,
+          label: "Describe a process",
+          prompt: "Walk me through a process step by step.",
+        },
       ),
     );
     const again = await refresher(second).refresh(teamId, { trigger: "nightly" });
     expect(again).toMatchObject({ ok: true, starters: 1, dropped: 2 });
     const rows = await starters(teamId);
-    expect(rows.map((r) => r.label)).toEqual(["Explain a process"]);
+    expect(rows.map((r) => r.label)).toEqual(["Describe a process"]);
     // No stored text shares four words in a row with any title the refresh read.
     const titles = await q<{ title: string }>(`SELECT title FROM threads WHERE team_id = $1`, [
       teamId,
@@ -446,7 +455,7 @@ describe("Smart Starters refresh: failures and curation (KOBE-894 ac-4)", () => 
     expect(await starters(teamId)).toEqual(before);
   });
 
-  it("skips the call while a budget line of the payer is at 80 %", async () => {
+  it("skips the call while the Workspace's budget line is at 80 % (SSD2)", async () => {
     const teamId = await seeded();
     await q(`INSERT INTO team_budgets (team_id, daily_tokens, updated_by) VALUES ($1, 1000, $2)`, [
       teamId,
@@ -467,13 +476,68 @@ describe("Smart Starters refresh: failures and curation (KOBE-894 ac-4)", () => 
     expect((await starters(teamId)).map((s) => s.label)).toEqual(["Previous"]);
   });
 
+  it("bills the Workspace, never the carrying admin: their own budget neither blocks nor pays (SSD2)", async () => {
+    const teamId = await seeded();
+    // The admin's own member budget is used up.
+    await q(
+      `INSERT INTO team_budgets (team_id, user_id, daily_tokens, updated_by) VALUES ($1, $2, 100, $2)`,
+      [teamId, admin.id],
+    );
+    await q(
+      `INSERT INTO run_usage (team_id, user_id, kind, route, model, status, input_tokens,
+                              output_tokens, usage_source, duration_ms)
+       VALUES ($1, $2, 'skill_manifest', 'openai', 'openai/fast-fake', 200, 900, 0, 'reported', 1)`,
+      [teamId, admin.id],
+    );
+    const client = fakeClient(
+      replyOf({
+        topic: 1,
+        label: "Sales overview",
+        prompt: "Summarise recent sales for the week.",
+      }),
+    );
+    expect(await refresher(client).refresh(teamId, { trigger: "nightly" })).toMatchObject({
+      ok: true,
+      starters: 1,
+    });
+    expect(client.calls[0]?.userId).toBe(admin.id);
+    // The gateway's usage row of this call lands on the Workspace's spend row, not the admin's.
+    await q(
+      `INSERT INTO run_usage (team_id, user_id, kind, route, model, status, input_tokens,
+                              output_tokens, usage_source, duration_ms)
+       VALUES ($1, $2, 'smart_starters', 'openai', 'openai/fast-fake', 200, 500, 0, 'reported', 1)`,
+      [teamId, admin.id],
+    );
+    const spend = await q<{ user_id: string; tokens: string }>(
+      `SELECT user_id, tokens FROM model_spend_daily WHERE team_id = $1 ORDER BY tokens`,
+      [teamId],
+    );
+    expect(spend.rows).toEqual([
+      { user_id: "00000000-0000-0000-0000-000000000000", tokens: "500" },
+      { user_id: admin.id, tokens: "900" },
+    ]);
+  });
+
+  it("refuses a second refresh of the same Workspace while one is leased, on any replica", async () => {
+    const teamId = await seeded();
+    const first = refresher(fakeClient(replyOf()), 60_000);
+    const second = refresher(fakeClient(replyOf()), 60_000);
+    expect(await first.refresh(teamId, { trigger: "nightly" })).toMatchObject({
+      ok: true,
+    });
+    expect(await second.refresh(teamId, { trigger: "nightly" })).toEqual({
+      ok: false,
+      reason: "busy",
+    });
+  });
+
   it("keeps an admin's hide and pin across refreshes, and the admin's own starters", async () => {
     const teamId = await workspace();
     await salesTopic(teamId);
     await q(
       `INSERT INTO smart_starters (team_id, origin, label, prompt, member_count, generated_at,
                                    hidden_at, hidden_by)
-       VALUES ($1, 'generated', 'Summarise sales by region', 'Summarise recent sales by region.', 3,
+       VALUES ($1, 'generated', 'Recent sales summary', 'Summarise recent sales for the week please.', 3,
                now() - interval '1 day', now(), $2)`,
       [teamId, admin.id],
     );
@@ -489,7 +553,11 @@ describe("Smart Starters refresh: failures and curation (KOBE-894 ac-4)", () => 
       [teamId, admin.id],
     );
     const client = fakeClient(
-      replyOf({ topic: 1, label: "Sales by region", prompt: "Summarise recent sales per region." }),
+      replyOf({
+        topic: 1,
+        label: "Sales overview",
+        prompt: "Summarise recent sales for the week.",
+      }),
     );
     const out = await refresher(client).refresh(teamId, { trigger: "nightly" });
     expect(out).toMatchObject({ ok: true, starters: 1, hidden: 1, removed: 1 });
@@ -511,8 +579,8 @@ describe("Smart Starters refresh: failures and curation (KOBE-894 ac-4)", () => 
         hidden: false,
       },
       {
-        label: "Sales by region",
-        prompt: "Summarise recent sales per region.",
+        label: "Sales overview",
+        prompt: "Summarise recent sales for the week.",
         origin: "generated",
         member_count: 3,
         pinned: false,

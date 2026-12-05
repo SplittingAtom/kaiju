@@ -98,6 +98,27 @@ export function serverCallRunOptional(purpose: ServerCallTokenPurpose): boolean 
   return (OPTIONAL_RUN_SERVER_CALL_PURPOSES as readonly string[]).includes(purpose);
 }
 
+/**
+ * Purposes billed to the Workspace alone (KOBE-894, spec smart-starters SSD2): the gateway judges
+ * and reserves only the Site and Workspace budget lines (never a member's line, so no member's
+ * own budget pays for or blocks the call), and the spend trigger books the usage on the
+ * Workspace's own spend row ({@link WORKSPACE_SPEND_USER_ID} in `model_spend_daily`), never on
+ * the token's member. The token still names an active member: the gateway needs one for the
+ * virtual key and the liveness check, and the usage row for its foreign key (the carrier).
+ */
+export const WORKSPACE_BILLED_SERVER_CALL_PURPOSES = ["smart_starters"] as const;
+
+/** Whether a purpose is billed to the Workspace alone (no member budget line applies). */
+export function serverCallWorkspaceBilled(purpose: ServerCallTokenPurpose): boolean {
+  return (WORKSPACE_BILLED_SERVER_CALL_PURPOSES as readonly string[]).includes(purpose);
+}
+
+/**
+ * The `model_spend_daily.user_id` of a Workspace's own spend (the nil UUID, never a user's id):
+ * team lines count it, member lines never do.
+ */
+export const WORKSPACE_SPEND_USER_ID = "00000000-0000-0000-0000-000000000000";
+
 /** Whether a purpose's token must name the completed run (and thread) that triggered the call. */
 export function serverCallBoundToRun(purpose: ServerCallTokenPurpose): boolean {
   return (

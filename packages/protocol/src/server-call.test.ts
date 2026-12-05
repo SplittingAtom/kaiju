@@ -23,6 +23,7 @@ import {
   generatedTitleSchema,
   parseEventPayload,
   serverCallBoundToRun,
+  serverCallWorkspaceBilled,
   serverCallClaimsSchema,
   serverCallNamesPass,
   serverCallOutputCap,
@@ -209,6 +210,13 @@ describe("smart_starters purpose (KOBE-894)", () => {
   const parse = (claims: Record<string, unknown>) =>
     serverCallClaimsSchema.safeParse(claims).success;
   const { thread_id: _t, run_id: _r, ...runless } = CLAIMS;
+
+  it("is billed to the Workspace alone, and only it", () => {
+    expect(serverCallWorkspaceBilled("smart_starters")).toBe(true);
+    for (const p of SERVER_CALL_TOKEN_PURPOSES.filter((p) => p !== "smart_starters")) {
+      expect(serverCallWorkspaceBilled(p)).toBe(false);
+    }
+  });
 
   it("is run-less, never an epilogue, skipped at 80 % like follow-ups", () => {
     expect(serverCallBoundToRun("smart_starters")).toBe(false);

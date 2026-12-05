@@ -1,11 +1,11 @@
 # KOBE-894: Smart Starters SS-B: generation job
 
 - **Status:** in review (PR pending)
-- **Branch / worktree:** `kobe-894-smart-starters-job` in `../Kaiju-wt894`, stacked on SS-A
-  (KOBE-893, PR #818), brought onto main after #818 merged.
+- **Branch / worktree:** `kobe-894-smart-starters-job` in `../Kaiju-wt894`, PR #821 (on main
+  after SS-A, PR #818, merged).
 - **Depends on:** KOBE-893 (tables, settings). SS-C (KOBE-895) serves the rows, SS-D (KOBE-896)
   adds **Refresh now** (calls `deps.smartStarters.refresh(teamId, { trigger: "on_demand",
-payerId })`), the controls and the guide.
+requestedBy })`), the controls and the guide.
 
 ## Plan
 
@@ -33,16 +33,25 @@ Workspace), `job.ts` (nightly). New server-call purpose and usage kind `smart_st
   names no thread or run; usage row `kind = smart_starters`, no sandbox, no run: migration 0276
   widens `run_usage_kind`/`_shape`, NOT VALID as before). Model: the Workspace default
   (`resolveRunModel` without an alias; there is no separate "small model" setting, titles and
-  follow-ups use the thread's model, which defaults to it). Paid by the Workspace budget lines
-  plus one admin's user-in-team lines (the gateway always charges a member): the admin who asked
-  (on demand) or the longest-standing active Workspace admin (nightly), as the vector backfill's
-  payer rule. Skipped at 80 % of any of the payer's lines (`skip_at_percent: 80`, as follow-ups;
-  the gateway enforces it again, 402 `budget_soft_limit`).
+  follow-ups use the thread's model, which defaults to it; security review LOW: same model as
+  titles/follow-ups already). **Billed to the Workspace alone** (review HIGH): new
+  `serverCallWorkspaceBilled` purposes (`@kaiju/protocol`); the gateway's budget gate judges and
+  reserves only the Site and Workspace lines for them (member lines filtered in `linesFor`), and
+  the spend trigger `kobe_count_model_spend` (migration 0276) books `smart_starters` rows on the
+  Workspace's own `model_spend_daily` row (`user_id` = nil UUID, `WORKSPACE_SPEND_USER_ID`), which
+  team lines sum and no member line reads (the default member budget skips it). The token still
+  names an active member as **carrier** only (virtual key, liveness, usage row's user FK): the
+  admin who asked, else the earliest active Workspace admin. The server skips the call at 80 % of
+  a Site or Workspace line (`loadTeamBudgetLines`, member lines ignored); the gateway again.
+  Remaining member touch: the carrier's per-minute request count takes the one call.
 - **Privacy screen** (`privacy.ts`, rule 2): every label and prompt is refused (dropped, counted
   `dropped`) on a digit, link or domain, `@`, identifier shape (`_`, `/`, camelCase, dotted
   names, code marks, brackets), quotation marks, a word of any member's name or e-mail local part,
   a proper noun from a source title, any capitalised word inside a sentence (generic acronyms
-  allowed), a run of 4 words shared with any source title, or a whole 3-word title. The prompt
+  allowed), a run of 4 words shared with any source title, or a whole 3-word title; and (review
+  MEDIUM) look-alike text (changed by NFKC, invisible/format characters, letters of two scripts)
+  and any content word present in source titles of fewer than 3 distinct members (a lower-case
+  customer, a first-word name, a project code). The prompt
   also tells the model all this, and the titles travel between per-call nonce markers as data.
 - **Writes** (`store.ts`): one transaction, only if the switch is still on. A new starter that
   matches an existing generated row (same label, or >= 2 and >= 60 % shared terms) updates it:
@@ -56,9 +65,13 @@ Workspace), `job.ts` (nightly). New server-call purpose and usage kind `smart_st
   conversations; top 100. Personal workspace files never count (not shareable). Built-in tools
   have no resource kind. Run events a compaction removed no longer count.
 - **Failures** write nothing (previous starters stay): switch off/Site forbids (`inactive`), no
-  server calls configured (`unavailable`), no payer, no model, budget, call failed, unreadable
+  server calls configured (`unavailable`), another refresh leased (`busy`), no carrier, no model,
+  budget, call failed, unreadable
   reply. Logged with codes and counts only. A reply whose starters all fail the screen is a
   success with zero starters (privacy wins).
+- **Lease** (review LOW): a refresh claims the Workspace under the `teams` row lock and refuses
+  (`busy`) while another started less than 5 minutes ago, on any replica, so on-demand and
+  nightly refreshes cannot double-spend.
 - **Scheduling** (SSD1): `SmartStartersJob` in `startup/jobs.ts`, hourly check on every replica,
   session advisory lock `kaiju.smart-starters` (one replica per pass). Due = switch on, Site
   allows, and `teams.settings.smart_starters_run_at` missing or >= 20 h old; the marker is set
@@ -77,8 +90,10 @@ group by `kind`, so the new `smart_starters` kind shows there as its id until SS
 
 ## Open questions (for Chris or the coordinator)
 
-- Payer: an admin's user-in-team line is charged along with the Workspace's (the gateway has no
-  Workspace-only identity). Alternative: a Workspace service identity in the gateway.
+- Carrier: a Workspace-scoped virtual key in the gateway would drop the member carrier entirely
+  (bigger change: gateway sync, principals, usage FK); not done.
+- **Must for SS-D:** the guide page where admins turn Smart Starters on must say that a refresh
+  sends a few conversation titles verbatim to the Workspace's model provider (spec §4 rule 7).
 - Topics from titles only: untitled conversations do not count.
 
 ## Evidence (acceptance criteria → test or command output)

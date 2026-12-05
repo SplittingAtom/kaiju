@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import {
-  loadMemberBudgetState,
+  loadTeamBudgetLines,
   sql,
   SYSTEM_ACTOR,
   thresholdReached,
@@ -33,13 +33,16 @@ import { clusterTopics, type Topic, type TopicSource } from "./topics.js";
  *
  * 1. Reads, in one `withTeam()` transaction: the titles of counted conversations of the last 30
  *    days (`gather.ts`: opted-out members, Trash, test, eval, scheduled and copied conversations
- *    never read), the members' names, the resource counts, the model and the payer's budget.
+ *    never read), the members' names, the resource counts, the model and the Workspace's budget.
  * 2. Clusters the titles into topics; keeps those >= 3 distinct members asked about (at most
  *    `SMART_STARTER_MAX_TOPICS`, a few short titles each: the per-run input cap).
- * 3. One model call (purpose `smart_starters`, run-less) on the Workspace's default model, paid by
- *    the payer's budget lines and the Workspace's (a Workspace admin: the one who asked, or the
- *    longest-standing active one), output capped by the purpose, skipped at 80 % of a budget line
- *    (the gateway enforces both again). No topic: no call.
+ * 3. One model call (purpose `smart_starters`, run-less) on the Workspace's default model (the
+ *    one titles and follow-ups fall back to: there is no separate small-model setting), billed to
+ *    the Workspace alone (`serverCallWorkspaceBilled`: Site and Workspace lines judged and
+ *    reserved, spend booked on the Workspace's own row, never a member's), output capped by the
+ *    purpose, skipped at 80 % of the Site or Workspace lines (the gateway enforces both again).
+ *    The token names an active member only as its carrier (virtual key, liveness; see
+ *    {@link carrierOf}). No topic: no call.
  * 4. Every starter passes the privacy screen (`privacy.ts`); a failing one is dropped and counted.
  * 5. Writes, in one transaction, only if the switch is still on: starters (hides and pins kept),
  *    resources, and the audit event `team.smart_starters_refreshed` with counts only.
@@ -53,7 +56,7 @@ export type RefreshTrigger = "nightly" | "on_demand";
 export type RefreshFailure =
   | "inactive"
   | "busy"
-  | "no_payer"
+  | "no_carrier"
   | "no_model"
   | "budget"
   | "unavailable"
@@ -76,10 +79,10 @@ export type RefreshOutcome =
 export interface RefreshRequest {
   readonly trigger: RefreshTrigger;
   /**
-   * The admin who asked (on demand): they pay, so the caller must have checked their right to
-   * (`team.models.manage`, SS-D). Nightly: the longest-standing active Workspace admin.
+   * The admin who asked (on demand; the caller checks `team.models.manage`, SS-D): the call's
+   * carrier. Never billed: the Workspace pays (SSD2).
    */
-  readonly payerId?: string;
+  readonly requestedBy?: string;
 }
 
 export interface SmartStarters {
@@ -95,7 +98,12 @@ export interface SmartStartersOptions {
   readonly timeoutMs?: number;
   /** Seam for tests: the per-call marker nonce. */
   readonly nonce?: () => string;
+  /** A refresh started less than this ago blocks another, on every replica (default 5 min). */
+  readonly leaseMs?: number;
 }
+
+/** Longer than a refresh can take (reads, one call of at most 60 s, the write). */
+export const SMART_STARTERS_LEASE_MS = 5 * 60_000;
 
 /** `teams.settings` key: when the last refresh started (ISO time); the nightly job's due check. */
 export const TEAM_SMART_STARTERS_RUN_AT = "smart_starters_run_at";
@@ -111,13 +119,18 @@ interface Gathered {
   readonly sources: readonly TopicSource[];
   readonly members: readonly PrivacyMember[];
   readonly resources: readonly ResourceCount[];
-  readonly payerId: string | undefined;
+  readonly carrierId: string | undefined;
   readonly model: Model | undefined;
   readonly budgetBlocked: boolean;
 }
 
-/** The payer: the asking admin while an active member, else the longest-standing active admin. */
-async function payerOf(
+/**
+ * The member who carries the call: the gateway needs an active member's virtual key, and the usage
+ * row a user, but neither their budget lines nor their spend are touched (the purpose is billed to
+ * the Workspace alone, `serverCallWorkspaceBilled`). The admin who asked while an active member;
+ * nightly, any active Workspace admin (the earliest, for a stable choice).
+ */
+async function carrierOf(
   tx: KaijuTx,
   teamId: string,
   asked: string | undefined,
@@ -131,6 +144,13 @@ async function payerOf(
   return res.rows[0]?.user_id;
 }
 
+/** Whether a Site or Workspace budget line is at the purpose's soft limit (member lines never). */
+async function workspaceBudgetBlocked(tx: KaijuTx, teamId: string): Promise<boolean> {
+  const { lines } = await loadTeamBudgetLines(tx, teamId);
+  const skipAt = SERVER_CALL_LIMITS.smart_starters.skip_at_percent;
+  return lines.some((line) => line.scope !== "user" && thresholdReached(line, skipAt));
+}
+
 async function modelOf(tx: KaijuTx, teamId: string): Promise<Model | undefined> {
   const resolved = await resolveRunModel(tx, teamId, undefined);
   if (!resolved.ok || resolved.model === undefined) return undefined;
@@ -138,6 +158,23 @@ async function modelOf(tx: KaijuTx, teamId: string): Promise<Model | undefined> 
     gatewayModel: resolved.model.gateway_model,
     reasoning: resolved.limits?.reasoning === true,
   };
+}
+
+/**
+ * Claims the Workspace's refresh across replicas: under the `teams` row lock, refuses while a
+ * refresh started less than `leaseMs` ago (one is running, or just ran), else stamps the start.
+ */
+async function claimRun(tx: KaijuTx, teamId: string, now: Date, leaseMs: number): Promise<boolean> {
+  const res = await tx.execute<{ at: string | null }>(sql`
+    SELECT CASE WHEN jsonb_typeof(settings) = 'object'
+                THEN settings ->> ${TEAM_SMART_STARTERS_RUN_AT} END AS at
+      FROM teams WHERE id = ${teamId} FOR NO KEY UPDATE`);
+  const last = res.rows[0]?.at ? Date.parse(res.rows[0].at) : Number.NaN;
+  if (Number.isFinite(last) && now.getTime() - last < leaseMs && last <= now.getTime()) {
+    return false;
+  }
+  await markRun(tx, teamId, now);
+  return true;
 }
 
 async function markRun(tx: KaijuTx, teamId: string, now: Date): Promise<void> {
@@ -156,6 +193,7 @@ export function createSmartStarters(options: SmartStartersOptions): SmartStarter
   const now = options.now ?? (() => new Date());
   const timeoutMs = options.timeoutMs ?? SERVER_CALL_LIMITS.smart_starters.timeout_ms;
   const nonce = options.nonce ?? (() => randomBytes(16).toString("hex"));
+  const leaseMs = options.leaseMs ?? SMART_STARTERS_LEASE_MS;
   // One refresh per Workspace at a time on this replica (the nightly job runs on one replica).
   const inFlight = new Set<string>();
 
@@ -180,21 +218,18 @@ export function createSmartStarters(options: SmartStartersOptions): SmartStarter
     teamId: string,
     request: RefreshRequest,
     at: Date,
-  ): Promise<Gathered | undefined> {
+  ): Promise<Gathered | "inactive" | "busy"> {
     return withTeam(db, teamId, async (tx) => {
-      if (!(await readWorkspaceSmartStarters(tx, teamId)).active) return undefined;
-      await markRun(tx, teamId, at);
+      if (!(await readWorkspaceSmartStarters(tx, teamId)).active) return "inactive";
+      if (!(await claimRun(tx, teamId, at, leaseMs))) return "busy";
       const since = new Date(at.getTime() - SMART_STARTER_WINDOW_DAYS * 86_400_000);
-      const payerId = await payerOf(tx, teamId, request.payerId);
-      const budget = payerId ? await loadMemberBudgetState(tx, teamId, payerId) : undefined;
-      const skipAt = SERVER_CALL_LIMITS.smart_starters.skip_at_percent;
       return {
         sources: await readTopicSources(tx, teamId, since),
         members: await readMemberNames(tx, teamId),
         resources: await readResourceCounts(tx, teamId, since),
-        payerId,
+        carrierId: await carrierOf(tx, teamId, request.requestedBy),
         model: await modelOf(tx, teamId),
-        budgetBlocked: budget?.lines.some((line) => thresholdReached(line, skipAt)) ?? false,
+        budgetBlocked: await workspaceBudgetBlocked(tx, teamId),
       };
     });
   }
@@ -206,7 +241,7 @@ export function createSmartStarters(options: SmartStartersOptions): SmartStarter
   ): Promise<{ starters: NewStarter[]; dropped: number } | Exclude<RefreshOutcome, { ok: true }>> {
     if (topics.length === 0) return { starters: [], dropped: 0 };
     if (!client) return { ok: false, reason: "unavailable" };
-    if (!g.payerId) return { ok: false, reason: "no_payer" };
+    if (!g.carrierId) return { ok: false, reason: "no_carrier" };
     if (!g.model) return { ok: false, reason: "no_model" };
     if (g.budgetBlocked) return { ok: false, reason: "budget" };
     let reply: string;
@@ -214,7 +249,7 @@ export function createSmartStarters(options: SmartStartersOptions): SmartStarter
       reply = await client.complete({
         purpose: "smart_starters",
         teamId,
-        userId: g.payerId,
+        userId: g.carrierId,
         model: g.model.gatewayModel,
         reasoning: g.model.reasoning,
         messages: startersMessages(topics, nonce()),
@@ -225,10 +260,7 @@ export function createSmartStarters(options: SmartStartersOptions): SmartStarter
     }
     const candidates = parseStartersReply(reply, topics.length);
     if (!candidates) return { ok: false, reason: "unreadable_reply" };
-    const ctx = privacyContext(
-      g.sources.map((s) => s.text),
-      g.members,
-    );
+    const ctx = privacyContext(g.sources, g.members);
     const starters: NewStarter[] = [];
     for (const c of candidates) {
       if (privacyReject(c.label, ctx) || privacyReject(c.prompt, ctx)) continue;
@@ -243,7 +275,7 @@ export function createSmartStarters(options: SmartStartersOptions): SmartStarter
 
   async function refreshOnce(teamId: string, request: RefreshRequest): Promise<RefreshOutcome> {
     const g = await gather(teamId, request, now());
-    if (!g) return { ok: false, reason: "inactive" };
+    if (g === "inactive" || g === "busy") return { ok: false, reason: g };
     const topics = clusterTopics(g.sources);
     const reworded = await reword(teamId, topics, g);
     if ("ok" in reworded) return reworded;

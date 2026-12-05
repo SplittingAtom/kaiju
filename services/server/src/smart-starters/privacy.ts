@@ -1,3 +1,6 @@
+import { SMART_STARTER_MIN_MEMBERS } from "@kaiju/db";
+import { topicTerms } from "./topics.js";
+
 /**
  * The privacy screen of generated starters (KOBE-894, spec docs/specs/smart-starters.md §4 rule
  * 2: never verbatim). The model is told to write generic starters, but its reply is never
@@ -12,7 +15,14 @@
  *   title: a customer, a colleague, a place), and any capitalised word inside the starter's own
  *   sentence other than a short list of generic acronyms;
  * - member wording: a run of {@link VERBATIM_WORDS} words in a row shared with any source, or a
- *   whole three-word source title.
+ *   whole three-word source title;
+ * - look-alike text: anything NFKC normalisation changes (full-width letters, ligatures), format
+ *   or invisible characters, and letters of more than one script in one text (a Cyrillic "а" in
+ *   a Latin word);
+ * - a rare word: every content word must be either absent from all source titles (generic
+ *   vocabulary the model added) or used in titles of at least {@link SMART_STARTER_MIN_MEMBERS}
+ *   distinct members, so a word only one or two members used (a customer, a person, a project
+ *   code), whatever its case or place in the sentence, never appears.
  */
 
 /** A run of this many words shared with any source title is member wording. */
@@ -45,6 +55,7 @@ const ACRONYMS = new Set([
 ]);
 
 export type PrivacyRejectReason =
+  | "confusable"
   | "number"
   | "link"
   | "address"
@@ -53,14 +64,23 @@ export type PrivacyRejectReason =
   | "name"
   | "proper_noun"
   | "capitalised"
-  | "verbatim";
+  | "verbatim"
+  | "rare_word";
 
 export interface PrivacyMember {
   readonly name: string;
   readonly email: string;
 }
 
+/** A source title and the member whose conversation it names. */
+export interface PrivacySource {
+  readonly userId: string;
+  readonly text: string;
+}
+
 export interface PrivacyContext {
+  /** Content terms of the sources (stemmed as topics are), with how many members used each. */
+  readonly termMembers: ReadonlyMap<string, number>;
   readonly shingles: ReadonlySet<string>;
   readonly wholeTitles: ReadonlySet<string>;
   readonly names: ReadonlySet<string>;
@@ -93,13 +113,20 @@ function properNounsOf(title: string): string[] {
 
 /** What a refresh screens its starters against: its source titles and the Workspace's members. */
 export function privacyContext(
-  sources: readonly string[],
+  sources: readonly PrivacySource[],
   members: readonly PrivacyMember[],
 ): PrivacyContext {
   const shingles = new Set<string>();
   const wholeTitles = new Set<string>();
   const properNouns = new Set<string>();
-  for (const source of sources) {
+  const termUsers = new Map<string, Set<string>>();
+  for (const { userId, text } of sources) {
+    const source = text.normalize("NFKC");
+    for (const term of topicTerms(source)) {
+      const users = termUsers.get(term) ?? new Set<string>();
+      users.add(userId);
+      termUsers.set(term, users);
+    }
     const list = words(source);
     for (const g of grams(list, VERBATIM_WORDS)) shingles.add(g);
     if (list.length === WHOLE_TITLE_WORDS) wholeTitles.add(list.join(" "));
@@ -112,7 +139,8 @@ export function privacyContext(
       if (part.length >= NAME_PART_MIN) names.add(part);
     }
   }
-  return { shingles, wholeTitles, names, properNouns };
+  const termMembers = new Map([...termUsers].map(([t, users]) => [t, users.size]));
+  return { termMembers, shingles, wholeTitles, names, properNouns };
 }
 
 const NUMBER = /\p{N}/u;
@@ -123,7 +151,38 @@ const IDENTIFIER =
   /[_/\\`{}[\]<>|#$%^~=*]|\p{Ll}\p{Lu}|\p{L}\.\p{L}|::|->|\.(?:[a-z]{2,5})\b(?=\s|$|[,;:!?)])/u;
 const QUOTE = /["“”„«»‹›]/u;
 
+/** Format and invisible characters (zero-width joiners, bidi controls, soft hyphens). */
+const INVISIBLE = /[\p{Cf}\p{Co}\p{Cn}\u00ad\u115f\u1160\u3164\uffa0]|\u034f/u;
+const SCRIPTS: readonly [string, RegExp][] = [
+  ["latin", /\p{Script=Latin}/u],
+  ["cyrillic", /\p{Script=Cyrillic}/u],
+  ["greek", /\p{Script=Greek}/u],
+  ["armenian", /\p{Script=Armenian}/u],
+  ["georgian", /\p{Script=Georgian}/u],
+  ["cherokee", /\p{Script=Cherokee}/u],
+  ["cjk", /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u],
+  ["hangul", /\p{Script=Hangul}/u],
+  ["arabic", /\p{Script=Arabic}/u],
+  ["hebrew", /\p{Script=Hebrew}/u],
+  ["devanagari", /\p{Script=Devanagari}/u],
+  ["thai", /\p{Script=Thai}/u],
+];
+
+/** Look-alike text: changed by NFKC, invisible characters, or letters of two scripts. */
+function confusable(text: string): boolean {
+  if (text.normalize("NFKC") !== text || INVISIBLE.test(text)) return true;
+  const seen = new Set<string>();
+  for (const ch of text) {
+    if (!/\p{L}/u.test(ch)) continue;
+    const script = SCRIPTS.find(([, re]) => re.test(ch))?.[0] ?? "other";
+    seen.add(script);
+    if (seen.size > 1) return true;
+  }
+  return false;
+}
+
 function screenShape(text: string): PrivacyRejectReason | undefined {
+  if (confusable(text)) return "confusable";
   if (NUMBER.test(text)) return "number";
   if (SCHEME.test(text) || DOMAIN.test(text)) return "link";
   if (ADDRESS.test(text)) return "address";
@@ -153,5 +212,10 @@ export function privacyReject(text: string, ctx: PrivacyContext): PrivacyRejectR
   if (screenCapitals(text)) return "capitalised";
   if (grams(list, VERBATIM_WORDS).some((g) => ctx.shingles.has(g))) return "verbatim";
   if (grams(list, WHOLE_TITLE_WORDS).some((g) => ctx.wholeTitles.has(g))) return "verbatim";
+  const rare = topicTerms(text).some((t) => {
+    const used = ctx.termMembers.get(t);
+    return used !== undefined && used < SMART_STARTER_MIN_MEMBERS;
+  });
+  if (rare) return "rare_word";
   return undefined;
 }
