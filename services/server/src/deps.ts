@@ -94,6 +94,7 @@ import {
   notifyUnmaintained,
 } from "./skills/registry/maintainers.js";
 import { createServerCallClient } from "./models/gateway-client.js";
+import { createSmartStarters, type SmartStarters } from "./smart-starters/refresh.js";
 import { createEmbeddingClient } from "./models/embedding-client.js";
 import { MEMORY_VECTOR_BUILD_LOCK, VectorBackfill } from "./memory/embeddings/backfill.js";
 import { createPgReconcileLock } from "./sandbox/reconcile-lock.js";
@@ -215,6 +216,11 @@ export interface ServerDeps {
   readonly skillManifests: SkillManifestGenerator | undefined;
   /** Learn from this chat (KOBE-393): starts learning passes; refuses without a gateway. */
   readonly learningPasses: LearningPasses;
+  /**
+   * Smart Starters refreshes (KOBE-894): nightly and on demand; a refresh with topics to reword
+   * fails `unavailable` (previous starters kept) when server calls are not configured.
+   */
+  readonly smartStarters: SmartStarters;
   /** Memory embeddings (KOBE-409): embed on save, query vectors, the Site console's state. */
   readonly memoryEmbeddings: MemoryEmbeddings;
   /** Build vectors / re-embed, started by a Site admin (KOBE-409). */
@@ -443,6 +449,12 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
         log: logger.child({ component: "skill-manifests" }),
       })
     : undefined;
+  // Smart Starters (KOBE-894): a run-less server call too, purpose smart_starters.
+  const smartStarters = createSmartStarters({
+    db: database.db,
+    client: serverCallClient,
+    log: logger.child({ component: "smart-starters" }),
+  });
   // Learning passes (KOBE-393): a server call too, purpose memory_learn, on BackgroundTasks.
   const learningPasses = createLearningPasses({
     db: database.db,
@@ -741,6 +753,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     skillEvalJudge,
     skillManifests,
     learningPasses,
+    smartStarters,
     memoryEmbeddings,
     memoryVectors,
     mcp,

@@ -6,7 +6,11 @@ import {
   type MemberBudgetState,
   type ModelPrice,
 } from "@kaiju/db";
-import { SERVER_CALL_LIMITS, type ServerCallTokenPurpose } from "@kaiju/protocol";
+import {
+  SERVER_CALL_LIMITS,
+  serverCallWorkspaceBilled,
+  type ServerCallTokenPurpose,
+} from "@kaiju/protocol";
 import { randomUUID } from "node:crypto";
 import { TtlCache } from "./cache.js";
 import { MemoryMemberRate, type MemberRate, type MemberRateTake } from "./member-rate.js";
@@ -80,6 +84,12 @@ function budgetName(line: BudgetLine): string {
  * sandbox's, or the eval judge's) the team eval cap too (KOBE-327, SK18).
  */
 function linesFor(call: CallContext, state: MemberBudgetState): readonly BudgetLine[] {
+  // A Workspace-billed call (KOBE-894 Smart Starters) is judged and reserved on the Site and
+  // Workspace lines only: its token's member only carries it, and its spend is booked on the
+  // Workspace's own row, never theirs.
+  if (call.purpose !== undefined && serverCallWorkspaceBilled(call.purpose)) {
+    return state.lines.filter((l) => l.scope !== "user");
+  }
   const evalCall = call.eval === true || call.purpose === "eval_judge";
   return evalCall && state.evalLines?.length ? [...state.lines, ...state.evalLines] : state.lines;
 }
@@ -95,6 +105,7 @@ const SKIPPED: Record<ServerCallTokenPurpose, string> = {
   skill_manifest: "manifest drafts",
   memory_learn: "learning passes",
   memory_embed: "memory embeddings",
+  smart_starters: "Smart Starters refreshes",
 };
 
 /** KOBE-234: a server call skipped at its purpose's soft limit (follow-ups at 80 %). */

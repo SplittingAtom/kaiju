@@ -6,6 +6,7 @@ import {
   type BudgetScope,
   type BudgetUnit,
 } from "../schema/budgets.js";
+import { WORKSPACE_SPEND_USER_ID } from "@kaiju/protocol";
 import { GATEWAY_MODEL_SQL } from "./gateway-names.js";
 
 /**
@@ -227,10 +228,12 @@ async function budgetLines(
   }
   if (defaults) {
     // The team's default member budget: every member without a budget of their own (for the
-    // whole team, those who spent this period; members with no spend are under any budget).
+    // whole team, those who spent this period; members with no spend are under any budget). The
+    // Workspace's own spend row (KOBE-894) is no member.
     const spenders = await tx.execute<Row>(sql`
       SELECT s.user_id, ${spendColumns(starts)} FROM model_spend_daily s
        WHERE s.team_id = ${teamId}::uuid AND s.day >= ${starts.month}::date
+         AND s.user_id <> ${WORKSPACE_SPEND_USER_ID}::uuid
          ${member === undefined ? sql`` : sql`AND s.user_id = ${member}::uuid`}
        GROUP BY s.user_id`);
     const rows =

@@ -63,4 +63,9 @@ export const MODELS_EVENT_DOCS = {
     fields: "`optedOut`",
     when: "A member kept their conversations out of the Workspace's Smart Starters, or let them count again (KOBE-893, SS2); counted from the next refresh",
   },
+  "team.smart_starters_refreshed": {
+    fields:
+      "`trigger` (nightly, on_demand), `topics`, `starters`, `dropped`, `hidden`, `removed`, `resources`",
+    when: "A Smart Starters refresh replaced the Workspace's generated starters and popular resource counts (KOBE-894): nightly (system) or on demand (the admin); counts only, never a member or any wording. A failed refresh writes nothing and keeps the previous starters",
+  },
 } satisfies Record<keyof typeof MODELS_EVENTS, AuditEventDoc>;
