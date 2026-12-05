@@ -1,11 +1,11 @@
-/** The minor (`1.4`) of a `major.minor.patch` version, or undefined when it is not one. */
+/** The minor (`1.6`) of a `major.minor.patch` version, or undefined when it is not one. */
 function piMinor(version: string): string | undefined {
   return /^(\d+\.\d+)\.\d+$/.exec(version)?.[1];
 }
 
 /**
- * The pinned Pi's minor (`1.4.x`), or a previous minor named in `previousMinors` while a Pi
- * upgrade is rolling out (PI_PREVIOUS_MINORS, empty since KOBE-518); the server refuses anything
+ * The pinned Pi's minor (`1.6.x`), or a previous minor named in `previousMinors` while a Pi
+ * upgrade is rolling out (PI_PREVIOUS_MINORS: `1.4` during the KOBE-890 move); the server refuses anything
  * else with `unsupported_version` (contract).
  */
 export function supportedPiVersion(

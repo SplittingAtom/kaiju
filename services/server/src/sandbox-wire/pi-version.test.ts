@@ -4,7 +4,7 @@ import { admitPiVersion, supportedPiVersion } from "./connection.js";
 
 /**
  * KOBE-511/518: the server accepts the pinned Pi's minor; a previous minor only while
- * PI_PREVIOUS_MINORS names it during a Pi upgrade (empty since KOBE-518: no 1.0 sandbox remains).
+ * PI_PREVIOUS_MINORS names it during a Pi upgrade (`1.4` during the KOBE-890 move to 1.6).
  */
 describe("supportedPiVersion", () => {
   it("pins Pi 1.6.1 and accepts 1.4 while the upgrade rolls out (KOBE-855)", () => {
