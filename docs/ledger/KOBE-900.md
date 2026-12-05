@@ -1,6 +1,6 @@
 # KOBE-900: New-memory toast above the composer with Review now
 
-- **Status:** in review (PR #TBD)
+- **Status:** in review (PR #824)
 - **Branch / worktree:** `kobe-900-memory-toast` in `../Kaiju-wt900`
 - **Depends on:** none
 
