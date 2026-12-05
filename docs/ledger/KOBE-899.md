@@ -1,6 +1,6 @@
 # KOBE-899: Themed logo follow-ups: own light/dark colours, suggest the switch, preview both themes
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #828)
 - **Branch / worktree:** `kobe-899-themed-logo` in `../Kaiju-wt899`
 - **Depends on:** KOBE-562 (merged)
 
