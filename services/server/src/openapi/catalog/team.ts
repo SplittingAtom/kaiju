@@ -449,6 +449,12 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/team/smart-starters/chips",
+        "List your Smart Starter chips for the new-conversation screen",
+        "Team members (`team.read`). At most 4; resource chips only for what you can open now. Empty while the site forbids Smart Starters or the Workspace has them off.",
+      ],
+      [
+        "get",
         "/v1/team/smart-starters/opt-out",
         "Get whether your conversations are kept out of the Workspace's Smart Starters",
         "Team members (`team.read`), their own setting.",

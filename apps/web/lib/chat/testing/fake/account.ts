@@ -117,6 +117,10 @@ export function teamAccountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
       saves: k.skillDraftSaves.get(url.searchParams.get("threadId") ?? "") ?? [],
     });
   }
+  if (url.pathname === "/v1/team/smart-starters/chips" && method === "GET") {
+    if (k.smartStarterChips === null) return error(500, "internal", "Chips failed.");
+    return json(200, { chips: k.smartStarterChips });
+  }
   if (area === "team" && id === "retention" && method === "GET") {
     return json(200, {
       period: "forever",

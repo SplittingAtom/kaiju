@@ -63,6 +63,8 @@ export class FakeStore {
   activeTeamId: string | null = this.teamId;
   /** The user's last active team in any session (KOBE-456); PUTs to the active team set it. */
   lastTeamId: string | null = null;
+  /** `GET /v1/team/smart-starters/chips` (KOBE-895), wire casing; null answers 500. */
+  smartStarterChips: Json[] | null = [];
   /** `GET /v1/agents/runnable` (KOBE-122), in this order; `runnablePageSize` pages it. */
   readonly runnableAgents: FakeRunnableAgent[] = [];
   runnablePageSize = 200;
