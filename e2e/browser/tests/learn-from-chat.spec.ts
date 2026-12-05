@@ -7,21 +7,22 @@ import { panelOf } from "./support/panel.js";
  * has Memory › Learn from this chat and Rescan the whole chat, each either ready or disabled with
  * the reason (the switches, the learning model or the budget decide on the install). When Learn
  * can run, it starts a pass: the + shows the spinner, and the pass ends with what it found or why
- * it stopped; when it found something, To review opens by itself over the chat (KOBE-396,
- * KOBE-661). The message carries a preference new to the member, so a pass finds a candidate and
- * To review's branch runs every time (KOBE-663). `/learn` is offered in the / menu and the ? sheet
+ * it stopped; when it found something, the new-memory toast shows above the composer and its
+ * Review now opens the review dialog over the chat (KOBE-900; until then To review opened by
+ * itself, KOBE-396, KOBE-661). The message carries a preference new to the member, so a pass finds
+ * a candidate and the toast's branch runs every time (KOBE-663). `/learn` is offered in the / menu and the ? sheet
  * lists Mod+Shift+L. Light and dark screenshots of the Memory submenu are attached. Spends one
  * short model turn and at most one learning pass.
  */
 const PASS_TIMEOUT_MS = 180_000;
 /** The notice once the pass has ended: what it found, or why it stopped. */
 const PASS_ENDED = /Kaiju found|Try again|budget|turned off|isn't enabled/;
-/** The pass left candidates in To review (`use-learn.ts`), so To review opens by itself. */
+/** The pass left candidates in To review (`use-learn.ts`), so the new-memory toast shows. */
 const FOUND_SOMETHING = /Kaiju found (1 thing|\d+ things) to review/;
 
 /**
  * A preference this member has not taught Kaiju yet, so every run's pass finds a new candidate and
- * exercises To review opening by itself (a fixed sentence is learned once, and later passes find
+ * exercises the new-memory toast (a fixed sentence is learned once, and later passes find
  * nothing new). Candidates left in To review go with the thread, which the fixture moves to Trash.
  */
 function freshPreference(): string {
@@ -77,11 +78,9 @@ test("Learn from this chat in the + menu, /learn and the ? sheet", async ({ chat
     await expect(plus).toHaveAttribute("data-kaiju-learn-state", "spinner");
     const notice = page.locator("[data-kaiju-learn-notice]");
     await expect(notice).toContainText("Kaiju is learning from this chat");
-    // The pass ends with the notice saying how it went (KOBE-661). When it found something, To
-    // review opens by itself over the chat (KOBE-396): a modal panel, the chat inert behind it, so
-    // the + leaves the accessibility tree. The panel arrives a moment after the + settles and the
-    // notice changes (the router loads the Memory page first), so the found sentence, not the +,
-    // decides whether to wait for it (KOBE-663).
+    // The pass ends with the notice saying how it went (KOBE-661). When it found something, the
+    // new-memory toast shows above the composer (KOBE-900) with Review now, which opens the review
+    // dialog over the chat; Later closes it and the candidates wait on the + count.
     const panel = panelOf(page);
     let outcome = "";
     await expect(async () => {
@@ -90,9 +89,19 @@ test("Learn from this chat in the + menu, /learn and the ? sheet", async ({ chat
     }).toPass({ timeout: PASS_TIMEOUT_MS });
     test.info().annotations.push({ type: "learn", description: outcome });
     if (FOUND_SOMETHING.test(outcome)) {
-      await expect(panel).toBeVisible();
-      await expect(page).toHaveURL(/\/me\/memory\?review=1/);
-      await panel.getByRole("button", { name: "Close My memory", exact: true }).click();
+      const toast = page.locator("[data-kaiju-memory-toast]");
+      await expect(toast).toBeVisible();
+      await expect(toast).toContainText(/new memor(y|ies) discovered/i);
+      await shoot(page, "memory-toast", toast);
+      await toast.getByRole("button", { name: "Review now", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Review new memories" });
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("radio", { name: "Only in this workspace" }).first(),
+      ).toBeVisible();
+      await shoot(page, "memory-review-dialog", dialog);
+      await dialog.getByRole("button", { name: "Later", exact: true }).click();
+      await expect(dialog).toBeHidden();
       await expect(panel).toBeHidden();
       await expect(plus).toHaveAttribute("data-kaiju-learn-state", "count");
     } else {

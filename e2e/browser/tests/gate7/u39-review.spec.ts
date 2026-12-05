@@ -8,8 +8,8 @@ import { uniqueWords } from "../support/unique.js";
  * Gate 7, U39 and U40 (KOBE-675): "composer learn (/learn, Mod+Shift+L) for the thread author; a
  * pass returns candidates in To review with verified quotes; nothing saved without a click" and
  * "user saves apply with chip + Undo". The + menu, `/learn` and the shortcut sheet are
- * learn-from-chat.spec.ts; here Mod+Shift+L starts the pass from the composer, To review opens by
- * itself with the candidate and the person's own words as its quote, nothing is saved until Save,
+ * learn-from-chat.spec.ts; here Mod+Shift+L starts the pass from the composer, the new-memory toast
+ * shows (KOBE-900) and Open To review from its dialog shows the candidate and the person's own words as its quote, nothing is saved until Save,
  * Save says "Memory saved." with Undo, and Undo takes it back (read through the memories API).
  * With the fake model the extractor turns the message's "I prefer …" into the candidate.
  */
@@ -27,10 +27,18 @@ test("U39/U40: Mod+Shift+L learns; the quote; nothing saved until Save; Save and
   await chat.composer.click();
   await page.keyboard.press("ControlOrMeta+Shift+L");
 
-  // The pass found the preference: To review opens by itself over the chat (KOBE-396).
+  // The pass found the preference: the toast above the composer (KOBE-900); Review now's dialog
+  // leads to To review's full card.
+  const toast = page.locator("[data-kaiju-memory-toast]");
+  await expect(toast).toBeVisible({ timeout: PASS_TIMEOUT_MS });
+  await toast.getByRole("button", { name: "Review now", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: "Review new memories" })
+    .getByRole("button", { name: "Open To review", exact: true })
+    .click();
   const panel = panelOf(page);
-  await expect(panel).toBeVisible({ timeout: PASS_TIMEOUT_MS });
-  await expect(page).toHaveURL(/\/me\/memory\?review=1/);
+  await expect(panel).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+  await expect(page).toHaveURL(/\/me\/memory\?tab=review/);
   const card = panel
     .getByRole("list", { name: "Candidates" })
     .locator(":scope > li")
