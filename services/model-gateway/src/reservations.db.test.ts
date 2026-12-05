@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { createDb, sql, teams, type BudgetLine, type KaijuDatabase } from "@kaiju/db";
+import { createDb, sql, teams, withTeam, type BudgetLine, type KaijuDatabase } from "@kaiju/db";
+import { WORKSPACE_SPEND_USER_ID } from "@kaiju/protocol";
 import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
 import { BudgetGate } from "./budget-gate.js";
 import { DbReservations } from "./reservations-db.js";
@@ -137,6 +138,35 @@ describe("DbReservations through BudgetGate (KOBE-120)", () => {
     expect(await healthy.admit(call(user))).toMatchObject({ ok: false });
     await new Promise((r) => setTimeout(r, 450));
     expect((await healthy.admit(call(user))).ok).toBe(true);
+  });
+
+  it("holds a Smart Starters call on the Workspace, never on its carrier admin (KOBE-906 ac-2)", async () => {
+    const carrier = randomUUID();
+    const memberLine: BudgetLine = { ...line, userId: carrier };
+    const teamLine: BudgetLine = { ...line, scope: "team", limit: 100_000 };
+    const reservations = new TrackedReservations(app.db, { ttlMs: 60_000, salt: "test-salt" });
+    const g = new BudgetGate(
+      {
+        load: async () => ({ lines: [memberLine, teamLine], requestsPerMinute: 10_000 }),
+        prices: async () => new Map(),
+      },
+      { ttlMs: 1_000, reservations },
+    );
+    const starters: CallContext = { ...call(carrier), purpose: "smart_starters" };
+    const held = await g.admit(starters);
+    if (!held.ok) throw new Error("refused");
+    // The hold is the Workspace's: the carrier's own line (1000 tokens, 500 a call) still takes
+    // two calls of theirs while the Smart Starters call is in flight.
+    expect((await g.admit(call(carrier))).ok).toBe(true);
+    expect((await g.admit(call(carrier))).ok).toBe(true);
+    const rows = await withTeam(app.db, team, (tx) =>
+      tx.execute<{ user_id: string }>(
+        sql`SELECT user_id::text FROM budget_reservations WHERE call_id = ${starters.callId ?? ""}`,
+      ),
+    );
+    expect(rows.rows).toEqual([{ user_id: WORKSPACE_SPEND_USER_ID }]);
+    held.release?.(false);
+    await reservations.idle();
   });
 
   it("measures the added latency of a reserve and an end (printed, not asserted)", async () => {
