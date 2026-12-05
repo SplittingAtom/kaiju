@@ -36,6 +36,7 @@ import {
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import type { Mutation } from "../use-resource";
 import { ALIAS_PATTERN } from "./model-kinds";
+import { LogoCell, ModelLogoEditor } from "./model-logo-editor";
 import { LimitsFields, limitsChange, limitsText, useLimitsChoice } from "./model-limits";
 import { ThinkingFields, thinkingChange, thinkingText, useThinkingChoice } from "./model-thinking";
 
@@ -107,6 +108,7 @@ export function CatalogSection({
                 <TableHeader>Model</TableHeader>
                 <TableHeader>Input</TableHeader>
                 <TableHeader>Limits</TableHeader>
+                <TableHeader>Logo</TableHeader>
                 <TableHeader>
                   <span className="sr-only">Actions</span>
                 </TableHeader>
@@ -131,6 +133,7 @@ export function CatalogSection({
                     setEditing(null);
                     onChanged();
                   }}
+                  onLogoChanged={onChanged}
                 />
               ))}
             </TableBody>
@@ -164,6 +167,7 @@ function CatalogRow({
   onEdit,
   onRemove,
   onSaved,
+  onLogoChanged,
 }: {
   readonly model: CatalogModel;
   readonly providerName: string;
@@ -174,7 +178,9 @@ function CatalogRow({
   readonly onEdit: () => void;
   readonly onRemove: (trigger: HTMLElement | null) => void;
   readonly onSaved: () => void;
+  readonly onLogoChanged: () => void;
 }) {
+  const [logoOpen, setLogoOpen] = useState(false);
   return (
     <>
       <TableRow>
@@ -201,10 +207,17 @@ function CatalogRow({
           )}
         </TableCell>
         <TableCell>
+          <LogoCell logo={m.logo} />
+        </TableCell>
+        <TableCell>
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" aria-expanded={editing} disabled={mutation.pending} onClick={onEdit}>
               {editing ? "Cancel" : "Edit"}
               <span className="sr-only"> {m.alias}</span>
+            </Button>
+            <Button size="sm" aria-expanded={logoOpen} onClick={() => setLogoOpen(!logoOpen)}>
+              {logoOpen ? "Close logo" : "Logo"}
+              <span className="sr-only"> of {m.alias}</span>
             </Button>
             <Button
               size="sm"
@@ -218,9 +231,23 @@ function CatalogRow({
           </div>
         </TableCell>
       </TableRow>
+      {logoOpen && (
+        <TableRow>
+          <TableCell colSpan={8}>
+            <ModelLogoEditor
+              target="model"
+              id={m.alias}
+              name={m.label ?? m.alias}
+              logo={m.logo}
+              mutation={mutation}
+              onChanged={onLogoChanged}
+            />
+          </TableCell>
+        </TableRow>
+      )}
       {editing && (
         <TableRow>
-          <TableCell colSpan={7}>
+          <TableCell colSpan={8}>
             <EditCatalogForm
               model={m}
               providers={providers}

@@ -10,6 +10,8 @@ import {
   pinnedToolAnnotationsSchema,
 } from "@kaiju/db";
 import {
+  BUNDLED_MODEL_LOGOS,
+  MODEL_LOGO_SOURCES,
   THINKING_CONTROLS,
   THINKING_LEVELS,
   THINKING_LOWEST,
@@ -17,6 +19,7 @@ import {
   siteAgentVariableValuesSchema,
 } from "@kaiju/protocol";
 import { approveSchema } from "../../../connectors/reapproval.js";
+import { chooseLogoSchema } from "../../../routes/site-model-logos.js";
 import { AUTH_KINDS, STATUSES, createSchema, updateSchema } from "../../../connectors/registry.js";
 import { putGrantSchema } from "../../../connectors/grants.js";
 import { setPlacementSchema } from "../../../connectors/template-placement.js";
@@ -354,6 +357,13 @@ const catalogView = obj({
   created_at: dateTime,
   updated_at: dateTime,
 });
+/** KOBE-892: the logo in effect and where it comes from (a bundled icon, an upload, or neither). */
+const modelLogo = obj({
+  source: oneOfStrings(...MODEL_LOGO_SOURCES),
+  "icon?": oneOfStrings(...BUNDLED_MODEL_LOGOS.map((l) => l.id)),
+  "url?": str,
+});
+const LogoEnvelope = untyped("ModelLogoEnvelope", obj({ logo: modelLogo }));
 const Provider = untyped("SiteModelProviderEnvelope", obj({ provider: providerView }));
 const CatalogModel = untyped("SiteCatalogModelEnvelope", obj({ model: catalogView }));
 const ProviderModels = untyped(
@@ -373,8 +383,8 @@ const modelsDetails: Readonly<Record<string, CatalogDetail>> = {
     response: untyped(
       "SiteModels",
       obj({
-        providers: arr(providerView),
-        catalog: arr(catalogView),
+        providers: arr({ allOf: [providerView, obj({ logo: modelLogo })] }),
+        catalog: arr({ allOf: [catalogView, obj({ logo: modelLogo })] }),
         gateway: obj({
           desired_version: int,
           synced_version: int,
@@ -391,6 +401,30 @@ const modelsDetails: Readonly<Record<string, CatalogDetail>> = {
         }),
       }),
     ),
+  },
+  "put /v1/site/models/logos/{target}/{id}": {
+    body: named("ChooseModelLogoBody", chooseLogoSchema),
+    response: LogoEnvelope,
+    responseDescription: "The logo in effect after the change.",
+    errors: ["404"],
+  },
+  "delete /v1/site/models/logos/{target}/{id}": {
+    body: null,
+    response: LogoEnvelope,
+    responseDescription: "The automatic logo now in effect.",
+    errors: ["404"],
+  },
+  "put /v1/site/models/logos/{target}/{id}/file": {
+    body: null,
+    multipart: {
+      file: { type: "string", format: "binary", description: "One PNG or SVG file part." },
+    },
+    response: LogoEnvelope,
+    responseDescription:
+      "Send multipart/form-data with one file part. `file_too_large` over 256 KiB, " +
+      "`unsupported_type` other than PNG or SVG, `image_too_large` over 512 px a side, " +
+      "`svg_refused` (with the reason) for an SVG that could run, load or link anything.",
+    errors: ["404", "411", "413", "415", "422"],
   },
   "post /v1/site/models/catalog": {
     body: named("AddSiteCatalogModelBody", addCatalogSchema),

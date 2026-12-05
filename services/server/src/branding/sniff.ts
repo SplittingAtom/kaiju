@@ -61,7 +61,7 @@ interface Size {
 const view = (bytes: Uint8Array): DataView =>
   new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 
-function pngSize(bytes: Uint8Array): Size | null {
+export function pngSize(bytes: Uint8Array): Size | null {
   // Signature, then the IHDR chunk: length (13), "IHDR", width, height (big-endian).
   if (bytes.length < 24 || !startsWith(bytes, ascii("IHDR"), 12)) return null;
   const v = view(bytes);

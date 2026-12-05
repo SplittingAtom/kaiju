@@ -25,6 +25,11 @@ export const MODELS_EVENT_DOCS = {
     fields: "`enabled`",
     when: "A team admin turned post-run follow-up suggestions on or off for the team (KOBE-222, CE21)",
   },
+  "models.logo.changed": {
+    fields:
+      "`target` (provider, model), `providerId?`, `alias?`, `change` (bundled, uploaded, reset), `icon?` (the bundled icon's id), `sha256?` (the uploaded file's; never the bytes)",
+    when: "A site admin chose another bundled logo, uploaded a logo, or went back to the automatic logo for a provider or a catalog model (KOBE-892)",
+  },
   "models.provider.added": {
     fields: "`providerId`, `kind`, `keySet`, `privateNetwork`, `endpointHost`",
     when: "A site admin added a model provider (KOBE-40); never the API key",
