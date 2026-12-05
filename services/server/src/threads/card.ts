@@ -1,6 +1,7 @@
 import { sql, type KaijuTx } from "@kaiju/db";
 import { THREAD_CARD_BRANCHES_MAX } from "@kaiju/protocol";
 import { findPinnableAgent } from "../agents/versions.js";
+import { pinnedAgentName, pinnedVersionDisplay } from "../agents/version-icon.js";
 import { treeEntrySql } from "../sandbox-wire/entries.js";
 import { cutText, firstUserMessage, messageCount } from "./messages.js";
 import { findThread, type Viewer } from "./repository.js";
@@ -56,12 +57,21 @@ export async function threadCard(
         thread.agentId,
       )
     : null;
+  // The pinned version's name, not the agent's unpublished draft (KOBE-905).
+  const display = agent
+    ? await pinnedVersionDisplay(tx, {
+        teamId: viewer.teamId,
+        scope: thread.agentScope,
+        agentId: thread.agentId,
+        version: thread.agentVersion,
+      })
+    : { name: null, icon: null };
   return {
     thread_id: threadId,
     first_message: text === "" ? null : cutText(text, THREAD_CARD_MESSAGE_CHARS),
     first_message_truncated: text.length > THREAD_CARD_MESSAGE_CHARS,
     agent_id: thread.agentId,
-    agent_name: agent?.frontmatter.name ?? null,
+    agent_name: pinnedAgentName(agent, thread.agentVersion, display),
     last_activity_at: thread.lastActivityAt.toISOString(),
     ...(await counted(tx, viewer.teamId, threadId)),
     ...(await junctionCount(tx, viewer.teamId, threadId)),

@@ -27,8 +27,9 @@ import { versionIcon } from "./version-icon.js";
  * caller's own personal agents (bound ones only in their team) and the gallery, plus other
  * members' agents on the team or site roster at the entry's version (KOBE-567, AR9), that are
  * active (not suspended, site-wide or for this team), not archived, published and available. Read-only, paginated by (slug, id), `team_id`
- * explicit on top of `withTeam()`. The model is the one the *current version* pins, since that is
- * what a new thread gets.
+ * explicit on top of `withTeam()`. Every member-visible field (name, description, icon, model,
+ * starters) is the *current version's*, since that is what a new thread gets: never the agent's
+ * unpublished draft (KOBE-901, KOBE-905). An agent whose version can't be read is left out.
  */
 
 export const RUNNABLE_PAGE_DEFAULT = 50;
@@ -170,15 +171,12 @@ export async function listRunnableAgents(
         ? a.id === defaultId
         : isDefaultNewThreadAgent({ scope: a.scope, galleryKey: galleryKeys.get(a.id) });
     return {
-      agents: page.map((p) =>
-        toRunnable(
-          p,
-          details.get(p.agent.id),
-          galleryKeys.get(p.agent.id),
-          isDefault(p.agent),
-          groupOf(p.agent),
-        ),
-      ),
+      agents: page.flatMap((p) => {
+        const d = details.get(p.agent.id);
+        return d
+          ? [toRunnable(p, d, galleryKeys.get(p.agent.id), isDefault(p.agent), groupOf(p.agent))]
+          : [];
+      }),
       nextCursor: records.length > limit && last ? `${last.agent.slug}:${last.agent.id}` : null,
     };
   });
@@ -187,6 +185,9 @@ export async function listRunnableAgents(
 type Tx = Parameters<Parameters<typeof withTeam>[2]>[0];
 
 interface VersionDetails {
+  /** The version's name and description (KOBE-905), not the unpublished draft's. */
+  readonly name: string;
+  readonly description?: string;
   readonly model: string | null;
   readonly starters: readonly string[];
   readonly dangerous: boolean;
@@ -194,7 +195,7 @@ interface VersionDetails {
   readonly icon: string | null;
 }
 
-/** The `model`, `starters` and `icon` of each agent's current version (one query per table). */
+/** The member-visible fields of each agent's current version (one query per table). */
 async function versionDetails(
   tx: Tx,
   page: readonly Published[],
@@ -218,12 +219,17 @@ async function versionDetails(
         ),
       );
     for (const r of rows) {
-      const { model, starters, icon } = r.frontmatter as {
+      const { name, description, model, starters, icon } = r.frontmatter as {
+        name?: unknown;
+        description?: unknown;
         model?: unknown;
         starters?: unknown;
         icon?: unknown;
       };
+      if (typeof name !== "string") continue;
       out.set(r.agentId, {
+        name,
+        ...(typeof description === "string" ? { description } : {}),
         model: typeof model === "string" ? model : null,
         starters: Array.isArray(starters)
           ? starters.filter((s): s is string => typeof s === "string")
@@ -238,7 +244,7 @@ async function versionDetails(
 
 const toRunnable = (
   { agent: a, version }: Published,
-  details: VersionDetails | undefined,
+  details: VersionDetails,
   galleryKey: string | undefined,
   isDefault: boolean,
   group: RunnableGroup,
@@ -248,12 +254,12 @@ const toRunnable = (
   slug: a.slug,
   ...(a.scope === "gallery" && galleryKey !== undefined ? { galleryKey } : {}),
   ...(isDefault ? { default: true as const } : {}),
-  name: a.frontmatter.name,
-  ...(a.frontmatter.description !== undefined ? { description: a.frontmatter.description } : {}),
-  ...(details?.icon ? { icon: details.icon } : {}),
-  model: details?.model ?? null,
-  starters: details?.starters ?? [],
+  name: details.name,
+  ...(details.description !== undefined ? { description: details.description } : {}),
+  ...(details.icon ? { icon: details.icon } : {}),
+  model: details.model,
+  starters: details.starters,
   currentVersion: version,
-  ...(details?.dangerous ? { dangerous: true as const } : {}),
+  ...(details.dangerous ? { dangerous: true as const } : {}),
   group,
 });
