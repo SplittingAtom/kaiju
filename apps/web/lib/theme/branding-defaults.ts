@@ -1,5 +1,6 @@
 import {
   DEFAULT_APP_NAME,
+  DEFAULT_LOGO_COLORS,
   DEFAULT_LOGO_THEME_COLOR,
   DEFAULT_SHOW_NAME,
   DEFAULT_THEME,
@@ -17,4 +18,5 @@ export const DEFAULT_BRANDING: SiteBranding = Object.freeze({
   favicon: null,
   theme: DEFAULT_THEME,
   logoThemeColor: DEFAULT_LOGO_THEME_COLOR,
+  logoColors: DEFAULT_LOGO_COLORS,
 });

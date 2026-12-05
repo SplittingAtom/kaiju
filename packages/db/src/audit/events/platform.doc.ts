@@ -91,7 +91,7 @@ export const PLATFORM_EVENT_DOCS = {
   },
   "site.branding.updated": {
     fields:
-      "`setting` (app_name, show_name, theme, logo, logo_dark, favicon, logo_theme_color), `value` (the name; `true`/`false`; the theme label `theme:<preset>` or `theme:custom #rrggbb`; the file's sha256, or `removed` for a removal or reset; never the bytes)",
+      "`setting` (app_name, show_name, theme, logo, logo_dark, favicon, logo_theme_color, logo_color_light, logo_color_dark), `value` (the name; `true`/`false`; the logo colour `#rrggbb`, or `default` when cleared (KOBE-899); the theme label `theme:<preset>` or `theme:custom #rrggbb`; the file's sha256, or `removed` for a removal or reset; never the bytes)",
     when: "Site branding changed, one event per changed setting (KOBE-497, theming TH12); a reset records the default label per cleared setting. The chart-seeded defaults are recorded with the system as actor (KOBE-503)",
   },
   "site.settings.updated": {

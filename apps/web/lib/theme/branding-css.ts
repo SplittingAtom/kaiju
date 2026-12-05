@@ -1,4 +1,10 @@
-import { ACCENT_PATTERN, deriveAccent, type FontStack, type ThemeSettings } from "@kaiju/protocol";
+import {
+  ACCENT_PATTERN,
+  deriveAccent,
+  type FontStack,
+  type LogoColors,
+  type ThemeSettings,
+} from "@kaiju/protocol";
 import {
   FONT_STACK_VALUES,
   MONO_STACK_VALUES,
@@ -21,6 +27,8 @@ import {
  *
  * Declared: the brand tokens, the radius scale, the sans stack and (catalyst only) the mono stack; a preset adds its neutral
  * sets; both point the chat's `--ring` and the composer's outline at the brand focus (TH3).
+ * With a logo colour set (KOBE-899), `--kaiju-logo-color` per scheme (the themed logo's colour,
+ * brand.module.css): the colour, or `var(--foreground)` for the scheme left unset.
  */
 
 /** Every character the output may contain (the plan's allow-list, §4.3). */
@@ -86,11 +94,37 @@ function shape(theme: ThemeSettings): { light: Declarations; dark: Declarations 
   };
 }
 
-export function brandingCss(theme: ThemeSettings, scope = ":root"): string {
+/** The theme text colour: what the themed logo takes with no colour of its own. */
+export const LOGO_COLOR_DEFAULT = "var(--foreground)";
+
+const logoColor = (c: string | null): string =>
+  c !== null && ACCENT_PATTERN.test(c) ? c : LOGO_COLOR_DEFAULT;
+
+/** `--kaiju-logo-color` per scheme, or null when neither is set (theme.css's fallback stands). */
+export function logoColorDecls(
+  colours: LogoColors | undefined,
+): { light: Declarations; dark: Declarations } | null {
+  if (colours === undefined || (colours.light === null && colours.dark === null)) return null;
+  return {
+    light: [["--kaiju-logo-color", logoColor(colours.light)]],
+    dark: [["--kaiju-logo-color", logoColor(colours.dark)]],
+  };
+}
+
+export function brandingCss(
+  theme: ThemeSettings,
+  scope = ":root",
+  logoColors?: LogoColors,
+): string {
   if (!SCOPE.test(scope))
     throw new Error(`brandingCss: unsupported scope ${JSON.stringify(scope)}`);
-  const blocks = shape(theme);
-  if (blocks === null) return "";
+  const themed = shape(theme);
+  const logo = logoColorDecls(logoColors);
+  if (themed === null && logo === null) return "";
+  const blocks = {
+    light: [...(themed?.light ?? []), ...(logo?.light ?? [])],
+    dark: [...(themed?.dark ?? []), ...(logo?.dark ?? [])],
+  };
   const css = render(scope, blocks.light, blocks.dark);
   return BRANDING_CSS_ALLOWED.test(css) ? css : "";
 }

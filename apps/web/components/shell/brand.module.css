@@ -24,7 +24,8 @@
 }
 
 /* The themed logo (KOBE-562, components/shell/logo.tsx): the server's inline-safe SVG in
-   currentColor. Foreground at rest, the brand primary on the brand link's hover or focus, the
+   currentColor. At rest the logo colour of the scheme (KOBE-899: --kaiju-logo-color, set by the
+   branding CSS only when the admin picked one) or the foreground, the brand primary on the brand link's hover or focus, the
    accent when the link is the current page; one drawing for both schemes, so a theme change
    recolours it without loading anything. */
 .themed {
@@ -32,7 +33,7 @@
   align-items: center;
   height: 24px;
   max-width: 160px;
-  color: var(--foreground);
+  color: var(--kaiju-logo-color, var(--foreground));
   transition: color 200ms ease;
 }
 
