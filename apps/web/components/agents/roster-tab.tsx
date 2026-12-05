@@ -34,7 +34,7 @@ import { useTeamAccess } from "../admin/console-context";
 import { MutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useMutation } from "../admin/use-resource";
-import { AgentIconGlyph } from "../admin/team/agent-builder/icon-picker";
+import { AgentIconGlyph } from "./agent-icon";
 import { DangerousBadge } from "../admin/team/agent-builder/dangerous-badge";
 import { CustomizedBadge, UpdateAvailable } from "../admin/site/gallery-customization";
 import { useRosterActions } from "./roster-actions";

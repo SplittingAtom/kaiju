@@ -132,6 +132,7 @@ export function threadRoute(
         agent_id: preset.id,
         agent_model: preset.model,
         agent_name: preset.name,
+        agent_icon: preset.icon ?? null,
         agent_status: "active",
       });
     }
@@ -156,6 +157,7 @@ export function threadRoute(
         agent_id: agent.id,
         agent_model: agent.model,
         agent_name: agent.name,
+        agent_icon: agent.icon ?? null,
         agent_status: "active",
       });
     }

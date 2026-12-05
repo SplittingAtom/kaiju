@@ -20,6 +20,10 @@ during a run:
   agent at its next safe point, without waiting for the run to end.
 - **Stop** (Ctrl+. or Cmd+.) stops the run.
 
+A status line above the message box shows what the run is doing: the agent's icon (hover over it
+or Tab to it for the agent's name), the model, the time since the run started and what the agent
+is doing now, such as "Thinking" or "Running tool bash".
+
 In an empty box, the Up arrow edits your last message. Ctrl+/ (Cmd+/) puts the cursor in the
 message box from anywhere.
 
@@ -65,7 +69,10 @@ too; with reduced motion turned on in your system settings the glow doesn't puls
   **Browse apps** (selects the rail's **Apps** tab, where that picker runs). A
   dot, spinner or number on **+** shows where Learn is for this conversation; the red dot appears
   only once the conversation uses more than 30% of its context window.
-- The agent picker chooses which agent answers. See [Agents](../agents/agents.md).
+- The agent picker chooses which agent answers. Once the conversation has started, its agent
+  shows as the agent's icon in a round chip below the message box (hover or Tab to it for the
+  name), with **Dangerous**, **Suspended** or **Archived** next to it when that applies. See
+  [Agents](../agents/agents.md#pick-an-agent-for-a-conversation).
 - **Model for this conversation** and the thinking level. See [Models](../models.md).
 - The project control ("Add to a project", or the project's name) on a conversation not started
   yet. See [Workspaces, My files and projects](../files/workspaces-and-projects.md).

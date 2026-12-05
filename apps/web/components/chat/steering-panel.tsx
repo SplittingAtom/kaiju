@@ -21,7 +21,8 @@ import { IconAction } from "../shell/icon-action";
 import { toneClass } from "../ui/status";
 import { scrollToPendingApproval } from "./approval-card";
 import { Button } from "../ui/button";
-import { useDraftAgentName } from "./agent-picker";
+import { AgentIconBadge } from "../agents/agent-icon";
+import { useDraftAgentIcon, useDraftAgentName } from "./agent-picker";
 import { useSteer } from "./composer-steer";
 import type { KaijuThreadExtras } from "./kaiju-runtime";
 import { SteeringQueue } from "./steering-queue";
@@ -42,7 +43,7 @@ function Elapsed({ since, runId }: { readonly since: string | undefined; readonl
   return <span className="tabular-nums">{formatElapsed(ms)}</span>;
 }
 
-/** Row 1: agent · model · elapsed · phase; or why nothing runs while the panel is open. */
+/** Row 1: agent (its icon, KOBE-901) · model · elapsed · phase; or why nothing runs while the panel is open. */
 function StatusRow({
   state,
   mode,
@@ -53,7 +54,10 @@ function StatusRow({
   readonly phase: RunPhase | undefined;
 }) {
   const draftAgent = useDraftAgentName();
-  const agent = state.summary?.agentName ?? (state.summary?.agentId == null ? draftAgent : null);
+  const draftIcon = useDraftAgentIcon();
+  const usesDraft = state.summary?.agentName == null && state.summary?.agentId == null;
+  const agent = state.summary?.agentName ?? (usesDraft ? draftAgent : null);
+  const agentIcon = usesDraft ? draftIcon : state.summary?.agentIcon;
   const model = state.live?.model ?? state.agentModel ?? state.summary?.model ?? "Default model";
   if (mode === "interrupted") {
     const waiting = queuedMessages(state).length;
@@ -81,7 +85,7 @@ function StatusRow({
   }
   return (
     <p className="text-muted-foreground m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs">
-      {agent && <span className="text-foreground truncate font-medium">{agent}</span>}
+      {agent && <AgentIconBadge icon={agentIcon} name={agent} className="size-5 text-xs" />}
       {agent && <span aria-hidden>·</span>}
       <span className="truncate">{model}</span>
       <span aria-hidden>·</span>

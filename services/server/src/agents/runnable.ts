@@ -19,6 +19,7 @@ import { isDefaultNewThreadAgent, teamDefaultAgentId } from "./default-agent.js"
 import { lentAgents, siteVisibleIn } from "./roster-resolution.js";
 import { SITE, TEAM, toRecord, type AgentRecord } from "./store.js";
 import { manifestIsDangerous } from "./manifest.js";
+import { versionIcon } from "./version-icon.js";
 
 /**
  * Agents the caller can start a chat with from the active team (KOBE-122): the same set a new
@@ -189,9 +190,11 @@ interface VersionDetails {
   readonly model: string | null;
   readonly starters: readonly string[];
   readonly dangerous: boolean;
+  /** The version's icon (KOBE-901), not the unpublished draft's. */
+  readonly icon: string | null;
 }
 
-/** The `model` and `starters` of each agent's current version (one query per table). */
+/** The `model`, `starters` and `icon` of each agent's current version (one query per table). */
 async function versionDetails(
   tx: Tx,
   page: readonly Published[],
@@ -215,13 +218,18 @@ async function versionDetails(
         ),
       );
     for (const r of rows) {
-      const { model, starters } = r.frontmatter as { model?: unknown; starters?: unknown };
+      const { model, starters, icon } = r.frontmatter as {
+        model?: unknown;
+        starters?: unknown;
+        icon?: unknown;
+      };
       out.set(r.agentId, {
         model: typeof model === "string" ? model : null,
         starters: Array.isArray(starters)
           ? starters.filter((s): s is string => typeof s === "string")
           : [],
         dangerous: manifestIsDangerous(r.toolManifest),
+        icon: versionIcon(icon),
       });
     }
   }
@@ -242,7 +250,7 @@ const toRunnable = (
   ...(isDefault ? { default: true as const } : {}),
   name: a.frontmatter.name,
   ...(a.frontmatter.description !== undefined ? { description: a.frontmatter.description } : {}),
-  ...(a.frontmatter.icon !== undefined ? { icon: a.frontmatter.icon } : {}),
+  ...(details?.icon ? { icon: details.icon } : {}),
   model: details?.model ?? null,
   starters: details?.starters ?? [],
   currentVersion: version,
