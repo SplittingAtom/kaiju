@@ -26,7 +26,7 @@ export function PagePickChips({ draft }: { readonly draft: string }) {
   );
   if (picks.length === 0) return null;
   return (
-    <ul aria-label="Picked elements" className="flex flex-wrap gap-1.5 px-2">
+    <ul aria-label="Picked elements" className="flex list-none flex-wrap gap-1.5 px-2">
       {picks.map((label) => (
         <li key={label} className="max-w-full">
           <span
