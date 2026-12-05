@@ -20,6 +20,7 @@ const BRANDING: SiteBranding = {
   favicon: null,
   theme: { preset: "default" },
   logoThemeColor: false,
+  logoColors: { light: null, dark: null },
 };
 const WITH_LOGO: SiteBranding = {
   ...BRANDING,

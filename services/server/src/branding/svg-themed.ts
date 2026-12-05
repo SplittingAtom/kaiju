@@ -1,3 +1,4 @@
+import { ACCENT_PATTERN, type LogoColors } from "@kaiju/protocol";
 import { checkSvg, length, type SvgSink } from "./svg.js";
 
 /**
@@ -26,9 +27,23 @@ export type ThemedSvg =
 
 export const LOGO_ID_PREFIX = "kaiju-logo-";
 export const FAVICON_ID_PREFIX = "kaiju-favicon-";
-/** A favicon never sees the page's CSS: fixed high-contrast colours per browser scheme. */
-export const FAVICON_SCHEME_STYLE =
-  "svg{color:#1b1b1f}@media (prefers-color-scheme: dark){svg{color:#ffffff}}";
+const FAVICON_LIGHT = "#1b1b1f";
+const FAVICON_DARK = "#ffffff";
+
+/**
+ * A favicon never sees the page's CSS: its own colour per browser scheme, the logo colours
+ * (KOBE-899) where set, else fixed high-contrast ones. Only a `#rrggbb` enters the style.
+ */
+export function faviconSchemeStyle(colours?: LogoColors): string {
+  const pick = (c: string | null | undefined, fallback: string) =>
+    c != null && ACCENT_PATTERN.test(c) ? c : fallback;
+  const light = pick(colours?.light, FAVICON_LIGHT);
+  const dark = pick(colours?.dark, FAVICON_DARK);
+  return `svg{color:${light}}@media (prefers-color-scheme: dark){svg{color:${dark}}}`;
+}
+
+/** The favicon's style with no logo colours set. */
+export const FAVICON_SCHEME_STYLE = faviconSchemeStyle();
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -239,7 +254,7 @@ export function themedLogoSvg(bytes: Uint8Array): ThemedSvg {
   return derive(bytes, LOGO_ID_PREFIX, "");
 }
 
-/** The SVG favicon in currentColor with a fixed light/dark colour of its own. */
-export function themedFaviconSvg(bytes: Uint8Array): ThemedSvg {
-  return derive(bytes, FAVICON_ID_PREFIX, `<style>${FAVICON_SCHEME_STYLE}</style>`);
+/** The SVG favicon in currentColor with a light/dark colour of its own (the logo colours). */
+export function themedFaviconSvg(bytes: Uint8Array, colours?: LogoColors): ThemedSvg {
+  return derive(bytes, FAVICON_ID_PREFIX, `<style>${faviconSchemeStyle(colours)}</style>`);
 }

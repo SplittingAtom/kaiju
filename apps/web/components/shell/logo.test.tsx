@@ -1,5 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { Logo } from "./logo";
 
@@ -37,5 +40,25 @@ describe("<Logo />", () => {
       <Logo svg={'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'} />,
     );
     expect(container.innerHTML).toBe("");
+  });
+});
+
+describe("the themed logo's colours (brand.module.css)", () => {
+  const source = () =>
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), "brand.module.css"), "utf8");
+  const block = (selector: string, css = source()) =>
+    new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*\\{([^}]*)\\}`).exec(
+      css,
+    )?.[1] ?? "";
+
+  it("rests in the scheme's logo colour, the theme text when none is set (KOBE-899)", () => {
+    expect(block(".themed")).toContain("color: var(--kaiju-logo-color, var(--foreground));");
+  });
+
+  it("keeps the brand primary on hover and the accent on the current page", () => {
+    expect(source()).toMatch(
+      /:global\(a\):focus-visible \.themed\s*\{\s*color: var\(--kaiju-brand-primary\);/,
+    );
+    expect(block(":global(a[aria-current]) .themed")).toContain("color: var(--admin-accent);");
   });
 });

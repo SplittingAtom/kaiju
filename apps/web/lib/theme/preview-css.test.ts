@@ -115,4 +115,14 @@ describe("previewCss", () => {
       expect(previewCss(theme)).toMatch(BRANDING_CSS_ALLOWED);
     }
   });
+
+  it("gives both roots a logo colour: the theme text, or the draft's own (KOBE-899)", () => {
+    const plain = previewCss({ preset: "default" });
+    expect(resolve(plain, "light").get("--kaiju-logo-color")).toBe("var(--foreground)");
+    expect(resolve(plain, "dark").get("--kaiju-logo-color")).toBe("var(--foreground)");
+    const css = previewCss({ preset: "default" }, { light: "#123456", dark: "#fedcba" });
+    expect(resolve(css, "light").get("--kaiju-logo-color")).toBe("#123456");
+    expect(resolve(css, "dark").get("--kaiju-logo-color")).toBe("#fedcba");
+    expect(BRANDING_CSS_ALLOWED.test(css)).toBe(true);
+  });
 });

@@ -34,7 +34,10 @@ export function brandingOpenApiPaths(): Record<string, Record<string, unknown>> 
           "No session needed. Asset URLs carry the file's sha256 (`?v=`). While " +
           "`logoThemeColor` is on and the logo is an SVG, `logo.inline` names its inline-safe " +
           "variant (fills and strokes in currentColor, no style, prefixed ids) and `logo.dark` " +
-          "is left out; an SVG favicon is then served with its own light/dark colours.",
+          "is left out; an SVG favicon is then served with its own light/dark colours. " +
+          "`logoColors` holds the themed logo's colour per scheme (null: the theme text), and " +
+          "`logo.paint` what the server read from an SVG logo's paints (one colour, which, " +
+          "and whether a shape fills the whole image).",
         security: [],
         responses: {
           "200": branding,
@@ -46,7 +49,9 @@ export function brandingOpenApiPaths(): Record<string, Record<string, unknown>> 
         summary: "Change the name, name visibility, theme or logo theme colour",
         description:
           "Needs `site.settings.manage`. One `site.branding.updated` audit event per changed " +
-          "setting (`logo_theme_color` for `logoThemeColor`).",
+          "setting (`logo_theme_color` for `logoThemeColor`, `logo_color_light`/`_dark` for " +
+          "`logoColors`). A logo colour under 3:1 on its theme's header is refused 422 " +
+          "`contrast_floor`, like an accent under the floor.",
         requestBody: {
           required: true,
           content: {
@@ -58,7 +63,10 @@ export function brandingOpenApiPaths(): Record<string, Record<string, unknown>> 
           "400": json("Error", "`invalid_request`: no field, or an invalid one."),
           "401": json("Error", "`unauthenticated`: no session."),
           "403": json("Error", "`forbidden`: not an Owner or Admin."),
-          "422": json("Error", "`contrast_floor`: the custom accent is under the floor."),
+          "422": json(
+            "Error",
+            "`contrast_floor`: the custom accent or a logo colour is under the floor.",
+          ),
         },
       },
     },
