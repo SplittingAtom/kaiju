@@ -114,6 +114,10 @@ beforeAll(async () => {
           res.end();
         };
         pump();
+      } else if (repo === "stall.git") {
+        // git upload-pack's v2 section header, then silence while pack-objects works (KOBE-907).
+        res.writeHead(200, { "content-type": "application/x-git-upload-pack-result" });
+        res.write("000dpackfile\n");
       } else if (repo === "big.git") {
         res.writeHead(200, { "content-type": "application/x-git-upload-pack-result" });
         res.end(Buffer.alloc(2_000_000, 0x61));
@@ -389,6 +393,22 @@ describe("git smart-HTTP through the egress proxy (KOBE-763)", () => {
       body: "0000",
     });
     expect(harness.audit.at(-1)).toMatchObject({ outcome: "failed", reason: "response_too_large" });
+  });
+
+  it("answers a timeout before any body byte was relayed with 504, not an empty reply (KOBE-907)", async () => {
+    // The 13-byte section header stays in the credential scanner's hold-back, so nothing of the
+    // body has reached the sandbox when the idle timeout cuts the exchange: git must get the
+    // proxy's explanation ("HTTP 504"), not "curl 52 Empty reply from server".
+    const harness = await start({ idleTimeoutMs: 1_000 });
+    const res = await viaProxy(rpc("acme", "stall", "git-upload-pack"), {
+      method: "POST",
+      headers: { "content-type": "application/x-git-upload-pack-request" },
+      body: "0000",
+    });
+    expect(res.status).toBe(504);
+    expect(res.body).toContain("upstream_timeout");
+    expect(res.body).not.toContain("packfile");
+    expect(harness.audit.at(-1)).toMatchObject({ outcome: "failed", reason: "upstream_timeout" });
   });
 
   it("does not carry the credential into a pipelined second request", async () => {
