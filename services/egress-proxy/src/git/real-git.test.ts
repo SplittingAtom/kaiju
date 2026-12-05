@@ -122,6 +122,12 @@ describe.skipIf(backend === undefined)(
         upstreamPort,
         upstreamCa: cert.cert,
         settings: { timeoutMs: 60_000 },
+        // KOBE-907: after the "packfile" section header, upload-pack is silent while
+        // pack-objects counts and compresses, and sends its first keep-alive only after
+        // uploadpack.keepAlive (git's default: 5 s). The harness's 5 s idle timeout raced that
+        // keep-alive on a loaded machine and cut the clone ("curl 52 Empty reply"). Production's
+        // idle timeout is 300 s; keep the harness well above git's keep-alive too.
+        idleTimeoutMs: 30_000,
       });
       const home = path.join(root, "home");
       mkdirSync(home);
