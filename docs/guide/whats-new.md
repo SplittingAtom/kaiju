@@ -1,12 +1,21 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. The Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. The Agents page's Site tab now shows agents as tiles, and site admins see each gallery agent's runs, tokens, Workspaces and schedules across all Workspaces for the last 30 days; the Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
 ---
 
 What changed in the latest release, in short, with a link to the page that explains each part.
+
+## Gallery agents as tiles
+
+The Agents page's **Site** tab now shows each agent as a tile with its icon, description, version
+in effect, status and Orbit score; click a tile to open it. Site admins also see each gallery
+agent's use across all Workspaces over the last 30 days (runs, last run, tokens, how many
+Workspaces use it, and active and paused schedules), as totals only, and find **Edit**,
+**Compare with repository** and **Reset to repository…** in the tile's **⋯** menu. See
+[The Site tab](agents/agents.md#the-site-tab).
 
 ## Clean up dormant threads
 

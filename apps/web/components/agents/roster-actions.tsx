@@ -3,7 +3,12 @@
 import type { AgentRosterRow, AgentRosterTab, AgentRosterTarget } from "@kaiju/protocol";
 import { useState, type ReactNode } from "react";
 import { agentPageHref } from "../../lib/agents/redirects";
-import { galleryExportHref, runGalleryEval } from "../../lib/admin/api/site/gallery";
+import { editHref } from "../../lib/agents/roster-labels";
+import {
+  galleryExportHref,
+  resetGalleryAgent,
+  runGalleryEval,
+} from "../../lib/admin/api/site/gallery";
 import type { GalleryAgentSummary } from "../../lib/admin/api/site/gallery";
 import {
   adoptRosterEntry,
@@ -19,9 +24,10 @@ import { downloadOrbitExport } from "../admin/team/agent-builder/orbit-export-bu
 import { ApproveDialog, DeclineDialog, EvalDialog, PinDialog } from "./roster-dialogs";
 import { ForkDialog } from "./fork-dialog";
 import { canCompareWithSource, CompareWithSourceDialog } from "./lineage";
+import { RepositoryCompareDialog } from "../admin/site/gallery-customization";
 
 type Trigger = HTMLElement | null;
-type DialogKind = "pin" | "decline" | "approve" | "eval" | "fork" | "compare";
+type DialogKind = "pin" | "decline" | "approve" | "eval" | "fork" | "compare" | "compare-repo";
 type OpenDialog = (kind: DialogKind, row: AgentRosterRow, trigger: Trigger) => void;
 
 /** What every flow needs: the team, the tab's roster, and the page's mutation and dialogs. */
@@ -216,6 +222,51 @@ function download(href: string, filename: string): void {
   link.click();
 }
 
+/** Reset a customized gallery agent to the repository definition, after asking (KOBE-494). */
+function resetToRepository(ctx: Ctx, row: AgentRosterRow, trigger: Trigger) {
+  return confirmed(
+    ctx,
+    trigger,
+    {
+      title: `Reset ${row.name} to the repository definition?`,
+      description:
+        "Your customization is replaced: the repository definition is published as a new version and upgrades update the agent again. Earlier versions stay in its history.",
+      confirmLabel: "Reset to repository",
+    },
+    () => resetGalleryAgent(row.agentId),
+    () => `Reset ${row.name} to the repository definition.`,
+  );
+}
+
+/**
+ * The gallery editor's entry points on a Site tab tile (KOBE-891; site admins, gallery rows):
+ * Edit, and for a customized agent Compare with repository and Reset to repository.
+ */
+function galleryItems(ctx: Ctx, row: AgentRosterRow): ItemSpec[] {
+  const gallery = row.kind === "gallery" ? ctx.gallery?.get(row.agentId) : undefined;
+  const customized = gallery?.gallery?.customized === true;
+  return [
+    {
+      when: gallery !== undefined && row.actions.edit,
+      id: "edit",
+      label: "Edit",
+      onSelect: () => ctx.navigate(editHref(row)),
+    },
+    {
+      when: customized,
+      id: "compare-repo",
+      label: "Compare with repository",
+      onSelect: (t) => ctx.openDialog("compare-repo", row, t),
+    },
+    {
+      when: customized,
+      id: "reset-repo",
+      label: "Reset to repository…",
+      onSelect: (t) => void resetToRepository(ctx, row, t),
+    },
+  ];
+}
+
 /**
  * The Inventory's Export to Orbit (team admins, readable published agents) and the Gallery
  * page's Run eval and Export (site admins, gallery rows), KOBE-570 AR12.
@@ -346,6 +397,7 @@ export function rosterMenuItems(ctx: Ctx, row: AgentRosterRow): RowMenuItem[] {
   return [
     ...reachItems(ctx, row),
     ...decisionItems(ctx, row),
+    ...galleryItems(ctx, row),
     ...consoleItems(ctx, row),
     ...lifecycleItems(ctx, row),
   ]
@@ -398,6 +450,16 @@ function RosterDialogs({
       <CompareWithSourceDialog
         row={row}
         teamId={ctx.teamId}
+        returnFocus={trigger}
+        onClose={onClose}
+      />
+    );
+  }
+  if (dialog.kind === "compare-repo") {
+    return (
+      <RepositoryCompareDialog
+        agentId={row.agentId}
+        name={row.name}
         returnFocus={trigger}
         onClose={onClose}
       />

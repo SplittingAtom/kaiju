@@ -23,6 +23,7 @@ import {
   gitRepoAnswerSchema,
   gitRepoDetachedSchema,
   gitRepoRelinkBodySchema,
+  galleryMetricsResponseSchema,
 } from "@kaiju/protocol";
 import { inventoryQuerySchema } from "../../../agents/inventory.js";
 import { runnableQuerySchema } from "../../../agents/runnable.js";
@@ -573,4 +574,7 @@ export const siteGalleryDetails: Readonly<Record<string, CatalogDetail>> = {
     ),
   },
   "get /v1/site/gallery/agents/scores": { response: GalleryScoreList },
+  "get /v1/site/gallery/agents/metrics": {
+    response: named("GalleryMetrics", galleryMetricsResponseSchema),
+  },
 };

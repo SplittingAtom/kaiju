@@ -55,9 +55,21 @@ export const TEAM_ADMIN = {
 } as const;
 export const SITE_ADMIN = { ...MEMBER, siteAdmin: true } as const;
 
+/**
+ * The agent's row header (Team and Personal tabs) or tile heading (Site tab, KOBE-891), once it
+ * is on screen.
+ */
+export const agentHeader = (agent: string): Promise<HTMLElement> =>
+  waitFor(() =>
+    must(
+      screen.queryByRole("rowheader", { name: startsWith(agent) }) ??
+        screen.queryByRole("heading", { level: 3, name: startsWith(agent) }),
+    ),
+  );
+
 /** The labels in the row's ⋯ menu (none when the row offers no action), closing it again. */
 export async function rowActions(agent: string): Promise<string[]> {
-  await screen.findByRole("rowheader", { name: startsWith(agent) });
+  await agentHeader(agent);
   const button = screen.queryByRole("button", { name: `Actions for ${agent}` });
   if (!button) return [];
   await userEvent.click(button);
@@ -75,8 +87,9 @@ export async function rowAction(agent: string, action: string) {
   await userEvent.click(await screen.findByRole("menuitem", { name: action }));
 }
 
+/** The agent's table row, or its tile on the Site tab. */
 export const rowOf = async (agent: string) =>
-  must((await screen.findByRole("rowheader", { name: startsWith(agent) })).closest("tr"));
+  must((await agentHeader(agent)).closest<HTMLElement>("tr, article"));
 
 /** A row header's accessible name starts with the agent's name (then badges, description). */
 export const startsWith = (name: string): RegExp =>

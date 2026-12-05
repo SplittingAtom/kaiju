@@ -1,6 +1,6 @@
 ---
 title: Agents
-summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters, create and publish your own agent, choose how much memory it uses, and schedule it.
+summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and publish your own agent, choose how much memory it uses, and schedule it.
 section: Agents and skills
 order: 1
 audience: member
@@ -37,6 +37,22 @@ Each row shows the name, description, owner, **Version in effect**, status and t
 have. **View** opens a read-only copy of the version a roster runs. Statuses include **Active**,
 **Proposed**, **Draft**, **Suspended here** (the team suspended it) and **Suspended site-wide**.
 An agent marked **Dangerous** runs its allowed tools without asking (see below).
+
+### The Site tab
+
+The **Site** tab shows each agent as a tile instead of a row: its icon, name, short description,
+owner, **Version in effect**, status and **Orbit score** with the date it was measured. Tiles sit
+side by side on a wide screen and in one column on a narrow one. Click a tile (or its name) to open
+the agent: site admins get the gallery editor, everyone else the read-only View. The **⋯** button
+on the tile holds the actions you have.
+
+Site admins also see, on each gallery agent's tile, its use across **all Workspaces** over the last
+30 days: **Runs**, **Last run**, **Tokens**, **Workspaces** (how many Workspaces ran it or have an
+active schedule of it) and **Schedules** (active ones, with paused ones after them). These are
+totals only: no Workspace names, conversations or messages. They refresh about once a minute. The
+tile's **⋯** menu has **Edit**, **Compare with repository** and **Reset to repository…** (for a
+customized agent), **Run eval…**, **Export file** and, for proposals, **Approve…** and
+**Decline…**.
 
 ## Create an agent
 
