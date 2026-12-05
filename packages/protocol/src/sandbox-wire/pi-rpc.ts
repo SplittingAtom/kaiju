@@ -2,8 +2,9 @@ import { z } from "zod";
 
 /**
  * Pi RPC records as bridged over the sandbox wire. VERIFIED against the published
- * `@earendil-works/pi-coding-agent@1.0.0` tarball and re-checked on 1.4.0 (KOBE-511)
- * (docs/rpc.md, rpc-commands.md, json.md, rpc-extension-ui.md, dist/modes/rpc/rpc-types.d.ts):
+ * `@earendil-works/pi-coding-agent@1.0.0` tarball and re-checked on 1.4.0 (KOBE-511), 1.6.0
+ * (KOBE-855) and 1.6.1 (KOBE-890) (docs/rpc.md, rpc-commands.md, json.md, rpc-extension-ui.md,
+ * dist/modes/rpc/rpc-types.d.ts):
  *
  * - `pi --mode rpc`: strict JSONL on stdin/stdout, split on LF only (Node `readline` is unsafe: it
  *   also splits on U+2028/U+2029). Commands carry an optional `id`; responses repeat it as
@@ -20,15 +21,16 @@ import { z } from "zod";
  * which would split the thread from the session file Kaiju mirrors; edit-and-regenerate branches
  * with `run.start.parent_entry_id` instead (KOBE-23 refused it before the contract dropped it).
  */
-export const PI_PINNED_VERSION = "1.4.0";
+export const PI_PINNED_VERSION = "1.6.1";
 /**
  * Minor versions the server accepts besides the pinned one during a Pi upgrade (KOBE-511):
  * sandboxes started from the previous image keep connecting until they are recreated from the new
- * template, and the server logs a warning for each such hello. Empty since KOBE-518 (no 1.0.x
- * sandbox remains). On the next Pi upgrade, add the previous image's minor here (after checking
- * the RPC records above still match) and remove it again once every sandbox runs the new image.
+ * template, and the server logs a warning for each such hello. `1.4` while the Pi 1.6 upgrade
+ * rolls out (KOBE-855, KOBE-890; empty again once no 1.4 sandbox remains). On the next Pi upgrade,
+ * add the previous image's minor here (after checking the RPC records above still match) and
+ * remove it again once every sandbox runs the new image.
  */
-export const PI_PREVIOUS_MINORS: readonly string[] = [];
+export const PI_PREVIOUS_MINORS: readonly string[] = ["1.4"];
 
 const piId = z.string().min(1).max(256);
 const imageContent = z.looseObject({
