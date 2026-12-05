@@ -1,6 +1,6 @@
 ---
 title: The Threads panel
-summary: How to find, file, archive, delete, restore and export conversations (with your notes, memories and Learn from this chat records), and see which files each thread used.
+summary: How to find, file, archive, delete, clean up, restore and export conversations (with your notes, memories and Learn from this chat records), and see which files each thread used.
 section: Chat and threads
 order: 2
 audience: member
@@ -61,6 +61,35 @@ it with the keyboard) shows a pill behind it. The **⋯** menu (**Thread actions
   removes it. Threads in Trash are deleted for good after 30 days.
 
 Archiving or deleting a thread also ends the approvals you remembered for "this conversation".
+
+## Clean up dormant threads
+
+**Clean up**, next to Export at the top of the panel, finds threads you haven't used for a while
+and moves them to Trash in one go.
+
+1. Choose **Clean up**. A bar opens under the search: **Threads idle for** 30 days, 90 days
+   (the default), 6 months, 1 year, or **Custom** with a number of days (1 to 3650). Idle means no
+   message and no run since then.
+2. In the place you are looking at (Current, Archived or a folder), your matching threads show in
+   **bold** with a ticked checkbox each, and the bar counts them ("12 threads idle for 90 days").
+   Untick any you want to keep; the count says how many are still ticked.
+3. **Show only these** lists just the matches, with when each was last active; press it again to
+   go back to the full list. Your ticks stay either way.
+4. **Move N to Trash** asks once ("Move 12 conversations to Trash? You can restore them for 30
+   days.") and moves the ticked threads. Cancel leaves everything as it was.
+
+What is matched:
+
+- only your own threads: threads others shared with you, also in a shared folder, are never
+  matched;
+- pinned threads only when you tick **Include pinned threads**;
+- never a thread with a run going or waiting for your approval, and never threads already in
+  Trash (Clean up does nothing in **Deleted**).
+
+The threads go to Trash exactly as with **Delete**: **Restore** brings each back for 30 days, after
+that they are deleted for good, and their remembered approvals end. **Done** closes the bar. The
+checkboxes, the period choices and the buttons work with the keyboard, and a screen reader hears
+the count and, after the move, how many went to Trash and how many were skipped.
 
 ## Which files a thread used
 

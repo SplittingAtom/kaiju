@@ -297,15 +297,20 @@ export async function switchAgentVersion(
   return { ok: true, thread: await summarizeOne(tx, viewer, row) };
 }
 
+/** What {@link moveToTrash} did: `trashed` is false when the thread was already in Trash. */
+export type TrashMove =
+  { ok: true; row: SummaryRow; trashed: boolean } | { ok: false; error: ThreadError };
+
 /**
- * Moves the thread to Trash (D18 soft delete). Refused while it has an active or queued run: Stop
- * and clear queued messages first, so nothing runs on a thread its owner deleted. Idempotent.
+ * The move to Trash itself (D18 soft delete), shared by Delete and the bulk Clean up (KOBE-902):
+ * owner only (`lockForChange`), refused while the thread has an active or queued run (Stop and
+ * clear queued messages first, so nothing runs on a thread its owner deleted), idempotent. Ends
+ * the thread's remembered approvals and rechecks its readers' streams; the caller audits.
  */
-export async function trashThread(tx: KaijuTx, viewer: Viewer, id: string): Promise<ThreadResult> {
+export async function moveToTrash(tx: KaijuTx, viewer: Viewer, id: string): Promise<TrashMove> {
   const locked = await lockForChange(tx, viewer, id);
   if (!locked.ok) return locked;
-  if (locked.thread.deletedAt)
-    return { ok: true, thread: await summarizeOne(tx, viewer, locked.thread) };
+  if (locked.thread.deletedAt) return { ok: true, row: locked.thread, trashed: false };
   if (await hasRunIn(tx, viewer, id, PENDING_RUN_STATUSES))
     return { ok: false, error: "thread_busy" };
   const [row] = await tx
@@ -316,14 +321,23 @@ export async function trashThread(tx: KaijuTx, viewer: Viewer, id: string): Prom
   if (!row) throw new Error("thread update returned no row");
   // Trash ends the thread's remembered approvals for good: a restore doesn't bring them back.
   await endThreadRules(tx, viewer.teamId, [id]);
-  await recordAudit(tx, {
-    action: "thread.trashed",
-    teamId: viewer.teamId,
-    target: { threadId: id },
-  });
   // Readers lose a shared thread while it is in Trash: their open streams recheck now.
   if (visibilityOf(row) !== "private") await notifyThreadAccess(tx, viewer.teamId, id);
-  return { ok: true, thread: await summarizeOne(tx, viewer, row) };
+  return { ok: true, row, trashed: true };
+}
+
+/** Moves the thread to Trash ({@link moveToTrash}) and audits it as `thread.trashed`. */
+export async function trashThread(tx: KaijuTx, viewer: Viewer, id: string): Promise<ThreadResult> {
+  const moved = await moveToTrash(tx, viewer, id);
+  if (!moved.ok) return moved;
+  if (moved.trashed) {
+    await recordAudit(tx, {
+      action: "thread.trashed",
+      teamId: viewer.teamId,
+      target: { threadId: id },
+    });
+  }
+  return { ok: true, thread: await summarizeOne(tx, viewer, moved.row) };
 }
 
 /** Restores a thread from Trash within the 30-day window; past it the thread awaits purge. */
