@@ -13,7 +13,8 @@ import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
  *   content their editor holds, given the version (SHA-256) the editor loaded; 409 on conflict;
  * - viewed-file context: a message may say which workspace file the member is looking at
  *   (`viewing`); the server adds a bounded, fenced, untrusted copy of it to that run's context;
- * - `propose_file_edit`: the model proposes a whole new content for a workspace file. It writes
+ * - `propose_file_edit`: the model proposes a whole new content for a workspace file (or edits
+ *   the server applies to its base, KOBE-879). It writes
  *   nothing; the server records the proposal as a `file.edit_proposed` run event and the member
  *   reviews it as a diff and commits (or not) through the save route.
  */
@@ -115,22 +116,60 @@ export type WorkspaceSaveConflict = z.infer<typeof workspaceSaveConflictSchema>;
 
 // ----------------------------------------------------------------------------- propose_file_edit
 
-/** Model-facing input: the whole new content, never a patch (the web diffs). */
-export const proposeFileEditInputSchema = z.strictObject({
-  path: z
-    .string()
-    .min(1)
-    .max(FILE_EDIT_PATH_MAX)
-    // eslint-disable-next-line no-control-regex
-    .refine((p) => !/[\u0000-\u001f\u007f]/u.test(p), "control character in path")
-    .refine((p) => !p.split("/").includes(".."), "path traversal"),
-  content: z
-    .string()
-    .refine((s) => utf8ByteLength(s) <= FILE_EDIT_CONTENT_MAX_BYTES, "content too large")
-    .refine((s) => !s.includes("\u0000"), "U+0000"),
-  /** One line for the member reviewing the diff: what the edit does. */
-  summary: z.string().min(1).max(FILE_EDIT_SUMMARY_MAX),
+/** Most edits one `propose_file_edit` call may list (KOBE-879, html-iteration HI11). */
+export const FILE_EDIT_EDITS_MAX = 100;
+
+const noNul = (s: string) => !s.includes("\u0000");
+
+/**
+ * One edit of an edit-list proposal (KOBE-879, HI11): `old` must occur exactly once in the text
+ * as the edits before it left it; it is replaced by `new` (empty deletes it).
+ */
+export const fileEditSchema = z.strictObject({
+  old: z.string().min(1).refine(noNul, "U+0000"),
+  new: z.string().refine(noNul, "U+0000"),
 });
+export type FileEdit = z.infer<typeof fileEditSchema>;
+
+/**
+ * Model-facing input: the whole new `content`, or (KOBE-879, HI11) `edits`, exact and unique
+ * replacements, never both. The server applies the edits in order to the proposal's base (the
+ * file version the review compares against: the pending proposal it builds on, else the synced
+ * copy or the project head's file) and records the whole result, so an edit-list proposal is
+ * recorded and reviewed exactly like a whole-content one. All `old` and `new` together are capped
+ * like `content`; the result is too.
+ */
+export const proposeFileEditInputSchema = z
+  .strictObject({
+    path: z
+      .string()
+      .min(1)
+      .max(FILE_EDIT_PATH_MAX)
+      // eslint-disable-next-line no-control-regex
+      .refine((p) => !/[\u0000-\u001f\u007f]/u.test(p), "control character in path")
+      .refine((p) => !p.split("/").includes(".."), "path traversal"),
+    content: z
+      .string()
+      .refine((s) => utf8ByteLength(s) <= FILE_EDIT_CONTENT_MAX_BYTES, "content too large")
+      .refine(noNul, "U+0000")
+      .optional(),
+    edits: z
+      .array(fileEditSchema)
+      .min(1)
+      .max(FILE_EDIT_EDITS_MAX)
+      .refine(
+        (edits) =>
+          edits.reduce((n, e) => n + utf8ByteLength(e.old) + utf8ByteLength(e.new), 0) <=
+          FILE_EDIT_CONTENT_MAX_BYTES,
+        "edits too large",
+      )
+      .optional(),
+    /** One line for the member reviewing the diff: what the edit does. */
+    summary: z.string().min(1).max(FILE_EDIT_SUMMARY_MAX),
+  })
+  .refine((i) => (i.content === undefined) !== (i.edits === undefined), {
+    message: "exactly one of content and edits",
+  });
 export type ProposeFileEditInput = z.infer<typeof proposeFileEditInputSchema>;
 
 export const fileEditToolInputSchema = {
@@ -146,6 +185,7 @@ export const FILE_EDIT_PROPOSE_ERROR_CODES = [
   "project_full", // a new file in a project already holding PROJECT_FILES_MAX files
   "too_large",
   "storage_failed",
+  "edit_failed", // KOBE-879: an edit's `old` is missing from the base, or not unique in it
 ] as const;
 
 export const fileEditProposeErrorSchema = z.strictObject({

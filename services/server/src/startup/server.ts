@@ -135,6 +135,8 @@ function bindWorkspace(deps: ServerDeps, sync: WorkspaceSync, s: ProcessSettings
   deps.skillDraftTool.use(sync);
   // Notebook cells and their outputs (KOBE-464) live in the same store.
   deps.notebookFiles.use(sync);
+  // Edit-list proposals (KOBE-879) apply to the synced copy read from the same store.
+  deps.fileEditBases.use(sync);
   // Message attachments (KOBE-144); without them `file_ids` are refused. A message's viewed
   // file (KOBE-462) is read from the member's synced workspace.
   deps.runWorkspace.use({

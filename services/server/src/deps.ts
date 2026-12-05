@@ -2,6 +2,7 @@ import { repoCommitWiring } from "./git/repo-commit/wiring.js";
 import type { GitHostNet } from "./git-hosts/http.js";
 import { NO_APP_CALLER, type AppCaller } from "./apps/app-caller.js";
 import { createNotebookFiles, type NotebookFiles } from "./notebooks/files.js";
+import { createFileEditBases, type FileEditBases } from "./sandbox-wire/file-edit-bases.js";
 import type { ForwardDestination } from "./audit/forward/types.js";
 import { configureTagFingerprintKey } from "./memory/items/tag-fingerprint.js";
 import { configureUsageKey } from "./skills/usage-snapshot.js";
@@ -284,6 +285,8 @@ export interface ServerDeps {
   readonly skillDraftTool: SkillDraftTool;
   /** Notebook cells and outputs in members' workspaces (KOBE-464); bound like `skillDraftTool`. */
   readonly notebookFiles: NotebookFiles;
+  /** Base versions `propose_file_edit` edit lists apply to (KOBE-879); bound like `notebookFiles`. */
+  readonly fileEditBases: FileEditBases;
   /** A run's attachments and viewed file (KOBE-144, KOBE-462); bound like `skillDraftTool`. */
   readonly runWorkspace: RunWorkspaceSlot;
   /** Exports answer ratings as Langfuse scores (KOBE-275); undefined when tracing has no scores. */
@@ -494,6 +497,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
   const notebookFiles = createNotebookFiles(database.db, {
     teamQuotaDefaultBytes: (options.uploads ?? DEFAULT_UPLOAD_SETTINGS).defaultQuotaBytes,
   });
+  const fileEditBases = createFileEditBases(options.blobs);
   const sandboxWire = createSandboxWire({
     tools: toolRegistry,
     engine: policyEngine,
@@ -509,6 +513,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     projectMounts,
     skillDrafts: skillDraftTool,
     notebooks: notebookFiles,
+    fileEditBases,
     gitSiteHost: new URL(options.publicUrl).hostname,
     // KOBE-767: read on use; the git host net is built further down.
     repoCommit: () =>
@@ -765,6 +770,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     projectMounts,
     skillDraftTool,
     notebookFiles,
+    fileEditBases,
     runWorkspace,
     feedbackScores,
     async createUserWithPassword({ email, name, password }, { siteRole, recordSetup } = {}) {

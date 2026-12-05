@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { z } from "zod";
@@ -13,13 +12,13 @@ import { logger } from "../logger.js";
 import { uuidSchema } from "../threads/schemas.js";
 import { attachmentDisposition, isInternalPath } from "../workspace-files/paths.js";
 import type { WorkspaceSync } from "../workspace-sync/service.js";
-import { workspaceBlobKey } from "../workspace-sync/keys.js";
 import type { WorkspaceOwner } from "../workspace-sync/keys.js";
-import { readCappedStream } from "../http/read-capped.js";
 import { loadAccess } from "../projects/access.js";
-import { servable } from "../projects/history.js";
-import type { BlobStore } from "../retention/blobs.js";
-import type { ObjectStore } from "../workspace-sync/object-store.js";
+import {
+  findStoredBase,
+  readStoredBase,
+  type StoredBase,
+} from "../workspace-files/proposal-base.js";
 import { WORKSPACE_FRAME_MAX_BYTES } from "./workspace-frame.js";
 
 type Ctx = Context<{ Variables: TeamVariables }>;
@@ -79,113 +78,16 @@ async function findOwnProposal(
   return parsed.success ? parsed.data : undefined;
 }
 
-interface Stored {
-  readonly objects: ObjectStore;
-  readonly key: string;
-  readonly size: number;
-}
-
-/**
- * Where a workspace file's base version is kept: a live file of the caller's workspace with that
- * content (the proposal's own path first), else the workspace's own content-addressed copy while
- * it is held. Undefined when neither holds it any more.
- */
-async function workspaceBase(
-  tx: KaijuTx,
-  owner: WorkspaceOwner,
-  sync: WorkspaceSync,
-  path: string,
-  sha256: string,
-): Promise<Stored | undefined> {
-  const live = await tx.execute<{ blob_key: string; size: string | number }>(sql`
-    SELECT blob_key, size FROM workspace_files
-     WHERE team_id = ${owner.teamId} AND user_id = ${owner.userId}
-       AND NOT deleted AND sha256 = ${sha256}
-     ORDER BY (path = ${path}) DESC, path
-     LIMIT 1`);
-  const file = live.rows[0];
-  if (file) return { objects: sync.objects, key: file.blob_key, size: Number(file.size) };
-  const held = await tx.execute<{ size: string | number }>(sql`
-    SELECT size FROM workspace_blobs
-     WHERE team_id = ${owner.teamId} AND user_id = ${owner.userId} AND sha256 = ${sha256}
-       AND NOT deleting AND lost_at IS NULL`);
-  const blob = held.rows[0];
-  return blob
-    ? {
-        objects: sync.objects,
-        key: workspaceBlobKey(sync.prefix, owner, sha256),
-        size: Number(blob.size),
-      }
-    : undefined;
-}
-
-/**
- * A project file's base version: the project's own content-addressed object with that SHA-256
- * (any commit of the project), served only from the project's key space.
- */
-async function projectBase(
-  tx: KaijuTx,
-  blobs: BlobStore,
-  teamId: string,
-  projectId: string,
-  sha256: string,
-): Promise<Stored | undefined> {
-  const res = await tx.execute<{ blob_ref: string; size_bytes: string | number }>(sql`
-    SELECT e.blob_ref, e.size_bytes FROM project_tree_entries e
-      JOIN project_commits c ON c.team_id = e.team_id AND c.id = e.commit_id
-     WHERE e.team_id = ${teamId} AND c.team_id = ${teamId} AND c.project_id = ${projectId}
-       AND e.sha256 = ${sha256}
-     ORDER BY e.blob_ref
-     LIMIT 1`);
-  const row = res.rows[0];
-  if (!row || !servable(blobs, teamId, projectId, row.blob_ref)) return undefined;
-  return { objects: blobs.objects, key: row.blob_ref, size: Number(row.size_bytes) };
-}
-
 type Found =
   | { readonly kind: "text"; readonly bytes: Buffer }
-  | { readonly kind: "object"; readonly stored: Stored; readonly sha256: string }
+  | { readonly kind: "object"; readonly stored: StoredBase; readonly sha256: string }
   | "not_found"
   | "not_frameable"
   | "too_large"
   | "no_storage";
 
-async function readBase(stored: Stored, sha256: string) {
-  const object = await stored.objects.get(stored.key);
-  if (!object) return "unavailable" as const;
-  if (object.size > WORKSPACE_FRAME_MAX_BYTES) {
-    object.body.destroy();
-    return "too_large" as const;
-  }
-  const bytes = await readCappedStream(object.body, WORKSPACE_FRAME_MAX_BYTES);
-  if (bytes === undefined) return "too_large" as const;
-  // Content-addressed: anything but the recorded version is never shown as it.
-  if (createHash("sha256").update(bytes).digest("hex") !== sha256) return "unavailable" as const;
-  return bytes;
-}
-
-/** The proposal's base version, from the project for a project file, else the workspace. */
-async function findBase(
-  tx: KaijuTx,
-  deps: ServerDeps,
-  sync: WorkspaceSync | undefined,
-  owner: WorkspaceOwner,
-  proposal: FileEditProposedPayload & { readonly base_sha256: string },
-): Promise<Stored | "not_found" | "no_storage"> {
-  if (proposal.project_id !== undefined) {
-    if (!deps.blobs) return "no_storage";
-    const stored = await projectBase(
-      tx,
-      deps.blobs,
-      owner.teamId,
-      proposal.project_id,
-      proposal.base_sha256,
-    );
-    return stored ?? "not_found";
-  }
-  if (!sync) return "no_storage";
-  return (await workspaceBase(tx, owner, sync, proposal.path, proposal.base_sha256)) ?? "not_found";
-}
+const readBase = (stored: StoredBase, sha256: string) =>
+  readStoredBase(stored, sha256, WORKSPACE_FRAME_MAX_BYTES);
 
 /**
  * `GET /v1/workspace/proposal-frame?proposal=&thread=&team=[&version=base]` (KOBE-873, spec
@@ -253,7 +155,7 @@ export function workspaceProposalFrameRoutes(
         bytes = text.length;
       } else {
         if (proposal.base_sha256 === undefined) return "not_found";
-        const base = await findBase(tx, deps, sync, owner, {
+        const base = await findStoredBase(tx, { blobs: deps.blobs, sync }, owner, {
           ...proposal,
           base_sha256: proposal.base_sha256,
         });
@@ -319,7 +221,7 @@ export function workspaceProposalFrameRoutes(
       if (proposal.project_id !== undefined) {
         if (!(await loadAccess(tx, owner, proposal.project_id))) return "not_found" as const;
       }
-      const base = await findBase(tx, deps, sync, owner, {
+      const base = await findStoredBase(tx, { blobs: deps.blobs, sync }, owner, {
         ...proposal,
         base_sha256: proposal.base_sha256,
       });

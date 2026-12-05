@@ -44,6 +44,7 @@ beforeAll(async () => {
     },
   }));
   sync = createWorkspaceSync({ db: fx.db, objects, prefix: "", limits: LIMITS, log: silent });
+  fx.replica(0).deps.fileEditBases.use(sync);
   listener = await sandboxListener(fx.replica(0).deps, auth);
 });
 
@@ -114,7 +115,12 @@ async function seed(w: World, path: string, content: string, area: "user" | "pro
 }
 
 let seq = 0;
-type Input = { path: string; content: string; summary: string };
+type Input = {
+  path: string;
+  summary: string;
+  content?: string;
+  edits?: { old: string; new: string }[];
+};
 
 async function check(sb: FakeSandbox, w: World, callId: string, input: Input) {
   const request_id = `c${seq++}`;
@@ -340,6 +346,118 @@ describe("chained proposals (KOBE-878, html-iteration HI10)", () => {
     const [first, second] = await proposalEvents(w.team, w.runId);
     expect(second).not.toHaveProperty("base_sha256");
     expect(second).toMatchObject({ based_on_proposal_id: first?.proposal_id });
+  });
+});
+
+describe("edit-list proposals (KOBE-879, html-iteration HI11)", () => {
+  const PAGE = "<h1>Markets</h1>\n<ul>\n<li>Vienna</li>\n<li>Prague</li>\n</ul>\n";
+  const EDITED = "<h1>Christmas Markets</h1>\n<ul>\n<li>Vienna</li>\n<li>Dresden</li>\n</ul>\n";
+  const EDITS = [
+    { old: "<h1>Markets</h1>", new: "<h1>Christmas Markets</h1>" },
+    { old: "<li>Prague</li>", new: "<li>Dresden</li>" },
+  ];
+  const strip = (e: Record<string, unknown> | undefined) => {
+    const { tool_call_id: _c, proposal_id: _p, ...rest } = e ?? {};
+    return rest;
+  };
+
+  it("records the same proposal as the whole edited content (ac-1)", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const base = await seed(w, "market.html", PAGE);
+    const viaEdits = await allowed(sb, w, "call-e", {
+      path: "/workspace/market.html",
+      edits: EDITS,
+      summary: "Renames and swaps a city",
+    });
+    expect(viaEdits).toMatchObject({ ok: true, path: "market.html", base_sha256: base });
+
+    const w2 = await world();
+    const sb2 = await started(w2);
+    await seed(w2, "market.html", PAGE);
+    await allowed(sb2, w2, "call-c", {
+      path: "/workspace/market.html",
+      content: EDITED,
+      summary: "Renames and swaps a city",
+    });
+    const [edited] = await proposalEvents(w.team, w.runId);
+    const [whole] = await proposalEvents(w2.team, w2.runId);
+    expect(edited).toMatchObject({ content: EDITED, base_sha256: base });
+    expect(edited).not.toHaveProperty("edits");
+    expect(strip(edited)).toEqual(strip(whole));
+    expect(await liveSha(w, "market.html")).toBe(base);
+  });
+
+  it("fails a missing or repeated match naming the edit, recording nothing (ac-2)", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "market.html", PAGE);
+    const missing = await allowed(sb, w, "call-1", {
+      path: "market.html",
+      edits: [...EDITS.slice(0, 1), { old: "<li>Berlin</li>", new: "<li>Bonn</li>" }],
+      summary: "x",
+    });
+    expect(errorCode(missing)).toBe("edit_failed");
+    const missingMessage = (missing as { error: { message: string } }).error.message;
+    expect(missingMessage).toContain("edits[1]");
+    expect(missingMessage).toContain("<li>Berlin</li>");
+    const repeated = await allowed(sb, w, "call-2", {
+      path: "market.html",
+      edits: [{ old: "<li>", new: "<li class=city>" }],
+      summary: "x",
+    });
+    expect(errorCode(repeated)).toBe("edit_failed");
+    expect((repeated as { error: { message: string } }).error.message).toMatch(
+      /edits\[0\].*2 times/,
+    );
+    expect(await proposalEvents(w.team, w.runId)).toEqual([]);
+  });
+
+  it("applies to the pending proposal it builds on (HI10), the text the review compares to", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const base = await seed(w, "market.html", PAGE);
+    await allowed(sb, w, "call-1", { path: "market.html", content: EDITED, summary: "1" });
+    await allowed(sb, w, "call-2", {
+      path: "market.html",
+      edits: [{ old: "<li>Dresden</li>", new: "<li>Dresden</li>\n<li>Nuremberg</li>" }],
+      summary: "2",
+    });
+    const [first, second] = await proposalEvents(w.team, w.runId);
+    expect(second).toMatchObject({
+      base_sha256: base,
+      based_on_proposal_id: first?.proposal_id,
+      content: EDITED.replace("<li>Dresden</li>", "<li>Dresden</li>\n<li>Nuremberg</li>"),
+    });
+  });
+
+  it("needs an existing file and a change", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "market.html", PAGE);
+    const fresh = await allowed(sb, w, "call-1", {
+      path: "new.html",
+      edits: [{ old: "a", new: "b" }],
+      summary: "x",
+    });
+    expect(errorCode(fresh)).toBe("not_found");
+    const same = await allowed(sb, w, "call-2", {
+      path: "market.html",
+      edits: [{ old: "Markets", new: "Markets" }],
+      summary: "x",
+    });
+    expect(errorCode(same)).toBe("not_allowed");
+    expect(await proposalEvents(w.team, w.runId)).toEqual([]);
+  });
+
+  it("is checked against the allowed call: other edits are refused", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "market.html", PAGE);
+    const input = { path: "market.html", edits: EDITS, summary: "x" };
+    expect((await check(sb, w, "call-1", input)).decision).toBe("allow");
+    const other = { ...input, edits: [{ old: "Vienna", new: "Graz" }] };
+    expect(errorCode(await propose(sb, w, "call-1", other))).toBe("not_allowed");
   });
 });
 

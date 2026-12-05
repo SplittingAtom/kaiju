@@ -94,8 +94,8 @@ callbacks do nothing, and every diagram uses the dagre layout: `layout`, `htmlLa
 the default; front matter may pick another `theme` or `look`. If it cannot be drawn, the user sees
 its source.
 
-**Proposal.** A file change offered with `propose_file_edit`. Nothing is written until the user
-commits it.
+**Proposal.** A file change offered with `propose_file_edit`, as the whole new content or as
+exact edits Kaiju applies to the current content. Nothing is written until the user commits it.
 
 **Kernel.** The live Python process of this thread, used by `run_python`, `editor_run` and by the
 user's notebook and editor runs. State is shared with the user and lost on restart, after 30 idle minutes, or when the sandbox
