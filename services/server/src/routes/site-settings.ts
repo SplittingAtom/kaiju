@@ -35,6 +35,7 @@ import {
 } from "../kaiju-mcp/limits.js";
 import { readKaijuMode, storeKaijuMode } from "../kaiju-mcp/switches.js";
 import { storeGitSiteSettings } from "../git/site-settings.js";
+import { readSmartStartersAllowed, storeSmartStartersAllowed } from "../smart-starters/settings.js";
 import { readJson } from "../http/request.js";
 
 export const settingsSchema = z
@@ -71,6 +72,8 @@ export const settingsSchema = z
       .min(FILE_VERSION_RETENTION_LIMITS.keepDays.min)
       .max(FILE_VERSION_RETENTION_LIMITS.keepDays.max)
       .optional(),
+    /** Whether Workspaces may turn Smart Starters on (KOBE-893, SS2): default true. */
+    smartStartersAllowed: z.boolean().optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -88,7 +91,8 @@ export const settingsSchema = z
       v.gitAllowedHosts !== undefined ||
       v.workspaceDeletionRule !== undefined ||
       v.fileVersionKeepVersions !== undefined ||
-      v.fileVersionKeepDays !== undefined,
+      v.fileVersionKeepDays !== undefined ||
+      v.smartStartersAllowed !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -122,6 +126,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       workspaceDeletionRule: await readWorkspaceDeletionRule(db),
       fileVersionKeepVersions: fileVersions.keepVersions,
       fileVersionKeepDays: fileVersions.keepDays,
+      smartStartersAllowed: await readSmartStartersAllowed(db),
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -143,7 +148,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "kaijuMcpMode (off, docs or admin), kaijuReadsPerMinute and/or kaijuWritesPerHour (1-10000), " +
             "gitConnectionsEnabled (true or false) and/or gitAllowedHosts (up to 50 host names " +
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
-            "owner_only), and/or fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650).",
+            "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
+            "smartStartersAllowed (true or false).",
         },
         400,
       );
@@ -156,6 +162,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       workspaceDeletionRule,
       fileVersionKeepVersions,
       fileVersionKeepDays,
+      smartStartersAllowed,
     } = parsed.data;
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
@@ -219,6 +226,9 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
           keepVersions: fileVersionKeepVersions,
           keepDays: fileVersionKeepDays,
         });
+        if (smartStartersAllowed !== undefined) {
+          await storeSmartStartersAllowed(tx, smartStartersAllowed);
+        }
         if (workspaceDeletionRule !== undefined) {
           const change = await setWorkspaceDeletionRule(tx, {
             actorId: c.get("user").id,

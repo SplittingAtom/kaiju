@@ -261,6 +261,7 @@ const SiteSettings = untyped(
     gitAllowedHosts: arr(str),
     fileVersionKeepVersions: int,
     fileVersionKeepDays: int,
+    smartStartersAllowed: bool,
   }),
 );
 const Branding = named("SiteBranding", siteBrandingSchema);

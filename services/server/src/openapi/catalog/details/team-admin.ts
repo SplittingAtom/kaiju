@@ -11,6 +11,10 @@ import { bodySchema as evalSettingsBodySchema } from "../../../routes/team-eval-
 import { inviteSchema } from "../../../routes/team-invites.js";
 import { bodySchema as retentionBodySchema } from "../../../routes/team-retention.js";
 import { bodySchema as chatSettingsBodySchema } from "../../../routes/team-settings.js";
+import {
+  optOutBodySchema as smartStartersOptOutBodySchema,
+  workspaceBodySchema as smartStartersBodySchema,
+} from "../../../routes/smart-starters.js";
 import { querySchema as usageQuerySchema } from "../../../routes/usage.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, dateTime, int, nullable, num, obj, oneOfStrings, str, uuid } from "../json.js";
@@ -94,6 +98,12 @@ const TeamRetention = untyped(
 );
 
 const TeamChatSettings = untyped("TeamChatSettings", obj({ followups_enabled: bool }));
+
+const SmartStarters = untyped(
+  "TeamSmartStarters",
+  obj({ enabled: bool, site_allowed: bool, active: bool }),
+);
+const SmartStartersOptOut = untyped("SmartStartersOptOut", obj({ opted_out: bool }));
 
 const totals = (extra: Readonly<Record<string, Record<string, unknown>>>) =>
   obj({ ...extra, ...usageTotals });
@@ -231,6 +241,18 @@ export const teamAdminDetails: Readonly<Record<string, CatalogDetail>> = {
   "put /v1/team/settings": {
     body: named("TeamChatSettingsBody", chatSettingsBodySchema),
     response: TeamChatSettings,
+  },
+
+  "get /v1/team/smart-starters": { response: SmartStarters },
+  "put /v1/team/smart-starters": {
+    body: named("TeamSmartStartersBody", smartStartersBodySchema),
+    response: SmartStarters,
+    errors: ["409"],
+  },
+  "get /v1/team/smart-starters/opt-out": { response: SmartStartersOptOut },
+  "put /v1/team/smart-starters/opt-out": {
+    body: named("SmartStartersOptOutBody", smartStartersOptOutBodySchema),
+    response: SmartStartersOptOut,
   },
 
   "get /v1/team/usage": { query: usageQuerySchema, response: TeamUsage },
