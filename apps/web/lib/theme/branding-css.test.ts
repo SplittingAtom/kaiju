@@ -150,4 +150,35 @@ describe("brandingCss", () => {
     expect(brandingCss(bad as ThemeSettings)).toBe("");
     expect(brandingCss({ preset: "neon" } as unknown as ThemeSettings)).toBe("");
   });
+
+  describe("logo colours (KOBE-899)", () => {
+    const colour = (css: string, part: "light" | "chosenDark" | "osDark") =>
+      new Map(blocks(css)[part]).get("--kaiju-logo-color");
+
+    it("emits nothing when neither colour is set", () => {
+      expect(brandingCss({ preset: "default" }, ":root", { light: null, dark: null })).toBe("");
+    });
+
+    it("sets --kaiju-logo-color per scheme, the theme text where unset, even on the default preset", () => {
+      const css = brandingCss({ preset: "default" }, ":root", { light: "#123456", dark: null });
+      expect(colour(css, "light")).toBe("#123456");
+      expect(colour(css, "chosenDark")).toBe("var(--foreground)");
+      expect(colour(css, "osDark")).toBe("var(--foreground)");
+      const both = brandingCss({ preset: "plum" }, ":root", { light: null, dark: "#fedcba" });
+      expect(colour(both, "light")).toBe("var(--foreground)");
+      expect(colour(both, "chosenDark")).toBe("#fedcba");
+      expect(new Map(blocks(both).light).get("--kaiju-brand-primary")).toBe(
+        PRESETS.plum.light["--kaiju-brand-primary"],
+      );
+    });
+
+    it("drops a colour that is not #rrggbb", () => {
+      const css = brandingCss({ preset: "default" }, ":root", {
+        light: "red;}body{x:y",
+        dark: "#fedcba",
+      });
+      expect(colour(css, "light")).toBe("var(--foreground)");
+      expect(BRANDING_CSS_ALLOWED.test(css)).toBe(true);
+    });
+  });
 });

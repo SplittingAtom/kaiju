@@ -21,6 +21,12 @@ export const BRANDING_SETTING_KEYS = {
    * colours, and an SVG favicon follows the browser's scheme (default false: uploads as uploaded).
    */
   logoThemeColor: "branding.logo_theme_color",
+  /**
+   * `#rrggbb` (KOBE-899): the themed logo's colour in the light and the dark theme; unset is the
+   * theme's text colour. Refused under 3:1 on that scheme's bar (theme/logo.ts).
+   */
+  logoColorLight: "branding.logo_color_light",
+  logoColorDark: "branding.logo_color_dark",
 } as const;
 
 /** Whether the header shows the app name by default (`branding.show_name` unset). */
@@ -131,6 +137,30 @@ export const BRANDING_ASSET_MAX_SIDE_PX = 4096;
 
 /** An asset URL as the server builds it (`/v1/site/branding/assets/<kind>?v=<sha256>`). */
 const assetUrl = z.string().min(1).max(2048);
+/** A logo colour per scheme (KOBE-899): `#rrggbb`, or null for the theme's text colour. */
+export const logoColorsSchema = z.strictObject({
+  light: z.string().regex(ACCENT_PATTERN).nullable(),
+  dark: z.string().regex(ACCENT_PATTERN).nullable(),
+});
+export type LogoColors = z.infer<typeof logoColorsSchema>;
+
+/** The theme's text colour in both schemes (`branding.logo_color_*` unset). */
+export const DEFAULT_LOGO_COLORS: LogoColors = Object.freeze({ light: null, dark: null });
+
+/**
+ * What the server read from an SVG logo's paints (KOBE-899), so the Appearance page can suggest
+ * "Logo takes the theme colour" and warn about a colour that is hard to see in one theme.
+ */
+export const logoPaintSchema = z.strictObject({
+  /** Every fill and stroke is the same colour (or there are none: the default black). */
+  oneColour: z.boolean(),
+  /** That colour as `#rrggbb` when the server could read it; null otherwise. */
+  colour: z.string().regex(ACCENT_PATTERN).nullable(),
+  /** A filled shape covers the whole image (a background, which recolouring would fill too). */
+  background: z.boolean(),
+});
+export type LogoPaint = z.infer<typeof logoPaintSchema>;
+
 /** A raster asset's side in pixels. */
 const assetSide = z.number().int().positive().max(BRANDING_ASSET_MAX_SIDE_PX);
 
@@ -153,11 +183,15 @@ export const siteBrandingSchema = z.strictObject({
        * the one form of the upload the web may insert into the page. Then `dark` is left out.
        */
       inline: assetUrl.optional(),
+      /** An SVG logo's paints (KOBE-899), whether or not it takes the theme colour. */
+      paint: logoPaintSchema.optional(),
     })
     .nullable(),
   favicon: assetUrl.nullable(),
   theme: themeSettingsSchema,
   /** `branding.logo_theme_color` (KOBE-562); a server that predates it means off. */
   logoThemeColor: z.boolean().default(DEFAULT_LOGO_THEME_COLOR),
+  /** `branding.logo_color_light` / `_dark` (KOBE-899); a server that predates them means none. */
+  logoColors: logoColorsSchema.default(DEFAULT_LOGO_COLORS),
 });
 export type SiteBranding = z.infer<typeof siteBrandingSchema>;

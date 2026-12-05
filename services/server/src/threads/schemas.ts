@@ -272,7 +272,10 @@ export const threadCardSchema = z.object({
   first_message_truncated: z.boolean(),
   /** The pinned agent; null for the site default agent. */
   agent_id: wireUuidSchema.nullable(),
-  /** The pinned agent's name; null for the default agent or one no longer available. */
+  /**
+   * The pinned version's name (KOBE-905: never the agent's unpublished draft); null for the default
+   * agent or one no longer available.
+   */
   agent_name: z.string().nullable(),
   last_activity_at: timestamp,
   /** The member's messages and the agent's answers (tool-only turns not counted), all branches. */
@@ -347,7 +350,10 @@ export const threadDetailSchema = threadSummarySchema.extend({
    * The newest published version of the pinned agent (D19 "v3 available" when it is greater than
    * `agent_version`); null without an agent or when the agent is no longer available.
    */
-  /** The pinned agent's name and effective status in this team (KOBE-122); null without one. */
+  /**
+   * The pinned agent's name and effective status in this team (KOBE-122); null without one. The
+   * name is the pinned version's (KOBE-905), not the agent's unpublished draft.
+   */
   agent_name: z.string().nullable(),
   /** True for a reader of a shared thread (project or team): no messages, runs or changes (D23). */
   read_only: z.boolean(),

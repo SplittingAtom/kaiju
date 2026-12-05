@@ -1,6 +1,12 @@
 "use client";
 
-import type { FloorFailure, FloorReport, SiteBranding, ThemeSettings } from "@kaiju/protocol";
+import type {
+  FloorFailure,
+  FloorReport,
+  LogoColors,
+  SiteBranding,
+  ThemeSettings,
+} from "@kaiju/protocol";
 import { useMemo, useState, type FormEvent } from "react";
 import {
   getBranding,
@@ -16,6 +22,14 @@ import { useMutation, useResource } from "../use-resource";
 import { failureTexts, floorReason } from "./appearance-contrast";
 import { AssetField } from "./appearance-asset";
 import { IdentityFields, LogoThemeField, nameError } from "./appearance-identity";
+import {
+  LogoAdvice,
+  LogoColourFields,
+  colourDraftOf,
+  logoColourProblem,
+  logoColoursOf,
+  type LogoColourDraft,
+} from "./appearance-logo-colour";
 import { AppearancePreview } from "./appearance-preview";
 import { StylePicker, draftOf, floorOf, themeOf, type StyleDraft } from "./appearance-style";
 import { previewCss } from "../../../lib/theme/preview-css";
@@ -53,6 +67,16 @@ export function AppearancePage({
   );
 }
 
+/** The logo colours that differ from the saved ones (KOBE-899), or nothing. */
+function colourChanges(saved: LogoColors, next: LogoColors | null): BrandingChange {
+  if (next === null) return {};
+  const changed = {
+    ...(next.light !== saved.light ? { light: next.light } : {}),
+    ...(next.dark !== saved.dark ? { dark: next.dark } : {}),
+  };
+  return Object.keys(changed).length > 0 ? { logoColors: changed } : {};
+}
+
 /** Only what differs from the saved branding (the server wants at least one setting). */
 function changesOf(
   saved: SiteBranding,
@@ -60,6 +84,7 @@ function changesOf(
   showName: boolean,
   logoThemeColor: boolean,
   draft: StyleDraft,
+  colours: LogoColourDraft,
 ): BrandingChange {
   const name = appName.trim();
   const theme = themeOf(draft);
@@ -67,6 +92,8 @@ function changesOf(
     ...(name !== saved.appName ? { appName: name } : {}),
     ...(showName !== saved.showName ? { showName } : {}),
     ...(logoThemeColor !== saved.logoThemeColor ? { logoThemeColor } : {}),
+    // The colours are edited only while the logo takes the theme colour.
+    ...(logoThemeColor ? colourChanges(saved.logoColors, logoColoursOf(colours)) : {}),
     ...(theme !== null && JSON.stringify(theme) !== JSON.stringify(saved.theme) ? { theme } : {}),
   };
 }
@@ -76,11 +103,12 @@ function blocked(
   appName: string,
   theme: ThemeSettings | null,
   report: FloorReport | null,
+  colours: string | null,
 ): string | null {
   const name = nameError(appName);
   if (name !== null) return `Save is off until the name is fixed: ${name}.`;
   if (theme === null) return "Save is off until the accent is a colour such as #2449c7.";
-  return report === null ? null : floorReason(report);
+  return (report === null ? null : floorReason(report)) ?? colours;
 }
 
 function AppearanceEditor({
@@ -97,13 +125,23 @@ function AppearanceEditor({
   const [showName, setShowName] = useState(initial.showName);
   const [logoThemeColor, setLogoThemeColor] = useState(initial.logoThemeColor);
   const [draft, setDraft] = useState(() => draftOf(initial.theme));
+  const [colours, setColours] = useState(() => colourDraftOf(initial.logoColors));
   const [refused, setRefused] = useState<readonly FloorFailure[]>([]);
 
   const theme = useMemo(() => themeOf(draft), [draft]);
   const report = useMemo(() => floorOf(theme), [theme]);
-  const css = useMemo(() => previewCss(theme ?? saved.theme), [theme, saved.theme]);
-  const change = changesOf(saved, appName, showName, logoThemeColor, draft);
-  const reason = blocked(appName, theme, report);
+  const previewColours = (logoThemeColor ? logoColoursOf(colours) : null) ?? saved.logoColors;
+  const css = useMemo(
+    () => previewCss(theme ?? saved.theme, previewColours),
+    [theme, saved.theme, previewColours],
+  );
+  const change = changesOf(saved, appName, showName, logoThemeColor, draft, colours);
+  const reason = blocked(
+    appName,
+    theme,
+    report,
+    logoThemeColor ? logoColourProblem(colours) : null,
+  );
   const unchanged = Object.keys(change).length === 0;
   const preview: SiteBranding = {
     ...saved,
@@ -143,6 +181,16 @@ function AppearanceEditor({
     if (done) await applied();
   }
 
+  /** The suggestion's one click (KOBE-899): the switch on, saved at once. */
+  async function onTurnOn() {
+    setRefused([]);
+    const done = await mutation.run(
+      () => putBranding({ logoThemeColor: true }),
+      () => "The logo takes the theme colour. Reloading…",
+    );
+    if (done) await applied();
+  }
+
   async function onReset(e: { currentTarget: EventTarget | null }) {
     const yes = await confirm(
       {
@@ -176,7 +224,9 @@ function AppearanceEditor({
           onChange={edited(setLogoThemeColor)}
           saved={saved}
         />
+        {logoThemeColor && <LogoColourFields draft={colours} onDraft={edited(setColours)} />}
         <AssetField kind="logo" branding={saved} onApplied={applied} />
+        <LogoAdvice saved={saved} onTurnOn={() => void onTurnOn()} pending={mutation.pending} />
         <AssetField kind="logo_dark" branding={saved} onApplied={applied} />
         <AssetField kind="favicon" branding={saved} onApplied={applied} />
       </Section>

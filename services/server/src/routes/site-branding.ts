@@ -11,11 +11,15 @@ import {
   DEFAULT_LOGO_THEME_COLOR,
   DEFAULT_SHOW_NAME,
   DEFAULT_THEME,
+  ACCENT_PATTERN,
   appNameSchema,
   brandingAssetKindSchema,
   checkFloor,
+  checkLogoColours,
+  logoColorsSchema,
   themeSettingsSchema,
   type BrandingAssetKind,
+  type FloorFailure,
 } from "@kaiju/protocol";
 import { inArray, siteBrandingAssets, siteSettings, sql, type KaijuTx } from "@kaiju/db";
 import { auditRequestContext } from "../audit/context.js";
@@ -24,6 +28,7 @@ import type { AuthVariables } from "../auth/session.js";
 import { requireSitePermission } from "../authz/middleware.js";
 import {
   BRANDING_KEYS,
+  clearSetting,
   readBrandingSettings,
   storeSetting,
   themeLabel,
@@ -136,6 +141,15 @@ const brandingExpectedSchema = z
     showName: z.boolean(),
     theme: themeSettingsSchema,
     logoThemeColor: z.boolean(),
+    logoColors: logoColorsSchema,
+  })
+  .partial();
+
+/** A logo colour change (KOBE-899): a scheme left out stays, null goes back to the theme text. */
+const logoColorsChangeSchema = z
+  .strictObject({
+    light: z.string().regex(ACCENT_PATTERN, "A logo colour is #rrggbb in lowercase.").nullable(),
+    dark: z.string().regex(ACCENT_PATTERN, "A logo colour is #rrggbb in lowercase.").nullable(),
   })
   .partial();
 
@@ -145,11 +159,15 @@ export const brandingPutSchema = z
     showName: z.boolean().optional(),
     theme: themeSettingsSchema.optional(),
     logoThemeColor: z.boolean().optional(),
+    logoColors: logoColorsChangeSchema.optional(),
     expected: brandingExpectedSchema.optional(),
   })
   .refine(
-    (v) => [v.appName, v.showName, v.theme, v.logoThemeColor].some((field) => field !== undefined),
-    { message: "Change at least one of appName, showName, theme and logoThemeColor." },
+    (v) =>
+      [v.appName, v.showName, v.theme, v.logoThemeColor, v.logoColors].some(
+        (field) => field !== undefined,
+      ),
+    { message: "Change at least one of appName, showName, theme, logoThemeColor and logoColors." },
   );
 
 /** Serialises branding changes, so a before-state check and its change are one step. */
@@ -157,7 +175,25 @@ const BRANDING_LOCK = sql`SELECT pg_advisory_xact_lock(hashtext('kobe.site_brand
 
 const noFields = z.strictObject({});
 
-type Setting = "app_name" | "show_name" | "theme" | "logo_theme_color" | BrandingAssetKind;
+type Setting =
+  | "app_name"
+  | "show_name"
+  | "theme"
+  | "logo_theme_color"
+  | "logo_color_light"
+  | "logo_color_dark"
+  | BrandingAssetKind;
+
+/** The audit value of a logo colour back to the theme text (KOBE-899). */
+const DEFAULT_LABEL = "default";
+
+/** The 422 for colours under the floor: the first failure's ratio in the message. */
+function floorFailed(c: Context, failures: readonly FloorFailure[], what: string, advice: string) {
+  const first = failures[0];
+  const detail = first ? ` (${first.rule}: ${first.ratio}:1, needs ${first.required}:1)` : "";
+  const message = `${what} does not reach the contrast floor${detail}. ${advice}`;
+  return fail(c, 422, "contrast_floor", message, { failures });
+}
 
 async function audited(tx: KaijuTx, setting: Setting, value: string): Promise<void> {
   await recordAudit(tx, { action: "site.branding.updated", target: { setting, value } });
@@ -186,18 +222,29 @@ export function siteBrandingRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         parsed.error.issues[0]?.message ?? "Check the fields.",
       );
     }
-    const { appName, showName, theme, logoThemeColor, expected } = parsed.data;
+    const { appName, showName, theme, logoThemeColor, logoColors, expected } = parsed.data;
     if (theme?.preset === "custom") {
       const floor = checkFloor(theme);
       if (!floor.ok) {
-        const first = floor.failures[0];
-        const detail = first ? ` (${first.rule}: ${first.ratio}:1, needs ${first.required}:1)` : "";
-        return fail(
+        return floorFailed(
           c,
-          422,
-          "contrast_floor",
-          `This accent does not reach the contrast floor${detail}. Choose a darker or more saturated colour.`,
-          { failures: floor.failures },
+          floor.failures,
+          "This accent",
+          "Choose a darker or more saturated colour.",
+        );
+      }
+    }
+    if (logoColors !== undefined) {
+      const failures = checkLogoColours({
+        light: logoColors.light ?? null,
+        dark: logoColors.dark ?? null,
+      });
+      if (failures.length > 0) {
+        return floorFailed(
+          c,
+          failures,
+          "This logo colour",
+          "Choose a colour that stands out from that theme's header (3:1).",
         );
       }
     }
@@ -226,6 +273,17 @@ export function siteBrandingRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         const value = String(logoThemeColor);
         changes.push(["logo_theme_color", BRANDING_SETTING_KEYS.logoThemeColor, value, value]);
       }
+      const colourKeys = {
+        light: ["logo_color_light", BRANDING_SETTING_KEYS.logoColorLight],
+        dark: ["logo_color_dark", BRANDING_SETTING_KEYS.logoColorDark],
+      } as const;
+      for (const scheme of ["light", "dark"] as const) {
+        const next = logoColors?.[scheme];
+        if (next === undefined || next === before.logoColors[scheme]) continue;
+        const [setting, key] = colourKeys[scheme];
+        // An empty value clears the key (back to the theme text).
+        changes.push([setting, key, next ?? "", next ?? DEFAULT_LABEL]);
+      }
       if (theme !== undefined && JSON.stringify(theme) !== JSON.stringify(before.theme)) {
         changes.push([
           "theme",
@@ -235,7 +293,10 @@ export function siteBrandingRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         ]);
       }
       // Audit last: every write first, then one event per changed setting.
-      for (const [, key, value] of changes) await storeSetting(tx, key, value);
+      for (const [, key, value] of changes) {
+        if (value === "") await clearSetting(tx, key);
+        else await storeSetting(tx, key, value);
+      }
       for (const [setting, , , label] of changes) await audited(tx, setting, label);
       return false;
     });
@@ -355,6 +416,8 @@ export function siteBrandingRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
           BRANDING_SETTING_KEYS.logoThemeColor,
           String(DEFAULT_LOGO_THEME_COLOR),
         ],
+        ["logo_color_light", BRANDING_SETTING_KEYS.logoColorLight, DEFAULT_LABEL],
+        ["logo_color_dark", BRANDING_SETTING_KEYS.logoColorDark, DEFAULT_LABEL],
       ];
       for (const [setting, key, label] of defaults) {
         if (removedKeys.has(key)) await audited(tx, setting, label);

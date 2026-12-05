@@ -16,6 +16,12 @@ describe("Appearance contrast wording (TH4)", () => {
     expect(contrastLine(checkFloor(custom("#ffd400")))).toContain("near-black");
   });
 
+  it("words a refused logo colour (KOBE-899)", () => {
+    expect(failureText({ rule: "logo_on_bar", scheme: "dark", ratio: 1.2, required: 3 })).toBe(
+      "The logo colour barely stands out from the header in the dark theme (1.2:1; it needs 3:1).",
+    );
+  });
+
   it("puts each failed rule in the admin's words, with the ratio", () => {
     expect(
       failureText({ rule: "fg_on_primary", scheme: "light", ratio: 3.12, required: 4.5 }),

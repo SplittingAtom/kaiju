@@ -18,6 +18,7 @@ const ACME: SiteBranding = {
   favicon: "/v1/site/branding/assets/favicon?v=ef",
   theme: { preset: "forest" },
   logoThemeColor: false,
+  logoColors: { light: null, dark: null },
 };
 
 const json = (body: unknown, status = 200) =>
@@ -52,6 +53,7 @@ describe("getSiteBranding loader", () => {
       favicon: null,
       theme: { preset: "default" },
       logoThemeColor: false,
+      logoColors: { light: null, dark: null },
     });
   });
 

@@ -12,6 +12,8 @@ export interface BrandingChange {
   readonly showName?: boolean;
   readonly theme?: ThemeSettings;
   readonly logoThemeColor?: boolean;
+  /** KOBE-899: a scheme left out stays; null goes back to the theme's text colour. */
+  readonly logoColors?: { readonly light?: string | null; readonly dark?: string | null };
 }
 
 /** A save's answer; a refused accent (422 `contrast_floor`) carries the server's failures. */
