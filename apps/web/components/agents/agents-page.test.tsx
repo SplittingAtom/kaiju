@@ -116,11 +116,9 @@ describe("Agents page as a member (ac-1)", () => {
     renderTeam(<Page search="tab=site" />, MEMBER);
     const kaiju = await rowOf("Kaiju");
     expect(within(kaiju).getByText("Kaiju gallery")).toBeTruthy();
-    expect(
-      within(kaiju)
-        .getByRole("link", { name: /View\s+Kaiju/ })
-        .getAttribute("href"),
-    ).toBe("/agents/g-1");
+    expect(within(kaiju).getByRole("link", { name: "Kaiju (view)" }).getAttribute("href")).toBe(
+      "/agents/g-1",
+    );
     expect(await rowActions("Kaiju")).toEqual(["Fork to Personal…"]);
   });
 });
@@ -257,7 +255,7 @@ describe("Agents page as a site admin (ac-1)", () => {
     await userEvent.click(screen.getByRole("tab", { name: "Site" }));
     expect(
       within(await rowOf("Kaiju"))
-        .getByRole("link", { name: /Edit\s+Kaiju/ })
+        .getByRole("link", { name: "Kaiju (open the gallery editor)" })
         .getAttribute("href"),
     ).toBe("/admin/site/gallery/g-1");
     expect(await rowActions("Writer")).toEqual([

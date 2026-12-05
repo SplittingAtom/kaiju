@@ -9,9 +9,18 @@ import {
   type GalleryState,
 } from "../../../lib/admin/api/site/gallery";
 import type { ApiResult } from "../../../lib/api/client";
-import { Badge, Button, Notice, eventTrigger, useConfirm } from "../../ui/console";
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogClose,
+  Notice,
+  eventTrigger,
+  useConfirm,
+} from "../../ui/console";
 import { ErrorNotice } from "../error-notice";
-import { useMutation } from "../use-resource";
+import { ResourceView } from "../parts";
+import { useMutation, useResource } from "../use-resource";
 
 /**
  * Customized gallery agents (KOBE-494; D19/D21 as amended by Chris 2026-10-23): a site admin's edit
@@ -55,6 +64,41 @@ export function ComparisonView({ comparison }: { readonly comparison: GalleryCom
         current?.file ?? null,
       )}
     </div>
+  );
+}
+
+/** Compare with repository from a Site tab tile's menu (KOBE-891): both definitions in a dialog. */
+export function RepositoryCompareDialog({
+  agentId,
+  name,
+  returnFocus,
+  onClose,
+}: {
+  readonly agentId: string;
+  readonly name: string;
+  readonly returnFocus: HTMLElement | null;
+  readonly onClose: () => void;
+}) {
+  const { state } = useResource(() => compareGalleryAgent(agentId));
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={`Compare ${name} with the repository`}
+      description="The repository definition beside the version in effect."
+      returnFocus={() => returnFocus}
+    >
+      <ResourceView state={state} label="both definitions">
+        {(comparison) => <ComparisonView comparison={comparison} />}
+      </ResourceView>
+      <div className="mt-4 flex justify-end">
+        <DialogClose asChild>
+          <Button type="button">Close</Button>
+        </DialogClose>
+      </div>
+    </Dialog>
   );
 }
 

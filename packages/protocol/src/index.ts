@@ -71,3 +71,4 @@ export * from "./git-tools.js";
 export * from "./git-conversions.js";
 export * from "./git-mirror.js";
 export * from "./preview-bridge.js";
+export * from "./gallery-metrics.js";

@@ -264,7 +264,7 @@ describe("Site tab as a site admin: the Gallery page's actions (ac-1)", () => {
     expect(await within(kaiju).findByText("Customized")).toBeTruthy();
     expect(
       within(kaiju)
-        .getByRole("link", { name: /Edit\s+Kaiju/ })
+        .getByRole("link", { name: "Kaiju (open the gallery editor)" })
         .getAttribute("href"),
     ).toBe("/admin/site/gallery/g-1");
     expect(within(kaiju).getByText("Not evaluated")).toBeTruthy();
@@ -273,7 +273,14 @@ describe("Site tab as a site admin: the Gallery page's actions (ac-1)", () => {
     expect(await screen.findByText("repository file")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Reset to repository/ })).toBeTruthy();
 
-    expect(await rowActions("Kaiju")).toEqual(["Run eval…", "Export file", "Fork to Personal…"]);
+    expect(await rowActions("Kaiju")).toEqual([
+      "Edit",
+      "Compare with repository",
+      "Reset to repository…",
+      "Run eval…",
+      "Export file",
+      "Fork to Personal…",
+    ]);
     // The Gallery page's team picker: the active team first, any team of the admin's.
     await rowAction("Kaiju", "Run eval…");
     const dialog = await screen.findByRole("dialog", { name: "Run an eval of Kaiju" });
