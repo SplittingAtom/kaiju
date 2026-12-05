@@ -25,13 +25,16 @@ check() { # name, expected-regex, runner, command...
 check "runs as non-root uid 1000" '^1000$' run id -u
 host() { "$@"; }
 check "image default user is 1000:1000" '^1000:1000$' host docker image inspect --format '{{.Config.User}}' "$IMAGE"
-check "pi is 1.4.x" '(^|[^0-9])1\.4\.[0-9]+' run pi --version
+check "pi is 1.6.x" '(^|[^0-9])1\.6\.[0-9]+' run pi --version
 check "pi's undici is >= 8.12.2 (npm audit high, KOBE-519)" '^8\.(1[2-9]\.([2-9]|[1-9][0-9])|1[3-9]\.[0-9]+|[2-9][0-9]\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/undici/package.json").version'
-# KOBE-855: GHSA-g3hv-75wg-m249 (minimatch < 11.0.1). Pi 1.4.0's own bundle carries its copy inline;
-# this pins the installed package that npm audit and Trivy read, and Pi's unbundled entry imports.
-check "pi's minimatch is >= 11.0.1 (GHSA-g3hv-75wg-m249, KOBE-855)" '^(11\.0\.([1-9]|[1-9][0-9])|11\.([1-9]|[1-9][0-9])\.[0-9]+|1[2-9]\.[0-9]+\.[0-9]+)$' run node -p \
+# KOBE-855: GHSA-g3hv-75wg-m249 (minimatch < 11.0.1). The installed package (what npm audit and
+# Trivy read, and Pi's unbundled entry imports), then the copy Pi's bundle inlines and runs:
+# `slashOrSurrogate` is minimatch 11 code (absent from Pi 1.4.0's bundle, present in 1.6's).
+check "pi's installed minimatch is >= 11.0.1 (GHSA-g3hv-75wg-m249, KOBE-855)" '^(11\.0\.([1-9]|[1-9][0-9])|11\.([1-9]|[1-9][0-9])\.[0-9]+|1[2-9]\.[0-9]+\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/minimatch/package.json").version'
+check "pi's bundle runs minimatch 11 (KOBE-855)" '^[1-9][0-9]*$' run sh -c \
+  'grep -l slashOrSurrogate /opt/pi/node_modules/@earendil-works/pi-coding-agent/dist/bundle/chunks/*.js | wc -l'
 # KOBE-885: CVE-2026-137199 / CVE-2026-137198 (cross-spawn < 7.1.0), pinned by the overrides.
 check "pi's cross-spawn is >= 7.1.0 (CVE-2026-137199, KOBE-885)" '^(7\.([1-9]|[1-9][0-9])\.[0-9]+|([89]|[1-9][0-9])\.[0-9]+\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/cross-spawn/package.json").version'
@@ -602,9 +605,10 @@ check "--kill-all ends every process of a partner uid, nothing else" '^left=0 pi
 check "kaiju-reclaim gives a partner uid's private files to the workspace group" '^1000 660$' run_pair sh -c \
   "$R 3000 sh -c 'umask 077; echo s > /tmp/f'; $R 3000 /opt/kaiju/bin/kaiju-reclaim 1000 /tmp; stat -c '%g %a' /tmp/f"
 # KOBE-882: Pi writes the full text of a truncated result (here a large MCP result, through Pi's own
-# limitMcpContent) owner-only into its private TMPDIR, which the tools (the partner uid) cannot
-# open. The baked kaiju-exec hands it over: Pi's process reads it and the executor, as the partner
-# uid, creates an owner-only copy in the thread's output dir (agent-owned, partner's group, 2770).
+# convertMcpResult; Pi 1.6 moved limitMcpContent into pi-mcp, KOBE-890) owner-only into its private
+# TMPDIR, which the tools (the partner uid) cannot open. The baked kaiju-exec hands it over: Pi's
+# process reads it and the executor, as the partner uid, creates an owner-only copy in the thread's
+# output dir (agent-owned, partner's group, 2770).
 # The agent relays Pi <-> executor over FIFOs here, as it does over fd 5 in a pod.
 SPILL_PROBE=$(cat <<'SH'
 set -eu
@@ -613,9 +617,9 @@ denied() { if "$@" >/dev/null 2>&1; then echo readable; else echo denied; fi; }
 root=$(node --input-type=module -e 'import { preparePiPrivateDirs as p } from "/opt/kaiju/sandbox-agent/dist/threads/exec-wiring.js"; console.log((await p("/tmp", { uid: 2000, gid: 2000 })).root)')
 export TMPDIR="$root/tmp"
 spilled=$($R 2000 node --input-type=module -e '
-import { limitMcpContent } from "/opt/pi/node_modules/@earendil-works/pi-coding-agent/dist/extensions/mcp/tools.js";
+import { convertMcpResult } from "/opt/pi/node_modules/@earendil-works/pi-coding-agent/dist/extensions/mcp/tools.js";
 const big = JSON.stringify({ results: Array.from({ length: 4000 }, (_, i) => ({ i, title: `result ${i}` })) });
-const r = await limitMcpContent([{ type: "text", text: big }]);
+const r = await convertMcpResult("exa", "agent_run", { content: [{ type: "text", text: big }] });
 console.log(/\[Full output: (\S+) \(read it/.exec(r.content[0].text)[1]);')
 case "$spilled" in "$root"/tmp/pi-mcp-*.txt) ;; *) echo "unexpected spill path $spilled"; exit 1 ;; esac
 before=$(denied $R 3000 cat "$spilled")

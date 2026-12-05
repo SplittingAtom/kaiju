@@ -93,4 +93,39 @@ describe.skipIf(!PI_AVAILABLE)("kaiju-policy JSON-string arguments in real Pi (K
     expect(end.isError, end.text).toBe(false);
     expect(JSON.parse(end.text)).toEqual(canonical);
   }, 60_000);
+
+  it("asks the server about Pi's own coercion too, and runs exactly that input (Pi 1.6, KOBE-890)", async () => {
+    h = await startHarness({
+      piBin: PI_BIN,
+      env: { KAIJU_POLICY_EXTENSION: REAL_POLICY_EXTENSION },
+      extensions: [FAUX_MODEL_EXTENSION, FAKE_EXA_MCP_EXTENSION],
+    });
+    // Pi 1.6 (pi-schema) turns a numeric string into a number and wraps a single value into an
+    // array before `tool_call`; an object sent as a JSON string is still kaiju-policy's to parse.
+    const args = { query: "markets", numResults: "5", dataSources: "web", outputSchema: "{}" };
+    const result = await h.server.command(
+      runStart(fauxScript([{ tool: "mcp__exa__agent_run", id: "x2", args }])),
+      30_000,
+    );
+    expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+
+    const canonical = { query: "markets", numResults: 5, dataSources: ["web"], outputSchema: {} };
+    const harness = h;
+    await until(() => harness.server.frames("policy.check").length > 0, 30_000);
+    const check = harness.server.frames("policy.check")[0] as CheckFrame;
+    expect(check.input).toEqual(canonical);
+
+    harness.server.send({
+      v: 1,
+      type: "policy.result",
+      request_id: check.request_id,
+      run_id: check.run_id,
+      tool_call_id: check.tool_call_id,
+      decision: "allow",
+      reasons: [{ code: "user_allow_rule", stage: "user_allow", message: "allowed" }],
+    } as never);
+    const end = await toolEnd(harness, "x2");
+    expect(end.isError, end.text).toBe(false);
+    expect(JSON.parse(end.text)).toEqual(check.input);
+  }, 60_000);
 });
