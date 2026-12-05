@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { BudgetLine, MemberBudgetState } from "@kaiju/db";
+import { WORKSPACE_SPEND_USER_ID } from "@kaiju/protocol";
 import { describe, expect, it, vi } from "vitest";
 import { BudgetGate } from "./budget-gate.js";
 import type { ReservationStore } from "./reservations.js";
@@ -152,9 +153,11 @@ describe("BudgetGate: server calls (KOBE-234)", () => {
     expect(await team.admit(starters())).toMatchObject({ ok: false, code: "budget_soft_limit" });
     // Reservations never carry the member's line.
     const seen: BudgetLine[][] = [];
+    const holders: string[] = [];
     const store: ReservationStore = {
       reserve: async (r) => {
         seen.push([...r.lines]);
+        holders.push(r.userId);
         return { ok: true };
       },
       extend: async () => undefined,
@@ -172,6 +175,8 @@ describe("BudgetGate: server calls (KOBE-234)", () => {
     );
     await reserved.admit(starters());
     expect(seen[0]?.map((l) => l.scope)).toEqual(["team"]);
+    // ...and are held on the Workspace, not the carrier (KOBE-906).
+    expect(holders).toEqual([WORKSPACE_SPEND_USER_ID]);
   });
 
   it("stops titles at 100 % like any call", async () => {

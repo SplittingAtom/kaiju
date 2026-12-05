@@ -1,5 +1,5 @@
 import { addCosts, costForDisplay, costToUnits } from "./usage-cost.js";
-import { thinkingLevelSchema, type ThinkingLevel } from "@kaiju/protocol";
+import { thinkingLevelSchema, WORKSPACE_SPEND_USER_ID, type ThinkingLevel } from "@kaiju/protocol";
 import {
   currentModelSql,
   scanTeams,
@@ -56,6 +56,15 @@ export interface SeriesPoint extends UsageTotals {
   readonly t: string;
 }
 
+/**
+ * Usage kinds billed to the Workspace alone (KOBE-894): their rows name a member only as the
+ * carrier of the gateway key, so the by-user breakdown shows them as one Workspace line (user id
+ * {@link WORKSPACE_SPEND_USER_ID}, this name, no e-mail), never under that member (KOBE-906).
+ */
+export const WORKSPACE_USAGE_KIND = "smart_starters" satisfies UsageKind;
+export const WORKSPACE_USAGE_NAME = "Smart Starters (Workspace)";
+
+/** A user line: a member, or (user id {@link WORKSPACE_SPEND_USER_ID}) the Workspace's own spend. */
 export interface UserUsage extends UsageTotals {
   readonly user_id: string;
   readonly name: string | null;
@@ -206,10 +215,14 @@ async function teamReport(
   const series = await tx.execute<Row>(sql`
     SELECT date_trunc(${bucket}, u.at, 'UTC') AS t, ${TOTALS}
       FROM run_usage u WHERE ${where} GROUP BY 1 ORDER BY 1`);
+  // Workspace-billed rows group under the Workspace's own id, whoever carried them (KOBE-906).
+  const workspaceRow = sql`u.kind = ${WORKSPACE_USAGE_KIND}`;
   const users = await tx.execute<Row>(sql`
-    SELECT u.user_id, max(us.name) AS name, max(us.email) AS email, ${TOTALS}
-      FROM run_usage u LEFT JOIN users us ON us.id = u.user_id
-     WHERE ${where} GROUP BY u.user_id ${ORDER} ${LIMIT}`);
+    SELECT CASE WHEN ${workspaceRow} THEN ${WORKSPACE_SPEND_USER_ID}::uuid ELSE u.user_id END
+             AS user_id,
+           max(us.name) AS name, max(us.email) AS email, ${TOTALS}
+      FROM run_usage u LEFT JOIN users us ON us.id = u.user_id AND NOT (${workspaceRow})
+     WHERE ${where} GROUP BY 1 ${ORDER} ${LIMIT}`);
   const models = await tx.execute<Row>(sql`
     SELECT ${CURRENT_MODEL} AS model, ${TOTALS} FROM run_usage u WHERE ${where}
      GROUP BY 1 ${ORDER} ${LIMIT}`);
@@ -229,7 +242,10 @@ async function teamReport(
     series: series.rows.map((r) => ({ t: iso(r.t), ...totalsOf(r) })),
     by_user: users.rows.map((r) => ({
       user_id: String(r.user_id),
-      name: (r.name as string | null) ?? null,
+      name:
+        String(r.user_id) === WORKSPACE_SPEND_USER_ID
+          ? WORKSPACE_USAGE_NAME
+          : ((r.name as string | null) ?? null),
       email: (r.email as string | null) ?? null,
       ...totalsOf(r),
     })),
