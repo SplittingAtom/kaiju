@@ -8,7 +8,7 @@
 
 1. Bundled icons + matcher (`packages/protocol/src/model-logos.ts`), SVGs in
    `apps/web/public/model-logos/`.
-2. Overrides: table `model_logos` (migration 0274), routes, audit `models.logo.changed`.
+2. Overrides: table `model_logos` (migration 0276), routes, audit `models.logo.changed`.
 3. Logos in `GET /v1/site/models` and `GET|PUT /v1/team/models`.
 4. Composer picker: native select → Radix Select listbox with logos.
 5. Site console logo editor; Team console logo beside each name.
