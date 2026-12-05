@@ -80,3 +80,6 @@ plus 3 more loops running the same file at once against the same dev Postgres. T
 DB load is what produced the queued connects at pool end before the fix. Script: one
 foreground loop of `npx vitest run --config vitest.db.config.ts src/startup/server.db.test.ts`
 that stops at the first failure. The load processes were killed afterwards.
+
+After the review fixes (nested bypass, slot timeout), the same loop ran again under the same load
+on the revised code: **30/30 passed**.
