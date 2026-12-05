@@ -14,7 +14,7 @@ import { NotebookExecStore } from "../notebooks/executions";
 import { createNotebookApi, type NotebookApi } from "../notebooks/api";
 import { DraftConnectorStore } from "./draft-connectors";
 import { AppCardSignal } from "../apps/app-cards";
-import type { ThinkingLevel } from "@kaiju/protocol";
+import type { SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
 import type { ApiResult } from "../api/client";
 import type { TeamModels } from "../admin/api/team/models";
 import type { ChatApi } from "./api";
@@ -94,6 +94,8 @@ export interface AppLaunchDraft {
 
 /** How long the agent list is reused by the picker and the header. */
 export const AGENTS_TTL_MS = 30_000;
+/** How long the Smart Starter chips (KOBE-895) are reused before the welcome screen asks again. */
+export const SMART_STARTERS_TTL_MS = 60_000;
 
 /** A send refused because of the draft's project (NC5): no longer usable, or the mount limit. */
 export interface DraftProjectIssue {
@@ -200,6 +202,12 @@ export class ChatSession {
     | undefined;
   #projects:
     { readonly at: number; readonly result: Promise<ApiResult<readonly Project[]>> } | undefined;
+  #smartStarters:
+    | {
+        readonly at: number;
+        readonly result: Promise<readonly SmartStarterChip[]>;
+      }
+    | undefined;
   #models:
     | {
         readonly at: number;
@@ -513,6 +521,22 @@ export class ChatSession {
   #applyDefaultAgent(agents: readonly RunnableAgent[]): void {
     this.#defaultAgent = agents.find((a) => a.default === true) ?? null;
     if (!this.#agentTouched) this.#setAgent(this.#defaultAgent);
+  }
+
+  /**
+   * The member's Smart Starter chips in this team (KOBE-895), reused for `SMART_STARTERS_TTL_MS`;
+   * none when the request fails (the welcome screen then shows only the agent's starters).
+   */
+  smartStarterChips(): Promise<readonly SmartStarterChip[]> {
+    const now = Date.now();
+    const cached = this.#smartStarters;
+    if (cached && now - cached.at < SMART_STARTERS_TTL_MS) return cached.result;
+    const result = this.api.smartStarterChips().then(
+      (res) => (res.ok ? res.data.chips : []),
+      () => [],
+    );
+    this.#smartStarters = { at: now, result };
+    return result;
   }
 
   /** Agents the user can run in this team, reused for `AGENTS_TTL_MS`. */

@@ -2,6 +2,7 @@ import { RETENTION_PERIODS, TEAM_ROLES, USAGE_KINDS } from "@kaiju/db";
 import {
   REMEMBER_SCOPES,
   rememberLimitsSchema,
+  smartStarterChipsSchema,
   teamAgentVariableValuesBodySchema,
   teamAgentVariableValuesSchema,
 } from "@kaiju/protocol";
@@ -248,6 +249,9 @@ export const teamAdminDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("TeamSmartStartersBody", smartStartersBodySchema),
     response: SmartStarters,
     errors: ["409"],
+  },
+  "get /v1/team/smart-starters/chips": {
+    response: named("SmartStarterChips", smartStarterChipsSchema),
   },
   "get /v1/team/smart-starters/opt-out": { response: SmartStartersOptOut },
   "put /v1/team/smart-starters/opt-out": {

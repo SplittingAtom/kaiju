@@ -30,6 +30,7 @@ import { SteeringPanel } from "./steering-panel";
 import { SyncConflictNotices } from "../files/sync-conflict-notice";
 import { DroppedAppNotice } from "../apps/queued-app-cards";
 import { ThreadCommands } from "./thread-commands";
+import { SmartStarterChips } from "./smart-starter-chips";
 import { AgentStarters, FollowupChips, useAgentStarters } from "./suggestion-chips";
 import { ThreadTitle } from "./thread-title";
 import { useThreadOpening } from "./thread-on-screen";
@@ -264,10 +265,16 @@ function MessagesAndComposer({
             </div>
           </ComposerDictationProvider>
           <AuiIf condition={(s) => s.thread.messages.length === 0 && s.composer.isEmpty}>
-            {state.phase === "ready" &&
-              !opening &&
-              state.summary?.readOnly !== true &&
-              (starters.length > 0 ? <AgentStarters starters={starters} /> : <ThreadSuggestions />)}
+            {state.phase === "ready" && !opening && state.summary?.readOnly !== true && (
+              <>
+                {starters.length > 0 ? (
+                  <AgentStarters starters={starters} />
+                ) : (
+                  <ThreadSuggestions />
+                )}
+                {state.threadId === null && <SmartStarterChips />}
+              </>
+            )}
           </AuiIf>
         </div>
       </div>
