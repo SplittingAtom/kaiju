@@ -81,12 +81,18 @@ describe("matchProvider", () => {
   it("reads an OpenAI-compatible endpoint's id, name and address", () => {
     expect(matchProvider(provider({ id: "ollama", name: "Ollama Cloud" }))).toBe("ollama");
     expect(
-      matchProvider(provider({ id: "mac-mini", name: "Mac mini", baseUrl: "http://10.0.0.2:11434/v1" })),
+      matchProvider(
+        provider({ id: "mac-mini", name: "Mac mini", baseUrl: "http://10.0.0.2:11434/v1" }),
+      ),
     ).toBe("ollama");
     expect(
-      matchProvider(provider({ id: "or", name: "Router", baseUrl: "https://openrouter.ai/api/v1" })),
+      matchProvider(
+        provider({ id: "or", name: "Router", baseUrl: "https://openrouter.ai/api/v1" }),
+      ),
     ).toBe("openrouter");
-    expect(matchProvider(provider({ id: "vllm", name: "Lab vLLM", baseUrl: "http://vllm:8000/v1" }))).toBeNull();
+    expect(
+      matchProvider(provider({ id: "vllm", name: "Lab vLLM", baseUrl: "http://vllm:8000/v1" })),
+    ).toBeNull();
   });
 });
 
@@ -131,7 +137,9 @@ describe("resolveProviderLogo / resolveModelLogo", () => {
       source: "default",
     });
     expect(
-      resolveModelLogo({ alias: "fast", model: "claude-haiku-4.5" }, labLogo, { bundled: "openai" }),
+      resolveModelLogo({ alias: "fast", model: "claude-haiku-4.5" }, labLogo, {
+        bundled: "openai",
+      }),
     ).toEqual({ source: "chosen", icon: "openai" });
   });
 });

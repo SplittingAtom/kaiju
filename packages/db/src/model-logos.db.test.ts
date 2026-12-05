@@ -64,7 +64,9 @@ describe("model_logos", () => {
     );
     expect(rows).toEqual([{ bundled: "qwen" }]);
     await app.query(`DELETE FROM model_logos WHERE provider_id = $1`, [provider]);
-    expect((await app.query(`SELECT 1 FROM model_logos WHERE provider_id = $1`, [provider])).rowCount).toBe(0);
+    expect(
+      (await app.query(`SELECT 1 FROM model_logos WHERE provider_id = $1`, [provider])).rowCount,
+    ).toBe(0);
   });
 
   it("names exactly one target, which must exist", async () => {
@@ -127,7 +129,9 @@ describe("model_logos", () => {
     await choose({ alias }, "claude");
     await upload({ provider });
     await app.query(`DELETE FROM model_catalog WHERE alias = $1`, [alias]);
-    expect((await app.query(`SELECT 1 FROM model_logos WHERE alias = $1`, [alias])).rowCount).toBe(0);
+    expect((await app.query(`SELECT 1 FROM model_logos WHERE alias = $1`, [alias])).rowCount).toBe(
+      0,
+    );
     await app.query(`DELETE FROM model_providers WHERE id = $1`, [provider]);
     expect(
       (await app.query(`SELECT 1 FROM model_logos WHERE provider_id = $1`, [provider])).rowCount,

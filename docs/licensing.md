@@ -134,3 +134,12 @@ family. `pnpm license:check` names anything missing.
 - **kaiju-runas** is linked statically (`-static-pie`) against musl (MIT) with musl's own start
   files only: no glibc and no GCC runtime objects in the binary (Chris chose musl over glibc's
   LGPL on 2026-10-17, KOBE-375).
+- **LobeHub Icons** (`@lobehub/icons-static-svg` 1.107.0, KOBE-892): MIT (`LICENSE` at the root
+  of `github.com/lobehub/lobe-icons`; the npm package declares MIT and ships only the SVGs). Kaiju
+  vendors 45 of its SVGs unmodified into `apps/web/public/model-logos/` (with the MIT text and
+  the source in `LICENSE` there) to show the logo of a model provider or model family in the model
+  picker and the consoles; nothing is fetched at runtime. **The logos themselves are trademarks of
+  their owners** (Anthropic, OpenAI, Google, Meta, Mistral AI, Alibaba, ...): the MIT license
+  covers the drawings, not the marks. Kaiju shows them only to identify each provider or model,
+  never as its own branding and without implying endorsement; a site admin may replace any of them
+  (Site console, Models and providers).

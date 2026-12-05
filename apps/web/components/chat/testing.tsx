@@ -241,6 +241,8 @@ export async function modelOptionNames(combobox: HTMLElement, user = userEvent.s
 
 export async function chooseModel(user: User, combobox: HTMLElement, value: string) {
   const listbox = await openModelListbox(user, combobox);
-  await user.click(must(listbox.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)));
+  await user.click(
+    must(listbox.querySelector<HTMLElement>(`[role="option"][data-value="${value}"]`)),
+  );
   await waitFor(() => expect(document.querySelector('[role="listbox"]')).toBeNull());
 }

@@ -52,8 +52,6 @@ describe("the bundled icon files", () => {
   it("ships exactly one SVG per bundled icon (and the licence)", () => {
     const dir = join(import.meta.dirname, "../../public/model-logos");
     const files = readdirSync(dir).sort();
-    expect(files).toEqual(
-      [...BUNDLED_MODEL_LOGOS.map((l) => `${l.id}.svg`), "LICENSE"].sort(),
-    );
+    expect(files).toEqual([...BUNDLED_MODEL_LOGOS.map((l) => `${l.id}.svg`), "LICENSE"].sort());
   });
 });

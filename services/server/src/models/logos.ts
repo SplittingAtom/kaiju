@@ -39,7 +39,11 @@ type OverrideRow = Pick<
  * The stored override as the resolver takes it. A bundled id this release no longer ships counts
  * as no override (automatic), never a broken image.
  */
-function overrideOf(row: OverrideRow, target: ModelLogoTarget, id: string): ModelLogoOverride | undefined {
+function overrideOf(
+  row: OverrideRow,
+  target: ModelLogoTarget,
+  id: string,
+): ModelLogoOverride | undefined {
   if (row.bundled !== null) {
     const icon = bundledModelLogo(row.bundled);
     return icon ? { bundled: icon.id as BundledModelLogoId } : undefined;
@@ -97,11 +101,7 @@ export function modelLogo(
   ctx: LogoContext,
   entry: { readonly alias: string; readonly provider_id: string; readonly model: string },
 ): ModelLogo {
-  return resolveModelLogo(
-    entry,
-    providerLogo(ctx, entry.provider_id),
-    ctx.models.get(entry.alias),
-  );
+  return resolveModelLogo(entry, providerLogo(ctx, entry.provider_id), ctx.models.get(entry.alias));
 }
 
 /** Each catalog entry (site or team view) with its logo in effect. */
@@ -169,8 +169,11 @@ export async function changeLogo(
       .where(eq(column, id))
       .for("update");
     const ids = targetIds(target, id);
-    const audit = (fields: { change: "bundled" | "uploaded" | "reset"; icon?: string; sha256?: string }) =>
-      recordAudit(tx, { action: "models.logo.changed", target: { target, ...ids, ...fields } });
+    const audit = (fields: {
+      change: "bundled" | "uploaded" | "reset";
+      icon?: string;
+      sha256?: string;
+    }) => recordAudit(tx, { action: "models.logo.changed", target: { target, ...ids, ...fields } });
     if ("reset" in change) {
       if (!before) return true;
       await tx.delete(modelLogos).where(eq(column, id));
@@ -219,7 +222,11 @@ export async function logoOf(
   const ctx = await readLogoContext(db);
   if (target === "provider") return ctx.providers.get(id);
   const [entry] = await db
-    .select({ alias: modelCatalog.alias, provider_id: modelCatalog.providerId, model: modelCatalog.model })
+    .select({
+      alias: modelCatalog.alias,
+      provider_id: modelCatalog.providerId,
+      model: modelCatalog.model,
+    })
     .from(modelCatalog)
     .where(eq(modelCatalog.alias, id));
   return entry ? modelLogo(ctx, entry) : undefined;
@@ -238,7 +245,11 @@ export async function readLogoFile(
   id: string,
 ): Promise<LogoFile | undefined> {
   const [row] = await db
-    .select({ bytes: modelLogos.bytes, contentType: modelLogos.contentType, sha256: modelLogos.sha256 })
+    .select({
+      bytes: modelLogos.bytes,
+      contentType: modelLogos.contentType,
+      sha256: modelLogos.sha256,
+    })
     .from(modelLogos)
     .where(eq(targetColumn(target), id));
   if (!row?.bytes || !row.contentType || !row.sha256) return undefined;

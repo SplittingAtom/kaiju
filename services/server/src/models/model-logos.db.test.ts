@@ -210,9 +210,7 @@ describe("overrides (ac-2)", () => {
     expect((await as.admin.put(`${LOGOS}/team/house`, { icon: "openai" })).status).toBe(404);
     expect((await as.admin.put(`${LOGOS}/provider/NOPE`, { icon: "openai" })).status).toBe(404);
     expect((await as.admin.put(`${LOGOS}/model/house`, { icon: "../x" })).status).toBe(400);
-    expect((await as.admin.put(`${LOGOS}/model/house`, { icon: "openai", x: 1 })).status).toBe(
-      400,
-    );
+    expect((await as.admin.put(`${LOGOS}/model/house`, { icon: "openai", x: 1 })).status).toBe(400);
     expect((await upload(as.admin, "model/nope", png())).status).toBe(404);
     expect(await logoEvents()).toEqual([]);
   });

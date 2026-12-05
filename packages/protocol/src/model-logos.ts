@@ -131,8 +131,7 @@ export const modelLogoSchema = z.strictObject({
 
 /** A site admin's override (bundled icon or upload), as stored. */
 export type ModelLogoOverride =
-  | { readonly bundled: BundledModelLogoId }
-  | { readonly sha256: string; readonly url: string };
+  { readonly bundled: BundledModelLogoId } | { readonly sha256: string; readonly url: string };
 
 /**
  * Model families by model id, in order (a more specific pattern before a general one: a
@@ -185,10 +184,12 @@ export function matchModelFamily(modelId: string): BundledModelLogoId | null {
 }
 
 /** The provider kinds (mirrors `MODEL_PROVIDER_KINDS` in `@kaiju/db`). */
-export type ModelLogoProviderKind = "openai" | "anthropic" | "gemini" | "ollama" | "openai_compatible";
+export type ModelLogoProviderKind =
+  "openai" | "anthropic" | "gemini" | "ollama" | "openai_compatible";
 
-const KIND_LOGOS: Readonly<Record<Exclude<ModelLogoProviderKind, "openai_compatible">, BundledModelLogoId>> =
-  { openai: "openai", anthropic: "anthropic", gemini: "gemini", ollama: "ollama" };
+const KIND_LOGOS: Readonly<
+  Record<Exclude<ModelLogoProviderKind, "openai_compatible">, BundledModelLogoId>
+> = { openai: "openai", anthropic: "anthropic", gemini: "gemini", ollama: "ollama" };
 
 /** Hints for an OpenAI-compatible endpoint, searched in its id, name and address, in order. */
 const ENDPOINT_HINTS: readonly (readonly [RegExp, BundledModelLogoId])[] = [

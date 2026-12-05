@@ -89,7 +89,11 @@ async function readOneFile(
     response: fail(c, status, code, message),
   });
   const tooLarge = () =>
-    refuse(413, "file_too_large", `Logos over ${MODEL_LOGO_MAX_BYTES / 1024} KiB are not accepted.`);
+    refuse(
+      413,
+      "file_too_large",
+      `Logos over ${MODEL_LOGO_MAX_BYTES / 1024} KiB are not accepted.`,
+    );
   if (!c.req.header("content-type")?.toLowerCase().startsWith("multipart/form-data")) {
     return refuse(415, "invalid_request", "Send multipart/form-data with one file.");
   }

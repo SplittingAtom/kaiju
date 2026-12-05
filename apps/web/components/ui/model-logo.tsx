@@ -68,7 +68,9 @@ export function modelLogoSourceLabel(logo: ModelLogo | undefined): string {
     case "matched":
       return `Automatic: ${icon ?? "bundled icon"}`;
     case "provider":
-      return logo.url ? "From the provider (uploaded)" : `From the provider: ${icon ?? "bundled icon"}`;
+      return logo.url
+        ? "From the provider (uploaded)"
+        : `From the provider: ${icon ?? "bundled icon"}`;
     case "default":
       return "Default (no match)";
   }

@@ -38,7 +38,11 @@ describe("inspectModelLogo", () => {
   it.each([...REVIEW_REFUSED_SVGS, ...REFUSED_SVGS])(
     "refuses a malicious or unsafe SVG: $name",
     ({ bytes }) => {
-      expect(inspectModelLogo(bytes)).toMatchObject({ ok: false, status: 422, code: "svg_refused" });
+      expect(inspectModelLogo(bytes)).toMatchObject({
+        ok: false,
+        status: 422,
+        code: "svg_refused",
+      });
     },
   );
 
@@ -54,7 +58,11 @@ describe("inspectModelLogo", () => {
   });
 
   it("refuses other types by their bytes, whatever the name says", () => {
-    expect(inspectModelLogo(jpeg())).toMatchObject({ ok: false, status: 415, code: "unsupported_type" });
+    expect(inspectModelLogo(jpeg())).toMatchObject({
+      ok: false,
+      status: 415,
+      code: "unsupported_type",
+    });
     expect(inspectModelLogo(text("GIF89a"))).toMatchObject({ ok: false, status: 415 });
     expect(inspectModelLogo(png(0, 0))).toMatchObject({ ok: false, code: "invalid_image" });
   });

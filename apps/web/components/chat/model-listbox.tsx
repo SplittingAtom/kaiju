@@ -66,7 +66,9 @@ export function ModelListbox({
         aria-describedby={describedBy}
         title={title}
         data-value={value}
-        className={compact ? `${styles.modelTrigger} ${styles.compactTrigger}` : styles.modelTrigger}
+        className={
+          compact ? `${styles.modelTrigger} ${styles.compactTrigger}` : styles.modelTrigger
+        }
       >
         <Select.Value />
         <Select.Icon asChild>
