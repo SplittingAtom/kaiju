@@ -1919,13 +1919,6 @@
       "when": 1796394877406,
       "tag": "0273_workspace_file_versions_rls",
       "breakpoints": true
-    },
-    {
-      "idx": 274,
-      "version": "7",
-      "when": 1796451472008,
-      "tag": "0274_model_logos",
-      "breakpoints": true
     }
   ]
 }
