@@ -33,6 +33,8 @@ export interface FakeThread {
   agent_current_version?: number | null;
   /** What the thread detail says of the pinned agent (KOBE-122). */
   agent_name?: string | null;
+  /** The pinned version's icon (KOBE-901); null or absent = none. */
+  agent_icon?: string | null;
   agent_status?: "active" | "suspended" | "archived" | null;
   /** The thread's project and sharing (KOBE-163); `read_only` = shared to you by someone else. */
   project_id?: string | null;
@@ -79,6 +81,8 @@ export interface FakeRunnableAgent {
   readonly slug?: string;
   readonly name: string;
   readonly description?: string;
+  /** The current version's icon (KOBE-901); absent = none. */
+  readonly icon?: string;
   readonly model: string | null;
   /** The current version's starters (KOBE-222); default none. */
   readonly starters?: readonly string[];

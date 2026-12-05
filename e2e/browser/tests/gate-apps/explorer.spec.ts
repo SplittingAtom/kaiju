@@ -295,7 +295,10 @@ test("from the rail with no thread open: the new thread has the default agent an
     `/v1/threads/${threadId}`,
   );
   expect(thread.json.agent_id).toBe(preset?.id);
-  await expect(page.getByText(`Agent: ${preset?.name ?? ""}`)).toBeVisible();
+  // KOBE-901: the chip is the agent's icon, named by the agent.
+  await expect(
+    page.locator(`[data-kaiju-agent-chip][aria-label="${preset?.name ?? ""}"]`),
+  ).toBeVisible();
 
   // ac-4, deterministic: the thread's connectors offer the app's own, on and usable (no key
   // missing), so a run with this agent lists it (the server test asserts `run.start.mcp`).

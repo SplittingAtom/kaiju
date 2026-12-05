@@ -3,24 +3,8 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { cn } from "../../../../lib/utils";
 import { Button, FieldError, FOCUS_RING, TextInput } from "../../../ui/console";
-import { AGENT_ICONS, searchAgentIcons } from "./agent-icons";
-
-/** The chosen icon as shown on the button: its glyph, or a stored emoji / unknown name as text. */
-export function AgentIconGlyph({
-  name,
-  className,
-}: {
-  readonly name: string;
-  readonly className?: string;
-}) {
-  const Icon = AGENT_ICONS.get(name);
-  if (Icon) return <Icon aria-hidden="true" className={cn("size-4", className)} />;
-  return name === "" ? null : (
-    <span aria-hidden="true" className={className}>
-      {name}
-    </span>
-  );
-}
+import { AgentIconGlyph } from "../../../agents/agent-icon";
+import { searchAgentIcons } from "./agent-icons";
 
 /**
  * The agent's icon (KOBE-476 AC3): a dropdown with a search box over the app's icon set. It stores

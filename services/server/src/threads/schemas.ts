@@ -357,6 +357,11 @@ export const threadDetailSchema = threadSummarySchema.extend({
    * asking. The chat shows a badge; the policy check decides each call on its own.
    */
   agent_dangerous: z.boolean(),
+  /**
+   * The pinned version's icon (KOBE-901): a kebab-case name from the builder's icon set or an
+   * older emoji; null without an agent or an icon. The chat shows it in place of the name.
+   */
+  agent_icon: z.string().nullable(),
   agent_current_version: z.number().int().nullable(),
   /**
    * The model alias the thread's agent pins (KOBE-44; resolved by the run's agent resolver,
