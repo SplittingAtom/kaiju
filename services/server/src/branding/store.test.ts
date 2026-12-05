@@ -1,15 +1,24 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_THEME, siteBrandingSchema, type BrandingAssetKind } from "@kaiju/protocol";
+import {
+  DEFAULT_LOGO_COLORS,
+  DEFAULT_THEME,
+  siteBrandingSchema,
+  type BrandingAssetKind,
+} from "@kaiju/protocol";
 import { png, svg } from "../testing/branding-fixtures.js";
 import type { BrandingSettings } from "./settings.js";
 import { brandingVariants, publicBranding, sha256Hex, type StoredAsset } from "./store.js";
-import { FAVICON_SCHEME_STYLE } from "./svg-themed.js";
+import { FAVICON_SCHEME_STYLE, faviconSchemeStyle } from "./svg-themed.js";
 
-const settings = (logoThemeColor: boolean): BrandingSettings => ({
+const settings = (
+  logoThemeColor: boolean,
+  logoColors: BrandingSettings["logoColors"] = DEFAULT_LOGO_COLORS,
+): BrandingSettings => ({
   appName: "Acme",
   showName: true,
   theme: DEFAULT_THEME,
   logoThemeColor,
+  logoColors,
 });
 
 function stored(kind: BrandingAssetKind, data: Uint8Array, contentType: string): StoredAsset {
@@ -28,9 +37,16 @@ const SVG_LOGO = stored("logo", svg(), "image/svg+xml");
 const SVG_DARK = stored("logo_dark", svg('<circle r="1"/>'), "image/svg+xml");
 const SVG_FAVICON = stored("favicon", svg(), "image/svg+xml");
 
-function snapshot(on: boolean, assets: Map<BrandingAssetKind, StoredAsset>) {
-  const variants = brandingVariants(settings(on), assets);
-  return { variants, body: publicBranding(settings(on), assets, variants) };
+/** The default fixture: one colour, drawn as a full-size rect (a background). */
+const SVG_PAINT = { oneColour: true, colour: "#2449c7", background: true };
+
+function snapshot(
+  on: boolean,
+  assets: Map<BrandingAssetKind, StoredAsset>,
+  colours = DEFAULT_LOGO_COLORS,
+) {
+  const variants = brandingVariants(settings(on, colours), assets);
+  return { variants, body: publicBranding(settings(on, colours), assets, variants) };
 }
 
 describe("themed branding variants (KOBE-562)", () => {
@@ -45,6 +61,7 @@ describe("themed branding variants (KOBE-562)", () => {
       dark: `/v1/site/branding/assets/logo_dark?v=${SVG_DARK.sha256}`,
       darkWidth: 10,
       darkHeight: 10,
+      paint: SVG_PAINT,
     });
     expect(body.favicon).toBe(`/v1/site/branding/assets/favicon?v=${SVG_FAVICON.sha256}`);
   });
@@ -61,6 +78,7 @@ describe("themed branding variants (KOBE-562)", () => {
       width: 10,
       height: 10,
       inline: `/v1/site/branding/assets/logo?inline=1&v=${inline?.sha256}`,
+      paint: SVG_PAINT,
     });
     expect(siteBrandingSchema.parse(body)).toEqual(body);
   });
@@ -70,6 +88,28 @@ describe("themed branding variants (KOBE-562)", () => {
     const themed = variants.themedFavicon;
     expect(themed?.bytes.toString()).toContain(`<style>${FAVICON_SCHEME_STYLE}</style>`);
     expect(body.favicon).toBe(`/v1/site/branding/assets/favicon?v=${themed?.sha256}`);
+  });
+
+  it("gives the themed favicon the logo colours and a new hash when they change (KOBE-899)", () => {
+    const colours = { light: "#123456", dark: "#abcdef" };
+    const plain = snapshot(true, files(SVG_FAVICON)).variants.themedFavicon;
+    const { variants, body } = snapshot(true, files(SVG_FAVICON), colours);
+    const themed = variants.themedFavicon;
+    expect(themed?.bytes.toString()).toContain(`<style>${faviconSchemeStyle(colours)}</style>`);
+    expect(themed?.sha256).not.toBe(plain?.sha256);
+    expect(body.logoColors).toEqual(colours);
+    expect(siteBrandingSchema.parse(body)).toEqual(body);
+  });
+
+  it("reads an SVG logo's paints whether or not the setting is on (KOBE-899)", () => {
+    const mono = stored("logo", svg('<path d="M1 1h2v2z" fill="#ffffff"/>'), "image/svg+xml");
+    for (const on of [false, true]) {
+      expect(snapshot(on, files(mono)).body.logo?.paint).toEqual({
+        oneColour: true,
+        colour: "#ffffff",
+        background: false,
+      });
+    }
   });
 
   it("keeps raster logos and PNG/ICO favicons as they are, dark logo included", () => {
@@ -82,6 +122,7 @@ describe("themed branding variants (KOBE-562)", () => {
       dark: `/v1/site/branding/assets/logo_dark?v=${dark.sha256}`,
     });
     expect(body.logo).not.toHaveProperty("inline");
+    expect(body.logo).not.toHaveProperty("paint");
     expect(body.favicon).toBe(`/v1/site/branding/assets/favicon?v=${favicon.sha256}`);
   });
 
