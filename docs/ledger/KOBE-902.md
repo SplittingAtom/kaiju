@@ -1,6 +1,6 @@
 # KOBE-902: Threads panel: Clean up dormant threads
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #823)
 - **Branch / worktree:** `kobe-902-thread-cleanup` in `../Kaiju-wt902`
 - **Depends on:** none
 
