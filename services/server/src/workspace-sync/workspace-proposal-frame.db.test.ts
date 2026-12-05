@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runEvents, withTeam } from "@kaiju/db";
 import { createApp } from "../app.js";
 import { FRAME_HEADERS } from "../artifacts/serve.js";
-import { WEBRTC_GUARD } from "../connectors/app-frame.js";
+import { WORKSPACE_FRAME_PREFIX } from "../artifacts/frame-document.js";
 import { WORKSPACE_FRAME_MAX_BYTES } from "../routes/workspace-frame.js";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "../testing/event-stream-fixture.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
@@ -161,7 +161,7 @@ describe("GET /v1/workspace/proposal-frame", () => {
       "sec-fetch-dest": "iframe",
     });
     expect(res.status).toBe(200);
-    expect(res.text).toBe(`${WEBRTC_GUARD}<h1>new</h1><script>1</script>`);
+    expect(res.text).toBe(`${WORKSPACE_FRAME_PREFIX}<h1>new</h1><script>1</script>`);
     for (const [name, value] of Object.entries(FRAME_HEADERS)) {
       expect(res.headers.get(name), name).toBe(value);
     }
@@ -179,7 +179,7 @@ describe("GET /v1/workspace/proposal-frame", () => {
     const id = await propose(w, "page.htm", "<p>second</p>", { base: sha(base) });
     const now = await w.a.get(frame(id, w.team, "base"));
     expect(now.status).toBe(200);
-    expect(now.text).toBe(`<!doctype html>${WEBRTC_GUARD}<p>first</p>`);
+    expect(now.text).toBe(`<!doctype html>${WORKSPACE_FRAME_PREFIX}<p>first</p>`);
     for (const [name, value] of Object.entries(FRAME_HEADERS)) {
       expect(now.headers.get(name), name).toBe(value);
     }
@@ -192,7 +192,7 @@ describe("GET /v1/workspace/proposal-frame", () => {
     await seed(w.team, w.alice, "page.htm", "<p>someone else</p>");
     const later = await w.a.get(frame(id, w.team, "base"));
     expect(later.status).toBe(200);
-    expect(later.text).toBe(`<!doctype html>${WEBRTC_GUARD}<p>first</p>`);
+    expect(later.text).toBe(`<!doctype html>${WORKSPACE_FRAME_PREFIX}<p>first</p>`);
     expect(await downloads(w.team)).toHaveLength(2);
     // A proposed new file has no base.
     const created = await propose(w, "fresh.html", "<p>new</p>");
@@ -341,7 +341,7 @@ describe("GET /v1/workspace/proposal-frame", () => {
     });
     const old = await w.a.get(frame(id, w.team, "base"));
     expect(old.status).toBe(200);
-    expect(old.text).toBe(`<!doctype html>${WEBRTC_GUARD}<p>head</p>`);
+    expect(old.text).toBe(`<!doctype html>${WORKSPACE_FRAME_PREFIX}<p>head</p>`);
     for (const [name, value] of Object.entries(FRAME_HEADERS)) {
       expect(old.headers.get(name), name).toBe(value);
     }

@@ -67,10 +67,18 @@ const DOCTYPE = /^\uFEFF?\s*<!doctype[^>]*>/i;
  * its standards mode), otherwise at the very start.
  */
 export function withWebRtcGuard(html: string): string {
+  return withLeadingScripts(html, WEBRTC_GUARD);
+}
+
+/**
+ * `html` with `scripts` (markup holding inline scripts, no newline) first: after a leading
+ * doctype, otherwise at the very start, as {@link withWebRtcGuard}.
+ */
+export function withLeadingScripts(html: string, scripts: string): string {
   const doctype = DOCTYPE.exec(html);
-  if (!doctype) return WEBRTC_GUARD + html;
+  if (!doctype) return scripts + html;
   const end = doctype[0].length;
-  return html.slice(0, end) + WEBRTC_GUARD + html.slice(end);
+  return html.slice(0, end) + scripts + html.slice(end);
 }
 
 /**

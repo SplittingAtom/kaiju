@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { FRAME_HEADERS } from "../artifacts/serve.js";
-import { WEBRTC_GUARD } from "../connectors/app-frame.js";
+import { WORKSPACE_FRAME_PREFIX } from "../artifacts/frame-document.js";
 import { WORKSPACE_FRAME_MAX_BYTES } from "../routes/workspace-frame.js";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "../testing/event-stream-fixture.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
@@ -100,7 +100,7 @@ describe("GET /v1/projects/{id}/commits/{seq}/frame", () => {
       "sec-fetch-dest": "iframe",
     });
     expect(res.status, res.text).toBe(200);
-    expect(res.text).toBe(`${WEBRTC_GUARD}<h1>one</h1>`);
+    expect(res.text).toBe(`${WORKSPACE_FRAME_PREFIX}<h1>one</h1>`);
     for (const [name, value] of Object.entries(FRAME_HEADERS)) {
       expect(res.headers.get(name), name).toBe(value);
     }
@@ -111,7 +111,7 @@ describe("GET /v1/projects/{id}/commits/{seq}/frame", () => {
     // A reader of the project (every workspace member) sees it too.
     const two = await w.b.get(frame(w, 2, "site/index.html"));
     expect(two.status).toBe(200);
-    expect(two.text).toBe(`${WEBRTC_GUARD}<h1>two</h1><script>1</script>`);
+    expect(two.text).toBe(`${WORKSPACE_FRAME_PREFIX}<h1>two</h1><script>1</script>`);
     expect(await downloads(w.team)).toEqual([
       { userId: w.alice.id, bytes: 12 },
       { userId: w.bob.id, bytes: 30 },

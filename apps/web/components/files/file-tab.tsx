@@ -57,7 +57,7 @@ import { IconAction } from "../shell/icon-action";
 import { AddToProject } from "../projects/add-to-project";
 import { CannotPreview } from "./cannot-preview";
 import { ImageViewer } from "./image-viewer";
-import { HtmlFrame } from "./proposal-tabs";
+import { PreviewFrame } from "./preview-frame";
 import { Button } from "../ui/button";
 import { ProjectFileBar } from "../projects/project-file-bar";
 import styles from "../chat/chat.module.css";
@@ -226,18 +226,33 @@ function fillsTab(loaded: Loaded, path: string, editor: EditorWiring | undefined
   );
 }
 
-/** An HTML file's page in the sandboxed frame served by `/v1/workspace/frame`. */
+/**
+ * An HTML file's page in the sandboxed frame served by `/v1/workspace/frame`, with the preview
+ * tools (KOBE-880: widths, zoom, Reload, page errors, Pick an element).
+ */
 function WorkspaceFrame({
   path,
   teamId,
   version,
+  source,
 }: {
   readonly path: string;
   readonly teamId: string;
   /** A new version (a save, an outside change) loads the frame again. */
   readonly version?: string | undefined;
+  /** The saved file's text, for a picked element's line. */
+  readonly source?: string | undefined;
 }) {
-  return <HtmlFrame key={version} title={fileName(path)} src={workspaceFrameUrl(path, teamId)} />;
+  const name = fileName(path);
+  return (
+    <PreviewFrame
+      key={version}
+      title={name}
+      name={name}
+      src={workspaceFrameUrl(path, teamId)}
+      source={source}
+    />
+  );
 }
 
 /** A text file in the editor; a `.py` file with the kernel gets Run and the output split. */
@@ -271,7 +286,16 @@ function TextFileEditor({
     onOpenThread: editor.onOpenThread,
     teamId,
     ...(previewOf(path).kind === "html"
-      ? { rendered: <WorkspaceFrame path={path} teamId={teamId} version={loaded.sha256} /> }
+      ? {
+          rendered: (
+            <WorkspaceFrame
+              path={path}
+              teamId={teamId}
+              version={loaded.sha256}
+              source={loaded.truncated ? undefined : loaded.text}
+            />
+          ),
+        }
       : {}),
   };
   if (isPython(path) && editor.kernel) {

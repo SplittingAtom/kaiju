@@ -3,6 +3,7 @@
  * A controller lives while a view holds it (`acquire` / `release`); a thread created by the thread
  * list (`seed`) is ready before its view mounts, so the first message goes to the same controller.
  */
+import { PagePickStore } from "./page-picks";
 import { AppContextStore, ComposerInsertChannel } from "../apps/app-context";
 import { AppItemStore } from "../apps/app-items";
 import { FrameDragStore } from "../apps/frame-drag";
@@ -114,6 +115,8 @@ export class ChatSession {
   readonly composerMentions = new ComposerMentionChannel();
   /** MCP Apps context chips per composer draft (KOBE-439). */
   readonly appContexts = new AppContextStore();
+  /** Elements picked in a rendered HTML page, as chips of the composer on screen (KOBE-880). */
+  readonly pagePicks = new PagePickStore();
   /** The skill picked from the composer's + menu per draft (KOBE-451). */
   readonly skillPicks = new SkillPickStore();
   /** The workspace file open in the artifact column, sent as `viewing` (KOBE-463). */

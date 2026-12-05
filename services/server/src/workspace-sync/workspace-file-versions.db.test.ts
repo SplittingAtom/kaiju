@@ -4,7 +4,7 @@ import { fileVersionsResponseSchema, workspaceFileEntrySchema } from "@kaiju/pro
 import { runEvents, withTeam } from "@kaiju/db";
 import { createApp } from "../app.js";
 import { FRAME_HEADERS } from "../artifacts/serve.js";
-import { WEBRTC_GUARD } from "../connectors/app-frame.js";
+import { WORKSPACE_FRAME_PREFIX } from "../artifacts/frame-document.js";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "../testing/event-stream-fixture.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { RawBody, TestBrowser } from "../testing/browser.js";
@@ -278,7 +278,7 @@ describe("History, content and frame (ac-2, ac-3)", () => {
     const url = `/v1/workspace/version-frame?version=${first?.id ?? ""}&team=${w.team}`;
     const res = await w.a.get(url, FRAME);
     expect(res.status).toBe(200);
-    expect(res.text).toBe(`${WEBRTC_GUARD}<h1>first</h1>`);
+    expect(res.text).toBe(`${WORKSPACE_FRAME_PREFIX}<h1>first</h1>`);
     for (const [name, value] of Object.entries(FRAME_HEADERS)) {
       expect(res.headers.get(name), name).toBe(value);
     }

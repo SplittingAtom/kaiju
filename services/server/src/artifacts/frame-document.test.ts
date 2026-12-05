@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { PREVIEW_BRIDGE } from "@kaiju/protocol";
 import { WEBRTC_GUARD } from "../connectors/app-frame.js";
 import { FRAME_HEADERS } from "./serve.js";
-import { artifactFrameDocument, mayLoadFrame, workspaceFrameDocument } from "./frame-document.js";
+import {
+  artifactFrameDocument,
+  mayLoadFrame,
+  WORKSPACE_FRAME_PREFIX,
+  workspaceFrameDocument,
+} from "./frame-document.js";
 
 /** KOBE-690: artifact and workspace frames get the app frames' WebRTC block (KOBE-437). */
 const directives = new Map(
@@ -21,6 +27,23 @@ describe("FRAME_HEADERS CSP", () => {
     expect(directives.get("connect-src")).toBe("'none'");
     expect(directives.get("sandbox")).toBe("allow-scripts allow-forms");
     expect(FRAME_HEADERS["content-security-policy"]).not.toContain("allow-same-origin");
+  });
+});
+
+describe("FRAME_HEADERS pinned (KOBE-880 ac-4)", () => {
+  it("are exactly the D-6 frame headers: the preview tools changed none of them", () => {
+    expect(FRAME_HEADERS).toEqual({
+      "content-type": "text/html; charset=utf-8",
+      "content-security-policy":
+        "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; " +
+        "style-src 'unsafe-inline'; img-src data: blob:; font-src data:; media-src data: blob:; " +
+        "connect-src 'none'; frame-src 'none'; child-src 'none'; worker-src 'none'; " +
+        "form-action 'none'; base-uri 'none'; frame-ancestors 'self'; webrtc 'block'",
+      "x-frame-options": "SAMEORIGIN",
+      "referrer-policy": "no-referrer",
+      "cache-control": "private, no-store",
+      "x-content-type-options": "nosniff",
+    });
   });
 });
 
@@ -44,7 +67,9 @@ describe("guard placement (KOBE-690)", () => {
     for (const lead of ["<!--> ", "<!-- a --!> ", "<!-- c -->"]) {
       const html = `${lead}<!doctype html><script>x()</script>`;
       expect(artifactFrameDocument("html", html), lead).toBe(`${WEBRTC_GUARD}${html}`);
-      expect(workspaceFrameDocument(Buffer.from(html)), lead).toBe(`${WEBRTC_GUARD}${html}`);
+      expect(workspaceFrameDocument(Buffer.from(html)), lead).toBe(
+        `${WORKSPACE_FRAME_PREFIX}${html}`,
+      );
     }
   });
 
@@ -55,9 +80,18 @@ describe("guard placement (KOBE-690)", () => {
 });
 
 describe("workspaceFrameDocument", () => {
-  it("puts the guard first in a workspace html file", () => {
+  it("puts the guard first in a workspace html file, then the preview bridge (KOBE-880)", () => {
+    expect(WORKSPACE_FRAME_PREFIX).toBe(`${WEBRTC_GUARD}${PREVIEW_BRIDGE}`);
     const doc = workspaceFrameDocument(Buffer.from("<!DOCTYPE html>\n<h1>hi</h1>", "utf8"));
-    expect(doc).toBe(`<!DOCTYPE html>${WEBRTC_GUARD}\n<h1>hi</h1>`);
+    expect(doc).toBe(`<!DOCTYPE html>${WORKSPACE_FRAME_PREFIX}\n<h1>hi</h1>`);
+  });
+
+  it("adds no newline, so the page's script error lines match the file's lines", () => {
+    expect(WORKSPACE_FRAME_PREFIX).not.toContain("\n");
+  });
+
+  it("leaves artifact documents without the bridge", () => {
+    expect(artifactFrameDocument("html", "<p>x</p>")).not.toContain(PREVIEW_BRIDGE);
   });
 });
 
