@@ -169,7 +169,8 @@ export async function bulkTrash(
   viewer: Viewer,
   ids: readonly string[],
 ): Promise<BulkTrashResult & { moved: number }> {
-  const unique = [...new Set(ids)].slice(0, BULK_TRASH_MAX);
+  // Sorted, so two overlapping calls lock rows in the same order and cannot deadlock (review LOW).
+  const unique = [...new Set(ids)].slice(0, BULK_TRASH_MAX).sort();
   const readable = await findThreads(tx, viewer, unique);
   const trashed: string[] = [];
   const moved: string[] = [];
