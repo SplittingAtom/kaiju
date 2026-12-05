@@ -355,13 +355,16 @@ export function NodeMenu({
       <DropdownMenu.Trigger asChild>
         <button
           type="button"
+          // data-slot opts out of the chat's default outline-button look (padding .75rem, border,
+          // face): its 1.5rem of side padding left the size-6 box no room for the glyph (KOBE-897).
+          data-slot="tree-actions"
           tabIndex={focusable ? 0 : -1}
           aria-label={`Actions for ${name}`}
           className={`${styles.more} hover:bg-muted inline-flex size-6 items-center justify-center rounded-md`}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >
-          <EllipsisIcon aria-hidden className="size-4" />
+          <EllipsisIcon aria-hidden className="size-4 shrink-0" />
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal container={chatPortalContainer()}>
