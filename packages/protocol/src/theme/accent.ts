@@ -13,9 +13,13 @@ export interface Surfaces {
   readonly card: string;
 }
 
-/** The default preset's console neutrals (apps/web/app/theme.css). */
+/**
+ * The default preset's console neutrals (apps/web/app/theme.css): since KOBE-912 the light page is
+ * the grey page behind the cards (`--kaiju-console-page`), the darkest light surface an accent's
+ * link, focus and the logo sit on.
+ */
 export const DEFAULT_SURFACES: Readonly<{ light: Surfaces; dark: Surfaces }> = Object.freeze({
-  light: Object.freeze({ page: "#ffffff", panel: "#f4f4f6", card: "#ffffff" }),
+  light: Object.freeze({ page: "#f0f2f5", panel: "#f4f4f6", card: "#ffffff" }),
   dark: Object.freeze({ page: "#16161a", panel: "#202027", card: "#202027" }),
 });
 

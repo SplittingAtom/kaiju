@@ -134,19 +134,20 @@ on the Appearance page starts from the selected preset's corners and typeface.
 
 ### 3.1 The presets
 
-| Id             | Display name | Corners | Typeface | Look                                                                                                                                                                                                                                                 |
-| -------------- | ------------ | ------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `default`      | Default      | soft    | system   | Today's neutral look, theme.css byte for byte (the built-in default; renders no `<style>`)                                                                                                                                                           |
-| `slate`        | Slate        | soft    | grotesk  | Cool blue-grey neutrals, slate-blue accent (light `#3d5a80`, dark `#4a6a9e`, dark link `#9db6dc`)                                                                                                                                                    |
-| `forest`       | Forest       | round   | humanist | Green-tinted neutrals, deep forest accent (light `#2d6a4f`, dark `#2f7353`, dark link `#8fd1ab`)                                                                                                                                                     |
-| `plum`         | Plum         | soft    | serif    | Violet-tinted neutrals, plum accent (light `#7a3e8a`, dark `#8a4a9c`, dark link `#d7a8e3`)                                                                                                                                                           |
-| `ember`        | Ember        | sharp   | grotesk  | Warm neutrals, burnt-orange accent (light `#b03d12`, link `#a63a10`; dark `#e07a3f` with near-black text, link `#f5a571`)                                                                                                                            |
-| `tokyo-nights` | Tokyo Nights | round   | system   | After the Tokyo Night editor palette: indigo night (dark page `#1a1b26`), periwinkle accent `#7aa2f7`, violet focus `#bb9af7`                                                                                                                        |
-| `catalyst`     | Catalyst     | soft    | catalyst | After the Catalyst query tool (KOBE-550): its light palette (page `#f3f5f9`, accent `#1565c0`) and its "Rehoboam" dark (page `#06080e`, accent `#4fc3f7`, borders the accent at 12%), its own glow colour, glow shadows and a dark ambient wash (§7) |
+| Id             | Display name | Corners | Typeface | Look                                                                                                                                                                                                                                                                                                            |
+| -------------- | ------------ | ------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `default`      | Default      | soft    | system   | Neutral look, theme.css byte for byte (the built-in default; renders no `<style>`); since KOBE-912 a Catalyst-style grey light page (`#f0f2f5`) behind white cards, and icons in the link blue (`#2449c7`, dark `#8fa8ff`)                                                                                      |
+| `slate`        | Slate        | soft    | grotesk  | Cool blue-grey neutrals, slate-blue accent (light `#3d5a80`, dark `#4a6a9e`, dark link `#9db6dc`)                                                                                                                                                                                                               |
+| `forest`       | Forest       | round   | humanist | Green-tinted neutrals, deep forest accent (light `#2d6a4f`, dark `#2f7353`, dark link `#8fd1ab`)                                                                                                                                                                                                                |
+| `plum`         | Plum         | soft    | serif    | Violet-tinted neutrals, plum accent (light `#7a3e8a`, dark `#8a4a9c`, dark link `#d7a8e3`)                                                                                                                                                                                                                      |
+| `ember`        | Ember        | sharp   | grotesk  | Warm neutrals, burnt-orange accent (light `#b03d12`, link `#a63a10`; dark `#e07a3f` with near-black text, link `#f5a571`)                                                                                                                                                                                       |
+| `tokyo-nights` | Tokyo Nights | round   | system   | After the Tokyo Night editor palette: indigo night (dark page `#1a1b26`), periwinkle accent `#7aa2f7`, violet focus `#bb9af7`                                                                                                                                                                                   |
+| `catalyst`     | Catalyst     | soft    | catalyst | After the Catalyst query tool (KOBE-550): its light palette (page `#f3f5f9`, accent `#1565c0`) and its "Rehoboam" dark (page `#06080e`, accent `#4fc3f7`, borders the accent at 12%), its own glow colour, glow shadows and a dark ambient wash (§7); icons in its accent (`#1565c0`, dark `#4fc3f7`, KOBE-912) |
 
 Every preset value is in `apps/web/lib/theme/presets.ts` (`PRESETS`); the token list a preset sets
-per scheme is `PRESET_SCHEME_TOKENS` (the brand tokens, both neutral sets, `--ring` and
-`--kaiju-composer-focus`, the glow, the page ambient and the three shadows of §7). Presets do not
+per scheme is `PRESET_SCHEME_TOKENS` (the brand tokens, both neutral sets, the two page tokens and
+the icon colour of KOBE-912, `--ring` and `--kaiju-composer-focus`, the lane colours, the glow, the
+page ambient and the three shadows of §7). Presets do not
 set the scrim, the mono stack or the wordmark.
 
 ## 4. Colour tokens
@@ -169,7 +170,7 @@ retints them the catalogue says so.
 stylesheets that read them.
 
 **Derived accent** (`deriveAccent()`, per scheme, measured against the `default` preset's console
-surfaces: light page `#ffffff`, panel `#f4f4f6`, card `#ffffff`; dark page `#16161a`, panel and
+surfaces: light page `#f0f2f5` (the grey page behind the cards since KOBE-912), panel `#f4f4f6`, card `#ffffff`; dark page `#16161a`, panel and
 card `#202027`). Lightness moves in OKLCH steps of 0.01, at most 100 steps:
 
 | Token      | Light                                                             | Dark                                                          |
@@ -181,7 +182,9 @@ card `#202027`). Lightness moves in OKLCH steps of 0.01, at most 100 steps:
 | focus      | the light link darkened until ≥ 3:1 on page, panel and card       | the dark link lightened until ≥ 3:1 on page, panel and card   |
 
 Under Custom the theme `<style>` also sets `--ring` and `--kaiju-composer-focus` to
-`var(--kaiju-brand-focus)` (TH3); the chat's `--primary` (send button) stays neutral.
+`var(--kaiju-brand-focus)` (TH3); the chat's `--primary` (send button) stays neutral. Custom keeps
+the `default` neutrals, so its light page is grey too, and its icons take the derived link colour
+(`--kaiju-icon-color` is `var(--kaiju-brand-link)` there, §4.3).
 
 ### 4.2 Neutral surfaces and text
 
@@ -191,30 +194,41 @@ reads as one. Custom keeps the `default` neutrals.
 
 **Chat and shared components** (assistant-ui, Tailwind `bg-background`, `text-muted-foreground`, …):
 
-| Token                                    | Used for                                | Light                                   | Dark                                        | Set by                                            |
-| ---------------------------------------- | --------------------------------------- | --------------------------------------- | ------------------------------------------- | ------------------------------------------------- |
-| `--background` / `--foreground`          | Page and body text                      | `oklch(1 0 0)` / `oklch(0.145 0 0)`     | `oklch(0.145 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
-| `--card` / `--card-foreground`           | Cards (message cards, tool steps)       | `oklch(1 0 0)` / `oklch(0.145 0 0)`     | `oklch(0.205 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
-| `--popover` / `--popover-foreground`     | Menus, tooltips, dialogs                | as card                                 | as card                                     | preset                                            |
-| `--primary` / `--primary-foreground`     | assistant-ui's primary button (send)    | `oklch(0.205 0 0)` / `oklch(0.985 0 0)` | `oklch(0.922 0 0)` / `oklch(0.205 0 0)`     | preset (stays neutral under Custom, TH3)          |
-| `--secondary` / `--secondary-foreground` | Secondary buttons                       | `oklch(0.97 0 0)` / `oklch(0.205 0 0)`  | `oklch(0.269 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
-| `--muted` / `--muted-foreground`         | Rail and panel surfaces, secondary text | `oklch(0.97 0 0)` / `oklch(0.556 0 0)`  | `oklch(0.269 0 0)` / `oklch(0.708 0 0)`     | preset                                            |
-| `--accent` / `--accent-foreground`       | Hover surfaces of menu items            | `oklch(0.97 0 0)` / `oklch(0.205 0 0)`  | `oklch(0.269 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
-| `--border` / `--input`                   | Dividers / control borders              | `oklch(0.922 0 0)` (both)               | `oklch(1 0 0 / 10%)` / `oklch(1 0 0 / 15%)` | preset                                            |
-| `--ring`                                 | The chat's focus ring                   | `oklch(0.708 0 0)`                      | `oklch(0.556 0 0)`                          | preset; accent points it at `--kaiju-brand-focus` |
-| `--destructive`                          | Destructive buttons                     | `oklch(0.577 0.245 27.325)`             | `oklch(0.704 0.191 22.216)`                 | **fixed** (meaning)                               |
+| Token                                    | Used for                                                                   | Light                                   | Dark                                        | Set by                                            |
+| ---------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------- | ------------------------------------------- | ------------------------------------------------- |
+| `--kaiju-page`                           | The chat page behind the floating columns and the bar (the root paints it) | `#f0f2f5`                               | `var(--background)`                         | preset (the others: `var(--background)`)          |
+| `--background` / `--foreground`          | Surface (menus, inputs, dialogs) and body text                             | `oklch(1 0 0)` / `oklch(0.145 0 0)`     | `oklch(0.145 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
+| `--card` / `--card-foreground`           | Cards (message cards, tool steps)                                          | `oklch(1 0 0)` / `oklch(0.145 0 0)`     | `oklch(0.205 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
+| `--popover` / `--popover-foreground`     | Menus, tooltips, dialogs                                                   | as card                                 | as card                                     | preset                                            |
+| `--primary` / `--primary-foreground`     | assistant-ui's primary button (send)                                       | `oklch(0.205 0 0)` / `oklch(0.985 0 0)` | `oklch(0.922 0 0)` / `oklch(0.205 0 0)`     | preset (stays neutral under Custom, TH3)          |
+| `--secondary` / `--secondary-foreground` | Secondary buttons                                                          | `oklch(0.97 0 0)` / `oklch(0.205 0 0)`  | `oklch(0.269 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
+| `--muted` / `--muted-foreground`         | Rail and panel surfaces, secondary text                                    | `oklch(0.97 0 0)` / `oklch(0.53 0 0)`   | `oklch(0.269 0 0)` / `oklch(0.708 0 0)`     | preset                                            |
+| `--accent` / `--accent-foreground`       | Hover surfaces of menu items                                               | `oklch(0.97 0 0)` / `oklch(0.205 0 0)`  | `oklch(0.269 0 0)` / `oklch(0.985 0 0)`     | preset                                            |
+| `--border` / `--input`                   | Dividers / control borders                                                 | `oklch(0.922 0 0)` (both)               | `oklch(1 0 0 / 10%)` / `oklch(1 0 0 / 15%)` | preset                                            |
+| `--ring`                                 | The chat's focus ring                                                      | `oklch(0.708 0 0)`                      | `oklch(0.556 0 0)`                          | preset; accent points it at `--kaiju-brand-focus` |
+| `--destructive`                          | Destructive buttons                                                        | `oklch(0.577 0.245 27.325)`             | `oklch(0.704 0.191 22.216)`                 | **fixed** (meaning)                               |
 
 **Consoles and My area** (Tailwind `bg-console-*`, `text-console-*`, `border-console-*`):
 
-| Token                            | Used for                                                               | Light              | Dark               | Set by |
-| -------------------------------- | ---------------------------------------------------------------------- | ------------------ | ------------------ | ------ |
-| `--kaiju-console-bg`             | Page                                                                   | `#ffffff`          | `#16161a`          | preset |
-| `--kaiju-console-panel`          | Panels, side navigation, table heads                                   | `#f4f4f6`          | `#202027`          | preset |
-| `--kaiju-console-fg`             | Body text                                                              | `#1b1b1f`          | `#ececf1`          | preset |
-| `--kaiju-console-muted`          | Secondary text, descriptions                                           | `#5b5b66`          | `#a5a5b2`          | preset |
-| `--kaiju-console-border`         | Decorative dividers only                                               | `#d9d9df`          | `#3a3a45`          | preset |
-| `--kaiju-console-control-border` | Form-control boundaries (must keep 3:1 on page and panel, WCAG 1.4.11) | `#80808c`          | `#74747f`          | preset |
-| `--kaiju-console-overlay`        | Backdrop behind a console dialog                                       | `rgb(0 0 0 / 50%)` | `rgb(0 0 0 / 70%)` | preset |
+| Token                            | Used for                                                                | Light              | Dark                      | Set by                                         |
+| -------------------------------- | ----------------------------------------------------------------------- | ------------------ | ------------------------- | ---------------------------------------------- |
+| `--kaiju-console-page`           | The console page behind the sidebar and page cards (the root paints it) | `#f0f2f5`          | `var(--kaiju-console-bg)` | preset (the others: `var(--kaiju-console-bg)`) |
+| `--kaiju-console-bg`             | Surface: dialogs, menus, sections, secondary buttons                    | `#ffffff`          | `#16161a`                 | preset                                         |
+| `--kaiju-console-panel`          | Panels, side navigation, table heads                                    | `#f4f4f6`          | `#202027`                 | preset                                         |
+| `--kaiju-console-fg`             | Body text                                                               | `#1b1b1f`          | `#ececf1`                 | preset                                         |
+| `--kaiju-console-muted`          | Secondary text, descriptions                                            | `#5b5b66`          | `#a5a5b2`                 | preset                                         |
+| `--kaiju-console-border`         | Decorative dividers only                                                | `#d9d9df`          | `#3a3a45`                 | preset                                         |
+| `--kaiju-console-control-border` | Form-control boundaries (must keep 3:1 on page and panel, WCAG 1.4.11)  | `#80808c`          | `#74747f`                 | preset                                         |
+| `--kaiju-console-overlay`        | Backdrop behind a console dialog                                        | `rgb(0 0 0 / 50%)` | `rgb(0 0 0 / 70%)`        | preset                                         |
+
+**The grey page (KOBE-912, Chris 2026-12-05).** Default's light scheme paints Catalyst's page grey
+(`#f0f2f5`) behind white cards: only the two page roots read `--kaiju-page` (the chat's `.app`,
+`components/chat/chat.module.css`) and `--kaiju-console-page` (`components/ui/console/layout.tsx`,
+and the Appearance preview), so everything that reads `--background` or `--kaiju-console-bg` (menus,
+inputs, dialogs, the composer, sections) stays white and nothing inside a card changes. What sits
+on the page itself is the chat's bar (the wordmark, search, the icon actions) and the console
+header, held to the floor of §8 on the grey; muted text is a step darker (`oklch(0.53 0 0)`, was
+`0.556`) to keep 4.5:1 there. Dark and every other preset keep their page the surface itself.
 
 **Legacy aliases** (on `:root`; read by the rail, shell and shared notices):
 `--admin-fg` → `--foreground`, `--admin-muted` → `--muted-foreground`, `--admin-bg` → `--background`,
@@ -224,13 +238,29 @@ not theme them directly. `--admin-hover` (the rail's row hover) is not an alias:
 
 ### 4.3 Shared accents, outlines and warnings
 
-| Token                    | Used for                                         | Light     | Dark      | Set by                                            |
-| ------------------------ | ------------------------------------------------ | --------- | --------- | ------------------------------------------------- |
-| `--admin-accent`         | Alias of `--kaiju-brand-link`                    | `#2449c7` | `#8fa8ff` | accent / preset (through the link)                |
-| `--kaiju-composer-focus` | The composer panel's focus outline (3:1 or more) | `#52525b` | `#a1a1aa` | preset; accent points it at `--kaiju-brand-focus` |
-| `--admin-danger`         | Error text, destructive console actions          | `#a4161a` | `#ff8a8a` | **fixed** (meaning)                               |
-| `--admin-danger-bg`      | Error notice background                          | `#fdecec` | `#3a1c1e` | **fixed**                                         |
-| `--admin-warn-bg`        | Warning notice background                        | `#fff4d6` | `#3a3218` | **fixed**                                         |
+| Token                    | Used for                                                         | Light                                 | Dark                 | Set by                                                        |
+| ------------------------ | ---------------------------------------------------------------- | ------------------------------------- | -------------------- | ------------------------------------------------------------- |
+| `--admin-accent`         | Alias of `--kaiju-brand-link`                                    | `#2449c7`                             | `#8fa8ff`            | accent / preset (through the link)                            |
+| `--kaiju-composer-focus` | The composer panel's focus outline (3:1 or more)                 | `#52525b`                             | `#a1a1aa`            | preset; accent points it at `--kaiju-brand-focus`             |
+| `--kaiju-icon-color`     | Icons of quiet controls, menus and trees (KOBE-912, 3:1 or more) | `var(--kaiju-brand-link)` (`#2449c7`) | the same (`#8fa8ff`) | preset; `initial` (unset) in all but `default` and `catalyst` |
+| `--admin-danger`         | Error text, destructive console actions                          | `#a4161a`                             | `#ff8a8a`            | **fixed** (meaning)                                           |
+| `--admin-danger-bg`      | Error notice background                                          | `#fdecec`                             | `#3a1c1e`            | **fixed**                                                     |
+| `--admin-warn-bg`        | Warning notice background                                        | `#fff4d6`                             | `#3a3218`            | **fixed**                                                     |
+
+**Icon colour** (KOBE-912). `--kaiju-icon-color` colours the lucide icons of quiet controls:
+icon-only and ghost/outline buttons (the shadcn `Button`'s `ghost` and `outline` variants, so every
+`IconAction`: the bar, the rail, panel toolbars, the composer, tree actions), the console `Button`'s
+`secondary` and `ghost` variants, menu item icons (`action-menu`, the profile and + menus) and the
+decorative icons of the file and folder trees. `default` and `catalyst` set it to their link
+colour (`#2449c7` / `#8fa8ff`, `#1565c0` / `#4fc3f7`), and so does Custom (the derived link). The other
+presets set `initial`, which leaves it unset: it is always read with a fallback (`text-icon` =
+`var(--kaiju-icon-color, currentColor)`, `text-icon-muted` = `var(--kaiju-icon-color, var(--muted-foreground))`),
+so their icons look exactly as before. Buttons get it from `ICON_TINT`
+(`components/ui/icon-tint.ts`): an icon with a colour class of its own (`text-status-failed`,
+`text-destructive`) keeps it, as do logos and other non-lucide drawings and icons in filled
+buttons (primary, destructive, danger); hovered, open (`aria-expanded`, `data-state=open`), pressed,
+current or active, the icon takes the button's text colour, so the state reads even on the grey
+page where a hover fill barely shows. Disabled buttons keep their 50% opacity.
 
 **Lane colours** (CT7, KOBE-545): `--kaiju-lane-1` … `--kaiju-lane-8` colour the Conversation tree's
 git-graph lanes. Lane 1, the path on screen, is `var(--kaiju-brand-link)` in every preset, so it
@@ -351,6 +381,12 @@ page; the other presets keep today's shadows and no ambient (`presets.test.ts`).
    against page, panel and card: ≥ 3:1 (WCAG 1.4.11); control borders on page and panel likewise.
 5. The fixed status, danger and tool-badge colours keep 4.5:1 on the preset's surfaces (§4.4).
 6. The eight lane colours (`--kaiju-lane-1..8`, §4.3) on page, panel and card: ≥ 3:1, and distinct.
+7. The icon colour (`--kaiju-icon-color`, §4.3) on page, panel and card: ≥ 3:1 (WCAG 1.4.11); when
+   unset, the text and muted text it falls back to.
+
+"Page" in these rules includes the page tokens (`--kaiju-page`, `--kaiju-console-page`, §4.2):
+body and muted text, links, focus colours, the fixed status colours and control borders are held to
+them too (`presets.test.ts`, `app/page-and-icons.test.ts`).
 
 **A custom accent** is checked by `checkFloor()` (`packages/protocol/src/theme/accent.ts`), the same
 function on the Appearance page (Save stays off, with the first failure and its ratio) and on the
@@ -422,6 +458,7 @@ Always:
 | `bg-confirm`, `hover:bg-confirm-hover`, `text-confirm-fg`                                                                                                                                                                                         | confirm (§4.4)                            |
 | `text-tool-badge`, `bg-tool-badge-bg`, `border-tool-badge-border`                                                                                                                                                                                 | tool badge (§4.4)                         |
 | `bg-brand-primary`, `hover:bg-brand-primary-hover`, `text-brand-primary-fg`, `text-brand-link`, `ring-brand-focus`, `outline-brand-focus`                                                                                                         | brand (§4.1)                              |
+| `text-icon`, `text-icon-muted` (and `ICON_TINT` for quiet buttons)                                                                                                                                                                                | icon colour (§4.3)                        |
 | `font-sans`, `font-mono`                                                                                                                                                                                                                          | typography (§5)                           |
 | `rounded-sm`, `rounded-md`, `rounded-lg`, `rounded-xl`                                                                                                                                                                                            | corners (§6)                              |
 

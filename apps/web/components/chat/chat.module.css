@@ -17,7 +17,9 @@
   height: var(--kaiju-viewport-height, 100dvh);
   overflow: hidden;
   color: var(--admin-fg);
-  background: var(--admin-bg);
+  /* The page behind the floating columns and the bar (KOBE-912): grey in Default's light scheme,
+     the surface itself otherwise (app/theme.css). */
+  background: var(--kaiju-page);
   /* A preset's ambient wash over the page colour (KOBE-550, app/theme.css); none by default. */
   background-image: var(--kaiju-page-ambient);
   font-family: var(--kaiju-font-sans);

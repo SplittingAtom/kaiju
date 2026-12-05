@@ -26,7 +26,8 @@ function Face({ item }: { readonly item: MenuItem }) {
   const Icon = item.command.icon;
   return (
     <>
-      <Icon aria-hidden className="size-4 shrink-0" />
+      {/* The icon colour (KOBE-912), except on a destructive item, whose icon stays its red. */}
+      <Icon aria-hidden className={cn("size-4 shrink-0", !item.destructive && "text-icon")} />
       {item.label}
     </>
   );

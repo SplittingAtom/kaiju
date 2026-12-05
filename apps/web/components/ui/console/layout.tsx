@@ -41,7 +41,7 @@ export function ConsoleLayout({
     <div
       data-kaiju-console=""
       className={cn(
-        "bg-console-bg bg-[image:var(--kaiju-page-ambient)] font-sans leading-normal text-console-fg",
+        "bg-(--kaiju-console-page) bg-[image:var(--kaiju-page-ambient)] font-sans leading-normal text-console-fg",
         panel ? "min-h-full" : "min-h-screen",
       )}
     >

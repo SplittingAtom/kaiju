@@ -19,6 +19,7 @@ describe("server render", () => {
     expect(button).toContain('data-theme-icon="light"');
     expect(button).toContain('data-theme-icon="dark"');
     // The server cannot know the OS setting: the pressed state waits for the client.
-    expect(button).not.toContain("aria-pressed");
+    // (The attribute: the classes name `aria-pressed:` variants, KOBE-912.)
+    expect(button).not.toMatch(/\saria-pressed=/);
   });
 });
