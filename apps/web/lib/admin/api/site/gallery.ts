@@ -1,5 +1,5 @@
 /** Site console: gallery agents (`/v1/site`, site.gallery.manage). Responses arrive camelized. */
-import type { AgentMemorySetting } from "@kaiju/protocol";
+import type { AgentMemorySetting, GalleryMetricsResponse } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
 import { revisionTag, type AgentSummary } from "../agents";
 import type { AgentDetail, DefinitionBody } from "../team/agent-builder";
@@ -67,6 +67,13 @@ export interface GalleryBuilderOptions {
   readonly models: TeamModels;
   readonly connectors: readonly TeamConnector[];
 }
+
+/**
+ * Site-wide usage per gallery agent over the last 30 days (KOBE-891): totals across every
+ * Workspace, counts and timestamps only; cached by the server for up to a minute.
+ */
+export const getGalleryMetrics = (): Promise<ApiResult<GalleryMetricsResponse>> =>
+  apiRequest(`${GALLERY_PATH}/metrics`);
 
 /** Gallery agents come from the repo's definitions (KOBE-87); site admins may edit them (KOBE-494). */
 export async function listGalleryAgents(): Promise<ApiResult<readonly GalleryAgentSummary[]>> {

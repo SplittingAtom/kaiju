@@ -40,6 +40,7 @@ import {
   repositoryDefinition,
   type GalleryState,
 } from "../gallery/customization.js";
+import { briefCache, galleryMetrics } from "../gallery/metrics.js";
 import { seedGalleryAgent } from "../gallery/seed.js";
 import { listGalleryConnectors } from "../connectors/team-store.js";
 import { listCatalog } from "../models/admin-store.js";
@@ -118,6 +119,10 @@ export function siteGalleryRoutes(
     const scores = await currentGalleryScores(db);
     return c.json({ scores: scores.map(galleryScoreView) });
   });
+
+  // Site-wide 30-day usage per gallery agent (KOBE-891): counts only, cached for a minute.
+  const metrics = briefCache(() => galleryMetrics(db));
+  app.get("/metrics", async (c) => c.json(await metrics()));
 
   // What the gallery agent editor offers (KOBE-494): the site's models and active connectors.
   app.get("/builder-options", async (c) => {

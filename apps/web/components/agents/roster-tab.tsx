@@ -1,19 +1,15 @@
 "use client";
 
 import type { AgentRosterRow, AgentRosterTab } from "@kaiju/protocol";
-import Link from "next/link";
 import { useState } from "react";
 import type { GalleryAgentSummary } from "../../lib/admin/api/site/gallery";
 import { proposalCount, shownRows } from "../../lib/agents/proposals";
 import {
-  editHref,
   pinLabel,
   reachItems,
   rosterStatusLabel,
   updateAvailableLabel,
-  versionHistoryHref,
   versionInEffectLabel,
-  viewHref,
 } from "../../lib/agents/roster-labels";
 import {
   Badge,
@@ -27,7 +23,6 @@ import {
   TableHeader,
   TableRow,
   TableRowHeader,
-  type BadgeTone,
   type RowMenuItem,
 } from "../ui/console";
 import { useTeamAccess } from "../admin/console-context";
@@ -38,20 +33,12 @@ import { AgentIconGlyph } from "./agent-icon";
 import { DangerousBadge } from "../admin/team/agent-builder/dangerous-badge";
 import { CustomizedBadge, UpdateAvailable } from "../admin/site/gallery-customization";
 import { useRosterActions } from "./roster-actions";
+import { OpenLink, ownerLabel, STATUS_TONE, VersionLink } from "./roster-parts";
+import { SiteTiles } from "./site-tiles";
 import { ForkedFrom } from "./lineage";
 import { OrbitScore, UsageCells } from "./usage-cells";
 import { useGalleryExtras } from "./use-gallery-extras";
 import { useRosterRows } from "./use-roster-rows";
-
-const STATUS_TONE: Readonly<Record<AgentRosterRow["status"], BadgeTone>> = {
-  active: "done",
-  proposed: "attention",
-  not_published: "neutral",
-  suspended_here: "attention",
-  suspended_site: "attention",
-  archived: "neutral",
-  unavailable: "failed",
-};
 
 const EMPTY: Readonly<Record<AgentRosterTab, string>> = {
   personal: "You have no personal agents yet.",
@@ -90,7 +77,10 @@ export function RosterTab({ tab }: { readonly tab: AgentRosterTab }) {
     teamName: team.name,
     tab,
     mutation,
-    onChanged: () => void roster.refresh(),
+    onChanged: () => {
+      if (tab === "site") extras.reloadGallery();
+      void roster.refresh();
+    },
     gallery: extras.gallery,
   });
   const queue = decidesProposals(tab, access);
@@ -122,6 +112,8 @@ export function RosterTab({ tab }: { readonly tab: AgentRosterTab }) {
         {() =>
           rows.length === 0 ? (
             <EmptyState title={onlyProposals && queue ? "No proposals are waiting." : EMPTY[tab]} />
+          ) : tab === "site" ? (
+            <SiteTiles rows={rows} extras={extras} itemsFor={actions.itemsFor} />
           ) : (
             <RosterTable
               tab={tab}
@@ -325,49 +317,5 @@ function ReachCell({
         </li>
       ))}
     </ul>
-  );
-}
-
-function ownerLabel(row: AgentRosterRow): string {
-  if (row.kind === "gallery") return "Kaiju gallery";
-  if (row.kind === "team_owned") return row.ownerName ? `${row.ownerName} (team)` : "The team";
-  return row.ownerName ?? "—";
-}
-
-/**
- * Edit for the owner (or, for team-owned and gallery agents, today's editors), View for anyone
- * else who may read the definition (AR14): read-only definition and versions.
- */
-function OpenLink({ row, tab }: { readonly row: AgentRosterRow; readonly tab: AgentRosterTab }) {
-  const kind = row.actions.edit ? "Edit" : row.actions.viewDefinition ? "View" : null;
-  if (kind === null) return null;
-  return (
-    <Link href={kind === "Edit" ? editHref(row) : viewHref(row, tab)}>
-      {kind}
-      <span className="sr-only"> {row.name}</span>
-    </Link>
-  );
-}
-
-/**
- * The version in effect (§6.6), opening the version history: read-only in the View, or the
- * owner's editor for the owner.
- */
-function VersionLink({
-  row,
-  tab,
-  label,
-}: {
-  readonly row: AgentRosterRow;
-  readonly tab: AgentRosterTab;
-  readonly label: string;
-}) {
-  const href = versionHistoryHref(row, tab);
-  if (href === null) return <>{label}</>;
-  return (
-    <Link href={href}>
-      {label}
-      <span className="sr-only">{` (version history of ${row.name})`}</span>
-    </Link>
   );
 }

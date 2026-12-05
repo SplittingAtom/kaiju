@@ -244,6 +244,12 @@ export const projectsAgentsAreas: readonly CatalogArea[] = [
         "List the models and connectors the gallery editor offers",
       ],
       ["get", "/v1/site/gallery/agents/scores", "List the gallery agents' Orbit scores"],
+      [
+        "get",
+        "/v1/site/gallery/agents/metrics",
+        "Read site-wide 30-day usage per gallery agent",
+        "Totals over every Workspace (counts and timestamps only, no Workspace identity); cached for up to a minute.",
+      ],
     ],
   },
 ];

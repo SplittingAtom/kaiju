@@ -5,7 +5,7 @@ export default defineSiteSection({
   id: "gallery",
   label: "Gallery agents",
   description:
-    "Site-wide agents on the Agents page's Site tab: edit, compare with the repository, reset, evaluate, export, approve.",
+    "Site-wide agents as tiles on the Agents page's Site tab, with their use across Workspaces: edit, compare with the repository, reset, evaluate, export, approve.",
   group: "Teams and agents",
   order: 20,
   minRole: "admin",

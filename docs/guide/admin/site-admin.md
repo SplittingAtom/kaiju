@@ -160,8 +160,9 @@ tile that could not be loaded says so while the others show.
   under your name, marked as made by a site admin, and the team's admins are told in Kaiju (and by
   email) each time.
 
-- **Gallery agents**: the site's agents on the Agents page's Site tab: edit, set memory, compare
-  with the repository, reset, evaluate, export, approve proposals, and **Adopt into the site** to
+- **Gallery agents**: the site's agents as tiles on the Agents page's Site tab, each with its runs,
+  tokens, Workspaces and schedules across all Workspaces over the last 30 days: edit, set memory,
+  compare with the repository, reset, evaluate, export, approve proposals, and **Adopt into the site** to
   turn a member's assigned agent into a site-owned gallery agent (see
   [Agents](../agents/agents.md#adopt-an-agent-into-a-roster)).
 - **Skill Registry**, **Skill reviews** and **Skill tags**: the registry's rules and judge, the
