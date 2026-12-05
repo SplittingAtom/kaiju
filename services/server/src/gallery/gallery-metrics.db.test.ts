@@ -46,12 +46,19 @@ async function run(team: string, threadId: string, age: string): Promise<string>
   return (rows[0]?.created_at as Date).toISOString();
 }
 
-async function usage(team: string, agentId: string, tokens: number, age: string): Promise<void> {
+async function usage(
+  team: string,
+  agentId: string,
+  tokens: number,
+  age: string,
+  threadId: string | null = null,
+): Promise<void> {
   await h.admin.query(
-    `INSERT INTO run_usage (team_id, user_id, sandbox_id, kind, run_id, agent_id, route, model,
-       status, usage_source, duration_ms, input_tokens, output_tokens, at)
-     VALUES ($1, $2, $3, 'run', $4, $5, 'openai', 'p/m', 200, 'reported', 5, $6, $6, now() - $7::interval)`,
-    [team, ownerId, randomUUID(), randomUUID(), agentId, tokens / 2, age],
+    `INSERT INTO run_usage (team_id, user_id, sandbox_id, kind, run_id, thread_id, agent_id, route,
+       model, status, usage_source, duration_ms, input_tokens, output_tokens, at)
+     VALUES ($1, $2, $3, 'run', $4, $5, $6, 'openai', 'p/m', 200, 'reported', 5, $7, $7,
+       now() - $8::interval)`,
+    [team, ownerId, randomUUID(), randomUUID(), threadId, agentId, tokens / 2, age],
   );
 }
 
@@ -92,8 +99,10 @@ beforeAll(async () => {
   await usage(finance, used, 1000, "1 day");
   await usage(finance, used, 5000, "45 days");
   await schedule(finance, used, true);
-  // A builder test pane's runs are not usage.
-  await run(finance, await thread(finance, used, "test"), "1 hour");
+  // A builder test pane's runs and tokens are not usage (review LOW: tokens matched runs).
+  const testPane = await thread(finance, used, "test");
+  await run(finance, testPane, "1 hour");
+  await usage(finance, used, 7000, "1 hour", testPane);
   // Marketing: 1 run, 500 tokens, 1 paused schedule.
   const m = await thread(marketing, used);
   await run(marketing, m, "5 days");

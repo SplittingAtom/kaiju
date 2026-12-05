@@ -54,6 +54,10 @@ async function teamUsage(
         FROM run_usage ru
        WHERE ru.team_id = ${teamId} AND ru.agent_id IN (SELECT id FROM g)
          AND ru.at >= ${since.toISOString()}
+         -- As the run count: a builder test pane's or skill eval's tokens are not usage.
+         AND NOT EXISTS (SELECT 1 FROM threads t
+                          WHERE t.team_id = ${teamId} AND t.id = ru.thread_id
+                            AND (t.is_test OR t.skill_eval))
        GROUP BY ru.agent_id),
     s AS (
       SELECT s.agent_id, count(*) FILTER (WHERE s.active) AS active,
