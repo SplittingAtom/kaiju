@@ -111,6 +111,24 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
       ["patch", "/v1/site/models/providers/{id}", "Update a model provider", MODELS],
       ["get", "/v1/site/models/providers/{id}/models", "List models a provider offers", MODELS],
       [
+        "put",
+        "/v1/site/models/logos/{target}/{id}",
+        "Choose a bundled logo for a provider or catalog model",
+        `${MODELS} \`target\` is \`provider\` (by id) or \`model\` (by alias). Audited.`,
+      ],
+      [
+        "delete",
+        "/v1/site/models/logos/{target}/{id}",
+        "Reset a provider's or catalog model's logo to automatic",
+        `${MODELS} Audited when an override was removed.`,
+      ],
+      [
+        "put",
+        "/v1/site/models/logos/{target}/{id}/file",
+        "Upload a logo for a provider or catalog model",
+        `${MODELS} PNG or SVG, at most 256 KiB and 512 px a side; an SVG follows the site logo's rules (refused, never cleaned). Audited.`,
+      ],
+      [
         "post",
         "/v1/site/models/providers/{id}/models/refresh",
         "Refresh a provider's model list",

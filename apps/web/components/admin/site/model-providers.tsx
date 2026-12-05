@@ -34,6 +34,7 @@ import {
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import type { Mutation } from "../use-resource";
 import { KINDS, PROVIDER_ID_PATTERN, insecureForKey, kindLabel } from "./model-kinds";
+import { LogoCell, ModelLogoEditor } from "./model-logo-editor";
 
 const HEADING = "providers-heading";
 
@@ -107,6 +108,7 @@ export function ProvidersSection({
                 <TableHeader>Kind</TableHeader>
                 <TableHeader>Endpoint</TableHeader>
                 <TableHeader>API key</TableHeader>
+                <TableHeader>Logo</TableHeader>
                 <TableHeader>
                   <span className="sr-only">Actions</span>
                 </TableHeader>
@@ -128,6 +130,7 @@ export function ProvidersSection({
                     setEditing(null);
                     onChanged();
                   }}
+                  onLogoChanged={onChanged}
                 />
               ))}
             </TableBody>
@@ -156,6 +159,7 @@ function ProviderRow({
   onEdit,
   onRemove,
   onSaved,
+  onLogoChanged,
 }: {
   readonly provider: ModelProvider;
   readonly editing: boolean;
@@ -163,7 +167,9 @@ function ProviderRow({
   readonly onEdit: () => void;
   readonly onRemove: (trigger: HTMLElement | null) => void;
   readonly onSaved: () => void;
+  readonly onLogoChanged: () => void;
 }) {
+  const [logoOpen, setLogoOpen] = useState(false);
   return (
     <>
       <TableRow>
@@ -181,10 +187,17 @@ function ProviderRow({
         </TableCell>
         <TableCell>{p.keySet ? `Set (revision ${p.keyRevision})` : "Not set"}</TableCell>
         <TableCell>
+          <LogoCell logo={p.logo} />
+        </TableCell>
+        <TableCell>
           <div className="flex flex-wrap gap-1.5">
             <Button size="sm" aria-expanded={editing} disabled={mutation.pending} onClick={onEdit}>
               {editing ? "Cancel" : "Edit"}
               <span className="sr-only"> {p.name}</span>
+            </Button>
+            <Button size="sm" aria-expanded={logoOpen} onClick={() => setLogoOpen(!logoOpen)}>
+              {logoOpen ? "Close logo" : "Logo"}
+              <span className="sr-only"> of {p.name}</span>
             </Button>
             <Button
               size="sm"
@@ -200,8 +213,22 @@ function ProviderRow({
       </TableRow>
       {editing && (
         <TableRow>
-          <TableCell colSpan={5}>
+          <TableCell colSpan={6}>
             <EditProviderForm provider={p} mutation={mutation} onSaved={onSaved} />
+          </TableCell>
+        </TableRow>
+      )}
+      {logoOpen && (
+        <TableRow>
+          <TableCell colSpan={6}>
+            <ModelLogoEditor
+              target="provider"
+              id={p.id}
+              name={p.name}
+              logo={p.logo}
+              mutation={mutation}
+              onChanged={onLogoChanged}
+            />
           </TableCell>
         </TableRow>
       )}
