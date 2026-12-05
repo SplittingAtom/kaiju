@@ -92,6 +92,11 @@ export const GOVERNANCE_EVENTS = {
    */
   "retention.file_versions_purged": event("team", { rows: count }),
   /**
+   * Smart Starters not refreshed for 30 days deleted (system; KOBE-893): generated starters and
+   * popular resource rows. Counts only (the rows name no member).
+   */
+  "retention.smart_starters_purged": event("team", { starters: count, resources: count }),
+  /**
    * Shared eval cases purged (system; KOBE-276): past the team's retention window (`retention`)
    * or copies kept for a released hold (`hold_released`). Counts only, never a member: a departed
    * member's cases go with the offboarding step, unaudited on their own (review S4).

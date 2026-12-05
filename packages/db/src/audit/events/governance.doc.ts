@@ -256,6 +256,10 @@ export const GOVERNANCE_EVENT_DOCS = {
     fields: "`reason` (retention, offboarding, hold_released), `rows`",
     when: "Workbench drafts purged past the window, 30 days after their author left, or a hold's released copies (system, counts, KOBE-320)",
   },
+  "retention.smart_starters_purged": {
+    fields: "`starters`, `resources`",
+    when: "Smart Starters not refreshed for 30 days deleted by the retention pass: generated starters and popular resource rows (system, count only, KOBE-893)",
+  },
   "retention.table_swept": {
     fields: "`table` (events, notifications, run_usage, orbit_evals), `rows`",
     when: "Rows of a table that would otherwise grow for ever deleted past the period set in the chart (`retention.sweeps`): processed events, read notifications, model usage rows, finished agent evals; held members kept (system, a row per batch, count only, KOBE-741)",

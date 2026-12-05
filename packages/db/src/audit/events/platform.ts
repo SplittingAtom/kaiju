@@ -34,6 +34,8 @@ export const PLATFORM_EVENTS = {
       // KOBE-877 (html-iteration HI5): workspace file version retention, value 1-1000 / 1-3650.
       "file_version_keep_versions",
       "file_version_keep_days",
+      // KOBE-893 (Smart Starters SS2): whether Workspaces may turn Smart Starters on, value bool.
+      "smart_starters_allowed",
       // The three Kaiju settings as rows recorded before the rename name them (KOBE-826): kept in
       // the append-only log, read as they are and explained by the audit view; never written.
       "kobe_mcp_mode",
