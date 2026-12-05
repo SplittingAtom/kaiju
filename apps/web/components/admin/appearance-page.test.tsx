@@ -13,6 +13,7 @@ const BRANDING = {
   favicon: null,
   theme: { preset: "default" },
   logoThemeColor: false,
+  logoColors: { light: null, dark: null },
 };
 
 beforeEach(forbidNativeConfirm);
@@ -67,6 +68,49 @@ describe("site Appearance page (KOBE-501)", () => {
     await screen.findByText("Saved. Reloading…");
     const put = must(calls.find((c) => c.method === "PUT"));
     expect(JSON.parse(String(put.body))).toEqual({ logoThemeColor: true });
+  });
+
+  it("saves the logo's own colours while the logo takes the theme colour (KOBE-899)", async () => {
+    const calls = stubApi({
+      "GET /v1/site/branding": [200, { ...BRANDING, logoThemeColor: true }],
+      "PUT /v1/site/branding": [200, BRANDING],
+      "POST /api/branding/refresh": [204],
+    });
+    renderSite(<AppearancePage reloadPage={vi.fn()} />);
+    const dark = await screen.findByLabelText(/^Logo colour, dark theme/);
+    await userEvent.type(dark, "#000000");
+    expect((save() as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      screen.getByText(/Save is off until the logo colour stands out in the dark theme/),
+    ).toBeTruthy();
+    await userEvent.clear(dark);
+    await userEvent.type(dark, "#fedcba");
+    await userEvent.click(save());
+    await screen.findByText("Saved. Reloading…");
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body))).toEqual({ logoColors: { dark: "#fedcba" } });
+  });
+
+  it("turns the switch on in one click for a one-colour SVG logo (KOBE-899)", async () => {
+    const logo = {
+      url: "/v1/site/branding/assets/logo?v=a1",
+      paint: { oneColour: true, colour: "#000000", background: false },
+    };
+    const calls = stubApi({
+      "GET /v1/site/branding": [200, { ...BRANDING, logo }],
+      "GET /v1/site/branding/assets/logo_dark": [404, {}],
+      "PUT /v1/site/branding": [200, { ...BRANDING, logo, logoThemeColor: true }],
+      "POST /api/branding/refresh": [204],
+    });
+    const reload = vi.fn();
+    renderSite(<AppearancePage reloadPage={reload} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Turn on Logo takes the theme colour" }),
+    );
+    await screen.findByText("The logo takes the theme colour. Reloading…");
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body))).toEqual({ logoThemeColor: true });
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it("keeps Save off with the ratio while the accent is under the floor", async () => {

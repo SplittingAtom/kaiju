@@ -44,6 +44,8 @@ function subject(rule: string): string {
       return `Links are too faint${where}`;
     case "focus":
       return `Focus outlines are too faint${where}`;
+    case "logo_on_bar":
+      return "The logo colour barely stands out from the header";
     default:
       return `${rule} fails`;
   }

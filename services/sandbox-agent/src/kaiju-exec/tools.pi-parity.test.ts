@@ -342,7 +342,11 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
     });
   });
 
-  describe("grep", () => {
+  // Each case spawns rg/fd several times, for Pi's own tool and for the routed one; with Pi 1.6.1
+  // the list outlasts vitest's 5 s default on a loaded CI runner (KOBE-910). Not a hang guard.
+  const PARITY_TIMEOUT_MS = 30_000;
+
+  describe("grep", { timeout: PARITY_TIMEOUT_MS }, () => {
     const grepRoot = () => path.join(work, "grep");
     beforeAll(async () => {
       if (!PI_AVAILABLE) return;
@@ -400,7 +404,7 @@ describe.skipIf(!PI_AVAILABLE)("the routed tools match Pi's own", () => {
     });
   });
 
-  describe("find", () => {
+  describe("find", { timeout: PARITY_TIMEOUT_MS }, () => {
     it("matches Pi's output and the arguments it passes to fd", async () => {
       const dir = path.join(work, "finding");
       await mkdir(path.join(dir, "src"), { recursive: true });
