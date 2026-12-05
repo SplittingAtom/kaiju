@@ -222,6 +222,8 @@ export async function relayGit(input: GitRelayInput): Promise<GitRelayResult> {
         return res.write(bytes);
       };
       up.on("data", (chunk: Buffer) => {
+        // A failure already answered (or cut) the sandbox; a queued chunk changes nothing.
+        if (state.failure !== undefined) return;
         state.bytesDown += chunk.length;
         if (state.bytesDown > git.settings.maxResponseBytes) {
           up.destroy();
@@ -239,6 +241,9 @@ export async function relayGit(input: GitRelayInput): Promise<GitRelayResult> {
         forwarded(up, res, flushed, chunk.length, scanner.held);
       });
       up.once("end", () => {
+        // KOBE-907: an early failure now ends `res` with its own answer, and `end` may already
+        // be queued behind the chunk that failed (a cut before any byte was relayed).
+        if (state.failure !== undefined) return;
         const step = scanner.end();
         if (step.found) {
           fail("secret_reflected");

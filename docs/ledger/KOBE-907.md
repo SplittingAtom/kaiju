@@ -41,6 +41,11 @@ backpressure (13 bytes).
 - `services/egress-proxy/src/git/relay.ts`: the response head goes out together with the first
   body bytes the scanner cleared, or at the end of the stream. Before that, a failure is still
   answered with its status and message (504 for `upstream_timeout`).
+  Both upstream handlers now return once a failure is set: a failure before the first relayed
+  byte now ends `res` with the proxy's own answer, and the upstream's `end` (queued behind the
+  chunk that failed, e.g. a reflected credential in a one-chunk body) would otherwise end it again
+  ("write after end"). The first CI run caught this; without the guard
+  `git-proxy.test.ts` showed 3 unhandled errors on every local run, and none with it.
 - `services/egress-proxy/src/testing/git-harness.ts`: new `idleTimeoutMs` option (default
   unchanged, 5 s).
 - `services/egress-proxy/src/git/real-git.test.ts`: the real-git suite uses `idleTimeoutMs: 30_000`,
