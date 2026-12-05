@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
@@ -138,6 +138,31 @@ describe("the five states (ac-1)", () => {
     expect(panel().compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(panel()).getByRole("button", { name: "Stop" })).toBeTruthy();
     resizeWindow(DESKTOP_WIDTH);
+  });
+});
+
+describe("the agent's icon in row 1 (KOBE-901)", () => {
+  it("shows the icon in place of the name, the name as accessible name and tooltip", async () => {
+    const t = thread();
+    Object.assign(must(fake.threads.get(t)), {
+      agent_id: "a-ledger",
+      agent_name: "Ledger Bot",
+      agent_icon: "brain",
+      agent_status: "active",
+    });
+    openApp(fake, t);
+    await screen.findByText("a1");
+    await startRun(t);
+    await waitFor(() => expect(mode()).toBe("active"));
+    const icon = within(panel()).getByRole("img", { name: "Ledger Bot" });
+    expect(icon.querySelector("svg")).not.toBeNull();
+    expect(within(panel()).queryByText("Ledger Bot")).toBeNull();
+    act(() => icon.focus());
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain(
+        "Ledger Bot",
+      ),
+    );
   });
 });
 

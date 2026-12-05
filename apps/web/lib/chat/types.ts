@@ -38,6 +38,11 @@ export interface ThreadSummary {
   /** The pinned agent's name and its state in this team (KOBE-122); null without an agent. */
   readonly agentName?: string | null;
   readonly agentStatus?: "active" | "suspended" | "archived" | null;
+  /**
+   * The pinned version's icon (KOBE-901): an icon-set name or an older emoji; null or absent =
+   * none (the chat then shows a default agent glyph).
+   */
+  readonly agentIcon?: string | null;
   /** The pinned version is an admin's Dangerous agent (KOBE-476): its tools run without asking. */
   readonly agentDangerous?: boolean;
   readonly sharedToProject: boolean;
@@ -109,6 +114,8 @@ export interface RunnableAgent {
   readonly slug?: string;
   readonly name: string;
   readonly description?: string;
+  /** The current version's icon (KOBE-901): an icon-set name or an older emoji. */
+  readonly icon?: string;
   /** The model the agent's current version pins (alias or id); null = not pinned. */
   readonly model: string | null;
   /** The current version's conversation starters (D19): the welcome screen's chips (KOBE-222). */

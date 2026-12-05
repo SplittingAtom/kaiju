@@ -4,7 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { chatRequests, openApp, openRowMenu, openThreads } from "./testing";
+import {
+  chatRequests,
+  openApp,
+  openRowMenu,
+  openThreads,
+  agentChip,
+  queryAgentChip,
+} from "./testing";
 
 /**
  * KOBE-221 (CE20): Share from a thread row's ⋯ menu (only you, the project's members, everyone in
@@ -194,14 +201,14 @@ describe("read-only view (ac-1)", () => {
     openApp(fake, id);
     await openThreads();
     const banner = await screen.findByRole("note", { name: "Shared thread" });
-    expect(await within(banner).findByText("Agent: Ledger Bot")).toBeTruthy();
+    expect(await agentChip("Ledger Bot", banner)).toBeTruthy();
     expect(within(banner).getByText("Suspended")).toBeTruthy();
     cleanup();
     const plain = sharedWithMe("Plain plan", "team");
     openApp(fake, plain);
     await openThreads();
     const again = await screen.findByRole("note", { name: "Shared thread" });
-    expect(within(again).queryByText(/^Agent: /)).toBeNull();
+    expect(queryAgentChip(again)).toBeNull();
   });
 
   it("says a former member shared it when the author left the team", async () => {

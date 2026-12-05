@@ -212,3 +212,21 @@ export async function chooseNode(name: string): Promise<HTMLElement> {
   );
   return panel;
 }
+
+/**
+ * The composer's agent chip (KOBE-901): a round icon named by the agent, no "Agent:" text. Waits
+ * for it under `root`; the Steering panel's icon (same name) is not a chip.
+ */
+export async function agentChip(name: string, root: ParentNode = document): Promise<HTMLElement> {
+  let chip: HTMLElement | null = null;
+  await waitFor(() => {
+    chip = root.querySelector<HTMLElement>(`[data-kaiju-agent-chip][aria-label="${name}"]`);
+    expect(chip).not.toBeNull();
+  });
+  return chip as unknown as HTMLElement;
+}
+
+/** The agent chip under `root`, if any (KOBE-901). */
+export function queryAgentChip(root: ParentNode = document): HTMLElement | null {
+  return root.querySelector<HTMLElement>("[data-kaiju-agent-chip]");
+}

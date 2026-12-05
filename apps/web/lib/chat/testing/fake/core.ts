@@ -348,6 +348,7 @@ export class FakeCore extends FakeStore {
       entries: _e,
       agent_model: _a,
       agent_name: _n,
+      agent_icon: _i,
       agent_status: _s,
       agent_current_version: _c,
       ...rest
