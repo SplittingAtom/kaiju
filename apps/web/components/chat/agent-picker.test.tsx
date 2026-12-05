@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { agentChoices, chatRequests, composer, openApp } from "./testing";
+import { agentChoices, chatRequests, chooseModel, composer, modelValue, openApp } from "./testing";
 
 /**
  * KOBE-122: choosing an agent for a new conversation. The list is the server's runnable set
@@ -48,7 +48,7 @@ const group = agentChoices;
 const modelSelect = () =>
   screen.findByRole("combobox", {
     name: "Model for this conversation",
-  }) as Promise<HTMLSelectElement>;
+  }) as Promise<HTMLButtonElement>;
 
 describe("agent picker", () => {
   it("lists No agent (selected) and the runnable agents with description and pinned model", async () => {
@@ -176,11 +176,11 @@ describe("agent picker", () => {
     openApp(fake);
     const user = userEvent.setup();
     const select = await modelSelect();
-    await user.selectOptions(select, "kimi");
+    await chooseModel(user, select, "kimi");
     await user.click(within(await group()).getByRole("radio", { name: /Pinned Bot/ }));
     const locked = await modelSelect();
     expect(locked.disabled).toBe(true);
-    expect(locked.value).toBe("glm");
+    expect(modelValue(locked)).toBe("glm");
     expect(screen.getByText("This agent always uses GLM 5.3.")).toBeTruthy();
     await user.type(await composer(), "go{Enter}");
     await waitFor(() => expect(fake.threads.size).toBe(1));
