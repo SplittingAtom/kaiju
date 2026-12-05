@@ -213,8 +213,17 @@ export async function relayGit(input: GitRelayInput): Promise<GitRelayResult> {
         down.push(["Content-Length", String(declared)]);
       }
       down.push(["Connection", "close"]);
-      res.writeHead(status, down.flat());
+      // KOBE-907: the head goes out with the first body bytes the scan cleared, not before.
+      // Until then a failure (timeout, cut) is still answered with its status and message:
+      // writeHead alone marks the head sent without sending it, so a cut then reached git as
+      // an empty reply ("curl 52") while the scanner held a short first chunk.
+      const send = (bytes: Buffer): boolean => {
+        if (!res.headersSent) res.writeHead(status, down.flat());
+        return res.write(bytes);
+      };
       up.on("data", (chunk: Buffer) => {
+        // A failure already answered (or cut) the sandbox; a queued chunk changes nothing.
+        if (state.failure !== undefined) return;
         state.bytesDown += chunk.length;
         if (state.bytesDown > git.settings.maxResponseBytes) {
           up.destroy();
@@ -228,15 +237,19 @@ export async function relayGit(input: GitRelayInput): Promise<GitRelayResult> {
           fail("secret_reflected");
           return;
         }
-        const flushed = step.forward.length === 0 ? true : res.write(step.forward);
+        const flushed = step.forward.length === 0 ? true : send(step.forward);
         forwarded(up, res, flushed, chunk.length, scanner.held);
       });
       up.once("end", () => {
+        // KOBE-907: an early failure now ends `res` with its own answer, and `end` may already
+        // be queued behind the chunk that failed (a cut before any byte was relayed).
+        if (state.failure !== undefined) return;
         const step = scanner.end();
         if (step.found) {
           fail("secret_reflected");
           return;
         }
+        if (!res.headersSent) res.writeHead(status, down.flat());
         res.end(step.forward);
       });
       up.once("error", () => fail("upstream_unreachable"));

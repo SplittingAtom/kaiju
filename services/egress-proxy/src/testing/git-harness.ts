@@ -115,6 +115,8 @@ export interface GitProxyOptions {
   readonly bandwidth?: BandwidthLimiter;
   readonly dns?: Record<string, string[]>;
   readonly internalPattern?: boolean;
+  /** The proxy's idle timeout (default 5 s); see real-git.test.ts for why real git needs more. */
+  readonly idleTimeoutMs?: number;
 }
 
 export async function startGitProxy(options: GitProxyOptions): Promise<GitProxyHarness> {
@@ -155,7 +157,7 @@ export async function startGitProxy(options: GitProxyOptions): Promise<GitProxyH
     logger,
     settings: {
       allowedPorts: [443],
-      idleTimeoutMs: 5_000,
+      idleTimeoutMs: options.idleTimeoutMs ?? 5_000,
       handshakeTimeoutMs: 2_000,
       preAuthTimeoutMs: 2_000,
       connectTimeoutMs: 2_000,
