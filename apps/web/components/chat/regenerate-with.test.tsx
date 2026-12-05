@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { chatRequests, openApp, streaming } from "./testing";
+import { chatRequests, modelValue, openApp, streaming } from "./testing";
 
 /**
  * KOBE-217 (CE17): Regenerate is a split button. Regenerate keeps the model; "Regenerate with…"
@@ -56,7 +56,7 @@ const trigger = () => screen.findByRole("button", { name: "Regenerate with…" }
 const picker = () =>
   screen.findByRole("combobox", {
     name: "Model for this conversation",
-  }) as Promise<HTMLSelectElement>;
+  });
 const messagePosts = () => chatRequests(fake, "POST").filter((r) => r.path.endsWith("/messages"));
 const version = () => screen.getAllByText(/^Version/)[0]?.textContent;
 
@@ -140,7 +140,7 @@ describe("Regenerate with another model (KOBE-217)", () => {
     expect(markerAbovePrompt("glm")).toBe(true);
     // The session's first model reads as the thread's, not as a change (KOBE-280).
     expect(modelMarkers()).toEqual(["Model: kimi", "Model changed to glm"]);
-    await waitFor(async () => expect((await picker()).value).toBe("glm"));
+    await waitFor(async () => expect(modelValue(await picker())).toBe("glm"));
 
     // The first version had no switch: its change marker stays with the new branch.
     await userEvent
@@ -156,7 +156,7 @@ describe("Regenerate with another model (KOBE-217)", () => {
     await screen.findByText("kimi answer");
     await chooseModel("GLM 5.3");
     await answer(t, "glm", "glm answer");
-    await waitFor(async () => expect((await picker()).value).toBe("glm"));
+    await waitFor(async () => expect(modelValue(await picker())).toBe("glm"));
 
     await chooseModel("Kimi K2.7 Code");
     await waitFor(() => expect(fake.threads.get(t)?.model).toBe("kimi"));
@@ -166,7 +166,7 @@ describe("Regenerate with another model (KOBE-217)", () => {
     // Version 3 branches below version 2's switch (like real Pi); the chain kimi → glm → kimi has
     // no message between, so it nets out to the thread's first model: no change shows (KOBE-280).
     expect(modelMarkers()).toEqual(["Model: kimi"]);
-    await waitFor(async () => expect((await picker()).value).toBe("kimi"));
+    await waitFor(async () => expect(modelValue(await picker())).toBe("kimi"));
   });
 
   it("the thread's current choice regenerates without a model change", async () => {
@@ -188,7 +188,7 @@ describe("Regenerate with another model (KOBE-217)", () => {
     await waitFor(() => expect(messagePosts()).toHaveLength(1));
     expect(chatRequests(fake, "PATCH").map((r) => r.body)).toEqual([{ model: null }]);
     // The picker shows the team default as itself (KOBE-840).
-    await waitFor(async () => expect((await picker()).value).toBe("kimi"));
+    await waitFor(async () => expect(modelValue(await picker())).toBe("kimi"));
   });
 
   it("a regenerate that can't be sent puts the model back and shows why", async () => {
@@ -211,7 +211,7 @@ describe("Regenerate with another model (KOBE-217)", () => {
       ]),
     );
     expect(fake.threads.get(t)?.model).toBeNull();
-    await waitFor(async () => expect((await picker()).value).toBe("kimi"));
+    await waitFor(async () => expect(modelValue(await picker())).toBe("kimi"));
   });
 
   it("is disabled like Regenerate for a thread in Trash, and changes nothing", async () => {

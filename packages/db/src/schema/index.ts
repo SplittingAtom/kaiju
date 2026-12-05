@@ -79,4 +79,5 @@ export * from "./git-conversions.js";
 export * from "./git-repo-work.js";
 export * from "./git-mirror.js";
 export * from "./workspace-file-versions.js";
+export * from "./model-logos.js";
 export * from "./smart-starters.js";

@@ -1,6 +1,6 @@
 ---
 title: Writing messages
-summary: How to send messages, where the cursor starts, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation mean, and rate an answer.
+summary: How to send messages, where the cursor starts, the suggestions in a new conversation, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation mean, and rate an answer.
 section: Chat and threads
 order: 1
 audience: member
@@ -51,6 +51,17 @@ panel switches straight to it, without this step.
   stops waiting and gives you an empty new conversation, with the cursor in its message box.
 - A conversation that doesn't exist or that you can't see shows a notice in the side rail, and
   the message box starts a new conversation.
+
+## Suggestions in a new conversation
+
+Under the message box of a new conversation you see the agent's own **Conversation starters**
+(a starter sends its text at once), or a few general suggestions when the agent has none. When
+your workspace has Smart Starters turned on, up to four more chips follow under **Suggested in
+this workspace**: requests several members of the workspace made recently, reworded into a
+general starter, and the projects, project files and connectors the workspace uses most. You only
+see a project, file or connector you can open yourself. A Smart Starter chip puts its text in the
+message box and moves the cursor there; nothing is sent until you press **Enter**. The
+suggestions step aside as soon as the box holds text.
 
 ## When the conversation waits for you
 

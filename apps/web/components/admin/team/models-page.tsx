@@ -30,6 +30,7 @@ import { MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 import { TeamThinkingCell } from "./model-thinking-cell";
+import { ModelLogoIcon } from "../../ui/model-logo";
 
 /**
  * Team console: the team's models (spec D6, D30; `/v1/team/models`, team.models.manage). Team
@@ -155,7 +156,10 @@ function ModelsTable({
           {data.models.map((m) => (
             <TableRow key={m.alias}>
               <TableRowHeader>
-                {modelName(m)}
+                <span className="inline-flex items-center gap-2">
+                  <ModelLogoIcon logo={m.logo} />
+                  {modelName(m)}
+                </span>
                 {m.label !== null && (
                   <>
                     <br />

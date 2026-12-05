@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
 import { DESKTOP_WIDTH, resizeWindow } from "../../lib/testing/viewport";
-import { chatRequests, composer, openApp, agentChip, queryAgentChip } from "./testing";
+import { agentChip, chatRequests, chooseModel, composer, openApp, queryAgentChip } from "./testing";
 
 /**
  * KOBE-418 ac-1/ac-2: the bar has no row two; the conversation's Agent, Model and Thinking
@@ -61,15 +61,11 @@ const footer = () =>
     return must(document.querySelector<HTMLElement>("[data-composer-footer]"));
   }, WAIT);
 
-/** The toolbar's controls in order, by accessible name (a select by its label). */
+/** The toolbar's controls in order, by accessible name (the model listbox by its label). */
 function controlNames(root: HTMLElement): string[] {
-  return [...root.querySelectorAll<HTMLElement>("button, select")]
+  return [...root.querySelectorAll<HTMLElement>("button")]
     .filter((el) => el.closest("[hidden]") === null)
-    .map((el) =>
-      el.tagName === "SELECT"
-        ? (el.closest("label")?.querySelector("span")?.textContent ?? "")
-        : (el.getAttribute("aria-label") ?? el.textContent ?? ""),
-    );
+    .map((el) => el.getAttribute("aria-label") ?? el.textContent ?? "");
 }
 
 describe("the bar keeps row one only (ac-1)", () => {
@@ -94,7 +90,7 @@ describe("the composer's selectors (ac-2)", { timeout: 30_000 }, () => {
     expect(
       within(bar).queryByRole("group", { name: "Thinking level for this conversation" }),
     ).toBeNull();
-    await userEvent.setup().selectOptions(model, "glm");
+    await chooseModel(userEvent.setup(), model, "glm");
     await within(bar).findByRole("group", { name: "Thinking level for this conversation" });
     const names = controlNames(bar);
     // KOBE-556: the thinking level is a row of pills, one per level the team allows.
@@ -175,7 +171,8 @@ describe("narrow composers fold the selectors into one menu (ac-2)", { timeout: 
     expect(menu.hidden).toBe(false);
     expect(getComputedStyle(menu).display).not.toBe("none");
     expect(within(menu).getByRole("button", { name: "Chat with: No agent" })).toBeTruthy();
-    await user.selectOptions(
+    await chooseModel(
+      user,
       within(menu).getByRole("combobox", { name: "Model for this conversation" }),
       "glm",
     );
@@ -298,7 +295,8 @@ describe(
       const thinking = await within(below).findByRole("group", THINKING, WAIT);
       await user.click(within(thinking).getByRole("button", { name: "Off" }));
       await waitFor(() => expect(fake.threads.get(t)?.thinking_level).toBe("off"));
-      await user.selectOptions(
+      await chooseModel(
+        user,
         within(below).getByRole("combobox", { name: "Model for this conversation" }),
         "glm",
       );

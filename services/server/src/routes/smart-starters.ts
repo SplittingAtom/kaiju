@@ -1,8 +1,10 @@
 import { Hono } from "hono";
+import { smartStarterChipSchema, smartStarterChipsSchema } from "@kaiju/protocol";
 import { z } from "zod";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { invalidRequest, parseBody } from "../http/request.js";
+import { readChips } from "../smart-starters/chips.js";
 import {
   readOptedOut,
   readWorkspaceSmartStarters,
@@ -18,7 +20,9 @@ export const optOutBodySchema = z.strictObject({ opted_out: z.boolean() });
  * docs/specs/smart-starters.md SS2). `GET /`: the Workspace switch with the Site setting (any
  * member). `PUT /`: Workspace admins (`team.models.manage`, as follow-ups: the feature spends the
  * Workspace's model budget); refused while the Site forbids the feature; audited. `GET/PUT
- * /opt-out`: the caller's own opt-out in this Workspace (any member; audited).
+ * /opt-out`: the caller's own opt-out in this Workspace (any member; audited). `GET /chips`: the
+ * caller's chips for the new-conversation screen (any member; KOBE-895, at most 4, filtered to
+ * what the caller can open; empty while the feature is off).
  */
 export function smartStartersRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
@@ -43,6 +47,13 @@ export function smartStartersRoutes(deps: ServerDeps): Hono<{ Variables: TeamVar
       );
     }
     return c.json(out.settings);
+  });
+
+  app.get("/chips", requireTeamPermission("team.read"), async (c) => {
+    const chips = await readChips(db, { teamId: c.get("team").id, userId: c.get("user").id });
+    // One chip that fails the contract is dropped, never the whole answer (KOBE-895 review).
+    const valid = chips.filter((chip) => smartStarterChipSchema.safeParse(chip).success);
+    return c.json(smartStarterChipsSchema.parse({ chips: valid }));
   });
 
   app.get("/opt-out", requireTeamPermission("team.read"), async (c) =>
