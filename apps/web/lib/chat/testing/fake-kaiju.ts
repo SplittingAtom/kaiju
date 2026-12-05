@@ -63,6 +63,7 @@ function teamScoped(path: string): boolean {
     path.startsWith("/v1/eval-cases") ||
     path.startsWith("/v1/approvals") ||
     path === "/v1/team/retention" ||
+    path === "/v1/team/smart-starters/chips" ||
     path === "/v1/projects" ||
     path.startsWith("/v1/projects/") ||
     path === "/v1/me/checkouts" ||
