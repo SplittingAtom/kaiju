@@ -1,4 +1,9 @@
-import { thinkingControlSchema, thinkingLevelSchema, thinkingLowestSchema } from "@kaiju/protocol";
+import {
+  modelLogoSchema,
+  thinkingControlSchema,
+  thinkingLevelSchema,
+  thinkingLowestSchema,
+} from "@kaiju/protocol";
 import { z } from "zod";
 import { aliasSchema, teamModelSchema } from "../models/schemas.js";
 
@@ -67,6 +72,12 @@ export const teamModelResponseSchema = z.strictObject({
     default: thinkingLevelSchema.nullable(),
     levels: z.array(thinkingLevelSchema),
   }),
+  /**
+   * KOBE-892: the logo the chat shows beside the model: a bundled icon (`icon`, served by the web
+   * at `/model-logos/<icon>.svg`), an uploaded file (`url`), or neither (the default); `source`
+   * says where it comes from.
+   */
+  logo: modelLogoSchema,
 });
 
 export const teamModelsResponseSchema = z.strictObject({
@@ -106,6 +117,36 @@ export function modelsOpenApiPaths(): Record<string, Record<string, unknown>> {
           "are null: `context_window` null means the window is unknown.",
         parameters: [teamHeader(false)],
         responses: { "200": json("TeamModels", "The catalog, by alias."), ...ERRORS },
+      },
+    },
+    "/v1/model-logos/{target}/{id}": {
+      get: {
+        operationId: "getModelLogo",
+        summary: "An uploaded provider or model logo (any signed-in user)",
+        description:
+          "The file a site admin uploaded for a provider (`target` provider, by id) or a catalog " +
+          "model (`model`, by alias), as `logo.url` names it. Immutable (private) when `v` is " +
+          "its sha256, else `no-cache` with an ETag; always `X-Content-Type-Options: nosniff` " +
+          "and a sandboxing CSP.",
+        parameters: [
+          {
+            name: "target",
+            in: "path",
+            required: true,
+            schema: { type: "string", enum: ["provider", "model"] },
+          },
+          { name: "id", in: "path", required: true, schema: { type: "string" } },
+          { name: "v", in: "query", required: false, schema: { type: "string" } },
+        ],
+        responses: {
+          "200": {
+            description: "The file, with its detected content type.",
+            content: { "image/png": {}, "image/svg+xml": {} },
+          },
+          "304": { description: "Unchanged." },
+          "401": json("Error", "`unauthenticated`: no session."),
+          "404": json("Error", "`not_found`: no uploaded logo there."),
+        },
       },
     },
     "/v1/team/models/{alias}": {

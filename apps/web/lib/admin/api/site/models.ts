@@ -2,7 +2,12 @@
  * Site console: model providers and the catalog (`/v1/site/models`, site.models.manage;
  * KOBE-40 API, KOBE-44 UI). Provider keys are write-only: the API says only whether one is set.
  */
-import type { ThinkingPolicy } from "@kaiju/protocol";
+import type {
+  BundledModelLogoId,
+  ModelLogo,
+  ModelLogoTarget,
+  ThinkingPolicy,
+} from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
 
 const enc = encodeURIComponent;
@@ -29,6 +34,8 @@ export interface ModelProvider {
   readonly gatewayProvider: string;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** KOBE-892: the logo in effect (in the list only; absent from an older server). */
+  readonly logo?: ModelLogo;
 }
 
 export interface CatalogModel {
@@ -52,6 +59,8 @@ export interface CatalogModel {
   readonly thinking?: ThinkingPolicy;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** KOBE-892: the logo in effect (in the lists only; absent from an older server). */
+  readonly logo?: ModelLogo;
 }
 
 /** What a model without its own limits gets (chart values; KOBE-259). */
@@ -222,4 +231,32 @@ export function listProviderModels(id: string): Promise<ApiResult<ProviderModels
 /** Asks the gateway to list the provider's models now, with its key (audited). */
 export function refreshProviderModels(id: string): Promise<ApiResult<ProviderModels>> {
   return apiRequest(`${BASE}/providers/${enc(id)}/models/refresh`, { method: "POST" });
+}
+
+/** KOBE-892: a provider's or catalog model's logo: another bundled icon. */
+export function chooseModelLogo(
+  target: ModelLogoTarget,
+  id: string,
+  icon: BundledModelLogoId,
+): Promise<ApiResult<{ readonly logo: ModelLogo }>> {
+  return apiRequest(`${BASE}/logos/${target}/${enc(id)}`, { method: "PUT", json: { icon } });
+}
+
+/** KOBE-892: uploads a PNG or SVG logo (the server checks type, size and SVG content). */
+export function uploadModelLogo(
+  target: ModelLogoTarget,
+  id: string,
+  file: File,
+): Promise<ApiResult<{ readonly logo: ModelLogo }>> {
+  const form = new FormData();
+  form.append("file", file, file.name);
+  return apiRequest(`${BASE}/logos/${target}/${enc(id)}/file`, { method: "PUT", form });
+}
+
+/** KOBE-892: back to the automatic logo. */
+export function resetModelLogo(
+  target: ModelLogoTarget,
+  id: string,
+): Promise<ApiResult<{ readonly logo: ModelLogo }>> {
+  return apiRequest(`${BASE}/logos/${target}/${enc(id)}`, { method: "DELETE" });
 }

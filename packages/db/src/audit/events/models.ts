@@ -73,6 +73,24 @@ export const MODELS_EVENTS = {
       })
       .optional(),
   }),
+  /**
+   * A site admin set or reset a provider's or a catalog model's logo (KOBE-892): another bundled
+   * icon (its id), an uploaded file (its sha256, never the bytes), or back to automatic.
+   */
+  "models.logo.changed": event("site", {
+    target: z.enum(["provider", "model"]),
+    providerId: providerId.optional(),
+    alias: modelAlias.optional(),
+    change: z.enum(["bundled", "uploaded", "reset"]),
+    icon: z
+      .string()
+      .regex(/^[a-z0-9][a-z0-9-]{0,39}$/)
+      .optional(),
+    sha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
+  }),
   /** A team admin enabled or disabled a catalog alias for the team, or changed its default. */
   "models.team.changed": event("team", {
     alias: modelAlias,
