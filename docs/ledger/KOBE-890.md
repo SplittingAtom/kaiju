@@ -1,6 +1,6 @@
 # KOBE-890: Move the sandbox from Pi 1.4.0 to Pi 1.6.1
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #817)
 - **Branch / worktree:** `kobe-890-pi-161` in `../Kaiju-wt890`
 - **Depends on:** KOBE-855 (evaluation, `docs/ledger/KOBE-855.md`); Chris chose 1.6.1 and approved
   leaving the 1.4.x pin on 2026-12-05.
