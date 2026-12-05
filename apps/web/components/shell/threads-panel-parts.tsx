@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { threadExportUrl } from "../../lib/chat/api";
 import type { FolderView } from "../../lib/chat/folders-api";
 import { placementOf } from "../../lib/chat/thread-groups";
@@ -92,10 +93,13 @@ export function ThreadsSearchBar({
   query,
   setQuery,
   teamId,
+  extra,
 }: {
   readonly query: string;
   setQuery(query: string): void;
   readonly teamId: string;
+  /** After Export: the panel's Clean up button (KOBE-902). */
+  readonly extra?: ReactNode;
 }) {
   return (
     <div className="flex items-center gap-2">
@@ -117,6 +121,7 @@ export function ThreadsSearchBar({
         variant={RAIL_ACTION_VARIANT}
         className={RAIL_ACTION}
       />
+      {extra}
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { refuseEvalThreadWrites } from "./eval-thread-guard.js";
+import { threadCleanupRoutes } from "./threads/cleanup.js";
 import { threadCreateRoutes } from "./threads/create.js";
 import { threadEditRoutes } from "./threads/edits.js";
 import { threadListRoutes } from "./threads/lists.js";
@@ -28,6 +29,7 @@ export function threadRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables 
   // The groups mount in their original order, after the team, permission and eval guards.
   const kit = threadKit(deps);
   app.route("/", threadListRoutes(kit));
+  app.route("/", threadCleanupRoutes(kit));
   app.route("/", threadCreateRoutes(kit));
   app.route("/", threadReadRoutes(kit));
   app.route("/", threadEditRoutes(kit));

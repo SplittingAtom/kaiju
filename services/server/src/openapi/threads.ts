@@ -31,6 +31,12 @@ import {
   clearTestThreadsQuerySchema,
   updateThreadBodySchema,
 } from "../threads/schemas.js";
+import {
+  bulkTrashBodySchema,
+  bulkTrashResultSchema,
+  idleThreadPageSchema,
+  idleThreadsQuerySchema,
+} from "../threads/cleanup.js";
 
 /**
  * OpenAPI 3.1 description of the Thread API (spec §6.1, KOBE-34), generated from the zod schemas
@@ -192,6 +198,39 @@ export function threadsOpenApiPaths(): Record<string, Record<string, unknown>> {
         summary: "The viewer's Trash, most recently deleted first (restorable for 30 days)",
         parameters: [...queryParameters(trashQuerySchema), teamHeader],
         responses: { "200": json("ThreadPage", "A page of trashed threads."), ...ERROR_RESPONSES },
+      },
+      post: {
+        operationId: "bulkTrashThreads",
+        summary: "Move up to 500 of the caller's own threads to Trash at once (Clean up, KOBE-902)",
+        description:
+          "Each thread moves as with `DELETE /v1/threads/{id}`: restorable for 30 days, its " +
+          "remembered approvals end. Others' threads, unknown ids, threads with a queued or " +
+          "running run and test threads are skipped with a reason. One transaction per call and " +
+          "one `thread.bulk_trashed` audit event with the count; idempotent (a thread already in " +
+          "Trash is listed in `trashed` again and not audited again). Duplicate ids count once.",
+        parameters: change(),
+        requestBody: body("BulkTrashBody"),
+        responses: {
+          "200": json("BulkTrashResult", "Which threads are in Trash and which were skipped."),
+          ...ERROR_RESPONSES,
+        },
+      },
+    },
+    "/v1/threads/idle": {
+      get: {
+        operationId: "listIdleThreads",
+        summary: "The caller's own threads idle for a number of days, oldest first (KOBE-902)",
+        description:
+          "Idle: no message or run since `idle_days` days ago (`last_activity_at`). `place` is " +
+          "`current` (unfiled, unarchived), `archived`, or a folder id (its unarchived threads). " +
+          "Only the caller's own threads; never Trash, test threads or a thread with a queued, " +
+          "running or waiting run; pinned ones only with `include_pinned=true`. Keyset pages of " +
+          "at most 500 on (last_activity_at, id).",
+        parameters: [...queryParameters(idleThreadsQuerySchema), teamHeader],
+        responses: {
+          "200": json("IdleThreadPage", "A page of idle threads."),
+          ...ERROR_RESPONSES,
+        },
       },
     },
     "/v1/threads/pinned": {
@@ -633,5 +672,8 @@ export function threadsOpenApiSchemas(): Record<string, JsonSchema> {
     SwitchAgentVersionBody: withoutDialect(input(switchAgentVersionBodySchema)),
     ChooseThreadAgentBody: withoutDialect(input(chooseThreadAgentBodySchema)),
     CreatedThread: withoutDialect(output(createdThreadSchema)),
+    IdleThreadPage: withoutDialect(output(idleThreadPageSchema)),
+    BulkTrashBody: withoutDialect(input(bulkTrashBodySchema)),
+    BulkTrashResult: withoutDialect(output(bulkTrashResultSchema)),
   };
 }
