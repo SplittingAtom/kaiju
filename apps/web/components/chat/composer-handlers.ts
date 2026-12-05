@@ -88,8 +88,11 @@ export function createQueue(q: QueueInput): () => Promise<void> {
   return async () => {
     if (!controller || empty || blocker !== undefined || piRefusal !== null) return;
     dictation.stop();
-    const content = session.mentions.contentFor(draft, text.trim());
-    const mentions = session.mentions.forText(draft, content);
+    const typed = session.mentions.contentFor(draft, text.trim());
+    const mentions = session.mentions.forText(draft, typed);
+    // Elements picked in a rendered page go as lines after the text (KOBE-880).
+    const picks = session.pagePicks.forDraft(draft);
+    const content = session.pagePicks.contentFor(draft, typed);
     const attach = session.attachments.ready(draft);
     const chips = session.appContexts.forDraft(draft);
     const skill = session.skillPicks.get(draft);
@@ -115,6 +118,7 @@ export function createQueue(q: QueueInput): () => Promise<void> {
       session.mentions.settleSent(draft, mentions, remaining);
       session.appContexts.removeSent(draft, chips);
       session.appItems.removeSent(draft, items);
+      session.pagePicks.removeSent(draft, picks);
       session.skillPicks.clearSent(draft, skill);
       aui.composer.setText(remaining);
     }

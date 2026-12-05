@@ -1,4 +1,10 @@
-import { mayLoadAppFrame, withWebRtcGuard } from "../connectors/app-frame.js";
+import { PREVIEW_BRIDGE } from "@kaiju/protocol";
+import {
+  mayLoadAppFrame,
+  WEBRTC_GUARD,
+  withLeadingScripts,
+  withWebRtcGuard,
+} from "../connectors/app-frame.js";
 import { svgDocument } from "./serve.js";
 
 /**
@@ -12,9 +18,20 @@ export function artifactFrameDocument(kind: "html" | "svg", text: string): strin
   return withWebRtcGuard(kind === "svg" ? svgDocument(text) : text);
 }
 
-/** A workspace HTML file (read as UTF-8, as its content-type says) with the guard first. */
+/**
+ * What every workspace frame document starts with: the WebRTC guard, then the preview tools'
+ * bridge (KOBE-880, html-iteration HI12: page errors and element picks to the host over
+ * `postMessage`). Both are inline scripts, which the frame's CSP already allows; the headers are
+ * unchanged. No newline, so the page's script error lines are the file's lines.
+ */
+export const WORKSPACE_FRAME_PREFIX = WEBRTC_GUARD + PREVIEW_BRIDGE;
+
+/**
+ * A workspace HTML file (read as UTF-8, as its content-type says) with the guard and the preview
+ * bridge first. Serves the workspace, proposal, file version and project commit frames.
+ */
 export function workspaceFrameDocument(bytes: Buffer): string {
-  return withWebRtcGuard(bytes.toString("utf8"));
+  return withLeadingScripts(bytes.toString("utf8"), WORKSPACE_FRAME_PREFIX);
 }
 
 /**

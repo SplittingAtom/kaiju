@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { withTeam } from "@kaiju/db";
 import { createApp } from "../app.js";
 import { FRAME_HEADERS } from "../artifacts/serve.js";
-import { WEBRTC_GUARD } from "../connectors/app-frame.js";
+import { WORKSPACE_FRAME_PREFIX } from "../artifacts/frame-document.js";
 import { WORKSPACE_FRAME_MAX_BYTES } from "../routes/workspace-frame.js";
 import { EventStreamFixture, PUBLIC_URL, type Person } from "../testing/event-stream-fixture.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
@@ -79,7 +79,7 @@ describe("GET /v1/workspace/frame", () => {
     });
     expect(res.status).toBe(200);
     // The WebRTC guard runs first (KOBE-690).
-    expect(res.text).toBe(`${WEBRTC_GUARD}<h1>hi</h1><script>1</script>`);
+    expect(res.text).toBe(`${WORKSPACE_FRAME_PREFIX}<h1>hi</h1><script>1</script>`);
     for (const [name, value] of Object.entries(FRAME_HEADERS)) {
       expect(res.headers.get(name), name).toBe(value);
     }
@@ -90,7 +90,9 @@ describe("GET /v1/workspace/frame", () => {
     expect(await downloads(w.team)).toEqual([{ userId: w.alice.id, bytes: 29 }]);
     // .htm and upper case count as html.
     await seed(w.team, w.alice, "Old.HTM", "<p>old</p>");
-    expect((await w.a.get(frame("Old.HTM", w.team))).text).toBe(`${WEBRTC_GUARD}<p>old</p>`);
+    expect((await w.a.get(frame("Old.HTM", w.team))).text).toBe(
+      `${WORKSPACE_FRAME_PREFIX}<p>old</p>`,
+    );
   });
 
   it("refuses cross-site navigations and foreign origins", async () => {

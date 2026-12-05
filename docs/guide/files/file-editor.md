@@ -1,6 +1,6 @@
 ---
 title: Editing files
-summary: How to open, edit and save files in the editor, use Save As and the Rendered/Raw switch, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, and how pages the agent writes and shared copies work.
+summary: How to open, edit and save files in the editor, use Save As and the Rendered/Raw switch, preview an HTML page at phone and tablet widths and point the agent at its errors and elements, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, and how pages the agent writes and shared copies work.
 section: Files and editing
 order: 2
 audience: member
@@ -90,7 +90,8 @@ The editor fills the artifact column, and one toolbar at the top holds its contr
 - The **Rendered/Raw** switch shows Markdown and similar files rendered, or as raw text to edit.
   An HTML file (up to 1 MB) gets it too: Rendered shows the page in the locked-down frame, Raw
   shows its code (HTML highlighting and tag completion) to edit and **Save**. Rendered shows the
-  saved file, so save to see your changes there. Most files open Rendered; a `.py` file opens Raw, in the code editor with the cursor ready, and
+  saved file, so save to see your changes there; its toolbar has the
+  [preview tools](#preview-tools-for-html-pages). Most files open Rendered; a `.py` file opens Raw, in the code editor with the cursor ready, and
   Rendered is one click away. Your choice for a file stays while this page is open. A read-only
   Python file (a project file you cannot commit, one over 1 MB) also opens Raw, read-only, with the
   reason shown above it.
@@ -103,6 +104,29 @@ button for long lines. Wrap is on by default; turning it off makes long lines sc
 Kaiju remembers your choice on every device. In the raw text, **Mod+S** saves, and **Find**
 (Mod+F), **Find next**, **Replace** and **Go to line** work with the keyboard; see [Keyboard
 shortcuts](../reference/keyboard-shortcuts.md).
+
+## Preview tools for HTML pages
+
+An HTML file's **Rendered** view has its own toolbar above the page:
+
+- **Phone**, **Tablet** and **Desktop** show the page 390 pixels wide, 820 pixels wide, or as wide
+  as the tab, so you can check how it looks on a small screen.
+- **Zoom out** and **Zoom in** (between 50% and 150%) scale the page; the percentage shows between
+  them.
+- **Reload** loads the page again from the saved file, starting its scripts afresh.
+- **Errors** appears with a count when the page's scripts fail (up to 50 per load). Choose it to
+  list the error messages, with their line in the file where the browser reports one. **Send to
+  agent** puts the list in your message, marked as from the page: read it, then confirm or edit it
+  before you send.
+- **Pick an element** lets you click one thing in the page (it is outlined as you move over it;
+  **Escape** cancels). Instead of the page reacting, a chip appears on your message naming it: its
+  tag, the start of its text, a short selector and, when Kaiju can find it, its line in the file,
+  for example `<h1> "Christmas Markets" (main > h1) in markets.html, line 12`. Write what you want
+  ("make this bigger") and send; the chips go with the message, and **×** removes one first.
+
+The page stays in its locked-down frame: these tools give it no network access and no access to
+Kaiju. Error text and picked text come from the page, so Kaiju shows them as plain text only.
+Picking and sending need a conversation open next to the file.
 
 ## Code completion
 

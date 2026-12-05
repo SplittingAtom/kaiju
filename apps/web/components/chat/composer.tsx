@@ -33,6 +33,7 @@ import { useComposerAutoFocus } from "./use-composer-focus";
 import { SkillPickChip } from "./plus-skills";
 import { SlashMenu } from "./slash-menu";
 import { useAppInserts } from "./composer-app-inserts";
+import { PagePickChips, usePagePickTarget } from "./page-pick-chips";
 import {
   composerBindings,
   createDragHandlers,
@@ -139,6 +140,8 @@ export function Composer({
   });
   // A new conversation's draft takes a rail picker's text too (KOBE-460).
   const appInsert = useAppInserts(input, text, draft, writable);
+  // Elements picked in a rendered HTML page come to this composer while it is on screen (KOBE-880).
+  usePagePickTarget(draft, writable);
   const { onDragOver, onDrop, onDragLeave } = createDragHandlers(rowDrop, attach, setDragging);
   const queue = createQueue({
     controller,
@@ -212,6 +215,7 @@ export function Composer({
           <MentionChips draft={draft} onRemoved={() => input.current?.focus()} />
           <AppContextChips draft={draft} />
           <AppItemChips draft={draft} />
+          <PagePickChips draft={draft} />
           <SkillPickChip draft={draft} />
           <ViewingChip />
           <ContinueChip extras={extras} />
