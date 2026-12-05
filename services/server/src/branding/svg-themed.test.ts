@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { GRADIENT_SVG, REFUSED_SVGS, REVIEW_REFUSED_SVGS } from "../testing/branding-fixtures.js";
 import { checkSvg } from "./svg.js";
-import { FAVICON_SCHEME_STYLE, themedFaviconSvg, themedLogoSvg } from "./svg-themed.js";
+import {
+  FAVICON_SCHEME_STYLE,
+  faviconSchemeStyle,
+  themedFaviconSvg,
+  themedLogoSvg,
+} from "./svg-themed.js";
 
 const NS = 'xmlns="http://www.w3.org/2000/svg"';
 const bytes = (s: string) => new TextEncoder().encode(s);
@@ -204,6 +209,25 @@ describe("themedFaviconSvg (KOBE-562)", () => {
       "svg{color:#1b1b1f}@media (prefers-color-scheme: dark){svg{color:#ffffff}}",
     );
     expect(checkSvg(bytes(result.ok ? result.svg : "")).ok).toBe(true);
+  });
+
+  it("takes the logo colours of each scheme (KOBE-899), the defaults where unset", () => {
+    const style = (colours: { light: string | null; dark: string | null }) => {
+      const result = themedFaviconSvg(doc('<path d="M0 0"/>'), colours);
+      return result.ok ? /<style>(.*)<\/style>/.exec(result.svg)?.[1] : result.reason;
+    };
+    expect(style({ light: "#123456", dark: "#abcdef" })).toBe(
+      "svg{color:#123456}@media (prefers-color-scheme: dark){svg{color:#abcdef}}",
+    );
+    expect(style({ light: null, dark: "#abcdef" })).toBe(
+      faviconSchemeStyle({ light: null, dark: "#abcdef" }),
+    );
+    expect(faviconSchemeStyle({ light: null, dark: "#abcdef" })).toBe(
+      "svg{color:#1b1b1f}@media (prefers-color-scheme: dark){svg{color:#abcdef}}",
+    );
+    expect(style({ light: null, dark: null })).toBe(FAVICON_SCHEME_STYLE);
+    // Only #rrggbb reaches the style: anything else falls back to the default.
+    expect(style({ light: "red;}svg{x:y", dark: null })).toBe(FAVICON_SCHEME_STYLE);
   });
 
   it("refuses what §2.1 refuses", () => {

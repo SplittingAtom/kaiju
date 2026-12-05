@@ -62,6 +62,8 @@ export const PLATFORM_EVENTS = {
       "logo_dark",
       "favicon",
       "logo_theme_color",
+      "logo_color_light",
+      "logo_color_dark",
     ]),
     value: z.union([z.string().regex(/^[0-9a-f]{64}$/), label]),
   }),

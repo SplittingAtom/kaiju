@@ -1,5 +1,5 @@
-import type { ThemeSettings } from "@kaiju/protocol";
-import { BRANDING_CSS_ALLOWED, brandingCss } from "./branding-css";
+import type { LogoColors, ThemeSettings } from "@kaiju/protocol";
+import { BRANDING_CSS_ALLOWED, LOGO_COLOR_DEFAULT, brandingCss } from "./branding-css";
 import {
   FONT_STACK_VALUES,
   PRESETS,
@@ -85,18 +85,23 @@ const shared: Decls = [
   ["--kaiju-font-sans", FONT_STACK_VALUES.system],
   ["--kaiju-font-mono", SYSTEM_MONO_STACK],
   ...ALIASES,
+  // The themed logo's colour (KOBE-899): declared on each root so the page's own does not leak in.
+  ["--kaiju-logo-color", LOGO_COLOR_DEFAULT],
 ];
 
-/** The preview's whole stylesheet for `theme`; "" if it ever left the allow-list. */
-export function previewCss(theme: ThemeSettings): string {
+/**
+ * The preview's whole stylesheet for `theme` and the draft logo colours; "" if it ever left the
+ * allow-list.
+ */
+export function previewCss(theme: ThemeSettings, logoColors?: LogoColors): string {
   const light = `#${PREVIEW_IDS.light}`;
   const dark = `#${PREVIEW_IDS.dark}`;
   const css = [
     rule(`${light}, [${SWATCH_ATTRIBUTE}="light"]`, [...schemeDecls("light"), ...shared]),
     rule(dark, shared),
     rule(`${dark}[data-theme="dark"], [${SWATCH_ATTRIBUTE}="dark"]`, schemeDecls("dark")),
-    brandingCss(theme, light),
-    brandingCss(theme, dark),
+    brandingCss(theme, light, logoColors),
+    brandingCss(theme, dark, logoColors),
   ].join("");
   return BRANDING_CSS_ALLOWED.test(css) ? css : "";
 }
