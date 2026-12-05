@@ -54,7 +54,10 @@ backpressure (13 bytes).
 
 - Before the fix, under load: failed at loop runs 1 and 3 (curl 52, audit `upstream_timeout`
   after 5.0 s, 13 bytes down).
-- After the fix: see the AC-2 line below.
+- **AC-2:** after the fix, 50 consecutive passes of
+  `vitest run src/git/real-git.test.ts -t "larger repository"` under parallel load: 14 busy-loop
+  processes on 12 cores and the whole egress-proxy suite in a loop alongside (load average 15-21).
+  Each run took about 18 s.
 
 ## Docs
 
