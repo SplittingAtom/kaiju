@@ -73,6 +73,25 @@ describe("interrupted runs (D14)", () => {
     expect((await runRow(w.team, w.runId)).status).toBe("running");
   });
 
+  it("a reconnect while run.start is unanswered resumes the run the new hello names, with no frames yet (KOBE-911)", async () => {
+    const w = await world();
+    const first = await connect(0, w);
+    // The agent is still starting Pi for the run: run.start gets no answer on this connection.
+    first.respond = (f) => (f.type === "run.start" ? null : undefined);
+    const start = fx.replica(1).deps.sandboxWire.router.startRun(w.target, {
+      runId: w.runId,
+      threadId: w.threadId,
+      message: "hello",
+    });
+    await first.until(() => first.received.find((f) => f.type === "run.start"));
+    first.close();
+    await connect(1, w, [{ run_id: w.runId, thread_id: w.threadId, last_seq: 0 }]);
+    expect(await start).toMatchObject({ ok: true });
+    await sleep(300);
+    expect((await runRow(w.team, w.runId)).status).toBe("running");
+    expect((await events(w.team, w.runId)).map((e) => e.type)).not.toContain("run.interrupted");
+  });
+
   it("pi.exited interrupts the thread's active run", async () => {
     const w = await world();
     const sb = await started(w);

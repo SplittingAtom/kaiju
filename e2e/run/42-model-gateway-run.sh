@@ -121,6 +121,8 @@ JS
       for pod in $($KUBECTL -n "$TEAM_NS" get pods -l agents.x-k8s.io/claim-uid -o name 2>/dev/null); do
         echo "     --- $pod (agent warnings)"
         $KUBECTL -n "$TEAM_NS" logs "$pod" --tail=-1 2>/dev/null | grep -v '"level":30' | tail -40 || true
+        # An agent that restarted (crash, OOM) leaves its last words in the previous container.
+        $KUBECTL -n "$TEAM_NS" logs "$pod" --previous --tail=40 2>/dev/null | sed 's/^/     previous: /' || true
       done
       for pod in $($KUBECTL -n "$NS" get pods -l app.kubernetes.io/component=server -o name 2>/dev/null); do
         echo "     --- $pod (server)"

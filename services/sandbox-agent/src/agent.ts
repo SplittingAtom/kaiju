@@ -391,11 +391,25 @@ export class Agent {
       sandbox_id: this.#deps.config.sandboxId,
       agent_version: this.#deps.agentVersion,
       pi_version: this.#deps.piVersion,
-      runs: this.#outbox.helloRuns(),
+      runs: this.#helloRuns(),
       // Optional features, so the server sends their fields only to agents that can use them.
       ...(capabilities.length === 0 ? {} : { capabilities }),
       ...(this.#deps.stateFolder === undefined ? {} : { state_folder: this.#deps.stateFolder }),
     };
+  }
+
+  /**
+   * `hello.runs`: the runs with frames (outbox) and those whose `run.start` is still preparing
+   * (KOBE-911), with no frames yet, so a reconnect during a slow start resumes them.
+   */
+  #helloRuns(): HelloFrame["runs"] {
+    const runs = this.#outbox.helloRuns();
+    const named = new Set(runs.map((r) => r.run_id));
+    for (const run of this.#threads.startingRuns()) {
+      if (!named.has(run.runId))
+        runs.push({ run_id: run.runId, thread_id: run.threadId, last_seq: 0 });
+    }
+    return runs;
   }
 
   #onReady(ack: HelloAckFrame): void {
@@ -421,6 +435,13 @@ export class Agent {
       }
       if (run.durable_seq > 0) this.#outbox.ack(runId, run.durable_seq);
       for (const text of this.#outbox.resend(runId, run.durable_seq + 1)) this.#wire.sendText(text);
+    }
+    // A run still starting that the server no longer leases (it interrupted it) never begins.
+    for (const run of this.#threads.startingRuns()) {
+      if (!listed.has(run.runId) && !this.#outbox.has(run.runId)) {
+        this.#wire.endRun(run.runId);
+        this.#threads.dropStarting(run.runId);
+      }
     }
     // Only threads leased on this connection (through a listed run) may be named: anything else
     // would be a lease violation and get the connection closed, again and again.

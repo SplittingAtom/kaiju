@@ -76,6 +76,9 @@ export interface ConnectionClaims {
 
 type State = "hello" | "starting" | "ready" | "closed";
 
+/** Closes that are part of a sandbox's normal life (logged at info; the others warn). */
+const ROUTINE_CLOSES: ReadonlySet<string> = new Set(["replaced", "hibernating"]);
+
 /**
  * One authenticated sandbox WebSocket (D13, `@kaiju/protocol` sandbox-wire/connection.ts):
  * `hello` → registration and leases → `hello.ack`, then inbound frames checked against this
@@ -287,7 +290,12 @@ export class SandboxConnection implements RegisteredConnection {
   close(reason: SandboxCloseReason | "internal", message: string): void {
     if (this.#state === "closed") return;
     const code = reason === "internal" ? 1011 : SANDBOX_CLOSE_CODES[reason];
-    this.log.info({ reason }, "closing sandbox connection");
+    // Routine closes stay info; the rest drop a sandbox's connection mid-work (KOBE-911).
+    const level = ROUTINE_CLOSES.has(reason) ? "info" : "warn";
+    this.log[level](
+      { reason, message, active_runs: this.#leases.runs.size },
+      "closing sandbox connection",
+    );
     try {
       this.#socket.close(code, message.slice(0, 120));
     } catch {
@@ -731,7 +739,10 @@ export class SandboxConnection implements RegisteredConnection {
         durable_seq: r.sandboxSeq,
       })),
     });
-    this.log.info(
+    // A hello that interrupts runs is what a run.interrupted (not_resumed) traces back to: warned,
+    // so the e2e diagnostics (warnings only) show it (KOBE-911).
+    const level = interrupted > 0 ? "warn" : "info";
+    this.log[level](
       { sandbox_id: this.sandboxId, resumed: listed.length, interrupted },
       "sandbox connected",
     );

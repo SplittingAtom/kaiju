@@ -1,7 +1,10 @@
 # KOBE-911: Kaiju documents e2e run ends run.interrupted with no output
 
-- **Status:** root cause not yet found; diagnostics that will name it land with PR #834
-- **Branch / worktree:** `kobe-911-documents-interrupted` in `../Kaiju-wt911`
+- **Status:** one cause fixed (a reconnect while a run is still starting, see "Fourth occurrence");
+  the fourth occurrence's own cause is not proven (its logs were gone); diagnostics now cover
+  every gallery run and every dropped sandbox connection
+- **Branch / worktree:** `kobe-911-documents-interrupted` (PR #834, diagnostics), then
+  `kobe-911-sandbox-lost` (this fix) in `../Kaiju-wt911`
 
 ## Symptom
 
@@ -77,3 +80,69 @@ start from a wire reconnect, which the evidence above cannot.
 
 No guide change: nothing a member, admin or in-sandbox agent sees or can do changes (agent log
 fields and e2e diagnostics only).
+
+## Fourth occurrence (merge queue for PR #839, 2026-12-06)
+
+Job "e2e (suite)" of run 47610983843. This time the **data** run failed, not documents:
+`kaiju data … run=2c25c1c5-… first_token_ms=- terminal_ms=11261 terminal=run.interrupted
+reason=sandbox_lost text=`.
+
+- **The run did reach the model.** The gateway logged one call for it (05:17:08.550, 90 ms, 200,
+  sandbox `01ef2a28-…`): Pi got the bash tool call (describe.py + chart.py). A passing data run
+  makes two calls and takes about 9.4 s (eight passing runs: 8.8-12.9 s); this one ended at
+  11.3 s with no second call, so it was interrupted while the tool ran or right after it.
+- **The same sandbox id served the next runs** (system prompt 6 s later, documents, code,
+  artifacts). That does not prove the agent survived: the sandbox id is the SandboxClaim's UID, which
+  a restarted container or a new pod for the same claim keeps.
+- **No server or agent log of it survived.** `run_diagnostics` only ran for the documents step;
+  the server pods were replaced by `54-chart-upgrade.sh`, and the owner's sandbox pod was
+  recreated by the hibernation trials at 05:27 (its pod was 114 s old in the Diagnostics step).
+  The agent's "sandbox wire closed" and the server's "closing sandbox connection" were info lines,
+  which the warnings-only dumps drop anyway.
+- **What can end a run `interrupted` within seconds** (code read): a `pi.exited` frame (Pi died,
+  or the agent got SIGTERM and reported its runs lost), or a `hello` that does not list the run
+  (`not_resumed`). The sweep needs 30 s; heartbeat timeouts are 45 s on both sides, so a blocked
+  event loop (hypothesis a) cannot do it in an 11 s run; an oversized frame (c) is replaced by
+  `kaiju.event_dropped` before it is sent, and a rate-limit close is followed by a reconnect whose
+  `hello` lists a run that has frames, which the server resumes.
+
+### Cause found and fixed: a reconnect while the run is still starting
+
+From `run.start` until the run begins in its thread (Pi starting, about 1.5-2 s under gVisor, plus
+skills and the workspace pull) the agent had no frames of the run, and `hello.runs` came from the
+outbox only. A reconnect in that window sent a `hello` without the run: the server interrupted it
+(`not_resumed`, run.interrupted `sandbox_lost`), and the agent went on to start it and prompt Pi
+anyway (its first model call then refused, the run token being revoked). That is the signature of
+the first three occurrences (interrupted 4.8-6.5 s into the documents run, no model call
+recorded) and it is how hypothesis (b) shows up in the code: the server's resume works, the agent
+did not offer the run.
+
+- `agent.reconnect-start.test.ts` (fails before the fix): a reconnect while the fake Pi takes
+  1.5 s to start. The next `hello` now names the run (`last_seq: 0`) and it completes on the new
+  connection; when the server no longer lists it, its start never prompts Pi and nothing of it goes
+  out on the new connection.
+- `sandbox-wire.runs.db.test.ts`: the server side (already correct, now pinned): a reconnect while
+  `run.start` is unanswered, with the run named at `last_seq: 0`, keeps the run running and answers
+  the start `ok` (resumed).
+
+### Diagnostics for the next one
+
+- Every gallery run that does not complete (data, documents, code) runs `run_diagnostics` at once
+  (run events, audit cause, agent warnings, server lines), and it prints the previous container's
+  log of each member sandbox pod (an agent that restarted).
+- The agent warns "sandbox wire closed" when a ready connection drops without the agent closing
+  it; the server warns "closing sandbox connection" (with the reason and how many runs it held) for
+  every close but replaced/hibernating, and "sandbox connected" when the hello interrupted runs.
+
+### Not done
+
+- The fourth occurrence's own cause (Pi exit vs agent restart vs a reconnect) is not proven: none
+  of its logs survived. The next failure will print the audit cause (`pi_exited` /
+  `not_resumed`), the agent's "Pi process exited" with signal and stderr, any wire close, and the
+  previous container's log.
+- Not reproduced in k3d this round (four occurrences so far; the 120 reruns above all passed).
+
+### Docs
+
+No guide change: nothing a member, admin or in-sandbox agent sees or can do changes (a reconnect
+during a run's start no longer interrupts it; log levels and e2e diagnostics).
