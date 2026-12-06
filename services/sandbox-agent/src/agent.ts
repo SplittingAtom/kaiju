@@ -9,6 +9,7 @@ import {
   type ThreadBranchSummaryFrame,
   type ThreadCompactFrame,
 } from "@kaiju/protocol/sandbox-wire";
+import { maskSecrets } from "./pi/stderr-mask.js";
 import { NOTEBOOK_INSPECT_TIMEOUT_MS } from "@kaiju/protocol";
 import type { PiExit, PiRecord } from "./pi/pi-process.js";
 import { PolicyBroker } from "./policy/broker.js";
@@ -40,6 +41,8 @@ export const WORKSPACE_FLUSH_MS = 15_000;
 
 const MAX_REMEMBERED_COMMANDS = 4096;
 const MAX_QUEUED_EXITS = 64;
+/** How much of an exited Pi's stderr the agent's own log keeps (the frame carries the full tail). */
+const STDERR_LOG_CHARS = 2048;
 /**
  * SIGTERM (KOBE-444): how long a lost run's report waits for the server to store its frames. The
  * pod's grace period (30 s) also covers the 10 s drain and the workspace flush after it.
@@ -786,7 +789,16 @@ export class Agent {
       signal: exit.signal,
       stderr_tail: exit.stderrTail,
     };
-    this.#deps.logger.warn({ thread_id: threadId, code: exit.exitCode }, "Pi process exited");
+    this.#deps.logger.warn(
+      {
+        thread_id: threadId,
+        ...(runId === undefined ? {} : { run_id: runId }),
+        code: exit.exitCode,
+        signal: exit.signal,
+        stderr_tail: maskSecrets(exit.stderrTail.slice(-STDERR_LOG_CHARS)),
+      },
+      "Pi process exited",
+    );
     // Without an active run the thread is not leased to us: the server learns nothing it needs.
     if (runId === undefined) return;
     if (this.#wire.send(frame)) return;
