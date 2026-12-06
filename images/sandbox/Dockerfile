@@ -79,8 +79,15 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Fully locked with hashes (pip-compile --generate-hashes from requirements.in).
+# KOBE-903 licence gate (Chris, 2026-12-06): reportlab's wheel bundles Type 1 fonts and metrics
+# with Monotype and Adobe "All Rights Reserved" notices (Helvetica/Arial and Times outlines and
+# metrics, Courier, Symbol, ZapfDingbats). They are deleted: PDFs use the standard fonts by name
+# without embedding them, and reportlab reads the files only for bitmap rendering (renderPM, not
+# installed). Vera, DarkGarden and callig15 stay (approved with KOBE-375).
 COPY images/sandbox/requirements.txt /tmp/requirements.txt
-RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements.txt && rm /tmp/requirements.txt
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements.txt && rm /tmp/requirements.txt \
+ && cd "$(python3 -c 'import os, reportlab; print(os.path.dirname(reportlab.__file__))')/fonts" \
+ && rm -f _a* _e* co* sy* zd* zx* zy*
 
 COPY --from=pi /usr/local/bin/node /usr/local/bin/node
 COPY --from=pi /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
