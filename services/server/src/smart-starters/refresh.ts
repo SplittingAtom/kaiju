@@ -22,6 +22,7 @@ import {
 } from "./gather.js";
 import { privacyContext, privacyReject, type PrivacyMember } from "./privacy.js";
 import { parseStartersReply, startersMessages } from "./prompt.js";
+import { lastRefreshOf, recordLastRefresh } from "./last-refresh.js";
 import { readWorkspaceSmartStarters } from "./settings.js";
 import { replaceGeneratedStarters, replaceResources, type NewStarter } from "./store.js";
 import { clusterTopics, type Topic, type TopicSource } from "./topics.js";
@@ -202,7 +203,21 @@ export function createSmartStarters(options: SmartStartersOptions): SmartStarter
       if (inFlight.has(teamId)) return { ok: false, reason: "busy" };
       inFlight.add(teamId);
       try {
+        const startedAt = now();
         const outcome = await refreshOnce(teamId, request);
+        if (outcome.ok || (outcome.reason !== "busy" && outcome.reason !== "inactive")) {
+          // The admin's "last refreshed" line (KOBE-896); never fails the refresh itself.
+          await recordLastRefresh(
+            db,
+            teamId,
+            lastRefreshOf(outcome, request.trigger, startedAt, now()),
+          ).catch((err: unknown) =>
+            log.warn(
+              { team_id: teamId, err: errorCode(err) },
+              "smart starters last refresh not recorded",
+            ),
+          );
+        }
         log.info(
           { team_id: teamId, trigger: request.trigger, ...outcome },
           outcome.ok ? "smart starters refreshed" : "smart starters refresh skipped",

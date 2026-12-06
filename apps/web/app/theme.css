@@ -30,7 +30,8 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* A step darker than shadcn's 0.556 (KOBE-912), so muted text keeps 4.5:1 on the grey page. */
+  --muted-foreground: oklch(0.53 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
@@ -48,6 +49,18 @@
   --kaiju-brand-primary-fg: #ffffff;
   --kaiju-brand-link: #2449c7;
   --kaiju-brand-focus: #2449c7;
+
+  /* The page (KOBE-912, docs/theming.md §4.2): what the chat's and the consoles' page roots paint
+     behind their floating cards (the bar and the gutters). Catalyst's grey in light, so the white
+     cards, menus and the composer stand out; in dark, and in every other preset, the surface
+     itself (`--background`, `--kaiju-console-bg`). */
+  --kaiju-page: #f0f2f5;
+  --kaiju-console-page: #f0f2f5;
+  /* Icons (KOBE-912, docs/theming.md §4.3): icon-only and quiet buttons, menus, the bar, the rail
+     and the file tree draw their icons in this colour, read with a fallback (the control's text
+     colour, or muted text for a decorative icon); 3:1 or more on the page and panels (WCAG
+     1.4.11). The link blue here; presets without icon colour set `initial`, so the fallback shows. */
+  --kaiju-icon-color: var(--kaiju-brand-link);
 
   /* The --admin-* neutrals (legacy aliases, moved here from the chat root in KOBE-498): the rail,
      the shell and shared notices read them; they follow the shadcn tokens above. --admin-hover is
@@ -283,6 +296,8 @@
   --kaiju-brand-primary-fg: #ffffff;
   --kaiju-brand-link: #8fa8ff;
   --kaiju-brand-focus: #8fa8ff;
+  --kaiju-page: var(--background);
+  --kaiju-console-page: var(--kaiju-console-bg);
   --admin-danger: #ff8a8a;
   --admin-danger-bg: #3a1c1e;
   --admin-warn-bg: #3a3218;
@@ -366,6 +381,8 @@
     --kaiju-brand-primary-fg: #ffffff;
     --kaiju-brand-link: #8fa8ff;
     --kaiju-brand-focus: #8fa8ff;
+    --kaiju-page: var(--background);
+    --kaiju-console-page: var(--kaiju-console-bg);
     --admin-danger: #ff8a8a;
     --admin-danger-bg: #3a1c1e;
     --admin-warn-bg: #3a3218;

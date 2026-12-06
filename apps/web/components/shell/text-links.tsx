@@ -49,8 +49,11 @@ export function MenuLink({ icon: Icon, children, ...props }: TextLinkProps & Men
   );
 }
 
-/** Every profile menu item's icon: one size, aligned with its name (KOBE-843). */
-export const MENU_ICON = "size-4 shrink-0";
+/**
+ * Every profile menu item's icon: one size, aligned with its name (KOBE-843), in the icon colour
+ * (KOBE-912).
+ */
+export const MENU_ICON = "text-icon size-4 shrink-0";
 
 export interface MenuIconProps {
   readonly icon: LucideIcon;

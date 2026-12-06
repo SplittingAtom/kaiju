@@ -15,6 +15,7 @@ export type PanelId =
   | "my-approvals"
   | "my-schedules"
   | "my-connectors"
+  | "my-settings"
   | "projects"
   | "my-shared-cases"
   | "my-area"
@@ -50,6 +51,7 @@ const PANELS: readonly (Panel & { readonly prefix: string })[] = [
   { prefix: "/me/approvals", id: "my-approvals", title: "My approvals", embedded: true },
   { prefix: "/me/schedules", id: "my-schedules", title: "My schedules", embedded: true },
   { prefix: "/me/connectors", id: "my-connectors", title: "My connectors", embedded: true },
+  { prefix: "/me/settings", id: "my-settings", title: "My settings", embedded: true },
   { prefix: "/me/projects", id: "projects", title: "Projects", embedded: false },
   { prefix: "/me/shared-cases", id: "my-shared-cases", title: "My shared cases", embedded: false },
   { prefix: "/me", id: "my-area", title: "My area", embedded: false },

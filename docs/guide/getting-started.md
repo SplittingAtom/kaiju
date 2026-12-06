@@ -51,7 +51,8 @@ downloads your own conversations. See
 
 1. Press **New conversation** at the top of the rail (or Ctrl+Shift+O, Cmd+Shift+O on a Mac).
 2. Type what you want in the message box at the bottom and press **Enter**. Shift+Enter adds a new
-   line.
+   line. Under the box you may see suggestions to start from: the agent's own starters and, when
+   your workspace has them on, [Smart Starters](chat/smart-starters.md).
 3. The agent answers as it works. Tool calls (reading a file, running a command, calling a
    connector) appear as cards in the answer; open one to see what it did. A running card counts
    its time in tenths of a second; the count pauses while the call waits for your approval, and a

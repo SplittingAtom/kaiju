@@ -4,6 +4,7 @@ import type { LearnMode } from "@kaiju/protocol";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getLearnState, learnBlocker, startLearn, type LearnState } from "../../lib/chat/learn-api";
 import { LEARN_TIMEOUT_MESSAGE, learnStep, type LearnWatch } from "../../lib/chat/learn-watch";
+import { onReviewChanged } from "../../lib/chat/memory-toast";
 import { announcePassCompleted } from "../memory/review/arrival";
 import { useChatSession } from "./kaiju-runtime";
 
@@ -94,6 +95,15 @@ export function useLearn(threadId: string | null, threadRunning: boolean): Learn
   useEffect(() => {
     if (!threadRunning) void refresh();
   }, [refresh, threadRunning]);
+
+  // Review now (KOBE-900) saved or discarded candidates of this thread: the count reads again.
+  useEffect(
+    () =>
+      onReviewChanged((id) => {
+        if (id === threadId) void refresh();
+      }),
+    [refresh, threadId],
+  );
 
   const runningId = state?.running?.passId;
   useEffect(() => {

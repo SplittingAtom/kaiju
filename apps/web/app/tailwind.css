@@ -81,6 +81,11 @@
   --color-brand-primary-fg: var(--kaiju-brand-primary-fg);
   --color-brand-link: var(--kaiju-brand-link);
   --color-brand-focus: var(--kaiju-brand-focus);
+  /* Icons (KOBE-912, app/theme.css): text-icon on a control's icon, text-icon-muted on a
+     decorative one. Unset (`initial`, the presets without an icon colour), they fall back to the
+     text colour and the muted text, as before. Quiet buttons use components/ui/icon-tint.ts. */
+  --color-icon: var(--kaiju-icon-color, currentColor);
+  --color-icon-muted: var(--kaiju-icon-color, var(--muted-foreground));
   /* Typography: font-sans, font-mono. */
   --font-sans: var(--kaiju-font-sans);
   --font-mono: var(--kaiju-font-mono);

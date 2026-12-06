@@ -94,6 +94,9 @@ describe("utility bar", () => {
     expect(menu.getByRole("link", { name: "Sign-in methods" }).getAttribute("href")).toBe(
       "/me/sign-in-methods",
     );
+    expect(menu.getByRole("link", { name: "My settings" }).getAttribute("href")).toBe(
+      "/me/settings",
+    );
     expect(menu.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
 

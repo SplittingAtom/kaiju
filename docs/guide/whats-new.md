@@ -1,6 +1,6 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. The artifact column and the conversation can now collapse to slim strips (Ctrl+Shift+, and Ctrl+Shift+.), and the collapsed conversation glows green while the agent works or waits for you and red after a failure; The Agents page's Site tab now shows agents as tiles, and site admins see each gallery agent's runs, tokens, Workspaces and schedules across all Workspaces for the last 30 days; a one-colour SVG logo can now have its own colour in the light and the dark theme, and Appearance suggests Logo takes the theme colour for such a logo; the model picker now shows each model's logo, and site admins can change the logos; the Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. The artifact column and the conversation can now collapse to slim strips (Ctrl+Shift+, and Ctrl+Shift+.), and the collapsed conversation glows green while the agent works or waits for you and red after a failure; The Agents page's Site tab now shows agents as tiles, and site admins see each gallery agent's runs, tokens, Workspaces and schedules across all Workspaces for the last 30 days; when learning from a chat finds memories, a toast above the message box offers Review now; Smart Starters suggest conversations in a new chat from what the workspace often asks and uses (a workspace admin turns them on, members can keep their conversations out); the Default look's light theme now has a light grey page behind white panels and blue icons, and Catalyst's icons are blue too; a one-colour SVG logo can now have its own colour in the light and the dark theme, and Appearance suggests Logo takes the theme colour for such a logo; the model picker now shows each model's logo, and site admins can change the logos; the Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
@@ -28,6 +28,37 @@ agent's use across all Workspaces over the last 30 days (runs, last run, tokens,
 Workspaces use it, and active and paused schedules), as totals only, and find **Edit**,
 **Compare with repository** and **Reset to repository…** in the tile's **⋯** menu. See
 [The Site tab](agents/agents.md#the-site-tab).
+
+## New memories toast
+
+When **Learn from this chat** finds something while you are on the conversation, a toast now
+appears just above the message box (**New memory discovered**, or **3 new memories discovered**)
+instead of To review opening over the chat. **Review now** opens a dialog over the conversation
+where you edit each suggestion and keep it **Only in this workspace**, in **All my workspaces** or
+in **Workspace memories**, or discard it. The toast fades after 30 seconds; pointing at it or
+focusing it holds it. See [New memories toast](memory.md#new-memories-toast).
+
+## Smart Starters
+
+New conversations can now show **Smart Starters** under **Suggested in this workspace**: general
+starters for requests at least three members made recently, reworded by the workspace's model and
+never anyone's own words, and the projects, files and connectors the workspace uses most (only
+those you can open). A chip fills the message box; nothing is sent until you press Enter. They are
+off until a workspace admin turns them on in **Team console › Smart Starters**, where admins also
+**Refresh now**, preview, hide suggestions and pin starters of their own; site admins allow them in
+**Site console › Settings**. A refresh sends a few conversation titles to the workspace's model
+provider and is charged to the workspace budget. To keep your conversations out, turn off **Use my
+conversations for Smart Starters** in the new **My settings** page of the profile menu. See
+[Smart Starters](chat/smart-starters.md).
+
+## A grey page and blue icons
+
+The **Default** look's light theme now has a light grey page, as in Catalyst, behind white panels,
+menus and the message box, and the icons on buttons, in menus and in the file lists are blue, the
+colour of links (lighter blue in the dark theme). Hovering or opening a button turns its
+icon to the text colour. The **Catalyst** style has blue icons too; the other styles look as
+before. Muted text in the light theme is a little darker, so it stays easy to read on the grey.
+See [Your organization's look](appearance.md#your-organizations-look).
 
 ## Logo colours for light and dark
 

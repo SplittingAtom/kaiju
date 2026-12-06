@@ -109,7 +109,7 @@ export function PreviewToolbar(p: PreviewToolbarProps) {
           className="text-destructive"
           onClick={p.onErrors}
         >
-          <CircleAlertIcon aria-hidden />
+          <CircleAlertIcon aria-hidden className="text-destructive" />
           <span aria-hidden>Errors</span>
           <span
             aria-hidden

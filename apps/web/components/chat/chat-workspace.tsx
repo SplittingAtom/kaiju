@@ -12,14 +12,12 @@ import { createThreadListAdapter } from "../../lib/chat/thread-list-adapter";
 import { useThreadListReload } from "../../lib/chat/use-thread-list-reload";
 import { threadFromUrl, useThreadUrl, UUID } from "../../lib/chat/use-thread-url";
 import { createFilesApi } from "../../lib/files/api";
-import { createReviewApi } from "../../lib/memory/review-api";
 import { AREAS, areaFromUrl, onChatPage } from "../../lib/shell/areas";
 import { rememberLastThread } from "../../lib/shell/last-thread";
 import { panelOfPath, TREE_PANEL_HREF, type Panel } from "../../lib/shell/panels";
 import type { LayoutPreferencesApi } from "../../lib/shell/preferences";
 import { ThreadAppsProvider } from "../apps/thread-apps";
 import { FileGoneNotice } from "../files/file-tab";
-import { useReviewArrival } from "../memory/review/arrival";
 import { WorkspaceProjectsProvider } from "../projects/workspace-projects";
 import { AppCommands } from "../shell/app-commands";
 import { CommandBindingsProvider } from "../shell/command-bindings";
@@ -224,14 +222,6 @@ export function ChatWorkspace({
     }),
     [treeOpen, push, onClosePanel],
   );
-  // A finished learning pass opens To review when the person is here and nothing else is open
-  // (KOBE-396); otherwise its candidates wait in the bell and on +.
-  useReviewArrival({
-    threadId,
-    panelOpen: panel !== undefined,
-    open: (href) => push?.(href),
-    seen: (id) => void createReviewApi(session.teamId, fetchFn).seen(id),
-  });
   // A fork opened from the tree: the panel's entry becomes that thread's, as in Threads.
   const openFromTree = useCallback(
     (id: string) => {

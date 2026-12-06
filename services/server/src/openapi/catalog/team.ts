@@ -455,6 +455,36 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/team/smart-starters/preview",
+        "Preview the Workspace's Smart Starters: every starter, the popular resources and the last refresh",
+        "Team admins (`team.models.manage`). Hidden suggestions included; resources are not filtered per viewer (the chips are).",
+      ],
+      [
+        "post",
+        "/v1/team/smart-starters/refresh",
+        "Refresh the Workspace's Smart Starters now",
+        "Team admins (`team.models.manage`). One model call billed to the Workspace; refused (409) while off, 429 while a refresh started less than 5 minutes ago, 502/503 when the model call fails or is not configured (the previous starters stay). Audited.",
+      ],
+      [
+        "post",
+        "/v1/team/smart-starters/starters",
+        "Add a Smart Starter of your own wording, pinned first",
+        "Team admins (`team.models.manage`). At most 4 per Workspace (409). Audited.",
+      ],
+      [
+        "put",
+        "/v1/team/smart-starters/starters/{id}/hidden",
+        "Hide a generated Smart Starter suggestion, or show it again",
+        "Team admins (`team.models.manage`). Generated suggestions only (409 for your own starters). Audited.",
+      ],
+      [
+        "delete",
+        "/v1/team/smart-starters/starters/{id}",
+        "Delete a Smart Starter of your own wording",
+        "Team admins (`team.models.manage`). Generated suggestions are hidden, not deleted (409). Audited.",
+      ],
+      [
+        "get",
         "/v1/team/smart-starters/opt-out",
         "Get whether your conversations are kept out of the Workspace's Smart Starters",
         "Team members (`team.read`), their own setting.",

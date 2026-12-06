@@ -63,7 +63,8 @@ see a project, file or connector you can open yourself. A Smart Starter chip put
 message box and moves the cursor there; nothing is sent until you press **Enter**. The
 suggestions step aside as soon as the box holds text. Rewording the requests is a model call the
 workspace pays for, not you or any admin: it shows on the Usage page as **Smart Starters
-(Workspace)**.
+(Workspace)**. How they are made, what is sent to the model provider and how to keep your
+conversations out: [Smart Starters](smart-starters.md).
 
 ## When the conversation waits for you
 
