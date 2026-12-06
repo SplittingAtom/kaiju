@@ -55,12 +55,12 @@ Starter chips, follow-ups, edge glow and collapsed strip. Two at most.
 
 ### 4.2 Arrangement (SC-2..SC-5)
 
-| Artifact column | Panes on screen | Arrangement |
-| --- | --- | --- |
-| open | 2 | stacked (top / bottom), divider draggable, default 50/50 |
-| closed or collapsed | 2 | side by side (left / right), divider draggable |
-| any | 1 open, 1 collapsed | the open pane takes the full height; the collapsed one is a strip on the right edge |
-| any | 2 collapsed | two strips stacked on the right edge, each with its open button and status glow |
+| Artifact column     | Panes on screen     | Arrangement                                                                         |
+| ------------------- | ------------------- | ----------------------------------------------------------------------------------- |
+| open                | 2                   | stacked (top / bottom), divider draggable, default 50/50                            |
+| closed or collapsed | 2                   | side by side (left / right), divider draggable                                      |
+| any                 | 1 open, 1 collapsed | the open pane takes the full height; the collapsed one is a strip on the right edge |
+| any                 | 2 collapsed         | two strips stacked on the right edge, each with its open button and status glow     |
 
 - A pane collapses to the right like the KOBE-913 conversation strip and shows the same glows
   (steady green running, pulsing green waiting, flashing red failed).
