@@ -1,7 +1,7 @@
 # Split conversations: two conversations in the conversation column
 
-Status: draft (2026-12-06), requested by Chris. Decisions marked **SC-n (Chris)** are his; the
-rest are proposals until he answers the open questions in section 7.
+Status: approved (2026-12-06), requested by Chris. Decisions marked **SC-n (Chris)** are his,
+including the answers to the open questions (section 7, SC-6..SC-9).
 
 ## 1. Goal
 
@@ -118,15 +118,14 @@ Starter chips, follow-ups, edge glow and collapsed strip. Two at most.
 4. **SC-D Polish and docs**: shortcuts and announcements, Threads panel markers, guide pages
    (layout.md, a new "Two conversations at once" section), whats-new, e2e browser spec.
 
-## 7. Open questions for Chris
+## 7. Decisions on the open questions (Chris, 2026-12-06)
 
-1. When both arrangements are possible (artifact column closed), should two panes start **side by
-   side** (SC-3) or stay **stacked** until the member switches? (Proposal: side by side when the
-   window is at least 1,280 px wide, stacked below that.)
-2. Should **New conversation** (and Ctrl/Cmd+Shift+O) replace the focused pane, or open in the
-   second pane when one is free? (Proposal: replace the focused pane; "New conversation in split"
-   is separate.)
-3. Are two runs at once per member fine as they are with two tabs, or should a split be limited
-   to one running conversation? (Proposal: no new limit.)
-4. Address: is `?thread=<a>&thread2=<b>` (shareable split links) wanted, or should the second
-   pane be local to the browser only? (Proposal: in the address.)
+- **SC-6 (Chris)** With both arrangements possible (artifact column closed or collapsed), two panes
+  start **side by side when the window is at least 1,280 px wide** and stacked below that; the
+  member can switch either way.
+- **SC-7 (Chris)** **New conversation** (and Ctrl/Cmd+Shift+O) **replaces the focused pane**; a
+  separate **New conversation in split** starts one in the second pane.
+- **SC-8 (Chris)** Both panes may run at once: **no new limit**; the existing per-member, per-team,
+  budget and sandbox limits apply and a refusal shows in the pane that tried.
+- **SC-9 (Chris)** The address names both conversations (`?thread=<a>&thread2=<b>`): refresh and
+  links reopen the split; Back closes the second pane first.
