@@ -55,6 +55,10 @@ export const MODELS_EVENT_DOCS = {
     fields: "`agentId` (null: the site default), `previousAgentId`",
     when: "A team admin chose the team's default agent for new conversations from its roster, or went back to the site default (KOBE-571)",
   },
+  "team.smart_starter_curated": {
+    fields: "`starterId`, `change` (hidden, unhidden, created, deleted)",
+    when: "A Workspace admin hid a generated Smart Starter suggestion or showed it again, or added or deleted a starter of their own wording (KOBE-896, SSD5); the id only, never the wording",
+  },
   "team.smart_starters_changed": {
     fields: "`enabled`, `deletedStarters?`, `deletedResources?`",
     when: "A Workspace admin turned Smart Starters on or off (KOBE-893, SS2); turning it off deletes the generated starters and resource counts (counts given), an admin's own starters stay",

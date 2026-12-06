@@ -28,6 +28,11 @@ export interface SiteSettings {
   readonly fileVersionKeepVersions?: number;
   /** Days every file version is kept whatever its number (KOBE-877): 1-3650, default 30. */
   readonly fileVersionKeepDays?: number;
+  /**
+   * Whether Workspaces may turn Smart Starters on (KOBE-893/896, spec smart-starters SS2): default
+   * true. Absent on older servers.
+   */
+  readonly smartStartersAllowed?: boolean;
 }
 
 /** Bounds and defaults of file version retention (the server validates them again). */
