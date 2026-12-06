@@ -335,7 +335,9 @@ export class WireClient {
     this.#ready = false;
     this.#socket = undefined;
     this.#pacer.reset();
-    this.#options.logger.info({ code, reason }, "sandbox wire closed");
+    // A ready connection lost (not closed by us) is what a lost run traces back to (KOBE-911).
+    const level = wasReady && !this.#stopped ? "warn" : "info";
+    this.#options.logger[level]({ code, reason }, "sandbox wire closed");
     if (wasReady) this.#options.onDisconnected();
     const fatal = FATAL_CODES.get(code);
     if (fatal !== undefined) {

@@ -104,6 +104,28 @@ export class ThreadManager {
     );
   }
 
+  /**
+   * Runs whose `run.start` arrived and is still preparing (KOBE-911): not begun in their thread
+   * yet, so they have no frames; `hello` names them all the same, or a reconnect meanwhile would
+   * get them interrupted while their start goes on.
+   */
+  startingRuns(): { runId: string; threadId: string }[] {
+    return [...this.#starting.entries()].flatMap(([runId, pending]) =>
+      pending.stopped || this.#threads.get(pending.threadId)?.runId === runId
+        ? []
+        : [{ runId, threadId: pending.threadId }],
+    );
+  }
+
+  /**
+   * The server no longer leases a run that is still starting (KOBE-911): its start never begins it
+   * and never prompts Pi, as for a Stop that overtakes the start.
+   */
+  dropStarting(runId: string): void {
+    const pending = this.#starting.get(runId);
+    if (pending !== undefined) pending.stopped = true;
+  }
+
   pendingDialogs(): {
     threadId: string;
     runId: string | undefined;

@@ -1,5 +1,6 @@
 import {
   KAIJU_EVENT_DROPPED_TYPE,
+  KAIJU_START_FAILED_TYPE,
   type HelloAckFrame,
   type HelloFrame,
   type KaijuEventDropped,
@@ -391,11 +392,25 @@ export class Agent {
       sandbox_id: this.#deps.config.sandboxId,
       agent_version: this.#deps.agentVersion,
       pi_version: this.#deps.piVersion,
-      runs: this.#outbox.helloRuns(),
+      runs: this.#helloRuns(),
       // Optional features, so the server sends their fields only to agents that can use them.
       ...(capabilities.length === 0 ? {} : { capabilities }),
       ...(this.#deps.stateFolder === undefined ? {} : { state_folder: this.#deps.stateFolder }),
     };
+  }
+
+  /**
+   * `hello.runs`: the runs with frames (outbox) and those whose `run.start` is still preparing
+   * (KOBE-911), with no frames yet, so a reconnect during a slow start resumes them.
+   */
+  #helloRuns(): HelloFrame["runs"] {
+    const runs = this.#outbox.helloRuns();
+    const named = new Set(runs.map((r) => r.run_id));
+    for (const run of this.#threads.startingRuns()) {
+      if (!named.has(run.runId))
+        runs.push({ run_id: run.runId, thread_id: run.threadId, last_seq: 0 });
+    }
+    return runs;
   }
 
   #onReady(ack: HelloAckFrame): void {
@@ -421,6 +436,13 @@ export class Agent {
       }
       if (run.durable_seq > 0) this.#outbox.ack(runId, run.durable_seq);
       for (const text of this.#outbox.resend(runId, run.durable_seq + 1)) this.#wire.sendText(text);
+    }
+    // A run still starting that the server no longer leases (it interrupted it) never begins.
+    for (const run of this.#threads.startingRuns()) {
+      if (!listed.has(run.runId) && !this.#outbox.has(run.runId)) {
+        this.#wire.endRun(run.runId);
+        this.#threads.dropStarting(run.runId);
+      }
     }
     // Only threads leased on this connection (through a listed run) may be named: anything else
     // would be a lease violation and get the connection closed, again and again.
@@ -532,6 +554,7 @@ export class Agent {
     }
     if (this.#wire.epoch !== epoch || !this.#wire.ready) {
       this.#deps.logger.debug({ command_id: commandId }, "result dropped: connection changed");
+      if (frame.type === "run.start" && !outcome.ok) this.#startFailedLate(frame, outcome.code);
       return;
     }
     this.#sendResult(frame, commandId, outcome);
@@ -733,6 +756,24 @@ export class Agent {
       ok: false,
       error: { code: failure.code, message: failure.message },
     });
+  }
+
+  /**
+   * A run's start failed after the connection its `run.start` came on was gone (KOBE-911): a
+   * reconnect meanwhile named the run in `hello` (it was starting, or had begun), so the server
+   * resumed it and answered that `run.start` itself; this answer would never arrive and the run
+   * would hold its thread. The failure goes out as the run's next event instead (journaled, so a
+   * further reconnect still delivers it), and the server ends the run failed with this code. Not
+   * for `run_not_active`: the server ended that run already (Stop, or it no longer leased it).
+   */
+  #startFailedLate(
+    frame: Extract<ServerToSandboxFrame, { type: "run.start" }>,
+    code: string,
+  ): void {
+    if (code === "run_not_active") return;
+    this.#outbox.open(frame.run_id, frame.thread_id);
+    this.#emitPiEvent(frame.run_id, frame.thread_id, { type: KAIJU_START_FAILED_TYPE, code });
+    this.#outbox.finish(frame.run_id);
   }
 
   #remember(commandId: string): void {
