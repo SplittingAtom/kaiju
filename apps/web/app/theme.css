@@ -134,6 +134,11 @@
   --kaiju-glow-waiting-border: #b8860b;
   --kaiju-glow-error: rgb(185 28 28 / 40%);
   --kaiju-glow-error-border: #b91c1c;
+  /* The collapsed conversation's strip (KOBE-913, Chris 2026-12-06): green while a run is in
+     progress (steady) or waits for the member (pulsing); red after a failure reuses the error
+     glow. The border keeps 3:1 or more on cards (WCAG 1.4.11); fixed like the glows above. */
+  --kaiju-glow-running: rgb(22 163 74 / 45%);
+  --kaiju-glow-running-border: #15803d;
 
   /* The composer panel's focus outline (KOBE-374, components/chat/composer.module.css): 3:1 or more
      (WCAG 1.4.11) on the page, the muted panel and cards in both themes. Today's neutral, not
@@ -320,6 +325,8 @@
   --kaiju-glow-waiting-border: #c9a227;
   --kaiju-glow-error: rgb(248 113 113 / 40%);
   --kaiju-glow-error-border: #f87171;
+  --kaiju-glow-running: rgb(74 222 128 / 40%);
+  --kaiju-glow-running-border: #4ade80;
   --kaiju-composer-focus: #a1a1aa;
   --kaiju-lane-2: #cea608;
   --kaiju-lane-3: #f67fa5;
@@ -403,6 +410,8 @@
     --kaiju-glow-waiting-border: #c9a227;
     --kaiju-glow-error: rgb(248 113 113 / 40%);
     --kaiju-glow-error-border: #f87171;
+    --kaiju-glow-running: rgb(74 222 128 / 40%);
+    --kaiju-glow-running-border: #4ade80;
     --kaiju-composer-focus: #a1a1aa;
     --kaiju-lane-2: #cea608;
     --kaiju-lane-3: #f67fa5;

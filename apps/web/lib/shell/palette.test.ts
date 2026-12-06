@@ -68,7 +68,7 @@ describe("filtering", () => {
     );
     const ids = (q: string) => filterActions(actions, q).map((a) => a.command.id);
     expect(ids("expand")).toEqual(["toggle-rail"]);
-    expect(ids("collapse")).toEqual(["toggle-rail"]);
+    expect(ids("collapse")).toEqual(["toggle-rail", "collapse-artifacts", "collapse-conversation"]);
     expect(ids("regenerate-with")).toEqual(["regenerate-thread-with"]);
   });
 

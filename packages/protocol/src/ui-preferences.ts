@@ -25,6 +25,10 @@ import { z } from "zod";
  * `editor_line_wrap` (KOBE-806): the code editor's line-wrap toggle; absent is on.
  * `threads_file_rail_width` (KOBE-614): the Threads panel's workspace rail's dragged width; `null`
  * goes back to the default (the rail takes what the thread column leaves).
+ * `collapsed_columns` (KOBE-913): which of the artifact column and the conversation column the
+ * member collapsed to a slim strip, per window band where they are columns side by side (`wide`,
+ * 1100 px and up; `medium`, 820 to 1100 px). Absent is expanded; the client keeps at most one of
+ * the two collapsed and sends the whole value on each change.
  */
 
 /** Threads' share of the rail's height over Files (CE5): never squeezing either section out. */
@@ -63,6 +67,22 @@ export type RailPanels = (typeof RAIL_PANELS)[number];
 /** The rail section's tabs (KOBE-448): the member's last one is kept. */
 export const RAIL_TABS = ["files", "apps"] as const;
 export type RailTab = (typeof RAIL_TABS)[number];
+
+/** The window bands where the artifact column and the conversation sit side by side (KOBE-913). */
+export const COLUMN_BANDS = ["wide", "medium"] as const;
+export type ColumnBand = (typeof COLUMN_BANDS)[number];
+
+const collapsedColumnsOfBand = z.strictObject({
+  artifact: z.boolean().optional(),
+  conversation: z.boolean().optional(),
+});
+
+/** KOBE-913: the collapsed columns, per band. */
+export const collapsedColumnsSchema = z.strictObject({
+  wide: collapsedColumnsOfBand.optional(),
+  medium: collapsedColumnsOfBand.optional(),
+});
+export type CollapsedColumns = z.infer<typeof collapsedColumnsSchema>;
 
 /** An MCP App's id (KOBE-436): the SHA-256 of `connectorId:uri`, lowercase hex. */
 const APP_ID_PATTERN = /^[0-9a-f]{64}$/;
@@ -119,6 +139,7 @@ export const uiPreferencesSchema = z.strictObject({
     .max(THREADS_FILE_RAIL_WIDTH_BOUNDS.max)
     .nullable()
     .optional(),
+  collapsed_columns: collapsedColumnsSchema.optional(),
 });
 export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 
