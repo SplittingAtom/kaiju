@@ -50,6 +50,7 @@ import {
   MoveHorizontalIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  PanelRightCloseIcon,
   PanelRightIcon,
   PanelRightOpenIcon,
   PaperclipIcon,
@@ -708,6 +709,39 @@ const LIST = [
     icon: PanelRightIcon,
     scope: "artifact",
     shortcut: "Mod+Shift+A",
+    readOnlySafe: true,
+  },
+  // KOBE-913: the artifact column folds to a strip on its left edge, the conversation to one on
+  // the window's right edge (820 px and up, with something open in the artifact column). Each
+  // command is one toggle (its binding names the state); the expand icons sit on the strips.
+  {
+    id: "collapse-artifacts",
+    name: "Collapse the artifact column",
+    icon: PanelLeftCloseIcon,
+    scope: "artifact",
+    shortcut: "Mod+Shift+,",
+    readOnlySafe: true,
+  },
+  {
+    id: "expand-artifacts",
+    name: "Expand the artifact column",
+    icon: PanelLeftOpenIcon,
+    scope: "artifact",
+    readOnlySafe: true,
+  },
+  {
+    id: "collapse-conversation",
+    name: "Collapse the conversation",
+    icon: PanelRightCloseIcon,
+    scope: "thread",
+    shortcut: "Mod+Shift+.",
+    readOnlySafe: true,
+  },
+  {
+    id: "expand-conversation",
+    name: "Expand the conversation",
+    icon: PanelRightOpenIcon,
+    scope: "thread",
     readOnlySafe: true,
   },
   // Keyboard and palette only (CE23, KOBE-225).

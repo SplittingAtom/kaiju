@@ -12,6 +12,7 @@
  * State: `artifact-state.tsx`.
  */
 import { useAui, useAuiState } from "@assistant-ui/react";
+import { AppWindowIcon, FileIcon, SparklesIcon } from "lucide-react";
 import {
   useCallback,
   useContext,
@@ -37,6 +38,9 @@ import { useAppComposer } from "../apps/use-app-composer";
 import { isAppTab, type AppTabSpec } from "../../lib/apps/app-tabs";
 import { ErrorNotice } from "../admin/error-notice";
 import { ArtifactResizeHandle } from "../shell/artifact-resize";
+import { useColumns } from "../shell/column-state";
+import { command } from "../../lib/shell/commands";
+import shellStyles from "../shell/shell.module.css";
 import { IconAction } from "../shell/icon-action";
 import { useShellBand } from "../shell/shell-band";
 import { useModalLayer } from "../shell/use-modal-layer";
@@ -397,6 +401,63 @@ function AppTab({ spec }: { readonly spec: AppTabSpec }) {
   );
 }
 
+const COLUMN_ID = "kaiju-artifact-column";
+const TOGGLE_KEYS = command("collapse-artifacts").shortcut;
+
+/** A tab's icon on the collapsed strip: a file, an app or an artifact. */
+function TabIcon({ id }: { readonly id: string }) {
+  const Icon = isAppTab(id) ? AppWindowIcon : filePathOfTab(id) !== null ? FileIcon : SparklesIcon;
+  return <Icon className="size-4" aria-hidden />;
+}
+
+/**
+ * The artifact column collapsed (KOBE-913): a slim strip on its left edge, beside the rail. Expand
+ * at the top (where the expanded column's Collapse sits), then one icon per open tab, its title as
+ * the tooltip and the accessible name; choosing one expands the column on that tab.
+ */
+function CollapsedTabs({
+  tabs,
+  active,
+  onExpand,
+  onPick,
+  stripRef,
+}: {
+  readonly tabs: readonly { readonly id: string; readonly title: string }[];
+  readonly active: string;
+  readonly onExpand: () => void;
+  readonly onPick: (id: string) => void;
+  readonly stripRef: RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div ref={stripRef} className={shellStyles.artifactStrip} data-artifact-strip>
+      <IconAction
+        command="expand-artifacts"
+        side="right"
+        shortcut={TOGGLE_KEYS}
+        aria-expanded={false}
+        aria-controls={COLUMN_ID}
+        onClick={onExpand}
+      />
+      <ul className={shellStyles.artifactStripTabs} aria-label="Open tabs">
+        {tabs.map(({ id, title }) => (
+          <li key={id}>
+            <IconAction
+              command="expand-artifacts"
+              label={title}
+              shortcut={null}
+              side="right"
+              aria-current={id === active ? "true" : undefined}
+              onClick={() => onPick(id)}
+            >
+              <TabIcon id={id} />
+            </IconAction>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** The artifact column's content: tabs, the open artifacts and the resize handle. */
 export function ArtifactPanel({
   className,
@@ -418,11 +479,28 @@ export function ArtifactPanel({
   const active = panel?.openId ?? null;
   const { editDrafts: drafts, viewing } = useChatSession();
   useUnsavedGuard(drafts);
+  // KOBE-913: collapsed to its strip (a column only, never the sheet).
+  const columns = useColumns();
+  const collapsed = !sheet && (columns?.artifactCollapsed ?? false);
+  const strip = useRef<HTMLDivElement>(null);
+  const was = useRef(collapsed);
+  useEffect(() => {
+    if (was.current === collapsed) return;
+    was.current = collapsed;
+    const focused = document.activeElement;
+    const lost = focused === null || focused === document.body;
+    // Collapsing from inside: focus goes to the strip's Expand; expanding: to the column.
+    if (collapsed && (lost || ref.current?.contains(focused))) {
+      strip.current?.querySelector<HTMLElement>("button")?.focus();
+    }
+    if (!collapsed && (lost || ref.current?.contains(focused))) ref.current?.focus();
+  }, [collapsed]);
   // No tabs: no column (CE6). Hidden by the member (CE23), it stays mounted (the grid hides it),
   // so every preview keeps its state.
   if (!panel || active === null) return null;
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== "Escape" || event.defaultPrevented) return;
+    // Collapsed (KOBE-913), Escape on the strip closes nothing.
+    if (event.key !== "Escape" || event.defaultPrevented || collapsed) return;
     // Escape in the file editor stays there: it never closes the tab being edited (KOBE-463).
     if ((event.target as Element | null)?.closest?.("[data-kaiju-code-editor]")) return;
     event.stopPropagation();
@@ -447,8 +525,29 @@ export function ArtifactPanel({
       onKeyDown={onKeyDown}
       className={cn("bg-card flex min-h-96 min-w-0 flex-col border-s outline-none", className)}
     >
-      <div className="flex shrink-0 items-center border-b">
+      {collapsed && columns && (
+        <CollapsedTabs
+          tabs={tabs}
+          active={active}
+          stripRef={strip}
+          onExpand={() => columns.collapse("artifact", false)}
+          onPick={(id) => {
+            panel.activate(id);
+            columns.collapse("artifact", false);
+          }}
+        />
+      )}
+      <div className="flex shrink-0 items-center border-b [&[hidden]]:hidden" hidden={collapsed}>
         {sheet && <IconAction command="artifact-back" onClick={panel.hideSheet} />}
+        {!sheet && columns && columns.blocker === null && (
+          <IconAction
+            command="collapse-artifacts"
+            side="right"
+            aria-expanded
+            aria-controls={COLUMN_ID}
+            onClick={() => columns.collapse("artifact", true)}
+          />
+        )}
         <div className="min-w-0 flex-1">
           <ArtifactTabStrip
             tabs={tabs}
@@ -472,7 +571,7 @@ export function ArtifactPanel({
             role="tabpanel"
             id={artifactTabpanelId(id)}
             aria-labelledby={artifactTabId(id)}
-            hidden={id !== active}
+            hidden={collapsed || id !== active}
             className="min-h-0 flex-1 flex-col [&:not([hidden])]:flex"
           >
             {isAppTab(id) ? (
@@ -490,7 +589,9 @@ export function ArtifactPanel({
                 path={path}
                 id={id}
                 shown={id === active}
-                onScreen={id === active && !panel.hidden && (!sheet || panel.sheetOpen)}
+                onScreen={
+                  id === active && !panel.hidden && !collapsed && (!sheet || panel.sheetOpen)
+                }
                 openSeq={request?.id === id ? request.seq : null}
                 filesApi={filesApi}
               />
@@ -498,7 +599,9 @@ export function ArtifactPanel({
           </div>
         );
       })}
-      {!sheet && <ArtifactResizeHandle width={panel.width} onChange={panel.setWidth} />}
+      {!sheet && !collapsed && (
+        <ArtifactResizeHandle width={panel.width} onChange={panel.setWidth} />
+      )}
     </aside>
   );
 }

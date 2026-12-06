@@ -79,6 +79,13 @@ describe("wire", () => {
     });
     expect(readPreferences({ preferences: { editorLineWrap: 0 } })).toEqual({});
     expect(toWire({ editorLineWrap: false })).toEqual({ editor_line_wrap: false });
+    // KOBE-913: the collapsed columns, per window band.
+    const columns = { wide: { conversation: true }, medium: { artifact: true } };
+    expect(readPreferences({ preferences: { collapsedColumns: columns } })).toEqual({
+      collapsedColumns: columns,
+    });
+    expect(readPreferences({ preferences: { collapsedColumns: { phone: {} } } })).toEqual({});
+    expect(toWire({ collapsedColumns: columns })).toEqual({ collapsed_columns: columns });
   });
 
   it("writes only the keys that changed, in wire casing", () => {

@@ -55,6 +55,21 @@ describe("uiPreferencesSchema", () => {
       threads_file_rail_width: null,
     });
     expect(uiPreferencesSchema.safeParse({ threads_file_rail_width: 239 }).success).toBe(false);
+    // KOBE-913: the collapsed artifact and conversation columns, per window band.
+    const columns = {
+      wide: { artifact: true, conversation: false },
+      medium: { conversation: true },
+    };
+    expect(uiPreferencesSchema.parse({ collapsed_columns: columns })).toEqual({
+      collapsed_columns: columns,
+    });
+    expect(uiPreferencesSchema.safeParse({ collapsed_columns: { overlay: {} } }).success).toBe(
+      false,
+    );
+    expect(
+      uiPreferencesSchema.safeParse({ collapsed_columns: { wide: { rail: true } } }).success,
+    ).toBe(false);
+    expect(readUiPreferences({ collapsed_columns: { wide: { artifact: "yes" } } })).toEqual({});
   });
 
   it("refuses unknown keys (strict, not stripped)", () => {

@@ -29,7 +29,8 @@ function block(source: string, prelude: string): string {
   throw new Error(`unclosed block ${prelude}`);
 }
 
-const TOKENS = ["--kaiju-glow-waiting", "--kaiju-glow-error"];
+// KOBE-913: the collapsed conversation's strip adds green (running and waiting) and reuses red.
+const TOKENS = ["--kaiju-glow-waiting", "--kaiju-glow-error", "--kaiju-glow-running"];
 
 describe("the edge glow's tokens", () => {
   const blocks = {
@@ -100,5 +101,43 @@ describe("the edge glow's rules", () => {
     const rule = inMedia("@media (forced-colors: active)", LAYER);
     expect(rule).toContain("box-shadow: none");
     expect(rule).toContain("Highlight");
+  });
+});
+
+/** KOBE-913: the collapsed conversation's strip (components/chat/conversation-column.tsx). */
+describe("the collapsed conversation's strip glow", () => {
+  const STRIP = "[data-kaiju-chat] [data-kaiju-strip-glow]";
+  const RUNNING = '[data-kaiju-chat] [data-kaiju-strip-glow="running"]';
+  const STRIP_WAITING = '[data-kaiju-chat] [data-kaiju-strip-glow="waiting"]';
+  const ERROR = '[data-kaiju-chat] [data-kaiju-strip-glow="error"]';
+  const OFF = '[data-kaiju-chat] [data-kaiju-strip-glow="error"][data-flash="off"]';
+
+  it("green steady while running, green pulsing while waiting, red after a failure", () => {
+    const running = block(CHAT, RUNNING);
+    expect(running).toContain("var(--kaiju-glow-running-border)");
+    expect(running).not.toContain("animation");
+    const waiting = block(CHAT, STRIP_WAITING);
+    expect(waiting).toContain("var(--kaiju-glow-running-border)");
+    expect(waiting).toContain("animation: kaiju-strip-pulse");
+    const error = block(CHAT, ERROR);
+    expect(error).toContain("var(--kaiju-glow-error-border)");
+    expect(error).not.toContain("animation");
+    // The flash's off half (driven by components/shell/use-flash.ts) drops the halo.
+    expect(block(CHAT, OFF)).toContain("box-shadow");
+  });
+
+  it("reduced motion: the pulse stops and the flash's off half looks like on", () => {
+    expect(inMedia("@media (prefers-reduced-motion: reduce)", STRIP_WAITING)).toContain(
+      "animation: none",
+    );
+    expect(inMedia("@media (prefers-reduced-motion: reduce)", OFF)).toContain(
+      "var(--kaiju-glow-error-border)",
+    );
+  });
+
+  it("forced colours keep a visible system border", () => {
+    const rule = inMedia("@media (forced-colors: active)", STRIP);
+    expect(rule).toContain("box-shadow: none");
+    expect(rule).toMatch(/outline: 2px solid (Highlight|CanvasText)/u);
   });
 });

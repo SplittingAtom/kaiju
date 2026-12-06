@@ -346,6 +346,13 @@ describe("the ? sheet and tooltips list them (ac-2)", { timeout: 30_000 }, () =>
     const apps = within(sheet).getByRole("list", { name: "Apps shortcuts" });
     expect(apps.textContent).toContain("Browse apps");
     expect(apps.querySelector("kbd")?.textContent).toBe(mac ? "⌘⇧X" : "Ctrl+Shift+X");
+    // KOBE-913: collapsing the columns in its own Columns section.
+    const columns = within(sheet).getByRole("list", { name: "Column shortcuts" });
+    expect(columns.textContent).toContain("Collapse or expand the artifact column");
+    expect(columns.textContent).toContain("Collapse or expand the conversation");
+    expect([...columns.querySelectorAll("kbd")].map((k) => k.textContent)).toEqual(
+      mac ? ["⌘⇧,", "⌘⇧."] : ["Ctrl+Shift+,", "Ctrl+Shift+."],
+    );
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(before));

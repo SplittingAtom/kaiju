@@ -26,6 +26,15 @@ export const CE23_SHORTCUTS = [
 /** Keyed commands added after CE23, listed in the sheet's own section (KOBE-395: Learn). */
 export const MORE_SHORTCUTS = ["learn"] as const satisfies readonly CommandId[];
 
+/**
+ * The sheet's Columns section (KOBE-913): Mod+Shift+, and Mod+Shift+. (the < and > keys on a US
+ * layout: left for the artifact column, right for the conversation).
+ */
+export const COLUMN_SHORTCUTS = [
+  "collapse-artifacts",
+  "collapse-conversation",
+] as const satisfies readonly CommandId[];
+
 /** The sheet's Apps section (KOBE-844): Browse apps, the rail's Apps tab (KOBE-849). */
 export const APP_SHORTCUTS = ["browse-apps"] as const satisfies readonly CommandId[];
 
@@ -40,6 +49,8 @@ export const SHEET_NAMES: Partial<Readonly<Record<CommandId, string>>> = {
   files: "Show the files",
   detail: "Show or hide all details",
   "command-palette": "Search actions, threads and files",
+  "collapse-artifacts": "Collapse or expand the artifact column",
+  "collapse-conversation": "Collapse or expand the conversation",
 };
 
 /** Keys of the message box the `?` sheet also names (not commands of their own). */
@@ -90,6 +101,7 @@ export interface KeyPress {
 
 /** The physical key in the US place of a punctuation shortcut. */
 const CODES: Readonly<Record<string, string>> = {
+  ",": "Comma",
   ".": "Period",
   "[": "BracketLeft",
   "]": "BracketRight",
@@ -109,12 +121,16 @@ function physical(want: string): string | undefined {
 /**
  * Whether the key is `want`: the character the layout typed when it is printable ASCII, so
  * Dvorak's and AZERTY's letters are theirs; only when it is not (a non-Latin layout, a dead key)
- * the physical key in `want`'s US place.
+ * the physical key in `want`'s US place. A punctuation key wanted with Shift also matches its US
+ * place (Shift changes the character: `<` for `,` on a US layout).
  */
-function keyMatches(want: string, press: KeyPress): boolean {
+function keyMatches(want: string, press: KeyPress, shifted: boolean): boolean {
   if (want.length > 1) return press.key === want;
-  if (usable(press.key)) return press.key.toLowerCase() === want.toLowerCase();
-  return physical(want) !== undefined && press.code === physical(want);
+  const code = physical(want);
+  if (usable(press.key) && press.key.toLowerCase() === want.toLowerCase()) return true;
+  // A shifted punctuation key (KOBE-913: Mod+Shift+, types `<` on a US layout): its US place.
+  if (usable(press.key) && !(shifted && /^[^a-z]$/i.test(want))) return false;
+  return code !== undefined && press.code === code;
 }
 
 /**
@@ -133,7 +149,7 @@ export function matchesShortcut(shortcut: string, press: KeyPress, mac: boolean)
   if (press.metaKey !== wantMeta || press.ctrlKey !== wantCtrl) return false;
   const shiftFree = SHIFT_FREE.has(key) && usable(press.key);
   if (!shiftFree && press.shiftKey !== shift) return false;
-  return keyMatches(key, press);
+  return keyMatches(key, press, shift);
 }
 
 /**

@@ -169,3 +169,52 @@ describe("the rail's dragged width (KOBE-305)", () => {
     }
   });
 });
+
+describe("collapsed columns (KOBE-913)", () => {
+  it("conversation collapsed: the artifact column takes the width beside the rail", () => {
+    expect(layoutAt({ ...open, width: 1280, conversationCollapsed: true })).toMatchObject({
+      artifactMode: "column",
+      rail: 280,
+      artifact: 888,
+      conversation: 48,
+    });
+    // The whole width when the rail is collapsed too.
+    expect(
+      layoutAt({ ...open, railCollapsed: true, width: 1280, conversationCollapsed: true }),
+    ).toMatchObject({ rail: 48, artifact: 1120, conversation: 48 });
+    expect(layoutAt({ ...open, width: 960, conversationCollapsed: true })).toMatchObject({
+      rail: 48,
+      artifact: 800,
+      conversation: 48,
+    });
+  });
+
+  it("artifact collapsed: a strip beside the rail, the conversation takes the rest", () => {
+    expect(layoutAt({ ...open, width: 1280, artifactCollapsed: true })).toMatchObject({
+      rail: 280,
+      artifact: 48,
+      conversation: 888,
+    });
+  });
+
+  it("a collapsed column frees room for a dragged rail", () => {
+    expect(maxRailWidth(1216, true)).toBe(456); // 1,216 − 400 − 360
+    expect(maxRailWidth(1216, true, "conversation")).toBe(560); // 1,216 − 360 − 48, capped
+    expect(maxRailWidth(1000, true, "artifact")).toBe(552); // 1,000 − 400 − 48
+    expect(
+      layoutAt({ ...open, width: 1280, railWidth: 520, artifactCollapsed: true }),
+    ).toMatchObject({ rail: 520, artifact: 48, conversation: 648 });
+  });
+
+  it("changes nothing where the artifact column is not a column", () => {
+    for (const width of [800, 390]) {
+      expect(layoutAt({ ...open, width, conversationCollapsed: true })).toEqual(
+        layoutAt({ ...open, width }),
+      );
+    }
+    const none = { ...open, artifactOpen: false } as const;
+    expect(layoutAt({ ...none, width: 1280, conversationCollapsed: true })).toEqual(
+      layoutAt({ ...none, width: 1280 }),
+    );
+  });
+});
