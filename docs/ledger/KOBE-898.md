@@ -1,6 +1,6 @@
 # KOBE-898: Review the whole site for missing graphics and icons
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #843)
 - **Branch / worktree:** `kobe-898-icon-sweep` in `../Kaiju-wt898`
 - **Depends on:** KOBE-897, KOBE-912 (both on gate1 at main `af47b31d`)
 
