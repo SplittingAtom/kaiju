@@ -13,7 +13,9 @@ import styles from "./shell.module.css";
  * - artifact: the artifact tabs (A4, KOBE-200), drag-resizable against the conversation;
  *   `artifactWidth` is the dragged width in px (null: half the space right of the rail);
  * - breakpoints (CE7, CE8, KOBE-201, `lib/shell/layout.ts`): under 820 px the artifact column is a
- *   sheet, shown while `artifactSheet` (the member opened an artifact); under 768 px one column.
+ *   sheet, shown while `artifactSheet` (the member opened an artifact); under 768 px one column;
+ * - collapsed columns (KOBE-913, `lib/shell/columns.ts`): from 820 px the artifact column or the
+ *   conversation may be a 48 px strip (`artifactCollapsed`, `conversationCollapsed`).
  *
  * Each region is a floating card (KOBE-554, after Catalyst's query tool) with `kaiju-panel`, so it
  * glows on hover like the cards inside it (KOBE-550); the card itself is in shell.module.css.
@@ -26,6 +28,8 @@ export function ShellGrid({
   railWidth = null,
   artifactSheet = false,
   artifactHidden = false,
+  artifactCollapsed = false,
+  conversationCollapsed = false,
 }: {
   readonly rail: ReactNode;
   readonly artifact: ReactNode;
@@ -35,6 +39,10 @@ export function ShellGrid({
   readonly artifactSheet?: boolean;
   /** The member hid the column (CE23, KOBE-225): no space, its tabs and previews stay mounted. */
   readonly artifactHidden?: boolean;
+  /** KOBE-913: the artifact column shows as a strip on its left edge (applied from 820 px). */
+  readonly artifactCollapsed?: boolean;
+  /** KOBE-913: the conversation shows as a strip on the right edge; the column takes its width. */
+  readonly conversationCollapsed?: boolean;
 }) {
   const vars = {
     ...(artifactWidth === null ? {} : { [ARTIFACT_WIDTH_VAR]: `${artifactWidth}px` }),
@@ -42,7 +50,12 @@ export function ShellGrid({
   };
   const style = Object.keys(vars).length === 0 ? undefined : (vars as CSSProperties);
   return (
-    <div className={styles.grid} style={style}>
+    <div
+      className={styles.grid}
+      style={style}
+      {...(artifactCollapsed ? { "data-artifact-collapsed": "" } : {})}
+      {...(conversationCollapsed ? { "data-conversation-collapsed": "" } : {})}
+    >
       <div className={`${styles.rail} kaiju-panel`} data-shell-region="rail">
         {rail}
       </div>

@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, and how the screen changes on a phone.
+summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow mean), and how the screen changes on a phone.
 section: Getting started
 order: 2
 audience: member
@@ -8,7 +8,7 @@ audience: member
 
 Kaiju's screen has four parts: a bar along the top, the rail on the left, the artifact column in
 the centre (while something is open in it) and the conversation on the right. Each column is a
-floating card you can show or hide.
+floating card you can show, hide or collapse to a slim strip.
 This page tells you what lives where.
 
 ## The top bar
@@ -71,7 +71,9 @@ what the model was sent (see [The Context panel](../chat/context-panel.md)). See
 The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent
 made, app cards and notebooks. It keeps up to 20 tabs. Show or hide it with **Show or hide the
 artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
-narrower. Below 820 pixels wide it opens as a full-screen sheet over the conversation, with **Back
+narrower. **Collapse the artifact column** (at the left of its tabs) folds it to a slim strip on
+its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
+pixels wide it opens as a full-screen sheet over the conversation, with **Back
 to the conversation**. Files open in the editor or a viewer there; see
 [Editing files](../files/file-editor.md).
 
@@ -86,6 +88,44 @@ locked-down frame, Markdown rendered; other kinds show the Diffs alone); **Close
 back. A file the agent **shares** is a download card in the conversation: a copy
 of the file as it was then, which says when the file has changed since; see
 [Shared copies](../files/file-editor.md#shared-copies).
+
+## Collapsing the columns
+
+While something is open in the artifact column, either column can fold to a slim strip so the
+other gets the room:
+
+- **Collapse the artifact column**, at the left of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
+  Mac). The column becomes a strip on its left edge, beside the rail, with **Expand the artifact
+  column** at the top and an icon for each open tab below it (point at one to see its name).
+  Choosing a tab's icon expands the column on that tab; so does opening a file or an artifact.
+- **Collapse the conversation**, at the right end of the conversation's title line, or
+  Ctrl+Shift+. (Cmd+Shift+.). The conversation becomes a strip on the right edge of the window and
+  the artifact column takes all the width beside the rail, or the whole width when the rail is
+  collapsed too. Click the strip, or press the same keys, to expand it again. Your draft and the
+  running answer carry on while it is collapsed.
+
+On a US keyboard the keys are the ones with < and >: left for the artifact column, right for the
+conversation. The same keys, and the command palette, expand the column again. Only one column is
+collapsed at a time: collapsing one expands the other. The conversation can't be collapsed while
+the artifact column is closed or hidden, since nothing else would be left to read; if the artifact
+column closes while the conversation is collapsed, the conversation comes back.
+
+While the conversation is collapsed, its strip shows what the agent is doing, with an icon and a
+word as well as a glow:
+
+- **Running**: a steady green glow while the agent works.
+- **Approval**, **Interrupted** or **Queue paused**: a pulsing green glow while the agent waits
+  for you: an approval to decide, an interrupted answer to **Retry** or **Continue**, or a paused
+  queue. Screen readers hear the same, for example "Conversation collapsed: waiting for your
+  approval".
+- **Failed**: a red glow that flashes for three seconds (twice a second) and then stays red until
+  you open the conversation and send your next message or close the "The run failed" notice.
+
+With reduced motion turned on in your system settings the glows don't pulse or flash; with
+high-contrast (forced colours) mode the strip keeps a plain border. Kaiju remembers what you
+collapsed on any device you sign in on, separately for wide windows (1100 pixels and more) and
+medium ones (820 to 1100 pixels). Below 820 pixels nothing collapses: the artifact column is a
+sheet over the conversation there.
 
 ## On a phone
 

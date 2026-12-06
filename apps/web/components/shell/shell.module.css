@@ -512,3 +512,108 @@
     inset-inline: calc((var(--kaiju-handle-width) - var(--kaiju-shell-gap)) / 2 - 4px);
   }
 }
+
+/* --- collapsed columns (KOBE-913) ----------------------------------------------------------
+   From 820 px, with something open in the artifact column, either column may fold to a 48 px
+   strip (the collapsed rail's width; `COLLAPSED_COLUMN_PX` in lib/shell/columns.ts): the artifact
+   column on its left edge, beside the rail, or the conversation on the window's right edge, where
+   the artifact column then takes the width (all of it beside a collapsed rail). Never both (the
+   component sees to it). The rail's room shrinks with the strip (`maxRailWidth`). Below 820 px
+   nothing changes: the component sends no collapsed state there, and the rules below need the
+   column band anyway. */
+@media (width >= 820px) {
+  .grid[data-artifact-collapsed]:has(> .artifact:not(:empty):not([data-hidden])) {
+    --kaiju-rail-room: calc(448px + 2 * var(--kaiju-shell-gap));
+    grid-template-columns: var(--kaiju-rail-width) 48px minmax(400px, 1fr);
+  }
+
+  .grid[data-artifact-collapsed] > .artifact {
+    padding-inline-end: 0;
+    overflow: hidden;
+  }
+
+  .grid[data-conversation-collapsed]:has(> .artifact:not(:empty):not([data-hidden])) {
+    --kaiju-rail-room: calc(408px + 2 * var(--kaiju-shell-gap));
+    grid-template-columns: var(--kaiju-rail-width) minmax(0, 1fr) 48px;
+  }
+}
+
+/* The conversation stays mounted under its strip, hidden. */
+.conversation > main[hidden] {
+  display: none;
+}
+
+/* The strips: the icons from the top, like the collapsed rail's. */
+.artifactStrip,
+.strip {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+}
+
+.artifactStrip {
+  gap: 0.25rem;
+  padding-block: 0.5rem;
+  overflow-y: auto;
+}
+
+.artifactStripTabs {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.25rem 0 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.artifactStripTabs [aria-current="true"] {
+  color: var(--admin-fg);
+  background: var(--admin-panel);
+}
+
+/* The conversation's strip is one button, as tall as the column: an expand icon, the state's icon
+   and its word, written down the strip. Its glow is in app/chat-global.css. */
+.stripButton {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.75rem 0;
+  color: var(--admin-muted);
+  background: none;
+  border: 0;
+  border-radius: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.stripButton:hover,
+.stripButton:focus-visible {
+  color: var(--admin-fg);
+}
+
+.stripButton:focus-visible {
+  outline: 2px solid var(--kaiju-composer-focus);
+  outline-offset: -4px;
+}
+
+.stripIcon {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  color: var(--admin-fg);
+}
+
+.stripText {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--admin-fg);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+}
