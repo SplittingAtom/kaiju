@@ -2,6 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { NodeMenu } from "./tree-actions";
+import { ICON_TINT } from "../ui/icon-tint";
 
 afterEach(cleanup);
 
@@ -20,4 +21,14 @@ it("renders a visible icon in the actions trigger", () => {
   expect(svg?.getAttribute("class")).toMatch(/\bsize-4\b/);
   expect(svg?.getAttribute("class")).toMatch(/\bshrink-0\b/);
   expect(svg?.getAttribute("stroke")).toBe("currentColor");
+});
+
+/**
+ * KOBE-898: the icon sweep found the trigger's ⋯ in the text colour while the preset's icon colour
+ * (KOBE-912, `--kaiju-icon-color`) tints every other quiet icon control: it takes ICON_TINT.
+ */
+it("tints the actions trigger's icon like the other quiet icon controls", () => {
+  render(<NodeMenu name="Hello" items={[]} open={false} onOpenChange={vi.fn()} onPick={vi.fn()} />);
+  const button = screen.getByRole("button", { name: "Actions for Hello" });
+  for (const cls of ICON_TINT.split(" ")) expect(button.classList).toContain(cls);
 });
