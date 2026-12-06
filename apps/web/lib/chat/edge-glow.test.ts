@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { edgeGlow, failedNoticeId, waitingReason } from "./edge-glow";
+import { edgeGlow, failedNoticeId, stripStatus, waitingReason } from "./edge-glow";
 import type { LiveRun } from "./live";
 import { initialThreadState, type ThreadState } from "./thread-state";
 import type { RunSnapshot, ThreadSummary } from "./types";
@@ -105,5 +105,53 @@ describe("edgeGlow", () => {
     ).toBeNull();
     expect(edgeGlow({ ...ready(waiting), threadId: null }, never)).toBeNull();
     expect(edgeGlow({ ...ready(waiting), phase: "loading" }, never)).toBeNull();
+  });
+});
+
+describe("stripStatus (KOBE-913: the collapsed conversation's strip)", () => {
+  it("green while a run is in progress, also while a message is on its way", () => {
+    expect(stripStatus(ready({ runs: [run("running")], live: live() }), never)).toEqual({
+      glow: "running",
+      text: "Running",
+      name: "Conversation collapsed: the agent is working",
+    });
+    const sending = { text: "hi", queues: false } as unknown as ThreadState["sending"];
+    expect(stripStatus(ready({ sending }), never)?.glow).toBe("running");
+  });
+
+  it("pulsing green while the run waits for the member, with the reason in words", () => {
+    expect(stripStatus(ready({ runs: [run("waiting_approval")] }), never)).toEqual({
+      glow: "waiting",
+      text: "Approval",
+      name: "Conversation collapsed: waiting for your approval",
+    });
+    expect(stripStatus(ready({ interruptedRun: run("interrupted") }), never)).toMatchObject({
+      glow: "waiting",
+      text: "Interrupted",
+    });
+    const pending = [{ runId: R, status: "queued" as const, content: "next", parentEntryId: null }];
+    expect(stripStatus(ready({ queuePaused: true, pending }), never)).toMatchObject({
+      glow: "waiting",
+      text: "Queue paused",
+    });
+  });
+
+  it("red after a failure until its notice is closed or the next send; its notice id", () => {
+    expect(stripStatus(ready({ live: failed }), never)).toEqual({
+      glow: "error",
+      text: "Failed",
+      name: "Conversation collapsed: the run failed",
+      noticeId: `${R}:9`,
+    });
+    expect(stripStatus(ready({ live: failed }), (id) => id === `${R}:9`)).toBeNull();
+  });
+
+  it("nothing when idle, and the same cases as the edge glow get none", () => {
+    expect(stripStatus(ready(), never)).toBeNull();
+    const summary = { threadId: T, readOnly: true } as unknown as ThreadSummary;
+    expect(stripStatus(ready({ runs: [run("running")], summary }), never)).toBeNull();
+    expect(
+      stripStatus({ ...ready({ runs: [run("running")] }), phase: "loading" }, never),
+    ).toBeNull();
   });
 });

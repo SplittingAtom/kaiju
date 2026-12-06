@@ -1,6 +1,6 @@
 ---
 title: Writing messages
-summary: How to send messages, where the cursor starts, the suggestions in a new conversation, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation mean, and rate an answer.
+summary: How to send messages, where the cursor starts, the suggestions in a new conversation, attach files, mention files, use slash commands, ask Kaiju to learn from the conversation, stop or steer a run, what the gold and red glow around the conversation (and the green and red glow on the collapsed conversation's strip) mean, and rate an answer.
 section: Chat and threads
 order: 1
 audience: member
@@ -73,6 +73,11 @@ an interrupted answer to **Retry** or **Continue** ("Interrupted"), or a paused 
 ("Queue paused."). The glow stays until you respond. After a run fails, the edge glows red until
 you send your next message or close the "The run failed" notice. The words always stay on screen
 too; with reduced motion turned on in your system settings the glow doesn't pulse.
+
+When you collapse the conversation to its strip on the right (Ctrl+Shift+. or Cmd+Shift+.), the
+strip glows instead: steady green while the agent works, pulsing green while it waits for you, and
+red that flashes briefly and then stays after a failure, each with its word on the strip. See
+[Collapsing the columns](../getting-started/layout.md#collapsing-the-columns).
 
 ## The composer toolbar
 

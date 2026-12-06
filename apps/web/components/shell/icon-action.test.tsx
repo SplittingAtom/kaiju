@@ -188,6 +188,9 @@ describe("command registry", () => {
       learn: "Mod+Shift+L",
       // KOBE-844: Browse apps; it selects the rail's Apps tab since KOBE-849.
       "browse-apps": "Mod+Shift+X",
+      // KOBE-913: collapse the artifact column or the conversation (the < and > keys).
+      "collapse-artifacts": "Mod+Shift+,",
+      "collapse-conversation": "Mod+Shift+.",
       // The sheet's own key; not one of the twelve.
       "keyboard-shortcuts": "?",
     });
