@@ -180,7 +180,15 @@ export function useProjectsInTree(
           : undefined;
     return {
       label: project?.name ?? slug,
-      title: repo ? `${slug} · ${repo.subtitle}` : slug,
+      // The chips a narrow row hides (KOBE-914) stay in its hover text.
+      title: [
+        repo ? `${slug} · ${repo.subtitle}` : slug,
+        role,
+        editing ? "editing" : undefined,
+        held,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       greyed,
       active,
       ...(isRepo ? { icon: GitBranchIcon, kind: "Repo" } : {}),

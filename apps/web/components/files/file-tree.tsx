@@ -118,6 +118,32 @@ function describe(
   return parts.join(", ");
 }
 
+/**
+ * The row's hover text (KOBE-914): its path (a project's slug and repository), then what a narrow
+ * row hides: the size, the Read-only mark. A project's role and marks come in its `title`.
+ */
+function rowTitle(entry: FileEntry, decoration: RowDecoration | undefined, badge: boolean): string {
+  return [
+    decoration?.title ?? entry.path,
+    ...(entry.sizeBytes === null ? [] : [formatBytes(entry.sizeBytes)]),
+    ...(badge ? ["Read-only"] : []),
+  ].join(" · ");
+}
+
+/**
+ * What a row hides as the rail narrows (KOBE-914), before its name gives up any room: each row is
+ * a container (`@container/row`, measured inside its indent, so deeper rows hide sooner). Badges
+ * and chips (a project's role, the editing mark, Read-only) show from 15rem, a file's size from
+ * 16rem; below that the name has the row. The badges' box also gives way before the name if they
+ * are ever wider than the room left (it shrinks first and clips). The hidden words stay in the
+ * row's tooltip and description.
+ */
+const ROW_CONTAINER = "@container/row";
+const ROW_BADGES =
+  "hidden min-w-0 shrink-[100] items-center gap-1 overflow-hidden @min-[15rem]/row:flex";
+const ROW_SIZE =
+  "text-muted-foreground hidden shrink-0 text-xs tabular-nums @min-[16rem]/row:inline";
+
 function Guides({ level }: { readonly level: number }) {
   return (
     <>
@@ -211,8 +237,9 @@ function EntryRow({
       {...(takesFiles || refusal !== undefined ? { [DROP_FOLDER_ATTR]: "" } : {})}
       // Read-only files still drag, to be mentioned in the composer (KOBE-374); never moved.
       draggable={dragRows && (!readOnly || !dir)}
-      title={decoration?.title ?? entry.path}
+      title={rowTitle(entry, decoration, badge)}
       className={cn(
+        ROW_CONTAINER,
         "group/row relative flex h-6.5 cursor-default items-center gap-1 rounded-sm pe-0.5 text-sm outline-none select-none",
         "hover:bg-muted focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset",
         active && "bg-muted/60",
@@ -264,17 +291,17 @@ function EntryRow({
       >
         {decoration?.label ?? entry.name}
       </span>
-      {decoration?.chips}
+      {(decoration?.chips !== undefined || badge) && (
+        <span className={ROW_BADGES}>
+          {decoration?.chips}
+          {badge && <ReadOnlyBadge />}
+        </span>
+      )}
       {row.loading && (
         <LoaderCircleIcon aria-hidden className="text-muted-foreground size-3 animate-spin" />
       )}
-      {badge && <ReadOnlyBadge />}
       {actions.trailing?.(entry)}
-      {entry.sizeBytes !== null && (
-        <span className="text-muted-foreground hidden shrink-0 text-xs tabular-nums @min-[15rem]:inline">
-          {formatBytes(entry.sizeBytes)}
-        </span>
-      )}
+      {entry.sizeBytes !== null && <span className={ROW_SIZE}>{formatBytes(entry.sizeBytes)}</span>}
       <ActionMenu
         trigger="file-row-actions"
         label={`Actions for ${decoration?.label ?? entry.name}`}

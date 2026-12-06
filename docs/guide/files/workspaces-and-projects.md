@@ -64,6 +64,17 @@ sandbox at `/workspace/projects/<slug>/`. The Files panel lists every project: t
 project is marked "Active in this conversation", the others "Not in this conversation" and open
 read-only. A conversation has one project at a time.
 
+### Narrow rail
+
+Each row in the Files panel shows its name first. A project's row also shows your role (**owner**,
+**editor** or **reader**) and the **editing** mark, a Repo's row its branch and ahead or behind, a
+file's row its size, and `uploads/` a **Read-only** badge. When you make the rail narrower (drag
+its right edge), these extras disappear before the name gives up any room: badges and chips first
+on narrow rows, sizes a little earlier, and deeper rows sooner because of their indent. Only then is
+the name shortened with an ellipsis. Hover a row to read what is hidden (for example `report.csv ·
+2 KB` or `budget · editor · editing`); screen readers always read the size and the role with the
+row.
+
 ## Change project files
 
 The mounted folder is read-only until you check it out:

@@ -53,6 +53,16 @@ between the tabs. The message box's **+** menu (**Browse apps**), **Mod+Shift+X*
 palette also select the Apps tab; **Mod+Shift+F** selects Files. The rail opens on whichever tab
 you used last. See [Connectors and apps](../connectors-and-apps.md).
 
+Drag the rail's right edge to make it wider or narrower. As it narrows, the Files rows keep their
+names: file sizes and badges such as a project's role hide first, and names are shortened only
+after that; hover a row to see what is hidden. See
+[Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
+
+**Collapse the rail** leaves a strip of icons: **Expand the rail**, your workspace's initials (its
+name and your role on hover; a menu of your workspaces when you have several), **New
+conversation**, **Show threads**, **Show files** (or **Show apps** when you were last on Apps) and,
+for team admins, **Team console**.
+
 ## The conversation column
 
 The conversation column, on the right, is the conversation on screen; it takes all the room

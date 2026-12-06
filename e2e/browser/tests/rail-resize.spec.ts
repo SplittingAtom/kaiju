@@ -194,7 +194,7 @@ test("rail resize: drag, reload, keys, Mod+B, reset, narrow widths, beside a fil
     // The test's own notes.md: a workspace may hold another one at its root.
     await tree
       .getByRole("treeitem", { name: "notes.md", exact: true })
-      .and(page.locator(`[title="${dir}/notes.md"]`))
+      .and(page.locator(`[data-path="${dir}/notes.md"]`))
       .click();
     await expect(column).toBeVisible();
     await expect(

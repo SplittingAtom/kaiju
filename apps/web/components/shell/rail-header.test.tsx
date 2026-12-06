@@ -462,6 +462,50 @@ describe("Team console on the rail line (ac-5)", { timeout: 30_000 }, () => {
   });
 });
 
+describe("Team console on the collapsed rail (KOBE-914 ac-2)", { timeout: 30_000 }, () => {
+  /** The collapsed strip's links and buttons on screen (the expanded rail's stay hidden). */
+  const strip = () =>
+    [...rail().querySelectorAll<HTMLElement>("a, button")].filter(
+      (el) => el.closest("[hidden]") === null,
+    );
+
+  it("ends the strip for a team admin: a link with its name, tooltip and the console's address", async () => {
+    withAccess("team_admin");
+    fake.preferences = { rail_collapsed: true };
+    openApp(fake);
+    await composer();
+    await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
+    const link = await within(rail()).findByRole("link", { name: "Team console" }, WAIT);
+    expect(link.closest("[hidden]")).toBeNull();
+    expect(link.getAttribute("href")).toBe("/admin/team");
+    expect(link.getAttribute("data-slot")).toBe("tooltip-trigger");
+    expect(link.classList).toContain("text-foreground");
+    expect(strip().at(-1)).toBe(link);
+    expect(strip().map((el) => el.getAttribute("aria-label"))).toContain("Show files");
+    await userEvent.setup().hover(link);
+    expect(
+      (await screen.findAllByText("Team console")).some((el) => el.closest("[role='tooltip']")),
+    ).toBe(true);
+  });
+
+  it("is not there for a member", async () => {
+    withAccess("member");
+    fake.preferences = { rail_collapsed: true };
+    openApp(fake);
+    await composer();
+    await waitFor(() => expect(rail().hasAttribute("data-collapsed")).toBe(true));
+    await waitFor(() => expect(fake.requests.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(within(rail()).queryByRole("link", { name: "Team console" })).toBeNull();
+    expect(strip().map((el) => el.getAttribute("aria-label"))).toEqual([
+      "Expand the rail",
+      "New conversation",
+      "Show threads",
+      "Show files",
+    ]);
+  });
+});
+
 describe("one look for the rail's icon actions", () => {
   // The shell loads no CSS reset: a button kept the browser's box and a link (Team console,
   // Export my conversations) had none and the link blue. Every icon action carries one look.
