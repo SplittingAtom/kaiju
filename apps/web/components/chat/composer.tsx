@@ -49,6 +49,7 @@ import {
   TrashBanner,
 } from "./composer-parts";
 import panelStyles from "./composer.module.css";
+import { MemoryToast } from "./memory-toast";
 import { DeletionReadOnlyBanner, usePendingDeletion } from "./workspace-deletion-banner";
 import { ComposerOpening } from "./composer-opening";
 import { takeFocusAfterOpening, useThreadOpening } from "./thread-on-screen";
@@ -263,6 +264,8 @@ export function Composer({
           />
           {picker && <ModelWarning picker={picker} />}
         </div>
+        {/* A learning pass found memories (KOBE-900): the toast floats just above the composer. */}
+        <MemoryToast teamId={session.teamId} threadId={remoteId} />
         <ComposerFooterRow
           footer={footer}
           hint={

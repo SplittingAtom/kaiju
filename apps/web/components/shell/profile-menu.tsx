@@ -6,6 +6,7 @@ import {
   KeyRoundIcon,
   LogOutIcon,
   PlugIcon,
+  SettingsIcon,
   ShieldCheckIcon,
   type LucideIcon,
 } from "lucide-react";
@@ -44,6 +45,7 @@ export const PROFILE_LINKS: readonly ProfileLink[] = [
   { name: "My approvals", href: "/me/approvals", icon: ShieldCheckIcon },
   { name: "My shared cases", href: "/me/shared-cases", icon: FlaskConicalIcon },
   { name: "Sign-in methods", href: "/me/sign-in-methods", icon: KeyRoundIcon },
+  { name: "My settings", href: "/me/settings", icon: SettingsIcon },
 ];
 
 /**
@@ -51,7 +53,7 @@ export const PROFILE_LINKS: readonly ProfileLink[] = [
  * schedules among them since KOBE-843) and sign-out, every item after its icon. A
  * disclosure, like the team switcher; one of the two is open at a time. Each page opens as a panel
  * over the workspace (KOBE-452; Skills is a bar command, KOBE-321), and the menu closes behind it.
- * Slot: a member settings page joins this menu when one exists.
+ * My settings (KOBE-896) holds the member's own settings in the active workspace.
  */
 export function ProfileMenu() {
   const [error, setError] = useState<string | null>(null);

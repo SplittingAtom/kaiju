@@ -31,7 +31,11 @@ Site admins set the look for everyone, in the site console's **Appearance** page
   Nights** and **Catalyst**, or **Custom** (an accent colour, **Corners** and a **Typeface**).
 
 Every style has a light and a dark version, and Kaiju refuses colours that would make text too hard
-to read. Changes reach everyone within about 30 seconds. There are no per-team or per-member styles.
+to read. In **Default** (and **Custom**), the light theme has a light grey page behind white panels,
+menus and the message box, and icons on buttons, in menus and in the file lists are blue, the
+colour of links; hovering or opening one turns its icon to the text colour. **Catalyst** has blue
+icons too; the other presets keep their icons in the text colour. Icons always keep a contrast of
+at least 3:1, and coloured status icons (red, amber, green) keep their own colours. Changes reach everyone within about 30 seconds. There are no per-team or per-member styles.
 
 ## A one-colour logo in both themes
 

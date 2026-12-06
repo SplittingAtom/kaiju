@@ -13,6 +13,8 @@ import { inviteSchema } from "../../../routes/team-invites.js";
 import { bodySchema as retentionBodySchema } from "../../../routes/team-retention.js";
 import { bodySchema as chatSettingsBodySchema } from "../../../routes/team-settings.js";
 import {
+  adminStarterBodySchema,
+  hiddenBodySchema as smartStarterHiddenBodySchema,
   optOutBodySchema as smartStartersOptOutBodySchema,
   workspaceBodySchema as smartStartersBodySchema,
 } from "../../../routes/smart-starters.js";
@@ -105,6 +107,52 @@ const SmartStarters = untyped(
   obj({ enabled: bool, site_allowed: bool, active: bool }),
 );
 const SmartStartersOptOut = untyped("SmartStartersOptOut", obj({ opted_out: bool }));
+/** One starter as the admin's preview shows it (`PreviewStarter`, KOBE-896). */
+const smartStarterView = obj({
+  id: uuid,
+  origin: oneOfStrings("generated", "admin"),
+  label: str,
+  prompt: str,
+  member_count: nullable(int),
+  pinned: bool,
+  hidden: bool,
+  generated_at: nullable(dateTime),
+  created_at: dateTime,
+});
+const SmartStarterView = untyped("SmartStarterView", smartStarterView);
+const SmartStartersPreview = untyped(
+  "SmartStartersPreview",
+  obj({
+    settings: obj({ enabled: bool, site_allowed: bool, active: bool }),
+    last_refresh: nullable(
+      obj({
+        trigger: oneOfStrings("nightly", "on_demand"),
+        started_at: dateTime,
+        finished_at: dateTime,
+        ok: bool,
+        "reason?": str,
+        "starters?": int,
+        "resources?": int,
+      }),
+    ),
+    starters: arr(smartStarterView),
+    resources: arr(
+      obj({
+        id: uuid,
+        kind: oneOfStrings("project", "project_file", "connector"),
+        name: nullable(str),
+        detail: nullable(str),
+        use_count: int,
+        member_count: int,
+        last_used_at: dateTime,
+      }),
+    ),
+  }),
+);
+const SmartStartersRefreshed = untyped(
+  "SmartStartersRefreshed",
+  obj({ topics: int, starters: int, dropped: int, hidden: int, removed: int, resources: int }),
+);
 
 const totals = (extra: Readonly<Record<string, Record<string, unknown>>>) =>
   obj({ ...extra, ...usageTotals });
@@ -252,6 +300,26 @@ export const teamAdminDetails: Readonly<Record<string, CatalogDetail>> = {
   },
   "get /v1/team/smart-starters/chips": {
     response: named("SmartStarterChips", smartStarterChipsSchema),
+  },
+  "get /v1/team/smart-starters/preview": { response: SmartStartersPreview },
+  "post /v1/team/smart-starters/refresh": {
+    body: null,
+    response: SmartStartersRefreshed,
+    errors: ["409", "429", "502", "503"],
+  },
+  "post /v1/team/smart-starters/starters": {
+    body: named("SmartStarterBody", adminStarterBodySchema),
+    response: SmartStarterView,
+    errors: ["409"],
+  },
+  "put /v1/team/smart-starters/starters/{id}/hidden": {
+    body: named("SmartStarterHiddenBody", smartStarterHiddenBodySchema),
+    response: SmartStarterView,
+    errors: ["404", "409"],
+  },
+  "delete /v1/team/smart-starters/starters/{id}": {
+    response: SmartStarterView,
+    errors: ["404", "409"],
   },
   "get /v1/team/smart-starters/opt-out": { response: SmartStartersOptOut },
   "put /v1/team/smart-starters/opt-out": {

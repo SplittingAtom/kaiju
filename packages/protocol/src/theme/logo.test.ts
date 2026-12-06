@@ -13,7 +13,8 @@ describe("logo colours (KOBE-899)", () => {
 
   it("gives the lowest ratio over the scheme's bar backgrounds", () => {
     expect(logoContrast("#000000", "light")).toBeCloseTo(18.9, 0);
-    expect(logoContrast("#ffffff", "light")).toBe(1);
+    // White on the light bar: the grey page (KOBE-912) and the panel are barely darker.
+    expect(logoContrast("#ffffff", "light")).toBeLessThan(1.2);
     expect(logoContrast("#ffffff", "dark")).toBeGreaterThan(14);
   });
 

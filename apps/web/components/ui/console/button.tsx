@@ -3,6 +3,7 @@ import { LoaderCircleIcon } from "lucide-react";
 import { Slot } from "radix-ui";
 import type { ComponentProps } from "react";
 import { cn } from "../../../lib/utils";
+import { ICON_TINT } from "../icon-tint";
 import { FOCUS_RING } from "./focus";
 
 /**
@@ -19,11 +20,10 @@ export const buttonVariants = cva(
       variant: {
         primary:
           "border-transparent bg-status-accent text-status-accent-fg hover:enabled:bg-brand-primary-hover",
-        secondary:
-          "border-console-control bg-console-bg text-console-fg hover:enabled:bg-console-panel",
+        secondary: `border-console-control bg-console-bg text-console-fg hover:enabled:bg-console-panel ${ICON_TINT}`,
         danger:
           "border-console-danger bg-console-bg text-console-danger hover:enabled:bg-console-danger-bg",
-        ghost: "border-transparent bg-transparent text-console-fg hover:enabled:bg-console-panel",
+        ghost: `border-transparent bg-transparent text-console-fg hover:enabled:bg-console-panel ${ICON_TINT}`,
       },
       size: {
         default: "min-h-8 px-3 py-1",

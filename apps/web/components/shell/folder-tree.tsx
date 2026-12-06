@@ -35,7 +35,7 @@ function NodeIcon({ node }: { readonly node: PanelNode }) {
         : node.kind === "current"
           ? InboxIcon
           : FolderIcon;
-  return <Icon aria-hidden className="text-muted-foreground size-4 shrink-0" />;
+  return <Icon aria-hidden className="text-icon-muted size-4 shrink-0" />;
 }
 
 function nextByPrefix(rows: readonly TreeRow[], from: number, prefix: string): number {

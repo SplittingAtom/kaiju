@@ -21,3 +21,4 @@ export { default as followUps } from "./follow-ups";
 export { default as storage } from "./storage";
 export { default as defaultAgent } from "./default-agent";
 export { default as git } from "./git";
+export { default as smartStarters } from "./smart-starters";
