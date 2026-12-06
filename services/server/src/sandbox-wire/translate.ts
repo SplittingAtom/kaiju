@@ -8,12 +8,15 @@ import {
   type ToolRegistry,
 } from "@kaiju/protocol";
 import {
+  KAIJU_START_FAILED_TYPE,
+  kaijuStartFailedSchema,
   parseKaijuModelError,
   parseTranslatedPiEvent,
   type ModelRunErrorCode,
   type PiTranslatedEvent,
 } from "@kaiju/protocol/sandbox-wire";
 import type { NewRunEvent } from "../event-stream/append.js";
+import { FAILURE_MESSAGES } from "../runs/failure-codes.js";
 import { TOOL_INPUT_MAX_BYTES, TOOL_PREVIEW_MAX_CHARS } from "./constants.js";
 
 /**
@@ -39,6 +42,7 @@ export type RunFailureCode = ModelRunErrorCode | "model_output_limit";
  * | `agent_settled`                              | mirror entries, then the run completes — or fails,  |
  * |                                              | when its last assistant message ended in error or   |
  * |                                              | was cut off at the output limit (KOBE-258)          |
+ * | `kaiju.start_failed` (agent, KOBE-911)       | the run fails with the start's code, no mirroring   |
  * | anything else (incl. `kaiju.event_dropped`)   | accepted, no effect                                 |
  *
  * Session entries are never taken from the event stream: Pi emits `entry_appended` only for
@@ -57,12 +61,17 @@ export interface Translation {
    * kaiju-models' (`parseKaijuModelError`) or `model_error` for any other error text, which is
    * untrusted and never shown. `model_output_limit` when it stopped at the output limit.
    */
-  readonly failure?: RunFailureCode;
+  readonly failure?: RunFailureCode | StartFailure;
+  /** With `settled`: Pi never had the run (a failed start), so there are no entries to mirror. */
+  readonly noEntries?: boolean;
   /** A known event type failed its schema: answered with `malformed_frame`, otherwise a no-op. */
   readonly invalid?: string;
   /** Produced events that failed their schema and were dropped (logged, never sent). */
   readonly dropped: number;
 }
+
+/** A failed start's code (`kaiju.start_failed`, KOBE-911): a `FAILURE_MESSAGES` key. */
+type StartFailure = string;
 
 const NOTHING: Translation = { events: [], syncEntries: false, settled: false, dropped: 0 };
 
@@ -234,6 +243,7 @@ export function createRunTranslator(options: {
 
   return {
     async translate(seq, event) {
+      if (event.type === KAIJU_START_FAILED_TYPE) return startFailed(event);
       const parsed = parseTranslatedPiEvent(event);
       if (parsed.kind === "ignored") return NOTHING;
       if (parsed.kind === "invalid") return { ...NOTHING, invalid: parsed.message.slice(0, 200) };
@@ -243,4 +253,18 @@ export function createRunTranslator(options: {
       return completed.shift();
     },
   };
+}
+
+/**
+ * `kaiju.start_failed` (KOBE-911): the run ends failed as its `run.start` answer would have ended
+ * it. The code is the sandbox's (untrusted): a known one keeps the server's message, any other
+ * becomes `start_failed`.
+ */
+function startFailed(event: { readonly type: string }): Translation {
+  const parsed = kaijuStartFailedSchema.safeParse(event);
+  if (!parsed.success) return { ...NOTHING, invalid: "invalid kaiju.start_failed" };
+  const code = Object.hasOwn(FAILURE_MESSAGES, parsed.data.code)
+    ? parsed.data.code
+    : "start_failed";
+  return { ...NOTHING, settled: true, noEntries: true, failure: code };
 }

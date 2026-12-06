@@ -125,6 +125,15 @@ did not offer the run.
   `run.start` is unanswered, with the run named at `last_seq: 0`, keeps the run running and answers
   the start `ok` (resumed).
 
+- Review follow-up: a start that the server resumed and that then fails (Pi unavailable, the
+  tamper check, the workspace pull) used to lose its answer (issued on the old connection), so the
+  run stayed running and held its thread, skipped by the sweep (leased). The agent now sends that
+  failure as the run's next journaled event, `kaiju.start_failed {code}` (`@kaiju/protocol`), and
+  the server ends the run failed with that code (its own message; unknown codes `start_failed`),
+  without asking Pi for entries. Tests: `agent.reconnect-start.test.ts` (the failure reaches the
+  new connection as seq 1), `sandbox-wire.runs.db.test.ts` (run failed `pi_unavailable`, thread
+  idle, no `get_entries`), `translate.test.ts`.
+
 ### Diagnostics for the next one
 
 - Every gallery run that does not complete (data, documents, code) runs `run_diagnostics` at once

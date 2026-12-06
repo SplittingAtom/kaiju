@@ -54,4 +54,39 @@ describe("a reconnect while a run is still starting (KOBE-911)", () => {
     );
     expect(late.map((r) => r.frame.type)).toEqual([]);
   }, 30_000);
+
+  it("sends a resumed start's failure as the run's next event, since its answer is lost (KOBE-911)", async () => {
+    let fail: (error: Error) => void = () => undefined;
+    const pulled = new Promise<void>((_resolve, reject) => (fail = reject));
+    let pulls = 0;
+    h = await startHarness({
+      workspace: () => ({
+        beforeRun: () => {
+          pulls += 1;
+          return pulled;
+        },
+        runEnded: () => undefined,
+        flush: () => Promise.resolve(),
+      }),
+    });
+    h.server.send({ v: 1, command_id: "start-1", ...runStart("say:Hello") } as never);
+    await until(() => pulls === 1); // the run has begun; the workspace pull holds its start
+    h.server.terminate();
+    await until(helloOn(2));
+    expect(h.server.frames("hello")[1]?.runs).toEqual([
+      { run_id: RUN, thread_id: THREAD, last_seq: 0 },
+    ]);
+    await new Promise((r) => setTimeout(r, 100)); // hello.ack in: the server resumed the run
+    fail(new Error("pull failed"));
+    const failed = await h.server.waitForOn(
+      2,
+      (f) => f.type === "pi.event" && f.run_id === RUN && f.event.type === "kaiju.start_failed",
+    );
+    expect(failed).toMatchObject({
+      seq: 1,
+      event: { type: "kaiju.start_failed", code: "internal" },
+    });
+    // The answer issued on the first connection is never sent on the second.
+    expect(h.server.frames("command.result").map((f) => f.command_id)).not.toContain("start-1");
+  }, 30_000);
 });

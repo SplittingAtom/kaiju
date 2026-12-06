@@ -1,5 +1,6 @@
 import {
   KAIJU_EVENT_DROPPED_TYPE,
+  KAIJU_START_FAILED_TYPE,
   type HelloAckFrame,
   type HelloFrame,
   type KaijuEventDropped,
@@ -553,6 +554,7 @@ export class Agent {
     }
     if (this.#wire.epoch !== epoch || !this.#wire.ready) {
       this.#deps.logger.debug({ command_id: commandId }, "result dropped: connection changed");
+      if (frame.type === "run.start" && !outcome.ok) this.#startFailedLate(frame, outcome.code);
       return;
     }
     this.#sendResult(frame, commandId, outcome);
@@ -754,6 +756,24 @@ export class Agent {
       ok: false,
       error: { code: failure.code, message: failure.message },
     });
+  }
+
+  /**
+   * A run's start failed after the connection its `run.start` came on was gone (KOBE-911): a
+   * reconnect meanwhile named the run in `hello` (it was starting, or had begun), so the server
+   * resumed it and answered that `run.start` itself; this answer would never arrive and the run
+   * would hold its thread. The failure goes out as the run's next event instead (journaled, so a
+   * further reconnect still delivers it), and the server ends the run failed with this code. Not
+   * for `run_not_active`: the server ended that run already (Stop, or it no longer leased it).
+   */
+  #startFailedLate(
+    frame: Extract<ServerToSandboxFrame, { type: "run.start" }>,
+    code: string,
+  ): void {
+    if (code === "run_not_active") return;
+    this.#outbox.open(frame.run_id, frame.thread_id);
+    this.#emitPiEvent(frame.run_id, frame.thread_id, { type: KAIJU_START_FAILED_TYPE, code });
+    this.#outbox.finish(frame.run_id);
   }
 
   #remember(commandId: string): void {
