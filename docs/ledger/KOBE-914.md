@@ -1,6 +1,6 @@
 # KOBE-914: Left rail: names never covered as it narrows; Team console icon on the collapsed rail
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #841)
 - **Branch / worktree:** `kobe-914-left-rail` in `../Kaiju-wt914`
 - **Depends on:** none (KOBE-913, PR #839, also touches the shell; no overlap with these files)
 
