@@ -42,6 +42,19 @@ check "node is 22.x (>= 22.19)" '^v22\.(19|[2-9][0-9])\.' run node --version
 check "python is 3.12" '^Python 3\.12\.' run python3 --version
 check "python data stack imports" '^ok$' run python3 -c \
   'import pandas, numpy, duckdb, pyarrow, matplotlib, openpyxl, docx, reportlab, pypdf; matplotlib.use("Agg"); import matplotlib.pyplot as plt; plt.figure(); print("ok")'
+# KOBE-903 licence gate: reportlab's Monotype/Adobe font files are deleted, and PDFs with every
+# standard font still build (they are referenced by name, not embedded).
+check "reportlab: rights-reserved fonts removed, standard fonts still work" '^ok 0$' run python3 -c '
+import glob, io, os, reportlab
+from reportlab.pdfgen import canvas
+from reportlab.pdfbase.pdfmetrics import stringWidth
+d = os.path.join(os.path.dirname(reportlab.__file__), "fonts")
+left = [f for p in ("_a*", "_e*", "co*", "sy*", "zd*", "zx*", "zy*") for f in glob.glob(os.path.join(d, p))]
+c = canvas.Canvas(io.BytesIO())
+for f in ("Helvetica", "Helvetica-Bold", "Times-Roman", "Times-BoldItalic", "Courier", "Courier-BoldOblique", "Symbol", "ZapfDingbats"):
+    c.setFont(f, 12); c.drawString(72, 720, "abc"); assert stringWidth("abc", f, 12) > 0
+c.save()
+print("ok", len(left))'
 # KOBE-857: the pypdf paths agents' code uses (read text, split, merge, metadata, write) on pypdf 7,
 # with DeprecationWarnings as errors so a future major that drops one of them fails here first.
 check "pypdf 7: read, split, merge, metadata, write" '^ok 7\.' run python3 -c '
