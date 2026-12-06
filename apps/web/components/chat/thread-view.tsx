@@ -14,6 +14,7 @@ import { AgentVersionBadge } from "./agent-version";
 import { ArtifactList } from "./artifact-list";
 import { CompactNowProvider, useCompactNow } from "./compact-now";
 import { useEdgeGlow } from "./edge-glow";
+import { CollapseConversationButton } from "./conversation-column";
 import { Composer } from "./composer";
 import { ComposerDictationProvider } from "./composer-steer";
 import { DraftProjectControl } from "./draft-project-control";
@@ -337,6 +338,7 @@ function ThreadViewBody({
         )}
         <AgentVersionBadge extras={extras} />
         <TreeButton extras={extras} />
+        {inShell && <CollapseConversationButton />}
       </header>
       <div className="mx-auto w-full max-w-(--thread-max-width) px-4">
         <ProjectBar extras={extras} onOpenThread={onOpenThread} />

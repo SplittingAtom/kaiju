@@ -65,7 +65,8 @@ describe("the twelve CE23 shortcuts", () => {
     expect(shortcutCommand(cmd("[", { shiftKey: true }), true)).toBeNull();
     expect(shortcutCommand(cmd("{", { shiftKey: true, code: "BracketLeft" }), true)).toBeNull();
     expect(shortcutCommand(cmd("}", { shiftKey: true, code: "BracketRight" }), true)).toBeNull();
-    expect(shortcutCommand(ctrl(">", { shiftKey: true, code: "Period" }), false)).toBeNull();
+    // Ctrl+Shift+. is never Stop: since KOBE-913 it collapses the conversation (below).
+    expect(shortcutCommand(ctrl(">", { shiftKey: true, code: "Period" }), false)).not.toBe("stop");
     // Cmd+Shift+/ types ? on a US layout: macOS's Help search, not ours.
     expect(shortcutCommand(cmd("?", { shiftKey: true, code: "Slash" }), true)).toBeNull();
   });
@@ -167,5 +168,32 @@ describe("shortcutAllowed: where a shortcut may run", () => {
     ]) {
       expect(CE23_SHORTCUTS.filter((id) => shortcutAllowed(id, place, keyOf(id)))).toEqual([]);
     }
+  });
+});
+
+describe("collapsing the columns (KOBE-913)", () => {
+  it("Mod+Shift+, collapses the artifact column and Mod+Shift+. the conversation", () => {
+    // A US layout types < and > with Shift: the physical key decides.
+    const lt = { shiftKey: true, code: "Comma" };
+    const gt = { shiftKey: true, code: "Period" };
+    expect(shortcutCommand(ctrl("<", lt), false)).toBe("collapse-artifacts");
+    expect(shortcutCommand(cmd("<", lt), true)).toBe("collapse-artifacts");
+    expect(shortcutCommand(ctrl(">", gt), false)).toBe("collapse-conversation");
+    expect(shortcutCommand(cmd(">", gt), true)).toBe("collapse-conversation");
+    // A layout that types the character itself with Shift.
+    expect(shortcutCommand(ctrl(".", { shiftKey: true }), false)).toBe("collapse-conversation");
+  });
+
+  it("keep Stop on Mod+. and the conversation steps on Mod+[ and Mod+]", () => {
+    expect(shortcutCommand(ctrl(".", { code: "Period" }), false)).toBe("stop");
+    expect(shortcutCommand(ctrl("[", { code: "BracketLeft" }), false)).toBe("previous-thread");
+    expect(shortcutCommand(ctrl("{", { shiftKey: true, code: "BracketLeft" }), false)).toBeNull();
+    // Letters still want the character typed, not the US place, with Shift too.
+    expect(shortcutCommand(ctrl("Q", { shiftKey: true, code: "KeyA" }), false)).toBeNull();
+  });
+
+  it("clash with no other key", () => {
+    const keys = COMMANDS.flatMap((c) => shortcutsOf(c));
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });
