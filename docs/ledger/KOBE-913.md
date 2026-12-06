@@ -1,6 +1,6 @@
 # KOBE-913: Collapse the artifact column left and the conversation right, with status glows
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #839)
 - **Branch / worktree:** `kobe-913-collapsible-columns` in `../Kaiju-wt913`
 - **Depends on:** KOBE-840 (edge glow state), KOBE-202 (layout preferences)
 
