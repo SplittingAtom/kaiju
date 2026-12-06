@@ -72,7 +72,8 @@ function useRevealFocus({ revealed, collapsed }: RailApi) {
 /**
  * The icons of the collapsed rail (CE5): Expand the rail at the top (saved like Mod+B), then New
  * conversation, Threads (the panel, KOBE-453) and one for the Files | Apps section, which opens it
- * on the member's last tab (KOBE-448). New keeps the rail as it is. Hidden, not unmounted, while the rail is expanded, so focus can return to the
+ * on the member's last tab (KOBE-448), and last Team console for those who may open it (KOBE-914).
+ * New keeps the rail as it is. Hidden, not unmounted, while the rail is expanded, so focus can return to the
  * icon that opened a drawer.
  */
 function CollapsedIcons({
@@ -80,10 +81,13 @@ function CollapsedIcons({
   teams,
   teamName,
   tab,
+  teamConsole,
 }: {
   readonly rail: RailApi;
   readonly teams: MyTeamsState;
   readonly teamName: string;
+  /** The member may open Team console (the server's answer, `useOpenConsoles`). */
+  readonly teamConsole: boolean;
   /** The tab the section opens on: Apps only when the member has apps. */
   readonly tab: RailTab;
 }) {
@@ -117,6 +121,14 @@ function CollapsedIcons({
         className={RAIL_ACTION}
         onClick={() => rail.reveal(tab, { toggle: true })}
       />
+      {teamConsole && (
+        <IconAction
+          command="team-console"
+          side="right"
+          variant={RAIL_ACTION_VARIANT}
+          className={RAIL_ACTION}
+        />
+      )}
     </div>
   );
 }
@@ -207,9 +219,8 @@ function FilesToggle({ rail, withApps }: { readonly rail: RailApi; readonly with
 }
 
 /** Team console, for the members the server lets in (team admins; KOBE-419: from the bar). */
-function TeamConsoleLink() {
-  const consoles = useOpenConsoles();
-  if (!consoles.includes("team")) return null;
+function TeamConsoleLink({ shown }: { readonly shown: boolean }) {
+  if (!shown) return null;
   return (
     <IconAction
       command="team-console"
@@ -230,10 +241,12 @@ function RailHeader({
   teams,
   teamName,
   withApps,
+  teamConsole,
 }: {
   readonly rail: RailApi;
   readonly teams: MyTeamsState;
   readonly teamName: string;
+  readonly teamConsole: boolean;
   /** The section has an Apps tab: its toggle says so. */
   readonly withApps: boolean;
 }) {
@@ -244,7 +257,7 @@ function RailHeader({
         <div className={styles.headerActions}>
           <ThreadActions />
           <FilesToggle rail={rail} withApps={withApps} />
-          <TeamConsoleLink />
+          <TeamConsoleLink shown={teamConsole} />
           <IconAction
             command="toggle-rail"
             label={rail.drawer ? "Close the workspace" : undefined}
@@ -478,6 +491,8 @@ export function WorkspaceRail({
   const drop = useRailDropZone(filesApi, rail);
   // One read of the member's teams for the top line and the collapsed strip.
   const teams = useMyTeams(false);
+  // One read of the consoles the member may open, for the top line and the strip (KOBE-914).
+  const teamConsole = useOpenConsoles().includes("team");
   const filesShown = shows(rail.panels, "files");
   // Files | Apps (KOBE-448): the Apps tab (KOBE-440) only when the member has apps or a key to add;
   // else the section is Files alone, without a tablist, whatever tab is stored.
@@ -504,9 +519,23 @@ export function WorkspaceRail({
         {...drop.handlers}
       >
         {drop.active && <RailDropOverlay />}
-        {!single && <CollapsedIcons rail={rail} teams={teams} teamName={teamName} tab={tab} />}
+        {!single && (
+          <CollapsedIcons
+            rail={rail}
+            teams={teams}
+            teamName={teamName}
+            tab={tab}
+            teamConsole={teamConsole}
+          />
+        )}
         <div className={styles.expanded} hidden={collapsed}>
-          <RailHeader rail={rail} teams={teams} teamName={teamName} withApps={showsApps} />
+          <RailHeader
+            rail={rail}
+            teams={teams}
+            teamName={teamName}
+            withApps={showsApps}
+            teamConsole={teamConsole}
+          />
           {listError && (
             <div className={styles.listError}>
               <ErrorNotice error={listError} />

@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createFilesApi, type FileEntry } from "../../lib/files/api";
 import { expandedKey, FOLDER_PAGE_ROWS } from "../../lib/files/tree";
+import { visibleAt } from "../../lib/testing/container-width";
 import { must } from "../../lib/testing/must";
 import { IconActionProvider } from "../shell/icon-action";
 import { FileBrowser } from "./file-browser";
@@ -301,7 +302,7 @@ describe("compact rows and icons (ac-2, ac-3)", () => {
     mount();
     const csv = await findItem("report.csv");
     expect(csv.className).toMatch(/\bh-6\.5\b/); // 26 px rows
-    expect(csv.getAttribute("title")).toBe("report.csv");
+    expect(csv.getAttribute("title")).toBe("report.csv · 2 KB");
     expect(csv.querySelector("svg.lucide-file-spreadsheet")).not.toBeNull();
     expect(item("main.py").querySelector("svg.lucide-file-code")).not.toBeNull();
     expect(item("data").querySelector("svg.lucide-folder")).not.toBeNull();
@@ -331,6 +332,49 @@ describe("compact rows and icons (ac-2, ac-3)", () => {
     expect(panel.className).toMatch(/\boverflow-auto\b/);
     expect(box.className).toMatch(/\bshrink-0\b/);
     expect(box.className).not.toMatch(/\bmin-h-0\b/);
+  });
+});
+
+describe("names before sizes as the rail narrows (KOBE-914 ac-1)", () => {
+  // Each row is its own container (`@container/row`, its content box: the indent is padding), so
+  // a deeper row drops its size sooner. 200 px is a top row in the narrowest rail; 300 px a wide one.
+  const NARROW = 200;
+  const WIDE = 300;
+
+  it("hides the size first on a narrow row; the name keeps its room and truncates last", async () => {
+    mount();
+    const csv = await findItem("report.csv");
+    expect(csv.classList).toContain("@container/row");
+    const size = within(csv).getByText("2 KB");
+    const name = within(csv).getByText("report.csv");
+    expect(visibleAt(size, csv, "row", NARROW)).toBe(false);
+    expect(visibleAt(size, csv, "row", WIDE)).toBe(true);
+    expect(visibleAt(name, csv, "row", NARROW)).toBe(true);
+    expect(name.className).toMatch(/\btruncate\b/);
+    expect(name.className).toMatch(/\bflex-1\b/);
+    // The size never squeezes the name: it is not in the name's box and never grows.
+    expect(name.contains(size)).toBe(false);
+    expect(size.className).toMatch(/\bshrink-0\b/);
+  });
+
+  it("keeps a hidden size in the tooltip and the row's description", async () => {
+    mount();
+    const csv = await findItem("report.csv");
+    expect(csv.getAttribute("title")).toContain("2 KB");
+    const described = must(document.getElementById(must(csv.getAttribute("aria-describedby"))));
+    expect(described.textContent).toContain("2 KB");
+    // A folder has no size: its tooltip stays its path.
+    expect(item("data").getAttribute("title")).toBe("data");
+  });
+
+  it("drops the Read-only badge on a narrow row and says it in the tooltip", async () => {
+    mount();
+    const uploads = await findItem("uploads");
+    const badge = within(uploads).getByText("Read-only");
+    expect(visibleAt(badge, uploads, "row", NARROW)).toBe(false);
+    expect(visibleAt(badge, uploads, "row", WIDE)).toBe(true);
+    expect(uploads.getAttribute("title")).toBe("uploads · Read-only");
+    expect(visibleAt(within(uploads).getByText("uploads"), uploads, "row", NARROW)).toBe(true);
   });
 });
 

@@ -164,7 +164,9 @@ describe("a Repo among the projects (ac-1, G19)", () => {
     mount();
     const ops = await row("Ops plan");
     await waitFor(() =>
-      expect(ops.getAttribute("title")).toBe("ops · github.com · acme/kaiju-ops"),
+      expect(ops.getAttribute("title")).toBe(
+        "ops · github.com · acme/kaiju-ops · editor · editing",
+      ),
     );
     expect(ops.querySelector("svg.lucide-git-branch")).not.toBeNull();
     expect(ops.textContent).toContain("fix-totals");

@@ -9,6 +9,8 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createFilesApi } from "../../lib/files/api";
+import { visibleAt } from "../../lib/testing/container-width";
+import { must } from "../../lib/testing/must";
 import { IconActionProvider } from "../shell/icon-action";
 import { WorkspaceProjectsProvider } from "../projects/workspace-projects";
 import { routedFetch, TEAM, wireCheckout, wireProject } from "../projects/workspace-testing";
@@ -98,7 +100,7 @@ describe("the Workspace tree (FP1)", () => {
     mount();
     expect(screen.getByRole("heading", { name: "Workspace: Marketing" })).toBeTruthy();
     const budget = await project("Budget plan");
-    expect(budget.getAttribute("title")).toBe("budget");
+    expect(budget.getAttribute("title")).toBe("budget · editor · editing");
     expect(within(budget).getByText("editor")).toBeTruthy();
     expect(budget.textContent).toMatch(/editing ●/);
     // Checked out: writable inside, so no lock.
@@ -452,5 +454,35 @@ describe("the wake limit (KOBE-813)", () => {
     ).toBeTruthy();
     expect(screen.queryByText(/while your sandbox wakes/)).toBeNull();
     expect(await project("Budget plan")).toBeTruthy();
+  });
+});
+
+describe("names before role badges as the rail narrows (KOBE-914 ac-1)", () => {
+  // A top project row in the narrowest rail (200 px) has about 180 px; the default rail about 250.
+  const NARROW = 180;
+  const WIDE = 260;
+
+  it("drops the role chip and the editing mark first; the project's name stays and truncates last", async () => {
+    mount();
+    const budget = await project("Budget plan");
+    expect(budget.classList).toContain("@container/row");
+    const role = within(budget).getByText("editor");
+    const editing = within(budget).getByText(/^editing/, { selector: "span:not(.sr-only)" });
+    const name = within(budget).getByText("Budget plan");
+    for (const extra of [role, editing]) {
+      expect(visibleAt(extra, budget, "row", NARROW)).toBe(false);
+      expect(visibleAt(extra, budget, "row", WIDE)).toBe(true);
+      expect(name.contains(extra)).toBe(false);
+    }
+    expect(visibleAt(name, budget, "row", NARROW)).toBe(true);
+    expect(name.className).toMatch(/\btruncate\b/);
+  });
+
+  it("keeps the hidden role in the tooltip and in what screen readers hear", async () => {
+    mount();
+    const deck = await project("Deck plan");
+    expect(deck.getAttribute("title")).toBe("deck · reader");
+    const described = must(document.getElementById(must(deck.getAttribute("aria-describedby"))));
+    expect(described.textContent).toContain("reader");
   });
 });
