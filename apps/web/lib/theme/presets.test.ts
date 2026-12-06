@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   FACE_VARIABLES,
   FONT_STACK_VALUES,
+  ICON_COLOR_LINK,
   LANE_1_VALUE,
   MONO_STACK_VALUES,
   LANE_TOKENS,
@@ -111,6 +112,47 @@ describe("presets", () => {
     expect(dark["--background"]).toBe("#06080e");
   });
 
+  /** KOBE-912: Default's light page is Catalyst's grey behind white cards; dark is unchanged. */
+  it("default paints a grey light page behind white cards, panels and menus", () => {
+    const { light, dark } = PRESETS.default;
+    expect(light["--kaiju-page"]).toBe("#f0f2f5");
+    expect(light["--kaiju-console-page"]).toBe("#f0f2f5");
+    for (const surface of ["--background", "--card", "--popover"] as const) {
+      expect(light[surface], surface).toBe("oklch(1 0 0)");
+    }
+    expect(light["--kaiju-console-bg"]).toBe("#ffffff");
+    // The page tokens only name a colour of their own where they differ from the surface.
+    expect(dark["--kaiju-page"]).toBe("var(--background)");
+    expect(dark["--kaiju-console-page"]).toBe("var(--kaiju-console-bg)");
+    for (const preset of Object.values(PRESETS)) {
+      if (preset.id === "default") continue;
+      for (const values of [preset.light, preset.dark]) {
+        expect(values["--kaiju-page"], preset.id).toBe("var(--background)");
+        expect(values["--kaiju-console-page"], preset.id).toBe("var(--kaiju-console-bg)");
+      }
+    }
+  });
+
+  /** KOBE-912: the icon colour is the link blue in Default and Catalyst, unset elsewhere. */
+  it("default and catalyst colour icons with their link; the others leave icons as they were", () => {
+    expect(ICON_COLOR_LINK).toBe("var(--kaiju-brand-link)");
+    for (const id of ["default", "catalyst"] as const) {
+      for (const values of [PRESETS[id].light, PRESETS[id].dark]) {
+        expect(values["--kaiju-icon-color"], id).toBe(ICON_COLOR_LINK);
+      }
+    }
+    expect(PRESETS.default.light["--kaiju-brand-link"]).toBe("#2449c7");
+    expect(PRESETS.default.dark["--kaiju-brand-link"]).toBe("#8fa8ff");
+    expect(PRESETS.catalyst.light["--kaiju-brand-link"]).toBe("#1565c0");
+    expect(PRESETS.catalyst.dark["--kaiju-brand-link"]).toBe("#4fc3f7");
+    for (const preset of Object.values(PRESETS)) {
+      if (preset.id === "default" || preset.id === "catalyst") continue;
+      for (const values of [preset.light, preset.dark]) {
+        expect(values["--kaiju-icon-color"], preset.id).toBe("initial");
+      }
+    }
+  });
+
   it("each sets every preset token in both schemes, with CSS-safe values only", () => {
     for (const preset of Object.values(PRESETS)) {
       for (const values of [preset.light, preset.dark]) {
@@ -177,6 +219,8 @@ const FIXED_TEXT = [
 ] as const;
 
 const PAGES = [
+  "--kaiju-page",
+  "--kaiju-console-page",
   "--background",
   "--card",
   "--popover",
@@ -190,6 +234,9 @@ function floorFailures(id: string, values: SchemeValues, fixed: ReadonlyMap<stri
   const failures: string[] = [];
   const hex = (token: string): string | null => {
     const value = (values as Record<string, string>)[token] ?? fixed.get(token) ?? "";
+    // An unset icon colour (`initial`): each icon keeps its context's colour, the text or muted
+    // text, so the darker-contrast of the two is measured (rule 7).
+    if (value === "initial") return hex("--muted-foreground");
     const ref = /^var\((--[\w-]+)\)$/.exec(value);
     return ref ? hex(ref[1] as string) : asHex(value);
   };
@@ -203,8 +250,10 @@ function floorFailures(id: string, values: SchemeValues, fixed: ReadonlyMap<stri
   };
   // 1. Body and muted text on page, panel and card.
   for (const bg of PAGES) need("--foreground", bg, 4.5);
-  for (const bg of ["--background", "--card", "--popover"]) need("--muted-foreground", bg, 4.5);
-  for (const bg of ["--kaiju-console-bg", "--kaiju-console-panel"]) {
+  for (const bg of ["--kaiju-page", "--background", "--card", "--popover"]) {
+    need("--muted-foreground", bg, 4.5);
+  }
+  for (const bg of ["--kaiju-console-page", "--kaiju-console-bg", "--kaiju-console-panel"]) {
     need("--kaiju-console-fg", bg, 4.5);
     need("--kaiju-console-muted", bg, 4.5);
   }
@@ -227,13 +276,21 @@ function floorFailures(id: string, values: SchemeValues, fixed: ReadonlyMap<stri
     ...(id === "default" ? [] : ["--ring"]),
   ];
   for (const outline of outlines) for (const bg of PAGES) need(outline, bg, 3);
-  for (const bg of ["--kaiju-console-bg", "--kaiju-console-panel"]) {
+  for (const bg of ["--kaiju-console-page", "--kaiju-console-bg", "--kaiju-console-panel"]) {
     need("--kaiju-console-control-border", bg, 3);
   }
   // 5. The fixed status, danger and tool colours on the retinted surfaces.
   for (const fg of FIXED_TEXT) for (const bg of PAGES) need(fg, bg, 4.5);
   // 6. The Conversation tree's lane colours (CT7): lines and nodes, 3:1 on every page and panel.
   for (const lane of LANE_TOKENS) for (const bg of PAGES) need(lane, bg, 3);
+  // 7. Icons (KOBE-912): the icon colour, 3:1 on every page and panel (WCAG 1.4.11); unset, the
+  //    text and muted text it falls back to.
+  for (const bg of PAGES) {
+    need("--kaiju-icon-color", bg, 3);
+    if ((values as Record<string, string>)["--kaiju-icon-color"] === "initial") {
+      need("--foreground", bg, 3);
+    }
+  }
   return failures;
 }
 

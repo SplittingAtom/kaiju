@@ -58,6 +58,21 @@ export const DEFAULT_GLOW: Readonly<Record<GlowToken, string>> = {
   "--kaiju-shadow-panel": "0 1.5rem 4rem rgb(0 0 0 / 25%)",
 };
 
+/**
+ * The icon colour (KOBE-912, docs/theming.md §4.3) of Default and Catalyst: the link colour of the
+ * scheme, so a custom accent (on Default's neutrals) moves it too. The other presets set
+ * `initial`, which leaves `--kaiju-icon-color` unset: every icon reads it with a fallback (the
+ * control's text colour, or muted text for a decorative icon), so they look as they always did.
+ */
+export const ICON_COLOR_LINK = "var(--kaiju-brand-link)";
+const ICON_COLOR_UNSET = "initial";
+
+/** The page tokens (KOBE-912) of a preset whose page is its chat and console surface. */
+const SAME_PAGE = {
+  "--kaiju-page": "var(--background)",
+  "--kaiju-console-page": "var(--kaiju-console-bg)",
+} as const;
+
 /** Tokens a preset sets per scheme, in theme.css order. */
 export const PRESET_SCHEME_TOKENS = [
   "--background",
@@ -82,6 +97,9 @@ export const PRESET_SCHEME_TOKENS = [
   "--kaiju-brand-primary-fg",
   "--kaiju-brand-link",
   "--kaiju-brand-focus",
+  "--kaiju-page",
+  "--kaiju-console-page",
+  "--kaiju-icon-color",
   "--kaiju-console-fg",
   "--kaiju-console-muted",
   "--kaiju-console-bg",
@@ -211,6 +229,8 @@ function scheme(v: {
   controlBorder: string;
   overlay: string;
   composerFocus: string;
+  /** `--kaiju-icon-color`; unset (`initial`) unless the preset colours its icons. */
+  icon?: string;
   /** Lanes 2-8 of the Conversation tree. */
   lanes: Lanes;
   /** The glow, ambient and shadows (§7); theme.css's unless the preset says otherwise. */
@@ -239,6 +259,8 @@ function scheme(v: {
     "--kaiju-brand-primary-fg": v.primaryFg,
     "--kaiju-brand-link": v.link,
     "--kaiju-brand-focus": v.focus,
+    ...SAME_PAGE,
+    "--kaiju-icon-color": v.icon ?? ICON_COLOR_UNSET,
     "--kaiju-console-fg": v.text,
     "--kaiju-console-muted": v.muted,
     "--kaiju-console-bg": v.page,
@@ -253,7 +275,12 @@ function scheme(v: {
   };
 }
 
-/** Today's look, as app/theme.css declares it (the hover is the same color-mix in both schemes). */
+/**
+ * The built-in look, as app/theme.css declares it (the hover is the same color-mix in both
+ * schemes). Since KOBE-912 its light page is Catalyst's grey (`--kaiju-page`, behind white cards,
+ * menus and the composer), its muted text a step darker to keep 4.5:1 on that grey, and its icons
+ * the link blue.
+ */
 const DEFAULT_PRESET: Preset = {
   id: "default",
   label: PRESET_LABELS.default,
@@ -271,7 +298,7 @@ const DEFAULT_PRESET: Preset = {
     "--secondary": "oklch(0.97 0 0)",
     "--secondary-foreground": "oklch(0.205 0 0)",
     "--muted": "oklch(0.97 0 0)",
-    "--muted-foreground": "oklch(0.556 0 0)",
+    "--muted-foreground": "oklch(0.53 0 0)",
     "--accent": "oklch(0.97 0 0)",
     "--accent-foreground": "oklch(0.205 0 0)",
     "--border": "oklch(0.922 0 0)",
@@ -283,6 +310,9 @@ const DEFAULT_PRESET: Preset = {
     "--kaiju-brand-primary-fg": "#ffffff",
     "--kaiju-brand-link": "#2449c7",
     "--kaiju-brand-focus": "#2449c7",
+    "--kaiju-page": "#f0f2f5",
+    "--kaiju-console-page": "#f0f2f5",
+    "--kaiju-icon-color": ICON_COLOR_LINK,
     "--kaiju-console-fg": "#1b1b1f",
     "--kaiju-console-muted": "#5b5b66",
     "--kaiju-console-bg": "#ffffff",
@@ -318,6 +348,8 @@ const DEFAULT_PRESET: Preset = {
     "--kaiju-brand-primary-fg": "#ffffff",
     "--kaiju-brand-link": "#8fa8ff",
     "--kaiju-brand-focus": "#8fa8ff",
+    ...SAME_PAGE,
+    "--kaiju-icon-color": ICON_COLOR_LINK,
     "--kaiju-console-fg": "#ececf1",
     "--kaiju-console-muted": "#a5a5b2",
     "--kaiju-console-bg": "#16161a",
@@ -631,6 +663,7 @@ const CATALYST: Preset = {
     controlBorder: "#6f7a94",
     overlay: "rgb(10 14 26 / 50%)",
     composerFocus: "#1565c0",
+    icon: ICON_COLOR_LINK,
     lanes: ["#8a6500", "#ad1457", "#00897b", "#6a1b9a", "#558b2f", "#d84315", "#00838f"],
     glow: { "--kaiju-glow-color": "rgb(25 118 210 / 30%)", ...CATALYST_GLOW_SHADOWS },
   }),
@@ -654,6 +687,7 @@ const CATALYST: Preset = {
     controlBorder: "#56688c",
     overlay: "rgb(0 0 0 / 70%)",
     composerFocus: "#4fc3f7",
+    icon: ICON_COLOR_LINK,
     lanes: ["#ffa726", "#f06292", "#66bb6a", "#ab47bc", "#d4e157", "#ff7043", "#26a69a"],
     glow: {
       "--kaiju-glow-color": "rgb(79 195 247 / 25%)",

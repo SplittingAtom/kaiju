@@ -249,7 +249,7 @@ function EntryRow({
       ) : (
         <span aria-hidden className="size-3.5 shrink-0" />
       )}
-      <Icon aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      <Icon aria-hidden className="text-icon-muted size-4 shrink-0" />
       {decoration?.active && (
         <span
           role="img"

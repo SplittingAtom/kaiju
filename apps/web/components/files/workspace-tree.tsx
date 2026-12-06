@@ -299,7 +299,7 @@ export function WorkspaceHeader({
 export function ProjectsHeader() {
   return (
     <div className="flex h-6.5 items-center gap-1 ps-0.5 text-xs font-medium">
-      <FolderKanbanIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      <FolderKanbanIcon aria-hidden className="text-icon-muted size-4 shrink-0" />
       <span className="min-w-0 truncate">Projects</span>
       <IconAction
         command="manage-projects"

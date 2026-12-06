@@ -1,6 +1,7 @@
 "use client";
 
 import type { SiteBranding } from "@kaiju/protocol";
+import { BellIcon, SettingsIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { documentCspNonce } from "../../../lib/security/csp-nonce";
 import { PREVIEW_IDS } from "../../../lib/theme/preview-css";
@@ -44,7 +45,7 @@ function MiniShell({
       id={PREVIEW_IDS[scheme]}
       data-theme={scheme}
       inert
-      className="box-border flex min-w-0 flex-col gap-3 overflow-hidden rounded-lg border border-console-border bg-console-bg font-sans text-console-fg"
+      className="box-border flex min-w-0 flex-col gap-3 overflow-hidden rounded-lg border border-console-border bg-(--kaiju-console-page) font-sans text-console-fg"
     >
       <div className="flex items-center justify-between gap-2 border-b border-console-border bg-console-panel px-3 py-2">
         <span className="text-lg font-semibold">
@@ -66,6 +67,13 @@ function MiniShell({
           >
             A link
           </a>
+          {/* Icon buttons take the theme's icon colour (KOBE-912). */}
+          <Button variant="ghost" tabIndex={-1} aria-label={`Notifications (${scheme})`}>
+            <BellIcon aria-hidden />
+          </Button>
+          <Button variant="ghost" tabIndex={-1} aria-label={`Settings (${scheme})`}>
+            <SettingsIcon aria-hidden />
+          </Button>
         </div>
         <div className="flex flex-wrap gap-2">
           <Badge tone="running">Running</Badge>

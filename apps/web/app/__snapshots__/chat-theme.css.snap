@@ -52,6 +52,8 @@
   --color-brand-primary-fg: var(--kaiju-brand-primary-fg);
   --color-brand-link: var(--kaiju-brand-link);
   --color-brand-focus: var(--kaiju-brand-focus);
+  --color-icon: var(--kaiju-icon-color, currentColor);
+  --color-icon-muted: var(--kaiju-icon-color, var(--muted-foreground));
   --font-sans: var(--kaiju-font-sans);
   --font-mono: var(--kaiju-font-mono);
   --radius-sm: var(--kaiju-radius-sm);

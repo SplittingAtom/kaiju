@@ -97,7 +97,7 @@ function BrowseAppsItem({
         browse.onSelect?.();
       }}
     >
-      <AppWindowIcon aria-hidden className="size-4 shrink-0" />
+      <AppWindowIcon aria-hidden className="text-icon size-4 shrink-0" />
       {face}
     </DropdownMenu.Item>
   );
@@ -126,7 +126,7 @@ function AppsSubmenu({
   return (
     <DropdownMenu.Sub>
       <DropdownMenu.SubTrigger className={PLUS_ITEM} data-kaiju-plus="apps" {...labelProps}>
-        <AppWindowIcon aria-hidden className="size-4 shrink-0" />
+        <AppWindowIcon aria-hidden className="text-icon size-4 shrink-0" />
         {face}
       </DropdownMenu.SubTrigger>
       <DropdownMenu.Portal container={chatPortalContainer()}>
@@ -147,7 +147,7 @@ function AppsSubmenu({
               aria-busy={busy === app.appId || undefined}
               onSelect={() => void launch(app)}
             >
-              <AppWindowIcon aria-hidden className="size-4 shrink-0" />
+              <AppWindowIcon aria-hidden className="text-icon size-4 shrink-0" />
               <span className="truncate">{app.title}</span>
               <span className="text-muted-foreground ms-auto truncate text-xs">
                 {app.connectorName}
@@ -160,7 +160,7 @@ function AppsSubmenu({
               className={PLUS_ITEM}
               onSelect={() => navigate(MY_CONNECTOR_KEYS)}
             >
-              <KeyRoundIcon aria-hidden className="size-4 shrink-0" />
+              <KeyRoundIcon aria-hidden className="text-icon size-4 shrink-0" />
               <span className="whitespace-normal">
                 Add your key to use {hint.title} from {hint.connectorName}
               </span>
@@ -278,7 +278,7 @@ export function PlusMenu({
             }}
           >
             <DropdownMenu.Item className={PLUS_ITEM} data-command="attach" onSelect={onAttach}>
-              <PaperclipIcon aria-hidden className="size-4 shrink-0" />
+              <PaperclipIcon aria-hidden className="text-icon size-4 shrink-0" />
               Attach files
             </DropdownMenu.Item>
             <ConnectorsSubmenu threadId={threadId} open={open} />

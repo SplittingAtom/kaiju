@@ -43,7 +43,7 @@ export function RootHeader({
       onDragOver={(e) => drag.handlers.over(e, "", true)}
       onDrop={(e) => drag.handlers.drop(e, "", true)}
     >
-      <FolderIcon aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      <FolderIcon aria-hidden className="text-icon-muted size-4 shrink-0" />
       <span className="min-w-0 flex-1 truncate">My files</span>
       {takesUploads(folder, checkedOut) && (
         <label
