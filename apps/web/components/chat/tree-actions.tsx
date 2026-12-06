@@ -24,6 +24,7 @@ import {
   type TreeMenuItem,
 } from "../../lib/chat/tree-panel";
 import { chatPortalContainer } from "../ui/chat-portal";
+import { ICON_TINT } from "../ui/icon-tint";
 import { LEAF_BUSY_NOTE } from "./branch-bar";
 import { BranchSummaryDialog } from "./branch-summary-dialog";
 import { ForkDialog } from "./fork-dialog";
@@ -360,7 +361,8 @@ export function NodeMenu({
           data-slot="tree-actions"
           tabIndex={focusable ? 0 : -1}
           aria-label={`Actions for ${name}`}
-          className={`${styles.more} hover:bg-muted inline-flex size-6 items-center justify-center rounded-md`}
+          // ICON_TINT: the preset's icon colour, like the other quiet icon controls (KOBE-898).
+          className={`${styles.more} ${ICON_TINT} hover:bg-muted inline-flex size-6 items-center justify-center rounded-md`}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}
         >

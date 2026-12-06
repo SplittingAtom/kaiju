@@ -375,6 +375,35 @@ deleting ones finish on their own unless halted). A server with `KAIJU_RETENTION
 pauses the deletion job, so the wait times out. Keep `retries: 0`: a retry would make more
 throwaways. No model tokens, 10-20 minutes: `npx playwright test workspace-deletion-full`.
 
+## Icon sweep (`icon-sweep.spec.ts`, KOBE-898)
+
+A crawl for icons and pictures that render empty, invisible or broken. It visits every page of the
+member app, both consoles (their navigation, so new sections are covered), the Me pages, the docs
+viewer (its Guide nav), the first detail page of each list and the signed-out pages (sign-in,
+forgot and reset password, SSO link) in a fresh context, in light and dark at 1440 and
+390 px, and opens the cheap popups on each: every `aria-haspopup` control in view (skipping
+delete, revoke and the like), the command palette, the shortcuts sheet, the phone drawer and the
+hovered last answer of the newest thread. On each it flags icon-only controls whose glyph has no
+size, draws nothing, has no stroke or fill, stays transparent on hover and focus, or is under 3:1
+on the control's background; drawings squeezed to nothing; `<img>`s that failed to load; and
+favicons that do not answer with an image (`tests/support/icon-scan.ts`). A first test plants one
+defect of each kind and expects each to be caught, so an empty report means a clean site.
+
+Read-only, no tokens; `KAIJU_USER` must be the site Owner and a team admin. It fails on any finding
+and is in no CI job (about 10 min per pass against a remote deployment):
+
+```bash
+npx playwright test icon-sweep                        # four passes, ~40 min
+npx playwright test icon-sweep -g "dark at 390"       # one pass
+KAIJU_SWEEP_ONLY=/,/admin/site/models npx playwright test icon-sweep   # some routes
+KAIJU_SWEEP_SHOTS=1 npx playwright test icon-sweep    # also a screenshot of every state looked at
+```
+
+Findings (with a screenshot around each element) and the routes and states covered land in
+`test-results/icon-sweep/` (`findings-<scheme>-<width>.json`, `coverage-*.txt`, `shots/`), outside
+git: they show deployment data. A finding that is not a defect goes in the spec's `ACCEPTED` list
+with its reason.
+
 ## Writing specs
 
 - Select by role and accessible name, labels and `data-kaiju-*` attributes (`data-kaiju-steering`,
