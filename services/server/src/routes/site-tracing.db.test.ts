@@ -20,7 +20,7 @@ const seen: IncomingHttpHeaders[] = [];
 let refreshes = 0;
 
 const resolve = (host: string) =>
-  host === "otel.lan" ? Promise.resolve(["192.168.1.20"]) : Promise.reject(new Error("ENOTFOUND"));
+  host === "otel.lan" ? Promise.resolve(["192.0.2.20"]) : Promise.reject(new Error("ENOTFOUND"));
 
 beforeAll(async () => {
   collector = createServer((req, res) => {
@@ -35,7 +35,7 @@ beforeAll(async () => {
   const env = {
     KAIJU_OTEL_ENDPOINT: helmEndpoint,
     KAIJU_OTEL_HEADERS: "authorization=Basic helm-only",
-    KAIJU_OTEL_ALLOWED_EGRESS: JSON.stringify([{ cidr: "192.168.1.0/24", ports: [4318] }]),
+    KAIJU_OTEL_ALLOWED_EGRESS: JSON.stringify([{ cidr: "192.0.2.0/24", ports: [4318] }]),
   };
   const envelope = new Envelope("e".repeat(48));
   h = await openHarness({ envelope }, () => ({
@@ -87,7 +87,7 @@ describe("site tracing settings (KOBE-643)", () => {
       enabled: true,
       endpoint: helmEndpoint,
       headers: { source: "helm", names: ["authorization"] },
-      allowedEgress: [{ cidr: "192.168.1.0/24", ports: [4318] }],
+      allowedEgress: [{ cidr: "192.0.2.0/24", ports: [4318] }],
     });
     expect(JSON.stringify(res.json)).not.toContain("helm-only");
     expect((await as.plain.get("/v1/site/tracing")).status).toBe(403);

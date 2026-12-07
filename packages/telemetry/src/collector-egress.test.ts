@@ -7,7 +7,7 @@ import {
 } from "./collector-egress.js";
 
 const LIST = [
-  { cidr: "192.168.1.0/24", ports: [4318] },
+  { cidr: "192.0.2.0/24", ports: [4318] },
   { cidr: "203.0.113.10/32", ports: [443] },
 ];
 const resolver =
@@ -40,9 +40,9 @@ describe("parseCollectorEgress (KOBE-643)", () => {
 
 describe("collectorAddressAllowed", () => {
   it("allows an address inside an entry on one of its ports only", () => {
-    expect(collectorAddressAllowed(LIST, "192.168.1.9", 4318)).toBe(true);
-    expect(collectorAddressAllowed(LIST, "192.168.1.9", 443)).toBe(false);
-    expect(collectorAddressAllowed(LIST, "192.168.2.9", 4318)).toBe(false);
+    expect(collectorAddressAllowed(LIST, "192.0.2.9", 4318)).toBe(true);
+    expect(collectorAddressAllowed(LIST, "192.0.2.9", 443)).toBe(false);
+    expect(collectorAddressAllowed(LIST, "198.51.100.9", 4318)).toBe(false);
     expect(collectorAddressAllowed(LIST, "203.0.113.10", 443)).toBe(true);
   });
 
@@ -57,8 +57,8 @@ describe("collectorAddressAllowed", () => {
 
 describe("checkCollectorEndpoint", () => {
   const resolve = resolver({
-    "otel.lan": ["192.168.1.20"],
-    "mixed.lan": ["192.168.1.20", "10.0.0.5"],
+    "otel.lan": ["192.0.2.20"],
+    "mixed.lan": ["192.0.2.20", "10.0.0.5"],
     "cloud.example": ["203.0.113.10"],
   });
 
@@ -101,12 +101,12 @@ describe("checkCollectorEndpoint", () => {
 
 describe("collectorLookup (DNS rebinding)", () => {
   it("hands the socket only a checked address, and refuses a name that now resolves elsewhere", async () => {
-    const table: Record<string, string[]> = { "otel.lan": ["192.168.1.20"] };
+    const table: Record<string, string[]> = { "otel.lan": ["192.0.2.20"] };
     const lookup = collectorLookup(LIST, 4318, (h) => Promise.resolve(table[h] ?? []));
     const first = await new Promise<string>((resolve, reject) =>
       lookup("otel.lan", {}, (err, address) => (err ? reject(err) : resolve(address as string))),
     );
-    expect(first).toBe("192.168.1.20");
+    expect(first).toBe("192.0.2.20");
     table["otel.lan"] = ["10.9.9.9"];
     await expect(
       new Promise((resolve, reject) =>

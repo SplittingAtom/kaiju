@@ -16,18 +16,18 @@ afterEach(async () => {
 
 const ON: RemoteTelemetry = {
   enabled: true,
-  endpoint: "http://192.168.1.20:4318/",
+  endpoint: "http://192.0.2.20:4318/",
   headers: { authorization: "Bearer test-only" },
   captureContent: false,
   restricted: false,
 };
-const LIST = [{ cidr: "192.168.1.0/24", ports: [4318] }];
+const LIST = [{ cidr: "192.0.2.0/24", ports: [4318] }];
 
 describe("remoteToConfig (KOBE-643)", () => {
   it("maps the server's answer, restricting a Site endpoint to the chart's list", () => {
     expect(remoteToConfig(ON, "kaiju-mcp-proxy", LIST)).toEqual({
       enabled: true,
-      endpoint: "http://192.168.1.20:4318",
+      endpoint: "http://192.0.2.20:4318",
       headers: { authorization: "Bearer test-only" },
       captureContent: false,
       serviceName: "kaiju-mcp-proxy",

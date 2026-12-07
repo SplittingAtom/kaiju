@@ -16,7 +16,7 @@ const SETTING = {
   exporting: true,
   headersUnavailable: false,
   helmEndpoint: null,
-  allowedEgress: [{ cidr: "192.168.1.0/24", ports: [4318] }],
+  allowedEgress: [{ cidr: "192.0.2.0/24", ports: [4318] }],
   canStoreHeaders: true,
 };
 
@@ -33,7 +33,7 @@ describe("Observability page", () => {
     });
     renderSite(<ObservabilityPage />);
     expect(await screen.findByText(/Auth headers set here: Authorization/)).toBeTruthy();
-    expect(screen.getByText("192.168.1.0/24 on 4318")).toBeTruthy();
+    expect(screen.getByText("192.0.2.0/24 on 4318")).toBeTruthy();
     const user = userEvent.setup();
     await user.click(screen.getByLabelText(/Capture content/));
     await user.type(screen.getByLabelText(/Auth headers/), "Authorization=Bearer new-secret");

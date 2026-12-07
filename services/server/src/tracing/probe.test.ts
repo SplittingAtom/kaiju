@@ -61,7 +61,7 @@ describe("probeCollector (KOBE-643 Test connection)", () => {
       {
         endpoint: "http://otel.lan:4318",
         headers: {},
-        restrictTo: [{ cidr: "192.168.1.0/24", ports: [4318] }],
+        restrictTo: [{ cidr: "192.0.2.0/24", ports: [4318] }],
       },
       { resolve: () => Promise.resolve(["10.0.0.1"]) },
     );

@@ -105,7 +105,7 @@ describe("sandboxes hold no collector URL or credential (KOBE-274 ac-3)", () => 
 
 describe("tracing set in the Site console (KOBE-643)", () => {
   const EGRESS = {
-    "telemetry.allowedEgress[0].cidr": "192.168.1.40/32",
+    "telemetry.allowedEgress[0].cidr": "192.0.2.40/32",
     "telemetry.allowedEgress[0].ports[0]": "4318",
     "telemetry.allowedEgress[1].cidr": "203.0.113.0/24",
     "telemetry.allowedEgress[1].ports[0]": "443",
@@ -153,7 +153,7 @@ describe("tracing set in the Site console (KOBE-643)", () => {
         {
           name: "KAIJU_OTEL_ALLOWED_EGRESS",
           value: JSON.stringify([
-            { cidr: "192.168.1.40/32", ports: [4318] },
+            { cidr: "192.0.2.40/32", ports: [4318] },
             { cidr: "203.0.113.0/24", ports: [443] },
           ]),
         },
@@ -170,7 +170,7 @@ describe("tracing set in the Site console (KOBE-643)", () => {
       "server.networkPolicy.databasePeers[0].ipBlock.cidr": "10.0.0.2/32",
     });
     const rule = {
-      to: [{ ipBlock: { cidr: "192.168.1.40/32" } }],
+      to: [{ ipBlock: { cidr: "192.0.2.40/32" } }],
       ports: [{ protocol: "TCP", port: 4318 }],
     };
     for (const name of ["kaiju-server-egress", "kaiju-mcp-proxy", "kaiju-model-gateway"]) {
@@ -183,17 +183,17 @@ describe("tracing set in the Site console (KOBE-643)", () => {
   it("refuses an allowed destination without a prefix or ports", () => {
     expect(() =>
       render({
-        "telemetry.allowedEgress[0].cidr": "192.168.1.40",
+        "telemetry.allowedEgress[0].cidr": "192.0.2.40",
         "telemetry.allowedEgress[0].ports[0]": "4318",
       }),
     ).toThrow();
-    expect(() => render({ "telemetry.allowedEgress[0].cidr": "192.168.1.40/32" })).toThrow();
+    expect(() => render({ "telemetry.allowedEgress[0].cidr": "192.0.2.40/32" })).toThrow();
   });
 });
 
 describe("the egress proxy never reaches a collector (KOBE-643 review)", () => {
   const LAN = {
-    "telemetry.allowedEgress[0].cidr": "192.168.1.40/32",
+    "telemetry.allowedEgress[0].cidr": "192.0.2.40/32",
     "telemetry.allowedEgress[0].ports[0]": "4318",
     "telemetry.endpoint": "http://otel:4318",
     "telemetry.headersSecret": "otel-auth",
@@ -209,14 +209,14 @@ describe("the egress proxy never reaches a collector (KOBE-643 review)", () => {
       "KAIJU_OTEL_CONFIG_URL",
       "KAIJU_OTEL_CONFIG_KEY",
     ]);
-    expect(JSON.stringify(env)).not.toMatch(/otel-auth|otel:4318|192\.168\.1\.40/);
+    expect(JSON.stringify(env)).not.toMatch(/otel-auth|otel:4318|192\.0\.2\.40/);
   });
 
   it("renders no telemetry.allowedEgress CIDR into the egress proxy's policy", () => {
     const ms = render(LAN);
     const p = policy(ms, "kaiju-egress-proxy");
     expect(p).toBeDefined();
-    expect(JSON.stringify(p)).not.toContain("192.168.1.40");
+    expect(JSON.stringify(p)).not.toContain("192.0.2.40");
   });
 
   it("refuses a sandbox's connection to an allowedEgress address", () => {
@@ -236,7 +236,7 @@ describe("the egress proxy never reaches a collector (KOBE-643 review)", () => {
       allowedInternal: config.allowedInternalCidrs,
       internalTargets: config.internalTargets,
     });
-    expect(addresses.check("192.168.1.40")).toBe("forbidden");
-    expect(addresses.check("192.168.1.40", { internal: true })).toBe("forbidden");
+    expect(addresses.check("192.0.2.40")).toBe("forbidden");
+    expect(addresses.check("192.0.2.40", { internal: true })).toBe("forbidden");
   });
 });

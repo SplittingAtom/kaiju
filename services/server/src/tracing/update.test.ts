@@ -11,10 +11,10 @@ import {
 import { endpointHost, parseHeaderInput, planTracingUpdate } from "./update.js";
 
 const envelope = new Envelope("e".repeat(48));
-const LIST = JSON.stringify([{ cidr: "192.168.1.0/24", ports: [4318, 443] }]);
+const LIST = JSON.stringify([{ cidr: "192.0.2.0/24", ports: [4318, 443] }]);
 const resolve = (host: string) =>
   host === "otel.lan"
-    ? Promise.resolve(["192.168.1.20"])
+    ? Promise.resolve(["192.0.2.20"])
     : host === "elsewhere.example"
       ? Promise.resolve(["198.51.100.7"])
       : Promise.reject(new Error("ENOTFOUND"));

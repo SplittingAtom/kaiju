@@ -37,7 +37,7 @@ telemetry:
   captureContent: false
   locked: false # true: these values stay in force; the page is read-only
   allowedEgress: # where the console may point; NetworkPolicy rules are rendered from it
-    - cidr: 192.168.1.40/32
+    - cidr: 192.0.2.40/32
       ports: [4318]
   gatewayInternalKeySecret: "" # the model gateway's key for the setting; generated when empty
 ```
