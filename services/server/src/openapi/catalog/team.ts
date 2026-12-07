@@ -52,7 +52,7 @@ export const teamAreas: readonly CatalogArea[] = [
         "post",
         "/v1/team/apps/{appId}/links",
         "Decide an MCP App's request to open a link",
-        "Team members (`team.chat`). `open` for an allowlisted origin or a confirmed link (audited, host only), else `confirm`.",
+        "Team members (`team.chat`). `open` for an allowlisted origin or a confirmed link, else `confirm`; `opened: true` records the open (host only).",
       ],
       [
         "get",

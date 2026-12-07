@@ -13,8 +13,10 @@ import type { AppCallDeps, BrowserPrincipal } from "./call.js";
  * - any other https URL needs the member's confirmation in Kaiju's dialog (`confirm`), and opens
  *   only when the request comes back `confirmed`.
  *
- * Every open is audited (`mcp.app_link_opened`): team, member, connector, template and the
- * destination host only, never the path or query. A confirmation asked or declined is not.
+ * The browser asks first, opens the tab only when the answer is `open` and the page still holds
+ * the member's activation, then reports it (`opened`). Only a reported open is audited
+ * (`mcp.app_link_opened`): team, member, connector, template and the destination host only,
+ * never the path or query. A question, a Cancel or a blocked tab is not.
  */
 export const LINK_URL_MAX = 2048;
 
@@ -64,7 +66,12 @@ export async function openAppLink(
   deps: Pick<AppCallDeps, "db">,
   p: BrowserPrincipal,
   appId: string,
-  request: { readonly url: string; readonly confirmed: boolean },
+  request: {
+    readonly url: string;
+    readonly confirmed: boolean;
+    /** The browser opened the tab (review 4): only then is the open recorded. */
+    readonly opened: boolean;
+  },
 ): Promise<OpenLinkOutcome> {
   const checked = checkLinkUrl(request.url);
   if (!checked.ok) {
@@ -91,6 +98,7 @@ export async function openAppLink(
     .where(eq(connectors.id, app.connector.id));
   const allowed = linkOriginAllowed(checked.url, row?.origins ?? []);
   if (!allowed && !request.confirmed) return { ok: true, decision: "confirm", host };
+  if (!request.opened) return { ok: true, decision: "open", host };
   await withTeam(deps.db, p.teamId, (tx) =>
     recordAudit(tx, {
       action: "mcp.app_link_opened",

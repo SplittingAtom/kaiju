@@ -32,9 +32,10 @@ import { invalidRequest, parseBody } from "../http/request.js";
  *   Separate from the admin preview route, which may show unapproved bytes.
  * - `GET /v1/team/apps/:appId/tools`: the bridge's `tools/list` (spec §7): the tools of the
  *   app's connector that pass `checkAppTool`, in MCP's shape, under the calls' rate limit.
- * - `POST /v1/team/apps/:appId/links {url, confirmed?}` (KOBE-656): the bridge's `ui/open-link`.
- *   `{decision: "open", host}` for an origin on the connector's link allowlist, or once the member
- *   `confirmed` another https URL (audited, host only); `{decision: "confirm", host}` otherwise.
+ * - `POST /v1/team/apps/:appId/links {url, confirmed?, opened?}` (KOBE-656): the bridge's
+ *   `ui/open-link`. `{decision: "open", host}` for an origin on the connector's link allowlist, or
+ *   once the member `confirmed` another https URL; `{decision: "confirm", host}` otherwise. The
+ *   browser reports a tab it opened with `opened: true`, which is audited (host only).
  * Frame documents start with `WEBRTC_GUARD` and the CSP carries `webrtc 'block'` (MEDIUM-2).
  */
 export { APP_CALL_RATE } from "../apps/call-deps.js";
@@ -56,6 +57,7 @@ export const callSchema = z.strictObject({
 export const linkSchema = z.strictObject({
   url: z.string().min(1).max(LINK_URL_MAX),
   confirmed: z.boolean().optional(),
+  opened: z.boolean().optional(),
 });
 
 /** Strict: the team the page believes is active, and the template bytes it was given. */
@@ -220,6 +222,7 @@ export function teamAppsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariable
     const outcome = await openAppLink(callDeps, principal(c), appId, {
       url: body.url,
       confirmed: body.confirmed === true,
+      opened: body.opened === true,
     });
     if (outcome.ok) return c.json({ decision: outcome.decision, host: outcome.host });
     return c.json({ error: { code: outcome.code, message: outcome.message } }, outcome.status);

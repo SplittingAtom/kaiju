@@ -267,11 +267,11 @@ export function attachHostBridge(
     linkPending = true;
     try {
       const done = await open(link.url);
-      if (!done.ok) return failure(-32000, done.message, done.code);
-      lastOpenAt = now();
-      return { result: {} };
+      return done.ok ? { result: {} } : failure(-32000, done.message, done.code);
     } finally {
+      // Opened, cancelled or blocked: the gesture is spent either way (review 1).
       linkPending = false;
+      lastOpenAt = now();
     }
   };
 

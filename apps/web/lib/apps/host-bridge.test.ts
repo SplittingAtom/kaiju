@@ -623,5 +623,10 @@ describe("ui/open-link (KOBE-656)", () => {
       message: "You chose not to open example.com.",
       data: { reason: "link_declined" },
     });
+    // A Cancel spends the gesture too: no re-asking at once (review 1).
+    t.send(rpc(2, "ui/open-link", { url: "https://example.com" }));
+    await t.flush();
+    expect(t.reply(2)?.error).toMatchObject({ data: { reason: NO_USER_GESTURE } });
+    expect(openLink).toHaveBeenCalledTimes(1);
   });
 });

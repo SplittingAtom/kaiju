@@ -51,7 +51,9 @@ sandboxed frame with an opaque origin. The app talks to Kaiju only over the fram
   - A URL whose origin is on the connector's **App links** list (set by a site admin) opens
     straight away. Any other https URL first shows Kaiju's question "This app wants to open
     _host_. Open?"; if the member chooses **Cancel**, the answer is `-32000` with
-    `data.reason: "link_declined"` and a message you can show.
+    `data.reason: "link_declined"` and a message you can show. After a **Cancel**, your app's next
+    link needs a new click in it. If the click is too old by the time Kaiju would open the tab,
+    nothing opens and the answer is `-32000` with `data.reason: "link_blocked"`.
   - The answer is `{}` once the tab opened. Each open is recorded in the audit log with the
     destination host only.
 - Everything else, `ui/download-file`, `resources/*`, `sampling/*` and `elicitation/*` included,

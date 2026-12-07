@@ -28,8 +28,14 @@
   the page) AND `document.activeElement === that iframe`. One per gesture: one request at a
   time per frame, plus a 1 s per-frame cooldown after an open (browsers also spend activation on
   `window.open`). The transient window is the browser's (~5 s), not the brief's "~2 s".
-- Confirm path: the member's Open click is itself a page gesture; Kaiju posts `confirmed: true`
-  (audited) and then calls `window.open` within that activation.
+- Confirm path: the member's Open click is itself a page gesture; Kaiju calls `window.open` within
+  that activation.
+- Security review (coordinator, 2026-12-07): a Cancel or a blocked tab also starts the per-frame
+  cooldown; the dialog never returns focus to the frame (focus goes to the app's card), so the
+  next link needs a new click in the frame; Open is disabled for 500 ms after the question shows
+  (focus starts on Cancel). Audit only real opens: the browser opens only while the page holds
+  activation (else `link_blocked`, nothing audited) and then reports `opened: true`, which the
+  server audits after re-checking allowlist or confirmation.
 - Cancel → `-32000 {reason: "link_declined"}` with a message. Wildcard `*.host` = any subdomain
   depth, never the bare domain; no port = 443 only.
 - Preview bridge (admin template review) still refuses `ui/open-link`, like every call there;

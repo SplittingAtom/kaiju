@@ -12,7 +12,11 @@ import {
 import { appFrameUrl, callAppTool, listAppTools, requestAppLink } from "../../lib/apps/app-api";
 import { APP_FRAME_SANDBOX } from "../../lib/apps/app-frame";
 import { pagePoint } from "../../lib/apps/frame-drag";
-import { frameHasUserGesture, OPEN_LINK_FEATURES } from "../../lib/apps/open-link";
+import {
+  frameHasUserGesture,
+  OPEN_LINK_FEATURES,
+  pageHasUserActivation,
+} from "../../lib/apps/open-link";
 import { OpenLinkDialog } from "./open-link-dialog";
 import type { DisplayMode, ModelContext } from "../../lib/apps/bridge-schema";
 import {
@@ -101,6 +105,8 @@ export interface AppFrameProps {
   readonly openWindow?: ((url: string) => void) | undefined;
   /** Whether the member just acted in the frame (KOBE-656); tests replace it. */
   readonly userGesture?: ((frame: HTMLIFrameElement | null) => boolean) | undefined;
+  /** Whether the page may open a tab now (user activation); tests replace it. */
+  readonly userActivation?: (() => boolean) | undefined;
 }
 
 const openInNewTab = (url: string) => {
@@ -111,6 +117,12 @@ const DECLINED = (host: string): OpenLinkAnswer => ({
   ok: false,
   code: "link_declined",
   message: `The link to ${host} was not opened: you chose Cancel.`,
+});
+
+const BLOCKED = (host: string): OpenLinkAnswer => ({
+  ok: false,
+  code: "link_blocked",
+  message: `The link to ${host} was not opened: click the link again.`,
 });
 
 const maxHeight = (placement: Placement) =>
@@ -174,10 +186,12 @@ export function AppFrame(props: AppFrameProps & { readonly ref?: Ref<AppFrameHan
   const fill = props.placement !== "inline";
   return (
     <section
-      className={`flex flex-col overflow-hidden rounded-md border border-border bg-card${
+      className={`flex flex-col overflow-hidden rounded-md border border-border bg-card focus:outline-none${
         fill ? " min-h-0 flex-1" : ""
       }`}
       data-kaiju-app-frame={app.appId}
+      // Focus lands here after Kaiju's link question, never back in the frame (KOBE-656).
+      tabIndex={-1}
       aria-label={`${app.title}, an app from ${app.connectorName}`}
     >
       <FrameInstance key={frameKey(app, teamId, cardKey)} {...props} bridgeRef={bridge} />
@@ -231,15 +245,21 @@ function FrameInstance(
         setLinkAsk({ appTitle: current().app.title, host });
       });
     const openLink = async (url: string): Promise<OpenLinkAnswer> => {
-      const asked = await requestAppLink(appId, team, url, false, fetchFn);
+      const asked = await requestAppLink(
+        appId,
+        team,
+        url,
+        { confirmed: false, opened: false },
+        fetchFn,
+      );
       if (!asked.ok) return asked;
-      if (asked.decision === "confirm") {
-        if (!(await askMember(asked.host))) return DECLINED(asked.host);
-        const confirmed = await requestAppLink(appId, team, url, true, fetchFn);
-        if (!confirmed.ok) return confirmed;
-        if (confirmed.decision !== "open") return DECLINED(asked.host);
-      }
+      const confirmed = asked.decision === "confirm";
+      if (confirmed && !(await askMember(asked.host))) return DECLINED(asked.host);
+      // A popup blocker would drop the tab without telling us: open only while the page still
+      // holds the member's activation, so only a real open is reported and audited (review 4).
+      if (!(current().userActivation ?? pageHasUserActivation)()) return BLOCKED(asked.host);
       (current().openWindow ?? openInNewTab)(url);
+      await requestAppLink(appId, team, url, { confirmed, opened: true }, fetchFn);
       return { ok: true };
     };
     const attached = attachHostBridge(window, {
@@ -397,7 +417,13 @@ function FrameInstance(
       }
     />
   );
-  const dialog = <OpenLinkDialog ask={linkAsk} onAnswer={answerLink} />;
+  const dialog = (
+    <OpenLinkDialog
+      ask={linkAsk}
+      onAnswer={answerLink}
+      focusAfter={() => frame.current?.closest<HTMLElement>("[data-kaiju-app-frame]") ?? null}
+    />
+  );
   // In the rail (KOBE-460) the frame fills its section and scrolls inside it, like the Files tree.
   if (placement !== "rail") {
     return (

@@ -109,16 +109,17 @@ export type AppLinkAnswer =
 
 /**
  * `POST /v1/team/apps/:appId/links`: the server checks the URL against the connector's link
- * allowlist and audits an open (host only). `confirmed` once the member chose Open.
+ * allowlist. `confirmed` once the member chose Open; `opened` reports a tab the browser opened,
+ * which the server audits (host only).
  */
 export async function requestAppLink(
   appId: string,
   teamId: string,
   url: string,
-  confirmed: boolean,
+  state: { readonly confirmed: boolean; readonly opened: boolean },
   fetchFn: typeof fetch = fetch,
 ): Promise<AppLinkAnswer> {
-  const sent = await send(appPath(appId, "links"), teamId, fetchFn, { url, confirmed });
+  const sent = await send(appPath(appId, "links"), teamId, fetchFn, { url, ...state });
   if ("ok" in sent) return sent;
   const json = sent.json as { decision?: unknown; host?: unknown } | null;
   const decision = json?.decision;

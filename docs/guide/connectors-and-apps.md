@@ -146,7 +146,8 @@ checks every call they make like any other tool call.
 - **Links from an app.** When you click a link in an app (an application in a picker, say), Kaiju
   opens it in a new tab. Links to sites a site admin allowed for that connector open at once; for
   any other site Kaiju asks first: "This app wants to open _host_. Open?". Choose **Open** to go
-  there or **Cancel** to stay; the app is told you cancelled. An app can open a link only right
+  there or **Cancel** to stay; the app is told you cancelled. **Open** becomes clickable half a
+  second after the question appears, so a click meant for the app cannot open the link. An app can open a link only right
   after you click or press a key in it, and one link per click.
 - **Size.** In the conversation an app card starts 360 px tall and grows with its content up to
   720 px. In the artifact column an app always fills the column's height and scrolls inside

@@ -720,10 +720,17 @@ describe("tracing (KOBE-527)", () => {
 });
 
 describe("app links (KOBE-656)", () => {
-  const link = (who: TestBrowser, appId: string, url: string, confirmed?: boolean) =>
+  const link = (
+    who: TestBrowser,
+    appId: string,
+    url: string,
+    confirmed?: boolean,
+    opened?: boolean,
+  ) =>
     who.post(`/v1/team/apps/${appId}/links`, {
       url,
       ...(confirmed === undefined ? {} : { confirmed }),
+      ...(opened === undefined ? {} : { opened }),
     });
   const linkAudits = async (connectorId: string) =>
     (
@@ -759,15 +766,22 @@ describe("app links (KOBE-656)", () => {
     const appId = appIdOf(id, "ui://cat/explorer");
     await root.put(`${SITE}/${id}/link-origins`, { origins: ["https://*.app.foundry.example"] });
 
-    const direct = await link(alice, appId, "https://sales.app.foundry.example/a?secret=1");
+    const url = "https://sales.app.foundry.example/a?secret=1";
+    const direct = await link(alice, appId, url);
     expect(direct.status).toBe(200);
     expect(direct.json).toEqual({ decision: "open", host: "sales.app.foundry.example" });
+    // Only an open the browser reports as made is recorded (review 4).
+    expect(await linkAudits(id)).toEqual([]);
+    expect((await link(alice, appId, url, false, true)).json).toMatchObject({ decision: "open" });
 
     const ask = await link(alice, appId, "https://elsewhere.example/b");
     expect(ask.json).toEqual({ decision: "confirm", host: "elsewhere.example" });
+    // An unconfirmed report of another site is not an open.
+    const sneaky = await link(alice, appId, "https://elsewhere.example/b", false, true);
+    expect(sneaky.json).toEqual({ decision: "confirm", host: "elsewhere.example" });
     expect(await linkAudits(id)).toHaveLength(1);
 
-    const confirmed = await link(alice, appId, "https://elsewhere.example/b", true);
+    const confirmed = await link(alice, appId, "https://elsewhere.example/b", true, true);
     expect(confirmed.json).toEqual({ decision: "open", host: "elsewhere.example" });
 
     const rows = await linkAudits(id);
