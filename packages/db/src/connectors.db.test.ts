@@ -71,6 +71,44 @@ describe("connectors", () => {
   });
 });
 
+describe("connectors.link_origins (KOBE-656)", () => {
+  const setOrigins = (id: string, origins: string[]) =>
+    app.db.update(connectors).set({ linkOrigins: origins }).where(eq(connectors.id, id));
+
+  it("defaults to none and keeps https origins, with a leading *. wildcard and a port", async () => {
+    const row = await insertConnector(`lo-${unique()}`);
+    expect(row.linkOrigins).toEqual([]);
+    const origins = [
+      "https://*.app.foundry.example.com",
+      "https://docs.example.com",
+      "https://example.com:8443",
+    ];
+    await setOrigins(row.id, origins);
+    const [read] = await app.db.select().from(connectors).where(eq(connectors.id, row.id));
+    expect(read?.linkOrigins).toEqual(origins);
+  });
+
+  it.each([
+    ["http", "http://example.com"],
+    ["a path", "https://example.com/app"],
+    ["uppercase", "https://Example.com"],
+    ["userinfo", "https://user@example.com"],
+    ["a wildcard inside", "https://app.*.example.com"],
+    ["a bare wildcard", "https://*"],
+    ["javascript", "javascript:alert(1)"],
+    ["an empty entry", ""],
+  ])("refuses an origin with %s", async (_, origin) => {
+    const row = await insertConnector(`lo-${unique()}`);
+    await expect(setOrigins(row.id, [origin])).rejects.toSatisfy((e) => pgCodeOf(e) === "23514");
+  });
+
+  it("refuses more than 32 origins", async () => {
+    const row = await insertConnector(`lo-${unique()}`);
+    const many = Array.from({ length: 33 }, (_, i) => `https://h${i}.example.com`);
+    await expect(setOrigins(row.id, many)).rejects.toSatisfy((e) => pgCodeOf(e) === "23514");
+  });
+});
+
 describe("team_connectors", () => {
   it("is visible only to its own team (RLS)", async () => {
     const connector = await insertConnector(`rls-${unique()}`);

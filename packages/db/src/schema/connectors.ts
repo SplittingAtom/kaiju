@@ -51,6 +51,19 @@ export const CONNECTOR_NAME_PATTERN = "^[a-z0-9]+([-_][a-z0-9]+)*$";
 export const CONNECTOR_URL_MAX = 2048;
 
 /**
+ * KOBE-656: the origins an MCP App of a connector may open without asking (`ui/open-link`): https
+ * only, a lowercase host with an optional leading `*.` (any subdomain, never the bare domain) and
+ * an optional port, no path. At most {@link LINK_ORIGINS_MAX}; the same pattern in JS and SQL.
+ */
+export const LINK_ORIGIN_PATTERN =
+  "^https://(\\*\\.)?[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*(:[0-9]{1,5})?$";
+export const LINK_ORIGINS_MAX = 32;
+/** One origin's length cap (a host is at most 253 characters). */
+export const LINK_ORIGIN_MAX_LENGTH = 300;
+/** The pattern without its anchors, for the SQL check over the joined list. */
+const LINK_ORIGIN_BODY = LINK_ORIGIN_PATTERN.slice(1, -1);
+
+/**
  * Built-in connectors hosted by Kaiju itself (KOBE-618, spec kobe-admin-mcp §3): `kaiju`, the Kaiju
  * MCP server (docs and admin tools; `kobe` until KOBE-826 renamed it with a data migration), and
  * `git` (below). Its row is seeded by the server at start
@@ -162,6 +175,15 @@ export const connectors = pgTable(
      * row (their `team_connectors` rows are kept for the later wiring) and leaves the registry list.
      */
     deletedAt: timestamp({ withTimezone: true }),
+    /**
+     * KOBE-656: origins its MCP Apps may open directly with `ui/open-link` (after a user gesture);
+     * any other https URL asks the member first. Set by site admins next to the template pins.
+     */
+    linkOrigins: text()
+      .array()
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     /** Pinned `tools/list` snapshot: an array of {@link PinnedTool} (validated on read). */
     toolsSnapshot: jsonb().$type<PinnedTool[]>().notNull().default([]),
     /** SHA-256 over the whole snapshot (KOBE-59 drift detection), when pinned. */
@@ -250,6 +272,10 @@ export const connectors = pgTable(
     check(
       "connectors_oauth_client",
       sql`${t.oauthClient} IS NULL OR (${t.oauthClient} ~ '^e1\\.[A-Za-z0-9_.-]+$' AND char_length(${t.oauthClient}) <= 16384)`,
+    ),
+    check(
+      "connectors_link_origins",
+      sql`cardinality(${t.linkOrigins}) <= ${sql.raw(String(LINK_ORIGINS_MAX))} AND array_position(${t.linkOrigins}, NULL) IS NULL AND char_length(array_to_string(${t.linkOrigins}, '')) <= ${sql.raw(String(LINK_ORIGINS_MAX * LINK_ORIGIN_MAX_LENGTH))} AND (cardinality(${t.linkOrigins}) = 0 OR (array_ndims(${t.linkOrigins}) = 1 AND array_to_string(${t.linkOrigins}, chr(10)) ~ ('^${sql.raw(LINK_ORIGIN_BODY)}(' || chr(10) || '${sql.raw(LINK_ORIGIN_BODY)})*$')))`,
     ),
     check(
       "connectors_refresh_skipped",
