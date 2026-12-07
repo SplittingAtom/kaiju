@@ -63,6 +63,9 @@ now holds 2-3 PRs. Settings to change: Settings > Rules > "main: merge queue".
 ## Open questions (for Chris or the coordinator)
 
 - Apply the batching proposal above?
+- `packages/db/src/audit-upgrade.db.test.ts` hit its 60 s hook timeout twice in a full local
+  `test:db` (2026-12-07, shared dev Postgres busy with other lanes); it passes alone in 35 s and
+  this branch does not touch packages/db. Worth a look if it recurs on CI.
 
 ## User-facing guide
 
