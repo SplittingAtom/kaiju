@@ -326,7 +326,9 @@ pnpm lint
 pnpm typecheck
 pnpm format:check
 pnpm license:check  # licence policy and the third-party inventory
-pnpm verify         # everything above plus repo guards; runs DB tests when KAIJU_TEST_DATABASE_URL is set
+pnpm verify         # the above for what the branch affects vs origin/main, plus every repo guard;
+                    # runs DB tests when KAIJU_TEST_DATABASE_URL is set (docs/parallel-work.md)
+pnpm verify:full    # the same over every package (the merge queue always runs everything)
 ```
 
 Run one package's tests, one file or one test by name:
@@ -387,8 +389,8 @@ services share `services/Dockerfile` (`--build-arg SERVICE=<svc>`), and the web 
 
 ## Contributing
 
-- Run `pnpm verify` before opening a pull request. Changes to policy or the database also need
-  `pnpm test:db`.
+- Run `pnpm verify` before opening a pull request (`pnpm verify:full` checks every package).
+  Changes to policy or the database also need `pnpm test:db`.
 - Any change that alters what a member, admin or in-sandbox agent sees or can do also updates
   [`docs/guide`](docs/guide) in the same pull request.
 - New dependencies must be MIT, Apache, BSD or MPL licensed. Run `pnpm licenses:update` and commit

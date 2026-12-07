@@ -27,6 +27,41 @@ env:
   TURBO_CACHE_DIR: .turbo/cache
 
 jobs:
+  # KOBE-927: what this push can affect. A push to a branch runs unit tests for the packages its
+  # change affects (scripts/affected/plan.mjs: changed packages, their dependants, packages that
+  # read a changed file; @kaiju/db's repo-wide guards always), the web's tests only when the web is
+  # affected, and the db jobs only when a package with Postgres suites is. The merge queue and main
+  # always run the full suite, so nothing reaches main less checked. `static` ignores the plan.
+  plan:
+    runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.plan.outputs.full }}
+      test: ${{ steps.plan.outputs.test }}
+      db: ${{ steps.plan.outputs.db }}
+      web: ${{ steps.plan.outputs.web }}
+      server: ${{ steps.plan.outputs.server }}
+      sandbox_agent: ${{ steps.plan.outputs.sandbox_agent }}
+    steps:
+      # Full history: the plan diffs against the merge base with origin/main.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-kaiju
+      - id: plan
+        env:
+          FULL: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+        run: |
+          if [ "${FULL}" = true ]; then
+            node scripts/affected/plan.mjs --github-output --full "${EVENT} on ${REF}: full suite"
+          else
+            node scripts/affected/plan.mjs --github-output
+          fi
+          cat "$GITHUB_OUTPUT"
+
   # KOBE-721: the old serial `checks` job (14-15 min) is split into `static` and `unit`, which run
   # side by side; the thin `checks` job below keeps the required check name. Every job restores
   # Turbo's local cache from main (setup-kaiju), so packages unchanged since main replay their
@@ -54,6 +89,8 @@ jobs:
         run: scripts/check-site-wording.mjs
       - name: Every remaining use of the old product name is allowlisted (KOBE-745)
         run: node scripts/rename/guard.mjs && node --test scripts/rename/rename.test.mjs
+      - name: The affected-only plan keeps protocol/db dependants, guards and the full queue run (KOBE-927)
+        run: node --test scripts/affected/plan.test.mjs
       - run: pnpm format:check
       - run: pnpm build
       # Saved right after the build, so the entry holds build output only (typecheck and lint
@@ -71,6 +108,7 @@ jobs:
       - run: pnpm license:check
 
   unit:
+    needs: plan
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
@@ -85,21 +123,34 @@ jobs:
         with:
           version: v3.22.0
       # The pinned Pi (sandbox image lockfile) for kaiju-sandbox-agent's real-Pi integration test.
-      - run: npm ci --prefix images/sandbox/pi --omit=dev --ignore-scripts --no-audit --no-fund
+      - if: needs.plan.outputs.sandbox_agent == 'true'
+        run: npm ci --prefix images/sandbox/pi --omit=dev --ignore-scripts --no-audit --no-fund
       # Every package's own build too, as before the split: some tests and the scripts below run
       # a package's dist/ (mostly replayed from the restored cache).
       - run: pnpm build
       # Node sees the node's CPUs, not the runner's limit (6 CPUs, ci/runners); cap parallel
       # suites and each suite's vitest workers (2 × 3) so per-test timeouts and worker start-up
       # don't trip on self-hosted runners. Every package's test script is `vitest run`.
-      - run: pnpm test --concurrency=2 -- --maxWorkers=3
+      # KOBE-927: the plan's packages (all of them in the merge queue and on main; always
+      # @kaiju/db, whose tests are the repo-wide guards); the web's tests run in unit-web.
+      - name: Unit tests of the affected packages (the web's in unit-web)
+        env:
+          PACKAGES: ${{ needs.plan.outputs.test }}
+        run: |
+          filters=()
+          for p in ${PACKAGES}; do
+            [ "$p" = "@kaiju/web" ] || filters+=("--filter=$p")
+          done
+          pnpm test --concurrency=2 "${filters[@]}" -- --maxWorkers=3
       # KOBE-815: openapi.json is generated, not committed; keep each push's copy for review and API
       # consumers. The tests above check the document (document.test.ts, coverage.test.ts,
       # catalog/detail.test.ts); an artifact-service hiccup must not fail the required check.
       - name: OpenAPI document (artifact)
+        if: needs.plan.outputs.server == 'true'
         continue-on-error: true
         run: pnpm --filter @kaiju/server openapi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: needs.plan.outputs.server == 'true'
         continue-on-error: true
         with:
           name: openapi
@@ -109,33 +160,68 @@ jobs:
       # KOBE-71: Pi identities with the real kaiju-runas helper (needs sudo to install it with
       # file capabilities and to give the test its supplementary groups).
       - name: Sandbox privilege separation (real helper)
+        if: needs.plan.outputs.sandbox_agent == 'true'
         run: services/sandbox-agent/scripts/test-identities.sh
       # KOBE-193: Gate 2's harness fails once, clearly, on a sandbox that is not running, and its
       # secret scan says INVALID (never ok) when its controls fail; a fake kubectl, no cluster.
       - name: Gate 2 harness failure paths
         run: e2e/gate2/sandbox.test.sh
 
-  # The required check (the main ruleset names `checks`): passes only when static and unit passed.
+  # KOBE-927: apps/web's unit tests were the longest task (~11.5 min of unit's ~15, measured
+  # 2026-12-06), so they run split by file across shards, only when the plan affects the web.
+  unit-web:
+    name: unit-web (${{ matrix.shard }}/3)
+    needs: plan
+    if: ${{ needs.plan.outputs.web == 'true' }}
+    runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-kaiju
+        with:
+          turbo-cache: restore
+      # The web's test task depends on its dependencies' builds only (turbo.json `^build`).
+      - run: pnpm exec turbo run build --filter=@kaiju/web^...
+      - name: Web unit tests, shard ${{ matrix.shard }} of 3
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: pnpm --filter @kaiju/web exec vitest run --shard="${SHARD}/3" --maxWorkers=3
+
+  # The required check (the main ruleset names `checks`): passes only when the plan, static, unit
+  # and every web shard passed; the web shards may be skipped only when the plan left the web out.
   checks:
-    needs: [static, unit]
+    needs: [plan, static, unit, unit-web]
     # always(): a skipped required check counts as passed, so this job must run (and fail)
     # even when one of them was cancelled or skipped.
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: static and unit passed
+      - name: plan, static, unit and the web shards passed
         env:
+          PLAN: ${{ needs.plan.result }}
           STATIC: ${{ needs.static.result }}
           UNIT: ${{ needs.unit.result }}
+          WEB: ${{ needs.unit-web.result }}
+          WEB_PLANNED: ${{ needs.plan.outputs.web }}
         run: |
-          echo "static: ${STATIC}, unit: ${UNIT}"
-          [ "${STATIC}" = success ] && [ "${UNIT}" = success ]
+          echo "plan: ${PLAN}, static: ${STATIC}, unit: ${UNIT}, unit-web: ${WEB} (planned: ${WEB_PLANNED})"
+          [ "${PLAN}" = success ] && [ "${STATIC}" = success ] && [ "${UNIT}" = success ] || exit 1
+          if [ "${WEB_PLANNED}" = true ]; then [ "${WEB}" = success ]; else [ "${WEB}" = skipped ]; fi
 
-  # Migrations from scratch + RLS catalog check + cross-team probe suite, on every push (spec D5).
+  # Migrations from scratch + RLS catalog check + cross-team probe suite (spec D5): in the merge
+  # queue and on main always, on a push whenever the plan affects a package with Postgres suites.
   # KOBE-300: the server's test:db (~13 min serial) runs in the db-server shards beside this job;
   # every other package's test:db, the schema check and the upgrade path stay here.
   db-core:
+    needs: plan
+    if: ${{ needs.plan.outputs.db == 'true' }}
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     env:
@@ -176,6 +262,8 @@ jobs:
   # shard (KAIJU_DB_TEST_WORKERS; each file peaks at ~12 connections, within max_connections 100).
   db-server:
     name: db-server (${{ matrix.shard }}/2)
+    needs: plan
+    if: ${{ needs.plan.outputs.db == 'true' }}
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
@@ -204,22 +292,30 @@ jobs:
         run: pnpm test:db --filter=@kaiju/server -- --shard="${SHARD}/2"
 
   # The required check (branch protection and the merge-queue ruleset name `db`): passes only when
-  # db-core and every db-server shard passed (KOBE-300 split the old single db job).
+  # db-core and every db-server shard passed (KOBE-300 split the old single db job), or, on a push
+  # whose plan affects no package with Postgres suites (KOBE-927), when all of them were skipped.
   db:
-    needs: [db-core, db-server]
+    needs: [plan, db-core, db-server]
     # always(): a skipped required check counts as passed, so this job must run (and fail)
     # even when a shard was cancelled or skipped.
     if: ${{ always() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: db-core and every db-server shard passed
+      - name: db-core and every db-server shard passed (or the plan skipped them)
         env:
+          PLAN: ${{ needs.plan.result }}
+          DB_PLANNED: ${{ needs.plan.outputs.db }}
           CORE: ${{ needs.db-core.result }}
           SHARDS: ${{ needs.db-server.result }}
         run: |
-          echo "db-core: ${CORE}, db-server shards: ${SHARDS}"
-          [ "${CORE}" = success ] && [ "${SHARDS}" = success ]
+          echo "plan: ${PLAN} (db: ${DB_PLANNED}), db-core: ${CORE}, db-server shards: ${SHARDS}"
+          [ "${PLAN}" = success ]
+          if [ "${DB_PLANNED}" = true ]; then
+            [ "${CORE}" = success ] && [ "${SHARDS}" = success ]
+          else
+            [ "${CORE}" = skipped ] && [ "${SHARDS}" = skipped ]
+          fi
 
   orbit-loader:
     # KOBE-90: the Orbit export mapper's fixtures load in Orbit's real YAML loader. Own job so the
