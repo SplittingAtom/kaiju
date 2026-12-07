@@ -15,7 +15,7 @@ import { teamEvalCapSchema } from "@kaiju/protocol";
 import { z } from "zod";
 import { TEAM_PERMISSIONS } from "../../../authz/permissions.js";
 import { memberDeleteSchema, memberSchema, teamSchema } from "../../../routes/budgets.js";
-import { callSchema, frameQuerySchema } from "../../../routes/team-apps.js";
+import { callSchema, frameQuerySchema, linkSchema } from "../../../routes/team-apps.js";
 import {
   bodySchema as enableConnectorBodySchema,
   kaijuLevelSchema,
@@ -306,6 +306,16 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
     responseDescription:
       "The tool's result. Errors here use `{error: {code, message}}`, not the plain envelope.",
     errors: ["404", "413", "422", "429", "502", "503"],
+  },
+  "post /v1/team/apps/{appId}/links": {
+    body: named("AppLinkBody", linkSchema),
+    response: untyped(
+      "AppLinkDecision",
+      obj({ decision: oneOfStrings("open", "confirm"), host: str }),
+    ),
+    responseDescription:
+      "Whether the browser may open the link now or must ask the member first. Errors use `{error: {code, message}}`.",
+    errors: ["400", "404", "422", "429"],
   },
   "get /v1/team/apps/{appId}/frame": {
     query: frameQuerySchema,

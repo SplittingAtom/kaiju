@@ -66,6 +66,12 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
       ],
       [
         "put",
+        "/v1/site/connectors/{id}/link-origins",
+        "Set the origins a connector's apps may open without asking",
+        "Site admins (`site.connectors.manage`). At most 32 https origins (`*.` allowed), no path.",
+      ],
+      [
+        "put",
         "/v1/site/connectors/{id}/templates/placement",
         "Set where a template's app opens",
         "Site admins (`site.connectors.manage`). One of chat, artifacts or rail.",

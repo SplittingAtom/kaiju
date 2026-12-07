@@ -23,6 +23,7 @@ import { chooseLogoSchema } from "../../../routes/site-model-logos.js";
 import { AUTH_KINDS, STATUSES, createSchema, updateSchema } from "../../../connectors/registry.js";
 import { putGrantSchema } from "../../../connectors/grants.js";
 import { setPlacementSchema } from "../../../connectors/template-placement.js";
+import { linkOriginsBodySchema } from "../../../connectors/link-origins.js";
 import { approveTemplatesSchema } from "../../../connectors/template-review.js";
 import { addCeilingBodySchema, ceilingMembershipBodySchema } from "../../../egress/schemas.js";
 import {
@@ -64,6 +65,7 @@ const connectorView = obj({
   refreshSkipped: nullable(str),
   refreshedAt: nullable(dateTime),
   templatesSkipped: nullable(str),
+  linkOrigins: arr(str),
   createdAt: dateTime,
   updatedAt: dateTime,
 });
@@ -249,6 +251,12 @@ const connectorsDetails: Readonly<Record<string, CatalogDetail>> = {
       obj({ uri: str, placement: oneOfStrings(...UI_RESOURCE_PLACEMENTS) }),
     ),
     errors: ["404"],
+  },
+  "put /v1/site/connectors/{id}/link-origins": {
+    body: named("SiteConnectorLinkOriginsBody", linkOriginsBodySchema),
+    response: untyped("SiteConnectorLinkOrigins", obj({ origins: arr(str) })),
+    responseDescription: "The list as stored: trimmed, lowercased, without duplicates.",
+    errors: ["400", "404"],
   },
   "get /v1/site/connectors/{id}/templates/source": {
     query: { uri: { type: "string", description: "The template's ui:// URI." } },

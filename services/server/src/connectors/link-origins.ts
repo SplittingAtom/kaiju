@@ -20,6 +20,11 @@ import { recordAudit } from "../audit/record.js";
  */
 const ORIGIN = new RegExp(LINK_ORIGIN_PATTERN);
 
+/** The body as sent (the documented shape); {@link setLinkOriginsSchema} also normalises. */
+export const linkOriginsBodySchema = z.strictObject({
+  origins: z.array(z.string().max(LINK_ORIGIN_MAX_LENGTH)).max(LINK_ORIGINS_MAX),
+});
+
 export const setLinkOriginsSchema = z.strictObject({
   origins: z
     .array(

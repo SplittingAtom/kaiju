@@ -36,6 +36,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "hostId",
   "number",
   "url",
+  // KOBE-656 app link opens: the app template's ui:// URI (the host is listed above).
+  "uri",
   "on",
   // Convert to repo (KOBE-765): the attempt, its step and flags, the repository record and the
   // host's id and head; never the project's or repository's name, paths or messages.
