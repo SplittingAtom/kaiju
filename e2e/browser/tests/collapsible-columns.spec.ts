@@ -78,7 +78,8 @@ test("collapsible columns: conversation and artifact strips, stored, narrow widt
     await page.screenshot({ path: testInfo.outputPath(`collapsible-${name}-light.png`) });
     await page.getByRole("button", { name: "Dark theme", exact: true }).first().click();
     await page.screenshot({ path: testInfo.outputPath(`collapsible-${name}-dark.png`) });
-    await page.getByRole("button", { name: "Light theme", exact: true }).first().click();
+    // The bar's switch is one toggle named "Dark theme", pressed while dark (KOBE-282).
+    await page.getByRole("button", { name: "Dark theme", exact: true }).first().click();
   };
 
   // Nothing in the artifact column: the conversation can't collapse.
@@ -93,7 +94,8 @@ test("collapsible columns: conversation and artifact strips, stored, narrow widt
     await tree.getByRole("treeitem", { name: dir, exact: true }).click();
     await tree
       .getByRole("treeitem", { name: "notes.md", exact: true })
-      .and(page.locator(`[title="${dir}/notes.md"]`))
+      // The row's tooltip is its path, then its size (KOBE-914): "<dir>/notes.md · 12 B".
+      .and(page.locator(`[title="${dir}/notes.md"], [title^="${dir}/notes.md · "]`))
       .click();
     await expect(column).toBeVisible();
 
