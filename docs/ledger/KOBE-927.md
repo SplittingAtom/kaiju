@@ -84,4 +84,14 @@ or in-sandbox agent sees or can do changes. Developer docs updated: `docs/parall
 
 ### Timings
 
-TBD
+Local, GSD VM, dev Postgres set, one web-only change (`apps/web/lib/...`), under the verify lock,
+Turbo's shared local cache warm from earlier runs (helps the old chain more than the new):
+
+| run                                     | wall              | where the time went                          |
+| --------------------------------------- | ----------------- | -------------------------------------------- |
+| before: old `pnpm verify` (verify:full) | 1783 s (29.7 min) | `test:db` of every package 23 min; web tests |
+| after: `pnpm verify`, web tasks run     | 235 s (3.9 min)   | web lint/typecheck/test 3 min, guards, probe |
+| after: `pnpm verify`, all replayed      | 41 s              | guards, uncached `@kaiju/db` tests, probe    |
+
+CI (before): push run 47675053982 16.5 min, merge-queue run 47678521894 15.2 min (`unit` the
+longest, its web tests 688 s). After: see PR runs below.
