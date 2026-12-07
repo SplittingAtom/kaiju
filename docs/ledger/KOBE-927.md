@@ -105,4 +105,7 @@ Turbo's shared local cache warm from earlier runs (helps the old chain more than
 | after: `pnpm verify`, all replayed      | 41 s              | guards, uncached `@kaiju/db` tests, probe    |
 
 CI (before): push run 47675053982 16.5 min, merge-queue run 47678521894 15.2 min (`unit` the
-longest, its web tests 688 s). After: see PR runs below.
+longest, its web tests 688 s). After, full suite on this PR (ci.yml changed, run 47779072192):
+11.7 min to the last required check; `unit` 7.9 min, `unit-web` shards 2.9-3.3 min, `static`
+4.3 min, db-server 11.2 min now the longest. A ledger-only push (this commit) is the affected-only
+probe: see the PR's last ci run.
