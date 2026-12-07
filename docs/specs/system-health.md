@@ -76,18 +76,18 @@ as noted.
 
 ### 4.1 Compute
 
-| id                     | Green / Yellow / Red                                                                                        | What to do (link)                                 |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `nodes` (exists)       | as today                                                                                                    | Drain/repair the node (guide: Nodes)              |
-| `node_allocation`      | requested CPU or memory vs allocatable: Y ≥ 85 %, R ≥ 95 % on any node (needs pods list cluster-wide, 6.1)  | Add a node or lower Workspace quotas (Teams page) |
-| `deployments` (exists) | as today; also covers Bifrost, embeddings, egress/MCP proxy, model gateway, scheduler, web, server          | Inspect the Deployment's events (guide)           |
-| `restarts`             | Kaiju pods in the release ns: Y ≥ 3 restarts in 1 h, R any pod in CrashLoopBackOff                          | Read the pod's previous log (guide)               |
-| `versions`             | all Kaiju Deployments on the same image tag: Y mixed tags for > 15 min (a stuck rollout)                    | Finish or roll back the upgrade                   |
-| `isolation`            | reuse the isolation page check (RuntimeClass handler `runsc`/`kata*`): R missing                            | Isolation page                                    |
-| `node_images`          | sandbox and service image present in every Ready node's `status.images`: Y missing on any node              | Import the image on that node (install guide)     |
-| `sandbox_pods`         | team-ns sandbox pods Failed/Evicted or Pending > 10 min: Y ≥ 1, R ≥ 5 or any stuck > 1 h                    | Teams page → the Workspace's sessions             |
-| `sandbox_wakes`        | runs failed with the KOBE-636 ended-pod code, last hour: Y ≥ 1, R ≥ 5                                       | Guide: sandboxes that won't wake                  |
-| `warm_pool`            | each team `SandboxWarmPool` ready vs desired: Y below for > 10 min, R 0 ready for > 10 min (needs get/list) | Check node capacity                               |
+| id                     | Green / Yellow / Red                                                                                                                     | What to do (link)                                 |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `nodes` (exists)       | as today                                                                                                                                 | Drain/repair the node (guide: Nodes)              |
+| `node_allocation`      | Kaiju's own pods' requested CPU or memory vs allocatable: Y ≥ 85 %, R ≥ 95 % on any node (partial: other apps' pods are not counted, D3) | Add a node or lower Workspace quotas (Teams page) |
+| `deployments` (exists) | as today; also covers Bifrost, embeddings, egress/MCP proxy, model gateway, scheduler, web, server                                       | Inspect the Deployment's events (guide)           |
+| `restarts`             | Kaiju pods in the release ns: Y ≥ 3 restarts in 1 h, R any pod in CrashLoopBackOff                                                       | Read the pod's previous log (guide)               |
+| `versions`             | all Kaiju Deployments on the same image tag: Y mixed tags for > 15 min (a stuck rollout)                                                 | Finish or roll back the upgrade                   |
+| `isolation`            | reuse the isolation page check (RuntimeClass handler `runsc`/`kata*`): R missing                                                         | Isolation page                                    |
+| `node_images`          | sandbox and service image present in every Ready node's `status.images`: Y missing on any node                                           | Import the image on that node (install guide)     |
+| `sandbox_pods`         | team-ns sandbox pods Failed/Evicted or Pending > 10 min: Y ≥ 1, R ≥ 5 or any stuck > 1 h                                                 | Teams page → the Workspace's sessions             |
+| `sandbox_wakes`        | runs failed with the KOBE-636 ended-pod code, last hour: Y ≥ 1, R ≥ 5                                                                    | Guide: sandboxes that won't wake                  |
+| `warm_pool`            | each team `SandboxWarmPool` ready vs desired: Y below for > 10 min, R 0 ready for > 10 min (needs get/list)                              | Check node capacity                               |
 
 ### 4.2 Storage
 
@@ -170,8 +170,8 @@ not reachable"), with fallbacks named in section 4.
 - **Refresh** re-runs fast checks now: once per 30 s per Site, a second click inside it returns
   the latest result; slow checks re-run at most every 2 min on Refresh.
 - Kubernetes per fast cycle: 1 Node list (shared with KOBE-851's cache), 1 Deployment list, 1 pod
-  list in the release ns, 1 cluster-wide pod list filtered by label for sandbox pods and
-  allocation (or N per-team lists when the cluster-wide grant is declined), 1 warm-pool list,
+  list in the release ns, N per-team pod lists for sandbox pods and
+  allocation (no cluster-wide grant, D3), 1 warm-pool list,
   1 events list per team ns every 10 min. About 5 + N/10 calls a minute.
 - Postgres per fast cycle: about 8 single-row queries, all on indexes or catalog views (each
   checked with EXPLAIN in a db test, as KOBE-852 did); `pg_database_size` in the slow cycle only.
@@ -195,7 +195,7 @@ reconcile, connector refresh, PII sweeper, audit anchor, audit forwarder, usage 
 | Kaiju Deployments                                    | release-ns Role `deployments` list (exists)                                                              | no   |
 | Kaiju pods, restarts, image tags                     | release-ns Role `pods` list                                                                              | yes  |
 | Sandbox pods, Evicted events                         | per-team `pods` list, `events` list (exist)                                                              | no   |
-| Node allocation (sum of requests on every node)      | ClusterRole `pods` list (cluster-wide) — decision D3                                                     | yes  |
+| Node allocation (Kaiju's own pods' requests only)    | release-ns and per-team `pods` list (above); **no** cluster-wide `pods` list — decision D3               | no   |
 | Warm pools                                           | per-team `sandboxwarmpools` get/list (adds read to existing create/patch)                                | yes  |
 | Team PVC phase                                       | per-team `persistentvolumeclaims` list                                                                   | yes  |
 | Longhorn volumes (optional)                          | Role in the Longhorn namespace: `longhorn.io` `volumes` list — only when `systemHealth.longhorn.enabled` | yes  |
@@ -203,7 +203,7 @@ reconcile, connector refresh, PII sweeper, audit anchor, audit forwarder, usage 
 | Disk %, volume usage, clock skew                     | from Prometheus, **not** `nodes/proxy` (decision D1)                                                     | no   |
 
 Never granted: `secrets` read beyond what exists, `nodes/proxy`, `pods/exec`, any write verb,
-cluster-admin. Each rule sits behind its value and carries a comment naming KOBE-637; chart tests
+cluster-admin, cluster-wide `pods` list (D3). Each rule sits behind its value and carries a comment naming KOBE-637; chart tests
 render with and without each value and assert the exact rules.
 
 ### 6.2 Postgres
@@ -225,14 +225,8 @@ There is no Site-level bell today (`notifications` is a team table). Proposal _(
 
 - **In-app:** a new "Needs your attention" queue, **System health problems** (count of red rows,
   age of the oldest), linking to the page. No new bell.
-- **Email** (Site setting **Email site admins about system health**, off by default, per ac-8):
-  on a change to red that holds for 2 consecutive runs (debounce), one email to each site admin,
-  through the existing mail outbox with retries (like `site_break_glass_notifications`). At most
-  one email per check per 6 h; several checks turning red in the same cycle go in one email.
-  Optional "back to OK" email when a check that emailed turns green (same setting).
-  Yellow never emails _(default)_.
-- **Quiet hours:** none in v1 _(default)_; red is red. See D6.
-- Email bodies hold the check name, status and the page link only: no values, hosts or reasons.
+- **No email in v1** (decision D5): changes show only in the attention queue and on the page.
+  Quiet hours (D6) fall away with it.
 
 ## 8. Security
 
@@ -261,28 +255,20 @@ There is no Site-level bell today (`notifications` is a team table). Proposal _(
   tools** mode, `site.health.view`, counts against admin reads) returning each check's id, card,
   status, label, value and checked_at; listed in `admin-from-a-conversation.md`. No Refresh tool.
 
-## 10. Open decisions for Chris
+## 10. Decisions (Chris, 2026-12-07)
 
-- **D1 Node disk %:** where does the 80/90 % number come from? (a) Prometheus `node_exporter`
-  when configured, else DiskPressure only; (b) grant `nodes/proxy` get for kubelet stats (broad:
-  it reaches the whole kubelet API); (c) a Kaiju node DaemonSet that reports `statfs`.
-  **Recommend (a).**
-- **D2 Card layout:** (a) five cards as in the ticket (sandboxes under Compute, models and jobs
-  under Services); (b) seven cards (add Sandboxes, Models). **Recommend (a).**
-- **D3 Node allocation:** (a) grant cluster-wide `pods` list (read-only, includes other apps'
-  pod specs); (b) skip the allocation row; (c) compute from Kaiju's own pods only (partial).
-  **Recommend (a)**, behind `systemHealth.clusterPods` (default on).
-- **D4 Long transactions:** (a) grant `pg_read_all_stats` to the app role (CNPG automatic,
-  external documented); (b) count only Kaiju's own role's sessions; (c) drop the row.
-  **Recommend (a).**
-- **D5 Email:** (a) red only, debounced, 6 h per check, off by default; (b) red and yellow;
-  (c) in-app card only, no email in v1. **Recommend (a).**
-- **D6 Quiet hours:** (a) none in v1; (b) a Site quiet-hours window that holds emails until it
-  ends. **Recommend (a).**
-- **D7 Threshold overrides:** (a) Helm values only; (b) also editable in the console (audited).
-  **Recommend (a).**
-- **D8 History:** (a) 24 h strip from status transitions, kept 30 days; (b) no history in v1.
-  **Recommend (a).**
+- **D1 Node disk %:** from Prometheus `node_exporter` when configured, else the DiskPressure
+  condition only. No `nodes/proxy` grant, no DaemonSet.
+- **D2 Card layout:** five cards (Compute, Storage, Database, Services, Security); sandboxes
+  under Compute, models and jobs under Services.
+- **D3 Node allocation:** **no** cluster-wide `pods` grant. The row counts only Kaiju's own pods
+  (release namespace and team namespaces) and says so in its label ("Kaiju's share of requests").
+- **D4 Long transactions:** grant `pg_read_all_stats` to the app role (CNPG automatic, external
+  documented).
+- **D5 Email:** none in v1. In-app only: the attention queue and the page.
+- **D6 Quiet hours:** not needed (no email).
+- **D7 Threshold overrides:** Helm values only; the page shows the thresholds in force.
+- **D8 History:** a 24 h strip per check from status transitions, kept 30 days.
 
 ## 11. Build order (one PR each)
 
@@ -324,8 +310,8 @@ There is no Site-level bell today (`notifications` is a team table). Proposal _(
 
 - ac-1 `/admin/site/health`: header, five cards, grouped checklist (red first), Details tables,
   24 h strip, Refresh with its rate limit; status as text and icon; web tests and an axe check.
-- ac-2 "System health problems" attention card; email setting (off by default, audited), debounce,
-  6 h limit, grouped email, recovery email; db tests for each rule.
+- ac-2 "System health problems" attention card (count of red rows, age of the oldest), linking to
+  the page; no email (D5); tests.
 - ac-3 `kaiju_site_system_health` admin MCP tool with permission and rate-limit tests.
 - ac-4 guide pages of section 9; `SYSTEM_HEALTH_HREF` set.
 - ac-5 browser spec on gate1: page loads, every card shows a status, a test-only threshold override
