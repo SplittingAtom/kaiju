@@ -37,7 +37,7 @@
 - Admin editor: **App links** textarea under App templates in Review (shown when the connector
   has templates); `PUT /v1/site/connectors/:id/link-origins`, audited
   `mcp.connector.link_origins_set` on change. No default for Foundry is seeded: an admin enters
-  `https://*.app.foundry.atom.splittingatom.io` on gate1.
+  the Foundry apps origin on the test install.
 
 ## Open questions (for Chris or the coordinator)
 
