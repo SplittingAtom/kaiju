@@ -1,0 +1,85 @@
+# KOBE-927: Faster CI and local verify: run only what a change affects
+
+<!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
+
+- **Status:** in review (PR #TBD)
+- **Branch / worktree:** `kobe-927-affected-ci` in `../Kaiju-wt927`
+- **Depends on:** none (KOBE-721 split, KOBE-300 db shards, KOBE-823 uncached guards kept)
+
+## Plan
+
+One repo, one pipeline (decision 2026-12-06). One planner, `scripts/affected/plan.mjs` (rules in
+`lib.mjs`, tests in `plan.test.mjs`), drives both `pnpm verify` and CI on a push; `pnpm
+verify:full`, the merge queue and `main` run everything.
+
+## Decisions
+
+- **What counts as affected.** Changed files against the merge base with `origin/main`
+  (committed, staged, unstaged, untracked). A file in a workspace package seeds it; Turbo adds its
+  dependants (`turbo ls --filter=...<pkg>`, plus Turbo's own `--filter=...[<base>]`). A file
+  outside every package seeds a FULL run, except documentation (`docs/**`, root `*.md`).
+- **Cross-folder reads.** Turbo knows imports, not files a test reads from another folder (the
+  server's tests read `charts/kaiju/values.yaml`, `docs/install.md`, ...; turbo marks a
+  `docs/install.md` change as affecting nothing). So a changed package's folder, or a changed
+  doc's path and folders, also seed every package whose tracked sources name them (Markdown and
+  whole-line comments aside). Derived on every run, nothing hand-listed: a new read is picked up
+  by itself. Bare top-level names ("docs", "README.md") count only where a path from the repo root
+  is built (`../docs`, `${ROOT}/docs`, `join(ROOT, "docs")`), else every `"docs"` string matched.
+  Known gap: a read built without the folder's name (e.g. `../protocol/` from a sibling) is not
+  seen; none exist today (checked with git grep); the merge queue's full run is the backstop.
+- **Always run (ac-3, KOBE-823).** `ALWAYS_TEST = ["@kaiju/db"]`: its unit tests are the
+  repo-wide guards (team setters, run_usage retention, audit events, uncached guard); they scan the
+  whole tree, so anything could break them: they run on every plan, locally and in CI's `unit`.
+  `ALWAYS_TEST_DB = ["@kaiju/db"]`: catalog check, cross-team probe suite, team-deleting guards run
+  on every local verify with a database. The shell guards (public hygiene, site wording, rename,
+  licence) run on every verify and in `static`, which ignores the plan. `turbo.json` unchanged.
+- **CI.** New `plan` job (full history, ~1 min). `static` unchanged, never waits on the plan.
+  `unit` tests the plan's packages minus the web; Pi install, privilege-separation and OpenAPI
+  steps only when the sandbox agent / server is affected. `db-core` and `db-server` run only when
+  a package with a `test:db` script is affected (derived from package.json scripts). The required
+  checks `checks` and `db` still run `always()` and accept a skip only when the plan said so (a
+  failed plan fails them). `merge_group` and pushes to `main` force `--full`.
+- **Web shards (ac-4, scope 4).** Measured (merge-queue run 47678521894, 2026-12-06): `unit`
+  15 min, of which `@kaiju/web:test` took 688 s (server 236 s, next 192 s). The bottleneck, so
+  `unit-web` runs the web's vitest in 3 shards (`--shard`), only when the web is affected.
+- **Local verify** formats only the changed files (formatting is per file; a prettier config
+  change is outside every package, so FULL), then one `turbo run lint typecheck test` over the
+  plan, then `test:db`, then licences. `verify:full` is the old chain plus the planner's tests.
+
+## Merge-queue batching proposal (ac-4; NOT applied, for Chris and the coordinator)
+
+Today (ruleset "main: merge queue", read-only check): `max_entries_to_build 2`,
+`max_entries_to_merge 5`, `min_entries_to_merge 1`, `min_entries_to_merge_wait_minutes 1`,
+`ALLGREEN`, required `checks`, `db`, `images`, `k3d`.
+
+Proposal: `min_entries_to_merge 2`, `min_entries_to_merge_wait_minutes 5` (a lone PR still merges
+after 5 min), `max_entries_to_merge 3`, `max_entries_to_build 3`, keep `ALLGREEN` and `MERGE`.
+Lanes land 2-3 PRs at a time, so one full run then covers 2-3 PRs instead of one each; a red group
+is re-run without the failing PR. Cost: up to 5 min extra wait for a lone PR, and a flaky test
+now holds 2-3 PRs. Settings to change: Settings > Rules > "main: merge queue".
+
+## Open questions (for Chris or the coordinator)
+
+- Apply the batching proposal above?
+
+## User-facing guide
+
+No `docs/guide` change: developer tooling only (verify scripts and CI); nothing a member, admin
+or in-sandbox agent sees or can do changes. Developer docs updated: `docs/parallel-work.md`
+(verify vs verify:full and CI rules), `docs/agent-prompt.md`, `README.md`.
+
+## Evidence (acceptance criteria → test or command output)
+
+- **ac-1** `scripts/verify.sh` (`pnpm verify`), `verify:full` = old chain; plan tests "pnpm
+  verify keeps every repo-wide guard". Timings below.
+- **ac-2** `.github/workflows/ci.yml` (plan, gating, `checks`/`db` logic); plan test "ci.yml:
+  full suite in the merge queue and on main ...". CI runs below.
+- **ac-3** `plan.test.mjs`: protocol and db changes reach server, db, web and the db jobs
+  (fixture and real graph); guards and probe suite on every plan; files outside packages → full;
+  every workspace package folder known; chart values reach the server (cross-folder read).
+- **ac-4** batching proposal above; web shards justified by the measurement above.
+- **ac-5** docs listed under "User-facing guide".
+
+### Timings
+
+TBD

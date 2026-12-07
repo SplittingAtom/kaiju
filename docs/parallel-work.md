@@ -35,6 +35,31 @@ whole spec and other ledgers, run `pnpm verify` before pushing (it formats and, 
 `gh pr checks <n> --watch` (never a loop around `pgrep` or `sleep`), and end with a report of at
 most 150 words that states their token use.
 
+## verify, verify:full and CI (KOBE-927)
+
+One repo, one pipeline; each step runs only what a change can affect, and the merge queue runs
+everything, so nothing reaches `main` less checked.
+
+- **`pnpm verify`** (ticket agents): checks what the branch changed against `origin/main` (merge
+  base, including uncommitted and untracked files). `scripts/affected/plan.mjs` picks the
+  packages: the changed packages, their dependants (Turbo), and packages whose sources name a
+  changed file's folder (tests that read `charts/kaiju/values.yaml` or `docs/install.md`).
+  Prettier runs on the changed files; lint, typecheck and test on those packages plus `@kaiju/db`
+  (its tests are the repo-wide guards, never cached, KOBE-823); `test:db` on the affected packages
+  with Postgres suites plus `@kaiju/db` (catalog check, cross-team probe suite); then the public
+  hygiene, site wording, rename and licence guards, always. A change outside every package and
+  `docs/` (root config, lockfile, `scripts/`, `images/`, `e2e/`, `.github/`) runs `verify:full`.
+  It prints the plan and why; `node scripts/affected/plan.mjs` shows it without running anything.
+- **`pnpm verify:full`** (coordinator, gate tickets, and before a combined PR): the old full
+  chain over every package.
+- **CI on a push**: `static` (format, build, typecheck, lint, licences, guards) runs in full; unit
+  tests follow the same plan, the web's in three shards only when the web is affected; the `db`
+  jobs only when a package with Postgres suites is affected. The required checks `checks` and
+  `db` still report, passing when the plan skipped a job. **Merge queue and `main`**: always the
+  full suite.
+- The plan's rules and their tests: `scripts/affected/lib.mjs`, `scripts/affected/plan.test.mjs`
+  (run by `static` and by both verifies). When in doubt they run more, never less.
+
 ## Shared files
 
 | File                                               | Rule                                                                                                                                                                                  |

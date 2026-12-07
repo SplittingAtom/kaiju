@@ -57,7 +57,8 @@ evidence instead of pasting logs). An audit event's docs/audit-log.md row goes i
 packages/db/src/audit/events/<area>.doc.ts, then `pnpm --filter @kaiju/db audit:doc`; never edit
 the table or commit services/server/openapi.json. To bring the branch onto main (or onto
 <base>), run `scripts/onto-main.sh [<base>]` and act on what it prints. Before pushing run
-`pnpm verify` (it formats, so commit after it). Open a PR, then wait for CI with exactly one background `gh pr checks <n> --watch`; never
+`pnpm verify` (it formats, so commit after it; it checks only what the branch affects plus every
+repo-wide guard, and the coordinator or the merge queue runs `pnpm verify:full`). Open a PR, then wait for CI with exactly one background `gh pr checks <n> --watch`; never
 write until/while loops around pgrep or sleep (they outlive you and never exit). Fix failures.
 Skip packages/db/drizzle/meta/*_snapshot.json when reading diffs: generated. Don't merge, don't
 touch Hadron.
