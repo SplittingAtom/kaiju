@@ -259,6 +259,7 @@ export function threadsOpenApiPaths(): Record<string, Record<string, unknown>> {
         description:
           "Polled by the rail's dots and the tab title: live, non-test threads the caller owns " +
           "whose run is active; `approval` when an approval only they can decide waits there. " +
+          "Each carries its `folder_id` and `archived` (KOBE-915). " +
           "Threads not listed are idle. At most 200.",
         parameters: [teamHeader],
         responses: {

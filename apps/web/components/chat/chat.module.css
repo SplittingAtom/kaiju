@@ -130,6 +130,16 @@
   margin-inline-start: 0.375rem;
 }
 
+/* New activity (KOBE-915): the Threads button's badge dot (icon-action.module.css .dot), its red. */
+.newActivityDot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--admin-danger);
+}
+
 .itemActions {
   display: flex;
   gap: 0.125rem;

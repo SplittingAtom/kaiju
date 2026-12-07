@@ -5,6 +5,7 @@ import {
   CURRENT,
   DELETED,
   nodeKey,
+  type NodeActivity,
   type PanelNode,
   type PlacedFolder,
   type TreeCounts,
@@ -20,15 +21,39 @@ interface Option {
   readonly text: string;
 }
 
-function options(placed: readonly PlacedFolder[], counts: TreeCounts): readonly Option[] {
+/**
+ * An option's words: its count, and its threads with new activity (KOBE-915) as a red-dot
+ * character and a count, so the dot is never the only signal. Every node shows, so each counts
+ * only its own threads.
+ */
+function optionText(
+  levels: number,
+  name: string,
+  count: number,
+  node: PanelNode,
+  activity: ReadonlyMap<string, NodeActivity>,
+): string {
+  const n = activity.get(nodeKey(node))?.own ?? 0;
+  const marked = n === 0 ? "" : ` ● ${n} new`;
+  return `${indent(levels)}${name} (${count})${marked}`;
+}
+
+function options(
+  placed: readonly PlacedFolder[],
+  counts: TreeCounts,
+  activity: ReadonlyMap<string, NodeActivity>,
+): readonly Option[] {
+  const option = (node: PanelNode, levels: number, name: string, count: number): Option => ({
+    node,
+    text: optionText(levels, name, count, node, activity),
+  });
   return [
-    { node: CURRENT, text: `Current (${counts.current})` },
-    { node: ARCHIVED, text: `${indent(1)}Archived (${counts.archived})` },
-    ...placed.map((p) => ({
-      node: { kind: "folder", id: p.folder.id } as const,
-      text: `${indent(p.depth - 1)}${p.folder.name} (${p.folder.threads})`,
-    })),
-    { node: DELETED, text: `Deleted (${counts.deleted})` },
+    option(CURRENT, 0, "Current", counts.current),
+    option(ARCHIVED, 1, "Archived", counts.archived),
+    ...placed.map((p) =>
+      option({ kind: "folder", id: p.folder.id }, p.depth - 1, p.folder.name, p.folder.threads),
+    ),
+    option(DELETED, 0, "Deleted", counts.deleted),
   ];
 }
 
@@ -40,6 +65,7 @@ function options(placed: readonly PlacedFolder[], counts: TreeCounts): readonly 
 export function FolderPicker({
   placed,
   counts,
+  activity,
   chosen,
   choose,
   onNewFolder,
@@ -48,6 +74,8 @@ export function FolderPicker({
 }: {
   readonly placed: readonly PlacedFolder[];
   readonly counts: TreeCounts;
+  /** Threads with new activity per node (KOBE-915). */
+  readonly activity: ReadonlyMap<string, NodeActivity>;
   readonly chosen: PanelNode;
   choose(node: PanelNode): void;
   onNewFolder(): void;
@@ -55,7 +83,7 @@ export function FolderPicker({
   readonly chosenBindings: MenuBindings | null;
   readonly chosenName: string;
 }) {
-  const list = options(placed, counts);
+  const list = options(placed, counts, activity);
   return (
     <div className="flex items-center gap-2">
       <select
