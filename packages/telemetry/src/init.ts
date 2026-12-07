@@ -9,6 +9,7 @@ import {
   TracerProvider,
   type SpanExporter,
 } from "@opentelemetry/sdk-trace";
+import { collectorLookup, endpointPort } from "./collector-egress.js";
 import type { TelemetryConfig } from "./config.js";
 import { ContentGuardExporter } from "./content.js";
 import { RELAY_QUEUE_DEFAULTS, SpanRelay, type RelayQueueOptions } from "./relay.js";
@@ -47,17 +48,33 @@ const OFF: Telemetry = {
 };
 
 /**
+ * The OTLP/HTTP exporter. An endpoint from the Site console (`restrictTo`, KOBE-643) connects only
+ * to addresses inside the chart's allowed list, checked at every connect (DNS rebinding).
+ */
+function otlpExporter(config: TelemetryConfig): OTLPTraceExporter {
+  const url = `${config.endpoint}/v1/traces`;
+  const restrict = config.restrictTo;
+  return new OTLPTraceExporter({
+    url,
+    headers: { ...config.headers },
+    ...(restrict
+      ? {
+          httpAgentOptions: {
+            keepAlive: true,
+            lookup: collectorLookup(restrict, endpointPort(new URL(url))),
+          },
+        }
+      : {}),
+  });
+}
+
+/**
  * Starts tracing when an endpoint is configured; otherwise registers nothing, so the API's no-op
  * tracer stays in place. Only W3C trace context is propagated (no baggage).
  */
 export function initTelemetry(config: TelemetryConfig, options: InitOptions = {}): Telemetry {
   if (!config.enabled && !options.exporter) return OFF;
-  const inner =
-    options.exporter ??
-    new OTLPTraceExporter({
-      url: `${config.endpoint}/v1/traces`,
-      headers: { ...config.headers },
-    });
+  const inner = options.exporter ?? otlpExporter(config);
   const exporter = new ContentGuardExporter(inner, config.captureContent);
   const idGenerator = new RunIdGenerator();
   // SDK 3.x (KOBE-859): the provider and processors read no OTEL_* variables; the context manager,
@@ -72,13 +89,7 @@ export function initTelemetry(config: TelemetryConfig, options: InitOptions = {}
     ],
   });
   // Relayed spans: their own exporter instance and bounded queue, behind the same content gate.
-  const relayInner =
-    options.relayExporter ??
-    options.exporter ??
-    new OTLPTraceExporter({
-      url: `${config.endpoint}/v1/traces`,
-      headers: { ...config.headers },
-    });
+  const relayInner = options.relayExporter ?? options.exporter ?? otlpExporter(config);
   relay = new SpanRelay(
     new ContentGuardExporter(relayInner, config.captureContent),
     resourceFromAttributes({ "service.name": RELAY_SERVICE_NAME }),

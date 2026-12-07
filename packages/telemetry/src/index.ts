@@ -1,4 +1,4 @@
-export { loadTelemetryConfig, type TelemetryConfig } from "./config.js";
+export { loadTelemetryConfig, parseOtelHeaders, type TelemetryConfig } from "./config.js";
 export { filterAttributes, isContentKey } from "./content.js";
 export {
   RELAY_SERVICE_NAME,
@@ -42,9 +42,40 @@ export { ROOT_CONTEXT, trace } from "@opentelemetry/api";
 export {
   ScoreExportError,
   createLangfuseScoreSink,
+  createSwitchingScoreSink,
   langfuseScoresUrl,
   type ScoreSink,
   type ScoreSinkOptions,
+  type SwitchingScoreSink,
   type TraceScore,
 } from "./scores.js";
 export * from "./metrics/index.js";
+export {
+  checkCollectorEndpoint,
+  collectorAddressAllowed,
+  collectorLookup,
+  endpointPort,
+  normalizeEndpoint,
+  parseCollectorEgress,
+  resolveAll,
+  type CollectorEgress,
+  type CollectorEndpointCheck,
+  type CollectorEndpointFailure,
+  type Resolve,
+} from "./collector-egress.js";
+export {
+  createTelemetryController,
+  telemetryFingerprint,
+  type TelemetryController,
+} from "./controller.js";
+export {
+  REMOTE_CONFIG_PATH,
+  REMOTE_POLL_MS,
+  remoteTelemetrySchema,
+  remoteToConfig,
+  startTelemetry,
+  type RemoteLog,
+  type RemoteTelemetry,
+  type StartTelemetryOptions,
+  type TelemetryHandle,
+} from "./remote.js";

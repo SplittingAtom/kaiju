@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createLangfuseScoreSink, langfuseScoresUrl, type TraceScore } from "./scores.js";
+import {
+  createLangfuseScoreSink,
+  createSwitchingScoreSink,
+  langfuseScoresUrl,
+  type TraceScore,
+} from "./scores.js";
 
 const SCORE: TraceScore = {
   id: "0b6f0d4e-5a3c-4d8e-9a43-5f7b0f2d1c11",
@@ -89,5 +94,28 @@ describe("createLangfuseScoreSink", () => {
     });
     const err = await down?.upsert(SCORE).catch((e: unknown) => e);
     expect(String(err)).toBe("ScoreExportError: trace score upsert failed");
+  });
+});
+
+describe("createSwitchingScoreSink (KOBE-643)", () => {
+  it("follows the configuration in force and does nothing while it has no Langfuse endpoint", async () => {
+    const urls: string[] = [];
+    const fetchFn = ((url: string) => {
+      urls.push(url);
+      return Promise.resolve(new Response("{}", { status: 200 }));
+    }) as typeof fetch;
+    let config: { enabled: boolean; endpoint?: string; headers: Record<string, string> } = {
+      enabled: false,
+      headers: {},
+    };
+    const sink = createSwitchingScoreSink(() => config, { fetch: fetchFn });
+    expect(sink.active()).toBe(false);
+    await sink.remove("a");
+    config = { enabled: true, endpoint: "https://lf.example/api/public/otel", headers: {} };
+    expect(sink.active()).toBe(true);
+    await sink.remove("b");
+    config = { enabled: true, endpoint: "http://tempo:4318", headers: {} };
+    await sink.remove("c");
+    expect(urls).toEqual(["https://lf.example/api/public/scores/b"]);
   });
 });

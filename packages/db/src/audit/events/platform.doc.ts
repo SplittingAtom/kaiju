@@ -99,4 +99,9 @@ export const PLATFORM_EVENT_DOCS = {
       "`setting` (require_two_factor, audit_pii_retention_hours, kaiju_mcp_mode, kaiju_reads_per_minute, kaiju_writes_per_hour, git_connections, git_allowed_hosts, file_version_keep_versions, file_version_keep_days, smart_starters_allowed; rows from before the rename say kobe_mcp_mode, kobe_reads_per_minute and kobe_writes_per_hour), `value`, `hosts?`, `previous?`, `previousHosts?`",
     when: "Site setting changed",
   },
+  "site.tracing.updated": {
+    fields:
+      "`enabled`, `captureContent`, `endpointHost` (the collector's host and port, null without an endpoint), `headers` (set, cleared, kept), `headerNames` (names only; values are never recorded)",
+    when: "Tracing changed in Site console → System → Observability (KOBE-643)",
+  },
 } satisfies Record<keyof typeof PLATFORM_EVENTS, AuditEventDoc>;

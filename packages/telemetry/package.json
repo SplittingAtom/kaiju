@@ -21,6 +21,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@kaiju/address-policy": "workspace:*",
     "@kaiju/protocol": "workspace:*",
     "@opentelemetry/api": "~1.10.0",
     "@opentelemetry/context-async-hooks": "^3.1.1",

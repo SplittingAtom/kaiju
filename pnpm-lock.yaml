@@ -465,6 +465,9 @@ importers:
 
   packages/telemetry:
     dependencies:
+      '@kaiju/address-policy':
+        specifier: workspace:*
+        version: link:../address-policy
       '@kaiju/protocol':
         specifier: workspace:*
         version: link:../protocol
