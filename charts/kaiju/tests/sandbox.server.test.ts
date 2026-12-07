@@ -399,6 +399,16 @@ describe("release-side NetworkPolicy", () => {
               },
             },
           },
+          // KOBE-643: the model gateway reads the tracing setting in force.
+          {
+            podSelector: {
+              matchLabels: {
+                "app.kubernetes.io/name": "kobe",
+                "app.kubernetes.io/instance": "kaiju",
+                "app.kubernetes.io/component": "model-gateway",
+              },
+            },
+          },
         ],
         ports: [{ protocol: "TCP", port: 8082 }],
       },

@@ -14,6 +14,7 @@ import type { GitMcpService } from "../git-tools/mcp-service.js";
 import { createRateLimiter, type RateLimiter } from "../sandbox/rate-limit.js";
 import { invalidRequest, notFound, readJson } from "../http/request.js";
 import { createInternalGitRoutes, type InternalGitDeps } from "./internal-git.js";
+import { createInternalTelemetryRoutes, type InternalTelemetryDeps } from "./internal-telemetry.js";
 
 /**
  * The server's internal listener (port 8082): the MCP proxy's policy re-check (KOBE-58). Not on the
@@ -70,6 +71,8 @@ export interface InternalAppDeps {
   readonly gitMcp?: GitMcpService;
   /** The egress proxy's git decisions (KOBE-763), with its own key; unset: not mounted. */
   readonly git?: InternalGitDeps;
+  /** The tracing configuration for the proxies and the gateway (KOBE-643); unset: not mounted. */
+  readonly telemetry?: InternalTelemetryDeps;
 }
 
 const callBodySchema = z.strictObject({
@@ -281,5 +284,8 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
 
   app.route("/internal/v1/mcp", mcp);
   if (deps.git) app.route("/internal/v1/git", createInternalGitRoutes(deps.git));
+  if (deps.telemetry) {
+    app.route("/internal/v1/telemetry", createInternalTelemetryRoutes(deps.telemetry));
+  }
   return app;
 }

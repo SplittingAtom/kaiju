@@ -25,13 +25,7 @@ import { adoptLegacyEnv } from "@kaiju/protocol/legacy-env";
 import { deriveTraceSpanKey } from "@kaiju/protocol/node";
 import type { ThinkingLevel } from "@kaiju/protocol";
 import { verifySessionToken } from "@kaiju/session-token";
-import {
-  initTelemetry,
-  loadMetricsConfig,
-  loadTelemetryConfig,
-  observePool,
-  startMetrics,
-} from "@kaiju/telemetry";
+import { loadMetricsConfig, observePool, startMetrics, startTelemetry } from "@kaiju/telemetry";
 import { loadConfig } from "./config.js";
 import { createModelGateway } from "./gateway.js";
 import { TtlCache } from "./cache.js";
@@ -53,7 +47,8 @@ const RESYNC_EVERY_MS = 5_000;
 // KOBE-748: old KOBE_* names move to KAIJU_* before anything reads process.env (one release).
 adoptLegacyEnv(process.env);
 const config = loadConfig(process.env);
-const telemetry = initTelemetry(loadTelemetryConfig(process.env, "model-gateway"));
+// Tracing from the Helm values, then the Site console's setting from the server (KOBE-643).
+const telemetry = startTelemetry(process.env, "model-gateway", { log: logger });
 // Prometheus metrics (KOBE-854) on their own port; a port in use stops the start.
 const metricsServer = startMetrics(loadMetricsConfig(process.env, "model-gateway"), {
   onError: (err) => logger.warn({ err }, "metrics scrape failed"),

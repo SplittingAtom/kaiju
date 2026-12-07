@@ -1,0 +1,21 @@
+{{- $t := .Values.telemetry | default dict -}}
+{{- if not $t.gatewayInternalKeySecret -}}
+{{- include "kaiju.requireOnlineToGenerate" (dict "root" . "what" "the model gateway internal key" "value" "telemetry.gatewayInternalKeySecret") -}}
+{{- $name := include "kaiju.gatewayInternalKeySecretName" . -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name -}}
+{{- $data := ($existing).data | default dict -}}
+# key: what the model gateway presents to the server's internal listener to read the tracing
+# configuration in force (KOBE-643). Separate from the proxies' keys. Generated once and kept
+# across upgrades; held by the server and the model gateway only.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  key: {{ ternary (index $data "key" | default "" | b64dec) (randAlphaNum 48) (hasKey $data "key") | quote }}
+{{- end }}

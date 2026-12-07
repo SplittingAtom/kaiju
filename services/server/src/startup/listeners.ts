@@ -1,3 +1,4 @@
+import type { TracingHelm } from "../tracing/settings.js";
 import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import { signSiteEgressToken } from "@kaiju/session-token";
@@ -30,6 +31,8 @@ export interface ListenersInput {
   readonly workspaceSync: WorkspaceSync | undefined;
   /** The user-facing app's options besides the skill import (built from the sandbox here). */
   readonly app: AppOptions;
+  /** The Helm tracing values (KOBE-643), for the internal tracing route. */
+  readonly tracing: TracingHelm;
 }
 
 export interface Listeners {
@@ -171,6 +174,18 @@ function internalListener(
               },
             }
           : {}),
+        // The tracing configuration for the proxies and the gateway (KOBE-643), each its own key.
+        telemetry: {
+          db: deps.database.db,
+          envelope: deps.envelope,
+          helm: i.tracing,
+          keys: [internalKey, i.config.modelGatewayInternalKey].filter(
+            (k): k is string => k !== undefined,
+          ),
+          // The egress proxy carries sandbox traffic: it never dials a collector, its spans go
+          // through the server (relay), and it never gets the collector's headers.
+          relayKeys: i.config.egressProxyInternalKey ? [i.config.egressProxyInternalKey] : [],
+        },
       }).fetch,
       port: i.config.internalPort,
     },

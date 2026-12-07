@@ -108,3 +108,38 @@ export function createLangfuseScoreSink(
       ),
   };
 }
+
+/**
+ * A score sink that follows the tracing configuration in force (KOBE-643): it asks `current()` on
+ * every call and speaks to the Langfuse endpoint of that moment; with tracing off or another
+ * backend, `active()` is false and calls do nothing.
+ */
+export interface SwitchingScoreSink extends ScoreSink {
+  active(): boolean;
+}
+
+export function createSwitchingScoreSink(
+  current: () => Pick<TelemetryConfig, "enabled" | "endpoint" | "headers">,
+  options: ScoreSinkOptions = {},
+): SwitchingScoreSink {
+  let key = "";
+  let sink: ScoreSink | undefined;
+  const now = (): ScoreSink | undefined => {
+    const c = current();
+    const next = JSON.stringify([c.enabled, c.endpoint ?? null, c.headers]);
+    if (next !== key) {
+      key = next;
+      sink = createLangfuseScoreSink(c, options);
+    }
+    return sink;
+  };
+  return {
+    active: () => now() !== undefined,
+    upsert: async (score) => {
+      await now()?.upsert(score);
+    },
+    remove: async (id) => {
+      await now()?.remove(id);
+    },
+  };
+}

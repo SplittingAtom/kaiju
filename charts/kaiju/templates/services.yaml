@@ -29,7 +29,7 @@
       "extraPorts" "- name: sandbox\n  containerPort: 8081\n- name: internal\n  containerPort: 8082"
       "extraServicePorts" "- name: sandbox\n  port: 8081\n  targetPort: sandbox\n- name: internal\n  port: 8082\n  targetPort: internal"
       "extraMounts" (include "kaiju.extraCaMounts" .) "extraVolumes" (include "kaiju.extraCaVolumes" .)
-      "env" (printf "- name: KAIJU_PROCESS\n  value: server\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s" $runtime $reconcile $rescanIncomplete $refresh $sessionTtl (include "kaiju.uploadEnv" .) (printf "%s\n%s" $common (include "kaiju.serverDbEnv" .)) (include "kaiju.authEnv" .) (include "kaiju.smtpEnv" .) (include "kaiju.sandboxEnv" .) (include "kaiju.serverInternalEnv" .) (include "kaiju.serverModelsEnv" .) (include "kaiju.egressHeaderEnv" .) (include "kaiju.envelopeEnv" .) (include "kaiju.telemetryEnv" .) (include "kaiju.auditForwardingEnv" .) (include "kaiju.retentionEnv" .) (include "kaiju.modelDefaultsEnv" .) (include "kaiju.skillMirrorEnv" .) (include "kaiju.extraCaEnv" .) (include "kaiju.brandingEnv" .))) }}
+      "env" (printf "- name: KAIJU_PROCESS\n  value: server\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n%s" $runtime $reconcile $rescanIncomplete $refresh $sessionTtl (include "kaiju.uploadEnv" .) (printf "%s\n%s" $common (include "kaiju.serverDbEnv" .)) (include "kaiju.authEnv" .) (include "kaiju.smtpEnv" .) (include "kaiju.sandboxEnv" .) (include "kaiju.serverInternalEnv" .) (include "kaiju.serverModelsEnv" .) (include "kaiju.egressHeaderEnv" .) (include "kaiju.envelopeEnv" .) (printf "%s\n%s" (include "kaiju.telemetryEnv" .) (include "kaiju.serverGatewayKeyEnv" .)) (include "kaiju.auditForwardingEnv" .) (include "kaiju.retentionEnv" .) (include "kaiju.modelDefaultsEnv" .) (include "kaiju.skillMirrorEnv" .) (include "kaiju.extraCaEnv" .) (include "kaiju.brandingEnv" .))) }}
 ---
 {{ include "kaiju.nodeService" (dict "root" . "component" "scheduler" "image" "server" "values" .Values.scheduler
       "serviceAccount" (include "kaiju.schedulerServiceAccount" .) "automountToken" true "preflight" true "migrations" true
@@ -41,14 +41,14 @@
 {{ include "kaiju.nodeService" (dict "root" . "component" "mcp-proxy" "image" "mcp-proxy" "values" .Values.mcpProxy
       "extraPorts" (printf "- name: internal\n  containerPort: %s" (include "kaiju.mcpProxyInternalPort" .))
       "extraServicePorts" (printf "- name: internal\n  port: %s\n  targetPort: internal" (include "kaiju.mcpProxyInternalPort" .))
-      "env" (printf "%s\n%s" (include "kaiju.mcpProxyEnv" .) (include "kaiju.telemetryEnv" .))) }}
+      "env" (printf "%s\n%s\n%s" (include "kaiju.mcpProxyEnv" .) (include "kaiju.telemetryEnv" .) (include "kaiju.telemetryConfigEnv" (dict "root" . "secret" (include "kaiju.mcpInternalKeySecretName" .))))) }}
 ---
 {{/* Egress proxy (KOBE-38): reads allowlists and writes connection audit as the app role; holds
   only its own session key and the header-injection secret (KOBE-39). Waits for migrations like
   the server. */}}
 {{ include "kaiju.nodeService" (dict "root" . "component" "egress-proxy" "image" "egress-proxy" "values" .Values.egressProxy
       "migrations" true "annotations" $dbAnnotations
-      "env" (printf "%s\n%s" (include "kaiju.egressProxyEnv" .) (include "kaiju.telemetryEnv" .))) }}
+      "env" (printf "%s\n%s" (include "kaiju.egressProxyEnv" .) (include "kaiju.telemetryRelayEnv" (dict "root" . "secret" (include "kaiju.egressInternalKeySecretName" .))))) }}
 ---
 {{- include "kaiju.checkModelGatewayMemory" . }}
 {{/* Model gateway shim (KOBE-40): sandboxes' only way to a model. Reads principals and virtual keys
@@ -56,4 +56,4 @@
 {{ include "kaiju.nodeService" (dict "root" . "component" "model-gateway" "image" "model-gateway"
       "values" (include "kaiju.modelGatewayValues" . | fromJson)
       "migrations" true "annotations" $dbAnnotations "readyPath" "/healthz"
-      "env" (printf "%s\n%s" (include "kaiju.modelGatewayEnv" .) (include "kaiju.telemetryEnv" .))) }}
+      "env" (printf "%s\n%s\n%s" (include "kaiju.modelGatewayEnv" .) (include "kaiju.telemetryEnv" .) (include "kaiju.telemetryConfigEnv" (dict "root" . "secret" (include "kaiju.gatewayInternalKeySecretName" .))))) }}
