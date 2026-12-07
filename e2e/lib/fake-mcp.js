@@ -68,8 +68,9 @@ const TOOLS = [
 ];
 
 // The test app: renders the tree from the tool result, expands nodes with list_items, selects a
-// table with describe_item (a context chip), "Use in chat" (ui/message), and three probes the gate
-// expects to fail (a fetch out, ui/open-link, the write tool).
+// table with describe_item (a context chip), "Use in chat" (ui/message), and three probes: a fetch out
+// and the write tool the gate expects to fail, and ui/open-link to a site outside App links, which
+// asks the member first (KOBE-656).
 const APP = () => `<!doctype html>
 <html><head><meta charset="utf-8"><title>E2E Explorer</title>
 <!-- e2e-template-marker v${version} -->

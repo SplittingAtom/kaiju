@@ -33,6 +33,8 @@ export interface Connector {
   readonly refreshedAt: string | null;
   /** Why the last refresh did not check the connector's app templates (KOBE-433). */
   readonly templatesSkipped?: string | null;
+  /** Origins its MCP Apps may open without asking (KOBE-656); absent from an older server. */
+  readonly linkOrigins?: readonly string[];
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -226,6 +228,13 @@ export const setTemplatePlacement = (id: string, uri: string, placement: AppPlac
     `${BASE}/${encodeURIComponent(id)}/templates/placement`,
     { method: "PUT", json: { uri, placement } },
   );
+
+/** Replaces the origins its apps may open without asking (KOBE-656). */
+export const setConnectorLinkOrigins = (id: string, origins: readonly string[]) =>
+  apiRequest<{ origins: readonly string[] }>(`${BASE}/${encodeURIComponent(id)}/link-origins`, {
+    method: "PUT",
+    json: { origins },
+  });
 
 /** Sets or replaces the site-wide key (KOBE-303); the key never comes back, only a hint. */
 export const setSiteKey = (id: string, apiKey: string) =>

@@ -49,6 +49,12 @@ export const teamAreas: readonly CatalogArea[] = [
         "Team members (`team.chat`). Decided and audited by the server; body is capped at 64 KiB.",
       ],
       [
+        "post",
+        "/v1/team/apps/{appId}/links",
+        "Decide an MCP App's request to open a link",
+        "Team members (`team.chat`). `open` for an allowlisted origin or a confirmed link, else `confirm`; `opened: true` records the open (host only).",
+      ],
+      [
         "get",
         "/v1/team/apps/{appId}/frame",
         "Serve the sandboxed HTML document of an approved MCP App",

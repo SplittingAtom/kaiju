@@ -317,7 +317,7 @@ whether one stopped (see the install guide's "Workspace deletion").
   artifact column or the rail). Select a connector's name to open its details at the side: server
   URL, authentication and whose key it uses (never the key itself), status and when Kaiju last
   checked it for changes, which teams enabled it and with what exposure, its app templates
-  (`ui://`) with their approval and where each opens, and every tool under **Read only** or
+  (`ui://`) with their approval and where each opens, its **App links**, and every tool under **Read only** or
   **Write** with its description, risk hints (destructive, idempotent, open world), inputs, whether
   it is pinned or awaiting approval, and an **MCP-UI** badge when it opens an app. From 12 tools
   on, a **Filter tools** field narrows the list by name or description ("12 of 140 tools") and
@@ -328,6 +328,13 @@ whether one stopped (see the install guide's "Workspace deletion").
   Kaiju's built-in connectors and cannot be used for a registered connector. The upgrade to these
   names renamed a registered connector that already had one to `<name>-registered`, with its
   rules and settings, and recorded that in the audit log.
+- **App links.** Under a connector's app templates (in **Review**), **App links** lists the sites
+  its apps may open in a new tab straight away, after a member's click in the app: one origin per
+  line, `https://host`, `https://*.host` (any subdomain, not the domain itself) or either with a
+  `:port`, no path, at most 32. For example `https://*.app.example.com`. Any other https link an
+  app asks to open shows the member "This app wants to open _host_. Open?" first; other schemes
+  never open. Each open is recorded (`mcp.app_link_opened`, host only), and each change of the
+  list (`mcp.connector.link_origins_set`).
 - **Adding a connector that uses OAuth.** Kaiju lists an OAuth server's tools with a site admin's
   own connected account, so a new one has **No tools yet: connect an account** in the list until
   someone connects. The server is reached through Kaiju's connector policy like any other.

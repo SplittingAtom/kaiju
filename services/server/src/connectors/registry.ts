@@ -116,6 +116,8 @@ export interface ConnectorView {
   readonly refreshedAt: Date | null;
   /** Why the last refresh did not check its MCP Apps templates (KOBE-433); site admins only. */
   readonly templatesSkipped: string | null;
+  /** Origins its MCP Apps may open without asking (KOBE-656). */
+  readonly linkOrigins: readonly string[];
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -149,6 +151,7 @@ const columns = {
   refreshSkipped: connectors.refreshSkipped,
   refreshedAt: connectors.refreshedAt,
   templatesSkipped: connectors.templatesSkipped,
+  linkOrigins: connectors.linkOrigins,
   createdAt: connectors.createdAt,
   updatedAt: connectors.updatedAt,
 } as const;

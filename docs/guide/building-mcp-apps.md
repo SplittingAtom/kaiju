@@ -28,7 +28,7 @@ sandboxed frame with an opaque origin. The app talks to Kaiju only over the fram
 
 - **`ui/initialize`** answers with `hostInfo` `{name: "kaiju", version: "1"}`, the host
   capabilities (`serverTools`, `logging`, `message` with text, `updateModelContext` with text and
-  structured content) and the host context (theme, display mode, size, locale, and
+  structured content, `openLinks`) and the host context (theme, display mode, size, locale, and
   `availableDisplayModes` `inline` and `fullscreen`). It carries no member or team identifiers.
   Decide what to do from the capabilities and the context, not from the host name.
 - **`tools/call`** and **`tools/list`** go through Kaiju's server, which decides every call like
@@ -38,9 +38,26 @@ sandboxed frame with an opaque origin. The app talks to Kaiju only over the fram
 - **`ui/update-model-context`** shows a context chip (at most 8 KiB).
 - **`ui/request-display-mode`** (`inline` or `fullscreen`), `ui/notifications/size-changed` and
   logging notifications (dropped).
-- Everything else, `ui/open-link`, `ui/download-file`, `resources/*`, `sampling/*` and
-  `elicitation/*` included, is refused with JSON-RPC error `-32601` and
-  `data.reason: "not_allowed_in_kaiju"`.
+- **`ui/open-link {url}`** opens the URL in a new browser tab. Check
+  `getHostCapabilities()?.openLinks` and call `ui/open-link` from your click or key handler; a
+  plain `<a target="_blank">` does nothing, because the frame may not open windows. Kaiju opens
+  the tab itself (with `noopener,noreferrer`, so the page gets no opener and no referrer):
+  - The URL must be absolute `https:` without a user name or password, at most 2048 characters.
+    Anything else (`http:`, `javascript:`, `data:`, `blob:`, `file:`, relative URLs) is refused
+    with `-32602` and nothing opens.
+  - The member must have clicked or pressed a key in your app just before (the browser's user
+    activation, a few seconds). Otherwise, or for a second link from the same click, the answer
+    is `-32601` with `data.reason: "no_user_gesture"`.
+  - A URL whose origin is on the connector's **App links** list (set by a site admin) opens
+    straight away. Any other https URL first shows Kaiju's question "This app wants to open
+    _host_. Open?"; if the member chooses **Cancel**, the answer is `-32000` with
+    `data.reason: "link_declined"` and a message you can show. After a **Cancel**, your app's next
+    link needs a new click in it. If the click is too old by the time Kaiju would open the tab,
+    nothing opens and the answer is `-32000` with `data.reason: "link_blocked"`.
+  - The answer is `{}` once the tab opened. Each open is recorded in the audit log with the
+    destination host only.
+- Everything else, `ui/download-file`, `resources/*`, `sampling/*` and `elicitation/*` included,
+  is refused with JSON-RPC error `-32601` and `data.reason: "not_allowed_in_kaiju"`.
 
 Limits per frame: 40 messages per second, 64 KiB per message, 10 requests per second, one tool
 call at a time (at most 4 waiting), results up to 4 MiB, `ui/message` text up to 4 KiB.

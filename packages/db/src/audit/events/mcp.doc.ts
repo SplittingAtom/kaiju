@@ -16,6 +16,11 @@ export const MCP_EVENT_DOCS = {
       "`connectorId`, `userId`, `threadId`, `tool`, `reason` (no_access, expired, too_many_cards, invalid)",
     when: "A rail-launched app card that waited for a run was dropped at insertion instead of inserted (KOBE-440)",
   },
+  "mcp.app_link_opened": {
+    fields:
+      "`connectorId`, `userId`, `uri`, `templateSha256`, `host`, `via` (allowlist, confirmed)",
+    when: "An MCP App opened a link in a new tab (`ui/open-link`, KOBE-656) after a click or key press in its frame: the origin was on the connector's link allowlist, or the member confirmed it. The destination host only, never the path or query",
+  },
   "mcp.list_refused": {
     fields: "`sandboxId`, `userId`, `connectorId`, `reason`",
     when: "The MCP proxy asked to list the tools of a connector the team has not enabled; nothing is offered (KOBE-106), throttled per sandbox",
