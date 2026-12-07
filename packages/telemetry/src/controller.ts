@@ -51,6 +51,10 @@ export function createTelemetryController(
       enqueue(async () => {
         if (closed || telemetryFingerprint(next) === telemetryFingerprint(config)) return false;
         const previous = running;
+        // Capture switched off: what the old provider still holds leaves without content.
+        if (config.captureContent && !(next.enabled && next.captureContent)) {
+          previous.dropContent?.();
+        }
         config = next;
         try {
           await previous.shutdown();

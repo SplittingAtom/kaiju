@@ -179,11 +179,12 @@ function internalListener(
           db: deps.database.db,
           envelope: deps.envelope,
           helm: i.tracing,
-          keys: [
-            internalKey,
-            i.config.egressProxyInternalKey,
-            i.config.modelGatewayInternalKey,
-          ].filter((k): k is string => k !== undefined),
+          keys: [internalKey, i.config.modelGatewayInternalKey].filter(
+            (k): k is string => k !== undefined,
+          ),
+          // The egress proxy carries sandbox traffic: it never dials a collector, its spans go
+          // through the server (relay), and it never gets the collector's headers.
+          relayKeys: i.config.egressProxyInternalKey ? [i.config.egressProxyInternalKey] : [],
         },
       }).fetch,
       port: i.config.internalPort,

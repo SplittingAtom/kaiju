@@ -80,6 +80,24 @@ describe("createTelemetryController (KOBE-643: reload without a restart)", () =>
     expect(telemetryState()).toEqual({ enabled: true, captureContent: true });
   });
 
+  it("drops content from spans still queued when capture is switched off", async () => {
+    const { endpoint, received } = await collector();
+    controller = createTelemetryController({
+      ...OFF,
+      enabled: true,
+      endpoint,
+      captureContent: true,
+    });
+    await withSpan(
+      "kaiju.queued",
+      { attributes: { "kaiju.tool.input": "queued secret input" } },
+      () => undefined,
+    );
+    await controller.apply({ ...OFF, enabled: true, endpoint, captureContent: false });
+    expect(received.map((r) => r.body).join("")).toContain("kaiju.queued");
+    expect(received.map((r) => r.body).join("")).not.toContain("queued secret input");
+  });
+
   it("serializes concurrent changes: the last one wins", async () => {
     const { endpoint } = await collector();
     controller = createTelemetryController(OFF);

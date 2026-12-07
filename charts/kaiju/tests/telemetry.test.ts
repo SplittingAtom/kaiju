@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseAllDocuments } from "yaml";
+import { AddressPolicy } from "../../../packages/address-policy/src/index.js";
+import { generateSessionKeyPair } from "../../../packages/session-token/src/index.js";
+import { loadConfig as loadEgressConfig } from "../../../services/egress-proxy/src/config.js";
 
 // Render tests for OpenTelemetry tracing values (KOBE-10).
 
@@ -17,13 +20,9 @@ const BASE: Record<string, string> = {
   "smtp.from": "Kaiju <kaiju@example.com>",
   "global.allowGeneratedSecretsOffline": "true",
 };
-const SERVICES = [
-  "kaiju-server",
-  "kaiju-scheduler",
-  "kaiju-mcp-proxy",
-  "kaiju-egress-proxy",
-  "kaiju-model-gateway",
-];
+// The services that dial the collector themselves. The egress proxy carries sandbox traffic: its
+// spans go through the server (relay, KOBE-643) and it holds no collector URL or credential.
+const SERVICES = ["kaiju-server", "kaiju-scheduler", "kaiju-mcp-proxy", "kaiju-model-gateway"];
 
 type Manifest = { kind: string; metadata: { name: string }; [k: string]: any };
 
@@ -163,7 +162,7 @@ describe("tracing set in the Site console (KOBE-643)", () => {
     }
   });
 
-  it("renders the allowed destinations into the egress policies of the server and the proxies", () => {
+  it("renders the allowed destinations into the egress policies of the server, the MCP proxy and the gateway", () => {
     const ms = render({
       ...EGRESS,
       "server.networkPolicy.restrictEgress": "true",
@@ -174,12 +173,7 @@ describe("tracing set in the Site console (KOBE-643)", () => {
       to: [{ ipBlock: { cidr: "192.168.1.40/32" } }],
       ports: [{ protocol: "TCP", port: 4318 }],
     };
-    for (const name of [
-      "kaiju-server-egress",
-      "kaiju-mcp-proxy",
-      "kaiju-egress-proxy",
-      "kaiju-model-gateway",
-    ]) {
+    for (const name of ["kaiju-server-egress", "kaiju-mcp-proxy", "kaiju-model-gateway"]) {
       const p = policy(ms, name);
       expect(p, name).toBeDefined();
       expect(p?.spec.egress, name).toContainEqual(rule);
@@ -194,5 +188,55 @@ describe("tracing set in the Site console (KOBE-643)", () => {
       }),
     ).toThrow();
     expect(() => render({ "telemetry.allowedEgress[0].cidr": "192.168.1.40/32" })).toThrow();
+  });
+});
+
+describe("the egress proxy never reaches a collector (KOBE-643 review)", () => {
+  const LAN = {
+    "telemetry.allowedEgress[0].cidr": "192.168.1.40/32",
+    "telemetry.allowedEgress[0].ports[0]": "4318",
+    "telemetry.endpoint": "http://otel:4318",
+    "telemetry.headersSecret": "otel-auth",
+  };
+
+  it("relays its spans through the server and holds no collector URL or credential", () => {
+    const ms = render(LAN);
+    const env = deploymentEnv(ms, "kaiju-egress-proxy").filter((e) =>
+      e.name.startsWith("KAIJU_OTEL_"),
+    );
+    expect(env.map((e) => e.name)).toEqual([
+      "KAIJU_OTEL_RELAY",
+      "KAIJU_OTEL_CONFIG_URL",
+      "KAIJU_OTEL_CONFIG_KEY",
+    ]);
+    expect(JSON.stringify(env)).not.toMatch(/otel-auth|otel:4318|192\.168\.1\.40/);
+  });
+
+  it("renders no telemetry.allowedEgress CIDR into the egress proxy's policy", () => {
+    const ms = render(LAN);
+    const p = policy(ms, "kaiju-egress-proxy");
+    expect(p).toBeDefined();
+    expect(JSON.stringify(p)).not.toContain("192.168.1.40");
+  });
+
+  it("refuses a sandbox's connection to an allowedEgress address", () => {
+    const ms = render(LAN);
+    const env = Object.fromEntries(
+      deploymentEnv(ms, "kaiju-egress-proxy")
+        .filter((e) => typeof e.value === "string")
+        .map((e) => [e.name, e.value as string]),
+    );
+    const config = loadEgressConfig({
+      ...env,
+      KAIJU_DATABASE_URL: "postgres://x",
+      KAIJU_SESSION_VERIFY_KEY_EGRESS_PROXY: generateSessionKeyPair().publicPem,
+      KAIJU_EGRESS_INTERNAL_KEY: "i".repeat(40),
+    });
+    const addresses = new AddressPolicy({
+      allowedInternal: config.allowedInternalCidrs,
+      internalTargets: config.internalTargets,
+    });
+    expect(addresses.check("192.168.1.40")).toBe("forbidden");
+    expect(addresses.check("192.168.1.40", { internal: true })).toBe("forbidden");
   });
 });

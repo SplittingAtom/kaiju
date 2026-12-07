@@ -48,7 +48,7 @@
   the server. */}}
 {{ include "kaiju.nodeService" (dict "root" . "component" "egress-proxy" "image" "egress-proxy" "values" .Values.egressProxy
       "migrations" true "annotations" $dbAnnotations
-      "env" (printf "%s\n%s\n%s" (include "kaiju.egressProxyEnv" .) (include "kaiju.telemetryEnv" .) (include "kaiju.telemetryConfigEnv" (dict "root" . "secret" (include "kaiju.egressInternalKeySecretName" .))))) }}
+      "env" (printf "%s\n%s" (include "kaiju.egressProxyEnv" .) (include "kaiju.telemetryRelayEnv" (dict "root" . "secret" (include "kaiju.egressInternalKeySecretName" .))))) }}
 ---
 {{- include "kaiju.checkModelGatewayMemory" . }}
 {{/* Model gateway shim (KOBE-40): sandboxes' only way to a model. Reads principals and virtual keys

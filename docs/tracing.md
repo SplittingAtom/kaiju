@@ -10,9 +10,11 @@ telemetry:
   captureContent: false # site-level opt-in, see below
 ```
 
-The proxies and the gateway restrict egress by NetworkPolicy: add the collector to
-`mcpProxy.networkPolicy.extraEgress`, `egressProxy.networkPolicy.extraEgress` and
-`modelGateway.networkPolicy.extraEgress`.
+The MCP proxy and the gateway restrict egress by NetworkPolicy: add an in-cluster collector to
+`mcpProxy.networkPolicy.extraEgress` and `modelGateway.networkPolicy.extraEgress`. The egress
+proxy never dials a collector (since KOBE-643): it carries sandboxes' internet traffic, so its
+policy admits no collector, it holds neither the endpoint nor the headers, and it sends its spans
+to the server's internal port, which forwards them to the collector in force (below).
 
 These values are the initial setting: a Site admin can change it in the Site console (below).
 
@@ -55,7 +57,7 @@ telemetry:
   pass. Every exporter (and Test connection) connects only to an address it checked at connect
   time, so a name that later resolves elsewhere (DNS rebinding) is refused. Each entry also
   renders a NetworkPolicy egress rule for the server (when `server.networkPolicy.restrictEgress`
-  is on), the MCP proxy, the egress proxy and the model gateway, so the console never chooses a
+  is on), the MCP proxy and the model gateway (never the egress proxy, which relays), so the console never chooses a
   destination the cluster blocks. A public hosted backend with changing addresses can be listed
   as `0.0.0.0/0` on port 443. In-cluster collectors are reached by Service name and pod
   selectors, which a CIDR cannot express: set them as `telemetry.endpoint` with the components'
@@ -66,11 +68,31 @@ telemetry:
   status, a redirect, which is never followed, DNS, connection refused, TLS, timeout, an address
   outside the allowed list). It never shows a header or the collector's answer. Up to 10 tests a
   minute per admin.
+- **The egress proxy relays.** Its spans go to `POST /internal/v1/telemetry/relay/v1/traces` on
+  the server's internal port (its own internal key; OTLP JSON or protobuf, up to 4 MiB per
+  export, 10 exports a second per server replica, burst 40); the server forwards each export to
+  the collector in force with the collector's headers, inside `telemetry.allowedEgress` for a
+  console endpoint, and drops it while tracing is off. The setting the egress proxy reads carries
+  no header values, and `telemetry.allowedEgress` is never rendered into its NetworkPolicy.
+- **The model gateway holds the collector's headers.** Sandboxes talk to the gateway directly,
+  and the gateway now reaches the server's internal port with a key that returns the
+  configuration in force, header values included. This is the same exposure as before the
+  console setting: with `telemetry.headersSecret` the Helm headers were already in the gateway's
+  environment. A compromised gateway could read them either way; sandboxes cannot (they hold no
+  key, and the internal port admits only the proxies' and the gateway's pods). Choose collector
+  credentials that can only write traces.
+- **Rotating the model gateway's internal key** (`<release>-model-gateway-internal`, or your
+  Secret named in `telemetry.gatewayInternalKeySecret`): delete the generated Secret (or put a new
+  `key`, 32 characters or more, in yours) and `helm upgrade`, then restart the server and the
+  model gateway (`kubectl rollout restart deployment/<release>-server
+deployment/<release>-model-gateway`). Nothing is sealed with it; until both run with the new
+  key, the gateway keeps the tracing configuration it last read.
 - **The scheduler** holds no envelope key, so it follows the setting only while it uses the Helm
   endpoint with the Helm headers (or none); with another endpoint its spans (schedule fires) are
   not exported.
 - **Sandboxes** still hold no endpoint or credential: the setting reaches only the server, the
-  proxies and the gateway, and the internal listener admits only those pods.
+  MCP proxy and the gateway (the egress proxy gets it without headers), and the internal
+  listener admits only the proxies' and the gateway's pods.
 
 Configure the initial setting through these values (the `KAIJU_OTEL_*` variables). Since the move to the
 OpenTelemetry JS SDK 3.x (KOBE-859) the services ignore the SDK's own sampler, batch and span-limit

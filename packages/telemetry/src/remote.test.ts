@@ -104,3 +104,32 @@ describe("startTelemetry", () => {
     expect(telemetryState().enabled).toBe(false);
   });
 });
+
+describe("relay mode (the egress proxy)", () => {
+  it("exports to the server's relay route with its own key, never to the collector", async () => {
+    const { fetchFn } = fakeServer([{ ...ON, restricted: true }]);
+    handle = startTelemetry(
+      {
+        KAIJU_OTEL_CONFIG_URL: "http://kaiju-server:8082",
+        KAIJU_OTEL_CONFIG_KEY: "k".repeat(40),
+        KAIJU_OTEL_RELAY: "true",
+      },
+      "egress-proxy",
+      { fetch: fetchFn, pollMs: 3_600_000 },
+    );
+    await handle.refresh();
+    expect(handle.controller.current()).toEqual({
+      enabled: true,
+      endpoint: "http://kaiju-server:8082/internal/v1/telemetry/relay",
+      headers: { authorization: `Bearer ${"k".repeat(40)}` },
+      captureContent: false,
+      serviceName: "kaiju-egress-proxy",
+    });
+  });
+
+  it("refuses relay mode without the server URL and key", () => {
+    expect(() => startTelemetry({ KAIJU_OTEL_RELAY: "true" }, "egress-proxy")).toThrow(
+      /KAIJU_OTEL_RELAY/,
+    );
+  });
+});

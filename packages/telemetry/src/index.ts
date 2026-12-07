@@ -70,6 +70,8 @@ export {
 } from "./controller.js";
 export {
   REMOTE_CONFIG_PATH,
+  RELAY_PATH,
+  relayConfig,
   REMOTE_POLL_MS,
   remoteTelemetrySchema,
   remoteToConfig,

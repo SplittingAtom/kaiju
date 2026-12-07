@@ -30,7 +30,16 @@
 - Scheduler holds no envelope key: it follows the setting only on the Helm endpoint with Helm
   headers, otherwise off (never exports somewhere the setting did not say).
 - First save stores the whole setting; later Helm changes do not override it unless locked.
-- Audit `site.tracing.updated`: on/off, capture, endpoint host:port, header change + names.
+- Audit `site.tracing.updated`: on/off, `capture`, endpoint host:port, header change + names
+  (field `capture`, not `captureContent`: the audit guard forbids content-named fields).
+- Coordinator review (binding): the egress proxy gets no collector egress; it relays OTLP through
+  `POST /internal/v1/telemetry/relay/v1/traces` (egress key only, 4 MiB, rate-capped) and its
+  config answer has no header values. Gateway keeps direct egress + headers (trade-off and key
+  rotation documented in docs/tracing.md). Capture switched off drops content from spans still
+  queued in the old exporter.
+- Note (review nit 4): an IP-literal endpoint is checked against the list at save only (Node
+  skips the socket lookup for a literal, so the pinned lookup never runs); a literal cannot
+  rebind, and NetworkPolicy blocks anything outside the rendered rules.
 
 ## Open questions (for Chris or the coordinator)
 

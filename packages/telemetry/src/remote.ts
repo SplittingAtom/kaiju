@@ -13,6 +13,13 @@ import type { InitOptions } from "./init.js";
  * start: the Helm values). Sandboxes never reach this route.
  */
 export const REMOTE_CONFIG_PATH = "/internal/v1/telemetry/config";
+/**
+ * Relay mode (`KAIJU_OTEL_RELAY=true`, the egress proxy): the process never dials a collector. It
+ * exports OTLP to this path on the server's internal listener (with its internal key), and the
+ * server forwards to the collector in force. The egress proxy carries sandbox traffic, so its
+ * NetworkPolicy never admits a collector and it never holds the collector's credentials.
+ */
+export const RELAY_PATH = "/internal/v1/telemetry/relay";
 export const REMOTE_POLL_MS = 30_000;
 const REMOTE_TIMEOUT_MS = 5_000;
 
@@ -57,6 +64,22 @@ export interface RemoteLog {
   info(fields: Record<string, unknown>, message: string): void;
 }
 
+/** A configuration as relay mode exports it: to the server, with the internal key only. */
+export function relayConfig(
+  config: TelemetryConfig,
+  serverUrl: string,
+  key: string,
+): TelemetryConfig {
+  if (!config.enabled) return config;
+  return {
+    enabled: true,
+    endpoint: `${serverUrl}${RELAY_PATH}`,
+    headers: { authorization: `Bearer ${key}` },
+    captureContent: config.captureContent,
+    serviceName: config.serviceName,
+  };
+}
+
 export interface StartTelemetryOptions extends InitOptions {
   readonly fetch?: typeof fetch;
   readonly pollMs?: number;
@@ -79,11 +102,18 @@ export function startTelemetry(
   service: string,
   options: StartTelemetryOptions = {},
 ): TelemetryHandle {
-  const base = loadTelemetryConfig(env, service);
   const allowedEgress = parseCollectorEgress(env.KAIJU_OTEL_ALLOWED_EGRESS);
-  const controller = createTelemetryController(base, options);
   const url = env.KAIJU_OTEL_CONFIG_URL?.trim().replace(/\/+$/, "");
   const key = env.KAIJU_OTEL_CONFIG_KEY?.trim();
+  const relay = env.KAIJU_OTEL_RELAY?.trim() === "true";
+  if (relay && (!url || !key)) {
+    throw new Error(
+      "Invalid configuration: KAIJU_OTEL_RELAY needs KAIJU_OTEL_CONFIG_URL and KAIJU_OTEL_CONFIG_KEY",
+    );
+  }
+  const shape = (c: TelemetryConfig) => (relay && url && key ? relayConfig(c, url, key) : c);
+  const base = shape(loadTelemetryConfig(env, service));
+  const controller = createTelemetryController(base, options);
   if (!url || !key) {
     return { controller, refresh: () => Promise.resolve(), shutdown: () => controller.shutdown() };
   }
@@ -102,7 +132,14 @@ export function startTelemetry(
       const parsed = remoteTelemetrySchema.parse(await res.json());
       failing = false;
       const changed = await controller.apply(
-        remoteToConfig(parsed, base.serviceName, allowedEgress),
+        // Relayed spans leave through the server, which applies the allowed list itself.
+        shape(
+          remoteToConfig(
+            relay ? { ...parsed, restricted: false } : parsed,
+            base.serviceName,
+            allowedEgress,
+          ),
+        ),
       );
       if (changed) {
         options.log?.info(

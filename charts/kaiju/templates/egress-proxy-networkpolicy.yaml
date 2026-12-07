@@ -133,10 +133,8 @@ spec:
         {{- end }}
     {{- end }}
     {{- end }}
-    {{- /* Collectors the Site console may choose (telemetry.allowedEgress, KOBE-643). */}}
-    {{- with (include "kaiju.telemetryEgressRules" . | trim) }}
-    {{- . | nindent 4 }}
-    {{- end }}
+    {{- /* Never a collector (KOBE-643): this proxy carries sandbox traffic, so telemetry.allowedEgress
+         is not rendered here; its spans go through the server's internal port (relay). */}}
     {{- with $e.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

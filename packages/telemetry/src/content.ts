@@ -93,8 +93,16 @@ function filterStatus(status: ReadableSpan["status"], captureContent: boolean) {
 export class ContentGuardExporter implements SpanExporter {
   constructor(
     private readonly inner: SpanExporter,
-    private readonly captureContent: boolean,
+    private captureContent: boolean,
   ) {}
+
+  /**
+   * Content capture was switched off (KOBE-643): spans still queued for this exporter leave
+   * without content too. It never switches back on.
+   */
+  dropContent(): void {
+    this.captureContent = false;
+  }
 
   export(spans: ReadableSpan[], done: (result: ExportResult) => void): void {
     this.inner.export(

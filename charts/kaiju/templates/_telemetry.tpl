@@ -44,6 +44,17 @@ with its own internal key. Call with (dict "root" . "secret" <Secret name>).
       key: key
 {{- end -}}
 
+{{/*
+The egress proxy's tracing (KOBE-643): it carries sandbox traffic, so it never dials a collector
+and never holds the collector's URL or headers. It asks the server for the setting in force and
+exports its spans to the server's internal relay route, which forwards them.
+*/}}
+{{- define "kaiju.telemetryRelayEnv" -}}
+- name: KAIJU_OTEL_RELAY
+  value: "true"
+{{ include "kaiju.telemetryConfigEnv" . }}
+{{- end -}}
+
 {{/* The model gateway's key for the tracing configuration (KOBE-643). */}}
 {{- define "kaiju.gatewayInternalKeySecretName" -}}
 {{- $t := .Values.telemetry | default dict -}}

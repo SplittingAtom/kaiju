@@ -19,6 +19,8 @@ import { setTelemetryState } from "./state.js";
 export interface Telemetry {
   readonly enabled: boolean;
   readonly captureContent: boolean;
+  /** Spans still queued export without content from now on (KOBE-643: capture switched off). */
+  dropContent?(): void;
   shutdown(): Promise<void>;
 }
 
@@ -90,8 +92,9 @@ export function initTelemetry(config: TelemetryConfig, options: InitOptions = {}
   });
   // Relayed spans: their own exporter instance and bounded queue, behind the same content gate.
   const relayInner = options.relayExporter ?? options.exporter ?? otlpExporter(config);
+  const relayGuard = new ContentGuardExporter(relayInner, config.captureContent);
   relay = new SpanRelay(
-    new ContentGuardExporter(relayInner, config.captureContent),
+    relayGuard,
     resourceFromAttributes({ "service.name": RELAY_SERVICE_NAME }),
     options.relayQueue ?? RELAY_QUEUE_DEFAULTS,
   );
@@ -104,6 +107,10 @@ export function initTelemetry(config: TelemetryConfig, options: InitOptions = {}
   return {
     enabled: true,
     captureContent: config.captureContent,
+    dropContent() {
+      exporter.dropContent();
+      relayGuard.dropContent();
+    },
     async shutdown() {
       const closing = relay;
       relay = undefined;

@@ -1997,11 +1997,13 @@ from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it dur
   initial setting; set `telemetry.locked: true` to keep tracing in Helm (the page is then
   read-only). An endpoint chosen in the console must fall within the new
   `telemetry.allowedEgress` list (`[{cidr, ports}]`), which also renders egress rules for the
-  server, the MCP proxy, the egress proxy and the model gateway; with the list empty, the console
+  server, the MCP proxy and the model gateway; with the list empty, the console
   can only keep the Helm endpoint or turn tracing off. The chart generates one more Secret,
   `<release>-model-gateway-internal` (or name your own with `telemetry.gatewayInternalKeySecret`;
   offline renders need it), and lets the model gateway reach the server's internal port 8082.
-  Copy the new Secret with the others ([backups](backup-restore.md#secrets)). See
+  Copy the new Secret with the others ([backups](backup-restore.md#secrets)). The egress proxy no
+  longer exports to the collector itself: its spans go through the server, so a collector rule
+  in `egressProxy.networkPolicy.extraEgress` is no longer needed (remove it). See
   [Tracing](tracing.md#site-console).
 - **MCP App templates up to 3 MiB (KOBE-884).** Migration `0271` raises the check on
   `connector_ui_resources.html` from 512 KiB to 3 MiB (a constraint swap; it rewrites no rows).

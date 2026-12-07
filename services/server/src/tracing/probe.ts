@@ -127,51 +127,68 @@ export async function probeCollector(
         : MESSAGES[outcome],
     durationMs: Date.now() - started,
   });
-  let url: URL;
   try {
-    url = new URL(`${target.endpoint.replace(/\/+$/, "")}/v1/traces`);
+    new URL(target.endpoint);
   } catch {
     return report("unreachable", null);
   }
-  const body = probeBody();
-  const transport = url.protocol === "https:" ? https : http;
-  const lookup = target.restrictTo
-    ? collectorLookup(target.restrictTo, endpointPort(url), options.resolve ?? resolveAll)
-    : undefined;
   try {
-    const status = await new Promise<number>((resolve, reject) => {
-      const req = transport.request(
-        url,
-        {
-          method: "POST",
-          headers: {
-            ...target.headers,
-            "content-type": "application/json",
-            "content-length": Buffer.byteLength(body),
-          },
-          ...(lookup ? { lookup } : {}),
-          timeout: timeoutMs,
-          agent: false,
-        },
-        (res) => {
-          let size = 0;
-          // Drained and dropped: the body may echo what was sent.
-          res.on("data", (chunk: Buffer) => {
-            size += chunk.length;
-            if (size > MAX_BODY_BYTES) res.destroy();
-          });
-          res.on("close", () => resolve(res.statusCode ?? 0));
-          res.on("error", () => resolve(res.statusCode ?? 0));
-        },
-      );
-      const deadline = setTimeout(() => req.destroy(new Error("timeout")), timeoutMs);
-      req.on("close", () => clearTimeout(deadline));
-      req.on("timeout", () => req.destroy(new Error("timeout")));
-      req.on("error", reject);
-      req.end(body);
+    const status = await postOtlp(target, probeBody(), "application/json", {
+      timeoutMs,
+      ...(options.resolve ? { resolve: options.resolve } : {}),
     });
     return report(outcomeOf(status), status);
   } catch (err) {
     return report(classifyError(err), null);
   }
+}
+
+/**
+ * One OTLP/HTTP export to `<endpoint>/v1/traces`: the Test connection's span, and the egress
+ * proxy's spans the server relays (KOBE-643). Resolves the status; the answer's body is drained
+ * and dropped; redirects are not followed. Rejects on a connection failure.
+ */
+export function postOtlp(
+  target: ProbeTarget,
+  body: string | Uint8Array,
+  contentType: string,
+  options: { readonly timeoutMs?: number; readonly resolve?: Resolve } = {},
+): Promise<number> {
+  const timeoutMs = options.timeoutMs ?? PROBE_TIMEOUT_MS;
+  const url = new URL(`${target.endpoint.replace(/\/+$/, "")}/v1/traces`);
+  const transport = url.protocol === "https:" ? https : http;
+  const lookup = target.restrictTo
+    ? collectorLookup(target.restrictTo, endpointPort(url), options.resolve ?? resolveAll)
+    : undefined;
+  return new Promise<number>((resolve, reject) => {
+    const req = transport.request(
+      url,
+      {
+        method: "POST",
+        headers: {
+          ...target.headers,
+          "content-type": contentType,
+          "content-length": Buffer.byteLength(body),
+        },
+        ...(lookup ? { lookup } : {}),
+        timeout: timeoutMs,
+        agent: false,
+      },
+      (res) => {
+        let size = 0;
+        // Drained and dropped: the body may echo what was sent.
+        res.on("data", (chunk: Buffer) => {
+          size += chunk.length;
+          if (size > MAX_BODY_BYTES) res.destroy();
+        });
+        res.on("close", () => resolve(res.statusCode ?? 0));
+        res.on("error", () => resolve(res.statusCode ?? 0));
+      },
+    );
+    const deadline = setTimeout(() => req.destroy(new Error("timeout")), timeoutMs);
+    req.on("close", () => clearTimeout(deadline));
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject);
+    req.end(body);
+  });
 }
