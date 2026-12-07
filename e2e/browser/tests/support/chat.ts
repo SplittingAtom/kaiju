@@ -65,8 +65,42 @@ export class Chat {
   async open(): Promise<void> {
     await this.page.goto("/");
     await expect(this.composer).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    // Every spec starts with both columns open (KOBE-913): a collapse saved by this member earlier,
+    // by hand or by another spec, would fold the conversation (and hide the composer) as soon as
+    // an artifact opens.
+    await this.clearCollapsedColumns();
     // Every spec starts on the rail's Files tab, whatever this member last chose (KOBE-448).
     await this.showBothPanels("files");
+  }
+
+  /** Forgets the member's saved column collapse (`collapsed_columns`) and reloads if it held any. */
+  private async clearCollapsedColumns(): Promise<void> {
+    const had = await this.page.evaluate(async () => {
+      const res = await fetch("/v1/me/preferences");
+      const prefs = ((await res.json()) as { preferences: Record<string, unknown> }).preferences;
+      const saved = prefs["collapsed_columns"];
+      const any =
+        typeof saved === "object" &&
+        saved !== null &&
+        Object.values(saved).some(
+          (band) =>
+            typeof band === "object" &&
+            band !== null &&
+            Object.values(band).some((v) => v === true),
+        );
+      if (!any) return false;
+      const put = await fetch("/v1/me/preferences", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ collapsed_columns: {} }),
+      });
+      if (!put.ok) throw new Error(`clearing collapsed_columns failed: ${put.status}`);
+      return true;
+    });
+    if (had) {
+      await this.page.reload();
+      await expect(this.composer).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    }
   }
 
   /** The rail's top line (KOBE-419): team selector, New, Threads, Files, Team console, collapse. */
