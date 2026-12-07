@@ -11,6 +11,7 @@ import {
   listToolsParams,
   messageParams,
   modelContextParams,
+  openLinkParams,
   notificationSchema,
   requestSchema,
   responseSchema,
@@ -22,6 +23,7 @@ import {
 } from "./bridge-schema";
 import { callQueue, roughlyTooLarge, windowCounter } from "./bridge-limits";
 import { appItemsOf, type LinkedItem } from "./app-items";
+import { OPEN_LINK_COOLDOWN_MS } from "./open-link";
 
 /**
  * Kaiju's host bridge for MCP Apps (KOBE-437, spec MA2, T4, T5, §7 and §8). Kaiju's own, not the
@@ -33,9 +35,14 @@ import { appItemsOf, type LinkedItem } from "./app-items";
  * - The §7 table: `ui/initialize`, `tools/call` and `tools/list` (only through `handlers`, i.e.
  *   Kaiju's MA-4 endpoints), `ui/message` (composer text, never sent), `ui/update-model-context`
  *   (a chip), `ui/request-display-mode` (inline or fullscreen), size-changed, and logging
- *   (dropped, counted). Everything else, `ui/open-link`, `ui/download-file`, `resources/*`,
- *   `sampling/*` and `elicitation/*` included, is denied with `-32601`
- *   `{reason: "not_allowed_in_kaiju"}`.
+ *   (dropped, counted), and `ui/open-link` (KOBE-656, below). Everything else,
+ *   `ui/download-file`, `resources/*`, `sampling/*` and `elicitation/*` included, is denied with
+ *   `-32601` `{reason: "not_allowed_in_kaiju"}`.
+ * - `ui/open-link {url}` (KOBE-656): an https URL without userinfo of at most 2048 characters
+ *   (else `-32602`), only while `userGesture()` says the member just acted in this frame (else
+ *   `-32601 {reason: "no_user_gesture"}`), one at a time and at most one per gesture
+ *   ({@link OPEN_LINK_COOLDOWN_MS}); `handlers.openLink` asks Kaiju and opens the tab. Advertised
+ *   as `hostCapabilities.openLinks` only when the host has that handler.
  * - Per frame: 40 messages per second in all (more are dropped unread), 64 KiB per message
  *   (checked cheaply first), 10 requests per second, tool calls one at a time with at most 4
  *   admitted (a `validation_busy` answer is retried once), results capped at 4 MiB, and
@@ -68,6 +75,8 @@ export const MESSAGE_TEXT_MAX = 4 * 1024;
 export const MODEL_CONTEXT_MAX = 8 * 1024;
 /** A dragged item, serialized (DRAG-CONTRACT.md). */
 export const DRAG_ITEM_MAX = 8 * 1024;
+/** `ui/open-link` without a recent user gesture in the frame (KOBE-656). */
+export const NO_USER_GESTURE = "no_user_gesture";
 const HOST_VERSION = "1";
 /** One retry of a call the server's validator had no room for (review LOW-3). */
 const BUSY_RETRY_MS = 250;
@@ -100,6 +109,9 @@ export function appMessageOf(content: readonly Record<string, unknown>[]): AppMe
 export type ToolCallAnswer =
   | { readonly ok: true; readonly result: unknown }
   | { readonly ok: false; readonly code: string; readonly message: string };
+/** `ui/open-link`'s outcome: opened, or a refusal the app can show (declined, not available). */
+export type OpenLinkAnswer =
+  { readonly ok: true } | { readonly ok: false; readonly code: string; readonly message: string };
 export type ToolListAnswer =
   | { readonly ok: true; readonly tools: readonly unknown[] }
   | { readonly ok: false; readonly code: string; readonly message: string };
@@ -134,6 +146,11 @@ export interface HostBridgeHandlers {
   initialized(): void;
   /** A pointer drag out of the frame (KOBE-553); without it the notifications are dropped. */
   drag?(event: BridgeDragEvent): void;
+  /**
+   * `ui/open-link` (KOBE-656): ask Kaiju (allowlisted, or the member confirms) and open the URL
+   * in a new tab. Without it the method is denied and `openLinks` is not advertised.
+   */
+  openLink?(url: string): Promise<OpenLinkAnswer>;
 }
 
 export interface HostBridgeOptions {
@@ -142,6 +159,8 @@ export interface HostBridgeOptions {
   readonly handlers: HostBridgeHandlers;
   /** `hostContext` for `ui/initialize` (theme, display mode, size, locale; no identifiers). */
   readonly hostContext: () => Record<string, unknown>;
+  /** Whether the member just clicked or pressed a key in this frame (KOBE-656); default: no. */
+  readonly userGesture?: () => boolean;
   readonly now?: () => number;
 }
 
@@ -163,6 +182,11 @@ const failure = (code: number, message: string, reason?: string): Reply => ({
 });
 const DENIED = failure(-32601, "Kaiju does not offer this to apps.", NOT_ALLOWED);
 const INVALID = failure(-32602, "Invalid params.");
+const NO_GESTURE = failure(
+  -32601,
+  "Links open only right after a click or key press in the app.",
+  NO_USER_GESTURE,
+);
 
 /** Serialized size in UTF-8 bytes, or undefined when it cannot be serialized. */
 function sizeOf(value: unknown): number | undefined {
@@ -193,6 +217,9 @@ export function attachHostBridge(
   let detached = false;
   let initialized = false;
   let dragging = false;
+  /** `ui/open-link`: one in progress (a confirm dialog may be open), and when the last opened. */
+  let linkPending = false;
+  let lastOpenAt = Number.NEGATIVE_INFINITY;
   let bound: Window | null = null;
   const pending = new Map<Id, (ok: boolean) => void>();
 
@@ -229,6 +256,25 @@ export function attachHostBridge(
     return { result: done.result };
   };
 
+  const openLink = async (params: unknown): Promise<Reply> => {
+    const link = parse(openLinkParams, params);
+    if (!link) return INVALID;
+    const open = handlers.openLink;
+    if (open === undefined) return DENIED;
+    // The gesture is checked as the request arrives; one link at a time, one per gesture.
+    if (linkPending || now() - lastOpenAt < OPEN_LINK_COOLDOWN_MS) return NO_GESTURE;
+    if (!(options.userGesture?.() ?? false)) return NO_GESTURE;
+    linkPending = true;
+    try {
+      const done = await open(link.url);
+      if (!done.ok) return failure(-32000, done.message, done.code);
+      lastOpenAt = now();
+      return { result: {} };
+    } finally {
+      linkPending = false;
+    }
+  };
+
   const handleRequest = async (method: string, params: unknown): Promise<Reply> => {
     switch (method) {
       case "ui/initialize":
@@ -242,6 +288,7 @@ export function attachHostBridge(
               logging: {},
               message: { text: {} },
               updateModelContext: { text: {}, structuredContent: {} },
+              ...(handlers.openLink === undefined ? {} : { openLinks: {} }),
             },
             hostContext: {
               ...options.hostContext(),
@@ -278,6 +325,8 @@ export function attachHostBridge(
         const wanted = parse(displayModeParams, params);
         return wanted ? { result: { mode: handlers.requestDisplayMode(wanted.mode) } } : INVALID;
       }
+      case "ui/open-link":
+        return openLink(params);
       default:
         return DENIED;
     }

@@ -16,6 +16,10 @@ export const CONNECTORS_EVENT_DOCS = {
       "`connectorId`, `driftSeq`, `recipientId`, `emailed`, `kind?` (drift, skipped; KOBE-431)",
     when: "A recipient was handled for one drift event (KOBE-103); `emailed` is false when the per-connector, per-recipient rate limit suppressed the email. Dedupe and rate-limit record. System actor",
   },
+  "mcp.connector.link_origins_set": {
+    fields: "`connectorId`, `name`, `origins`",
+    when: "A site admin set the origins a connector's MCP Apps may open in a new tab without the member confirming (KOBE-656); recorded only on a change",
+  },
   "mcp.connector.pinned": {
     fields: "`connectorId`, `name`, `tools`, `hash`, `templates` (ui:// URI and SHA-256, KOBE-433)",
     when: "Kaiju probed a connector's `tools/list` and pinned every tool (SHA-256 over name, description, input schema; KOBE-101)",

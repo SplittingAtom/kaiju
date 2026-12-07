@@ -121,6 +121,15 @@ export const CONNECTORS_EVENTS = {
     placement: z.enum(UI_RESOURCE_PLACEMENTS),
   }),
   /**
+   * A site admin set the origins a connector's MCP Apps may open without asking (KOBE-656): the
+   * whole new list. Recorded only when it changes.
+   */
+  "mcp.connector.link_origins_set": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    origins: z.array(z.string().max(300)).max(32),
+  }),
+  /**
    * Which credential probes a connector's `tools/list` (KOBE-431): the connector's site-wide key
    * (KOBE-303), the own key of the site admin `adminId`, that admin's own OAuth access token for
    * an `oauth` connector (`admin_oauth`, KOBE-784), or none. Never a member's key, never the

@@ -7,6 +7,7 @@ import { callApp, takeRateToken, type BrowserPrincipal } from "../apps/call.js";
 import { appCallDepsFor } from "../apps/call-deps.js";
 import { memberApp, memberAppHtml, memberApps, missingKeyApps, viewOf } from "../apps/catalog.js";
 import { checkAppTool } from "../apps/decide.js";
+import { LINK_URL_MAX, openAppLink } from "../apps/open-link.js";
 import { appFrameDocument, mayLoadAppFrame } from "../connectors/app-frame.js";
 import { uuidSchema } from "../threads/schemas.js";
 import type { ServerDeps } from "../deps.js";
@@ -31,6 +32,9 @@ import { invalidRequest, parseBody } from "../http/request.js";
  *   Separate from the admin preview route, which may show unapproved bytes.
  * - `GET /v1/team/apps/:appId/tools`: the bridge's `tools/list` (spec §7): the tools of the
  *   app's connector that pass `checkAppTool`, in MCP's shape, under the calls' rate limit.
+ * - `POST /v1/team/apps/:appId/links {url, confirmed?}` (KOBE-656): the bridge's `ui/open-link`.
+ *   `{decision: "open", host}` for an origin on the connector's link allowlist, or once the member
+ *   `confirmed` another https URL (audited, host only); `{decision: "confirm", host}` otherwise.
  * Frame documents start with `WEBRTC_GUARD` and the CSP carries `webrtc 'block'` (MEDIUM-2).
  */
 export { APP_CALL_RATE } from "../apps/call-deps.js";
@@ -47,6 +51,11 @@ export const callSchema = z.strictObject({
   tool: z.string().min(1).max(128),
   arguments: z.unknown().optional(),
   thread_id: uuidSchema.optional(),
+});
+
+export const linkSchema = z.strictObject({
+  url: z.string().min(1).max(LINK_URL_MAX),
+  confirmed: z.boolean().optional(),
 });
 
 /** Strict: the team the page believes is active, and the template bytes it was given. */
@@ -190,6 +199,29 @@ export function teamAppsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariable
       threadId: body.thread_id,
     });
     if (outcome.ok) return c.json({ result: outcome.result });
+    return c.json({ error: { code: outcome.code, message: outcome.message } }, outcome.status);
+  });
+
+  // KOBE-656: an app's link, under the calls' rate limit; the browser opens the tab.
+  app.post("/:appId/links", async (c) => {
+    const appId = c.req.param("appId");
+    if (!APP_ID_PATTERN.test(appId)) return c.json({ error: NOT_FOUND }, 404);
+    const limited = await takeRateToken(callDeps, principal(c), appId);
+    if (limited && !limited.ok) {
+      return c.json({ error: { code: limited.code, message: limited.message } }, limited.status);
+    }
+    const body = await parseBody(c, linkSchema);
+    if (!body) {
+      return c.json(
+        { error: { code: "invalid_request", message: "Send {url, confirmed?}." } },
+        400,
+      );
+    }
+    const outcome = await openAppLink(callDeps, principal(c), appId, {
+      url: body.url,
+      confirmed: body.confirmed === true,
+    });
+    if (outcome.ok) return c.json({ decision: outcome.decision, host: outcome.host });
     return c.json({ error: { code: outcome.code, message: outcome.message } }, outcome.status);
   });
 

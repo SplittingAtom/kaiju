@@ -792,3 +792,91 @@ describe("credentials (ac-2) and who may call (ac-3)", () => {
     expect((await appCall(alice, appId, "preview_table")).status).toBe(401);
   });
 });
+
+describe("app links (KOBE-656)", () => {
+  const link = (who: TestBrowser, appId: string, url: string, confirmed?: boolean) =>
+    who.post(`/v1/team/apps/${appId}/links`, {
+      url,
+      ...(confirmed === undefined ? {} : { confirmed }),
+    });
+  const linkAudits = async (connectorId: string) =>
+    (
+      await h.admin.query<{ team_id: string; actor_id: string; target: Record<string, unknown> }>(
+        `SELECT team_id, actor_id, target FROM audit_log
+          WHERE action = 'mcp.app_link_opened' AND target->>'connectorId' = $1 ORDER BY seq`,
+        [connectorId],
+      )
+    ).rows;
+
+  it("site admins set the allowlist next to the pins; it is normalised, checked and audited", async () => {
+    const id = await connector("apps4-links-admin");
+    const set = (origins: unknown) => root.put(`${SITE}/${id}/link-origins`, { origins });
+    const ok = await set([" https://*.App.Foundry.example/ ", "https://docs.example.com"]);
+    expect(ok.status).toBe(200);
+    expect(ok.json.origins).toEqual(["https://*.app.foundry.example", "https://docs.example.com"]);
+    expect((await root.get(`${SITE}/${id}`)).json.connector.linkOrigins).toEqual(ok.json.origins);
+    for (const bad of [["http://x.example"], ["https://x.example/path"], ["https://a.*.example"]]) {
+      expect((await set(bad)).status).toBe(400);
+    }
+    expect((await alice.put(`${SITE}/${id}/link-origins`, { origins: [] })).status).toBe(403);
+    await set(["https://*.app.foundry.example", "https://docs.example.com"]);
+    const rows = await h.admin.query<{ target: Record<string, unknown> }>(
+      `SELECT target FROM audit_log WHERE action = 'mcp.connector.link_origins_set'
+        AND target->>'connectorId' = $1`,
+      [id],
+    );
+    expect(rows.rows).toHaveLength(1);
+  });
+
+  it("opens an allowlisted origin, asks for any other https URL, and audits each open by host (ac-3, ac-6)", async () => {
+    const id = await connector("apps4-links");
+    const appId = appIdOf(id, "ui://cat/explorer");
+    await root.put(`${SITE}/${id}/link-origins`, { origins: ["https://*.app.foundry.example"] });
+
+    const direct = await link(alice, appId, "https://sales.app.foundry.example/a?secret=1");
+    expect(direct.status).toBe(200);
+    expect(direct.json).toEqual({ decision: "open", host: "sales.app.foundry.example" });
+
+    const ask = await link(alice, appId, "https://elsewhere.example/b");
+    expect(ask.json).toEqual({ decision: "confirm", host: "elsewhere.example" });
+    expect(await linkAudits(id)).toHaveLength(1);
+
+    const confirmed = await link(alice, appId, "https://elsewhere.example/b", true);
+    expect(confirmed.json).toEqual({ decision: "open", host: "elsewhere.example" });
+
+    const rows = await linkAudits(id);
+    expect(rows.map((r) => r.target)).toEqual([
+      {
+        connectorId: id,
+        userId: aliceId,
+        uri: "ui://cat/explorer",
+        templateSha256: sha(TEMPLATE),
+        host: "sales.app.foundry.example",
+        via: "allowlist",
+      },
+      {
+        connectorId: id,
+        userId: aliceId,
+        uri: "ui://cat/explorer",
+        templateSha256: sha(TEMPLATE),
+        host: "elsewhere.example",
+        via: "confirmed",
+      },
+    ]);
+    expect(rows.every((r) => r.team_id === team && r.actor_id === aliceId)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain("secret");
+  });
+
+  it("refuses non-https URLs and apps the member does not have (ac-2)", async () => {
+    const id = await connector("apps4-links-bad");
+    const appId = appIdOf(id, "ui://cat/explorer");
+    for (const url of ["javascript:alert(1)", "http://x.example", "https://u:p@x.example", "/x"]) {
+      const res = await link(alice, appId, url, true);
+      expect(res.status).toBe(422);
+      expect(res.json.error.code).toBe("invalid_url");
+    }
+    const unknown = await link(alice, "a".repeat(64), "https://x.example");
+    expect(unknown.status).toBe(404);
+    expect(await linkAudits(id)).toEqual([]);
+  });
+});

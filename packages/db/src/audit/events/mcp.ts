@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { PI_TOOL_NAME_PATTERN } from "../../connectors/snapshot.js";
-import { event, id, reasonCode, type AuditEventDef } from "./fragments.js";
+import { event, id, reasonCode, uiUri, type AuditEventDef } from "./fragments.js";
 import { APP_CALL_REASONS, MCP_APPROVAL_FAILURES } from "./vocab.js";
 
 export const MCP_EVENTS = {
@@ -26,6 +26,19 @@ export const MCP_EVENTS = {
       .string()
       .regex(/^[0-9a-f]{64}$/)
       .optional(),
+  }),
+  /**
+   * An MCP App opened a link in a new tab with `ui/open-link` (KOBE-656), after a user gesture in
+   * its frame: `via` says whether the origin was on the connector's link allowlist or the member
+   * confirmed it. The destination host only, never the path or query.
+   */
+  "mcp.app_link_opened": event("team", {
+    connectorId: id,
+    userId: id,
+    uri: uiUri,
+    templateSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    host: z.string().min(1).max(260),
+    via: z.enum(["allowlist", "confirmed"]),
   }),
   /**
    * A rail-launched app card that waited for a run was not inserted (KOBE-440, review LOW-2): the
