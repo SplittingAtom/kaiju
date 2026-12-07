@@ -50,13 +50,13 @@ export const PLATFORM_EVENTS = {
   }),
   /**
    * The tracing setting changed in the Site console (KOBE-643): what is in force after the
-   * change. `endpointHost` is the collector's host and port only (never its path or query);
+   * change; `capture` is the Capture content switch. `endpointHost` is the collector's host and port only (never its path or query);
    * `headers` says whether the auth headers were set, cleared or kept, `headerNames` their names.
    * Header values are never recorded.
    */
   "site.tracing.updated": event("site", {
     enabled: z.boolean(),
-    captureContent: z.boolean(),
+    capture: z.boolean(),
     endpointHost: z
       .string()
       .max(300)

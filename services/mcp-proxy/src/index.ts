@@ -1,10 +1,6 @@
 import { adoptLegacyEnv } from "@kaiju/protocol/legacy-env";
 import { serve } from "@hono/node-server";
-import {
-  loadMetricsConfig,
-  startMetrics,
-  startTelemetry,
-} from "@kaiju/telemetry";
+import { loadMetricsConfig, startMetrics, startTelemetry } from "@kaiju/telemetry";
 import { createApp, createInternalApp } from "./app.js";
 import { loadConfig } from "./config.js";
 import { createServerCredentials } from "./credentials.js";

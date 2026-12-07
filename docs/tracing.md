@@ -25,7 +25,7 @@ model gateway within a minute, without a restart: each server replica re-reads t
 30 s (the one that saved applies it at once), and the proxies and the gateway ask the server's
 internal listener every 30 s with their own internal key. Turning tracing off flushes what is
 queued and stops exporting within that minute. Every save is audited as `site.tracing.updated`
-(on/off, capture, the collector's host and port, whether the headers were set, cleared or kept
+(on/off, `capture`, the collector's host and port, whether the headers were set, cleared or kept
 and their names; never a header value).
 
 ```yaml

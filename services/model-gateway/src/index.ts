@@ -25,12 +25,7 @@ import { adoptLegacyEnv } from "@kaiju/protocol/legacy-env";
 import { deriveTraceSpanKey } from "@kaiju/protocol/node";
 import type { ThinkingLevel } from "@kaiju/protocol";
 import { verifySessionToken } from "@kaiju/session-token";
-import {
-  loadMetricsConfig,
-  observePool,
-  startMetrics,
-  startTelemetry,
-} from "@kaiju/telemetry";
+import { loadMetricsConfig, observePool, startMetrics, startTelemetry } from "@kaiju/telemetry";
 import { loadConfig } from "./config.js";
 import { createModelGateway } from "./gateway.js";
 import { TtlCache } from "./cache.js";

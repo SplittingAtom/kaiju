@@ -129,7 +129,7 @@ describe("site tracing settings (KOBE-643)", () => {
     expect(await audits()).toEqual([
       {
         enabled: true,
-        captureContent: true,
+        capture: true,
         endpointHost: "otel.lan:4318",
         headers: "set",
         headerNames: ["Authorization"],

@@ -7,12 +7,7 @@ import {
   loadTeamEgressHeaders,
   openHeaders,
 } from "@kaiju/db";
-import {
-  loadMetricsConfig,
-  observePool,
-  startMetrics,
-  startTelemetry,
-} from "@kaiju/telemetry";
+import { loadMetricsConfig, observePool, startMetrics, startTelemetry } from "@kaiju/telemetry";
 import { AddressPolicy } from "./address-policy.js";
 import { AllowlistCache } from "./allowlist.js";
 import { egressTokenVerifier, siteTokenVerifier } from "./auth.js";

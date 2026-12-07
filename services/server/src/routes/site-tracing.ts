@@ -107,7 +107,7 @@ export function siteTracingRoutes(deps: SiteTracingDeps): Hono<{ Variables: Auth
         action: "site.tracing.updated",
         target: {
           enabled: next.enabled,
-          captureContent: next.captureContent,
+          capture: next.captureContent,
           endpointHost: endpointHost(next.endpoint),
           headers,
           headerNames: [...headerNames],

@@ -101,7 +101,7 @@ export const PLATFORM_EVENT_DOCS = {
   },
   "site.tracing.updated": {
     fields:
-      "`enabled`, `captureContent`, `endpointHost` (the collector's host and port, null without an endpoint), `headers` (set, cleared, kept), `headerNames` (names only; values are never recorded)",
+      "`enabled`, `capture` (the Capture content switch), `endpointHost` (the collector's host and port, null without an endpoint), `headers` (set, cleared, kept), `headerNames` (names only; values are never recorded)",
     when: "Tracing changed in Site console → System → Observability (KOBE-643)",
   },
 } satisfies Record<keyof typeof PLATFORM_EVENTS, AuditEventDoc>;
