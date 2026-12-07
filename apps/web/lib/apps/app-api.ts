@@ -102,3 +102,32 @@ export async function listAppTools(
   if (sent.status === 200 && Array.isArray(tools)) return { ok: true, tools };
   return refusal(sent.json);
 }
+
+/** Kaiju's answer to an app's `ui/open-link` (KOBE-656): open now, or ask the member first. */
+export type AppLinkAnswer =
+  { readonly ok: true; readonly decision: "open" | "confirm"; readonly host: string } | Failure;
+
+/**
+ * `POST /v1/team/apps/:appId/links`: the server checks the URL against the connector's link
+ * allowlist and audits an open (host only). `confirmed` once the member chose Open.
+ */
+export async function requestAppLink(
+  appId: string,
+  teamId: string,
+  url: string,
+  confirmed: boolean,
+  fetchFn: typeof fetch = fetch,
+): Promise<AppLinkAnswer> {
+  const sent = await send(appPath(appId, "links"), teamId, fetchFn, { url, confirmed });
+  if ("ok" in sent) return sent;
+  const json = sent.json as { decision?: unknown; host?: unknown } | null;
+  const decision = json?.decision;
+  if (
+    sent.status === 200 &&
+    (decision === "open" || decision === "confirm") &&
+    typeof json?.host === "string"
+  ) {
+    return { ok: true, decision, host: json.host.slice(0, 260) };
+  }
+  return refusal(sent.json);
+}

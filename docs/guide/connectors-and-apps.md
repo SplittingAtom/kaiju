@@ -143,6 +143,11 @@ checks every call they make like any other tool call.
   as a picker (select the tab, or use **+** › **Browse apps**, **Mod+Shift+X** or the command
   palette). A
   picker in the rail fills in your message draft but never sends it for you.
+- **Links from an app.** When you click a link in an app (an application in a picker, say), Kaiju
+  opens it in a new tab. Links to sites a site admin allowed for that connector open at once; for
+  any other site Kaiju asks first: "This app wants to open _host_. Open?". Choose **Open** to go
+  there or **Cancel** to stay; the app is told you cancelled. An app can open a link only right
+  after you click or press a key in it, and one link per click.
 - **Size.** In the conversation an app card starts 360 px tall and grows with its content up to
   720 px. In the artifact column an app always fills the column's height and scrolls inside
   itself, following the column when you resize it.

@@ -507,3 +507,98 @@ describe("AppFrame expanded in the artifact column (KOBE-657)", () => {
     expect(reply.result.hostContext.containerDimensions.maxHeight).toBe(INLINE_MAX_HEIGHT);
   });
 });
+
+describe("ui/open-link (KOBE-656)", () => {
+  const json = (body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  const openLink = (id: number, url: string) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "ui/open-link",
+    params: { url },
+  });
+  const answer = (posted: unknown[], id: number) =>
+    posted.find((m) => (m as { id?: unknown }).id === id) as Record<string, unknown> | undefined;
+
+  it("keeps the sandbox: allow-scripts only, no allow-popups (ac-5)", () => {
+    const { iframe } = mount();
+    expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(iframe.getAttribute("sandbox")).not.toContain("allow-popups");
+  });
+
+  it("opens an allowlisted link with noopener,noreferrer after a gesture (ac-1, ac-3)", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const fetchFn = vi.fn(async () => json({ decision: "open", host: "a.app.example.com" }));
+    const { fromApp, posted } = mount({ fetchFn, userGesture: () => true });
+    await fromApp(openLink(1, "https://a.app.example.com/x"));
+    await settle();
+    expect(opened).toHaveBeenCalledWith(
+      "https://a.app.example.com/x",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(answer(posted(), 1)).toMatchObject({ result: {} });
+    const [path, init] = fetchFn.mock.calls[0] as unknown as [string, RequestInit];
+    expect(path).toBe(`/v1/team/apps/${APP.appId}/links`);
+    expect(JSON.parse(init.body as string)).toEqual({
+      url: "https://a.app.example.com/x",
+      confirmed: false,
+    });
+  });
+
+  it("asks before another link: Open opens it, Cancel tells the app (ac-3)", async () => {
+    const openWindow = vi.fn();
+    const fetchFn = vi.fn(async (_path: string, init?: RequestInit) =>
+      JSON.parse(init?.body as string).confirmed
+        ? json({ decision: "open", host: "other.example" })
+        : json({ decision: "confirm", host: "other.example" }),
+    );
+    const { fromApp, posted } = mount({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      userGesture: () => true,
+      openWindow,
+    });
+    await fromApp(openLink(1, "https://other.example/a"));
+    await settle();
+    expect(screen.getByText(/wants to open/).textContent).toContain("other.example");
+    expect(openWindow).not.toHaveBeenCalled();
+    await act(async () => screen.getByRole("button", { name: "Open" }).click());
+    await settle();
+    expect(openWindow).toHaveBeenCalledWith("https://other.example/a");
+    expect(answer(posted(), 1)).toMatchObject({ result: {} });
+
+    await fromApp(openLink(2, "https://other.example/b"));
+    await settle();
+    // The bridge's one-per-gesture cooldown: the second request is refused at once.
+    expect(answer(posted(), 2)).toMatchObject({ error: { data: { reason: "no_user_gesture" } } });
+  });
+
+  it("returns the member's Cancel as a refusal the app can show (ac-3)", async () => {
+    const openWindow = vi.fn();
+    const fetchFn = vi.fn(async () => json({ decision: "confirm", host: "other.example" }));
+    const { fromApp, posted } = mount({ fetchFn, userGesture: () => true, openWindow });
+    await fromApp(openLink(1, "https://other.example/a"));
+    await settle();
+    await act(async () => screen.getByRole("button", { name: "Cancel" }).click());
+    await settle();
+    expect(openWindow).not.toHaveBeenCalled();
+    expect(answer(posted(), 1)).toMatchObject({
+      error: { code: -32000, data: { reason: "link_declined" } },
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses without a gesture in the frame and asks Kaiju nothing (ac-4)", async () => {
+    const fetchFn = vi.fn(async () => json({ decision: "open", host: "x" }));
+    const { fromApp, posted } = mount({ fetchFn });
+    await fromApp(openLink(1, "https://a.example/"));
+    await settle();
+    expect(answer(posted(), 1)).toMatchObject({
+      error: { code: -32601, data: { reason: "no_user_gesture" } },
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+});

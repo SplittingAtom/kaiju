@@ -9,15 +9,18 @@ import {
   type Ref,
   type RefObject,
 } from "react";
-import { appFrameUrl, callAppTool, listAppTools } from "../../lib/apps/app-api";
+import { appFrameUrl, callAppTool, listAppTools, requestAppLink } from "../../lib/apps/app-api";
 import { APP_FRAME_SANDBOX } from "../../lib/apps/app-frame";
 import { pagePoint } from "../../lib/apps/frame-drag";
+import { frameHasUserGesture, OPEN_LINK_FEATURES } from "../../lib/apps/open-link";
+import { OpenLinkDialog } from "./open-link-dialog";
 import type { DisplayMode, ModelContext } from "../../lib/apps/bridge-schema";
 import {
   attachHostBridge,
   type AppMessage,
   type BridgeDragEvent,
   type HostBridge,
+  type OpenLinkAnswer,
   type ToolCallAnswer,
 } from "../../lib/apps/host-bridge";
 import { buildHostContext, type Placement } from "../../lib/apps/host-context";
@@ -91,7 +94,24 @@ export interface AppFrameProps {
   readonly initialHeight?: number | undefined;
   /** The app's height after each size change. */
   readonly onHeight?: ((height: number) => void) | undefined;
+  /**
+   * Opens an app's link in a new tab (KOBE-656); tests replace it. Default: `window.open` with
+   * `noopener,noreferrer`, from Kaiju's page (the frame itself may not open windows).
+   */
+  readonly openWindow?: ((url: string) => void) | undefined;
+  /** Whether the member just acted in the frame (KOBE-656); tests replace it. */
+  readonly userGesture?: ((frame: HTMLIFrameElement | null) => boolean) | undefined;
 }
+
+const openInNewTab = (url: string) => {
+  window.open(url, "_blank", OPEN_LINK_FEATURES);
+};
+
+const DECLINED = (host: string): OpenLinkAnswer => ({
+  ok: false,
+  code: "link_declined",
+  message: `The link to ${host} was not opened: you chose Cancel.`,
+});
 
 const maxHeight = (placement: Placement) =>
   placement === "inline" ? INLINE_MAX_HEIGHT : EXPANDED_MAX_HEIGHT;
@@ -184,6 +204,15 @@ function FrameInstance(
   // The latest props for the bridge's handlers, without re-attaching it on every render.
   const latest = useRef(props);
   latest.current = props;
+  // An app's link outside its connector's allowlist waits for the member's answer (KOBE-656).
+  const [linkAsk, setLinkAsk] = useState<{ appTitle: string; host: string } | null>(null);
+  const linkAnswer = useRef<((open: boolean) => void) | null>(null);
+  const answerLink = (open: boolean) => {
+    const resolve = linkAnswer.current;
+    linkAnswer.current = null;
+    setLinkAsk(null);
+    resolve?.(open);
+  };
   // Fixed for this instance: the key changes whenever any of them does.
   const [fixed] = useState(() => ({
     appId: app.appId,
@@ -195,8 +224,27 @@ function FrameInstance(
     const current = () => latest.current;
     const fetchFn = (...args: Parameters<typeof fetch>) => (current().fetchFn ?? fetch)(...args);
     const { appId, teamId: team } = fixed;
+    const askMember = (host: string) =>
+      new Promise<boolean>((resolve) => {
+        linkAnswer.current?.(false);
+        linkAnswer.current = resolve;
+        setLinkAsk({ appTitle: current().app.title, host });
+      });
+    const openLink = async (url: string): Promise<OpenLinkAnswer> => {
+      const asked = await requestAppLink(appId, team, url, false, fetchFn);
+      if (!asked.ok) return asked;
+      if (asked.decision === "confirm") {
+        if (!(await askMember(asked.host))) return DECLINED(asked.host);
+        const confirmed = await requestAppLink(appId, team, url, true, fetchFn);
+        if (!confirmed.ok) return confirmed;
+        if (confirmed.decision !== "open") return DECLINED(asked.host);
+      }
+      (current().openWindow ?? openInNewTab)(url);
+      return { ok: true };
+    };
     const attached = attachHostBridge(window, {
       frame: () => frame.current?.contentWindow ?? null,
+      userGesture: () => (current().userGesture ?? frameHasUserGesture)(frame.current),
       hostContext: () =>
         buildHostContext(current().placement, {
           width: frame.current?.clientWidth ?? 0,
@@ -211,6 +259,7 @@ function FrameInstance(
           return answer;
         },
         listTools: () => listAppTools(appId, team, fetchFn),
+        openLink,
         message: (message) => current().onMessage?.(message) ?? false,
         updateModelContext: (context) => current().onModelContext?.(context) ?? false,
         requestDisplayMode: (mode) =>
@@ -257,6 +306,8 @@ function FrameInstance(
       if (bridgeRef.current === attached) bridgeRef.current = null;
       bridge.current = null;
       attached.detach();
+      linkAnswer.current?.(false);
+      linkAnswer.current = null;
     };
   }, [fixed, bridgeRef]);
 
@@ -346,8 +397,16 @@ function FrameInstance(
       }
     />
   );
+  const dialog = <OpenLinkDialog ask={linkAsk} onAnswer={answerLink} />;
   // In the rail (KOBE-460) the frame fills its section and scrolls inside it, like the Files tree.
-  if (placement !== "rail") return iframe;
+  if (placement !== "rail") {
+    return (
+      <>
+        {iframe}
+        {dialog}
+      </>
+    );
+  }
   return (
     <div
       ref={scroll}
@@ -355,6 +414,7 @@ function FrameInstance(
       data-kaiju-app-scroll
     >
       {iframe}
+      {dialog}
     </div>
   );
 }
