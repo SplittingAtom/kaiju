@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow mean), and how the screen changes on a phone.
+summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), and how the screen changes on a phone.
 section: Getting started
 order: 2
 audience: member
@@ -81,7 +81,7 @@ what the model was sent (see [The Context panel](../chat/context-panel.md)). See
 The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent
 made, app cards and notebooks. It keeps up to 20 tabs. Show or hide it with **Show or hide the
 artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
-narrower. **Collapse the artifact column** (at the left of its tabs) folds it to a slim strip on
+narrower. **Collapse the artifact column** (at the right end of its tabs) folds it to a slim strip on
 its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
 pixels wide it opens as a full-screen sheet over the conversation, with **Back
 to the conversation**. Files open in the editor or a viewer there; see
@@ -104,11 +104,11 @@ of the file as it was then, which says when the file has changed since; see
 While something is open in the artifact column, either column can fold to a slim strip so the
 other gets the room:
 
-- **Collapse the artifact column**, at the left of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
+- **Collapse the artifact column**, at the right end of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
   Mac). The column becomes a strip on its left edge, beside the rail, with **Expand the artifact
   column** at the top and an icon for each open tab below it (point at one to see its name).
   Choosing a tab's icon expands the column on that tab; so does opening a file or an artifact.
-- **Collapse the conversation**, at the right end of the conversation's title line, or
+- **Collapse the conversation**, at the left of the conversation's title line, or
   Ctrl+Shift+. (Cmd+Shift+.). The conversation becomes a strip on the right edge of the window and
   the artifact column takes all the width beside the rail, or the whole width when the rail is
   collapsed too. Click the strip, or press the same keys, to expand it again. Your draft and the
@@ -130,6 +130,14 @@ word as well as a glow:
   approval".
 - **Failed**: a red glow that flashes for three seconds (twice a second) and then stays red until
   you open the conversation and send your next message or close the "The run failed" notice.
+
+At the bottom of the strip, the conversation's context gauge stands upright: it fills from the
+bottom with the same colours as the gauge under the message box (green, amber from 65%, red from
+85%) and follows the agent's answer as it runs. Point at it, or move the keyboard focus to it, to
+see how many tokens are in use, for example "142k of 200k tokens (71%) · Kimi K2.7 Code"; click
+it (or press Enter) to open [the Context panel](../chat/context-panel.md) while the conversation
+stays collapsed. When the model has no context window set, the strip shows the token count
+instead, written down the strip.
 
 With reduced motion turned on in your system settings the glows don't pulse or flash; with
 high-contrast (forced colours) mode the strip keeps a plain border. Kaiju remembers what you

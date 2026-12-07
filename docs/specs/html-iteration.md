@@ -95,7 +95,9 @@ Rendered is today's locked-down frame, Raw is the code editor (HTML language). E
 work in Raw like any text file.
 
 **HI8. A proposal to an HTML file is reviewed in tabs.** (Chris: a tabbed view) The review has
-three tabs, in this order, opening on the first:
+three tabs, in this order, opening on the first (amended by KOBE-920, Chris 2026-12-06: a
+proposal's review opens on **Diffs**, so the member can accept or reject straight away; History
+Compare still opens on New version):
 
 - **New version**: the proposed page, rendered full width;
 - **Diffs**: the existing change-by-change review of the code, with Accept, Reject, Commit all

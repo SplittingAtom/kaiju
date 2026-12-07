@@ -66,6 +66,13 @@ async function openArtifact() {
 }
 
 describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => {
+  it("has its collapse button at the left of the conversation's header (KOBE-921)", async () => {
+    await openArtifact();
+    const button = screen.getByRole("button", { name: "Collapse the conversation" });
+    const header = must(button.closest("header"));
+    expect(header.firstElementChild).toBe(button);
+  });
+
   it("folds to a strip on the right, the artifact column takes the width; expands; saved", async () => {
     await openArtifact();
     const user = userEvent.setup();
@@ -131,6 +138,14 @@ describe("collapsing the conversation (ac-1, ac-2)", { timeout: 20_000 }, () => 
 });
 
 describe("collapsing the artifact column (ac-1)", { timeout: 20_000 }, () => {
+  it("has its collapse button at the right end of its header row (KOBE-921)", async () => {
+    await openArtifact();
+    const button = screen.getByRole("button", { name: "Collapse the artifact column" });
+    const row = must(button.parentElement);
+    expect(row.lastElementChild).toBe(button);
+    expect(row.contains(screen.getByRole("tab", { name: "Plan" }))).toBe(true);
+  });
+
   it("folds to a strip on its left edge with its tabs as icons; a tab expands it", async () => {
     await openArtifact();
     const user = userEvent.setup();
@@ -207,7 +222,9 @@ async function collapsedWhileRunning() {
   return { t, runId, user };
 }
 
-const glow = () => strip()?.getAttribute("data-kaiju-strip-glow") ?? null;
+/** The glow rings the whole strip, its context gauge included (KOBE-921). */
+const stripBox = () => document.querySelector<HTMLElement>("[data-conversation-strip]");
+const glow = () => stripBox()?.getAttribute("data-kaiju-strip-glow") ?? null;
 
 describe("the collapsed conversation's state (ac-3)", { timeout: 20_000 }, () => {
   it("green while running, with its word and accessible name", async () => {
@@ -244,7 +261,7 @@ describe("the collapsed conversation's state (ac-3)", { timeout: 20_000 }, () =>
     fake.agent.fail(runId, "start_failed", "No sandbox.");
     await waitFor(() => expect(glow()).toBe("error"));
     expect(strip()?.getAttribute("aria-label")).toBe("Conversation collapsed: the run failed");
-    expect(["on", "off", "steady"]).toContain(strip()?.getAttribute("data-flash"));
+    expect(["on", "off", "steady"]).toContain(stripBox()?.getAttribute("data-flash"));
     await user.click(must(strip()));
     expect(conversationCollapsed()).toBe(false);
     expect(await screen.findByText(/The run failed: No sandbox./)).toBeTruthy();

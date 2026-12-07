@@ -7,7 +7,7 @@
  * inline diff below has an Accept and a Reject icon on each change. Commit all saves what is shown
  * at the proposal's base version (FE10); a file that moved on ends the review with a notice.
  * KOBE-874 (html-iteration HI8): a proposal to an HTML or Markdown file is reviewed in the tabs
- * New version, Diffs and Old version (`proposal-tabs.tsx`), opening on New version, with Commit
+ * New version, Diffs and Old version (`proposal-tabs.tsx`), opening on Diffs (KOBE-920), with Commit
  * all and Discard all on the tab row; other text files keep the Diffs view alone.
  */
 import {
@@ -409,6 +409,7 @@ export function ProposalReview({
         <SaveNotices state={state} onReload={onReload} />
         <ProposalTabs
           name={name}
+          initialTab="diffs"
           actions={decide}
           newVersion={
             <VersionView source={sources.next} path={path} title={`New version of ${name}`} />

@@ -166,7 +166,8 @@ file the agent can also run it (after asking you) and read its run pane: see
    (Reject change).
 4. You can keep typing while you review. **Commit all** saves exactly what you see.
 
-A proposal to an **HTML or Markdown** file opens in three tabs, on the first:
+A proposal to an **HTML or Markdown** file opens in three tabs, on **Diffs**, so you can accept
+or reject the changes straight away:
 
 - **New version**: the proposed page, rendered (HTML in the same locked-down frame);
 - **Diffs**: the change-by-change review above, with Accept and Reject;
@@ -175,7 +176,8 @@ A proposal to an **HTML or Markdown** file opens in three tabs, on the first:
 **Commit all** and **Discard all** stay on the tab row, so you can commit from any tab. Commit all
 saves what the Diffs tab holds: every change, unless you rejected some there. Other files show the
 Diffs view alone. The proposal card's own review (a project file, or a proposed new file) has the
-same tabs, with **Accept**, **Reject** and **Close** on the tab row; a new file has no old version.
+same tabs, also opening on Diffs, with **Accept**, **Reject** and **Close** on the tab row; a new
+file has no old version.
 
 In a project conversation an editor's agent can propose edits to the project's files; there
 **Accept** commits the change to the project, with the agent's summary as the commit message (you
@@ -200,7 +202,7 @@ Kaiju compares the proposal, the file as it was when proposed, and the file now:
   reject and commit as usual (New version still shows the proposal as the agent made it);
 - if they overlap, the review offers only **Discard**; ask the agent to propose again.
 
-For an HTML file you can still look at the New version and Old version tabs first. Apply to the
+For an HTML file you can still look at the New version and Old version tabs. Apply to the
 current file works for files in My files; a stale proposal for a project file offers only
 Discard. Proposals stay available for 7 days after their run.
 
@@ -225,7 +227,7 @@ with the proposal's summary and **Open the conversation**, "You restored an earl
 "Before review"), when, and how much bigger or smaller it was than the version before it.
 
 - **Compare**: tick two versions and choose **Compare**. HTML and Markdown files open in the same
-  three tabs as a proposal: **New version** (the newer of the two, rendered; HTML in the same
+  three tabs as a proposal, opening on the first: **New version** (the newer of the two, rendered; HTML in the same
   locked-down frame), **Diffs** (the changes from the older to the newer, read-only) and **Old
   version** (the older one, rendered). Other text files show the Diffs alone. **Back to History**
   returns to the list.

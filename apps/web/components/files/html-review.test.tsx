@@ -15,7 +15,7 @@ import { openApp } from "../chat/testing";
 /**
  * KOBE-874 (html-iteration HI7, HI8): HTML files open Rendered (the workspace frame) with a Raw
  * code editor that edits and saves; a proposal to an HTML or Markdown file is reviewed in the
- * tabs New version, Diffs and Old version, opening on New version, with Commit all and Discard
+ * tabs New version, Diffs and Old version, opening on Diffs (KOBE-920), with Commit all and Discard
  * all on every tab; Commit all commits what Diffs holds; other files keep the Diffs view alone.
  */
 let fake: FakeKaiju;
@@ -127,19 +127,25 @@ describe("HTML files: Rendered and Raw (874 ac-1)", () => {
 });
 
 describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => {
-  it("opens on New version (the proposal frame); Old version is the base frame; Diffs has the changes", async () => {
+  it("opens on Diffs (920 ac-1); New version is the proposal frame; Old version is the base frame", async () => {
     const { user, region, thread } = await reviewProposal("itinerary.html");
     const ref = { id: PROPOSAL_ID, threadId: thread };
     const tabs = within(region).getAllByRole("tab");
     expect(tabs.map((t) => t.textContent)).toEqual(["New version", "Diffs", "Old version"]);
-    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["true", "false", "false"]);
+    expect(tabs.map((t) => t.getAttribute("aria-selected"))).toEqual(["false", "true", "false"]);
     const shown = () => must(within(region).getByRole("tabpanel"));
+    const view = await editorView("Proposed content of itinerary.html");
+    await waitFor(() => expect(getChunks(view.state)?.chunks).toHaveLength(2));
+    expect(within(shown()).getByRole("toolbar", { name: "Review changes" })).toBeTruthy();
+    const decisions = () =>
+      ["Commit all", "Discard all"].map((n) => within(region).getByRole("button", { name: n }));
+    expect(decisions()).toHaveLength(2);
+
+    await user.click(within(region).getByRole("tab", { name: "New version" }));
     const next = must(shown().querySelector("iframe"));
     expect(next.getAttribute("src")).toBe(proposalFrameUrl(ref, fake.teamId));
     expect(next.getAttribute("sandbox")).toBe(ARTIFACT_FRAME_SANDBOX);
     expect(next.hasAttribute("srcdoc")).toBe(false);
-    const decisions = () =>
-      ["Commit all", "Discard all"].map((n) => within(region).getByRole("button", { name: n }));
     expect(decisions()).toHaveLength(2);
 
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
@@ -148,17 +154,25 @@ describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => 
       proposalFrameUrl({ id: PROPOSAL_ID, threadId: thread }, fake.teamId, "base"),
     );
     expect(decisions()).toHaveLength(2);
+  });
 
-    await user.click(within(region).getByRole("tab", { name: "Diffs" }));
+  it("Accept, Reject and Commit all work straight from the opening Diffs tab (920 ac-1)", async () => {
+    const { user, region } = await reviewProposal("itinerary.html");
     const view = await editorView("Proposed content of itinerary.html");
     await waitFor(() => expect(getChunks(view.state)?.chunks).toHaveLength(2));
-    expect(within(shown()).getByRole("toolbar", { name: "Review changes" })).toBeTruthy();
-    expect(decisions()).toHaveLength(2);
+    await user.click(must(within(region).getAllByRole("button", { name: "Accept change" })[0]));
+    await user.click(must(within(region).getAllByRole("button", { name: "Reject change" })[0]));
+    await waitFor(() => expect(getChunks(view.state)?.chunks ?? []).toHaveLength(0));
+    await user.click(within(region).getByRole("button", { name: "Commit all" }));
+    await waitFor(() => expect(fake.workspaceSaves).toHaveLength(1));
+    expect(fake.workspaceSaves[0]?.text).toBe(
+      "<h1>Markets</h1>\n<p>Dresden, 10-18</p>\n<p>Nuremberg</p>\n",
+    );
+    expect(await screen.findByText("Committed")).toBeTruthy();
   });
 
   it("Commit all from New version commits what Diffs holds, rejections included", async () => {
     const { user, region } = await reviewProposal("itinerary.html");
-    await user.click(within(region).getByRole("tab", { name: "Diffs" }));
     const view = await editorView("Proposed content of itinerary.html");
     await waitFor(() => expect(getChunks(view.state)?.chunks).toHaveLength(2));
     // Reject the second change (Cologne), leave the first open.
@@ -190,6 +204,7 @@ describe("tabbed review of HTML and Markdown proposals (874 ac-2, ac-3)", () => 
         .getAllByRole("tab")
         .map((t) => t.textContent),
     ).toEqual(["New version", "Diffs", "Old version"]);
+    await user.click(within(region).getByRole("tab", { name: "New version" }));
     expect(within(region).getByRole("heading", { name: "New plan" })).toBeTruthy();
     await user.click(within(region).getByRole("tab", { name: "Old version" }));
     expect(within(region).getByRole("heading", { name: "Old plan" })).toBeTruthy();

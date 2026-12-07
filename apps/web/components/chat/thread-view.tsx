@@ -329,6 +329,7 @@ function ThreadViewBody({
       style={COMPOSER_VARS}
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
+        {inShell && <CollapseConversationButton />}
         <ThreadTitle state={state} controller={extras.controller} editable={inShell} />
         {state.threadId === null && inShell && !opening && <DraftProjectControl />}
         {label && (
@@ -338,7 +339,6 @@ function ThreadViewBody({
         )}
         <AgentVersionBadge extras={extras} />
         <TreeButton extras={extras} />
-        {inShell && <CollapseConversationButton />}
       </header>
       <div className="mx-auto w-full max-w-(--thread-max-width) px-4">
         <ProjectBar extras={extras} onOpenThread={onOpenThread} />

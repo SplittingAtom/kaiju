@@ -9,7 +9,8 @@ audience: member
 The Context panel shows what your conversation's latest model call sent the model: the system
 prompt, agent instructions, skills, memory, the file you were viewing, tool definitions, the
 messages and tool results, each as its own section with its token count. Open it by clicking the
-context gauge under the message box. Only you, the conversation's owner, can open it: people the
+context gauge under the message box (or the upright one at the bottom of the collapsed
+conversation's strip). Only you, the conversation's owner, can open it: people the
 conversation is shared with cannot.
 
 The panel reads the context live from your sandbox when it opens (waking it first if it was

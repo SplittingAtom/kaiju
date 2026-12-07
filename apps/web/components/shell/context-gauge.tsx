@@ -33,7 +33,15 @@ export interface ContextGaugeProps extends GaugeReading {
   readonly compactBlocker?: string | null | undefined;
   /** Opens the context viewer (KOBE-471); absent: not offered (a reader's thread). */
   readonly onOpenContext?: (() => void) | undefined;
+  /**
+   * "vertical": the collapsed conversation strip's gauge (KOBE-921), a tall bar that fills from
+   * the bottom, or the bare count without a window, with its tooltip to the left. Default: the
+   * short horizontal bar under the composer.
+   */
+  readonly orientation?: GaugeOrientation | undefined;
 }
+
+export type GaugeOrientation = "horizontal" | "vertical";
 
 /** Enter or Space on the gauge opens the viewer, as a click does. */
 function openProps(open: (() => void) | undefined) {
@@ -55,7 +63,9 @@ function openProps(open: (() => void) | undefined) {
  * 65%, red from 85%, with "142k of 200k tokens (71%) · <model>" as its tooltip and value text
  * ("· counted by <model>" when another model counted them). Without a context window it shows the
  * token count only. Content, so text and a meter rather
- * than an IconAction; it shares IconAction's tooltip provider and delay.
+ * than an IconAction; it shares IconAction's tooltip provider and delay. Vertical (KOBE-921, the
+ * collapsed conversation's strip): the same levels, value text and tooltip, the fill rising from
+ * the bottom, the count without its "tokens" word on screen; Compact now is not offered there.
  */
 export function ContextGauge({
   tokens,
@@ -65,18 +75,28 @@ export function ContextGauge({
   onCompact,
   compactBlocker,
   onOpenContext,
+  orientation = "horizontal",
 }: ContextGaugeProps) {
   const label = gaugeLabel({ tokens, window, model, countedBy });
   const used = tokens;
   const percent = window === null ? 0 : contextPercent(used, window);
   const level = gaugeLevel(percent);
-  const offerCompact = window !== null && level === "full" && onCompact !== undefined;
+  const vertical = orientation === "vertical";
+  const offerCompact = !vertical && window !== null && level === "full" && onCompact !== undefined;
   const open = openProps(onOpenContext);
+  const filled = `${Math.min(percent, 100)}%`;
   const face =
     window === null ? (
-      <span className={styles.tokens} tabIndex={0} data-context-gauge {...open}>
+      <span
+        className={vertical ? styles.tokensVertical : styles.tokens}
+        tabIndex={0}
+        data-context-gauge
+        data-orientation={orientation}
+        {...open}
+      >
         <span className="sr-only">{NAME}: </span>
-        {formatTokens(used)} tokens
+        {formatTokens(used)}
+        {vertical ? <span className="sr-only"> tokens</span> : " tokens"}
       </span>
     ) : (
       <div
@@ -88,18 +108,19 @@ export function ContextGauge({
         aria-valuetext={label}
         data-level={level}
         data-context-gauge
+        data-orientation={orientation}
         tabIndex={0}
-        className={styles.meter}
+        className={vertical ? styles.meterVertical : styles.meter}
         {...open}
       >
-        <span className={styles.fill} style={{ width: `${Math.min(percent, 100)}%` }} />
+        <span className={styles.fill} style={vertical ? { height: filled } : { width: filled }} />
       </div>
     );
   return (
-    <span className={styles.gauge}>
+    <span className={vertical ? styles.gaugeVertical : styles.gauge}>
       <Tooltip>
         <TooltipTrigger asChild>{face}</TooltipTrigger>
-        <TooltipContent side="top">
+        <TooltipContent side={vertical ? "left" : "top"}>
           {label}
           {onOpenContext !== undefined && (
             <span className={styles.tooltipLine}>Click to see the context</span>
@@ -212,12 +233,14 @@ export function useThreadContextPercent(): number | null {
  * message during one; unknown (no gauge) before the first call and after a compaction until the
  * next. The scale is the model the thread runs
  * with next (the agent's pin, the thread's choice, else the team default), so a model change
- * re-scales the same fill; when another model counted the tokens, the text says which.
+ * re-scales the same fill; when another model counted the tokens, the text says which. The
+ * collapsed conversation's strip shows the same reading vertically (KOBE-921).
  */
 export function ThreadContextGauge({
   onCompact,
   compactBlocker,
-}: Pick<ContextGaugeProps, "onCompact" | "compactBlocker"> = {}) {
+  orientation,
+}: Pick<ContextGaugeProps, "onCompact" | "compactBlocker" | "orientation"> = {}) {
   const reading = useThreadContextReading();
   const extras = useKaijuExtras();
   const openViewer = useOpenContextViewer();
@@ -238,6 +261,7 @@ export function ThreadContextGauge({
       onCompact={onCompact}
       compactBlocker={compactBlocker}
       onOpenContext={owner ? () => openViewer(window) : undefined}
+      orientation={orientation}
     />
   );
 }

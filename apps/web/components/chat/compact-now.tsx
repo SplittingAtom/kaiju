@@ -26,6 +26,15 @@ export function useCompactNow(): CompactNowApi {
   return useContext(CompactNowContext);
 }
 
+/**
+ * The context gauge on screen: under the composer, or on the collapsed conversation's strip while
+ * the conversation (and so its own gauge) is hidden (KOBE-921).
+ */
+function visibleGauge(): HTMLElement | null {
+  const gauges = document.querySelectorAll<HTMLElement>("[data-context-gauge]");
+  return [...gauges].find((g) => g.closest("[hidden]") === null) ?? null;
+}
+
 /** The latest answer's Compact now, else the gauge, else the message box: focus after closing. */
 function fallbackFocus(): HTMLElement | null {
   const buttons = document.querySelectorAll<HTMLElement>(
@@ -33,7 +42,7 @@ function fallbackFocus(): HTMLElement | null {
   );
   return (
     buttons[buttons.length - 1] ??
-    document.querySelector<HTMLElement>("[data-context-gauge]") ??
+    visibleGauge() ??
     document.getElementById("kaiju-composer")
   );
 }

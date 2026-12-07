@@ -553,6 +553,10 @@
   min-height: 0;
 }
 
+.strip {
+  border-radius: inherit;
+}
+
 .artifactStrip {
   gap: 0.25rem;
   padding-block: 0.5rem;
@@ -575,8 +579,9 @@
   background: var(--admin-panel);
 }
 
-/* The conversation's strip is one button, as tall as the column: an expand icon, the state's icon
-   and its word, written down the strip. Its glow is in app/chat-global.css. */
+/* The conversation's strip is one button, as tall as the column less the context gauge at its
+   bottom (KOBE-921): an expand icon, the state's icon and its word, written down the strip. The
+   strip's glow is in app/chat-global.css. */
 .stripButton {
   display: flex;
   flex: 1;
@@ -601,6 +606,18 @@
 .stripButton:focus-visible {
   outline: 2px solid var(--kaiju-composer-focus);
   outline-offset: -4px;
+}
+
+/* The strip's context gauge (KOBE-921), at the bottom under the button. */
+.stripGauge {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: center;
+  padding-bottom: 0.75rem;
+}
+
+.stripGauge:empty {
+  display: none;
 }
 
 .stripIcon {
