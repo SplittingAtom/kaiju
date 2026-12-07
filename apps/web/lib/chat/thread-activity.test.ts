@@ -1,9 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   activityOfSummary,
+  nextWithActivity,
+  overallOf,
   readActivity,
   stripTitlePrefix,
   ThreadActivityStore,
+  threadSignals,
   titlePrefix,
 } from "./thread-activity";
 import type { ThreadSummary } from "./types";
@@ -107,5 +110,95 @@ describe("new activity (KOBE-453)", () => {
     store.set("a", "running");
     store.release("a");
     expect(store.snapshot().unread.size).toBe(0);
+  });
+});
+
+describe("each thread's signal (KOBE-915)", () => {
+  const snap = (
+    over: Partial<{
+      live: Map<string, "idle" | "running" | "approval">;
+      polled: Map<string, "idle" | "running" | "approval"> | null;
+      unread: Set<string>;
+    }>,
+  ) => ({ live: new Map(), polled: null, unread: new Set<string>(), ...over });
+
+  it("gives every thread with activity the signal the Threads button shows", () => {
+    const signals = threadSignals(
+      snap({
+        live: new Map([["held", "approval"]]),
+        polled: new Map([
+          ["run", "running"],
+          ["held", "idle"],
+        ]),
+        unread: new Set(["done", "run"]),
+      }),
+      new Map([
+        ["quiet", "idle"],
+        ["listed", "running"],
+        ["done", "idle"],
+      ]),
+    );
+    // A polled answer wins over the list; live over polled; a run wins over unread.
+    expect(Object.fromEntries(signals)).toEqual({
+      held: "approval",
+      run: "running",
+      done: "unread",
+    });
+    expect(overallOf(signals)).toBe("approval");
+  });
+
+  it("before the first read, the list decides; unread only once nothing runs", () => {
+    const signals = threadSignals(
+      snap({ unread: new Set(["gone"]) }),
+      new Map([["listed", "running"]]),
+    );
+    expect(Object.fromEntries(signals)).toEqual({ listed: "running", gone: "unread" });
+    expect(overallOf(signals)).toBe("running");
+    expect(overallOf(threadSignals(snap({ unread: new Set(["x"]) }), new Map()))).toBe("unread");
+    expect(overallOf(new Map())).toBe("idle");
+  });
+
+  it("the next thread with activity comes after the one on screen, wrapping round", () => {
+    const signals = new Map([
+      ["b", "unread"],
+      ["d", "running"],
+    ] as const);
+    const order = ["a", "b", "c", "d"];
+    expect(nextWithActivity(order, signals, null)).toBe("b");
+    expect(nextWithActivity(order, signals, "b")).toBe("d");
+    expect(nextWithActivity(order, signals, "c")).toBe("d");
+    expect(nextWithActivity(order, signals, "d")).toBe("b");
+    expect(nextWithActivity(order, new Map([["d", "running"]] as const), "d")).toBeNull();
+    expect(nextWithActivity(order, new Map(), null)).toBeNull();
+  });
+
+  it("the store says which thread is on screen", () => {
+    const store = new ThreadActivityStore();
+    expect(store.onScreen()).toBeNull();
+    store.setOnScreen("a");
+    expect(store.onScreen()).toBe("a");
+  });
+
+  it("remembers where each polled thread is, also once it has stopped (KOBE-915)", () => {
+    const store = new ThreadActivityStore();
+    store.setPolled(
+      new Map([["a", "running"]]),
+      new Map([["a", { folderId: "f", archived: false }]]),
+    );
+    const first = store.snapshot();
+    expect(first.places?.get("a")).toEqual({ folderId: "f", archived: false });
+    store.setPolled(
+      new Map([["a", "running"]]),
+      new Map([["a", { folderId: "f", archived: false }]]),
+    );
+    expect(store.snapshot()).toBe(first); // the same answer: no new snapshot
+    store.setPolled(new Map(), new Map());
+    expect(store.snapshot().unread.has("a")).toBe(true);
+    expect(store.snapshot().places?.get("a")).toEqual({ folderId: "f", archived: false });
+    store.setPolled(
+      new Map([["a", "running"]]),
+      new Map([["a", { folderId: null, archived: true }]]),
+    );
+    expect(store.snapshot().places?.get("a")).toEqual({ folderId: null, archived: true });
   });
 });

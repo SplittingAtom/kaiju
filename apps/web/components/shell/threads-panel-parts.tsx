@@ -1,16 +1,20 @@
 "use client";
 
+import { useAui, useAuiState } from "@assistant-ui/react";
 import type { ReactNode } from "react";
 import { threadExportUrl } from "../../lib/chat/api";
 import type { FolderView } from "../../lib/chat/folders-api";
 import { placementOf } from "../../lib/chat/thread-groups";
+import { nextWithActivity, type ThreadSignal } from "../../lib/chat/thread-activity";
 import {
   folderPath,
+  type NodeActivity,
   type PanelNode,
   type PlacedFolder,
   type TreeCounts,
   type TreeRow,
 } from "../../lib/chat/folder-tree";
+import { useChatSession } from "../chat/kaiju-runtime";
 import { FolderEditor, type FolderActions } from "./folder-node-menu";
 import { FolderPicker } from "./folder-picker";
 import { FolderTree } from "./folder-tree";
@@ -28,6 +32,7 @@ export function FolderColumn({
   threeRails,
   rows,
   counts,
+  activity,
   node,
   placed,
   chosenPlaced,
@@ -41,6 +46,8 @@ export function FolderColumn({
   readonly threeRails: boolean;
   readonly rows: readonly TreeRow[];
   readonly counts: TreeCounts;
+  /** Threads with new activity per node (KOBE-915), for the dropdown. */
+  readonly activity: ReadonlyMap<string, NodeActivity>;
   readonly node: PanelNode;
   readonly placed: readonly PlacedFolder[];
   readonly chosenPlaced: PlacedFolder | undefined;
@@ -77,6 +84,7 @@ export function FolderColumn({
       <FolderPicker
         placed={placed}
         counts={counts}
+        activity={activity}
         chosen={node}
         choose={choose}
         onNewFolder={() => actions.startNew(null)}
@@ -85,6 +93,36 @@ export function FolderColumn({
       />
       <FolderEditor actions={actions} announce={announce} />
     </div>
+  );
+}
+
+/**
+ * Next new activity (KOBE-915): opens the next thread with activity after the one on screen, in
+ * the list's order; the panel closes onto it. Shown only while a thread has some.
+ */
+export function NextActivityButton({
+  signals,
+}: {
+  readonly signals: ReadonlyMap<string, ThreadSignal>;
+}) {
+  const aui = useAui();
+  const session = useChatSession();
+  const items = useAuiState((s) => s.threads.threadItems);
+  const order = items.flatMap((i) => (i.remoteId === undefined ? [] : [i.remoteId]));
+  const onScreen = session.activity.onScreen();
+  if (nextWithActivity(order, signals, onScreen) === null) return null;
+  return (
+    <button
+      type="button"
+      data-kaiju-next-activity=""
+      className="shrink-0 border-0 bg-transparent px-1 py-0 text-sm underline"
+      onClick={() => {
+        const next = nextWithActivity(order, signals, session.activity.onScreen());
+        if (next !== null) aui.threads.switchToThread(next);
+      }}
+    >
+      Next new activity
+    </button>
   );
 }
 

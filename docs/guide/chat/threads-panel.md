@@ -1,6 +1,6 @@
 ---
 title: The Threads panel
-summary: How to find, file, archive, delete, clean up, restore and export conversations (with your notes, memories and Learn from this chat records), and see which files each thread used.
+summary: How to find, file, archive, delete, clean up, restore and export conversations, see which thread and folder has new activity, (with your notes, memories and Learn from this chat records), and see which files each thread used.
 section: Chat and threads
 order: 2
 audience: member
@@ -45,6 +45,23 @@ beside it; on narrower windows a folder dropdown sits above the list. The tree h
 (folders nest up to three levels), **Move to…** and **Delete**. To file a thread, use **Save to
 folder…** in its **⋯** menu, drag it onto a folder, or type `/folder <name>` in it. A thread lives
 in one folder at most. A fork of a filed thread starts in the same folder.
+
+## Where the new activity is
+
+The **Threads panel** button shows a red dot while one of your threads is running, waits for your
+approval, or has new activity you have not seen (a run that ended while you were in another
+thread). The panel shows you which:
+
+- a thread's row has a dot beside its title: **green and pulsing** while it runs, **amber** while
+  it waits for your approval, and **red** (the button's own dot) for new activity you have not
+  seen. The red dot clears when you open the thread;
+- a folder holding such a thread shows a red dot too, in the tree (**Current**, **Archived** and
+  the workspace's folders; a folded folder also shows its subfolders') and in the folder dropdown
+  on narrower windows (for example `Reports (4) ● 1 new`);
+- **Next new activity**, beside search while any thread has some, opens the next such thread.
+
+Screen readers hear the state with the row ("New activity", "Running", "Waiting for your
+approval") and the count with the folder ("Reports, 1 with new activity").
 
 ## A thread's row
 

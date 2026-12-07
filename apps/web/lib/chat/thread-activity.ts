@@ -17,6 +17,12 @@ import type { ThreadSummary } from "./types";
 
 export type ThreadActivity = "idle" | "running" | "approval";
 
+/** Where a thread is (KOBE-915): its folder (null: none) and whether it is archived. */
+export interface ThreadPlace {
+  readonly folderId: string | null;
+  readonly archived: boolean;
+}
+
 /** How often the activity is read while the tab is visible. */
 export const ACTIVITY_POLL_MS = 15_000;
 
@@ -76,6 +82,11 @@ export function stripTitlePrefix(title: string): string {
  */
 export interface ActivitySnapshot {
   readonly unread: ReadonlySet<string>;
+  /**
+   * Where each thread the activity read listed is (KOBE-915), kept after it stops so an unread
+   * thread's folder still shows; threads in a folder not chosen are not in the list.
+   */
+  readonly places?: ReadonlyMap<string, ThreadPlace>;
   readonly live: ReadonlyMap<string, ThreadActivity>;
   readonly polled: ReadonlyMap<string, ThreadActivity> | null;
 }
@@ -89,6 +100,63 @@ export function activityIn(
     snapshot.live.get(threadId) ??
     (snapshot.polled === null ? undefined : (snapshot.polled.get(threadId) ?? "idle"))
   );
+}
+
+/**
+ * What the Threads button shows for the member's threads (KOBE-301, KOBE-453): an approval
+ * waiting, a run going, or new activity not seen yet; idle when none.
+ */
+export type OverallActivity = ThreadActivity | "unread";
+
+/** One thread's part of it (KOBE-915): the same signal, per thread. */
+export type ThreadSignal = Exclude<OverallActivity, "idle">;
+
+/**
+ * Every thread with activity and its signal (KOBE-915), the one source for the Threads button,
+ * the rows and the folders: live for a held thread, else as the server last said, else as the
+ * list said (`listed`); a thread idle by those with new activity not seen is `unread`.
+ */
+export function threadSignals(
+  snapshot: ActivitySnapshot,
+  listed: ReadonlyMap<string, ThreadActivity>,
+): ReadonlyMap<string, ThreadSignal> {
+  const ids = new Set([
+    ...listed.keys(),
+    ...snapshot.live.keys(),
+    ...(snapshot.polled?.keys() ?? []),
+    ...snapshot.unread,
+  ]);
+  const out = new Map<string, ThreadSignal>();
+  for (const id of ids) {
+    const activity = activityIn(snapshot, id) ?? listed.get(id) ?? "idle";
+    if (activity !== "idle") out.set(id, activity);
+    else if (snapshot.unread.has(id)) out.set(id, "unread");
+  }
+  return out;
+}
+
+/** The Threads button's signal: an approval anywhere first, then a run, then new activity. */
+export function overallOf(signals: ReadonlyMap<string, ThreadSignal>): OverallActivity {
+  const all = new Set(signals.values());
+  for (const s of ["approval", "running", "unread"] as const) if (all.has(s)) return s;
+  return "idle";
+}
+
+/**
+ * Next new activity (KOBE-915): the first thread with a signal after the one on screen in the
+ * list's order, wrapping round; never the one on screen; null when there is none.
+ */
+export function nextWithActivity(
+  order: readonly string[],
+  signals: ReadonlyMap<string, ThreadSignal>,
+  onScreen: string | null,
+): string | null {
+  const from = onScreen === null ? -1 : order.indexOf(onScreen);
+  for (let step = 1; step <= order.length; step += 1) {
+    const id = order[(from + step + order.length) % order.length];
+    if (id !== undefined && id !== onScreen && signals.has(id)) return id;
+  }
+  return null;
 }
 
 /**
@@ -131,12 +199,26 @@ export class ThreadActivityStore {
     this.#update({ ...this.#snapshot, live: next });
   }
 
-  /** The server's answer: threads not in it are idle. */
-  setPolled(polled: ReadonlyMap<string, ThreadActivity>): void {
+  /** The server's answer: threads not in it are idle; `places` says where the listed ones are. */
+  setPolled(
+    polled: ReadonlyMap<string, ThreadActivity>,
+    places: ReadonlyMap<string, ThreadPlace> = new Map(),
+  ): void {
     const old = this.#snapshot.polled;
+    const known = this.#snapshot.places;
     const same =
       old !== null && old.size === polled.size && [...polled].every(([id, a]) => old.get(id) === a);
-    if (!same) this.#update({ ...this.#snapshot, polled: new Map(polled) });
+    const samePlaces = [...places].every(([id, p]) => {
+      const was = known?.get(id);
+      return was?.folderId === p.folderId && was.archived === p.archived;
+    });
+    if (same && samePlaces) return;
+    const merged = samePlaces ? known : new Map([...(known ?? []), ...places]);
+    this.#update({
+      ...this.#snapshot,
+      polled: same ? old : new Map(polled),
+      ...(merged ? { places: merged } : {}),
+    });
   }
 
   /** The tab no longer holds the thread: the polled (or listed) value stands again. */
@@ -150,6 +232,11 @@ export class ThreadActivityStore {
   clear(): void {
     this.#sawRun = new Set();
     this.#update({ live: new Map(), polled: null, unread: new Set() });
+  }
+
+  /** The thread on screen, the one place that knows it (split conversations will add a second). */
+  onScreen(): string | null {
+    return this.#onScreen;
   }
 
   /** The thread on screen (null: a new conversation): seen, so never unread. */

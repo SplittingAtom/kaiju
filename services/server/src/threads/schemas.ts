@@ -248,13 +248,17 @@ export type ThreadSummary = z.infer<typeof threadSummarySchema>;
 
 /**
  * `GET /v1/threads/activity` (KOBE-301): the caller's own live threads with a run going;
- * `approval` when an approval waits for them there. Threads not listed are idle.
+ * `approval` when an approval waits for them there, with the thread's folder and whether it is
+ * archived (KOBE-915). Threads not listed are idle.
  */
 export const threadActivityListSchema = z.strictObject({
   threads: z.array(
     z.strictObject({
       thread_id: wireUuidSchema,
       activity: z.enum(["running", "approval"]),
+      /** Where the thread is (KOBE-915), so the Threads panel can mark its folder. */
+      folder_id: wireUuidSchema.nullable(),
+      archived: z.boolean(),
     }),
   ),
 });

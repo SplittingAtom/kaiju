@@ -95,7 +95,61 @@ export interface TreeRow {
   /** Undefined for a node without children (no chevron). */
   readonly expanded: boolean | undefined;
   readonly count: number;
+  /** Threads with new activity (KOBE-915) in it, and below it while it is folded. */
+  readonly activity: number;
   readonly placed?: PlacedFolder;
+}
+
+/** A node's threads with activity (KOBE-915): its own, and those in the nodes under it. */
+export interface NodeActivity {
+  readonly own: number;
+  readonly below: number;
+}
+
+/**
+ * Where the threads with activity are, by {@link nodeKey} (KOBE-915): an archived thread under
+ * Archived (folded under Current), else in its folder (counted below each folder above it), else
+ * in Current. Nodes without any are left out; a folder not in the tree counts nowhere.
+ */
+export function nodeActivity(
+  placed: readonly PlacedFolder[],
+  threads: Iterable<{ readonly archived: boolean; readonly folderId: string | null }>,
+): ReadonlyMap<string, NodeActivity> {
+  const parent = new Map(placed.map((p) => [p.folder.id, p.folder.parentId]));
+  const out = new Map<string, { own: number; below: number }>();
+  const bump = (key: string, field: "own" | "below") => {
+    const at = out.get(key) ?? { own: 0, below: 0 };
+    at[field] += 1;
+    out.set(key, at);
+  };
+  for (const t of threads) {
+    if (t.archived) {
+      bump(nodeKey(ARCHIVED), "own");
+      bump(nodeKey(CURRENT), "below");
+    } else if (t.folderId === null) {
+      bump(nodeKey(CURRENT), "own");
+    } else if (parent.has(t.folderId)) {
+      bump(`folder:${t.folderId}`, "own");
+      let up = parent.get(t.folderId) ?? null;
+      for (let guard = 0; up !== null && guard < 32; guard += 1) {
+        bump(`folder:${up}`, "below");
+        up = parent.get(up) ?? null;
+      }
+    }
+  }
+  return out;
+}
+
+const NO_ACTIVITY: ReadonlyMap<string, NodeActivity> = new Map();
+
+/** What a row shows: its own threads with activity, and those below it while it is folded. */
+function shownActivity(
+  activity: ReadonlyMap<string, NodeActivity>,
+  node: PanelNode,
+  expanded: boolean | undefined,
+): number {
+  const at = activity.get(nodeKey(node));
+  return at === undefined ? 0 : at.own + (expanded === false ? at.below : 0);
 }
 
 export interface TreeCounts {
@@ -112,6 +166,7 @@ export function treeRows(
   placed: readonly PlacedFolder[],
   counts: TreeCounts,
   fold: { readonly currentOpen: boolean; readonly open: ReadonlySet<string> },
+  activity: ReadonlyMap<string, NodeActivity> = NO_ACTIVITY,
 ): readonly TreeRow[] {
   const rows: TreeRow[] = [
     {
@@ -120,6 +175,7 @@ export function treeRows(
       level: 1,
       expanded: fold.currentOpen,
       count: counts.current,
+      activity: shownActivity(activity, CURRENT, fold.currentOpen),
     },
   ];
   if (fold.currentOpen) {
@@ -129,6 +185,7 @@ export function treeRows(
       level: 2,
       expanded: undefined,
       count: counts.archived,
+      activity: shownActivity(activity, ARCHIVED, undefined),
     });
   }
   // Depth first: a folder shows while every folder above it is open.
@@ -137,12 +194,15 @@ export function treeRows(
     if (p.depth > hiddenBelow) continue;
     hiddenBelow = Number.POSITIVE_INFINITY;
     const open = fold.open.has(p.folder.id);
+    const node: PanelNode = { kind: "folder", id: p.folder.id };
+    const expanded = p.childCount > 0 ? open : undefined;
     rows.push({
-      node: { kind: "folder", id: p.folder.id },
+      node,
       label: p.folder.name,
       level: p.depth,
-      expanded: p.childCount > 0 ? open : undefined,
+      expanded,
       count: p.folder.threads,
+      activity: shownActivity(activity, node, expanded),
       placed: p,
     });
     if (!open) hiddenBelow = p.depth;
@@ -153,6 +213,7 @@ export function treeRows(
     level: 1,
     expanded: undefined,
     count: counts.deleted,
+    activity: 0,
   });
   return rows;
 }

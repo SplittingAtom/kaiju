@@ -13,13 +13,21 @@ import {
 } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { FilesApi } from "../../lib/files/api";
-import { folderPath, placeFolders, treeRows, type PanelNode } from "../../lib/chat/folder-tree";
+import {
+  folderPath,
+  nodeActivity,
+  placeFolders,
+  treeRows,
+  type PanelNode,
+} from "../../lib/chat/folder-tree";
 import { foldersOf } from "../../lib/chat/folders-store";
 import { organizedMessage } from "../../lib/chat/organize";
 import { placementOf, type ThreadGroup } from "../../lib/chat/thread-groups";
 import { ErrorNotice } from "../admin/error-notice";
 import { useArtifactPanel } from "../chat/artifact-state";
 import { useChatSession } from "../chat/kaiju-runtime";
+import { useActivityPlaces, useThreadSignals } from "../chat/thread-activity";
+import type { ThreadPlace } from "../../lib/chat/thread-activity";
 import { filedMessage } from "../chat/save-to-folder-menu";
 import { RailAnnounce } from "../chat/use-organize-menu";
 import { useFolderReads, useThreadFolders } from "../chat/use-thread-folders";
@@ -38,7 +46,12 @@ import { NodeList } from "./thread-node-list";
 import { useThreadGroups } from "./thread-groups";
 import { SearchHits, useThreadsSearch } from "./threads-search";
 import chat from "../chat/chat.module.css";
-import { FolderColumn, threadPlaces, ThreadsSearchBar } from "./threads-panel-parts";
+import {
+  FolderColumn,
+  NextActivityButton,
+  threadPlaces,
+  ThreadsSearchBar,
+} from "./threads-panel-parts";
 import { useThreadFileMapValue } from "./use-thread-file-map";
 import {
   CleanupBar,
@@ -57,6 +70,36 @@ function useTreeModel() {
   const list = foldersOf(folders);
   const { listed, trashIds } = useThreadGroups();
   const placed = useMemo(() => placeFolders(list), [list]);
+  // Where the threads with new activity are (KOBE-915): the tree and the dropdown mark them.
+  const signals = useThreadSignals();
+  const polledPlaces = useActivityPlaces();
+  const items = useAuiState((s) => s.threads.threadItems);
+  const activity = useMemo(() => {
+    const listedPlaces = new Map<string, ThreadPlace>();
+    const remote = new Map(items.map((i) => [i.id, i.remoteId]));
+    for (const t of listed) {
+      const remoteId = remote.get(t.id);
+      if (remoteId !== undefined) listedPlaces.set(remoteId, placementOf(t.custom));
+    }
+    // The list first (it follows a move at once), else the activity read, else a held thread's.
+    const placeOf = (id: string): ThreadPlace | undefined => {
+      const summary = session.peek(id)?.getState().summary;
+      return (
+        listedPlaces.get(id) ??
+        polledPlaces.get(id) ??
+        (summary
+          ? { folderId: summary.folderId ?? null, archived: summary.archivedAt != null }
+          : undefined)
+      );
+    };
+    return nodeActivity(
+      placed,
+      [...signals.keys()].flatMap((id) => {
+        const place = placeOf(id);
+        return place ? [place] : [];
+      }),
+    );
+  }, [items, listed, signals, polledPlaces, placed, session]);
   const counts = useMemo(() => {
     let current = 0;
     let archived = 0;
@@ -67,10 +110,12 @@ function useTreeModel() {
     }
     return { current, archived, deleted: trashIds.length };
   }, [listed, trashIds]);
-  const rows = treeRows(placed, counts, {
-    currentOpen: memory.currentOpen,
-    open: memory.openFolders,
-  });
+  const rows = treeRows(
+    placed,
+    counts,
+    { currentOpen: memory.currentOpen, open: memory.openFolders },
+    activity,
+  );
   // A chosen folder another member deleted: the panel falls back to Current.
   const node = memory.node;
   const gone =
@@ -78,7 +123,7 @@ function useTreeModel() {
   useEffect(() => {
     if (gone) memory.choose({ kind: "current" });
   }, [gone, memory]);
-  return { memory, node, list, placed, counts, rows };
+  return { memory, node, list, placed, counts, rows, activity, signals };
 }
 
 /**
@@ -205,7 +250,12 @@ export function ThreadsPanelContent({
             query={query}
             setQuery={setQuery}
             teamId={session.teamId}
-            extra={<CleanupButton cleanup={cleanup} barId={cleanupBarId} />}
+            extra={
+              <>
+                <NextActivityButton signals={tree.signals} />
+                <CleanupButton cleanup={cleanup} barId={cleanupBarId} />
+              </>
+            }
           />
           {cleanup.open && <CleanupBar cleanup={cleanup} id={cleanupBarId} />}
           <div
@@ -225,6 +275,7 @@ export function ThreadsPanelContent({
               threeRails={threeRails}
               rows={tree.rows}
               counts={tree.counts}
+              activity={tree.activity}
               node={node}
               placed={placed}
               chosenPlaced={chosenPlaced}

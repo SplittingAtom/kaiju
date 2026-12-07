@@ -6,12 +6,17 @@ import type { ChatSession } from "../../lib/chat/session";
 import {
   ACTIVITY_POLL_MS,
   activityIn,
+  overallOf,
   readActivity,
   stripTitlePrefix,
+  threadSignals,
   TITLE_PREFIX,
   type ActivitySnapshot,
+  type OverallActivity,
   type ThreadActivity,
   type ThreadActivityStore,
+  type ThreadPlace,
+  type ThreadSignal,
 } from "../../lib/chat/thread-activity";
 import { StatusDot } from "../ui/status";
 import { ChatSessionContext } from "./kaiju-runtime";
@@ -51,9 +56,24 @@ const ROW_LABEL: Record<ThreadActivity, string> = {
 };
 
 /**
+ * The red dot of new activity (KOBE-915): the Threads button's own dot, beside a row's title.
+ * Decorative: the row or folder says it in words.
+ */
+export function NewActivityDot({ className }: { readonly className?: string | undefined }) {
+  return (
+    <span
+      data-kaiju-new-activity=""
+      aria-hidden="true"
+      className={`${styles.newActivityDot}${className ? ` ${className}` : ""}`}
+    />
+  );
+}
+
+/**
  * The rail row's dot (KOBE-301): green and pulsing while a run goes, amber while an approval waits
- * for the member, with the state in words for screen readers: the row's button names `id` as its
- * description, so its name stays the title.
+ * for the member, red (the Threads button's dot, KOBE-915) for new activity not seen yet, with the
+ * state in words for screen readers: the row's button names `id` as its description, so its name
+ * stays the title.
  */
 export function ThreadActivityDot({
   activity,
@@ -62,14 +82,14 @@ export function ThreadActivityDot({
 }: {
   readonly activity: ThreadActivity;
   readonly id: string;
-  /** New activity not seen yet (KOBE-453): a quiet dot once nothing runs or waits. */
+  /** New activity not seen yet (KOBE-453): the red dot once nothing runs or waits (KOBE-915). */
   readonly unread?: boolean;
 }) {
   if (activity === "idle") {
     if (!unread) return null;
     return (
       <>
-        <StatusDot tone="done" className={styles.railDot} />
+        <NewActivityDot className={styles.railDot} />
         <span id={id} className={styles.visuallyHidden}>
           New activity
         </span>
@@ -134,6 +154,11 @@ function useActivityPoll(session: ChatSession | null, pollMs: number): void {
           if (res.ok) {
             session.activity.setPolled(
               new Map(res.data.threads.map((t) => [t.threadId, t.activity] as const)),
+              new Map(
+                res.data.threads.map(
+                  (t) => [t.threadId, { folderId: t.folderId, archived: t.archived }] as const,
+                ),
+              ),
             );
           } else console.warn("threads: could not read the activity", res.error.code);
         },
@@ -175,35 +200,41 @@ export function ThreadActivityWatch({
   return null;
 }
 
-/**
- * The member's threads at a glance (KOBE-301, KOBE-453): "approval" while any waits for the
- * member, else "running" while any runs, else "unread" while any has new activity the member has
- * not seen, else "idle". The tab title shows the first two. Live for the threads this tab holds, else as
- * the server last said, else as the list said. The tab title and the rail's Threads button show it.
- */
-export type OverallActivity = ThreadActivity | "unread";
+export type { OverallActivity, ThreadSignal };
 
-export function useOverallActivity(): OverallActivity {
+/**
+ * Every thread of the member's with activity and its signal (KOBE-915): the one source the
+ * Threads button, the Threads panel's rows and its folders read, so they always agree. Live for
+ * the threads this tab holds, else as the server last said, else as the list said.
+ */
+export function useThreadSignals(): ReadonlyMap<string, ThreadSignal> {
   const snapshot = useActivitySnapshot(useContext(ChatSessionContext)?.activity);
   const items = useAuiState((s) => s.threads.threadItems);
   return useMemo(() => {
-    // Every thread either source knows, each once: a held thread's live state wins over a
-    // polled answer from before it changed.
     const listed = new Map(
       items.flatMap((i) =>
-        i.remoteId === undefined ? [] : [[i.remoteId, readActivity(i.custom)]],
+        i.remoteId === undefined ? [] : [[i.remoteId, readActivity(i.custom)] as const],
       ),
     );
-    const ids = new Set([
-      ...listed.keys(),
-      ...snapshot.live.keys(),
-      ...(snapshot.polled?.keys() ?? []),
-    ]);
-    const all = [...ids].map((id) => activityIn(snapshot, id) ?? listed.get(id) ?? "idle");
-    if (all.includes("approval")) return "approval";
-    if (all.includes("running")) return "running";
-    return snapshot.unread.size > 0 ? "unread" : "idle";
+    return threadSignals(snapshot, listed);
   }, [items, snapshot]);
+}
+
+const NO_PLACES: ReadonlyMap<string, ThreadPlace> = new Map();
+
+/** Where the threads the activity read listed are (KOBE-915), for the Threads panel's folders. */
+export function useActivityPlaces(): ReadonlyMap<string, ThreadPlace> {
+  return useActivitySnapshot(useContext(ChatSessionContext)?.activity).places ?? NO_PLACES;
+}
+
+/**
+ * The member's threads at a glance (KOBE-301, KOBE-453): "approval" while any waits for the
+ * member, else "running" while any runs, else "unread" while any has new activity the member has
+ * not seen, else "idle". The tab title shows the first two; the rail's Threads button all three.
+ */
+export function useOverallActivity(): OverallActivity {
+  const signals = useThreadSignals();
+  return useMemo(() => overallOf(signals), [signals]);
 }
 
 /** The words for the overall activity, for a badge on the Threads button. */
