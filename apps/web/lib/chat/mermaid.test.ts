@@ -135,6 +135,76 @@ describe("mermaid rendering (real library)", () => {
     expectInert(svg);
   });
 
+  // KOBE-868: the page CSP (csp.ts) refuses a `<style>` without its nonce, and mermaid puts its
+  // diagram stylesheet into a scratch SVG in the live page while measuring. jsdom enforces no CSP,
+  // so this counts what Chromium refuses: any `<style>` without the nonce connected to the page
+  // (even an empty one, or one with a non-CSS type). The finished SVG must still carry the
+  // stylesheet, as a plain `<style>`.
+  it("puts no stylesheet the page CSP would refuse into the page, and keeps it in the SVG", async () => {
+    const seen: Element[] = [];
+    let scratch = 0;
+    const collect = (records: MutationRecord[]) => {
+      for (const record of records) {
+        for (const node of Array.from(record.addedNodes)) {
+          if (!(node instanceof Element)) continue;
+          if (node.querySelector("svg")) scratch += 1;
+          seen.push(...(node.matches("style") ? [node] : []), ...node.querySelectorAll("style"));
+        }
+      }
+    };
+    const observer = new MutationObserver(collect);
+    observer.observe(document, { childList: true, subtree: true });
+    let svg: string;
+    try {
+      svg = await renderMermaid("kcsp1", ["graph TD", "  A[Start] --> B[Done]"].join("\n"));
+    } finally {
+      collect(observer.takeRecords());
+      observer.disconnect();
+    }
+    expect(scratch).toBeGreaterThan(0);
+    expect(seen.filter((el) => !(el as HTMLElement).nonce)).toEqual([]);
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const styles = Array.from(doc.querySelectorAll("style"));
+    expect(styles).toHaveLength(1);
+    expect(styles[0]?.getAttribute("type")).toBeNull();
+    expect(doc.querySelector("[data-kaiju-style]")).toBeNull();
+    expect(styles[0]?.textContent).toContain("#kcsp1");
+    expect(document.createElement("style").getAttribute("type")).toBeNull();
+    expectInert(svg);
+  });
+
+  it("restores document.createElement after overlapping and failing renders", async () => {
+    await Promise.all([
+      renderMermaid("kcsp2", "graph LR\n  A --> B"),
+      renderMermaid("kcsp3", "sequenceDiagram\n  A->>B: hi"),
+      expect(renderMermaid("kcsp4", "not a diagram")).rejects.toThrow(),
+    ]);
+    expect(Object.prototype.hasOwnProperty.call(document, "createElement")).toBe(false);
+    expect(document.createElement("style").getAttribute("type")).toBeNull();
+  });
+
+  it("leaves other <style> elements made during a render alone", async () => {
+    let other: HTMLStyleElement | undefined;
+    // Made while mermaid's scratch SVG is in the page (as another component might).
+    const observer = new MutationObserver(() => {
+      if (other || !document.getElementById("kcsp5")) return;
+      other = document.createElement("style");
+      other.innerHTML = ".x{color:red}";
+      document.head.append(other);
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      await renderMermaid("kcsp5", "graph LR\n  A --> B");
+    } finally {
+      observer.disconnect();
+    }
+    if (!other) throw new Error("the scratch SVG was never seen");
+    expect(other).toBeInstanceOf(HTMLStyleElement);
+    expect(other.textContent).toBe(".x{color:red}");
+    expect(Object.prototype.hasOwnProperty.call(other, "innerHTML")).toBe(false);
+    other.remove();
+  });
+
   it("rejects a diagram it cannot parse", async () => {
     await expect(renderMermaid("kbad1", "not a diagram")).rejects.toThrow();
   });
