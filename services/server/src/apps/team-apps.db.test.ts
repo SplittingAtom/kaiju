@@ -719,80 +719,6 @@ describe("tracing (KOBE-527)", () => {
   });
 });
 
-describe("credentials (ac-2) and who may call (ac-3)", () => {
-  it("sends the site key or the member's own key to the proxy only", async () => {
-    const id = await connector("apps4-site", { authKind: "api_key", credentialSource: "site" });
-    const appId = appIdOf(id, "ui://cat/explorer");
-    calls.length = 0;
-    const res = await appCall(alice, appId, "preview_table");
-    expect(res.status).toBe(200);
-    expect(calls[0]?.credential).toEqual({ kind: "api_key", apiKey: SITE_KEY });
-
-    const own = await connector("apps4-own", { authKind: "api_key" });
-    const ownApp = appIdOf(own, "ui://cat/explorer");
-    // Bob has no key: the app is not his, and a call is refused (audited).
-    expect(
-      (await bob.get("/v1/team/apps")).json.apps.map((a: { appId: string }) => a.appId),
-    ).not.toContain(ownApp);
-    expect((await appCall(bob, ownApp, "preview_table")).json.error.code).toBe("app_not_available");
-    expect((await alice.put(`/v1/connector-grants/${own}`, { api_key: MEMBER_KEY })).status).toBe(
-      201,
-    );
-    calls.length = 0;
-    expect((await appCall(alice, ownApp, "preview_table")).status).toBe(200);
-    expect(calls[0]?.credential).toEqual({ kind: "api_key", apiKey: MEMBER_KEY });
-
-    // No key in any response, audit row or event.
-    const everything = JSON.stringify([
-      res.json,
-      (await alice.get("/v1/team/apps")).json,
-      (await h.admin.query(`SELECT target FROM audit_log`)).rows,
-      (await h.admin.query(`SELECT * FROM events`).catch(() => ({ rows: [] }))).rows,
-    ]);
-    expect(everything).not.toContain(SITE_KEY);
-    expect(everything).not.toContain(MEMBER_KEY);
-    expect(logged.length).toBeGreaterThan(0);
-    expect(logged.join("\n")).not.toContain(SITE_KEY);
-    expect(logged.join("\n")).not.toContain(MEMBER_KEY);
-  });
-
-  it("hints 'Add your key' only for an app missing just the member's own key (KOBE-440, MA8)", async () => {
-    const own = await connector("apps6-own", { authKind: "api_key" });
-    const ownApp = appIdOf(own, "ui://cat/explorer");
-    const site = await connector("apps6-site", { authKind: "api_key", credentialSource: "site" });
-    await h.admin.query(`DELETE FROM connector_site_keys WHERE connector_id = $1`, [site]);
-    const list = (await bob.get("/v1/team/apps")).json;
-    expect(list.apps.map((a: { appId: string }) => a.appId)).not.toContain(ownApp);
-    expect(list.needsKey).toContainEqual({
-      connectorId: own,
-      connectorName: "apps6-own",
-      title: "Lakehouse & Explorer",
-    });
-    // A site key that is missing is not the member's to add.
-    expect(list.needsKey.map((k: { connectorId: string }) => k.connectorId)).not.toContain(site);
-    // Once the member adds a key, the app is theirs and the hint goes.
-    expect((await bob.put(`/v1/connector-grants/${own}`, { api_key: MEMBER_KEY })).status).toBe(
-      201,
-    );
-    const after = (await bob.get("/v1/team/apps")).json;
-    expect(after.apps.map((a: { appId: string }) => a.appId)).toContain(ownApp);
-    expect(after.needsKey.map((k: { connectorId: string }) => k.connectorId)).not.toContain(own);
-  });
-
-  it("refuses a member removed from the team and a deactivated member at once", async () => {
-    const id = await connector("apps4-who");
-    const appId = appIdOf(id, "ui://cat/explorer");
-    expect((await appCall(bob, appId, "preview_table")).status).toBe(200);
-    await h.admin.query(`DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`, [
-      team,
-      bobId,
-    ]);
-    expect((await appCall(bob, appId, "preview_table")).status).toBe(403);
-    expect((await root.post(`/v1/site/users/${aliceId}/deactivate`)).status).toBe(200);
-    expect((await appCall(alice, appId, "preview_table")).status).toBe(401);
-  });
-});
-
 describe("app links (KOBE-656)", () => {
   const link = (who: TestBrowser, appId: string, url: string, confirmed?: boolean) =>
     who.post(`/v1/team/apps/${appId}/links`, {
@@ -878,5 +804,79 @@ describe("app links (KOBE-656)", () => {
     const unknown = await link(alice, "a".repeat(64), "https://x.example");
     expect(unknown.status).toBe(404);
     expect(await linkAudits(id)).toEqual([]);
+  });
+});
+
+describe("credentials (ac-2) and who may call (ac-3)", () => {
+  it("sends the site key or the member's own key to the proxy only", async () => {
+    const id = await connector("apps4-site", { authKind: "api_key", credentialSource: "site" });
+    const appId = appIdOf(id, "ui://cat/explorer");
+    calls.length = 0;
+    const res = await appCall(alice, appId, "preview_table");
+    expect(res.status).toBe(200);
+    expect(calls[0]?.credential).toEqual({ kind: "api_key", apiKey: SITE_KEY });
+
+    const own = await connector("apps4-own", { authKind: "api_key" });
+    const ownApp = appIdOf(own, "ui://cat/explorer");
+    // Bob has no key: the app is not his, and a call is refused (audited).
+    expect(
+      (await bob.get("/v1/team/apps")).json.apps.map((a: { appId: string }) => a.appId),
+    ).not.toContain(ownApp);
+    expect((await appCall(bob, ownApp, "preview_table")).json.error.code).toBe("app_not_available");
+    expect((await alice.put(`/v1/connector-grants/${own}`, { api_key: MEMBER_KEY })).status).toBe(
+      201,
+    );
+    calls.length = 0;
+    expect((await appCall(alice, ownApp, "preview_table")).status).toBe(200);
+    expect(calls[0]?.credential).toEqual({ kind: "api_key", apiKey: MEMBER_KEY });
+
+    // No key in any response, audit row or event.
+    const everything = JSON.stringify([
+      res.json,
+      (await alice.get("/v1/team/apps")).json,
+      (await h.admin.query(`SELECT target FROM audit_log`)).rows,
+      (await h.admin.query(`SELECT * FROM events`).catch(() => ({ rows: [] }))).rows,
+    ]);
+    expect(everything).not.toContain(SITE_KEY);
+    expect(everything).not.toContain(MEMBER_KEY);
+    expect(logged.length).toBeGreaterThan(0);
+    expect(logged.join("\n")).not.toContain(SITE_KEY);
+    expect(logged.join("\n")).not.toContain(MEMBER_KEY);
+  });
+
+  it("hints 'Add your key' only for an app missing just the member's own key (KOBE-440, MA8)", async () => {
+    const own = await connector("apps6-own", { authKind: "api_key" });
+    const ownApp = appIdOf(own, "ui://cat/explorer");
+    const site = await connector("apps6-site", { authKind: "api_key", credentialSource: "site" });
+    await h.admin.query(`DELETE FROM connector_site_keys WHERE connector_id = $1`, [site]);
+    const list = (await bob.get("/v1/team/apps")).json;
+    expect(list.apps.map((a: { appId: string }) => a.appId)).not.toContain(ownApp);
+    expect(list.needsKey).toContainEqual({
+      connectorId: own,
+      connectorName: "apps6-own",
+      title: "Lakehouse & Explorer",
+    });
+    // A site key that is missing is not the member's to add.
+    expect(list.needsKey.map((k: { connectorId: string }) => k.connectorId)).not.toContain(site);
+    // Once the member adds a key, the app is theirs and the hint goes.
+    expect((await bob.put(`/v1/connector-grants/${own}`, { api_key: MEMBER_KEY })).status).toBe(
+      201,
+    );
+    const after = (await bob.get("/v1/team/apps")).json;
+    expect(after.apps.map((a: { appId: string }) => a.appId)).toContain(ownApp);
+    expect(after.needsKey.map((k: { connectorId: string }) => k.connectorId)).not.toContain(own);
+  });
+
+  it("refuses a member removed from the team and a deactivated member at once", async () => {
+    const id = await connector("apps4-who");
+    const appId = appIdOf(id, "ui://cat/explorer");
+    expect((await appCall(bob, appId, "preview_table")).status).toBe(200);
+    await h.admin.query(`DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`, [
+      team,
+      bobId,
+    ]);
+    expect((await appCall(bob, appId, "preview_table")).status).toBe(403);
+    expect((await root.post(`/v1/site/users/${aliceId}/deactivate`)).status).toBe(200);
+    expect((await appCall(alice, appId, "preview_table")).status).toBe(401);
   });
 });
