@@ -107,5 +107,7 @@ Turbo's shared local cache warm from earlier runs (helps the old chain more than
 CI (before): push run 47675053982 16.5 min, merge-queue run 47678521894 15.2 min (`unit` the
 longest, its web tests 688 s). After, full suite on this PR (ci.yml changed, run 47779072192):
 11.7 min to the last required check; `unit` 7.9 min, `unit-web` shards 2.9-3.3 min, `static`
-4.3 min, db-server 11.2 min now the longest. A ledger-only push (this commit) is the affected-only
-probe: see the PR's last ci run.
+4.3 min, db-server 11.2 min now the longest. On this branch every push plans FULL (the plan
+diffs the whole branch against its merge base, and the branch changes ci.yml and scripts/), so the
+skip path is proven by the plan tests, not by a run here: the coordinator can confirm it with a
+web-only branch.
