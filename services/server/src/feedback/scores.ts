@@ -10,9 +10,13 @@ export const FEEDBACK_SCORE_MAX_PENDING = 1000;
 
 export interface FeedbackScoreOptions {
   readonly db: KaijuDb;
-  readonly sink: ScoreSink;
-  /** `telemetry.captureContent`: only then does a score carry the comment. */
-  readonly captureContent: boolean;
+  /** A sink with `active()` (KOBE-643: follows the tracing setting) exports only while active. */
+  readonly sink: ScoreSink & { active?(): boolean };
+  /**
+   * `telemetry.captureContent`: only then does a score carry the comment. A function reads the
+   * setting in force at export time (KOBE-643).
+   */
+  readonly captureContent: boolean | (() => boolean);
   readonly maxPending?: number;
 }
 
@@ -71,6 +75,7 @@ export class FeedbackScores {
 
   /** Schedules the export of rating `feedbackId` (after its transaction committed). */
   enqueue(teamId: string, feedbackId: string): void {
+    if (this.#options.sink.active?.() === false) return;
     const max = this.#options.maxPending ?? FEEDBACK_SCORE_MAX_PENDING;
     if (!this.#pending.has(feedbackId) && this.#pending.size >= max) {
       logger.warn({ teamId, feedbackId }, "answer feedback score dropped: export queue full");
@@ -105,7 +110,9 @@ export class FeedbackScores {
   }
 
   async #export(teamId: string, feedbackId: string): Promise<void> {
-    const { db, sink, captureContent } = this.#options;
+    const { db, sink } = this.#options;
+    const capture = this.#options.captureContent;
+    const captureContent = typeof capture === "function" ? capture() : capture;
     const [row] = await withTeam(db, teamId, (tx) =>
       tx
         .select({

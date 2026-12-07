@@ -1,9 +1,10 @@
 import { createProxyAppCaller } from "../apps/app-caller.js";
 import {
-  createLangfuseScoreSink,
-  loadTelemetryConfig,
-  type TelemetryConfig,
+  createSwitchingScoreSink,
+  createTelemetryController,
+  type TelemetryController,
 } from "@kaiju/telemetry";
+import { loadTracingHelm, type TracingHelm } from "../tracing/settings.js";
 import {
   PROVIDER_KEY_PURPOSE,
   SecretBox,
@@ -44,7 +45,10 @@ export type ProcessEnv = Readonly<Record<string, string | undefined>>;
 
 /** What the process reads from its environment besides `Config` (each loader validates). */
 export interface ProcessSettings {
-  readonly telemetry: TelemetryConfig;
+  /** The Helm tracing values (KOBE-643): initial configuration, lock, allowed destinations. */
+  readonly tracing: TracingHelm;
+  /** The process's exporter, following the setting in force (started from the Helm values). */
+  readonly telemetry: TelemetryController;
   readonly s3: ReturnType<typeof loadS3Settings>;
   readonly objectStore: ReturnType<typeof createS3ObjectStore> | undefined;
   readonly uploads: UploadSettings;
@@ -63,8 +67,10 @@ export function loadProcessSettings(config: Config, env: ProcessEnv, log: Logger
   const s3 = loadS3Settings(env);
   // Model gateway (KOBE-40): undefined without the chart's Bifrost settings (models off).
   const models = isServer ? loadModelsConfig(env) : undefined;
+  const tracing = loadTracingHelm(env, config.process);
   return {
-    telemetry: loadTelemetryConfig(env, config.process),
+    tracing,
+    telemetry: createTelemetryController(tracing.config),
     s3,
     objectStore: s3 ? createS3ObjectStore(s3) : undefined,
     // Upload limits and the default team storage quota (KOBE-143); invalid values fail the start.
@@ -132,10 +138,15 @@ function schedulerDeps(i: ProcessDepsInput): ServerDeps {
   });
 }
 
-/** Answer ratings as Langfuse scores (KOBE-275): only with a Langfuse tracing endpoint. */
-function feedbackScoresOf(telemetry: TelemetryConfig) {
-  const sink = createLangfuseScoreSink(telemetry);
-  return sink ? { feedbackScores: { sink, captureContent: telemetry.captureContent } } : {};
+/**
+ * Answer ratings as Langfuse scores (KOBE-275): only while the tracing endpoint in force is a
+ * Langfuse one (KOBE-643: it follows the Site setting).
+ */
+function feedbackScoresOf(telemetry: TelemetryController) {
+  const sink = createSwitchingScoreSink(() => telemetry.current());
+  return {
+    feedbackScores: { sink, captureContent: () => telemetry.current().captureContent },
+  };
 }
 
 /** The API server's dependencies; needs the auth and SMTP settings. */

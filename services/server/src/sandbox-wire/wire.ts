@@ -240,20 +240,20 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
   // Hints and resyncs only arrive after bus.start() below, when both exist.
   const registry = new ConnectionRegistry(db, bus, replicaId);
   const syncNow = syncNowRequests(db, bus, tuning.staleConnectionMs);
-  const telemetry = telemetryState();
-  const traceRelay =
-    telemetry.enabled && options.traceSpanKey
-      ? {
-          runs: new TraceIntake({
-            key: options.traceSpanKey,
-            budget: new RelayBudget(),
-            captureContent: telemetry.captureContent,
-            counters: metrics,
-            offer: (spans) => spanRelay()?.offer(spans) ?? 0,
-            recordRoot: recordRunRootSpan,
-          }),
-        }
-      : undefined;
+  // KOBE-643: tracing can be switched on and off while the process runs, so the intake exists
+  // whenever spans could be relayed and reads the setting in force on every frame.
+  const traceRelay = options.traceSpanKey
+    ? {
+        runs: new TraceIntake({
+          key: options.traceSpanKey,
+          budget: new RelayBudget(),
+          captureContent: () => telemetryState().captureContent,
+          counters: metrics,
+          offer: (spans) => spanRelay()?.offer(spans) ?? 0,
+          recordRoot: recordRunRootSpan,
+        }),
+      }
+    : undefined;
   const router = new CommandRouter({
     db,
     bus,
@@ -264,7 +264,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
     log,
     // Any replica may request a start (the scheduler too); the delivering one strips the context
     // when it does not relay spans or the agent cannot take it.
-    traceRuns: telemetry.enabled,
+    traceRuns: () => telemetryState().enabled,
   });
   bus.start();
 

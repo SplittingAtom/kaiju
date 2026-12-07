@@ -99,6 +99,17 @@ const configSchema = z.object({
         .optional(),
     )
     .optional(),
+  // The key the model gateway presents to ask the tracing configuration (KOBE-643).
+  KAIJU_MODEL_GATEWAY_INTERNAL_KEY: z
+    .string()
+    .transform((v) => (v === "" ? undefined : v))
+    .pipe(
+      z
+        .string()
+        .min(32, "KAIJU_MODEL_GATEWAY_INTERNAL_KEY must be at least 32 characters")
+        .optional(),
+    )
+    .optional(),
   // What the server presents to the MCP proxy's internal routes (probe, app calls; KOBE-693),
   // separate from the key above, which the proxy presents here. Empty or unset (an operator's
   // Secret without the second key): the key above serves both ways.
@@ -343,6 +354,8 @@ export interface Config {
   readonly mcpProxyInternalKey: string | undefined;
   /** The egress proxy's key for git decisions on the internal listener (KOBE-763). */
   readonly egressProxyInternalKey: string | undefined;
+  /** The model gateway's key for the tracing configuration (KOBE-643). */
+  readonly modelGatewayInternalKey: string | undefined;
   /** What the server presents to the proxy's internal routes (KOBE-693); falls back to the above. */
   readonly mcpProxyRoutesKey: string | undefined;
   /** The MCP proxy's internal routes base URL, for the pinning probe (KOBE-101). */
@@ -417,6 +430,7 @@ export function loadConfig(
     internalPort: base.data.KAIJU_INTERNAL_PORT,
     mcpProxyInternalKey: base.data.KAIJU_MCP_PROXY_INTERNAL_KEY,
     egressProxyInternalKey: base.data.KAIJU_EGRESS_PROXY_INTERNAL_KEY,
+    modelGatewayInternalKey: base.data.KAIJU_MODEL_GATEWAY_INTERNAL_KEY,
     mcpProxyRoutesKey:
       base.data.KAIJU_MCP_PROXY_ROUTES_KEY ?? base.data.KAIJU_MCP_PROXY_INTERNAL_KEY,
     mcpProxyUrl: base.data.KAIJU_MCP_PROXY_URL,
