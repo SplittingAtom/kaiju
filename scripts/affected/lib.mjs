@@ -8,14 +8,19 @@
 // - a package whose sources name another package's folder (tests reading charts/kaiju/values.yaml,
 //   docs/install.md, ../../../packages/session-token/...) is seeded when that package changes:
 //   Turbo only knows imports, not files read across folders;
-// - ALWAYS_TEST and ALWAYS_TEST_DB run on every plan: @kaiju/db's unit tests are the repo-wide
-//   guards (team setters, run_usage retention, audit events; KOBE-823 keeps them uncached) and its
-//   test:db holds the RLS catalog check, the cross-team probe suite and the team-deleting guards.
+// - ALWAYS_TEST runs on every plan: @kaiju/db's unit tests are the repo-wide guards (team
+//   setters, run_usage retention, audit events; KOBE-823 keeps them uncached). DB_GUARD_FILES (RLS
+//   catalog check, cross-team probe suite, team-deleting guards; ~12 s) run on every local plan
+//   with a database; all of @kaiju/db's test:db (~8 min) only when @kaiju/db is affected.
 
 /** Packages whose `test` runs on every plan: the repo-wide guards scan the whole tree (KOBE-823). */
 export const ALWAYS_TEST = Object.freeze(["@kaiju/db"]);
-/** Packages whose `test:db` runs on every local plan: catalog check, probe suite, guards. */
-export const ALWAYS_TEST_DB = Object.freeze(["@kaiju/db"]);
+/** @kaiju/db's Postgres suites that run on every local plan (paths from packages/db). */
+export const DB_GUARD_FILES = Object.freeze([
+  "src/catalog.db.test.ts",
+  "src/probe.db.test.ts",
+  "src/team-deleting-guards.db.test.ts",
+]);
 
 /** Documentation: changes here seed only the packages that name the file or a folder holding it. */
 export function isDocLike(file) {
@@ -151,7 +156,7 @@ export function plan({ changed, packages, sources, withDependants, fullReason })
     ],
     packages: affected,
     test: [...new Set([...affected, ...ALWAYS_TEST])].sort(),
-    testDb: [...new Set([...affectedDb, ...ALWAYS_TEST_DB])].sort(),
+    testDb: affectedDb,
     // CI's db jobs: only when a package with Postgres suites is affected (the merge queue and
     // main always run them).
     db: affectedDb.length > 0,

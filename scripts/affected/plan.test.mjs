@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   ALWAYS_TEST,
-  ALWAYS_TEST_DB,
+  DB_GUARD_FILES,
   findReaders,
   isDocLike,
   ownerOf,
@@ -82,7 +82,7 @@ test("a web-only change runs web, the guards in @kaiju/db, and no db job", () =>
   assert.equal(p.full, false);
   assert.deepEqual(p.packages, ["@kaiju/web"]);
   assert.deepEqual(p.test, ["@kaiju/db", "@kaiju/web"]);
-  assert.deepEqual(p.testDb, ["@kaiju/db"]);
+  assert.deepEqual(p.testDb, []);
   assert.equal(p.db, false);
   assert.equal(p.web, true);
   assert.equal(p.server, false);
@@ -114,13 +114,21 @@ test("a db change triggers the server and CI's db jobs, not web", () => {
 
 test("the repo-wide guards and the probe suite run on every plan, even an empty one", () => {
   assert.deepEqual(ALWAYS_TEST, ["@kaiju/db"]);
-  assert.deepEqual(ALWAYS_TEST_DB, ["@kaiju/db"]);
   for (const changed of [[], ["apps/web/a.tsx"], ["docs/specs/x.md"], ["README.md"]]) {
     const p = run(changed);
     for (const name of ALWAYS_TEST) assert.ok(p.test.includes(name), `${changed}: test ${name}`);
-    for (const name of ALWAYS_TEST_DB)
-      assert.ok(p.testDb.includes(name), `${changed}: test:db ${name}`);
   }
+  // the catalog check, probe suite and team-deleting guards exist where verify runs them from
+  for (const file of [
+    "src/catalog.db.test.ts",
+    "src/probe.db.test.ts",
+    "src/team-deleting-guards.db.test.ts",
+  ]) {
+    assert.ok(DB_GUARD_FILES.includes(file), file);
+    assert.ok(existsSync(join(ROOT, "packages/db", file)), `${file} moved: update DB_GUARD_FILES`);
+  }
+  const verify = readFileSync(join(ROOT, "scripts/verify.sh"), "utf8");
+  assert.match(verify, /DB_GUARD_FILES/);
 });
 
 test("a file outside every package and docs runs the full suite", () => {
@@ -277,6 +285,7 @@ test("pnpm verify keeps every repo-wide guard; verify:full keeps the old chain",
     "pnpm license:check",
     "$KAIJU_PLAN_TEST",
     "$KAIJU_PLAN_TEST_DB",
+    "$KAIJU_PLAN_DB_GUARD_FILES",
     "exec pnpm run verify:full",
   ]) {
     assert.ok(verify.includes(guard), `verify.sh lost ${guard}`);

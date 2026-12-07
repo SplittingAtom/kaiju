@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { plan, stripComments } from "./lib.mjs";
+import { DB_GUARD_FILES, plan, stripComments } from "./lib.mjs";
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const MAX_SOURCE_BYTES = 2_000_000;
@@ -126,6 +126,7 @@ function main(argv) {
     web: result.web,
     server: result.server,
     sandbox_agent: result.sandboxAgent,
+    db_guard_files: DB_GUARD_FILES.join(" "),
   };
   if (argv.includes("--shell")) {
     // Package names are [@a-z0-9/-] only; quoted anyway.

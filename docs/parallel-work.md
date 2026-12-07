@@ -46,7 +46,8 @@ everything, so nothing reaches `main` less checked.
   changed file's folder (tests that read `charts/kaiju/values.yaml` or `docs/install.md`).
   Prettier runs on the changed files; lint, typecheck and test on those packages plus `@kaiju/db`
   (its tests are the repo-wide guards, never cached, KOBE-823); `test:db` on the affected packages
-  with Postgres suites plus `@kaiju/db` (catalog check, cross-team probe suite); then the public
+  with Postgres suites, and `@kaiju/db`'s catalog check, cross-team probe suite and team-deleting
+  guards always (~12 s; its whole `test:db`, ~8 min, only when `@kaiju/db` is affected); then the public
   hygiene, site wording, rename and licence guards, always. A change outside every package and
   `docs/` (root config, lockfile, `scripts/`, `images/`, `e2e/`, `.github/`) runs `verify:full`.
   It prints the plan and why; `node scripts/affected/plan.mjs` shows it without running anything.

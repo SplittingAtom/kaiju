@@ -5,9 +5,9 @@
 #
 # Affected only: prettier on the changed files; lint, typecheck and test for the affected
 # packages and their dependants (scripts/affected/plan.mjs) plus @kaiju/db (its tests are the
-# repo-wide guards, KOBE-823); test:db for the affected packages with Postgres suites plus
-# @kaiju/db (catalog check, cross-team probe suite) when KAIJU_TEST_DATABASE_URL is set; then the
-# guards that scan the whole tree, always.
+# repo-wide guards, KOBE-823); with KAIJU_TEST_DATABASE_URL set, test:db for the affected packages
+# with Postgres suites, and @kaiju/db's catalog check, cross-team probe suite and team-deleting
+# guards always; then the guards that scan the whole tree, always.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -40,7 +40,19 @@ node --test scripts/rename/rename.test.mjs scripts/affected/plan.test.mjs
 # shellcheck disable=SC2046,SC2086
 pnpm exec turbo run lint typecheck test $(filters $KAIJU_PLAN_TEST)
 if [ -n "${KAIJU_TEST_DATABASE_URL:-}" ]; then
-  # shellcheck disable=SC2046,SC2086
-  pnpm exec turbo run test:db $(filters $KAIJU_PLAN_TEST_DB)
+  if [ -n "$KAIJU_PLAN_TEST_DB" ]; then
+    # shellcheck disable=SC2046,SC2086
+    pnpm exec turbo run test:db $(filters $KAIJU_PLAN_TEST_DB)
+  fi
+  case " $KAIJU_PLAN_TEST_DB " in
+    *" @kaiju/db "*) ;; # its whole test:db ran above
+    *)
+      # The RLS catalog check, cross-team probe suite and team-deleting guards, always
+      # (lib.mjs DB_GUARD_FILES; the rest of @kaiju/db's test:db needs a change in its graph).
+      pnpm exec turbo run build --filter='@kaiju/db^...' --output-logs=errors-only
+      # shellcheck disable=SC2086
+      (cd packages/db && pnpm exec vitest run -c vitest.db.config.ts $KAIJU_PLAN_DB_GUARD_FILES)
+      ;;
+  esac
 fi
 pnpm license:check

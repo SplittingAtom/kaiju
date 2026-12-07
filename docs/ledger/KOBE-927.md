@@ -30,8 +30,10 @@ verify:full`, the merge queue and `main` run everything.
 - **Always run (ac-3, KOBE-823).** `ALWAYS_TEST = ["@kaiju/db"]`: its unit tests are the
   repo-wide guards (team setters, run_usage retention, audit events, uncached guard); they scan the
   whole tree, so anything could break them: they run on every plan, locally and in CI's `unit`.
-  `ALWAYS_TEST_DB = ["@kaiju/db"]`: catalog check, cross-team probe suite, team-deleting guards run
-  on every local verify with a database. The shell guards (public hygiene, site wording, rename,
+  `DB_GUARD_FILES` (`catalog`, `probe`, `team-deleting-guards` `.db.test.ts`, ~12 s) run on every
+  local verify with a database; the rest of `@kaiju/db`'s `test:db` (148 files, ~8 min) only when
+  `@kaiju/db` is affected (first cut ran it always: the web-only verify was then 8 min, all of it
+  that suite). The shell guards (public hygiene, site wording, rename,
   licence) run on every verify and in `static`, which ignores the plan. `turbo.json` unchanged.
 - **CI.** New `plan` job (full history, ~1 min). `static` unchanged, never waits on the plan.
   `unit` tests the plan's packages minus the web; Pi install, privilege-separation and OpenAPI
