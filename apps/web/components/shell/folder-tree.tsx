@@ -7,6 +7,7 @@ import { carriesThread, THREAD_DRAG_TYPE } from "../../lib/chat/organize";
 import type { MenuBindings } from "../../lib/shell/menu";
 import { cn } from "../../lib/utils";
 import { ActionMenu, ROW_REVEAL } from "../ui/action-menu";
+import { NewActivityDot } from "../chat/thread-activity";
 
 const INDENT = 12;
 const TYPE_AHEAD_MS = 600;
@@ -186,7 +187,10 @@ export function FolderTree({
             aria-level={row.level}
             aria-expanded={row.expanded}
             aria-selected={selected}
-            aria-label={row.label}
+            aria-label={
+              row.activity === 0 ? row.label : `${row.label}, ${row.activity} with new activity`
+            }
+            data-kaiju-node-activity={row.activity > 0 ? row.activity : undefined}
             aria-describedby={countId}
             tabIndex={i === current ? 0 : -1}
             data-kaiju-node={key}
@@ -232,7 +236,10 @@ export function FolderTree({
               </button>
             )}
             <NodeIcon node={row.node} />
-            <span className="min-w-0 flex-1 truncate">{row.label}</span>
+            <span className="min-w-0 truncate">{row.label}</span>
+            {/* New activity in it (KOBE-915): the Threads button's dot; the name says the count. */}
+            {row.activity > 0 && <NewActivityDot />}
+            <span aria-hidden className="flex-1" />
             <span id={countId} className="text-muted-foreground shrink-0 text-xs tabular-nums">
               <span aria-hidden>{row.count}</span>
               <span className="sr-only">

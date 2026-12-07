@@ -95,6 +95,8 @@ export function threadRoute(
       threads: active.map((t) => ({
         thread_id: t.thread_id,
         activity: k.awaitsApproval(t.thread_id) ? "approval" : "running",
+        folder_id: t.folder_id ?? null,
+        archived: t.archived_at != null,
       })),
     });
   }
