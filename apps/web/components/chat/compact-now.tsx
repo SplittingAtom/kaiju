@@ -40,11 +40,7 @@ function fallbackFocus(): HTMLElement | null {
   const buttons = document.querySelectorAll<HTMLElement>(
     '[data-role="assistant"] [data-command="compact-thread"]',
   );
-  return (
-    buttons[buttons.length - 1] ??
-    visibleGauge() ??
-    document.getElementById("kaiju-composer")
-  );
+  return buttons[buttons.length - 1] ?? visibleGauge() ?? document.getElementById("kaiju-composer");
 }
 
 /** What had the focus when the dialog opened, while it is still on the page. */
