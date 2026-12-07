@@ -1866,7 +1866,8 @@ reach every LAN and cluster host on those ports, which the policy exists to prev
 Anything on your LAN or in the cluster needs a rule in `server.networkPolicy.extraEgress` (raw
 NetworkPolicy egress rules): an S3 endpoint such as MinIO on a private address, an internal SMTP
 relay, an on-premises identity provider, the OTLP endpoint (`telemetry.endpoint`) and the syslog or
-OTLP collectors of [audit forwarding](audit-log.md#export-and-forwarding). For example:
+OTLP collectors of [audit forwarding](audit-log.md#export-and-forwarding). Collectors listed in
+`telemetry.allowedEgress` get their rules automatically ([Tracing](tracing.md#site-console)). For example:
 
 ```yaml
 server:
@@ -1990,6 +1991,18 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Tracing in the Site console (KOBE-643).** Site admins can now set tracing in Site console →
+  System → Observability (endpoint, auth headers, capture content, on/off, Test connection);
+  every service applies a change within a minute, without a restart. `telemetry.*` stays the
+  initial setting; set `telemetry.locked: true` to keep tracing in Helm (the page is then
+  read-only). An endpoint chosen in the console must fall within the new
+  `telemetry.allowedEgress` list (`[{cidr, ports}]`), which also renders egress rules for the
+  server, the MCP proxy, the egress proxy and the model gateway; with the list empty, the console
+  can only keep the Helm endpoint or turn tracing off. The chart generates one more Secret,
+  `<release>-model-gateway-internal` (or name your own with `telemetry.gatewayInternalKeySecret`;
+  offline renders need it), and lets the model gateway reach the server's internal port 8082.
+  Copy the new Secret with the others ([backups](backup-restore.md#secrets)). See
+  [Tracing](tracing.md#site-console).
 - **MCP App templates up to 3 MiB (KOBE-884).** Migration `0271` raises the check on
   `connector_ui_resources.html` from 512 KiB to 3 MiB (a constraint swap; it rewrites no rows).
   mcp-proxy reads a template's `resources/read` answer up to 8 MiB even when
