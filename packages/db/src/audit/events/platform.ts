@@ -49,6 +49,30 @@ export const PLATFORM_EVENTS = {
     previousHosts: z.array(egressDomain).max(GIT_ALLOWED_HOSTS_MAX).optional(),
   }),
   /**
+   * The tracing setting changed in the Site console (KOBE-643): what is in force after the
+   * change; `capture` is the Capture content switch. `endpointHost` is the collector's host and port only (never its path or query);
+   * `headers` says whether the auth headers were set, cleared or kept, `headerNames` their names.
+   * Header values are never recorded.
+   */
+  "site.tracing.updated": event("site", {
+    enabled: z.boolean(),
+    capture: z.boolean(),
+    endpointHost: z
+      .string()
+      .max(300)
+      .regex(/^[A-Za-z0-9.:[\]-]+$/)
+      .nullable(),
+    headers: z.enum(["set", "cleared", "kept"]),
+    headerNames: z
+      .array(
+        z
+          .string()
+          .max(256)
+          .regex(/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/),
+      )
+      .max(32),
+  }),
+  /**
    * Site branding changed (KOBE-497, theming TH12): one event per setting. `value` is the new name,
    * the theme's label (a preset id, or `custom` with its accent, corners and font), the new
    * asset's hex sha256, or `default` when the setting was cleared or reset; never the bytes.

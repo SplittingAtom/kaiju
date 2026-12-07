@@ -1,4 +1,5 @@
-import { initTelemetry, loadMetricsConfig, startMetrics } from "@kaiju/telemetry";
+import { loadMetricsConfig, startMetrics } from "@kaiju/telemetry";
+import { startTracingSync } from "../tracing/runtime.js";
 import type { Logger } from "pino";
 import { EvalRunner } from "../agents/eval/service.js";
 import type { AppOptions } from "../app.js";
@@ -333,7 +334,8 @@ export async function startServer(
   const log = options.log ?? rootLogger;
   const isServer = config.process === "server";
   const settings = loadProcessSettings(config, env, log);
-  const telemetry = initTelemetry(settings.telemetry);
+  // Tracing starts from the Helm values; the setting in force follows once the database is up.
+  const telemetry = settings.telemetry;
   // Prometheus metrics (KOBE-854): their own port, never the user-facing one.
   const metrics = await startMetrics(loadMetricsConfig(env, config.process), {
     onError: (err) => log.warn({ err }, "metrics scrape failed"),
@@ -347,6 +349,17 @@ export async function startServer(
   const startSeeds = deps && isServer ? await seedAtStart(deps, log) : undefined;
   if (deps && isServer) await checkSealedKeysAtStart(deps, settings, log);
   if (deps) isolation.audit.record = isolationAuditor(deps.database.db);
+  // KOBE-643: the Site console's tracing setting, applied without a restart.
+  const tracingSync = deps
+    ? startTracingSync({
+        db: deps.database.db,
+        helm: settings.tracing,
+        controller: telemetry,
+        envelope: isServer ? deps.envelope : undefined,
+        process: config.process,
+        log,
+      })
+    : undefined;
   if (isServer) warnMissingServerSettings(settings, log);
   if (isServer && config.auth) warnTrustedProxies(config.auth.trustedProxies, log);
   const { sandbox, providerRuntime } = sandboxRuntimes(config, env, isolation.gate, deps, log);
@@ -423,6 +436,7 @@ export async function startServer(
     isolation: isolation.gate,
     hstsIncludeSubDomains: config.auth?.hstsIncludeSubDomains ?? false,
     ingressRateLimit: config.auth?.ingressRateLimit ?? "unknown",
+    tracing: { helm: settings.tracing, ...(tracingSync ? { sync: tracingSync } : {}) },
     ...(skills.evalRunner ? { evals: skills.evalRunner } : {}),
     ...(skills.externalScan ? { externalScan: skills.externalScan } : {}),
     ...(skills.skillMirror ? { skillMirror: skills.skillMirror } : {}),
@@ -432,7 +446,15 @@ export async function startServer(
       ...(skills.skillEvalRunner ? { kick: kickSkillEvals } : {}),
     },
   };
-  const listeners = await startListeners({ config, log, deps, sandbox, workspaceSync, app });
+  const listeners = await startListeners({
+    config,
+    log,
+    deps,
+    sandbox,
+    workspaceSync,
+    app,
+    tracing: settings.tracing,
+  });
   checkConnectionBudgetSoon(config, deps, log);
   const stopOnce = async () => {
     const jobsStopped = stopJobs();
@@ -443,6 +465,7 @@ export async function startServer(
     await jobsStopped;
     const err = await closed;
     if (err) log.error({ err }, "shutdown error");
+    tracingSync?.stop();
     await Promise.all([deps?.close(), telemetry.shutdown(), metrics.close()]);
     if (err) throw err;
   };

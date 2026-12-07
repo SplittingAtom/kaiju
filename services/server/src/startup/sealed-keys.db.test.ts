@@ -11,12 +11,14 @@ import {
   modelProviders,
   providerKeyContext,
   sealGitCredential,
+  sql,
   virtualKeyContext,
   withTeam,
 } from "@kaiju/db";
 import pino from "pino";
 import { siteKeyContext, urlSha256 } from "../connectors/site-key.js";
 import { checkSealedKeys, sealedFamilies, unknownKeys } from "./sealed-keys.js";
+import { TRACING_HEADERS_CONTEXT } from "../tracing/settings.js";
 import { EventStreamFixture } from "../testing/event-stream-fixture.js";
 
 /**
@@ -93,6 +95,21 @@ beforeAll(async () => {
       ),
     }),
   );
+  // Tracing auth headers set in the Site console (KOBE-643), beside a setting that is not JSON.
+  const tracingSealed = new Envelope(SOURCE.envelope).seal(
+    JSON.stringify({ authorization: "Bearer tracing-secret" }),
+    TRACING_HEADERS_CONTEXT,
+  );
+  await f.db.execute(sql`
+    INSERT INTO public.site_settings (key, value) VALUES
+      ('tracing', ${JSON.stringify({
+        enabled: true,
+        endpoint: "http://otel.invalid:4318",
+        captureContent: false,
+        headers: { source: "site", sealed: tracingSealed, names: ["authorization"] },
+      })}),
+      ('sealed_test.plain', 'not json')
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`);
   // A Workspace git connection's credential (KOBE-757), sealed with the envelope like the others.
   const gitId = "00000000-0000-4000-8000-000000000757";
   await withTeam(f.db, teamId, (tx) =>
@@ -131,12 +148,15 @@ describe("the sealed key check at start (KOBE-425)", () => {
       ["model provider API keys", 1],
       ["members' model gateway virtual keys", 1],
       ["connector site-wide keys", 1],
+      ["tracing auth headers", 1],
       ["git host credentials", 1],
     ]);
     expect(findings[0]?.secret).toContain("provider-keys");
     expect(findings[1]?.secret).toContain("virtual-keys");
-    expect(lines).toHaveLength(4);
+    expect(lines).toHaveLength(5);
     expect(findings[3]?.secret).toContain("envelope");
+    expect(findings[4]?.secret).toContain("envelope");
+    expect(JSON.stringify(lines)).not.toContain("tracing-secret");
     expect(JSON.stringify(lines)).not.toContain("ghp_sealedtest");
     expect(findings[2]?.secret).toContain("envelope");
     expect(String(lines[0]?.msg)).toContain("cannot be opened");
@@ -156,6 +176,7 @@ describe("the sealed key check at start (KOBE-425)", () => {
     expect(findings.map((x) => x.name)).toEqual([
       "members' model gateway virtual keys",
       "connector site-wide keys",
+      "tracing auth headers",
       "git host credentials",
     ]);
   });

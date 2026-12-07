@@ -483,9 +483,36 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Audit forwarding**: whether audit events reach your security monitoring system (SIEM).
   Workspace events are forwarded with the same Site-safe details as the Audit log; site events
   as recorded.
+- **Observability**: where Kaiju sends its traces; see [Observability](#observability).
 - **Monitoring**: Kaiju's operational metrics (runs, approvals, models and tokens, sandboxes,
   background jobs) for Prometheus are set up at installation, not in the console; see
   [Monitoring with Prometheus](metrics.md).
+
+### Observability
+
+**System → Observability** sets tracing: Kaiju's server, MCP proxy, egress proxy (through the
+server) and model gateway send OpenTelemetry spans (ids, names, durations, status codes and sizes; message text
+only with **Capture content**) to one OTLP/HTTP collector such as Langfuse, Tempo or Phoenix.
+Site Owners and Admins only.
+
+- **Export traces** turns tracing on or off. Off stops every service exporting within a minute.
+- **Endpoint** is the collector's base URL (`/v1/traces` is added). It must be one your
+  installer allowed: the page lists the **Allowed collectors**, and a save to anything else is
+  refused with a message saying so. Before the first save the page shows what the installer set.
+- **Auth headers** are entered as `name=value`, one per line (for Langfuse,
+  `Authorization=Basic` and the base64 of `public-key:secret-key`). They are stored encrypted and
+  never shown again: the page lists their names. Leave the field empty to keep them; tick
+  **Remove the auth headers** to delete them. A new endpoint drops the old headers.
+- **Capture content** adds prompts, tool input and output and query strings to spans (each cut
+  to 4096 characters). Anyone who can read the collector can read them.
+- **Test connection** sends one test span to the endpoint in the form and says whether the
+  collector took it, or what went wrong (credentials refused, an error status, DNS, connection
+  refused, TLS, timeout, an address that is not allowed). It never shows the headers.
+
+**Save tracing** applies the change everywhere within a minute, with no restart, and records it in
+the audit log (`site.tracing.updated`, never a header value). When the installer keeps tracing in
+the Helm values, the page says **Set by Helm** and is read-only; **Test connection** still works.
+Details for operators are in `docs/tracing.md` ("Site console").
 
 ### Ingress rate limit
 

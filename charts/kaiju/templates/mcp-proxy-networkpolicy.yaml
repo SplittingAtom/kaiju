@@ -85,6 +85,10 @@ spec:
           port: {{ int . }}
         {{- end }}
     {{- end }}
+    {{- /* Collectors the Site console may choose (telemetry.allowedEgress, KOBE-643). */}}
+    {{- with (include "kaiju.telemetryEgressRules" . | trim) }}
+    {{- . | nindent 4 }}
+    {{- end }}
     {{- with $m.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

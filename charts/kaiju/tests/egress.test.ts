@@ -438,7 +438,7 @@ describe("git smart-HTTP for connected organizations (KOBE-763)", () => {
     );
     expect(
       internal.from.map((f: any) => f.podSelector.matchLabels["app.kubernetes.io/component"]),
-    ).toEqual(["mcp-proxy", "egress-proxy"]);
+    ).toEqual(["mcp-proxy", "egress-proxy", "model-gateway"]);
   });
 
   it("refuses unknown git values (schema)", () => {

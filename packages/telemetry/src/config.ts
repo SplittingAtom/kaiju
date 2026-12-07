@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { CollectorEgress } from "./collector-egress.js";
 
 /**
  * Tracing configuration (KOBE-10, spec D31), validated at startup like every service config. No
@@ -24,9 +25,15 @@ export interface TelemetryConfig {
   readonly headers: Readonly<Record<string, string>>;
   readonly captureContent: boolean;
   readonly serviceName: string;
+  /**
+   * Connect only to addresses inside these entries (KOBE-643): set for an endpoint from the Site
+   * console, never for the Helm one (the operator wired its NetworkPolicy).
+   */
+  readonly restrictTo?: readonly CollectorEgress[];
 }
 
-function parseHeaders(raw: string | undefined): Record<string, string> {
+/** Parses `name=value,name=value` exporter headers; the error never echoes a value. */
+export function parseOtelHeaders(raw: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   for (const pair of (raw ?? "").split(",")) {
     const trimmed = pair.trim();
@@ -55,7 +62,7 @@ export function loadTelemetryConfig(
     throw new Error(`Invalid configuration: ${issues}`);
   }
   const d = parsed.data;
-  const headers = parseHeaders(d.KAIJU_OTEL_HEADERS);
+  const headers = parseOtelHeaders(d.KAIJU_OTEL_HEADERS);
   const endpoint = d.KAIJU_OTEL_ENDPOINT?.replace(/\/+$/, "");
   return {
     enabled: endpoint !== undefined,

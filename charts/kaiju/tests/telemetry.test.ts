@@ -2,6 +2,9 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseAllDocuments } from "yaml";
+import { AddressPolicy } from "../../../packages/address-policy/src/index.js";
+import { generateSessionKeyPair } from "../../../packages/session-token/src/index.js";
+import { loadConfig as loadEgressConfig } from "../../../services/egress-proxy/src/config.js";
 
 // Render tests for OpenTelemetry tracing values (KOBE-10).
 
@@ -17,13 +20,9 @@ const BASE: Record<string, string> = {
   "smtp.from": "Kaiju <kaiju@example.com>",
   "global.allowGeneratedSecretsOffline": "true",
 };
-const SERVICES = [
-  "kaiju-server",
-  "kaiju-scheduler",
-  "kaiju-mcp-proxy",
-  "kaiju-egress-proxy",
-  "kaiju-model-gateway",
-];
+// The services that dial the collector themselves. The egress proxy carries sandbox traffic: its
+// spans go through the server (relay, KOBE-643) and it holds no collector URL or credential.
+const SERVICES = ["kaiju-server", "kaiju-scheduler", "kaiju-mcp-proxy", "kaiju-model-gateway"];
 
 type Manifest = { kind: string; metadata: { name: string }; [k: string]: any };
 
@@ -42,7 +41,14 @@ const otelEnv = (ms: Manifest[], deployment: string) =>
   (
     (ms.find((m) => m.kind === "Deployment" && m.metadata.name === deployment)?.spec.template.spec
       .containers[0].env ?? []) as any[]
-  ).filter((e) => e.name.startsWith("KAIJU_OTEL_"));
+  ).filter((e) => e.name.startsWith("KAIJU_OTEL_") && !e.name.startsWith("KAIJU_OTEL_CONFIG_"));
+
+const deploymentEnv = (ms: Manifest[], deployment: string) =>
+  (ms.find((m) => m.kind === "Deployment" && m.metadata.name === deployment)?.spec.template.spec
+    .containers[0].env ?? []) as any[];
+
+const policy = (ms: Manifest[], name: string) =>
+  ms.find((m) => m.kind === "NetworkPolicy" && m.metadata.name === name);
 
 describe("tracing values (KOBE-10)", () => {
   it("sets nothing by default (tracing off)", () => {
@@ -94,5 +100,143 @@ describe("sandboxes hold no collector URL or credential (KOBE-274 ac-3)", () => 
       /^KAIJU_SANDBOX_/.test(e.name),
     );
     expect(JSON.stringify(sandboxConfig)).not.toMatch(/otel|4318/i);
+  });
+});
+
+describe("tracing set in the Site console (KOBE-643)", () => {
+  const EGRESS = {
+    "telemetry.allowedEgress[0].cidr": "192.0.2.40/32",
+    "telemetry.allowedEgress[0].ports[0]": "4318",
+    "telemetry.allowedEgress[1].cidr": "203.0.113.0/24",
+    "telemetry.allowedEgress[1].ports[0]": "443",
+  };
+
+  it("lets the proxies and the gateway ask the server, each with its own key", () => {
+    const ms = render();
+    const keys = Object.fromEntries(
+      ["kaiju-mcp-proxy", "kaiju-egress-proxy", "kaiju-model-gateway"].map((d) => {
+        const env = deploymentEnv(ms, d);
+        expect(env.find((e) => e.name === "KAIJU_OTEL_CONFIG_URL")?.value, d).toBe(
+          "http://kaiju-server:8082",
+        );
+        return [
+          d,
+          env.find((e) => e.name === "KAIJU_OTEL_CONFIG_KEY")?.valueFrom.secretKeyRef.name,
+        ];
+      }),
+    );
+    expect(keys).toEqual({
+      "kaiju-mcp-proxy": "kaiju-mcp-proxy-internal",
+      "kaiju-egress-proxy": "kaiju-egress-proxy-internal",
+      "kaiju-model-gateway": "kaiju-model-gateway-internal",
+    });
+    expect(
+      ms.some((m) => m.kind === "Secret" && m.metadata.name === "kaiju-model-gateway-internal"),
+    ).toBe(true);
+    const server = deploymentEnv(ms, "kaiju-server");
+    expect(server.find((e) => e.name === "KAIJU_MODEL_GATEWAY_INTERNAL_KEY")?.valueFrom).toEqual({
+      secretKeyRef: { name: "kaiju-model-gateway-internal", key: "key" },
+    });
+    // Only the server's internal listener's admitted callers include the gateway.
+    const internal = policy(ms, "kaiju-not-from-sandboxes")?.spec.ingress.find((r: any) =>
+      r.ports.some((p: any) => p.port === 8082),
+    );
+    expect(JSON.stringify(internal.from)).toContain("model-gateway");
+    const gw = policy(ms, "kaiju-model-gateway")?.spec.egress;
+    expect(JSON.stringify(gw)).toContain('"port":8082');
+  });
+
+  it("passes the allowed destinations and the lock to every instrumented service", () => {
+    const ms = render({ ...EGRESS, "telemetry.locked": "true" });
+    for (const d of SERVICES) {
+      expect(otelEnv(ms, d), d).toEqual([
+        {
+          name: "KAIJU_OTEL_ALLOWED_EGRESS",
+          value: JSON.stringify([
+            { cidr: "192.0.2.40/32", ports: [4318] },
+            { cidr: "203.0.113.0/24", ports: [443] },
+          ]),
+        },
+        { name: "KAIJU_OTEL_LOCKED", value: "true" },
+      ]);
+    }
+  });
+
+  it("renders the allowed destinations into the egress policies of the server, the MCP proxy and the gateway", () => {
+    const ms = render({
+      ...EGRESS,
+      "server.networkPolicy.restrictEgress": "true",
+      "server.networkPolicy.kubernetesApi.peers[0].ipBlock.cidr": "10.0.0.1/32",
+      "server.networkPolicy.databasePeers[0].ipBlock.cidr": "10.0.0.2/32",
+    });
+    const rule = {
+      to: [{ ipBlock: { cidr: "192.0.2.40/32" } }],
+      ports: [{ protocol: "TCP", port: 4318 }],
+    };
+    for (const name of ["kaiju-server-egress", "kaiju-mcp-proxy", "kaiju-model-gateway"]) {
+      const p = policy(ms, name);
+      expect(p, name).toBeDefined();
+      expect(p?.spec.egress, name).toContainEqual(rule);
+    }
+  });
+
+  it("refuses an allowed destination without a prefix or ports", () => {
+    expect(() =>
+      render({
+        "telemetry.allowedEgress[0].cidr": "192.0.2.40",
+        "telemetry.allowedEgress[0].ports[0]": "4318",
+      }),
+    ).toThrow();
+    expect(() => render({ "telemetry.allowedEgress[0].cidr": "192.0.2.40/32" })).toThrow();
+  });
+});
+
+describe("the egress proxy never reaches a collector (KOBE-643 review)", () => {
+  const LAN = {
+    "telemetry.allowedEgress[0].cidr": "192.0.2.40/32",
+    "telemetry.allowedEgress[0].ports[0]": "4318",
+    "telemetry.endpoint": "http://otel:4318",
+    "telemetry.headersSecret": "otel-auth",
+  };
+
+  it("relays its spans through the server and holds no collector URL or credential", () => {
+    const ms = render(LAN);
+    const env = deploymentEnv(ms, "kaiju-egress-proxy").filter((e) =>
+      e.name.startsWith("KAIJU_OTEL_"),
+    );
+    expect(env.map((e) => e.name)).toEqual([
+      "KAIJU_OTEL_RELAY",
+      "KAIJU_OTEL_CONFIG_URL",
+      "KAIJU_OTEL_CONFIG_KEY",
+    ]);
+    expect(JSON.stringify(env)).not.toMatch(/otel-auth|otel:4318|192\.0\.2\.40/);
+  });
+
+  it("renders no telemetry.allowedEgress CIDR into the egress proxy's policy", () => {
+    const ms = render(LAN);
+    const p = policy(ms, "kaiju-egress-proxy");
+    expect(p).toBeDefined();
+    expect(JSON.stringify(p)).not.toContain("192.0.2.40");
+  });
+
+  it("refuses a sandbox's connection to an allowedEgress address", () => {
+    const ms = render(LAN);
+    const env = Object.fromEntries(
+      deploymentEnv(ms, "kaiju-egress-proxy")
+        .filter((e) => typeof e.value === "string")
+        .map((e) => [e.name, e.value as string]),
+    );
+    const config = loadEgressConfig({
+      ...env,
+      KAIJU_DATABASE_URL: "postgres://x",
+      KAIJU_SESSION_VERIFY_KEY_EGRESS_PROXY: generateSessionKeyPair().publicPem,
+      KAIJU_EGRESS_INTERNAL_KEY: "i".repeat(40),
+    });
+    const addresses = new AddressPolicy({
+      allowedInternal: config.allowedInternalCidrs,
+      internalTargets: config.internalTargets,
+    });
+    expect(addresses.check("192.0.2.40")).toBe("forbidden");
+    expect(addresses.check("192.0.2.40", { internal: true })).toBe("forbidden");
   });
 });

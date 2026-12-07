@@ -57,6 +57,10 @@ import {
 } from "./routes/admin-summary.js";
 import { siteHealthRoutes } from "./routes/site-health.js";
 import { siteIsolationRoutes } from "./routes/site-isolation.js";
+import { siteTracingRoutes } from "./routes/site-tracing.js";
+import type { TracingSync } from "./tracing/runtime.js";
+import type { TracingHelm } from "./tracing/settings.js";
+import type { Resolve } from "@kaiju/telemetry";
 import { siteModelsRoutes } from "./routes/site-models.js";
 import { modelLogoFileRoutes, siteModelLogoRoutes } from "./routes/site-model-logos.js";
 import { siteLegalHoldRoutes } from "./routes/site-legal-hold.js";
@@ -195,6 +199,13 @@ export interface AppOptions {
    * node conditions come from `sessionUsage.metrics` when this sets no reader of its own.
    */
   readonly systemHealth?: SystemHealthSources;
+  /** Site console → System → Observability (KOBE-643): the Helm values and this replica's sync. */
+  readonly tracing?: {
+    readonly helm: TracingHelm;
+    readonly sync?: TracingSync;
+    /** Tests: the DNS answers. */
+    readonly resolve?: Resolve;
+  };
 }
 
 /** Health endpoints always; auth and the /v1 API when dependencies are provided. */
@@ -438,6 +449,18 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/site/skills", siteSkillRetireRoutes(deps, options.skillMirror));
   api.route("/site/skills", siteSkillTagRoutes(deps));
   if (isolation) api.route("/site/isolation", siteIsolationRoutes(isolation));
+  if (options.tracing) {
+    api.route(
+      "/site/tracing",
+      siteTracingRoutes({
+        db: deps.database.db,
+        envelope: deps.envelope,
+        helm: options.tracing.helm,
+        ...(options.tracing.sync ? { sync: options.tracing.sync } : {}),
+        ...(options.tracing.resolve ? { resolve: options.tracing.resolve } : {}),
+      }),
+    );
+  }
   api.route("/site/sessions", siteSessionRoutes(deps, options.sessionUsage));
   api.route(
     "/site/health",
