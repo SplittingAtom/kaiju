@@ -8,11 +8,10 @@ import {
   openHeaders,
 } from "@kaiju/db";
 import {
-  initTelemetry,
   loadMetricsConfig,
-  loadTelemetryConfig,
   observePool,
   startMetrics,
+  startTelemetry,
 } from "@kaiju/telemetry";
 import { AddressPolicy } from "./address-policy.js";
 import { AllowlistCache } from "./allowlist.js";
@@ -37,7 +36,8 @@ const DRAIN_TIMEOUT_MS = 20_000;
 // KOBE-748: old KOBE_* names move to KAIJU_* before anything reads process.env (one release).
 adoptLegacyEnv(process.env);
 const config = loadConfig(process.env);
-const telemetry = initTelemetry(loadTelemetryConfig(process.env, "egress-proxy"));
+// Tracing from the Helm values, then the Site console's setting from the server (KOBE-643).
+const telemetry = startTelemetry(process.env, "egress-proxy", { log: logger });
 // Prometheus metrics (KOBE-854) on their own port; a port in use stops the start.
 const metricsServer = startMetrics(loadMetricsConfig(process.env, "egress-proxy"), {
   onError: (err) => logger.warn({ err }, "metrics scrape failed"),

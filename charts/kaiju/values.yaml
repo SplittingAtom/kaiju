@@ -473,6 +473,18 @@ telemetry:
   # Existing Secret with key `headers` (name=value,name=value) for hosted backends; optional.
   headersSecret: ""
   captureContent: false
+  # Site console → System → Observability (KOBE-643): the values above are the initial setting; a
+  # Site admin can change endpoint, auth headers, capture and on/off without a restart. `locked`
+  # keeps these values in force and shows the page read-only.
+  locked: false
+  # Collectors the Site console may choose: an endpoint outside this list is refused. Each entry
+  # renders a NetworkPolicy egress rule (its CIDR on its ports) for the server and the proxies.
+  # In-cluster collectors set as `endpoint` above still need the components' extraEgress.
+  # Example: [{cidr: 192.168.1.40/32, ports: [4318]}]
+  allowedEgress: []
+  # Existing Secret (key `key`) the model gateway presents to read the tracing setting from the
+  # server; empty generates one and keeps it across upgrades.
+  gatewayInternalKeySecret: ""
 
 # Prometheus metrics (KOBE-854; docs/metrics.md). Every Kaiju service and the web serve /metrics on
 # `port`, a port of its own the ingress never routes. A NetworkPolicy admits that port only from the

@@ -73,6 +73,7 @@ describe("auth (KOBE-12)", () => {
       "bifrost.keysSecret": "my-model-keys",
       "mcpProxy.internalKeySecret": "my-mcp-key",
       "egressProxy.git.internalKeySecret": "my-git-key",
+      "telemetry.gatewayInternalKeySecret": "my-gw-key",
       "egressProxy.headerSecret": "my-egress-headers",
       "envelope.keySecret": "my-envelope",
       "global.allowGeneratedSecretsOffline": "false",
@@ -95,6 +96,7 @@ describe("auth (KOBE-12)", () => {
         "bifrost.keysSecret": "my-model-keys",
         "mcpProxy.internalKeySecret": "my-mcp-key",
         "egressProxy.git.internalKeySecret": "my-git-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "egressProxy.headerSecret": "my-egress-headers",
         "envelope.keySecret": "my-envelope",
       }),
@@ -109,6 +111,7 @@ describe("auth (KOBE-12)", () => {
         "bifrost.keysSecret": "my-model-keys",
         "mcpProxy.internalKeySecret": "my-mcp-key",
         "egressProxy.git.internalKeySecret": "my-git-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "egressProxy.headerSecret": "my-egress-headers",
         "envelope.keySecret": "my-envelope",
         "postgres.mode": "cnpg",
@@ -122,6 +125,7 @@ describe("auth (KOBE-12)", () => {
         "bifrost.keysSecret": "my-model-keys",
         "mcpProxy.internalKeySecret": "my-mcp-key",
         "egressProxy.git.internalKeySecret": "my-git-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "egressProxy.headerSecret": "my-egress-headers",
         "envelope.keySecret": "my-envelope",
       }),
@@ -135,6 +139,7 @@ describe("auth (KOBE-12)", () => {
         "sandbox.sessionVerifyKeysConfigMap": "my-verify-keys",
         "mcpProxy.internalKeySecret": "my-mcp-key",
         "egressProxy.git.internalKeySecret": "my-git-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "egressProxy.headerSecret": "my-egress-headers",
         "envelope.keySecret": "my-envelope",
       }),
@@ -148,6 +153,7 @@ describe("auth (KOBE-12)", () => {
         "sandbox.sessionVerifyKeysConfigMap": "my-verify-keys",
         "bifrost.keysSecret": "my-model-keys",
         "egressProxy.git.internalKeySecret": "my-git-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "egressProxy.headerSecret": "my-egress-headers",
         "envelope.keySecret": "my-envelope",
       }),
@@ -162,6 +168,7 @@ describe("auth (KOBE-12)", () => {
         "bifrost.keysSecret": "my-model-keys",
         "mcpProxy.internalKeySecret": "my-mcp-key",
         "egressProxy.git.internalKeySecret": "my-git-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "envelope.keySecret": "my-envelope",
       }),
     ).toMatch(/egressProxy\.headerSecret/);
@@ -175,6 +182,7 @@ describe("auth (KOBE-12)", () => {
         "bifrost.keysSecret": "my-model-keys",
         "mcpProxy.internalKeySecret": "my-mcp-key",
         "egressProxy.git.internalKeySecret": "my-git-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "egressProxy.headerSecret": "my-egress-headers",
       }),
     ).toMatch(/envelope\.keySecret/);
@@ -187,10 +195,26 @@ describe("auth (KOBE-12)", () => {
         "sandbox.sessionVerifyKeysConfigMap": "my-verify-keys",
         "bifrost.keysSecret": "my-model-keys",
         "mcpProxy.internalKeySecret": "my-mcp-key",
+        "telemetry.gatewayInternalKeySecret": "my-gw-key",
         "egressProxy.headerSecret": "my-egress-headers",
         "envelope.keySecret": "my-envelope",
       }),
     ).toMatch(/egressProxy\.git\.internalKeySecret/);
+    // KOBE-643: the model gateway's key for the tracing setting.
+    expect(
+      renderError({
+        "global.allowGeneratedSecretsOffline": "false",
+        "sandbox.teamNamespacePrefix": "kaiju-team-",
+        "auth.existingSecret": "my-auth",
+        "sandbox.sessionKeysSecret": "my-keys",
+        "sandbox.sessionVerifyKeysConfigMap": "my-verify-keys",
+        "bifrost.keysSecret": "my-model-keys",
+        "mcpProxy.internalKeySecret": "my-mcp-key",
+        "egressProxy.git.internalKeySecret": "my-git-key",
+        "egressProxy.headerSecret": "my-egress-headers",
+        "envelope.keySecret": "my-envelope",
+      }),
+    ).toMatch(/telemetry\.gatewayInternalKeySecret/);
   });
 });
 

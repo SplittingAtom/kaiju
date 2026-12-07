@@ -1,10 +1,9 @@
 import { adoptLegacyEnv } from "@kaiju/protocol/legacy-env";
 import { serve } from "@hono/node-server";
 import {
-  initTelemetry,
   loadMetricsConfig,
-  loadTelemetryConfig,
   startMetrics,
+  startTelemetry,
 } from "@kaiju/telemetry";
 import { createApp, createInternalApp } from "./app.js";
 import { loadConfig } from "./config.js";
@@ -21,7 +20,8 @@ const DRAIN_TIMEOUT_MS = 10_000;
 // KOBE-748: old KOBE_* names move to KAIJU_* before anything reads process.env (one release).
 adoptLegacyEnv(process.env);
 const config = loadConfig(process.env);
-const telemetry = initTelemetry(loadTelemetryConfig(process.env, "mcp-proxy"));
+// Tracing from the Helm values, then the Site console's setting from the server (KOBE-643).
+const telemetry = startTelemetry(process.env, "mcp-proxy", { log: logger });
 // Prometheus metrics (KOBE-854) on their own port; a port in use stops the start.
 const metricsServer = startMetrics(loadMetricsConfig(process.env, "mcp-proxy"), {
   onError: (err) => logger.warn({ err }, "metrics scrape failed"),
