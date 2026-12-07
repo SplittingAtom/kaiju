@@ -46,8 +46,8 @@ everything, so nothing reaches `main` less checked.
   changed file's folder (tests that read `charts/kaiju/values.yaml` or `docs/install.md`).
   Prettier runs on the changed files; lint, typecheck and test on those packages plus `@kaiju/db`
   (its tests are the repo-wide guards, never cached, KOBE-823). Only with `KAIJU_TEST_DATABASE_URL`
-  set (without it no Postgres suite runs; `scripts/check-test-db-env.sh` fails when only the old
-  `KOBE_` name is set): `test:db` on the affected packages with Postgres suites, and `@kaiju/db`'s catalog check, cross-team probe suite and team-deleting
+  set (without it no Postgres suite runs; `scripts/check-test-db-env.sh` fails when only the
+  pre-rename variable is set): `test:db` on the affected packages with Postgres suites, and `@kaiju/db`'s catalog check, cross-team probe suite and team-deleting
   guards always (~12 s; its whole `test:db`, ~8 min, only when `@kaiju/db` is affected); then the public
   hygiene, site wording, rename and licence guards, always. A change outside every package and
   `docs/ledger/` runs `verify:full`: root config, lockfile, `scripts/`, `images/`, `e2e/`,
