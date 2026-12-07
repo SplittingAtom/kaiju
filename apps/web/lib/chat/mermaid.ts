@@ -116,8 +116,7 @@ async function withStyleKeptAside<T>(
         const ours = String(value).startsWith(`#${id}`); // mermaid scopes its rules to `#<id>`
         if (rules === undefined && ours && scratch?.namespaceURI === SVG_NS) {
           divert(el, value, scratch);
-        }
-        else html.set?.call(el, value);
+        } else html.set?.call(el, value);
       },
     });
     return el;
