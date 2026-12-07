@@ -17,7 +17,9 @@ verify:full`, the merge queue and `main` run everything.
 - **What counts as affected.** Changed files against the merge base with `origin/main`
   (committed, staged, unstaged, untracked). A file in a workspace package seeds it; Turbo adds its
   dependants (`turbo ls --filter=...<pkg>`, plus Turbo's own `--filter=...[<base>]`). A file
-  outside every package seeds a FULL run, except documentation (`docs/**`, root `*.md`).
+  outside every package seeds a FULL run, except ticket ledgers (`docs/ledger/**`). Review
+  (coordinator, 2026-12-07): other docs also fail closed, since tests build `docs/` paths from
+  variables (`join(root, dir)`) that the reader scan cannot see.
 - **Cross-folder reads.** Turbo knows imports, not files a test reads from another folder (the
   server's tests read `charts/kaiju/values.yaml`, `docs/install.md`, ...; turbo marks a
   `docs/install.md` change as affecting nothing). So a changed package's folder, or a changed
@@ -59,6 +61,12 @@ after 5 min), `max_entries_to_merge 3`, `max_entries_to_build 3`, keep `ALLGREEN
 Lanes land 2-3 PRs at a time, so one full run then covers 2-3 PRs instead of one each; a red group
 is re-run without the failing PR. Cost: up to 5 min extra wait for a lone PR, and a flaky test
 now holds 2-3 PRs. Settings to change: Settings > Rules > "main: merge queue".
+
+## Accepted as is (coordinator review, 2026-12-07)
+
+- CI on a push skips the catalog/probe/team-deleting suites when no package with Postgres suites
+  is affected; the merge queue and `main` still run them, and local verify always does (with a DB).
+- An untracked file at the repo root makes local verify run full (fails closed).
 
 ## Open questions (for Chris or the coordinator)
 

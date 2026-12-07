@@ -45,11 +45,13 @@ everything, so nothing reaches `main` less checked.
   packages: the changed packages, their dependants (Turbo), and packages whose sources name a
   changed file's folder (tests that read `charts/kaiju/values.yaml` or `docs/install.md`).
   Prettier runs on the changed files; lint, typecheck and test on those packages plus `@kaiju/db`
-  (its tests are the repo-wide guards, never cached, KOBE-823); `test:db` on the affected packages
-  with Postgres suites, and `@kaiju/db`'s catalog check, cross-team probe suite and team-deleting
+  (its tests are the repo-wide guards, never cached, KOBE-823). Only with `KAIJU_TEST_DATABASE_URL`
+  set (without it no Postgres suite runs; `scripts/check-test-db-env.sh` fails when only the old
+  `KOBE_` name is set): `test:db` on the affected packages with Postgres suites, and `@kaiju/db`'s catalog check, cross-team probe suite and team-deleting
   guards always (~12 s; its whole `test:db`, ~8 min, only when `@kaiju/db` is affected); then the public
   hygiene, site wording, rename and licence guards, always. A change outside every package and
-  `docs/` (root config, lockfile, `scripts/`, `images/`, `e2e/`, `.github/`) runs `verify:full`.
+  `docs/ledger/` runs `verify:full`: root config, lockfile, `scripts/`, `images/`, `e2e/`,
+  `.github/`, and every other doc (tests read `docs/` through paths a text match cannot see).
   It prints the plan and why; `node scripts/affected/plan.mjs` shows it without running anything.
 - **`pnpm verify:full`** (coordinator, gate tickets, and before a combined PR): the old full
   chain over every package.

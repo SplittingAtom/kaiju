@@ -3,8 +3,9 @@
 //
 // Rules, conservative on purpose (when in doubt, run it):
 // - a changed file inside a workspace package seeds that package; Turbo adds its dependants;
-// - a changed file outside every package seeds a full run, except documentation (docs/**, root
-//   *.md), which seeds the packages whose sources name it (or name a folder holding it);
+// - a changed file outside every package seeds a full run, except ticket ledgers (docs/ledger/**),
+//   which seed the packages whose sources name them (or a folder holding them). Other docs run
+//   full: tests read docs/ from paths built out of variables a text match cannot see;
 // - a package whose sources name another package's folder (tests reading charts/kaiju/values.yaml,
 //   docs/install.md, ../../../packages/session-token/...) is seeded when that package changes:
 //   Turbo only knows imports, not files read across folders;
@@ -22,9 +23,12 @@ export const DB_GUARD_FILES = Object.freeze([
   "src/team-deleting-guards.db.test.ts",
 ]);
 
-/** Documentation: changes here seed only the packages that name the file or a folder holding it. */
+/**
+ * Ticket ledgers: changes here seed only the packages that name the file or a folder holding it.
+ * Every other file outside the packages (all other docs included) fails closed: full suite.
+ */
 export function isDocLike(file) {
-  return file.startsWith("docs/") || /^[^/]+\.md$/.test(file);
+  return file.startsWith("docs/ledger/");
 }
 
 /** The package whose folder holds `file` (longest folder wins), or undefined. */
@@ -136,7 +140,7 @@ export function plan({ changed, packages, sources, withDependants, fullReason })
   }
   if (outside.length > 0) {
     const shown = outside.slice(0, 5).join(", ") + (outside.length > 5 ? ", ..." : "");
-    return full([`changed outside every package and docs: ${shown}`]);
+    return full([`changed outside every package and docs/ledger: ${shown}`]);
   }
 
   const readers = targets.length > 0 ? findReaders(targets, sources()) : new Set();

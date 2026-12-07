@@ -114,7 +114,7 @@ test("a db change triggers the server and CI's db jobs, not web", () => {
 
 test("the repo-wide guards and the probe suite run on every plan, even an empty one", () => {
   assert.deepEqual(ALWAYS_TEST, ["@kaiju/db"]);
-  for (const changed of [[], ["apps/web/a.tsx"], ["docs/specs/x.md"], ["README.md"]]) {
+  for (const changed of [[], ["apps/web/a.tsx"], ["docs/ledger/KOBE-9.md"]]) {
     const p = run(changed);
     for (const name of ALWAYS_TEST) assert.ok(p.test.includes(name), `${changed}: test ${name}`);
   }
@@ -158,13 +158,22 @@ test("a forced full plan (merge queue, main) runs every package and the db jobs"
   assert.equal(p.db && p.web && p.server, true);
 });
 
-test("a doc change seeds only the packages that read it", () => {
-  assert.deepEqual(run(["docs/specs/new.md"]).packages, []);
-  assert.deepEqual(run(["docs/install.md"]).packages, ["@kaiju/chart", "@kaiju/server"]);
+test("a ledger change seeds only the packages that read it; every other doc runs full", () => {
   assert.deepEqual(run(["docs/ledger/KOBE-1.md"]).packages, ["@kaiju/web"]);
-  assert.deepEqual(run(["CLAUDE.md"]).packages, []);
+  assert.deepEqual(run(["docs/ledger/TEMPLATE.md"]).packages, ["@kaiju/web"]);
+  // tests build docs/ paths from variables (join(root, dir)) a text match cannot see: fail closed
+  for (const file of [
+    "docs/specs/new.md",
+    "docs/install.md",
+    "docs/guide/chat.md",
+    "docs/RUN-LEDGER.md",
+    "README.md",
+    "CLAUDE.md",
+  ]) {
+    assert.equal(run([file]).full, true, file);
+  }
   assert.ok(
-    isDocLike("docs/guide/a.md") && isDocLike("README.md") && !isDocLike("apps/web/README.md"),
+    isDocLike("docs/ledger/a.md") && !isDocLike("docs/guide/a.md") && !isDocLike("README.md"),
   );
 });
 
