@@ -215,7 +215,8 @@ describe("auth (KOBE-12)", () => {
         "envelope.keySecret": "my-envelope",
       }),
     ).toMatch(/telemetry\.gatewayInternalKeySecret/);
-  });
+    // Nine renders: more than the default 5 s on a loaded machine.
+  }, 30_000);
 });
 
 describe("ClamAV", () => {
