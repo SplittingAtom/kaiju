@@ -3,7 +3,9 @@
 /**
  * The tabs of a proposed edit to an HTML or Markdown file (KOBE-874, html-iteration HI8): New
  * version (the proposed page rendered), Diffs (the change-by-change review) and Old version (the
- * page it replaces, rendered), in that order, opening on New version. The decision buttons
+ * page it replaces, rendered), in that order. A proposal's review opens on Diffs, so the member can
+ * accept or reject the changes straight away (KOBE-920, amending HI8); a comparison (History Compare,
+ * artifact versions, project commits) opens on New version, the default. The decision buttons
  * (Commit all and Discard all, or the card's Accept and Reject) sit on the tab row, so they show
  * on every tab. Every panel stays mounted: the Diffs editor keeps its accepted and rejected changes
  * while another tab shows, so Commit all from any tab commits what Diffs holds.
@@ -76,6 +78,7 @@ export function ProposalTabs({
   diffs,
   oldVersion,
   compact = false,
+  initialTab = "new",
 }: {
   /** The file's name, for the tab list's accessible name. */
   readonly name: string;
@@ -86,8 +89,10 @@ export function ProposalTabs({
   readonly oldVersion: ReactNode;
   /** In a proposal card: a fixed height instead of filling the column. */
   readonly compact?: boolean;
+  /** The tab shown first: proposal reviews pass "diffs" (KOBE-920); comparisons keep "new". */
+  readonly initialTab?: ProposalTab;
 }) {
-  const [tab, setTab] = useState<ProposalTab>("new");
+  const [tab, setTab] = useState<ProposalTab>(initialTab);
   const base = useId();
   const tabId = (id: ProposalTab) => `${base}-tab-${id}`;
   const panelId = (id: ProposalTab) => `${base}-panel-${id}`;

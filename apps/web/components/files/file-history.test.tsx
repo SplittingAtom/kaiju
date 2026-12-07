@@ -108,6 +108,12 @@ describe("History (877 ac-2, ac-3)", () => {
         .getAllByRole("tab")
         .map((t) => t.textContent),
     ).toEqual(["New version", "Diffs", "Old version"]);
+    // KOBE-920 ac-2: Compare still opens on New version (only proposals open on Diffs).
+    expect(
+      within(compare)
+        .getAllByRole("tab")
+        .map((t) => t.getAttribute("aria-selected")),
+    ).toEqual(["true", "false", "false"]);
     expect(within(compare).getByRole("heading", { name: "Plan" })).toBeTruthy();
     await user.click(within(compare).getByRole("tab", { name: "Diffs" }));
     const diff = await editorView("Changes from version 1 to version 3 of notes.md");

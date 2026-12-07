@@ -539,15 +539,6 @@ export function ArtifactPanel({
       )}
       <div className="flex shrink-0 items-center border-b [&[hidden]]:hidden" hidden={collapsed}>
         {sheet && <IconAction command="artifact-back" onClick={panel.hideSheet} />}
-        {!sheet && columns && columns.blocker === null && (
-          <IconAction
-            command="collapse-artifacts"
-            side="right"
-            aria-expanded
-            aria-controls={COLUMN_ID}
-            onClick={() => columns.collapse("artifact", true)}
-          />
-        )}
         <div className="min-w-0 flex-1">
           <ArtifactTabStrip
             tabs={tabs}
@@ -562,6 +553,16 @@ export function ArtifactPanel({
             }}
           />
         </div>
+        {/* KOBE-921: at the header's right end, the column's outer edge. */}
+        {!sheet && columns && columns.blocker === null && (
+          <IconAction
+            command="collapse-artifacts"
+            side="left"
+            aria-expanded
+            aria-controls={COLUMN_ID}
+            onClick={() => columns.collapse("artifact", true)}
+          />
+        )}
       </div>
       {tabs.map(({ id }) => {
         const path = filePathOfTab(id);
