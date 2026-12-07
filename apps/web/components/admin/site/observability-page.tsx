@@ -116,8 +116,8 @@ function TracingForm({
     <>
       {readOnly ? (
         <Notice tone="info" title="Set by Helm">
-          This install keeps tracing in its Helm values (telemetry.locked), so this page is
-          read-only. Change the values and upgrade the release to change it.
+          This Site keeps tracing in its Helm values (telemetry.locked), so this page is read-only.
+          Change the values and upgrade the release to change it.
         </Notice>
       ) : null}
       {setting.headersUnavailable ? (

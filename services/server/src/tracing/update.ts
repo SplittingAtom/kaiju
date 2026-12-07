@@ -113,7 +113,7 @@ export async function planTracingUpdate(
       refusal: {
         code: "tracing_locked",
         status: 409,
-        message: "Tracing is set by the Helm values on this install (telemetry.locked).",
+        message: "Tracing on this Site is set by the Helm values (telemetry.locked).",
       },
     };
   }
@@ -167,7 +167,7 @@ export async function planTracingUpdate(
           code: "credentials_unavailable",
           status: 409,
           message:
-            "This install cannot store secrets yet: the envelope key (envelope.keySecret) is missing.",
+            "This Site cannot store secrets yet: the envelope key (envelope.keySecret) is missing.",
         },
       };
     }

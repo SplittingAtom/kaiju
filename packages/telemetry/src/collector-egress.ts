@@ -184,7 +184,7 @@ export async function checkCollectorEndpoint(
   if (entries.length === 0) {
     return refuse(
       "no_allowed_egress",
-      "This install allows no collector destination: an operator must list it in the Helm value telemetry.allowedEgress first.",
+      "This Site allows no collector destination: an operator must list it in the Helm value telemetry.allowedEgress first.",
     );
   }
   const port = endpointPort(url);
