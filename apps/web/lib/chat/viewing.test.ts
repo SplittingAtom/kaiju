@@ -60,4 +60,20 @@ describe("the viewed file (KOBE-463, FE7)", () => {
     store.show("notes.md", ["thread-a", "thread-b"]);
     expect(calls).toBe(2);
   });
+
+  it("a removed chip holds for that pane only (KOBE-947 review)", () => {
+    const store = new ViewingStore();
+    store.show("notes.md", ["a", "b"]);
+    store.dismiss("a");
+    expect(store.current("a")).toBeUndefined();
+    expect(store.body("b")).toEqual({ path: "notes.md" });
+    // Another tab and back: still removed for `a` only.
+    store.hide("notes.md");
+    store.show("notes.md", ["a", "b"]);
+    expect(store.current("a")).toBeUndefined();
+    expect(store.current("b")).toBe("notes.md");
+    store.closed("notes.md");
+    store.show("notes.md", ["a"]);
+    expect(store.current("a")).toBe("notes.md");
+  });
 });

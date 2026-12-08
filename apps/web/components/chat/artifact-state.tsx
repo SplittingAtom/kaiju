@@ -46,6 +46,7 @@ import {
   type PaneTabs,
 } from "../../lib/chat/column-tabs";
 import type { FileEntry } from "../../lib/files/api";
+import { PendingOpens } from "../../lib/chat/pending-opens";
 import {
   applyArtifactWidth,
   holdsBothFloors,
@@ -63,7 +64,8 @@ import { useChatSession } from "./kaiju-runtime";
 import { useFocusedPane } from "./pane-context";
 import type { OpenRequest } from "./use-artifact-tabs";
 import { useFollowMoves } from "./use-follow-moves";
-import { useArtifactEventCount, usePaneArtifacts, type PaneArtifacts } from "./use-pane-artifacts";
+import { usePaneArtifacts, type PaneArtifacts } from "./use-pane-artifacts";
+import type { ArtifactTabsApi } from "./use-artifact-tabs";
 
 export type { OpenRequest };
 
@@ -140,6 +142,11 @@ export interface ArtifactPanelApi {
    * of the panes on screen that hold the tab.
    */
   viewersOf(id: string): readonly string[];
+  /**
+   * Artifact events on the live runs of the panes (of `id`): a change means that artifact moved
+   * on, whichever pane's agent changed it (KOBE-947 review).
+   */
+  artifactEvents(id: string): number;
 }
 
 const ArtifactPanelContext = createContext<ArtifactPanelApi | null>(null);
@@ -149,8 +156,6 @@ export const ArtifactPanelRequest = createContext<OpenRequest | null>(null);
 export function useArtifactPanel(): ArtifactPanelApi | null {
   return useContext(ArtifactPanelContext);
 }
-
-export { useArtifactEventCount };
 
 /**
  * The column's width: the member's stored width, applied once the rail on screen is settled if it
@@ -351,12 +356,30 @@ export function ArtifactPanelProvider({
   // The threads on screen: another one resets the sheet, the hidden column and the gone notice.
   const screen = shownPanes.map((p) => p.owner).join("|");
   // The latest of everything, for stable callbacks.
-  const cur = useRef({ primary, secondary, shown, sets, target, tabs });
-  cur.current = { primary, secondary, shown, sets, target, tabs };
+  const cur = useRef({ primary, secondary, shown, sets, target, tabs, second });
+  cur.current = { primary, secondary, shown, sets, target, tabs, second };
   const ops = useCallback(
     (p: PaneId) => (p === "primary" ? cur.current.primary : cur.current.secondary)?.tabs,
     [],
   );
+  // An open aimed at the second pane before it registered waits for it (review LOW).
+  const pending = useRef(new PendingOpens<ArtifactTabsApi>());
+  const inPane = useCallback(
+    (p: PaneId, open: (t: ArtifactTabsApi) => void) => {
+      const t = ops(p);
+      if (t !== undefined || p === "primary" || cur.current.second === undefined) {
+        if (t !== undefined) open(t);
+        return;
+      }
+      pending.current.run(null, open);
+    },
+    [ops],
+  );
+  const secondaryTabs = secondary?.tabs;
+  useLayoutEffect(() => {
+    if (secondaryTabs !== undefined) pending.current.flush(secondaryTabs);
+    else if (second === undefined) pending.current.clear();
+  }, [secondaryTabs, second]);
   const everyPane = useCallback(
     () => [cur.current.primary, cur.current.secondary].flatMap((p) => (p ? [p.tabs] : [])),
     [],
@@ -390,10 +413,10 @@ export function ArtifactPanelProvider({
       showSheet();
       seq.current += 1;
       setRequest({ id, version, seq: seq.current });
-      ops(p)?.openArtifact(id, version);
+      inPane(p, (t) => t.openArtifact(id, version));
       chooseLast(p);
     },
-    [showSheet, ops, chooseLast],
+    [showSheet, inPane, chooseLast],
   );
   const newest = newestArtifact(shownPanes);
   const toggleColumn = useCallback((): boolean => {
@@ -426,9 +449,9 @@ export function ArtifactPanelProvider({
     (pane: PaneId | null, path: string) => {
       agentOpened.current.add(path);
       setHiddenIn(null);
-      ops(pane ?? cur.current.target)?.autoOpen(fileTabId(path));
+      inPane(pane ?? cur.current.target, (t) => t.autoOpen(fileTabId(path)));
     },
-    [ops],
+    [inPane],
   );
   const [appSpecs, setAppSpecs] = useState<ReadonlyMap<string, AppTabSpec>>(new Map());
   const openAppIn = useCallback(
@@ -444,11 +467,9 @@ export function ArtifactPanelProvider({
       const id = appTabId(spec.cardKey);
       setAppSpecs((prev) => new Map(prev).set(id, spec));
       setHiddenIn(null);
-      const t = ops(pane ?? cur.current.target);
-      if (activate) t?.autoOpen(id);
-      else t?.add(id);
+      inPane(pane ?? cur.current.target, (t) => (activate ? t.autoOpen(id) : t.add(id)));
     },
-    [ops],
+    [inPane],
   );
   // Only the tabs still open (a closed tab, or another thread's, has no spec).
   const openTabs = tabs.open;
@@ -510,6 +531,12 @@ export function ArtifactPanelProvider({
     [sets, shown, primaryOwner, secondaryOwner],
   );
 
+  const primaryEvents = primary.events;
+  const secondaryEvents = secondary?.events;
+  const artifactEvents = useCallback(
+    (id: string) => [...primaryEvents, ...(secondaryEvents ?? [])].filter((e) => e === id).length,
+    [primaryEvents, secondaryEvents],
+  );
   const base = useMemo(
     () => ({
       openId: tabs.active,
@@ -530,8 +557,10 @@ export function ArtifactPanelProvider({
       toggleColumn,
       appTabs,
       viewersOf,
+      artifactEvents,
     }),
     [
+      artifactEvents,
       tabs,
       width,
       sheet.open,

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readTabs, tabsKey } from "../../lib/chat/artifact-tabs";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { openApp } from "./testing";
+import { openApp, streaming } from "./testing";
 import { resetComposerFocusForTests } from "./use-composer-focus";
 
 /**
@@ -189,5 +189,55 @@ describe("opening and closing tags the pane's own thread (ac-3)", { timeout: 30_
     await waitFor(() => expect(tabTitles()).toEqual(["notes.md"]));
     expect(remembered(b)).toEqual([]);
     expect(remembered(a)).toEqual(["file:notes.md"]);
+  });
+});
+
+describe("the second pane's run (review MEDIUM)", { timeout: 30_000 }, () => {
+  it("refreshes an open artifact's content when the second pane's agent updates it", async () => {
+    windowWidth(1400);
+    const a = threadWithFile("Notes", "notes.md", "hello from notes");
+    const b = fake.addThread("Plans");
+    const u = fake.addEntry(b, null, { role: "user", content: "hello from plans" });
+    fake.addEntry(b, u, { role: "assistant", content: [{ type: "text", text: "done" }] });
+    const plan = fake.addArtifact(b, { kind: "markdown", title: "Plan", versions: ["v-one"] });
+    openApp(fake, undefined, undefined, `?thread=${a}&thread2=${b}`);
+    await waitFor(() => within(pane("secondary")).getByText("hello from plans"), WAIT);
+    const list = await within(pane("secondary")).findByRole(
+      "navigation",
+      { name: "Artifacts and files in this conversation" },
+      WAIT,
+    );
+    const user = userEvent.setup();
+    await user.click(within(list).getByRole("button", { name: "Open artifact Plan" }));
+    const region = await screen.findByRole("region", { name: "Plan" }, WAIT);
+    expect(await within(region).findByText("v-one", undefined, WAIT)).toBeTruthy();
+    await user.type(await messageBox("secondary"), "Revise the plan{Enter}");
+    await waitFor(() => expect(fake.activeRun(b)).toBeDefined(), WAIT);
+    const runId = must(fake.activeRun(b)).run_id;
+    await streaming(fake, runId);
+    must(fake.artifacts.get(plan)).versions.push("v-two");
+    fake.emit(runId, "artifact.updated", { artifact_id: plan, version: 2 });
+    expect(await within(region).findByText("v-two", undefined, WAIT)).toBeTruthy();
+  });
+});
+
+describe("the Viewing chip per pane (review LOW)", { timeout: 30_000 }, () => {
+  it("removing it in one pane leaves the other pane sending the same file", async () => {
+    windowWidth(1400);
+    const a = threadWithFile("Notes", "notes.md", "hello from notes");
+    const b = threadWithFile("Other", "notes.md", "hello from other");
+    openApp(fake, undefined, undefined, `?thread=${a}&thread2=${b}`);
+    await waitFor(() => expect(tabTitles()).toEqual(["notes.md"]), WAIT);
+    await within(pane("primary")).findByText("Viewing notes.md", undefined, WAIT);
+    await within(pane("secondary")).findByText("Viewing notes.md", undefined, WAIT);
+    const user = userEvent.setup();
+    await user.click(
+      within(pane("primary")).getByRole("button", { name: "Don't send notes.md with the message" }),
+    );
+    expect(within(pane("primary")).queryByText("Viewing notes.md")).toBeNull();
+    expect(within(pane("secondary")).getByText("Viewing notes.md")).toBeTruthy();
+    await user.type(await messageBox("secondary"), "Tidy{Enter}");
+    await waitFor(() => expect(fake.submittedBodies).toHaveLength(1), WAIT);
+    expect(fake.submittedBodies[0]?.viewing).toEqual({ path: "notes.md" });
   });
 });

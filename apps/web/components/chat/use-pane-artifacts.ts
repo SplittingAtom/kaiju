@@ -36,7 +36,7 @@ function artifactEvents(live: LiveRun | undefined): readonly ArtifactEvent[] {
  * Artifact events seen on the live run (of `id` only, when given): a change means the list or
  * that artifact moved on. A number, so streamed text deltas don't re-render the caller.
  */
-export function useArtifactEventCount(id?: string): number {
+function useArtifactEventCount(id?: string): number {
   return useAuiState(
     (s) =>
       artifactEvents(kaijuExtrasOf(s)?.state.live).filter(
@@ -124,6 +124,11 @@ export interface PaneArtifacts {
   readonly createdTitles: Readonly<Record<string, string>>;
   /** Whose messages send the viewed file: the thread id, or the pane's new-draft key. */
   readonly owner: string;
+  /**
+   * The artifact ids of the pane's live run's artifact events, one per event: an open artifact's
+   * content reloads when its count moves, whichever pane's run it is (KOBE-947 review).
+   */
+  readonly events: readonly string[];
 }
 
 /** The pane's share; call it inside the pane's runtime. `threadId` undefined: a new conversation. */
@@ -142,6 +147,12 @@ export function usePaneArtifacts(
   const artifacts = useThreadArtifacts(threadId, t.prune);
   const files = useThreadFiles(threadId);
   const owner = threadId ?? newDraftKey(pane);
+  const eventIds = useAuiState((s) =>
+    artifactEvents(kaijuExtrasOf(s)?.state.live)
+      .map((e) => e.artifact_id)
+      .join("\n"),
+  );
+  const events = useMemo(() => (eventIds === "" ? [] : eventIds.split("\n")), [eventIds]);
   const { tabs, request, openArtifact, autoOpen, add, activate, closeTab, close, prune, drop } = t;
   const { retargetFiles } = t;
   // A new value only when the state moved (the operations are stable callbacks).
@@ -174,7 +185,7 @@ export function usePaneArtifacts(
     ],
   );
   return useMemo(
-    () => ({ pane, tabs: api, artifacts, files, createdTitles, owner }),
-    [pane, api, artifacts, files, createdTitles, owner],
+    () => ({ pane, tabs: api, artifacts, files, createdTitles, owner, events }),
+    [pane, api, artifacts, files, createdTitles, owner, events],
   );
 }

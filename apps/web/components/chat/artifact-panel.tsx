@@ -45,7 +45,7 @@ import { IconAction } from "../shell/icon-action";
 import { useShellBand } from "../shell/shell-band";
 import { useModalLayer } from "../shell/use-modal-layer";
 import { ArtifactTabStrip, artifactTabId, artifactTabpanelId } from "./artifact-tab-strip";
-import { ArtifactPanelRequest, useArtifactEventCount, useArtifactPanel } from "./artifact-state";
+import { ArtifactPanelRequest, useArtifactPanel } from "./artifact-state";
 import { ArtifactBody } from "./artifact-views";
 import { ArtifactCompare } from "./artifact-compare";
 import { TOOL_BUTTON } from "../files/editor-toolbar";
@@ -62,7 +62,8 @@ interface Detail {
 
 function useArtifactDetail(id: string): Detail {
   const session = useChatSession();
-  const events = useArtifactEventCount(id);
+  // Events of every pane's live run (KOBE-947 review): the second pane's agent may update it.
+  const events = useArtifactPanel()?.artifactEvents(id) ?? 0;
   const [state, setState] = useState<Detail>({ artifact: null, error: null });
   useEffect(() => {
     let current = true;

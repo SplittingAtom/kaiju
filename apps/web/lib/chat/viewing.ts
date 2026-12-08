@@ -29,9 +29,16 @@ export function viewingBody(choice: ViewingChoice | undefined): {
 
 type Listener = () => void;
 
+/** The key of a removal made without an owner: it holds for every pane. */
+const ANY = "";
+
 export class ViewingStore {
   #path: string | undefined;
-  #dismissed: string | undefined;
+  /**
+   * The file whose chip was removed, per owner (KOBE-947 review: removing it in one pane leaves
+   * the other pane sending it); `ANY` for a removal made without one.
+   */
+  #dismissed: ReadonlyMap<string, string> = new Map();
   /** The drafts (thread ids, new-draft keys) whose pane holds the tab; undefined: any. */
   #owners: readonly string[] | undefined;
   #listeners: readonly Listener[] = [];
@@ -45,29 +52,37 @@ export class ViewingStore {
 
   #set(
     path: string | undefined,
-    dismissed: string | undefined,
+    dismissed: ReadonlyMap<string, string>,
     owners: readonly string[] | undefined = this.#owners,
   ) {
-    const same = owners?.join("\n") === this.#owners?.join("\n");
-    if (path === this.#path && dismissed === this.#dismissed && same) return;
+    const key = (m: ReadonlyMap<string, string>) => [...m].map(([k, v]) => `${k}\t${v}`).join("\n");
+    const same =
+      owners?.join("\n") === this.#owners?.join("\n") && key(dismissed) === key(this.#dismissed);
+    if (path === this.#path && same) return;
     this.#path = path;
     this.#dismissed = dismissed;
     this.#owners = owners;
     for (const l of this.#listeners) l();
   }
 
+  /** The removals that still name `path` (any other file's are forgotten). */
+  #keptFor(path: string | undefined): ReadonlyMap<string, string> {
+    return new Map([...this.#dismissed].filter(([, p]) => p === path));
+  }
+
   /** The viewed file, unless its chip was removed; for `owner`, only when its pane holds it. */
   current = (owner?: string): string | undefined => {
-    if (this.#path === this.#dismissed) return undefined;
-    if (owner !== undefined && this.#owners !== undefined && !this.#owners.includes(owner)) {
-      return undefined;
-    }
-    return this.#path;
+    const path = this.#path;
+    if (path === undefined || this.#dismissed.get(ANY) === path) return undefined;
+    if (owner === undefined) return path;
+    if (this.#dismissed.get(owner) === path) return undefined;
+    if (this.#owners !== undefined && !this.#owners.includes(owner)) return undefined;
+    return path;
   };
 
   /** A file tab came on screen, held by `owners`' panes (all, when not given). */
   show(path: string, owners?: readonly string[]): void {
-    this.#set(path, path === this.#dismissed ? this.#dismissed : undefined, owners);
+    this.#set(path, this.#keptFor(path), owners);
   }
 
   /** `path`'s tab left the screen (another tab, closed, column hidden). */
@@ -78,12 +93,14 @@ export class ViewingStore {
   /** `path`'s tab closed: opening it again shows its chip again. */
   closed(path: string): void {
     this.hide(path);
-    if (this.#dismissed === path) this.#set(this.#path, undefined);
+    this.#set(this.#path, new Map([...this.#dismissed].filter(([, p]) => p !== path)));
   }
 
-  /** The member removed the chip. */
-  dismiss(): void {
-    if (this.#path !== undefined) this.#set(this.#path, this.#path);
+  /** The member removed the chip (in `owner`'s pane; everywhere without one). */
+  dismiss(owner?: string): void {
+    const path = this.#path;
+    if (path === undefined) return;
+    this.#set(path, new Map(this.#dismissed).set(owner ?? ANY, path));
   }
 
   /** The message body's `viewing`, for a message of `owner` (a thread id or new-draft key). */

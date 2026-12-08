@@ -55,9 +55,11 @@ same context, so:
 - The sheet (< 820 px) is now reset by a change of the threads on screen and closes when tabs go
   away, not when they are not there yet (the second pane's tab reaches the column a render after
   its open).
-- Known limit, unchanged in kind: an open artifact's content reloads on the live run's
-  `artifact.updated` of the first pane's runtime only (`useArtifactEventCount(id)` in the column);
-  the second pane's tab list and auto-opens follow its own run.
+- **Review (coordinator) fixes:** an open artifact's content reloads on artifact events of every
+  pane's live run (`PaneArtifacts.events`, `api.artifactEvents(id)`; was the first pane's only).
+  Removing the Viewing chip holds per pane (`ViewingStore` keeps removals per owner). An open
+  aimed at the second pane before its share registers (just after a reload with `thread2`) waits
+  in `PendingOpens` and applies once it does (dropped only if the pane closes first).
 
 ## Docs
 
@@ -85,3 +87,6 @@ same context, so:
   untags); `lib/chat/viewing.test.ts` owners; e2e
   `e2e/browser/tests/split-conversations.spec.ts` "the artifact column follows the conversations
   on screen" (no model tokens; gate1 run by the coordinator).
+- Review: `split-artifacts.test.tsx` "the second pane's run" (pane 2's `artifact.updated`
+  reloads the open tab) and "the Viewing chip per pane"; `viewing.test.ts` per-pane removal;
+  `lib/chat/pending-opens.test.ts`. The first two failed before the fixes.

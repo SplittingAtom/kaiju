@@ -34,7 +34,7 @@ export function ViewingChip() {
           type="button"
           aria-label={`Don't send ${name} with the message`}
           className="rounded-full p-0"
-          onClick={() => viewing.dismiss()}
+          onClick={() => viewing.dismiss(owner)}
         >
           <XIcon aria-hidden className="size-3" />
         </button>
