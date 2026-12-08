@@ -224,7 +224,9 @@ describe("System health Prometheus egress (KOBE-928, spec 5.2)", () => {
         "systemHealth.prometheus.url": "http://prometheus.monitoring.svc:9090",
         "systemHealth.prometheus.namespaceSelector.kubernetes\\.io/metadata\\.name": "monitoring",
       }),
-    ).toMatch(/systemHealth\.prometheus\.namespaceSelector needs systemHealth\.prometheus\.podSelector/);
+    ).toMatch(
+      /systemHealth\.prometheus\.namespaceSelector needs systemHealth\.prometheus\.podSelector/,
+    );
   });
 
   it("admits pods in the release namespace with a pod selector alone", () => {
