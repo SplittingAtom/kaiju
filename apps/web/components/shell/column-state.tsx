@@ -14,11 +14,18 @@ import {
   collapseBlocker,
   collapsedOnScreen,
   columnBandOf,
+  paneCollapseBlocker,
+  panesCollapsed,
   withCollapsed,
+  withoutPane,
+  withPaneCollapsed,
+  withSecondShown,
   type CollapsibleColumn,
+  type PanesCollapsed,
 } from "../../lib/shell/columns";
 import { useStoredPreference, type LayoutPreferences } from "../../lib/shell/preferences";
 import { ArtifactPanelRequest, useArtifactPanel } from "../chat/artifact-state";
+import { useFocusedPane, type PaneId } from "../chat/pane-context";
 import { useShellBand } from "./shell-band";
 
 /**
@@ -37,7 +44,22 @@ export interface ColumnsApi {
   readonly blocker: string | null;
   /** The member's toggle (button, strip, shortcut, palette): saved for this window band. */
   collapse(column: CollapsibleColumn, collapsed: boolean): void;
+  /**
+   * Split conversations (SC-C, KOBE-918): which of two panes show as strips (neither without a
+   * second pane). Both is the column collapsed (`conversationCollapsed`).
+   */
+  readonly panes: PanesCollapsed;
+  /** Why `pane` can't collapse here; null when it can. */
+  paneBlocker(pane: PaneId): string | null;
+  /** A pane's own toggle (its button, its strip): saved for this window band. */
+  collapsePane(pane: PaneId, collapsed: boolean): void;
+  /** A conversation opened in the second pane: it shows (saved). */
+  showSecond(): void;
+  /** A pane closed: the one left is not collapsed on its own (saved). */
+  forgetPane(): void;
 }
+
+const NO_PANES: PanesCollapsed = { primary: false, secondary: false };
 
 const ColumnsContext = createContext<ColumnsApi | null>(null);
 
@@ -50,12 +72,16 @@ export function ColumnsProvider({
   children,
   preferences = null,
   onSave,
+  split = false,
 }: {
   readonly children: ReactNode;
   readonly preferences?: LayoutPreferences | null;
   readonly onSave?: ((change: LayoutPreferences) => void) | undefined;
+  /** Two conversation panes are open (KOBE-918). */
+  readonly split?: boolean;
 }) {
   const band = useShellBand();
+  const focused = useFocusedPane();
   const panel = useArtifactPanel();
   const artifactShown = panel !== null && panel.openId !== null && !panel.hidden;
   const stored = useStoredPreference<CollapsedColumns>({
@@ -71,9 +97,44 @@ export function ColumnsProvider({
     (column: CollapsibleColumn, collapsed: boolean) => {
       const columnBand = columnBandOf(place.band);
       if (columnBand === null || !place.artifactShown) return;
-      commit(withCollapsed(current(), columnBand, column, collapsed));
+      commit(withCollapsed(current(), columnBand, column, collapsed, split ? focused : undefined));
+    },
+    [place, commit, current, split, focused],
+  );
+  const value = stored.value;
+  const panes = useMemo(
+    () => (split ? panesCollapsed(value, place) : NO_PANES),
+    [split, value, place],
+  );
+  const collapsePane = useCallback(
+    (pane: PaneId, collapsed: boolean) => {
+      const columnBand = columnBandOf(place.band);
+      if (columnBand === null) return;
+      const next = withPaneCollapsed(current(), columnBand, pane, collapsed, place.artifactShown);
+      if (next !== current()) commit(next);
     },
     [place, commit, current],
+  );
+  const change = useCallback(
+    (how: typeof withSecondShown) => {
+      const columnBand = columnBandOf(place.band);
+      if (columnBand === null) return;
+      const next = how(current(), columnBand);
+      if (next !== current()) commit(next);
+    },
+    [place, commit, current],
+  );
+  // The split went away however it closed (the ×, the address, another Workspace): the pane
+  // collapsed in it is forgotten, so the next split opens with both expanded (KOBE-918).
+  const wasSplit = useRef(split);
+  useEffect(() => {
+    const closed = wasSplit.current && !split;
+    wasSplit.current = split;
+    if (closed) change(withoutPane);
+  }, [split, change]);
+  const paneBlocker = useCallback(
+    (pane: PaneId) => paneCollapseBlocker(value, place, pane),
+    [value, place],
   );
   // Something opened in the collapsed artifact column: it expands, unsaved.
   const request = useContext(ArtifactPanelRequest);
@@ -93,8 +154,13 @@ export function ColumnsProvider({
       conversationCollapsed: shown.conversation,
       blocker: collapseBlocker(place),
       collapse,
+      panes,
+      paneBlocker,
+      collapsePane,
+      showSecond: () => change(withSecondShown),
+      forgetPane: () => change(withoutPane),
     }),
-    [shown.artifact, shown.conversation, place, collapse],
+    [shown.artifact, shown.conversation, place, collapse, panes, paneBlocker, collapsePane, change],
   );
   return <ColumnsContext.Provider value={api}>{children}</ColumnsContext.Provider>;
 }

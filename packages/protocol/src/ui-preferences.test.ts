@@ -71,6 +71,13 @@ describe("uiPreferencesSchema", () => {
       uiPreferencesSchema.safeParse({ collapsed_columns: { wide: { rail: true } } }).success,
     ).toBe(false);
     expect(readUiPreferences({ collapsed_columns: { wide: { artifact: "yes" } } })).toEqual({});
+    // KOBE-918: the one split pane collapsed to its strip.
+    expect(
+      uiPreferencesSchema.parse({ collapsed_columns: { wide: { pane: "secondary" } } }),
+    ).toEqual({ collapsed_columns: { wide: { pane: "secondary" } } });
+    expect(
+      uiPreferencesSchema.safeParse({ collapsed_columns: { wide: { pane: "third" } } }).success,
+    ).toBe(false);
     // KOBE-917: split conversations' arrangement and divider positions, per window band.
     const split = {
       wide: { arrangement: "side_by_side", stacked: 0.4, side: 0.6 },

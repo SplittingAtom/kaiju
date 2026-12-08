@@ -316,7 +316,11 @@ export function ChatWorkspace({
                       preferences={layout.preferences}
                       onSavePreferences={layout.save}
                     >
-                      <ColumnsProvider preferences={layout.preferences} onSave={layout.save}>
+                      <ColumnsProvider
+                        preferences={layout.preferences}
+                        onSave={layout.save}
+                        split={second !== undefined}
+                      >
                         <SplitProvider
                           preferences={layout.preferences}
                           onSave={layout.save}

@@ -88,21 +88,25 @@ const WAITING: Readonly<Record<WaitingReason, { text: string; why: string }>> = 
   "queue-paused": { text: "Queue paused", why: "the queue is paused" },
 };
 
-/** The strip's state for the conversation on screen; null when there is nothing to show. */
+/**
+ * The strip's state for the conversation on screen; null when there is nothing to show. `label`
+ * starts the accessible name (a split pane's strip names its conversation, KOBE-918).
+ */
 export function stripStatus(
   state: ThreadState,
   closed: (noticeId: string) => boolean,
+  label: string = COLLAPSED,
 ): StripStatus | null {
   if (!actionable(state)) return null;
   const reason = waitingReason(state);
   if (reason !== null) {
     const { text, why } = WAITING[reason];
-    return { glow: "waiting", text, name: `${COLLAPSED}: ${why}` };
+    return { glow: "waiting", text, name: `${label}: ${why}` };
   }
   if (isThreadRunning(state) || state.sending !== undefined) {
-    return { glow: "running", text: "Running", name: `${COLLAPSED}: the agent is working` };
+    return { glow: "running", text: "Running", name: `${label}: the agent is working` };
   }
   const failed = failedNoticeId(state);
   if (failed === null || closed(failed)) return null;
-  return { glow: "error", text: "Failed", name: `${COLLAPSED}: the run failed`, noticeId: failed };
+  return { glow: "error", text: "Failed", name: `${label}: the run failed`, noticeId: failed };
 }

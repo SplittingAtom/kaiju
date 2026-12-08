@@ -17,6 +17,7 @@ import {
 import { SPLIT_SHARE_BOUNDS } from "@kaiju/protocol";
 import { carriesThread, THREAD_DRAG_TYPE } from "../../lib/chat/organize";
 import { clampShare, dropOpensSplit, type SplitArrangement } from "../../lib/chat/split-layout";
+import { useColumns } from "../shell/column-state";
 import { useSplitter, type SplitterRange } from "../shell/use-splitter";
 import { useSplit, type SplitApi } from "./split-state";
 
@@ -161,6 +162,36 @@ function DropHint({
 }
 
 const PANE_BOX = "flex min-h-0 min-w-0 flex-col";
+/** A collapsed pane's strip beside the open one: as wide as the column's (KOBE-913). */
+const STRIP_PX = 48;
+
+type PaneName = "primary" | "secondary";
+
+/**
+ * Each pane's box style (KOBE-918): one collapsed is a strip at the right whatever the
+ * arrangement and the other takes the column; both collapsed are two strips, stacked, sharing
+ * the (collapsed) column's height.
+ */
+function paneStyle(
+  pane: PaneName,
+  folded: Readonly<Record<PaneName, boolean>>,
+  laidOut: boolean,
+): CSSProperties {
+  const both = folded.primary && folded.secondary;
+  const one = folded.primary !== folded.secondary;
+  if (both) return { flex: "1 1 0" };
+  if (one) return folded[pane] ? { flex: `0 0 ${STRIP_PX}px`, order: 1 } : { flex: "1 1 0" };
+  return pane === "primary" && laidOut ? { flex: `0 0 var(${FIRST_VAR})` } : { flex: "1 1 0" };
+}
+
+/** A line between a strip and its neighbour: the open pane's edge, or the other strip. */
+function edge(pane: PaneName, folded: Readonly<Record<PaneName, boolean>>): string {
+  if (folded.primary && folded.secondary)
+    return pane === "secondary" ? "border-border border-t" : "";
+  return folded[pane] ? "border-border border-s" : "";
+}
+
+const NONE_FOLDED: Readonly<Record<PaneName, boolean>> = { primary: false, secondary: false };
 
 /**
  * The column's one or two panes. `second` null: no second pane. In the switcher view (below
@@ -181,32 +212,46 @@ export function SplitColumn({
   const switcher = view?.kind === "switcher";
   const laidOut = two && !switcher;
   const share = view?.kind === "split" ? view.share : HALF;
-  const shown = (pane: "primary" | "secondary") => !two || !switcher || split?.focused === pane;
+  const shown = (pane: PaneName) => !two || !switcher || split?.focused === pane;
   const style = laidOut ? ({ [FIRST_VAR]: `${share * 100}%` } as CSSProperties) : undefined;
+  // SC-C (KOBE-918): collapsed panes (none outside the laid-out split).
+  const columns = useColumns();
+  const folded = laidOut && columns ? columns.panes : NONE_FOLDED;
+  const both = folded.primary && folded.secondary;
+  const one = folded.primary !== folded.secondary;
+  const row = one || (laidOut && !both && arrangement === "side_by_side");
+  const collapsedAttr = both
+    ? "both"
+    : folded.primary
+      ? "primary"
+      : folded.secondary
+        ? "secondary"
+        : undefined;
   return (
     <div
       data-kaiju-split={two ? (switcher ? "switcher" : arrangement) : "single"}
-      className={`relative flex min-h-0 min-w-0 flex-1 ${laidOut && arrangement === "side_by_side" ? "flex-row" : "flex-col"}`}
+      data-kaiju-split-collapsed={collapsedAttr}
+      className={`relative flex min-h-0 min-w-0 flex-1 ${row ? "flex-row" : "flex-col"}`}
       style={style}
       {...handlers}
     >
       <div
         data-kaiju-split-pane="primary"
-        className={shown("primary") ? PANE_BOX : `${PANE_BOX} hidden`}
+        className={`${shown("primary") ? PANE_BOX : `${PANE_BOX} hidden`} ${edge("primary", folded)}`}
         hidden={!shown("primary")}
-        style={laidOut ? { flex: `0 0 var(${FIRST_VAR})` } : { flex: "1 1 0" }}
+        style={paneStyle("primary", folded, laidOut)}
       >
         {first}
       </div>
-      {laidOut && split && (
+      {laidOut && split && !one && !both && (
         <SplitDivider key={arrangement} split={split} arrangement={arrangement} />
       )}
       {two && (
         <div
           data-kaiju-split-pane="secondary"
-          className={shown("secondary") ? PANE_BOX : `${PANE_BOX} hidden`}
+          className={`${shown("secondary") ? PANE_BOX : `${PANE_BOX} hidden`} ${edge("secondary", folded)}`}
           hidden={!shown("secondary")}
-          style={{ flex: "1 1 0" }}
+          style={paneStyle("secondary", folded, laidOut)}
         >
           {second}
         </div>

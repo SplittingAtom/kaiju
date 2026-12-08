@@ -30,6 +30,7 @@ import { ThreadMarkersProvider } from "./markers";
 import { ThreadUsageProvider } from "./message-footer";
 import { PaneContext, type PaneId } from "./pane-context";
 import { ThreadNotFoundNotice } from "./thread-not-found-notice";
+import { PaneBody } from "./pane-strip";
 import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
 import { ThreadView } from "./thread-view";
 import { TreeHost } from "./tree-host";
@@ -185,7 +186,7 @@ export function PaneFrame({
       onFocusCapture={() => onFocus(pane)}
       onPointerDownCapture={() => onFocus(pane)}
     >
-      {children}
+      <PaneBody>{children}</PaneBody>
     </div>
   );
 }

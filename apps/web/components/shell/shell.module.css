@@ -628,6 +628,10 @@
 }
 
 .stripText {
+  /* A split pane's strip shows its conversation's title (KOBE-918): cut, never past the strip. */
+  min-height: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.8125rem;
   font-weight: 500;
   color: var(--admin-fg);
