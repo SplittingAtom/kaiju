@@ -99,6 +99,9 @@ spec:
     {{- with (include "kaiju.telemetryEgressRules" . | trim) }}
     {{- . | nindent 4 }}
     {{- end }}
+    {{- with (include "kaiju.systemHealthEgressRule" . | trim) }}
+    {{- . | nindent 4 }}
+    {{- end }}
     {{- with $np.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

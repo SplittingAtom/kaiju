@@ -37,6 +37,28 @@ describe("loadConfig", () => {
     }
   });
 
+  it("reads the System health thresholds override and fails fast on a bad one (KOBE-928, D7)", () => {
+    const c = loadConfig({
+      ...REQUIRED,
+      KAIJU_SYSTEM_HEALTH_THRESHOLDS: '{"postgres":{"slowMs":500}}',
+      KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL: "http://prometheus.monitoring.svc:9090",
+    });
+    expect(c.systemHealth.thresholds.postgres.slowMs).toBe(500);
+    expect(c.systemHealth.thresholds.background_jobs.missedIntervalsRed).toBe(3);
+    expect(c.systemHealth.prometheusUrl).toBe("http://prometheus.monitoring.svc:9090");
+    expect(loadConfig(REQUIRED).systemHealth.prometheusUrl).toBeUndefined();
+    expect(
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL: "" }).systemHealth
+        .prometheusUrl,
+    ).toBeUndefined();
+    expect(() =>
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_THRESHOLDS: '{"postgres":{"nope":1}}' }),
+    ).toThrow(/Invalid configuration: KAIJU_SYSTEM_HEALTH_THRESHOLDS is invalid/);
+    expect(() =>
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL: "ftp://x" }),
+    ).toThrow(/KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL/);
+  });
+
   it("defaults the retention table sweeps to the owner's periods; 0 turns one off (KOBE-741)", () => {
     expect(loadConfig(REQUIRED).retentionSweeps).toEqual({
       eventsDays: 30,

@@ -92,6 +92,8 @@ import {
 } from "./purge.js";
 import { timeJob } from "@kaiju/telemetry";
 import { withLockConnection } from "../lock-connections.js";
+import type { JobRunRecorder } from "../system-health/job-runs.js";
+import { sweepHealthTransitions } from "../system-health/runner.js";
 
 /**
  * The nightly retention job (spec D18, KOBE-18). For every team, in short batches:
@@ -142,6 +144,8 @@ export const RETENTION_CHECK_INTERVAL_MS = 15 * 60_000;
 /** Longest a pass works before leaving the rest to the next one. */
 export const PASS_BUDGET_MS = 2 * 60 * 60_000;
 const HOUR_MS = 60 * 60_000;
+/** The nightly pass's interval for the background job record (KOBE-928). */
+export const RETENTION_RECORDED_INTERVAL_S = 24 * 60 * 60;
 
 export interface TeamPassResult {
   readonly teamId: string;
@@ -184,6 +188,8 @@ export interface TeamPassResult {
   readonly tables: TableSweepCounts;
   /** A step failed (logged); the others still ran. */
   readonly failed: boolean;
+  /** The steps that failed, by name (the background job record, KOBE-928). */
+  readonly failedSteps: readonly string[];
 }
 
 export interface PassResult {
@@ -197,6 +203,8 @@ export interface PassResult {
   readonly siteMemory?: { readonly site: SitePurgeCounts; readonly portable: SitePurgeCounts };
   /** Per-person budget email counts of past days deleted (KOBE-786), once per new pass. */
   readonly budgetEmailCounts?: number;
+  /** System health status changes older than 30 days deleted (KOBE-928, D8), once per new pass. */
+  readonly healthTransitions?: number;
 }
 
 export interface PassDeps {
@@ -321,11 +329,13 @@ async function teamPass(
 ): Promise<TeamPassResult> {
   const { db, logger } = deps;
   let failed = false;
+  const failedSteps: string[] = [];
   const step = async <T>(name: string, fallback: T, fn: () => Promise<T>): Promise<T> => {
     try {
       return await fn();
     } catch (err) {
       failed = true;
+      failedSteps.push(name);
       logger.error({ err, teamId, step: name }, "retention step failed");
       return fallback;
     }
@@ -472,6 +482,7 @@ async function teamPass(
             stop,
             onError: (table, err) => {
               failed = true;
+              failedSteps.push("table_sweeps");
               logger.error({ err, teamId, step: "table_sweeps", table }, "retention step failed");
             },
           }),
@@ -501,6 +512,7 @@ async function teamPass(
     skillEvals,
     tables,
     failed,
+    failedSteps: [...new Set(failedSteps)],
   };
 }
 
@@ -538,6 +550,26 @@ async function budgetEmailCountsPass(deps: PassDeps): Promise<number> {
   }
 }
 
+/** System health transitions past 30 days (KOBE-928; a failure is logged, never fatal). */
+async function healthTransitionsPass(deps: PassDeps): Promise<number> {
+  try {
+    return await sweepHealthTransitions(deps.db);
+  } catch (err) {
+    deps.logger.error({ err, step: "health_transitions" }, "retention step failed");
+    return 0;
+  }
+}
+
+/**
+ * The background job record's retention jobs (KOBE-928, spec §5.4): each the team steps it covers.
+ * A job fails (`partial`) when any of its steps failed for any team.
+ */
+export const RETENTION_RECORDED_JOBS: Readonly<Record<string, readonly string[]>> = {
+  "retention-table-sweeps": ["table_sweeps"],
+  "retention-file-versions": ["file_versions"],
+  "retention-memory": ["memory", "semantic_memory", "memory_learning"],
+};
+
 /** One pass over the teams (the caller holds the job lock). Also called by tests. */
 export async function runRetentionPass(
   deps: PassDeps,
@@ -554,9 +586,12 @@ export async function runRetentionPass(
   const siteMemory = after === null && !stop() ? await sitePass(deps, stop) : undefined;
   const budgetEmailCounts =
     after === null && !stop() ? await budgetEmailCountsPass(deps) : undefined;
+  const healthTransitions =
+    after === null && !stop() ? await healthTransitionsPass(deps) : undefined;
   const site = {
     ...(siteMemory ? { siteMemory } : {}),
     ...(budgetEmailCounts === undefined ? {} : { budgetEmailCounts }),
+    ...(healthTransitions === undefined ? {} : { healthTransitions }),
   };
   const results: TeamPassResult[] = [];
   for (const { id } of all) {
@@ -613,6 +648,8 @@ export interface RetentionJobOptions extends PassDeps {
   readonly paused?: boolean;
   readonly now?: () => Date;
   readonly budgetMs?: number;
+  /** The background job record (KOBE-928): each completed pass's retention jobs. */
+  readonly jobRuns?: JobRunRecorder;
 }
 
 /** `lost`: the lock connection failed mid-pass; the pass stopped and resumes on the next check. */
@@ -667,6 +704,7 @@ export class RetentionJob {
           onTeamDone: (id) => writeSetting(db, CURSOR_KEY, id),
         });
         if (lost) return "lost";
+        if (result.complete) await this.recordJobs(result);
         if (result.complete) {
           await writeSetting(
             db,
@@ -707,6 +745,21 @@ export class RetentionJob {
         lease.release(broken);
       }
     });
+  }
+
+  /** One record per retention job: succeeded, or failed (`partial`) when one of its steps failed. */
+  private async recordJobs(result: PassResult): Promise<void> {
+    const jobRuns = this.options.jobRuns;
+    if (!jobRuns) return;
+    const failed = new Set(result.teams.flatMap((t) => t.failedSteps));
+    for (const [job, steps] of Object.entries(RETENTION_RECORDED_JOBS)) {
+      const ok = !steps.some((s) => failed.has(s));
+      await jobRuns.record(
+        job,
+        RETENTION_RECORDED_INTERVAL_S,
+        ok ? { phase: "succeeded" } : { phase: "failed", errorClass: "partial" },
+      );
+    }
   }
 
   start(intervalMs: number = RETENTION_CHECK_INTERVAL_MS): void {

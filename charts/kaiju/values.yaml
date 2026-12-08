@@ -954,3 +954,35 @@ auditForwarding:
     enabled: false
     endpoint: ""
     headersSecret: ""
+
+# System health (KOBE-928, docs/specs/system-health.md): the Site console's checks of the install.
+systemHealth:
+  # Overrides of the checks' thresholds as <check>: { <key>: number } (decision D7; the page shows
+  # the thresholds in force). An unknown check or key, or a warning limit past its problem limit,
+  # fails the server's start. Example: thresholds: { postgres: { slowMs: 500 } }
+  thresholds: {}
+  # Optional Prometheus (node_exporter, kubelet volume stats) for node disk, volume usage, clock
+  # skew and scrape checks; without it those checks say unknown (node disk falls back to the
+  # DiskPressure condition). The server sends fixed queries only.
+  prometheus:
+    url: ""
+    # Existing Secret with key `token`, sent as `Authorization: Bearer <token>`.
+    bearerTokenSecret: ""
+    # With server.networkPolicy.restrictEgress: where Prometheus runs (matchLabels of its
+    # namespace and/or pods) and its port, for the server's egress rule.
+    namespaceSelector: {}
+    podSelector: {}
+    port: 9090
+  # Read-only Kubernetes grants the checks use (spec 6.1). Off: those checks say unknown.
+  rbac:
+    # Pods in the release namespace (restarts, image tags, Kaiju's own requests): list.
+    releasePods: true
+    # In every team namespace: SandboxWarmPools get/list, PersistentVolumeClaims list.
+    teamReads: true
+  # Longhorn volumes (degraded, faulted): a Role in Longhorn's namespace to list its volumes.
+  longhorn:
+    enabled: false
+    namespace: longhorn-system
+  # postgres.mode=cnpg: the CNPG Cluster (get) and its Backups (list) in the release namespace.
+  cnpg:
+    enabled: true

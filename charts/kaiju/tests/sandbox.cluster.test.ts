@@ -359,7 +359,8 @@ describe("sandbox RBAC (least privilege; D11)", () => {
       ["", "serviceaccounts", applyOnly],
       ["", "secrets", applyOnly],
       ["extensions.agents.x-k8s.io", "sandboxtemplates", applyOnly],
-      ["extensions.agents.x-k8s.io", "sandboxwarmpools", applyOnly],
+      // get, list: the System health warm-pool check (KOBE-928, systemHealth.rbac.teamReads).
+      ["extensions.agents.x-k8s.io", "sandboxwarmpools", ["create", "get", "list", "patch"]],
     ];
     for (const [group, resource, verbs] of expected) {
       expect(verbsFor(manager, group, resource), `${group}/${resource}`).toEqual(verbs);
@@ -614,8 +615,10 @@ describe("namespace delete reaches the server only (KOBE-795)", () => {
         .filter((b) => (b.subjects as (typeof server)[]).some((x) => x.name === sa.name))
         .map((b) => `${b.roleRef.kind}/${b.roleRef.name}`)
         .sort();
+    // Besides namespace delete, only the System health checks' Role (KOBE-928): the server alone
+    // runs them.
     const forServer = boundTo(server).filter(
-      (r) => r !== `ClusterRole/${deleters[0]?.metadata.name}`,
+      (r) => r !== `ClusterRole/${deleters[0]?.metadata.name}` && r !== "Role/kaiju-system-health",
     );
     expect(boundTo(scheduler)).toEqual(forServer);
   });

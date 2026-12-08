@@ -77,7 +77,8 @@ spec:
         createdb: false
         createrole: false
         inherit: true
-        inRoles: []
+        # KOBE-928 (system-health D4): other sessions' transaction ages for the long-transaction check.
+        inRoles: ["pg_read_all_stats"]
         passwordSecret:
           name: {{ $secretName }}
 {{- end }}

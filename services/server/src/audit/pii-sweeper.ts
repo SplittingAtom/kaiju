@@ -1,3 +1,4 @@
+import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   SYSTEM_ACTOR,
   eraseExpiredAuditPii,
@@ -102,11 +103,12 @@ export class AuditPiiSweeper {
     return sweepAuditPii(this.db);
   }
 
-  start(): void {
+  /** `track`: the background job record (KOBE-928). */
+  start(track: PassTracker = untracked): void {
     const run = () => {
       if (this.running) return;
       this.running = true;
-      this.current = timeJob("audit-pii", () => this.runOnce())
+      this.current = timeJob("audit-pii", () => track(() => this.runOnce()))
         .then(({ erased }) => {
           if (erased > 0) logger.info({ erased }, "audit IP and user agent erased");
         })
