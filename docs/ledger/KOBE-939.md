@@ -47,3 +47,7 @@ the listeners bind port 0 in the test.
   file passes with no unhandled errors.
 - **ac-2:** 30 consecutive runs of
   `vitest run -c vitest.db.config.ts src/startup/server.db.test.ts`: 30/30 passed, no unhandled errors (2026-12-08). The full db-server shard runs in CI.
+- `pnpm verify` (2026-12-08): lint/typecheck/unit green; its db stage stopped on 2 failures in
+  `services/model-gateway/src/two-replicas-site.db.test.ts` (site-wide budget timing, untouched
+  package); that file passed 4/4 on its own right after. The other db suites were cut off by
+  turbo, so the full db shards rely on CI.
