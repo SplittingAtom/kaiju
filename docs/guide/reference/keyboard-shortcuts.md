@@ -49,8 +49,8 @@ sheet.
 ## Two conversations
 
 With [two conversations in the column](../getting-started/layout.md#two-conversations-at-once),
-these act on the one you last worked in (Alt is **Option** on a Mac). With one conversation, the
-first two and the last two say why they do nothing.
+these act on the one you last worked in (Alt is **Option** on a Mac). With one conversation, all
+but Mod+Alt+\\ do nothing. AltGr (Ctrl+Alt on some keyboards) still types its characters.
 
 | Keys       | Action                                                                    |
 | ---------- | ------------------------------------------------------------------------- |

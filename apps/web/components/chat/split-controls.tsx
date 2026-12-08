@@ -91,6 +91,7 @@ export function paneKeyBindings(
     },
     blocker: split.split ? null : NO_SPLIT,
     movesFocus: true,
+    quietKeyWhenBlocked: true,
   });
   const pane = split.focused;
   const collapsed = columns?.panes[pane] === true;
@@ -107,6 +108,8 @@ export function paneKeyBindings(
           : collapsed
             ? null
             : columns.paneBlocker(pane),
+      // With one conversation the key is Collapse the conversation's to keep (Mod+Shift+.).
+      quietKeyWhenBlocked: !split.split,
     },
   };
 }
@@ -115,10 +118,18 @@ export function paneKeyBindings(
 export function SplitCommands() {
   const split = useSplit();
   const columns = useColumns();
-  useBindCommands(
-    split ? { ...splitBindings(split, split.focused), ...paneKeyBindings(split, columns) } : {},
-  );
+  useBindCommands(split ? splitKeyBindings(split, columns) : {});
   return null;
+}
+
+/** The palette's and keys' bindings: Close this pane's key is quiet with one pane (KOBE-919). */
+function splitKeyBindings(split: SplitApi, columns: ColumnsApi | null): MenuBindings {
+  const menu = splitBindings(split, split.focused);
+  return {
+    ...menu,
+    "close-pane": { ...menu["close-pane"], quietKeyWhenBlocked: true },
+    ...paneKeyBindings(split, columns),
+  };
 }
 
 /**

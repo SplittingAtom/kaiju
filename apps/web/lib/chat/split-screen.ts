@@ -39,9 +39,17 @@ export function notSeen(on: PaneThreads, how: PaneVisibility): readonly string[]
   return out;
 }
 
+/** Each title's length in the tab while two are open, so the site name stays in view. */
+const TAB_TITLE_MAX = 40;
+
+const cut = (title: string) =>
+  [...title].length <= TAB_TITLE_MAX
+    ? title
+    : `${[...title].slice(0, TAB_TITLE_MAX - 1).join("")}…`;
+
 /** The tab's title while two conversations are open: both, the first pane's first. */
 export function splitDocumentTitle(first: string | null, second: string | null): string | null {
-  if (first !== null && second !== null) return `${first} | ${second}`;
+  if (first !== null && second !== null) return `${cut(first)} | ${cut(second)}`;
   return first ?? second;
 }
 

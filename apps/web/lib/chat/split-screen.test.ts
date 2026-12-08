@@ -64,6 +64,12 @@ describe("the browser tab's title with two panes (ac-2)", () => {
     expect(splitDocumentTitle(null, "Budget")).toBe("Budget");
     expect(splitDocumentTitle(null, null)).toBeNull();
   });
+
+  it("cuts each long title so the site name stays in view", () => {
+    const long = "A very long conversation title that goes on and on";
+    expect(splitDocumentTitle(long, "Budget")).toBe(`${long.slice(0, 39)}… | Budget`);
+    expect(splitDocumentTitle(long, null)).toBe(long);
+  });
 });
 
 describe("announcements name the conversation (ac-1)", () => {

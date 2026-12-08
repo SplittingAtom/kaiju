@@ -3,6 +3,7 @@ import { command, COMMANDS, type CommandId } from "./commands";
 import {
   CE23_SHORTCUTS,
   EDITOR_KEYS,
+  altGrTyping,
   matchesShortcut,
   SPLIT_SHORTCUTS,
   shortcutAllowed,
@@ -233,5 +234,27 @@ describe("split conversations' shortcuts (SC-D, KOBE-919)", () => {
       "collapse-pane",
     );
     expect(shortcutCommand(ctrl(".", { code: "Period" }), false)).toBe("stop");
+  });
+});
+
+describe("AltGr is not Mod+Alt (KOBE-919 review)", () => {
+  it("a press with AltGraph held is never a Mod+Alt shortcut", () => {
+    const altGr = { altKey: true, altGraph: true } as const;
+    expect(shortcutCommand(ctrl("ź", { ...altGr, code: "KeyX" }), false)).toBeNull();
+    expect(shortcutCommand(ctrl("~", { ...altGr, code: "Digit2" }), false)).toBeNull();
+    // Ctrl+Alt with the wanted character still is (a US layout, no AltGr).
+    expect(shortcutCommand(ctrl("x", { altKey: true, code: "KeyX" }), false)).toBe("close-pane");
+  });
+
+  it("Ctrl+Alt that typed another printable character is typing (outside macOS)", () => {
+    const alt = { altKey: true } as const;
+    expect(altGrTyping(ctrl("ź", { ...alt, code: "KeyX" }), "Mod+Alt+X", false)).toBe(true);
+    expect(altGrTyping(ctrl("~", { ...alt, code: "Digit2" }), "Mod+Alt+2", false)).toBe(true);
+    expect(altGrTyping(ctrl("x", { ...alt, code: "KeyX" }), "Mod+Alt+X", false)).toBe(false);
+    expect(altGrTyping(ctrl("2", { ...alt, code: "Digit2" }), "Mod+Alt+2", false)).toBe(false);
+    // macOS: Cmd+Option never types; Option's character is no reason to skip.
+    expect(altGrTyping(cmd("™", { ...alt, code: "Digit2" }), "Mod+Alt+2", true)).toBe(false);
+    // Not an Alt chord: never.
+    expect(altGrTyping(ctrl("k"), "Mod+K", false)).toBe(false);
   });
 });

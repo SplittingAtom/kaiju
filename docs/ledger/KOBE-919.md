@@ -26,8 +26,17 @@ in `pane-announcer.tsx` and `run-notices.tsx`; Threads panel marks in `thread-it
   proposal): Mod+Alt+1 / 2 go to that pane's message box (a collapsed pane opens first),
   Mod+Alt+\ opens the palette at Open in split's choices, Mod+Alt+X closes the focused pane,
   Mod+Alt+. collapses / opens the focused pane. Avoided Mod+Alt+F/G (code editor), Cmd+Opt+W
-  (browser: close tabs), Mod+Alt+I/J/U/C (devtools). With one conversation each says why
-  ("Only one conversation is open."), except Mod+Alt+\, which opens a split.
+  (browser: close tabs), Mod+Alt+I/J/U/C (devtools). With one conversation the keys that need a
+  split do nothing at all (no notice, no `preventDefault`: `MenuBinding.quietKeyWhenBlocked`);
+  Mod+Alt+\ opens a split. The palette still lists them with the reason.
+- **AltGr (review HIGH):** a press with `getModifierState("AltGraph")` (outside macOS) is never a
+  Mod+Alt shortcut, and in a text field a Ctrl+Alt press that typed a printable character other
+  than the key's (`altGrTyping`) is typing (Polish AltGr+X `ź`, AltGr+2 `~`).
+- **Announcer (review MEDIUM):** the text is fixed when announced (title and split read then), so
+  opening or closing a split re-announces nothing.
+- Tab title: each title cut to 40 characters with an ellipsis while two are shown.
+- Review LOW (aria-current): it is set on the same row element as the runtime's own
+  `aria-current` (`ThreadListItemPrimitive.Root`), never on the `li`, so it is not doubled.
 - The matcher now takes Alt: Alt must match exactly (the twelve still refuse it), and an Alt
   chord matches by the key's US place (`code`): Option on a Mac and AltGr type other characters.
   `Digit0-9` and `Backslash` were added to the physical keys. The clash test also covers the code

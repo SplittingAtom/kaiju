@@ -23,12 +23,26 @@ interface Spoken {
 export function PaneAnnouncer({ state }: { readonly state: ThreadState }) {
   const split = useSplit()?.split === true;
   const title = usePaneTitle();
-  const [spoken, setSpoken] = useState<Spoken>({ text: state.announcement, n: 0 });
+  // The words are fixed when announced: opening or closing a split (or a rename) changes no text,
+  // so nothing is announced again (KOBE-919 review).
+  const naming = useRef({ title, split });
+  useEffect(() => {
+    naming.current = { title, split };
+  });
+  const [spoken, setSpoken] = useState<Spoken>(() => ({
+    text: paneAnnouncement(state.announcement, title, split),
+    n: 0,
+  }));
+  const say = (text: string) =>
+    setSpoken((s) => ({
+      text: paneAnnouncement(text, naming.current.title, naming.current.split),
+      n: s.n + 1,
+    }));
   const seq = useRef(state.announcementSeq);
   useEffect(() => {
     if (seq.current === state.announcementSeq) return;
     seq.current = state.announcementSeq;
-    setSpoken((s) => ({ text: state.announcement, n: s.n + 1 }));
+    say(state.announcement);
   }, [state.announcementSeq, state.announcement]);
   // The run waiting for the member: once per run (a split only, where the panel may be out of view).
   const waitingRun = waitingReason(state) === "approval" ? (currentRunId(state) ?? "") : null;
@@ -36,13 +50,13 @@ export function PaneAnnouncer({ state }: { readonly state: ThreadState }) {
   useEffect(() => {
     if (waitingRun === null || !split || announced.current === waitingRun) return;
     announced.current = waitingRun;
-    setSpoken((s) => ({ text: APPROVAL_WAITING, n: s.n + 1 }));
+    say(APPROVAL_WAITING);
   }, [waitingRun, split]);
   return (
     <p role="status" aria-live="polite" className="sr-only" data-kaiju-announcer="">
-      {paneAnnouncement(spoken.text, title, split)}
+      {spoken.text}
       {/* A changing no-break space makes a repeated message a change screen readers announce. */}
-      {spoken.n % 2 === 1 ? " " : ""}
+      {spoken.n % 2 === 1 ? "\u00a0" : ""}
     </p>
   );
 }

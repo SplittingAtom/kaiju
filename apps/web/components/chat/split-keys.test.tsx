@@ -24,6 +24,14 @@ beforeEach(() => {
   fake = new FakeKaiju();
   vi.stubGlobal("fetch", fake.fetch);
   Element.prototype.scrollIntoView = () => {};
+  // happy-dom reports AltGraph whenever Alt is down; browsers only for the AltGr key.
+  const real = KeyboardEvent.prototype.getModifierState;
+  vi.spyOn(KeyboardEvent.prototype, "getModifierState").mockImplementation(function (
+    this: KeyboardEvent,
+    key: string,
+  ) {
+    return key === "AltGraph" ? false : real.call(this, key);
+  });
 });
 
 afterEach(() => {
@@ -51,6 +59,8 @@ const pane = (which: "primary" | "secondary") =>
 const focusedPane = () =>
   document.querySelector<HTMLElement>("[data-kaiju-pane-focused]")?.dataset.kaijuPane;
 const split = () => must(document.querySelector<HTMLElement>("[data-kaiju-split]"));
+const statusText = () =>
+  (document.querySelector("[data-kaiju-shortcut-status]")?.textContent ?? "").trim();
 
 function threads() {
   const a = fake.addThread("Quarterly report");
@@ -120,14 +130,58 @@ describe("the split's keys (ac-1)", { timeout: 30_000 }, () => {
     expect(focusedPane()).toBe("primary");
   });
 
-  it("with one conversation they say why they do nothing", async () => {
+  it("with one conversation the split's keys do nothing at all (no reason, the key left alone)", async () => {
     const { a } = threads();
     openApp(fake, a);
-    await composer("primary");
-    act(() => modAlt("2"));
-    expect(
-      await screen.findByText("Go to the second conversation: Only one conversation is open."),
-    ).toBeTruthy();
+    const input = await composer("primary");
+    input.focus();
+    for (const key of ["1", "2", "x", "."]) {
+      const ev = new KeyboardEvent("keydown", {
+        key,
+        code: CODES[key],
+        altKey: true,
+        bubbles: true,
+        cancelable: true,
+        ...MOD(),
+      });
+      act(() => {
+        input.dispatchEvent(ev);
+      });
+      expect(ev.defaultPrevented).toBe(false);
+    }
+    expect(statusText()).toBe("");
+  });
+
+  it.each([
+    ["x", "ź", "KeyX"],
+    ["2", "~", "Digit2"],
+  ])("AltGr+%s types %s in the message box: no shortcut, no notice", async (_key, char, code) => {
+    if (isMacPlatform()) return;
+    await openSplit();
+    const input = await composer("primary");
+    input.focus();
+    const press = (altGraph: boolean) => {
+      const ev = new KeyboardEvent("keydown", {
+        key: char,
+        code,
+        altKey: true,
+        ctrlKey: true,
+        bubbles: true,
+        cancelable: true,
+      });
+      if (altGraph)
+        Object.defineProperty(ev, "getModifierState", { value: (m: string) => m === "AltGraph" });
+      act(() => {
+        input.dispatchEvent(ev);
+      });
+      return ev;
+    };
+    // AltGr reported, or a layout that does not report it: the character is typing either way.
+    expect(press(true).defaultPrevented).toBe(false);
+    expect(press(false).defaultPrevented).toBe(false);
+    expect(document.querySelector('[data-kaiju-pane="secondary"]')).not.toBeNull();
+    expect(focusedPane()).toBe("primary");
+    expect(statusText()).toBe("");
   });
 
   it("Mod+Alt+. collapses the focused pane and opens it again; Mod+Alt+2 opens a collapsed pane", async () => {
@@ -236,6 +290,23 @@ describe("announcements name the conversation (ac-1)", { timeout: 30_000 }, () =
     await waitFor(() => expect(spoken()).toBe("Quick question: The run failed."), WAIT);
     const alert = await within(pane("secondary")).findByRole("alert", undefined, WAIT);
     expect(alert.textContent).toContain("Quick question: The run failed: It broke");
+  });
+
+  it("opening a split announces nothing again in the first pane", async () => {
+    const { a, b } = threads();
+    openApp(fake, a);
+    const input = await composer("primary");
+    await userEvent.setup().type(input, "more{Enter}");
+    const region = () => must(pane("primary").querySelector("[data-kaiju-announcer]"));
+    await waitFor(() => expect(region().textContent).not.toBe(""), WAIT);
+    await waitFor(() => expect(fake.activeRun(a)).toBeUndefined(), WAIT).catch(() => {});
+    const before = region().textContent;
+    act(() => {
+      window.history.pushState(null, "", `/?thread=${a}&thread2=${b}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await waitFor(() => within(pane("secondary")).getByText("hello from the question"), WAIT);
+    expect(region().textContent).toBe(before);
   });
 
   it("one conversation's announcements stay as they were", async () => {

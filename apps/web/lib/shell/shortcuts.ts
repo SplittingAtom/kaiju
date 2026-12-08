@@ -112,6 +112,11 @@ export interface KeyPress {
   readonly metaKey: boolean;
   readonly shiftKey: boolean;
   readonly altKey: boolean;
+  /**
+   * AltGr is held (`getModifierState("AltGraph")`): on Windows and Linux it reports Ctrl+Alt,
+   * but it types a character (Polish AltGr+X is `ź`), so it is never a Mod+Alt shortcut.
+   */
+  readonly altGraph?: boolean | undefined;
 }
 
 /** The physical key in the US place of a punctuation shortcut. */
@@ -170,6 +175,7 @@ export function matchesShortcut(shortcut: string, press: KeyPress, mac: boolean)
   const shift = keys.includes("Shift");
   const alt = keys.includes("Alt");
   if (press.altKey !== alt) return false;
+  if (alt && press.altGraph === true) return false;
   const [wantMeta, wantCtrl] = mod ? (mac ? [true, false] : [false, true]) : [false, false];
   if (press.metaKey !== wantMeta || press.ctrlKey !== wantCtrl) return false;
   const shiftFree = SHIFT_FREE.has(key) && usable(press.key);
@@ -197,6 +203,17 @@ export function matchedShortcut(
     if (shortcut !== undefined) return { id: c.id, shortcut };
   }
   return null;
+}
+
+/**
+ * Outside macOS, a Ctrl+Alt press that typed a printable character other than the shortcut's key
+ * is AltGr typing on a layout that does not report AltGraph: in a text field it is text, not
+ * `shortcut` (KOBE-919 review). On macOS Cmd+Option never types.
+ */
+export function altGrTyping(press: KeyPress, shortcut: string, mac: boolean): boolean {
+  if (mac || !press.altKey || !press.ctrlKey || !shortcut.split("+").includes("Alt")) return false;
+  const want = shortcut.split("+").at(-1) ?? "";
+  return [...press.key].length === 1 && press.key.toLowerCase() !== want.toLowerCase();
 }
 
 /** The registry command whose shortcut (or alias) `press` is, if any. */
