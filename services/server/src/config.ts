@@ -204,6 +204,7 @@ const configSchema = z.object({
     .refine((u) => /^https?:\/\//.test(u), "KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL must be an http(s) URL")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  KAIJU_SYSTEM_HEALTH_PROMETHEUS_TOKEN: z.string().optional(),
   // Seconds between reconciles of every team namespace's managed objects (KOBE-115); 0 turns the
   // interval off (the run at server start stays).
   KAIJU_TEAM_RECONCILE_SECONDS: z.coerce
@@ -396,6 +397,8 @@ export interface Config {
   readonly systemHealth: {
     readonly thresholds: SystemHealthThresholds;
     readonly prometheusUrl: string | undefined;
+    /** Bearer token for that Prometheus (chart Secret); never logged. */
+    readonly prometheusToken: string | undefined;
   };
   /** Present for the API server only. */
   readonly auth?: AuthConfig;
@@ -480,6 +483,7 @@ export function loadConfig(
     systemHealth: {
       thresholds,
       prometheusUrl: base.data.KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL,
+      prometheusToken: base.data.KAIJU_SYSTEM_HEALTH_PROMETHEUS_TOKEN || undefined,
     },
   };
   if (config.process !== "server") return config;
