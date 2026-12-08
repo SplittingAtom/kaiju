@@ -24,6 +24,9 @@
   where it runs are set. */}}
 {{- define "kaiju.systemHealthEgressRule" -}}
 {{- $p := (.Values.systemHealth | default dict).prometheus | default dict -}}
+{{- if and $p.url $p.namespaceSelector (not $p.podSelector) }}
+{{- fail "systemHealth.prometheus.namespaceSelector needs systemHealth.prometheus.podSelector too: a namespace alone would open the port to every pod there (e.g. podSelector: {app.kubernetes.io/name: prometheus})" }}
+{{- end }}
 {{- if and $p.url (or $p.namespaceSelector $p.podSelector) }}
 # System health (KOBE-928): Prometheus, fixed queries only (systemHealth.prometheus).
 - to:

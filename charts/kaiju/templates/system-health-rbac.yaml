@@ -25,6 +25,7 @@ rules:
   - apiGroups: ["postgresql.cnpg.io"]
     resources: ["clusters"]
     verbs: ["get"]
+    resourceNames: [{{ printf "%s-pg" $fullname | quote }}]
   - apiGroups: ["postgresql.cnpg.io"]
     resources: ["backups"]
     verbs: ["list"]

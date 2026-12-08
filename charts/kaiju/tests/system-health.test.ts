@@ -31,9 +31,16 @@ describe("System health RBAC (KOBE-928, spec 6.1)", () => {
   it("lists Kaiju's own pods and reads the CNPG Cluster and Backups in the release namespace, read-only", () => {
     expect(rulesOf(ms, "Role", "kaiju-system-health")).toEqual([
       { apiGroups: [""], resources: ["pods"], verbs: ["list"] },
-      { apiGroups: ["postgresql.cnpg.io"], resources: ["clusters"], verbs: ["get"] },
+      {
+        apiGroups: ["postgresql.cnpg.io"],
+        resources: ["clusters"],
+        verbs: ["get"],
+        // The release's own Cluster only (postgres-cnpg.yaml).
+        resourceNames: ["kaiju-pg"],
+      },
       { apiGroups: ["postgresql.cnpg.io"], resources: ["backups"], verbs: ["list"] },
     ]);
+    expect(byKind(ms, "Cluster").map((c) => c.metadata.name)).toEqual(["kaiju-pg"]);
     const binding = find(ms, "RoleBinding", "kaiju-system-health");
     expect(binding?.roleRef).toEqual({
       apiGroup: "rbac.authorization.k8s.io",
@@ -210,6 +217,28 @@ describe("System health Prometheus egress (KOBE-928, spec 5.2)", () => {
     expect(egress(ms)).toContainEqual(PROM);
   });
 
+  it("refuses a namespace selector without a pod selector (every pod there would be admitted)", () => {
+    expect(
+      renderError({
+        ...ON,
+        "systemHealth.prometheus.url": "http://prometheus.monitoring.svc:9090",
+        "systemHealth.prometheus.namespaceSelector.kubernetes\\.io/metadata\\.name": "monitoring",
+      }),
+    ).toMatch(/systemHealth\.prometheus\.namespaceSelector needs systemHealth\.prometheus\.podSelector/);
+  });
+
+  it("admits pods in the release namespace with a pod selector alone", () => {
+    const ms = render({
+      ...ON,
+      "systemHealth.prometheus.url": "http://prometheus:9090",
+      "systemHealth.prometheus.podSelector.app\\.kubernetes\\.io/name": "prometheus",
+    });
+    expect(egress(ms)).toContainEqual({
+      to: [{ podSelector: { matchLabels: { "app.kubernetes.io/name": "prometheus" } } }],
+      ports: [{ protocol: "TCP", port: 9090 }],
+    });
+  });
+
   it("adds no rule without a URL or without where Prometheus runs", () => {
     const base = egress(render(ON));
     expect(
@@ -217,6 +246,7 @@ describe("System health Prometheus egress (KOBE-928, spec 5.2)", () => {
         render({
           ...ON,
           "systemHealth.prometheus.namespaceSelector.kubernetes\\.io/metadata\\.name": "monitoring",
+          "systemHealth.prometheus.podSelector.app\\.kubernetes\\.io/name": "prometheus",
         }),
       ),
     ).toEqual(base);

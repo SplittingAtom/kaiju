@@ -63,6 +63,15 @@
   `SYSTEM_HEALTH_HREF`. **No guide change in SH-1:** members see nothing new; the tile is the same
   for the same people (Owner and Admins), and the new values are documented with the page.
 
+## Review (Opus, coordinator) follow-ups
+
+- Fixed here: CNPG `clusters` get limited to `resourceNames: [<fullname>-pg]`; a Prometheus
+  `namespaceSelector` without a `podSelector` fails the render (chart tests).
+- Recorded on SH-3 by the coordinator, not changed here: a duplicate transition row if the lock
+  connection is lost mid-write; the scheduler shares the team-namespace reads (manager role is
+  bound for both SAs); `pg_read_all_stats` also shows other sessions' query text (note for the
+  install guide).
+
 ## Open questions
 
 - A job removed from an install (e.g. audit forwarding switched off) keeps its row and turns red
