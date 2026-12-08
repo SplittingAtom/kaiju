@@ -1,3 +1,4 @@
+import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import { createHmac } from "node:crypto";
 import { desc, eq, verifyAuditChain, auditLog, type KaijuDb } from "@kaiju/db";
 import { logger } from "../logger.js";
@@ -100,9 +101,10 @@ export class AuditAnchorLogger {
     return { ok: true, anchor };
   }
 
-  start(): void {
+  /** `track`: the background job record (KOBE-928). */
+  start(track: PassTracker = untracked): void {
     const run = () => {
-      this.current = this.tick().catch((err: unknown) =>
+      this.current = track(() => this.tick()).catch((err: unknown) =>
         this.log.error({ err }, "audit chain head could not be read"),
       );
     };

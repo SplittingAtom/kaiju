@@ -33,8 +33,17 @@ const NETWORK_CODES = new Set([
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
+/** A pass that ran but part of whose work failed (already logged); recorded as `partial`. */
+export class PartialPassError extends Error {
+  constructor(what: string) {
+    super(`${what}: part of the pass failed`);
+    this.name = "PartialPassError";
+  }
+}
+
 /** The fixed class of a job failure (`partial`: the pass ran but some of its work failed). */
 export function errorClassOf(err: unknown): JobErrorClass {
+  if (err instanceof PartialPassError) return "partial";
   if (err instanceof KubeApiError) return "kubernetes";
   if (typeof err !== "object" || err === null) return "other";
   const { name, code, message } = err as { name?: unknown; code?: unknown; message?: unknown };
@@ -91,9 +100,26 @@ export async function recordJobRun(
 /** Records job passes for one process; never throws. */
 export interface JobRunRecorder {
   record(job: string, intervalS: number, outcome: JobRunOutcome): Promise<void>;
-  /** Runs `pass`, recording its start and its outcome; the pass's own result or error passes through. */
-  track<T>(job: string, intervalS: number, pass: () => Promise<T>): Promise<T>;
+  /**
+   * Runs `pass`, recording its start and its outcome; the pass's own result or error passes
+   * through. `skipped(result)` true (another replica held the job's lock): no outcome recorded.
+   */
+  track<T>(
+    job: string,
+    intervalS: number,
+    pass: () => Promise<T>,
+    skipped?: (result: T) => boolean,
+  ): Promise<T>;
 }
+
+/** Wraps one job's passes (given to a job's `start()`); `untracked` records nothing. */
+export type PassTracker = <T>(pass: () => Promise<T>, skipped?: (result: T) => boolean) => Promise<T>;
+export const untracked: PassTracker = (pass) => pass();
+
+export const trackerFor =
+  (recorder: JobRunRecorder, job: string, intervalS: number): PassTracker =>
+  (pass, skipped) =>
+    recorder.track(job, intervalS, pass, skipped);
 
 const WARN_EVERY_MS = 10 * 60_000;
 
@@ -116,11 +142,11 @@ export function createJobRunRecorder(
   };
   return {
     record,
-    async track(job, intervalS, pass) {
+    async track(job, intervalS, pass, skipped) {
       await record(job, intervalS, { phase: "started" });
       try {
         const value = await pass();
-        await record(job, intervalS, { phase: "succeeded" });
+        if (skipped?.(value) !== true) await record(job, intervalS, { phase: "succeeded" });
         return value;
       } catch (err) {
         await record(job, intervalS, { phase: "failed", errorClass: errorClassOf(err) });

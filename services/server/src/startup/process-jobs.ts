@@ -23,6 +23,10 @@ import { serverJobs, type ProcessJob, type ServerJobsOptions, type StartSeeds } 
 import { timeJob } from "@kaiju/telemetry";
 import { recordTeamReconcile as recordTeamReconcileMetrics } from "../metrics/record.js";
 import { readSiteCounts, refreshSiteGauges, SITE_GAUGES_MS } from "../metrics/site-gauges.js";
+import { createMetricsReader } from "../session-usage/metrics.js";
+import { createDeploymentReader } from "../system-health/deployments.js";
+import { createJobRunRecorder, type JobRunRecorder } from "../system-health/job-runs.js";
+import { SYSTEM_HEALTH_LOCK, SystemHealthRunner } from "../system-health/runner.js";
 
 /** Orbit evals and external scans whose driver died with a server are swept this often. */
 export const EVAL_SWEEP_MS = 60_000;
@@ -206,8 +210,47 @@ function skillJobs(c: ProcessJobsContext): ProcessJob[] {
   return jobs;
 }
 
+/**
+ * The System health runner (KOBE-928): every server replica ticks, one at a time (advisory lock)
+ * runs the due checks and records them for the home tile and the page. Kubernetes sources only
+ * with a sandbox runtime (its client); without one those checks answer unknown.
+ */
+function systemHealthJobs(c: ProcessJobsContext): ProcessJob[] {
+  const deps = c.deps;
+  if (!deps || c.config.process !== "server") return [];
+  const sandbox = c.sandbox;
+  const runner = new SystemHealthRunner({
+    db: deps.database.db,
+    lock: createPgReconcileLock(
+      deps.database.pool,
+      (err) => c.log.warn({ err }, "system health lock connection problem"),
+      SYSTEM_HEALTH_LOCK,
+    ),
+    log: c.log,
+    thresholds: c.config.systemHealth.thresholds,
+    sources: sandbox
+      ? {
+          metrics: createMetricsReader({
+            kube: sandbox.kube,
+            enabled: sandbox.settings.sessionMetrics.enabled,
+          }),
+          deployments: createDeploymentReader({
+            kube: sandbox.kube,
+            namespace: sandbox.settings.releaseNamespace,
+          }),
+        }
+      : {},
+  });
+  return [
+    job("system-health", () => {
+      runner.start();
+      return () => runner.stop();
+    }),
+  ];
+}
+
 /** Team namespaces, hibernation and the pod reconciler: server replicas with a sandbox runtime. */
-function sandboxJobs(c: ProcessJobsContext): ProcessJob[] {
+function sandboxJobs(c: ProcessJobsContext, jobRuns: JobRunRecorder | undefined): ProcessJob[] {
   const { sandbox, deps, lifecycle } = c;
   if (!sandbox) return [];
   const jobs: ProcessJob[] = [];
@@ -224,6 +267,14 @@ function sandboxJobs(c: ProcessJobsContext): ProcessJob[] {
           onSummary: (s) => {
             logTeamReconcile(c.log, s);
             recordTeamReconcileMetrics(s);
+            // The background job record (KOBE-928): a pass with a failed namespace is `partial`.
+            if (jobRuns && c.config.teamReconcileSeconds > 0) {
+              void jobRuns.record(
+                "team-reconcile",
+                c.config.teamReconcileSeconds,
+                s.failed > 0 ? { phase: "failed", errorClass: "partial" } : { phase: "succeeded" },
+              );
+            }
             // The Site console home shows failed namespaces (KOBE-850), from any replica.
             recordTeamReconcile(deps.database.db, s, c.config.teamReconcileSeconds).catch(
               (err: unknown) => c.log.warn({ err }, "could not record the team reconcile result"),
@@ -331,6 +382,8 @@ export function processJobs(c: ProcessJobsContext): ProcessJob[] {
   const evalRunner = c.evalRunner;
   // Set by the `isolation` job, which starts first.
   const isolationSettled: IsolationSettled = { done: Promise.resolve() };
+  // The background job record (KOBE-928, system-health spec §5.4).
+  const jobRuns = c.deps ? createJobRunRecorder(c.deps.database.db, c.log) : undefined;
   return [
     ...startupJobs(c, isolationSettled),
     ...skillJobs(c),
@@ -339,6 +392,7 @@ export function processJobs(c: ProcessJobsContext): ProcessJob[] {
           ...c.serverJobs,
           deps: c.deps,
           logger: c.log,
+          ...(jobRuns ? { jobRuns } : {}),
           // Workspace deletion's Kubernetes step (KOBE-795) uses the server's own client.
           teamNamespaces: c.sandbox
             ? {
@@ -349,7 +403,8 @@ export function processJobs(c: ProcessJobsContext): ProcessJob[] {
             : undefined,
         })
       : []),
-    ...sandboxJobs(c),
+    ...sandboxJobs(c, jobRuns),
+    ...systemHealthJobs(c),
     ...scheduleJobs(c, isolationSettled),
     // Orbit evals whose driver died with a server (restart mid-eval) are finished or errored.
     ...(evalRunner

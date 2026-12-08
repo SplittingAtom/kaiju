@@ -7,6 +7,7 @@ import {
 } from "@kaiju/db";
 import { STREAM_POOL_MAX } from "./event-stream/read.js";
 import { z } from "zod";
+import { parseThresholds, type SystemHealthThresholds } from "./system-health/thresholds.js";
 import { loadAuditForwardingConfig, type AuditForwardingConfig } from "./audit/forward/config.js";
 import { brandingDefaultsSchema, type BrandingDefaults } from "./branding/defaults-config.js";
 import { smtpSchema, type SmtpConfig } from "./mail/config.js";
@@ -194,6 +195,15 @@ const configSchema = z.object({
     .int("KAIJU_DB_BUDGET_PEER_CONNECTIONS must be an integer")
     .min(0, "KAIJU_DB_BUDGET_PEER_CONNECTIONS must be 0 or more")
     .optional(),
+  // System health (KOBE-928): the thresholds override from the chart's systemHealth.thresholds
+  // (one JSON object, validated by parseThresholds) and the optional Prometheus the checks may
+  // query (spec §5.2; read by SH-2's checks).
+  KAIJU_SYSTEM_HEALTH_THRESHOLDS: z.string().optional(),
+  KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL: z
+    .url({ error: "KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL must be an http(s) URL" })
+    .refine((u) => /^https?:\/\//.test(u), "KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL must be an http(s) URL")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   // Seconds between reconciles of every team namespace's managed objects (KOBE-115); 0 turns the
   // interval off (the run at server start stays).
   KAIJU_TEAM_RECONCILE_SECONDS: z.coerce
@@ -382,6 +392,11 @@ export interface Config {
   readonly scheduler: { readonly tickSeconds: number; readonly graceMinutes: number };
   /** SIEM forwarding of audit events (KOBE-19); empty when not configured. */
   readonly auditForwarding: AuditForwardingConfig;
+  /** System health (KOBE-928): the thresholds in force and the optional Prometheus URL. */
+  readonly systemHealth: {
+    readonly thresholds: SystemHealthThresholds;
+    readonly prometheusUrl: string | undefined;
+  };
   /** Present for the API server only. */
   readonly auth?: AuthConfig;
   /** Present for the API server only (invites, password resets, notifications). */
@@ -409,6 +424,12 @@ export function loadConfig(
   if (!base.success) fail(base.error);
   const tokenDefaults = parseModelTokenDefaults(env);
   if (!tokenDefaults.success) fail(tokenDefaults.error);
+  let thresholds: SystemHealthThresholds;
+  try {
+    thresholds = parseThresholds(base.data.KAIJU_SYSTEM_HEALTH_THRESHOLDS);
+  } catch (err) {
+    throw new Error(`Invalid configuration: ${(err as Error).message}`);
+  }
   const config = {
     port: base.data.PORT,
     process: base.data.KAIJU_PROCESS,
@@ -456,6 +477,10 @@ export function loadConfig(
       graceMinutes: base.data.KAIJU_SCHEDULER_GRACE_MINUTES,
     },
     auditForwarding: loadAuditForwardingConfig(env),
+    systemHealth: {
+      thresholds,
+      prometheusUrl: base.data.KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL,
+    },
   };
   if (config.process !== "server") return config;
   const auth = authSchema.safeParse(env);
