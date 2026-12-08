@@ -106,6 +106,10 @@ describe("kaiju restore's target check on a started site (KOBE-422)", () => {
       connectors: 0,
       // The chart's SSO providers (KOBE-626): none in this fixture.
       sso_providers: 0,
+      // The System health runner's record and the job passes (KOBE-928): replaced too.
+      system_health_latest: 0,
+      system_health_transitions: 0,
+      system_job_runs: 0,
       // The replaced chain's head and size, for the restore's event (KOBE-422).
       replacedAudit: `2:${head?.hash ?? ""}:2`,
     });

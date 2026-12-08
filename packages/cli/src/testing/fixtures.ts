@@ -211,7 +211,13 @@ export async function serverStarted(url: string, agentId = randomUUID()): Promis
        ('audit.pii_sweep_seq', '2'),
        ('audit.forward.syslog', '{"seq":2,"failures":1}');
      INSERT INTO skill_usage_snapshots (window_start, window_end, payload)
-       VALUES ('${USAGE_WINDOW}', '2026-10-18T00:00:00.000Z', '{"skills":{}}');`,
+       VALUES ('${USAGE_WINDOW}', '2026-10-18T00:00:00.000Z', '{"skills":{}}');
+     INSERT INTO system_health_latest (check_id, status, label, checked_at, changed_at)
+       VALUES ('postgres', 'green', 'Reachable', now(), now());
+     INSERT INTO system_health_transitions (check_id, from_status, to_status, at)
+       VALUES ('postgres', NULL, 'green', now());
+     INSERT INTO system_job_runs (job, interval_s, last_started_at, last_succeeded_at)
+       VALUES ('audit-anchor', 300, now(), now());`,
   );
   return agentId;
 }
