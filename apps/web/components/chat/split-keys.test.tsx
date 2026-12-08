@@ -99,7 +99,7 @@ async function composer(which: "primary" | "secondary"): Promise<HTMLTextAreaEle
   }, WAIT);
 }
 
-const MOD = () => (isMacPlatform() ? { metaKey: true } : { ctrlKey: true });
+const MOD = (): KeyboardEventInit => ({ metaKey: isMacPlatform(), ctrlKey: !isMacPlatform() });
 const CODES: Readonly<Record<string, string>> = {
   "1": "Digit1",
   "2": "Digit2",
@@ -138,7 +138,7 @@ describe("the split's keys (ac-1)", { timeout: 30_000 }, () => {
     for (const key of ["1", "2", "x", "."]) {
       const ev = new KeyboardEvent("keydown", {
         key,
-        code: CODES[key],
+        code: CODES[key] ?? "",
         altKey: true,
         bubbles: true,
         cancelable: true,
