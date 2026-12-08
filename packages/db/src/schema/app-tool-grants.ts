@@ -67,10 +67,7 @@ export const appToolGrants = pgTable(
     ),
     check("app_tool_grants_tool_name", sql`${t.toolName} ~ '^[A-Za-z0-9_.-]{1,128}$'`),
     check("app_tool_grants_input_schema_sha256", sql`${t.inputSchemaSha256} ~ '^[0-9a-f]{64}$'`),
-    check(
-      "app_tool_grants_template_pinned_hash",
-      sql`${t.templatePinnedHash} ~ '^[0-9a-f]{64}$'`,
-    ),
+    check("app_tool_grants_template_pinned_hash", sql`${t.templatePinnedHash} ~ '^[0-9a-f]{64}$'`),
     check(
       "app_tool_grants_annotations",
       sql`jsonb_typeof(${t.annotations}) = 'object' AND octet_length(${t.annotations}::text) <= 4096`,
