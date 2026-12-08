@@ -67,13 +67,21 @@ describe("the five states (ac-1)", () => {
     expect(must(panel().firstElementChild).childElementCount).toBe(0);
     expect(must(panel().firstElementChild).hasAttribute("inert")).toBe(true);
 
-    // Active: status (model, elapsed, phase) and controls.
+    // Active: status (elapsed, phase; no model, the selector below shows it, KOBE-942) and Stop.
     const { user, runId } = await startRun(t);
     await waitFor(() => expect(mode()).toBe("active"));
     expect(phase()).toBe("Thinking");
     expect(within(panel()).getByText(/^\d+:\d\d(:\d\d)?$/)).toBeTruthy();
-    expect(within(panel()).getByRole("button", { name: "Steer now" })).toBeTruthy();
+    expect(within(panel()).queryByText("Default model")).toBeNull();
     expect(within(panel()).getByRole("button", { name: "Stop" })).toBeTruthy();
+    // One line while nothing else needs room (KOBE-942): status and Stop share a row, nothing else.
+    const row = must(panel().querySelector<HTMLElement>("[data-kaiju-steering-row]"));
+    expect(within(row).getByText(/^\d+:\d\d(:\d\d)?$/)).toBeTruthy();
+    expect(within(row).getByRole("button", { name: "Stop" })).toBeTruthy();
+    expect(must(row.parentElement).childElementCount).toBe(1);
+    // Steer sits in the composer, next to Queue (KOBE-942), not in the panel.
+    expect(within(panel()).queryByRole("button", { name: /^Steer/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Steer" })).toBeTruthy();
     fake.agent.toolCall(runId, "tc1", "bash", { cmd: "ls" }, "m1");
     await waitFor(() => expect(phase()).toBe("Running tool bash"));
     fake.agent.toolResult(runId, "tc1", "bash", "ok");
@@ -112,7 +120,7 @@ describe("the five states (ac-1)", () => {
     expect(within(panel()).getByText("The run was interrupted")).toBeTruthy();
     expect(within(panel()).getByRole("button", { name: "Retry from last entry" })).toBeTruthy();
     expect(within(panel()).getByRole("button", { name: "Continue without retry" })).toBeTruthy();
-    expect(within(panel()).queryByRole("button", { name: "Steer now" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Steer" })).toBeNull();
   });
 
   it("goes back to zero height when the run ends", async () => {
@@ -281,7 +289,7 @@ describe("queue chips (ac-2)", () => {
 });
 
 describe("composer and controls (ac-3)", () => {
-  it("the primary button reads Queue during a run; Steer now sends the typed text as a steer", async () => {
+  it("during a run the composer shows Steer and Queue; Steer sends the typed text as a steer (KOBE-942)", async () => {
     const t = thread();
     openApp(fake, t);
     expect(await screen.findByRole("button", { name: "Send" })).toBeTruthy();
@@ -289,8 +297,12 @@ describe("composer and controls (ac-3)", () => {
     expect(await screen.findByRole("button", { name: "Queue" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
 
-    const steer = within(panel()).getByRole("button", { name: "Steer now" });
-    expect(steer.getAttribute("aria-disabled")).toBe("true"); // nothing typed yet
+    const queue = screen.getByRole("button", { name: "Queue" });
+    const steer = screen.getByRole("button", { name: "Steer" });
+    // Like Queue: the same size and shape, just before it.
+    expect(steer.className).toBe(queue.className);
+    expect(steer.compareDocumentPosition(queue) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect((steer as HTMLButtonElement).disabled).toBe(true); // nothing typed yet
     expect(steer.getAttribute("aria-keyshortcuts")).toBe("Control+Shift+Enter Meta+Shift+Enter");
     const box = await composer();
     await user.type(box, "use a bar chart");

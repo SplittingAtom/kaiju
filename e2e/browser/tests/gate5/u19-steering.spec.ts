@@ -59,7 +59,7 @@ test("U19: idle → active → queued → waiting; a queued message is edited; S
   await chat.send(LONG);
   await expect(panel).toHaveAttribute("data-state", "active", { timeout: RUN_START_TIMEOUT_MS });
   await chat.composer.fill("No tools. Reply with the single word STEERED.");
-  await button("Steer now").click();
+  await page.getByRole("button", { name: "Steer", exact: true }).click();
   await expect(chat.composer).toHaveValue("");
   await chat.waitForIdle();
   await expect(page.locator('[data-role="assistant"]', { hasText: "STEERED" }).first()).toBeVisible(

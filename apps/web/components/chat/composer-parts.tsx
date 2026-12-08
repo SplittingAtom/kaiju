@@ -122,7 +122,10 @@ export function ComposerHint({
   );
 }
 
-/** The toolbar row: + menu, selectors, dictation, then Queue (during a run) or Send. */
+/** Steer and Queue during a run: the same text button (KOBE-942). */
+const RUN_BUTTON = "h-8 shrink-0 rounded-full px-3";
+
+/** The toolbar row: + menu, selectors, dictation, then Steer and Queue (during a run) or Send. */
 export function ComposerToolbar({
   filePicker,
   onPick,
@@ -136,6 +139,8 @@ export function ComposerToolbar({
   text,
   queue,
   queueDisabled,
+  steer,
+  steerUnavailable,
   sendDisabled,
 }: {
   readonly filePicker: RefObject<HTMLInputElement | null>;
@@ -150,6 +155,10 @@ export function ComposerToolbar({
   readonly text: string;
   readonly queue: () => unknown;
   readonly queueDisabled: boolean;
+  /** Steers the typed text into the running agent (Mod+Shift+Enter too). */
+  readonly steer: () => unknown;
+  /** Why Steer can't send right now, or undefined when it can. */
+  readonly steerUnavailable: string | undefined;
   readonly sendDisabled: boolean;
 }) {
   return (
@@ -193,17 +202,32 @@ export function ComposerToolbar({
         </IconAction>
       )}
       {running ? (
-        // CE10: the primary button queues during a run; Steer now and Stop sit in the
-        // steering panel above the input.
-        <Button
-          type="button"
-          size="sm"
-          className="h-8 shrink-0 rounded-full px-3"
-          onClick={() => void queue()}
-          disabled={queueDisabled}
-        >
-          Queue
-        </Button>
+        // CE10: during a run, Steer (KOBE-942: here, like Queue) and the primary Queue; Stop sits
+        // in the steering panel above the input.
+        <>
+          <Button
+            type="button"
+            size="sm"
+            className={RUN_BUTTON}
+            aria-keyshortcuts="Control+Shift+Enter Meta+Shift+Enter"
+            title={
+              steerUnavailable ?? "Pass the message to the running agent now (Ctrl/Cmd+Shift+Enter)"
+            }
+            onClick={() => void steer()}
+            disabled={steerUnavailable !== undefined}
+          >
+            Steer
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className={RUN_BUTTON}
+            onClick={() => void queue()}
+            disabled={queueDisabled}
+          >
+            Queue
+          </Button>
+        </>
       ) : (
         <ComposerPrimitive.Send asChild>
           <IconAction

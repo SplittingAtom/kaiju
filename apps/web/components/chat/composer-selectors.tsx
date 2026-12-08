@@ -61,9 +61,10 @@ export function useFoldedSelectors(panel: HTMLElement | null): boolean {
 }
 
 /**
- * The thread's agent: the picker while the conversation is new, then its name (and state). A
- * started conversation of the member's own with no agent keeps a picker (KOBE-458 ac-3): choosing
- * gives the thread that agent for its next runs.
+ * The thread's agent: the picker while the conversation is new; once it has started, no icon
+ * (KOBE-941), only a Suspended, Archived or dangerous warning. A started conversation of the
+ * member's own with no agent keeps a picker (KOBE-458 ac-3): choosing gives the thread that agent
+ * for its next runs.
  */
 function AgentControl({ compact = false }: { readonly compact?: boolean }) {
   const session = useChatSession();
@@ -74,7 +75,7 @@ function AgentControl({ compact = false }: { readonly compact?: boolean }) {
     (agent: RunnableAgent) => void controller?.chooseAgent(agent),
     [controller],
   );
-  if (!session.canChooseAgent) return <AgentChips compact={compact} />;
+  if (!session.canChooseAgent) return <AgentChips compact={compact} icon={isNew} />;
   if (isNew) return <AgentPickerMenu />;
   const summary = extras?.state.summary;
   const agentless =
@@ -86,7 +87,7 @@ function AgentControl({ compact = false }: { readonly compact?: boolean }) {
   return agentless && controller ? (
     <ThreadAgentPickerMenu onChoose={onChoose} />
   ) : (
-    <AgentChips compact={compact} />
+    <AgentChips compact={compact} icon={false} />
   );
 }
 

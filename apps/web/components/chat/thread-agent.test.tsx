@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { agentChoices, chatRequests, composer, openApp, agentChip } from "./testing";
+import { agentChoices, chatRequests, composer, openApp, queryAgentChip } from "./testing";
 
 /**
  * KOBE-458 ac-3: a started conversation with no agent (one a rail launch started before the fix)
@@ -39,7 +39,7 @@ const header = async () => screen.findByRole("heading", { level: 2, name: "Lakeh
 const chooses = () => chatRequests(fake, "POST").filter((r) => r.path.endsWith("/agent"));
 
 describe("an agentless started thread takes an agent (KOBE-458 ac-3)", () => {
-  it("offers the picker, sends the choice, then shows the chosen agent's chip", async () => {
+  it("offers the picker, sends the choice, then shows no picker and no agent icon (KOBE-941)", async () => {
     const t = fake.addThread("Lakehouse Picker");
     openApp(fake, t);
     await header();
@@ -48,13 +48,13 @@ describe("an agentless started thread takes an agent (KOBE-458 ac-3)", () => {
     await user.click(within(await agentChoices()).getByRole("radio", { name: /Kaiju/ }));
     await waitFor(() => expect(chooses()).toHaveLength(1));
     expect(must(chooses()[0]).body).toEqual({ agent_id: KAIJU.id });
-    expect(await agentChip("Kaiju")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Chat with:/ })).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Chat with:/ })).toBeNull());
+    expect(queryAgentChip()).toBeNull();
     expect(must(fake.threads.get(t)).agent_id).toBe(KAIJU.id);
     await composer();
   });
 
-  it("keeps the fixed chip for a thread that has an agent", async () => {
+  it("shows no picker and no agent icon for a thread that has an agent (KOBE-941)", async () => {
     const t = fake.addThread("Lakehouse Picker");
     Object.assign(must(fake.threads.get(t)), {
       agent_id: KAIJU.id,
@@ -64,7 +64,8 @@ describe("an agentless started thread takes an agent (KOBE-458 ac-3)", () => {
     });
     openApp(fake, t);
     await header();
-    expect(await agentChip("Kaiju")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Chat with:/ })).toBeNull();
+    await composer();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Chat with:/ })).toBeNull());
+    expect(queryAgentChip()).toBeNull();
   });
 });

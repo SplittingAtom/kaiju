@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
 import { DESKTOP_WIDTH, resizeWindow } from "../../lib/testing/viewport";
-import { agentChip, chatRequests, chooseModel, composer, openApp, queryAgentChip } from "./testing";
+import { chatRequests, chooseModel, composer, openApp, queryAgentChip } from "./testing";
 
 /**
  * KOBE-418 ac-1/ac-2: the bar has no row two; the conversation's Agent, Model and Thinking
@@ -117,10 +117,11 @@ describe("the composer's selectors (ac-2)", { timeout: 30_000 }, () => {
     await user.type(await composer(), "reconcile{Enter}");
     await waitFor(() => expect(fake.threads.size).toBe(1));
     expect(chatRequests(fake, "POST")[0]).toMatchObject({ body: { agent_id: "a-ledger" } });
-    // Once the conversation exists (KOBE-450 ac-5) its agent is today's fixed chip, on the line
-    // below the composer: only its position moved.
+    // Once the conversation exists its agent is fixed, and no icon stays under the composer
+    // (KOBE-941; before it, a fixed chip on the line below, KOBE-450 ac-5).
     const below = await footer();
-    expect(await agentChip("Ledger Bot", below)).toBeTruthy();
+    await within(below).findByRole("combobox", MODEL, WAIT);
+    expect(queryAgentChip(below)).toBeNull();
     expect(queryAgentChip(bar)).toBeNull();
     expect(screen.queryByRole("button", { name: /^Chat with:/ })).toBeNull();
   });
@@ -275,7 +276,7 @@ describe(
       expect(within(selectors).getByRole("group", THINKING).getAttribute("data-size")).toBe(
         "compact",
       );
-      expect(await agentChip("Ledger Bot", selectors)).toBeTruthy();
+      expect(queryAgentChip(selectors)).toBeNull();
       // Selectors first, the gauge last (pushed right); the line wraps instead of overflowing.
       const gauge = must(below.querySelector<HTMLElement>("[data-composer-gauge]"));
       expect(
@@ -319,7 +320,7 @@ describe(
       expect(controlNames(bar)).toEqual(["Add to your message", "Send"]);
     });
 
-    it("ac-1: Tab goes +, Send, then the agent chip, Model and Thinking below (review LOW-7)", async () => {
+    it("ac-1: Tab goes +, Send, then Model and Thinking below (review LOW-7; no agent chip, KOBE-941)", async () => {
       openApp(fake, startedThread());
       const bar = await toolbar();
       const below = await footer();
@@ -329,9 +330,6 @@ describe(
       );
       const user = userEvent.setup();
       within(bar).getByRole("button", { name: "Send" }).focus();
-      // KOBE-901: the agent chip takes focus so its tooltip names the agent.
-      await user.tab();
-      expect(document.activeElement).toBe(await agentChip("Ledger Bot", below));
       await user.tab();
       expect(document.activeElement).toBe(model);
       // KOBE-556: each pill is a button in the Tab order.
@@ -341,10 +339,11 @@ describe(
       expect(document.activeElement).toBe(second);
     });
 
-    it("ac-5: the agent keeps today's rules after the first prompt: a fixed chip, never a picker", async () => {
+    it("ac-5: after the first prompt the agent is fixed: no picker and no icon under the composer (KOBE-941)", async () => {
       openApp(fake, startedThread());
       const below = await footer();
-      expect(await agentChip("Ledger Bot", below)).toBeTruthy();
+      await within(below).findByRole("combobox", MODEL, WAIT);
+      expect(queryAgentChip(below)).toBeNull();
       expect(screen.queryByRole("button", { name: /^Chat with:/ })).toBeNull();
     });
   },

@@ -17,11 +17,13 @@ The agent picker in the composer's toolbar lists the agents you can run here, gr
 (gallery agents and agents assigned to the whole site), each with its icon next to its name. A
 thread keeps the agent version it started with, even if the agent is updated later.
 
-Once the conversation has started, its agent shows as the agent's icon in a round chip below the
-message box, and the same icon leads the status line above the message box while the agent works. Hover over the icon, or Tab to it, to see the agent's name; screen
-readers read the name. An agent without an icon shows a default robot icon; an older agent whose
-icon is an emoji shows that emoji. The chip shows the icon of the version the conversation runs,
-so editing an agent's icon changes it once the new version is published.
+Once the conversation has started, its agent is fixed and no icon stays below the message box
+(only **Dangerous**, **Suspended** or **Archived** when that applies). While the agent works, its
+icon leads the status line above the message box. Hover over the icon, or Tab to it, to see the
+agent's name; screen readers read the name. An agent without an icon shows a default robot icon;
+an older agent whose icon is an emoji shows that emoji. The status line shows the icon of the
+version the conversation runs, so editing an agent's icon changes it once the new version is
+published.
 
 ## The Agents page
 

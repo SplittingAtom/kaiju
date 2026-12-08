@@ -55,6 +55,9 @@ const thumbs = (bar: HTMLElement) => ({
   down: within(bar).getByRole("button", { name: "Bad answer" }),
 });
 
+/** Whether the thumb's icon is drawn solid (filled with its colour), as a rated thumb is (KOBE-941). */
+const filled = (thumb: HTMLElement) => thumb.hasAttribute("data-rated");
+
 const feedbackRequests = (method: string) =>
   chatRequests(fake, method).filter((r) => r.path.endsWith("/feedback"));
 
@@ -67,8 +70,14 @@ describe("answer feedback (KOBE-275)", () => {
     const one = thumbs(first as HTMLElement);
     expect(one.up.getAttribute("aria-pressed")).toBe("false");
 
+    expect(filled(one.up)).toBe(false);
+    expect(filled(one.down)).toBe(false);
+
     await user.click(one.up);
     await waitFor(() => expect(one.up.getAttribute("aria-pressed")).toBe("true"));
+    // The rated thumb is drawn solid, the other stays an outline (KOBE-941).
+    expect(filled(one.up)).toBe(true);
+    expect(filled(one.down)).toBe(false);
     expect(fake.feedback.get(x.r1)).toMatchObject({ rating: "up", entry_id: x.a1 });
     // The other answer is untouched.
     expect(thumbs(second as HTMLElement).up.getAttribute("aria-pressed")).toBe("false");
@@ -81,6 +90,8 @@ describe("answer feedback (KOBE-275)", () => {
 
     await user.click(one.down);
     await waitFor(() => expect(one.down.getAttribute("aria-pressed")).toBe("false"));
+    expect(filled(one.down)).toBe(false);
+    expect(filled(one.up)).toBe(false);
     expect(fake.feedback.has(x.r1)).toBe(false);
     expect(screen.queryByRole("form", { name: "What went wrong?" })).toBeNull();
     expect(feedbackRequests("DELETE").map((r) => r.path)).toEqual([`/v1/runs/${x.r1}/feedback`]);

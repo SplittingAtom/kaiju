@@ -38,7 +38,7 @@ sheet.
 | Mod+/                              | Go to the message box                                                 |
 | Enter                              | Send (queued while the agent works)                                   |
 | Shift+Enter                        | New line                                                              |
-| Mod+Shift+Enter                    | Steer now: pass the message to the running agent                      |
+| Mod+Shift+Enter                    | Steer: pass the message to the running agent                          |
 | Mod+.                              | Stop                                                                  |
 | Mod+Shift+E, or Up in an empty box | Edit your last message                                                |
 | Mod+Shift+L                        | Learn from this chat (new messages since the last pass)               |
