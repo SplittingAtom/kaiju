@@ -1,0 +1,92 @@
+import type { Page } from "@playwright/test";
+import { expect, test } from "./support/chat.js";
+
+/**
+ * KOBE-917 (split conversations SC-B): New conversation in split from the title line's Split menu
+ * opens a second pane, side by side at 1,280 px with the artifact column closed and stacked below
+ * that; the member's switch is stored for the window band; below 820 px one pane is on screen with
+ * a switch to the other; Close this pane leaves one. Screenshots of each layout land in
+ * test-results/. It sends nothing (no model tokens) and puts the member's stored split back.
+ */
+async function prefs(
+  page: Page,
+  method: "GET" | "PUT",
+  body?: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  return page.evaluate(
+    async ({ method, body }) => {
+      const init: RequestInit =
+        method === "PUT"
+          ? { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }
+          : { method };
+      const res = await fetch("/v1/me/preferences", init);
+      return ((await res.json()) as { preferences: Record<string, unknown> }).preferences;
+    },
+    { method, body },
+  );
+}
+
+test("split conversations: open, arrangement, stored switch, narrow switcher, close", async ({
+  chat,
+  page,
+}, testInfo) => {
+  await chat.open();
+  const before = await prefs(page, "GET");
+  await prefs(page, "PUT", { split_panes: {} });
+  await page.reload();
+  await expect(chat.composer).toBeVisible();
+  const split = page.locator("[data-kaiju-split]");
+  const first = page.locator('[data-kaiju-pane="primary"]');
+  const second = page.locator('[data-kaiju-pane="secondary"]');
+  const splitMenu = async (pane: typeof first, item: string) => {
+    await pane.getByRole("button", { name: "Split", exact: true }).click();
+    await page.getByRole("menu", { name: "Split" }).getByRole("menuitem", { name: item }).click();
+  };
+  try {
+    await expect(split).toHaveAttribute("data-kaiju-split", "single");
+    await splitMenu(first, "New conversation in split");
+    await expect(second).toBeVisible();
+    // The cursor goes to the new pane's message box.
+    await expect(second.getByRole("textbox", { name: "Message", exact: true })).toBeFocused();
+    await expect(second).toHaveAttribute("data-kaiju-pane-focused", "");
+    // 1,280 px with the artifact column closed: side by side.
+    await expect(split).toHaveAttribute("data-kaiju-split", "side_by_side");
+    const divider = page.getByRole("separator", { name: "Resize the two conversations" });
+    await expect(divider).toHaveAttribute("aria-orientation", "vertical");
+    await page.screenshot({ path: testInfo.outputPath("split-side-by-side.png") });
+
+    // The member's switch is stored for the wide band.
+    await splitMenu(first, "Stacked");
+    await expect(split).toHaveAttribute("data-kaiju-split", "stacked");
+    await expect
+      .poll(async () => (await prefs(page, "GET"))["split_panes"])
+      .toEqual({ wide: { arrangement: "stacked" } });
+    await page.screenshot({ path: testInfo.outputPath("split-stacked.png") });
+    await splitMenu(first, "Side by side");
+    await expect(split).toHaveAttribute("data-kaiju-split", "side_by_side");
+
+    // Below 1,280 px: stacked, whatever the wide band's stored switch said before it.
+    await prefs(page, "PUT", { split_panes: {} });
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await expect(split).toHaveAttribute("data-kaiju-split", "stacked");
+
+    // Below 820 px: one pane on screen and a switch to the other.
+    await page.setViewportSize({ width: 800, height: 800 });
+    await expect(split).toHaveAttribute("data-kaiju-split", "switcher");
+    await expect(divider).toHaveCount(0);
+    const shown = page.locator("[data-kaiju-split-pane]:not([hidden]) [data-kaiju-pane]");
+    await expect(shown).toHaveCount(1);
+    const was = await shown.getAttribute("data-kaiju-pane");
+    await shown.getByRole("button", { name: /^Show the other conversation/ }).click();
+    await expect(shown).not.toHaveAttribute("data-kaiju-pane", was ?? "");
+    await page.screenshot({ path: testInfo.outputPath("split-switcher.png") });
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    // Close this pane: one conversation again.
+    await second.getByRole("button", { name: "Close this pane" }).click();
+    await expect(second).toHaveCount(0);
+    await expect(split).toHaveAttribute("data-kaiju-split", "single");
+  } finally {
+    await prefs(page, "PUT", { split_panes: before["split_panes"] ?? {} });
+  }
+});

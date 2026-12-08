@@ -5,7 +5,7 @@
  */
 import { COMMANDS, type CommandId, type RegisteredCommand } from "./commands";
 
-export type MenuScope = "thread-menu" | "file-menu" | "folder-menu";
+export type MenuScope = "thread-menu" | "file-menu" | "folder-menu" | "split-menu";
 
 /** One entry of a submenu (a model to regenerate with). */
 export interface MenuChoice {

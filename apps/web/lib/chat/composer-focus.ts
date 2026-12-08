@@ -65,17 +65,22 @@ export interface FocusRequest {
   readonly fromLayer: boolean;
   /** A dialog or menu was open when the request was made (one opened later ends it). */
   readonly layerOpen: boolean;
+  /**
+   * Open in split or New conversation in split asked for this (second) pane's message box: the
+   * other pane's message box having the focus does not keep it there (SC-B).
+   */
+  readonly overOtherPane?: boolean | undefined;
 }
 
 /**
  * The request as it is made now. At page load nothing asked: focus anywhere but the page itself
  * (an editor that opened with the page, say) is left alone.
  */
-export function focusRequest(doc: Document, atLoad = false): FocusRequest {
+export function focusRequest(doc: Document, atLoad = false, overOtherPane = false): FocusRequest {
   const layerOpen = hasOpenLayer(doc, null);
-  if (atLoad) return { before: null, fromLayer: false, layerOpen };
+  if (atLoad) return { before: null, fromLayer: false, layerOpen, overOtherPane };
   const before = doc.activeElement;
-  return { before, fromLayer: before?.closest(OPEN_LAYER) != null, layerOpen };
+  return { before, fromLayer: before?.closest(OPEN_LAYER) != null, layerOpen, overOtherPane };
 }
 
 /** The member moved the focus since the request: it is theirs, not ours to take. */
@@ -84,6 +89,27 @@ function movedSince(doc: Document, request: FocusRequest): boolean {
   if (at === null || at === doc.body || at === request.before) return false;
   // The layer the choice was made in put the focus back where it was before it opened.
   return !(request.fromLayer && request.before !== null && !request.before.isConnected);
+}
+
+/** A pane's message box: `kaiju-composer`, `kaiju-composer-2` (split conversations). */
+const COMPOSER_ID = /^kaiju-composer(-\d+)?$/;
+
+/**
+ * The other pane's message box has the focus, but it is not a field the member is in now: the
+ * layer the choice was made in (the Threads panel) closed and gave it back there, or Open in split
+ * asked for this pane's (`overOtherPane`). This one may take it.
+ */
+function layerGaveBack(
+  at: Element | null,
+  composer: HTMLElement | null,
+  request: FocusRequest,
+): boolean {
+  return (
+    (request.fromLayer || request.overOtherPane === true) &&
+    at !== composer &&
+    at instanceof HTMLTextAreaElement &&
+    COMPOSER_ID.test(at.id)
+  );
 }
 
 const NO_REQUEST: FocusRequest = { before: null, fromLayer: false, layerOpen: false };
@@ -102,7 +128,9 @@ export function focusVerdict(
   const mounted = composer !== null && composer.isConnected;
   const at = doc.activeElement;
   if (mounted && at === composer) return "skip";
-  if (isTypingField(at, mounted ? composer : null)) return "skip";
+  if (isTypingField(at, mounted ? composer : null) && !layerGaveBack(at, composer, request)) {
+    return "skip";
+  }
   if (hasOpenLayer(doc, mounted ? composer : null)) return request.layerOpen ? "wait" : "skip";
   if (movedSince(doc, request)) return "skip";
   if (!mounted) return "missing";

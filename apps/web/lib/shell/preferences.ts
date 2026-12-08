@@ -30,6 +30,7 @@ import {
   type CollapsedColumns,
   type RailPanels,
   type RailTab,
+  type SplitPanes,
   type UiPreferences,
 } from "@kaiju/protocol";
 import { apiRequest } from "../api/client";
@@ -67,6 +68,8 @@ export interface LayoutPreferences {
   readonly threadsFileRailWidth?: number | null;
   /** The collapsed artifact and conversation columns, per window band (KOBE-913). */
   readonly collapsedColumns?: CollapsedColumns;
+  /** Split conversations' arrangement and divider positions, per window band (KOBE-917). */
+  readonly splitPanes?: SplitPanes;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -89,6 +92,7 @@ const fromWire = (p: UiPreferences): LayoutPreferences => ({
     ? { threadsFileRailWidth: p.threads_file_rail_width }
     : {}),
   ...(p.collapsed_columns !== undefined ? { collapsedColumns: p.collapsed_columns } : {}),
+  ...(p.split_panes !== undefined ? { splitPanes: p.split_panes } : {}),
 });
 
 /** The wire body (snake_case) for a change. */
@@ -112,6 +116,7 @@ export function toWire(change: LayoutPreferences): UiPreferences {
     ...(change.collapsedColumns !== undefined
       ? { collapsed_columns: change.collapsedColumns }
       : {}),
+    ...(change.splitPanes !== undefined ? { split_panes: change.splitPanes } : {}),
   };
 }
 
@@ -135,6 +140,7 @@ export function readPreferences(data: unknown): LayoutPreferences {
       editor_line_wrap: raw.editorLineWrap,
       threads_file_rail_width: raw.threadsFileRailWidth,
       collapsed_columns: raw.collapsedColumns,
+      split_panes: raw.splitPanes,
     }),
   );
 }

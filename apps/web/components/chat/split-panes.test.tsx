@@ -2,7 +2,6 @@
 import { act, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SPLIT_FLAG_KEY } from "../../lib/chat/split-flag";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { MentionStore } from "../../lib/chat/mentions";
 import { ThreadActivityStore } from "../../lib/chat/thread-activity";
@@ -14,7 +13,7 @@ import { THREAD_NOT_FOUND_NOTICE } from "./thread-not-found-notice";
 /**
  * Split conversations SC-A (KOBE-916): two panes, each a full conversation (ac-1); the shortcuts
  * and the palette act on the focused pane (ac-2); both threads count as on screen and
- * `?thread2` round-trips through a refresh and Back (ac-3). Behind a flag until SC-B.
+ * `?thread2` round-trips through a refresh and Back (ac-3). On for everyone since SC-B (KOBE-917).
  */
 let fake: FakeKaiju;
 const WAIT = { timeout: 10_000 };
@@ -22,7 +21,6 @@ const WAIT = { timeout: 10_000 };
 beforeEach(() => {
   sessionStorage.clear();
   localStorage.clear();
-  localStorage.setItem(SPLIT_FLAG_KEY, "on");
   fake = new FakeKaiju();
   vi.stubGlobal("fetch", fake.fetch);
 });
@@ -88,14 +86,6 @@ describe("two conversation panes (ac-1)", () => {
     await waitFor(() => expect(fake.activeRun(b)).toBeDefined(), WAIT);
     expect(fake.activeRun(a)).toBeUndefined();
     expect(must(fake.activeRun(b)).input).toBe("and another thing");
-  });
-
-  it("without the flag ?thread2 is ignored: one pane, as before", async () => {
-    localStorage.removeItem(SPLIT_FLAG_KEY);
-    const { a, b } = twoThreads();
-    openSplit(a, b);
-    expect(await findIn("primary", "hello from the report")).toBeTruthy();
-    expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull();
   });
 
   it("a second thread not found leaves a new conversation in that pane with the notice (KOBE-933)", async () => {

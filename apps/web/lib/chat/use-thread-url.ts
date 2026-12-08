@@ -74,22 +74,23 @@ function writeParams(
  * `?thread=<id>` (KOBE-452): a link or a refresh reopens it; under a panel the address is the
  * panel's, and the workspace keeps the thread opened by a link or a reload (or the one last on
  * screen in this tab) and follows the address again once the chat is. The second is
- * `?thread2=<id>`, only with `split` (else never read or written): refresh and links reopen the
- * split, and Back closes the second pane before it changes the first (`afterPop`).
+ * `?thread2=<id>`: refresh and links reopen the split, and Back closes the second pane before it
+ * changes the first (`afterPop`). `closeFirst` (the first pane's ×, SC-B) moves the second pane's
+ * conversation into the first.
  */
 export function useThreadUrls(
   teamId: string,
   pathname: string,
-  split: boolean,
 ): {
   readonly first: string | undefined;
   readonly setFirst: SetThread;
   readonly second: string | null | undefined;
   readonly setSecond: SetSecondThread;
+  readonly closeFirst: () => void;
 } {
   const [panes, setPanes] = useState<PaneThreads>(() => ({
     first: onChatPage() ? threadFromUrl() : lastThreadId(teamId),
-    second: split && onChatPage() ? secondThreadFromUrl() : undefined,
+    second: onChatPage() ? secondThreadFromUrl() : undefined,
   }));
   const current = useRef(panes);
   useEffect(() => {
@@ -98,7 +99,7 @@ export function useThreadUrls(
   useEffect(() => {
     const onPop = () => {
       if (!onChatPage()) return;
-      const entry = { first: threadFromUrl(), second: split ? secondThreadFromUrl() : undefined };
+      const entry = { first: threadFromUrl(), second: secondThreadFromUrl() };
       const next = afterPop(current.current, entry);
       if (next.keepFirst) writeParams({ [THREAD_PARAM]: next.first }, "replace");
       current.current = { first: next.first, second: next.second };
@@ -106,19 +107,19 @@ export function useThreadUrls(
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [split]);
+  }, []);
   // Back on the chat from a panel (Close, or a link to a thread): its address names the threads;
   // a new conversation in the second pane (never in the address) stays.
   useEffect(() => {
     if (pathname !== "/" || !onChatPage()) return;
-    const second = split ? secondThreadFromUrl() : undefined;
-    const draft = split && current.current.second === null;
+    const second = secondThreadFromUrl();
+    const draft = current.current.second === null;
     const next = { first: threadFromUrl(), second: second ?? (draft ? null : undefined) };
     // Unchanged (the first render, a panel closed onto the same threads): no extra render.
     if (next.first === current.current.first && next.second === current.current.second) return;
     current.current = next;
     setPanes(next);
-  }, [pathname, split]);
+  }, [pathname]);
   // `replace` (KOBE-933): a thread not found leaves no history entry Back would return to.
   // The second pane's thread opened in the first closes the second pane (one view per thread).
   const setFirst = useCallback<SetThread>((id, how = "push") => {
@@ -129,18 +130,23 @@ export function useThreadUrls(
     if (!onChatPage() || threadFromUrl() === id) return;
     writeParams({ [THREAD_PARAM]: id, ...(closes ? { [THREAD2_PARAM]: undefined } : {}) }, how);
   }, []);
-  const setSecond = useCallback<SetSecondThread>(
-    (id, how = "push") => {
-      // Never the first pane's thread: one view per thread (the workspace focuses it instead).
-      if (!split || (id !== null && id !== undefined && id === current.current.first)) return;
-      current.current = { ...current.current, second: id };
-      setPanes(current.current);
-      if (!onChatPage() || idFromUrl(THREAD2_PARAM) === (id ?? undefined)) return;
-      writeParams({ [THREAD2_PARAM]: id }, how);
-    },
-    [split],
-  );
-  return { first: panes.first, setFirst, second: panes.second, setSecond };
+  const setSecond = useCallback<SetSecondThread>((id, how = "push") => {
+    // Never the first pane's thread: one view per thread (the workspace focuses it instead).
+    if (id !== null && id !== undefined && id === current.current.first) return;
+    current.current = { ...current.current, second: id };
+    setPanes(current.current);
+    if (!onChatPage() || idFromUrl(THREAD2_PARAM) === (id ?? undefined)) return;
+    writeParams({ [THREAD2_PARAM]: id }, how);
+  }, []);
+  const closeFirst = useCallback(() => {
+    const moved = current.current.second;
+    if (moved === undefined) return;
+    current.current = { first: moved ?? undefined, second: undefined };
+    setPanes(current.current);
+    if (!onChatPage()) return;
+    writeParams({ [THREAD_PARAM]: moved, [THREAD2_PARAM]: undefined }, "push");
+  }, []);
+  return { first: panes.first, setFirst, second: panes.second, setSecond, closeFirst };
 }
 
 /** Opens a thread from outside the workspace (the bell in the bar): `useThreadUrls` follows. */

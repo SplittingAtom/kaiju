@@ -66,7 +66,9 @@ function Entry({
               <DropdownMenu.Item
                 key={choice.key}
                 className={ITEM}
-                onSelect={choice.onSelect}
+                onSelect={() =>
+                  item.movesFocus ? onAfterClose(choice.onSelect) : choice.onSelect()
+                }
                 style={
                   choice.depth
                     ? { paddingInlineStart: `${0.5 + choice.depth * 0.75}rem` }

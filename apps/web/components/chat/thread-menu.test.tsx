@@ -72,6 +72,7 @@ describe("thread row menu (KOBE-292)", () => {
       "Share",
       "Make a skill from this",
       "Save skill to Workbench",
+      "Open in split",
       "Delete",
     ]);
   });
