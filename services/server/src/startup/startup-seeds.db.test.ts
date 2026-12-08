@@ -7,6 +7,9 @@ import { seedAtStart, serverJobs } from "./jobs.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { loadSsoSettings } from "../sso/settings.js";
+import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
+import { createJobRunRecorder } from "../system-health/job-runs.js";
+import { SYSTEM_HEALTH_LOCK, SystemHealthRunner } from "../system-health/runner.js";
 
 /**
  * What the server's start writes into a fresh site before first-run setup (KOBE-422): every row
@@ -114,6 +117,13 @@ async function start(): Promise<void> {
     expect.arrayContaining(["audit-forwarding", "skill-default-sync", "skill-rescan"]),
   );
   for (const j of jobs) await j.once();
+  // The System health runner and the background job record (KOBE-928) write at every start.
+  await new SystemHealthRunner({
+    db: h.deps.database.db,
+    lock: createPgReconcileLock(h.deps.database.pool, () => undefined, SYSTEM_HEALTH_LOCK),
+    log: logger,
+  }).tick();
+  await createJobRunRecorder(h.deps.database.db, logger).track("audit-anchor", 300, async () => 0);
   const browser = h.browser();
   for (const path of ["/healthz", "/readyz", "/v1/setup"]) await browser.get(path);
 }

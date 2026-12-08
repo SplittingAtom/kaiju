@@ -138,6 +138,18 @@ export const STARTUP_SEEDED_ROWS: Readonly<Record<string, StartupSeed>> = {
     why: "catalog usage aggregates the usage job computes per closed window (KOBE-339); derived, recomputed",
     rows: "true",
   },
+  system_health_latest: {
+    why: "the System health runner's latest result per check (KOBE-928); derived, re-run every minute",
+    rows: "true",
+  },
+  system_health_transitions: {
+    why: "the System health checks' status changes (KOBE-928); derived from the checks",
+    rows: "true",
+  },
+  system_job_runs: {
+    why: "the background jobs' pass record (KOBE-928), written by every pass",
+    rows: "true",
+  },
   audit_log: {
     why: "the system's audit events of the gallery, Kaiju skills, branding defaults and Helm SSO provider seeds, and of the Default sync of Kaiju's skills",
     rows:

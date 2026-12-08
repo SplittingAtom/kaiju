@@ -1,3 +1,4 @@
+import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   SYSTEM_ACTOR,
   and,
@@ -391,6 +392,8 @@ export async function refreshAllConnectors(
 }
 
 export interface ConnectorRefreshOptions {
+  /** The background job record (KOBE-928); absent: not recorded. */
+  readonly track?: PassTracker;
   readonly db: KaijuDb;
   readonly prober: ConnectorProbe;
   readonly lock: ReconcileLock;
@@ -415,16 +418,20 @@ export function startConnectorRefresh(options: ConnectorRefreshOptions): () => P
   const run = () => {
     if (running) return;
     running = true;
-    current = options.lock
-      .runExclusive(async () => {
-        const summary = await refreshAllConnectors(options.db, options.prober, options.logger, {
-          envelope: options.envelope,
-          oauthRefresh: options.oauthRefresh,
-          connectorLock: options.connectorLock,
-        });
-        await options.afterPass?.();
-        return summary;
-      })
+    const track = options.track ?? untracked;
+    current = track(
+      () =>
+        options.lock.runExclusive(async () => {
+          const summary = await refreshAllConnectors(options.db, options.prober, options.logger, {
+            envelope: options.envelope,
+            oauthRefresh: options.oauthRefresh,
+            connectorLock: options.connectorLock,
+          });
+          await options.afterPass?.();
+          return summary;
+        }),
+      (outcome) => !outcome.ran,
+    )
       .then((outcome) => {
         if (outcome.ran) options.logger.info(outcome.value, "connectors refreshed");
       })

@@ -40,8 +40,9 @@ export const siteSummaryDetails: Readonly<Record<string, CatalogDetail>> = {
     response: summary("SiteSummary", SITE_TILE_KINDS),
     responseDescription:
       DESCRIPTION +
-      " `system_health` (Site admins with `site.settings.manage`) holds the worst status of the " +
-      "system checks (green, yellow, red or unknown) and each check with a text label.",
+      " `system_health` (Site admins with `site.health.view`) holds the worst status of the " +
+      "system checks (green, yellow, red or unknown) and each check with a text label and, when " +
+      "it has one, its measured `value`, as the System health runner last recorded them.",
     errors: ["429"],
   },
 };

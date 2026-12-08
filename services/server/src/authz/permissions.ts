@@ -48,6 +48,8 @@ export const SITE_PERMISSIONS = {
   "site.audit.read": "admin",
   // Usage and spend across every team (KOBE-43, D30): counts and costs, never team content.
   "site.usage.read": "admin",
+  /** The System health page, its API and the home tile (KOBE-928, system-health spec §8). */
+  "site.health.view": "admin",
   // The site budget and default per-user request rate (KOBE-42, D30).
   "site.budgets.manage": "admin",
   "site.break_glass.request": "admin",

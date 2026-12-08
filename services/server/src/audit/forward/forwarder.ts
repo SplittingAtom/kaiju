@@ -1,3 +1,4 @@
+import { untracked, type PassTracker } from "../../system-health/job-runs.js";
 import { listAuditEvents, type KaijuDb } from "@kaiju/db";
 import type { ReconcileLock } from "../../sandbox/reconcile-lock.js";
 import { siteViewEvent } from "../site-view.js";
@@ -132,11 +133,15 @@ export class AuditForwarder {
     await writeState(this.o.db, sink.name, next);
   }
 
-  start(): void {
+  /** `track`: the background job record (KOBE-928); a pass another replica ran is not recorded. */
+  start(track: PassTracker = untracked): void {
     const run = () => {
       if (this.running) return;
       this.running = true;
-      this.current = this.runOnce()
+      this.current = track(
+        () => this.runOnce(),
+        (ran) => !ran,
+      )
         .catch((err: unknown) => this.o.log.error({ err }, "audit forwarding run failed"))
         .finally(() => {
           this.running = false;

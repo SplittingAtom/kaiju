@@ -7,11 +7,18 @@ import {
 } from "@kaiju/db";
 import type { Logger } from "pino";
 import { logger as rootLogger } from "../logger.js";
-import { AUDIT_FORWARD_LOCK, AuditForwarder } from "../audit/forward/forwarder.js";
+import {
+  AUDIT_FORWARD_INTERVAL_MS,
+  AUDIT_FORWARD_LOCK,
+  AuditForwarder,
+} from "../audit/forward/forwarder.js";
+import { AUDIT_ANCHOR_INTERVAL_MS } from "../audit/anchor.js";
+import { BUDGET_SWEEP_MS } from "../budgets/monitor.js";
+import { NO_JOB_RUNS, trackerFor, type JobRunRecorder } from "../system-health/job-runs.js";
 import type { AuditForwardingConfig } from "../audit/forward/config.js";
 import { destinationsOf, sinksFor } from "../audit/forward/index.js";
 import { forwardingSecrets } from "../audit/forward/redact.js";
-import { AuditPiiSweeper } from "../audit/pii-sweeper.js";
+import { AUDIT_PII_SWEEP_INTERVAL_MS, AuditPiiSweeper } from "../audit/pii-sweeper.js";
 import { BreakGlassSweeper, sweepBreakGlass } from "../break-glass/sweeper.js";
 import { notifyDrift } from "../connectors/drift-notify.js";
 import {
@@ -98,6 +105,8 @@ export interface ServerJobsOptions {
     readonly sweeps?: TableSweepSettings;
   };
   readonly connectorRefreshSeconds: number;
+  /** The background job record (KOBE-928, system-health spec §5.4); absent: nothing recorded. */
+  readonly jobRuns?: JobRunRecorder;
   /** Hours of unfinished rescans before a skill version is suspended; 0 = never (review g79). */
   readonly skillRescanIncompleteSuspendHours?: number;
   /**
@@ -242,6 +251,10 @@ const lockFor = (o: ServerJobsOptions, name: string, what: string) =>
     name,
   );
 
+/** The background job record's tracker for one job (KOBE-928); interval in ms. */
+const track = (o: ServerJobsOptions, name: string, intervalMs: number) =>
+  trackerFor(o.jobRuns ?? NO_JOB_RUNS, name, Math.max(1, Math.round(intervalMs / 1000)));
+
 /** Each job as a value: built once, started or run once. */
 function job(name: string, start: () => () => unknown, once: () => Promise<unknown>): ServerJob {
   return { name, start, once };
@@ -255,7 +268,7 @@ function auditJobs(o: ServerJobsOptions): ServerJob[] {
     job(
       "audit-anchor",
       () => {
-        deps.auditAnchor.start();
+        deps.auditAnchor.start(track(o, "audit-anchor", AUDIT_ANCHOR_INTERVAL_MS));
         return () => deps.auditAnchor.stop();
       },
       () => deps.auditAnchor.tick(),
@@ -267,7 +280,7 @@ function auditJobs(o: ServerJobsOptions): ServerJob[] {
     job(
       "audit-pii",
       () => {
-        pii.start();
+        pii.start(track(o, "audit-pii", AUDIT_PII_SWEEP_INTERVAL_MS));
         return () => pii.stop();
       },
       () => pii.runOnce(),
@@ -286,7 +299,7 @@ function auditJobs(o: ServerJobsOptions): ServerJob[] {
       job(
         "audit-forwarding",
         () => {
-          forwarder.start();
+          forwarder.start(track(o, "audit-forwarding", AUDIT_FORWARD_INTERVAL_MS));
           return () => forwarder.stop();
         },
         () => forwarder.runOnce(),
@@ -314,6 +327,7 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     paused: o.retention.paused,
     tableSweeps: o.retention.sweeps,
     logger: o.logger,
+    ...(o.jobRuns ? { jobRuns: o.jobRuns } : {}),
   });
   // Request-access (KOBE-39) and scheduled-run (KOBE-179) emails: retries and leftovers.
   const egressRequests = new EgressRequestSweeper(deps);
@@ -400,7 +414,8 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
     job(
       "budgets",
       () => {
-        deps.budgets.start();
+        // The budget sweep over every team keeps the spend roll-ups' alerts and stops current.
+        deps.budgets.start(track(o, "budgets", BUDGET_SWEEP_MS));
         return () => undefined; // closed with the deps (deps.close)
       },
       () => deps.budgets.sweep(),
@@ -512,6 +527,7 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
       "connector-refresh",
       () =>
         startConnectorRefresh({
+          track: track(o, "connector-refresh", o.connectorRefreshSeconds * 1000),
           db,
           prober: deps.connectorProbe,
           lock: lockFor(o, CONNECTOR_REFRESH_LOCK, "connector refresh"),
