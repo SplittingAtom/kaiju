@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), and how the screen changes on a phone.
+summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, and how the screen changes on a phone.
 section: Getting started
 order: 2
 audience: member
@@ -44,6 +44,13 @@ The rail is the left column. Its top line holds, in order:
 - **Files panel**, which shows or hides your files in the rail;
 - **Team console**, shown only to team admins (see [Team admin overview](../admin/team-admin.md));
 - **Collapse the rail** (Ctrl+B or Cmd+B toggles it).
+
+Switching Workspace opens your most recently active conversation in that Workspace (the one you
+last used there, in any tab or on any device; pinned ones count, archived ones do not), or a new
+conversation when you have none there. A conversation never follows you into another Workspace:
+a link or address naming a conversation that is not in the current Workspace (deleted, or in
+another Workspace) opens a new conversation with the notice "That conversation is not in this
+Workspace". Switch to its Workspace to open it.
 
 Below the top line are two tabs. **Files** shows the workspace tree: your projects and **My
 files**. The gear icon beside the **Projects** heading (**Manage projects**) opens the projects
