@@ -31,11 +31,15 @@ import { REPLACED_NOTE } from "./proposal-review";
 
 export const EXPIRED_NOTE =
   "This proposal is no longer available: proposals are kept 7 days after their run.";
+/** KOBE-943: the listing left older proposals out for space (`FILE_EDIT_PROPOSALS_MAX_BYTES`). */
+export const OMITTED_NOTE =
+  "This proposal is not shown: newer proposals in this conversation fill the space for reviews.";
 export const AUTO_OPEN_LABEL = "Open edits automatically";
 export const AUTO_OPEN_HELD_NOTE = "Review when you have saved your changes";
 
 type Recorded =
-  | { readonly status: "loading" | "missing" }
+  | { readonly status: "loading" }
+  | { readonly status: "missing"; readonly omitted?: boolean }
   | { readonly status: "found"; readonly proposal: ProposalView };
 
 /** The proposal from the live stream, else from the thread's list once the call is done. */
@@ -57,7 +61,9 @@ function useProposal(
       if (res.ok) for (const p of res.data) session.fileReviews.register({ ...p, threadId });
       const found = res.ok ? res.data.find((p) => p.toolCallId === toolCallId) : undefined;
       setListed(
-        found ? { status: "found", proposal: { ...found, threadId } } : { status: "missing" },
+        found
+          ? { status: "found", proposal: { ...found, threadId } }
+          : { status: "missing", omitted: res.ok && (res.data.omitted ?? 0) > 0 },
       );
     });
     return () => {
@@ -209,7 +215,7 @@ export function FileEditCard({
   if (failed) return null;
   if (recorded.status !== "found") {
     return recorded.status === "missing" && !readOnly ? (
-      <p className={styles.fileMeta}>{EXPIRED_NOTE}</p>
+      <p className={styles.fileMeta}>{recorded.omitted === true ? OMITTED_NOTE : EXPIRED_NOTE}</p>
     ) : null;
   }
   const { proposal } = recorded;

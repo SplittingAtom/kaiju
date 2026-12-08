@@ -281,6 +281,12 @@ export type FileEditProposedPayload = z.infer<typeof fileEditProposedPayloadSche
 
 /** Most proposals one listing answers (newest kept). */
 export const FILE_EDIT_PROPOSALS_MAX = 200;
+/**
+ * Byte budget of one listing (KOBE-943): the newest proposals whose stored payloads (UTF-8 JSON,
+ * plus 128 bytes each for the listing's own fields) fit in it; the newest one always. Older ones
+ * are left out and counted in `omitted`. At least 15 proposals of the largest size fit.
+ */
+export const FILE_EDIT_PROPOSALS_MAX_BYTES = 16 * 1024 * 1024;
 
 /**
  * `GET /v1/threads/{id}/file-edit-proposals` (thread owner only; others 404): the thread's
@@ -294,5 +300,10 @@ export type FileEditProposal = z.infer<typeof fileEditProposalSchema>;
 
 export const fileEditProposalsResponseSchema = z.strictObject({
   proposals: z.array(fileEditProposalSchema).max(FILE_EDIT_PROPOSALS_MAX),
+  /**
+   * KOBE-943: older proposals (among the newest {@link FILE_EDIT_PROPOSALS_MAX}) left out because
+   * they did not fit {@link FILE_EDIT_PROPOSALS_MAX_BYTES}; absent when none were.
+   */
+  omitted: z.number().int().positive().optional(),
 });
 export type FileEditProposalsResponse = z.infer<typeof fileEditProposalsResponseSchema>;

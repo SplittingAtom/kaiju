@@ -75,3 +75,56 @@ function middle(a: readonly string[], b: readonly string[]): DiffRow[] {
   }
   return [...out, ...rows("removed", a.slice(i)), ...rows("added", b.slice(j))];
 }
+
+/**
+ * KOBE-943: most rows the proposal card renders. A 512 KiB proposal can have 512 Ki lines, and
+ * every row is a DOM node, so past this the card folds unchanged runs and then stops, saying how
+ * many lines it left out. The recorded proposal is unchanged: Accept commits all of it.
+ */
+export const DIFF_RENDER_MAX_ROWS = 2_000;
+/** Unchanged lines kept next to a change when unchanged runs are folded. */
+export const DIFF_CONTEXT_LINES = 3;
+
+/** A row as rendered: a diff row, a folded unchanged run, or the lines left out at the end. */
+export type DisplayRow =
+  | DiffRow
+  | { readonly kind: "skipped"; readonly count: number }
+  | { readonly kind: "more"; readonly count: number };
+
+/** What the card renders of `rows`: all of them up to the limit, else folded and capped. */
+export function displayRows(rows: readonly DiffRow[]): readonly DisplayRow[] {
+  if (rows.length <= DIFF_RENDER_MAX_ROWS) return rows;
+  const folded = foldUnchanged(rows);
+  if (folded.length <= DIFF_RENDER_MAX_ROWS) return folded;
+  const shown = folded.slice(0, DIFF_RENDER_MAX_ROWS);
+  const lines = (r: DisplayRow) => (r.kind === "skipped" || r.kind === "more" ? r.count : 1);
+  const hidden = folded.slice(DIFF_RENDER_MAX_ROWS).reduce((n, r) => n + lines(r), 0);
+  return [...shown, { kind: "more", count: hidden }];
+}
+
+/** Unchanged runs reduced to {@link DIFF_CONTEXT_LINES} lines next to each change. */
+function foldUnchanged(rows: readonly DiffRow[]): DisplayRow[] {
+  const out: DisplayRow[] = [];
+  let i = 0;
+  while (i < rows.length) {
+    if (rows[i]?.kind !== "same") {
+      out.push(rows[i] as DiffRow);
+      i += 1;
+      continue;
+    }
+    let end = i;
+    while (end < rows.length && rows[end]?.kind === "same") end += 1;
+    const keepBefore = i === 0 ? 0 : DIFF_CONTEXT_LINES;
+    const keepAfter = end === rows.length ? 0 : DIFF_CONTEXT_LINES;
+    const run = rows.slice(i, end);
+    if (run.length <= keepBefore + keepAfter) {
+      out.push(...run);
+    } else {
+      out.push(...run.slice(0, keepBefore));
+      out.push({ kind: "skipped", count: run.length - keepBefore - keepAfter });
+      out.push(...run.slice(run.length - keepAfter));
+    }
+    i = end;
+  }
+  return out;
+}

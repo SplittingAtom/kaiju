@@ -506,6 +506,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
         fileShares: { count: 0 },
         memory: { count: 0 },
         skillDrafts: { count: 0 },
+        fileEdits: { count: 0 },
       },
       allowed: new AllowedArtifactCalls(),
       recalled: new RecalledItems(),

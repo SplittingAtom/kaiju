@@ -353,7 +353,11 @@ export interface ChatApi extends FileLinksApi {
    * The thread's `propose_file_edit` proposals as the server recorded them (KOBE-462, FE9; the
    * owner only), oldest first: the proposal cards after a reload.
    */
-  fileEditProposals(threadId: string): Promise<ApiResult<readonly ProposalView[]>>;
+  /**
+   * The thread's recorded proposals. Callers asking at once share one request (KOBE-943: every
+   * card asks on mount, and a listing can be up to 16 MiB).
+   */
+  fileEditProposals(threadId: string): Promise<ApiResult<ProposalList>>;
   /**
    * The workspace files the agent wrote in the thread and that still exist (KOBE-488, `GET
    * /v1/threads/{id}/files`; the owner only, 404 for anyone else), in order of first appearance.
@@ -405,11 +409,41 @@ export interface ForkOptions {
 }
 
 /** The chat API for one team; `teamId` goes in `X-Kaiju-Team` on every request. */
+/**
+ * A thread's listed proposals; `omitted` counts older ones the server left out for space
+ * (KOBE-943, `FILE_EDIT_PROPOSALS_MAX_BYTES`).
+ */
+export type ProposalList = readonly ProposalView[] & { readonly omitted?: number };
+
 export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
   const get = <T>(path: string) => apiRequest<T>(path, { teamId, fetchFn });
+  /** In-flight proposal listings by thread, shared by the cards that ask at once. */
+  const proposalReads = new Map<string, Promise<ApiResult<ProposalList>>>();
   const memory = createMemoryApi(teamId, fetchFn);
   const send = <T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, json?: unknown) =>
     apiRequest<T>(path, { method, json, teamId, fetchFn });
+
+  async function readProposals(id: string): Promise<ApiResult<ProposalList>> {
+    type Listed = Omit<ProposalView, "baseSha256" | "isNew"> & { readonly baseSha256?: string };
+    const res = await get<{ proposals: readonly Listed[]; omitted?: number }>(
+      `/v1/threads/${enc(id)}/file-edit-proposals`,
+    );
+    if (!res.ok) return res;
+    const proposals = res.data.proposals.map(
+      ({ toolCallId, path, baseSha256, content, summary, ...rest }) => ({
+        toolCallId,
+        path,
+        baseSha256: baseSha256 ?? "",
+        content,
+        summary,
+        ...proposalExtras({ baseSha256, ...rest }),
+      }),
+    );
+    const { omitted } = res.data;
+    const list: ProposalList =
+      omitted === undefined ? proposals : Object.assign(proposals, { omitted });
+    return { ...res, data: list };
+  }
 
   return {
     ...createFileLinksApi(teamId, fetchFn),
@@ -567,23 +601,12 @@ export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
       apiTextFile(`/v1/artifacts/${enc(id)}/versions/${version}/content`, { teamId, fetchFn }),
     artifactEditAsFile: (id, version) =>
       send("POST", `/v1/artifacts/${enc(id)}/versions/${version}/edit-as-file`),
-    fileEditProposals: async (id) => {
-      type Listed = Omit<ProposalView, "baseSha256" | "isNew"> & { readonly baseSha256?: string };
-      const res = await get<{ proposals: readonly Listed[] }>(
-        `/v1/threads/${enc(id)}/file-edit-proposals`,
-      );
-      if (!res.ok) return res;
-      const proposals = res.data.proposals.map(
-        ({ toolCallId, path, baseSha256, content, summary, ...rest }) => ({
-          toolCallId,
-          path,
-          baseSha256: baseSha256 ?? "",
-          content,
-          summary,
-          ...proposalExtras({ baseSha256, ...rest }),
-        }),
-      );
-      return { ...res, data: proposals };
+    fileEditProposals: (id) => {
+      const pending = proposalReads.get(id);
+      if (pending !== undefined) return pending;
+      const read = readProposals(id).finally(() => proposalReads.delete(id));
+      proposalReads.set(id, read);
+      return read;
     },
     threadFiles: async (id) => {
       const res = await get<{ files: readonly FileEntry[] }>(`/v1/threads/${enc(id)}/files`);

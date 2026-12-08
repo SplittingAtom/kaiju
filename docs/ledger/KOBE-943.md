@@ -25,9 +25,34 @@ that a 512 KiB proposal (plus JSON escaping) would hit.
     newlines/quotes/backslashes still fits; content of control characters, 6 bytes each, is
     refused `too_large` as before). `parseEventPayload`, `appendRunEvents` (error message) and
     `proposeFileEdit` use it.
-- **Abuse bounds sized for 512 KiB:** a connection holds at most 4 tool frames in flight per kind
-  (`maxPendingArtifactPuts`), so ≤ 4 MiB of proposal frames per connection; the byte rate
-  (4 MiB/s, burst 8 MiB) and `MAX_BUFFERED_BYTES` (32 MiB) are unchanged and fit a 1 MiB frame.
+- **Abuse bounds sized for 512 KiB:** the byte rate (4 MiB/s, burst 8 MiB) and
+  `MAX_BUFFERED_BYTES` (32 MiB) are unchanged and fit a 1 MiB frame. (My first version claimed an
+  in-flight cap of 4 for proposals; there was none: fixed below.)
+
+## Security review fixes (coordinator's Opus review of #868)
+
+1. HIGH proposals list: `GET /v1/threads/{id}/file-edit-proposals` now keeps to
+   `FILE_EDIT_PROPOSALS_MAX_BYTES` (16 MiB): sizes (`octet_length(payload::text)` of the newest 200) first, then only the payloads that fit, newest always; older ones counted in a new optional
+   `omitted` field. The web shares one in-flight request per thread among cards
+   (`createChatApi` `proposalReads`), and a card left out says so (`OMITTED_NOTE`; member guide
+   `files/file-editor.md`). Chose a budget over metadata-only + per-proposal fetch: chained
+   proposals (HI10) need the listed contents, and the budget bounds memory the same way.
+2. MEDIUM in-flight: `file.edit_propose` now has its own slot counter (`inFlight.fileEdits`,
+   gate max = `maxPendingArtifactPuts` = 4); more are answered `storage_failed` ("Too many edits
+   are being proposed at once"). `act` returns its promise so the slot frees on the answer.
+3. MEDIUM run bytes: a proposal's payload bytes are added to `runs.sandbox_bytes` with a
+   conditional UPDATE against `runMaxBytes` (as `run-prompt.ts` does); over: `storage_failed`.
+4. MEDIUM card diff: `displayRows` renders at most 2,000 rows; past that it folds unchanged runs to
+   3 context lines, then ends with "N more lines not shown". Small diffs render as before.
+5. CHECK pi.event: Pi's `message_update` is delta-only (verified in `docs/ledger/contracts.md`),
+   so the content streams as small deltas; the events carrying the whole call (`toolcall_end`,
+   `message_end`, `tool_execution_start`) are about 1.1 MiB at most, under the 4 MiB `pi.event`
+   frame cap. Pi events are not stored as run events: `tool.call` omits inputs over 64 KiB and
+   `entry.committed` omits entries over 64 KiB (kept in `thread_entries`), so no 256 KiB event
+   cap applies. Evidence: real-Pi test `kaiju-tools.file-edit.real-pi.test.ts` "sends a 512 KiB
+   proposal whole" (no `kaiju.event_dropped`, largest frame between 512 KiB and 4 MiB).
+
+- LOW follow-up (pre-existing, no change): a frame with a duplicate `type` key; to be filed.
 - `frameSizeProblem` (sandbox-agent) now also measures the `file.edit_propose` frame, so a
   proposal whose JSON would exceed 1 MiB fails the tool call ("too large to send") instead of
   closing the connection.
@@ -58,7 +83,8 @@ that a 512 KiB proposal (plus JSON escaping) would hit.
 | agent outbox                                | `services/sandbox-agent/src/config.ts:133`                  | 64 MiB                    | fits                                     |
 | `pi.event` / `command.result` frame         | `connection.ts:123`                                         | 4 MiB                     | fits (assistant message with the call)   |
 | server byte rate / burst                    | `services/server/src/sandbox-wire/constants.ts:146-147`     | 4 MiB/s, 8 MiB            | fits                                     |
-| tool frames in flight per connection        | `constants.ts:159`                                          | 4                         | unchanged (≤ 4 MiB held)                 |
+| proposals in flight per connection          | `file-edit-propose.ts` `inFlight`, `constants.ts:159`       | none → **4**              | changed (review fix 2)                   |
+| run byte budget                             | `file-edit-propose.ts`, `constants.ts:162`                  | not counted → counted     | changed (review fix 3)                   |
 | `MAX_BUFFERED_BYTES`                        | `connection-limits.ts:6`                                    | 32 MiB                    | unchanged                                |
 | run queue / run bytes                       | `constants.ts:141`, `:162`                                  | 16 MiB / 256 MiB          | fits                                     |
 | `tool.call` input in the event              | `events.ts:126`                                             | 64 KiB, then omitted      | unchanged (proposal read from its event) |
@@ -72,16 +98,12 @@ that a 512 KiB proposal (plus JSON escaping) would hit.
 | editor text read                            | `apps/web/lib/files/preview.ts:14`                          | 1 MB                      | fits                                     |
 | card line diff                              | `apps/web/lib/files/line-diff.ts:12`                        | 4 M LCS cells, fallback   | cost bounded, unchanged                  |
 | Diffs tab (`@codemirror/merge`)             | `apps/web/components/files/code-editor.tsx` (default)       | `scanLimit` 500           | cost bounded, unchanged                  |
-| proposals list                              | `services/server/src/routes/thread-file-edits.ts:55`        | newest 200                | see open question                        |
+| proposals list                              | `services/server/src/routes/thread-file-edits.ts`           | 200 → 200 and **16 MiB**  | changed (review fix 1)                   |
+| card diff rows                              | `apps/web/lib/files/line-diff.ts` `DIFF_RENDER_MAX_ROWS`    | none → **2,000**          | changed (review fix 4)                   |
 
 ## Open questions (for Chris or the coordinator)
 
-- `GET /v1/threads/{id}/file-edit-proposals` returns up to 200 proposals with no byte budget:
-  worst case grows from ~50 MiB to ~212 MiB in one response (owner only, built from their own
-  agent's proposals). Add a byte budget (follow-up ticket)?
-- Not verified live: Pi streams a tool call's arguments as `message_update` events; the path is
-  the same as for a 512 KiB `create_artifact` (unchanged here). A gate1 check of one 512 KiB
-  proposal would confirm.
+- None: the list budget and the pi.event path are settled in the review fixes.
 
 ## Evidence (acceptance criteria → test or command output)
 

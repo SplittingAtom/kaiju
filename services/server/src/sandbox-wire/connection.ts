@@ -222,6 +222,7 @@ export class SandboxConnection implements RegisteredConnection {
         fileShares: { count: 0 },
         memory: { count: 0 },
         skillDrafts: { count: 0 },
+        fileEdits: { count: 0 },
       },
       allowed: this.#allowedArtifacts,
       recalled: this.#recalled,

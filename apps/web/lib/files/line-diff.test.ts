@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { lineDiff, splitLines } from "./line-diff";
+import {
+  DIFF_CONTEXT_LINES,
+  DIFF_RENDER_MAX_ROWS,
+  displayRows,
+  lineDiff,
+  splitLines,
+} from "./line-diff";
 
 const kinds = (a: string, b: string) => lineDiff(a, b).map((r) => `${r.kind}:${r.text}`);
 
@@ -31,5 +37,36 @@ describe("lineDiff", () => {
     const rows = lineDiff(a, b);
     expect(rows.filter((r) => r.kind === "removed")).toHaveLength(2500);
     expect(rows.filter((r) => r.kind === "added")).toHaveLength(2500);
+  });
+});
+
+describe("displayRows (KOBE-943: what the card renders of a large diff)", () => {
+  const same = (n: number, tag = "s") =>
+    Array.from({ length: n }, (_, i) => ({ kind: "same" as const, text: `${tag}${i}` }));
+  const added = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({ kind: "added" as const, text: `a${i}` }));
+
+  it("renders a diff up to the row limit as it is", () => {
+    const rows = [...same(DIFF_RENDER_MAX_ROWS - 1), ...added(1)];
+    expect(displayRows(rows)).toEqual(rows);
+  });
+
+  it("beyond the limit, folds unchanged runs to their context lines", () => {
+    const rows = [...same(5000, "x"), ...added(2), ...same(5000, "y")];
+    const shown = displayRows(rows);
+    expect(shown).toEqual([
+      { kind: "skipped", count: 5000 - DIFF_CONTEXT_LINES },
+      ...same(5000, "x").slice(-DIFF_CONTEXT_LINES),
+      ...added(2),
+      ...same(5000, "y").slice(0, DIFF_CONTEXT_LINES),
+      { kind: "skipped", count: 5000 - DIFF_CONTEXT_LINES },
+    ]);
+  });
+
+  it("never renders more than the limit: the rest is one row saying how many lines", () => {
+    const rows = added(512 * 1024); // a 512 KiB proposal of empty lines, all new
+    const shown = displayRows(rows);
+    expect(shown).toHaveLength(DIFF_RENDER_MAX_ROWS + 1);
+    expect(shown.at(-1)).toEqual({ kind: "more", count: 512 * 1024 - DIFF_RENDER_MAX_ROWS });
   });
 });
