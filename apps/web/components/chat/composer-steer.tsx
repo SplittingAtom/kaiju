@@ -2,7 +2,7 @@
 
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
-import { NEW_DRAFT } from "../../lib/chat/attachments";
+import { useNewDraftKey } from "./pane-context";
 import { useDictation, type Dictation } from "../../lib/chat/dictation";
 import { textAfterSend } from "../../lib/chat/after-send";
 import { isBusy } from "../../lib/chat/thread-state";
@@ -80,7 +80,8 @@ export function useSteer(extras: KaijuThreadExtras): Steer {
   const aui = useAui();
   const text = useAuiState((s) => s.composer.text);
   const remoteId = useAuiState((s) => s.threadListItem.remoteId);
-  const files = useDraftFiles(remoteId ?? NEW_DRAFT);
+  const newDraft = useNewDraftKey();
+  const files = useDraftFiles(remoteId ?? newDraft);
   const dictation = useComposerDictation();
   const session = useChatSession();
   const gate = useInsertGate();
@@ -99,7 +100,7 @@ export function useSteer(extras: KaijuThreadExtras): Steer {
   const steer = async () => {
     if (!controller || unavailable !== undefined) return;
     dictation.stop();
-    const draft = remoteId ?? NEW_DRAFT;
+    const draft = remoteId ?? newDraft;
     const message = session.mentions.contentFor(draft, content);
     const mentions = session.mentions.forText(draft, message);
     if (await controller.steer(message, mentions)) {

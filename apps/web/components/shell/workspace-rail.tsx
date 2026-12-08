@@ -1,7 +1,7 @@
 "use client";
 
 import { ThreadListPrimitive, useAui, useAuiState } from "@assistant-ui/react";
-import { useContext, useEffect, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo, useRef, type ComponentProps } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { FileEntry, FilesApi } from "../../lib/files/api";
 import { ErrorNotice } from "../admin/error-notice";
@@ -35,7 +35,8 @@ import { useShellBand } from "./shell-band";
 import { useModalLayer } from "./use-modal-layer";
 import { RailTeam, RailTeamIcon } from "./rail-team";
 import { RailApps, hasRailApps, useRailApps } from "./rail-apps";
-import { useBindCommands } from "./command-bindings";
+import { useBindCommands, useBoundCommands } from "./command-bindings";
+import { useFocusedPane } from "../chat/pane-context";
 import styles from "./rail.module.css";
 import { RAIL_ACTION, RAIL_ACTION_VARIANT, RAIL_HEADER_VARIANT } from "./rail-action";
 
@@ -104,15 +105,12 @@ function CollapsedIcons({
         onClick={() => rail.toggle(false)}
       />
       <RailTeamIcon teams={teams} teamName={teamName} />
-      <ThreadListPrimitive.New asChild>
-        <IconAction
-          command="new-thread"
-          onClick={endDraftProject}
-          side="right"
-          variant={RAIL_ACTION_VARIANT}
-          className={RAIL_ACTION}
-        />
-      </ThreadListPrimitive.New>
+      <NewConversation
+        onClick={endDraftProject}
+        side="right"
+        variant={RAIL_ACTION_VARIANT}
+        className={RAIL_ACTION}
+      />
       <ThreadsButton command="show-threads" side="right" className={RAIL_ACTION} />
       <IconAction
         command={tab === "apps" ? "show-apps" : "show-files"}
@@ -175,16 +173,13 @@ function ThreadActions() {
   const endDraftProject = useEndDraftProject();
   return (
     <>
-      <ThreadListPrimitive.New asChild>
-        <IconAction
-          command="new-thread"
-          onClick={endDraftProject}
-          size="sm"
-          side="bottom"
-          variant={RAIL_HEADER_VARIANT}
-          className={`size-7 ${RAIL_ACTION}`}
-        />
-      </ThreadListPrimitive.New>
+      <NewConversation
+        onClick={endDraftProject}
+        size="sm"
+        side="bottom"
+        variant={RAIL_HEADER_VARIANT}
+        className={`size-7 ${RAIL_ACTION}`}
+      />
       <ThreadsButton
         command="rail-threads"
         size="sm"
@@ -436,6 +431,24 @@ function RailFiles({
     >
       {content}
     </section>
+  );
+}
+
+/**
+ * New conversation (SC-7): replaces the focused pane's conversation. With a second pane focused
+ * (split conversations, SC-A) it runs that pane's binding; otherwise the first pane's thread list
+ * starts one, as before.
+ */
+function NewConversation(props: Omit<ComponentProps<typeof IconAction>, "command">) {
+  const focused = useFocusedPane();
+  const bound = useBoundCommands()["new-thread"]?.onSelect;
+  if (focused === "secondary" && bound !== undefined) {
+    return <IconAction {...props} command="new-thread" onClick={bound} />;
+  }
+  return (
+    <ThreadListPrimitive.New asChild>
+      <IconAction {...props} command="new-thread" />
+    </ThreadListPrimitive.New>
   );
 }
 

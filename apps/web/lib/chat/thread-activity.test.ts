@@ -179,6 +179,47 @@ describe("each thread's signal (KOBE-915)", () => {
     expect(store.onScreen()).toBe("a");
   });
 
+  it("two threads on screen (split conversations SC-A): both seen, never unread", () => {
+    const store = new ThreadActivityStore();
+    store.setPolled(
+      new Map([
+        ["a", "running"],
+        ["b", "running"],
+        ["c", "running"],
+      ]),
+    );
+    store.setOnScreen(["a", "b"]);
+    expect(store.onScreen()).toBe("a");
+    expect(store.isOnScreen("a")).toBe(true);
+    expect(store.isOnScreen("b")).toBe(true);
+    expect(store.isOnScreen("c")).toBe(false);
+    store.setPolled(new Map());
+    expect([...store.snapshot().unread]).toEqual(["c"]);
+    store.setOnScreen(["a", "c"]);
+    expect(store.snapshot().unread.size).toBe(0);
+    store.setOnScreen([null, "b"]);
+    expect(store.onScreen()).toBeNull();
+    expect(store.isOnScreen("b")).toBe(true);
+    store.setOnScreen(null);
+    expect(store.isOnScreen("b")).toBe(false);
+  });
+
+  it("next new activity skips both threads on screen (SC-A)", () => {
+    const store = new ThreadActivityStore();
+    store.setOnScreen(["a", "b"]);
+    const signals = new Map([
+      ["a", "running"],
+      ["b", "unread"],
+      ["c", "running"],
+    ] as const);
+    expect(nextWithActivity(["a", "b", "c"], signals, store.onScreen(), store.onScreenIds())).toBe(
+      "c",
+    );
+    expect(
+      nextWithActivity(["a", "b"], new Map([["b", "unread"]] as const), "a", store.onScreenIds()),
+    ).toBeNull();
+  });
+
   it("remembers where each polled thread is, also once it has stopped (KOBE-915)", () => {
     const store = new ThreadActivityStore();
     store.setPolled(

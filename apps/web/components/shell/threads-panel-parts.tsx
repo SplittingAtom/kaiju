@@ -110,14 +110,17 @@ export function NextActivityButton({
   const items = useAuiState((s) => s.threads.threadItems);
   const order = items.flatMap((i) => (i.remoteId === undefined ? [] : [i.remoteId]));
   const onScreen = session.activity.onScreen();
-  if (nextWithActivity(order, signals, onScreen) === null) return null;
+  if (nextWithActivity(order, signals, onScreen, session.activity.onScreenIds()) === null) {
+    return null;
+  }
   return (
     <button
       type="button"
       data-kaiju-next-activity=""
       className="shrink-0 border-0 bg-transparent px-1 py-0 text-sm underline"
       onClick={() => {
-        const next = nextWithActivity(order, signals, session.activity.onScreen());
+        const { activity } = session;
+        const next = nextWithActivity(order, signals, activity.onScreen(), activity.onScreenIds());
         if (next !== null) aui.threads.switchToThread(next);
       }}
     >

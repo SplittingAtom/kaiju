@@ -11,6 +11,7 @@ import { Button } from "../ui/button";
 import { ComposerSelectors, type useComposerPicker } from "./composer-selectors";
 import { PlusMenu } from "./plus-menu";
 import styles from "./chat.module.css";
+import { COMPOSER_HINT_ID, usePaneDomId } from "./pane-context";
 
 type Dictation = ReturnType<typeof useComposerDictation>;
 type Picker = ReturnType<typeof useComposerPicker>;
@@ -87,11 +88,9 @@ export function ComposerHint({
   readonly dictation: Dictation;
   readonly running: boolean;
 }) {
+  const hintId = usePaneDomId(COMPOSER_HINT_ID);
   return (
-    <p
-      id="kaiju-composer-hint"
-      className="text-muted-foreground m-0 min-w-0 flex-1 basis-40 text-xs"
-    >
+    <p id={hintId} className="text-muted-foreground m-0 min-w-0 flex-1 basis-40 text-xs">
       {rowDrop.rowDrop === "file" ? (
         "Drop to mention this file"
       ) : rowDrop.rowDrop === "item" ? (

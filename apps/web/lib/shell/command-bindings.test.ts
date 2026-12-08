@@ -36,6 +36,38 @@ describe("createCommandBindings", () => {
     expect(store.get()).toBe(store.get());
   });
 
+  it("scoped sources (split panes, SC-A): listings outside a pane see the focused pane's", () => {
+    const store = createCommandBindings();
+    const app = Symbol("app");
+    const one = Symbol("one");
+    const two = Symbol("two");
+    const stopOne = vi.fn();
+    const stopTwo = vi.fn();
+    const theme = vi.fn();
+    store.set(app, { theme: { onSelect: theme }, stop: { onSelect: theme } });
+    store.set(one, { stop: { onSelect: stopOne }, "edit-last-message": {} }, "primary");
+    store.set(two, { stop: { onSelect: stopTwo } }, "secondary");
+    // The focused pane defaults to the primary one; a pane's binding wins over an unscoped one.
+    expect(store.get().stop?.onSelect).toBe(stopOne);
+    expect(store.get().theme?.onSelect).toBe(theme);
+    expect(store.get()["edit-last-message"]).toBeDefined();
+    const listener = vi.fn();
+    store.subscribe(listener);
+    store.setActiveScope("secondary");
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(store.get().stop?.onSelect).toBe(stopTwo);
+    expect(store.get()["edit-last-message"]).toBeUndefined();
+    expect(store.get().theme?.onSelect).toBe(theme);
+    // Inside a pane a listing (its `/` menu) sees that pane's, whichever is focused.
+    expect(store.getFor("primary").stop?.onSelect).toBe(stopOne);
+    expect(store.getFor("secondary").stop?.onSelect).toBe(stopTwo);
+    expect(store.getFor("primary")).toBe(store.getFor("primary"));
+    store.setActiveScope("secondary");
+    expect(listener).toHaveBeenCalledTimes(1);
+    store.remove(two);
+    expect(store.get().stop?.onSelect).toBe(theme);
+  });
+
   it("tracks whether a listing (the / menu, the palette) wants lazy choices loaded", () => {
     const store = createCommandBindings();
     const listener = vi.fn();

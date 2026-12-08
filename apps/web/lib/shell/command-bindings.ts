@@ -3,15 +3,24 @@
  * the component that owns it (`useBindCommands`) and read by every listing of actions: the `/`
  * menu, and the palette and shortcuts of KOBE-225. One binding per command: when two sources bind
  * the same command, the one mounted later wins (a source keeps its place when it republishes).
+ *
+ * Split conversations (SC-A, KOBE-916): a source inside a conversation pane binds in that pane's
+ * scope. A listing outside every pane (the palette, the shortcuts) sees the unscoped sources and
+ * the focused pane's (`setActiveScope`), which win; a listing inside a pane (its `/` menu) sees
+ * that pane's (`getFor`), whichever pane is focused.
  */
 import type { MenuBinding, MenuBindings, MenuChoice } from "./menu";
 
 export interface CommandBindingsStore {
-  /** Replaces what `source` binds (keeping its place in mount order). */
-  set(source: symbol, bindings: MenuBindings): void;
+  /** Replaces what `source` binds, in `scope` (a pane; null: none), keeping its place. */
+  set(source: symbol, bindings: MenuBindings, scope?: string | null): void;
   remove(source: symbol): void;
-  /** All sources merged; the same object until something changes. */
+  /** The unscoped sources and the active scope's merged; the same object until something changes. */
   get(): MenuBindings;
+  /** The unscoped sources and `scope`'s merged (null: the active scope's), cached alike. */
+  getFor(scope: string | null): MenuBindings;
+  /** The focused pane's scope; its sources win in `get()`. */
+  setActiveScope(scope: string): void;
   subscribe(listener: () => void): () => void;
   /**
    * A listing is open, so bindings whose choices are read lazily (Move's projects) should load
@@ -37,23 +46,52 @@ function listeners() {
   };
 }
 
+/** The scope sources bind in before any pane says it is focused: the first pane. */
+export const PRIMARY_SCOPE = "primary";
+
+interface Source {
+  readonly bindings: MenuBindings;
+  readonly scope: string | null;
+}
+
 export function createCommandBindings(): CommandBindingsStore {
-  let sources: ReadonlyMap<symbol, MenuBindings> = new Map();
-  let merged: MenuBindings = {};
+  let sources: ReadonlyMap<symbol, Source> = new Map();
+  let active = PRIMARY_SCOPE;
+  let merged: ReadonlyMap<string, MenuBindings> = new Map();
   let wanted = false;
   const changes = listeners();
   const wants = listeners();
-  const update = (next: ReadonlyMap<symbol, MenuBindings>) => {
+  const getFor = (scope: string | null): MenuBindings => {
+    const key = scope ?? active;
+    const cached = merged.get(key);
+    if (cached !== undefined) return cached;
+    const all = [...sources.values()];
+    const next = Object.assign(
+      {},
+      ...all.filter((s) => s.scope === null).map((s) => s.bindings),
+      ...all.filter((s) => s.scope === key).map((s) => s.bindings),
+    ) as MenuBindings;
+    merged = new Map([...merged, [key, next]]);
+    return next;
+  };
+  const update = (next: ReadonlyMap<symbol, Source>) => {
     sources = next;
-    merged = Object.assign({}, ...sources.values()) as MenuBindings;
+    merged = new Map();
     changes.emit();
   };
   return {
-    set: (source, bindings) => update(new Map([...sources, [source, bindings]])),
+    set: (source, bindings, scope = null) =>
+      update(new Map([...sources, [source, { bindings, scope }]])),
     remove: (source) => {
       if (sources.has(source)) update(new Map([...sources].filter(([k]) => k !== source)));
     },
-    get: () => merged,
+    get: () => getFor(null),
+    getFor,
+    setActiveScope: (scope) => {
+      if (scope === active) return;
+      active = scope;
+      changes.emit();
+    },
     subscribe: changes.add,
     wanted: () => wanted,
     setWanted: (next) => {

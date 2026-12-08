@@ -4,7 +4,7 @@ import { useCallback, useMemo } from "react";
 import type { ModelContext } from "../../lib/apps/bridge-schema";
 import { frameDragRelay } from "../../lib/apps/frame-drag";
 import type { AppMessage, BridgeDragEvent } from "../../lib/apps/host-bridge";
-import { NEW_DRAFT } from "../../lib/chat/attachments";
+import { useNewDraftKey } from "../chat/pane-context";
 import type { ChatSession } from "../../lib/chat/session";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
 import { useThreadOpening } from "../chat/thread-on-screen";
@@ -36,11 +36,12 @@ export function useAppComposer(
   options: { readonly newConversation?: boolean; readonly active?: boolean } = {},
 ) {
   const session = useChatSession();
+  const draftKey = useNewDraftKey();
   const onScreen = useKaijuExtras()?.state.threadId ?? null;
   // KOBE-866: while a thread opened by its address loads, the new conversation is not the member's.
   const opening = useThreadOpening();
   const newDraft = options.newConversation === true && opening === undefined;
-  const threadId = options.active === false ? null : (onScreen ?? (newDraft ? NEW_DRAFT : null));
+  const threadId = options.active === false ? null : (onScreen ?? (newDraft ? draftKey : null));
   // A rail picker's insert while the thread opens is refused with a note in the opening box.
   const refuse =
     options.active !== false && options.newConversation === true && onScreen === null

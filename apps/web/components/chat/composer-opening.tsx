@@ -8,6 +8,7 @@ import { useChatSession } from "./kaiju-runtime";
 import { ComposerFooterRow } from "./composer-parts";
 import type { ThreadOpening } from "./thread-on-screen";
 import panelStyles from "./composer.module.css";
+import { COMPOSER_HINT_ID, COMPOSER_ID, paneDomId, usePane } from "./pane-context";
 
 export const COMPOSER_OPENING_NOTE = "Opening the conversation…";
 export const COMPOSER_OPENING_SLOW = "Still opening the conversation.";
@@ -42,6 +43,7 @@ export function ComposerOpening({
   const session = useChatSession();
   const aui = useAui();
   const slow = useSlow(opening.id);
+  const pane = usePane();
   // The Files rail asks the composer on screen: this one refuses (the latest listener wins).
   useEffect(
     () => session.composerMentions.listen(() => COMPOSER_OPENING_MENTION_REFUSED),
@@ -65,6 +67,8 @@ export function ComposerOpening({
     opening.cancel();
     aui.threads.switchToNewThread();
   };
+  const composerId = paneDomId(COMPOSER_ID, pane);
+  const hintId = paneDomId(COMPOSER_HINT_ID, pane);
   const status =
     opening.error !== null
       ? `The conversation could not be opened: ${opening.error}`
@@ -84,22 +88,22 @@ export function ComposerOpening({
           "border-foreground/10 bg-muted/30 flex w-full flex-col gap-2 rounded-2xl border p-2",
         )}
       >
-        <label htmlFor="kaiju-composer" className="sr-only">
+        <label htmlFor={composerId} className="sr-only">
           Message
         </label>
         <textarea
-          id="kaiju-composer"
+          id={composerId}
           disabled
           rows={1}
           placeholder={COMPOSER_OPENING_NOTE}
-          aria-describedby="kaiju-composer-hint"
+          aria-describedby={hintId}
           className={cn(
             panelStyles.input,
             "placeholder:text-muted-foreground/60 min-h-10 w-full resize-none border-0 bg-transparent px-2.5 py-1 text-base leading-6 opacity-70 outline-none",
           )}
         />
         <div
-          id="kaiju-composer-hint"
+          id={hintId}
           role="status"
           className="text-muted-foreground flex flex-col gap-1 px-2.5 text-xs"
         >
