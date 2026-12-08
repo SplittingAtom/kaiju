@@ -12,7 +12,6 @@ import {
   nodesCheck,
   postgresCheck,
   runSystemChecks,
-  SLOW_INTERVAL_MS,
   SYSTEM_CHECKS,
   worstStatus,
   type SystemCheckContext,
