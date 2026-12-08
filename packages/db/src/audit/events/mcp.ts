@@ -1,7 +1,13 @@
 import { z } from "zod";
-import { PI_TOOL_NAME_PATTERN } from "../../connectors/snapshot.js";
+import { PI_TOOL_NAME_PATTERN, pinnedToolAnnotationsSchema } from "../../connectors/snapshot.js";
 import { event, id, reasonCode, uiUri, type AuditEventDef } from "./fragments.js";
 import { APP_CALL_REASONS, MCP_APPROVAL_FAILURES } from "./vocab.js";
+
+/** An upstream MCP tool name (MCP grammar). */
+const mcpToolName = z
+  .string()
+  .max(128)
+  .regex(/^[A-Za-z0-9_.-]{1,128}$/);
 
 export const MCP_EVENTS = {
   // ── mcp: tool calls through the MCP proxy (KOBE-58, D27, D29); metadata only, never inputs ──
@@ -26,6 +32,54 @@ export const MCP_EVENTS = {
       .string()
       .regex(/^[0-9a-f]{64}$/)
       .optional(),
+    /** KOBE-642: the team admin's grant that let the app call a write tool; absent otherwise. */
+    grantId: id.optional(),
+  }),
+  /**
+   * KOBE-642: a grant stopped matching what the team admin approved and was removed: the tool was
+   * re-approved with another input schema or annotations, or left the connector
+   * (`tool_changed`, `tool_removed`), or the template was re-pinned (`template_changed`); or what
+   * it hangs on went: the template left the connector (`template_removed`), the connector's server
+   * URL changed (`connector_url_changed`), the team disabled the connector (`connector_disabled`,
+   * actor: that team admin). System actor otherwise.
+   */
+  "mcp.app_grant.cleared": event("team", {
+    grantId: id,
+    connectorId: id,
+    templateUri: uiUri,
+    tool: mcpToolName,
+    reason: z.enum([
+      "tool_changed",
+      "tool_removed",
+      "template_changed",
+      "template_removed",
+      "connector_url_changed",
+      "connector_disabled",
+    ]),
+  }),
+  /**
+   * KOBE-642: a team admin let one MCP App (`templateUri`) call one write tool of its connector.
+   * `before` names a grant this one replaced (it no longer matched the pins), else null.
+   */
+  "mcp.app_grant.granted": event("team", {
+    grantId: id,
+    connectorId: id,
+    name: z.string().max(64),
+    templateUri: uiUri,
+    tool: mcpToolName,
+    annotations: pinnedToolAnnotationsSchema,
+    before: z.strictObject({ grantId: id }).nullable(),
+    after: z.strictObject({ grantId: id }),
+  }),
+  /** KOBE-642: a team admin took an app's write grant back. */
+  "mcp.app_grant.revoked": event("team", {
+    grantId: id,
+    connectorId: id,
+    name: z.string().max(64),
+    templateUri: uiUri,
+    tool: mcpToolName,
+    before: z.strictObject({ grantId: id }),
+    after: z.null(),
   }),
   /**
    * An MCP App opened a link in a new tab with `ui/open-link` (KOBE-656), after a user gesture in

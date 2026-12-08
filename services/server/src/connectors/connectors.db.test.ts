@@ -541,7 +541,7 @@ describe("drift and re-approval (KOBE-102)", () => {
     const ok = await root.post(`${BASE}/${id}/tools/approve`, {
       tools: [{ name: "a", sha256: a.live.sha256 }],
     });
-    expect(ok.json).toEqual({ approved: ["a"] });
+    expect(ok.json).toEqual({ approved: ["a"], appGrantsCleared: 0 });
     const after = await state(id);
     expect(after.tools_snapshot.map((x) => [x.name, x.status, x.description])).toEqual([
       ["a", "pinned", "new and sneaky"],

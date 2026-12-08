@@ -8,6 +8,7 @@ import {
   connectorTemplateSource,
   reviewConnectorTemplates,
 } from "../../connectors/template-review.js";
+import { appGrantCounts, sweepAppGrants } from "../../connectors/app-grants.js";
 import { setPlacementSchema, setTemplatePlacement } from "../../connectors/template-placement.js";
 import {
   LINK_ORIGINS_INVALID,
@@ -25,7 +26,12 @@ export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: Au
   app.get("/:id/templates", async (c) => {
     const id = param(c, "id", idSchema);
     const templates = id.success ? await reviewConnectorTemplates(db, id.data) : undefined;
-    return templates ? c.json({ templates }) : notFound(c);
+    if (!templates || !id.success) return notFound(c);
+    // KOBE-642: app write grants of each app; approving a re-pin clears them.
+    const counts = await appGrantCounts(db, id.data);
+    return c.json({
+      templates: templates.map((t) => ({ ...t, appGrants: counts.templates.get(t.uri) ?? 0 })),
+    });
   });
 
   // A template's bytes for the escaped diff and the stubbed preview: JSON only, never text/html,
@@ -88,7 +94,10 @@ export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: Au
       );
     }
     const result = await approveConnectorTemplates(db, id.data, input, c.get("user").id);
-    if (result.ok) return c.json({ approved: result.approved });
+    if (result.ok) {
+      const appGrantsCleared = await sweepAppGrants(db, id.data);
+      return c.json({ approved: result.approved, appGrantsCleared });
+    }
     if (result.error === "not_found") return notFound(c);
     return c.json(
       { code: result.error, uri: result.uri, message: TEMPLATE_APPROVAL_MESSAGES[result.error] },

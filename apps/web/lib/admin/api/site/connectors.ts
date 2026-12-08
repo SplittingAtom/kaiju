@@ -1,5 +1,6 @@
 /** Site console: connector registry (`/v1/site/connectors`, site.connectors.manage; KOBE-100). */
 import type { AppPlacement } from "../../../apps/app-cards";
+import { canonicalJson } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
 
 const BASE = "/v1/site/connectors";
@@ -127,6 +128,20 @@ export interface ToolReview {
   readonly change: "changed" | "added" | null;
   readonly approved?: ToolDefinition;
   readonly live?: ToolDefinition & { readonly sha256: string };
+  /** KOBE-642: app write grants on it, in every team (absent from an older server). */
+  readonly appGrants?: number;
+}
+
+/**
+ * KOBE-642: how many app write grants approving this tool removes: all of them when its input
+ * schema or annotations change (a description change keeps them).
+ */
+export function appGrantsRemovedBy(t: ToolReview): number {
+  if (!t.approved || !t.live || (t.appGrants ?? 0) === 0) return 0;
+  const same =
+    canonicalJson(t.approved.inputSchema) === canonicalJson(t.live.inputSchema) &&
+    canonicalJson(t.approved.annotations) === canonicalJson(t.live.annotations);
+  return same ? 0 : (t.appGrants ?? 0);
 }
 
 export async function listConnectorTools(id: string): Promise<ApiResult<readonly ToolReview[]>> {
@@ -140,7 +155,7 @@ export async function listConnectorTools(id: string): Promise<ApiResult<readonly
 export const approveConnectorTools = (
   id: string,
   tools: readonly { readonly name: string; readonly sha256: string }[],
-): Promise<ApiResult<{ approved: readonly string[] }>> =>
+): Promise<ApiResult<{ approved: readonly string[]; appGrantsCleared?: number }>> =>
   apiRequest(`${BASE}/${encodeURIComponent(id)}/tools/approve`, {
     method: "POST",
     json: { tools },
@@ -164,6 +179,8 @@ export interface TemplateReview {
   readonly invalid?: string;
   /** Where the app opens (KOBE-531); absent from an older server means `chat`. */
   readonly placement?: AppPlacement;
+  /** KOBE-642: app write grants of this app, in every team; approving a change removes them. */
+  readonly appGrants?: number;
 }
 
 export type { AppPlacement };
@@ -216,7 +233,7 @@ export async function getTemplateSource(
 export const approveConnectorTemplates = (
   id: string,
   templates: readonly { readonly uri: string; readonly pinnedHash: string }[],
-): Promise<ApiResult<{ approved: readonly string[] }>> =>
+): Promise<ApiResult<{ approved: readonly string[]; appGrantsCleared?: number }>> =>
   apiRequest(`${BASE}/${encodeURIComponent(id)}/templates/approve`, {
     method: "POST",
     json: { templates },
@@ -267,3 +284,11 @@ export async function listConnectorTeams(
   );
   return res.ok ? { ...res, data: res.data.teams } : res;
 }
+
+/** KOBE-642: "2 app write grants will be removed". */
+export const grantsWillGoText = (n: number): string =>
+  `${n} app write grant${n === 1 ? "" : "s"} will be removed`;
+
+/** KOBE-642: the approval toast's note about grants it removed, if any. */
+export const grantsClearedText = (n: number | undefined): string =>
+  n ? ` Removed ${n} app write grant${n === 1 ? "" : "s"}; team admins must grant again.` : "";

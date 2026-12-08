@@ -328,6 +328,11 @@ whether one stopped (see the install guide's "Workspace deletion").
   Kaiju's built-in connectors and cannot be used for a registered connector. The upgrade to these
   names renamed a registered connector that already had one to `<name>-registered`, with its
   rules and settings, and recorded that in the audit log.
+- **App write grants.** Team admins may let one app call one Write tool (see
+  [Team admin](team-admin.md)). Approving a changed tool whose input schema or annotations
+  changed, or a changed app template, removes those grants in every team, so the review says
+  "_N_ app write grants will be removed" first and the confirmation says how many were removed.
+  A description-only change keeps them.
 - **App links.** Under a connector's app templates (in **Review**), **App links** lists the sites
   its apps may open in a new tab straight away, after a member's click in the app: one origin per
   line, `https://host`, `https://*.host` (any subdomain, not the domain itself) or either with a

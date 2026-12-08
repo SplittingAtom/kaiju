@@ -6,7 +6,8 @@ import { APP_ID_PATTERN } from "../apps/app-id.js";
 import { callApp, takeRateToken, type BrowserPrincipal } from "../apps/call.js";
 import { appCallDepsFor } from "../apps/call-deps.js";
 import { memberApp, memberAppHtml, memberApps, missingKeyApps, viewOf } from "../apps/catalog.js";
-import { checkAppTool } from "../apps/decide.js";
+import { checkAppTool, needsAppGrant } from "../apps/decide.js";
+import { appGrants } from "../apps/grants.js";
 import { LINK_URL_MAX, openAppLink } from "../apps/open-link.js";
 import { appFrameDocument, mayLoadAppFrame } from "../connectors/app-frame.js";
 import { uuidSchema } from "../threads/schemas.js";
@@ -31,7 +32,8 @@ import { invalidRequest, parseBody } from "../http/request.js";
  *   Kaiju's own page, only for the team the page names (a frame cannot send `X-Kaiju-Team`).
  *   Separate from the admin preview route, which may show unapproved bytes.
  * - `GET /v1/team/apps/:appId/tools`: the bridge's `tools/list` (spec §7): the tools of the
- *   app's connector that pass `checkAppTool`, in MCP's shape, under the calls' rate limit.
+ *   app's connector that pass `checkAppTool` (write tools only when granted to the app,
+ *   KOBE-642), in MCP's shape, under the calls' rate limit.
  * - `POST /v1/team/apps/:appId/links {url, confirmed?, opened?}` (KOBE-656): the bridge's
  *   `ui/open-link`. `{decision: "open", host}` for an origin on the connector's link allowlist, or
  *   once the member `confirmed` another https URL; `{decision: "confirm", host}` otherwise. The
@@ -154,8 +156,13 @@ export function teamAppsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariable
       ? await memberApp(db, c.get("team").id, c.get("user").id, appId)
       : undefined;
     if (!found) return c.json(NOT_FOUND, 404);
+    // A write tool only when a team admin granted it to this app (KOBE-642).
+    const granted = found.connector.tools.some(needsAppGrant)
+      ? await appGrants(db, c.get("team").id, found.connector.id, found.uri, found.connector.tools)
+      : new Map<string, string>();
     const tools = found.connector.tools
       .filter((tool) => checkAppTool(found.connector, tool.name).ok)
+      .filter((tool) => !needsAppGrant(tool) || granted.has(tool.name))
       .map((tool) => ({
         name: tool.name,
         ...(tool.title === undefined ? {} : { title: tool.title }),

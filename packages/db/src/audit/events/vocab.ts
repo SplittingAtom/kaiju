@@ -9,7 +9,8 @@
  * `validation_busy`: the argument validator had no room for the member's call (one at a time per
  * member, a bounded queue), so nothing was judged. `thread_not_found` and `connector_off`
  * (KOBE-460): a rail picker's call names the thread on screen, which the member may not read, or
- * where the app's connector is off.
+ * where the app's connector is off. `app_tool_not_granted` (KOBE-642): a write tool no team admin
+ * granted to this app; `tool_not_read_only` is no longer decided (kept for older rows).
  */
 export const APP_CALL_REASONS = [
   "allowed",
@@ -19,6 +20,7 @@ export const APP_CALL_REASONS = [
   "tool_not_in_app",
   "tool_drifted",
   "tool_not_read_only",
+  "app_tool_not_granted",
   "tool_not_app_visible",
   "connector_exposure",
   "invalid_arguments",

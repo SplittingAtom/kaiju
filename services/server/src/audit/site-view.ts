@@ -38,6 +38,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "url",
   // KOBE-656 app link opens: the app template's ui:// URI (the host is listed above).
   "uri",
+  // KOBE-642 app write grants: the app's ui:// URI and the tool's pinned risk hints.
+  "templateUri",
+  "annotations",
   "on",
   // Convert to repo (KOBE-765): the attempt, its step and flags, the repository record and the
   // host's id and head; never the project's or repository's name, paths or messages.
@@ -386,6 +389,10 @@ export const SITE_HIDDEN_TARGET_KEYS: ReadonlySet<string> = new Set([
   "refsTruncated",
   // KOBE-762: a hash of the run and the tool input, so a retried git write acts once.
   "callDigest",
+  // KOBE-642 app write grants: the before/after grant ids repeat `grantId`; generic key names
+  // other events may use for content, so they stay with the Workspace's own log.
+  "before",
+  "after",
 ]);
 
 /** Allowed keys an action still hides (a shared key name that carries thread-derived text there). */

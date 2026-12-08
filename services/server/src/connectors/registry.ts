@@ -18,6 +18,7 @@ import {
 import { recordAudit } from "../audit/record.js";
 import { dropConnectorGrants } from "./grants.js";
 import { dropSiteKey } from "./site-key.js";
+import { clearAppGrantsWith } from "./app-grants.js";
 import { dropTemplates } from "./template-store.js";
 import { teamIdsUsing } from "./team-usage.js";
 
@@ -264,11 +265,13 @@ export async function updateConnector(
       // The OAuth client was registered for the old server's authorization server (KOBE-784).
       set.oauthClient = null;
       changed.push("url");
-      // Its MCP Apps templates too (KOBE-433): nothing of the old server is ever rendered.
-      await dropTemplates(tx, id);
       // Credentials were issued for the old server: drop them (users reconnect). Members' grants
       // go first, before any audit row of this transaction (see dropConnectorGrants).
       await dropConnectorGrants(db, id, current.name);
+      // Its MCP Apps templates too (KOBE-433): nothing of the old server is ever rendered. Their
+      // app write grants first, audited in this transaction (KOBE-642).
+      await clearAppGrantsWith(tx, id, "all", "connector_url_changed");
+      await dropTemplates(tx, id);
       await dropSiteKey(tx, { id, name: current.name }, "url_changed");
     }
     if (input.iconUrl !== undefined && input.iconUrl !== current.iconUrl) {

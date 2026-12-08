@@ -13,7 +13,14 @@ import type { RateLimiter } from "../sandbox/rate-limit.js";
 import type { AppCaller } from "./app-caller.js";
 import type { SchemaValidator } from "./validate-pool.js";
 import { appConnectorOf, memberApp, type MemberApp } from "./catalog.js";
-import { appBridgeDecision, checkAppTool, validateArguments } from "./decide.js";
+import {
+  appBridgeDecision,
+  checkAppTool,
+  grantRefusal,
+  needsAppGrant,
+  validateArguments,
+} from "./decide.js";
+import { appGrants } from "./grants.js";
 
 /**
  * An MCP App's own `tools/call` under the viewing member's browser principal (KOBE-436, spec §6):
@@ -26,10 +33,13 @@ import { appBridgeDecision, checkAppTool, validateArguments } from "./decide.js"
  * 1. the app is live for the member (MA8) and the tool is of the app's connector;
  *    a call naming the thread on screen (a rail picker, KOBE-460: it has no card) also needs
  *    that thread to be one the member may read, with the app's connector not off in it;
- * 2. the tool is pinned, read-only, app-visible and in the team's exposure;
+ * 2. the tool is pinned, app-visible and in the team's exposure;
  * 3. the arguments are a JSON object of at most 64 KiB valid against the pinned schema (one
  *    validation per member at a time; a full validator answers `validation_busy`, 503);
- * 4. policy at `app_bridge` (MA5): deny rules, ask → deny, read only; no user rule widens it;
+ *    a write tool then needs a team admin's grant for this app (KOBE-642, `app_tool_not_granted`);
+ * 4. policy at `app_bridge` (MA5): deny rules, ask → deny, read only unless granted; no user rule
+ *    widens it; a granted write also takes a token of the tighter write bucket (per member and
+ *    app, {@link AppCallDeps.writeLimiter});
  * 5. the member's credential is revealed (grant or site key, the full liveness chain);
  * 6. mcp-proxy calls the upstream; the result goes back as is.
  *
@@ -44,6 +54,8 @@ export interface AppCallDeps {
   readonly validator: SchemaValidator;
   /** The member's app-call rate, shared by every server replica (KOBE-810). */
   readonly limiter: SharedRateLimit;
+  /** KOBE-642: granted write calls, per member and app, shared by every replica. */
+  readonly writeLimiter: SharedRateLimit;
   /** Throttles the audit of rate-limited refusals (one per member per window). */
   readonly limitedAudits: RateLimiter;
   /** Throttles denial audits per member and reason (burst 20, then one per 3 s). */
@@ -76,6 +88,8 @@ const MESSAGES: Readonly<Record<AppCallReason, string>> = {
   tool_not_in_app: "This app cannot call that tool.",
   tool_drifted: "That tool changed and is waiting for a site admin's review.",
   tool_not_read_only: "Apps may call only read-only tools.",
+  app_tool_not_granted:
+    "Your team admin has not allowed this app to call that tool. Ask them to allow it under Team console → Connectors.",
   tool_not_app_visible: "That tool is not offered to apps.",
   connector_exposure: "Your team does not expose that tool.",
   invalid_arguments: "The tool's arguments are not valid.",
@@ -98,6 +112,7 @@ const STATUS: Readonly<Record<AppCallReason, Status>> = {
   tool_not_in_app: 403,
   tool_drifted: 403,
   tool_not_read_only: 403,
+  app_tool_not_granted: 403,
   tool_not_app_visible: 403,
   connector_exposure: 403,
   invalid_arguments: 422,
@@ -123,6 +138,8 @@ interface Audited {
   readonly connectorId: string;
   readonly tool: string;
   readonly templateSha256?: string | undefined;
+  /** KOBE-642: the grant that let a write call through. */
+  readonly grantId?: string | undefined;
 }
 
 async function audit(
@@ -148,6 +165,7 @@ async function audit(
         decision: reason === "allowed" ? "allowed" : "denied",
         reason,
         ...(what.templateSha256 === undefined ? {} : { templateSha256: what.templateSha256 }),
+        ...(what.grantId === undefined ? {} : { grantId: what.grantId }),
       },
     }),
   );
@@ -196,7 +214,10 @@ async function decide(
   toolName: string,
   args: unknown,
   now: Date,
-): Promise<{ ok: true; args: JsonObject } | { ok: false; reason: AppCallReason }> {
+): Promise<
+  | { ok: true; args: JsonObject; grantId: string | undefined }
+  | { ok: false; reason: AppCallReason; grantId?: string }
+> {
   const checked = checkAppTool(app.connector, toolName);
   if (!checked.ok) return { ok: false, reason: checked.reason };
   const input = toolInputSchema.safeParse(args ?? {});
@@ -205,9 +226,29 @@ async function decide(
   if (valid !== "valid") {
     return { ok: false, reason: valid === "busy" ? "validation_busy" : "invalid_arguments" };
   }
+  // Rule 2 (KOBE-642): a write tool needs this app's grant; a grant of another app never counts.
+  const grantId = needsAppGrant(checked.tool)
+    ? (await appGrants(deps.db, p.teamId, app.connector.id, app.uri, app.connector.tools)).get(
+        checked.tool.name,
+      )
+    : undefined;
+  const ungranted = grantRefusal(checked.tool, grantId !== undefined);
+  if (ungranted) return { ok: false, reason: ungranted };
   const rules = await deps.rules.load(p.teamId, p.userId, now);
-  const bridge = appBridgeDecision(app.connector.id, checked.tool, input.data, rules, now);
-  return bridge.allowed ? { ok: true, args: input.data } : { ok: false, reason: bridge.reason };
+  const bridge = appBridgeDecision(
+    app.connector.id,
+    checked.tool,
+    input.data,
+    rules,
+    now,
+    grantId !== undefined,
+  );
+  if (!bridge.allowed) return { ok: false, reason: bridge.reason };
+  // The tighter write bucket (KOBE-642): per member and app.
+  if (grantId !== undefined && !(await deps.writeLimiter.allow(`${p.userId}:${app.appId}`))) {
+    return { ok: false, reason: "rate_limited", grantId };
+  }
+  return { ok: true, args: input.data, grantId };
 }
 
 /**
@@ -268,8 +309,12 @@ async function decideCall(
   }
   const decided = await decide(deps, p, app, request.tool, request.arguments, now);
   return decided.ok
-    ? { ok: true, app, what, args: decided.args }
-    : { ok: false, reason: decided.reason, what };
+    ? { ok: true, app, what: { ...what, grantId: decided.grantId }, args: decided.args }
+    : {
+        ok: false,
+        reason: decided.reason,
+        what: decided.grantId === undefined ? what : { ...what, grantId: decided.grantId },
+      };
 }
 
 /**

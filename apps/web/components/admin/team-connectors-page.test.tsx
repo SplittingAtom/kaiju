@@ -433,3 +433,136 @@ describe("a connector with many tools (KOBE-835)", () => {
     expect(card("jira").queryByRole("searchbox")).toBeNull();
   });
 });
+
+describe("App write grants (KOBE-642)", () => {
+  const grantable = (over: Record<string, unknown> = {}) =>
+    connector({
+      enabled: true,
+      exposure: "all",
+      tools: [
+        tool("get_issue", { read_only: true, annotations: { readOnlyHint: true } }),
+        tool("stop_runtime", { app_visible: true, annotations: { destructiveHint: true } }),
+        tool("start_runtime", { app_visible: true, annotations: { destructiveHint: false } }),
+        tool("model_only", { app_visible: false, annotations: {} }),
+      ],
+      apps: [
+        { uri: "ui://foundry/runtimes", title: "Runtimes" },
+        { uri: "ui://foundry/storage", title: "Storage" },
+      ],
+      app_grants: [],
+      ...over,
+    });
+  const row = (name: string) => card("jira").getByRole("listitem", { name: `${name} tool` });
+
+  it("offers one checkbox per app on app-visible write tools only", async () => {
+    stubApi({ [`GET ${BASE}`]: [200, { connectors: [grantable()] }] });
+    renderTeam(<TeamConnectorsPage />);
+    await screen.findByRole("article", { name: "jira" });
+    const stop = within(row("stop_runtime"));
+    expect(stop.getByLabelText("Allow Runtimes to call this")).toBeTruthy();
+    expect(stop.getByLabelText("Allow Storage to call this")).toBeTruthy();
+    expect(stop.getByText(/May delete or overwrite data: destructiveHint: true/)).toBeTruthy();
+    expect(within(row("start_runtime")).queryByText(/May delete/)).toBeNull();
+    expect(within(row("get_issue")).queryByLabelText(/Allow/)).toBeNull();
+    expect(within(row("model_only")).queryByLabelText(/Allow/)).toBeNull();
+  });
+
+  it("asks to confirm a destructive grant, then grants it for that app only", async () => {
+    const granted = grantable({
+      app_grants: [
+        {
+          id: "g-1",
+          template_uri: "ui://foundry/runtimes",
+          tool: "stop_runtime",
+          granted_at: "2026-12-07T00:00:00Z",
+        },
+      ],
+    });
+    const calls = stubApi({
+      [`GET ${BASE}`]: [
+        [200, { connectors: [grantable()] }],
+        [200, { connectors: [granted] }],
+      ],
+      [`PUT ${BASE}/c-1/app-grants`]: [200, { grant: { id: "g-1" } }],
+    });
+    renderTeam(<TeamConnectorsPage />);
+    await screen.findByRole("article", { name: "jira" });
+    await userEvent.click(
+      within(row("stop_runtime")).getByLabelText("Allow Runtimes to call this"),
+    );
+    const text = await answerConfirm(/Allow Runtimes to call stop_runtime/, /Allow Runtimes/);
+    expect(text).toMatch(/destructiveHint: true/);
+    const put = calls.find((c) => c.method === "PUT");
+    expect(JSON.parse(String(put?.body))).toEqual({
+      template_uri: "ui://foundry/runtimes",
+      tool: "stop_runtime",
+      confirm: true,
+    });
+    const stop = within(row("stop_runtime"));
+    expect(
+      ((await stop.findByLabelText("Allow Runtimes to call this")) as HTMLInputElement).checked,
+    ).toBe(true);
+    expect((stop.getByLabelText("Allow Storage to call this") as HTMLInputElement).checked).toBe(
+      false,
+    );
+  });
+
+  it("revokes a grant without asking", async () => {
+    const granted = grantable({
+      app_grants: [
+        {
+          id: "g-1",
+          template_uri: "ui://foundry/runtimes",
+          tool: "start_runtime",
+          granted_at: "2026-12-07T00:00:00Z",
+        },
+      ],
+    });
+    const calls = stubApi({
+      [`GET ${BASE}`]: [
+        [200, { connectors: [granted] }],
+        [200, { connectors: [grantable()] }],
+      ],
+      [`DELETE ${BASE}/c-1/app-grants/g-1`]: [204],
+    });
+    renderTeam(<TeamConnectorsPage />);
+    await screen.findByRole("article", { name: "jira" });
+    await userEvent.click(
+      within(row("start_runtime")).getByLabelText("Allow Runtimes to call this"),
+    );
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+  });
+
+  it("disables the checkbox while the exposure leaves the tool out (ac-5)", async () => {
+    stubApi({
+      [`GET ${BASE}`]: [
+        200,
+        {
+          connectors: [
+            grantable({
+              exposure: "read_only",
+              app_grants: [
+                {
+                  id: "g-1",
+                  template_uri: "ui://foundry/runtimes",
+                  tool: "stop_runtime",
+                  granted_at: "2026-12-07T00:00:00Z",
+                },
+              ],
+            }),
+          ],
+        },
+      ],
+    });
+    renderTeam(<TeamConnectorsPage />);
+    await screen.findByRole("article", { name: "jira" });
+    const box = within(row("stop_runtime")).getByLabelText(
+      "Allow Runtimes to call this",
+    ) as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+    expect(box.checked).toBe(false);
+    expect(
+      within(row("stop_runtime")).getAllByText("The team exposes read-only tools only.").length,
+    ).toBeGreaterThan(0);
+  });
+});

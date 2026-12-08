@@ -265,7 +265,7 @@ describe("app calls (ac-1, ac-4)", () => {
     });
     calls.length = 0;
     const cases: [string, unknown, number, string][] = [
-      ["drop_table", { table: "t" }, 403, "tool_not_read_only"],
+      ["drop_table", { table: "t" }, 403, "app_tool_not_granted"],
       ["query_sql", { table: "t" }, 403, "tool_not_app_visible"],
       ["only_other", { table: "t" }, 403, "tool_not_in_app"],
       ["preview_table", { table: 7 }, 422, "invalid_arguments"],
@@ -287,7 +287,7 @@ describe("app calls (ac-1, ac-4)", () => {
     expect((await appCall(alice, appId, "preview_table")).json.error.code).toBe("tool_drifted");
     expect(calls).toEqual([]);
     expect((await audits(id)).map((r) => [r.target.decision, r.target.reason])).toEqual([
-      ["denied", "tool_not_read_only"],
+      ["denied", "app_tool_not_granted"],
       ["denied", "tool_not_app_visible"],
       ["denied", "tool_not_in_app"],
       ["denied", "invalid_arguments"],
@@ -330,7 +330,9 @@ describe("app calls (ac-1, ac-4)", () => {
         [team, scope, user, effect, glob, rootId, scope === "user" ? "forever" : null],
       );
     await rule("user", "allow", "mcp__apps4_rules__drop_table", aliceId);
-    expect((await appCall(alice, appId, "drop_table")).json.error.code).toBe("tool_not_read_only");
+    expect((await appCall(alice, appId, "drop_table")).json.error.code).toBe(
+      "app_tool_not_granted",
+    );
     const ask = await rule("team", "ask", "mcp__apps4_rules__preview_table");
     expect((await appCall(alice, appId, "preview_table")).json.error.code).toBe("app_no_prompt");
     await h.admin.query(`DELETE FROM tool_rules WHERE id = $1`, [ask.rows[0]?.id]);
@@ -425,7 +427,7 @@ describe("rail picker calls naming the thread on screen (KOBE-460)", () => {
     const appId = appIdOf(id, "ui://cat/explorer");
     const own = await thread(aliceId);
     expect((await pickerCall(alice, appId, "drop_table", own)).json.error.code).toBe(
-      "tool_not_read_only",
+      "app_tool_not_granted",
     );
     await enable(id, "custom", ["mcp__apps460_rules__open_explorer"]);
     expect((await pickerCall(alice, appId, "preview_table", own)).json.error.code).toBe(
@@ -697,7 +699,7 @@ describe("tracing (KOBE-527)", () => {
     await traced(async (exporter) => {
       expect((await appCall(alice, appId, "drop_table")).status).toBe(403);
       expect(childOfRoute(exporter, "app_call.decide")?.attributes).toEqual({
-        "kaiju.app_call.outcome": "tool_not_read_only",
+        "kaiju.app_call.outcome": "app_tool_not_granted",
       });
       expect(named(exporter, "app_call.proxy")).toHaveLength(0);
     });

@@ -31,8 +31,17 @@ sandboxed frame with an opaque origin. The app talks to Kaiju only over the fram
   structured content, `openLinks`) and the host context (theme, display mode, size, locale, and
   `availableDisplayModes` `inline` and `fullscreen`). It carries no member or team identifiers.
   Decide what to do from the capabilities and the context, not from the host name.
-- **`tools/call`** and **`tools/list`** go through Kaiju's server, which decides every call like
-  any other tool call (approvals included).
+- **`tools/call`** and **`tools/list`** go through Kaiju's server, which decides every call. An
+  app may call its own connector's pinned tools that apps may see (`_meta.ui.visibility` includes
+  `app`, the default) and the team exposes. A tool without `readOnlyHint: true` is refused with
+  the reason `app_tool_not_granted` unless a team admin allowed your app (its `ui://` template)
+  to call that tool; `tools/list` lists such a tool only once it is allowed. Deny and ask rules
+  still apply and nobody is ever asked for an approval from an app (an ask rule refuses with
+  `app_no_prompt`). A refused call answers with the reason and a message you can show; leave your
+  state unchanged. Ask the member to confirm destructive actions in your app: the team admin's
+  grant is the team's consent, your confirm is the member's. Granted calls share a limit of 10 a
+  minute per member and app. A grant ends when your template or the tool's input schema or
+  annotations change, so set the annotations right before you ship.
 - **`ui/message`** puts text, or items (below), into the member's message draft. Kaiju never sends
   it for the member.
 - **`ui/update-model-context`** shows a context chip (at most 8 KiB).
