@@ -300,6 +300,12 @@ admin, who sees it in the audit log and on **Users**.
 **I see the wrong workspace's threads.** Switch with the **Workspace** switcher at the top of the
 rail.
 
+**"That conversation is not in this Workspace".** The link or address named a conversation the
+current Workspace does not have: it was deleted (look in Trash), or it belongs to another
+Workspace. Kaiju opened a new conversation instead. Switch to the right Workspace with the
+**Workspace** switcher; it opens your latest conversation there, and the Threads panel lists the
+rest. See [The rail](../getting-started/layout.md#the-rail).
+
 **Which version of Kaiju is running?** Open the guide (the **Docs** icon in the bar). Beside its
 title it shows the running build: **Build** and the build number (the first 12 characters of the
 commit it was built from), then the build date and time in UTC, for example

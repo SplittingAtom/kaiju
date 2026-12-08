@@ -12,6 +12,7 @@ import {
   COMPOSER_OPENING_NOTE,
 } from "./composer-opening";
 import { openRowMenu } from "./testing";
+import { THREAD_NOT_FOUND_NOTICE } from "./thread-not-found-notice";
 
 /**
  * KOBE-866: a thread opened by its address (`/?thread=<id>`). Until assistant-ui switches the
@@ -210,11 +211,30 @@ describe("composer of a thread opened by its address (KOBE-866)", () => {
     await expectNewConversationUntouched();
   });
 
-  it("a thread that cannot be opened gives the composer back (a new conversation)", async () => {
+  it("a thread not found gives a new conversation with a notice, not the error (KOBE-933)", async () => {
     window.history.replaceState(null, "", "/?thread=00000000-0000-4000-8000-00009999aaaa");
     render(<ChatApp fetchFn={fetchFn} eventSource={fake.eventSource} />);
     release();
-    expect((await screen.findAllByText("No thread with that id."))[0]).toBeTruthy();
+    expect(await screen.findByText(THREAD_NOT_FOUND_NOTICE)).toBeTruthy();
     await waitFor(async () => expect((await message()).disabled).toBe(false));
+    expect(screen.queryByText("No thread with that id.")).toBeNull();
+    // The address no longer names it: a reload or a send does not ask for it again.
+    expect(window.location.search).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss conversation not found notice" }));
+    expect(screen.queryByText(THREAD_NOT_FOUND_NOTICE)).toBeNull();
+  });
+
+  it("a thread that fails to load for another reason stays in the address (KOBE-933)", async () => {
+    const id = "00000000-0000-4000-8000-00009999aaab";
+    window.history.replaceState(null, "", `/?thread=${id}`);
+    const failing: typeof fetch = async (input, init) =>
+      String(input).startsWith(`/v1/threads/${id}`)
+        ? new Response(null, { status: 503 })
+        : fetchFn(input, init);
+    render(<ChatApp fetchFn={failing} eventSource={fake.eventSource} />);
+    release();
+    expect((await screen.findAllByRole("button", { name: /try again/i }))[0]).toBeTruthy();
+    expect(window.location.search).toBe(`?thread=${id}`);
+    expect(screen.queryByText(THREAD_NOT_FOUND_NOTICE)).toBeNull();
   });
 });
