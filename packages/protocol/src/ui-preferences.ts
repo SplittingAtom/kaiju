@@ -28,7 +28,9 @@ import { z } from "zod";
  * `collapsed_columns` (KOBE-913): which of the artifact column and the conversation column the
  * member collapsed to a slim strip, per window band where they are columns side by side (`wide`,
  * 1100 px and up; `medium`, 820 to 1100 px). Absent is expanded; the client keeps at most one of
- * the two collapsed and sends the whole value on each change.
+ * the two collapsed and sends the whole value on each change. With two conversation panes
+ * (KOBE-918) `conversation` means both panes collapsed, and `pane` (`primary` or `secondary`) the
+ * one pane collapsed while the other stays open.
  * `split_panes` (KOBE-917): split conversations, per window band where two panes sit split
  * (`wide`, `medium`): the arrangement the member chose where both are possible (`stacked` or
  * `side_by_side`; absent follows the window's width) and the first pane's share of each
@@ -78,9 +80,15 @@ export type RailTab = (typeof RAIL_TABS)[number];
 export const COLUMN_BANDS = ["wide", "medium"] as const;
 export type ColumnBand = (typeof COLUMN_BANDS)[number];
 
+/** The two conversation panes of a split (split conversations, KOBE-916..918). */
+export const SPLIT_PANE_IDS = ["primary", "secondary"] as const;
+export type SplitPaneId = (typeof SPLIT_PANE_IDS)[number];
+
 const collapsedColumnsOfBand = z.strictObject({
   artifact: z.boolean().optional(),
   conversation: z.boolean().optional(),
+  /** KOBE-918: the one split pane collapsed to its strip while the other is open. */
+  pane: z.enum(SPLIT_PANE_IDS).optional(),
 });
 
 /** KOBE-913: the collapsed columns, per band. */

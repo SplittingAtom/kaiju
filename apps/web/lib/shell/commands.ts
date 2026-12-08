@@ -755,6 +755,14 @@ const LIST = [
     scope: "thread",
     readOnlySafe: true,
   },
+  // Split conversations (SC-C, KOBE-918): a pane of two collapses to a strip on the right.
+  {
+    id: "collapse-pane",
+    name: "Collapse this conversation",
+    icon: PanelRightCloseIcon,
+    scope: "thread",
+    readOnlySafe: true,
+  },
   // Split conversations (SC-B, KOBE-917): two conversations in the conversation column. The
   // title line's Split menu lists the `split-menu` commands; the palette lists them too.
   { id: "split-actions", name: "Split", icon: SquareSplitVerticalIcon, scope: "thread" },
