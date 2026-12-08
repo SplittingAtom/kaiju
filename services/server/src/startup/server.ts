@@ -50,6 +50,11 @@ export interface StartServerOptions {
   readonly log?: Logger;
   /** The Kubernetes RuntimeClass listing behind the isolation gate (tests pass a fake). */
   readonly listRuntimeClasses?: typeof listRuntimeClasses;
+  /**
+   * The sandbox listener's port instead of the sandbox settings' `targetPort` (tests pass 0 for
+   * any free port, KOBE-939).
+   */
+  readonly sandboxListenPort?: number;
 }
 
 export interface RunningServer {
@@ -454,6 +459,9 @@ export async function startServer(
     workspaceSync,
     app,
     tracing: settings.tracing,
+    ...(options.sandboxListenPort === undefined
+      ? {}
+      : { sandboxListenPort: options.sandboxListenPort }),
   });
   checkConnectionBudgetSoon(config, deps, log);
   const stopOnce = async () => {
