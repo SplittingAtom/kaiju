@@ -455,15 +455,18 @@ describe("Site console home tiles", () => {
     };
     // web is one replica short: yellow is the worst.
     expect(health.status).toBe("yellow");
-    expect(Object.fromEntries(health.checks.map((c) => [c.id, [c.status, c.label]]))).toEqual({
-      nodes: ["green", "2 of 2 nodes ready"],
-      deployments: ["yellow", "web below desired replicas"],
-      postgres: ["green", "Reachable"],
-      team_reconcile: ["green", "No reconcile failures"],
-      // Four calls in the last hour are too few to judge the providers by.
-      model_providers: ["green", "Gateway in sync; 4 calls in the last hour"],
-      background_jobs: ["unknown", "No job runs recorded yet"],
-    });
+    // KOBE-852's checks; SH-2 and SH-3 add more (their own tests).
+    expect(Object.fromEntries(health.checks.map((c) => [c.id, [c.status, c.label]]))).toMatchObject(
+      {
+        nodes: ["green", "2 of 2 nodes ready"],
+        deployments: ["yellow", "web below desired replicas"],
+        postgres: ["green", "Reachable"],
+        team_reconcile: ["green", "No reconcile failures"],
+        // Four calls in the last hour are too few to judge the providers by.
+        model_providers: ["green", "Gateway in sync; 4 calls in the last hour"],
+        background_jobs: ["unknown", "No job runs recorded yet"],
+      },
+    );
   });
 
   it("reads the reconcile record only while reconciles fail, writing nothing itself", async () => {
