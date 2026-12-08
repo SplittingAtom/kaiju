@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+  appToolGrants,
   connectorGrants,
+  connectorUiResources,
   connectors,
   teamConnectors,
   threadConnectorsOff,
@@ -60,5 +62,37 @@ export const connectorsFixtures: Record<(typeof connectorsDomain.team)[number], 
     await tx
       .insert(threadConnectorsOff)
       .values({ teamId, threadId: thread.id, connectorId: connector.id, turnedOffBy: userId });
+  },
+  app_tool_grants: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    const [connector] = await tx
+      .insert(connectors)
+      .values({ name: `probe-${randomUUID().slice(0, 8)}`, url: "https://mcp.probe.test/mcp" })
+      .returning({ id: connectors.id });
+    if (!connector) throw new Error("probe: connector insert returned nothing");
+    await tx
+      .insert(teamConnectors)
+      .values({ teamId, connectorId: connector.id, exposure: "all", enabledBy: userId });
+    const hash = "0".repeat(64);
+    await tx.insert(connectorUiResources).values({
+      connectorId: connector.id,
+      uri: "ui://probe/app",
+      mimeType: "text/html;profile=mcp-app",
+      html: "<!doctype html>",
+      sha256: hash,
+      pinnedHash: hash,
+      approved: true,
+    });
+    await tx.insert(appToolGrants).values({
+      teamId,
+      connectorId: connector.id,
+      templateUri: "ui://probe/app",
+      toolName: "probe_write",
+      inputSchemaSha256: hash,
+      annotations: { destructiveHint: true },
+      templatePinnedHash: hash,
+      grantedBy: userId,
+    });
   },
 };

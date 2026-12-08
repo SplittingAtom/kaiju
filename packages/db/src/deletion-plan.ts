@@ -127,6 +127,8 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   sandbox_run_leases: cascade("threads"),
   sandbox_eval_connections: cascade("threads"),
   thread_connectors_off: cascade("threads"),
+  // App write grants (KOBE-642) go with the team's connector enablement.
+  app_tool_grants: cascade("team_connectors"),
   memory_dismissals: cascade("threads"),
   memory_learning_watermarks: cascade("threads"),
   run_skipped_actions: cascade("runs"),
