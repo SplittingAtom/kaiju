@@ -17,6 +17,7 @@ import { useCallback, useMemo, type ComponentProps, type ReactNode } from "react
 import type { ApiError } from "../../lib/api/client";
 import type { ChatSession } from "../../lib/chat/session";
 import { createThreadListAdapter } from "../../lib/chat/thread-list-adapter";
+import { newDraftKey } from "../../lib/chat/panes";
 import { useThreadListReload } from "../../lib/chat/use-thread-list-reload";
 import { ThreadAppsProvider } from "../apps/thread-apps";
 import { PaneCommands } from "../shell/app-commands";
@@ -59,11 +60,13 @@ export const STARTER_SUGGESTIONS = [
  * NC4: another conversation in the pane ends the draft's project.
  */
 export function usePaneRuntime({
+  pane,
   session,
   threadId,
   setThreadId,
   onListError,
 }: {
+  readonly pane: PaneId;
   readonly session: ChatSession;
   readonly threadId: string | undefined;
   readonly setThreadId: (id: string | undefined, how?: "push" | "replace") => void;
@@ -86,7 +89,13 @@ export function usePaneRuntime({
     },
     [session, setThreadId, markSwitched],
   );
-  const runtime = useKaijuRuntime({ session, adapter, threadId, onThreadIdChange: changeThread });
+  const runtime = useKaijuRuntime({
+    session,
+    adapter,
+    threadId,
+    onThreadIdChange: changeThread,
+    newDraft: newDraftKey(pane),
+  });
   // Created, retitled, pinned, archived, moved: the list is read again (its titles too).
   useThreadListReload(session, runtime);
   return { runtime, opening, missing, dismissMissing };
@@ -224,6 +233,7 @@ function SecondPaneBody({
   // The first pane's rail shows list errors; this pane's list is only its own runtime's.
   const ignoreListError = useCallback(() => {}, []);
   const { runtime, opening, missing, dismissMissing } = usePaneRuntime({
+    pane: "secondary",
     session,
     threadId: threadId ?? undefined,
     setThreadId: setPaneThread,

@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
+import { act, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { afterPop, secondThreadFromUrl, threadFromUrl } from "./use-thread-url";
+import { afterPop, secondThreadFromUrl, threadFromUrl, useThreadUrls } from "./use-thread-url";
 
 const A = "00000000-0000-4000-8000-00000000000a";
 const B = "00000000-0000-4000-8000-00000000000b";
@@ -51,5 +52,28 @@ describe("the address of two conversations (SC-9)", () => {
       second: undefined,
       keepFirst: false,
     });
+  });
+});
+
+describe("useThreadUrls", () => {
+  it("never opens the first pane's thread in the second (one view per thread)", () => {
+    window.history.replaceState(null, "", `/?thread=${A}&thread2=${B}`);
+    const { result } = renderHook(() => useThreadUrls("team", "/", true));
+    act(() => result.current.setSecond(A));
+    expect(result.current.second).toBe(B);
+    expect(window.location.search).toBe(`?thread=${A}&thread2=${B}`);
+    act(() => result.current.setSecond(C));
+    expect(result.current.second).toBe(C);
+    expect(window.location.search).toBe(`?thread=${A}&thread2=${C}`);
+  });
+
+  it("renders once on mount when the address already matches (no extra render)", () => {
+    window.history.replaceState(null, "", `/?thread=${A}`);
+    let renders = 0;
+    renderHook(() => {
+      renders += 1;
+      return useThreadUrls("team", "/", false);
+    });
+    expect(renders).toBe(1);
   });
 });

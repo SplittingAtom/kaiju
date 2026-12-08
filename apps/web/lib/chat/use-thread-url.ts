@@ -113,8 +113,11 @@ export function useThreadUrls(
     if (pathname !== "/" || !onChatPage()) return;
     const second = split ? secondThreadFromUrl() : undefined;
     const draft = split && current.current.second === null;
-    current.current = { first: threadFromUrl(), second: second ?? (draft ? null : undefined) };
-    setPanes(current.current);
+    const next = { first: threadFromUrl(), second: second ?? (draft ? null : undefined) };
+    // Unchanged (the first render, a panel closed onto the same threads): no extra render.
+    if (next.first === current.current.first && next.second === current.current.second) return;
+    current.current = next;
+    setPanes(next);
   }, [pathname, split]);
   // `replace` (KOBE-933): a thread not found leaves no history entry Back would return to.
   // The second pane's thread opened in the first closes the second pane (one view per thread).
@@ -128,7 +131,8 @@ export function useThreadUrls(
   }, []);
   const setSecond = useCallback<SetSecondThread>(
     (id, how = "push") => {
-      if (!split) return;
+      // Never the first pane's thread: one view per thread (the workspace focuses it instead).
+      if (!split || (id !== null && id !== undefined && id === current.current.first)) return;
       current.current = { ...current.current, second: id };
       setPanes(current.current);
       if (!onChatPage() || idFromUrl(THREAD2_PARAM) === (id ?? undefined)) return;

@@ -1,11 +1,12 @@
 "use client";
 
 import { useAui, useAuiState } from "@assistant-ui/react";
-import { useEffect, useMemo } from "react";
+import { useContext, useEffect, useMemo } from "react";
 import { adjacentThread, threadOrder } from "../../lib/chat/thread-groups";
 import { onShowFilesRequest } from "../../lib/shell/files-request";
 import type { MenuBinding, MenuBindings } from "../../lib/shell/menu";
 import { useArtifactPanel, type ArtifactPanelApi } from "../chat/artifact-state";
+import { ChatSessionContext } from "../chat/kaiju-runtime";
 import { useDetail } from "../chat/detail";
 import { useEndDraftProject } from "../chat/use-draft-project";
 import { useColumns, type ColumnsApi } from "./column-state";
@@ -103,7 +104,12 @@ function useThreadSteps(): MenuBindings {
   const aui = useAui();
   const { groups } = useThreadGroups();
   const current = useAuiState((s) => s.threads.mainThreadId);
-  const order = useMemo(() => threadOrder(groups), [groups]);
+  const activity = useContext(ChatSessionContext)?.activity;
+  // Never onto the other pane's thread (split conversations SC-A: one view per thread).
+  const order = useMemo(
+    () => threadOrder(groups).filter((id) => id === current || !activity?.isOnScreen(id)),
+    [groups, current, activity],
+  );
   const step = (dir: -1 | 1, end: string): MenuBinding => {
     const target = adjacentThread(order, current, dir);
     const others = order.some((id) => id !== current);

@@ -8,6 +8,7 @@ import { AssistantRuntimeProvider, Suggestions, useAui } from "@assistant-ui/rea
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { ChatSession } from "../../lib/chat/session";
+import { paneForThread } from "../../lib/chat/panes";
 import { splitConversationsOn } from "../../lib/chat/split-flag";
 import { threadFromUrl, useThreadUrls, UUID } from "../../lib/chat/use-thread-url";
 import { createFilesApi } from "../../lib/files/api";
@@ -121,6 +122,10 @@ export function ChatWorkspace({
   // The focused pane (the member's last click or key in one): global commands act on it.
   const [focusedPane, setFocusedPane] = useState<PaneId>("primary");
   const focused: PaneId = second === undefined ? "primary" : focusedPane;
+  // A split that closes leaves the first pane focused, also when the next one opens.
+  useEffect(() => {
+    if (second === undefined) setFocusedPane("primary");
+  }, [second]);
   // The panels return here, to this thread (CE4, KOBE-452).
   useEffect(() => rememberLastThread(session.teamId, threadId), [session, threadId]);
   // The threads on screen are seen: never "new activity" (KOBE-453, the Threads button's dot).
@@ -131,10 +136,26 @@ export function ChatWorkspace({
       ),
     [session, threadId, second],
   );
-  // A thread chosen in the palette or the search opens in the focused pane.
-  const openThread = useCallback(
-    (id: string) => (focused === "secondary" ? setSecond(id) : setThreadId(id)),
-    [focused, setSecond, setThreadId],
+  // A thread opens in the pane it was chosen from (the palette and the search: the focused one);
+  // a thread already on screen focuses its pane instead of showing twice (`paneForThread`).
+  const openFrom = useCallback(
+    (from: PaneId, id: string) => {
+      const { pane, open } = paneForThread(id, { first: threadId, second }, from);
+      if (!open) setFocusedPane(pane);
+      else if (pane === "secondary") setSecond(id);
+      else setThreadId(id);
+    },
+    [threadId, second, setSecond, setThreadId],
+  );
+  const openThread = useCallback((id: string) => openFrom(focused, id), [openFrom, focused]);
+  const openInSecond = useCallback((id: string) => openFrom("secondary", id), [openFrom]);
+  // The second pane's own switches (a not-found thread, New conversation, its first send).
+  const setSecondThread = useCallback(
+    (id: string | null, how?: "push" | "replace") => {
+      if (id !== null && id === threadId) setFocusedPane("primary");
+      else setSecond(id, how);
+    },
+    [threadId, setSecond],
   );
   // A link from before KOBE-452 (`/?thread=…&area=memory`) opens that page's panel over the thread.
   useEffect(() => {
@@ -167,6 +188,7 @@ export function ChatWorkspace({
   // starts without one); switching workspace builds a new session, which starts without one too.
   // Created, retitled, pinned, archived, moved, another folder: the rail reads the list again.
   const { runtime, opening, missing, dismissMissing } = usePaneRuntime({
+    pane: "primary",
     session,
     threadId,
     setThreadId,
@@ -282,10 +304,10 @@ export function ChatWorkspace({
                                     <SecondPane
                                       session={session}
                                       threadId={second}
-                                      setThreadId={setSecond}
+                                      setThreadId={setSecondThread}
                                       focused={focused === "secondary"}
                                       onFocus={setFocusedPane}
-                                      onOpenThread={setSecond}
+                                      onOpenThread={openInSecond}
                                     />
                                   )}
                                 </ConversationColumn>

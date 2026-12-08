@@ -13,6 +13,7 @@ import { teamHeaders } from "../teams";
 import { rememberLastThread } from "./last-thread";
 
 const THREAD_PARAM = "thread";
+const THREAD2_PARAM = "thread2";
 
 async function newestOf(
   url: string,
@@ -51,6 +52,8 @@ export async function latestThreadIn(
 export function addressAfterSwitch(href: string, threadId: string | undefined): string {
   const url = new URL(href);
   url.searchParams.delete(THREAD_PARAM);
+  // A second pane's thread (split conversations, SC-9) is the old Workspace's too.
+  url.searchParams.delete(THREAD2_PARAM);
   if (url.pathname === "/" && threadId !== undefined) url.searchParams.set(THREAD_PARAM, threadId);
   return url.toString();
 }

@@ -149,7 +149,10 @@ const CANNOT_BRANCH = {
  * the app's context providers are not reliably above it (a remounted app saw the previous
  * session's value).
  */
-export function useKaijuThreadRuntime(session: ChatSession): AssistantRuntime {
+export function useKaijuThreadRuntime(
+  session: ChatSession,
+  newDraft: string = NEW_DRAFT,
+): AssistantRuntime {
   const aui = useAui();
   const remoteId = useAuiState((s) => s.threadListItem.remoteId);
   const { controller, state } = useThreadController(session, remoteId);
@@ -178,7 +181,8 @@ export function useKaijuThreadRuntime(session: ChatSession): AssistantRuntime {
   /** Sends on the thread on screen; a new thread is created first (title = the message). */
   const send = async (typed: string, parentEntryId?: string): Promise<boolean> => {
     let threadId = aui.threadListItem.getState().remoteId;
-    const draft = threadId ?? NEW_DRAFT;
+    // A pane's own new-conversation draft (split conversations SC-A: one per pane).
+    const draft = threadId ?? newDraft;
     // Dropped files' chips go as their markers after the text (their marker alone when no text).
     const withMentions = session.mentions.contentFor(draft, typed);
     // Elements picked in a rendered page go as lines after the text (KOBE-880).
@@ -328,9 +332,9 @@ export function useKaijuThreadRuntime(session: ChatSession): AssistantRuntime {
   });
 }
 
-function threadRuntimeHookFor(session: ChatSession): () => AssistantRuntime {
+function threadRuntimeHookFor(session: ChatSession, newDraft: string): () => AssistantRuntime {
   return function useSessionThreadRuntime() {
-    return useKaijuThreadRuntime(session);
+    return useKaijuThreadRuntime(session, newDraft);
   };
 }
 
@@ -345,9 +349,11 @@ export function useKaijuRuntime(options: {
   readonly adapter: RemoteThreadListAdapter;
   readonly threadId: string | undefined;
   readonly onThreadIdChange: (threadId: string | undefined) => void;
+  /** The key of this runtime's new-conversation draft (`newDraftKey` of its pane). */
+  readonly newDraft?: string;
 }): AssistantRuntime {
-  const { session } = options;
-  const runtimeHook = useMemo(() => threadRuntimeHookFor(session), [session]);
+  const { session, newDraft = NEW_DRAFT } = options;
+  const runtimeHook = useMemo(() => threadRuntimeHookFor(session, newDraft), [session, newDraft]);
   return useRemoteThreadListRuntime({
     adapter: options.adapter,
     threadId: options.threadId,

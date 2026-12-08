@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #861)
 - **Branch / worktree:** `kobe-916-split-pane-foundation` in `../Kaiju-wt916`
 - **Depends on:** KOBE-913 (collapsible columns), KOBE-933 (thread-not-found, `replace`)
 - **Spec:** `docs/specs/split-conversations.md` (PR #840), decisions SC-1..SC-9 (Chris)
@@ -45,14 +45,26 @@
 - The second pane's composer does not take the focus on load; its header has no Collapse
   button (per-pane collapse is SC-C).
 
+## Review fixes (coordinator, PR #861)
+
+1. Workspace switch drops `thread2` as well as `thread` (`addressAfterSwitch`).
+2. One view per thread: `paneForThread()` (`lib/chat/panes.ts`). A thread already on screen
+   focuses its pane rather than opening twice (palette, search, links in a pane). `setSecond`
+   ignores the first pane's thread, and previous/next conversation skip the other pane's thread.
+   The first pane opening the second's thread still closes the second (rail rows).
+3. Each pane has its own new-conversation draft key (`newDraftKey`: `new`, `new-2`) for
+   attachments, mentions, skill picks, app items and page picks (runtime `newDraft` option,
+   composer, steer, app composer). Draft project, model and agent stay per session (SC-B).
+4. The focused pane goes back to the first pane when the split closes.
+5. `useThreadUrls`' pathname effect skips `setPanes` when nothing changed.
+
 ## Seams for later tickets
 
 - **SC-B (KOBE-917):** layout (side by side, dividers, 1280 px rule), open in split (menus,
   palette, drag), close (×), saved preferences, below-820 switcher, focus ring styling (hook:
   `data-kaiju-pane-focused` on the focused pane's frame, only while split). "New conversation in
   split" = `setSecond(null)` in `ChatWorkspace`. Draft state (project, model, agent) is per
-  session, so two new-conversation drafts share it: decide there. Two panes on one thread are
-  not prevented by `setSecond`.
+  session, so two new-conversation drafts share it: decide there.
 - **SC-C (KOBE-918):** per-pane collapse: reuse `ConversationStrip` (`gauge` slot, `controls`
   id) with `useStripStatus` of the pane's extras; `ConversationColumn` collapses the column only.
 - **SC-D (KOBE-919):** shortcuts to switch focus, announcements naming the conversation, region
@@ -80,6 +92,8 @@ SC-D (KOBE-919), as the spec's build order says.
 - ac-2: same file, "New conversation (Mod+Shift+O) replaces the focused pane only (SC-7)",
   "Stop (Mod+.) stops the focused pane's run, not the other's";
   `lib/shell/command-bindings.test.ts` "scoped sources".
+- Review fixes: `split-panes.test.tsx` "review fixes"; `lib/chat/panes.test.ts`;
+  `use-thread-url.test.ts` (`useThreadUrls`); `lib/shell/workspace-switch.test.ts`.
 - ac-3: same file, "both threads are on screen", "a refresh reopens the split; Back closes the
   second pane before it changes the first"; `lib/chat/thread-activity.test.ts` (two on screen,
   next activity); `lib/chat/use-thread-url.test.ts` (`afterPop`, `secondThreadFromUrl`).

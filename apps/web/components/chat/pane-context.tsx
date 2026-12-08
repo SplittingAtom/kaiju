@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useContext } from "react";
+import { newDraftKey, type PaneId } from "../../lib/chat/panes";
+
+export type { PaneId };
 
 /**
  * Which conversation pane a component is in (split conversations, SC-A, KOBE-916): the first
  * (`primary`, the only one without a split) or the second (`secondary`).
  */
-export type PaneId = "primary" | "secondary";
-
 export const PaneContext = createContext<PaneId>("primary");
 
 export function usePane(): PaneId {
@@ -21,6 +22,11 @@ export function paneDomId(base: string, pane: PaneId): string {
 
 export function usePaneDomId(base: string): string {
   return paneDomId(base, usePane());
+}
+
+/** The draft key of this pane's new conversation (`newDraftKey`). */
+export function useNewDraftKey(): string {
+  return newDraftKey(usePane());
 }
 
 export const COMPOSER_ID = "kaiju-composer";

@@ -11,7 +11,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { NEW_DRAFT } from "../../lib/chat/attachments";
 import { isThreadRunning } from "../../lib/chat/thread-state";
 import { ComposerAttachments } from "./attachment-chips";
 import { ViewingChip } from "./viewing-chip";
@@ -53,7 +52,7 @@ import { MemoryToast } from "./memory-toast";
 import { DeletionReadOnlyBanner, usePendingDeletion } from "./workspace-deletion-banner";
 import { ComposerOpening } from "./composer-opening";
 import { takeFocusAfterOpening, useThreadOpening } from "./thread-on-screen";
-import { COMPOSER_HINT_ID, COMPOSER_ID, usePaneDomId } from "./pane-context";
+import { COMPOSER_HINT_ID, COMPOSER_ID, useNewDraftKey, usePaneDomId } from "./pane-context";
 
 export { INSERT_SETTLE_MS, settlesInsert } from "./composer-app-inserts";
 
@@ -93,7 +92,8 @@ export function Composer({
   const piRefusal = refusedPiCommand(text);
   const dictation = useComposerDictation();
   const { steer, unavailable } = useSteer(extras);
-  const draft = remoteId ?? NEW_DRAFT;
+  const newDraft = useNewDraftKey();
+  const draft = remoteId ?? newDraft;
   const blocker = session.attachments.blocker(draft);
   const filePicker = useRef<HTMLInputElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);

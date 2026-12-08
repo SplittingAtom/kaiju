@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SPLIT_FLAG_KEY } from "../../lib/chat/split-flag";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
+import { MentionStore } from "../../lib/chat/mentions";
 import { ThreadActivityStore } from "../../lib/chat/thread-activity";
 import { isMacPlatform } from "../../lib/shell/shortcuts";
 import { must } from "../../lib/testing/must";
@@ -157,6 +158,49 @@ describe("the focused pane (ac-2)", () => {
     await waitFor(() => expect(cancels().length).toBe(1), WAIT);
     expect(cancels()[0]).toContain(runB);
     expect(cancels()[0]).not.toContain(runA);
+  });
+});
+
+describe("review fixes", () => {
+  it("a new conversation in each pane keeps its own draft: a send in one clears only its own", async () => {
+    const { a, b } = twoThreads();
+    openSplit(a, b);
+    await findIn("secondary", "hello from the question");
+    fireEvent.pointerDown(await paneComposer("secondary"));
+    await waitFor(() =>
+      expect(pane("secondary").hasAttribute("data-kaiju-pane-focused")).toBe(true),
+    );
+    hit("O", { shiftKey: true });
+    await waitFor(
+      () => expect(within(pane("secondary")).queryByText("hello from the question")).toBeNull(),
+      WAIT,
+    );
+    const clear = vi.spyOn(MentionStore.prototype, "clear");
+    await userEvent.setup().type(await paneComposer("secondary"), "a fresh start{Enter}");
+    await waitFor(() => expect(fake.threads.size).toBe(3), WAIT);
+    await waitFor(() => expect(clear).toHaveBeenCalledWith("new-2"));
+    expect(clear).not.toHaveBeenCalledWith("new");
+  });
+
+  it("the first pane is focused again once the split closes", async () => {
+    const { a, b } = twoThreads();
+    openSplit(a, b);
+    fireEvent.pointerDown(await paneComposer("secondary"));
+    await waitFor(() =>
+      expect(pane("secondary").hasAttribute("data-kaiju-pane-focused")).toBe(true),
+    );
+    act(() => {
+      window.history.replaceState(null, "", `/?thread=${a}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await waitFor(() => expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull());
+    act(() => {
+      window.history.replaceState(null, "", `/?thread=${a}&thread2=${b}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    await findIn("secondary", "hello from the question");
+    expect(pane("primary").hasAttribute("data-kaiju-pane-focused")).toBe(true);
+    expect(pane("secondary").hasAttribute("data-kaiju-pane-focused")).toBe(false);
   });
 });
 

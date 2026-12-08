@@ -78,6 +78,15 @@ describe("addressAfterSwitch (KOBE-933)", () => {
     expect(addressAfterSwitch(`https://k.test/?thread=${OLD}`, undefined)).toBe("https://k.test/");
   });
 
+  it("drops a second pane's thread too (split conversations, SC-9)", () => {
+    expect(addressAfterSwitch(`https://k.test/?thread=${OLD}&thread2=${PINNED}`, UNPINNED)).toBe(
+      `https://k.test/?thread=${UNPINNED}`,
+    );
+    expect(addressAfterSwitch(`https://k.test/memory?thread2=${PINNED}`, UNPINNED)).toBe(
+      "https://k.test/memory",
+    );
+  });
+
   it("names no thread under a panel or on a console", () => {
     expect(addressAfterSwitch("https://k.test/memory", UNPINNED)).toBe("https://k.test/memory");
     expect(addressAfterSwitch(`https://k.test/admin?thread=${OLD}`, UNPINNED)).toBe(
