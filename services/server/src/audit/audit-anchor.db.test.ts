@@ -61,6 +61,22 @@ describe("audit chain anchors", () => {
     expect(await anchor.tick()).toMatchObject({ ok: true, anchor: { seq: latest.seq } });
   });
 
+  it("tells the audit_chain health check what it last verified (KOBE-930)", async () => {
+    const anchor = new AuditAnchorLogger(h.deps.database.db, SECRET, log);
+    await anchor.tick();
+    // The first tick only reads the head: nothing verified yet.
+    expect(anchor.verification()).toMatchObject({ verifiedAt: null, broken: false });
+    const edited = await event();
+    await anchor.tick();
+    expect(anchor.verification().verifiedAt).toBeInstanceOf(Date);
+    await event();
+    await tamper(`UPDATE audit_log SET target = '{"forged":true}' WHERE seq = $1`, [
+      edited.seq + 1,
+    ]);
+    await anchor.tick();
+    expect(anchor.verification().broken).toBe(true);
+  });
+
   it("reports an edited row appended after the last head", async () => {
     const anchor = new AuditAnchorLogger(h.deps.database.db, SECRET, log);
     await anchor.tick();

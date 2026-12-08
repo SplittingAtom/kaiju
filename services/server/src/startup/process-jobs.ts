@@ -24,6 +24,7 @@ import { timeJob } from "@kaiju/telemetry";
 import { recordTeamReconcile as recordTeamReconcileMetrics } from "../metrics/record.js";
 import { readSiteCounts, refreshSiteGauges, SITE_GAUGES_MS } from "../metrics/site-gauges.js";
 import { createMetricsReader } from "../session-usage/metrics.js";
+import { buildSh3Sources } from "../system-health/checks/sources-build.js";
 import { createDeploymentReader } from "../system-health/deployments.js";
 import { createJobRunRecorder, type JobRunRecorder } from "../system-health/job-runs.js";
 import { SYSTEM_HEALTH_LOCK, SystemHealthRunner } from "../system-health/runner.js";
@@ -228,18 +229,21 @@ function systemHealthJobs(c: ProcessJobsContext): ProcessJob[] {
     ),
     log: c.log,
     thresholds: c.config.systemHealth.thresholds,
-    sources: sandbox
-      ? {
-          metrics: createMetricsReader({
-            kube: sandbox.kube,
-            enabled: sandbox.settings.sessionMetrics.enabled,
-          }),
-          deployments: createDeploymentReader({
-            kube: sandbox.kube,
-            namespace: sandbox.settings.releaseNamespace,
-          }),
-        }
-      : {},
+    sources: {
+      ...(sandbox
+        ? {
+            metrics: createMetricsReader({
+              kube: sandbox.kube,
+              enabled: sandbox.settings.sessionMetrics.enabled,
+            }),
+            deployments: createDeploymentReader({
+              kube: sandbox.kube,
+              namespace: sandbox.settings.releaseNamespace,
+            }),
+          }
+        : {}),
+      ...buildSh3Sources({ config: c.config, deps, sandbox }),
+    },
   });
   return [
     job("system-health", () => {
