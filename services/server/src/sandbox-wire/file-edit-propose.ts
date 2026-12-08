@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import {
   CAPABILITY_FILE_EDITS,
-  EVENT_PAYLOAD_MAX_BYTES,
   FILE_EDIT_CONTENT_MAX_BYTES,
+  FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES,
   jsonByteLength,
   utf8ByteLength,
   PROJECT_FILE_MAX_BYTES,
@@ -180,7 +180,7 @@ export async function proposeFileEdit(
       summary: frame.input.summary,
       ...(pending === undefined ? {} : { based_on_proposal_id: pending.proposal_id }),
     };
-    if (jsonByteLength(payload) > EVENT_PAYLOAD_MAX_BYTES) {
+    if (jsonByteLength(payload) > FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES) {
       return refused("too_large", "The proposed content is too large to review.");
     }
     const run = await tx.execute<{ last_seq: number }>(sql`

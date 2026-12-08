@@ -88,7 +88,7 @@ server decides every call (`policy.check`). The wire frame `file.edit_propose` i
 from a connection that announced `file_edits`, for an active leased run, and for a call the
 connection allowed with the same canonical input, taken once. The server checks the path (under
 `/workspace`, FE2) and that the run owner's synced copy has a live row there (else `not_found`:
-the agent saves its file first), content at most 128 KiB UTF-8 without NUL, summary 1–500
+the agent saves its file first), content at most 512 KiB UTF-8 without NUL (128 KiB before KOBE-943), summary 1–500
 characters. It records the proposal and answers `awaiting_user` with the path and the
 `base_sha256`. The model is told (tool guidelines and the viewed-file section) to propose edits
 to the viewed file rather than change it with write, edit or bash, and that nothing was written.
@@ -113,8 +113,11 @@ saves with `base_sha256` = the proposal's base. A 409 means the file moved on si
 the web offers to reload, and the agent can propose again against the current content.
 
 **FE11. Whole contents, not patches.** The model sends the whole new content; it is easier to
-validate, cannot misapply, and the web computes the diff it shows. 128 KiB keeps a proposal inside
-one run event (256 KiB as JSON; a larger escaped payload is refused `too_large`).
+validate, cannot misapply, and the web computes the diff it shows. A proposal travels whole in one
+run event: since KOBE-943 the content is at most 512 KiB (was 128 KiB), the `file.edit_proposed`
+event at most 1088 KiB as JSON (`FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES`, every other event keeps
+256 KiB) and the `file.edit_propose` frame at most 1 MiB; a larger escaped payload is refused
+`too_large`.
 
 **FE12. Compatibility.** Additive: an agent without `file_edits` never registers the tool and
 never gets `run.start.viewing` (the server drops it); old clients never send `viewing` or call

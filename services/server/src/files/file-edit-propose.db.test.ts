@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CAPABILITY_FILE_EDITS,
+  FILE_EDIT_CONTENT_MAX_BYTES,
   fileEditProposalsResponseSchema,
   type PolicyEngine,
 } from "@kaiju/protocol";
@@ -458,6 +459,77 @@ describe("edit-list proposals (KOBE-879, html-iteration HI11)", () => {
     expect((await check(sb, w, "call-1", input)).decision).toBe("allow");
     const other = { ...input, edits: [{ old: "Vienna", new: "Graz" }] };
     expect(errorCode(await propose(sb, w, "call-1", other))).toBe("not_allowed");
+  });
+});
+
+describe("512 KiB proposals (KOBE-943)", () => {
+  const MAX = FILE_EDIT_CONTENT_MAX_BYTES;
+
+  it("records a whole-content proposal of exactly 512 KiB, newlines and all", async () => {
+    expect(MAX).toBe(512 * 1024);
+    const w = await world();
+    const sb = await started(w);
+    const base = await seed(w, "big.txt", "old\n");
+    // Text with a newline every 64 bytes: the frame and the event are larger than the content.
+    const content = `${"x".repeat(63)}\n`.repeat(MAX / 64);
+    const input = { path: "/workspace/big.txt", content, summary: "Rewrites the file" };
+    const result = await allowed(sb, w, "call-big", input);
+    expect(result).toMatchObject({ ok: true, path: "big.txt", base_sha256: base });
+    const [event] = await proposalEvents(w.team, w.runId);
+    expect(event?.content).toBe(content);
+    expect(sb.closed).toBeUndefined();
+  });
+
+  it("records an edit-list proposal whose result is exactly 512 KiB, not 1 byte more", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const text = `${"a".repeat(MAX - 2)}\n`;
+    const base = await seed(w, "big.md", text);
+    const grown = await allowed(sb, w, "call-1", {
+      path: "big.md",
+      edits: [{ old: "a\n", new: "ab\n" }],
+      summary: "Adds a byte",
+    });
+    expect(grown).toMatchObject({ ok: true, path: "big.md", base_sha256: base });
+    const [event] = await proposalEvents(w.team, w.runId);
+    expect(Buffer.byteLength(event?.content as string)).toBe(MAX);
+
+    const w2 = await world();
+    const sb2 = await started(w2);
+    await seed(w2, "big.md", text);
+    const over = await allowed(sb2, w2, "call-2", {
+      path: "big.md",
+      edits: [{ old: "a\n", new: "abc\n" }],
+      summary: "Adds two bytes",
+    });
+    expect(errorCode(over)).toBe("too_large");
+    expect((over as { error: { message: string } }).error.message).toBe(
+      `The edited file would be larger than ${MAX} bytes, more than a proposal may hold.`,
+    );
+    expect(await proposalEvents(w2.team, w2.runId)).toEqual([]);
+  });
+
+  it("refuses 512 KiB + 1 byte as a malformed frame and keeps the connection", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "big.txt", "old\n");
+    sb.send({
+      v: 1,
+      type: "file.edit_propose",
+      request_id: "p-over",
+      run_id: w.runId,
+      thread_id: w.threadId,
+      tool_call_id: "call-over",
+      tool: "propose_file_edit",
+      input: { path: "big.txt", content: "x".repeat(MAX + 1), summary: "Too big" },
+    });
+    const error = await sb.until(() => sb.frames("error").at(-1), 5000);
+    expect(error).toMatchObject({ code: "malformed_frame" });
+    expect(sb.frames("file.edit_propose_result")).toEqual([]);
+    expect(await proposalEvents(w.team, w.runId)).toEqual([]);
+    sb.send({ v: 1, type: "ping", nonce: "still-open" });
+    await sb.until(() => sb.frames("pong").find((f) => f.nonce === "still-open"), 3000);
+    expect(sb.closed).toBeUndefined();
   });
 });
 

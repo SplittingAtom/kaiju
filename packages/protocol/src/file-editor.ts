@@ -23,8 +23,19 @@ import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 export const CAPABILITY_FILE_EDITS = "file_edits";
 export const PROPOSE_FILE_EDIT_TOOL = "propose_file_edit";
 
-/** Largest proposed content (UTF-8 bytes): the proposal travels whole in one run event. */
-export const FILE_EDIT_CONTENT_MAX_BYTES = 128 * 1024;
+/**
+ * Largest proposed content (UTF-8 bytes), for whole content and for edits (KOBE-943: 512 KiB,
+ * was 128 KiB). The proposal travels whole in one run event: see
+ * {@link FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES}.
+ */
+export const FILE_EDIT_CONTENT_MAX_BYTES = 512 * 1024;
+/**
+ * Largest `file.edit_proposed` event payload (UTF-8 JSON; KOBE-943), the one event type allowed
+ * above `EVENT_PAYLOAD_MAX_BYTES` (events.ts `EVENT_PAYLOAD_MAX_BYTES_BY_TYPE`): the content as
+ * JSON may take twice its bytes (every byte a newline, quote or backslash), plus 64 KiB for the
+ * path, summary and ids. Content that escapes larger (control characters) is refused `too_large`.
+ */
+export const FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES = 2 * FILE_EDIT_CONTENT_MAX_BYTES + 64 * 1024;
 export const FILE_EDIT_SUMMARY_MAX = 500;
 /** Longest path the model may name (absolute `/workspace/...` or relative), as `share_file`. */
 export const FILE_EDIT_PATH_MAX = 1024;
