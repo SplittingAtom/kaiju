@@ -24,6 +24,8 @@ import {
 } from "./queries.js";
 import { teamSummary } from "./team.js";
 import { teamReconcileCheck } from "../system-health/checks.js";
+import { SystemHealthRunner } from "../system-health/runner.js";
+import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
 
 /**
  * KOBE-852 (AO-3): the console homes' summary tiles. Figures per Workspace over 24 h and 7 d from
@@ -202,12 +204,7 @@ beforeAll(async () => {
       status: { availableReplicas: available },
     } as never);
   }
-  h = await openHarness({}, () => ({
-    systemHealth: {
-      metrics: createMetricsReader({ kube, enabled: true, ttlMs: 0 }),
-      deployments: createDeploymentReader({ kube, namespace: "kaiju", ttlMs: 0 }),
-    },
-  }));
+  h = await openHarness();
   ids.owner = await h.createUser("owner@sum.test", "owner");
   ids.alice = await h.createUser("alice@sum.test");
   ids.bob = await h.createUser("bob@sum.test");
@@ -408,6 +405,17 @@ describe("Workspace console home tiles", () => {
 
 describe("Site console home tiles", () => {
   it("sums the Workspaces, ranks the top five and summarises system health", async () => {
+    // KOBE-928: the tile reads what the System health runner recorded; one pass first.
+    const runner = new SystemHealthRunner({
+      db: h.deps.database.db,
+      lock: createPgReconcileLock(h.deps.database.pool, () => undefined, "kaiju.system-health"),
+      log: { warn: () => undefined, debug: () => undefined },
+      sources: {
+        metrics: createMetricsReader({ kube, enabled: true, ttlMs: 0 }),
+        deployments: createDeploymentReader({ kube, namespace: "kaiju", ttlMs: 0 }),
+      },
+    });
+    expect((await runner.tick()).ran).toBe(true);
     const ts = await tiles(owner, SITE_URL);
     expect(ts.map((t) => t.kind)).toEqual([
       "runs",
@@ -454,6 +462,7 @@ describe("Site console home tiles", () => {
       team_reconcile: ["green", "No reconcile failures"],
       // Four calls in the last hour are too few to judge the providers by.
       model_providers: ["green", "Gateway in sync; 4 calls in the last hour"],
+      background_jobs: ["unknown", "No job runs recorded yet"],
     });
   });
 

@@ -10,8 +10,6 @@ import type { ServerDeps } from "../deps.js";
 import { logger } from "../logger.js";
 import { isWorkspaceSteward } from "../memory/stewards.js";
 import { hitRateLimit } from "../rate-limit.js";
-import type { MetricsReader } from "../session-usage/metrics.js";
-import type { DeploymentReader } from "../system-health/deployments.js";
 
 const log = logger.child({ component: "admin-summary" });
 
@@ -83,15 +81,7 @@ export function teamSummaryRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
   return app;
 }
 
-export interface SystemHealthSources {
-  readonly metrics?: MetricsReader;
-  readonly deployments?: DeploymentReader;
-}
-
-export function siteSummaryRoutes(
-  deps: ServerDeps,
-  sources: SystemHealthSources = {},
-): Hono<{ Variables: AuthVariables }> {
+export function siteSummaryRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
   const db = deps.database.db;
   const cache = ttlCache<SummaryBody>(SUMMARY_CACHE_MS);
@@ -104,11 +94,7 @@ export function siteSummaryRoutes(
     return c.json(
       await cache.get(`site:${kinds.join(",")}`, async () => {
         const now = new Date();
-        const tiles = await siteSummary(db, kinds, {
-          health: sources,
-          onError: logFailure,
-          now,
-        });
+        const tiles = await siteSummary(db, kinds, { onError: logFailure, now });
         return body(tiles, now);
       }),
     );

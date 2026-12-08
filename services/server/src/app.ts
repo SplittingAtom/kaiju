@@ -50,11 +50,7 @@ import { meSsoLinkRoutes } from "./routes/me-sso-links.js";
 import { siteScimTokenRoutes } from "./routes/site-scim-tokens.js";
 import { scimRoutes } from "./routes/scim.js";
 import { siteAttentionRoutes, teamAttentionRoutes } from "./routes/admin-attention.js";
-import {
-  siteSummaryRoutes,
-  teamSummaryRoutes,
-  type SystemHealthSources,
-} from "./routes/admin-summary.js";
+import { siteSummaryRoutes, teamSummaryRoutes } from "./routes/admin-summary.js";
 import { siteHealthRoutes } from "./routes/site-health.js";
 import { siteIsolationRoutes } from "./routes/site-isolation.js";
 import { siteTracingRoutes } from "./routes/site-tracing.js";
@@ -194,11 +190,6 @@ export interface AppOptions {
   readonly ingressRateLimit?: IngressRateLimitSource;
   /** Sandbox CPU/memory for the console homes (KOBE-851); unset: "not available". */
   readonly sessionUsage?: SessionUsageSource;
-  /**
-   * The system health summary's cluster sources (KOBE-852); unset parts are "not visible". The
-   * node conditions come from `sessionUsage.metrics` when this sets no reader of its own.
-   */
-  readonly systemHealth?: SystemHealthSources;
   /** Site console → System → Observability (KOBE-643): the Helm values and this replica's sync. */
   readonly tracing?: {
     readonly helm: TracingHelm;
@@ -404,13 +395,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/egress/requests", egressRequestRoutes(deps));
   api.route("/site/agent-roster", siteAgentRosterRoutes(deps));
   api.route("/site/attention", siteAttentionRoutes(deps));
-  api.route(
-    "/site/summary",
-    siteSummaryRoutes(deps, {
-      ...(options.sessionUsage ? { metrics: options.sessionUsage.metrics } : {}),
-      ...options.systemHealth,
-    }),
-  );
+  // The system health tile reads the runner's record (KOBE-928, process-jobs.ts).
+  api.route("/site/summary", siteSummaryRoutes(deps));
   api.route("/site/settings", siteSettingsRoutes(deps));
   api.route("/site/branding", siteBrandingRoutes(deps));
   api.route("/site/teams", siteTeamsRoutes(deps));

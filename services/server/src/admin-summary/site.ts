@@ -1,6 +1,7 @@
 import { scanTeams, VISIBLE_TEAM_STATES, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { siteRoleAllows, type SiteRole } from "../authz/permissions.js";
-import { runSystemChecks, worstStatus, type SystemCheckContext } from "../system-health/checks.js";
+import { worstStatus } from "../system-health/checks.js";
+import { readLatestHealth } from "../system-health/latest.js";
 import {
   approvalFigures,
   runFigures,
@@ -31,7 +32,8 @@ const SITE_TILE_ACCESS: Readonly<Record<SiteTileKind, Parameters<typeof siteRole
   approvals: "site.usage.read",
   provider_errors: "site.usage.read",
   workspaces: "site.usage.read",
-  system_health: "site.settings.manage",
+  // KOBE-928: the System health permission (Owner and Admins).
+  system_health: "site.health.view",
 };
 
 const HREFS: Readonly<Record<SiteTileKind, string | null>> = {
@@ -136,7 +138,6 @@ export function topWorkspaces(teams: readonly TeamFigures[]): {
 }
 
 export interface SiteSummaryOptions {
-  readonly health: Omit<SystemCheckContext, "db" | "now" | "providerCalls">;
   readonly onError: (kind: string, err: unknown) => void;
   readonly now?: Date;
 }
@@ -144,7 +145,7 @@ export interface SiteSummaryOptions {
 /**
  * The Site console home's tiles (KOBE-852): the Workspaces' figures summed and ranked, and the
  * system health summary. Team rows are read through `scanTeams()` only; budgets and health from
- * site tables and the cluster.
+ * site tables (health: the runner's `system_health_latest`, KOBE-928; no checks run here).
  */
 export async function siteSummary(
   db: KaijuDb,
@@ -251,22 +252,8 @@ export async function siteSummary(
         "system_health",
         HREFS.system_health,
         async () => {
-          const checks = await runSystemChecks(
-            {
-              ...options.health,
-              db,
-              now,
-              providerCalls: async () => {
-                const u = usageAll();
-                return {
-                  calls: u.reduce((a, x) => a + x.hour.calls, 0),
-                  errors: u.reduce((a, x) => a + x.hour.errors, 0),
-                };
-              },
-            },
-            undefined,
-            (id, err) => onError(`system_health.${id}`, err),
-          );
+          const latest = await readLatestHealth(db, now);
+          const checks = latest.map(({ checkedAt: _at, ...check }) => check);
           return { status: worstStatus(checks), checks };
         },
         onError,
