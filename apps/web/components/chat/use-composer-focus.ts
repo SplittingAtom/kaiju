@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import type { FocusRequest } from "../../lib/chat/composer-focus";
 import {
   LAYER_CLOSE_WAIT_MS,
@@ -41,7 +41,14 @@ export function useComposerAutoFocus(
   input: RefObject<HTMLTextAreaElement | null>,
   threadKey: string | undefined,
   enabled = true,
+  allowed?: () => boolean,
 ): void {
+  // Asked when the focus would move (split conversations: only the focused pane's composer takes
+  // it), not a dependency: a change of pane never makes a request of its own.
+  const mayFocus = useRef(allowed);
+  useEffect(() => {
+    mayFocus.current = allowed;
+  }, [allowed]);
   useEffect(() => {
     if (!enabled) return undefined;
     const atLoad = !loadHandled;
@@ -65,6 +72,10 @@ export function useComposerAutoFocus(
       const verdict = focusVerdict(document, composer, request);
       const age = performance.now() - started;
       if (verdict === "focus" && composer !== null) {
+        if (mayFocus.current?.() === false) {
+          open = false;
+          return;
+        }
         autoFocusComposer(composer);
         open = false;
       } else if (verdict === "wait" && age < LAYER_CLOSE_WAIT_MS) {

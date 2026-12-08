@@ -16,6 +16,7 @@ import { PREFERENCES_PATH } from "../../lib/shell/preferences";
 import { isMacPlatform } from "../../lib/shell/shortcuts";
 import { must } from "../../lib/testing/must";
 import { openApp, openRowMenu } from "./testing";
+import { resetComposerFocusForTests } from "./use-composer-focus";
 
 /**
  * Split conversations SC-B (KOBE-917): stacked by default, side by side with the artifact column
@@ -27,6 +28,8 @@ let fake: FakeKaiju;
 const WAIT = { timeout: 10_000 };
 
 beforeEach(() => {
+  // Each case is a fresh page load: no focus request carried over from the last one.
+  resetComposerFocusForTests();
   sessionStorage.clear();
   localStorage.clear();
   fake = new FakeKaiju();

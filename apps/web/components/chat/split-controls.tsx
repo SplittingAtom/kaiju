@@ -50,8 +50,10 @@ export function splitBindings(split: SplitApi, pane: PaneId): SplitBindings {
     .map((t) => ({ key: t.id, label: t.title, onSelect: () => split.openInSplit(t.id) }));
   const side = split.view.kind === "split" && split.view.arrangement === "side_by_side";
   return {
-    "open-in-split": choices.length > 0 ? { choices } : { blocker: NO_OTHER },
-    "new-conversation-in-split": { onSelect: split.newInSplit },
+    // The second pane's composer takes the focus: the menu does not give it back to its button
+    // (in the first pane, which would make that pane the focused one again).
+    "open-in-split": choices.length > 0 ? { choices, movesFocus: true } : { blocker: NO_OTHER },
+    "new-conversation-in-split": { onSelect: split.newInSplit, movesFocus: true },
     "toggle-split-arrangement": {
       label: side ? "Stacked" : "Side by side",
       onSelect: () => split.setArrangement(side ? "stacked" : "side_by_side"),
@@ -127,6 +129,7 @@ export function useRowSplitBinding(threadId: string | undefined): MenuBindings {
     "open-thread-in-split": {
       onSelect: () => split.openInSplit(threadId),
       blocker: split.onScreen.includes(threadId) ? ON_SCREEN : null,
+      movesFocus: true,
     },
   };
 }

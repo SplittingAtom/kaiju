@@ -72,12 +72,15 @@ export function Composer({
   footer,
   autoFocus = false,
   focusRequest,
+  focusAllowed,
 }: {
   readonly extras: KaijuThreadExtras;
   /** The chat shell's composer takes the focus on load and thread switches (KOBE-840). */
   readonly autoFocus?: boolean;
   /** Each new value asks for the focus again, as a thread switch does (the second pane, SC-B). */
   readonly focusRequest?: number | undefined;
+  /** Asked before the focus moves here on its own (the split's focused pane, SC-B). */
+  readonly focusAllowed?: (() => boolean) | undefined;
   /** The end of the row under the box (the context gauge, KOBE-418); shown under a banner too. */
   readonly footer?: ReactNode;
 }) {
@@ -117,6 +120,7 @@ export function Composer({
     input,
     focusRequest === undefined ? threadKey : `${threadKey}#${focusRequest}`,
     autoFocus,
+    focusAllowed,
   );
 
   const attach = (list: FileList | null) => {

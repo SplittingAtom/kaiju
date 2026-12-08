@@ -61,6 +61,11 @@ export interface SplitApi extends SplitActions {
    * composer to take the focus (0: never asked, so it leaves the focus where it is).
    */
   readonly secondFocus: number;
+  /**
+   * The pane the member's last action meant to hold the focus, read when a composer would take
+   * the focus on its own: only that pane's composer may (SC-B).
+   */
+  focusTarget(): PaneId;
   /** The threads on screen, first then second (null: a new conversation). */
   readonly onScreen: readonly (string | null | undefined)[];
   /** The member's listed threads (not archived, not Trash), for Open in split's choices. */
@@ -72,6 +77,8 @@ export interface SplitApi extends SplitActions {
   /** The divider let go, or moved by a key: saved for this band. */
   commitShare(share: number): void;
 }
+
+const PRIMARY = (): PaneId => "primary";
 
 const SplitContext = createContext<SplitApi | null>(null);
 
@@ -120,6 +127,7 @@ export function SplitProvider({
   actions,
   focused,
   secondFocus = 0,
+  focusTarget = PRIMARY,
   first,
   second,
   children,
@@ -129,6 +137,7 @@ export function SplitProvider({
   readonly actions: SplitActions;
   readonly focused: PaneId;
   readonly secondFocus?: number;
+  readonly focusTarget?: () => PaneId;
   readonly first: string | undefined;
   readonly second: string | null | undefined;
   readonly children: ReactNode;
@@ -173,13 +182,25 @@ export function SplitProvider({
       split: second !== undefined,
       focused,
       secondFocus,
+      focusTarget,
       onScreen: [first, second],
       threads,
       setArrangement,
       previewShare: share(false),
       commitShare: share(true),
     }),
-    [actions, view, second, first, focused, secondFocus, threads, setArrangement, share],
+    [
+      actions,
+      view,
+      second,
+      first,
+      focused,
+      secondFocus,
+      focusTarget,
+      threads,
+      setArrangement,
+      share,
+    ],
   );
   return <SplitContext.Provider value={api}>{children}</SplitContext.Provider>;
 }

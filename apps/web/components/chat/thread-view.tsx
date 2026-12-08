@@ -1,7 +1,7 @@
 "use client";
 
 import { AuiIf, SuggestionPrimitive, ThreadPrimitive, useAuiState } from "@assistant-ui/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { newSince, shownCount } from "../../lib/chat/scroll-follow";
 import { cn } from "../../lib/utils";
 import { IconAction } from "../shell/icon-action";
@@ -179,7 +179,15 @@ function MessagesAndComposer({
   // A second pane (SC-A) leaves the focus where the member is, unless Open in split or New
   // conversation in split asked for it (SC-B).
   const pane = usePane();
-  const secondFocus = useSplit()?.secondFocus ?? 0;
+  const split = useSplit();
+  const secondFocus = split?.secondFocus ?? 0;
+  // Only the focus target's composer takes the focus on its own: a late request from the other
+  // pane (the first pane's thread settling as the Threads panel closes) never pulls it across.
+  const focusTarget = split?.focusTarget;
+  const focusAllowed = useCallback(
+    () => focusTarget === undefined || focusTarget() === pane,
+    [focusTarget, pane],
+  );
   const autoFocus = inShell && (pane === "primary" || secondFocus > 0);
   const focusRequest = inShell && pane === "secondary" ? secondFocus : undefined;
   const { state } = extras;
@@ -273,6 +281,7 @@ function MessagesAndComposer({
                 footer={inShell ? <ComposerGauge /> : undefined}
                 autoFocus={autoFocus}
                 focusRequest={focusRequest}
+                focusAllowed={focusAllowed}
               />
             </div>
           </ComposerDictationProvider>

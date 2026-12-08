@@ -86,6 +86,26 @@ function movedSince(doc: Document, request: FocusRequest): boolean {
   return !(request.fromLayer && request.before !== null && !request.before.isConnected);
 }
 
+/** A pane's message box: `kaiju-composer`, `kaiju-composer-2` (split conversations). */
+const COMPOSER_ID = /^kaiju-composer(-\d+)?$/;
+
+/**
+ * The layer the choice was made in (the Threads panel's Open in split) closed and gave the focus
+ * back to the other pane's message box: not a field the member is in now, so this one may take it.
+ */
+function layerGaveBack(
+  at: Element | null,
+  composer: HTMLElement | null,
+  request: FocusRequest,
+): boolean {
+  return (
+    request.fromLayer &&
+    at !== composer &&
+    at instanceof HTMLTextAreaElement &&
+    COMPOSER_ID.test(at.id)
+  );
+}
+
 const NO_REQUEST: FocusRequest = { before: null, fromLayer: false, layerOpen: false };
 
 /**
@@ -102,7 +122,9 @@ export function focusVerdict(
   const mounted = composer !== null && composer.isConnected;
   const at = doc.activeElement;
   if (mounted && at === composer) return "skip";
-  if (isTypingField(at, mounted ? composer : null)) return "skip";
+  if (isTypingField(at, mounted ? composer : null) && !layerGaveBack(at, composer, request)) {
+    return "skip";
+  }
   if (hasOpenLayer(doc, mounted ? composer : null)) return request.layerOpen ? "wait" : "skip";
   if (movedSince(doc, request)) return "skip";
   if (!mounted) return "missing";

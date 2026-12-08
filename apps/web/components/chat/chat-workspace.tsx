@@ -122,7 +122,15 @@ export function ChatWorkspace({
     closeFirst,
   } = useThreadUrls(session.teamId, pathname);
   // The focused pane (the member's last click or key in one): global commands act on it.
-  const [focusedPane, setFocusedPane] = useState<PaneId>("primary");
+  const [focusedPane, setFocusedPaneState] = useState<PaneId>("primary");
+  // The pane meant to hold the focus as of the last action, ahead of the render that shows it
+  // (the composers' own focus requests ask it, `SplitApi.focusTarget`).
+  const focusTarget = useRef<PaneId>("primary");
+  const setFocusedPane = useCallback((pane: PaneId) => {
+    focusTarget.current = pane;
+    setFocusedPaneState(pane);
+  }, []);
+  const readFocusTarget = useCallback(() => focusTarget.current, []);
   // Open in split and New conversation in split put the cursor in the second pane's composer.
   const [secondFocus, askSecondFocus] = useReducer((n: number) => n + 1, 0);
   const focused: PaneId = second === undefined ? "primary" : focusedPane;
@@ -243,7 +251,7 @@ export function ChatWorkspace({
       },
       focus: setFocusedPane,
     }),
-    [threadId, threadsOpen, replace, setSecond, openFrom, closeFirst],
+    [threadId, threadsOpen, replace, setSecond, openFrom, closeFirst, setFocusedPane],
   );
   // Another thread on screen while the Threads panel is open (its title, Regenerate, Make a skill
   // from this): the panel closes onto it.
@@ -304,6 +312,7 @@ export function ChatWorkspace({
                           actions={splitActions}
                           focused={focused}
                           secondFocus={secondFocus}
+                          focusTarget={readFocusTarget}
                           first={threadId}
                           second={second}
                         >

@@ -27,8 +27,12 @@ Spec `docs/specs/split-conversations.md` SC-1..SC-9. Layout in `components/chat/
   portal, `popup-portals.test.ts`); `data-kaiju-portal` keeps it out of the panel's inert sweep.
 - Open in split and New conversation in split put the cursor in the second pane's composer
   (`SplitApi.secondFocus`, a counter keyed into `useComposerAutoFocus`); otherwise the second pane
-  still leaves the focus alone (SC-A). Without it a menu closing onto its trigger in the first
-  pane made the first pane the focused one again.
+  still leaves the focus alone (SC-A). Supporting changes: the Split menu's items are
+  `movesFocus` (the menu does not hand the focus back to its button in the first pane; submenu
+  choices now honour `movesFocus` in `action-menu.tsx`); a composer only auto-focuses when its pane
+  is the split's focus target (`SplitApi.focusTarget`, a ref set with the focused pane); and
+  `focusVerdict` lets a request from a closed layer take the focus from the other pane's message
+  box, where the Threads panel's focus return puts it (`composer-focus.test.tsx`).
 - Row menu order: **Open in split** sits before **Delete**.
 
 ## Docs
