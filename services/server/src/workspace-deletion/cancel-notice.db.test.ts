@@ -172,14 +172,18 @@ describe("cancel of an approved deletion (ac-1)", () => {
     );
     const count = () => ["member@cn.test", "member2@cn.test"].map((to) => memberMails(to).length);
     const [member, member2] = count();
-    // Sent in address order ("member2@" sorts first): its refusal does not stop the other.
-    h.mailer.failNext = new Error("mailbox unavailable");
+    // Sent in address order ("member2@" sorts first): its refusal does not stop the other. The
+    // failure is aimed at member2's address: the admins' cancel email is sent by a second
+    // background task that can run first and would take a plain `failNext` (KOBE-945).
+    h.mailer.failNextTo("member2@cn.test", new Error("mailbox unavailable"));
     expect((await as.a2.post(path("/cancel"), { reason: CANCEL_REASON })).status).toBe(200);
     await h.deps.background.idle();
     const fresh = (await cancelNotices()).filter((r) => r.actor_user_id === ids.a2);
     expect(fresh.map((r) => r.user_id).sort()).toEqual(
       [ids.member, ids.member2, ids.wsadmin].sort(),
     );
+    // member2's send was tried and refused, and member's still went.
+    expect(h.mailer.pendingTargetedFailures).toBe(0);
     expect(count()).toEqual([(member ?? 0) + 1, member2]);
   });
 
