@@ -554,7 +554,10 @@ export function ArtifactPanelProvider({
   const bind = useCallback(
     (pane: PaneId | null, share: ColumnShare): ArtifactPanelApi => ({
       ...base,
-      ...share,
+      // Only the share's lists: a pane's own `tabs` are not the column's.
+      artifacts: share.artifacts,
+      files: share.files,
+      createdTitles: share.createdTitles,
       openArtifact: (id, version) => openArtifactIn(pane, id, version),
       openFile: (path, by) => openFileIn(pane, path, by),
       autoOpenFile: (path) => autoOpenFileIn(pane, path),
