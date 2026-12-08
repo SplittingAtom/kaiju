@@ -121,6 +121,7 @@ export function Composer({
     focusRequest === undefined ? threadKey : `${threadKey}#${focusRequest}`,
     autoFocus,
     focusAllowed,
+    focusRequest !== undefined,
   );
 
   const attach = (list: FileList | null) => {

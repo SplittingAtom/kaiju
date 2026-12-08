@@ -42,6 +42,7 @@ export function useComposerAutoFocus(
   threadKey: string | undefined,
   enabled = true,
   allowed?: () => boolean,
+  overOtherPane = false,
 ): void {
   // Asked when the focus would move (split conversations: only the focused pane's composer takes
   // it), not a dependency: a change of pane never makes a request of its own.
@@ -58,7 +59,7 @@ export function useComposerAutoFocus(
     const carried = pending !== null && performance.now() - pending.started < PENDING_REQUEST_MS;
     const { request, started } = carried
       ? (pending as NonNullable<typeof pending>)
-      : { request: focusRequest(document, atLoad), started: performance.now() };
+      : { request: focusRequest(document, atLoad, overOtherPane), started: performance.now() };
     pending = null;
     let frame = 0;
     let open = true;
@@ -97,5 +98,5 @@ export function useComposerAutoFocus(
       // Unmounted (or another thread) before the message box came: the request stays pending.
       if (open && input.current === null) pending = { request, started };
     };
-  }, [input, threadKey, enabled]);
+  }, [input, threadKey, enabled, overOtherPane]);
 }

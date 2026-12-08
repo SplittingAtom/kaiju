@@ -65,17 +65,22 @@ export interface FocusRequest {
   readonly fromLayer: boolean;
   /** A dialog or menu was open when the request was made (one opened later ends it). */
   readonly layerOpen: boolean;
+  /**
+   * Open in split or New conversation in split asked for this (second) pane's message box: the
+   * other pane's message box having the focus does not keep it there (SC-B).
+   */
+  readonly overOtherPane?: boolean | undefined;
 }
 
 /**
  * The request as it is made now. At page load nothing asked: focus anywhere but the page itself
  * (an editor that opened with the page, say) is left alone.
  */
-export function focusRequest(doc: Document, atLoad = false): FocusRequest {
+export function focusRequest(doc: Document, atLoad = false, overOtherPane = false): FocusRequest {
   const layerOpen = hasOpenLayer(doc, null);
-  if (atLoad) return { before: null, fromLayer: false, layerOpen };
+  if (atLoad) return { before: null, fromLayer: false, layerOpen, overOtherPane };
   const before = doc.activeElement;
-  return { before, fromLayer: before?.closest(OPEN_LAYER) != null, layerOpen };
+  return { before, fromLayer: before?.closest(OPEN_LAYER) != null, layerOpen, overOtherPane };
 }
 
 /** The member moved the focus since the request: it is theirs, not ours to take. */
@@ -90,8 +95,9 @@ function movedSince(doc: Document, request: FocusRequest): boolean {
 const COMPOSER_ID = /^kaiju-composer(-\d+)?$/;
 
 /**
- * The layer the choice was made in (the Threads panel's Open in split) closed and gave the focus
- * back to the other pane's message box: not a field the member is in now, so this one may take it.
+ * The other pane's message box has the focus, but it is not a field the member is in now: the
+ * layer the choice was made in (the Threads panel) closed and gave it back there, or Open in split
+ * asked for this pane's (`overOtherPane`). This one may take it.
  */
 function layerGaveBack(
   at: Element | null,
@@ -99,7 +105,7 @@ function layerGaveBack(
   request: FocusRequest,
 ): boolean {
   return (
-    request.fromLayer &&
+    (request.fromLayer || request.overOtherPane === true) &&
     at !== composer &&
     at instanceof HTMLTextAreaElement &&
     COMPOSER_ID.test(at.id)

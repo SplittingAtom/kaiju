@@ -221,6 +221,13 @@ export function ChatWorkspace({
     [replace, onClosePanel, second],
   );
   const threadsOpen = threadsPanel !== undefined;
+  const secondFocusAfterPanel = useRef(false);
+  useEffect(() => {
+    if (threadsOpen || !secondFocusAfterPanel.current) return;
+    secondFocusAfterPanel.current = false;
+    setFocusedPane("secondary");
+    askSecondFocus();
+  }, [threadsOpen, setFocusedPane]);
   // SC-B (KOBE-917): open, start and close the second pane. From the Threads panel the address
   // names both threads, so the panel closes onto the split (as `chooseThread` does for one).
   const splitActions = useMemo<SplitActions>(
@@ -230,13 +237,17 @@ export function ChatWorkspace({
           setFocusedPane("primary");
           return;
         }
+        setFocusedPane("secondary");
         if (threadsOpen && replace !== undefined) {
+          // Asked once the panel has closed (and given the focus back where it was).
+          secondFocusAfterPanel.current = true;
           replace(
             threadId === undefined ? `/?thread2=${id}` : `/?thread=${threadId}&thread2=${id}`,
           );
-        } else setSecond(id);
-        setFocusedPane("secondary");
-        askSecondFocus();
+        } else {
+          setSecond(id);
+          askSecondFocus();
+        }
       },
       openInFirst: (id) => openFrom("primary", id),
       newInSplit: () => {

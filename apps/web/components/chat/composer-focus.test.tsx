@@ -158,8 +158,10 @@ describe("the focus rules (KOBE-840)", () => {
     dialog.remove();
     first.focus();
     expect(focusVerdict(document, second, request)).toBe("focus");
-    // Not after a layer: the member is in the other message box, which keeps the focus.
+    // Not after a layer: the member is in the other message box, which keeps the focus...
     expect(focusVerdict(document, second, focusRequest(document))).toBe("skip");
+    // ...unless Open in split asked for this one (the request is made once the panel closed).
+    expect(focusVerdict(document, second, focusRequest(document, false, true))).toBe("focus");
     first.remove();
     second.remove();
   });

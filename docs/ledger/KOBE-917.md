@@ -31,8 +31,10 @@ Spec `docs/specs/split-conversations.md` SC-1..SC-9. Layout in `components/chat/
   `movesFocus` (the menu does not hand the focus back to its button in the first pane; submenu
   choices now honour `movesFocus` in `action-menu.tsx`); a composer only auto-focuses when its pane
   is the split's focus target (`SplitApi.focusTarget`, a ref set with the focused pane); and
-  `focusVerdict` lets a request from a closed layer take the focus from the other pane's message
-  box, where the Threads panel's focus return puts it (`composer-focus.test.tsx`).
+  `focusVerdict` lets the second pane's requested focus (`overOtherPane`), or one from a closed
+  layer, take the focus from the other pane's message box, where the Threads panel's focus return
+  puts it (`composer-focus.test.tsx`). From the Threads panel the request is made once the panel
+  has closed: made while it was open, it expired after `LAYER_CLOSE_WAIT_MS` on slow CI runners.
 - Row menu order: **Open in split** sits before **Delete**.
 
 ## Docs
