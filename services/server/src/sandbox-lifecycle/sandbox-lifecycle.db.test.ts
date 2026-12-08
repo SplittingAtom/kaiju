@@ -646,6 +646,28 @@ describe("an ended (evicted) sandbox pod (KOBE-636)", () => {
     return { runId, threadId: must(rows[0], "run").thread_id };
   }
 
+  /**
+   * The pod's socket is gone and the server has seen it (KOBE-937): the client sees its close
+   * before the server marks the connection row closed, and a command sent in between finds the
+   * connection live, is never woken for and times out. Wait for the server side too.
+   */
+  async function evicted(sb: FakeSandbox, w: World): Promise<void> {
+    sb.close();
+    await sb.waitClosed();
+    await expect
+      .poll(
+        async () =>
+          (
+            await fx.admin.query(
+              `SELECT 1 FROM sandbox_connections WHERE team_id = $1 AND user_id = $2 AND closed_at IS NULL`,
+              [w.team, w.owner.id],
+            )
+          ).rowCount,
+        { timeout: 5_000, interval: 20 },
+      )
+      .toBe(0);
+  }
+
   async function wakingOf(w: World, runId: string) {
     const { rows } = await fx.admin.query<{ payload: { reason: string } }>(
       `SELECT payload FROM run_events WHERE team_id = $1 AND run_id = $2 AND type = 'sandbox.waking'`,
@@ -658,8 +680,7 @@ describe("an ended (evicted) sandbox pod (KOBE-636)", () => {
     const w = await world();
     const sb = await awake(w);
     // The pod was evicted: its socket is gone, the row still says running.
-    sb.close();
-    await sb.waitClosed();
+    await evicted(sb, w);
     provider.replaced = EVICTED;
     const { runId, threadId } = await runOf(w);
     void router(1).startRun(w.target, { runId, threadId, message: "hi" }, { timeoutMs: 8_000 });
@@ -677,8 +698,7 @@ describe("an ended (evicted) sandbox pod (KOBE-636)", () => {
   it("a replacement that does not come up fails the command `sandbox_failed` at once, never looping", async () => {
     const w = await world();
     const sb = await awake(w);
-    sb.close();
-    await sb.waitClosed();
+    await evicted(sb, w);
     provider.replaced = EVICTED;
     provider.readyOutcome = {
       ready: false,
