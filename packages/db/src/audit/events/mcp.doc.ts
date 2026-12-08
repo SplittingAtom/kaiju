@@ -18,8 +18,8 @@ export const MCP_EVENT_DOCS = {
   },
   "mcp.app_grant.cleared": {
     fields:
-      "`grantId`, `connectorId`, `templateUri`, `tool`, `reason` (tool_changed, tool_removed, template_changed)",
-    when: "An app write grant stopped matching what the team admin approved and was removed (KOBE-642): the tool was re-approved with another input schema or annotations or left the connector, or the template was re-pinned. System actor",
+      "`grantId`, `connectorId`, `templateUri`, `tool`, `reason` (tool_changed, tool_removed, template_changed, template_removed, connector_url_changed, connector_disabled)",
+    when: "An app write grant was removed without a revoke (KOBE-642): the tool was re-approved with another input schema or annotations or left the connector, the template was re-pinned or left the connector, the connector's server URL changed (system actor), or a team admin disabled the connector for the team (that admin)",
   },
   "mcp.app_grant.granted": {
     fields:

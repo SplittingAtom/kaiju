@@ -7,6 +7,7 @@ import {
   inArray,
   SYSTEM_ACTOR,
   withTeam,
+  type AuditActor,
   type KaijuTx,
   type PinnedTool,
 } from "@kaiju/db";
@@ -23,6 +24,13 @@ import { recordAudit } from "../audit/record.js";
 export type GrantRow = typeof appToolGrants.$inferSelect;
 
 export type StaleReason = "tool_changed" | "tool_removed" | "template_changed";
+
+/**
+ * Why a grant was cleared: void against the pins ({@link StaleReason}), or removed with what it
+ * hangs on before that row goes (the template, the connector's server, the team's enablement).
+ */
+export type ClearReason =
+  StaleReason | "template_removed" | "connector_url_changed" | "connector_disabled";
 
 /** SHA-256 (hex) of the canonical JSON of a tool's pinned input schema. */
 export const inputSchemaSha256 = (tool: Pick<PinnedTool, "input_schema">): string =>
@@ -83,7 +91,9 @@ export const templateKey = (connectorId: string, uri: string): string => `${conn
 export async function clearGrants(
   tx: KaijuTx,
   teamId: string,
-  stale: readonly { readonly grant: GrantRow; readonly reason: StaleReason }[],
+  stale: readonly { readonly grant: GrantRow; readonly reason: ClearReason }[],
+  /** Who cleared them: the system, or `request` for the signed-in person's action. */
+  actor: AuditActor | "request" = SYSTEM_ACTOR,
 ): Promise<void> {
   if (stale.length === 0) return;
   await tx.delete(appToolGrants).where(
@@ -99,7 +109,7 @@ export async function clearGrants(
     await recordAudit(tx, {
       action: "mcp.app_grant.cleared",
       teamId,
-      actor: SYSTEM_ACTOR,
+      ...(actor === "request" ? {} : { actor }),
       target: {
         grantId: grant.id,
         connectorId: grant.connectorId,

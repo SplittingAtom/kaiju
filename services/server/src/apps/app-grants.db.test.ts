@@ -307,10 +307,45 @@ describe("app write grants (KOBE-642)", () => {
     // Inert, not removed: exposing the tool again brings it back.
     expect((await root.put(`${TEAM}/${id}`, { exposure: "all" })).status).toBe(200);
     expect((await stop(id)).status).toBe(200);
-    // Disabling the connector for the team removes the grant (cascade).
+    // Disabling the connector for the team removes the grant, audited with the admin as actor.
     expect((await root.delete(`${TEAM}/${id}`)).status).toBe(204);
     const left = await h.admin.query(`SELECT 1 FROM app_tool_grants WHERE connector_id = $1`, [id]);
     expect(left.rowCount).toBe(0);
+    expect((await grantRows(id)).at(-1)).toMatchObject({
+      action: "mcp.app_grant.cleared",
+      actor_id: rootId,
+      target: { tool: "stop_runtime", reason: "connector_disabled" },
+    });
+  });
+
+  it("a template leaving the connector, or a new server URL, clears its grants with an audit row (review MEDIUM)", async () => {
+    const id = await connector("g642-gone");
+    await grant(id, { template_uri: RUNTIMES, tool: "stop_runtime", confirm: true });
+    await grant(id, { template_uri: STORAGE, tool: "start_runtime" });
+    upstream.set("g642-gone.example", { tools: TOOLS, resources: [RESOURCES[1]] });
+    await refreshConnector(db(), h.deps.connectorProbe, id);
+    const remaining = async () =>
+      (
+        await h.admin.query<{ template_uri: string }>(
+          `SELECT template_uri FROM app_tool_grants WHERE connector_id = $1`,
+          [id],
+        )
+      ).rows.map((r) => r.template_uri);
+    expect(await remaining()).toEqual([STORAGE]);
+    const cleared = () =>
+      grantRows(id).then((rows) => rows.filter((r) => r.action === "mcp.app_grant.cleared"));
+    expect(
+      (await cleared()).map((r) => [r.actor_id, r.target.templateUri, r.target.reason]),
+    ).toEqual([[null, RUNTIMES, "template_removed"]]);
+    // A different server: every grant goes, audited before the templates are dropped.
+    upstream.set("g642-gone2.example", { tools: TOOLS, resources: RESOURCES });
+    const moved = await root.patch(`${SITE}/${id}`, { url: "https://g642-gone2.example/mcp" });
+    expect(moved.status).toBe(200);
+    expect(await remaining()).toEqual([]);
+    expect((await cleared()).map((r) => [r.target.templateUri, r.target.reason])).toEqual([
+      [RUNTIMES, "template_removed"],
+      [STORAGE, "connector_url_changed"],
+    ]);
   });
 
   it("a template re-pin clears the grant and the next call is refused (ac-6)", async () => {
@@ -395,6 +430,10 @@ describe("app write grants (KOBE-642)", () => {
     for (let i = 0; i < 10; i += 1) expect((await stop(id)).status).toBe(200);
     const limited = await stop(id);
     expect([limited.status, limited.json.error.code]).toEqual([429, "rate_limited"]);
+    // The refusal names the grant that matched (review LOW).
+    const grantId = (await root.get(TEAM)).json.connectors.find((c: { id: string }) => c.id === id)
+      .app_grants[0].id as string;
+    expect((await appCallRows(id)).at(-1)).toMatchObject({ reason: "rate_limited", grantId });
     // Reads of the same app are not in that bucket.
     const read = await alice.post(`/v1/team/apps/${appIdOf(id, RUNTIMES)}/calls`, {
       tool: "open_runtimes",

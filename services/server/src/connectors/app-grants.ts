@@ -359,6 +359,66 @@ export async function clearStaleAppGrants(db: KaijuDb, connectorId: string): Pro
 }
 
 /**
+ * Clears every team's grants of the connector's templates `uris` (or all of its grants), each
+ * audited in its team with `reason`, inside the caller's transaction and before the rows they
+ * hang on go (security review MEDIUM: the FK cascade of migration 0279 stays the backstop, but
+ * it writes no audit row). Visits every team with `scanTeams()` in a savepoint, so it runs only
+ * outside a team transaction; callers skip it when nothing goes.
+ */
+export async function clearAppGrantsWith(
+  tx: KaijuTx,
+  connectorId: string,
+  uris: readonly string[] | "all",
+  reason: "template_removed" | "connector_url_changed",
+): Promise<number> {
+  if (uris !== "all" && uris.length === 0) return 0;
+  // A savepoint of the caller's transaction: scanTeams() only needs `transaction()`.
+  const cleared = await scanTeams(
+    tx as unknown as KaijuDb,
+    "app grant clear",
+    LIVE_TEAM_STATES,
+    async (teamTx, team) => {
+      const grants = await teamTx
+        .select()
+        .from(appToolGrants)
+        .where(
+          and(
+            eq(appToolGrants.teamId, team.id),
+            eq(appToolGrants.connectorId, connectorId),
+            ...(uris === "all" ? [] : [inArray(appToolGrants.templateUri, [...uris])]),
+          ),
+        );
+      await clearGrants(
+        teamTx,
+        team.id,
+        grants.map((grant) => ({ grant, reason })),
+      );
+      return grants.length > 0 ? grants.length : undefined;
+    },
+  );
+  return cleared.reduce((a, b) => a + b, 0);
+}
+
+/** The team's grants of the connector, cleared with an audit row before it disables it. */
+export async function clearTeamAppGrants(
+  tx: KaijuTx,
+  teamId: string,
+  connectorId: string,
+): Promise<void> {
+  const grants = await tx
+    .select()
+    .from(appToolGrants)
+    .where(and(eq(appToolGrants.teamId, teamId), eq(appToolGrants.connectorId, connectorId)));
+  // Actor: the team admin disabling (the request's), not the system.
+  await clearGrants(
+    tx,
+    teamId,
+    grants.map((grant) => ({ grant, reason: "connector_disabled" as const })),
+    "request",
+  );
+}
+
+/**
  * {@link clearStaleAppGrants} after a change that may void grants: a failure is logged, never
  * thrown (the change itself is done, and the call path clears void grants anyway).
  */

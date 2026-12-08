@@ -215,7 +215,8 @@ async function decide(
   args: unknown,
   now: Date,
 ): Promise<
-  { ok: true; args: JsonObject; grantId: string | undefined } | { ok: false; reason: AppCallReason }
+  | { ok: true; args: JsonObject; grantId: string | undefined }
+  | { ok: false; reason: AppCallReason; grantId?: string }
 > {
   const checked = checkAppTool(app.connector, toolName);
   if (!checked.ok) return { ok: false, reason: checked.reason };
@@ -245,7 +246,7 @@ async function decide(
   if (!bridge.allowed) return { ok: false, reason: bridge.reason };
   // The tighter write bucket (KOBE-642): per member and app.
   if (grantId !== undefined && !(await deps.writeLimiter.allow(`${p.userId}:${app.appId}`))) {
-    return { ok: false, reason: "rate_limited" };
+    return { ok: false, reason: "rate_limited", grantId };
   }
   return { ok: true, args: input.data, grantId };
 }
@@ -309,7 +310,11 @@ async function decideCall(
   const decided = await decide(deps, p, app, request.tool, request.arguments, now);
   return decided.ok
     ? { ok: true, app, what: { ...what, grantId: decided.grantId }, args: decided.args }
-    : { ok: false, reason: decided.reason, what };
+    : {
+        ok: false,
+        reason: decided.reason,
+        what: decided.grantId === undefined ? what : { ...what, grantId: decided.grantId },
+      };
 }
 
 /**

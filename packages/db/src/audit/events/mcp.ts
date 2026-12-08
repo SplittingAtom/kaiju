@@ -38,15 +38,24 @@ export const MCP_EVENTS = {
   /**
    * KOBE-642: a grant stopped matching what the team admin approved and was removed: the tool was
    * re-approved with another input schema or annotations, or left the connector
-   * (`tool_changed`, `tool_removed`), or the template was re-pinned (`template_changed`).
-   * System actor.
+   * (`tool_changed`, `tool_removed`), or the template was re-pinned (`template_changed`); or what
+   * it hangs on went: the template left the connector (`template_removed`), the connector's server
+   * URL changed (`connector_url_changed`), the team disabled the connector (`connector_disabled`,
+   * actor: that team admin). System actor otherwise.
    */
   "mcp.app_grant.cleared": event("team", {
     grantId: id,
     connectorId: id,
     templateUri: uiUri,
     tool: mcpToolName,
-    reason: z.enum(["tool_changed", "tool_removed", "template_changed"]),
+    reason: z.enum([
+      "tool_changed",
+      "tool_removed",
+      "template_changed",
+      "template_removed",
+      "connector_url_changed",
+      "connector_disabled",
+    ]),
   }),
   /**
    * KOBE-642: a team admin let one MCP App (`templateUri`) call one write tool of its connector.

@@ -30,6 +30,12 @@
 - Re-approval screens: tools/templates review responses carry `appGrants` (count over teams);
   the web warns "N app write grants will be removed"; approve responses return `appGrantsCleared`.
 - Write bucket: `app-call-write`, 10/min per member and app (burst 10), shared in Postgres.
+- Security review (Opus, no blockers) fixes: grants that hang on a template, the connector's URL
+  or the team's enablement are cleared with an `mcp.app_grant.cleared` row in the same transaction
+  before those rows go (`template_removed`, `connector_url_changed`, `connector_disabled` with the
+  admin as actor); the FK cascade stays the backstop. A write-bucket refusal carries `grantId`.
+  The refresh sweeps after any drift. Left as is (accepted): a revoke landing while a call is in
+  flight does not stop that call (decided before the proxy call, as for every app call).
 - Grants need confirm when `destructiveHint !== false` (unannotated counts as destructive).
 - A grant on a tool the saved exposure leaves out is refused (409 `not_exposed`); an existing one
   stays but is inert; the checkbox is disabled with the reason.

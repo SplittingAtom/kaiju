@@ -20,6 +20,7 @@ import {
   teamAppGrants,
   type AppGrantView,
   type ConnectorAppView,
+  clearTeamAppGrants,
 } from "./app-grants.js";
 import { usableSiteKeyIds } from "./site-key.js";
 import { riskAnnotations } from "../mcp/catalog.js";
@@ -352,6 +353,8 @@ export async function disableTeamConnector(
       if (current === undefined) return false;
       if (current.exposure !== expectedExposure) return "changed_since_approval";
     }
+    // KOBE-642: its app write grants go with it, each audited (the FK cascade is the backstop).
+    await clearTeamAppGrants(tx, teamId, connectorId);
     const gone = await tx
       .delete(teamConnectors)
       .where(key)
