@@ -29,6 +29,12 @@ import { z } from "zod";
  * member collapsed to a slim strip, per window band where they are columns side by side (`wide`,
  * 1100 px and up; `medium`, 820 to 1100 px). Absent is expanded; the client keeps at most one of
  * the two collapsed and sends the whole value on each change.
+ * `split_panes` (KOBE-917): split conversations, per window band where two panes sit split
+ * (`wide`, `medium`): the arrangement the member chose where both are possible (`stacked` or
+ * `side_by_side`; absent follows the window's width) and the first pane's share of each
+ * arrangement's divider (`stacked`, `side`: one-word keys, since the web client camel-cases
+ * replies), clamped to {@link SPLIT_SHARE_BOUNDS}; absent is half. The client sends the whole
+ * value on each change.
  */
 
 /** Threads' share of the rail's height over Files (CE5): never squeezing either section out. */
@@ -84,13 +90,40 @@ export const collapsedColumnsSchema = z.strictObject({
 });
 export type CollapsedColumns = z.infer<typeof collapsedColumnsSchema>;
 
+const round3 = (n: number) => Math.round(n * 1000) / 1000;
+
+/** Two conversation panes side by side or one above the other (split conversations, KOBE-917). */
+export const SPLIT_ARRANGEMENTS = ["stacked", "side_by_side"] as const;
+export type SplitArrangement = (typeof SPLIT_ARRANGEMENTS)[number];
+
+/** The first pane's share of the split (KOBE-917): neither pane is squeezed out. */
+export const SPLIT_SHARE_BOUNDS = { min: 0.2, max: 0.8 } as const;
+
+const splitShare = z
+  .number()
+  .finite()
+  .min(0)
+  .max(1)
+  .transform((n) => round3(Math.min(SPLIT_SHARE_BOUNDS.max, Math.max(SPLIT_SHARE_BOUNDS.min, n))));
+
+const splitPanesOfBand = z.strictObject({
+  arrangement: z.enum(SPLIT_ARRANGEMENTS).optional(),
+  stacked: splitShare.optional(),
+  side: splitShare.optional(),
+});
+
+/** KOBE-917: the split's arrangement and divider positions, per band. */
+export const splitPanesSchema = z.strictObject({
+  wide: splitPanesOfBand.optional(),
+  medium: splitPanesOfBand.optional(),
+});
+export type SplitPanes = z.infer<typeof splitPanesSchema>;
+
 /** An MCP App's id (KOBE-436): the SHA-256 of `connectorId:uri`, lowercase hex. */
 const APP_ID_PATTERN = /^[0-9a-f]{64}$/;
 
 /** Largest PUT body the server reads (bytes); the whole document is far smaller. */
 export const UI_PREFERENCES_MAX_BODY = 1024;
-
-const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** A share in [0, 1], clamped to {@link THREADS_SHARE_BOUNDS}. */
 export const threadsShareSchema = z
@@ -140,6 +173,7 @@ export const uiPreferencesSchema = z.strictObject({
     .nullable()
     .optional(),
   collapsed_columns: collapsedColumnsSchema.optional(),
+  split_panes: splitPanesSchema.optional(),
 });
 export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 

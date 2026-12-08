@@ -9,6 +9,7 @@ import type { MenuBindings } from "../../lib/shell/menu";
 import { IconAction } from "../shell/icon-action";
 import { ActionMenu, ROW_REVEAL } from "../ui/action-menu";
 import { useChatSession } from "./kaiju-runtime";
+import { useRowSplitBinding } from "./split-controls";
 import { useThreadMenuBindings, type Notice } from "./use-thread-menu";
 
 const NOTICE_MS = 2500;
@@ -65,8 +66,11 @@ export function ThreadRowMenu({ extra }: { readonly extra?: MenuBindings | undef
   });
   // The row names its submenu "Save to folder…" (TF8); the command listings keep the plain name.
   const save = menu["save-to-folder"];
+  // Split conversations (SC-B, KOBE-917): this thread in the second pane.
+  const split = useRowSplitBinding(threadId);
   const bindings = {
     ...menu,
+    ...split,
     ...(save ? { "save-to-folder": { ...save, label: "Save to folder…" } } : {}),
     ...extra,
   };

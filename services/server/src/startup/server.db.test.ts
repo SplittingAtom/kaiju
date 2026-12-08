@@ -27,6 +27,15 @@ let s3Url = "";
 const kubeDir = mkdtempSync(join(tmpdir(), "kaiju-start-server-"));
 const previousKubeconfig = process.env.KUBECONFIG;
 
+/**
+ * A port held open for the whole file (KOBE-939). The sandbox and internal listeners' configured
+ * ports point at it, so a listener that bound its configured port would fail with EADDRINUSE:
+ * the tests make them take port 0 instead, and no port is picked, released, then bound later
+ * (which a parallel test file could take in between).
+ */
+const busy = createServer();
+let busyPort = 0;
+
 beforeAll(async () => {
   database = await createTestDatabase(testServerUrl());
   s3Url = await s3.start();
@@ -43,8 +52,13 @@ beforeAll(async () => {
     ].join("\n"),
   );
   process.env.KUBECONFIG = kubeconfig;
+  await new Promise<void>((resolve) => busy.listen(0, resolve));
+  const address = busy.address();
+  if (typeof address !== "object" || !address) throw new Error("no port");
+  busyPort = address.port;
 });
 afterAll(async () => {
+  await new Promise<void>((resolve) => busy.close(() => resolve()));
   if (previousKubeconfig === undefined) delete process.env.KUBECONFIG;
   else process.env.KUBECONFIG = previousKubeconfig;
   rmSync(kubeDir, { recursive: true, force: true });
@@ -52,23 +66,13 @@ afterAll(async () => {
   await database.drop();
 });
 
-/** A port nobody listens on right now (the sandbox and internal listeners take fixed ports). */
-async function freePort(): Promise<number> {
-  const probe = createServer();
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve));
-  const address = probe.address();
-  await new Promise<void>((resolve) => probe.close(() => resolve()));
-  if (typeof address !== "object" || !address) throw new Error("no port");
-  return address.port;
-}
-
 /** A sandbox configuration (fake cluster), object storage (FakeS3) and the MCP proxy key. */
-async function sandboxEnv(): Promise<Record<string, string>> {
+function sandboxEnv(): Record<string, string> {
   const settings = {
     ...SETTINGS,
     endpoints: {
       ...SETTINGS.endpoints,
-      server: { ...SETTINGS.endpoints.server, targetPort: await freePort() },
+      server: { ...SETTINGS.endpoints.server, targetPort: busyPort },
     },
   };
   const keys = Object.fromEntries(
@@ -85,7 +89,7 @@ async function sandboxEnv(): Promise<Record<string, string>> {
     KAIJU_S3_ENDPOINT: s3Url,
     KAIJU_S3_ACCESS_KEY_ID: s3.accessKeyId,
     KAIJU_S3_SECRET_ACCESS_KEY: "secret-for-start-server",
-    KAIJU_INTERNAL_PORT: String(await freePort()),
+    KAIJU_INTERNAL_PORT: String(busyPort),
     KAIJU_MCP_PROXY_INTERNAL_KEY: "k".repeat(32),
   };
 }
@@ -165,8 +169,8 @@ function serverConfig(extra: Record<string, string> = {}): Config {
     KAIJU_SMTP_HOST: "127.0.0.1",
     KAIJU_SMTP_FROM: "Kaiju <kaiju@example.com>",
   });
-  // Any free port.
-  return { ...config, port: 0 };
+  // Any free port, for the internal listener too (never a picked-then-released one, KOBE-939).
+  return { ...config, port: 0, internalPort: 0 };
 }
 
 const timers = new TimerLedger();
@@ -204,11 +208,12 @@ describe("startServer (KOBE-709)", () => {
 
   it("starts every job with a sandbox runtime and object storage, and stops them all", async () => {
     const before = sockets();
-    const env = await sandboxEnv();
+    const env = sandboxEnv();
     const server = await startServer(serverConfig(env), {
       env,
       log: silent,
       listRuntimeClasses: () => Promise.resolve(GVISOR),
+      sandboxListenPort: 0,
     });
     expect(server.jobs).toEqual(
       expect.arrayContaining([
@@ -251,11 +256,12 @@ describe("startServer (KOBE-709)", () => {
         },
       },
     );
-    const env = { ...(await sandboxEnv()), KAIJU_DB_POOL_MAX: "2" };
+    const env = { ...sandboxEnv(), KAIJU_DB_POOL_MAX: "2" };
     const server = await startServer(serverConfig(env), {
       env,
       log,
       listRuntimeClasses: () => Promise.resolve(GVISOR),
+      sandboxListenPort: 0,
     });
     await server.stop();
     expect(lateStops).toEqual([]);
@@ -269,10 +275,10 @@ describe("startServer (KOBE-709)", () => {
     const listed = new Promise<RuntimeClassLike[]>((resolve) => {
       answer = resolve;
     });
-    const env = await sandboxEnv();
+    const env = sandboxEnv();
     const server = await startServer(
       { ...serverConfig(env), process: "scheduler" },
-      { env, log: silent, listRuntimeClasses: () => listed },
+      { env, log: silent, listRuntimeClasses: () => listed, sandboxListenPort: 0 },
     );
     try {
       expect(server.jobs).toContain("scheduler");

@@ -2,6 +2,8 @@ import {
   AppWindowIcon,
   HistoryIcon,
   Columns2Icon,
+  ArrowLeftRightIcon,
+  SquareSplitVerticalIcon,
   ArchiveIcon,
   ArchiveRestoreIcon,
   ArrowLeftIcon,
@@ -117,6 +119,8 @@ export type CommandScope =
   | "file-menu"
   /** A folder node's ⋯ menu in the Threads panel's tree (KOBE-536, TF7). */
   | "folder-menu"
+  /** The conversation title line's Split menu (split conversations SC-B, KOBE-917). */
+  | "split-menu"
   /**
    * An item of the bar's profile (avatar) menu (KOBE-843): a text link with the command's icon,
    * rendered by `ProfileMenu`, not an icon of its own in the bar.
@@ -468,6 +472,13 @@ const LIST = [
   // In the Threads panel (KOBE-614): "Files (N)…" opens the list of the files the thread used, the
   // keyboard and screen-reader way to what the lines draw; the row binds it only with links.
   { id: "thread-files", name: "Files", icon: FilesIcon, scope: "thread-menu" },
+  // Split conversations (SC-B, KOBE-917): the row's thread in the second pane.
+  {
+    id: "open-thread-in-split",
+    name: "Open in split",
+    icon: SquareSplitVerticalIcon,
+    scope: "thread-menu",
+  },
   // Delete moves the thread to Trash (D18): undoable, so no confirm (Delete forever asks).
   { id: "trash-thread", name: "Delete", icon: Trash2Icon, scope: "thread-menu" },
   // A folder node's menu in the Threads panel's tree (KOBE-536, TF7); the button names the folder.
@@ -742,6 +753,51 @@ const LIST = [
     name: "Expand the conversation",
     icon: PanelRightOpenIcon,
     scope: "thread",
+    readOnlySafe: true,
+  },
+  // Split conversations (SC-B, KOBE-917): two conversations in the conversation column. The
+  // title line's Split menu lists the `split-menu` commands; the palette lists them too.
+  { id: "split-actions", name: "Split", icon: SquareSplitVerticalIcon, scope: "thread" },
+  {
+    id: "open-in-split",
+    name: "Open in split",
+    icon: SquareSplitVerticalIcon,
+    scope: "split-menu",
+    arg: "conversation",
+    palette: true,
+    readOnlySafe: true,
+  },
+  {
+    id: "new-conversation-in-split",
+    name: "New conversation in split",
+    icon: SquarePenIcon,
+    scope: "split-menu",
+    palette: true,
+    readOnlySafe: true,
+  },
+  {
+    id: "toggle-split-arrangement",
+    name: "Side by side or stacked",
+    icon: Columns2Icon,
+    scope: "split-menu",
+    palette: true,
+    readOnlySafe: true,
+  },
+  {
+    id: "close-pane",
+    name: "Close this pane",
+    icon: XIcon,
+    scope: "split-menu",
+    palette: true,
+    readOnlySafe: true,
+  },
+  // Below 820 px one pane is on screen: the title line's switch shows the other.
+  {
+    id: "switch-pane",
+    name: "Show the other conversation",
+    icon: ArrowLeftRightIcon,
+    scope: "thread",
+    palette: true,
     readOnlySafe: true,
   },
   // Keyboard and palette only (CE23, KOBE-225).

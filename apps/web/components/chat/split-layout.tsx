@@ -1,0 +1,280 @@
+"use client";
+
+/**
+ * The conversation column's panes laid out (split conversations SC-B, KOBE-917): stacked or side
+ * by side with a draggable divider, or, below 820 px, one pane on screen (the other mounted but
+ * hidden, so its run and draft carry on). A thread dragged from the Threads panel opens in split
+ * when dropped on the second pane's half, or in the first pane on the other half.
+ */
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type ReactNode,
+} from "react";
+import { SPLIT_SHARE_BOUNDS } from "@kaiju/protocol";
+import { carriesThread, THREAD_DRAG_TYPE } from "../../lib/chat/organize";
+import { clampShare, dropOpensSplit, type SplitArrangement } from "../../lib/chat/split-layout";
+import { useSplitter, type SplitterRange } from "../shell/use-splitter";
+import { useSplit, type SplitApi } from "./split-state";
+
+const FIRST_VAR = "--kaiju-split-first";
+const HALF = 0.5;
+const KEY_STEP = 0.05;
+
+function container(handle: HTMLElement | null): HTMLElement | null {
+  return handle?.closest<HTMLElement>("[data-kaiju-split]") ?? null;
+}
+
+function lengthOf(box: DOMRect, arrangement: SplitArrangement): number {
+  return arrangement === "stacked" ? box.height : box.width;
+}
+
+/**
+ * The divider between the panes: a focusable window splitter (`use-splitter.ts`, as the artifact
+ * column's edge) whose value is the first pane's size in px. Drag it, or use the arrow keys (Up
+ * and Down stacked, Left and Right side by side), Home and End; Enter or a double-click goes back
+ * to half and half. A drag commits once, on release; the share is saved for the window band.
+ */
+function SplitDivider({
+  split,
+  arrangement,
+}: {
+  readonly split: SplitApi;
+  readonly arrangement: SplitArrangement;
+}) {
+  const stacked = arrangement === "stacked";
+  const measure = (handle: HTMLElement | null): SplitterRange | null => {
+    const box = container(handle)?.getBoundingClientRect();
+    if (!box) return null;
+    const length = lengthOf(box, arrangement);
+    const first = container(handle)?.querySelector<HTMLElement>(
+      ":scope > [data-kaiju-split-pane='primary']",
+    );
+    const value = first ? lengthOf(first.getBoundingClientRect(), arrangement) : length * HALF;
+    return {
+      value,
+      min: Math.round(length * SPLIT_SHARE_BOUNDS.min),
+      max: Math.round(length * SPLIT_SHARE_BOUNDS.max),
+    };
+  };
+  const total = (handle: HTMLElement | null) => {
+    const box = container(handle)?.getBoundingClientRect();
+    return box ? Math.max(1, lengthOf(box, arrangement)) : 1;
+  };
+  const handle = useRef<HTMLElement | null>(null);
+  const splitter = useSplitter({
+    measure,
+    observe: (h) => {
+      const c = container(h);
+      return c ? [c] : [];
+    },
+    pointerValue: (client, h) => {
+      const box = container(h)?.getBoundingClientRect();
+      if (!box) return null;
+      return client - (stacked ? box.top : box.left);
+    },
+    preview: (px, h) => container(h)?.style.setProperty(FIRST_VAR, `${px}px`),
+    commit: (px) => split.commitShare(clampShare(px / total(handle.current))),
+    reset: () => split.commitShare(HALF),
+    revert: () => container(handle.current)?.style.removeProperty(FIRST_VAR),
+    step: Math.max(1, Math.round(total(handle.current) * KEY_STEP)),
+    fallback: { value: 0, min: 0, max: 0 },
+    orientation: stacked ? "horizontal" : "vertical",
+  });
+  useEffect(() => {
+    handle.current = splitter.ref.current;
+  });
+  return (
+    <div
+      {...splitter}
+      aria-label="Resize the two conversations"
+      data-kaiju-split-divider=""
+      className={
+        stacked
+          ? "bg-border hover:bg-primary focus-visible:bg-primary h-1.5 shrink-0 cursor-row-resize touch-none focus-visible:outline-none"
+          : "bg-border hover:bg-primary focus-visible:bg-primary w-1.5 shrink-0 cursor-col-resize touch-none focus-visible:outline-none"
+      }
+    />
+  );
+}
+
+/** Where a thread being dragged over the column would open. */
+type DropTarget = "primary" | "secondary" | null;
+
+function useThreadDrop(split: SplitApi | null, arrangement: SplitArrangement) {
+  const [target, setTarget] = useState<DropTarget>(null);
+  const over = (e: DragEvent<HTMLElement>) => {
+    if (split === null || !carriesThread(e.dataTransfer)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    const box = e.currentTarget.getBoundingClientRect();
+    const second = dropOpensSplit(box, { x: e.clientX, y: e.clientY }, arrangement);
+    setTarget(second ? "secondary" : "primary");
+  };
+  const leave = (e: DragEvent<HTMLElement>) => {
+    const next = e.relatedTarget;
+    if (next instanceof Node && e.currentTarget.contains(next)) return;
+    setTarget(null);
+  };
+  const drop = (e: DragEvent<HTMLElement>) => {
+    const id = e.dataTransfer.getData(THREAD_DRAG_TYPE);
+    const at = target;
+    setTarget(null);
+    if (split === null || id === "") return;
+    e.preventDefault();
+    if (at === "primary") split.openInFirst(id);
+    else split.openInSplit(id);
+  };
+  return { target, handlers: { onDragOver: over, onDragLeave: leave, onDrop: drop } };
+}
+
+/** The half a dragged thread would open in, named. */
+function DropHint({
+  target,
+  arrangement,
+}: {
+  readonly target: DropTarget;
+  readonly arrangement: SplitArrangement;
+}) {
+  if (target === null) return null;
+  const stacked = arrangement === "stacked";
+  const place =
+    target === "secondary"
+      ? stacked
+        ? "inset-x-0 bottom-0 h-1/2"
+        : "inset-y-0 right-0 w-1/2"
+      : stacked
+        ? "inset-x-0 top-0 h-1/2"
+        : "inset-y-0 left-0 w-1/2";
+  return (
+    <div
+      aria-hidden
+      data-kaiju-split-drop={target}
+      className={`border-primary bg-primary/10 text-foreground pointer-events-none absolute z-20 flex items-center justify-center rounded-lg border-2 border-dashed text-sm font-medium ${place}`}
+    >
+      {target === "secondary" ? "Open in split" : "Open here"}
+    </div>
+  );
+}
+
+const PANE_BOX = "flex min-h-0 min-w-0 flex-col";
+
+/**
+ * The column's one or two panes. `second` null: no second pane. In the switcher view (below
+ * 820 px) only the focused pane is on screen.
+ */
+export function SplitColumn({
+  first,
+  second,
+}: {
+  readonly first: ReactNode;
+  readonly second: ReactNode | null;
+}) {
+  const split = useSplit();
+  const view = split?.view;
+  const arrangement: SplitArrangement = view?.kind === "split" ? view.arrangement : "stacked";
+  const { target, handlers } = useThreadDrop(split, arrangement);
+  const two = second !== null;
+  const switcher = view?.kind === "switcher";
+  const laidOut = two && !switcher;
+  const share = view?.kind === "split" ? view.share : HALF;
+  const shown = (pane: "primary" | "secondary") => !two || !switcher || split?.focused === pane;
+  const style = laidOut ? ({ [FIRST_VAR]: `${share * 100}%` } as CSSProperties) : undefined;
+  return (
+    <div
+      data-kaiju-split={two ? (switcher ? "switcher" : arrangement) : "single"}
+      className={`relative flex min-h-0 min-w-0 flex-1 ${laidOut && arrangement === "side_by_side" ? "flex-row" : "flex-col"}`}
+      style={style}
+      {...handlers}
+    >
+      <div
+        data-kaiju-split-pane="primary"
+        className={shown("primary") ? PANE_BOX : `${PANE_BOX} hidden`}
+        hidden={!shown("primary")}
+        style={laidOut ? { flex: `0 0 var(${FIRST_VAR})` } : { flex: "1 1 0" }}
+      >
+        {first}
+      </div>
+      {laidOut && split && (
+        <SplitDivider key={arrangement} split={split} arrangement={arrangement} />
+      )}
+      {two && (
+        <div
+          data-kaiju-split-pane="secondary"
+          className={shown("secondary") ? PANE_BOX : `${PANE_BOX} hidden`}
+          hidden={!shown("secondary")}
+          style={{ flex: "1 1 0" }}
+        >
+          {second}
+        </div>
+      )}
+      <DropHint target={target} arrangement={arrangement} />
+    </div>
+  );
+}
+
+/**
+ * While the Threads panel covers the column, a thread dragged out of it can still open in split:
+ * a band along the column's lower edge (stacked) or right edge (side by side), over the panel's
+ * margin, takes the drop. Shown only while a thread is being dragged.
+ */
+export function SplitDropBand() {
+  const split = useSplit();
+  const [box, setBox] = useState<DOMRect | null>(null);
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    const start = (e: globalThis.DragEvent) => {
+      if (!carriesThread(e.dataTransfer)) return;
+      const column = document.getElementById("kaiju-chat-main");
+      setBox(column?.getBoundingClientRect() ?? null);
+    };
+    const end = () => {
+      setBox(null);
+      setOver(false);
+    };
+    document.addEventListener("dragstart", start, true);
+    document.addEventListener("dragend", end, true);
+    document.addEventListener("drop", end, true);
+    return () => {
+      document.removeEventListener("dragstart", start, true);
+      document.removeEventListener("dragend", end, true);
+      document.removeEventListener("drop", end, true);
+    };
+  }, []);
+  if (split === null || box === null) return null;
+  const side = split.view.kind === "split" && split.view.arrangement === "side_by_side";
+  const band = 64;
+  const style: CSSProperties = side
+    ? { position: "fixed", top: box.top, height: box.height, left: box.right - band, width: band }
+    : { position: "fixed", left: box.left, width: box.width, top: box.bottom - band, height: band };
+  // Rendered beside the panel, not portalled (only the shell's slots portal): `data-kaiju-portal`
+  // keeps it out of the panel's inert sweep, and `fixed` places it over the column.
+  return (
+    <div
+      data-kaiju-portal
+      data-kaiju-split-band=""
+      style={{ ...style, zIndex: 47 }}
+      className={`border-primary text-foreground flex items-center justify-center rounded-lg border-2 border-dashed text-sm font-medium ${over ? "bg-primary/30" : "bg-background/90"}`}
+      onDragOver={(e) => {
+        if (!carriesThread(e.dataTransfer)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        const id = e.dataTransfer.getData(THREAD_DRAG_TYPE);
+        setBox(null);
+        setOver(false);
+        if (id === "") return;
+        e.preventDefault();
+        split.openInSplit(id);
+      }}
+    >
+      Drop here to open in split
+    </div>
+  );
+}

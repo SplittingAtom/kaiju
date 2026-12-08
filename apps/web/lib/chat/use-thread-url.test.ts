@@ -58,7 +58,7 @@ describe("the address of two conversations (SC-9)", () => {
 describe("useThreadUrls", () => {
   it("never opens the first pane's thread in the second (one view per thread)", () => {
     window.history.replaceState(null, "", `/?thread=${A}&thread2=${B}`);
-    const { result } = renderHook(() => useThreadUrls("team", "/", true));
+    const { result } = renderHook(() => useThreadUrls("team", "/"));
     act(() => result.current.setSecond(A));
     expect(result.current.second).toBe(B);
     expect(window.location.search).toBe(`?thread=${A}&thread2=${B}`);
@@ -67,12 +67,29 @@ describe("useThreadUrls", () => {
     expect(window.location.search).toBe(`?thread=${A}&thread2=${C}`);
   });
 
+  it("closing the first pane moves the second's thread into it, in one history entry (SC-B)", () => {
+    window.history.replaceState(null, "", `/?thread=${A}&thread2=${B}`);
+    const before = window.history.length;
+    const { result } = renderHook(() => useThreadUrls("team", "/"));
+    act(() => result.current.closeFirst());
+    expect(result.current.first).toBe(B);
+    expect(result.current.second).toBeUndefined();
+    expect(window.location.search).toBe(`?thread=${B}`);
+    expect(window.history.length).toBe(before + 1);
+    // A new conversation in the second pane becomes a new conversation in the first.
+    act(() => result.current.setSecond(null));
+    act(() => result.current.closeFirst());
+    expect(result.current.first).toBeUndefined();
+    expect(result.current.second).toBeUndefined();
+    expect(window.location.search).toBe("");
+  });
+
   it("renders once on mount when the address already matches (no extra render)", () => {
     window.history.replaceState(null, "", `/?thread=${A}`);
     let renders = 0;
     renderHook(() => {
       renders += 1;
-      return useThreadUrls("team", "/", false);
+      return useThreadUrls("team", "/");
     });
     expect(renders).toBe(1);
   });

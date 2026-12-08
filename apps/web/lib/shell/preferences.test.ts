@@ -86,6 +86,14 @@ describe("wire", () => {
     });
     expect(readPreferences({ preferences: { collapsedColumns: { phone: {} } } })).toEqual({});
     expect(toWire({ collapsedColumns: columns })).toEqual({ collapsed_columns: columns });
+    // KOBE-917: split conversations' arrangement and dividers, per window band.
+    const split = {
+      wide: { arrangement: "side_by_side" as const, side: 0.4 },
+      medium: { stacked: 0.6 },
+    };
+    expect(readPreferences({ preferences: { splitPanes: split } })).toEqual({ splitPanes: split });
+    expect(readPreferences({ preferences: { splitPanes: { wide: { side: "x" } } } })).toEqual({});
+    expect(toWire({ splitPanes: split })).toEqual({ split_panes: split });
   });
 
   it("writes only the keys that changed, in wire casing", () => {

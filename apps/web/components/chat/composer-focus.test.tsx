@@ -142,6 +142,30 @@ describe("the focus rules (KOBE-840)", () => {
     expect(focusVerdict(document, composer, request)).toBe("skip");
   });
 
+  it("a layer closing onto the other pane's message box does not keep the focus there (SC-B)", () => {
+    const first = document.createElement("textarea");
+    first.id = "kaiju-composer";
+    const second = document.createElement("textarea");
+    second.id = "kaiju-composer-2";
+    const dialog = document.createElement("div");
+    dialog.setAttribute("role", "dialog");
+    const row = document.createElement("button");
+    dialog.append(row);
+    document.body.append(first, second, dialog);
+    row.focus();
+    const request = focusRequest(document);
+    // The Threads panel closes and gives the focus back to the first pane's message box.
+    dialog.remove();
+    first.focus();
+    expect(focusVerdict(document, second, request)).toBe("focus");
+    // Not after a layer: the member is in the other message box, which keeps the focus...
+    expect(focusVerdict(document, second, focusRequest(document))).toBe("skip");
+    // ...unless Open in split asked for this one (the request is made once the panel closed).
+    expect(focusVerdict(document, second, focusRequest(document, false, true))).toBe("focus");
+    first.remove();
+    second.remove();
+  });
+
   it("a missing composer keeps the request pending; a layer opened since ends it", () => {
     const request = focusRequest(document);
     expect(focusVerdict(document, null, request)).toBe("missing");

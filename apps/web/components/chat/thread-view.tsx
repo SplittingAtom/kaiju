@@ -1,7 +1,7 @@
 "use client";
 
 import { AuiIf, SuggestionPrimitive, ThreadPrimitive, useAuiState } from "@assistant-ui/react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { newSince, shownCount } from "../../lib/chat/scroll-follow";
 import { cn } from "../../lib/utils";
 import { IconAction } from "../shell/icon-action";
@@ -15,6 +15,8 @@ import { ArtifactList } from "./artifact-list";
 import { CompactNowProvider, useCompactNow } from "./compact-now";
 import { useEdgeGlow } from "./edge-glow";
 import { CollapseConversationButton } from "./conversation-column";
+import { PaneSplitControls } from "./split-controls";
+import { useSplit } from "./split-state";
 import { Composer } from "./composer";
 import { ComposerDictationProvider } from "./composer-steer";
 import { DraftProjectControl } from "./draft-project-control";
@@ -174,8 +176,20 @@ function MessagesAndComposer({
   /** The chat shell shows the context gauge under the composer; the builder's test pane not. */
   readonly inShell: boolean;
 }) {
-  // A second pane (SC-A) leaves the focus where the member is.
-  const autoFocus = inShell && usePane() === "primary";
+  // A second pane (SC-A) leaves the focus where the member is, unless Open in split or New
+  // conversation in split asked for it (SC-B).
+  const pane = usePane();
+  const split = useSplit();
+  const secondFocus = split?.secondFocus ?? 0;
+  // Only the focus target's composer takes the focus on its own: a late request from the other
+  // pane (the first pane's thread settling as the Threads panel closes) never pulls it across.
+  const focusTarget = split?.focusTarget;
+  const focusAllowed = useCallback(
+    () => focusTarget === undefined || focusTarget() === pane,
+    [focusTarget, pane],
+  );
+  const autoFocus = inShell && (pane === "primary" || secondFocus > 0);
+  const focusRequest = inShell && pane === "secondary" ? secondFocus : undefined;
   const { state } = extras;
   const starters = useAgentStarters(extras);
   // KOBE-866 review H2: the stand-in new conversation of a thread still opening offers nothing.
@@ -266,6 +280,8 @@ function MessagesAndComposer({
                 extras={extras}
                 footer={inShell ? <ComposerGauge /> : undefined}
                 autoFocus={autoFocus}
+                focusRequest={focusRequest}
+                focusAllowed={focusAllowed}
               />
             </div>
           </ComposerDictationProvider>
@@ -347,6 +363,8 @@ function ThreadViewBody({
         )}
         <AgentVersionBadge extras={extras} />
         <TreeButton extras={extras} />
+        {/* Split conversations (SC-B, KOBE-917): the Split menu, the pane's × and switch. */}
+        {inShell && <PaneSplitControls />}
       </header>
       <div className="mx-auto w-full max-w-(--thread-max-width) px-4">
         <ProjectBar extras={extras} onOpenThread={onOpenThread} />

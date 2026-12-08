@@ -68,7 +68,9 @@ approval") and the count with the folder ("Reports, 1 with new activity").
 A thread's pin, trash can and **⋯** menu sit right after its title. Pointing at a row (or reaching
 it with the keyboard) shows a pill behind it. The **⋯** menu (**Thread actions**) holds **Pin**,
 **Move to project**, **Save to folder**, **Archive**, **Share**, **Make a skill from this**,
-**Files (N)…** (when the thread used files) and **Delete**.
+**Files (N)…** (when the thread used files), **Open in split** (the thread beside the one on
+screen; see [Two conversations at once](../getting-started/layout.md#two-conversations-at-once))
+and **Delete**.
 
 ## Archive, delete and restore
 
