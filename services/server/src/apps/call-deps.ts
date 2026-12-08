@@ -12,6 +12,12 @@ import { createValidatorPool, type SchemaValidator } from "./validate-pool.js";
  */
 export const APP_CALL_RATE = { burst: 30, perSecond: 5 } as const;
 
+/**
+ * KOBE-642: an app's granted write calls, per member and app, on top of {@link APP_CALL_RATE}:
+ * 10 a minute (a burst of 10, refilled at one every 6 s).
+ */
+export const APP_WRITE_RATE = { burst: 10, perSecond: 10 / 60 } as const;
+
 const shared = new WeakMap<ServerDeps, AppCallDeps>();
 
 /**
@@ -44,6 +50,7 @@ export function appCallDepsFor(deps: ServerDeps): AppCallDeps {
     },
     validator,
     limiter: sharedRateLimit(db, "app-call", APP_CALL_RATE),
+    writeLimiter: sharedRateLimit(db, "app-call-write", APP_WRITE_RATE),
     limitedAudits: createRateLimiter({ capacity: 1, refillPerSecond: 1 / 60 }),
     deniedAudits: createRateLimiter(DENIED_AUDIT_RATE),
   };

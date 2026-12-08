@@ -14,6 +14,12 @@ import {
   type KaijuTx,
 } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
+import {
+  connectorApps,
+  teamAppGrants,
+  type AppGrantView,
+  type ConnectorAppView,
+} from "./app-grants.js";
 import { usableSiteKeyIds } from "./site-key.js";
 import { modelVisible } from "./visibility.js";
 
@@ -108,6 +114,10 @@ export interface TeamConnectorView {
   readonly exposure: ConnectorExposureKind | null;
   readonly enabled_tools: readonly string[];
   readonly tools: readonly TeamConnectorToolView[];
+  /** KOBE-642: the connector's apps (pinned, approved templates) a write tool can be granted to. */
+  readonly apps: readonly ConnectorAppView[];
+  /** KOBE-642: the team's app write grants on it that still match the pins. */
+  readonly app_grants: readonly AppGrantView[];
 }
 
 type Row = typeof connectors.$inferSelect;
@@ -120,6 +130,13 @@ function view(
   e: Enablement | undefined,
   siteKeys: ReadonlySet<string>,
   templates: TemplateStates,
+  apps: {
+    readonly apps: ReadonlyMap<string, ConnectorAppView[]>;
+    readonly grants: ReadonlyMap<string, AppGrantView[]>;
+  } = {
+    apps: new Map(),
+    grants: new Map(),
+  },
 ): TeamConnectorView {
   return {
     id: row.id,
@@ -142,6 +159,8 @@ function view(
       app: toolApp(t.ui?.resource_uri, templates.get(row.id)),
       model_visible: modelVisible(t),
     })),
+    apps: apps.apps.get(row.id) ?? [],
+    app_grants: apps.grants.get(row.id) ?? [],
   };
 }
 
@@ -169,7 +188,14 @@ export async function listTeamConnectors(
       tx,
       rows.map((r) => r.id),
     );
-    return rows.map((r) => view(r, byId.get(r.id), siteKeys, templates));
+    const withTools = rows
+      .filter((r) => byId.has(r.id))
+      .map((r) => ({ id: r.id, tools: parseToolsSnapshot(r.toolsSnapshot) }));
+    const apps = {
+      apps: await connectorApps(tx, withTools),
+      grants: await teamAppGrants(tx, teamId, withTools),
+    };
+    return rows.map((r) => view(r, byId.get(r.id), siteKeys, templates, apps));
   });
 }
 

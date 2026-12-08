@@ -13,6 +13,7 @@ import {
 } from "@kaiju/db";
 import { canonicalJson } from "@kaiju/protocol";
 import type { Logger } from "pino";
+import { sweepAppGrants } from "./app-grants.js";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
 import { createPgReconcileLock, type ReconcileLock } from "../sandbox/reconcile-lock.js";
@@ -207,7 +208,7 @@ export async function refreshConnector(
     probed.uiResources === undefined ? undefined : liveTemplates(live.tools, probed.uiResources);
   const uiSkipped = probed.uiSkipped === undefined ? {} : { templatesSkipped: probed.uiSkipped };
 
-  return db.transaction(async (tx): Promise<RefreshOutcome> => {
+  const outcome = await db.transaction(async (tx): Promise<RefreshOutcome> => {
     const [locked] = await tx
       .select({
         url: connectors.url,
@@ -282,6 +283,9 @@ export async function refreshConnector(
       ...notes,
     };
   });
+  // KOBE-642: a tool that left the connector takes its app write grants with it.
+  if (outcome.status === "drifted" && outcome.removed > 0) await sweepAppGrants(db, connectorId);
+  return outcome;
 }
 
 /** The periodic refresh's credential (KOBE-431), audited only when the choice changes. */

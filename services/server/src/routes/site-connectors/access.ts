@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type { AuthVariables } from "../../auth/session.js";
+import { appGrantCounts, sweepAppGrants } from "../../connectors/app-grants.js";
 import { getConnector } from "../../connectors/registry.js";
 import {
   approveConnectorTools,
@@ -64,7 +65,12 @@ export function connectorAccessRoutes(kit: ConnectorKit): Hono<{ Variables: Auth
   app.get("/:id/tools", async (c) => {
     const id = param(c, "id", idSchema);
     const tools = id.success ? await reviewConnectorTools(db, id.data) : undefined;
-    return tools ? c.json({ tools }) : notFound(c);
+    if (!tools || !id.success) return notFound(c);
+    // KOBE-642: app write grants on each tool, which a changed schema or annotations clears.
+    const counts = await appGrantCounts(db, id.data);
+    return c.json({
+      tools: tools.map((t) => ({ ...t, appGrants: counts.tools.get(t.name) ?? 0 })),
+    });
   });
 
   // Re-approve drifted tools, each with the hash of the live definition that was reviewed.
@@ -83,7 +89,10 @@ export function connectorAccessRoutes(kit: ConnectorKit): Hono<{ Variables: Auth
       deps.mcp.oauthRefresh,
     );
     const result = await approveConnectorTools(db, id.data, input, pinnedBy);
-    if (result.ok) return c.json({ approved: result.approved });
+    if (result.ok) {
+      const appGrantsCleared = await sweepAppGrants(db, id.data);
+      return c.json({ approved: result.approved, appGrantsCleared });
+    }
     if (result.error === "not_found") return notFound(c);
     return c.json(
       result.error === "stale"

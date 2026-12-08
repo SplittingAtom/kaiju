@@ -20,6 +20,7 @@ import {
   bodySchema as enableConnectorBodySchema,
   kaijuLevelSchema,
 } from "../../../routes/team-connectors.js";
+import { grantBodySchema } from "../../../connectors/app-grants.js";
 import { decisionBodySchema, headersBodySchema } from "../../../routes/team-egress.js";
 import { memberRoleSchema } from "../../../teams/schemas.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
@@ -208,6 +209,8 @@ const teamConnectorTool = obj({
   model_visible: bool,
 });
 
+const appGrant = obj({ id: uuid, template_uri: str, tool: str, granted_at: dateTime });
+
 const teamConnector = obj({
   id: uuid,
   name: str,
@@ -220,6 +223,8 @@ const teamConnector = obj({
   exposure: nullable(oneOfStrings(...connectorExposure.enumValues)),
   enabled_tools: arr(str),
   tools: arr(teamConnectorTool),
+  apps: arr(obj({ uri: str, title: str })),
+  app_grants: arr(appGrant),
 });
 
 const KaijuTeamConnector = untyped(
@@ -426,6 +431,15 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("EnableTeamConnectorBody", enableConnectorBodySchema),
     response: untyped("TeamConnectorEnvelope", obj({ connector: teamConnector })),
     errors: ["404", "409", "422"],
+  },
+  "put /v1/team/connectors/{id}/app-grants": {
+    body: named("GrantAppToolBody", grantBodySchema),
+    response: untyped("AppGrantEnvelope", obj({ grant: appGrant })),
+    errors: ["404", "409", "422"],
+  },
+  "delete /v1/team/connectors/{id}/app-grants/{grantId}": {
+    status: 204,
+    errors: ["404"],
   },
   "get /v1/team/connectors/kaiju": { response: KaijuTeamConnector },
   "put /v1/team/connectors/kaiju": {

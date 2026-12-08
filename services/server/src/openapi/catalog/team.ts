@@ -140,6 +140,18 @@ export const teamAreas: readonly CatalogArea[] = [
         "Team admins (`team.connectors.manage`).",
       ],
       [
+        "put",
+        "/v1/team/connectors/{id}/app-grants",
+        "Let one MCP App of the connector call one write tool",
+        "Team admins (`team.connectors.manage`). 409 `confirm_required` for a destructive or unannotated tool without `confirm`, `not_exposed` when the team's exposure leaves the tool out (KOBE-642).",
+      ],
+      [
+        "delete",
+        "/v1/team/connectors/{id}/app-grants/{grantId}",
+        "Take an MCP App's write grant back",
+        "Team admins (`team.connectors.manage`).",
+      ],
+      [
         "get",
         "/v1/team/connectors/kaiju",
         "Get the built-in Kaiju connector's site switch and team level",
