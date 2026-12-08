@@ -300,17 +300,15 @@ test("from the rail with no thread open: the new thread has the default agent an
   await expect(page.locator("[data-kaiju-app-card-entry]")).toBeVisible({
     timeout: RUN_TIMEOUT_MS,
   });
-  // ac-1: the thread pinned the agent a new conversation gets, and the composer names it.
+  // ac-1: the thread pinned the agent a new conversation gets. A started conversation shows no
+  // agent icon under the composer (KOBE-941), so the server's record is the check.
   const thread = await pageApi<{ agent_id?: string | null }>(
     page,
     "GET",
     `/v1/threads/${threadId}`,
   );
   expect(thread.json.agent_id).toBe(preset?.id);
-  // KOBE-901: the chip is the agent's icon, named by the agent.
-  await expect(
-    page.locator(`[data-kaiju-agent-chip][aria-label="${preset?.name ?? ""}"]`),
-  ).toBeVisible();
+  await expect(page.locator("[data-kaiju-agent-chip]")).toHaveCount(0);
 
   // ac-4, deterministic: the thread's connectors offer the app's own, on and usable (no key
   // missing), so a run with this agent lists it (the server test asserts `run.start.mcp`).
