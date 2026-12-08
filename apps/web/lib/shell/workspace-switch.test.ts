@@ -8,8 +8,9 @@ const OLD = "aaaaaaaa-0000-4000-8000-0000000000a1";
 const UNPINNED = "cccccccc-0000-4000-8000-0000000000c1";
 const PINNED = "cccccccc-0000-4000-8000-0000000000c2";
 
+/** A list row as the server sends it (snake_case, KOBE-938): the client camelizes it. */
 function summary(threadId: string, lastActivityAt: string) {
-  return { threadId, lastActivityAt };
+  return { thread_id: threadId, last_activity_at: lastActivityAt };
 }
 
 /** A server whose lists answer `unpinned` and `pinned` (newest first), recording the team sent. */
@@ -26,7 +27,7 @@ function server(
     teams.push(new Headers(init.headers).get("x-kaiju-team") ?? "");
     if (status !== 200) return new Response(null, { status });
     const threads = url.startsWith("/v1/threads/pinned") ? pinned : unpinned;
-    return Response.json({ threads, nextCursor: null });
+    return Response.json({ threads, next_cursor: null });
   };
   return { fetchFn, teams, urls };
 }

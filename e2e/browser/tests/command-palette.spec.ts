@@ -23,7 +23,8 @@ test("the palette runs an action and opens a thread; ? lists twelve shortcuts", 
   await expect(palette).toBeVisible();
   await expect(field).toBeFocused();
   await field.pressSequentially("new conversation");
-  await expect(palette.getByRole("option", { name: /^New conversation/ })).toHaveAttribute(
+  // Not "New conversation in split" (KOBE-917): the plain action, named with its shortcut.
+  await expect(palette.getByRole("option", { name: /^New conversation(,|$)/ })).toHaveAttribute(
     "aria-selected",
     "true",
   );
