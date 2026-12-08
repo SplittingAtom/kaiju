@@ -118,7 +118,7 @@ describe("composer dictation", () => {
 });
 
 describe("dictation and Steer now (KOBE-206)", () => {
-  it("the steering panel's Steer now stops dictation, like every send", async () => {
+  it("the composer's Steer stops dictation, like every send", async () => {
     vi.stubGlobal("webkitSpeechRecognition", FakeRecognition);
     const t = fake.addThread("Steer");
     openApp(fake, t);
@@ -129,7 +129,7 @@ describe("dictation and Steer now (KOBE-206)", () => {
     await user.click(await screen.findByRole("button", { name: "Dictate" }));
     recognition().say("faster please");
     await waitFor(() => expect(input.value).toBe("faster please"));
-    await user.click(screen.getByRole("button", { name: "Steer now" }));
+    await user.click(screen.getByRole("button", { name: "Steer" }));
     expect(recognition().started).toBe(false);
     await waitFor(() => expect(input.value).toBe(""));
     expect(

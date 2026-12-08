@@ -9,9 +9,13 @@ import { useKaijuExtras } from "./kaiju-runtime";
 /**
  * The thread's agent as chips: its icon in a round chip, named by the agent (KOBE-901; the draft's
  * choice before the thread exists) and, when it can no longer run, Suspended or Archived. Fixed
- * once the conversation exists, on the line below the composer (KOBE-450; compact there).
+ * once the conversation exists, on the line below the composer (KOBE-450; compact there), where
+ * `icon={false}` leaves out the icon and keeps only the warnings (KOBE-941).
  */
-export function AgentChips({ compact = false }: { readonly compact?: boolean } = {}) {
+export function AgentChips({
+  compact = false,
+  icon: withIcon = true,
+}: { readonly compact?: boolean; readonly icon?: boolean } = {}) {
   const summary = useKaijuExtras()?.state.summary;
   const draftName = useDraftAgentName();
   const draftDangerous = useDraftAgentDangerous();
@@ -25,12 +29,14 @@ export function AgentChips({ compact = false }: { readonly compact?: boolean } =
   const dangerous = summary ? summary.agentDangerous === true : draftDangerous;
   return (
     <>
-      <AgentIconBadge
-        data-kaiju-agent-chip
-        icon={icon}
-        name={name}
-        className={compact ? "size-6 text-xs" : undefined}
-      />
+      {withIcon && (
+        <AgentIconBadge
+          data-kaiju-agent-chip
+          icon={icon}
+          name={name}
+          className={compact ? "size-6 text-xs" : undefined}
+        />
+      )}
       {dangerous && <DangerousChip compact={compact} />}
       {(status === "suspended" || status === "archived") && (
         <span

@@ -59,8 +59,8 @@ export { INSERT_SETTLE_MS, settlesInsert } from "./composer-app-inserts";
 /**
  * The composer (D17). Idle: Enter sends. While a run holds the thread the primary button reads
  * **Queue** and Enter queues the message (it runs next, in order); Ctrl/Cmd+Shift+Enter steers it
- * into the running agent at its next safe point. The Steer now and Stop buttons sit in the
- * steering panel above the input (CE10, `steering-panel.tsx`). The text is cleared only
+ * into the running agent at its next safe point, as the **Steer** button next to Queue does
+ * (KOBE-942). Stop sits in the steering panel above the input (CE10, `steering-panel.tsx`). The text is cleared only
  * once the server accepted it. The mic button dictates into the prompt (`lib/chat/dictation.ts`);
  * sending stops dictation. Its toolbar starts with the + menu (KOBE-451: Attach files,
  * Connectors, Memory with Learn from this chat (KOBE-395), Skills, Apps). Before the first prompt the toolbar then holds the
@@ -275,6 +275,8 @@ export function Composer({
             queueDisabled={
               empty || blocker !== undefined || appInsert.pending !== null || piRefusal !== null
             }
+            steer={steer}
+            steerUnavailable={unavailable}
             sendDisabled={blocker !== undefined || appInsert.pending !== null || piRefusal !== null}
           />
           {picker && <ModelWarning picker={picker} />}

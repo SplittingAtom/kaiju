@@ -333,13 +333,13 @@ describe("queue, Steer and Stop (D17)", () => {
     expect(note?.textContent).toContain("Connector github");
   });
 
-  it("Steer now injects into the running agent (button and Ctrl+Shift+Enter)", async () => {
+  it("Steer injects into the running agent (button and Ctrl+Shift+Enter)", async () => {
     const { t } = threadWithHistory();
     openApp(fake, t);
     const { user, runId } = await sendAndStart("make a chart", t);
     const box = await composer();
     await user.type(box, "use a bar chart");
-    await user.click(screen.getByRole("button", { name: "Steer now" }));
+    await user.click(screen.getByRole("button", { name: "Steer" }));
     await waitFor(() =>
       expect(chatRequests(fake, "POST").at(-1)).toMatchObject({
         path: `/v1/runs/${runId}/steer`,

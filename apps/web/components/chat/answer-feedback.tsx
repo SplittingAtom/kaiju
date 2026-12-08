@@ -228,7 +228,8 @@ export function AnswerFeedbackButtons() {
         size="sm"
         aria-pressed={rating === "up"}
         description={rating === "up" ? "Click again to clear your rating." : undefined}
-        className={cn(rating === "up" && "text-foreground")}
+        data-rated={rating === "up" ? "" : undefined}
+        className={cn(rating === "up" && RATED)}
         onClick={() => void up()}
       />
       <IconAction
@@ -236,12 +237,16 @@ export function AnswerFeedbackButtons() {
         size="sm"
         aria-pressed={rating === "down"}
         description={rating === "down" ? "Click again to clear your rating." : undefined}
-        className={cn(rating === "down" && "text-foreground")}
+        data-rated={rating === "down" ? "" : undefined}
+        className={cn(rating === "down" && RATED)}
         onClick={() => void down()}
       />
     </>
   );
 }
+
+/** A rated thumb: drawn solid in the text colour, so the choice shows at a glance (KOBE-941). */
+const RATED = "text-foreground [&_svg]:fill-current";
 
 /**
  * Below the action bar: why a thumbs down (optional chips and comment), save errors, and on your

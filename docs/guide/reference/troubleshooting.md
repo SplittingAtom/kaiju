@@ -48,7 +48,8 @@ Changes made after the last sync are not recovered, even if that server comes ba
 there is none, press **Stop** and send your message again, or **Retry** an interrupted answer.
 
 **My message did not go out.** While the agent works, Enter queues your message until the run
-ends. Use **Steer now** to pass it into the running agent instead.
+ends. Use **Steer**, next to **Queue** in the message box, to pass it into the running agent
+instead.
 
 **"The model hit its output limit here, so this reply is incomplete."** Ask the agent to continue,
 or to write long results to a file.
