@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
@@ -252,6 +252,34 @@ describe(
       );
       expect(body("primary").hidden).toBe(false);
       expect(stripOf("primary")).toBeNull();
+    });
+
+    it("a split closed by the address forgets its collapsed pane: the next opens expanded", async () => {
+      windowWidth(1200);
+      const { a, b } = await openSplit();
+      await collapse("primary");
+      expect(split().dataset.kaijuSplitCollapsed).toBe("primary");
+      const go = (search: string) =>
+        act(() => {
+          window.history.replaceState(null, "", `/${search}`);
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        });
+      go(`?thread=${a}`);
+      await waitFor(() =>
+        expect(document.querySelector('[data-kaiju-pane="secondary"]')).toBeNull(),
+      );
+      expect(body("primary").hidden).toBe(false);
+      go(`?thread=${a}&thread2=${b}`);
+      await waitFor(() => within(pane("secondary")).getByText("hello from the question"), WAIT);
+      expect(split().dataset.kaijuSplitCollapsed).toBeUndefined();
+      expect(stripOf("primary")).toBeNull();
+      await waitFor(
+        () =>
+          expect(puts().at(-1)?.body).toEqual({
+            collapsed_columns: { wide: { conversation: false } },
+          }),
+        { timeout: 3000 },
+      );
     });
 
     it("a failed run's strip is red and steady from the start with reduced motion", async () => {

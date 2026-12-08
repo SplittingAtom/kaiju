@@ -161,15 +161,15 @@ export function withPaneCollapsed(
 
 /**
  * A conversation opened in the second pane shows (KOBE-918): a collapsed column expands, leaving
- * the first pane a strip; a collapsed second pane opens.
+ * the first pane a strip; otherwise both panes open (a `pane` left from an earlier split never
+ * collapses the new one unasked).
  */
 export function withSecondShown(stored: CollapsedColumns, band: ColumnBand): CollapsedColumns {
   const current = stored[band] ?? {};
   if (current.conversation === true) {
     return { ...stored, [band]: { ...current, conversation: false, pane: "primary" } };
   }
-  if (current.pane !== "secondary") return stored;
-  return { ...stored, [band]: withoutPaneKey(current) };
+  return withoutPane(stored, band);
 }
 
 /** No pane collapsed in `band` (a pane closed: the one left fills the column). */

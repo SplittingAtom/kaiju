@@ -124,6 +124,14 @@ export function ColumnsProvider({
     },
     [place, commit, current],
   );
+  // The split went away however it closed (the ×, the address, another Workspace): the pane
+  // collapsed in it is forgotten, so the next split opens with both expanded (KOBE-918).
+  const wasSplit = useRef(split);
+  useEffect(() => {
+    const closed = wasSplit.current && !split;
+    wasSplit.current = split;
+    if (closed) change(withoutPane);
+  }, [split, change]);
   const paneBlocker = useCallback(
     (pane: PaneId) => paneCollapseBlocker(value, place, pane),
     [value, place],

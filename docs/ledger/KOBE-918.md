@@ -32,7 +32,10 @@ Spec `docs/specs/split-conversations.md` §4.2 (SC-4, SC-5). Rules in `lib/shell
   artifact column collapsed may coexist.
 - The column-level **Collapse the conversation** (Mod+Shift+.) collapses both; expanding the column
   opens both (clears `pane`). Opening in split (and New conversation in split) shows the second
-  pane, also from a collapsed column (the first stays a strip); closing a pane clears `pane`.
+  pane, also from a collapsed column (the first stays a strip), and otherwise clears `pane`.
+- Review fix: a split that goes away by any path (the ×, the address, a Workspace switch) clears
+  `pane` (`ColumnsProvider` effect on the split closing), so the next split never opens with a
+  pane collapsed unasked; a reload with `thread2` still restores it.
 - Pane strip: the KOBE-913 `ConversationStrip` (new props `title`, `expandLabel`, `shortcut`):
   accessible name "<title> collapsed[: <state>]", description "Open this conversation",
   `aria-controls` the pane body (`kaiju-pane-body`, `-2`); idle it shows the title vertically
@@ -62,7 +65,7 @@ Spec `docs/specs/split-conversations.md` §4.2 (SC-4, SC-5). Rules in `lib/shell
   buttons, opening one leaves the other; needs an artifact column).
 - ac-3: same file "with the artifact column's collapse, and accessibility (ac-3)" (artifact
   collapse opens the focused pane; one pane + artifact collapsed; last pane expands the artifact
-  column; close; failed strip red and steady with reduced motion, names);
+  column; close; a split closed by the address forgets its pane; failed strip red and steady with reduced motion, names);
   `columns.test.ts` "the artifact column and the panes"; protocol `ui-preferences.test.ts`.
 - e2e: `e2e/browser/tests/split-conversations.spec.ts` "a pane collapses to a strip and opens
   again" (no model tokens; not run against gate1 here).

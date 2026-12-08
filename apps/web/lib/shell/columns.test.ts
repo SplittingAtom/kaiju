@@ -234,6 +234,10 @@ describe("the artifact column and the panes (KOBE-918)", () => {
     expect(withSecondShown({ wide: { pane: "secondary" as const } }, "wide").wide?.pane).toBe(
       undefined,
     );
+    // A pane left from an earlier split never collapses the next one unasked.
+    expect(withSecondShown({ wide: { pane: "primary" as const } }, "wide").wide?.pane).toBe(
+      undefined,
+    );
     expect(withoutPane({ wide: { pane: "secondary" as const } }, "wide").wide?.pane).toBe(
       undefined,
     );
