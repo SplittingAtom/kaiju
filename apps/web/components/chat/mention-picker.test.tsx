@@ -46,16 +46,19 @@ describe("the @ picker (ac-1)", () => {
     const list = await picker();
     // The input is the combobox of the open listbox (WAI-ARIA editable combobox).
     // assistant-ui 0.15.37 dropped aria-expanded from the textarea (not allowed there, KOBE-822).
-    expect(input.getAttribute("aria-haspopup")).toBe("listbox");
-    expect(input.getAttribute("aria-controls")).toBe(list.id);
+    // The textarea's attributes can land a render after the listbox appears (KOBE-944): wait.
+    await waitFor(() => {
+      expect(input.getAttribute("aria-haspopup")).toBe("listbox");
+      expect(input.getAttribute("aria-controls")).toBe(list.id);
+    });
     const options = within(list).getAllByRole("option");
     expect(options.map((o) => o.textContent)).toEqual([
       "sales q3.csv/workspace/data",
       "sales-brief.md/workspace/projects/p",
     ]);
-    expect(options[0]?.getAttribute("aria-selected")).toBe("true");
+    await waitFor(() => expect(options[0]?.getAttribute("aria-selected")).toBe("true"));
     await user.keyboard("{ArrowDown}");
-    expect(input.getAttribute("aria-activedescendant")).toBe(options[1]?.id);
+    await waitFor(() => expect(input.getAttribute("aria-activedescendant")).toBe(options[1]?.id));
     await user.keyboard("{ArrowUp}{Enter}");
     // KOBE-756: the typed @query leaves the text; the file is a chip, the caret where @ was.
     await waitFor(() => expect(input.value).toBe("Compare "));
