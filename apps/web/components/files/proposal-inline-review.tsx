@@ -13,7 +13,7 @@
 import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { COMMIT_MESSAGE_MAX } from "../../lib/projects/commits-api";
-import { lineDiff, type DiffRow } from "../../lib/files/line-diff";
+import { displayRows, lineDiff, type DiffRow } from "../../lib/files/line-diff";
 import {
   fileName,
   hasVersionTabs,
@@ -106,12 +106,21 @@ function Diff({ rows, name }: { readonly rows: readonly DiffRow[]; readonly name
       tabIndex={0}
       className="max-h-80 overflow-auto rounded-md border p-1 font-mono text-xs"
     >
-      {rows.map((row, i) => (
-        <div key={i} data-diff={row.kind} className={ROW_STYLE[row.kind]}>
-          {ROW_MARK[row.kind]}
-          {row.text}
-        </div>
-      ))}
+      {/* KOBE-943: a large diff renders at most DIFF_RENDER_MAX_ROWS rows. */}
+      {displayRows(rows).map((row, i) =>
+        row.kind === "skipped" || row.kind === "more" ? (
+          <div key={i} data-diff-gap={row.kind} className="text-muted-foreground italic">
+            {"⋯ "}
+            {row.count.toLocaleString("en")}
+            {row.kind === "skipped" ? " unchanged lines" : " more lines not shown"}
+          </div>
+        ) : (
+          <div key={i} data-diff={row.kind} className={ROW_STYLE[row.kind]}>
+            {ROW_MARK[row.kind]}
+            {row.text}
+          </div>
+        ),
+      )}
     </pre>
   );
 }

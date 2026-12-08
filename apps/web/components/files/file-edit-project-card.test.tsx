@@ -176,6 +176,20 @@ describe("a proposed new file (ac-3)", () => {
     expect(await screen.findByText(/Committed as #4/)).toBeTruthy();
   });
 
+  it("renders at most the row limit of a very large proposal (KOBE-943)", async () => {
+    const lines = 512 * 1024;
+    const thread = threadWith({ path: "notes/blank.txt", content: "\n".repeat(lines) });
+    openApp(fake, thread);
+    await review("Review the proposed edit to blank.txt");
+    const section = await screen.findByRole("region", { name: "Proposed changes to blank.txt" });
+    expect(section.querySelectorAll("[data-diff]").length).toBeLessThanOrEqual(2001);
+    expect(
+      within(section).getByText(
+        new RegExp(`${(lines - 2000).toLocaleString("en")} more lines not shown`),
+      ),
+    ).toBeTruthy();
+  });
+
   it("in My files: accepting creates the file without a base, no commit", async () => {
     const thread = threadWith({ path: "notes/todo.txt", content: "buy milk\n" });
     openApp(fake, thread);

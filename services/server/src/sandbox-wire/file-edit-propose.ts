@@ -2,8 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import {
   CAPABILITY_FILE_EDITS,
-  EVENT_PAYLOAD_MAX_BYTES,
   FILE_EDIT_CONTENT_MAX_BYTES,
+  FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES,
   jsonByteLength,
   utf8ByteLength,
   PROJECT_FILE_MAX_BYTES,
@@ -23,7 +23,8 @@ import { ancestorsOf, areaOf, isInternalPath, isReadOnlyPath } from "../workspac
 import { currentEntry } from "../workspace-sync/store.js";
 import { applyFileEdits } from "./file-edit-apply.js";
 import type { FileEditBases } from "./file-edit-bases.js";
-import type { ToolFrameSpec } from "./gated-frame.js";
+import { WIRE_DEFAULTS } from "./constants.js";
+import type { InFlight, ToolFrameSpec } from "./gated-frame.js";
 import type { SandboxTarget } from "./types.js";
 
 /**
@@ -37,6 +38,13 @@ export interface FileEditProposeConnection {
   readonly db: KaijuDb;
   readonly target: SandboxTarget;
   readonly runMaxEvents: number;
+  /** The run's byte budget (`runMaxBytes`, KOBE-943): a proposal counts against it. */
+  readonly runMaxBytes: number;
+  /**
+   * In-flight proposals on this connection (KOBE-943): each holds up to a 1 MiB frame and its
+   * event, so at most the gate's `maxInFlight` (4) at once; more are refused (`busy`).
+   */
+  readonly inFlight: InFlight;
   /** Base versions edit lists apply to (KOBE-879); absent: edit lists are refused. */
   readonly bases?: FileEditBases;
   readonly log: Pick<Logger, "error" | "warn">;
@@ -77,6 +85,7 @@ export function fileEditProposeSpec(
   return {
     capabilities: [CAPABILITY_FILE_EDITS],
     allowance: "consume",
+    inFlight: c.inFlight,
     // A skill eval's sandbox (KOBE-325) never reaches the member's workspace (also denied by policy).
     beforeRun(frame) {
       if (c.target.evalThreadId === undefined) return false;
@@ -113,11 +122,15 @@ export function fileEditProposeSpec(
           return;
         }
         case "busy":
-          return; // no in-flight cap for this kind
+          answer(
+            refused("storage_failed", "Too many edits are being proposed at once. Try again."),
+          );
+          return;
       }
     },
     act(frame) {
-      void proposeFileEdit(c.db, c.target, frame, c.runMaxEvents, c.bases)
+      // Returned so the gate frees the in-flight slot once the proposal is answered.
+      return proposeFileEdit(c.db, c.target, frame, c.runMaxEvents, c.bases, c.runMaxBytes)
         .catch((err: unknown): ProposeOutcome => {
           c.log.error({ err, run_id: frame.run_id }, "file.edit_propose failed");
           return refused("storage_failed", "The proposal could not be recorded. Try again.");
@@ -148,6 +161,7 @@ export async function proposeFileEdit(
   frame: FileEditProposeFrame,
   runMaxEvents: number,
   bases?: FileEditBases,
+  runMaxBytes: number = WIRE_DEFAULTS.runMaxBytes,
 ): Promise<ProposeOutcome> {
   const path = workspaceToolPath(frame.input.path);
   if (path === undefined) {
@@ -180,12 +194,21 @@ export async function proposeFileEdit(
       summary: frame.input.summary,
       ...(pending === undefined ? {} : { based_on_proposal_id: pending.proposal_id }),
     };
-    if (jsonByteLength(payload) > EVENT_PAYLOAD_MAX_BYTES) {
+    const bytes = jsonByteLength(payload);
+    if (bytes > FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES) {
       return refused("too_large", "The proposed content is too large to review.");
     }
     const run = await tx.execute<{ last_seq: number }>(sql`
       SELECT last_seq FROM runs WHERE team_id = ${target.teamId} AND id = ${frame.run_id}`);
     if ((run.rows[0]?.last_seq ?? runMaxEvents) + 2 > runMaxEvents) {
+      return refused("storage_failed", "This run has recorded too much to take a proposal.");
+    }
+    // KOBE-943: the proposal counts against the run's byte budget, as the sandbox's events do.
+    const counted = await tx.execute(sql`
+      UPDATE runs SET sandbox_bytes = sandbox_bytes + ${bytes}
+       WHERE team_id = ${target.teamId} AND id = ${frame.run_id}
+         AND sandbox_bytes + ${bytes} <= ${runMaxBytes}`);
+    if (counted.rowCount !== 1) {
       return refused("storage_failed", "This run has recorded too much to take a proposal.");
     }
     await appendRunEventsInTx(tx, target.teamId, frame.run_id, [

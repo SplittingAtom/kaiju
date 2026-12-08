@@ -1,6 +1,7 @@
 import {
   EPILOGUE_EVENT_TYPES,
   EVENT_PAYLOAD_MAX_BYTES,
+  eventPayloadMaxBytes,
   MEMORY_PASS_EVENT_TYPES,
   MEMORY_PASS_MAX_MS,
   SERVER_CALL_EPILOGUE_MAX_MS,
@@ -23,7 +24,8 @@ export const MAX_APPEND_BATCH = 64;
 
 /**
  * Largest stored payload per event (UTF-8 JSON): the protocol bound (`EVENT_PAYLOAD_MAX_BYTES`,
- * checked by `parseEventPayload`). Larger content belongs in S3 by `blob_ref` (D15).
+ * checked by `parseEventPayload`). Larger content belongs in S3 by `blob_ref` (D15). The types in
+ * `EVENT_PAYLOAD_MAX_BYTES_BY_TYPE` have their own explicit bound (`file.edit_proposed`, KOBE-943).
  */
 export const MAX_EVENT_PAYLOAD_BYTES = EVENT_PAYLOAD_MAX_BYTES;
 
@@ -79,7 +81,7 @@ function validate(events: readonly NewRunEvent[]): ValidEvent[] {
       if (err instanceof EventPayloadTooLargeError) {
         throw new AppendError(
           "payload_too_large",
-          `event ${i} (${event.type}): payload over ${MAX_EVENT_PAYLOAD_BYTES} bytes`,
+          `event ${i} (${event.type}): payload over ${eventPayloadMaxBytes(event.type)} bytes`,
         );
       }
       throw new AppendError("invalid_event", `event ${i} (${event.type}): ${String(err)}`);

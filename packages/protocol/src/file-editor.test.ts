@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import {
   BUILTIN_TOOLS,
+  EVENT_PAYLOAD_MAX_BYTES,
+  EventPayloadTooLargeError,
   FILE_EDIT_CONTENT_MAX_BYTES,
   FILE_EDIT_EDITS_MAX,
+  FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES,
   FILE_EDIT_PROPOSE_ERROR_CODES,
   VIEWING_CONTENT_MAX_BYTES,
   fileEditProposalsResponseSchema,
   fileEditProposedPayloadSchema,
+  eventPayloadMaxBytes,
+  jsonByteLength,
   kaijuToolsRequestSchema,
   kaijuToolsResponseSchema,
   proposeFileEditInputSchema,
@@ -15,9 +20,12 @@ import {
   workspaceFileErrorSchema,
   workspaceSaveConflictSchema,
   workspaceSaveQuerySchema,
+  parseEventPayload,
   workspaceToolPath,
 } from "./index.js";
 import {
+  SANDBOX_FRAME_MAX_BYTES_BY_TYPE,
+  decodeSandboxFrame,
   fileEditProposeFrameSchema,
   fileEditProposeResultFrameSchema,
   runStartFrameSchema,
@@ -174,6 +182,77 @@ describe("propose_file_edit contract (KOBE-462)", () => {
         ],
       }).success,
     ).toBe(true);
+  });
+});
+
+describe("512 KiB proposals (KOBE-943)", () => {
+  const KIB512 = 512 * 1024;
+  const { path, summary } = input;
+  const issues = (value: unknown) =>
+    proposeFileEditInputSchema.safeParse(value).error?.issues.map((i) => i.message);
+
+  it("caps content and edits at 512 KiB of UTF-8, and 1 byte more is refused as before", () => {
+    expect(FILE_EDIT_CONTENT_MAX_BYTES).toBe(KIB512);
+    const at = "x".repeat(KIB512);
+    expect(proposeFileEditInputSchema.safeParse({ ...input, content: at }).success).toBe(true);
+    expect(issues({ ...input, content: `${at}x` })).toEqual(["content too large"]);
+    const half = "y".repeat(KIB512 / 2);
+    expect(
+      proposeFileEditInputSchema.safeParse({ path, summary, edits: [{ old: half, new: half }] })
+        .success,
+    ).toBe(true);
+    expect(issues({ path, summary, edits: [{ old: half, new: `${half}y` }] })).toEqual([
+      "edits too large",
+    ]);
+  });
+
+  it("records a 512 KiB proposal as one run event, even when JSON escaping doubles it", () => {
+    // Every byte a newline: the worst case for text the model writes (2 bytes each as JSON).
+    const content = "\n".repeat(KIB512);
+    const payload = {
+      tool_call_id: "call-1",
+      proposal_id: "11111111-1111-4111-8111-111111111111",
+      path: `${"d".repeat(200)}/`.repeat(4).concat("notes.md"),
+      base_sha256: SHA,
+      content,
+      summary: '"'.repeat(500),
+    };
+    expect(jsonByteLength(payload)).toBeGreaterThan(2 * KIB512);
+    expect(jsonByteLength(payload)).toBeLessThanOrEqual(FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES);
+    expect(eventPayloadMaxBytes("file.edit_proposed")).toBe(FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES);
+    expect(parseEventPayload("file.edit_proposed", payload).content).toBe(content);
+    expect(() =>
+      parseEventPayload("file.edit_proposed", { ...payload, content: `${content}x` }),
+    ).toThrow(/content too large/);
+    // Content of control characters (6 bytes each as JSON) is still too large to record.
+    const escaped = { ...payload, content: "\u0001".repeat(KIB512) };
+    expect(() => parseEventPayload("file.edit_proposed", escaped)).toThrow(
+      EventPayloadTooLargeError,
+    );
+    // Every other event keeps the 256 KiB bound.
+    expect(eventPayloadMaxBytes("text.delta")).toBe(EVENT_PAYLOAD_MAX_BYTES);
+    expect(EVENT_PAYLOAD_MAX_BYTES).toBe(256 * 1024);
+  });
+
+  it("lets a 512 KiB proposal frame through the wire (1 MiB, as artifact.put)", () => {
+    expect(SANDBOX_FRAME_MAX_BYTES_BY_TYPE["file.edit_propose"]).toBe(1024 * 1024);
+    const frame = {
+      v: 1,
+      type: "file.edit_propose",
+      request_id: "req-1",
+      run_id: RUN,
+      thread_id: THREAD,
+      tool_call_id: "call-1",
+      tool: "propose_file_edit",
+      input: { ...input, content: "x".repeat(KIB512) },
+    };
+    const raw = JSON.stringify(frame);
+    expect(Buffer.byteLength(raw)).toBeLessThanOrEqual(
+      SANDBOX_FRAME_MAX_BYTES_BY_TYPE["file.edit_propose"],
+    );
+    expect(decodeSandboxFrame(raw).ok).toBe(true);
+    const over = { ...frame, input: { ...input, content: "x".repeat(KIB512 + 1) } };
+    expect(decodeSandboxFrame(JSON.stringify(over)).ok).toBe(false);
   });
 });
 

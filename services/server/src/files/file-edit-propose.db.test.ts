@@ -2,6 +2,8 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CAPABILITY_FILE_EDITS,
+  FILE_EDIT_CONTENT_MAX_BYTES,
+  FILE_EDIT_PROPOSALS_MAX_BYTES,
   fileEditProposalsResponseSchema,
   type PolicyEngine,
 } from "@kaiju/protocol";
@@ -10,6 +12,7 @@ import { EventStreamFixture, must, type Person } from "../testing/event-stream-f
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { createWorkspaceSync, workspaceBlobKey } from "../workspace-sync/index.js";
+import { appendRunEvents } from "../event-stream/append.js";
 
 /**
  * KOBE-462 end to end (spec FE8, FE9): `file.edit_propose` accepted only for a connection that
@@ -458,6 +461,173 @@ describe("edit-list proposals (KOBE-879, html-iteration HI11)", () => {
     expect((await check(sb, w, "call-1", input)).decision).toBe("allow");
     const other = { ...input, edits: [{ old: "Vienna", new: "Graz" }] };
     expect(errorCode(await propose(sb, w, "call-1", other))).toBe("not_allowed");
+  });
+});
+
+describe("512 KiB proposals (KOBE-943)", () => {
+  const MAX = FILE_EDIT_CONTENT_MAX_BYTES;
+
+  it("records a whole-content proposal of exactly 512 KiB, newlines and all", async () => {
+    expect(MAX).toBe(512 * 1024);
+    const w = await world();
+    const sb = await started(w);
+    const base = await seed(w, "big.txt", "old\n");
+    // Text with a newline every 64 bytes: the frame and the event are larger than the content.
+    const content = `${"x".repeat(63)}\n`.repeat(MAX / 64);
+    const input = { path: "/workspace/big.txt", content, summary: "Rewrites the file" };
+    const result = await allowed(sb, w, "call-big", input);
+    expect(result).toMatchObject({ ok: true, path: "big.txt", base_sha256: base });
+    const [event] = await proposalEvents(w.team, w.runId);
+    expect(event?.content).toBe(content);
+    expect(sb.closed).toBeUndefined();
+  });
+
+  it("records an edit-list proposal whose result is exactly 512 KiB, not 1 byte more", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const text = `${"a".repeat(MAX - 2)}\n`;
+    const base = await seed(w, "big.md", text);
+    const grown = await allowed(sb, w, "call-1", {
+      path: "big.md",
+      edits: [{ old: "a\n", new: "ab\n" }],
+      summary: "Adds a byte",
+    });
+    expect(grown).toMatchObject({ ok: true, path: "big.md", base_sha256: base });
+    const [event] = await proposalEvents(w.team, w.runId);
+    expect(Buffer.byteLength(event?.content as string)).toBe(MAX);
+
+    const w2 = await world();
+    const sb2 = await started(w2);
+    await seed(w2, "big.md", text);
+    const over = await allowed(sb2, w2, "call-2", {
+      path: "big.md",
+      edits: [{ old: "a\n", new: "abc\n" }],
+      summary: "Adds two bytes",
+    });
+    expect(errorCode(over)).toBe("too_large");
+    expect((over as { error: { message: string } }).error.message).toBe(
+      `The edited file would be larger than ${MAX} bytes, more than a proposal may hold.`,
+    );
+    expect(await proposalEvents(w2.team, w2.runId)).toEqual([]);
+  });
+
+  it("counts a proposal against the run's byte budget (runMaxBytes)", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "notes.md", "old\n");
+    const bytes = async () =>
+      Number(
+        (
+          await fx.admin.query<{ b: string }>(
+            `SELECT sandbox_bytes AS b FROM runs WHERE team_id = $1 AND id = $2`,
+            [w.team, w.runId],
+          )
+        ).rows[0]?.b,
+      );
+    const before = await bytes();
+    const content = "y".repeat(100_000);
+    const ok = await allowed(sb, w, "call-1", { path: "notes.md", content, summary: "Grows" });
+    expect(ok).toMatchObject({ ok: true });
+    expect((await bytes()) - before).toBeGreaterThan(content.length);
+    // Leave less room than the next proposal needs: refused, nothing recorded, budget unchanged.
+    await fx.admin.query(`UPDATE runs SET sandbox_bytes = $3 WHERE team_id = $1 AND id = $2`, [
+      w.team,
+      w.runId,
+      256 * 1024 * 1024 - 50_000,
+    ]);
+    const over = await allowed(sb, w, "call-2", { path: "notes.md", content, summary: "Again" });
+    expect(errorCode(over)).toBe("storage_failed");
+    expect(await proposalEvents(w.team, w.runId)).toHaveLength(1);
+    expect(await bytes()).toBe(256 * 1024 * 1024 - 50_000);
+  });
+
+  it("holds at most 4 proposals in flight per connection; more are refused busy", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "notes.md", "old\n");
+    const inputs = Array.from({ length: 6 }, (_, i) => ({
+      path: "notes.md",
+      content: `v${i}\n`,
+      summary: `Version ${i}`,
+    }));
+    for (const [i, input] of inputs.entries()) await check(sb, w, `call-${i}`, input);
+    const ids = inputs.map((input, i) => {
+      const request_id = `burst-${i}`;
+      sb.send({
+        v: 1,
+        type: "file.edit_propose",
+        request_id,
+        run_id: w.runId,
+        thread_id: w.threadId,
+        tool_call_id: `call-${i}`,
+        tool: "propose_file_edit",
+        input,
+      });
+      return request_id;
+    });
+    const results = await sb.until(() => {
+      const got = sb.frames("file.edit_propose_result").filter((r) => ids.includes(r.request_id));
+      return got.length === ids.length ? got : undefined;
+    }, 10_000);
+    const busy = results.filter((r) => errorCode(r) === "storage_failed");
+    expect(busy.length).toBe(2);
+    expect((busy[0] as { error: { message: string } }).error.message).toMatch(/Too many edits/);
+    expect(results.filter((r) => (r as { ok: boolean }).ok)).toHaveLength(4);
+  });
+
+  it("lists the newest proposals within a byte budget, and says when older ones were left out", async () => {
+    const w = await world();
+    const content = `${"z".repeat(1023)}\n`.repeat(FILE_EDIT_CONTENT_MAX_BYTES / 1024);
+    const count = Math.ceil(FILE_EDIT_PROPOSALS_MAX_BYTES / FILE_EDIT_CONTENT_MAX_BYTES) + 3;
+    for (let i = 0; i < count; i += 1) {
+      await appendRunEvents(fx.db, w.team, w.runId, [
+        {
+          type: "file.edit_proposed",
+          payload: {
+            tool_call_id: `big-${i}`,
+            proposal_id: randomUUID(),
+            path: `big-${i}.txt`,
+            content,
+            summary: `Proposal ${i}`,
+          },
+        },
+      ]);
+    }
+    const res = await w.owner.browser.get(`/v1/threads/${w.threadId}/file-edit-proposals`);
+    expect(res.status).toBe(200);
+    const body = fileEditProposalsResponseSchema.parse(res.json);
+    const listed = body.proposals.map((p) => p.tool_call_id);
+    const bytes = body.proposals.reduce((n, p) => n + JSON.stringify(p).length, 0);
+    expect(bytes).toBeLessThanOrEqual(FILE_EDIT_PROPOSALS_MAX_BYTES);
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.length).toBeLessThan(count);
+    // The newest, oldest first, and the response says older ones were left out.
+    expect(listed.at(-1)).toBe(`big-${count - 1}`);
+    expect(listed[0]).toBe(`big-${count - listed.length}`);
+    expect(body.omitted).toBe(count - listed.length);
+  });
+
+  it("refuses 512 KiB + 1 byte as a malformed frame and keeps the connection", async () => {
+    const w = await world();
+    const sb = await started(w);
+    await seed(w, "big.txt", "old\n");
+    sb.send({
+      v: 1,
+      type: "file.edit_propose",
+      request_id: "p-over",
+      run_id: w.runId,
+      thread_id: w.threadId,
+      tool_call_id: "call-over",
+      tool: "propose_file_edit",
+      input: { path: "big.txt", content: "x".repeat(MAX + 1), summary: "Too big" },
+    });
+    const error = await sb.until(() => sb.frames("error").at(-1), 5000);
+    expect(error).toMatchObject({ code: "malformed_frame" });
+    expect(sb.frames("file.edit_propose_result")).toEqual([]);
+    expect(await proposalEvents(w.team, w.runId)).toEqual([]);
+    sb.send({ v: 1, type: "ping", nonce: "still-open" });
+    await sb.until(() => sb.frames("pong").find((f) => f.nonce === "still-open"), 3000);
+    expect(sb.closed).toBeUndefined();
   });
 });
 

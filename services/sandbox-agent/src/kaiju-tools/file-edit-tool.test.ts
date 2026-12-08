@@ -127,6 +127,37 @@ describe("propose_file_edit (KOBE-462)", () => {
     expect(calls).toEqual([]);
   });
 
+  it("sends 512 KiB of content or edits; 1 byte more is refused as before (KOBE-943)", async () => {
+    expect(P.FILE_EDIT_CONTENT_MAX_BYTES).toBe(512 * 1024);
+    const { t, calls } = transport(PROPOSED);
+    const tool = proposeFileEditTool(t);
+    const whole = { ...input, content: "x".repeat(FILE_EDIT_CONTENT_MAX_BYTES) };
+    const half = "y".repeat(FILE_EDIT_CONTENT_MAX_BYTES / 2);
+    const edited = { path: "a.md", summary: "s", edits: [{ old: half, new: half }] };
+    await tool.execute("call_w", whole);
+    await tool.execute("call_e", edited);
+    expect(calls).toEqual([
+      { op: "file.edit_propose", tool_call_id: "call_w", tool: "propose_file_edit", input: whole },
+      { op: "file.edit_propose", tool_call_id: "call_e", tool: "propose_file_edit", input: edited },
+    ]);
+    for (const bad of [
+      { ...whole, content: `${whole.content}x` },
+      { ...edited, edits: [{ old: half, new: `${half}y` }] },
+    ]) {
+      await expect(tool.execute("call_1", bad)).rejects.toThrow(/^invalid input: expected/);
+    }
+    expect(calls).toHaveLength(2);
+  });
+
+  it("refuses content that would not fit one wire frame as JSON, before sending", async () => {
+    const { t, calls } = transport(PROPOSED);
+    const newlines = { ...input, content: "\n".repeat(FILE_EDIT_CONTENT_MAX_BYTES) };
+    await expect(proposeFileEditTool(t).execute("call_1", newlines)).rejects.toThrow(
+      /too large to send \(policy.check frame \d+ bytes, limit 1048576\)/,
+    );
+    expect(calls).toEqual([]);
+  });
+
   it("fails the tool with the server's refusal", async () => {
     const tool = proposeFileEditTool(
       transport({ ok: false, error: { code: "read_only", message: "Project files." } }).t,

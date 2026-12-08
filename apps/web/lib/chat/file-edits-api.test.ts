@@ -45,4 +45,24 @@ describe("file editor calls of the chat api (KOBE-463)", () => {
       { toolCallId: "c1", path: "notes.md", baseSha256: sha, content: "x", summary: "s" },
     ]);
   });
+
+  it("shares one request per thread among the cards that ask at once (KOBE-943)", async () => {
+    const { calls, fetchFn } = stub(200, { proposals: [], omitted: 3 });
+    const api = createChatApi("t1", fetchFn);
+    const [a, b, c] = await Promise.all([
+      api.fileEditProposals("th"),
+      api.fileEditProposals("th"),
+      api.fileEditProposals("th"),
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(a).toBe(b);
+    expect(b).toBe(c);
+    // The response says older proposals were left out for space.
+    expect(a.ok && a.data.omitted).toBe(3);
+    await api.fileEditProposals("other");
+    expect(calls).toHaveLength(2);
+    // Once answered, a later ask reads again (new proposals may have arrived).
+    await api.fileEditProposals("th");
+    expect(calls).toHaveLength(3);
+  });
 });

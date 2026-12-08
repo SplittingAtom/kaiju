@@ -21,7 +21,7 @@
  * - Per-type caps, sandbox → server ({@link SANDBOX_FRAME_MAX_BYTES_BY_TYPE}): only `pi.event` and
  *   `command.result` may use the full 4 MiB, `policy.check` at most 1 MiB (it carries a `write`'s
  *   content as executed), `artifact.put` and `thread.compact_result` at most 1 MiB (artifacts.ts,
- *   threads.ts), every other frame at most
+ *   threads.ts), `notebook.run` and `file.edit_propose` (KOBE-943) at most 1 MiB, every other frame at most
  *   {@link SANDBOX_SMALL_FRAME_MAX_BYTES}. The
  *   server reads the type from the raw frame before decoding, so **a frame larger than
  *   {@link SANDBOX_SMALL_FRAME_MAX_BYTES} must start with `v` then `type`** — `{"v":1,"type":"…"`,
@@ -131,6 +131,7 @@ export const SANDBOX_FRAME_MAX_BYTES_BY_TYPE = {
   "artifact.put": 1024 * 1024, // KOBE-127: up to 512 KiB of content plus JSON escaping
   "thread.compact_result": 1024 * 1024, // KOBE-212: up to 256 KiB of summary plus JSON escaping
   "notebook.run": 1024 * 1024, // KOBE-464: up to 256 KiB of code plus JSON escaping
+  "file.edit_propose": 1024 * 1024, // KOBE-943: up to 512 KiB of content plus JSON escaping
 } as const;
 /**
  * The agent's outbound send pace per connection (KOBE-429): a frame and a byte token bucket the

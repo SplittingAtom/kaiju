@@ -19,7 +19,7 @@ import { approvalResolutionCauseSchema, policyReasonSchema } from "./policy.js";
 import { rememberScopeSchema } from "./remember.js";
 import { kaijuAdminApprovalSchema } from "./kaiju-mcp.js";
 import { gitApprovalSchema } from "./git-tools.js";
-import { fileEditProposedPayloadSchema } from "./file-editor.js";
+import { FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES, fileEditProposedPayloadSchema } from "./file-editor.js";
 import { fileOpenedPayloadSchema } from "./file-open.js";
 import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 import {
@@ -119,7 +119,8 @@ export type ToolResultApp = z.infer<typeof toolResultAppSchema>;
  * `blob_ref`, D15); a `tool.call` input at most {@link EVENT_TOOL_INPUT_MAX_BYTES} (the server
  * replaces a larger one with `{kobe_omitted: "too_large", bytes}`); an `entry.committed` payload at
  * most {@link EVENT_ENTRY_PAYLOAD_MAX_BYTES} (larger entries are stored, not streamed: the field is
- * omitted and clients read the entry from the thread).
+ * omitted and clients read the entry from the thread). Only the types in
+ * {@link EVENT_PAYLOAD_MAX_BYTES_BY_TYPE} have a larger, explicit bound of their own.
  */
 export const EVENT_PAYLOAD_MAX_BYTES = 256 * 1024;
 export const EVENT_TOOL_INPUT_MAX_BYTES = 64 * 1024;
@@ -559,22 +560,37 @@ export function isTerminalEventType(type: KaijuEventType): boolean {
 }
 
 /**
+ * Event types whose payload may exceed {@link EVENT_PAYLOAD_MAX_BYTES}, each with its own explicit
+ * bound. Only `file.edit_proposed` (KOBE-943): a file edit proposal travels whole in one event.
+ */
+export const EVENT_PAYLOAD_MAX_BYTES_BY_TYPE: Partial<Record<KaijuEventType, number>> = {
+  "file.edit_proposed": FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES,
+};
+
+/** The whole-payload bound of one event type (UTF-8 bytes of the JSON text). */
+export function eventPayloadMaxBytes(type: KaijuEventType): number {
+  return EVENT_PAYLOAD_MAX_BYTES_BY_TYPE[type] ?? EVENT_PAYLOAD_MAX_BYTES;
+}
+
+/**
  * Validate a payload for a known type (producers call this before writing `run_events`),
- * including the whole-payload bound {@link EVENT_PAYLOAD_MAX_BYTES}.
+ * including the whole-payload bound ({@link eventPayloadMaxBytes}).
  */
 export function parseEventPayload<T extends KaijuEventType>(
   type: T,
   payload: unknown,
 ): KaijuEventPayload<T> {
   const parsed = EVENT_PAYLOAD_SCHEMAS[type].parse(payload) as KaijuEventPayload<T>;
-  if (jsonByteLength(parsed) > EVENT_PAYLOAD_MAX_BYTES) throw new EventPayloadTooLargeError(type);
+  if (jsonByteLength(parsed) > eventPayloadMaxBytes(type)) {
+    throw new EventPayloadTooLargeError(type);
+  }
   return parsed;
 }
 
-/** `parseEventPayload`: the payload is valid but over {@link EVENT_PAYLOAD_MAX_BYTES}. */
+/** `parseEventPayload`: the payload is valid but over its type's bound. */
 export class EventPayloadTooLargeError extends RangeError {
   constructor(readonly type: KaijuEventType) {
-    super(`${type} payload over ${EVENT_PAYLOAD_MAX_BYTES} bytes as JSON`);
+    super(`${type} payload over ${eventPayloadMaxBytes(type)} bytes as JSON`);
     this.name = "EventPayloadTooLargeError";
   }
 }
