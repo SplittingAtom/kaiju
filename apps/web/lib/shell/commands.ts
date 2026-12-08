@@ -756,11 +756,13 @@ const LIST = [
     readOnlySafe: true,
   },
   // Split conversations (SC-C, KOBE-918): a pane of two collapses to a strip on the right.
+  // Its key (KOBE-919) collapses the focused pane, or opens it again from its strip.
   {
     id: "collapse-pane",
     name: "Collapse this conversation",
     icon: PanelRightCloseIcon,
     scope: "thread",
+    shortcut: "Mod+Alt+.",
     readOnlySafe: true,
   },
   // Split conversations (SC-B, KOBE-917): two conversations in the conversation column. The
@@ -772,6 +774,8 @@ const LIST = [
     icon: SquareSplitVerticalIcon,
     scope: "split-menu",
     arg: "conversation",
+    // KOBE-919: the key opens the palette at the conversations to choose from.
+    shortcut: "Mod+Alt+\\",
     palette: true,
     readOnlySafe: true,
   },
@@ -796,7 +800,25 @@ const LIST = [
     name: "Close this pane",
     icon: XIcon,
     scope: "split-menu",
+    shortcut: "Mod+Alt+X",
     palette: true,
+    readOnlySafe: true,
+  },
+  // KOBE-919: the focus moves into a pane's message box (a collapsed pane opens first).
+  {
+    id: "focus-first-pane",
+    name: "Go to the first conversation",
+    icon: TextCursorInputIcon,
+    scope: "thread",
+    shortcut: "Mod+Alt+1",
+    readOnlySafe: true,
+  },
+  {
+    id: "focus-second-pane",
+    name: "Go to the second conversation",
+    icon: TextCursorInputIcon,
+    scope: "thread",
+    shortcut: "Mod+Alt+2",
     readOnlySafe: true,
   },
   // Below 820 px one pane is on screen: the title line's switch shows the other.

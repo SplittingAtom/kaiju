@@ -8,7 +8,7 @@ import type { ThreadState } from "../../lib/chat/thread-state";
 import { useBindCommands } from "../shell/command-bindings";
 import { ProjectTitleMenu } from "./project-title-menu";
 import { useDraftProjectState, useProjectName } from "./use-draft-project";
-import { useDocumentTitle } from "./use-document-title";
+import { usePaneDocumentTitle } from "./pane-titles";
 import { THREAD_TITLE_ID, usePaneDomId } from "./pane-context";
 
 const UNTITLED = "Untitled conversation";
@@ -83,7 +83,7 @@ export function ThreadTitle({
       ? { id: threadProject, name: projectName }
       : null;
   const fullTitle = part ? `${part.name} / ${title}` : title;
-  useDocumentTitle(editable && !draft_ && state.summary !== undefined ? fullTitle : null);
+  usePaneDocumentTitle(editable && !draft_ && state.summary !== undefined ? fullTitle : null);
 
   useEffect(() => {
     if (draft !== null || !returnFocus.current) return;

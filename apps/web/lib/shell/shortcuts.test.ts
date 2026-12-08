@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { command, COMMANDS, type CommandId } from "./commands";
 import {
   CE23_SHORTCUTS,
+  EDITOR_KEYS,
   matchesShortcut,
+  SPLIT_SHORTCUTS,
   shortcutAllowed,
   shortcutCommand,
   shortcutOf,
@@ -107,6 +109,7 @@ describe("the twelve CE23 shortcuts", () => {
       const mod = keys.includes("Mod");
       return press(key, {
         shiftKey: keys.includes("Shift"),
+        altKey: keys.includes("Alt"),
         metaKey: mod && mac,
         ctrlKey: mod && !mac,
       });
@@ -192,8 +195,43 @@ describe("collapsing the columns (KOBE-913)", () => {
     expect(shortcutCommand(ctrl("Q", { shiftKey: true, code: "KeyA" }), false)).toBeNull();
   });
 
-  it("clash with no other key", () => {
+  it("clash with no other key, nor with the code editor's (KOBE-919)", () => {
     const keys = COMMANDS.flatMap((c) => shortcutsOf(c));
     expect(new Set(keys).size).toBe(keys.length);
+    const editor = new Set(EDITOR_KEYS.map((k) => k.keys));
+    expect(keys.filter((k) => editor.has(k))).toEqual([]);
+  });
+});
+
+describe("split conversations' shortcuts (SC-D, KOBE-919)", () => {
+  const alt = { altKey: true } as const;
+
+  it.each([
+    ["focus-first-pane", "1", "Digit1", "¡"],
+    ["focus-second-pane", "2", "Digit2", "™"],
+    ["open-in-split", "\\", "Backslash", "«"],
+    ["close-pane", "x", "KeyX", "≈"],
+    ["collapse-pane", ".", "Period", "≥"],
+  ] as const)("%s: Mod+Alt, by the physical key", (id, key, code, macKey) => {
+    expect(command(id).shortcut).toBe(`Mod+Alt+${key === "x" ? "X" : key}`);
+    expect(shortcutCommand(ctrl(key, { ...alt, code }), false)).toBe(id);
+    // macOS: Option changes the character; the key's place decides.
+    expect(shortcutCommand(cmd(macKey, { ...alt, code }), true)).toBe(id);
+    // Without Alt it is another key (or none).
+    expect(shortcutCommand(ctrl(key, { code }), false)).not.toBe(id);
+    // A layout that types something else with AltGr on that key: still its place.
+    expect(shortcutCommand(ctrl("{", { ...alt, code }), false)).toBe(id);
+  });
+
+  it("are listed for the sheet; each has a Mod+Alt key", () => {
+    for (const id of SPLIT_SHORTCUTS) expect(command(id).shortcut).toMatch(/^Mod\+Alt\+/);
+    expect(SPLIT_SHORTCUTS).toHaveLength(5);
+  });
+
+  it("Alt keeps the other chords apart: Mod+Alt+. is not Stop's Mod+.", () => {
+    expect(shortcutCommand(ctrl(".", { altKey: true, code: "Period" }), false)).toBe(
+      "collapse-pane",
+    );
+    expect(shortcutCommand(ctrl(".", { code: "Period" }), false)).toBe("stop");
   });
 });

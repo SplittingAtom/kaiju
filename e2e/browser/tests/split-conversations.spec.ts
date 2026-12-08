@@ -136,3 +136,56 @@ test("split conversations: a pane collapses to a strip and opens again", async (
     });
   }
 });
+
+/**
+ * KOBE-919 (SC-D): the split's keys. Mod+Alt+1 and 2 put the cursor in each pane's message box,
+ * Mod+Alt+. collapses the focused pane and opens it again, Mod+Alt+X closes it; the sheet lists
+ * them. Sends nothing; puts the stored choices back.
+ */
+test("split conversations: keys move between, collapse and close the panes", async ({
+  chat,
+  page,
+}) => {
+  await chat.open();
+  const before = await prefs(page, "GET");
+  await prefs(page, "PUT", { split_panes: {}, collapsed_columns: {} });
+  await page.reload();
+  await expect(chat.composer).toBeVisible();
+  const split = page.locator("[data-kaiju-split]");
+  const first = page.locator('[data-kaiju-pane="primary"]');
+  const second = page.locator('[data-kaiju-pane="secondary"]');
+  const box = (pane: typeof first) => pane.getByRole("textbox", { name: "Message", exact: true });
+  try {
+    await first.getByRole("button", { name: "Split", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "Split" })
+      .getByRole("menuitem", { name: "New conversation in split" })
+      .click();
+    await expect(box(second)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+Alt+Digit1");
+    await expect(box(first)).toBeFocused();
+    await expect(first).toHaveAttribute("data-kaiju-pane-focused", "");
+    await page.keyboard.press("ControlOrMeta+Alt+Digit2");
+    await expect(box(second)).toBeFocused();
+    await page.keyboard.press("ControlOrMeta+Alt+Period");
+    await expect(split).toHaveAttribute("data-kaiju-split-collapsed", "secondary");
+    await page.keyboard.press("ControlOrMeta+Alt+Period");
+    await expect(split).not.toHaveAttribute("data-kaiju-split-collapsed", /.+/);
+    await box(second).click();
+    await page.keyboard.press("ControlOrMeta+Alt+KeyX");
+    await expect(second).toHaveCount(0);
+    await expect(split).toHaveAttribute("data-kaiju-split", "single");
+    // The sheet's Two conversations section.
+    // `?` only opens the sheet outside a text box.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("?");
+    const sheet = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+    await expect(sheet.getByRole("list", { name: "Two conversations shortcuts" })).toBeVisible();
+    await page.keyboard.press("Escape");
+  } finally {
+    await prefs(page, "PUT", {
+      split_panes: before["split_panes"] ?? {},
+      collapsed_columns: before["collapsed_columns"] ?? {},
+    });
+  }
+});

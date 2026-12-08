@@ -11,7 +11,8 @@ import type { MenuBinding, MenuBindings } from "../../lib/shell/menu";
 import { useBindCommands } from "../shell/command-bindings";
 import { IconAction } from "../shell/icon-action";
 import { ActionMenu } from "../ui/action-menu";
-import { usePane, type PaneId } from "./pane-context";
+import { useColumns, type ColumnsApi } from "../shell/column-state";
+import { COMPOSER_ID, paneDomId, usePane, type PaneId } from "./pane-context";
 import { useSplit, type SplitApi } from "./split-state";
 
 export const ON_SCREEN = "It is on screen already.";
@@ -72,10 +73,51 @@ export function splitBindings(split: SplitApi, pane: PaneId): SplitBindings {
   };
 }
 
-/** The split's actions for the palette (unscoped: they act on the focused pane). */
+const COLLAPSED_LABEL = "Open this conversation";
+
+/**
+ * The split's keys (SC-D, KOBE-919): Mod+Alt+1 and 2 put the cursor in that pane's message box
+ * (a collapsed pane opens first); Mod+Alt+. collapses the focused pane, or opens it again.
+ */
+export function paneKeyBindings(
+  split: SplitApi,
+  columns: ColumnsApi | null,
+): Readonly<Record<"focus-first-pane" | "focus-second-pane" | "collapse-pane", MenuBinding>> {
+  const go = (pane: PaneId): MenuBinding => ({
+    onSelect: () => {
+      if (columns?.panes[pane] === true) columns.collapsePane(pane, false);
+      split.focus(pane);
+      requestAnimationFrame(() => document.getElementById(paneDomId(COMPOSER_ID, pane))?.focus());
+    },
+    blocker: split.split ? null : NO_SPLIT,
+    movesFocus: true,
+  });
+  const pane = split.focused;
+  const collapsed = columns?.panes[pane] === true;
+  return {
+    "focus-first-pane": go("primary"),
+    "focus-second-pane": go("secondary"),
+    "collapse-pane": {
+      label: collapsed ? COLLAPSED_LABEL : undefined,
+      onSelect: () => columns?.collapsePane(pane, !collapsed),
+      blocker: !split.split
+        ? NO_SPLIT
+        : columns === null
+          ? NO_SPLIT
+          : collapsed
+            ? null
+            : columns.paneBlocker(pane),
+    },
+  };
+}
+
+/** The split's actions for the palette and keys (unscoped: they act on the focused pane). */
 export function SplitCommands() {
   const split = useSplit();
-  useBindCommands(split ? splitBindings(split, split.focused) : {});
+  const columns = useColumns();
+  useBindCommands(
+    split ? { ...splitBindings(split, split.focused), ...paneKeyBindings(split, columns) } : {},
+  );
   return null;
 }
 

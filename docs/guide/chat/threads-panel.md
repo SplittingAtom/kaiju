@@ -72,6 +72,12 @@ it with the keyboard) shows a pill behind it. The **⋯** menu (**Thread actions
 screen; see [Two conversations at once](../getting-started/layout.md#two-conversations-at-once))
 and **Delete**.
 
+The conversation on screen has its row highlighted. With two conversations open, both rows are
+highlighted, each with **1** or **2** for the conversation it is in, and screen readers hear "On
+screen, conversation 1 of 2" with the row. A thread on screen never gets the red new-activity dot,
+unless its conversation is collapsed to a strip: then a run that ends there gets the dot like any
+thread you have not seen.
+
 ## Archive, delete and restore
 
 - **Archive** moves a thread out of Current into Archived; **Unarchive** brings it back.

@@ -46,6 +46,8 @@ import {
 import { ConversationColumn } from "./conversation-column";
 import { SplitCommands } from "./split-controls";
 import { SplitColumn, SplitDropBand } from "./split-layout";
+import { OnScreenThreads } from "./on-screen-threads";
+import { PaneTitlesProvider } from "./pane-titles";
 import { SplitProvider, type SplitActions } from "./split-state";
 import { FocusedPaneContext, type PaneId } from "./pane-context";
 import { DetailProvider } from "./detail";
@@ -140,14 +142,6 @@ export function ChatWorkspace({
   }, [second]);
   // The panels return here, to this thread (CE4, KOBE-452).
   useEffect(() => rememberLastThread(session.teamId, threadId), [session, threadId]);
-  // The threads on screen are seen: never "new activity" (KOBE-453, the Threads button's dot).
-  useEffect(
-    () =>
-      session.activity.setOnScreen(
-        second === undefined ? (threadId ?? null) : [threadId ?? null, second],
-      ),
-    [session, threadId, second],
-  );
   // A thread opens in the pane it was chosen from (the palette and the search: the focused one);
   // a thread already on screen focuses its pane instead of showing twice (`paneForThread`).
   const openFrom = useCallback(
@@ -331,82 +325,91 @@ export function ChatWorkspace({
                           first={threadId}
                           second={second}
                         >
-                          <FileGoneNotice />
-                          {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
-                          <ThreadActivityWatch pollMs={activityPollMs} />
-                          <AppCommands />
-                          <SplitCommands />
-                          {/* CE23 (KOBE-225): the keys, the palette and the `?` sheet run the bindings. */}
-                          <ShortcutKeys />
-                          <CommandPalette onOpenThread={openThread} />
-                          <ShortcutSheet />
-                          <ShellSlot name="search">
-                            <ThreadSearch onOpenThread={openThread} />
-                          </ShellSlot>
-                          <ShellSlot name="nav">
-                            <RailDrawerButton teamName={teamName} />
-                          </ShellSlot>
-                          <TreeHost route={treeRoute} onOpenThread={openFromTree}>
-                            <ContextViewerHost>
-                              <WorkspaceGrid
-                                rail={
-                                  <WorkspaceRail
-                                    teamName={teamName || "Workspace"}
-                                    listError={listError}
-                                    filesApi={filesApi}
-                                  />
-                                }
-                                artifact={<ArtifactPanel filesApi={filesApi} />}
-                                conversation={
-                                  <ConversationColumn className={styles.main}>
-                                    <SplitColumn
-                                      first={
-                                        <PaneScope pane="primary" focused={focused === "primary"}>
-                                          <PaneFrame
-                                            pane="primary"
-                                            focused={focused === "primary"}
-                                            split={second !== undefined}
-                                            onFocus={setFocusedPane}
-                                          >
-                                            <ThreadView onOpenThread={setThreadId} inShell />
-                                          </PaneFrame>
-                                        </PaneScope>
-                                      }
-                                      second={
-                                        second === undefined ? null : (
-                                          <SecondPane
-                                            session={session}
-                                            threadId={second}
-                                            setThreadId={setSecondThread}
-                                            focused={focused === "secondary"}
-                                            onFocus={setFocusedPane}
-                                            onOpenThread={openInSecond}
-                                          />
-                                        )
-                                      }
+                          <PaneTitlesProvider>
+                            <FileGoneNotice />
+                            {/* Seen unless collapsed (KOBE-453, spec §4.4). */}
+                            <OnScreenThreads
+                              session={session}
+                              first={threadId}
+                              second={second}
+                              focused={focused}
+                            />
+                            {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
+                            <ThreadActivityWatch pollMs={activityPollMs} />
+                            <AppCommands />
+                            <SplitCommands />
+                            {/* CE23 (KOBE-225): the keys, the palette and the `?` sheet run the bindings. */}
+                            <ShortcutKeys />
+                            <CommandPalette onOpenThread={openThread} />
+                            <ShortcutSheet />
+                            <ShellSlot name="search">
+                              <ThreadSearch onOpenThread={openThread} />
+                            </ShellSlot>
+                            <ShellSlot name="nav">
+                              <RailDrawerButton teamName={teamName} />
+                            </ShellSlot>
+                            <TreeHost route={treeRoute} onOpenThread={openFromTree}>
+                              <ContextViewerHost>
+                                <WorkspaceGrid
+                                  rail={
+                                    <WorkspaceRail
+                                      teamName={teamName || "Workspace"}
+                                      listError={listError}
+                                      filesApi={filesApi}
                                     />
-                                  </ConversationColumn>
-                                }
-                              />
-                            </ContextViewerHost>
-                          </TreeHost>
-                          {/* The Threads panel (KOBE-453) needs the thread list: it renders in here. */}
-                          {threadsPanel !== undefined && (
-                            <WorkspacePanel
-                              panel={threadsPanel}
-                              path={pathname}
-                              onClose={onClosePanel}
-                            >
-                              <ThreadsPanelContent
-                                listError={listError}
-                                onChosen={chooseThread}
-                                filesApi={filesApi}
-                                workspaceName={teamName}
+                                  }
+                                  artifact={<ArtifactPanel filesApi={filesApi} />}
+                                  conversation={
+                                    <ConversationColumn className={styles.main}>
+                                      <SplitColumn
+                                        first={
+                                          <PaneScope pane="primary" focused={focused === "primary"}>
+                                            <PaneFrame
+                                              pane="primary"
+                                              focused={focused === "primary"}
+                                              split={second !== undefined}
+                                              onFocus={setFocusedPane}
+                                            >
+                                              <ThreadView onOpenThread={setThreadId} inShell />
+                                            </PaneFrame>
+                                          </PaneScope>
+                                        }
+                                        second={
+                                          second === undefined ? null : (
+                                            <SecondPane
+                                              session={session}
+                                              threadId={second}
+                                              setThreadId={setSecondThread}
+                                              focused={focused === "secondary"}
+                                              onFocus={setFocusedPane}
+                                              onOpenThread={openInSecond}
+                                            />
+                                          )
+                                        }
+                                      />
+                                    </ConversationColumn>
+                                  }
+                                />
+                              </ContextViewerHost>
+                            </TreeHost>
+                            {/* The Threads panel (KOBE-453) needs the thread list: it renders in here. */}
+                            {threadsPanel !== undefined && (
+                              <WorkspacePanel
+                                panel={threadsPanel}
+                                path={pathname}
                                 onClose={onClosePanel}
-                              />
-                            </WorkspacePanel>
-                          )}
-                          {threadsOpen && <SplitDropBand />}
+                              >
+                                <ThreadsPanelContent
+                                  listError={listError}
+                                  onChosen={chooseThread}
+                                  filesApi={filesApi}
+                                  workspaceName={teamName}
+                                  onClose={onClosePanel}
+                                />
+                              </WorkspacePanel>
+                            )}
+                            {threadsOpen && <SplitDropBand />}
+                          </PaneTitlesProvider>
                         </SplitProvider>
                       </ColumnsProvider>
                     </ArtifactPanelProvider>

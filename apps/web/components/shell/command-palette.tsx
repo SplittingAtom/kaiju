@@ -3,7 +3,7 @@
 import { Dialog } from "radix-ui";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { FileEntry } from "../../lib/files/api";
-import { formatShortcut } from "../../lib/shell/commands";
+import { command, formatShortcut, type CommandId } from "../../lib/shell/commands";
 import type { MenuChoice } from "../../lib/shell/menu";
 import {
   filterActions,
@@ -298,6 +298,16 @@ function PaletteBody(props: BodyProps) {
  * the focus and gives it back on close, before the picked action runs, so an action that moves the
  * focus (a dialog, the edit box) keeps it.
  */
+const CHOOSE_EVENT = "kaiju:palette-choose";
+
+/**
+ * Opens the palette at an action's choices (KOBE-919: Open in split's key lists the conversations
+ * to open), as picking that action in the palette would.
+ */
+export function openPaletteChoices(id: CommandId): void {
+  document.dispatchEvent(new CustomEvent<CommandId>(CHOOSE_EVENT, { detail: id }));
+}
+
 export function CommandPalette({
   onOpenThread,
 }: {
@@ -317,6 +327,21 @@ export function CommandPalette({
       },
     },
   });
+  useEffect(() => {
+    const onChoose = (e: Event) => {
+      const id = (e as CustomEvent<CommandId>).detail;
+      const cmd = command(id);
+      before.current = document.activeElement;
+      // The live binding replaces this placeholder as the rows are built (`useRows`).
+      setStep({
+        kind: "choices",
+        action: { command: cmd, label: cmd.name, binding: {}, blocker: null },
+      });
+      setOpen(true);
+    };
+    document.addEventListener(CHOOSE_EVENT, onChoose);
+    return () => document.removeEventListener(CHOOSE_EVENT, onChoose);
+  }, []);
   const onRun = (run: () => void) => {
     pending.current = run;
     setOpen(false);

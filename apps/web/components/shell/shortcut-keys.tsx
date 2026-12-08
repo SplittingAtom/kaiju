@@ -12,6 +12,7 @@ import {
 import { commandBlocker } from "../../lib/shell/slash";
 import { useThreadReadOnly } from "../chat/use-thread-read-only";
 import { useBoundCommands } from "./command-bindings";
+import { openPaletteChoices } from "./command-palette";
 import { isComposerInput } from "../chat/pane-context";
 
 /** How long a refused shortcut's reason stays on screen. */
@@ -65,7 +66,9 @@ function runBinding(id: CommandId, bindings: MenuBindings, readOnly: boolean): s
   const binding = bindings[id] ?? {};
   const blocker = commandBlocker(cmd, binding, { readOnly });
   if (blocker !== null) return `${binding.label ?? cmd.name}: ${blocker}`;
-  binding.onSelect?.();
+  // An action that takes a choice (Open in split's conversation): the palette lists them.
+  if (binding.onSelect === undefined && binding.choices !== undefined) openPaletteChoices(id);
+  else binding.onSelect?.();
   return null;
 }
 

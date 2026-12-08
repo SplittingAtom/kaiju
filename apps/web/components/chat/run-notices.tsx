@@ -15,6 +15,8 @@ import { ChatSessionContext } from "./kaiju-runtime";
 import { VolumeLostNotice } from "../files/volume-lost-notice";
 import { VOLUME_LOST_CODE } from "../../lib/workspace/rebuild";
 import { NoticeSlot } from "./slots";
+import { usePaneTitle } from "./pane-strip";
+import { useSplit } from "./split-state";
 import styles from "./chat.module.css";
 
 /** Connection, notices and how the last run ended (D14, D16). */
@@ -52,6 +54,13 @@ function RunStatus({
   );
 }
 
+/** With two panes open (KOBE-919) an alert says which conversation it is about, to screen readers. */
+function PaneName() {
+  const split = useSplit()?.split === true;
+  const title = usePaneTitle();
+  return split ? <span className="sr-only">{`${title}: `}</span> : null;
+}
+
 /** How the last run ended, when it says more than "done" (closable, KOBE-468). */
 function TerminalNotice({ terminal }: { readonly terminal: TerminalEvent }) {
   const id = `${terminal.run_id}:${terminal.seq}`;
@@ -60,7 +69,10 @@ function TerminalNotice({ terminal }: { readonly terminal: TerminalEvent }) {
     case "run.failed":
       return (
         <ClosableNotice id={id} label="Close notice about the failed run" role="alert">
-          <p className={styles.denied}>The run failed: {terminal.payload.error.message}</p>
+          <p className={styles.denied}>
+            <PaneName />
+            The run failed: {terminal.payload.error.message}
+          </p>
           {/* KOBE-739: the workspace's storage was lost with its server; offer the rebuild. */}
           {terminal.payload.error.code === VOLUME_LOST_CODE && session && (
             <VolumeLostNotice api={session.files.rebuild} mode="known" />
@@ -71,6 +83,7 @@ function TerminalNotice({ terminal }: { readonly terminal: TerminalEvent }) {
       return (
         <ClosableNotice id={id} label="Close notice about the stopped run" role="alert">
           <p className={styles.notice}>
+            <PaneName />
             The run stopped after its last step: {terminal.payload.message}
           </p>
         </ClosableNotice>

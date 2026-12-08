@@ -35,6 +35,18 @@ export const COLUMN_SHORTCUTS = [
   "collapse-conversation",
 ] as const satisfies readonly CommandId[];
 
+/**
+ * The sheet's Two conversations section (split conversations SC-D, KOBE-919): Mod+Alt chords, so
+ * none takes a key of the browser's or of the twelve.
+ */
+export const SPLIT_SHORTCUTS = [
+  "focus-first-pane",
+  "focus-second-pane",
+  "open-in-split",
+  "close-pane",
+  "collapse-pane",
+] as const satisfies readonly CommandId[];
+
 /** The sheet's Apps section (KOBE-844): Browse apps, the rail's Apps tab (KOBE-849). */
 export const APP_SHORTCUTS = ["browse-apps"] as const satisfies readonly CommandId[];
 
@@ -51,6 +63,9 @@ export const SHEET_NAMES: Partial<Readonly<Record<CommandId, string>>> = {
   "command-palette": "Search actions, threads and files",
   "collapse-artifacts": "Collapse or expand the artifact column",
   "collapse-conversation": "Collapse or expand the conversation",
+  "open-in-split": "Open a conversation in split",
+  "close-pane": "Close the focused pane",
+  "collapse-pane": "Collapse or expand the focused pane",
 };
 
 /** Keys of the message box the `?` sheet also names (not commands of their own). */
@@ -106,6 +121,7 @@ const CODES: Readonly<Record<string, string>> = {
   "[": "BracketLeft",
   "]": "BracketRight",
   "/": "Slash",
+  "\\": "Backslash",
 };
 
 /** Characters some layouts type with Shift (German `/` is Shift+7): Shift is theirs to need. */
@@ -115,6 +131,7 @@ const SHIFT_FREE: ReadonlySet<string> = new Set(["/", "?"]);
 const usable = (key: string) => /^[\x21-\x7e]$/u.test(key);
 
 function physical(want: string): string | undefined {
+  if (/^[0-9]$/.test(want)) return `Digit${want}`;
   return /^[a-z]$/i.test(want) ? `Key${want.toUpperCase()}` : CODES[want];
 }
 
@@ -124,9 +141,15 @@ function physical(want: string): string | undefined {
  * the physical key in `want`'s US place. A punctuation key wanted with Shift also matches its US
  * place (Shift changes the character: `<` for `,` on a US layout).
  */
-function keyMatches(want: string, press: KeyPress, shifted: boolean): boolean {
+function keyMatches(want: string, press: KeyPress, shifted: boolean, alt: boolean): boolean {
   if (want.length > 1) return press.key === want;
   const code = physical(want);
+  // With Alt the character is the layout's third level (Option on a Mac types `¡` for 1, AltGr
+  // types `{` on some keys): the key's US place decides; the character only without a code.
+  if (alt)
+    return press.code === undefined
+      ? press.key.toLowerCase() === want.toLowerCase()
+      : press.code === code;
   if (usable(press.key) && press.key.toLowerCase() === want.toLowerCase()) return true;
   // A shifted punctuation key (KOBE-913: Mod+Shift+, types `<` on a US layout): its US place.
   if (usable(press.key) && !(shifted && /^[^a-z]$/i.test(want))) return false;
@@ -135,21 +158,23 @@ function keyMatches(want: string, press: KeyPress, shifted: boolean): boolean {
 
 /**
  * Whether `press` is `shortcut` on this platform. `Mod` is Cmd on macOS (Ctrl must be up) and
- * Ctrl elsewhere (Meta must be up); Alt is never part of a CE23 key. Shift must match exactly
- * (Cmd+Shift+[ stays the browser's previous tab), except for `/` and `?`, which some layouts
- * type with Shift: there the character itself decides.
+ * Ctrl elsewhere (Meta must be up); Alt must match exactly (never part of a CE23 key; the split's
+ * keys are Mod+Alt chords, KOBE-919). Shift must match exactly (Cmd+Shift+[ stays the browser's
+ * previous tab), except for `/` and `?`, which some layouts type with Shift: there the character
+ * itself decides.
  */
 export function matchesShortcut(shortcut: string, press: KeyPress, mac: boolean): boolean {
-  if (press.altKey) return false;
   const keys = shortcut.split("+");
   const key = keys.at(-1) ?? "";
   const mod = keys.includes("Mod");
   const shift = keys.includes("Shift");
+  const alt = keys.includes("Alt");
+  if (press.altKey !== alt) return false;
   const [wantMeta, wantCtrl] = mod ? (mac ? [true, false] : [false, true]) : [false, false];
   if (press.metaKey !== wantMeta || press.ctrlKey !== wantCtrl) return false;
   const shiftFree = SHIFT_FREE.has(key) && usable(press.key);
   if (!shiftFree && press.shiftKey !== shift) return false;
-  return keyMatches(key, press, shift);
+  return keyMatches(key, press, shift, alt);
 }
 
 /**

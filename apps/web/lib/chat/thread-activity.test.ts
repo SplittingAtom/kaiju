@@ -204,6 +204,30 @@ describe("each thread's signal (KOBE-915)", () => {
     expect(store.isOnScreen("b")).toBe(false);
   });
 
+  it("a collapsed pane or column is on screen but not seen (spec §4.4, KOBE-919)", () => {
+    const store = new ThreadActivityStore();
+    store.setPolled(
+      new Map([
+        ["a", "running"],
+        ["b", "running"],
+      ]),
+    );
+    store.setOnScreen(["a", "b"], ["b"]);
+    expect(store.isOnScreen("b")).toBe(true);
+    store.setPolled(new Map());
+    expect([...store.snapshot().unread]).toEqual(["b"]);
+    // Opened again: seen, so no longer unread.
+    store.setOnScreen(["a", "b"]);
+    expect(store.snapshot().unread.size).toBe(0);
+    // One conversation with the column collapsed (KOBE-913) alike.
+    store.setPolled(new Map([["a", "running"]]));
+    store.setOnScreen("a", ["a"]);
+    store.setPolled(new Map());
+    expect([...store.snapshot().unread]).toEqual(["a"]);
+    store.setOnScreen("a");
+    expect(store.snapshot().unread.size).toBe(0);
+  });
+
   it("next new activity skips both threads on screen (SC-A)", () => {
     const store = new ThreadActivityStore();
     store.setOnScreen(["a", "b"]);

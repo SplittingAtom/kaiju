@@ -29,7 +29,7 @@ const DRAFT_STATE = initialThreadState(null);
 const BODY_ID = "kaiju-pane-body";
 
 /** The pane's conversation, named for its strip (its title, or a new conversation). */
-function usePaneTitle(): string {
+export function usePaneTitle(): string {
   const extras = useKaijuExtras();
   const listed = useAuiState((s) => s.threadListItem.title);
   const state = extras?.state ?? DRAFT_STATE;

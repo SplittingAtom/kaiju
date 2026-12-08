@@ -170,6 +170,8 @@ export class ThreadActivityStore {
   #snapshot: ActivitySnapshot = { live: new Map(), polled: null, unread: new Set() };
   #onScreen: string | null = null;
   #onScreenIds: ReadonlySet<string> = new Set();
+  /** The threads on screen the member can see (not behind a collapsed pane or column). */
+  #seenIds: ReadonlySet<string> = new Set();
   #sawRun: ReadonlySet<string> = new Set();
   readonly #listeners = new Set<() => void>();
   readonly #staleListeners = new Set<(threadId: string) => void>();
@@ -253,13 +255,19 @@ export class ThreadActivityStore {
 
   /**
    * The threads on screen (null: a new conversation), the first pane's first; up to two with split
-   * conversations (SC-A, KOBE-453): each is seen, so never unread.
+   * conversations (SC-A, KOBE-453): each is seen, so never unread, unless it is in `notSeen`: a
+   * collapsed pane or conversation column (spec §4.4, KOBE-919) is on screen but not seen.
    */
-  setOnScreen(threads: string | null | readonly (string | null)[]): void {
+  setOnScreen(
+    threads: string | null | readonly (string | null)[],
+    notSeen: readonly string[] = [],
+  ): void {
     const list = typeof threads === "string" || threads === null ? [threads] : threads;
     this.#onScreen = list[0] ?? null;
     this.#onScreenIds = new Set(list.filter((id): id is string => id !== null));
-    const seen = [...this.#onScreenIds].filter((id) => this.#snapshot.unread.has(id));
+    const hidden = new Set(notSeen);
+    this.#seenIds = new Set([...this.#onScreenIds].filter((id) => !hidden.has(id)));
+    const seen = [...this.#seenIds].filter((id) => this.#snapshot.unread.has(id));
     if (seen.length > 0) {
       const unread = new Set(this.#snapshot.unread);
       for (const id of seen) unread.delete(id);
@@ -273,12 +281,12 @@ export class ThreadActivityStore {
     for (const listener of this.#listeners) listener();
   }
 
-  /** A thread that ran or waited and is now idle, off screen, has new activity. */
+  /** A thread that ran or waited and is now idle, not seen, has new activity. */
   #withUnread(prev: ActivitySnapshot, next: ActivitySnapshot): ActivitySnapshot {
     const ids = new Set([...prev.live.keys(), ...(prev.polled?.keys() ?? [])]);
     let unread: Set<string> | null = null;
     for (const id of ids) {
-      if (this.#onScreenIds.has(id) || next.unread.has(id)) continue;
+      if (this.#seenIds.has(id) || next.unread.has(id)) continue;
       const before = activityIn(prev, id);
       if (before === undefined || before === "idle" || activityIn(next, id) !== "idle") continue;
       unread ??= new Set(next.unread);

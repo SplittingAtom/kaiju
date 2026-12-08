@@ -14,6 +14,7 @@ import {
   SHEET_NAMES,
   SHEET_NOTES,
   shortcutsOf,
+  SPLIT_SHORTCUTS,
 } from "../../lib/shell/shortcuts";
 import { Button } from "../ui/button";
 import { chatPortalContainer } from "../ui/chat-portal";
@@ -116,6 +117,19 @@ export function ShortcutSheet() {
           <h3 className="m-0 text-sm font-semibold">Columns</h3>
           <ul className="m-0 list-none p-0" aria-label="Column shortcuts">
             {COLUMN_SHORTCUTS.map((id) => (
+              <li key={id} className={ROW} data-kaiju-shortcut-more={id}>
+                <span>{SHEET_NAMES[id] ?? command(id).name}</span>
+                <span className="flex shrink-0 gap-1">
+                  {shortcutsOf(command(id)).map((k) => (
+                    <Keys key={k} keys={k} mac={mac} />
+                  ))}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <h3 className="m-0 text-sm font-semibold">Two conversations</h3>
+          <ul className="m-0 list-none p-0" aria-label="Two conversations shortcuts">
+            {SPLIT_SHORTCUTS.map((id) => (
               <li key={id} className={ROW} data-kaiju-shortcut-more={id}>
                 <span>{SHEET_NAMES[id] ?? command(id).name}</span>
                 <span className="flex shrink-0 gap-1">
