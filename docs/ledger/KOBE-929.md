@@ -1,6 +1,6 @@
 # KOBE-929: System health SH-2: compute and storage checks
 
-- **Status:** in review (PR #TBD)
+- **Status:** in review (PR #872)
 - **Branch / worktree:** `kobe-929-system-health` in `../Kaiju-wt929`
 - **Depends on:** KOBE-928 (engine, tables, RBAC); spec `docs/specs/system-health.md` (D1–D8)
 
@@ -34,7 +34,7 @@ with one import + one spread line in `checks.ts` (`SH2_CHECKS`); thresholds spre
 - **workspace_volumes:** a team PVC Pending > 10 min is yellow even without Prometheus.
 - **restarts:** "in 1 h" is measured between passes from restart-count samples kept by the runner
   (`HealthMemory`); a container first seen counts 1 when it last ended within the hour.
-  CrashLoopBackOff is red. **versions:** Kaiju-built images only (`kaiju-*`/`kobe-*`), pods of
+  CrashLoopBackOff is red. **versions:** Kaiju-built images only (`kaiju-*`), pods of
   Deployments only; "mixed for 15 min" also from `HealthMemory` (a new runner starts the clock).
 - **node_images:** the sandbox image and the server pod's image on every Ready, schedulable node;
   a node listing ≥ 50 images (the kubelet's default cap) is not judged.

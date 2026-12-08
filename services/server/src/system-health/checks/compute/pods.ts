@@ -114,9 +114,9 @@ export function imageTag(ref: string): string {
   return last.slice(last.indexOf(":") + 1);
 }
 
-/** Built by Kaiju (`<registry>/kaiju-<name>`, or `kobe-<name>` from before the rename). */
+/** Built by Kaiju: `<registry>/kaiju-<name>` (the chart's `kaiju.image`). */
 export function isKaijuImage(ref: string): boolean {
   const r = normaliseImage(ref);
   const name = r.slice(r.lastIndexOf("/") + 1);
-  return /^(kaiju|kobe)-[a-z0-9-]+[:@]/.test(name);
+  return /^kaiju-[a-z0-9-]+[:@]/.test(name);
 }
