@@ -1,6 +1,7 @@
 import { sql, type KaijuDb } from "@kaiju/db";
 import { isCurrent, readTeamReconcile } from "../admin-attention/reconcile-state.js";
 import type { MetricsReader } from "../session-usage/metrics.js";
+import { SH3_CHECKS } from "./checks/sh3.js";
 import type { DeploymentReader } from "./deployments.js";
 import type { JobRunRow } from "./job-runs.js";
 import { DEFAULT_THRESHOLDS, percent, type SystemHealthThresholds } from "./thresholds.js";
@@ -335,6 +336,7 @@ export const SYSTEM_CHECKS: readonly SystemCheckDef[] = [
   teamReconcileCheck,
   modelProvidersCheck,
   backgroundJobsCheck,
+  ...SH3_CHECKS,
 ];
 
 export interface SystemCheckOutcome extends CheckResult {

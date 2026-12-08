@@ -208,6 +208,16 @@ const configSchema = z.object({
     .optional()
     .or(z.literal("").transform(() => undefined)),
   KAIJU_SYSTEM_HEALTH_PROMETHEUS_TOKEN: z.string().optional(),
+  // The chart's CNPG cluster (KOBE-930), set with postgres.mode=cnpg and systemHealth.cnpg.enabled:
+  // the pg_replication and backup_age checks read it (and its Backups) in the release namespace.
+  KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER: z
+    .string()
+    .regex(
+      /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/,
+      "KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER must be a Kubernetes name",
+    )
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
   // Seconds between reconciles of every team namespace's managed objects (KOBE-115); 0 turns the
   // interval off (the run at server start stays).
   KAIJU_TEAM_RECONCILE_SECONDS: z.coerce
@@ -402,6 +412,8 @@ export interface Config {
     readonly prometheusUrl: string | undefined;
     /** Bearer token for that Prometheus (chart Secret); never logged. */
     readonly prometheusToken: string | undefined;
+    /** The CNPG cluster's name (KOBE-930); undefined for an external Postgres or reads off. */
+    readonly cnpgCluster: string | undefined;
   };
   /** Present for the API server only. */
   readonly auth?: AuthConfig;
@@ -487,6 +499,7 @@ export function loadConfig(
       thresholds,
       prometheusUrl: base.data.KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL,
       prometheusToken: base.data.KAIJU_SYSTEM_HEALTH_PROMETHEUS_TOKEN || undefined,
+      cnpgCluster: base.data.KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER,
     },
   };
   if (config.process !== "server") return config;

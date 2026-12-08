@@ -18,6 +18,11 @@
       key: token
 {{- end }}
 {{- end }}
+{{- if and (eq .Values.postgres.mode "cnpg") ($sh.cnpg | default dict).enabled }}
+{{- /* KOBE-930: the CNPG Cluster the pg_replication and backup_age checks read (Role above). */}}
+- name: KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER
+  value: {{ printf "%s-pg" (include "kaiju.fullname" .) | quote }}
+{{- end }}
 {{- end -}}
 
 {{/* The server's egress rule to Prometheus (server.networkPolicy.restrictEgress), when a URL and

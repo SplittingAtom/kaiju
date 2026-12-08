@@ -74,6 +74,8 @@ export const JOB_SETTING_KEYS = [
   // The last team namespace reconcile while some namespace fails (KOBE-850); never written on a
   // healthy install, deleted once none fail.
   "sandbox.team_reconcile.last",
+  // The System health runner's daily database size samples for the weekly growth (KOBE-930).
+  "system_health.pg_size_samples",
 ] as const;
 
 /**

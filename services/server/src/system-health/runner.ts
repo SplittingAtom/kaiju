@@ -124,7 +124,7 @@ export class SystemHealthRunner {
       providerCalls: this.o.providerCalls ?? (() => siteProviderCalls(db, now)),
     };
     const results = await runSystemChecks(ctx, checks, (id, err) => this.warn(id, err, now));
-    await this.write(results, prev, now);
+    await this.write(results, now);
     return results.map((r) => r.id);
   }
 
@@ -135,15 +135,16 @@ export class SystemHealthRunner {
     this.o.log.warn({ err, check: id }, "system health check could not run");
   }
 
-  private async write(
-    results: readonly SystemCheckOutcome[],
-    prev: ReadonlyMap<string, LatestRow>,
-    now: Date,
-  ): Promise<void> {
+  private async write(results: readonly SystemCheckOutcome[], now: Date): Promise<void> {
     const at = now.toISOString();
     await this.o.db.transaction(async (tx) => {
       for (const r of results) {
-        const before = prev.get(r.id);
+        // The row as it stands now, locked (KOBE-930, review of KOBE-928): if this replica lost
+        // the lock mid-pass and another wrote in between, the transition is judged against that
+        // write, never recorded twice.
+        const cur = await tx.execute<Pick<LatestRow, "status" | "changed_at">>(sql`
+          SELECT status, changed_at FROM system_health_latest WHERE check_id = ${r.id} FOR UPDATE`);
+        const before = cur.rows[0];
         const changed = before === undefined || before.status !== r.status;
         const changedAt = changed ? at : new Date(before.changed_at).toISOString();
         await tx.execute(sql`
