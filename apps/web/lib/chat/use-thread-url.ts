@@ -130,17 +130,14 @@ export function useThreadUrls(
     if (!onChatPage() || threadFromUrl() === id) return;
     writeParams({ [THREAD_PARAM]: id, ...(closes ? { [THREAD2_PARAM]: undefined } : {}) }, how);
   }, []);
-  const setSecond = useCallback<SetSecondThread>(
-    (id, how = "push") => {
-      // Never the first pane's thread: one view per thread (the workspace focuses it instead).
-      if (id !== null && id !== undefined && id === current.current.first) return;
-      current.current = { ...current.current, second: id };
-      setPanes(current.current);
-      if (!onChatPage() || idFromUrl(THREAD2_PARAM) === (id ?? undefined)) return;
-      writeParams({ [THREAD2_PARAM]: id }, how);
-    },
-    [],
-  );
+  const setSecond = useCallback<SetSecondThread>((id, how = "push") => {
+    // Never the first pane's thread: one view per thread (the workspace focuses it instead).
+    if (id !== null && id !== undefined && id === current.current.first) return;
+    current.current = { ...current.current, second: id };
+    setPanes(current.current);
+    if (!onChatPage() || idFromUrl(THREAD2_PARAM) === (id ?? undefined)) return;
+    writeParams({ [THREAD2_PARAM]: id }, how);
+  }, []);
   const closeFirst = useCallback(() => {
     const moved = current.current.second;
     if (moved === undefined) return;

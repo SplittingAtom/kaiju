@@ -71,10 +71,13 @@ export function Composer({
   extras,
   footer,
   autoFocus = false,
+  focusRequest,
 }: {
   readonly extras: KaijuThreadExtras;
   /** The chat shell's composer takes the focus on load and thread switches (KOBE-840). */
   readonly autoFocus?: boolean;
+  /** Each new value asks for the focus again, as a thread switch does (the second pane, SC-B). */
+  readonly focusRequest?: number | undefined;
   /** The end of the row under the box (the context gauge, KOBE-418); shown under a banner too. */
   readonly footer?: ReactNode;
 }) {
@@ -110,7 +113,11 @@ export function Composer({
     if (prefill !== undefined) aui.composer.setText(prefill);
   }, [remoteId, session, aui]);
   useReloadDraft(draft);
-  useComposerAutoFocus(input, threadKey, autoFocus);
+  useComposerAutoFocus(
+    input,
+    focusRequest === undefined ? threadKey : `${threadKey}#${focusRequest}`,
+    autoFocus,
+  );
 
   const attach = (list: FileList | null) => {
     if (list && list.length > 0) session.attachments.add(draft, [...list], remoteId);

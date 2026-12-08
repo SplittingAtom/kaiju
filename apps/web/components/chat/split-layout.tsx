@@ -14,12 +14,10 @@ import {
   type DragEvent,
   type ReactNode,
 } from "react";
-import { createPortal } from "react-dom";
 import { SPLIT_SHARE_BOUNDS } from "@kaiju/protocol";
 import { carriesThread, THREAD_DRAG_TYPE } from "../../lib/chat/organize";
 import { clampShare, dropOpensSplit, type SplitArrangement } from "../../lib/chat/split-layout";
 import { useSplitter, type SplitterRange } from "../shell/use-splitter";
-import { chatPortalContainer } from "../ui/chat-portal";
 import { useSplit, type SplitApi } from "./split-state";
 
 const FIRST_VAR = "--kaiju-split-first";
@@ -246,14 +244,15 @@ export function SplitDropBand() {
       document.removeEventListener("drop", end, true);
     };
   }, []);
-  const host = chatPortalContainer();
-  if (split === null || box === null || host === undefined) return null;
+  if (split === null || box === null) return null;
   const side = split.view.kind === "split" && split.view.arrangement === "side_by_side";
   const band = 64;
   const style: CSSProperties = side
     ? { position: "fixed", top: box.top, height: box.height, left: box.right - band, width: band }
     : { position: "fixed", left: box.left, width: box.width, top: box.bottom - band, height: band };
-  return createPortal(
+  // Rendered beside the panel, not portalled (only the shell's slots portal): `data-kaiju-portal`
+  // keeps it out of the panel's inert sweep, and `fixed` places it over the column.
+  return (
     <div
       data-kaiju-portal
       data-kaiju-split-band=""
@@ -276,7 +275,6 @@ export function SplitDropBand() {
       }}
     >
       Drop here to open in split
-    </div>,
-    host,
+    </div>
   );
 }

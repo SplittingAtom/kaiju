@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, and how the screen changes on a phone.
+summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, how to open two conversations at once (stacked or side by side), and how the screen changes on a phone.
 section: Getting started
 order: 2
 audience: member
@@ -82,6 +82,30 @@ message box sits at the bottom with its toolbar: the **+** menu, the agent, the 
 thinking level. Under it a context gauge shows how full the model's context is; click it to see
 what the model was sent (see [The Context panel](../chat/context-panel.md)). See
 [Writing messages](../chat/composer.md).
+
+## Two conversations at once
+
+The conversation column can hold two conversations, each with its own title, messages and message
+box; both can run at the same time. To open a second one:
+
+- in the Threads panel, a thread's **⋯** menu → **Open in split**;
+- the **Split** button on the conversation's title line → **Open in split** (pick a conversation)
+  or **New conversation in split**;
+- the command palette (Ctrl+K, Cmd+K on a Mac): **Open in split**;
+- drag a thread from the Threads panel onto the column: drop it on the second half to open it in
+  split, on the first half to open it in place of the first conversation.
+
+The two sit one above the other (stacked) by default, and side by side when the window is 1,280
+pixels or wider and the artifact column is closed or collapsed. **Split** → **Side by side** or
+**Stacked** switches; drag the line between them (or focus it and use the arrow keys, Home and End;
+Enter puts it back to half and half) to resize. Kaiju remembers your choice and the line's
+position on any device you sign in on, separately for wide and medium windows. **New
+conversation** replaces the conversation you last worked in; **Close this pane** (the **×** on its
+title line, or in the **Split** menu) closes one, and the other takes the whole column. The address
+names both conversations (`?thread=…&thread2=…`), so a reload or a link brings both back.
+
+Below 820 pixels only one conversation is on screen: **Show the other conversation** on the title
+line switches between them, and a run in the hidden one carries on.
 
 ## The artifact column
 

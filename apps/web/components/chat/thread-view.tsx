@@ -16,6 +16,7 @@ import { CompactNowProvider, useCompactNow } from "./compact-now";
 import { useEdgeGlow } from "./edge-glow";
 import { CollapseConversationButton } from "./conversation-column";
 import { PaneSplitControls } from "./split-controls";
+import { useSplit } from "./split-state";
 import { Composer } from "./composer";
 import { ComposerDictationProvider } from "./composer-steer";
 import { DraftProjectControl } from "./draft-project-control";
@@ -175,8 +176,12 @@ function MessagesAndComposer({
   /** The chat shell shows the context gauge under the composer; the builder's test pane not. */
   readonly inShell: boolean;
 }) {
-  // A second pane (SC-A) leaves the focus where the member is.
-  const autoFocus = inShell && usePane() === "primary";
+  // A second pane (SC-A) leaves the focus where the member is, unless Open in split or New
+  // conversation in split asked for it (SC-B).
+  const pane = usePane();
+  const secondFocus = useSplit()?.secondFocus ?? 0;
+  const autoFocus = inShell && (pane === "primary" || secondFocus > 0);
+  const focusRequest = inShell && pane === "secondary" ? secondFocus : undefined;
   const { state } = extras;
   const starters = useAgentStarters(extras);
   // KOBE-866 review H2: the stand-in new conversation of a thread still opening offers nothing.
@@ -267,6 +272,7 @@ function MessagesAndComposer({
                 extras={extras}
                 footer={inShell ? <ComposerGauge /> : undefined}
                 autoFocus={autoFocus}
+                focusRequest={focusRequest}
               />
             </div>
           </ComposerDictationProvider>

@@ -77,9 +77,9 @@ describe("uiPreferencesSchema", () => {
       medium: { arrangement: "stacked" },
     };
     expect(uiPreferencesSchema.parse({ split_panes: split })).toEqual({ split_panes: split });
-    expect(uiPreferencesSchema.parse({ split_panes: { wide: { side: 0.12345 } } })).toEqual(
-      { split_panes: { wide: { side: SPLIT_SHARE_BOUNDS.min } } },
-    );
+    expect(uiPreferencesSchema.parse({ split_panes: { wide: { side: 0.12345 } } })).toEqual({
+      split_panes: { wide: { side: SPLIT_SHARE_BOUNDS.min } },
+    });
     expect(uiPreferencesSchema.safeParse({ split_panes: { overlay: {} } }).success).toBe(false);
     expect(
       uiPreferencesSchema.safeParse({ split_panes: { wide: { arrangement: "grid" } } }).success,

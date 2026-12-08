@@ -175,6 +175,25 @@ body:has([data-kaiju-chat]) {
     outline-offset: -2px;
   }
 }
+[data-kaiju-chat] [data-kaiju-pane-focused] {
+  position: relative;
+}
+[data-kaiju-chat] [data-kaiju-pane-focused]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: var(--kaiju-radius-lg);
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+@media (forced-colors: active) {
+  [data-kaiju-chat] [data-kaiju-pane-focused]::after {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 [data-kaiju-chat] [data-kaiju-strip-glow="running"] {
   box-shadow: inset 0 0 0 2px var(--kaiju-glow-running-border),
     inset 0 0 16px 2px var(--kaiju-glow-running);

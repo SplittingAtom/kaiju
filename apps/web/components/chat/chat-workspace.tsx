@@ -5,7 +5,7 @@
  * runtime and the providers, rail, conversation and panels around it.
  */
 import { AssistantRuntimeProvider, Suggestions, useAui } from "@assistant-ui/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { ChatSession } from "../../lib/chat/session";
 import { paneForThread } from "../../lib/chat/panes";
@@ -123,6 +123,8 @@ export function ChatWorkspace({
   } = useThreadUrls(session.teamId, pathname);
   // The focused pane (the member's last click or key in one): global commands act on it.
   const [focusedPane, setFocusedPane] = useState<PaneId>("primary");
+  // Open in split and New conversation in split put the cursor in the second pane's composer.
+  const [secondFocus, askSecondFocus] = useReducer((n: number) => n + 1, 0);
   const focused: PaneId = second === undefined ? "primary" : focusedPane;
   // A split that closes leaves the first pane focused, also when the next one opens.
   useEffect(() => {
@@ -226,11 +228,13 @@ export function ChatWorkspace({
           );
         } else setSecond(id);
         setFocusedPane("secondary");
+        askSecondFocus();
       },
       openInFirst: (id) => openFrom("primary", id),
       newInSplit: () => {
         setSecond(null);
         setFocusedPane("secondary");
+        askSecondFocus();
       },
       close: (pane) => {
         if (pane === "secondary") setSecond(undefined);
@@ -299,6 +303,7 @@ export function ChatWorkspace({
                           onSave={layout.save}
                           actions={splitActions}
                           focused={focused}
+                          secondFocus={secondFocus}
                           first={threadId}
                           second={second}
                         >

@@ -56,6 +56,11 @@ export interface SplitApi extends SplitActions {
   /** Two panes are open. */
   readonly split: boolean;
   readonly focused: PaneId;
+  /**
+   * Counts Open in split and New conversation in split: each change asks the second pane's
+   * composer to take the focus (0: never asked, so it leaves the focus where it is).
+   */
+  readonly secondFocus: number;
   /** The threads on screen, first then second (null: a new conversation). */
   readonly onScreen: readonly (string | null | undefined)[];
   /** The member's listed threads (not archived, not Trash), for Open in split's choices. */
@@ -114,6 +119,7 @@ export function SplitProvider({
   onSave,
   actions,
   focused,
+  secondFocus = 0,
   first,
   second,
   children,
@@ -122,6 +128,7 @@ export function SplitProvider({
   readonly onSave?: ((change: LayoutPreferences) => void) | undefined;
   readonly actions: SplitActions;
   readonly focused: PaneId;
+  readonly secondFocus?: number;
   readonly first: string | undefined;
   readonly second: string | null | undefined;
   readonly children: ReactNode;
@@ -165,13 +172,14 @@ export function SplitProvider({
       view,
       split: second !== undefined,
       focused,
+      secondFocus,
       onScreen: [first, second],
       threads,
       setArrangement,
       previewShare: share(false),
       commitShare: share(true),
     }),
-    [actions, view, second, first, focused, threads, setArrangement, share],
+    [actions, view, second, first, focused, secondFocus, threads, setArrangement, share],
   );
   return <SplitContext.Provider value={api}>{children}</SplitContext.Provider>;
 }

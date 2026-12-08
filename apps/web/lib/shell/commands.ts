@@ -473,7 +473,12 @@ const LIST = [
   // keyboard and screen-reader way to what the lines draw; the row binds it only with links.
   { id: "thread-files", name: "Files", icon: FilesIcon, scope: "thread-menu" },
   // Split conversations (SC-B, KOBE-917): the row's thread in the second pane.
-  { id: "open-thread-in-split", name: "Open in split", icon: SquareSplitVerticalIcon, scope: "thread-menu" },
+  {
+    id: "open-thread-in-split",
+    name: "Open in split",
+    icon: SquareSplitVerticalIcon,
+    scope: "thread-menu",
+  },
   // Delete moves the thread to Trash (D18): undoable, so no confirm (Delete forever asks).
   { id: "trash-thread", name: "Delete", icon: Trash2Icon, scope: "thread-menu" },
   // A folder node's menu in the Threads panel's tree (KOBE-536, TF7); the button names the folder.
