@@ -46,4 +46,4 @@ the listeners bind port 0 in the test.
   bind port 0 (`port: 0, internalPort: 0`, `sandboxListenPort: 0`); with the busy port held, the
   file passes with no unhandled errors.
 - **ac-2:** 30 consecutive runs of
-  `vitest run -c vitest.db.config.ts src/startup/server.db.test.ts`: RESULT.
+  `vitest run -c vitest.db.config.ts src/startup/server.db.test.ts`: 30/30 passed, no unhandled errors (2026-12-08). The full db-server shard runs in CI.
