@@ -11,7 +11,9 @@ describe("parseThresholds", () => {
   });
 
   it("overrides only the keys given, and never changes the defaults", () => {
-    const t = parseThresholds('{"postgres":{"slowMs":250},"background_jobs":{"failuresInRowRed":5}}');
+    const t = parseThresholds(
+      '{"postgres":{"slowMs":250},"background_jobs":{"failuresInRowRed":5}}',
+    );
     expect(t.postgres.slowMs).toBe(250);
     expect(t.background_jobs.failuresInRowRed).toBe(5);
     expect(t.background_jobs.missedIntervalsRed).toBe(3);

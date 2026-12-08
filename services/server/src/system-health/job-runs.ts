@@ -113,7 +113,10 @@ export interface JobRunRecorder {
 }
 
 /** Wraps one job's passes (given to a job's `start()`); `untracked` records nothing. */
-export type PassTracker = <T>(pass: () => Promise<T>, skipped?: (result: T) => boolean) => Promise<T>;
+export type PassTracker = <T>(
+  pass: () => Promise<T>,
+  skipped?: (result: T) => boolean,
+) => Promise<T>;
 export const untracked: PassTracker = (pass) => pass();
 
 export const trackerFor =

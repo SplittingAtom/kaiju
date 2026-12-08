@@ -197,7 +197,8 @@ export const teamReconcileCheck: SystemCheckDef = {
   intervalMs: FAST_INTERVAL_MS,
   href: "/admin/site/teams",
   docs: docs("team_reconcile"),
-  threshold: () => "Problem: a namespace failed to reconcile; warning: no reconcile since a failure",
+  threshold: () =>
+    "Problem: a namespace failed to reconcile; warning: no reconcile since a failure",
   async run({ db, now }) {
     // KOBE-850's record, written by the team reconcile (KOBE-115) only while reconciles fail and
     // deleted once they heal (a healthy install writes nothing to site_settings): no record means

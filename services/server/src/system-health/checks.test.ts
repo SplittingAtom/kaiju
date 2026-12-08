@@ -227,7 +227,12 @@ describe("background jobs (KOBE-928, SH-1 ac-3)", () => {
     backgroundJobsCheck.run(ctx({ now, ...(rows ? { jobRuns: async () => rows } : {}) }));
 
   it("is green while every job succeeds within its interval", async () => {
-    expect(await run([row(), row({ job: "retention", intervalS: 86_400, lastSucceededAt: ago(80_000) })])).toEqual({
+    expect(
+      await run([
+        row(),
+        row({ job: "retention", intervalS: 86_400, lastSucceededAt: ago(80_000) }),
+      ]),
+    ).toEqual({
       status: "green",
       label: "All 2 jobs on schedule",
       value: "2 of 2 OK",
@@ -235,7 +240,12 @@ describe("background jobs (KOBE-928, SH-1 ac-3)", () => {
   });
 
   it("is yellow for a job with no success in 2× its interval", async () => {
-    expect(await run([row(), row({ job: "connector-refresh", intervalS: 60, lastSucceededAt: ago(150) })])).toEqual({
+    expect(
+      await run([
+        row(),
+        row({ job: "connector-refresh", intervalS: 60, lastSucceededAt: ago(150) }),
+      ]),
+    ).toEqual({
       status: "yellow",
       label: "connector-refresh (overdue)",
       value: "1 of 2 OK",

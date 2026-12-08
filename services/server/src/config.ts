@@ -201,7 +201,10 @@ const configSchema = z.object({
   KAIJU_SYSTEM_HEALTH_THRESHOLDS: z.string().optional(),
   KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL: z
     .url({ error: "KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL must be an http(s) URL" })
-    .refine((u) => /^https?:\/\//.test(u), "KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL must be an http(s) URL")
+    .refine(
+      (u) => /^https?:\/\//.test(u),
+      "KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL must be an http(s) URL",
+    )
     .optional()
     .or(z.literal("").transform(() => undefined)),
   KAIJU_SYSTEM_HEALTH_PROMETHEUS_TOKEN: z.string().optional(),
@@ -431,7 +434,7 @@ export function loadConfig(
   try {
     thresholds = parseThresholds(base.data.KAIJU_SYSTEM_HEALTH_THRESHOLDS);
   } catch (err) {
-    throw new Error(`Invalid configuration: ${(err as Error).message}`);
+    throw new Error(`Invalid configuration: ${(err as Error).message}`, { cause: err });
   }
   const config = {
     port: base.data.PORT,

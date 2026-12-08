@@ -48,7 +48,8 @@ describe("loadConfig", () => {
     expect(c.systemHealth.prometheusUrl).toBe("http://prometheus.monitoring.svc:9090");
     expect(loadConfig(REQUIRED).systemHealth.prometheusUrl).toBeUndefined();
     expect(
-      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL: "" }).systemHealth.prometheusUrl,
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL: "" }).systemHealth
+        .prometheusUrl,
     ).toBeUndefined();
     expect(() =>
       loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_THRESHOLDS: '{"postgres":{"nope":1}}' }),

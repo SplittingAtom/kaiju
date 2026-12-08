@@ -618,8 +618,7 @@ describe("namespace delete reaches the server only (KOBE-795)", () => {
     // Besides namespace delete, only the System health checks' Role (KOBE-928): the server alone
     // runs them.
     const forServer = boundTo(server).filter(
-      (r) =>
-        r !== `ClusterRole/${deleters[0]?.metadata.name}` && r !== "Role/kaiju-system-health",
+      (r) => r !== `ClusterRole/${deleters[0]?.metadata.name}` && r !== "Role/kaiju-system-health",
     );
     expect(boundTo(scheduler)).toEqual(forServer);
   });

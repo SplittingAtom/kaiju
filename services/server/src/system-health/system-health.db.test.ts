@@ -7,11 +7,7 @@ import { openHarness, type Harness } from "../testing/harness.js";
 import { FAST_INTERVAL_MS, type CheckStatus, type SystemCheckDef } from "./checks.js";
 import { createJobRunRecorder, readJobRuns, recordJobRun } from "./job-runs.js";
 import { readLatestHealth, STALE_LABEL } from "./latest.js";
-import {
-  SYSTEM_HEALTH_LOCK,
-  SystemHealthRunner,
-  sweepHealthTransitions,
-} from "./runner.js";
+import { SYSTEM_HEALTH_LOCK, SystemHealthRunner, sweepHealthTransitions } from "./runner.js";
 
 /**
  * KOBE-928 (System health SH-1, ac-2 and ac-3): one replica at a time runs the checks under an
@@ -80,7 +76,12 @@ describe("System health runner (ac-2)", () => {
     const latest = await h.admin.query(
       `SELECT status, label, value, reason, checked_at, changed_at FROM system_health_latest WHERE check_id = 'alpha'`,
     );
-    expect(latest.rows[0]).toMatchObject({ status: "red", label: "is red", value: "1", reason: null });
+    expect(latest.rows[0]).toMatchObject({
+      status: "red",
+      label: "is red",
+      value: "1",
+      reason: null,
+    });
     expect((latest.rows[0].changed_at as Date).toISOString()).toBe(now.toISOString());
     const transitions = await h.admin.query(
       `SELECT from_status, to_status FROM system_health_transitions WHERE check_id = 'alpha' ORDER BY at`,
@@ -109,7 +110,9 @@ describe("System health runner (ac-2)", () => {
     try {
       await holder.query(`SELECT pg_advisory_lock(hashtextextended($1, 0))`, [SYSTEM_HEALTH_LOCK]);
       expect(await second.tick()).toEqual({ ran: false });
-      await holder.query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [SYSTEM_HEALTH_LOCK]);
+      await holder.query(`SELECT pg_advisory_unlock(hashtextextended($1, 0))`, [
+        SYSTEM_HEALTH_LOCK,
+      ]);
     } finally {
       await holder.end();
     }
@@ -214,7 +217,9 @@ describe("the nightly retention pass (D8, ac-3)", () => {
     const { rows } = await h.admin.query(`SELECT to_status FROM system_health_transitions`);
     expect(rows).toEqual([{ to_status: "red" }]);
     const runs = await readJobRuns(db);
-    expect(runs.map((r) => [r.job, r.intervalS, r.failuresInRow, r.lastSucceededAt !== null])).toEqual([
+    expect(
+      runs.map((r) => [r.job, r.intervalS, r.failuresInRow, r.lastSucceededAt !== null]),
+    ).toEqual([
       ["retention-file-versions", 86_400, 0, true],
       ["retention-memory", 86_400, 0, true],
       ["retention-table-sweeps", 86_400, 0, true],

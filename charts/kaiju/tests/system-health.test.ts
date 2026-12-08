@@ -11,8 +11,8 @@ const WRITE_VERBS = ["create", "update", "patch", "delete", "deletecollection", 
 const rulesOf = (ms: Manifest[], kind: string, name: string): Rule[] =>
   (find(ms, kind, name)?.rules ?? []) as Rule[];
 const manager = (ms: Manifest[]) =>
-  byKind(ms, "ClusterRole").find((r) => r.metadata.name.endsWith("-sandbox-manager"))
-    ?.metadata.name as string;
+  byKind(ms, "ClusterRole").find((r) => r.metadata.name.endsWith("-sandbox-manager"))?.metadata
+    .name as string;
 const healthRules = (ms: Manifest[], kind: string, name: string) =>
   rulesOf(ms, kind, name).filter((r) => !WRITE_VERBS.some((v) => r.verbs.includes(v)));
 
@@ -21,8 +21,8 @@ const LONGHORN = { "systemHealth.longhorn.enabled": "true" };
 
 /** Every rule the chart renders anywhere. */
 const allRules = (ms: Manifest[]) =>
-  [...byKind(ms, "ClusterRole"), ...byKind(ms, "Role")].flatMap(
-    (r) => ((r.rules ?? []) as Rule[]).map((rule) => ({ role: r.metadata.name, rule })),
+  [...byKind(ms, "ClusterRole"), ...byKind(ms, "Role")].flatMap((r) =>
+    ((r.rules ?? []) as Rule[]).map((rule) => ({ role: r.metadata.name, rule })),
   );
 
 describe("System health RBAC (KOBE-928, spec 6.1)", () => {
@@ -99,7 +99,10 @@ describe("System health RBAC (KOBE-928, spec 6.1)", () => {
     for (const { role, rule } of allRules(ms)) {
       expect(rule.resources, role).not.toContain("nodes/proxy");
       if (role.includes("system-health")) {
-        expect(rule.verbs.some((v) => WRITE_VERBS.includes(v)), role).toBe(false);
+        expect(
+          rule.verbs.some((v) => WRITE_VERBS.includes(v)),
+          role,
+        ).toBe(false);
         expect(rule.resources, role).not.toContain("secrets");
       }
     }
@@ -110,9 +113,10 @@ describe("System health RBAC (KOBE-928, spec 6.1)", () => {
     for (const r of byKind(ms, "ClusterRole")) {
       if (!clusterBound.has(r.metadata.name)) continue;
       for (const rule of (r.rules ?? []) as Rule[]) {
-        expect(rule.resources.includes("pods") && rule.apiGroups.includes(""), r.metadata.name).toBe(
-          false,
-        );
+        expect(
+          rule.resources.includes("pods") && rule.apiGroups.includes(""),
+          r.metadata.name,
+        ).toBe(false);
       }
     }
     // The manager role's new team-namespace reads are read-only too.

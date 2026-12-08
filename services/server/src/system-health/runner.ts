@@ -50,8 +50,7 @@ export interface SystemHealthRunnerOptions {
 }
 
 export type RunnerTick =
-  | { readonly ran: false }
-  | { readonly ran: true; readonly checked: readonly string[] };
+  { readonly ran: false } | { readonly ran: true; readonly checked: readonly string[] };
 
 type LatestRow = {
   readonly check_id: string;
