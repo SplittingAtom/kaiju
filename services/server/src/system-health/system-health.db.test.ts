@@ -1,5 +1,7 @@
 import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { logger } from "../logger.js";
+import { RetentionJob } from "../retention/job.js";
 import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 import { FAST_INTERVAL_MS, type CheckStatus, type SystemCheckDef } from "./checks.js";
@@ -191,5 +193,31 @@ describe("background job record (ac-3)", () => {
     await expect(rec.track("audit-pii", 3600, async () => 7)).resolves.toBe(7);
     // Warned once for the job, not per write.
     expect(warns).toHaveLength(1);
+  });
+});
+
+describe("the nightly retention pass (D8, ac-3)", () => {
+  it("drops transitions past 30 days and records its three retention jobs", async () => {
+    const db = h.deps.database.db;
+    await h.admin.query(
+      `INSERT INTO system_health_transitions (check_id, from_status, to_status, at)
+       VALUES ('alpha', NULL, 'green', now() - interval '40 days'), ('alpha', 'green', 'red', now())`,
+    );
+    const job = new RetentionJob({
+      db,
+      pool: h.deps.database.pool,
+      logger,
+      hourUtc: new Date().getUTCHours(),
+      jobRuns: createJobRunRecorder(db, silent),
+    });
+    expect(await job.tick(true)).toBe("ran");
+    const { rows } = await h.admin.query(`SELECT to_status FROM system_health_transitions`);
+    expect(rows).toEqual([{ to_status: "red" }]);
+    const runs = await readJobRuns(db);
+    expect(runs.map((r) => [r.job, r.intervalS, r.failuresInRow, r.lastSucceededAt !== null])).toEqual([
+      ["retention-file-versions", 86_400, 0, true],
+      ["retention-memory", 86_400, 0, true],
+      ["retention-table-sweeps", 86_400, 0, true],
+    ]);
   });
 });
