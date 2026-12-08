@@ -32,6 +32,8 @@ export interface ListenersInput {
   readonly app: AppOptions;
   /** The Helm tracing values (KOBE-643), for the internal tracing route. */
   readonly tracing: TracingHelm;
+  /** Overrides the sandbox settings' `targetPort` (tests: 0, any free port; KOBE-939). */
+  readonly sandboxListenPort?: number;
 }
 
 export interface Listeners {
@@ -117,7 +119,7 @@ function sandboxListener(
         ...(i.workspaceSync ? { workspace: i.workspaceSync.routes(sandboxAuth) } : {}),
         ...skillRoutes,
       }).fetch,
-      port: sandbox.settings.endpoints.server.targetPort,
+      port: i.sandboxListenPort ?? sandbox.settings.endpoints.server.targetPort,
       // Workspace uploads (KOBE-27) may take a while: up to 1 GiB per file.
       serverOptions: { requestTimeout: 60 * 60_000 },
     },
