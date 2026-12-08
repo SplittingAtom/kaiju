@@ -8,6 +8,7 @@
  * `GET /v1/threads/pinned` (every folder), one row each. Archived threads, Trash and others'
  * shared threads are left out: they are not the member's current work.
  */
+import { camelizeKeys } from "../api/casing";
 import type { ThreadPage, ThreadSummary } from "../chat/types";
 import { teamHeaders } from "../teams";
 import { rememberLastThread } from "./last-thread";
@@ -22,7 +23,9 @@ async function newestOf(
 ): Promise<ThreadSummary | undefined> {
   const res = await fetchFn(url, { headers: teamHeaders(teamId) });
   if (!res.ok) throw new Error(`Could not list conversations (HTTP ${res.status}).`);
-  const page = (await res.json()) as Partial<ThreadPage>;
+  // The lists answer snake_case (`thread_id`, `last_activity_at`): camelize as every client
+  // read does (lib/api/casing), else no thread is ever found (KOBE-938).
+  const page = camelizeKeys(await res.json()) as Partial<ThreadPage>;
   return page.threads?.[0];
 }
 
