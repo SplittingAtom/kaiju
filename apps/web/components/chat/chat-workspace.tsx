@@ -49,6 +49,7 @@ import { WorkspaceDeletionBanner } from "./workspace-deletion-banner";
 import { SavedSkillNotice } from "./saved-skill-notice";
 import { ThreadActivityWatch } from "./thread-activity";
 import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
+import { ThreadNotFoundNotice } from "./thread-not-found-notice";
 import { useOpeningThread } from "./use-opening-thread";
 import { ThreadView } from "./thread-view";
 import { TreeHost, type TreeRoute } from "./tree-host";
@@ -147,7 +148,10 @@ export function ChatWorkspace({
   useEffect(() => setBarMenuOpen(false), [threadId, setBarMenuOpen]);
   const [listError, setListError] = useState<ApiError | null>(null);
   // KOBE-866: the thread the address asked for while the runtime has not switched to it yet.
-  const { opening, onFetchFailed, markSwitched } = useOpeningThread(threadId, setThreadId);
+  const { opening, onFetchFailed, markSwitched, missing, dismissMissing } = useOpeningThread(
+    threadId,
+    setThreadId,
+  );
   const adapter = useMemo(
     () => createThreadListAdapter(session, { onError: setListError, onFetchFailed }),
     [session, onFetchFailed],
@@ -237,6 +241,7 @@ export function ChatWorkspace({
         <WorkspaceDeletionBanner />
         <RetentionNotice />
         <SavedSkillNotice />
+        <ThreadNotFoundNotice shown={missing} onDismiss={dismissMissing} />
         <ThreadGroupsProvider fetchFn={fetchFn}>
           <WorkspaceProjectsProvider teamId={session.teamId} fetchFn={fetchFn}>
             <ThreadOnScreenContext value={threadId ?? null}>
