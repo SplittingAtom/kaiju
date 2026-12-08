@@ -1,5 +1,10 @@
 import { z } from "zod";
 import { SH2_ORDERED, SH2_OVERRIDE_SHAPE, SH2_THRESHOLDS } from "./checks/compute/thresholds.js";
+import {
+  SH3_DEFAULT_THRESHOLDS,
+  SH3_ORDERED,
+  SH3_OVERRIDE_SHAPE,
+} from "./checks/sh3-thresholds.js";
 
 /**
  * System health thresholds (KOBE-928, spec §4, decision D7): defaults here, overridden only by
@@ -15,6 +20,7 @@ import { SH2_ORDERED, SH2_OVERRIDE_SHAPE, SH2_THRESHOLDS } from "./checks/comput
 
 export const DEFAULT_THRESHOLDS = {
   ...SH2_THRESHOLDS,
+  ...SH3_DEFAULT_THRESHOLDS,
   postgres: {
     /** A round trip slower than this is yellow. */
     slowMs: 1_000,
@@ -47,6 +53,7 @@ const count = z.number().int().positive();
 
 const OVERRIDE_SHAPE = {
   ...SH2_OVERRIDE_SHAPE,
+  ...SH3_OVERRIDE_SHAPE,
   postgres: z.strictObject({ slowMs: count }).partial(),
   model_providers: z
     .strictObject({
@@ -70,6 +77,7 @@ const overrideSchema = z.strictObject(OVERRIDE_SHAPE).partial();
 /** Pairs that must stay ordered: [check, yellow key, red key]. */
 const ORDERED: readonly (readonly [string, string, string])[] = [
   ...SH2_ORDERED,
+  ...SH3_ORDERED,
   ["model_providers", "errorShareYellow", "errorShareRed"],
   ["background_jobs", "missedIntervalsYellow", "missedIntervalsRed"],
 ];

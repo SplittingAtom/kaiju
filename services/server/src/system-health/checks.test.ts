@@ -12,6 +12,7 @@ import {
   nodesCheck,
   postgresCheck,
   runSystemChecks,
+  SLOW_INTERVAL_MS,
   SYSTEM_CHECKS,
   worstStatus,
   type SystemCheckContext,
@@ -278,7 +279,7 @@ describe("background jobs (KOBE-928, SH-1 ac-3)", () => {
 
 describe("check metadata (KOBE-928, SH-1 ac-1)", () => {
   it("keeps the KOBE-852 ids and titles and gives every check a card, interval, docs and threshold", () => {
-    // The first six, in order; SH-2 and SH-3 append theirs (their own tests).
+    // SH-1's first; SH-2 and SH-3 append theirs (each pins its own list).
     expect(SYSTEM_CHECKS.slice(0, 6).map((c) => [c.id, c.title])).toEqual([
       ["nodes", "Nodes"],
       ["deployments", "Kaiju services"],

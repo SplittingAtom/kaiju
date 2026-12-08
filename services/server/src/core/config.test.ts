@@ -67,6 +67,17 @@ describe("loadConfig", () => {
     expect(() => loadConfig(bad)).toThrow(/KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE/);
   });
 
+  it("reads the CNPG cluster name for the database checks (KOBE-930)", () => {
+    expect(
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER: "kaiju-pg" }).systemHealth
+        .cnpgCluster,
+    ).toBe("kaiju-pg");
+    expect(loadConfig(REQUIRED).systemHealth.cnpgCluster).toBeUndefined();
+    expect(() =>
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER: "Not A Name" }),
+    ).toThrow(/KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER/);
+  });
+
   it("defaults the retention table sweeps to the owner's periods; 0 turns one off (KOBE-741)", () => {
     expect(loadConfig(REQUIRED).retentionSweeps).toEqual({
       eventsDays: 30,

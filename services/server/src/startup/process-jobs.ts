@@ -26,6 +26,7 @@ import { recordTeamReconcile as recordTeamReconcileMetrics } from "../metrics/re
 import { readSiteCounts, refreshSiteGauges, SITE_GAUGES_MS } from "../metrics/site-gauges.js";
 import { createMetricsReader } from "../session-usage/metrics.js";
 import { createClusterHealthSources } from "../system-health/checks/compute/wiring.js";
+import { buildSh3Sources } from "../system-health/checks/sources-build.js";
 import { createDeploymentReader } from "../system-health/deployments.js";
 import { createJobRunRecorder, type JobRunRecorder } from "../system-health/job-runs.js";
 import { SYSTEM_HEALTH_LOCK, SystemHealthRunner } from "../system-health/runner.js";
@@ -254,6 +255,7 @@ function systemHealthJobs(c: ProcessJobsContext): ProcessJob[] {
         longhornNamespace: c.config.systemHealth.longhornNamespace,
         ...(c.s3 ? { s3: c.s3 } : {}),
       }),
+      ...buildSh3Sources({ config: c.config, deps, sandbox }),
     },
   });
   return [

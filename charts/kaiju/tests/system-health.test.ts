@@ -172,6 +172,14 @@ describe("System health server settings (KOBE-928, D7)", () => {
     expect(renderError({ "systemHealth.prometheus.url": "ftp://prom" })).toMatch(/systemHealth/);
   });
 
+  it("names the CNPG cluster for the replica and backup checks only when its reads are on (KOBE-930)", () => {
+    const name = (ms: Manifest[]) =>
+      envOf(ms, "kaiju-server").find((e) => e.name === "KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER")?.value;
+    expect(name(render(CNPG))).toBe("kaiju-pg");
+    expect(name(render({ ...CNPG, "systemHealth.cnpg.enabled": "false" }))).toBeUndefined();
+    expect(name(render())).toBeUndefined();
+  });
+
   it("passes the Prometheus URL and its token from the named Secret", () => {
     const env = envOf(
       render({

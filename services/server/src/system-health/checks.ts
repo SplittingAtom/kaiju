@@ -3,6 +3,7 @@ import { isCurrent, readTeamReconcile } from "../admin-attention/reconcile-state
 import type { MetricsReader } from "../session-usage/metrics.js";
 import { SH2_CHECKS } from "./checks/compute/index.js";
 import type { ClusterHealthSources } from "./checks/compute/sources.js";
+import { SH3_CHECKS } from "./checks/sh3.js";
 import type { DeploymentReader } from "./deployments.js";
 import type { JobRunRow } from "./job-runs.js";
 import { DEFAULT_THRESHOLDS, percent, type SystemHealthThresholds } from "./thresholds.js";
@@ -340,6 +341,7 @@ export const SYSTEM_CHECKS: readonly SystemCheckDef[] = [
   modelProvidersCheck,
   backgroundJobsCheck,
   ...SH2_CHECKS,
+  ...SH3_CHECKS,
 ];
 
 export interface SystemCheckOutcome extends CheckResult {

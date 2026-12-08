@@ -2,6 +2,7 @@ import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import { createHmac } from "node:crypto";
 import { desc, eq, verifyAuditChain, auditLog, type KaijuDb } from "@kaiju/db";
 import { logger } from "../logger.js";
+import type { AnchorVerification } from "../system-health/checks/sources.js";
 
 /** Every replica logs the head this often (and once at startup). */
 export const AUDIT_ANCHOR_INTERVAL_MS = 5 * 60_000;
@@ -53,6 +54,10 @@ export class AuditAnchorLogger {
   private timer: ReturnType<typeof setInterval> | undefined;
   /** The latest tick (never rejects). */
   private current: Promise<unknown> = Promise.resolve();
+  /** For the `audit_chain` health check (KOBE-930): this replica's last verification. */
+  private readonly startedAt = new Date();
+  private verifiedAt: Date | null = null;
+  private broken = false;
 
   constructor(
     private readonly db: KaijuDb,
@@ -92,6 +97,7 @@ export class AuditAnchorLogger {
         expectedPrevHash: previous.hash,
       });
       if (!report.ok && report.problem) return this.fail(report.problem.seq, report.problem.kind);
+      this.verifiedAt = new Date();
     }
     const anchor = await this.head();
     if (anchor) {
@@ -99,6 +105,14 @@ export class AuditAnchorLogger {
       this.log.info({ auditHead: anchor }, "audit chain head");
     }
     return { ok: true, anchor };
+  }
+
+  /**
+   * What this replica last verified (KOBE-930): the first tick only reads the head, so a range is
+   * verified from the second tick on; a failure stays (the altered head keeps failing).
+   */
+  verification(): AnchorVerification {
+    return { startedAt: this.startedAt, verifiedAt: this.verifiedAt, broken: this.broken };
   }
 
   /** `track`: the background job record (KOBE-928). */
@@ -121,6 +135,7 @@ export class AuditAnchorLogger {
   }
 
   private fail(seq: number, problem: string): AnchorStatus {
+    this.broken = true;
     this.log.error(
       { auditChain: { seq, problem, lastHead: this.last } },
       "audit chain verification failed: the audit log was altered",

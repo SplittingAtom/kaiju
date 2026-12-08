@@ -65,9 +65,11 @@ test("split conversations: open, arrangement, stored switch, narrow switcher, cl
     await splitMenu(first, "Side by side");
     await expect(split).toHaveAttribute("data-kaiju-split", "side_by_side");
 
-    // Below 1,280 px: stacked, whatever the wide band's stored switch said before it.
-    await prefs(page, "PUT", { split_panes: {} });
+    // The member's switch is per window band: the wide band (1,100 px and up) keeps it below
+    // 1,280 px too; the medium band (820 to 1,100 px), with nothing stored, is stacked.
     await page.setViewportSize({ width: 1200, height: 800 });
+    await expect(split).toHaveAttribute("data-kaiju-split", "side_by_side");
+    await page.setViewportSize({ width: 1000, height: 800 });
     await expect(split).toHaveAttribute("data-kaiju-split", "stacked");
 
     // Below 820 px: one pane on screen and a switch to the other.

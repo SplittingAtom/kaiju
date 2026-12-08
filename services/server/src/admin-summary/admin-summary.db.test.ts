@@ -23,7 +23,7 @@ import {
   windowsAt,
 } from "./queries.js";
 import { teamSummary } from "./team.js";
-import { teamReconcileCheck } from "../system-health/checks.js";
+import { SYSTEM_CHECKS, teamReconcileCheck } from "../system-health/checks.js";
 import { SystemHealthRunner } from "../system-health/runner.js";
 import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
 
@@ -410,6 +410,8 @@ describe("Site console home tiles", () => {
       db: h.deps.database.db,
       lock: createPgReconcileLock(h.deps.database.pool, () => undefined, "kaiju.system-health"),
       log: { warn: () => undefined, debug: () => undefined },
+      // SH-1's checks only: SH-2/SH-3 test their own (KOBE-930).
+      checks: SYSTEM_CHECKS.slice(0, 6),
       sources: {
         metrics: createMetricsReader({ kube, enabled: true, ttlMs: 0 }),
         deployments: createDeploymentReader({ kube, namespace: "kaiju", ttlMs: 0 }),
