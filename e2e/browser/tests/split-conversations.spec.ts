@@ -90,3 +90,49 @@ test("split conversations: open, arrangement, stored switch, narrow switcher, cl
     await prefs(page, "PUT", { split_panes: before["split_panes"] ?? {} });
   }
 });
+
+/**
+ * KOBE-918 (SC-C): a pane collapses to a strip on the column's right edge and the other takes the
+ * column; the strip opens it again. Both collapsed needs something in the artifact column, which
+ * the unit tests cover (`split-collapse.test.tsx`). Sends nothing; puts the stored choices back.
+ */
+test("split conversations: a pane collapses to a strip and opens again", async ({
+  chat,
+  page,
+}, testInfo) => {
+  await chat.open();
+  const before = await prefs(page, "GET");
+  await prefs(page, "PUT", { split_panes: {}, collapsed_columns: {} });
+  await page.reload();
+  await expect(chat.composer).toBeVisible();
+  const split = page.locator("[data-kaiju-split]");
+  const first = page.locator('[data-kaiju-pane="primary"]');
+  const second = page.locator('[data-kaiju-pane="secondary"]');
+  try {
+    await first.getByRole("button", { name: "Split", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "Split" })
+      .getByRole("menuitem", { name: "New conversation in split" })
+      .click();
+    await expect(second).toBeVisible();
+    await second.getByRole("button", { name: "Collapse this conversation" }).click();
+    await expect(split).toHaveAttribute("data-kaiju-split-collapsed", "secondary");
+    const strip = second.getByRole("button", { name: "New conversation collapsed" });
+    await expect(strip).toBeFocused();
+    await expect(first.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+    await expect
+      .poll(async () => (await prefs(page, "GET"))["collapsed_columns"])
+      .toEqual({ wide: { conversation: false, pane: "secondary" } });
+    await page.screenshot({ path: testInfo.outputPath("split-one-collapsed.png") });
+    await strip.click();
+    await expect(split).not.toHaveAttribute("data-kaiju-split-collapsed", /.+/);
+    await expect(second.getByRole("textbox", { name: "Message", exact: true })).toBeVisible();
+    await second.getByRole("button", { name: "Close this pane" }).click();
+    await expect(second).toHaveCount(0);
+  } finally {
+    await prefs(page, "PUT", {
+      split_panes: before["split_panes"] ?? {},
+      collapsed_columns: before["collapsed_columns"] ?? {},
+    });
+  }
+});

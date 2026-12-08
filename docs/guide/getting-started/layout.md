@@ -107,6 +107,20 @@ names both conversations (`?thread=…&thread2=…`), so a reload or a link brin
 Below 820 pixels only one conversation is on screen: **Show the other conversation** on the title
 line switches between them, and a run in the hidden one carries on.
 
+Each of the two can collapse on its own: **Collapse this conversation**, at the start of its title
+line, folds it to a slim strip on the right of the column, and the other takes the whole column.
+The strip shows the conversation's title and glows like the collapsed conversation's strip (see
+[Collapsing the columns](#collapsing-the-columns)): steady green while the agent works, pulsing
+green while it waits for you, red after a failure. Click the strip (**Open this conversation**) to
+bring it back; its run, draft and scroll carry on while it is collapsed. With something open in the
+artifact column you can collapse the second one too: the two strips then stack on the window's
+right edge and the artifact column takes the width. Collapsing the artifact column while both are
+collapsed opens the one you last worked in, and collapsing the last open conversation while the
+artifact column is collapsed expands the artifact column, so there is always something to read.
+**Collapse the conversation** (Ctrl+Shift+., Cmd+Shift+. on a Mac) collapses both at once, and
+expanding it brings both back. Opening a conversation in split shows it, even from a collapsed
+column. Kaiju remembers which one is collapsed with your other column choices.
+
 ## The artifact column
 
 The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent
@@ -149,7 +163,9 @@ On a US keyboard the keys are the ones with < and >: left for the artifact colum
 conversation. The same keys, and the command palette, expand the column again. Only one column is
 collapsed at a time: collapsing one expands the other. The conversation can't be collapsed while
 the artifact column is closed or hidden, since nothing else would be left to read; if the artifact
-column closes while the conversation is collapsed, the conversation comes back.
+column closes while the conversation is collapsed, the conversation comes back. With two
+conversations in the column, each also collapses on its own; see
+[Two conversations at once](#two-conversations-at-once).
 
 While the conversation is collapsed, its strip shows what the agent is doing, with an icon and a
 word as well as a glow:

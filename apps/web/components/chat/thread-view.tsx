@@ -14,7 +14,7 @@ import { AgentVersionBadge } from "./agent-version";
 import { ArtifactList } from "./artifact-list";
 import { CompactNowProvider, useCompactNow } from "./compact-now";
 import { useEdgeGlow } from "./edge-glow";
-import { CollapseConversationButton } from "./conversation-column";
+import { HeaderCollapseButton } from "./pane-strip";
 import { PaneSplitControls } from "./split-controls";
 import { useSplit } from "./split-state";
 import { Composer } from "./composer";
@@ -352,8 +352,8 @@ function ThreadViewBody({
       style={COMPOSER_VARS}
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
-        {/* Collapsing a pane of its own is SC-C (KOBE-918): the first pane's collapses the column. */}
-        {inShell && pane === "primary" && <CollapseConversationButton />}
+        {/* KOBE-913 / KOBE-918: the column's collapse, or with two panes the pane's own. */}
+        {inShell && <HeaderCollapseButton />}
         <ThreadTitle state={state} controller={extras.controller} editable={inShell} />
         {state.threadId === null && inShell && !opening && <DraftProjectControl />}
         {label && (

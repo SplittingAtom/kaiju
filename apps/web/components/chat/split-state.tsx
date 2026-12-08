@@ -175,9 +175,31 @@ export function SplitProvider({
     [view, commit, set, current],
   );
   const threads = useSplitThreads();
-  const api = useMemo<SplitApi>(
+  // A conversation opened in split shows, even from a collapsed column; a pane closed leaves the
+  // other expanded (SC-C, KOBE-918).
+  const showSecond = columns?.showSecond;
+  const forgetPane = columns?.forgetPane;
+  const shownActions = useMemo<SplitActions>(
     () => ({
       ...actions,
+      openInSplit: (id) => {
+        showSecond?.();
+        actions.openInSplit(id);
+      },
+      newInSplit: () => {
+        showSecond?.();
+        actions.newInSplit();
+      },
+      close: (pane) => {
+        forgetPane?.();
+        actions.close(pane);
+      },
+    }),
+    [actions, showSecond, forgetPane],
+  );
+  const api = useMemo<SplitApi>(
+    () => ({
+      ...shownActions,
       view,
       split: second !== undefined,
       focused,
@@ -190,7 +212,7 @@ export function SplitProvider({
       commitShare: share(true),
     }),
     [
-      actions,
+      shownActions,
       view,
       second,
       first,

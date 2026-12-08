@@ -35,6 +35,9 @@ export function ConversationStrip({
   stripRef,
   controls,
   gauge,
+  title,
+  expandLabel = "Expand the conversation",
+  shortcut = true,
 }: {
   readonly status: StripStatus | null;
   readonly flash: FlashPhase | null;
@@ -44,6 +47,12 @@ export function ConversationStrip({
   readonly controls: string;
   /** The strip's context gauge, at its bottom; absent: none. */
   readonly gauge?: ReactNode;
+  /** A split pane's strip (KOBE-918): its conversation's title, the word shown while idle. */
+  readonly title?: string;
+  /** What the button does (its description and tooltip). */
+  readonly expandLabel?: string;
+  /** The button names the column's shortcut (Mod+Shift+.); a pane's strip has none. */
+  readonly shortcut?: boolean;
 }) {
   const Icon = status ? STATUS_ICON[status.glow] : null;
   return (
@@ -57,18 +66,18 @@ export function ConversationStrip({
         ref={stripRef}
         type="button"
         className={styles.stripButton}
-        aria-label={status?.name ?? "Conversation collapsed"}
-        aria-description="Expand the conversation"
+        aria-label={status?.name ?? (title ? `${title} collapsed` : "Conversation collapsed")}
+        aria-description={expandLabel}
         aria-expanded={false}
         aria-controls={controls}
-        aria-keyshortcuts={ariaKeyShortcuts(COLLAPSE.shortcut ?? "")}
-        title="Expand the conversation"
+        {...(shortcut ? { "aria-keyshortcuts": ariaKeyShortcuts(COLLAPSE.shortcut ?? "") } : {})}
+        title={expandLabel}
         onClick={onExpand}
       >
         <PanelRightOpenIcon className="size-4 shrink-0" aria-hidden />
         {Icon && <Icon className={styles.stripIcon} aria-hidden data-strip-icon={status?.glow} />}
         <span className={styles.stripText} aria-hidden>
-          {status?.text ?? "Conversation"}
+          {status?.text ?? title ?? "Conversation"}
         </span>
       </button>
       {gauge != null && (

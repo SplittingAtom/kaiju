@@ -32,6 +32,6 @@ export function useEdgeGlow(state: ThreadState): EdgeGlow | null {
  * The collapsed conversation's strip state (KOBE-913): running, waiting or failed, from the same
  * state and the same closed notices as the edge glow.
  */
-export function useStripStatus(state: ThreadState): StripStatus | null {
-  return stripStatus(state, useNoticeClosed());
+export function useStripStatus(state: ThreadState, label?: string): StripStatus | null {
+  return stripStatus(state, useNoticeClosed(), label);
 }
