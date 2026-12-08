@@ -5,6 +5,7 @@
 {{- $serverSA := include "kaiju.serverServiceAccount" . -}}
 {{- $schedulerSA := include "kaiju.schedulerServiceAccount" . -}}
 {{- $teardown := include "kaiju.clusterName" (dict "root" . "suffix" "namespace-teardown") -}}
+{{- $healthRbac := ((.Values.systemHealth | default dict).rbac | default dict) -}}
 # Sandbox orchestration RBAC (spec D11: "the server's ServiceAccount manages only <teamNamespacePrefix>*
 # namespaces"). RBAC cannot scope cluster-wide verbs by name, so the ValidatingAdmissionPolicies in
 # sandbox-admission.yaml confine every namespace and RoleBinding write by the server to <teamNamespacePrefix>*.
@@ -72,6 +73,16 @@ rules:
   - apiGroups: [""]
     resources: ["persistentvolumeclaims"]
     verbs: ["get", "patch", "delete"]
+  {{- if $healthRbac.teamReads }}
+  # KOBE-637 (system-health spec 6.1, systemHealth.rbac.teamReads): warm pools ready vs desired
+  # and Pending workspace volumes, for the System health checks. Read-only.
+  - apiGroups: ["extensions.agents.x-k8s.io"]
+    resources: ["sandboxwarmpools"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["persistentvolumeclaims"]
+    verbs: ["list"]
+  {{- end }}
   {{- if $s.sessionMetrics.enabled }}
   # KOBE-851 (sandbox.sessionMetrics.enabled, default on): the console homes show each sandbox's
   # CPU and memory from the metrics API (metrics-server). list only, and only in team namespaces

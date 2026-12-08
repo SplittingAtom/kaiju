@@ -1,3 +1,4 @@
+import { PartialPassError, untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   BUDGET_THRESHOLDS,
   lineUsedUp,
@@ -66,6 +67,9 @@ export interface Evaluation {
   readonly stopped: readonly string[];
 }
 
+/** The sweep over every team, unless `intervalMs` sets another. */
+export const BUDGET_SWEEP_MS = 30_000;
+
 export class BudgetMonitor {
   private owned: ListenClient | undefined;
   private unlisten: (() => void) | undefined;
@@ -75,7 +79,7 @@ export class BudgetMonitor {
   /** The evaluation each team gets once its running one ends (see `evaluate`). */
   private readonly following = new Map<string, Promise<Evaluation>>();
   private closed = false;
-  private sweeping: Promise<void> | undefined;
+  private sweeping: Promise<boolean> | undefined;
 
   constructor(private readonly options: BudgetMonitorOptions) {}
 
@@ -83,9 +87,16 @@ export class BudgetMonitor {
     return this.options.now?.() ?? new Date();
   }
 
-  start(): void {
+  /** `track`: the background job record (KOBE-928); a sweep with a failed part fails its pass. */
+  start(track: PassTracker = untracked): void {
     this.listen();
-    this.timer = setInterval(() => void this.sweep(), this.options.intervalMs ?? 30_000);
+    const pass = async () => {
+      if (!(await this.sweepAll())) throw new PartialPassError("budget sweep");
+    };
+    this.timer = setInterval(
+      () => void track(pass).catch(() => undefined),
+      this.options.intervalMs ?? BUDGET_SWEEP_MS,
+    );
     this.timer.unref();
   }
 
@@ -133,28 +144,37 @@ export class BudgetMonitor {
   }
 
   /** Every team, then the email outbox. Never throws; a sweep already running is joined. */
-  sweep(): Promise<void> {
+  async sweep(): Promise<void> {
+    await this.sweepAll();
+  }
+
+  /** `sweep()`, answering whether every part of it succeeded (each failure is logged). */
+  private sweepAll(): Promise<boolean> {
     this.sweeping ??= this.sweepOnce().finally(() => {
       this.sweeping = undefined;
     });
     return this.sweeping;
   }
 
-  private async sweepOnce(): Promise<void> {
+  private async sweepOnce(): Promise<boolean> {
+    let ok = true;
     try {
       const all = await this.options.db
         .select({ id: teams.id })
         .from(teams)
         .where(teamStateIn(WORKING_TEAM_STATES));
       for (const team of all) {
-        if (this.closed) return;
-        await this.evaluate(team.id).catch((err: unknown) =>
-          this.options.logger.error({ err, teamId: team.id }, "budget evaluation failed"),
-        );
+        if (this.closed) return ok;
+        await this.evaluate(team.id).catch((err: unknown) => {
+          ok = false;
+          this.options.logger.error({ err, teamId: team.id }, "budget evaluation failed");
+        });
       }
       await this.deliver();
+      return ok;
     } catch (err) {
       this.options.logger.error({ err }, "budget sweep failed");
+      return false;
     }
   }
 

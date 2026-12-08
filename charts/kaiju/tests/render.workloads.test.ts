@@ -330,7 +330,8 @@ describe("Postgres modes (ac-1)", () => {
         bypassrls: false,
         createdb: false,
         createrole: false,
-        inRoles: [],
+        // KOBE-928 (system-health D4): the long-transaction check reads other sessions.
+        inRoles: ["pg_read_all_stats"],
         passwordSecret: { name: "kaiju-db-app" },
       }),
     ]);

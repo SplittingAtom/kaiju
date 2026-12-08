@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { KaijuDb } from "@kaiju/db";
 import type { MetricsReader, NodeCondition } from "../session-usage/metrics.js";
 import {
+  backgroundJobsCheck,
+  CHECK_CARDS,
   deploymentsCheck,
+  FAST_INTERVAL_MS,
+  jobStatus,
   modelProvidersCheck,
   nodesCheck,
   postgresCheck,
@@ -13,6 +17,8 @@ import {
   type SystemCheckDef,
 } from "./checks.js";
 import type { DeploymentReplicas, DeploymentReader } from "./deployments.js";
+import type { JobRunRow } from "./job-runs.js";
+import { DEFAULT_THRESHOLDS, parseThresholds } from "./thresholds.js";
 
 // KOBE-852 (AO-3): the minimal system health checks behind the Site console's summary.
 
@@ -123,7 +129,18 @@ describe("Postgres", () => {
       status: "red",
       label: "Not reachable",
     });
-    expect((await postgresCheck.run(ctx())).status).toBe("green");
+    const ok = await postgresCheck.run(ctx());
+    expect(ok.status).toBe("green");
+    expect(ok.value).toMatch(/^\d+ ms$/);
+  });
+
+  it("is yellow past the slow threshold in force (KOBE-928)", async () => {
+    const slow = db(() => new Promise((r) => setTimeout(() => r({ rows: [] }), 20)));
+    const thresholds = parseThresholds('{"postgres":{"slowMs":1}}');
+    expect((await postgresCheck.run(ctx({ db: slow, thresholds }))).status).toBe("yellow");
+    expect(postgresCheck.threshold(thresholds)).toBe(
+      "Problem: not reachable; warning: slower than 1 ms",
+    );
   });
 });
 
@@ -166,14 +183,116 @@ describe("model providers", () => {
           providerCalls: async () => ({ calls, errors }),
         }),
       );
-    expect(await run(100, 0)).toEqual({ status: "green", label: "Answering" });
+    expect(await run(100, 0)).toEqual({ status: "green", label: "Answering", value: "0 %" });
     expect((await run(100, 15)).status).toBe("yellow");
     expect(await run(10, 6)).toEqual({
       status: "red",
       label: "6 of 10 calls failed in the last hour",
+      value: "60 %",
     });
     // Too few calls to judge.
     expect((await run(3, 3)).status).toBe("green");
+  });
+
+  it("applies the thresholds in force (KOBE-928)", async () => {
+    const thresholds = parseThresholds('{"model_providers":{"errorShareYellow":0.01}}');
+    const r = await modelProvidersCheck.run(
+      ctx({
+        db: gateway({ desired: 2, synced: 2, error: null, attempt: null }),
+        providerCalls: async () => ({ calls: 100, errors: 2 }),
+        thresholds,
+      }),
+    );
+    expect(r.status).toBe("yellow");
+    expect(modelProvidersCheck.threshold(thresholds)).toBe(
+      "Problem: 50 % of calls failed in the last hour; warning: 1 % (at least 5 calls)",
+    );
+  });
+});
+
+describe("background jobs (KOBE-928, SH-1 ac-3)", () => {
+  const now = new Date("2026-11-28T12:00:00Z");
+  const ago = (s: number) => new Date(now.getTime() - s * 1000);
+  const row = (over: Partial<JobRunRow> = {}): JobRunRow => ({
+    job: "audit-anchor",
+    intervalS: 300,
+    lastStartedAt: ago(10),
+    lastSucceededAt: ago(10),
+    lastFailedAt: null,
+    failuresInRow: 0,
+    lastErrorClass: null,
+    ...over,
+  });
+  const run = (rows: JobRunRow[] | undefined) =>
+    backgroundJobsCheck.run(ctx({ now, ...(rows ? { jobRuns: async () => rows } : {}) }));
+
+  it("is green while every job succeeds within its interval", async () => {
+    expect(
+      await run([
+        row(),
+        row({ job: "retention", intervalS: 86_400, lastSucceededAt: ago(80_000) }),
+      ]),
+    ).toEqual({
+      status: "green",
+      label: "All 2 jobs on schedule",
+      value: "2 of 2 OK",
+    });
+  });
+
+  it("is yellow for a job with no success in 2× its interval", async () => {
+    expect(
+      await run([
+        row(),
+        row({ job: "connector-refresh", intervalS: 60, lastSucceededAt: ago(150) }),
+      ]),
+    ).toEqual({
+      status: "yellow",
+      label: "connector-refresh (overdue)",
+      value: "1 of 2 OK",
+    });
+  });
+
+  it("is red at 3× its interval or 3 failures in a row, naming the failure class only", async () => {
+    expect((await run([row({ lastSucceededAt: ago(901) })])).status).toBe("red");
+    expect(
+      await run([
+        row({ failuresInRow: 3, lastFailedAt: ago(5), lastErrorClass: "database" }),
+        row({ job: "audit-pii", failuresInRow: 1, lastErrorClass: "network" }),
+      ]),
+    ).toEqual({ status: "red", label: "audit-anchor (database error)", value: "1 of 2 OK" });
+  });
+
+  it("is unknown with no record or no source", async () => {
+    expect(await run([])).toEqual({ status: "unknown", label: "No job runs recorded yet" });
+    expect((await run(undefined)).status).toBe("unknown");
+  });
+
+  it("measures a job that never succeeded from its first start", () => {
+    const t = DEFAULT_THRESHOLDS.background_jobs;
+    expect(jobStatus(row({ lastSucceededAt: null, lastStartedAt: ago(30) }), now, t)).toBe("green");
+    expect(jobStatus(row({ lastSucceededAt: null, lastStartedAt: ago(1000) }), now, t)).toBe("red");
+    expect(jobStatus(row({ lastSucceededAt: null, lastStartedAt: null }), now, t)).toBe("green");
+  });
+});
+
+describe("check metadata (KOBE-928, SH-1 ac-1)", () => {
+  it("keeps the KOBE-852 ids and titles and gives every check a card, interval, docs and threshold", () => {
+    expect(SYSTEM_CHECKS.map((c) => [c.id, c.title])).toEqual([
+      ["nodes", "Nodes"],
+      ["deployments", "Kaiju services"],
+      ["postgres", "Postgres"],
+      ["team_reconcile", "Workspace namespaces"],
+      ["model_providers", "Model providers"],
+      ["background_jobs", "Background jobs"],
+    ]);
+    for (const c of SYSTEM_CHECKS) {
+      expect(CHECK_CARDS).toContain(c.card);
+      expect(c.intervalMs).toBe(FAST_INTERVAL_MS);
+      expect(c.docs).toMatch(/^\/docs\/admin\/system-health#[a-z-]+$/);
+      expect(c.href === null || c.href.startsWith("/admin/site/")).toBe(true);
+      expect(c.threshold(DEFAULT_THRESHOLDS)).not.toBe("");
+      expect(new Set(SYSTEM_CHECKS.map((x) => x.id)).size).toBe(SYSTEM_CHECKS.length);
+    }
   });
 });
 
@@ -185,8 +304,17 @@ describe("runSystemChecks", () => {
       "postgres",
       "team_reconcile",
       "model_providers",
+      "background_jobs",
     ]);
+    const meta = {
+      card: "services",
+      intervalMs: FAST_INTERVAL_MS,
+      href: null,
+      docs: "/docs/admin/system-health#x",
+      threshold: () => null,
+    } as const;
     const throws: SystemCheckDef = {
+      ...meta,
       id: "throws",
       title: "Throws",
       run: async () => {
@@ -194,6 +322,7 @@ describe("runSystemChecks", () => {
       },
     };
     const hangs: SystemCheckDef = {
+      ...meta,
       id: "hangs",
       title: "Hangs",
       run: () => new Promise(() => undefined),
@@ -208,7 +337,13 @@ describe("runSystemChecks", () => {
     expect(out).toEqual([
       { id: "throws", title: "Throws", status: "unknown", label: "Couldn't check" },
       { id: "hangs", title: "Hangs", status: "unknown", label: "Couldn't check" },
-      { id: "postgres", title: "Postgres", status: "green", label: "Reachable" },
+      {
+        id: "postgres",
+        title: "Postgres",
+        status: "green",
+        label: "Reachable",
+        value: expect.stringMatching(/ ms$/),
+      },
     ]);
     expect(failed.sort()).toEqual(["hangs", "throws"]);
   });

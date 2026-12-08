@@ -79,6 +79,7 @@ describe("site permission matrix (spec D8)", () => {
     ["site.teams.manage", false, true, true],
     ["site.audit.read", false, true, true],
     ["site.usage.read", false, true, true],
+    ["site.health.view", false, true, true],
     ["site.budgets.manage", false, true, true],
     ["site.skills.catalog.manage", false, true, true],
     ["site.skills.review", false, true, true],

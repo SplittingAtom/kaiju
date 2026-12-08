@@ -1,0 +1,80 @@
+{{- $fullname := include "kaiju.fullname" . -}}
+{{- $sh := .Values.systemHealth | default dict -}}
+{{- $rbac := $sh.rbac | default dict -}}
+{{- $cnpg := and (eq .Values.postgres.mode "cnpg") (($sh.cnpg | default dict).enabled) -}}
+{{- $longhorn := $sh.longhorn | default dict -}}
+{{- $serverSA := include "kaiju.serverServiceAccount" . -}}
+{{- if or $rbac.releasePods $cnpg }}
+# KOBE-637/KOBE-928 (system-health spec 6.1): the System health checks, run by the server only.
+# Read-only, this namespace only; never a cluster-wide pod list (decision D3).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}-system-health
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+rules:
+  {{- if $rbac.releasePods }}
+  # KOBE-637 (systemHealth.rbac.releasePods): Kaiju's own pods: restarts, image tags, requests.
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+  {{- end }}
+  {{- if $cnpg }}
+  # KOBE-637 (systemHealth.cnpg.enabled, postgres.mode=cnpg): replicas ready and the last backup.
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["clusters"]
+    verbs: ["get"]
+    resourceNames: [{{ printf "%s-pg" $fullname | quote }}]
+  - apiGroups: ["postgresql.cnpg.io"]
+    resources: ["backups"]
+    verbs: ["list"]
+  {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}-system-health
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}-system-health
+subjects:
+  - kind: ServiceAccount
+    name: {{ $serverSA }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
+{{- if $longhorn.enabled }}
+---
+# KOBE-637 (systemHealth.longhorn.enabled): degraded or faulted Longhorn volumes. Read-only, in
+# Longhorn's namespace only; the server alone is bound.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $fullname }}-system-health-longhorn
+  namespace: {{ $longhorn.namespace }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+rules:
+  - apiGroups: ["longhorn.io"]
+    resources: ["volumes"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $fullname }}-system-health-longhorn
+  namespace: {{ $longhorn.namespace }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $fullname }}-system-health-longhorn
+subjects:
+  - kind: ServiceAccount
+    name: {{ $serverSA }}
+    namespace: {{ .Release.Namespace }}
+{{- end }}
