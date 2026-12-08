@@ -1,6 +1,6 @@
 # KOBE-943: propose_file_edit: raise the content limit from 128 KiB to 512 KiB
 
-- **Status:** in review (PR #TBD)
+- **Status:** in review (PR #868)
 - **Branch / worktree:** `kobe-943-file-edit-512k` in `../Kaiju-wt943`
 - **Depends on:** none (Chris 2026-12-08: 512 KiB, whole content and edits)
 
