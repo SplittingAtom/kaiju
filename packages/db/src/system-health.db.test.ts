@@ -90,9 +90,10 @@ describe("system health tables (KOBE-928)", () => {
       [job],
     );
     await expect(
-      app.query(`UPDATE system_job_runs SET last_error_class = 'ECONNREFUSED 10.0.0.1' WHERE job = $1`, [
-        job,
-      ]),
+      app.query(
+        `UPDATE system_job_runs SET last_error_class = 'ECONNREFUSED 10.0.0.1' WHERE job = $1`,
+        [job],
+      ),
     ).rejects.toMatchObject(fail);
     await expect(
       app.query(`INSERT INTO system_job_runs (job, interval_s) VALUES ($1, 0)`, [`${job}-x`]),

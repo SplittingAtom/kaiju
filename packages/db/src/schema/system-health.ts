@@ -1,13 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  bigserial,
-  check,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-} from "drizzle-orm/pg-core";
+import { bigserial, check, index, integer, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
 // System health (KOBE-928, spec docs/specs/system-health.md §5.1, §5.4). Site tables (†): no
 // team_id, no team data; only site admins read them, through the app. One server replica at a time
