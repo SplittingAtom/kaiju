@@ -137,8 +137,10 @@ describe("opening and closing (ac-2)", { timeout: 30_000 }, () => {
     await waitFor(() => within(pane("secondary")).getByText("hello from the question"), WAIT);
     expect(window.location.search).toBe(`?thread=${a}&thread2=${b}`);
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Threads" })).toBeNull());
-    await waitFor(() =>
-      expect(pane("secondary").hasAttribute("data-kaiju-pane-focused")).toBe(true),
+    // The second pane's composer takes the focus once the panel has closed (up to 1.5 s).
+    await waitFor(
+      () => expect(pane("secondary").hasAttribute("data-kaiju-pane-focused")).toBe(true),
+      WAIT,
     );
   });
 
