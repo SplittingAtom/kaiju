@@ -200,8 +200,9 @@ export function useKaijuThreadRuntime(
     const contexts = appContextBody(session.appContexts.forDraft(draft));
     // A skill picked from the + menu (KOBE-451): the server checks it is one a run here loads.
     const skill = session.skillPicks.get(draft);
-    // The file open in the artifact column, unless its chip was removed (KOBE-463, FE7).
-    const viewing = session.viewing.body();
+    // The file open in the artifact column, unless its chip was removed (KOBE-463, FE7); only
+    // when this pane's conversation holds its tab (KOBE-947: never the other pane's).
+    const viewing = session.viewing.body(draft);
     // Items an app put in the composer as chips (KOBE-490): the ones shown, as references.
     const items = session.appItems.forDraft(draft);
     const created = threadId === undefined;
@@ -271,7 +272,7 @@ export function useKaijuThreadRuntime(
       ? point.promptEntryId === undefined
         ? undefined
         : { fromEntry: point.promptEntryId }
-      : session.viewing.body();
+      : session.viewing.body(aui.threadListItem.getState().remoteId ?? newDraft);
     // KOBE-451 review MEDIUM-2: the skill goes again by name; the server re-checks it.
     await controller?.send(
       text,

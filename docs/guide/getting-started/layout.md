@@ -136,10 +136,23 @@ Quick question". A conversation counts as seen only while you can read it: one t
 (or, below 820 pixels, the one switched away) gets the red new-activity dot when a run ends there,
 as the collapsed conversation column does; opening it clears the dot.
 
+Each conversation keeps its own open tabs in the artifact column. With two conversations on
+screen, the column shows both conversations' tabs together, the first conversation's first; when
+one is collapsed (or, below 820 pixels, switched away) it shows only the other one's, and closing
+a conversation takes its tabs out of the column. A file or artifact you open from a conversation
+(its answer, its files, the badges under its title) becomes that conversation's tab only; one you
+open from the Files panel or the command palette goes to the conversation you last worked in. A
+new conversation, in either place, starts with no tabs of its own, even while the other
+conversation's tabs are showing. Closing a tab closes it for every conversation on screen that has
+it open. The "Viewing _file_" chip, and the file sent with your message, appear only in a
+conversation that has that file's tab open.
+
 ## The artifact column
 
 The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent
-made, app cards and notebooks. It keeps up to 20 tabs. Show or hide it with **Show or hide the
+made, app cards and notebooks. Each conversation remembers its own tabs, in this browser, and the
+column shows those of the conversation on screen (of both, with
+[two conversations at once](#two-conversations-at-once)). It keeps up to 20 tabs per conversation. Show or hide it with **Show or hide the
 artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
 narrower. **Collapse the artifact column** (at the right end of its tabs) folds it to a slim strip on
 its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820

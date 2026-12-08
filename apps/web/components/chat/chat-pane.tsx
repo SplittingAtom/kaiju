@@ -31,6 +31,7 @@ import { ThreadUsageProvider } from "./message-footer";
 import { PaneContext, type PaneId } from "./pane-context";
 import { ThreadNotFoundNotice } from "./thread-not-found-notice";
 import { PaneBody } from "./pane-strip";
+import { PaneArtifactScope, SecondPaneArtifacts } from "./artifact-state";
 import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
 import { ThreadView } from "./thread-view";
 import { TreeHost } from "./tree-host";
@@ -154,7 +155,8 @@ export function PaneScope({
     <PaneContext value={pane}>
       <CommandScope scope={pane} focused={focused}>
         <PaneCommands />
-        {children}
+        {/* Opens from inside the pane tag its own thread (KOBE-947). */}
+        <PaneArtifactScope pane={pane}>{children}</PaneArtifactScope>
       </CommandScope>
     </PaneContext>
   );
@@ -241,6 +243,8 @@ function SecondPaneBody({
   return (
     <AssistantRuntimeProvider aui={aui} runtime={runtime}>
       <ConversationProviders threadId={threadId} opening={opening}>
+        {/* This pane's tabs, artifacts and live run, for the artifact column (KOBE-947). */}
+        <SecondPaneArtifacts teamId={session.teamId} threadId={threadId ?? undefined} />
         <PaneScope pane="secondary" focused={focused}>
           <PaneFrame pane="secondary" focused={focused} split onFocus={onFocus}>
             <ThreadNotFoundNotice shown={missing} onDismiss={dismissMissing} />

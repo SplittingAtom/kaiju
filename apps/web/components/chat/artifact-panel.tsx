@@ -306,12 +306,14 @@ function FileTab({
   const dropFile = panel?.dropFile; // stable: the file is not read again
   const moveFiles = panel?.moveFiles;
   const session = useChatSession();
-  // The composer's Viewing chip and the message's `viewing` (KOBE-463, FE7).
+  // The composer's Viewing chip and the message's `viewing` (KOBE-463, FE7), for the panes'
+  // threads that hold the tab only (KOBE-947).
+  const viewers = panel?.viewersOf(id).join("\n");
   useEffect(() => {
     if (!onScreen) return;
-    session.viewing.show(path);
+    session.viewing.show(path, viewers === undefined ? undefined : viewers.split("\n"));
     return () => session.viewing.hide(path);
-  }, [onScreen, path, session]);
+  }, [onScreen, path, session, viewers]);
   const [seen, setSeen] = useState(shown);
   if (shown && !seen) setSeen(true);
   const [reload, setReload] = useState({ seq: openSeq, count: 0 });

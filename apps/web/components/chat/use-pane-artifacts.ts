@@ -1,0 +1,180 @@
+"use client";
+
+/**
+ * One conversation pane's share of the artifact column (KOBE-947): its thread's open tabs
+ * (remembered per thread, `use-artifact-tabs.ts`), the artifacts the agent creates on its live run
+ * (opened by themselves), its thread's artifacts and the files the agent wrote there. Read inside
+ * the pane's own runtime, so a second pane sees its own run, not the first pane's.
+ */
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAuiState } from "@assistant-ui/react";
+import { tabsKey } from "../../lib/chat/artifact-tabs";
+import type { ArtifactSummaryView } from "../../lib/chat/artifacts";
+import type { LiveRun } from "../../lib/chat/live";
+import { newDraftKey, type PaneId } from "../../lib/chat/panes";
+import type { FileEntry } from "../../lib/files/api";
+import { kaijuExtrasOf, useChatSession } from "./kaiju-runtime";
+import { useArtifactTabs, type ArtifactTabsApi } from "./use-artifact-tabs";
+import { useThreadFiles } from "./use-thread-files";
+
+interface ArtifactEvent {
+  readonly artifact_id: string;
+  readonly version: number;
+  readonly title?: string | undefined;
+}
+
+/** The live run's artifact events, on tool calls and as run notices. */
+function artifactEvents(live: LiveRun | undefined): readonly ArtifactEvent[] {
+  if (!live) return [];
+  const notices = live.notices.flatMap((n) =>
+    n.type === "artifact.created" || n.type === "artifact.updated" ? [n.payload] : [],
+  );
+  return [...Object.values(live.tools).flatMap((t) => t.artifacts), ...notices];
+}
+
+/**
+ * Artifact events seen on the live run (of `id` only, when given): a change means the list or
+ * that artifact moved on. A number, so streamed text deltas don't re-render the caller.
+ */
+export function useArtifactEventCount(id?: string): number {
+  return useAuiState(
+    (s) =>
+      artifactEvents(kaijuExtrasOf(s)?.state.live).filter(
+        (e) => id === undefined || e.artifact_id === id,
+      ).length,
+  );
+}
+
+/**
+ * Artifacts the agent created (version 1) on the live run of `threadId`, as a stable string of
+ * `id\ttitle` lines, so the caller re-renders only when one is added.
+ */
+function useCreatedOn(threadId: string | undefined): string {
+  return useAuiState((s) => {
+    const extras = kaijuExtrasOf(s);
+    if (threadId === undefined || extras?.state.threadId !== threadId) return "";
+    return artifactEvents(extras.state.live)
+      .filter((e) => e.version === 1)
+      .map((e) => `${e.artifact_id}\t${e.title ?? ""}`)
+      .join("\n");
+  });
+}
+
+/** Opens each artifact the agent creates in `threadId` once; returns the titles it announced. */
+function useAgentCreated(
+  threadId: string | undefined,
+  onCreated: (id: string) => void,
+): Readonly<Record<string, string>> {
+  const created = useCreatedOn(threadId);
+  const seen = useRef(new Set<string>());
+  const entries = useMemo(
+    () =>
+      created === "" ? [] : created.split("\n").map((line) => line.split("\t") as [string, string]),
+    [created],
+  );
+  useEffect(() => {
+    for (const [id] of entries) {
+      if (seen.current.has(id)) continue;
+      seen.current.add(id);
+      onCreated(id);
+    }
+  }, [entries, onCreated]);
+  return useMemo(() => Object.fromEntries(entries.filter(([, t]) => t !== "")), [entries]);
+}
+
+interface ThreadList {
+  readonly threadId: string;
+  readonly artifacts: readonly ArtifactSummaryView[] | null;
+}
+
+/** The thread's artifacts, read again when the live run reports one; drops tabs of gone ones. */
+function useThreadArtifacts(
+  threadId: string | undefined,
+  prune: (existing: ReadonlySet<string>) => void,
+): readonly ArtifactSummaryView[] | null {
+  const session = useChatSession();
+  const events = useArtifactEventCount();
+  const [list, setList] = useState<ThreadList | null>(null);
+  useEffect(() => {
+    if (threadId === undefined) return;
+    let current = true;
+    void session.api.listArtifacts(threadId).then((res) => {
+      if (!current) return;
+      // A failed list keeps the tabs: the notice and tool card still open artifacts.
+      setList({ threadId, artifacts: res.ok ? res.data.artifacts : null });
+      if (res.ok) prune(new Set(res.data.artifacts.map((a) => a.id)));
+    });
+    return () => {
+      current = false;
+    };
+  }, [session, threadId, events, prune]);
+  // Never another thread's artifacts while this one's load.
+  return list !== null && list.threadId === threadId ? list.artifacts : null;
+}
+
+export interface PaneArtifacts {
+  readonly pane: PaneId;
+  /** The pane's thread's tabs and their operations. */
+  readonly tabs: ArtifactTabsApi;
+  /** The thread's artifacts; null while they load, when unread, and for a new conversation. */
+  readonly artifacts: readonly ArtifactSummaryView[] | null;
+  /** Workspace files the agent wrote in the thread (KOBE-488). */
+  readonly files: readonly FileEntry[];
+  /** Titles the run announced (`artifact.created`), for tabs the list doesn't have yet. */
+  readonly createdTitles: Readonly<Record<string, string>>;
+  /** Whose messages send the viewed file: the thread id, or the pane's new-draft key. */
+  readonly owner: string;
+}
+
+/** The pane's share; call it inside the pane's runtime. `threadId` undefined: a new conversation. */
+export function usePaneArtifacts(
+  teamId: string,
+  threadId: string | undefined,
+  pane: PaneId,
+): PaneArtifacts {
+  // assistant-ui's id of the pane's conversation: unchanged when a new one gets its thread id.
+  const conversation = useAuiState((s) => s.threadListItem.id);
+  const t = useArtifactTabs(
+    threadId === undefined ? null : tabsKey(teamId, threadId),
+    conversation,
+  );
+  const createdTitles = useAgentCreated(threadId, t.autoOpen);
+  const artifacts = useThreadArtifacts(threadId, t.prune);
+  const files = useThreadFiles(threadId);
+  const owner = threadId ?? newDraftKey(pane);
+  const { tabs, request, openArtifact, autoOpen, add, activate, closeTab, close, prune, drop } = t;
+  const { retargetFiles } = t;
+  // A new value only when the state moved (the operations are stable callbacks).
+  const api = useMemo<ArtifactTabsApi>(
+    () => ({
+      tabs,
+      request,
+      openArtifact,
+      autoOpen,
+      add,
+      activate,
+      closeTab,
+      close,
+      prune,
+      drop,
+      retargetFiles,
+    }),
+    [
+      tabs,
+      request,
+      openArtifact,
+      autoOpen,
+      add,
+      activate,
+      closeTab,
+      close,
+      prune,
+      drop,
+      retargetFiles,
+    ],
+  );
+  return useMemo(
+    () => ({ pane, tabs: api, artifacts, files, createdTitles, owner }),
+    [pane, api, artifacts, files, createdTitles, owner],
+  );
+}

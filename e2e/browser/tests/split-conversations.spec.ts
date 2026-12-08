@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./support/chat.js";
+import { expect, filesSection, test } from "./support/chat.js";
 
 /**
  * KOBE-917 (split conversations SC-B): New conversation in split from the title line's Split menu
@@ -183,6 +183,92 @@ test("split conversations: keys move between, collapse and close the panes", asy
     await expect(sheet.getByRole("list", { name: "Two conversations shortcuts" })).toBeVisible();
     await page.keyboard.press("Escape");
   } finally {
+    await prefs(page, "PUT", {
+      split_panes: before["split_panes"] ?? {},
+      collapsed_columns: before["collapsed_columns"] ?? {},
+    });
+  }
+});
+
+const TEAM_KEY = "kaiju.lastTeamId";
+
+/** Uploads (POST) or deletes a workspace file through the chat's own API, from the page. */
+async function workspaceFile(page: Page, method: "POST" | "DELETE", path: string) {
+  return page.evaluate(
+    async ({ method, path, teamKey }) => {
+      const team = window.localStorage.getItem(teamKey);
+      const headers: Record<string, string> = team ? { "x-kaiju-team": team } : {};
+      if (method === "DELETE") {
+        const q = encodeURIComponent(path);
+        return (await fetch(`/v1/workspace/files?path=${q}`, { method, headers })).status;
+      }
+      const slash = path.lastIndexOf("/");
+      const form = new FormData();
+      form.set("path", path.slice(0, slash));
+      form.set("file", new File(["# split\n"], path.slice(slash + 1), { type: "text/plain" }));
+      return (await fetch("/v1/workspace/files", { method, headers, body: form })).status;
+    },
+    { method, path, teamKey: TEAM_KEY },
+  );
+}
+
+/**
+ * KOBE-947: the artifact column lists the tabs of the conversations on screen. A file opened from
+ * the Files panel goes to the conversation last worked in; New conversation in split starts with
+ * no tabs and no Viewing chip while the first one's file stays in the column; collapsing the first
+ * leaves the column empty, opening it brings the tab back. Sends nothing (no model tokens);
+ * deletes its file and puts the stored choices back.
+ */
+test("split conversations: the artifact column follows the conversations on screen", async ({
+  chat,
+  page,
+}) => {
+  const dir = `kobe-947-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const path = `${dir}/split.md`;
+  await chat.open();
+  const before = await prefs(page, "GET");
+  await prefs(page, "PUT", { split_panes: {}, collapsed_columns: {} });
+  await page.reload();
+  await expect(chat.composer).toBeVisible();
+  expect(await workspaceFile(page, "POST", path)).toBe(201);
+  const split = page.locator("[data-kaiju-split]");
+  const first = page.locator('[data-kaiju-pane="primary"]');
+  const second = page.locator('[data-kaiju-pane="secondary"]');
+  const tabs = page.getByRole("tablist", { name: "Open artifacts" }).getByRole("tab");
+  const viewing = (pane: typeof first) => pane.getByText("Viewing split.md");
+  try {
+    const files = filesSection(page);
+    await files.getByRole("button", { name: "Refresh files" }).click();
+    const tree = files.getByRole("tree", { name: "My files" });
+    await tree.getByRole("treeitem", { name: dir, exact: true }).click();
+    await tree.locator(`[role="treeitem"][data-path="${path}"]`).click();
+    await expect(tabs).toHaveText(["split.md"]);
+    await expect(viewing(first)).toBeVisible();
+
+    await first.getByRole("button", { name: "Split", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "Split" })
+      .getByRole("menuitem", { name: "New conversation in split" })
+      .click();
+    await expect(second).toBeVisible();
+    // The first conversation's file stays in the column; the new one does not view it.
+    await expect(tabs).toHaveText(["split.md"]);
+    await expect(viewing(first)).toBeVisible();
+    await expect(viewing(second)).toHaveCount(0);
+
+    // One collapsed: only the other's tabs (none here), then both again.
+    await first.getByRole("button", { name: "Collapse this conversation" }).click();
+    await expect(split).toHaveAttribute("data-kaiju-split-collapsed", "primary");
+    await expect(tabs).toHaveCount(0);
+    await first.locator("[data-conversation-strip] button").first().click();
+    await expect(split).not.toHaveAttribute("data-kaiju-split-collapsed", /.+/);
+    await expect(tabs).toHaveText(["split.md"]);
+
+    await second.getByRole("button", { name: "Close this pane" }).click();
+    await expect(second).toHaveCount(0);
+    await expect(tabs).toHaveText(["split.md"]);
+  } finally {
+    await workspaceFile(page, "DELETE", dir);
     await prefs(page, "PUT", {
       split_panes: before["split_panes"] ?? {},
       collapsed_columns: before["collapsed_columns"] ?? {},

@@ -31,7 +31,9 @@ waits for you or has failed; with both collapsed the artifact column takes the w
 between them (Mod+Alt+1 and Mod+Alt+2, with Mod+Alt+\\, Mod+Alt+X and Mod+Alt+. to open, close and
 collapse), screen reader announcements name the conversation, the Threads panel marks both rows
 with 1 and 2, and the tab's title names both. A collapsed conversation no longer counts as seen: a
-run that ends there gets the red new-activity dot. See
+run that ends there gets the red new-activity dot. The artifact column shows the tabs of the
+conversations on screen, each conversation keeps its own, and a new conversation no longer takes
+the other one's open files. See
 [Two conversations at once](getting-started/layout.md#two-conversations-at-once) and
 [Keyboard shortcuts](reference/keyboard-shortcuts.md#two-conversations).
 

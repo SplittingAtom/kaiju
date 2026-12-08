@@ -19,22 +19,33 @@
  *   never collide with artifact ids); one whose file is gone is dropped with a notice.
  * - The files the agent wrote in the thread (KOBE-488, `GET /v1/threads/{id}/files`) are listed
  *   beside its artifacts, for the badge row under the title.
+ * - Split conversations (KOBE-947): each pane's thread keeps its own tabs (`use-pane-artifacts.ts`;
+ *   the second pane's are read in its own runtime, `SecondPaneArtifacts`), and the column lists
+ *   those of the panes on screen (`lib/chat/column-tabs.ts`). Inside a pane (`PaneArtifactScope`)
+ *   an open goes to that pane's thread; outside the panes (the rail, the palette, the column
+ *   itself) to the focused pane's. Closing a tab closes it in every pane on screen holding it.
  */
 import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react";
-import { useAuiState } from "@assistant-ui/react";
-import { tabsKey, type ArtifactTabs } from "../../lib/chat/artifact-tabs";
+import { NO_TABS, type ArtifactTabs } from "../../lib/chat/artifact-tabs";
 import type { ArtifactSummaryView } from "../../lib/chat/artifacts";
+import {
+  columnTabs,
+  lastMoved,
+  PANE_IDS,
+  panesHolding,
+  type PaneId,
+  type PaneTabs,
+} from "../../lib/chat/column-tabs";
 import type { FileEntry } from "../../lib/files/api";
-import type { LiveRun } from "../../lib/chat/live";
 import {
   applyArtifactWidth,
   holdsBothFloors,
@@ -48,10 +59,11 @@ import { fileTabId } from "../../lib/files/preview";
 import { appTabId, isAppTab, type AppTabSpec } from "../../lib/apps/app-tabs";
 import { useRail } from "../shell/rail-state";
 import { useShellBand } from "../shell/shell-band";
-import { kaijuExtrasOf, useChatSession } from "./kaiju-runtime";
-import { useArtifactTabs, type OpenRequest } from "./use-artifact-tabs";
-import { useThreadFiles } from "./use-thread-files";
+import { useChatSession } from "./kaiju-runtime";
+import { useFocusedPane } from "./pane-context";
+import type { OpenRequest } from "./use-artifact-tabs";
 import { useFollowMoves } from "./use-follow-moves";
+import { useArtifactEventCount, usePaneArtifacts, type PaneArtifacts } from "./use-pane-artifacts";
 
 export type { OpenRequest };
 
@@ -123,6 +135,11 @@ export interface ArtifactPanelApi {
   autoOpenApp(spec: AppTabSpec, activate: boolean): void;
   /** The open app tabs' specs, by tab id. */
   readonly appTabs: ReadonlyMap<string, AppTabSpec>;
+  /**
+   * Whose messages send tab `id`'s file as viewed (KOBE-947): the thread ids (or new-draft keys)
+   * of the panes on screen that hold the tab.
+   */
+  viewersOf(id: string): readonly string[];
 }
 
 const ArtifactPanelContext = createContext<ArtifactPanelApi | null>(null);
@@ -133,100 +150,7 @@ export function useArtifactPanel(): ArtifactPanelApi | null {
   return useContext(ArtifactPanelContext);
 }
 
-interface ArtifactEvent {
-  readonly artifact_id: string;
-  readonly version: number;
-  readonly title?: string | undefined;
-}
-
-/** The live run's artifact events, on tool calls and as run notices. */
-function artifactEvents(live: LiveRun | undefined): readonly ArtifactEvent[] {
-  if (!live) return [];
-  const notices = live.notices.flatMap((n) =>
-    n.type === "artifact.created" || n.type === "artifact.updated" ? [n.payload] : [],
-  );
-  return [...Object.values(live.tools).flatMap((t) => t.artifacts), ...notices];
-}
-
-/**
- * Artifact events seen on the live run (of `id` only, when given): a change means the list or
- * that artifact moved on. A number, so streamed text deltas don't re-render the caller.
- */
-export function useArtifactEventCount(id?: string): number {
-  return useAuiState(
-    (s) =>
-      artifactEvents(kaijuExtrasOf(s)?.state.live).filter(
-        (e) => id === undefined || e.artifact_id === id,
-      ).length,
-  );
-}
-
-/**
- * Artifacts the agent created (version 1) on the live run of `threadId`, as a stable string of
- * `id\ttitle` lines, so the caller re-renders only when one is added.
- */
-function useCreatedOn(threadId: string | undefined): string {
-  return useAuiState((s) => {
-    const extras = kaijuExtrasOf(s);
-    if (threadId === undefined || extras?.state.threadId !== threadId) return "";
-    return artifactEvents(extras.state.live)
-      .filter((e) => e.version === 1)
-      .map((e) => `${e.artifact_id}\t${e.title ?? ""}`)
-      .join("\n");
-  });
-}
-
-/** Opens each artifact the agent creates in `threadId` once; returns the titles it announced. */
-function useAgentCreated(
-  threadId: string | undefined,
-  onCreated: (id: string) => void,
-): Readonly<Record<string, string>> {
-  const created = useCreatedOn(threadId);
-  const seen = useRef(new Set<string>());
-  const entries = useMemo(
-    () =>
-      created === "" ? [] : created.split("\n").map((line) => line.split("\t") as [string, string]),
-    [created],
-  );
-  useEffect(() => {
-    for (const [id] of entries) {
-      if (seen.current.has(id)) continue;
-      seen.current.add(id);
-      onCreated(id);
-    }
-  }, [entries, onCreated]);
-  return useMemo(() => Object.fromEntries(entries.filter(([, t]) => t !== "")), [entries]);
-}
-
-interface ThreadList {
-  readonly threadId: string;
-  readonly artifacts: readonly ArtifactSummaryView[] | null;
-}
-
-/** The thread's artifacts, read again when the live run reports one; drops tabs of gone ones. */
-function useThreadArtifacts(
-  threadId: string | undefined,
-  prune: (existing: ReadonlySet<string>) => void,
-): readonly ArtifactSummaryView[] | null {
-  const session = useChatSession();
-  const events = useArtifactEventCount();
-  const [list, setList] = useState<ThreadList | null>(null);
-  useEffect(() => {
-    if (threadId === undefined) return;
-    let current = true;
-    void session.api.listArtifacts(threadId).then((res) => {
-      if (!current) return;
-      // A failed list keeps the tabs: the notice and tool card still open artifacts.
-      setList({ threadId, artifacts: res.ok ? res.data.artifacts : null });
-      if (res.ok) prune(new Set(res.data.artifacts.map((a) => a.id)));
-    });
-    return () => {
-      current = false;
-    };
-  }, [session, threadId, events, prune]);
-  // Never another thread's artifacts while this one's load.
-  return list !== null && list.threadId === threadId ? list.artifacts : null;
-}
+export { useArtifactEventCount };
 
 /**
  * The column's width: the member's stored width, applied once the rail on screen is settled if it
@@ -263,138 +187,271 @@ function useArtifactWidth(
 
 /**
  * Whether the artifact sheet shows (under 820 px): from the member's open on a sheet width until
- * Back, the last tab closing, a thread switch or the window crossing 820 px. Opens on a column
- * width and the agent's auto-opens never show it, so narrowing the window never pops one up.
+ * Back, the last tab closing, a switch of the threads on screen (`screen`) or the window crossing
+ * 820 px. Opens on a column width and the agent's auto-opens never show it, so narrowing the
+ * window never pops one up. A second pane's tab reaches the column a render after its open, so
+ * only tabs going away (not tabs not there yet) close it.
  */
-function useSheet(threadId: string | undefined, hasTabs: boolean, asSheet: boolean) {
-  const [state, setState] = useState({ open: false, threadId, asSheet });
-  if (state.threadId !== threadId || state.asSheet !== asSheet || (state.open && !hasTabs)) {
-    setState({ open: false, threadId, asSheet });
+function useSheet(screen: string, hasTabs: boolean, asSheet: boolean) {
+  const [state, setState] = useState({ open: false, screen, asSheet, hadTabs: hasTabs });
+  if (state.screen !== screen || state.asSheet !== asSheet) {
+    setState({ open: false, screen, asSheet, hadTabs: hasTabs });
+  } else if (state.hadTabs !== hasTabs) {
+    setState({ ...state, open: state.open && hasTabs, hadTabs: hasTabs });
   }
   const show = useCallback(
-    () => setState({ open: asSheet, threadId, asSheet }),
-    [threadId, asSheet],
+    () => setState((prev) => ({ ...prev, open: asSheet, screen, asSheet })),
+    [screen, asSheet],
   );
-  const hide = useCallback(() => setState({ open: false, threadId, asSheet }), [threadId, asSheet]);
-  const open = state.open && state.threadId === threadId && state.asSheet === asSheet && hasTabs;
+  const hide = useCallback(
+    () => setState((prev) => ({ ...prev, open: false, screen, asSheet })),
+    [screen, asSheet],
+  );
+  const open = state.open && state.screen === screen && state.asSheet === asSheet && hasTabs;
   return useMemo(() => ({ open, show, hide, asSheet }), [open, show, hide, asSheet]);
 }
 
-/** The thread's most recently updated artifact, to show when the column has no tab open. */
-function newestArtifact(artifacts: readonly ArtifactSummaryView[] | null): string | undefined {
-  const sorted = [...(artifacts ?? [])].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  return sorted[0]?.id;
+/** The newest artifact of the panes' threads, with the pane whose thread lists it. */
+function newestArtifact(
+  panes: readonly PaneArtifacts[],
+): { readonly pane: PaneId; readonly id: string } | undefined {
+  const all = panes.flatMap((p) => (p.artifacts ?? []).map((a) => ({ pane: p.pane, a })));
+  const top = all.sort((x, y) => y.a.updatedAt.localeCompare(x.a.updatedAt))[0];
+  return top && { pane: top.pane, id: top.a.id };
 }
+
+/** The pane whose active tab moved last (KOBE-947): its active tab is the column's. */
+function useLastPane(sets: PaneTabs) {
+  const actives = { primary: sets.primary.active, secondary: sets.secondary.active };
+  const [track, setTrack] = useState({ ...actives, last: "primary" as PaneId });
+  const last = lastMoved(track, actives, track.last);
+  if (track.primary !== actives.primary || track.secondary !== actives.secondary) {
+    setTrack({ ...actives, last });
+  }
+  const choose = useCallback(
+    (pane: PaneId) => setTrack((prev) => (prev.last === pane ? prev : { ...prev, last: pane })),
+    [],
+  );
+  return [last, choose] as const;
+}
+
+/** What the column shows of the panes (`lib/chat/column-tabs.ts`) and whose tab is whose. */
+interface ColumnShare {
+  readonly artifacts: readonly ArtifactSummaryView[] | null;
+  readonly files: readonly FileEntry[];
+  readonly createdTitles: Readonly<Record<string, string>>;
+}
+
+function unionOf(panes: readonly PaneArtifacts[]): ColumnShare {
+  const lists = panes.flatMap((p) => (p.artifacts === null ? [] : [p.artifacts]));
+  return {
+    artifacts: lists.length === 0 ? null : lists.flat(),
+    files: panes.flatMap((p) => p.files),
+    createdTitles: Object.assign({}, ...panes.map((p) => p.createdTitles)) as Record<
+      string,
+      string
+    >,
+  };
+}
+
+/** The second pane's share and the panes the column lists, reported from below (KOBE-947). */
+interface PaneRouting {
+  readonly apis: Readonly<Record<PaneId, ArtifactPanelApi>>;
+  register(own: PaneArtifacts | null): void;
+  setShown(panes: readonly PaneId[]): void;
+}
+
+const RoutingContext = createContext<PaneRouting | null>(null);
+
+/** Reports the panes on screen (`artifactPanes`); undefined outside a provider. */
+export function useReportArtifactPanes(): ((panes: readonly PaneId[]) => void) | undefined {
+  return useContext(RoutingContext)?.setShown;
+}
+
+/**
+ * The second pane's share of the column, read inside its own runtime (its live run, its thread's
+ * artifacts) and handed to the provider.
+ */
+export function SecondPaneArtifacts({
+  teamId,
+  threadId,
+}: {
+  readonly teamId: string;
+  readonly threadId: string | undefined;
+}) {
+  const own = usePaneArtifacts(teamId, threadId, "secondary");
+  const register = useContext(RoutingContext)?.register;
+  useLayoutEffect(() => register?.(own), [register, own]);
+  useLayoutEffect(() => () => register?.(null), [register]);
+  return null;
+}
+
+/**
+ * Inside a pane: `useArtifactPanel()` opens into that pane's thread and lists that thread's
+ * artifacts and files (the badge row); the tabs and the rest are the column's.
+ */
+export function PaneArtifactScope({
+  pane,
+  children,
+}: {
+  readonly pane: PaneId;
+  readonly children: ReactNode;
+}) {
+  const outer = useContext(ArtifactPanelContext);
+  const routing = useContext(RoutingContext);
+  return (
+    <ArtifactPanelContext.Provider value={routing?.apis[pane] ?? outer}>
+      {children}
+    </ArtifactPanelContext.Provider>
+  );
+}
+
+const ONLY_FIRST: readonly PaneId[] = ["primary"];
 
 export function ArtifactPanelProvider({
   teamId,
   threadId,
+  second,
   preferences = null,
   onSavePreferences,
   children,
 }: {
   readonly teamId: string;
-  /** The thread on screen; undefined for a new conversation (nothing to remember yet). */
+  /** The first pane's thread; undefined for a new conversation (nothing to remember yet). */
   readonly threadId: string | undefined;
+  /** The second pane's thread (null: a new conversation; undefined: no second pane). */
+  readonly second?: string | null | undefined;
   /** The member's stored layout (null while it loads). */
   readonly preferences?: LayoutPreferences | null;
   /** Saves a width the member chose (debounced by the caller). */
   readonly onSavePreferences?: (change: LayoutPreferences) => void;
   readonly children: ReactNode;
 }) {
-  // assistant-ui's id of the conversation on screen: unchanged when a new one gets its thread id.
-  const conversation = useAuiState((s) => s.threadListItem.id);
-  const t = useArtifactTabs(
-    threadId === undefined ? null : tabsKey(teamId, threadId),
-    conversation,
+  const primary = usePaneArtifacts(teamId, threadId, "primary");
+  const [registered, register] = useState<PaneArtifacts | null>(null);
+  const secondary = second === undefined ? null : registered;
+  const [reported, setReported] = useState<readonly PaneId[] | null>(null);
+  const setShown = useCallback(
+    (panes: readonly PaneId[]) =>
+      setReported((prev) => (prev?.join(" ") === panes.join(" ") ? prev : panes)),
+    [],
+  );
+  const shown = second === undefined ? ONLY_FIRST : (reported ?? PANE_IDS);
+  const sets = useMemo<PaneTabs>(
+    () => ({ primary: primary.tabs.tabs, secondary: secondary?.tabs.tabs ?? NO_TABS }),
+    [primary.tabs.tabs, secondary?.tabs.tabs],
+  );
+  const [last, chooseLast] = useLastPane(sets);
+  const tabs = useMemo(() => columnTabs(sets, shown, last), [sets, shown, last]);
+  const everyTab = useMemo(() => columnTabs(sets, PANE_IDS, last), [sets, last]);
+  const focused = useFocusedPane();
+  const target: PaneId = shown.includes(focused) ? focused : (shown[0] ?? "primary");
+  const paneOf = (p: PaneId) => (p === "primary" ? primary : secondary);
+  const shownPanes = shown.flatMap((p) => paneOf(p) ?? []);
+  // The threads on screen: another one resets the sheet, the hidden column and the gone notice.
+  const screen = shownPanes.map((p) => p.owner).join("|");
+  // The latest of everything, for stable callbacks.
+  const cur = useRef({ primary, secondary, shown, sets, target, tabs });
+  cur.current = { primary, secondary, shown, sets, target, tabs };
+  const ops = useCallback(
+    (p: PaneId) => (p === "primary" ? cur.current.primary : cur.current.secondary)?.tabs,
+    [],
+  );
+  const everyPane = useCallback(
+    () => [cur.current.primary, cur.current.secondary].flatMap((p) => (p ? [p.tabs] : [])),
+    [],
   );
   const [width, setWidth] = useArtifactWidth(preferences, onSavePreferences);
-  const createdTitles = useAgentCreated(threadId, t.autoOpen);
-  const artifacts = useThreadArtifacts(threadId, t.prune);
-  const files = useThreadFiles(threadId);
-  const sheet = useSheet(threadId, t.tabs.active !== null, artifactAsSheet(useShellBand()));
-  const { openArtifact: openTab, drop, retargetFiles } = t;
+  const hasTabs = tabs.active !== null;
+  const sheet = useSheet(screen, hasTabs, artifactAsSheet(useShellBand()));
   const { editDrafts, fileChanges } = useChatSession();
   // Unsaved edits follow a moved file (KOBE-463). The move's answer here, or the change stream for
   // a move from anywhere (KOBE-516), whichever comes first; the second finds nothing to move.
   const moveFiles = useCallback(
     (from: string, to: string) => {
       editDrafts.move(from, to);
-      retargetFiles(from, to);
+      for (const t of everyPane()) t.retargetFiles(from, to);
     },
-    [editDrafts, retargetFiles],
+    [editDrafts, everyPane],
   );
-  useFollowMoves(fileChanges, t.tabs, moveFiles);
-  const [hiddenIn, setHiddenIn] = useState<string | undefined | null>(null);
-  // Hidden for the thread it was hidden on (`null`: shown); another thread shows its own tabs.
-  const hidden = hiddenIn !== null && hiddenIn === threadId && !sheet.asSheet;
-  const openArtifact = useCallback(
-    (id: string, version?: number) => {
+  useFollowMoves(fileChanges, everyTab, moveFiles);
+  const [hiddenIn, setHiddenIn] = useState<string | null>(null);
+  // Hidden for the threads it was hidden on (`null`: shown); other threads show their own tabs.
+  const hidden = hiddenIn !== null && hiddenIn === screen && !sheet.asSheet;
+  // The member's last open request (the column takes focus), while its tab is in the column.
+  const [request, setRequest] = useState<OpenRequest | null>(null);
+  const seq = useRef(0);
+  const columnRequest = request !== null && tabs.open.includes(request.id) ? request : null;
+  const { show: showSheet } = sheet;
+  const openArtifactIn = useCallback(
+    (pane: PaneId | null, id: string, version?: number) => {
+      const p = pane ?? cur.current.target;
       setHiddenIn(null);
-      sheet.show();
-      openTab(id, version);
+      showSheet();
+      seq.current += 1;
+      setRequest({ id, version, seq: seq.current });
+      ops(p)?.openArtifact(id, version);
+      chooseLast(p);
     },
-    [sheet, openTab],
+    [showSheet, ops, chooseLast],
   );
-  const hasTabs = t.tabs.active !== null;
-  const newest = newestArtifact(artifacts);
+  const newest = newestArtifact(shownPanes);
   const toggleColumn = useCallback((): boolean => {
     if (sheet.asSheet) {
       if (sheet.open) sheet.hide();
       else if (hasTabs) sheet.show();
-      else if (newest) openArtifact(newest);
+      else if (newest) openArtifactIn(newest.pane, newest.id);
       else return false;
       return true;
     }
     if (hasTabs) {
-      setHiddenIn(hidden ? null : threadId);
+      setHiddenIn(hidden ? null : screen);
       return true;
     }
     if (!newest) return false;
-    openArtifact(newest);
+    openArtifactIn(newest.pane, newest.id);
     return true;
-  }, [sheet, hasTabs, newest, openArtifact, hidden, threadId]);
+  }, [sheet, hasTabs, newest, openArtifactIn, hidden, screen]);
   const agentOpened = useRef(new Set<string>());
   const focusOnOpen = useCallback((path: string) => !agentOpened.current.has(path), []);
-  const openFile = useCallback(
-    (path: string, by?: "agent") => {
+  const openFileIn = useCallback(
+    (pane: PaneId | null, path: string, by?: "agent") => {
       if (by === "agent") agentOpened.current.add(path);
       else agentOpened.current.delete(path);
-      openArtifact(fileTabId(path));
+      openArtifactIn(pane, fileTabId(path));
     },
-    [openArtifact],
+    [openArtifactIn],
   );
-  const autoOpenTab = t.autoOpen;
-  const autoOpenFile = useCallback(
-    (path: string) => {
+  const autoOpenFileIn = useCallback(
+    (pane: PaneId | null, path: string) => {
       agentOpened.current.add(path);
       setHiddenIn(null);
-      autoOpenTab(fileTabId(path));
+      ops(pane ?? cur.current.target)?.autoOpen(fileTabId(path));
     },
-    [autoOpenTab],
+    [ops],
   );
   const [appSpecs, setAppSpecs] = useState<ReadonlyMap<string, AppTabSpec>>(new Map());
-  const openApp = useCallback(
-    (spec: AppTabSpec) => {
+  const openAppIn = useCallback(
+    (pane: PaneId | null, spec: AppTabSpec) => {
       const id = appTabId(spec.cardKey);
       setAppSpecs((prev) => new Map(prev).set(id, spec));
-      openArtifact(id);
+      openArtifactIn(pane, id);
     },
-    [openArtifact],
+    [openArtifactIn],
   );
-  const addTab = t.add;
-  const autoOpenApp = useCallback(
-    (spec: AppTabSpec, activate: boolean) => {
+  const autoOpenAppIn = useCallback(
+    (pane: PaneId | null, spec: AppTabSpec, activate: boolean) => {
       const id = appTabId(spec.cardKey);
       setAppSpecs((prev) => new Map(prev).set(id, spec));
       setHiddenIn(null);
-      if (activate) autoOpenTab(id);
-      else addTab(id);
+      const t = ops(pane ?? cur.current.target);
+      if (activate) t?.autoOpen(id);
+      else t?.add(id);
     },
-    [autoOpenTab, addTab],
+    [ops],
   );
   // Only the tabs still open (a closed tab, or another thread's, has no spec).
-  const openTabs = t.tabs.open;
+  const openTabs = tabs.open;
   const appTabs = useMemo(
     () =>
       new Map([...appSpecs].filter(([id]) => isAppTab(id) && openTabs.includes(id))) as ReadonlyMap<
@@ -403,79 +460,132 @@ export function ArtifactPanelProvider({
       >,
     [appSpecs, openTabs],
   );
-  const [gone, setGone] = useState<{ readonly path: string; readonly threadId?: string } | null>(
-    null,
+  // A tab both panes hold is both threads': the column's actions apply to each on screen.
+  const holders = useCallback(
+    (id: string) => panesHolding(cur.current.sets, cur.current.shown, id),
+    [],
   );
-  // The notice belongs to the thread it was raised on: another thread on screen clears it.
-  const goneFile = gone !== null && gone.threadId === threadId ? gone.path : null;
+  const activate = useCallback(
+    (id: string) => {
+      const panes = holders(id);
+      for (const p of panes) ops(p)?.activate(id);
+      const first = panes[0];
+      if (first !== undefined) chooseLast(panes.includes(last) ? last : first);
+    },
+    [holders, ops, chooseLast, last],
+  );
+  const closeTab = useCallback(
+    (id: string) => {
+      for (const p of holders(id)) ops(p)?.closeTab(id);
+      setRequest((prev) => (prev?.id === id ? null : prev));
+    },
+    [holders, ops],
+  );
+  const close = useCallback(() => {
+    const active = cur.current.tabs.active;
+    if (active !== null) closeTab(active);
+    setRequest(null);
+  }, [closeTab]);
+  const [gone, setGone] = useState<{ readonly path: string; readonly screen: string } | null>(null);
+  // The notice belongs to the threads it was raised on: others on screen clear it.
+  const goneFile = gone !== null && gone.screen === screen ? gone.path : null;
   const dropFile = useCallback(
     (path: string) => {
-      drop(fileTabId(path));
+      for (const t of everyPane()) t.drop(fileTabId(path));
+      setRequest((prev) => (prev?.id === fileTabId(path) ? null : prev));
       editDrafts.clear(path);
-      setGone(threadId === undefined ? { path } : { path, threadId });
+      setGone({ path, screen });
     },
-    [drop, threadId, editDrafts],
+    [everyPane, screen, editDrafts],
   );
   const dismissGone = useCallback(() => setGone(null), []);
+  const primaryOwner = primary.owner;
+  const secondaryOwner = secondary?.owner;
+  const viewersOf = useCallback(
+    (id: string) =>
+      panesHolding(sets, shown, id).flatMap((p) => {
+        const owner = p === "primary" ? primaryOwner : secondaryOwner;
+        return owner === undefined ? [] : [owner];
+      }),
+    [sets, shown, primaryOwner, secondaryOwner],
+  );
 
-  const api = useMemo<ArtifactPanelApi>(
+  const base = useMemo(
     () => ({
-      openId: t.tabs.active,
-      tabs: t.tabs,
-      artifacts,
-      files,
-      createdTitles,
+      openId: tabs.active,
+      tabs,
       width,
       sheetOpen: sheet.open,
       hideSheet: sheet.hide,
-      openArtifact,
-      openFile,
       focusOnOpen,
-      autoOpenFile,
       dropFile,
       moveFiles,
       goneFile,
       dismissGone,
-      activate: t.activate,
-      closeTab: t.closeTab,
-      close: t.close,
+      activate,
+      closeTab,
+      close,
       setWidth,
       hidden,
       toggleColumn,
-      openApp,
-      autoOpenApp,
       appTabs,
+      viewersOf,
     }),
     [
-      openApp,
-      autoOpenApp,
-      appTabs,
-      hidden,
-      toggleColumn,
-      openFile,
+      tabs,
+      width,
+      sheet.open,
+      sheet.hide,
       focusOnOpen,
-      autoOpenFile,
       dropFile,
       moveFiles,
       goneFile,
       dismissGone,
-      t.tabs,
-      artifacts,
-      files,
-      createdTitles,
-      width,
+      activate,
+      closeTab,
+      close,
       setWidth,
-      sheet.open,
-      sheet.hide,
-      openArtifact,
-      t.activate,
-      t.closeTab,
-      t.close,
+      hidden,
+      toggleColumn,
+      appTabs,
+      viewersOf,
     ],
   );
+  const bind = useCallback(
+    (pane: PaneId | null, share: ColumnShare): ArtifactPanelApi => ({
+      ...base,
+      ...share,
+      openArtifact: (id, version) => openArtifactIn(pane, id, version),
+      openFile: (path, by) => openFileIn(pane, path, by),
+      autoOpenFile: (path) => autoOpenFileIn(pane, path),
+      openApp: (spec) => openAppIn(pane, spec),
+      autoOpenApp: (spec, activate) => autoOpenAppIn(pane, spec, activate),
+    }),
+    [base, openArtifactIn, openFileIn, autoOpenFileIn, openAppIn, autoOpenAppIn],
+  );
+  const shownKey = shown.join(" ");
+  const columnShare = useMemo(
+    () => unionOf(shownKey.split(" ").flatMap((p) => paneOf(p as PaneId) ?? [])),
+    // `paneOf` reads these two.
+    [shownKey, primary, secondary],
+  );
+  const api = useMemo(() => bind(null, columnShare), [bind, columnShare]);
+  const primaryApi = useMemo(() => bind("primary", primary), [bind, primary]);
+  const secondaryApi = useMemo(
+    () => bind("secondary", secondary ?? unionOf([])),
+    [bind, secondary],
+  );
+  const routing = useMemo<PaneRouting>(
+    () => ({ apis: { primary: primaryApi, secondary: secondaryApi }, register, setShown }),
+    [primaryApi, secondaryApi, setShown],
+  );
   return (
-    <ArtifactPanelContext.Provider value={api}>
-      <ArtifactPanelRequest.Provider value={t.request}>{children}</ArtifactPanelRequest.Provider>
-    </ArtifactPanelContext.Provider>
+    <RoutingContext.Provider value={routing}>
+      <ArtifactPanelContext.Provider value={api}>
+        <ArtifactPanelRequest.Provider value={columnRequest}>
+          {children}
+        </ArtifactPanelRequest.Provider>
+      </ArtifactPanelContext.Provider>
+    </RoutingContext.Provider>
   );
 }

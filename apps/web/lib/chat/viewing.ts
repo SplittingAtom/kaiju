@@ -3,6 +3,11 @@
  * artifact column. The composer shows it as a removable "Viewing <file>" chip and each message
  * sends it as `viewing: {path}`; the server adds a bounded copy to that run's context. Removing
  * the chip holds for that file until another one is viewed.
+ *
+ * With split conversations (KOBE-947) the tab belongs to the threads of the panes that hold it
+ * (`owners`: their thread ids, or a pane's new-draft key): only their messages send it, and only
+ * their composers show the chip. A new conversation holds no tabs, so it never views the other
+ * pane's file.
  */
 import type { MessageViewing } from "@kaiju/protocol";
 
@@ -27,6 +32,8 @@ type Listener = () => void;
 export class ViewingStore {
   #path: string | undefined;
   #dismissed: string | undefined;
+  /** The drafts (thread ids, new-draft keys) whose pane holds the tab; undefined: any. */
+  #owners: readonly string[] | undefined;
   #listeners: readonly Listener[] = [];
 
   subscribe = (listener: Listener): (() => void) => {
@@ -36,19 +43,31 @@ export class ViewingStore {
     };
   };
 
-  #set(path: string | undefined, dismissed: string | undefined) {
-    if (path === this.#path && dismissed === this.#dismissed) return;
+  #set(
+    path: string | undefined,
+    dismissed: string | undefined,
+    owners: readonly string[] | undefined = this.#owners,
+  ) {
+    const same = owners?.join("\n") === this.#owners?.join("\n");
+    if (path === this.#path && dismissed === this.#dismissed && same) return;
     this.#path = path;
     this.#dismissed = dismissed;
+    this.#owners = owners;
     for (const l of this.#listeners) l();
   }
 
-  /** The viewed file, unless its chip was removed. */
-  current = (): string | undefined => (this.#path === this.#dismissed ? undefined : this.#path);
+  /** The viewed file, unless its chip was removed; for `owner`, only when its pane holds it. */
+  current = (owner?: string): string | undefined => {
+    if (this.#path === this.#dismissed) return undefined;
+    if (owner !== undefined && this.#owners !== undefined && !this.#owners.includes(owner)) {
+      return undefined;
+    }
+    return this.#path;
+  };
 
-  /** A file tab came on screen. */
-  show(path: string): void {
-    this.#set(path, path === this.#dismissed ? this.#dismissed : undefined);
+  /** A file tab came on screen, held by `owners`' panes (all, when not given). */
+  show(path: string, owners?: readonly string[]): void {
+    this.#set(path, path === this.#dismissed ? this.#dismissed : undefined, owners);
   }
 
   /** `path`'s tab left the screen (another tab, closed, column hidden). */
@@ -67,9 +86,9 @@ export class ViewingStore {
     if (this.#path !== undefined) this.#set(this.#path, this.#path);
   }
 
-  /** The message body's `viewing`. */
-  body(): MessageViewing | undefined {
-    const path = this.current();
+  /** The message body's `viewing`, for a message of `owner` (a thread id or new-draft key). */
+  body(owner?: string): MessageViewing | undefined {
+    const path = this.current(owner);
     return path === undefined ? undefined : { path };
   }
 }
