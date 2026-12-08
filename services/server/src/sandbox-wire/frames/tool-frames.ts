@@ -22,6 +22,7 @@ export interface ToolFrameDeps {
     readonly fileShares: InFlight;
     readonly memory: InFlight;
     readonly skillDrafts: InFlight;
+    readonly fileEdits: InFlight;
   };
   readonly allowed: Pick<AllowedArtifactCalls, "ruleAllowed">;
   readonly recalled: RecalledItems;
@@ -63,6 +64,8 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
       target,
       ...(ctx.fileEditBases ? { bases: ctx.fileEditBases } : {}),
       runMaxEvents: ctx.tuning.runMaxEvents,
+      runMaxBytes: ctx.tuning.runMaxBytes,
+      inFlight: d.inFlight.fileEdits,
       log: port.log,
       send: (out) => port.send(out),
     }),

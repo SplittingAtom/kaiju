@@ -111,7 +111,7 @@ export const TOOL_PROPOSE_FILE_EDIT = "propose_file_edit";
 /** KOBE-484: registered with `propose_file_edit` (same capability and env var). */
 export const TOOL_OPEN_FILE = "open_file";
 /** Mirror packages/protocol `file-editor.ts` (pinned by a test). */
-export const FILE_EDIT_CONTENT_MAX_BYTES = 128 * 1024;
+export const FILE_EDIT_CONTENT_MAX_BYTES = 512 * 1024;
 export const FILE_EDIT_SUMMARY_MAX = 500;
 /** KOBE-879: most edits one `propose_file_edit` call may list. */
 export const FILE_EDIT_EDITS_MAX = 100;

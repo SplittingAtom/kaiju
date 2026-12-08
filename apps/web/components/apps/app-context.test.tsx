@@ -239,8 +239,8 @@ describe("ui/message and model context (KOBE-439)", () => {
     await user.click(box);
     await user.keyboard("{Meta>}{Shift>}{Enter}{/Shift}{/Meta}");
     await user.keyboard("{Control>}{Shift>}{Enter}{/Shift}{/Control}");
-    const steerNow = await screen.findByRole("button", { name: "Steer now" });
-    expect(steerNow.getAttribute("aria-disabled")).toBe("true");
+    const steerNow = await screen.findByRole("button", { name: "Steer" });
+    expect((steerNow as HTMLButtonElement).disabled).toBe(true);
     await user.click(steerNow);
     await flush();
     const steers = chatRequests(fake, "POST").filter((r) => r.path === `/v1/runs/${runId}/steer`);

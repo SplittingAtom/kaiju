@@ -714,17 +714,20 @@ Moved to the member guide: [Editing files](guide/files/file-editor.md) (Good hab
 
 ## 5. Limits and edge cases
 
-| Limit                    | Value                                                                  | Where                                                                           |
-| ------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Proposed content         | 128 KiB UTF-8, no NUL (`FILE_EDIT_CONTENT_MAX_BYTES`)                  | `packages/protocol/src/file-editor.ts:26`                                       |
-| Proposal event as JSON   | 256 KiB (`EVENT_PAYLOAD_MAX_BYTES`); larger: `too_large`               | `packages/protocol/src/events.ts:115`                                           |
-| Proposal summary         | 1–500 characters                                                       | `FILE_EDIT_SUMMARY_MAX`                                                         |
-| Tool path                | 1024 characters, no control characters, no `..`                        | `FILE_EDIT_PATH_MAX`                                                            |
-| Proposals listed         | newest 200 per thread                                                  | `FILE_EDIT_PROPOSALS_MAX`                                                       |
-| Viewed-file context      | 32 KiB, then `truncated`                                               | `VIEWING_CONTENT_MAX_BYTES`                                                     |
-| Editor text read         | 1 MB; a larger file opens read-only                                    | `apps/web/lib/files/preview.ts:12`                                              |
-| Save and Edit as file    | lower of 100 MiB and the sync max file size; workspace and team quotas | `UPLOAD_DEFAULT_MAX_FILE_BYTES`, `services/server/src/routes/workspace-save.ts` |
-| In-flight agent requests | proposals 32 (4 per thread), opens 16 (4 per thread)                   | `services/sandbox-agent/src/tools/file-edit-broker.ts`, `file-open-broker.ts`   |
+| Limit                    | Value                                                                                       | Where                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Proposed content         | 512 KiB UTF-8, no NUL (`FILE_EDIT_CONTENT_MAX_BYTES`)                                       | `packages/protocol/src/file-editor.ts:31`                                             |
+| Proposal event as JSON   | 1088 KiB (`FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES`); larger: `too_large`                         | `packages/protocol/src/file-editor.ts:38`                                             |
+| Proposal wire frame      | 1 MiB (`file.edit_propose`); larger: refused in the sandbox                                 | `SANDBOX_FRAME_MAX_BYTES_BY_TYPE`, `packages/protocol/src/sandbox-wire/connection.ts` |
+| Proposal summary         | 1–500 characters                                                                            | `FILE_EDIT_SUMMARY_MAX`                                                               |
+| Tool path                | 1024 characters, no control characters, no `..`                                             | `FILE_EDIT_PATH_MAX`                                                                  |
+| Proposals listed         | newest 200 per thread, within 16 MiB; older ones counted in `omitted`                       | `FILE_EDIT_PROPOSALS_MAX`, `FILE_EDIT_PROPOSALS_MAX_BYTES`                            |
+| Proposals in flight      | 4 per sandbox connection; more: `storage_failed`; each counts against the run's byte budget | `services/server/src/sandbox-wire/file-edit-propose.ts`                               |
+| Card diff                | 2,000 rows; past that unchanged runs fold, then the rest is one line                        | `DIFF_RENDER_MAX_ROWS`, `apps/web/lib/files/line-diff.ts`                             |
+| Viewed-file context      | 32 KiB, then `truncated`                                                                    | `VIEWING_CONTENT_MAX_BYTES`                                                           |
+| Editor text read         | 1 MB; a larger file opens read-only                                                         | `apps/web/lib/files/preview.ts:12`                                                    |
+| Save and Edit as file    | lower of 100 MiB and the sync max file size; workspace and team quotas                      | `UPLOAD_DEFAULT_MAX_FILE_BYTES`, `services/server/src/routes/workspace-save.ts`       |
+| In-flight agent requests | proposals 32 (4 per thread), opens 16 (4 per thread)                                        | `services/sandbox-agent/src/tools/file-edit-broker.ts`, `file-open-broker.ts`         |
 
 - **Proposal retention.** Proposals are run events, and run events are compacted 7 days after a run
   ends (`services/server/src/retention/compaction.ts`). The card then says the proposal is no longer

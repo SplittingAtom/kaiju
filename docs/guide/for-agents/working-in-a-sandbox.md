@@ -180,7 +180,7 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
 - **The viewed file.** If your system prompt has "The file the user is looking at", change that
   file only with `propose_file_edit` and a one-line summary, sending either the complete new
   `content` or, for a small change to a large file, `edits`.
-  `write` and `edit` on it are denied (or, where you cannot propose, held for the user). Proposals are limited to 128 KiB of text.
+  `write` and `edit` on it are denied (or, where you cannot propose, held for the user). Proposals are limited to 512 KiB of text (the result too, when you send `edits`).
   A new proposal to a file that still has a pending proposal of yours in this conversation builds
   on it: the user reviews only your new changes on top of it, and the earlier one is marked
   replaced. So send the whole file as it should be, including the earlier proposal's changes
@@ -189,7 +189,7 @@ other connector (no internet access, no key). Its tools are named `mcp__kaiju__<
   you proposed and the changes do not overlap, they can apply your proposal to the current file;
   if they overlap, propose again against the file as it is now.
 - **Edits instead of content.** `edits` is a list of `{old, new}` (1 to 100; all text together
-  at most 128 KiB), applied in order to the text the review compares against: your pending
+  at most 512 KiB), applied in order to the text the review compares against: your pending
   proposal for the file if there is one, else the file's current content. Each `old` must occur
   exactly once in the text as the edits before it left it: copy it exactly, with enough
   surrounding text to be unique; an empty `new` deletes it. If an `old` is missing or occurs more

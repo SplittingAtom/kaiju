@@ -6,8 +6,9 @@ const REQUEST_ID = "xx_9999999999";
 
 /**
  * Why a call cannot be sent, or undefined. The call travels twice as a wire frame: as the
- * `policy.check` kaiju-policy sends and as the `artifact.put` the agent sends once it was allowed;
- * the server closes the whole sandbox connection on a frame over 1 MiB, so a call that would not
+ * `policy.check` kaiju-policy sends and as the `artifact.put` (or `file.share`, `project.commit`,
+ * `file.edit_propose`) the agent sends once it was allowed; the server closes the whole sandbox
+ * connection on a frame over its type's cap (1 MiB for the large ones), so a call that would not
  * fit is refused here with a tool error, before anything is sent. The frames are measured as the
  * agent builds them, with worst-case ids.
  */
@@ -16,7 +17,13 @@ export function frameSizeProblem(
   tool: string,
   input: Record<string, unknown>,
 ): string | undefined {
-  for (const type of ["policy.check", "artifact.put", "file.share", "project.commit"]) {
+  for (const type of [
+    "policy.check",
+    "artifact.put",
+    "file.share",
+    "project.commit",
+    "file.edit_propose",
+  ]) {
     const frame = {
       v: 1,
       type,

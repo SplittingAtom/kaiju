@@ -1,17 +1,17 @@
 // @vitest-environment happy-dom
-import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
 import {
-  agentChip,
   agentChoices,
   chatRequests,
   chooseModel,
   composer,
   modelValue,
   openApp,
+  queryAgentChip,
 } from "./testing";
 
 /**
@@ -166,7 +166,7 @@ describe("agent picker", () => {
     expect(must(chatRequests(fake, "POST")[0]).body).not.toHaveProperty("agent_id");
   });
 
-  it("creates the conversation with the chosen agent and shows its name in the header", async () => {
+  it("creates the conversation with the chosen agent, then shows no agent icon under the composer (KOBE-941)", async () => {
     openApp(fake);
     const user = userEvent.setup();
     await user.click(within(await group()).getByRole("radio", { name: /Ledger Bot/ }));
@@ -176,8 +176,9 @@ describe("agent picker", () => {
       path: "/v1/threads",
       body: { agent_id: "a-ledger" },
     });
-    expect(await agentChip("Ledger Bot")).toBeTruthy();
     await waitFor(() => expect(screen.queryByRole("radiogroup")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Chat with:/ })).toBeNull());
+    expect(queryAgentChip()).toBeNull();
   });
 
   it("is keyboard operable: focus a radio and press Space", async () => {
@@ -237,52 +238,22 @@ describe("agent picker", () => {
     expect(screen.queryByRole("button", { name: /^Chat with:/ })).toBeNull();
   });
 
-  it("names the agent in the header of an existing conversation, even one no longer listed", async () => {
+  it("says Archived for an agent no longer listed, with no agent icon under the composer (KOBE-941)", async () => {
     const t = fake.addThread("With agent");
     Object.assign(must(fake.threads.get(t)), {
       agent_id: "gone",
       agent_name: "Retired Bot",
       agent_status: "archived",
+      agent_icon: "📊",
     });
     openApp(fake, t);
-    expect(await agentChip("Retired Bot")).toBeTruthy();
-    expect(screen.getByText("Archived")).toBeTruthy();
+    expect(await screen.findByText("Archived")).toBeTruthy();
+    expect(queryAgentChip()).toBeNull();
+    expect(screen.queryByText("📊")).toBeNull();
     expect(screen.queryByRole("radiogroup")).toBeNull();
   });
 
-  it("shows the agent's icon as a round chip, its name as accessible name and tooltip (KOBE-901)", async () => {
-    const t = fake.addThread("Icon");
-    Object.assign(must(fake.threads.get(t)), {
-      agent_id: "a-ledger",
-      agent_name: "Ledger Bot",
-      agent_icon: "📊",
-      agent_status: "active",
-    });
-    openApp(fake, t);
-    const chip = await agentChip("Ledger Bot");
-    expect(chip.textContent).toBe("📊");
-    expect(chip.className).toContain("rounded-full");
-    expect(screen.queryByText(/^Agent:/)).toBeNull();
-    act(() => chip.focus());
-    await waitFor(() =>
-      expect(document.querySelector('[data-slot="tooltip-content"]')?.textContent).toContain(
-        "Ledger Bot",
-      ),
-    );
-  });
-
-  it("shows a default agent glyph for an agent without an icon (KOBE-901)", async () => {
-    const t = fake.addThread("No icon");
-    Object.assign(must(fake.threads.get(t)), {
-      agent_id: "a-ledger",
-      agent_name: "Ledger Bot",
-      agent_status: "active",
-    });
-    openApp(fake, t);
-    expect((await agentChip("Ledger Bot")).querySelector("svg")).not.toBeNull();
-  });
-
-  it("marks a suspended agent in the header, and shows no badge for an active one", async () => {
+  it("marks a suspended agent under the composer, and shows nothing for an active one (KOBE-941: no icon)", async () => {
     const t = fake.addThread("Paused");
     Object.assign(must(fake.threads.get(t)), {
       agent_id: "a-ledger",
@@ -290,13 +261,15 @@ describe("agent picker", () => {
       agent_status: "suspended",
     });
     openApp(fake, t);
-    expect(await agentChip("Ledger Bot")).toBeTruthy();
-    expect(screen.getByText("Suspended")).toBeTruthy();
+    expect(await screen.findByText("Suspended")).toBeTruthy();
+    expect(queryAgentChip()).toBeNull();
     cleanup();
     must(fake.threads.get(t)).agent_status = "active";
     openApp(fake, t);
-    expect(await agentChip("Ledger Bot")).toBeTruthy();
+    await composer();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^Chat with:/ })).toBeNull());
     expect(screen.queryByText("Suspended")).toBeNull();
+    expect(queryAgentChip()).toBeNull();
   });
 
   it("does not offer the picker in the builder's test pane", async () => {

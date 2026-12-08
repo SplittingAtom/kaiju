@@ -204,7 +204,9 @@ Kaiju compares the proposal, the file as it was when proposed, and the file now:
 
 For an HTML file you can still look at the New version and Old version tabs. Apply to the
 current file works for files in My files; a stale proposal for a project file offers only
-Discard. Proposals stay available for 7 days after their run.
+Discard. Proposals stay available for 7 days after their run. A proposal can be up to 512 KiB;
+when a conversation holds many large proposals, a reloaded page shows the newest ones (about
+16 MiB of them), and an older card says it is not shown.
 
 ## History, Compare and Restore
 

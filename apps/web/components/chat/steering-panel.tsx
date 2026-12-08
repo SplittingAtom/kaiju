@@ -23,16 +23,12 @@ import { scrollToPendingApproval } from "./approval-card";
 import { Button } from "../ui/button";
 import { AgentIconBadge } from "../agents/agent-icon";
 import { useDraftAgentIcon, useDraftAgentName } from "./agent-picker";
-import { useSteer } from "./composer-steer";
 import type { KaijuThreadExtras } from "./kaiju-runtime";
 import { SteeringQueue } from "./steering-queue";
 import { QueuedAppCards } from "../apps/queued-app-cards";
 
 /** Phase changes reach screen readers at most this often (polite, latest wins). */
 export const PHASE_ANNOUNCE_MS = 2_000;
-
-/** The composer's Steer key (CE10), also shown in the Steer now tooltip. */
-export const STEER_SHORTCUT = "Mod+Shift+Enter";
 
 /** Since the run started; a run this tab saw start without a time counts from first sight. */
 function Elapsed({ since, runId }: { readonly since: string | undefined; readonly runId: string }) {
@@ -43,7 +39,11 @@ function Elapsed({ since, runId }: { readonly since: string | undefined; readonl
   return <span className="tabular-nums">{formatElapsed(ms)}</span>;
 }
 
-/** Row 1: agent (its icon, KOBE-901) · model · elapsed · phase; or why nothing runs while the panel is open. */
+/**
+ * The status (left of the one row): agent (its icon, KOBE-901) · elapsed · phase; or why nothing
+ * runs while the panel is open.
+ * No model: the Model selector below the composer shows it (KOBE-942).
+ */
 function StatusRow({
   state,
   mode,
@@ -58,7 +58,6 @@ function StatusRow({
   const usesDraft = state.summary?.agentName == null && state.summary?.agentId == null;
   const agent = state.summary?.agentName ?? (usesDraft ? draftAgent : null);
   const agentIcon = usesDraft ? draftIcon : state.summary?.agentIcon;
-  const model = state.live?.model ?? state.agentModel ?? state.summary?.model ?? "Default model";
   if (mode === "interrupted") {
     const waiting = queuedMessages(state).length;
     return (
@@ -87,8 +86,6 @@ function StatusRow({
     <p className="text-muted-foreground m-0 flex min-w-0 flex-wrap items-center gap-x-1.5 text-xs">
       {agent && <AgentIconBadge icon={agentIcon} name={agent} className="size-5 text-xs" />}
       {agent && <span aria-hidden>·</span>}
-      <span className="truncate">{model}</span>
-      <span aria-hidden>·</span>
       <Elapsed since={runStartedAt(state)} runId={currentRunId(state) ?? ""} />
       <span aria-hidden>·</span>
       {phase.kind === "approval" ? (
@@ -136,7 +133,11 @@ function ApprovalPhase({ reader }: { readonly reader: boolean }) {
 export const STOP_TINT =
   "border-status-failed bg-status-failed-bg text-status-failed hover:bg-status-failed-bg hover:text-status-failed dark:bg-status-failed-bg dark:hover:bg-status-failed-bg dark:border-status-failed";
 
-/** Row 3: Steer now and Stop while a run holds the thread; Retry and Continue when interrupted. */
+/**
+ * The controls (right of the one row): Stop (and pause or resume the queue) while a run holds the
+ * thread; Retry and Continue when interrupted. Steer sits in the composer, next to Queue
+ * (KOBE-942).
+ */
 function ControlsRow({
   extras,
   controller,
@@ -147,11 +148,10 @@ function ControlsRow({
   readonly mode: SteeringMode;
 }) {
   const { state } = extras;
-  const { steer, unavailable } = useSteer(extras);
   const queued = queuedMessages(state).length;
   if (mode === "interrupted") {
     return (
-      <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
         {state.interruptedRun !== null && (
           <Button
             type="button"
@@ -176,7 +176,7 @@ function ControlsRow({
   }
   const running = currentRunId(state) !== undefined;
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="ml-auto flex shrink-0 items-center justify-end gap-1">
       {queued > 0 &&
         (state.queuePaused ? (
           <IconAction
@@ -198,30 +198,19 @@ function ControlsRow({
           )
         ))}
       {running && (
-        <>
-          <IconAction
-            command="steer"
-            shortcut={STEER_SHORTCUT}
-            size="sm"
-            side="top"
-            description={unavailable}
-            disabled={unavailable !== undefined}
-            onClick={() => void steer()}
-          />
-          {/* Red-tinted while the run streams (KOBE-301): the failed/denied status colour. */}
-          <IconAction
-            command="stop"
-            size="sm"
-            side="top"
-            variant="outline"
-            data-kaiju-stop
-            className={STOP_TINT}
-            disabled={isBusy(state, "stop")}
-            onClick={stopBinding(controller, state).onSelect}
-          >
-            <SquareIcon aria-hidden className="size-3 fill-current" />
-          </IconAction>
-        </>
+        // Red-tinted while the run streams (KOBE-301): the failed/denied status colour.
+        <IconAction
+          command="stop"
+          size="sm"
+          side="top"
+          variant="outline"
+          data-kaiju-stop
+          className={STOP_TINT}
+          disabled={isBusy(state, "stop")}
+          onClick={stopBinding(controller, state).onSelect}
+        >
+          <SquareIcon aria-hidden className="size-3 fill-current" />
+        </IconAction>
       )}
     </div>
   );
@@ -230,8 +219,8 @@ function ControlsRow({
 /**
  * The steering panel (CE10, KOBE-206), docked above the composer input in the fixed footer. Zero
  * height while the thread is idle; it expands (a grid-row transition, none under reduced motion)
- * while a run is active, queued, waiting for approval or interrupted. Rows: status, queue,
- * controls. Approval cards stay in the thread (KOBE-37); a reader of a shared thread sees the
+ * while a run is active, queued, waiting for approval or interrupted. One line (status, then the
+ * controls on the right) until the queue or queued app cards need rows below it (KOBE-942). Approval cards stay in the thread (KOBE-37); a reader of a shared thread sees the
  * status only. Phase changes go to a polite live region, throttled.
  */
 export function SteeringPanel({ extras }: { readonly extras: KaijuThreadExtras }) {
@@ -264,11 +253,18 @@ export function SteeringPanel({ extras }: { readonly extras: KaijuThreadExtras }
     >
       <div className="min-h-0 overflow-hidden" inert={!open || undefined}>
         {open && controller && (
-          <div className="bg-muted/30 mb-2 flex flex-col gap-1.5 rounded-xl border px-3 py-2">
-            <StatusRow state={state} mode={mode} phase={phase} />
+          <div className="bg-muted/30 mb-2 flex flex-col gap-1.5 rounded-xl border px-3 py-1.5">
+            {/* One line until more is needed (KOBE-942): status and controls share a row and wrap
+                only when they do not fit; the queue and app cards add rows of their own. */}
+            <div
+              data-kaiju-steering-row
+              className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1.5"
+            >
+              <StatusRow state={state} mode={mode} phase={phase} />
+              {!reader && <ControlsRow extras={extras} controller={controller} mode={mode} />}
+            </div>
             {!reader && <SteeringQueue state={state} controller={controller} />}
             {!reader && <QueuedAppCards />}
-            {!reader && <ControlsRow extras={extras} controller={controller} mode={mode} />}
           </div>
         )}
       </div>

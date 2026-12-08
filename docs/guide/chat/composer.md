@@ -13,16 +13,16 @@ run, and what you can do with an answer once it arrives.
 ## Send a message
 
 Type and press **Enter** to send; **Shift+Enter** adds a new line. While the agent is still
-working, Enter queues your message: it is sent when the current run ends. Two other buttons appear
-during a run:
+working, the **Send** button gives way to two buttons in the message box:
 
-- **Steer now** (Ctrl+Shift+Enter, Cmd+Shift+Enter on a Mac) passes your message into the running
+- **Queue** (or Enter) queues your message: it is sent when the current run ends.
+- **Steer** (Ctrl+Shift+Enter, Cmd+Shift+Enter on a Mac) passes your message into the running
   agent at its next safe point, without waiting for the run to end.
-- **Stop** (Ctrl+. or Cmd+.) stops the run.
 
-A status line above the message box shows what the run is doing: the agent's icon (hover over it
-or Tab to it for the agent's name), the model, the time since the run started and what the agent
-is doing now, such as "Thinking" or "Running tool bash".
+**Stop** (Ctrl+. or Cmd+.), in the status panel above the message box, stops the run. The panel
+is one line tall until queued messages need room below it, and shows what the run is doing: the agent's icon (hover over it or Tab to it for the agent's name),
+the time since the run started and what the agent is doing now, such as "Thinking" or "Running
+tool bash". The model is the one in **Model for this conversation** below the message box.
 
 In an empty box, the Up arrow edits your last message. Ctrl+/ (Cmd+/) puts the cursor in the
 message box from anywhere.
@@ -88,10 +88,10 @@ red that flashes briefly and then stays after a failure, each with its word on t
   **Browse apps** (selects the rail's **Apps** tab, where that picker runs). A
   dot, spinner or number on **+** shows where Learn is for this conversation; the red dot appears
   only once the conversation uses more than 30% of its context window.
-- The agent picker chooses which agent answers. Once the conversation has started, its agent
-  shows as the agent's icon in a round chip below the message box (hover or Tab to it for the
-  name), with **Dangerous**, **Suspended** or **Archived** next to it when that applies. See
-  [Agents](../agents/agents.md#pick-an-agent-for-a-conversation).
+- The agent picker chooses which agent answers. Once the conversation has started, the agent is
+  fixed and the picker goes away; only **Dangerous**, **Suspended** or **Archived** shows below
+  the message box when that applies. While the agent works, its icon leads the status line above
+  the message box. See [Agents](../agents/agents.md#pick-an-agent-for-a-conversation).
 - **Model for this conversation** and the thinking level. See [Models](../models.md).
 - The project control ("Add to a project", or the project's name) on a conversation not started
   yet. See [Workspaces, My files and projects](../files/workspaces-and-projects.md).
@@ -161,8 +161,9 @@ as a message.
 
 ## Rate an answer
 
-**Good answer** (thumbs up) and **Bad answer** (thumbs down) sit under each answer; click again to
-clear your rating. After a thumbs down, **What went wrong?** offers "Wrong or made up", "Didn't
+**Good answer** (thumbs up) and **Bad answer** (thumbs down) sit under each answer. The thumb you
+clicked turns solid to show your rating; click it again to clear the rating (it goes back to an
+outline). After a thumbs down, **What went wrong?** offers "Wrong or made up", "Didn't
 follow instructions", "Unsafe", "Too slow" or "Other", with an optional comment. In your own
 conversation you can also **Share as an eval case…**: the agent's owner gets a copy of that answer
 to improve the agent, never your name. Your shared cases are listed in **Profile → My shared

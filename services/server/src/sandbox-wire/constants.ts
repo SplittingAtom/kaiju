@@ -79,6 +79,8 @@ export interface WireTuning {
     readonly compactResult: number;
     /** `notebook.run` (KOBE-464): `run_python` code of at most 256 KiB, escaped. */
     readonly notebookRun: number;
+    /** `file.edit_propose` (KOBE-943): a proposal of at most 512 KiB of content, escaped. */
+    readonly fileEditPropose: number;
     /** Everything else (`hello`, `ping`, `pi.ui_request`, …). */
     readonly small: number;
   };
@@ -149,6 +151,7 @@ export const WIRE_DEFAULTS: WireTuning = {
     artifactPut: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["artifact.put"],
     compactResult: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["thread.compact_result"],
     notebookRun: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["notebook.run"],
+    fileEditPropose: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["file.edit_propose"],
     small: SANDBOX_SMALL_FRAME_MAX_BYTES,
   },
   maxPendingPolicyChecks: 16,
