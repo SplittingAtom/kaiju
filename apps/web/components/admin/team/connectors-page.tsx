@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import {
   EXPOSURE_LABELS,
   disableTeamConnector,
@@ -29,6 +29,7 @@ import { ResourceView } from "../parts";
 import { McpUiBadge, ToolColumns } from "../connector-tools";
 import { ToolFilterField, useToolFilter } from "../tool-filter";
 import { useMutation, useResource, type Mutation } from "../use-resource";
+import { AppGrantChecks } from "./app-grants";
 import { KaijuConnectorCard } from "./kaiju-connector-card";
 
 const HINT = "text-sm text-console-muted";
@@ -186,6 +187,16 @@ function ConnectorCard({
           onToggle={toggleTick}
           onTickMany={tickMany}
           disabled={mutation.pending}
+          grants={(t) => (
+            <AppGrantChecks
+              teamId={teamId}
+              connector={c}
+              tool={t}
+              mutation={mutation}
+              confirm={confirm}
+              onChanged={onChanged}
+            />
+          )}
         />
         <div className="mt-3 flex flex-wrap gap-2">
           {blocked ? null : (
@@ -220,8 +231,11 @@ function ToolList({
   onToggle,
   onTickMany,
   disabled,
+  grants,
 }: {
   readonly connectorName: string;
+  /** KOBE-642: a write tool's app grant checkboxes. */
+  readonly grants: (t: TeamConnectorTool) => ReactNode;
   readonly tools: readonly TeamConnectorTool[];
   readonly onTickMany: (piNames: readonly string[], on: boolean) => void;
   /** The team's saved exposure; null while the connector is not enabled. */
@@ -276,6 +290,7 @@ function ToolList({
             ticked={ticked}
             onToggle={onToggle}
             disabled={disabled}
+            grants={grants(t)}
           />
         )}
       />
@@ -310,9 +325,11 @@ function ToolRow({
   ticked,
   onToggle,
   disabled,
+  grants,
 }: {
   readonly tool: TeamConnectorTool;
   readonly offer: Offer;
+  readonly grants: ReactNode;
   readonly choosing: boolean;
   readonly ticked: readonly string[];
   readonly onToggle: (piName: string) => void;
@@ -343,6 +360,7 @@ function ToolRow({
           {offer === "offered" ? null : <Badge>{OFFER_TEXT[offer]}</Badge>}
         </>
       )}
+      {grants}
     </>
   );
 }

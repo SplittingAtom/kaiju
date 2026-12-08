@@ -12,6 +12,7 @@ import {
   type ConnectorExposureKind,
   type KaijuDb,
   type KaijuTx,
+  type PinnedTool,
 } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import {
@@ -21,7 +22,8 @@ import {
   type ConnectorAppView,
 } from "./app-grants.js";
 import { usableSiteKeyIds } from "./site-key.js";
-import { modelVisible } from "./visibility.js";
+import { riskAnnotations } from "../mcp/catalog.js";
+import { appVisible, modelVisible } from "./visibility.js";
 
 /**
  * Team connector enablement (spec D27, KOBE-104). Connectors are off by default: no
@@ -44,6 +46,10 @@ export interface TeamConnectorToolView {
    * to Pi under any exposure (`exposedTools`), so the panel marks it not offered.
    */
   readonly model_visible: boolean;
+  /** KOBE-642: apps may call it (`_meta.ui.visibility` includes `"app"`, the default). */
+  readonly app_visible: boolean;
+  /** KOBE-642: its pinned MCP annotations, for the app write grant's warning. */
+  readonly annotations: Omit<PinnedTool["annotations"], "title">;
 }
 
 /**
@@ -158,6 +164,8 @@ function view(
       status: t.status,
       app: toolApp(t.ui?.resource_uri, templates.get(row.id)),
       model_visible: modelVisible(t),
+      app_visible: appVisible(t),
+      annotations: riskAnnotations(t),
     })),
     apps: apps.apps.get(row.id) ?? [],
     app_grants: apps.grants.get(row.id) ?? [],

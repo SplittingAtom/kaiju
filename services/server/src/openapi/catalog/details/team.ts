@@ -207,6 +207,13 @@ const teamConnectorTool = obj({
   status: oneOfStrings("pinned", "drifted"),
   app: nullable(obj({ resource_uri: str, review: oneOfStrings("approved", "pending", "missing") })),
   model_visible: bool,
+  app_visible: bool,
+  annotations: obj({
+    "readOnlyHint?": bool,
+    "destructiveHint?": bool,
+    "idempotentHint?": bool,
+    "openWorldHint?": bool,
+  }),
 });
 
 const appGrant = obj({ id: uuid, template_uri: str, tool: str, granted_at: dateTime });
