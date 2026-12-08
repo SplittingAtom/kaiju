@@ -1954,13 +1954,6 @@
       "when": 1796658448256,
       "tag": "0278_connector_link_origins",
       "breakpoints": true
-    },
-    {
-      "idx": 279,
-      "version": "7",
-      "when": 1796694228362,
-      "tag": "0279_system_health",
-      "breakpoints": true
     }
   ]
 }
