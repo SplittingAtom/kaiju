@@ -254,6 +254,30 @@ body:has([data-kaiju-chat]) {
   }
 }
 
+/* The focused pane of a split (split conversations SC-B, KOBE-917; chat-pane.tsx `PaneFrame`):
+   a thin ring inside its edge, on a layer over it that takes no pointer, under the edge glow. */
+[data-kaiju-chat] [data-kaiju-pane-focused] {
+  position: relative;
+}
+
+[data-kaiju-chat] [data-kaiju-pane-focused]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: var(--kaiju-radius-lg);
+  box-shadow: inset 0 0 0 2px var(--ring);
+}
+
+@media (forced-colors: active) {
+  [data-kaiju-chat] [data-kaiju-pane-focused]::after {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+
 /* The collapsed conversation's strip (KOBE-913, components/chat/conversation-column.tsx): an inset
    ring and halo inside the strip, like the edge glow, from the theme's tokens. Green stays still
    while a run is in progress and pulses while the run waits for the member; red after a failure

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ARTIFACT_WIDTH_BOUNDS,
   RAIL_WIDTH_BOUNDS,
+  SPLIT_SHARE_BOUNDS,
   readUiPreferences,
   THREADS_SHARE_BOUNDS,
   uiPreferencesSchema,
@@ -70,6 +71,20 @@ describe("uiPreferencesSchema", () => {
       uiPreferencesSchema.safeParse({ collapsed_columns: { wide: { rail: true } } }).success,
     ).toBe(false);
     expect(readUiPreferences({ collapsed_columns: { wide: { artifact: "yes" } } })).toEqual({});
+    // KOBE-917: split conversations' arrangement and divider positions, per window band.
+    const split = {
+      wide: { arrangement: "side_by_side", stacked: 0.4, side: 0.6 },
+      medium: { arrangement: "stacked" },
+    };
+    expect(uiPreferencesSchema.parse({ split_panes: split })).toEqual({ split_panes: split });
+    expect(uiPreferencesSchema.parse({ split_panes: { wide: { side: 0.12345 } } })).toEqual(
+      { split_panes: { wide: { side: SPLIT_SHARE_BOUNDS.min } } },
+    );
+    expect(uiPreferencesSchema.safeParse({ split_panes: { overlay: {} } }).success).toBe(false);
+    expect(
+      uiPreferencesSchema.safeParse({ split_panes: { wide: { arrangement: "grid" } } }).success,
+    ).toBe(false);
+    expect(readUiPreferences({ split_panes: { wide: { side: "half" } } })).toEqual({});
   });
 
   it("refuses unknown keys (strict, not stripped)", () => {

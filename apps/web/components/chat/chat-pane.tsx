@@ -4,7 +4,8 @@
  * Conversation panes (split conversations SC-A, KOBE-916): the chat column holds one or two, each
  * a full conversation with its own runtime and per-conversation providers. The first pane's stack
  * wraps the whole workspace (the rail and the Threads panel read its thread list); a second pane
- * brings its own inside the column. Layout (stacked or side by side, dividers, close) is SC-B's.
+ * brings its own inside the column. Their layout (stacked or side by side, the divider, below
+ * 820 px a switcher) is `split-layout.tsx` (SC-B, KOBE-917).
  */
 import {
   AssistantRuntimeProvider,
@@ -160,7 +161,7 @@ export function PaneScope({
 
 /**
  * A pane's frame in the column: the member's last click or key in it makes it the focused pane
- * (`data-kaiju-pane-focused`; SC-B draws the ring).
+ * (`data-kaiju-pane-focused` while split, drawn as a ring on its edge, SC-B).
  */
 export function PaneFrame({
   pane,
@@ -180,11 +181,7 @@ export function PaneFrame({
     <div
       data-kaiju-pane={pane}
       data-kaiju-pane-focused={split && focused ? "" : undefined}
-      className={
-        pane === "secondary"
-          ? "border-border flex min-h-0 min-w-0 flex-1 flex-col border-t"
-          : "flex min-h-0 min-w-0 flex-1 flex-col"
-      }
+      className="flex min-h-0 min-w-0 flex-1 flex-col"
       onFocusCapture={() => onFocus(pane)}
       onPointerDownCapture={() => onFocus(pane)}
     >

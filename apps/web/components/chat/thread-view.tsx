@@ -15,6 +15,7 @@ import { ArtifactList } from "./artifact-list";
 import { CompactNowProvider, useCompactNow } from "./compact-now";
 import { useEdgeGlow } from "./edge-glow";
 import { CollapseConversationButton } from "./conversation-column";
+import { PaneSplitControls } from "./split-controls";
 import { Composer } from "./composer";
 import { ComposerDictationProvider } from "./composer-steer";
 import { DraftProjectControl } from "./draft-project-control";
@@ -347,6 +348,8 @@ function ThreadViewBody({
         )}
         <AgentVersionBadge extras={extras} />
         <TreeButton extras={extras} />
+        {/* Split conversations (SC-B, KOBE-917): the Split menu, the pane's × and switch. */}
+        {inShell && <PaneSplitControls />}
       </header>
       <div className="mx-auto w-full max-w-(--thread-max-width) px-4">
         <ProjectBar extras={extras} onOpenThread={onOpenThread} />
