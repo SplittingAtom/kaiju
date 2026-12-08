@@ -1,5 +1,5 @@
 {
-  "id": "0f6f6035-388a-445d-87db-ea62dacbe51f",
+  "id": "5bb21a06-443a-4ff0-9845-96ac8ff1cbdc",
   "prevId": "c6f6e91c-d008-458f-bd79-4593524869ca",
   "version": "7",
   "dialect": "postgresql",
@@ -31152,224 +31152,202 @@
       },
       "isRLSEnabled": false
     },
-    "public.system_health_latest": {
-      "name": "system_health_latest",
-      "schema": "",
-      "columns": {
-        "check_id": {
-          "name": "check_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "label": {
-          "name": "label",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "checked_at": {
-          "name": "checked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "changed_at": {
-          "name": "changed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "system_health_latest_status": {
-          "name": "system_health_latest_status",
-          "value": "\"system_health_latest\".\"status\" IN ('green', 'yellow', 'red', 'unknown')"
-        },
-        "system_health_latest_check_id": {
-          "name": "system_health_latest_check_id",
-          "value": "\"system_health_latest\".\"check_id\" ~ '^[a-z][a-z0-9_]{0,63}$'"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.system_health_transitions": {
-      "name": "system_health_transitions",
+    "public.app_tool_grants": {
+      "name": "app_tool_grants",
       "schema": "",
       "columns": {
         "id": {
           "name": "id",
-          "type": "bigserial",
+          "type": "uuid",
           "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "team_id": {
+          "name": "team_id",
+          "type": "uuid",
+          "primaryKey": false,
           "notNull": true
         },
-        "check_id": {
-          "name": "check_id",
+        "connector_id": {
+          "name": "connector_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_uri": {
+          "name": "template_uri",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "from_status": {
-          "name": "from_status",
+        "tool_name": {
+          "name": "tool_name",
           "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_schema_sha256": {
+          "name": "input_schema_sha256",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "annotations": {
+          "name": "annotations",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "template_pinned_hash": {
+          "name": "template_pinned_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "granted_by": {
+          "name": "granted_by",
+          "type": "uuid",
           "primaryKey": false,
           "notNull": false
         },
-        "to_status": {
-          "name": "to_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
+        "granted_at": {
+          "name": "granted_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         }
       },
       "indexes": {
-        "system_health_transitions_check_at_idx": {
-          "name": "system_health_transitions_check_at_idx",
+        "app_tool_grants_key": {
+          "name": "app_tool_grants_key",
           "columns": [
             {
-              "expression": "check_id",
+              "expression": "team_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             },
             {
-              "expression": "at",
+              "expression": "connector_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "system_health_transitions_at_idx": {
-          "name": "system_health_transitions_at_idx",
-          "columns": [
+            },
             {
-              "expression": "at",
+              "expression": "template_uri",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "tool_name",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
             }
           ],
-          "isUnique": false,
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "app_tool_grants_team_id_teams_id_fk": {
+          "name": "app_tool_grants_team_id_teams_id_fk",
+          "tableFrom": "app_tool_grants",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "app_tool_grants_connector_id_connectors_id_fk": {
+          "name": "app_tool_grants_connector_id_connectors_id_fk",
+          "tableFrom": "app_tool_grants",
+          "tableTo": "connectors",
+          "columnsFrom": [
+            "connector_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "app_tool_grants_granted_by_users_id_fk": {
+          "name": "app_tool_grants_granted_by_users_id_fk",
+          "tableFrom": "app_tool_grants",
+          "tableTo": "users",
+          "columnsFrom": [
+            "granted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "app_tool_grants_team_connector_fk": {
+          "name": "app_tool_grants_team_connector_fk",
+          "tableFrom": "app_tool_grants",
+          "tableTo": "team_connectors",
+          "columnsFrom": [
+            "team_id",
+            "connector_id"
+          ],
+          "columnsTo": [
+            "team_id",
+            "connector_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "app_tool_grants_template_fk": {
+          "name": "app_tool_grants_template_fk",
+          "tableFrom": "app_tool_grants",
+          "tableTo": "connector_ui_resources",
+          "columnsFrom": [
+            "connector_id",
+            "template_uri"
+          ],
+          "columnsTo": [
+            "connector_id",
+            "uri"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "system_health_transitions_status": {
-          "name": "system_health_transitions_status",
-          "value": "\"system_health_transitions\".\"to_status\" IN ('green', 'yellow', 'red', 'unknown') AND (\"system_health_transitions\".\"from_status\" IS NULL OR \"system_health_transitions\".\"from_status\" IN ('green', 'yellow', 'red', 'unknown'))"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.system_job_runs": {
-      "name": "system_job_runs",
-      "schema": "",
-      "columns": {
-        "job": {
-          "name": "job",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
+        "app_tool_grants_template_uri": {
+          "name": "app_tool_grants_template_uri",
+          "value": "char_length(\"app_tool_grants\".\"template_uri\") <= 2048 AND \"app_tool_grants\".\"template_uri\" ~ '^ui://[!-~]+$'"
         },
-        "interval_s": {
-          "name": "interval_s",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
+        "app_tool_grants_tool_name": {
+          "name": "app_tool_grants_tool_name",
+          "value": "\"app_tool_grants\".\"tool_name\" ~ '^[A-Za-z0-9_.-]{1,128}$'"
         },
-        "last_started_at": {
-          "name": "last_started_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
+        "app_tool_grants_input_schema_sha256": {
+          "name": "app_tool_grants_input_schema_sha256",
+          "value": "\"app_tool_grants\".\"input_schema_sha256\" ~ '^[0-9a-f]{64}$'"
         },
-        "last_succeeded_at": {
-          "name": "last_succeeded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
+        "app_tool_grants_template_pinned_hash": {
+          "name": "app_tool_grants_template_pinned_hash",
+          "value": "\"app_tool_grants\".\"template_pinned_hash\" ~ '^[0-9a-f]{64}$'"
         },
-        "last_failed_at": {
-          "name": "last_failed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "failures_in_row": {
-          "name": "failures_in_row",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "last_error_class": {
-          "name": "last_error_class",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "system_job_runs_job": {
-          "name": "system_job_runs_job",
-          "value": "\"system_job_runs\".\"job\" ~ '^[a-z][a-z0-9-]{0,63}$'"
-        },
-        "system_job_runs_interval": {
-          "name": "system_job_runs_interval",
-          "value": "\"system_job_runs\".\"interval_s\" > 0"
-        },
-        "system_job_runs_failures": {
-          "name": "system_job_runs_failures",
-          "value": "\"system_job_runs\".\"failures_in_row\" >= 0"
-        },
-        "system_job_runs_error_class": {
-          "name": "system_job_runs_error_class",
-          "value": "\"system_job_runs\".\"last_error_class\" IS NULL OR \"system_job_runs\".\"last_error_class\" IN ('timeout', 'database', 'kubernetes', 'network', 'partial', 'other')"
+        "app_tool_grants_annotations": {
+          "name": "app_tool_grants_annotations",
+          "value": "jsonb_typeof(\"app_tool_grants\".\"annotations\") = 'object' AND octet_length(\"app_tool_grants\".\"annotations\"::text) <= 4096"
         }
       },
       "isRLSEnabled": false

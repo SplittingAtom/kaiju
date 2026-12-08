@@ -23,7 +23,7 @@ export function threadFromUrl(): string | undefined {
 export function useThreadUrl(
   teamId: string,
   pathname: string,
-): readonly [string | undefined, (id: string | undefined) => void] {
+): readonly [string | undefined, (id: string | undefined, how?: "push" | "replace") => void] {
   const [threadId, setThreadId] = useState<string | undefined>(() =>
     onChatPage() ? threadFromUrl() : lastThreadId(teamId),
   );
@@ -38,14 +38,16 @@ export function useThreadUrl(
   useEffect(() => {
     if (pathname === "/" && onChatPage()) setThreadId(threadFromUrl());
   }, [pathname]);
-  const change = useCallback((id: string | undefined) => {
+  // `replace` (KOBE-933): a thread not found leaves no history entry Back would return to.
+  const change = useCallback((id: string | undefined, how: "push" | "replace" = "push") => {
     setThreadId(id);
     // Under a panel the thread changes without touching its address (Close returns to it).
     if (!onChatPage() || threadFromUrl() === id) return;
     const url = new URL(window.location.href);
     if (id === undefined) url.searchParams.delete(THREAD_PARAM);
     else url.searchParams.set(THREAD_PARAM, id);
-    window.history.pushState(null, "", url);
+    if (how === "replace") window.history.replaceState(window.history.state, "", url);
+    else window.history.pushState(null, "", url);
   }, []);
   return [threadId, change];
 }

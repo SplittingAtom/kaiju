@@ -173,7 +173,7 @@ describe("the team selector (ac-2)", { timeout: 30_000 }, () => {
     expect(document.activeElement).toBe(trigger);
   });
 
-  it("switching sets the active team, remembers it and forgets the last thread", async () => {
+  it("switching sets the active team, remembers it and loads the page without the old thread", async () => {
     fake.otherTeams.push({ id: "t-2", slug: "ops", name: "Operations", role: "member" });
     const reload = vi.fn();
     vi.spyOn(window, "location", "get").mockReturnValue({
@@ -311,6 +311,7 @@ describe("the collapsed rail's team (KOBE-419 review S2)", { timeout: 30_000 }, 
     vi.spyOn(window, "location", "get").mockReturnValue({
       ...window.location,
       reload,
+      href: window.location.href,
     } as Location);
     await user.click(within(list).getByRole("button", { name: /Operations Team admin/ }));
     await waitFor(() => expect(reload).toHaveBeenCalled());

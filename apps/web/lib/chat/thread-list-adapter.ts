@@ -66,6 +66,11 @@ export interface ThreadListAdapterOptions {
   readonly onFetchFailed?: (threadId: string, error: ApiError) => void;
 }
 
+/** The read of a thread answered: no such thread in the active Workspace for this member. */
+export function isThreadNotFound(error: ApiError): boolean {
+  return error.status === 404 && error.code === "thread_not_found";
+}
+
 /** The refusal of a send in a project (NC5): the mount limit, else the project is unusable. */
 function projectIssueOf(err: unknown): DraftProjectIssue | null {
   const apiError = err instanceof ChatApiError ? err.apiError : undefined;
@@ -212,16 +217,21 @@ export function createThreadListAdapter(
       })) as unknown as GenerateTitle,
 
     async fetch(threadId) {
+      let res: ApiResult<ThreadSummary>;
       try {
-        return meta(await unwrap(api.threadSummary(threadId)));
+        res = await api.threadSummary(threadId);
       } catch (err) {
-        const error: ApiError =
-          err instanceof ChatApiError
-            ? err.apiError
-            : { status: 0, code: "network_error", message: String(err) };
+        const error: ApiError = { status: 0, code: "network_error", message: String(err) };
+        onError(error);
         onFetchFailed?.(threadId, error);
-        throw err;
+        throw new ChatApiError(error);
       }
+      if (res.ok) return meta(res.data);
+      // A thread not found in this Workspace (a stale link, deleted, another Workspace's) is the
+      // workspace's notice, a new conversation (KOBE-933), not the list's error.
+      if (!isThreadNotFound(res.error)) onError(res.error);
+      onFetchFailed?.(threadId, res.error);
+      throw new ChatApiError(res.error);
     },
   };
 }
