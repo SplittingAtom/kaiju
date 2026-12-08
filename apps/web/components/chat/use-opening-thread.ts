@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
+import { isThreadNotFound } from "../../lib/chat/thread-list-adapter";
 import { requestFocusAfterOpening, type ThreadOpening } from "./thread-on-screen";
 
 /** A read of the thread that says it will never open: gone, or not this member's to see. */
@@ -20,19 +21,31 @@ const REFUSED = new Set([403, 404]);
  *   error; the opening box then asks the runtime to switch to the thread again).
  * - Another thread asked for by the address (or none) clears what was known, so a later return to
  *   the same thread is awaited again.
+ * - KOBE-933: a thread not found in the active Workspace (404 `thread_not_found`: a stale link,
+ *   deleted, another Workspace's) leaves the address (replaced, so Back does not return to it):
+ *   a new conversation, with the `missing` notice until another thread opens or it is dismissed.
+ *   Only that answer: a refusal of another kind, or a failure that may pass, keeps the thread.
  */
 export function useOpeningThread(
   threadId: string | undefined,
-  setThreadId: (id: string | undefined) => void,
+  setThreadId: (id: string | undefined, how?: "push" | "replace") => void,
 ) {
   const [switchedTo, setSwitchedTo] = useState<string | undefined>(undefined);
   const [failure, setFailure] = useState<{ id: string; error: ApiError } | null>(null);
   const [note, setNote] = useState("");
+  const [missing, setMissing] = useState(false);
   useEffect(() => {
     setSwitchedTo((s) => (s === threadId ? s : undefined));
     setFailure(null);
     setNote("");
+    if (threadId !== undefined) setMissing(false);
   }, [threadId]);
+  useEffect(() => {
+    if (failure === null || failure.id !== threadId || !isThreadNotFound(failure.error)) return;
+    setMissing(true);
+    setThreadId(undefined, "replace");
+  }, [failure, threadId, setThreadId]);
+  const dismissMissing = useCallback(() => setMissing(false), []);
   const onFetchFailed = useCallback((id: string, error: ApiError) => setFailure({ id, error }), []);
   const failed = failure !== null && failure.id === threadId ? failure.error : null;
   const refused = failed !== null && REFUSED.has(failed.status);
@@ -55,5 +68,5 @@ export function useOpeningThread(
           },
     [id, failed, note, setThreadId],
   );
-  return { opening, onFetchFailed, markSwitched: setSwitchedTo };
+  return { opening, onFetchFailed, markSwitched: setSwitchedTo, missing, dismissMissing };
 }

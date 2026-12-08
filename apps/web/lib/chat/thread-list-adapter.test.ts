@@ -147,7 +147,8 @@ describe("thread list adapter", () => {
     await expect(adapter.fetch("00000000-0000-4000-8000-00000000ffff")).rejects.toThrow(
       "No thread with that id.",
     );
-    expect(errors.map((e) => e.code)).toEqual(["not_in_trash", "thread_not_found"]);
+    // A thread not found is the workspace's notice (KOBE-933), not the list's error.
+    expect(errors.map((e) => e.code)).toEqual(["not_in_trash"]);
     expect(trashSignals).toBe(4);
   });
 });
@@ -165,7 +166,7 @@ describe("titleFrom", () => {
 });
 
 describe("fetch failures (KOBE-866 review M1)", () => {
-  function withFailures(fetchFn: typeof fetch) {
+  function withFailures(fetchFn: typeof fetch, errors: string[] = []) {
     const fake = new FakeKaiju();
     const session = new ChatSession({
       teamId: fake.teamId,
@@ -173,7 +174,7 @@ describe("fetch failures (KOBE-866 review M1)", () => {
     });
     const failed: [string, number][] = [];
     const adapter = createThreadListAdapter(session, {
-      onError: () => undefined,
+      onError: (error) => errors.push(error.code),
       onFetchFailed: (threadId, error) => failed.push([threadId, error.status]),
     });
     return { fake, adapter, failed };
@@ -191,6 +192,16 @@ describe("fetch failures (KOBE-866 review M1)", () => {
     const id = "00000000-0000-4000-8000-00009999aaab";
     await expect(adapter.fetch(id)).rejects.toBeInstanceOf(ChatApiError);
     expect(failed).toEqual([[id, 0]]);
+  });
+
+  it("leaves a thread not found out of the list's error; other failures stay in it (KOBE-933)", async () => {
+    const errors: string[] = [];
+    const missing = withFailures((input, init) => new FakeKaiju().fetch(input, init), errors);
+    await expect(missing.adapter.fetch("00000000-0000-4000-8000-00009999aaac")).rejects.toThrow();
+    expect(errors).toEqual([]);
+    const offline = withFailures(() => Promise.reject(new TypeError("offline")), errors);
+    await expect(offline.adapter.fetch("00000000-0000-4000-8000-00009999aaad")).rejects.toThrow();
+    expect(errors).toEqual(["network_error"]);
   });
 
   it("reports nothing when the thread is read", async () => {
