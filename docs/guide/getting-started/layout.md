@@ -121,6 +121,21 @@ artifact column is collapsed expands the artifact column, so there is always som
 expanding it brings both back. Opening a conversation in split shows it, even from a collapsed
 column. Kaiju remembers which one is collapsed with your other column choices.
 
+From the keyboard ("Mod" is Ctrl, Cmd on a Mac): **Mod+Alt+1** and **Mod+Alt+2** put the cursor in
+the first or second conversation's message box (a collapsed one opens first); **Mod+Alt+\\** opens
+the command palette at the conversations to open in split; **Mod+Alt+X** closes the conversation
+you last worked in; **Mod+Alt+.** collapses it, or opens it again. On a Mac, Alt is Option. See
+[Keyboard shortcuts](../reference/keyboard-shortcuts.md#two-conversations).
+
+While two conversations are open, what Kaiju announces to screen readers names the conversation,
+for example "Quarterly report: Waiting for your approval." or "Quick question: The run failed.",
+since the one that needs you may not be the one you are in. The Threads panel marks both
+conversations' rows, with **1** or **2** for the one they are in (screen readers hear "On screen,
+conversation 2 of 2"), and the browser tab's title names both, for example "Quarterly report |
+Quick question". A conversation counts as seen only while you can read it: one that is collapsed
+(or, below 820 pixels, the one switched away) gets the red new-activity dot when a run ends there,
+as the collapsed conversation column does; opening it clears the dot.
+
 ## The artifact column
 
 The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent

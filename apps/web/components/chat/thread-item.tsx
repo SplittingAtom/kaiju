@@ -11,6 +11,18 @@ import { useCleanupRow } from "../shell/thread-cleanup";
 import styles from "./chat.module.css";
 import { ThreadActivityDot, useRowActivity, useRowUnread } from "./thread-activity";
 import { ThreadRowMenu } from "./thread-row-menu";
+import { useSplit } from "./split-state";
+
+/**
+ * Which of two panes shows this thread (split conversations SC-D, KOBE-919): 1 or 2 while two
+ * are open, else null (one conversation is marked by the runtime's own `data-active`).
+ */
+function useOnScreenPane(remoteId: string | undefined): 1 | 2 | null {
+  const split = useSplit();
+  if (split?.split !== true || remoteId === undefined) return null;
+  const at = split.onScreen.indexOf(remoteId);
+  return at === 0 ? 1 : at === 1 ? 2 : null;
+}
 
 /**
  * One thread in the rail (D16): open it; its ⋯ menu copies, regenerates, pins, moves, archives or
@@ -34,6 +46,12 @@ function ThreadItem({ archived }: { readonly archived: boolean }) {
   const unread = useRowUnread();
   const described = activity !== "idle" || unread;
   const activityId = useId();
+  // Both conversations on screen are marked, with the pane each is in (KOBE-919).
+  const onScreen = useOnScreenPane(remoteId);
+  const onScreenId = useId();
+  const describedBy =
+    [described ? activityId : "", onScreen !== null ? onScreenId : ""].filter(Boolean).join(" ") ||
+    undefined;
   // In the Threads panel's search (KOBE-453): where this thread matched.
   const hitNote = useHitNote(remoteId);
   const inPanel = useContext(ThreadFileMap) !== null;
@@ -59,6 +77,8 @@ function ThreadItem({ archived }: { readonly archived: boolean }) {
         className={`group/row ${styles.threadItem}${inPanel ? ` ${styles.panelRow}` : ""}`}
         data-kaiju-activity={activity}
         data-kaiju-cleanup={cleanup ? (cleanup.ticked ? "ticked" : "unticked") : undefined}
+        data-kaiju-on-screen={onScreen ?? undefined}
+        {...(onScreen !== null ? { "aria-current": "true" as const } : {})}
       >
         {cleanup && (
           <input
@@ -72,10 +92,18 @@ function ThreadItem({ archived }: { readonly archived: boolean }) {
         <ThreadActivityDot activity={activity} id={activityId} unread={unread} />
         <ThreadListItemPrimitive.Trigger
           className={`${styles.threadTrigger}${cleanup ? " font-semibold" : ""}`}
-          aria-describedby={described ? activityId : undefined}
+          aria-describedby={describedBy}
         >
           <ThreadListItemPrimitive.Title fallback="Untitled conversation" />
         </ThreadListItemPrimitive.Trigger>
+        {onScreen !== null && (
+          <span className={styles.onScreenMark} data-kaiju-on-screen-mark="">
+            <span aria-hidden>{onScreen}</span>
+            <span id={onScreenId} className="sr-only">
+              {`On screen, conversation ${onScreen} of 2`}
+            </span>
+          </span>
+        )}
         <span className={styles.itemActions}>
           {files.pin}
           {archived ? (

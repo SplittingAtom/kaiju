@@ -199,7 +199,7 @@ describe("on screen and the address (ac-3)", () => {
     const onScreen = vi.spyOn(ThreadActivityStore.prototype, "setOnScreen");
     const { a, b } = twoThreads();
     openSplit(a, b);
-    await waitFor(() => expect(onScreen).toHaveBeenLastCalledWith([a, b]));
+    await waitFor(() => expect(onScreen).toHaveBeenLastCalledWith([a, b], []));
   });
 
   it("a refresh reopens the split; Back closes the second pane before it changes the first", async () => {

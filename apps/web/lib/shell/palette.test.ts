@@ -68,7 +68,13 @@ describe("filtering", () => {
     );
     const ids = (q: string) => filterActions(actions, q).map((a) => a.command.id);
     expect(ids("expand")).toEqual(["toggle-rail"]);
-    expect(ids("collapse")).toEqual(["toggle-rail", "collapse-artifacts", "collapse-conversation"]);
+    // Collapse this conversation (a split pane's) is listed since it has a key (KOBE-919).
+    expect(ids("collapse")).toEqual([
+      "toggle-rail",
+      "collapse-artifacts",
+      "collapse-conversation",
+      "collapse-pane",
+    ]);
     expect(ids("regenerate-with")).toEqual(["regenerate-thread-with"]);
   });
 

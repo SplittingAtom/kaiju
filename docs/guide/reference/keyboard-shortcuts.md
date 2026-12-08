@@ -46,6 +46,20 @@ sheet.
 | @                                  | Mention one of your files in the message                              |
 | /                                  | Slash commands, at the start of the message box                       |
 
+## Two conversations
+
+With [two conversations in the column](../getting-started/layout.md#two-conversations-at-once),
+these act on the one you last worked in (Alt is **Option** on a Mac). With one conversation, all
+but Mod+Alt+\\ do nothing. AltGr (Ctrl+Alt on some keyboards) still types its characters.
+
+| Keys       | Action                                                                    |
+| ---------- | ------------------------------------------------------------------------- |
+| Mod+Alt+1  | Go to the first conversation's message box (opens it if collapsed)        |
+| Mod+Alt+2  | Go to the second conversation's message box (opens it if collapsed)       |
+| Mod+Alt+\\ | Open a conversation in split: the command palette lists the conversations |
+| Mod+Alt+X  | Close the focused pane; the other takes the whole column                  |
+| Mod+Alt+.  | Collapse or expand the focused pane                                       |
+
 ## In the code editor
 
 When the cursor is in a file's raw text, these work like in most code editors (they also appear in

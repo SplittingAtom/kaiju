@@ -33,6 +33,11 @@ export interface MenuBinding {
    * the menu doesn't give the focus back to its button.
    */
   readonly movesFocus?: boolean | undefined;
+  /**
+   * While blocked, its keyboard shortcut does nothing at all (no reason shown, the key left to the
+   * page): the split's Mod+Alt keys with one conversation open (KOBE-919).
+   */
+  readonly quietKeyWhenBlocked?: boolean | undefined;
 }
 
 export type MenuBindings = Partial<Readonly<Record<CommandId, MenuBinding>>>;

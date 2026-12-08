@@ -4,14 +4,17 @@ import { useEffect, useRef, useState } from "react";
 import { command, type CommandId } from "../../lib/shell/commands";
 import type { MenuBindings } from "../../lib/shell/menu";
 import {
+  altGrTyping,
   isMacPlatform,
   matchedShortcut,
   shortcutAllowed,
+  type KeyPress,
   type PressPlace,
 } from "../../lib/shell/shortcuts";
 import { commandBlocker } from "../../lib/shell/slash";
 import { useThreadReadOnly } from "../chat/use-thread-read-only";
 import { useBoundCommands } from "./command-bindings";
+import { openPaletteChoices } from "./command-palette";
 import { isComposerInput } from "../chat/pane-context";
 
 /** How long a refused shortcut's reason stays on screen. */
@@ -65,8 +68,23 @@ function runBinding(id: CommandId, bindings: MenuBindings, readOnly: boolean): s
   const binding = bindings[id] ?? {};
   const blocker = commandBlocker(cmd, binding, { readOnly });
   if (blocker !== null) return `${binding.label ?? cmd.name}: ${blocker}`;
-  binding.onSelect?.();
+  // An action that takes a choice (Open in split's conversation): the palette lists them.
+  if (binding.onSelect === undefined && binding.choices !== undefined) openPaletteChoices(id);
+  else binding.onSelect?.();
   return null;
+}
+
+/** What the matcher reads of a DOM key press. */
+function pressOf(e: KeyboardEvent): KeyPress {
+  const { key, code, ctrlKey, metaKey, shiftKey, altKey } = e;
+  return { key, code, ctrlKey, metaKey, shiftKey, altKey };
+}
+
+/** A blocked binding whose key should do nothing at all (the split's keys with one pane). */
+function quietlyBlocked(id: CommandId, bindings: MenuBindings, readOnly: boolean): boolean {
+  const binding = bindings[id];
+  if (binding?.quietKeyWhenBlocked !== true) return false;
+  return commandBlocker(command(id), binding, { readOnly }) !== null;
 }
 
 /**
@@ -91,9 +109,17 @@ export function ShortcutKeys() {
     const mac = isMacPlatform();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.repeat) return;
-      const match = matchedShortcut(e, mac);
-      if (match === null || !shortcutAllowed(match.id, placeOf(e), match.shortcut)) return;
+      // AltGr exists outside macOS only (Firefox on a Mac reports Option as AltGraph).
+      const altGraph = !mac && e.getModifierState?.("AltGraph") === true;
+      const press = { ...pressOf(e), altGraph };
+      const match = matchedShortcut(press, mac);
+      if (match === null) return;
+      const place = placeOf(e);
+      if (!shortcutAllowed(match.id, place, match.shortcut)) return;
+      // AltGr typing a character in a text field is text (KOBE-919 review).
+      if (place.editing && altGrTyping(press, match.shortcut, mac)) return;
       const { id } = match;
+      if (quietlyBlocked(id, latest.current.bound, latest.current.readOnly)) return;
       e.preventDefault();
       const refused = runBinding(id, latest.current.bound, latest.current.readOnly);
       setNotice((prev) => (refused === null ? null : { text: refused, n: (prev?.n ?? 0) + 1 }));

@@ -15,6 +15,7 @@ import { ArtifactList } from "./artifact-list";
 import { CompactNowProvider, useCompactNow } from "./compact-now";
 import { useEdgeGlow } from "./edge-glow";
 import { HeaderCollapseButton } from "./pane-strip";
+import { PaneAnnouncer } from "./pane-announcer";
 import { PaneSplitControls } from "./split-controls";
 import { useSplit } from "./split-state";
 import { Composer } from "./composer";
@@ -394,11 +395,8 @@ function ThreadViewBody({
           </ThreadPrimitive.ViewportProvider>
         </CompactNowProvider>
       </OpenThreadContext.Provider>
-      <p role="status" aria-live="polite" className="sr-only">
-        {state.announcement}
-        {/* A changing no-break space makes a repeated message a change screen readers announce. */}
-        {state.announcementSeq % 2 === 1 ? "\u00a0" : ""}
-      </p>
+      {/* Names its conversation while two are open (KOBE-919). */}
+      <PaneAnnouncer state={state} />
     </ThreadPrimitive.Root>
   );
 }
