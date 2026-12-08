@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OPEN_ARM_MS, OpenLinkDialog } from "./open-link-dialog";
@@ -54,9 +54,15 @@ describe("OpenLinkDialog", () => {
     const before = screen.getByRole("button", { name: "stand-in for the frame" });
     act(() => before.focus());
     await act(async () => before.click());
+    // Every focus the frame gets after the question opens: it must get none, not even for a tick.
+    const frameFocused = vi.fn();
+    before.addEventListener("focus", frameFocused);
     await act(async () => screen.getByRole("button", { name: "Cancel" }).click());
     expect(onAnswer).toHaveBeenCalledWith(false);
+    // Radix restores focus on close in a setTimeout(0) after the content unmounts (KOBE-935): wait
+    // for it rather than asserting at whatever moment act() returns.
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("card")));
+    expect(frameFocused).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(before);
-    expect(document.activeElement).toBe(screen.getByTestId("card"));
   });
 });
