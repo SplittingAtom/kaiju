@@ -191,6 +191,12 @@ describe("command registry", () => {
       // KOBE-913: collapse the artifact column or the conversation (the < and > keys).
       "collapse-artifacts": "Mod+Shift+,",
       "collapse-conversation": "Mod+Shift+.",
+      // KOBE-919: the split's keys, Mod+Alt chords (the sheet's Two conversations section).
+      "collapse-pane": "Mod+Alt+.",
+      "open-in-split": "Mod+Alt+\\",
+      "close-pane": "Mod+Alt+X",
+      "focus-first-pane": "Mod+Alt+1",
+      "focus-second-pane": "Mod+Alt+2",
       // The sheet's own key; not one of the twelve.
       "keyboard-shortcuts": "?",
     });

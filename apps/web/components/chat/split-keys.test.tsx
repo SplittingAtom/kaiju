@@ -202,7 +202,9 @@ describe("announcements name the conversation (ac-1)", { timeout: 30_000 }, () =
     await waitFor(
       () =>
         expect(
-          pane("secondary").querySelector("[data-kaiju-announcer]")?.textContent?.replace(/\u00a0/g, ""),
+          pane("secondary")
+            .querySelector("[data-kaiju-announcer]")
+            ?.textContent?.replace(/\u00a0/g, ""),
         ).toMatch(/^Quick question: Message sent\.$|^Quick question: The agent is working/),
       WAIT,
     );
@@ -244,7 +246,9 @@ describe("announcements name the conversation (ac-1)", { timeout: 30_000 }, () =
     await waitFor(
       () =>
         expect(
-          pane("primary").querySelector("[data-kaiju-announcer]")?.textContent?.replace(/\u00a0/g, ""),
+          pane("primary")
+            .querySelector("[data-kaiju-announcer]")
+            ?.textContent?.replace(/\u00a0/g, ""),
         ).toMatch(/^(Message sent\.|The agent is working on your message\.)$/),
       WAIT,
     );
