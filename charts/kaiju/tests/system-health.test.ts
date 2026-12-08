@@ -189,6 +189,20 @@ describe("System health server settings (KOBE-928, D7)", () => {
   });
 });
 
+describe("System health Longhorn check (KOBE-929, SH-2 ac-3)", () => {
+  it("tells the server Longhorn's namespace only when systemHealth.longhorn.enabled", () => {
+    const on = envOf(
+      render({ ...LONGHORN, "systemHealth.longhorn.namespace": "storage-a" }),
+      "kaiju-server",
+    );
+    expect(on.find((e) => e.name === "KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE")?.value).toBe(
+      "storage-a",
+    );
+    const off = envOf(render({}), "kaiju-server");
+    expect(off.some((e) => e.name === "KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE")).toBe(false);
+  });
+});
+
 describe("System health Prometheus egress (KOBE-928, spec 5.2)", () => {
   const ON = {
     "server.networkPolicy.restrictEgress": "true",

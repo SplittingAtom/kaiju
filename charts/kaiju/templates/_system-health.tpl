@@ -18,6 +18,12 @@
       key: token
 {{- end }}
 {{- end }}
+{{- $lh := $sh.longhorn | default dict -}}
+{{- if $lh.enabled }}
+{{- /* KOBE-929: the longhorn check lists volumes there (the Role of system-health-rbac.yaml). */}}
+- name: KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE
+  value: {{ $lh.namespace | quote }}
+{{- end }}
 {{- end -}}
 
 {{/* The server's egress rule to Prometheus (server.networkPolicy.restrictEgress), when a URL and

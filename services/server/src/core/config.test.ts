@@ -59,6 +59,14 @@ describe("loadConfig", () => {
     ).toThrow(/KAIJU_SYSTEM_HEALTH_PROMETHEUS_URL/);
   });
 
+  it("reads Longhorn's namespace for the longhorn check, off when unset (KOBE-929)", () => {
+    const on = { ...REQUIRED, KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE: "longhorn-system" };
+    expect(loadConfig(on).systemHealth.longhornNamespace).toBe("longhorn-system");
+    expect(loadConfig(REQUIRED).systemHealth.longhornNamespace).toBeUndefined();
+    const bad = { ...REQUIRED, KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE: "Not_A_Namespace" };
+    expect(() => loadConfig(bad)).toThrow(/KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE/);
+  });
+
   it("defaults the retention table sweeps to the owner's periods; 0 turns one off (KOBE-741)", () => {
     expect(loadConfig(REQUIRED).retentionSweeps).toEqual({
       eventsDays: 30,

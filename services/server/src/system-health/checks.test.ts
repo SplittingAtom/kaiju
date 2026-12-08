@@ -6,6 +6,7 @@ import {
   CHECK_CARDS,
   deploymentsCheck,
   FAST_INTERVAL_MS,
+  SLOW_INTERVAL_MS,
   jobStatus,
   modelProvidersCheck,
   nodesCheck,
@@ -277,7 +278,8 @@ describe("background jobs (KOBE-928, SH-1 ac-3)", () => {
 
 describe("check metadata (KOBE-928, SH-1 ac-1)", () => {
   it("keeps the KOBE-852 ids and titles and gives every check a card, interval, docs and threshold", () => {
-    expect(SYSTEM_CHECKS.map((c) => [c.id, c.title])).toEqual([
+    // The first six, in order; SH-2 and SH-3 append theirs (their own tests).
+    expect(SYSTEM_CHECKS.slice(0, 6).map((c) => [c.id, c.title])).toEqual([
       ["nodes", "Nodes"],
       ["deployments", "Kaiju services"],
       ["postgres", "Postgres"],
@@ -287,7 +289,7 @@ describe("check metadata (KOBE-928, SH-1 ac-1)", () => {
     ]);
     for (const c of SYSTEM_CHECKS) {
       expect(CHECK_CARDS).toContain(c.card);
-      expect(c.intervalMs).toBe(FAST_INTERVAL_MS);
+      expect([FAST_INTERVAL_MS, SLOW_INTERVAL_MS]).toContain(c.intervalMs);
       expect(c.docs).toMatch(/^\/docs\/admin\/system-health#[a-z-]+$/);
       expect(c.href === null || c.href.startsWith("/admin/site/")).toBe(true);
       expect(c.threshold(DEFAULT_THRESHOLDS)).not.toBe("");
@@ -298,7 +300,7 @@ describe("check metadata (KOBE-928, SH-1 ac-1)", () => {
 
 describe("runSystemChecks", () => {
   it("runs the minimal set in order, each failure or timeout its own unknown answer", async () => {
-    expect(SYSTEM_CHECKS.map((c) => c.id)).toEqual([
+    expect(SYSTEM_CHECKS.slice(0, 6).map((c) => c.id)).toEqual([
       "nodes",
       "deployments",
       "postgres",

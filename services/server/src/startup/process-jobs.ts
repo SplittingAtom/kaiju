@@ -19,11 +19,13 @@ import type { SkillEvalRunner } from "../skills/evals/runner.js";
 import { SKILL_MIRROR_SWEEP_MS, type SkillMirror } from "../skills/mirror/runner.js";
 import type { ExternalScanRunner } from "../skills/registry/external-scan.js";
 import type { WorkspaceSync } from "../workspace-sync/index.js";
+import type { S3Settings } from "../workspace-sync/s3.js";
 import { serverJobs, type ProcessJob, type ServerJobsOptions, type StartSeeds } from "./jobs.js";
 import { timeJob } from "@kaiju/telemetry";
 import { recordTeamReconcile as recordTeamReconcileMetrics } from "../metrics/record.js";
 import { readSiteCounts, refreshSiteGauges, SITE_GAUGES_MS } from "../metrics/site-gauges.js";
 import { createMetricsReader } from "../session-usage/metrics.js";
+import { createClusterHealthSources } from "../system-health/checks/compute/wiring.js";
 import { createDeploymentReader } from "../system-health/deployments.js";
 import { createJobRunRecorder, type JobRunRecorder } from "../system-health/job-runs.js";
 import { SYSTEM_HEALTH_LOCK, SystemHealthRunner } from "../system-health/runner.js";
@@ -46,6 +48,8 @@ export interface ProcessJobsContext {
   readonly startSeeds: StartSeeds | undefined;
   /** The server's sandbox runtime (undefined on the scheduler, which has the provider only). */
   readonly sandbox: SandboxRuntime | undefined;
+  /** Object storage (KOBE-929: the System health probe); undefined when not configured. */
+  readonly s3?: S3Settings | undefined;
   /** The sandbox provider of either process (the scheduler's runner needs one). */
   readonly providerRuntime: SandboxProviderRuntime | undefined;
   readonly lifecycle: SandboxLifecycle | undefined;
@@ -228,18 +232,29 @@ function systemHealthJobs(c: ProcessJobsContext): ProcessJob[] {
     ),
     log: c.log,
     thresholds: c.config.systemHealth.thresholds,
-    sources: sandbox
-      ? {
-          metrics: createMetricsReader({
-            kube: sandbox.kube,
-            enabled: sandbox.settings.sessionMetrics.enabled,
-          }),
-          deployments: createDeploymentReader({
-            kube: sandbox.kube,
-            namespace: sandbox.settings.releaseNamespace,
-          }),
-        }
-      : {},
+    sources: {
+      ...(sandbox
+        ? {
+            metrics: createMetricsReader({
+              kube: sandbox.kube,
+              enabled: sandbox.settings.sessionMetrics.enabled,
+            }),
+            deployments: createDeploymentReader({
+              kube: sandbox.kube,
+              namespace: sandbox.settings.releaseNamespace,
+            }),
+          }
+        : {}),
+      // SH-2 (KOBE-929): cluster reads, Prometheus, the object-store probe.
+      cluster: createClusterHealthSources({
+        ...(sandbox ? { kube: sandbox.kube, sandbox: sandbox.settings } : {}),
+        isolation: () => c.isolation.status(),
+        prometheusUrl: c.config.systemHealth.prometheusUrl,
+        prometheusToken: c.config.systemHealth.prometheusToken,
+        longhornNamespace: c.config.systemHealth.longhornNamespace,
+        ...(c.s3 ? { s3: c.s3 } : {}),
+      }),
+    },
   });
   return [
     job("system-health", () => {
