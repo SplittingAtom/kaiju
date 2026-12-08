@@ -43,4 +43,37 @@ describe("the viewed file (KOBE-463, FE7)", () => {
     store.show("a/b.md");
     expect(store.body()).toEqual({ path: "a/b.md" });
   });
+
+  it("belongs to the panes holding the tab (KOBE-947)", () => {
+    const store = new ViewingStore();
+    let calls = 0;
+    store.subscribe(() => (calls += 1));
+    store.show("notes.md", ["thread-a"]);
+    expect(store.body("thread-a")).toEqual({ path: "notes.md" });
+    expect(store.body("new-draft-2")).toBeUndefined();
+    expect(store.current("thread-b")).toBeUndefined();
+    // Without an owner (one conversation) it is the file on screen.
+    expect(store.current()).toBe("notes.md");
+    store.show("notes.md", ["thread-a", "thread-b"]);
+    expect(calls).toBe(2);
+    expect(store.current("thread-b")).toBe("notes.md");
+    store.show("notes.md", ["thread-a", "thread-b"]);
+    expect(calls).toBe(2);
+  });
+
+  it("a removed chip holds for that pane only (KOBE-947 review)", () => {
+    const store = new ViewingStore();
+    store.show("notes.md", ["a", "b"]);
+    store.dismiss("a");
+    expect(store.current("a")).toBeUndefined();
+    expect(store.body("b")).toEqual({ path: "notes.md" });
+    // Another tab and back: still removed for `a` only.
+    store.hide("notes.md");
+    store.show("notes.md", ["a", "b"]);
+    expect(store.current("a")).toBeUndefined();
+    expect(store.current("b")).toBe("notes.md");
+    store.closed("notes.md");
+    store.show("notes.md", ["a"]);
+    expect(store.current("a")).toBe("notes.md");
+  });
 });

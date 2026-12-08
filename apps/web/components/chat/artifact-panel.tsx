@@ -45,7 +45,7 @@ import { IconAction } from "../shell/icon-action";
 import { useShellBand } from "../shell/shell-band";
 import { useModalLayer } from "../shell/use-modal-layer";
 import { ArtifactTabStrip, artifactTabId, artifactTabpanelId } from "./artifact-tab-strip";
-import { ArtifactPanelRequest, useArtifactEventCount, useArtifactPanel } from "./artifact-state";
+import { ArtifactPanelRequest, useArtifactPanel } from "./artifact-state";
 import { ArtifactBody } from "./artifact-views";
 import { ArtifactCompare } from "./artifact-compare";
 import { TOOL_BUTTON } from "../files/editor-toolbar";
@@ -62,7 +62,8 @@ interface Detail {
 
 function useArtifactDetail(id: string): Detail {
   const session = useChatSession();
-  const events = useArtifactEventCount(id);
+  // Events of every pane's live run (KOBE-947 review): the second pane's agent may update it.
+  const events = useArtifactPanel()?.artifactEvents(id) ?? 0;
   const [state, setState] = useState<Detail>({ artifact: null, error: null });
   useEffect(() => {
     let current = true;
@@ -306,12 +307,14 @@ function FileTab({
   const dropFile = panel?.dropFile; // stable: the file is not read again
   const moveFiles = panel?.moveFiles;
   const session = useChatSession();
-  // The composer's Viewing chip and the message's `viewing` (KOBE-463, FE7).
+  // The composer's Viewing chip and the message's `viewing` (KOBE-463, FE7), for the panes'
+  // threads that hold the tab only (KOBE-947).
+  const viewers = panel?.viewersOf(id).join("\n");
   useEffect(() => {
     if (!onScreen) return;
-    session.viewing.show(path);
+    session.viewing.show(path, viewers === undefined ? undefined : viewers.split("\n"));
     return () => session.viewing.hide(path);
-  }, [onScreen, path, session]);
+  }, [onScreen, path, session, viewers]);
   const [seen, setSeen] = useState(shown);
   if (shown && !seen) setSeen(true);
   const [reload, setReload] = useState({ seq: openSeq, count: 0 });

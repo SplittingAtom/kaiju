@@ -46,7 +46,7 @@ import {
 import { ConversationColumn } from "./conversation-column";
 import { SplitCommands } from "./split-controls";
 import { SplitColumn, SplitDropBand } from "./split-layout";
-import { OnScreenThreads } from "./on-screen-threads";
+import { ArtifactColumnPanes, OnScreenThreads } from "./on-screen-threads";
 import { PaneTitlesProvider } from "./pane-titles";
 import { SplitProvider, type SplitActions } from "./split-state";
 import { FocusedPaneContext, type PaneId } from "./pane-context";
@@ -307,6 +307,7 @@ export function ChatWorkspace({
                     <ArtifactPanelProvider
                       teamId={session.teamId}
                       threadId={threadId}
+                      second={second}
                       preferences={layout.preferences}
                       onSavePreferences={layout.save}
                     >
@@ -330,6 +331,12 @@ export function ChatWorkspace({
                             {/* Seen unless collapsed (KOBE-453, spec §4.4). */}
                             <OnScreenThreads
                               session={session}
+                              first={threadId}
+                              second={second}
+                              focused={focused}
+                            />
+                            {/* The artifact column lists the visible panes' tabs (KOBE-947). */}
+                            <ArtifactColumnPanes
                               first={threadId}
                               second={second}
                               focused={focused}

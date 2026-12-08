@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
+import { artifactPanes } from "../../lib/chat/column-tabs";
 import { notSeen } from "../../lib/chat/split-screen";
 import { useColumns } from "../shell/column-state";
 import type { ChatSession } from "../../lib/chat/session";
+import { useReportArtifactPanes } from "./artifact-state";
 import type { PaneId } from "./pane-context";
 import { useSplit } from "./split-state";
 
@@ -42,5 +44,34 @@ export function OnScreenThreads({
       ),
     [session, first, second, hidden],
   );
+  return null;
+}
+
+/**
+ * The panes whose open tabs the artifact column lists (KOBE-947, `artifactPanes`): both on screen,
+ * one collapsed or hidden by the switcher below 820 px, the other only.
+ */
+export function ArtifactColumnPanes({
+  first,
+  second,
+  focused,
+}: {
+  readonly first: string | undefined;
+  readonly second: string | null | undefined;
+  readonly focused: PaneId;
+}) {
+  const columns = useColumns();
+  const switcher = useSplit()?.view.kind === "switcher";
+  const report = useReportArtifactPanes();
+  const panes = artifactPanes(
+    { first, second },
+    {
+      conversationCollapsed: columns?.conversationCollapsed ?? false,
+      panes: columns?.panes ?? NO_PANES,
+      switcher,
+      focused,
+    },
+  ).join(" ");
+  useEffect(() => report?.(panes.split(" ") as PaneId[]), [report, panes]);
   return null;
 }
