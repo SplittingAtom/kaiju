@@ -4,8 +4,9 @@ import { ALL_PRIVILEGES, defineDomain } from "./types.js";
 export const connectors = defineDomain({
   // Team enablement and exposure of a connector (KOBE-58 minimal model; KOBE-60 manages it), and
   // each user's own API-key grant for it (KOBE-108; sealed with the KOBE-107 envelope).
-  // A conversation's connectors turned off by its owner (KOBE-451).
-  team: ["team_connectors", "connector_grants", "thread_connectors_off"],
+  // A conversation's connectors turned off by its owner (KOBE-451). A team admin's grant letting one
+  // MCP App call one write tool (KOBE-642).
+  team: ["team_connectors", "connector_grants", "thread_connectors_off", "app_tool_grants"],
   siteWide: ["connectors", "connector_site_keys", "connector_ui_resources"],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no

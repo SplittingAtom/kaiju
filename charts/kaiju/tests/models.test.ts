@@ -167,6 +167,7 @@ describe("who holds which secret", () => {
     const vars = env(ms, "kaiju-model-gateway");
     expect(secretKeys(vars)).toEqual([
       "kaiju-db/app-url",
+      "kaiju-model-gateway-internal/key",
       "kaiju-model-keys/virtual-keys",
       "kaiju-model-keys/virtual-keys-previous",
       "kaiju-sandbox-session-keys/trace-span",
@@ -277,7 +278,7 @@ describe("network policies", () => {
     expect(find(local, "NetworkPolicy", "kaiju-bifrost")?.spec.egress).toContainEqual(ollama);
   });
 
-  it("the shim admits only team namespaces and the server (KOBE-219), and reaches only DNS, Bifrost and Postgres", () => {
+  it("the shim admits only team namespaces and the server (KOBE-219), and reaches only DNS, Bifrost, Postgres and the server's internal port", () => {
     const shim = policy("kaiju-model-gateway");
     expect(shim?.ingress).toEqual([
       {
@@ -298,7 +299,12 @@ describe("network policies", () => {
     expect(shim?.egress[2].to[0].podSelector.matchLabels).toEqual({
       "cnpg.io/cluster": "kaiju-pg",
     });
-    expect(shim?.egress).toHaveLength(3);
+    // KOBE-643: and the server's internal listener (the tracing setting in force).
+    expect(shim?.egress[3]).toEqual({
+      to: [{ podSelector: { matchLabels: component("server") } }],
+      ports: [{ protocol: "TCP", port: 8082 }],
+    });
+    expect(shim?.egress).toHaveLength(4);
   });
 
   it("the shim reaches a trace collector only through modelGateway.networkPolicy.extraEgress (KOBE-273)", () => {
@@ -313,7 +319,7 @@ describe("network policies", () => {
     };
     const ms = render({}, { "modelGateway.networkPolicy.extraEgress": [collector] });
     const shim = find(ms, "NetworkPolicy", "kaiju-model-gateway")?.spec;
-    expect(shim?.egress).toHaveLength(4);
+    expect(shim?.egress).toHaveLength(5);
     expect(shim?.egress).toContainEqual(collector);
   });
 });

@@ -260,6 +260,9 @@ JS
     contains "Kaiju data: the run completed" '^terminal=run.completed$' "$g_out"
     contains "Kaiju data: the data-analysis skill profiled the data and the charts skill produced a PNG" \
       '^text=fake-openai: tool said: 1 chart-bytes [0-9]{4,}$' "$g_out"
+    # KOBE-911: any gallery run that does not complete prints why, at once (the server's own log is
+    # gone by the Diagnostics step: 54-chart-upgrade.sh replaces its pods).
+    grep -q '^terminal=run.completed$' <<<"$g_out" || run_diagnostics "$(sed -n 's/^run=//p' <<<"$g_out")"
     # KOBE-123: the agent's prompt reaches Pi (--append-system-prompt) and so the model: the fake
     # model answers "system?" with the system messages it received.
     g_out=$(gallery_run kaiju "system?")
@@ -276,4 +279,5 @@ JS
     g_out=$(gallery_run kaiju "bash: $gal_dir && python $(kaiju_dir code-review)/scripts/scan.py $(kaiju_dir code-review)/scripts/sample.py | grep -o '[0-9]* finding' | head -1")
     printf '     kaiju code: %s\n' "$(printf '%s' "$g_out" | tr '\n' ' ' | cut -c1-400)"
     contains "Kaiju code: the code-review skill scanned the sample" '^text=fake-openai: tool said: 4 finding$' "$g_out"
+    grep -q '^terminal=run.completed$' <<<"$g_out" || run_diagnostics "$(sed -n 's/^run=//p' <<<"$g_out")"
 

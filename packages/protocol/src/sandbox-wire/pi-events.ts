@@ -123,6 +123,24 @@ export const kaijuEventDroppedSchema = z.strictObject({
 export type KaijuEventDropped = z.infer<typeof kaijuEventDroppedSchema>;
 
 /**
+ * KOBE-911: a run's start failed after a reconnect had already resumed it (the `hello` named the
+ * run while it was still starting, so the server answered its `run.start` as resumed and the real
+ * answer, issued on the old connection, can no longer be sent). Sent as the run's next `pi.event`
+ * instead, so the server ends the run `failed` with `code` (its own message for known codes,
+ * `start_failed` otherwise) exactly as it would for that `run.start` answer. Not a Pi type.
+ */
+export const KAIJU_START_FAILED_TYPE = "kaiju.start_failed";
+export const kaijuStartFailedSchema = z.strictObject({
+  type: z.literal(KAIJU_START_FAILED_TYPE),
+  /** The start's error code (`pi_unavailable`, `runtime_tampered`, …), as in `command.result`. */
+  code: z
+    .string()
+    .max(64)
+    .regex(/^[a-z][a-z0-9_]*$/),
+});
+export type KaijuStartFailed = z.infer<typeof kaijuStartFailedSchema>;
+
+/**
  * `data` of a successful `get_entries` response, validated before mirroring into `thread_entries`
  * (entry ids 1–128 chars, matching the KOBE-29 check; `leafId` must be one of the returned or
  * already-mirrored entries — the server checks the latter).

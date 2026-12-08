@@ -1,7 +1,9 @@
-/* The context gauge under the composer (CE14, KOBE-211; KOBE-418). Chat CSS has no preflight:
+/* The context gauge under the composer (CE14, KOBE-211; KOBE-418) and on the collapsed
+   conversation's strip (KOBE-921). Chat CSS has no preflight:
    sizes are set here. */
 
-.gauge {
+.gauge,
+.gaugeVertical {
   --gauge-ok: var(--kaiju-gauge-ok);
   --gauge-warn: var(--kaiju-gauge-warn);
   --gauge-full: var(--kaiju-gauge-full);
@@ -9,6 +11,12 @@
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+}
+
+/* The collapsed conversation strip's gauge (KOBE-921): a column at the strip's bottom. */
+.gaugeVertical {
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 /* A short horizontal bar; the fill's width is the share of the window used. */
@@ -32,11 +40,45 @@
   transition: width 200ms ease-out;
 }
 
-.meter[data-level="warn"] .fill {
+/* Vertical: a tall bar; the fill rises from the bottom, its height the share used. */
+.meterVertical {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 0.5rem;
+  height: 5rem;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--kaiju-radius-pill);
+  background: var(--gauge-track);
+  cursor: default;
+}
+
+.meterVertical .fill {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  transition: height 200ms ease-out;
+}
+
+.meterVertical[data-context-open],
+.tokensVertical[data-context-open] {
+  cursor: pointer;
+}
+
+.meterVertical:focus-visible,
+.tokensVertical:focus-visible {
+  outline: 2px solid var(--kaiju-composer-focus);
+  outline-offset: 2px;
+}
+
+.meter[data-level="warn"] .fill,
+.meterVertical[data-level="warn"] .fill {
   background: var(--gauge-warn);
 }
 
-.meter[data-level="full"] .fill {
+.meter[data-level="full"] .fill,
+.meterVertical[data-level="full"] .fill {
   background: var(--gauge-full);
 }
 
@@ -49,6 +91,16 @@
   cursor: default;
 }
 
+/* Vertical without a window: the count written down the strip. */
+.tokensVertical {
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--admin-muted);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
+  cursor: default;
+}
+
 .tooltipLine {
   display: block;
   margin-top: 0.25rem;
@@ -56,7 +108,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fill {
+  .fill,
+  .meterVertical .fill {
     transition: none;
   }
 }

@@ -171,5 +171,8 @@ export interface ServerDepsOptions {
    * `@kaiju/telemetry` createLangfuseScoreSink) and whether scores may carry the comment
    * (`telemetry.captureContent`). Unset: ratings are not exported.
    */
-  readonly feedbackScores?: { readonly sink: ScoreSink; readonly captureContent: boolean };
+  readonly feedbackScores?: {
+    readonly sink: ScoreSink & { active?(): boolean };
+    readonly captureContent: boolean | (() => boolean);
+  };
 }

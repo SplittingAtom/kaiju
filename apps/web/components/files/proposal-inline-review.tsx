@@ -7,7 +7,7 @@
  * project's head (a new file: all added). The commit message starts as the agent's summary and is
  * editable (max 500). The server commits exactly the recorded content; this only sends the
  * message. Owner only: the card never mounts this for a shared reader. KOBE-874 (HI8): an HTML or
- * Markdown proposal shows New version, Diffs and Old version tabs, opening on New version, with
+ * Markdown proposal shows New version, Diffs and Old version tabs, opening on Diffs (KOBE-920), with
  * Accept, Reject and Close on the tab row.
  */
 import Link from "next/link";
@@ -267,6 +267,7 @@ export function ProposalInlineReview({
         <ProposalTabs
           name={name}
           compact
+          initialTab="diffs"
           actions={buttons}
           newVersion={
             <VersionView

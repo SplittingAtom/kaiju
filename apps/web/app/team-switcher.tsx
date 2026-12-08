@@ -10,7 +10,7 @@ import {
   teamToActivate,
   type MyTeams,
 } from "../lib/teams";
-import { forgetLastThread } from "../lib/shell/last-thread";
+import { openWorkspace } from "../lib/shell/workspace-switch";
 import { barMenuProps } from "../components/shell/bar-menu";
 
 function remember(teamId: string): void {
@@ -29,7 +29,10 @@ function remembered(): string | null {
   }
 }
 
-/** The caller's teams, any load error, and the switch (sets the active team, then reloads). */
+/**
+ * The caller's teams, any load error, and the switch: sets the active team, then loads the page
+ * again on that Workspace's latest conversation (KOBE-933, `lib/shell/workspace-switch.ts`).
+ */
 export interface MyTeamsState {
   readonly my: MyTeams | null;
   readonly error: string | null;
@@ -39,7 +42,9 @@ export interface MyTeamsState {
 /**
  * The caller's teams (spec D9). With `activate`, a session with no active team gets one on load
  * (the remembered team, else the first) and the views waiting for it are told (ACTIVE_TEAM_EVENT).
- * Switching reloads so every team-scoped view refetches under the new team.
+ * Switching reloads so every team-scoped view refetches under the new team. Activation on load
+ * switches away from nothing: an address's `?thread=` stays, and one not in the activated
+ * Workspace opens a new conversation with a notice (KOBE-933).
  */
 export function useMyTeams(activate: boolean): MyTeamsState {
   const [my, setMy] = useState<MyTeams | null>(null);
@@ -75,8 +80,8 @@ export function useMyTeams(activate: boolean): MyTeamsState {
     try {
       await setActiveTeam(teamId);
       remember(teamId);
-      forgetLastThread(); // it belongs to the team being left (CE4)
-      window.location.reload();
+      // KOBE-933: the new Workspace's latest conversation (else a new one), never the old thread.
+      await openWorkspace(teamId);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Could not switch teams.");
     }

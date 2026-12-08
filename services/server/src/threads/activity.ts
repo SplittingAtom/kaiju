@@ -11,6 +11,7 @@ export const MAX_ACTIVE_THREADS = 200;
  * One query on `threads_owner_activity_idx`, `team_id` stated (break-glass policy), called inside
  * `withTeam`. The subquery names `threads.*` in full: drizzle renders a bare column here, which
  * would bind to `approvals`. A thread waiting for an approval is `running` too (`waiting_approval` holds it).
+ * Each says where it is (KOBE-915: its folder, archived or not), for the Threads panel's folder dots.
  */
 export async function listThreadActivity(
   tx: KaijuTx,
@@ -19,6 +20,8 @@ export async function listThreadActivity(
   const rows = await tx
     .select({
       id: threads.id,
+      folderId: threads.folderId,
+      archived: sql<boolean>`${threads.archivedAt} IS NOT NULL`,
       approval: sql<boolean>`EXISTS (SELECT 1 FROM approvals a
         WHERE a.team_id = threads.team_id AND a.thread_id = threads.id
           AND a.user_id = ${viewer.userId} AND a.status = 'pending' AND a.expires_at > now())`,
@@ -41,6 +44,8 @@ export async function listThreadActivity(
     threads: rows.map((r) => ({
       thread_id: r.id,
       activity: r.approval ? ("approval" as const) : ("running" as const),
+      folder_id: r.folderId,
+      archived: r.archived,
     })),
   };
 }

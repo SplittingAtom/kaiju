@@ -13,6 +13,7 @@ import {
 } from "@kaiju/db";
 import { canonicalJson } from "@kaiju/protocol";
 import type { Logger } from "pino";
+import { clearAppGrantsWith, sweepAppGrants } from "./app-grants.js";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
 import { createPgReconcileLock, type ReconcileLock } from "../sandbox/reconcile-lock.js";
@@ -207,7 +208,7 @@ export async function refreshConnector(
     probed.uiResources === undefined ? undefined : liveTemplates(live.tools, probed.uiResources);
   const uiSkipped = probed.uiSkipped === undefined ? {} : { templatesSkipped: probed.uiSkipped };
 
-  return db.transaction(async (tx): Promise<RefreshOutcome> => {
+  const outcome = await db.transaction(async (tx): Promise<RefreshOutcome> => {
     const [locked] = await tx
       .select({
         url: connectors.url,
@@ -282,6 +283,9 @@ export async function refreshConnector(
       ...notes,
     };
   });
+  // KOBE-642: any grant the pass made void (a tool that left the connector) goes now, audited.
+  if (outcome.status === "drifted") await sweepAppGrants(db, connectorId);
+  return outcome;
 }
 
 /** The periodic refresh's credential (KOBE-431), audited only when the choice changes. */
@@ -316,6 +320,10 @@ async function driftTemplates(
     return await tx.transaction(async (sp) => {
       const stored = await loadTemplates(sp, connectorId, { forUpdate: true });
       const drift = applyTemplateDrift(stored, live);
+      // KOBE-642: app write grants of templates that go are cleared first, each audited.
+      const kept = new Set(drift.templates.map((t) => t.uri));
+      const gone = stored.map((t) => t.uri).filter((uri) => !kept.has(uri));
+      await clearAppGrantsWith(sp, connectorId, gone, "template_removed");
       await writeTemplateDrift(sp, connectorId, stored, drift.templates);
       return { ok: true as const, drift };
     });

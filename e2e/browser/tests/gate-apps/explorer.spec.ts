@@ -212,9 +212,10 @@ test("in the conversation: the app renders, calls once, gives a chip, inserts wi
   ).toBeVisible();
 });
 
-test("inside the app: a fetch out, ui/open-link and the write tool all fail", async ({
+test("inside the app: a fetch out and the write tool fail; ui/open-link asks first and opens nothing when declined", async ({
   chat,
   page,
+  context,
 }) => {
   test.skip(!PROBES, "the test app's probes (k3d, KAIJU_APPS_PROBES=1)");
   await chat.open();
@@ -223,10 +224,21 @@ test("inside the app: a fetch out, ui/open-link and the write tool all fail", as
   const frame = frameOf(page, app);
   const body = frame.locator("body");
   await frame.getByRole("button", { name: "Probe fetch" }).click();
-  await frame.getByRole("button", { name: "Probe open link" }).click();
-  await frame.getByRole("button", { name: "Probe write" }).click();
   await expect(body).toHaveAttribute("data-probe-fetch", "blocked");
+
+  // KOBE-656: a site outside the connector's App links asks the member first, in Kaiju's own
+  // dialog naming only the host; declining opens no tab and the app is told it was refused.
+  const pagesBefore = context.pages().length;
+  await frame.getByRole("button", { name: "Probe open link" }).click();
+  const dialog = page.getByRole("dialog", { name: "Open a link?" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText("example.com");
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog).toBeHidden();
   await expect(body).toHaveAttribute("data-probe-link", /^denied:/);
+  expect(context.pages()).toHaveLength(pagesBefore);
+
+  await frame.getByRole("button", { name: "Probe write" }).click();
   await expect(body).toHaveAttribute("data-probe-write", "denied");
 });
 

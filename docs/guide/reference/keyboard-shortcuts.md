@@ -31,6 +31,8 @@ sheet.
 | Mod+B                              | Collapse or expand the rail                                           |
 | Mod+Shift+F                        | Show the files                                                        |
 | Mod+Shift+A                        | Show or hide the artifact column                                      |
+| Mod+Shift+,                        | Collapse or expand the artifact column                                |
+| Mod+Shift+.                        | Collapse or expand the conversation                                   |
 | Mod+Shift+D                        | Show or hide all details in the answers                               |
 | Mod+[ and Mod+]                    | Previous and next conversation                                        |
 | Mod+/                              | Go to the message box                                                 |

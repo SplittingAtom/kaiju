@@ -69,6 +69,8 @@ describe("MCP proxy Deployment", () => {
         "KAIJU_MCP_ROUTES_KEY",
         { name: "kaiju-mcp-proxy-internal", key: "routes-key", optional: true },
       ],
+      // KOBE-643: the same key reads the tracing setting in force from the server.
+      ["KAIJU_OTEL_CONFIG_KEY", { name: "kaiju-mcp-proxy-internal", key: "key" }],
     ]);
     // No private session key reaches the proxy (KOBE-513).
     expect(

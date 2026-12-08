@@ -175,6 +175,48 @@ body:has([data-kaiju-chat]) {
     outline-offset: -2px;
   }
 }
+[data-kaiju-chat] [data-kaiju-strip-glow="running"] {
+  box-shadow: inset 0 0 0 2px var(--kaiju-glow-running-border),
+    inset 0 0 16px 2px var(--kaiju-glow-running);
+}
+[data-kaiju-chat] [data-kaiju-strip-glow="waiting"] {
+  box-shadow: inset 0 0 0 2px var(--kaiju-glow-running-border),
+    inset 0 0 16px 2px var(--kaiju-glow-running);
+  animation: kaiju-strip-pulse 1.6s ease-in-out infinite alternate;
+}
+[data-kaiju-chat] [data-kaiju-strip-glow="error"] {
+  box-shadow: inset 0 0 0 2px var(--kaiju-glow-error-border),
+    inset 0 0 18px 3px var(--kaiju-glow-error);
+}
+[data-kaiju-chat] [data-kaiju-strip-glow="error"][data-flash="off"] {
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+@keyframes kaiju-strip-pulse {
+  from {
+    box-shadow: inset 0 0 0 2px var(--kaiju-glow-running-border),
+      inset 0 0 4px 0 var(--kaiju-glow-running);
+  }
+  to {
+    box-shadow: inset 0 0 0 2px var(--kaiju-glow-running-border),
+      inset 0 0 22px 5px var(--kaiju-glow-running);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-kaiju-chat] [data-kaiju-strip-glow="waiting"] {
+    animation: none;
+  }
+  [data-kaiju-chat] [data-kaiju-strip-glow="error"][data-flash="off"] {
+    box-shadow: inset 0 0 0 2px var(--kaiju-glow-error-border),
+      inset 0 0 18px 3px var(--kaiju-glow-error);
+  }
+}
+@media (forced-colors: active) {
+  [data-kaiju-chat] [data-kaiju-strip-glow] {
+    box-shadow: none;
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 [data-kaiju-chat] .kaiju-glow-gold {
   border: 1px solid var(--kaiju-glow-gold-border);
   box-shadow: 0 0 12px 1px var(--kaiju-glow-gold);

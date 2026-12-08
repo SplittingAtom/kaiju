@@ -143,6 +143,19 @@ checks every call they make like any other tool call.
   as a picker (select the tab, or use **+** › **Browse apps**, **Mod+Shift+X** or the command
   palette). A
   picker in the rail fills in your message draft but never sends it for you.
+- **Links from an app.** When you click a link in an app (an application in a picker, say), Kaiju
+  opens it in a new tab. Links to sites a site admin allowed for that connector open at once; for
+  any other site Kaiju asks first: "This app wants to open _host_. Open?". Choose **Open** to go
+  there or **Cancel** to stay; the app is told you cancelled. **Open** becomes clickable half a
+  second after the question appears, so a click meant for the app cannot open the link. An app can open a link only right
+  after you click or press a key in it, and one link per click.
+- **What an app may do.** An app may read through its connector's read-only tools. It may call a
+  tool that changes something (a **Stop** button, say) only when a team admin allowed that app to
+  call that tool on the team console's **Connectors** page; otherwise Kaiju refuses with "Your
+  team admin has not allowed this app to call that tool. Ask them to allow it under Team console →
+  Connectors." and nothing changes. Your team's and the site's deny and ask rules still apply: an
+  app cannot ask you for an approval, so a tool that needs one is refused in the app. A good app
+  asks you to confirm a destructive action in the app itself first.
 - **Size.** In the conversation an app card starts 360 px tall and grows with its content up to
   720 px. In the artifact column an app always fills the column's height and scrolls inside
   itself, following the column when you resize it.

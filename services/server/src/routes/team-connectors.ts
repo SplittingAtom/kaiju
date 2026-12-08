@@ -9,6 +9,12 @@ import {
   listTeamConnectors,
   setTeamConnector,
 } from "../connectors/team-store.js";
+import {
+  grantAppTool,
+  grantBodySchema,
+  revokeAppTool,
+  type GrantError,
+} from "../connectors/app-grants.js";
 import { readKaijuTeamConnector, setKaijuTeamLevel } from "../kaiju-mcp/switches.js";
 import { invalidRequest, param, parseBody } from "../http/request.js";
 
@@ -45,6 +51,22 @@ const MESSAGES = {
     "The team's exposure changed meanwhile; nothing was changed.",
   ],
 } as const;
+
+const GRANT_ERRORS: Readonly<Record<GrantError, readonly [404 | 409 | 422, string]>> = {
+  not_enabled: [404, "The team has not enabled that connector."],
+  unknown_tool: [422, "The connector has no such approved tool."],
+  read_only_tool: [422, "Apps may already call read-only tools; nothing to grant."],
+  not_app_visible: [422, "That tool is not offered to apps."],
+  not_exposed: [
+    409,
+    "The team's exposure does not include that tool, so a grant would do nothing. Expose it first.",
+  ],
+  unknown_app: [422, "The connector has no such approved app."],
+  confirm_required: [
+    409,
+    "That tool may delete or overwrite data (or does not say it cannot). Confirm to grant it.",
+  ],
+};
 
 /**
  * Team connectors (`/v1/team/connectors`, spec D27, KOBE-104). Members see the registered
@@ -121,6 +143,37 @@ export function teamConnectorsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVa
     const [status, code, message] = MESSAGES[result.error];
     return c.json({ code, message }, status);
   });
+
+  // KOBE-642: let one app (template) of the connector call one write tool.
+  app.put("/:id/app-grants", requireTeamPermission("team.connectors.manage"), async (c) => {
+    const id = param(c, "id", z.uuid());
+    if (!id.success) return c.json(notFound(), 404);
+    const body = await parseBody(c, grantBodySchema);
+    if (!body) {
+      return invalidRequest(
+        c,
+        'Send {"template_uri": "ui://...", "tool": "...", "confirm": true}.',
+      );
+    }
+    const result = await grantAppTool(db, c.get("team").id, id.data, body, c.get("user").id);
+    if (result.ok) return c.json({ grant: result.grant });
+    const [status, message] = GRANT_ERRORS[result.error];
+    return c.json({ code: result.error, message }, status);
+  });
+
+  app.delete(
+    "/:id/app-grants/:grantId",
+    requireTeamPermission("team.connectors.manage"),
+    async (c) => {
+      const id = param(c, "id", z.uuid());
+      const grantId = param(c, "grantId", z.uuid());
+      if (!id.success || !grantId.success) return c.json(notFound(), 404);
+      const removed = await revokeAppTool(db, c.get("team").id, id.data, grantId.data);
+      return removed
+        ? c.body(null, 204)
+        : c.json({ code: "not_found", message: "No such app grant." }, 404);
+    },
+  );
 
   app.delete("/:id", requireTeamPermission("team.connectors.manage"), async (c) => {
     const id = param(c, "id", z.uuid());

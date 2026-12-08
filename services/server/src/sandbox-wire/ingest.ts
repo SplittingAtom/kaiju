@@ -264,7 +264,8 @@ export class RunIngest {
           events.length >= 2 * MAX_APPEND_BATCH ||
           t.events.some((e) => !DELTAS.has(e.type));
         if (prompt) {
-          await this.#flush(frames, events, t.syncEntries || t.settled, t.settled, t.failure);
+          const sync = t.syncEntries || (t.settled && t.noEntries !== true);
+          await this.#flush(frames, events, sync, t.settled, t.failure);
           frames = [];
           events = [];
         }

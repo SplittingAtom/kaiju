@@ -8,6 +8,7 @@ import type { MenuBinding, MenuBindings } from "../../lib/shell/menu";
 import { useArtifactPanel, type ArtifactPanelApi } from "../chat/artifact-state";
 import { useDetail } from "../chat/detail";
 import { useEndDraftProject } from "../chat/use-draft-project";
+import { useColumns, type ColumnsApi } from "./column-state";
 import { useBindCommands } from "./command-bindings";
 import { useRail, type RailApi } from "./rail-state";
 import { toggleTheme, useTheme } from "./use-theme";
@@ -41,6 +42,30 @@ function artifactsBinding(panel: ArtifactPanelApi): MenuBinding {
 }
 
 /**
+ * Collapse or expand a column (KOBE-913: Mod+Shift+, and Mod+Shift+.), as its button and strip do
+ * (saved per window band). Unavailable, with the reason, without an artifact column on screen or
+ * below 820 px.
+ */
+function columnsBindings(columns: ColumnsApi): MenuBindings {
+  return {
+    "collapse-artifacts": {
+      label: columns.artifactCollapsed
+        ? "Expand the artifact column"
+        : "Collapse the artifact column",
+      onSelect: () => columns.collapse("artifact", !columns.artifactCollapsed),
+      blocker: columns.blocker,
+    },
+    "collapse-conversation": {
+      label: columns.conversationCollapsed
+        ? "Expand the conversation"
+        : "Collapse the conversation",
+      onSelect: () => columns.collapse("conversation", !columns.conversationCollapsed),
+      blocker: columns.blocker,
+    },
+  };
+}
+
+/**
  * Previous and next conversation (Mod+[ and Mod+]) in the rail's exact order (its groups, from
  * the same provider), folded groups included, Archived and Trash left out; no wrapping.
  */
@@ -66,12 +91,14 @@ function useThreadSteps(): MenuBindings {
  * The workspace's own actions for the command listings and the shortcuts (KOBE-224, KOBE-225),
  * bound once for the chat whatever the layout shows (collapsed rail, drawer, one column): New
  * conversation (what `ThreadListPrimitive.New` calls), Files (Mod+Shift+F, `/files`), the rail's
- * toggle, the artifact column, Detail, the theme, and previous/next conversation.
+ * toggle, the artifact column, Detail, the theme, previous/next conversation, and collapsing the
+ * artifact column or the conversation (KOBE-913).
  */
 export function AppCommands() {
   const aui = useAui();
   const rail = useRail();
   const panel = useArtifactPanel();
+  const columns = useColumns();
   const detail = useDetail();
   const theme = useTheme();
   const steps = useThreadSteps();
@@ -89,6 +116,7 @@ export function AppCommands() {
       ? { files: { onSelect: () => rail.reveal("files") }, "toggle-rail": railBinding(rail) }
       : {}),
     ...(panel ? { "toggle-artifacts": artifactsBinding(panel) } : {}),
+    ...(columns ? columnsBindings(columns) : {}),
     detail: {
       label: detail.expanded ? "Hide all details" : "Show all details",
       onSelect: detail.toggle,

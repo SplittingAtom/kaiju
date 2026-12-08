@@ -1,17 +1,21 @@
 "use client";
 
 import {
+  appGrantsRemovedBy,
   approveConnectorTools,
+  grantsClearedText,
+  grantsWillGoText,
   listConnectorTools,
   type Connector,
   type ToolDefinition,
   type ToolReview,
 } from "../../../lib/admin/api/site/connectors";
-import { Button, Card, Section } from "../../ui/console";
+import { Button, Card, Notice, Section } from "../../ui/console";
 import { ResourceView } from "../parts";
 import { ToolFilterField, useToolFilter } from "../tool-filter";
 import { useResource, type Mutation } from "../use-resource";
 import { TemplateReviewSection } from "./connector-template-review";
+import { LinkOriginsSection } from "./connector-link-origins";
 
 /** Who may see the tool (KOBE-435): Pi ("the model"), apps, both or neither. */
 function visibilityText(v: readonly string[] | undefined): string {
@@ -75,7 +79,8 @@ export function ToolReviewPanel({
     );
     const done = await mutation.run(
       () => approveConnectorTools(connector.id, reviewed),
-      (r) => `Approved ${r.approved.length} tool${r.approved.length === 1 ? "" : "s"}.`,
+      (r) =>
+        `Approved ${r.approved.length} tool${r.approved.length === 1 ? "" : "s"}.${grantsClearedText(r.appGrantsCleared)}`,
     );
     reload();
     if (done) onChanged();
@@ -97,6 +102,7 @@ export function ToolReviewPanel({
         )}
       </ResourceView>
       <TemplateReviewSection connector={connector} mutation={mutation} onChanged={onChanged} />
+      {(connector.templatesCount ?? 0) > 0 ? <LinkOriginsSection connector={connector} /> : null}
     </Section>
   );
 }
@@ -136,6 +142,14 @@ function PendingTools({
             <h3 className="m-0 mb-2 text-base font-semibold">
               <code>{t.name}</code> {t.change === "added" ? "(new)" : "(changed)"}
             </h3>
+            {appGrantsRemovedBy(t) > 0 ? (
+              <Notice tone="warn">
+                <p>
+                  {grantsWillGoText(appGrantsRemovedBy(t))}: its input schema or annotations
+                  changed. Team admins must grant them again.
+                </p>
+              </Notice>
+            ) : null}
             <div className="grid gap-3 md:grid-cols-2">
               {t.approved ? <Definition label="Approved" def={t.approved} /> : null}
               {t.live ? <Definition label="Now" def={t.live} /> : null}

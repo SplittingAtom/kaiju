@@ -27,6 +27,7 @@ import {
 } from "react";
 import {
   readUiPreferences,
+  type CollapsedColumns,
   type RailPanels,
   type RailTab,
   type UiPreferences,
@@ -64,6 +65,8 @@ export interface LayoutPreferences {
   readonly editorLineWrap?: boolean;
   /** The Threads panel's workspace rail's dragged width (KOBE-614); null: the default. */
   readonly threadsFileRailWidth?: number | null;
+  /** The collapsed artifact and conversation columns, per window band (KOBE-913). */
+  readonly collapsedColumns?: CollapsedColumns;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -85,6 +88,7 @@ const fromWire = (p: UiPreferences): LayoutPreferences => ({
   ...(p.threads_file_rail_width !== undefined
     ? { threadsFileRailWidth: p.threads_file_rail_width }
     : {}),
+  ...(p.collapsed_columns !== undefined ? { collapsedColumns: p.collapsed_columns } : {}),
 });
 
 /** The wire body (snake_case) for a change. */
@@ -104,6 +108,9 @@ export function toWire(change: LayoutPreferences): UiPreferences {
     ...(change.editorLineWrap !== undefined ? { editor_line_wrap: change.editorLineWrap } : {}),
     ...(change.threadsFileRailWidth !== undefined
       ? { threads_file_rail_width: change.threadsFileRailWidth }
+      : {}),
+    ...(change.collapsedColumns !== undefined
+      ? { collapsed_columns: change.collapsedColumns }
       : {}),
   };
 }
@@ -127,6 +134,7 @@ export function readPreferences(data: unknown): LayoutPreferences {
       auto_open_edits: raw.autoOpenEdits,
       editor_line_wrap: raw.editorLineWrap,
       threads_file_rail_width: raw.threadsFileRailWidth,
+      collapsed_columns: raw.collapsedColumns,
     }),
   );
 }

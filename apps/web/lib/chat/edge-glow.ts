@@ -6,7 +6,7 @@
  * the "The run failed: …" notice).
  */
 import { isInterrupted, queuedMessages, runPhase } from "./steering";
-import { currentRunId, type ThreadState } from "./thread-state";
+import { currentRunId, isThreadRunning, type ThreadState } from "./thread-state";
 
 export type EdgeGlow = "waiting" | "error";
 
@@ -39,6 +39,12 @@ export function failedNoticeId(state: ThreadState): string | null {
   return `${terminal.run_id}:${terminal.seq}`;
 }
 
+/** A conversation on screen the member can act on: loaded, theirs to answer, not in Trash. */
+function actionable(state: ThreadState): boolean {
+  if (state.threadId === null || state.phase !== "ready") return false;
+  return state.summary?.readOnly !== true && state.summary?.deletedAt == null;
+}
+
 /**
  * The glow for the conversation on screen, for a member who can act on it (a shared reader and a
  * conversation in Trash get none). Gold until the member responds (the approval is decided, the
@@ -49,9 +55,54 @@ export function edgeGlow(
   state: ThreadState,
   closed: (noticeId: string) => boolean,
 ): EdgeGlow | null {
-  if (state.threadId === null || state.phase !== "ready") return null;
-  if (state.summary?.readOnly === true || state.summary?.deletedAt != null) return null;
+  if (!actionable(state)) return null;
   if (waitingReason(state) !== null) return "waiting";
   const failed = failedNoticeId(state);
   return failed !== null && !closed(failed) ? "error" : null;
+}
+
+/**
+ * The collapsed conversation's strip (KOBE-913, Chris 2026-12-06): steady green while a run is in
+ * progress, pulsing green while it waits for the member, flashing red after a failure. Green, not
+ * the expanded edge's gold, as Chris asked; the same states and the same end for red (the next
+ * send, or the failure's notice closed). Never colour alone: `text` shows on the strip and `name`
+ * is its accessible name.
+ */
+export type StripGlow = "running" | "waiting" | "error";
+
+export interface StripStatus {
+  readonly glow: StripGlow;
+  /** The strip's visible word. */
+  readonly text: string;
+  /** The strip's accessible name. */
+  readonly name: string;
+  /** For red: the failed run's notice, so the flash runs once per failure. */
+  readonly noticeId?: string;
+}
+
+const COLLAPSED = "Conversation collapsed";
+
+const WAITING: Readonly<Record<WaitingReason, { text: string; why: string }>> = {
+  approval: { text: "Approval", why: "waiting for your approval" },
+  interrupted: { text: "Interrupted", why: "interrupted, waiting for Retry or Continue" },
+  "queue-paused": { text: "Queue paused", why: "the queue is paused" },
+};
+
+/** The strip's state for the conversation on screen; null when there is nothing to show. */
+export function stripStatus(
+  state: ThreadState,
+  closed: (noticeId: string) => boolean,
+): StripStatus | null {
+  if (!actionable(state)) return null;
+  const reason = waitingReason(state);
+  if (reason !== null) {
+    const { text, why } = WAITING[reason];
+    return { glow: "waiting", text, name: `${COLLAPSED}: ${why}` };
+  }
+  if (isThreadRunning(state) || state.sending !== undefined) {
+    return { glow: "running", text: "Running", name: `${COLLAPSED}: the agent is working` };
+  }
+  const failed = failedNoticeId(state);
+  if (failed === null || closed(failed)) return null;
+  return { glow: "error", text: "Failed", name: `${COLLAPSED}: the run failed`, noticeId: failed };
 }

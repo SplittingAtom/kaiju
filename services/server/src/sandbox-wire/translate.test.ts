@@ -262,3 +262,24 @@ describe("the model's output limit (KOBE-258)", () => {
     expect((await t.translate(3, { type: "agent_settled" } as never)).failure).toBeUndefined();
   });
 });
+
+describe("kaiju.start_failed (KOBE-911)", () => {
+  it("settles the run failed with a known start code, without mirroring entries", async () => {
+    const t = await translator().translate(1, {
+      type: "kaiju.start_failed",
+      code: "pi_unavailable",
+    } as never);
+    expect(t).toMatchObject({ settled: true, noEntries: true, failure: "pi_unavailable" });
+    expect(t.syncEntries).toBe(false);
+  });
+
+  it("turns an unknown code into start_failed and refuses a malformed record", async () => {
+    const tr = translator();
+    expect(
+      (await tr.translate(1, { type: "kaiju.start_failed", code: "internal" } as never)).failure,
+    ).toBe("start_failed");
+    const bad = await tr.translate(2, { type: "kaiju.start_failed", code: "<b>" } as never);
+    expect(bad.settled).toBe(false);
+    expect(bad.invalid).toBe("invalid kaiju.start_failed");
+  });
+});

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isOpenableLink, LINK_URL_MAX } from "./open-link";
 
 /**
  * zod schemas for what an MCP App may send Kaiju's host bridge (KOBE-437, spec T4 and §7), after
@@ -59,6 +60,14 @@ export const messageParams = z.object({
 export const modelContextParams = z.object({
   content: z.array(contentBlock.loose()).max(64).optional(),
   structuredContent: z.record(z.string(), z.unknown()).optional(),
+});
+
+/**
+ * `ui/open-link` (KOBE-656): an absolute https URL without userinfo, at most 2048 characters;
+ * `javascript:`, `data:`, `blob:`, `http:`, `file:` and relative URLs are invalid params.
+ */
+export const openLinkParams = z.object({
+  url: z.string().max(LINK_URL_MAX).refine(isOpenableLink),
 });
 
 export const displayModeParams = z.object({ mode: z.enum(["inline", "fullscreen"]) });

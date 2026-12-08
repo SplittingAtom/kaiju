@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, and how the screen changes on a phone.
+summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, and how the screen changes on a phone.
 section: Getting started
 order: 2
 audience: member
@@ -8,7 +8,7 @@ audience: member
 
 Kaiju's screen has four parts: a bar along the top, the rail on the left, the artifact column in
 the centre (while something is open in it) and the conversation on the right. Each column is a
-floating card you can show or hide.
+floating card you can show, hide or collapse to a slim strip.
 This page tells you what lives where.
 
 ## The top bar
@@ -45,6 +45,13 @@ The rail is the left column. Its top line holds, in order:
 - **Team console**, shown only to team admins (see [Team admin overview](../admin/team-admin.md));
 - **Collapse the rail** (Ctrl+B or Cmd+B toggles it).
 
+Switching Workspace opens your most recently active conversation in that Workspace (the one you
+last used there, in any tab or on any device; pinned ones count, archived ones do not), or a new
+conversation when you have none there. A conversation never follows you into another Workspace:
+a link or address naming a conversation that is not in the current Workspace (deleted, or in
+another Workspace) opens a new conversation with the notice "That conversation is not in this
+Workspace". Switch to its Workspace to open it.
+
 Below the top line are two tabs. **Files** shows the workspace tree: your projects and **My
 files**. The gear icon beside the **Projects** heading (**Manage projects**) opens the projects
 page. **Apps** appears only when a site admin has placed an app in the rail for you; it runs one
@@ -52,6 +59,16 @@ picker app you choose from its list. With the keyboard, Left and Right (or Home 
 between the tabs. The message box's **+** menu (**Browse apps**), **Mod+Shift+X** and the command
 palette also select the Apps tab; **Mod+Shift+F** selects Files. The rail opens on whichever tab
 you used last. See [Connectors and apps](../connectors-and-apps.md).
+
+Drag the rail's right edge to make it wider or narrower. As it narrows, the Files rows keep their
+names: file sizes and badges such as a project's role hide first, and names are shortened only
+after that; hover a row to see what is hidden. See
+[Narrow rail](../files/workspaces-and-projects.md#narrow-rail).
+
+**Collapse the rail** leaves a strip of icons: **Expand the rail**, your workspace's initials (its
+name and your role on hover; a menu of your workspaces when you have several), **New
+conversation**, **Show threads**, **Show files** (or **Show apps** when you were last on Apps) and,
+for team admins, **Team console**.
 
 ## The conversation column
 
@@ -71,7 +88,9 @@ what the model was sent (see [The Context panel](../chat/context-panel.md)). See
 The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent
 made, app cards and notebooks. It keeps up to 20 tabs. Show or hide it with **Show or hide the
 artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
-narrower. Below 820 pixels wide it opens as a full-screen sheet over the conversation, with **Back
+narrower. **Collapse the artifact column** (at the right end of its tabs) folds it to a slim strip on
+its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
+pixels wide it opens as a full-screen sheet over the conversation, with **Back
 to the conversation**. Files open in the editor or a viewer there; see
 [Editing files](../files/file-editor.md).
 
@@ -86,6 +105,52 @@ locked-down frame, Markdown rendered; other kinds show the Diffs alone); **Close
 back. A file the agent **shares** is a download card in the conversation: a copy
 of the file as it was then, which says when the file has changed since; see
 [Shared copies](../files/file-editor.md#shared-copies).
+
+## Collapsing the columns
+
+While something is open in the artifact column, either column can fold to a slim strip so the
+other gets the room:
+
+- **Collapse the artifact column**, at the right end of its tabs, or Ctrl+Shift+, (Cmd+Shift+, on a
+  Mac). The column becomes a strip on its left edge, beside the rail, with **Expand the artifact
+  column** at the top and an icon for each open tab below it (point at one to see its name).
+  Choosing a tab's icon expands the column on that tab; so does opening a file or an artifact.
+- **Collapse the conversation**, at the left of the conversation's title line, or
+  Ctrl+Shift+. (Cmd+Shift+.). The conversation becomes a strip on the right edge of the window and
+  the artifact column takes all the width beside the rail, or the whole width when the rail is
+  collapsed too. Click the strip, or press the same keys, to expand it again. Your draft and the
+  running answer carry on while it is collapsed.
+
+On a US keyboard the keys are the ones with < and >: left for the artifact column, right for the
+conversation. The same keys, and the command palette, expand the column again. Only one column is
+collapsed at a time: collapsing one expands the other. The conversation can't be collapsed while
+the artifact column is closed or hidden, since nothing else would be left to read; if the artifact
+column closes while the conversation is collapsed, the conversation comes back.
+
+While the conversation is collapsed, its strip shows what the agent is doing, with an icon and a
+word as well as a glow:
+
+- **Running**: a steady green glow while the agent works.
+- **Approval**, **Interrupted** or **Queue paused**: a pulsing green glow while the agent waits
+  for you: an approval to decide, an interrupted answer to **Retry** or **Continue**, or a paused
+  queue. Screen readers hear the same, for example "Conversation collapsed: waiting for your
+  approval".
+- **Failed**: a red glow that flashes for three seconds (twice a second) and then stays red until
+  you open the conversation and send your next message or close the "The run failed" notice.
+
+At the bottom of the strip, the conversation's context gauge stands upright: it fills from the
+bottom with the same colours as the gauge under the message box (green, amber from 65%, red from
+85%) and follows the agent's answer as it runs. Point at it, or move the keyboard focus to it, to
+see how many tokens are in use, for example "142k of 200k tokens (71%) · Kimi K2.7 Code"; click
+it (or press Enter) to open [the Context panel](../chat/context-panel.md) while the conversation
+stays collapsed. When the model has no context window set, the strip shows the token count
+instead, written down the strip.
+
+With reduced motion turned on in your system settings the glows don't pulse or flash; with
+high-contrast (forced colours) mode the strip keeps a plain border. Kaiju remembers what you
+collapsed on any device you sign in on, separately for wide windows (1100 pixels and more) and
+medium ones (820 to 1100 pixels). Below 820 pixels nothing collapses: the artifact column is a
+sheet over the conversation there.
 
 ## On a phone
 

@@ -8,13 +8,33 @@ import type { MCP_EVENTS } from "./mcp.js";
 export const MCP_EVENT_DOCS = {
   "mcp.app_call": {
     fields:
-      "`connectorId`, `userId`, `tool`, `decision` (allowed, denied), `reason`, `templateSha256?`",
-    when: "An MCP App asked for a `tools/call` under the viewing member (KOBE-436): read-only, app-visible tools of its connector only; every decision is recorded before a call is forwarded. Never arguments, results or credentials",
+      "`connectorId`, `userId`, `tool`, `decision` (allowed, denied), `reason`, `templateSha256?`, `grantId?`",
+    when: "An MCP App asked for a `tools/call` under the viewing member (KOBE-436): read-only, app-visible tools of its connector, and write tools a team admin granted to that app (KOBE-642, `grantId`); every decision is recorded before a call is forwarded. Never arguments, results or credentials",
   },
   "mcp.app_card_dropped": {
     fields:
       "`connectorId`, `userId`, `threadId`, `tool`, `reason` (no_access, expired, too_many_cards, invalid)",
     when: "A rail-launched app card that waited for a run was dropped at insertion instead of inserted (KOBE-440)",
+  },
+  "mcp.app_grant.cleared": {
+    fields:
+      "`grantId`, `connectorId`, `templateUri`, `tool`, `reason` (tool_changed, tool_removed, template_changed, template_removed, connector_url_changed, connector_disabled)",
+    when: "An app write grant was removed without a revoke (KOBE-642): the tool was re-approved with another input schema or annotations or left the connector, the template was re-pinned or left the connector, the connector's server URL changed (system actor), or a team admin disabled the connector for the team (that admin)",
+  },
+  "mcp.app_grant.granted": {
+    fields:
+      "`grantId`, `connectorId`, `name`, `templateUri`, `tool`, `annotations`, `before` (`{grantId}` or null), `after` (`{grantId}`)",
+    when: "A team admin let one MCP App call one write tool of its connector (KOBE-642, Team console → Connectors)",
+  },
+  "mcp.app_grant.revoked": {
+    fields:
+      "`grantId`, `connectorId`, `name`, `templateUri`, `tool`, `before` (`{grantId}`), `after` (null)",
+    when: "A team admin took an MCP App's write grant back (KOBE-642)",
+  },
+  "mcp.app_link_opened": {
+    fields:
+      "`connectorId`, `userId`, `uri`, `templateSha256`, `host`, `via` (allowlist, confirmed)",
+    when: "An MCP App opened a link in a new tab (`ui/open-link`, KOBE-656) after a click or key press in its frame: the origin was on the connector's link allowlist, or the member confirmed it. The destination host only, never the path or query",
   },
   "mcp.list_refused": {
     fields: "`sandboxId`, `userId`, `connectorId`, `reason`",

@@ -19,4 +19,71 @@ metadata only unless `telemetry.captureContent` is true (an install-level opt-in
       key: headers
 {{- end }}
 {{- end }}
+{{- if $t.allowedEgress }}
+- name: KAIJU_OTEL_ALLOWED_EGRESS
+  value: {{ $t.allowedEgress | toJson | quote }}
+{{- end }}
+{{- if $t.locked }}
+- name: KAIJU_OTEL_LOCKED
+  value: "true"
+{{- end }}
+{{- end -}}
+
+{{/*
+The proxies and the model gateway ask the server's internal listener for the tracing
+configuration in force (KOBE-643: the Site console's setting, applied without a restart), each
+with its own internal key. Call with (dict "root" . "secret" <Secret name>).
+*/}}
+{{- define "kaiju.telemetryConfigEnv" -}}
+- name: KAIJU_OTEL_CONFIG_URL
+  value: {{ printf "http://%s-server:%s" (include "kaiju.fullname" .root) (include "kaiju.serverInternalPort" .root) | quote }}
+- name: KAIJU_OTEL_CONFIG_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ .secret }}
+      key: key
+{{- end -}}
+
+{{/*
+The egress proxy's tracing (KOBE-643): it carries sandbox traffic, so it never dials a collector
+and never holds the collector's URL or headers. It asks the server for the setting in force and
+exports its spans to the server's internal relay route, which forwards them.
+*/}}
+{{- define "kaiju.telemetryRelayEnv" -}}
+- name: KAIJU_OTEL_RELAY
+  value: "true"
+{{ include "kaiju.telemetryConfigEnv" . }}
+{{- end -}}
+
+{{/* The model gateway's key for the tracing configuration (KOBE-643). */}}
+{{- define "kaiju.gatewayInternalKeySecretName" -}}
+{{- $t := .Values.telemetry | default dict -}}
+{{- default (printf "%s-model-gateway-internal" (include "kaiju.fullname" .)) $t.gatewayInternalKeySecret -}}
+{{- end -}}
+
+{{/* Server env: the key the model gateway presents for the tracing configuration (KOBE-643). */}}
+{{- define "kaiju.serverGatewayKeyEnv" -}}
+- name: KAIJU_MODEL_GATEWAY_INTERNAL_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "kaiju.gatewayInternalKeySecretName" . }}
+      key: key
+{{- end -}}
+
+{{/*
+NetworkPolicy egress rules to the collectors the Site console may choose (telemetry.allowedEgress,
+KOBE-643): one rule per entry, its CIDR on its ports. Indented as items of `egress:`.
+*/}}
+{{- define "kaiju.telemetryEgressRules" -}}
+{{- $t := .Values.telemetry | default dict -}}
+{{- range $t.allowedEgress }}
+- to:
+    - ipBlock:
+        cidr: {{ .cidr | quote }}
+  ports:
+    {{- range .ports }}
+    - protocol: TCP
+      port: {{ int . }}
+    {{- end }}
+{{- end }}
 {{- end -}}

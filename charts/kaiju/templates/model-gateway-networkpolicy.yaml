@@ -74,6 +74,18 @@ spec:
         - protocol: TCP
           port: {{ int $g.networkPolicy.databasePort }}
     {{- end }}
+    # The server's internal listener: the tracing setting in force (KOBE-643).
+    - to:
+        - podSelector:
+            matchLabels:
+              {{- include "kaiju.selectorLabels" (dict "root" . "component" "server") | nindent 14 }}
+      ports:
+        - protocol: TCP
+          port: {{ include "kaiju.serverInternalPort" . }}
+    {{- /* Collectors the Site console may choose (telemetry.allowedEgress, KOBE-643). */}}
+    {{- with (include "kaiju.telemetryEgressRules" . | trim) }}
+    {{- . | nindent 4 }}
+    {{- end }}
     {{- with $g.networkPolicy.extraEgress }}
     {{- toYaml . | nindent 4 }}
     {{- end }}

@@ -6,6 +6,7 @@ import {
   deleteQuestion,
   folderPath,
   moveTargets,
+  nodeActivity,
   placeFolders,
   treeRows,
 } from "./folder-tree";
@@ -84,5 +85,44 @@ describe("the folder tree model (KOBE-536, TF7)", () => {
     expect(deleteQuestion(must(placed[0]))).toBe(
       "Delete “Zed”? The threads in it go back to their owners' Current.",
     );
+  });
+
+  it("counts the threads with activity per node, and a folded node shows what is below it (KOBE-915)", () => {
+    const placed = placeFolders(FOLDERS);
+    const activity = nodeActivity(placed, [
+      { archived: false, folderId: null },
+      { archived: true, folderId: "a" }, // archived: under Archived, not its folder
+      { archived: false, folderId: "a11" },
+      { archived: false, folderId: "b" },
+      { archived: false, folderId: "b" },
+      { archived: false, folderId: "orphan" }, // a folder not in the tree: nowhere
+    ]);
+    expect(Object.fromEntries(activity)).toEqual({
+      current: { own: 1, below: 1 },
+      archived: { own: 1, below: 0 },
+      "folder:a": { own: 0, below: 1 },
+      "folder:a1": { own: 0, below: 1 },
+      "folder:a11": { own: 1, below: 0 },
+      "folder:b": { own: 2, below: 0 },
+    });
+    const counts = { current: 4, archived: 2, deleted: 1 };
+    const closed = treeRows(placed, counts, { currentOpen: false, open: new Set() }, activity);
+    expect(closed.map((r) => [r.label, r.activity])).toEqual([
+      ["Current", 2],
+      ["Zed", 0],
+      ["Alpha", 1],
+      ["Beta", 2],
+      ["Deleted", 0],
+    ]);
+    const open = treeRows(placed, counts, { currentOpen: true, open: new Set(["a"]) }, activity);
+    expect(open.map((r) => [r.label, r.activity])).toEqual([
+      ["Current", 1],
+      ["Archived", 1],
+      ["Zed", 0],
+      ["Alpha", 0],
+      ["Sub", 1],
+      ["Beta", 2],
+      ["Deleted", 0],
+    ]);
   });
 });

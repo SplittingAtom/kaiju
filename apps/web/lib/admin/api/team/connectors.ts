@@ -36,6 +36,31 @@ export interface TeamConnectorTool {
   readonly app?: ToolApp | null;
   /** False for an app-only tool (ui.visibility without "model"): never offered to agents. */
   readonly modelVisible?: boolean;
+  /** KOBE-642: apps may call it (`_meta.ui.visibility` includes "app"); absent on older servers. */
+  readonly appVisible?: boolean;
+  /** KOBE-642: its pinned MCP annotations (risk hints), for the app grant's warning. */
+  readonly annotations?: ToolAnnotations;
+}
+
+export interface ToolAnnotations {
+  readonly readOnlyHint?: boolean;
+  readonly destructiveHint?: boolean;
+  readonly idempotentHint?: boolean;
+  readonly openWorldHint?: boolean;
+}
+
+/** KOBE-642: an app (a pinned template) of the connector. */
+export interface ConnectorApp {
+  readonly uri: string;
+  readonly title: string;
+}
+
+/** KOBE-642: a team admin's grant letting one app call one write tool. */
+export interface AppGrant {
+  readonly id: string;
+  readonly templateUri: string;
+  readonly tool: string;
+  readonly grantedAt: string;
 }
 
 export interface TeamConnector {
@@ -53,6 +78,9 @@ export interface TeamConnector {
   readonly exposure: Exposure | null;
   readonly enabledTools: readonly string[];
   readonly tools: readonly TeamConnectorTool[];
+  /** KOBE-642: absent on older servers. */
+  readonly apps?: readonly ConnectorApp[];
+  readonly appGrants?: readonly AppGrant[];
 }
 
 export async function listTeamConnectors(
@@ -79,6 +107,36 @@ export async function setTeamConnector(
 
 export const disableTeamConnector = (teamId: string, id: string): Promise<ApiResult<unknown>> =>
   apiRequest(`${BASE}/${enc(id)}`, { method: "DELETE", teamId });
+
+/** KOBE-642: lets one app of the connector call one write tool (`confirm` for a destructive one). */
+export async function grantAppTool(
+  teamId: string,
+  connectorId: string,
+  templateUri: string,
+  tool: string,
+  confirm: boolean,
+): Promise<ApiResult<AppGrant>> {
+  const res = await apiRequest<{ grant: AppGrant }>(`${BASE}/${enc(connectorId)}/app-grants`, {
+    method: "PUT",
+    json: { template_uri: templateUri, tool, ...(confirm ? { confirm: true } : {}) },
+    teamId,
+  });
+  return res.ok ? { ...res, data: res.data.grant } : res;
+}
+
+export const revokeAppTool = (
+  teamId: string,
+  connectorId: string,
+  grantId: string,
+): Promise<ApiResult<unknown>> =>
+  apiRequest(`${BASE}/${enc(connectorId)}/app-grants/${enc(grantId)}`, {
+    method: "DELETE",
+    teamId,
+  });
+
+/** A write grant needs a confirm unless the tool says it is not destructive (MCP's default). */
+export const grantNeedsConfirm = (t: TeamConnectorTool): boolean =>
+  t.annotations?.destructiveHint !== false;
 
 export const EXPOSURE_LABELS: Readonly<Record<Exposure, string>> = {
   read_only: "Read-only tools",

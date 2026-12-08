@@ -53,7 +53,7 @@ export class CommandRouter implements SandboxRouter {
   readonly #log: Logger;
   readonly #waiters = new Map<string, Waiter>();
   /** Add a run trace context to start commands (KOBE-274): tracing is on. */
-  readonly #traceRuns: boolean;
+  readonly #traceRuns: () => boolean;
   #closed = false;
 
   constructor(options: {
@@ -64,7 +64,8 @@ export class CommandRouter implements SandboxRouter {
     registry: ConnectionRegistry;
     waker: SandboxWaker;
     log: Logger;
-    traceRuns?: boolean;
+    /** Whether runs are traced now (KOBE-643: follows the tracing setting in force). */
+    traceRuns?: boolean | (() => boolean);
   }) {
     this.#db = options.db;
     this.#bus = options.bus;
@@ -73,7 +74,8 @@ export class CommandRouter implements SandboxRouter {
     this.#registry = options.registry;
     this.#waker = options.waker;
     this.#log = options.log;
-    this.#traceRuns = options.traceRuns ?? false;
+    const traceRuns = options.traceRuns ?? false;
+    this.#traceRuns = typeof traceRuns === "function" ? traceRuns : () => traceRuns;
   }
 
   get waiting(): number {
@@ -370,7 +372,7 @@ export class CommandRouter implements SandboxRouter {
     span: Span,
     frame: Record<string, unknown>,
   ): Record<string, unknown> {
-    if (runId === undefined || !this.#traceRuns || !span.isRecording()) return frame;
+    if (runId === undefined || !this.#traceRuns() || !span.isRecording()) return frame;
     if (!startsRun(kind)) return frame;
     return {
       ...frame,

@@ -3,7 +3,7 @@ import type { PinnedTool } from "@kaiju/db";
 import type { TeamConnector } from "../mcp/catalog.js";
 import type { PolicyRule, PolicyRuleSet } from "../policy/rules.js";
 import { pinnedTool } from "../testing/mcp-fixtures.js";
-import { appBridgeDecision, checkAppTool, validateArguments } from "./decide.js";
+import { appBridgeDecision, checkAppTool, grantRefusal, validateArguments } from "./decide.js";
 import { createValidatorPool } from "./validate-pool.js";
 
 const pool = createValidatorPool();
@@ -31,17 +31,37 @@ const connector = (
   tools,
 });
 
-describe("checkAppTool (spec §6 rules 1-2)", () => {
+describe("checkAppTool (spec §6 rule 1)", () => {
   const all = connector([read, write, drifted, modelOnly, appOnly]);
-  it("allows a pinned, read-only, app-visible, exposed tool", () => {
+  it("allows a pinned, app-visible, exposed tool; a write tool goes on to the grant check", () => {
     expect(checkAppTool(all, "preview_table")).toEqual({ ok: true, tool: read });
     expect(checkAppTool(all, "list_ns")).toMatchObject({ ok: true });
+    expect(checkAppTool(all, "drop_table")).toEqual({ ok: true, tool: write });
   });
-  it("refuses unknown, drifted, write and not app-visible tools", () => {
+  it("refuses unknown, drifted and not app-visible tools", () => {
     expect(checkAppTool(all, "other")).toEqual({ ok: false, reason: "tool_not_in_app" });
     expect(checkAppTool(all, "describe")).toEqual({ ok: false, reason: "tool_drifted" });
-    expect(checkAppTool(all, "drop_table")).toEqual({ ok: false, reason: "tool_not_read_only" });
     expect(checkAppTool(all, "sql")).toEqual({ ok: false, reason: "tool_not_app_visible" });
+  });
+  it("a grant never widens exposure (KOBE-642 ac-5): read_only or an unticked custom tool", () => {
+    expect(checkAppTool(connector([write], "read_only"), "drop_table")).toEqual({
+      ok: false,
+      reason: "connector_exposure",
+    });
+    expect(checkAppTool(connector([write], "custom", []), "drop_table")).toEqual({
+      ok: false,
+      reason: "connector_exposure",
+    });
+  });
+});
+
+describe("grantRefusal (KOBE-642 rule 2)", () => {
+  it("refuses a write tool without a grant, and never needs one for a read-only tool", () => {
+    expect(grantRefusal(write, false)).toBe("app_tool_not_granted");
+    expect(grantRefusal(write, true)).toBeUndefined();
+    expect(grantRefusal(read, false)).toBeUndefined();
+    const unannotated = { ...write, annotations: {} };
+    expect(grantRefusal(unannotated, false)).toBe("app_tool_not_granted");
   });
   it("applies the team's exposure: custom needs the tool ticked", () => {
     const custom = connector([read, appOnly], "custom", [appOnly.pi_name]);
@@ -129,5 +149,19 @@ describe("appBridgeDecision (MA5)", () => {
     });
     const teamAllow = rule({ effect: "allow", tool_glob: write.pi_name });
     expect(decide(write, rules({ team: [teamAllow] }))).toMatchObject({ allowed: false });
+  });
+  it("allows a granted write tool, but deny and ask rules still win (KOBE-642 ac-4)", () => {
+    const granted = (set: PolicyRuleSet) =>
+      appBridgeDecision(ID, write, { table: "t" }, set, NOW, true);
+    expect(granted(rules({}))).toEqual({ allowed: true });
+    expect(granted(rules({ site: [rule({ scope: "site" })] }))).toMatchObject({
+      reason: "site_deny_rule",
+    });
+    expect(granted(rules({ team: [rule({})] }))).toMatchObject({ reason: "team_deny_rule" });
+    expect(granted(rules({ team: [rule({ effect: "ask" })] }))).toMatchObject({
+      reason: "app_no_prompt",
+    });
+    const userDeny = rule({ scope: "user" });
+    expect(granted(rules({ user: [userDeny] }))).toEqual({ allowed: true });
   });
 });

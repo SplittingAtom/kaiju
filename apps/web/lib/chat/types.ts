@@ -21,6 +21,9 @@ export interface ThreadActivityList {
   readonly threads: readonly {
     readonly threadId: string;
     readonly activity: "running" | "approval";
+    /** Where it is (KOBE-915): its folder (null: none) and whether it is archived. */
+    readonly folderId: string | null;
+    readonly archived: boolean;
   }[];
 }
 

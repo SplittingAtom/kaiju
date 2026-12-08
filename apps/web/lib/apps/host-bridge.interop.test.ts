@@ -31,6 +31,7 @@ const handlers = (): HostBridgeHandlers => ({
   requestDisplayMode: vi.fn((mode: "inline" | "fullscreen") => mode),
   sizeChanged: vi.fn(),
   initialized: vi.fn(),
+  openLink: vi.fn(async () => ({ ok: true as const })),
 });
 
 let cleanup: (() => Promise<void> | void)[] = [];
@@ -41,13 +42,14 @@ afterEach(async () => {
 });
 
 describe("ext-apps App against Kaiju's bridge (review LOW-5)", () => {
-  it("initializes, calls tools, sends a message and context, and is refused open-link", async () => {
+  it("initializes, calls tools, sends a message and context, and opens a link (KOBE-656)", async () => {
     // The App and its transport log every message (one reason Kaiju has its own bridge).
     vi.spyOn(console, "debug").mockImplementation(() => undefined);
     const { host, frame } = wire();
     const h = handlers();
     const bridge = attachHostBridge(window, {
       frame: () => frame,
+      userGesture: () => true,
       handlers: h,
       hostContext: () => ({ theme: "dark", displayMode: "inline", locale: "en" }),
     });
@@ -66,7 +68,7 @@ describe("ext-apps App against Kaiju's bridge (review LOW-5)", () => {
     // Kaiju's ui/initialize answer passes the App's own schema.
     expect(app.getHostVersion()).toEqual({ name: "kaiju", version: "1" });
     expect(app.getHostContext()).toMatchObject({ theme: "dark", displayMode: "inline" });
-    expect(app.getHostCapabilities()?.openLinks).toBeUndefined();
+    expect(app.getHostCapabilities()?.openLinks).toEqual({});
     await vi.waitFor(() => expect(h.initialized).toHaveBeenCalledTimes(1));
     bridge.notify("ui/notifications/tool-input", { arguments: { table: "t" } });
     await vi.waitFor(() => expect(inputs).toEqual([{ arguments: { table: "t" } }]));
@@ -80,7 +82,9 @@ describe("ext-apps App against Kaiju's bridge (review LOW-5)", () => {
     expect(await app.requestDisplayMode({ mode: "fullscreen" })).toMatchObject({
       mode: "fullscreen",
     });
-    await expect(app.openLink({ url: "https://example.com" })).rejects.toThrow();
+    await expect(app.openLink({ url: "https://example.com" })).resolves.toEqual({});
+    expect(h.openLink).toHaveBeenCalledWith("https://example.com");
+    await expect(app.openLink({ url: "javascript:alert(1)" })).rejects.toThrow();
     await expect(app.readServerResource({ uri: "ui://x" })).rejects.toThrow();
     // A teardown request from Kaiju is answered by the App.
     await expect(bridge.teardown(2_000)).resolves.toBe(true);

@@ -157,6 +157,30 @@ describe("GET /v1/threads/activity (KOBE-301)", () => {
     expect((await activity(w.owner)).map((t) => t.thread_id)).toEqual([asking]);
   });
 
+  it("says where each thread is: its folder and whether it is archived (KOBE-915)", async () => {
+    const w = await f.world();
+    const loose = await f.thread(w.owner);
+    const filed = await f.thread(w.owner);
+    const res = await as(w.owner).post("/v1/thread-folders", { name: "Nightly" });
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    const folderId = res.json.id as string;
+    const filing = await as(w.owner).post(`/v1/threads/${filed}/file`, { folder_id: folderId });
+    expect(filing.status, JSON.stringify(filing.json)).toBe(200);
+    await f.fx.admin.query(
+      `UPDATE threads SET archived_at = now() WHERE team_id = $1 AND id = $2`,
+      [w.team, filed],
+    );
+    await setStatus(w.team, loose, "running");
+    await setStatus(w.team, filed, "running");
+    const listed = await activity(w.owner);
+    expect(new Map(listed.map((t) => [t.thread_id, [t.folder_id, t.archived]]))).toEqual(
+      new Map([
+        [loose, [null, false]],
+        [filed, [folderId, true]],
+      ]),
+    );
+  });
+
   it("never lists a teammate's shared thread or another team's", async () => {
     const w = await f.world(1);
     const mate = w.others[0] as Person;

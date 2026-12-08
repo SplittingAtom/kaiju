@@ -73,6 +73,49 @@ describe("interrupted runs (D14)", () => {
     expect((await runRow(w.team, w.runId)).status).toBe("running");
   });
 
+  /** run.start delivered but unanswered (Pi still starting), then a reconnect naming the run. */
+  async function resumedWhileStarting(w: World) {
+    const first = await connect(0, w);
+    first.respond = (f) => (f.type === "run.start" ? null : undefined);
+    const start = fx.replica(1).deps.sandboxWire.router.startRun(w.target, {
+      runId: w.runId,
+      threadId: w.threadId,
+      message: "hello",
+    });
+    await first.until(() => first.received.find((f) => f.type === "run.start"));
+    first.close();
+    const second = await connect(1, w, [{ run_id: w.runId, thread_id: w.threadId, last_seq: 0 }]);
+    return { second, start: await start };
+  }
+
+  it("a reconnect while run.start is unanswered resumes the run the new hello names, with no frames yet (KOBE-911)", async () => {
+    const w = await world();
+    const { start } = await resumedWhileStarting(w);
+    expect(start).toMatchObject({ ok: true });
+    await sleep(300);
+    expect((await runRow(w.team, w.runId)).status).toBe("running");
+    expect((await events(w.team, w.runId)).map((e) => e.type)).not.toContain("run.interrupted");
+  });
+
+  it("a resumed start that then fails ends the run failed with the start's code and frees the thread (KOBE-911)", async () => {
+    const w = await world();
+    const { second } = await resumedWhileStarting(w);
+    second.event(w.runId, w.threadId, 1, { type: "kaiju.start_failed", code: "pi_unavailable" });
+    await second.until(() => second.acked(w.runId) >= 1);
+    await expect.poll(async () => (await runRow(w.team, w.runId)).status).toBe("failed");
+    expect((await events(w.team, w.runId)).at(-1)).toMatchObject({
+      type: "run.failed",
+      payload: { error: { code: "pi_unavailable", message: "Your workspace could not start Pi." } },
+    });
+    const { rows } = await fx.admin.query<{ status: string }>(
+      `SELECT status FROM threads WHERE team_id = $1 AND id = $2`,
+      [w.team, w.threadId],
+    );
+    expect(rows[0]?.status).toBe("idle");
+    // Nothing was asked of Pi for it: no get_entries for a run Pi never had.
+    expect(second.received.filter((f) => f.type === "pi.command")).toEqual([]);
+  });
+
   it("pi.exited interrupts the thread's active run", async () => {
     const w = await world();
     const sb = await started(w);

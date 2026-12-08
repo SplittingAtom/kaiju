@@ -84,11 +84,11 @@ describe("a proposed edit to a project file (ac-1, ac-2)", () => {
     expect(await screen.findByText(/Proposed edit to/)).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/plan\.md in Budget/)).toBeTruthy());
     const user = await review("Review the proposed edit to plan.md");
-    // KOBE-874: a Markdown proposal opens on New version (rendered); Accept shows on every tab.
+    // KOBE-920: a Markdown proposal opens on Diffs; Accept shows on every tab.
     const tabs = await screen.findAllByRole("tab");
     expect(tabs.map((t) => `${t.textContent}:${t.getAttribute("aria-selected")}`)).toEqual([
-      "New version:true",
-      "Diffs:false",
+      "New version:false",
+      "Diffs:true",
       "Old version:false",
     ]);
     expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();

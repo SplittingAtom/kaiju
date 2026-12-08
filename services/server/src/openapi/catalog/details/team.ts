@@ -15,11 +15,12 @@ import { teamEvalCapSchema } from "@kaiju/protocol";
 import { z } from "zod";
 import { TEAM_PERMISSIONS } from "../../../authz/permissions.js";
 import { memberDeleteSchema, memberSchema, teamSchema } from "../../../routes/budgets.js";
-import { callSchema, frameQuerySchema } from "../../../routes/team-apps.js";
+import { callSchema, frameQuerySchema, linkSchema } from "../../../routes/team-apps.js";
 import {
   bodySchema as enableConnectorBodySchema,
   kaijuLevelSchema,
 } from "../../../routes/team-connectors.js";
+import { grantBodySchema } from "../../../connectors/app-grants.js";
 import { decisionBodySchema, headersBodySchema } from "../../../routes/team-egress.js";
 import { memberRoleSchema } from "../../../teams/schemas.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
@@ -206,7 +207,16 @@ const teamConnectorTool = obj({
   status: oneOfStrings("pinned", "drifted"),
   app: nullable(obj({ resource_uri: str, review: oneOfStrings("approved", "pending", "missing") })),
   model_visible: bool,
+  app_visible: bool,
+  annotations: obj({
+    "readOnlyHint?": bool,
+    "destructiveHint?": bool,
+    "idempotentHint?": bool,
+    "openWorldHint?": bool,
+  }),
 });
+
+const appGrant = obj({ id: uuid, template_uri: str, tool: str, granted_at: dateTime });
 
 const teamConnector = obj({
   id: uuid,
@@ -220,6 +230,8 @@ const teamConnector = obj({
   exposure: nullable(oneOfStrings(...connectorExposure.enumValues)),
   enabled_tools: arr(str),
   tools: arr(teamConnectorTool),
+  apps: arr(obj({ uri: str, title: str })),
+  app_grants: arr(appGrant),
 });
 
 const KaijuTeamConnector = untyped(
@@ -306,6 +318,16 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
     responseDescription:
       "The tool's result. Errors here use `{error: {code, message}}`, not the plain envelope.",
     errors: ["404", "413", "422", "429", "502", "503"],
+  },
+  "post /v1/team/apps/{appId}/links": {
+    body: named("AppLinkBody", linkSchema),
+    response: untyped(
+      "AppLinkDecision",
+      obj({ decision: oneOfStrings("open", "confirm"), host: str }),
+    ),
+    responseDescription:
+      "Whether the browser may open the link now or must ask the member first. Errors use `{error: {code, message}}`.",
+    errors: ["400", "404", "422", "429"],
   },
   "get /v1/team/apps/{appId}/frame": {
     query: frameQuerySchema,
@@ -416,6 +438,15 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("EnableTeamConnectorBody", enableConnectorBodySchema),
     response: untyped("TeamConnectorEnvelope", obj({ connector: teamConnector })),
     errors: ["404", "409", "422"],
+  },
+  "put /v1/team/connectors/{id}/app-grants": {
+    body: named("GrantAppToolBody", grantBodySchema),
+    response: untyped("AppGrantEnvelope", obj({ grant: appGrant })),
+    errors: ["404", "409", "422"],
+  },
+  "delete /v1/team/connectors/{id}/app-grants/{grantId}": {
+    status: 204,
+    errors: ["404"],
   },
   "get /v1/team/connectors/kaiju": { response: KaijuTeamConnector },
   "put /v1/team/connectors/kaiju": {

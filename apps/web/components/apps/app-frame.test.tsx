@@ -10,6 +10,7 @@ import {
   RAIL_SETTLE_MS,
   type AppFrameHandle,
 } from "./app-frame";
+import { OPEN_ARM_MS } from "./open-link-dialog";
 
 /** KOBE-437: the app frame's isolation attributes, host header, sizing and host notifications. */
 const APP = {
@@ -505,5 +506,167 @@ describe("AppFrame expanded in the artifact column (KOBE-657)", () => {
       result: { hostContext: { containerDimensions: { maxHeight: number } } };
     };
     expect(reply.result.hostContext.containerDimensions.maxHeight).toBe(INLINE_MAX_HEIGHT);
+  });
+});
+
+describe("ui/open-link (KOBE-656)", () => {
+  const json = (body: unknown) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "content-type": "application/json" },
+    });
+  const openLink = (id: number, url: string) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "ui/open-link",
+    params: { url },
+  });
+  const answer = (posted: unknown[], id: number) =>
+    posted.find((m) => (m as { id?: unknown }).id === id) as Record<string, unknown> | undefined;
+  const bodies = (fetchFn: ReturnType<typeof vi.fn>) =>
+    fetchFn.mock.calls.map((c) => JSON.parse((c[1] as RequestInit).body as string) as unknown);
+  /** The server: `confirm` for other.example until confirmed, `open` otherwise. */
+  const server = () =>
+    vi.fn(async (_path: string, init?: RequestInit) => {
+      const body = JSON.parse(init?.body as string) as { url: string; confirmed: boolean };
+      const host = new URL(body.url).host;
+      return host === "other.example" && !body.confirmed
+        ? json({ decision: "confirm", host })
+        : json({ decision: "open", host });
+    });
+  const armed = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, OPEN_ARM_MS + 20));
+    });
+
+  it("keeps the sandbox: allow-scripts only, no allow-popups (ac-5)", () => {
+    const { iframe } = mount();
+    expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(iframe.getAttribute("sandbox")).not.toContain("allow-popups");
+  });
+
+  it("opens an allowlisted link with noopener,noreferrer, then reports it (ac-1, ac-3, ac-6)", async () => {
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const fetchFn = server();
+    const { fromApp, posted } = mount({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      userGesture: () => true,
+      userActivation: () => true,
+    });
+    await fromApp(openLink(1, "https://a.app.example.com/x"));
+    await settle();
+    expect(opened).toHaveBeenCalledWith(
+      "https://a.app.example.com/x",
+      "_blank",
+      "noopener,noreferrer",
+    );
+    expect(answer(posted(), 1)).toMatchObject({ result: {} });
+    expect(fetchFn.mock.calls[0]?.[0]).toBe(`/v1/team/apps/${APP.appId}/links`);
+    expect(bodies(fetchFn)).toEqual([
+      { url: "https://a.app.example.com/x", confirmed: false, opened: false },
+      { url: "https://a.app.example.com/x", confirmed: false, opened: true },
+    ]);
+  });
+
+  it("opens nothing and reports nothing once the page lost its activation (review 4)", async () => {
+    const openWindow = vi.fn();
+    const fetchFn = server();
+    const { fromApp, posted } = mount({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      userGesture: () => true,
+      userActivation: () => false,
+      openWindow,
+    });
+    await fromApp(openLink(1, "https://a.app.example.com/x"));
+    await settle();
+    expect(openWindow).not.toHaveBeenCalled();
+    expect(answer(posted(), 1)).toMatchObject({ error: { data: { reason: "link_blocked" } } });
+    expect(bodies(fetchFn)).toHaveLength(1);
+  });
+
+  it("asks before another link; Open is disabled at first, then opens it (ac-3, review 2)", async () => {
+    const openWindow = vi.fn();
+    const fetchFn = server();
+    const { fromApp, posted } = mount({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      userGesture: () => true,
+      userActivation: () => true,
+      openWindow,
+    });
+    await fromApp(openLink(1, "https://other.example/a"));
+    await settle();
+    expect(screen.getByText(/wants to open/).textContent).toContain("other.example");
+    const open = screen.getByRole("button", { name: "Open" }) as HTMLButtonElement;
+    expect(open.disabled).toBe(true);
+    await act(async () => open.click());
+    expect(openWindow).not.toHaveBeenCalled();
+    await armed();
+    expect(open.disabled).toBe(false);
+    await act(async () => open.click());
+    await settle();
+    expect(openWindow).toHaveBeenCalledWith("https://other.example/a");
+    expect(answer(posted(), 1)).toMatchObject({ result: {} });
+    expect(bodies(fetchFn)[1]).toEqual({
+      url: "https://other.example/a",
+      confirmed: true,
+      opened: true,
+    });
+  });
+
+  it("returns Cancel as a refusal, keeps focus out of the frame, and needs a new click in it (review 1)", async () => {
+    const activation = { isActive: true };
+    Object.defineProperty(navigator, "userActivation", { value: activation, configurable: true });
+    let clock = 10_000;
+    vi.spyOn(Date, "now").mockImplementation(() => clock);
+    const openWindow = vi.fn();
+    const fetchFn = server();
+    const { iframe, fromApp, posted } = mount({
+      fetchFn: fetchFn as unknown as typeof fetch,
+      openWindow,
+    });
+    // The member clicks in the frame: it has focus, the page has activation.
+    act(() => iframe.focus());
+    expect(document.activeElement).toBe(iframe);
+    await fromApp(openLink(1, "https://other.example/a"));
+    await settle();
+    await act(async () => screen.getByRole("button", { name: "Cancel" }).click());
+    await settle();
+    expect(answer(posted(), 1)).toMatchObject({
+      error: { code: -32000, data: { reason: "link_declined" } },
+    });
+    // Focus goes to the app's card, not back into the frame.
+    expect(document.activeElement).toBe(iframe.closest("[data-kaiju-app-frame]"));
+
+    // The Cancel click gave the page activation, but the app may not use it: refused at once,
+    // and still after the cooldown while the frame has no focus.
+    await fromApp(openLink(2, "https://a.app.example.com/x"));
+    clock += 2_000;
+    await fromApp(openLink(3, "https://a.app.example.com/x"));
+    await settle();
+    for (const id of [2, 3]) {
+      expect(answer(posted(), id)).toMatchObject({
+        error: { code: -32601, data: { reason: "no_user_gesture" } },
+      });
+    }
+    expect(openWindow).not.toHaveBeenCalled();
+
+    // A new click in the frame: the next link opens.
+    act(() => iframe.focus());
+    await fromApp(openLink(4, "https://a.app.example.com/x"));
+    await settle();
+    expect(answer(posted(), 4)).toMatchObject({ result: {} });
+    expect(openWindow).toHaveBeenCalledTimes(1);
+    Reflect.deleteProperty(navigator, "userActivation");
+  });
+
+  it("refuses without a gesture in the frame and asks Kaiju nothing (ac-4)", async () => {
+    const fetchFn = server();
+    const { fromApp, posted } = mount({ fetchFn: fetchFn as unknown as typeof fetch });
+    await fromApp(openLink(1, "https://a.example/"));
+    await settle();
+    expect(answer(posted(), 1)).toMatchObject({
+      error: { code: -32601, data: { reason: "no_user_gesture" } },
+    });
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 });

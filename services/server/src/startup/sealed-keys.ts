@@ -116,6 +116,14 @@ export function sealedFamilies(keys: {
         site: kidCount(sql`${ssoProviders.clientSecretSealed}`, sql`${ssoProviders}`),
       },
       {
+        // KOBE-643: tracing auth headers entered in the Site console (site_settings `tracing`).
+        name: "tracing auth headers",
+        secret: envelope,
+        keyIds: keys.envelopeKeyIds,
+        // CASE keeps the jsonb cast to the `tracing` row: other settings are not JSON.
+        site: sql`SELECT split_part(t.sealed, '.', 2) AS kid, count(*)::int AS n FROM (SELECT CASE WHEN key = 'tracing' AND value LIKE '{%' THEN value::jsonb -> 'headers' ->> 'sealed' END AS sealed FROM public.site_settings) t WHERE t.sealed IS NOT NULL GROUP BY 1`,
+      },
+      {
         // KOBE-757: Workspace git connections' tokens and GitHub App keys (kind `git-hosts`).
         name: "git host credentials",
         secret: envelope,

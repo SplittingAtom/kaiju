@@ -138,11 +138,13 @@ describe("rail activity dots (ac-2)", () => {
 
     fake.agent.complete(runId);
     await waitFor(async () => expect(await activityOf("Deploy")).toBe("idle"));
-    // Ended off screen: new activity (KOBE-453), a quiet dot named for screen readers.
-    const quiet = await waitFor(async () =>
-      must((await row("Deploy")).querySelector('[data-status-dot="done"]')),
+    // Ended off screen: new activity (KOBE-453), the Threads button's red dot (KOBE-915), named
+    // for screen readers.
+    const red = await waitFor(async () =>
+      must((await row("Deploy")).querySelector("[data-kaiju-new-activity]")),
     );
-    expect(quiet).toBeTruthy();
+    expect(red.getAttribute("aria-hidden")).toBe("true");
+    expect((await row("Deploy")).querySelector("[data-status-dot]")).toBeNull();
     expect(
       within(await rail()).getByRole("button", { name: "Deploy", description: "New activity" }),
     ).toBeTruthy();

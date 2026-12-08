@@ -64,8 +64,11 @@ export interface TraceIntakeDeps {
   readonly key: Uint8Array;
   readonly budget: RelayBudget;
   readonly counters: TraceCounters;
-  /** Content capture (site setting): off strips content keys at intake already. */
-  readonly captureContent: boolean;
+  /**
+   * Content capture (site setting): off strips content keys at intake already. A function reads
+   * the setting in force (KOBE-643).
+   */
+  readonly captureContent: boolean | (() => boolean);
   /** The relay queue; returns how many spans it accepted. */
   readonly offer: (spans: readonly RelaySpan[]) => number;
   readonly recordRoot: (root: RunRootSpan) => void;
@@ -346,7 +349,8 @@ export class TraceIntake {
   }
 
   #withoutContent(attributes: Record<string, string | number>): Attributes {
-    if (this.#deps.captureContent) return attributes;
+    const capture = this.#deps.captureContent;
+    if (typeof capture === "function" ? capture() : capture) return attributes;
     const content = new Set<string>(SANDBOX_SPAN_CONTENT_KEYS);
     return Object.fromEntries(Object.entries(attributes).filter(([k]) => !content.has(k)));
   }

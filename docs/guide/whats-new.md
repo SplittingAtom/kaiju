@@ -1,12 +1,92 @@
 ---
 title: What's new
-summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. The Agents page's Site tab now shows agents as tiles, and site admins see each gallery agent's runs, tokens, Workspaces and schedules across all Workspaces for the last 30 days; when learning from a chat finds memories, a toast above the message box offers Review now; Smart Starters suggest conversations in a new chat from what the workspace often asks and uses (a workspace admin turns them on, members can keep their conversations out); the Default look's light theme now has a light grey page behind white panels and blue icons, and Catalyst's icons are blue too; a one-colour SVG logo can now have its own colour in the light and the dark theme, and Appearance suggests Logo takes the theme colour for such a logo; the model picker now shows each model's logo, and site admins can change the logos; the Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
+summary: What changed in the latest Kaiju releases for members and admins, with links to the pages that explain each change. A team admin can now let one app call one tool that changes something (Team console → Connectors, Allow app to call this); Switching Workspace now opens your latest conversation in that Workspace (else a new one), and a link to a conversation not in the current Workspace opens a new conversation with a short notice instead of an error; Site admins can now set tracing (collector endpoint, auth headers, capture content, on/off and Test connection) in Site console → System → Observability, without a Helm upgrade; Apps can now open links in a new tab when you click them (sites a site admin allowed open at once, others ask first); When the Threads panel button shows its red dot, the Threads panel now shows which thread and folder has the new activity, with Next new activity to open it; HTML and Markdown proposals now open their review on the Diffs tab; the column collapse buttons sit on the outer edges, and the collapsed conversation's strip shows the context gauge (click it for the Context panel); In a narrow rail the Files panel hides sizes and role badges before names, and the collapsed rail has a Team console icon for team admins; The artifact column and the conversation can now collapse to slim strips (Ctrl+Shift+, and Ctrl+Shift+.), and the collapsed conversation glows green while the agent works or waits for you and red after a failure; The Agents page's Site tab now shows agents as tiles, and site admins see each gallery agent's runs, tokens, Workspaces and schedules across all Workspaces for the last 30 days; when learning from a chat finds memories, a toast above the message box offers Review now; Smart Starters suggest conversations in a new chat from what the workspace often asks and uses (a workspace admin turns them on, members can keep their conversations out); the Default look's light theme now has a light grey page behind white panels and blue icons, and Catalyst's icons are blue too; a one-colour SVG logo can now have its own colour in the light and the dark theme, and Appearance suggests Logo takes the theme colour for such a logo; the model picker now shows each model's logo, and site admins can change the logos; the Threads panel's Clean up finds your threads idle for a period you pick and moves the ones you tick to Trash in one go; the conversation's agent now shows as its icon (name on hover or focus) in the composer chip, the status line and the agent picker; An HTML page's Rendered view now has preview tools (phone, tablet and desktop widths, zoom, Reload, the page's script errors with Send to agent, and Pick an element to point the agent at part of the page); the agent can now propose a small change to a large file as a few exact edits, reviewed like any proposal; artifact versions and project commits now compare in New version, Diffs and Old version tabs, a new agent proposal builds on its pending one, and a stale proposal can be applied to the current file when the changes do not overlap; text files now keep a version for each save, committed proposal and restore, with History, Compare and Restore in the editor; a page the agent writes for you is one file it opens and revises, and a shared copy says when its file has changed; HTML files get Rendered/Raw and HTML and Markdown proposals are reviewed in New version, Diffs and Old version tabs; site admins can now delete a workspace (30 days read-only first, accounts stay active); v1.4 connects Workspaces to git organizations on GitHub, Gitea and Forgejo and turns projects into Repos; v1.3 adds memories, and turning Allow memory off now turns memories off too.
 section: Getting started
 order: 4
 audience: member
 ---
 
 What changed in the latest release, in short, with a link to the page that explains each part.
+
+## Apps can change things when a team admin allows it
+
+An app could only read until now. A team admin can now let one app call one tool that changes
+something, such as the Stop button of a runtimes app: on the team console's **Connectors** page,
+tick **Allow _app_ to call this** under the tool in the **Write** column (a destructive tool asks
+to confirm). Without that, the app's call is refused and nothing changes. See
+[App write grants](admin/team-admin.md),
+[Apps in answers](connectors-and-apps.md#apps-in-answers) and, for app builders,
+[What the bridge offers](building-mcp-apps.md#what-the-bridge-offers).
+
+## Switching Workspace opens your latest conversation there
+
+Switching Workspace with a conversation open used to show "No thread with that id". Now the
+switch opens your most recently active conversation in the Workspace you switch to (as the server
+knows it, so from any tab or device), or a new conversation when you have none there; the old
+Workspace's conversation never comes along. A link or address naming a conversation that is not
+in the current Workspace (deleted, or in another Workspace) opens a new conversation with a short
+notice instead of the error. See [The rail](getting-started/layout.md#the-rail).
+
+## Apps open links in a new tab
+
+Clicking a link in an app, such as an application in a picker, now opens it in a new tab. Sites a
+site admin listed under the connector's **App links** open at once; for any other site Kaiju asks
+"This app wants to open _host_. Open?" first. See
+[Apps in answers](connectors-and-apps.md#apps-in-answers),
+[the site console](admin/site-admin.md) and, for app builders,
+[What the bridge offers](building-mcp-apps.md#what-the-bridge-offers).
+
+## Tracing in the Site console
+
+Site admins can now set where Kaiju sends its traces in **Site console → System →
+Observability**: the collector's endpoint, its auth headers (stored encrypted, never shown again),
+**Capture content**, on or off, and **Test connection**. A save applies within a minute without a
+restart. The endpoint must be one the installer allowed. See
+[Observability](admin/site-admin.md#observability).
+
+## Find the new activity in the Threads panel
+
+When the **Threads panel** button shows its red dot, the panel now shows where: a thread with new
+activity you have not seen has the same red dot beside its title (green while it runs, amber while
+it waits for your approval, as before), and every folder holding one shows it too, in the tree and
+in the narrow-window dropdown. **Next new activity** opens the next such thread. See
+[Where the new activity is](chat/threads-panel.md#where-the-new-activity-is).
+
+## Proposals open on Diffs
+
+A proposed edit to an HTML or Markdown file now opens its review on the **Diffs** tab, in the
+editor and on the conversation's card, so you can accept or reject the changes straight away;
+**New version** and **Old version** are one click away. Compare in a file's History still opens
+on New version. See [Review the agent's proposed edit](files/file-editor.md#review-the-agents-proposed-edit).
+
+## Collapse buttons on the outer edges; context on the collapsed strip
+
+**Collapse the artifact column** now sits at the right end of its tabs and **Collapse the
+conversation** at the left of the conversation's title line, each on the edge it folds toward;
+the keys are unchanged. The collapsed conversation's strip now shows the context gauge upright at
+its bottom, with the same colours as under the message box: point at it to see the tokens in use,
+click it to open the Context panel without expanding the conversation. See
+[Collapsing the columns](getting-started/layout.md#collapsing-the-columns).
+
+## Names first in a narrow rail
+
+As you make the rail narrower, the Files panel now hides file sizes and badges such as a project's
+role (**owner**, **editor**, **reader**) and the **editing** mark before it shortens any name;
+hover a row to read what is hidden, and screen readers still hear it. Collapsing the rail now
+leaves a **Team console** icon in its strip for team admins. See
+[Narrow rail](files/workspaces-and-projects.md#narrow-rail) and [The rail](getting-started/layout.md#the-rail).
+
+## Collapse the artifact column or the conversation
+
+Like the rail, the artifact column and the conversation can now fold to a slim strip.
+**Collapse the artifact column** (Ctrl+Shift+, or Cmd+Shift+, on a Mac) leaves a strip beside
+the rail with an icon for each open tab; **Collapse the conversation** (Ctrl+Shift+. or
+Cmd+Shift+.) leaves a strip on the right edge and gives the artifact column the whole width. The
+collapsed conversation's strip glows steady green while the agent works, pulses green while it
+waits for you (an approval, an interrupted answer, a paused queue) and flashes red, then stays
+red, after a failure, always with a word saying which. Kaiju remembers your choice for wide and
+medium windows on every device. See
+[Collapsing the columns](getting-started/layout.md#collapsing-the-columns).
 
 ## Gallery agents as tiles
 

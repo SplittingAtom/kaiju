@@ -12,10 +12,19 @@ import {
   type ConnectorExposureKind,
   type KaijuDb,
   type KaijuTx,
+  type PinnedTool,
 } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
+import {
+  connectorApps,
+  teamAppGrants,
+  type AppGrantView,
+  type ConnectorAppView,
+  clearTeamAppGrants,
+} from "./app-grants.js";
 import { usableSiteKeyIds } from "./site-key.js";
-import { modelVisible } from "./visibility.js";
+import { riskAnnotations } from "../mcp/catalog.js";
+import { appVisible, modelVisible } from "./visibility.js";
 
 /**
  * Team connector enablement (spec D27, KOBE-104). Connectors are off by default: no
@@ -38,6 +47,10 @@ export interface TeamConnectorToolView {
    * to Pi under any exposure (`exposedTools`), so the panel marks it not offered.
    */
   readonly model_visible: boolean;
+  /** KOBE-642: apps may call it (`_meta.ui.visibility` includes `"app"`, the default). */
+  readonly app_visible: boolean;
+  /** KOBE-642: its pinned MCP annotations, for the app write grant's warning. */
+  readonly annotations: Omit<PinnedTool["annotations"], "title">;
 }
 
 /**
@@ -108,6 +121,10 @@ export interface TeamConnectorView {
   readonly exposure: ConnectorExposureKind | null;
   readonly enabled_tools: readonly string[];
   readonly tools: readonly TeamConnectorToolView[];
+  /** KOBE-642: the connector's apps (pinned, approved templates) a write tool can be granted to. */
+  readonly apps: readonly ConnectorAppView[];
+  /** KOBE-642: the team's app write grants on it that still match the pins. */
+  readonly app_grants: readonly AppGrantView[];
 }
 
 type Row = typeof connectors.$inferSelect;
@@ -120,6 +137,13 @@ function view(
   e: Enablement | undefined,
   siteKeys: ReadonlySet<string>,
   templates: TemplateStates,
+  apps: {
+    readonly apps: ReadonlyMap<string, ConnectorAppView[]>;
+    readonly grants: ReadonlyMap<string, AppGrantView[]>;
+  } = {
+    apps: new Map(),
+    grants: new Map(),
+  },
 ): TeamConnectorView {
   return {
     id: row.id,
@@ -141,7 +165,11 @@ function view(
       status: t.status,
       app: toolApp(t.ui?.resource_uri, templates.get(row.id)),
       model_visible: modelVisible(t),
+      app_visible: appVisible(t),
+      annotations: riskAnnotations(t),
     })),
+    apps: apps.apps.get(row.id) ?? [],
+    app_grants: apps.grants.get(row.id) ?? [],
   };
 }
 
@@ -169,7 +197,14 @@ export async function listTeamConnectors(
       tx,
       rows.map((r) => r.id),
     );
-    return rows.map((r) => view(r, byId.get(r.id), siteKeys, templates));
+    const withTools = rows
+      .filter((r) => byId.has(r.id))
+      .map((r) => ({ id: r.id, tools: parseToolsSnapshot(r.toolsSnapshot) }));
+    const apps = {
+      apps: await connectorApps(tx, withTools),
+      grants: await teamAppGrants(tx, teamId, withTools),
+    };
+    return rows.map((r) => view(r, byId.get(r.id), siteKeys, templates, apps));
   });
 }
 
@@ -318,6 +353,8 @@ export async function disableTeamConnector(
       if (current === undefined) return false;
       if (current.exposure !== expectedExposure) return "changed_since_approval";
     }
+    // KOBE-642: its app write grants go with it, each audited (the FK cascade is the backstop).
+    await clearTeamAppGrants(tx, teamId, connectorId);
     const gone = await tx
       .delete(teamConnectors)
       .where(key)

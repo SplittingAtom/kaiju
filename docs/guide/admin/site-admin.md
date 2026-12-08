@@ -317,7 +317,7 @@ whether one stopped (see the install guide's "Workspace deletion").
   artifact column or the rail). Select a connector's name to open its details at the side: server
   URL, authentication and whose key it uses (never the key itself), status and when Kaiju last
   checked it for changes, which teams enabled it and with what exposure, its app templates
-  (`ui://`) with their approval and where each opens, and every tool under **Read only** or
+  (`ui://`) with their approval and where each opens, its **App links**, and every tool under **Read only** or
   **Write** with its description, risk hints (destructive, idempotent, open world), inputs, whether
   it is pinned or awaiting approval, and an **MCP-UI** badge when it opens an app. From 12 tools
   on, a **Filter tools** field narrows the list by name or description ("12 of 140 tools") and
@@ -328,6 +328,18 @@ whether one stopped (see the install guide's "Workspace deletion").
   Kaiju's built-in connectors and cannot be used for a registered connector. The upgrade to these
   names renamed a registered connector that already had one to `<name>-registered`, with its
   rules and settings, and recorded that in the audit log.
+- **App write grants.** Team admins may let one app call one Write tool (see
+  [Team admin](team-admin.md)). Approving a changed tool whose input schema or annotations
+  changed, or a changed app template, removes those grants in every team, so the review says
+  "_N_ app write grants will be removed" first and the confirmation says how many were removed.
+  A description-only change keeps them.
+- **App links.** Under a connector's app templates (in **Review**), **App links** lists the sites
+  its apps may open in a new tab straight away, after a member's click in the app: one origin per
+  line, `https://host`, `https://*.host` (any subdomain, not the domain itself) or either with a
+  `:port`, no path, at most 32. For example `https://*.app.example.com`. Any other https link an
+  app asks to open shows the member "This app wants to open _host_. Open?" first; other schemes
+  never open. Each open is recorded (`mcp.app_link_opened`, host only), and each change of the
+  list (`mcp.connector.link_origins_set`).
 - **Adding a connector that uses OAuth.** Kaiju lists an OAuth server's tools with a site admin's
   own connected account, so a new one has **No tools yet: connect an account** in the list until
   someone connects. The server is reached through Kaiju's connector policy like any other.
@@ -483,9 +495,36 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Audit forwarding**: whether audit events reach your security monitoring system (SIEM).
   Workspace events are forwarded with the same Site-safe details as the Audit log; site events
   as recorded.
+- **Observability**: where Kaiju sends its traces; see [Observability](#observability).
 - **Monitoring**: Kaiju's operational metrics (runs, approvals, models and tokens, sandboxes,
   background jobs) for Prometheus are set up at installation, not in the console; see
   [Monitoring with Prometheus](metrics.md).
+
+### Observability
+
+**System → Observability** sets tracing: Kaiju's server, MCP proxy, egress proxy (through the
+server) and model gateway send OpenTelemetry spans (ids, names, durations, status codes and sizes; message text
+only with **Capture content**) to one OTLP/HTTP collector such as Langfuse, Tempo or Phoenix.
+Site Owners and Admins only.
+
+- **Export traces** turns tracing on or off. Off stops every service exporting within a minute.
+- **Endpoint** is the collector's base URL (`/v1/traces` is added). It must be one your
+  installer allowed: the page lists the **Allowed collectors**, and a save to anything else is
+  refused with a message saying so. Before the first save the page shows what the installer set.
+- **Auth headers** are entered as `name=value`, one per line (for Langfuse,
+  `Authorization=Basic` and the base64 of `public-key:secret-key`). They are stored encrypted and
+  never shown again: the page lists their names. Leave the field empty to keep them; tick
+  **Remove the auth headers** to delete them. A new endpoint drops the old headers.
+- **Capture content** adds prompts, tool input and output and query strings to spans (each cut
+  to 4096 characters). Anyone who can read the collector can read them.
+- **Test connection** sends one test span to the endpoint in the form and says whether the
+  collector took it, or what went wrong (credentials refused, an error status, DNS, connection
+  refused, TLS, timeout, an address that is not allowed). It never shows the headers.
+
+**Save tracing** applies the change everywhere within a minute, with no restart, and records it in
+the audit log (`site.tracing.updated`, never a header value). When the installer keeps tracing in
+the Helm values, the page says **Set by Helm** and is read-only; **Test connection** still works.
+Details for operators are in `docs/tracing.md` ("Site console").
 
 ### Ingress rate limit
 

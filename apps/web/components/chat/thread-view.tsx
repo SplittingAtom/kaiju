@@ -14,6 +14,7 @@ import { AgentVersionBadge } from "./agent-version";
 import { ArtifactList } from "./artifact-list";
 import { CompactNowProvider, useCompactNow } from "./compact-now";
 import { useEdgeGlow } from "./edge-glow";
+import { CollapseConversationButton } from "./conversation-column";
 import { Composer } from "./composer";
 import { ComposerDictationProvider } from "./composer-steer";
 import { DraftProjectControl } from "./draft-project-control";
@@ -328,6 +329,7 @@ function ThreadViewBody({
       style={COMPOSER_VARS}
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
+        {inShell && <CollapseConversationButton />}
         <ThreadTitle state={state} controller={extras.controller} editable={inShell} />
         {state.threadId === null && inShell && !opening && <DraftProjectControl />}
         {label && (

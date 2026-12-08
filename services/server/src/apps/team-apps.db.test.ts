@@ -265,7 +265,7 @@ describe("app calls (ac-1, ac-4)", () => {
     });
     calls.length = 0;
     const cases: [string, unknown, number, string][] = [
-      ["drop_table", { table: "t" }, 403, "tool_not_read_only"],
+      ["drop_table", { table: "t" }, 403, "app_tool_not_granted"],
       ["query_sql", { table: "t" }, 403, "tool_not_app_visible"],
       ["only_other", { table: "t" }, 403, "tool_not_in_app"],
       ["preview_table", { table: 7 }, 422, "invalid_arguments"],
@@ -287,7 +287,7 @@ describe("app calls (ac-1, ac-4)", () => {
     expect((await appCall(alice, appId, "preview_table")).json.error.code).toBe("tool_drifted");
     expect(calls).toEqual([]);
     expect((await audits(id)).map((r) => [r.target.decision, r.target.reason])).toEqual([
-      ["denied", "tool_not_read_only"],
+      ["denied", "app_tool_not_granted"],
       ["denied", "tool_not_app_visible"],
       ["denied", "tool_not_in_app"],
       ["denied", "invalid_arguments"],
@@ -330,7 +330,9 @@ describe("app calls (ac-1, ac-4)", () => {
         [team, scope, user, effect, glob, rootId, scope === "user" ? "forever" : null],
       );
     await rule("user", "allow", "mcp__apps4_rules__drop_table", aliceId);
-    expect((await appCall(alice, appId, "drop_table")).json.error.code).toBe("tool_not_read_only");
+    expect((await appCall(alice, appId, "drop_table")).json.error.code).toBe(
+      "app_tool_not_granted",
+    );
     const ask = await rule("team", "ask", "mcp__apps4_rules__preview_table");
     expect((await appCall(alice, appId, "preview_table")).json.error.code).toBe("app_no_prompt");
     await h.admin.query(`DELETE FROM tool_rules WHERE id = $1`, [ask.rows[0]?.id]);
@@ -425,7 +427,7 @@ describe("rail picker calls naming the thread on screen (KOBE-460)", () => {
     const appId = appIdOf(id, "ui://cat/explorer");
     const own = await thread(aliceId);
     expect((await pickerCall(alice, appId, "drop_table", own)).json.error.code).toBe(
-      "tool_not_read_only",
+      "app_tool_not_granted",
     );
     await enable(id, "custom", ["mcp__apps460_rules__open_explorer"]);
     expect((await pickerCall(alice, appId, "preview_table", own)).json.error.code).toBe(
@@ -697,7 +699,7 @@ describe("tracing (KOBE-527)", () => {
     await traced(async (exporter) => {
       expect((await appCall(alice, appId, "drop_table")).status).toBe(403);
       expect(childOfRoute(exporter, "app_call.decide")?.attributes).toEqual({
-        "kaiju.app_call.outcome": "tool_not_read_only",
+        "kaiju.app_call.outcome": "app_tool_not_granted",
       });
       expect(named(exporter, "app_call.proxy")).toHaveLength(0);
     });
@@ -716,6 +718,108 @@ describe("tracing (KOBE-527)", () => {
       });
       expect(proxy?.status.code).toBe(SpanStatusCode.ERROR);
     });
+  });
+});
+
+describe("app links (KOBE-656)", () => {
+  const link = (
+    who: TestBrowser,
+    appId: string,
+    url: string,
+    confirmed?: boolean,
+    opened?: boolean,
+  ) =>
+    who.post(`/v1/team/apps/${appId}/links`, {
+      url,
+      ...(confirmed === undefined ? {} : { confirmed }),
+      ...(opened === undefined ? {} : { opened }),
+    });
+  const linkAudits = async (connectorId: string) =>
+    (
+      await h.admin.query<{ team_id: string; actor_id: string; target: Record<string, unknown> }>(
+        `SELECT team_id, actor_id, target FROM audit_log
+          WHERE action = 'mcp.app_link_opened' AND target->>'connectorId' = $1 ORDER BY seq`,
+        [connectorId],
+      )
+    ).rows;
+
+  it("site admins set the allowlist next to the pins; it is normalised, checked and audited", async () => {
+    const id = await connector("apps4-links-admin");
+    const set = (origins: unknown) => root.put(`${SITE}/${id}/link-origins`, { origins });
+    const ok = await set([" https://*.App.Foundry.example/ ", "https://docs.example.com"]);
+    expect(ok.status).toBe(200);
+    expect(ok.json.origins).toEqual(["https://*.app.foundry.example", "https://docs.example.com"]);
+    expect((await root.get(`${SITE}/${id}`)).json.connector.linkOrigins).toEqual(ok.json.origins);
+    for (const bad of [["http://x.example"], ["https://x.example/path"], ["https://a.*.example"]]) {
+      expect((await set(bad)).status).toBe(400);
+    }
+    expect((await alice.put(`${SITE}/${id}/link-origins`, { origins: [] })).status).toBe(403);
+    await set(["https://*.app.foundry.example", "https://docs.example.com"]);
+    const rows = await h.admin.query<{ target: Record<string, unknown> }>(
+      `SELECT target FROM audit_log WHERE action = 'mcp.connector.link_origins_set'
+        AND target->>'connectorId' = $1`,
+      [id],
+    );
+    expect(rows.rows).toHaveLength(1);
+  });
+
+  it("opens an allowlisted origin, asks for any other https URL, and audits each open by host (ac-3, ac-6)", async () => {
+    const id = await connector("apps4-links");
+    const appId = appIdOf(id, "ui://cat/explorer");
+    await root.put(`${SITE}/${id}/link-origins`, { origins: ["https://*.app.foundry.example"] });
+
+    const url = "https://sales.app.foundry.example/a?secret=1";
+    const direct = await link(alice, appId, url);
+    expect(direct.status).toBe(200);
+    expect(direct.json).toEqual({ decision: "open", host: "sales.app.foundry.example" });
+    // Only an open the browser reports as made is recorded (review 4).
+    expect(await linkAudits(id)).toEqual([]);
+    expect((await link(alice, appId, url, false, true)).json).toMatchObject({ decision: "open" });
+
+    const ask = await link(alice, appId, "https://elsewhere.example/b");
+    expect(ask.json).toEqual({ decision: "confirm", host: "elsewhere.example" });
+    // An unconfirmed report of another site is not an open.
+    const sneaky = await link(alice, appId, "https://elsewhere.example/b", false, true);
+    expect(sneaky.json).toEqual({ decision: "confirm", host: "elsewhere.example" });
+    expect(await linkAudits(id)).toHaveLength(1);
+
+    const confirmed = await link(alice, appId, "https://elsewhere.example/b", true, true);
+    expect(confirmed.json).toEqual({ decision: "open", host: "elsewhere.example" });
+
+    const rows = await linkAudits(id);
+    expect(rows.map((r) => r.target)).toEqual([
+      {
+        connectorId: id,
+        userId: aliceId,
+        uri: "ui://cat/explorer",
+        templateSha256: sha(TEMPLATE),
+        host: "sales.app.foundry.example",
+        via: "allowlist",
+      },
+      {
+        connectorId: id,
+        userId: aliceId,
+        uri: "ui://cat/explorer",
+        templateSha256: sha(TEMPLATE),
+        host: "elsewhere.example",
+        via: "confirmed",
+      },
+    ]);
+    expect(rows.every((r) => r.team_id === team && r.actor_id === aliceId)).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain("secret");
+  });
+
+  it("refuses non-https URLs and apps the member does not have (ac-2)", async () => {
+    const id = await connector("apps4-links-bad");
+    const appId = appIdOf(id, "ui://cat/explorer");
+    for (const url of ["javascript:alert(1)", "http://x.example", "https://u:p@x.example", "/x"]) {
+      const res = await link(alice, appId, url, true);
+      expect(res.status).toBe(422);
+      expect(res.json.error.code).toBe("invalid_url");
+    }
+    const unknown = await link(alice, "a".repeat(64), "https://x.example");
+    expect(unknown.status).toBe(404);
+    expect(await linkAudits(id)).toEqual([]);
   });
 });
 

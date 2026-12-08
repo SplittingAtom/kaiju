@@ -5,10 +5,13 @@ import {
   MESSAGE_TEXT_MAX,
   MODEL_CONTEXT_MAX,
   NOT_ALLOWED,
+  NO_USER_GESTURE,
   attachHostBridge,
   type HostBridgeHandlers,
+  type OpenLinkAnswer,
   type ToolCallAnswer,
 } from "./host-bridge";
+import { OPEN_LINK_COOLDOWN_MS } from "./open-link";
 
 /**
  * KOBE-437 (MA-5): Kaiju's own host bridge for MCP Apps (spec T4, §7): the source window and the
@@ -17,7 +20,10 @@ import {
  */
 type Posted = Record<string, unknown>;
 
-function setup(overrides: Partial<HostBridgeHandlers> = {}) {
+function setup(
+  overrides: Partial<HostBridgeHandlers> = {},
+  options: { userGesture?: () => boolean } = {},
+) {
   const frame = { postMessage: vi.fn() } as unknown as Window;
   const handlers: HostBridgeHandlers = {
     callTool: vi.fn(async () => ({ ok: true as const, result: { content: [] } })),
@@ -35,6 +41,7 @@ function setup(overrides: Partial<HostBridgeHandlers> = {}) {
     handlers,
     hostContext: () => ({ theme: "light", displayMode: "inline" }),
     now: () => now,
+    ...options,
   });
   const send = (data: unknown, opts: { source?: unknown; origin?: string } = {}) =>
     window.dispatchEvent(
@@ -154,11 +161,10 @@ describe("source and origin (spec T4, ac-2)", () => {
 });
 
 describe("the §7 method table (ac-3)", () => {
-  it("denies open-link, download-file, resources/*, sampling, elicitation and unknown methods", async () => {
+  it("denies download-file, resources/*, sampling, elicitation and unknown methods", async () => {
     const t = setup();
     detach = t.bridge.detach;
     const denied = [
-      "ui/open-link",
       "ui/download-file",
       "resources/read",
       "resources/list",
@@ -515,5 +521,112 @@ describe("per-frame limits (spec T4)", () => {
     t.send(rpc(1, "tools/call", { name: "t" }));
     await t.flush();
     expect(t.reply(1)?.error).toMatchObject({ data: { reason: "result_too_large" } });
+  });
+});
+
+describe("ui/open-link (KOBE-656)", () => {
+  const opener = () => vi.fn(async (): Promise<OpenLinkAnswer> => ({ ok: true as const }));
+
+  it("advertises openLinks only when the host can open links (ac-1)", async () => {
+    const t = setup({ openLink: opener() });
+    detach = t.bridge.detach;
+    t.send(rpc(1, "ui/initialize"));
+    await t.flush();
+    const result = t.reply(1)?.result as Record<string, Record<string, unknown>>;
+    expect(result.hostCapabilities?.openLinks).toEqual({});
+  });
+
+  it("opens an https URL after a gesture and answers {} (ac-3)", async () => {
+    const openLink = opener();
+    const t = setup({ openLink }, { userGesture: () => true });
+    detach = t.bridge.detach;
+    t.send(rpc(1, "ui/open-link", { url: "https://a.app.example.com/x" }));
+    await t.flush();
+    expect(openLink).toHaveBeenCalledWith("https://a.app.example.com/x");
+    expect(t.reply(1)).toMatchObject({ result: {} });
+  });
+
+  it.each([
+    ["javascript", "javascript:alert(1)"],
+    ["data", "data:text/html,x"],
+    ["blob", "blob:https://example.com/1"],
+    ["http", "http://example.com"],
+    ["file", "file:///etc/passwd"],
+    ["relative", "/v1/team"],
+    ["userinfo", "https://u:p@example.com"],
+    ["too long", `https://example.com/${"a".repeat(2048)}`],
+  ])("refuses %s with -32602 and opens nothing (ac-2)", async (_, url) => {
+    const openLink = opener();
+    const t = setup({ openLink }, { userGesture: () => true });
+    detach = t.bridge.detach;
+    t.send(rpc(1, "ui/open-link", { url }));
+    await t.flush();
+    expect(t.reply(1)?.error).toMatchObject({ code: -32602 });
+    expect(openLink).not.toHaveBeenCalled();
+  });
+
+  it("refuses without a recent gesture in the frame (ac-4)", async () => {
+    const openLink = opener();
+    const t = setup({ openLink }, { userGesture: () => false });
+    detach = t.bridge.detach;
+    t.send(rpc(1, "ui/open-link", { url: "https://example.com" }));
+    await t.flush();
+    expect(t.reply(1)?.error).toEqual({
+      code: -32601,
+      message: expect.any(String),
+      data: { reason: NO_USER_GESTURE },
+    });
+    expect(openLink).not.toHaveBeenCalled();
+  });
+
+  it("opens at most one link per gesture: one at a time, then a cooldown (ac-4)", async () => {
+    let finish: (a: OpenLinkAnswer) => void = () => undefined;
+    const openLink = vi.fn(
+      () =>
+        new Promise<OpenLinkAnswer>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const t = setup({ openLink }, { userGesture: () => true });
+    detach = t.bridge.detach;
+    t.send(rpc(1, "ui/open-link", { url: "https://example.com/1" }));
+    t.send(rpc(2, "ui/open-link", { url: "https://example.com/2" }));
+    await t.flush();
+    expect(t.reply(2)?.error).toMatchObject({ data: { reason: NO_USER_GESTURE } });
+    finish({ ok: true });
+    await t.flush();
+    expect(t.reply(1)).toMatchObject({ result: {} });
+    t.send(rpc(3, "ui/open-link", { url: "https://example.com/3" }));
+    await t.flush();
+    expect(t.reply(3)?.error).toMatchObject({ data: { reason: NO_USER_GESTURE } });
+    t.tick(OPEN_LINK_COOLDOWN_MS);
+    t.send(rpc(4, "ui/open-link", { url: "https://example.com/4" }));
+    await t.flush();
+    finish({ ok: true });
+    await t.flush();
+    expect(t.reply(4)).toMatchObject({ result: {} });
+    expect(openLink).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns the host's refusal, e.g. the member declined, for the app to show (ac-3)", async () => {
+    const openLink = vi.fn(async (): Promise<OpenLinkAnswer> => ({
+      ok: false,
+      code: "link_declined",
+      message: "You chose not to open example.com.",
+    }));
+    const t = setup({ openLink }, { userGesture: () => true });
+    detach = t.bridge.detach;
+    t.send(rpc(1, "ui/open-link", { url: "https://example.com" }));
+    await t.flush();
+    expect(t.reply(1)?.error).toEqual({
+      code: -32000,
+      message: "You chose not to open example.com.",
+      data: { reason: "link_declined" },
+    });
+    // A Cancel spends the gesture too: no re-asking at once (review 1).
+    t.send(rpc(2, "ui/open-link", { url: "https://example.com" }));
+    await t.flush();
+    expect(t.reply(2)?.error).toMatchObject({ data: { reason: NO_USER_GESTURE } });
+    expect(openLink).toHaveBeenCalledTimes(1);
   });
 });

@@ -12,10 +12,12 @@ import {
   templateFrameUrl,
   type TemplateSource,
   type TemplateVersion,
+  grantsClearedText,
+  grantsWillGoText,
 } from "../../../lib/admin/api/site/connectors";
 import { APP_FRAME_SANDBOX } from "../../../lib/apps/app-frame";
 import { attachStubBridge } from "../../../lib/apps/preview-bridge";
-import { Badge, Button, Card, Select } from "../../ui/console";
+import { Badge, Button, Card, Notice, Select } from "../../ui/console";
 import { ResourceView } from "../parts";
 import { useResource, type Mutation } from "../use-resource";
 import { SourceDiff } from "./source-diff";
@@ -168,6 +170,14 @@ function TemplateCard({
               ? "(changed)"
               : null}
       </h3>
+      {t.change === "changed" && (t.appGrants ?? 0) > 0 ? (
+        <Notice tone="warn">
+          <p>
+            {grantsWillGoText(t.appGrants ?? 0)} when you approve this version. Team admins must
+            grant them again.
+          </p>
+        </Notice>
+      ) : null}
       {t.invalid ? (
         <p className="m-0 mb-2 text-sm">
           <Badge tone="attention">Cannot be approved</Badge> {INVALID_TEXT[t.invalid] ?? t.invalid}
@@ -247,7 +257,8 @@ export function TemplateReviewSection({
     const reviewed = [{ uri, pinnedHash }];
     const done = await mutation.run(
       () => approveConnectorTemplates(connector.id, reviewed),
-      (r) => `Approved ${r.approved.length} app template${r.approved.length === 1 ? "" : "s"}.`,
+      (r) =>
+        `Approved ${r.approved.length} app template${r.approved.length === 1 ? "" : "s"}.${grantsClearedText(r.appGrantsCleared)}`,
     );
     reload();
     if (done) onChanged();

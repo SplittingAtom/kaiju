@@ -18,6 +18,7 @@ import {
   chooseNode,
 } from "./testing";
 import { must } from "../../lib/testing/must";
+import { THREAD_NOT_FOUND_NOTICE } from "./thread-not-found-notice";
 
 let fake: FakeKaiju;
 
@@ -253,9 +254,10 @@ describe("thread list (RemoteThreadListAdapter)", () => {
 });
 
 describe("errors", () => {
-  it("renders 404 for an unknown or invisible thread", async () => {
+  it("an unknown or invisible thread opens a new conversation with a notice (KOBE-933)", async () => {
     openApp(fake, "00000000-0000-4000-8000-00009999aaaa");
-    expect((await screen.findAllByText("No thread with that id."))[0]).toBeTruthy();
+    expect(await screen.findByText(THREAD_NOT_FOUND_NOTICE)).toBeTruthy();
+    expect(screen.queryByText("No thread with that id.")).toBeNull();
   });
 
   it("renders 403 with the way out, and team_mismatch with Reload", async () => {

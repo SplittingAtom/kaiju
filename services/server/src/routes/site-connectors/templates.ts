@@ -8,11 +8,17 @@ import {
   connectorTemplateSource,
   reviewConnectorTemplates,
 } from "../../connectors/template-review.js";
+import { appGrantCounts, sweepAppGrants } from "../../connectors/app-grants.js";
 import { setPlacementSchema, setTemplatePlacement } from "../../connectors/template-placement.js";
+import {
+  LINK_ORIGINS_INVALID,
+  setLinkOrigins,
+  setLinkOriginsSchema,
+} from "../../connectors/link-origins.js";
 import { invalidRequest, param, parseBody } from "../../http/request.js";
 import { idSchema, notFound, TEMPLATE_APPROVAL_MESSAGES, type ConnectorKit } from "./shared.js";
 
-/** A connector's ui:// templates: list, source, preview frame, approval and placement. */
+/** A connector's ui:// templates: list, source, preview frame, approval, placement, link origins. */
 export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
   const { deps, db } = kit;
@@ -20,7 +26,12 @@ export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: Au
   app.get("/:id/templates", async (c) => {
     const id = param(c, "id", idSchema);
     const templates = id.success ? await reviewConnectorTemplates(db, id.data) : undefined;
-    return templates ? c.json({ templates }) : notFound(c);
+    if (!templates || !id.success) return notFound(c);
+    // KOBE-642: app write grants of each app; approving a re-pin clears them.
+    const counts = await appGrantCounts(db, id.data);
+    return c.json({
+      templates: templates.map((t) => ({ ...t, appGrants: counts.templates.get(t.uri) ?? 0 })),
+    });
   });
 
   // A template's bytes for the escaped diff and the stubbed preview: JSON only, never text/html,
@@ -83,7 +94,10 @@ export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: Au
       );
     }
     const result = await approveConnectorTemplates(db, id.data, input, c.get("user").id);
-    if (result.ok) return c.json({ approved: result.approved });
+    if (result.ok) {
+      const appGrantsCleared = await sweepAppGrants(db, id.data);
+      return c.json({ approved: result.approved, appGrantsCleared });
+    }
     if (result.error === "not_found") return notFound(c);
     return c.json(
       { code: result.error, uri: result.uri, message: TEMPLATE_APPROVAL_MESSAGES[result.error] },
@@ -103,6 +117,16 @@ export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: Au
     if (result.ok) return c.json({ uri: result.uri, placement: result.placement });
     if (result.error === "not_found") return notFound(c);
     return c.json({ code: "not_found", message: "That connector has no such template." }, 404);
+  });
+
+  // The origins its apps may open without asking (KOBE-656), next to the template pins.
+  app.put("/:id/link-origins", async (c) => {
+    const id = param(c, "id", idSchema);
+    if (!id.success) return notFound(c);
+    const input = await parseBody(c, setLinkOriginsSchema);
+    if (!input) return invalidRequest(c, LINK_ORIGINS_INVALID);
+    const origins = await setLinkOrigins(db, id.data, input);
+    return origins ? c.json({ origins }) : notFound(c);
   });
 
   return app;
