@@ -50,4 +50,7 @@ different.
   `workspace-deletion.db.test.ts` and `dialog.db.test.ts` (2 workers, dev Postgres).
 - KOBE-944 ac-1: 30/30 runs of `mention-picker.test.tsx` together with `conversation.test.tsx`
   and `approvals.test.tsx` (2 workers), run at the same time as the db loop for load.
-- `pnpm verify` and `pnpm --filter @kaiju/server test:db`: see PR.
+- `pnpm verify` (with `KAIJU_TEST_DATABASE_URL`): green, including `@kaiju/server` `test:db`
+  (359 files, 4083 tests). The first attempt failed in an unrelated model-gateway test,
+  `two-replicas-site.db.test.ts` (site-wide budget holds, most likely another agent's run on
+  the shared dev Postgres). That file passed alone, and the second verify was green.
