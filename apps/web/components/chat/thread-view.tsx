@@ -37,6 +37,7 @@ import { ThreadTitle } from "./thread-title";
 import { useThreadOpening } from "./thread-on-screen";
 import { useFollowLatest } from "./use-follow";
 import { useReveal, useRevealRequests } from "./use-reveal";
+import { THREAD_TITLE_ID, usePane, usePaneDomId } from "./pane-context";
 
 interface ThreadStatusCue {
   readonly label: string;
@@ -173,6 +174,8 @@ function MessagesAndComposer({
   /** The chat shell shows the context gauge under the composer; the builder's test pane not. */
   readonly inShell: boolean;
 }) {
+  // A second pane (SC-A) leaves the focus where the member is.
+  const autoFocus = inShell && usePane() === "primary";
   const { state } = extras;
   const starters = useAgentStarters(extras);
   // KOBE-866 review H2: the stand-in new conversation of a thread still opening offers nothing.
@@ -189,6 +192,7 @@ function MessagesAndComposer({
   // To review's evidence quotes scroll here (KOBE-396).
   useRevealRequests(state.threadId, extras.controller);
   const tree = useTreeData();
+  const titleId = usePaneDomId(THREAD_TITLE_ID);
   // The palette's message actions act on the message last focused or hovered (CT4).
   const remember = (target: EventTarget) => {
     const id = (target as Element).closest?.("[data-message-id]")?.getAttribute("data-message-id");
@@ -204,7 +208,7 @@ function MessagesAndComposer({
           scrollToBottomOnInitialize={false}
           scrollToBottomOnThreadSwitch={false}
           role="region"
-          aria-labelledby="kaiju-thread-title"
+          aria-labelledby={titleId}
           // Only the message list is busy: the opening box's status stays announced (review N2).
           aria-busy={opening || undefined}
           data-kaiju-scroll="messages"
@@ -261,7 +265,7 @@ function MessagesAndComposer({
               <Composer
                 extras={extras}
                 footer={inShell ? <ComposerGauge /> : undefined}
-                autoFocus={inShell}
+                autoFocus={autoFocus}
               />
             </div>
           </ComposerDictationProvider>
@@ -310,6 +314,8 @@ function ThreadViewBody({
   readonly onOpenThread?: ((threadId: string) => void) | undefined;
   readonly inShell?: boolean;
 }) {
+  // The pane it fills (split conversations, SC-A); the first when not split.
+  const pane = usePane();
   const extras = useKaijuExtras();
   const isEmpty = useAuiState((s) => s.thread.messages.length === 0);
   const glow = useEdgeGlow(extras?.state ?? DRAFT_STATE);
@@ -324,12 +330,14 @@ function ThreadViewBody({
   return (
     <ThreadPrimitive.Root
       data-kaiju-thread-root
+      data-kaiju-thread-pane={pane}
       data-kaiju-edge-glow={glow ?? undefined}
       className="bg-card @container relative flex min-h-0 flex-1 flex-col overflow-hidden"
       style={COMPOSER_VARS}
     >
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 pt-3 pb-2">
-        {inShell && <CollapseConversationButton />}
+        {/* Collapsing a pane of its own is SC-C (KOBE-918): the first pane's collapses the column. */}
+        {inShell && pane === "primary" && <CollapseConversationButton />}
         <ThreadTitle state={state} controller={extras.controller} editable={inShell} />
         {state.threadId === null && inShell && !opening && <DraftProjectControl />}
         {label && (

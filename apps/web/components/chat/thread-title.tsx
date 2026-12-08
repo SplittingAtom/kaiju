@@ -9,6 +9,7 @@ import { useBindCommands } from "../shell/command-bindings";
 import { ProjectTitleMenu } from "./project-title-menu";
 import { useDraftProjectState, useProjectName } from "./use-draft-project";
 import { useDocumentTitle } from "./use-document-title";
+import { THREAD_TITLE_ID, usePaneDomId } from "./pane-context";
 
 const UNTITLED = "Untitled conversation";
 const MAX_TITLE = 200;
@@ -130,10 +131,11 @@ export function ThreadTitle({
   };
 
   const renameable = editable && canRename(state);
+  const titleId = usePaneDomId(THREAD_TITLE_ID);
   return (
     <span ref={wrapper} className="flex max-w-full min-w-0 items-center gap-1">
       <h2
-        id="kaiju-thread-title"
+        id={titleId}
         className={draft === null && !renameable ? "text-sm font-medium" : "sr-only"}
       >
         {inProject ? (

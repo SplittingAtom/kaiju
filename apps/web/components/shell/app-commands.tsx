@@ -66,6 +66,36 @@ function columnsBindings(columns: ColumnsApi): MenuBindings {
 }
 
 /**
+ * The workspace's own actions for the command listings and the shortcuts (KOBE-224, KOBE-225),
+ * bound once for the chat whatever the layout shows (collapsed rail, drawer, one column): Files
+ * (Mod+Shift+F, `/files`), the rail's toggle, the artifact column, Detail, the theme, and
+ * collapsing the artifact column or the conversation (KOBE-913). New conversation and
+ * previous/next conversation act on a pane: `PaneCommands`.
+ */
+export function AppCommands() {
+  const rail = useRail();
+  const panel = useArtifactPanel();
+  const columns = useColumns();
+  const detail = useDetail();
+  const theme = useTheme();
+  // KOBE-819: a Repo conversion notice in the bell (outside the rail) shows the Files panel.
+  useEffect(() => (rail ? onShowFilesRequest(() => rail.reveal("files")) : undefined), [rail]);
+  useBindCommands({
+    ...(rail
+      ? { files: { onSelect: () => rail.reveal("files") }, "toggle-rail": railBinding(rail) }
+      : {}),
+    ...(panel ? { "toggle-artifacts": artifactsBinding(panel) } : {}),
+    ...(columns ? columnsBindings(columns) : {}),
+    detail: {
+      label: detail.expanded ? "Hide all details" : "Show all details",
+      onSelect: detail.toggle,
+    },
+    theme: { label: theme === "dark" ? "Light theme" : "Dark theme", onSelect: toggleTheme },
+  });
+  return null;
+}
+
+/**
  * Previous and next conversation (Mod+[ and Mod+]) in the rail's exact order (its groups, from
  * the same provider), folded groups included, Archived and Trash left out; no wrapping.
  */
@@ -88,23 +118,15 @@ function useThreadSteps(): MenuBindings {
 }
 
 /**
- * The workspace's own actions for the command listings and the shortcuts (KOBE-224, KOBE-225),
- * bound once for the chat whatever the layout shows (collapsed rail, drawer, one column): New
- * conversation (what `ThreadListPrimitive.New` calls), Files (Mod+Shift+F, `/files`), the rail's
- * toggle, the artifact column, Detail, the theme, previous/next conversation, and collapsing the
- * artifact column or the conversation (KOBE-913).
+ * A conversation pane's own actions (split conversations SC-A, KOBE-916): New conversation (what
+ * `ThreadListPrimitive.New` calls; SC-7: it replaces the focused pane) and previous/next
+ * conversation, on the pane's runtime. Rendered inside each pane's `CommandScope`, so the palette
+ * and the shortcuts act on the focused pane.
  */
-export function AppCommands() {
+export function PaneCommands() {
   const aui = useAui();
-  const rail = useRail();
-  const panel = useArtifactPanel();
-  const columns = useColumns();
-  const detail = useDetail();
-  const theme = useTheme();
   const steps = useThreadSteps();
   const endDraftProject = useEndDraftProject();
-  // KOBE-819: a Repo conversion notice in the bell (outside the rail) shows the Files panel.
-  useEffect(() => (rail ? onShowFilesRequest(() => rail.reveal("files")) : undefined), [rail]);
   useBindCommands({
     "new-thread": {
       onSelect: () => {
@@ -112,16 +134,6 @@ export function AppCommands() {
         aui.threads.switchToNewThread();
       },
     },
-    ...(rail
-      ? { files: { onSelect: () => rail.reveal("files") }, "toggle-rail": railBinding(rail) }
-      : {}),
-    ...(panel ? { "toggle-artifacts": artifactsBinding(panel) } : {}),
-    ...(columns ? columnsBindings(columns) : {}),
-    detail: {
-      label: detail.expanded ? "Hide all details" : "Show all details",
-      onSelect: detail.toggle,
-    },
-    theme: { label: theme === "dark" ? "Light theme" : "Dark theme", onSelect: toggleTheme },
     ...steps,
   });
   return null;

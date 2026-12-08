@@ -53,6 +53,7 @@ import { MemoryToast } from "./memory-toast";
 import { DeletionReadOnlyBanner, usePendingDeletion } from "./workspace-deletion-banner";
 import { ComposerOpening } from "./composer-opening";
 import { takeFocusAfterOpening, useThreadOpening } from "./thread-on-screen";
+import { COMPOSER_HINT_ID, COMPOSER_ID, usePaneDomId } from "./pane-context";
 
 export { INSERT_SETTLE_MS, settlesInsert } from "./composer-app-inserts";
 
@@ -163,6 +164,8 @@ export function Composer({
     ),
   );
   const editLast = useBoundCommands()["edit-last-message"];
+  const composerId = usePaneDomId(COMPOSER_ID);
+  const hintId = usePaneDomId(COMPOSER_HINT_ID);
   const onKeyDown: (e: KeyboardEvent<HTMLTextAreaElement>) => void = createKeyDown({
     rowDrop,
     state,
@@ -225,16 +228,16 @@ export function Composer({
             pending={appInsert.pending}
             onConfirm={appInsert.confirm}
           />
-          <label htmlFor="kaiju-composer" className="sr-only">
+          <label htmlFor={composerId} className="sr-only">
             Message
           </label>
           <ComposerPrimitive.Input
             ref={input}
-            id="kaiju-composer"
+            id={composerId}
             placeholder={
               running ? "Type to queue a message, or steer the agent" : "Message the agent"
             }
-            aria-describedby="kaiju-composer-hint"
+            aria-describedby={hintId}
             aria-keyshortcuts={ariaKeyShortcuts(shortcutOf("focus-composer"))}
             onKeyDown={onKeyDown}
             submitMode="enter"

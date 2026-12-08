@@ -8,15 +8,13 @@ import { AssistantRuntimeProvider, Suggestions, useAui } from "@assistant-ui/rea
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { ChatSession } from "../../lib/chat/session";
-import { createThreadListAdapter } from "../../lib/chat/thread-list-adapter";
-import { useThreadListReload } from "../../lib/chat/use-thread-list-reload";
-import { threadFromUrl, useThreadUrl, UUID } from "../../lib/chat/use-thread-url";
+import { splitConversationsOn } from "../../lib/chat/split-flag";
+import { threadFromUrl, useThreadUrls, UUID } from "../../lib/chat/use-thread-url";
 import { createFilesApi } from "../../lib/files/api";
 import { AREAS, areaFromUrl, onChatPage } from "../../lib/shell/areas";
 import { rememberLastThread } from "../../lib/shell/last-thread";
 import { panelOfPath, TREE_PANEL_HREF, type Panel } from "../../lib/shell/panels";
 import type { LayoutPreferencesApi } from "../../lib/shell/preferences";
-import { ThreadAppsProvider } from "../apps/thread-apps";
 import { FileGoneNotice } from "../files/file-tab";
 import { WorkspaceProjectsProvider } from "../projects/workspace-projects";
 import { AppCommands } from "../shell/app-commands";
@@ -35,25 +33,26 @@ import { ThreadSearch } from "../shell/thread-search";
 import { ThreadsPanelContent } from "../shell/threads-panel";
 import { WorkspacePanel } from "../shell/workspace-panel";
 import { WorkspaceRail } from "../shell/workspace-rail";
-import { ThreadBlockedProvider } from "./answer-blocked";
-import { AnswerFeedbackProvider } from "./answer-feedback";
 import { ArtifactPanel } from "./artifact-panel";
 import { ArtifactPanelProvider, useArtifactPanel } from "./artifact-state";
+import {
+  ConversationProviders,
+  PaneFrame,
+  PaneScope,
+  SecondPane,
+  STARTER_SUGGESTIONS,
+  usePaneRuntime,
+} from "./chat-pane";
 import { ConversationColumn } from "./conversation-column";
+import { FocusedPaneContext, type PaneId } from "./pane-context";
 import { DetailProvider } from "./detail";
-import { useKaijuRuntime } from "./kaiju-runtime";
-import { ThreadMarkersProvider } from "./markers";
-import { ThreadUsageProvider } from "./message-footer";
 import { RetentionNotice } from "./retention-notice";
 import { WorkspaceDeletionBanner } from "./workspace-deletion-banner";
 import { SavedSkillNotice } from "./saved-skill-notice";
 import { ThreadActivityWatch } from "./thread-activity";
-import { ThreadOnScreenContext, ThreadOpeningContext } from "./thread-on-screen";
 import { ThreadNotFoundNotice } from "./thread-not-found-notice";
-import { useOpeningThread } from "./use-opening-thread";
 import { ThreadView } from "./thread-view";
 import { TreeHost, type TreeRoute } from "./tree-host";
-import { TeamModelsProvider } from "./use-team-models";
 import styles from "./chat.module.css";
 
 /**
@@ -87,25 +86,6 @@ function WorkspaceGrid(
   );
 }
 
-/** Starter prompts on an empty conversation; picking one fills the composer. */
-const STARTER_SUGGESTIONS = [
-  {
-    title: "Analyse a spreadsheet",
-    label: "and chart the result",
-    prompt: "Analyse the CSV in my files and chart the most important trend.",
-  },
-  {
-    title: "Write a script",
-    label: "and run it in the sandbox",
-    prompt: "Write a Python script that renames my files by date, and run it.",
-  },
-  {
-    title: "Summarise my files",
-    label: "what is in it?",
-    prompt: "List my files and summarise what each one is for.",
-  },
-];
-
 export function ChatWorkspace({
   session,
   teamName,
@@ -130,11 +110,32 @@ export function ChatWorkspace({
   readonly fetchFn: typeof fetch | undefined;
 }) {
   const filesApi = useMemo(() => createFilesApi(session.teamId, fetchFn), [session, fetchFn]);
-  const [threadId, setThreadId] = useThreadUrl(session.teamId, pathname);
+  // Split conversations (SC-A, KOBE-916): behind a flag until their layout (SC-B, KOBE-917).
+  const [split] = useState(splitConversationsOn);
+  const {
+    first: threadId,
+    setFirst: setThreadId,
+    second,
+    setSecond,
+  } = useThreadUrls(session.teamId, pathname, split);
+  // The focused pane (the member's last click or key in one): global commands act on it.
+  const [focusedPane, setFocusedPane] = useState<PaneId>("primary");
+  const focused: PaneId = second === undefined ? "primary" : focusedPane;
   // The panels return here, to this thread (CE4, KOBE-452).
   useEffect(() => rememberLastThread(session.teamId, threadId), [session, threadId]);
-  // The thread on screen is seen: never "new activity" (KOBE-453, the Threads button's dot).
-  useEffect(() => session.activity.setOnScreen(threadId ?? null), [session, threadId]);
+  // The threads on screen are seen: never "new activity" (KOBE-453, the Threads button's dot).
+  useEffect(
+    () =>
+      session.activity.setOnScreen(
+        second === undefined ? (threadId ?? null) : [threadId ?? null, second],
+      ),
+    [session, threadId, second],
+  );
+  // A thread chosen in the palette or the search opens in the focused pane.
+  const openThread = useCallback(
+    (id: string) => (focused === "secondary" ? setSecond(id) : setThreadId(id)),
+    [focused, setSecond, setThreadId],
+  );
   // A link from before KOBE-452 (`/?thread=…&area=memory`) opens that page's panel over the thread.
   useEffect(() => {
     const area = onChatPage() ? areaFromUrl() : undefined;
@@ -147,15 +148,6 @@ export function ChatWorkspace({
   const { setOpen: setBarMenuOpen } = useBarMenu();
   useEffect(() => setBarMenuOpen(false), [threadId, setBarMenuOpen]);
   const [listError, setListError] = useState<ApiError | null>(null);
-  // KOBE-866: the thread the address asked for while the runtime has not switched to it yet.
-  const { opening, onFetchFailed, markSwitched, missing, dismissMissing } = useOpeningThread(
-    threadId,
-    setThreadId,
-  );
-  const adapter = useMemo(
-    () => createThreadListAdapter(session, { onError: setListError, onFetchFailed }),
-    [session, onFetchFailed],
-  );
   // `/?project=<id>` starts the next new conversation inside that project (KOBE-164): on the first
   // load and whenever a link brings the chat back with one (a project page's Open to mount or Open
   // in a conversation is a client-side link from a panel, so this component stays mounted and the
@@ -170,36 +162,29 @@ export function ChatWorkspace({
     url.searchParams.delete("project");
     window.history.replaceState(window.history.state, "", url);
   }, [session, pathname]);
+  // KOBE-866: the thread the address asked for while the runtime has not switched to it yet.
   // NC4: New conversation and opening another conversation end the draft's project (a new draft
   // starts without one); switching workspace builds a new session, which starts without one too.
-  const changeThread = useCallback(
-    (next: string | undefined) => {
-      session.setDraftProject(null);
-      // The runtime switched itself (a row chosen, a first send): nothing to await (KOBE-866).
-      markSwitched(next);
-      setThreadId(next);
-    },
-    [session, setThreadId, markSwitched],
-  );
-  const runtime = useKaijuRuntime({
-    session,
-    adapter,
-    threadId,
-    onThreadIdChange: changeThread,
-  });
   // Created, retitled, pinned, archived, moved, another folder: the rail reads the list again.
-  useThreadListReload(session, runtime);
+  const { runtime, opening, missing, dismissMissing } = usePaneRuntime({
+    session,
+    threadId,
+    setThreadId,
+    onListError: setListError,
+  });
   const aui = useAui({ suggestions: Suggestions(STARTER_SUGGESTIONS) });
   const panel = panelOfPath(pathname);
   const threadsPanel: Panel | undefined = panel?.id === "threads" ? panel : undefined;
   // A thread chosen in the Threads panel is on screen (assistant-ui switched to it): the panel's
-  // entry becomes that thread's, so Back returns to the conversation before it.
+  // entry becomes that thread's, so Back returns to the conversation before it. A second pane on
+  // another thread stays (SC-9).
   const chooseThread = useCallback(
     (id: string) => {
-      if (replace !== undefined) replace(`/?thread=${id}`);
+      const keep = typeof second === "string" && second !== id ? `&thread2=${second}` : "";
+      if (replace !== undefined) replace(`/?thread=${id}${keep}`);
       else onClosePanel();
     },
-    [replace, onClosePanel],
+    [replace, onClosePanel, second],
   );
   // Another thread on screen while the Threads panel is open (its title, Regenerate, Make a skill
   // from this): the panel closes onto it.
@@ -238,95 +223,100 @@ export function ChatWorkspace({
     <AssistantRuntimeProvider aui={aui} runtime={runtime}>
       {/* What each action does now: the `/` menu (KOBE-224), the palette and keys (KOBE-225). */}
       <CommandBindingsProvider>
-        <WorkspaceDeletionBanner />
-        <RetentionNotice />
-        <SavedSkillNotice />
-        <ThreadNotFoundNotice shown={missing} onDismiss={dismissMissing} />
-        <ThreadGroupsProvider fetchFn={fetchFn}>
-          <WorkspaceProjectsProvider teamId={session.teamId} fetchFn={fetchFn}>
-            <ThreadOnScreenContext value={threadId ?? null}>
-              <ThreadOpeningContext value={opening}>
+        <FocusedPaneContext value={focused}>
+          <WorkspaceDeletionBanner />
+          <RetentionNotice />
+          <SavedSkillNotice />
+          <ThreadNotFoundNotice shown={missing} onDismiss={dismissMissing} />
+          <ThreadGroupsProvider fetchFn={fetchFn}>
+            <WorkspaceProjectsProvider teamId={session.teamId} fetchFn={fetchFn}>
+              <ConversationProviders threadId={threadId ?? null} opening={opening}>
                 <RailProvider preferences={layout.preferences} onSave={layout.save}>
                   <DetailProvider preferences={layout.preferences} onSave={layout.save}>
-                    <ThreadUsageProvider>
-                      <ThreadBlockedProvider>
-                        <AnswerFeedbackProvider>
-                          <TeamModelsProvider>
-                            <ThreadMarkersProvider>
-                              <ThreadAppsProvider>
-                                <ArtifactPanelProvider
-                                  teamId={session.teamId}
-                                  threadId={threadId}
-                                  preferences={layout.preferences}
-                                  onSavePreferences={layout.save}
-                                >
-                                  <ColumnsProvider
-                                    preferences={layout.preferences}
-                                    onSave={layout.save}
-                                  >
-                                    <FileGoneNotice />
-                                    {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
-                                    <ThreadActivityWatch pollMs={activityPollMs} />
-                                    <AppCommands />
-                                    {/* CE23 (KOBE-225): the keys, the palette and the `?` sheet run the bindings. */}
-                                    <ShortcutKeys />
-                                    <CommandPalette onOpenThread={setThreadId} />
-                                    <ShortcutSheet />
-                                    <ShellSlot name="search">
-                                      <ThreadSearch onOpenThread={setThreadId} />
-                                    </ShellSlot>
-                                    <ShellSlot name="nav">
-                                      <RailDrawerButton teamName={teamName} />
-                                    </ShellSlot>
-                                    <TreeHost route={treeRoute} onOpenThread={openFromTree}>
-                                      <ContextViewerHost>
-                                        <WorkspaceGrid
-                                          rail={
-                                            <WorkspaceRail
-                                              teamName={teamName || "Workspace"}
-                                              listError={listError}
-                                              filesApi={filesApi}
-                                            />
-                                          }
-                                          artifact={<ArtifactPanel filesApi={filesApi} />}
-                                          conversation={
-                                            <ConversationColumn className={styles.main}>
-                                              <ThreadView onOpenThread={setThreadId} inShell />
-                                            </ConversationColumn>
-                                          }
-                                        />
-                                      </ContextViewerHost>
-                                    </TreeHost>
-                                    {/* The Threads panel (KOBE-453) needs the thread list: it renders in here. */}
-                                    {threadsPanel !== undefined && (
-                                      <WorkspacePanel
-                                        panel={threadsPanel}
-                                        path={pathname}
-                                        onClose={onClosePanel}
-                                      >
-                                        <ThreadsPanelContent
-                                          listError={listError}
-                                          onChosen={chooseThread}
-                                          filesApi={filesApi}
-                                          workspaceName={teamName}
-                                          onClose={onClosePanel}
-                                        />
-                                      </WorkspacePanel>
-                                    )}
-                                  </ColumnsProvider>
-                                </ArtifactPanelProvider>
-                              </ThreadAppsProvider>
-                            </ThreadMarkersProvider>
-                          </TeamModelsProvider>
-                        </AnswerFeedbackProvider>
-                      </ThreadBlockedProvider>
-                    </ThreadUsageProvider>
+                    <ArtifactPanelProvider
+                      teamId={session.teamId}
+                      threadId={threadId}
+                      preferences={layout.preferences}
+                      onSavePreferences={layout.save}
+                    >
+                      <ColumnsProvider preferences={layout.preferences} onSave={layout.save}>
+                        <FileGoneNotice />
+                        {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
+                        <ThreadActivityWatch pollMs={activityPollMs} />
+                        <AppCommands />
+                        {/* CE23 (KOBE-225): the keys, the palette and the `?` sheet run the bindings. */}
+                        <ShortcutKeys />
+                        <CommandPalette onOpenThread={openThread} />
+                        <ShortcutSheet />
+                        <ShellSlot name="search">
+                          <ThreadSearch onOpenThread={openThread} />
+                        </ShellSlot>
+                        <ShellSlot name="nav">
+                          <RailDrawerButton teamName={teamName} />
+                        </ShellSlot>
+                        <TreeHost route={treeRoute} onOpenThread={openFromTree}>
+                          <ContextViewerHost>
+                            <WorkspaceGrid
+                              rail={
+                                <WorkspaceRail
+                                  teamName={teamName || "Workspace"}
+                                  listError={listError}
+                                  filesApi={filesApi}
+                                />
+                              }
+                              artifact={<ArtifactPanel filesApi={filesApi} />}
+                              conversation={
+                                <ConversationColumn className={styles.main}>
+                                  <PaneScope pane="primary" focused={focused === "primary"}>
+                                    <PaneFrame
+                                      pane="primary"
+                                      focused={focused === "primary"}
+                                      split={second !== undefined}
+                                      onFocus={setFocusedPane}
+                                    >
+                                      <ThreadView onOpenThread={setThreadId} inShell />
+                                    </PaneFrame>
+                                  </PaneScope>
+                                  {/* SC-A: stacked; SC-B lays them out. */}
+                                  {second !== undefined && (
+                                    <SecondPane
+                                      session={session}
+                                      threadId={second}
+                                      setThreadId={setSecond}
+                                      focused={focused === "secondary"}
+                                      onFocus={setFocusedPane}
+                                      onOpenThread={setSecond}
+                                    />
+                                  )}
+                                </ConversationColumn>
+                              }
+                            />
+                          </ContextViewerHost>
+                        </TreeHost>
+                        {/* The Threads panel (KOBE-453) needs the thread list: it renders in here. */}
+                        {threadsPanel !== undefined && (
+                          <WorkspacePanel
+                            panel={threadsPanel}
+                            path={pathname}
+                            onClose={onClosePanel}
+                          >
+                            <ThreadsPanelContent
+                              listError={listError}
+                              onChosen={chooseThread}
+                              filesApi={filesApi}
+                              workspaceName={teamName}
+                              onClose={onClosePanel}
+                            />
+                          </WorkspacePanel>
+                        )}
+                      </ColumnsProvider>
+                    </ArtifactPanelProvider>
                   </DetailProvider>
                 </RailProvider>
-              </ThreadOpeningContext>
-            </ThreadOnScreenContext>
-          </WorkspaceProjectsProvider>
-        </ThreadGroupsProvider>
+              </ConversationProviders>
+            </WorkspaceProjectsProvider>
+          </ThreadGroupsProvider>
+        </FocusedPaneContext>
       </CommandBindingsProvider>
     </AssistantRuntimeProvider>
   );

@@ -144,17 +144,19 @@ export function overallOf(signals: ReadonlyMap<string, ThreadSignal>): OverallAc
 
 /**
  * Next new activity (KOBE-915): the first thread with a signal after the one on screen in the
- * list's order, wrapping round; never the one on screen; null when there is none.
+ * list's order, wrapping round; never a thread on screen (`alsoOnScreen`: a second pane's, SC-A);
+ * null when there is none.
  */
 export function nextWithActivity(
   order: readonly string[],
   signals: ReadonlyMap<string, ThreadSignal>,
   onScreen: string | null,
+  alsoOnScreen: ReadonlySet<string> = new Set(),
 ): string | null {
   const from = onScreen === null ? -1 : order.indexOf(onScreen);
   for (let step = 1; step <= order.length; step += 1) {
     const id = order[(from + step + order.length) % order.length];
-    if (id !== undefined && id !== onScreen && signals.has(id)) return id;
+    if (id !== undefined && id !== onScreen && !alsoOnScreen.has(id) && signals.has(id)) return id;
   }
   return null;
 }
@@ -167,6 +169,7 @@ export function nextWithActivity(
 export class ThreadActivityStore {
   #snapshot: ActivitySnapshot = { live: new Map(), polled: null, unread: new Set() };
   #onScreen: string | null = null;
+  #onScreenIds: ReadonlySet<string> = new Set();
   #sawRun: ReadonlySet<string> = new Set();
   readonly #listeners = new Set<() => void>();
   readonly #staleListeners = new Set<(threadId: string) => void>();
@@ -234,17 +237,32 @@ export class ThreadActivityStore {
     this.#update({ live: new Map(), polled: null, unread: new Set() });
   }
 
-  /** The thread on screen, the one place that knows it (split conversations will add a second). */
+  /** The thread in the first pane on screen, the one place that knows it (null: none). */
   onScreen(): string | null {
     return this.#onScreen;
   }
 
-  /** The thread on screen (null: a new conversation): seen, so never unread. */
-  setOnScreen(threadId: string | null): void {
-    this.#onScreen = threadId;
-    if (threadId !== null && this.#snapshot.unread.has(threadId)) {
+  /** Every thread on screen: the first pane's and a second pane's (split conversations, SC-A). */
+  onScreenIds(): ReadonlySet<string> {
+    return this.#onScreenIds;
+  }
+
+  isOnScreen(threadId: string): boolean {
+    return this.#onScreenIds.has(threadId);
+  }
+
+  /**
+   * The threads on screen (null: a new conversation), the first pane's first; up to two with split
+   * conversations (SC-A, KOBE-453): each is seen, so never unread.
+   */
+  setOnScreen(threads: string | null | readonly (string | null)[]): void {
+    const list = typeof threads === "string" || threads === null ? [threads] : threads;
+    this.#onScreen = list[0] ?? null;
+    this.#onScreenIds = new Set(list.filter((id): id is string => id !== null));
+    const seen = [...this.#onScreenIds].filter((id) => this.#snapshot.unread.has(id));
+    if (seen.length > 0) {
       const unread = new Set(this.#snapshot.unread);
-      unread.delete(threadId);
+      for (const id of seen) unread.delete(id);
       this.#update({ ...this.#snapshot, unread });
     }
   }
@@ -260,7 +278,7 @@ export class ThreadActivityStore {
     const ids = new Set([...prev.live.keys(), ...(prev.polled?.keys() ?? [])]);
     let unread: Set<string> | null = null;
     for (const id of ids) {
-      if (id === this.#onScreen || next.unread.has(id)) continue;
+      if (this.#onScreenIds.has(id) || next.unread.has(id)) continue;
       const before = activityIn(prev, id);
       if (before === undefined || before === "idle" || activityIn(next, id) !== "idle") continue;
       unread ??= new Set(next.unread);

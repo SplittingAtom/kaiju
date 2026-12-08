@@ -12,6 +12,7 @@ import {
 import { commandBlocker } from "../../lib/shell/slash";
 import { useThreadReadOnly } from "../chat/use-thread-read-only";
 import { useBoundCommands } from "./command-bindings";
+import { isComposerInput } from "../chat/pane-context";
 
 /** How long a refused shortcut's reason stays on screen. */
 export const SHORTCUT_NOTICE_MS = 4_000;
@@ -45,7 +46,7 @@ function placeOf(e: KeyboardEvent): PressPlace {
   const active = document.activeElement;
   return {
     editing: isTextField(target),
-    composer: target?.id === "kaiju-composer",
+    composer: isComposerInput(target),
     dialog: document.querySelector(OPEN_DIALOG) !== null,
     // 229: the key an IME reports while it composes (Safari ends composition before keyup).
     composing: e.isComposing || e.keyCode === 229,
