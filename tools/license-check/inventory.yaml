@@ -795,3 +795,5 @@ chartValues:
   ingress: [traefik, cert-manager]
   clamav: [clamav]
   auditForwarding: site-provided
+  # KOBE-928: Kaiju's own checks; Prometheus and Longhorn are the site's, only read.
+  systemHealth: first-party
