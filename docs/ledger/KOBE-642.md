@@ -16,6 +16,34 @@
 
 ## Decisions
 
+- Decision order as the contract: rule 1 (pinned, app-visible, exposed) → args → no grant on a
+  write → `app_tool_not_granted` → site deny / team deny / ask (`app_no_prompt`) → risk ≠ read
+  only when granted. `tool_not_read_only` stays in the vocabulary for old rows, no longer decided.
+- Template hash in the grant = `connector_ui_resources.pinned_hash` (bytes + declared `_meta.ui`),
+  so any re-approval of the template clears it. Tool = SHA-256 of canonical `input_schema` +
+  annotations; a description-only re-approval keeps the grant.
+- Clearing: FKs cascade on team-connector removal and template removal; after tool/template
+  approval and a refresh that removed tools, `clearStaleAppGrants` visits every team with
+  `scanTeams()` (accepted exception, no new setter) and deletes + audits (`mcp.app_grant.cleared`,
+  system actor). The call path also checks the hashes and clears a void grant it meets, so a
+  failed sweep never lets one through.
+- Re-approval screens: tools/templates review responses carry `appGrants` (count over teams);
+  the web warns "N app write grants will be removed"; approve responses return `appGrantsCleared`.
+- Write bucket: `app-call-write`, 10/min per member and app (burst 10), shared in Postgres.
+- Grants need confirm when `destructiveHint !== false` (unannotated counts as destructive).
+- A grant on a tool the saved exposure leaves out is refused (409 `not_exposed`); an existing one
+  stays but is inert; the checkbox is disabled with the reason.
+
 ## Open questions (for Chris or the coordinator)
 
+- Pre-existing: annotations are not part of a tool's pin hash, so an annotation-only change
+  upstream never drifts (the pinned annotations stay). Grants follow the pinned annotations, so
+  they are safe, but such a change is invisible to site admins. Separate ticket?
+
 ## Evidence (acceptance criteria → test or command output)
+
+- ac-1..ac-7, write bucket: `services/server/src/apps/app-grants.db.test.ts` (8 tests).
+- Decision order: `services/server/src/apps/decide.test.ts`.
+- UI: `apps/web/components/admin/team-connectors-page.test.tsx` ("App write grants"),
+  `apps/web/lib/admin/api/site/connector-app-grants.test.ts`.
+- Docs: connectors-and-apps, admin/team-admin, admin/site-admin, building-mcp-apps, whats-new.

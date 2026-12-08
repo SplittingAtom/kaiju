@@ -219,6 +219,27 @@ scrolls on its own. On a narrow window the columns stack. A tool changed upstrea
 `ui://` template) carries an **MCP-UI** badge; hover or focus it to see the template and whether a
 site admin has approved it (an app that is not approved yet does not open).
 
+**App write grants.** An app (MCP Apps) may call its connector's read-only tools by itself; it may
+call a Write tool only when you allow it. In the **Write** column, a tool that apps may call shows
+one checkbox per app of the connector: **Allow _app_ to call this**. A grant lets that one app call
+that one tool, for every member who has the app; another app of the same connector still cannot.
+A tool that may delete or overwrite data (it says `destructiveHint: true`, or it says nothing,
+which Kaiju treats as destructive) shows "May delete or overwrite data: …" with its annotations,
+and ticking the box asks you to confirm. Clearing the box takes the grant back at once.
+
+- A grant never widens the exposure: while the saved exposure is **Read-only tools**, or under
+  **Chosen tools** without the tool ticked, the checkbox is off and disabled, and an existing
+  grant does nothing until the tool is exposed again. Disabling the connector removes its grants.
+- Deny and ask rules (yours and the site's) still win: an app cannot ask for an approval, so a
+  tool with an ask rule is refused in the app.
+- A grant ends by itself when a site admin approves a new version of the app's template, or a new
+  input schema or new annotations of the tool, or when the tool or the app leaves the connector.
+  Grant it again if you still want it.
+- Granted calls are limited to 10 a minute per member and app (on top of the app's usual limit).
+- Grants and revocations are in the **Audit** log (`mcp.app_grant.granted`,
+  `mcp.app_grant.revoked`, with who and the before and after; `mcp.app_grant.cleared` when one
+  ended by itself), and each app call records the grant that allowed it (`grantId`).
+
 The **Kaiju** card on the **Connectors** page sets what agents may do with Kaiju's own admin tools
 in this team: **Docs only** (the default), **Read** or **Read and write**. Agents always have the
 docs tools. Admin tools act as the person in the conversation, within that person's permissions,
