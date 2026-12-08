@@ -20,6 +20,7 @@ import {
   type NodeInfo,
 } from "./pods.js";
 import { readFailure, TEAM_READ_CONCURRENCY, type KubeHealthReader } from "./sources.js";
+import { isIsolationHandler } from "../../../isolation/runtime-class.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 
 /**
@@ -202,6 +203,8 @@ export const isolationCheck: SystemCheckDef = {
     if (state.state === "missing") {
       return { status: "red", label: "No isolation runtime: agents are disabled" };
     }
+    // The handler comes from the cluster: shown only when it is one the gate accepts.
+    if (!isIsolationHandler(state.handler)) return { status: "green", label: "Runtime verified" };
     const kind = state.handler === "runsc" ? "gVisor" : "Kata";
     return { status: "green", label: `${kind} runtime verified`, value: state.handler };
   },
