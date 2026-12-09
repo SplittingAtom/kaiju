@@ -1,6 +1,6 @@
 # KOBE-950: System health SH-2 follow-ups: per-namespace failures, Prometheus size cap, list cost, object-store probe permissions
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #880)
 - **Branch / worktree:** `kobe-950-sh2-followups` in `../Kaiju-wt950`
 - **Depends on:** KOBE-929 (SH-2), KOBE-948 (on main)
 
