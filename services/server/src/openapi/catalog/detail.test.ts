@@ -29,6 +29,7 @@ const DETAILED_TAGS = [
   "Me",
   "Files",
   "Connector grants",
+  "Site credentials",
   "Setup",
   "Threads",
   "Runs",

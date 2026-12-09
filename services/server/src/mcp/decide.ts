@@ -12,7 +12,7 @@ import type { PinnedTool } from "@kaiju/db";
 import { logger } from "../logger.js";
 import type { McpApprovalFailure } from "./approvals.js";
 import {
-  credentialUsed,
+  credentialFor,
   describePinnedTool,
   exposedTools,
   loadTeamConnector,
@@ -516,7 +516,7 @@ async function allowCall(
     reason,
     ...(approvalId === undefined ? {} : { approvalId }),
     ...(ruleId === undefined ? {} : { ruleId }),
-    credential: credentialUsed(connector),
+    credential: await credentialFor(deps.db, principal, connector),
   });
   return {
     decision: "allow",

@@ -1,6 +1,6 @@
 ---
 title: Connectors and apps
-summary: How MCP connectors give the agent tools, how to connect your own account (OAuth) or add your own key for a connector, turn connectors on or off per conversation, and use app cards in answers.
+summary: How MCP connectors give the agent tools, how to connect your own account (OAuth) or add your own key for a connector (once for all your Workspaces or for one Workspace), turn connectors on or off per conversation, and use app cards in answers.
 section: Connectors and apps
 order: 1
 audience: member
@@ -39,29 +39,67 @@ Some connectors act as you, with your own account. Open **Profile → My connect
 (`/me/connectors`). It lists every connector your workspace enabled that needs something from
 you, even one that has no tools yet.
 
+### For all Workspaces or for this Workspace
+
+Each connector that needs your own key or sign-in has two rows:
+
+- **For all Workspaces**: your Site credential. Set it once and it is used in every Workspace
+  that enables the connector, unless that Workspace has its own credential for you.
+- **This Workspace**: a credential for the Workspace you are in only.
+
+A line in the **This Workspace** row says which one your runs here use:
+
+- "Using your Site credential." You have no credential for this Workspace, so your Site
+  credential is used.
+- "Your Workspace credential is used here (it overrides your Site credential)." A Workspace
+  credential always wins in its Workspace.
+- "This Workspace needs its own credential." A Workspace admin turned off **Members may use their
+  Site credential** for this connector, so your Site credential is not used here: add a key or
+  connect in the **This Workspace** row.
+
+**Use this for all Workspaces** appears next to a credential you already have in this Workspace
+while you have no Site credential. It copies that credential to Site level (Kaiju encrypts it
+again; nothing is copied without you pressing it), then asks **Remove the copy in this
+Workspace?** Choose **Remove copy** to use your Site credential here too, or **Keep it**: the
+Workspace copy then goes on being used here.
+
+Only you can see or use your Site credentials: not other members, not Workspace admins, not site
+admins. Setting, replacing and removing one is recorded in the site's audit log
+(`mcp.site_credential.added`, `mcp.site_credential.replaced`, `mcp.site_credential.removed`),
+never with the key; each use is recorded in the using Workspace's **Audit** with which credential
+it used. A connector whose key your organization provides has no **For all Workspaces** row.
+
 ### Connectors that use OAuth
 
 A connector that uses OAuth asks you to sign in at the service with your own account; there is no
-key to copy. Its card shows **Not connected**, **Connected** (with when you first connected) or
-**Sign-in expired, reconnect**.
+key to copy.
 
-1. Press **Connect**. Kaiju sends you to the service's own sign-in page.
+- **For all Workspaces** shows **Not signed in**, **Signed in** (with when you first signed in) or
+  **Sign-in expired, sign in again**. Press **Sign in** (or **Sign in again**); **Remove** deletes
+  that sign-in for every Workspace that used it. If the service ends it for good, every Workspace
+  shows the connector as not connected and you sign in once again.
+- **This Workspace** shows **Not connected**, **Connected** (with when you first connected) or
+  **Sign-in expired, reconnect**, with **Connect**, **Reconnect** and **Disconnect**.
+
+Both sign in the same way:
+
+1. Press **Sign in** or **Connect**. Kaiju sends you to the service's own sign-in page.
 2. Sign in there and allow access.
 3. The service sends you back to **My connectors**, which says "Connected your account to
    _connector_." If it did not work, it says why ("The sign-in was cancelled or refused at the
    service.", "Could not reach the connector's authorization server. Try again later.", ...).
-   Press **Connect** to try again. If you switched workspace in another tab meanwhile, or took
+   Press the button again to try again. If you switched workspace in another tab meanwhile, or took
    longer than 10 minutes, it says so; if you were signed out, you land on the sign-in page.
 
 **Reconnect** signs in again (for example with another account). **Disconnect** deletes your
-sign-in for that connector in this workspace (audited as `mcp.grant.removed`); your runs can't use
-the connector until you connect again. Disconnecting does not sign you out at the service itself:
+sign-in for that connector in this workspace (audited as `mcp.grant.removed`); your runs here can't
+use the connector until you connect again, unless your sign-in for all Workspaces applies. Disconnecting does not sign you out at the service itself:
 to revoke Kaiju's access there too, use the service's own account settings.
 
 Kaiju keeps the sign-in on the server, encrypted, and uses it only for your runs: the browser and
 your agent never see it. It renews the sign-in by itself when it runs out, and also when the
 connector's server turns it down before then (the call is then tried once more), so the card
-stays **Connected** while Kaiju can renew it. **Sign-in expired, reconnect** appears only for a
+stays **Connected** (or **Signed in**) while Kaiju can renew it. **Sign-in expired, reconnect** appears only for a
 sign-in Kaiju cannot renew (the service gave no renewal token and the sign-in ran out); press
 **Reconnect**. If the service ends a sign-in for good, Kaiju deletes it and the card shows **Not
 connected** again. Starting a connection is limited to 30 tries in 10
@@ -69,22 +107,30 @@ minutes per person ("Too many connection attempts. Try again in a few minutes.")
 
 ### Connectors that need an API key
 
-- A connector that needs your key shows **No key added**; press **Add key**, paste your **API
-  key** and save. Kaiju stores it encrypted, uses it only for your runs and never shows it again.
-- **Replace key** and **Remove key** change or delete it.
+- **For all Workspaces** shows **No key set**; paste your key in **API key for all Workspaces**
+  and press **Set key**. **Replace key** and **Remove key** in that row change or delete it for
+  every Workspace that uses it.
+- **This Workspace** shows **No key added**; press **Add key**, paste your **API key** and save.
+  **Replace key** and **Remove key** change or delete it in this Workspace only.
+- Kaiju stores each key encrypted, uses it only for your runs and never shows it again (only its
+  last characters, "Key ending …").
 - "Provided by your organization: you need no key of your own." means a site-wide key is used.
 
-Until you add a key, your runs cannot use that connector ("Your runs can't use it until you add
-one."). An app that is missing only your key shows **Add your key**, linking to this page.
+Until a key applies, your runs cannot use that connector. An app that is missing only your key
+shows **Add your key**, linking to this page.
 
 ### Who keeps your sign-ins and keys
 
-Your keys (and sign-ins for connectors that use OAuth) belong to one workspace. When you are
-removed from a workspace, your account is deactivated, or your identity provider removes your
-access, Kaiju deletes them for that workspace (each deletion is in the workspace's **Audit** as
-`mcp.grant.removed`). If you are added back, add your keys and sign in again. The same happens
-when a site admin changes a connector's server address or how it signs in: add your key or sign
-in again. A sign-in you finish after the connector's address changed is refused (**Connect**
+Your Workspace keys (and sign-ins for connectors that use OAuth) belong to one workspace. When
+you are removed from a workspace, your account is deactivated, or your identity provider removes
+your access, Kaiju deletes them for that workspace (each deletion is in the workspace's **Audit**
+as `mcp.grant.removed`). If you are added back, add your keys and sign in again.
+
+Your Site credentials stay when you leave or are removed from a Workspace: they simply stop
+applying there. Kaiju deletes them when your account is deactivated or deleted, or when you remove
+them. The same happens
+when a site admin changes a connector's server address or how it signs in (for Site credentials
+too): add your key or sign in again. A sign-in you finish after the connector's address changed is refused (**Connect**
 again).
 
 ## Git organizations
@@ -113,7 +159,9 @@ In the composer, **+** → **Connectors** lists your connectors in this workspac
 has a checkbox for this conversation only (on by default). In a conversation not started yet, the
 choice applies once you send the first message. A connector that is not working shows a red cross
 and the reason, with a link to fix it where there is one: "Connect your account to this server."
-and "Your sign-in to this server expired. Connect again." link to **My connectors**. A connector
+and "Your sign-in to this server expired. Connect again." link to **My connectors**, and so does
+"This Workspace needs its own credential for this server." (the Workspace does not accept your
+Site credential for it). A connector
 that has no tools your workspace may use yet is not listed there at all (there is nothing to turn
 on); connect it from **My connectors** in the meantime.
 

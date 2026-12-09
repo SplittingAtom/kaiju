@@ -81,6 +81,32 @@ export interface TeamConnector {
   /** KOBE-642: absent on older servers. */
   readonly apps?: readonly ConnectorApp[];
   readonly appGrants?: readonly AppGrant[];
+  /**
+   * KOBE-934: the Workspace switch "Members may use their Site credential" (on by default; true
+   * while not enabled). Off: a member needs a credential for this Workspace. Older servers omit it.
+   */
+  readonly memberSiteCredentials?: boolean;
+}
+
+/** The switch, treating an older server's missing field as the default (on). */
+export const allowsSiteCredentials = (c: TeamConnector): boolean =>
+  c.memberSiteCredentials !== false;
+
+/** Whether the switch applies: an enabled connector in `member` mode that needs a credential. */
+export const takesMemberCredentials = (c: TeamConnector): boolean =>
+  c.credentialSource === "member" && (c.authKind === "api_key" || c.authKind === "oauth");
+
+/** KOBE-934: `PUT /{id}/member-site-credentials` (team.connectors.manage); 404 when not enabled. */
+export async function setMemberSiteCredentials(
+  teamId: string,
+  id: string,
+  enabled: boolean,
+): Promise<ApiResult<TeamConnector>> {
+  const res = await apiRequest<{ connector: TeamConnector }>(
+    `${BASE}/${enc(id)}/member-site-credentials`,
+    { method: "PUT", json: { enabled }, teamId },
+  );
+  return res.ok ? { ...res, data: res.data.connector } : res;
 }
 
 export async function listTeamConnectors(

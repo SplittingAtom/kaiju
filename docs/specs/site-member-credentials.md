@@ -184,7 +184,7 @@ that Workspace).
   which credential applies here ("Using your Site credential" / "Workspace credential overrides
   your Site credential" / "This Workspace needs its own credential").
 - **Workspace admin → Connectors:** the switch "Members may use their Site credential" per
-  enabled `member`-mode connector, audited `team.connector.updated` with the field.
+  enabled `member`-mode connector, audited `mcp.connector.team_changed` (`change: member_site_credentials`).
 - **Guide:** `connectors-and-apps.md` (members), the Workspace and Site admin connector pages,
   the "For agents" page if it lists credential sources, and a whats-new line.
 

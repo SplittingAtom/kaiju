@@ -9,6 +9,9 @@ const mcpToolName = z
   .max(128)
   .regex(/^[A-Za-z0-9_.-]{1,128}$/);
 
+/** Which credential an allowed MCP call goes out with (KOBE-449, KOBE-934); never the key. */
+export const MCP_CREDENTIAL_SOURCES = ["none", "member", "member_site", "site"] as const;
+
 export const MCP_EVENTS = {
   // ── mcp: tool calls through the MCP proxy (KOBE-58, D27, D29); metadata only, never inputs ──
   /**
@@ -34,6 +37,8 @@ export const MCP_EVENTS = {
       .optional(),
     /** KOBE-642: the team admin's grant that let the app call a write tool; absent otherwise. */
     grantId: id.optional(),
+    /** Allowed calls (KOBE-934): which credential goes out, as on `mcp.tool_call`. */
+    credential: z.enum(MCP_CREDENTIAL_SOURCES).optional(),
   }),
   /**
    * KOBE-642: a grant stopped matching what the team admin approved and was removed: the tool was
@@ -136,10 +141,11 @@ export const MCP_EVENTS = {
     /** The member's remembered approval that allowed it (KOBE-289). */
     ruleId: id.optional(),
     /**
-     * Allowed calls (KOBE-449): which credential the proxy attaches, by the connector's mode: none,
-     * the member's own grant, or the KOBE-303 site-wide key. Never the key or its hint.
+     * Allowed calls (KOBE-449): which credential the proxy attaches: none, the member's own grant
+     * in this team (`member`), the member's own Site credential (`member_site`, KOBE-934), or the
+     * KOBE-303 site-wide key. Never the key or its hint.
      */
-    credential: z.enum(["none", "member", "site"]).optional(),
+    credential: z.enum(MCP_CREDENTIAL_SOURCES).optional(),
   }),
 
   /**

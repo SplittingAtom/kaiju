@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress
+- **Status:** in review (migration PR #889; feature PR stacked)
 - **Branch / worktree:** `kobe-934-site-member-credentials` (spec + migration),
   `kobe-934-site-credentials-feature` (stacked feature) in `../Kaiju-wt934`
 - **Depends on:** none
@@ -19,6 +19,19 @@
 - Admin site key vs switch: modes never mix today, so switch off means not connected, no fallback
   (spec §2.1).
 - Setting named `kaiju.user_id` (new, not an installed name).
+- Team transactions read Site facts through `connectors/site-credential-facts.ts` (a separate
+  `withUser()` transaction on the server pool, set by `createServerDeps`), so the run-start
+  resolver, chat connectors, MCP Apps and Smart Starters need no `db` threading.
+- Reveal and the KOBE-778 refresh run against a `GrantStore` (team grant or Site credential);
+  the Site store's gate key is per user + connector, shared by every team.
+- `mcp.tool_call` / `mcp.app_call` carry `credential: member_site`; the MCP proxy accepts the
+  new `source` (logs only).
+- Switch changes reuse `mcp.connector.team_changed` (`change: member_site_credentials`).
+- Connector URL/kind/mode change or removal: Site rows stop counting at once (url_sha256, kind and
+  mode checks) and `dropConnectorGrants` deletes them, one `withUser()` per user.
+- Deactivation hook + reactivation delete Site credentials; the offboarding sweep re-checks
+  accounts deactivated in the last 30 days. The KOBE-425 start-up key count skips the user table
+  (no cross-user read).
 - URL binding by a `url_sha256` column checked on every read (KOBE-303 rule); AAD is user + connector.
 
 ## Open questions (for Chris or the coordinator)
@@ -30,5 +43,11 @@
   of a shared team with a Workspace admin, break-glass settings: zero rows; no insert/update/delete
   across users), `user-setters.test.ts`, catalog user-table checks; `@kaiju/db test:db` 151 files /
   2733 tests green locally.
+- ac-2/ac-3/ac-4: `services/server/src/connectors/site-credentials.db.test.ts` (12 tests: used in
+  two Workspaces, never served to another member or a Workspace admin, invisible to the app role
+  in a team transaction, precedence, switch off with no fallback, promote, URL change, leaving a
+  Workspace keeps it, deactivation deletes it).
+- ac-5: guide `connectors-and-apps.md`, `admin/team-admin.md`, `admin/site-admin.md`,
+  `for-agents/asking-for-access.md`, `whats-new.md`.
 - Docs: the migration PR changes nothing a member or admin sees (no guide change); the feature PR
   carries the guide pages.

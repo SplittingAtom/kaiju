@@ -104,8 +104,9 @@ tile that could not be loaded says so while the others show.
 
 - **Users**: everyone with a Kaiju account: site role, two-factor status, deactivate and reactivate.
   Deactivating keeps the person's memories that follow them across workspaces, so reactivating
-  restores them unchanged. It deletes their connector keys in every workspace: after reactivation
-  they enter them again. On a deactivated account, **Purge memories** deletes those memories for
+  restores them unchanged. It deletes their connector keys in every workspace and their own
+  credentials for all Workspaces (`mcp.site_credential.removed`): after reactivation they enter
+  them again. On a deactivated account, **Purge memories** deletes those memories for
   good once you type the person's email address to confirm (refused while a legal hold covers the
   person or a Site-wide hold is in force; memories a run in a held workspace used stay; a very
   large purge reports how many are left: choose it again to continue). Every purge is in the
@@ -319,7 +320,8 @@ whether one stopped (see the install guide's "Workspace deletion").
   from the LobeHub icon set (MIT); the logos are trademarks of their owners, shown only to
   identify each provider or model.
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
-  each member's own key), pinned tools, and where their apps open (in the conversation, the
+  each member's own key or sign-in, which members can set once for all their Workspaces in
+  **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
   artifact column or the rail). Select a connector's name to open its details at the side: server
   URL, authentication and whose key it uses (never the key itself), status and when Kaiju last
   checked it for changes, which teams enabled it and with what exposure, its app templates
@@ -386,9 +388,19 @@ whether one stopped (see the install guide's "Workspace deletion").
   sandbox, and renews it when it runs out. The **Audit** shows which was used
   (`mcp.connector.probe_credential`: `site_key`, `admin_key`, `admin_oauth` or `none`).
 - **Changing a connector's server URL or authentication** (none, API key, OAuth) deletes every
-  member's stored key or sign-in for it, in every team (audited as `mcp.grant.removed`), and the
-  OAuth client Kaiju registered with its server; switching back does not bring them back. Members
-  add their key or sign in again.
+  member's stored key or sign-in for it, in every team (audited as `mcp.grant.removed`), and every
+  member's credential for it for all Workspaces (`mcp.site_credential.removed`, reason
+  `connector_changed`; it stops working at once), and the OAuth client Kaiju registered with its
+  server; switching back does not bring them back. Members add their key or sign in again.
+- **Members' credentials for all Workspaces.** For a connector where each member uses their own key
+  or sign-in, a member can set it once in **Profile → My connectors** (**For all Workspaces**). It
+  is used in every Workspace that enables the connector, unless the member has a credential for
+  that Workspace (which wins) or a Workspace admin turned off **Members may use their Site
+  credential** for it. Nobody else can read or use it, site admins included; the site audit log
+  records when a member sets, replaces or removes one (`mcp.site_credential.added`, `.replaced`,
+  `.removed`, never the key), and each Workspace's audit log records each use with the credential
+  it used (`member`, `member_site` or `site`). A connector whose key the site provides never uses
+  members' credentials.
 
 ## Safety
 

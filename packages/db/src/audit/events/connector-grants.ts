@@ -31,6 +31,41 @@ export const CONNECTOR_GRANTS_EVENTS = {
     name: z.string().max(64),
     reason: z.enum(["rejected", "no_refresh_token"]),
   }),
+  // ── Site credentials (KOBE-934): a member's own credential for every Workspace; Site log, ids and
+  //    names only, never the key, token or hint ──
+  /** A member set their Site credential for a connector (`promoted`: copied from a Workspace's). */
+  "mcp.site_credential.added": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    kind: z.enum(["api_key", "oauth"]),
+    reason: z.enum(["promoted"]).optional(),
+  }),
+  /** A member replaced their Site credential for a connector (a new key, or signed in again). */
+  "mcp.site_credential.replaced": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    kind: z.enum(["api_key", "oauth"]),
+  }),
+  /**
+   * A member's Site credential was deleted: by the member (no reason), or (actor: system, `userId`
+   * says whose) on deactivation, deprovisioning, reactivation (left by a failed step), a connector
+   * change (URL, auth kind, mode, removal), or an OAuth refresh the server refused for good.
+   */
+  "mcp.site_credential.removed": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    userId: id.optional(),
+    reason: z
+      .enum([
+        "deactivated",
+        "deprovisioned",
+        "reactivated",
+        "connector_changed",
+        "refresh_rejected",
+        "no_refresh_token",
+      ])
+      .optional(),
+  }),
   // ── web search (KOBE-113): provider and switches only, never the key or its hint ──
   // Retired by KOBE-606 (built-in web search removed; search comes through MCP connectors): none of
   // these is written any more; rows written before it stay and still read.

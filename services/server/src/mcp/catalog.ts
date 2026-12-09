@@ -10,6 +10,7 @@ import {
   GIT_BUILTIN_CONNECTOR_ID,
   KAIJU_BUILTIN_CONNECTOR_ID,
   and,
+  connectorGrants,
   connectors,
   eq,
   parseToolsSnapshot,
@@ -61,6 +62,35 @@ export function credentialUsed(
   c: Pick<EnabledConnector, "authKind" | "credentialSource">,
 ): "none" | ConnectorCredentialSource {
   return c.authKind === "none" ? "none" : c.credentialSource;
+}
+
+/**
+ * The credential an allowed call of `principal` goes out with (KOBE-449, KOBE-934), as the reveal
+ * will choose it: for a `member` connector, the member's grant in the team when there is one,
+ * else their Site credential when the team's switch allows it (no secret is read here).
+ */
+export async function credentialFor(
+  db: KaijuDb,
+  principal: { readonly teamId: string; readonly userId: string },
+  c: Pick<EnabledConnector, "id" | "authKind" | "credentialSource">,
+): Promise<"none" | "member" | "member_site" | "site"> {
+  const used = credentialUsed(c);
+  if (used !== "member") return used;
+  const [row] = await withTeam(db, principal.teamId, (tx) =>
+    tx
+      .select({
+        allowed: teamConnectors.memberSiteCredentials,
+        granted: sql<boolean>`EXISTS (SELECT 1 FROM ${connectorGrants}
+          WHERE ${connectorGrants.teamId} = ${principal.teamId}
+            AND ${connectorGrants.userId} = ${principal.userId}
+            AND ${connectorGrants.connectorId} = ${c.id})`,
+      })
+      .from(teamConnectors)
+      .where(
+        and(eq(teamConnectors.teamId, principal.teamId), eq(teamConnectors.connectorId, c.id)),
+      ),
+  );
+  return row && !row.granted && row.allowed ? "member_site" : "member";
 }
 
 /** The connector as enabled in `teamId`, or undefined (not registered, disabled, not enabled). */

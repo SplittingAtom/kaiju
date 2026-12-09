@@ -71,6 +71,7 @@ import {
   deleteDeactivatedUserGrants,
   deleteReactivatedUserGrants,
 } from "./connectors/grant-departures.js";
+import { useSiteCredentialFacts } from "./connectors/site-credential-facts.js";
 import { NO_PROBE, type ConnectorProbe } from "./connectors/probe.js";
 import type { AppResultsDeps } from "./apps/results.js";
 import { captureKey } from "./apps/capture-ticket.js";
@@ -580,6 +581,8 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     resolve: resolveAll,
     ...options.connectors,
   };
+  // KOBE-934: team transactions read members' Site credential facts in their own transactions.
+  useSiteCredentialFacts(database.db);
   const mcp = createMcpService({
     // Refreshes only: a shorter deadline than the connect flow's, so the proxy's grant call
     // outlasts a refresh (KOBE-778, P2-29).

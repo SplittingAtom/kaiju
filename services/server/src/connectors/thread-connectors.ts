@@ -16,7 +16,7 @@ import { exposedTools } from "../mcp/catalog.js";
 import {
   loadTeamConnectorRows,
   loadUsableSiteKeys,
-  loadUserGrantFacts,
+  loadUserCredentialFacts,
   type GrantFact,
   type RunConnectorRow,
 } from "../runs/run-mcp.js";
@@ -37,6 +37,7 @@ export const CONNECTOR_PROBLEMS = [
   "site_key_unusable",
   "refresh_auth_required",
   "tools_awaiting_approval",
+  "workspace_credential_required",
 ] as const;
 export type ConnectorProblem = (typeof CONNECTOR_PROBLEMS)[number];
 
@@ -66,6 +67,11 @@ export const PROBLEM_TEXT: Readonly<
   tools_awaiting_approval: {
     message: "Its tools changed and wait for a site admin's approval.",
     fix: null,
+  },
+  // KOBE-934: the member has a Site credential, but this Workspace requires its own.
+  workspace_credential_required: {
+    message: "This Workspace needs its own credential for this server.",
+    fix: MY_CONNECTORS,
   },
 };
 
@@ -98,11 +104,13 @@ function credentialProblem(
   grants: ReadonlyMap<string, GrantFact>,
   siteKeys: ReadonlySet<string>,
   now: Date,
+  workspaceRequired: ReadonlySet<string>,
 ): ConnectorProblem | null {
   if (row.authKind === "none") return null;
   if (row.credentialSource === "site") return siteKeys.has(row.id) ? null : "site_key_unusable";
   const grant = grants.get(row.id);
   if (grant === undefined || grant.kind !== row.authKind) {
+    if (workspaceRequired.has(row.id)) return "workspace_credential_required";
     return row.authKind === "api_key" ? "no_key" : "not_connected";
   }
   if (grant.kind === "oauth" && grant.expiresAt !== null && grant.expiresAt <= now) {
@@ -197,9 +205,8 @@ async function listRegisteredChatConnectors(
 ): Promise<ChatConnector[]> {
   const rows = await loadTeamConnectorRows(tx, viewer.teamId);
   if (rows.length === 0) return [];
-  const grants = new Map(
-    (await loadUserGrantFacts(tx, viewer.teamId, viewer.userId)).map((g) => [g.connectorId, g]),
-  );
+  const credentials = await loadUserCredentialFacts(tx, viewer.teamId, viewer.userId);
+  const grants = new Map(credentials.facts.map((g) => [g.connectorId, g]));
   const siteKeys = await loadUsableSiteKeys(tx, rows);
   const skipped = new Map(
     (
@@ -222,7 +229,7 @@ async function listRegisteredChatConnectors(
       const drifted = row.tools.some((t) => t.status === "drifted");
       if (!exposed && !drifted) return [];
       const problem =
-        credentialProblem(row, grants, siteKeys, now) ??
+        credentialProblem(row, grants, siteKeys, now, credentials.workspaceRequired) ??
         (skipped.get(row.id) === "auth_required" ? "refresh_auth_required" : null) ??
         (exposed ? null : "tools_awaiting_approval");
       return [{ id: row.id, name: row.name, enabled: !off.has(row.id), problem }];

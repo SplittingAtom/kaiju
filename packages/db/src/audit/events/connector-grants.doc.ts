@@ -31,6 +31,19 @@ export const CONNECTOR_GRANTS_EVENT_DOCS = {
     fields: "`from`, `to` (docs, read, read_write)",
     when: "A team admin changed the team's level of the built-in Kaiju connector in Team console › Connectors (KOBE-623); no event when nothing changed",
   },
+  "mcp.site_credential.added": {
+    fields: "`connectorId`, `name`, `kind` (api_key, oauth), `reason`? (promoted)",
+    when: "A member set their own Site credential for a connector, used in every Workspace that enables it (KOBE-934, My connectors); `promoted`: copied from their credential in a Workspace. Site log; never the key, token or hint",
+  },
+  "mcp.site_credential.removed": {
+    fields:
+      "`connectorId`, `name`, `userId`?, `reason`? (deactivated, deprovisioned, reactivated, connector_changed, refresh_rejected, no_refresh_token)",
+    when: "A member's Site credential was deleted (KOBE-934): by the member (no reason), or by the system when the account was deactivated or deprovisioned (or reactivated after a failed step), the connector's URL, auth kind or mode changed or it was removed, or the OAuth server refused a refresh for good",
+  },
+  "mcp.site_credential.replaced": {
+    fields: "`connectorId`, `name`, `kind` (api_key, oauth)",
+    when: "A member replaced their Site credential for a connector: a new key, or signed in again (KOBE-934)",
+  },
   "mcp.web_search.configured": {
     fields: "`provider`, `enabled`, `keyChanged`",
     when: "A site admin set the web search provider, its switch, or replaced its key (KOBE-113). The key and its hint are never recorded. Retired by KOBE-606 (built-in web search removed): no longer written; older rows stay",

@@ -55,7 +55,7 @@ export async function audit(
         reason: PolicyReasonCode;
         approvalId?: string;
         ruleId?: string;
-        credential: "none" | "member" | "site";
+        credential: "none" | "member" | "member_site" | "site";
       }
     | { decision: "denied"; reason: PolicyReasonCode; approvalFailure?: McpApprovalFailure },
 ): Promise<void> {

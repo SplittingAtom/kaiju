@@ -3,6 +3,7 @@ import {
   connectorGrants,
   connectors,
   eq,
+  inArray,
   parseToolsSnapshot,
   teamConnectors,
   type ConnectorCredentialSource,
@@ -11,6 +12,8 @@ import {
 } from "@kaiju/db";
 import { matchGlob } from "@kaiju/protocol";
 import { type RunMcpContext } from "@kaiju/protocol/sandbox-wire";
+import { siteCredentialFactsFor } from "../connectors/site-credential-facts.js";
+import { factMatches } from "../connectors/site-credential-store.js";
 import { usableSiteKeyIds } from "../connectors/site-key.js";
 import { exposedTools, type TeamConnector } from "../mcp/catalog.js";
 import { allowListOffers } from "../policy/agent-allow.js";
@@ -28,6 +31,8 @@ export interface GrantFact {
   readonly connectorId: string;
   readonly kind: ConnectorGrantKind;
   readonly expiresAt: Date | null;
+  /** KOBE-934: the member's Site credential stands in (no grant in this team); absent: a grant. */
+  readonly source?: "member_site";
 }
 
 /** The agent's `tools.allow` / `tools.deny` globs (frontmatter), matched against Pi tool names. */
@@ -72,13 +77,28 @@ export async function loadTeamConnectorRows(
   }));
 }
 
-/** The user's grants in this team (no secret columns are selected). */
-export async function loadUserGrantFacts(
+/** The user's credentials in this team, and the connectors waiting for a team grant (KOBE-934). */
+export interface UserCredentialFacts {
+  readonly facts: GrantFact[];
+  /**
+   * Connectors for which the member has a usable Site credential but the team turned
+   * `member_site_credentials` off: they need a grant in this team.
+   */
+  readonly workspaceRequired: ReadonlySet<string>;
+}
+
+/**
+ * The user's credentials usable in this team (no secret columns are selected), KOBE-934
+ * precedence: their grant in the team, else their Site credential when the team's switch allows
+ * it and it was set for the connector's current URL and auth kind. The Site facts are read in the
+ * member's own transaction (`site-credential-facts.ts`), never through `tx`.
+ */
+export async function loadUserCredentialFacts(
   tx: KaijuTx,
   teamId: string,
   userId: string,
-): Promise<GrantFact[]> {
-  return tx
+): Promise<UserCredentialFacts> {
+  const grants: GrantFact[] = await tx
     .select({
       connectorId: connectorGrants.connectorId,
       kind: connectorGrants.kind,
@@ -86,6 +106,55 @@ export async function loadUserGrantFacts(
     })
     .from(connectorGrants)
     .where(and(eq(connectorGrants.teamId, teamId), eq(connectorGrants.userId, userId)));
+  const granted = new Set(grants.map((g) => g.connectorId));
+  const site = (await siteCredentialFactsFor(userId)).filter((f) => !granted.has(f.connectorId));
+  const workspaceRequired = new Set<string>();
+  if (site.length === 0) return { facts: grants, workspaceRequired };
+  const enabled = await tx
+    .select({
+      id: connectors.id,
+      url: connectors.url,
+      authKind: connectors.authKind,
+      credentialSource: connectors.credentialSource,
+      allowed: teamConnectors.memberSiteCredentials,
+    })
+    .from(teamConnectors)
+    .innerJoin(connectors, eq(connectors.id, teamConnectors.connectorId))
+    .where(
+      and(
+        eq(teamConnectors.teamId, teamId),
+        inArray(
+          teamConnectors.connectorId,
+          site.map((f) => f.connectorId),
+        ),
+      ),
+    );
+  const byId = new Map(enabled.map((c) => [c.id, c]));
+  const facts = [...grants];
+  for (const fact of site) {
+    const c = byId.get(fact.connectorId);
+    if (!c || c.credentialSource !== "member" || !factMatches(fact, c)) continue;
+    if (!c.allowed) {
+      workspaceRequired.add(c.id);
+      continue;
+    }
+    facts.push({
+      connectorId: fact.connectorId,
+      kind: fact.kind,
+      expiresAt: fact.expiresAt,
+      source: "member_site",
+    });
+  }
+  return { facts, workspaceRequired };
+}
+
+/** The user's usable credentials in this team ({@link loadUserCredentialFacts}'s facts). */
+export async function loadUserGrantFacts(
+  tx: KaijuTx,
+  teamId: string,
+  userId: string,
+): Promise<GrantFact[]> {
+  return (await loadUserCredentialFacts(tx, teamId, userId)).facts;
 }
 
 /** The `site` connectors of `rows` whose site key is usable now (the proxy's own check). */

@@ -1,5 +1,11 @@
 import type { CatalogArea } from "./build.js";
-import { connectorGrantsDetails, filesDetails, meDetails, setupDetails } from "./details/me.js";
+import {
+  connectorGrantsDetails,
+  siteCredentialsDetails,
+  filesDetails,
+  meDetails,
+  setupDetails,
+} from "./details/me.js";
 
 /**
  * OpenAPI catalog: the signed-in member's own account, files, connector keys and first-run setup
@@ -151,6 +157,43 @@ export const meAreas: readonly CatalogArea[] = [
         "/v1/connector-grants/{connectorId}/oauth/start",
         "Start an OAuth connection and get the authorization URL",
         "404 when the connector is not enabled for the team; 422 when it does not use OAuth; 429 after too many attempts by the caller (30 per 10 minutes).",
+      ],
+    ],
+  },
+  {
+    tag: "Site credentials",
+    description:
+      "A member's own credential for a connector, set once and used in every Workspace that enables it " +
+      "unless the Workspace has the member's own credential or requires one (KOBE-934). Only the " +
+      "signed-in member's own; keys and tokens are write-only. Send X-Kaiju-Team; needs `team.chat`.",
+    detailed: true,
+    teamScoped: true,
+    details: siteCredentialsDetails,
+    entries: [
+      ["get", "/v1/site-credentials", "List the caller's Site credentials (never the values)"],
+      [
+        "put",
+        "/v1/site-credentials/{connectorId}",
+        "Store or replace the caller's Site API key for a connector",
+        "Answers 201 on first store, 200 on replace; 404 when no Workspace of the caller enables it; 409 when the site provides the key; 422 when it does not use an API key; 503 without a site envelope key.",
+      ],
+      [
+        "delete",
+        "/v1/site-credentials/{connectorId}",
+        "Remove the caller's Site credential for a connector",
+        "Answers 204; 404 when there is none.",
+      ],
+      [
+        "post",
+        "/v1/site-credentials/{connectorId}/promote",
+        "Copy the caller's credential in this Workspace to Site level",
+        "Answers 201; 404 when the caller has none in the active Workspace; 409 `site_credential_exists`. The Workspace copy stays.",
+      ],
+      [
+        "post",
+        "/v1/site-credentials/{connectorId}/oauth/start",
+        "Start an OAuth sign-in for every Workspace and get the authorization URL",
+        "404 when the connector is not enabled in the active Workspace or not in member mode; 422 when it does not use OAuth; 429 after too many attempts by the caller.",
       ],
     ],
   },

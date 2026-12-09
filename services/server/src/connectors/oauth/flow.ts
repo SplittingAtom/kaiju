@@ -1,5 +1,6 @@
 import { withTeam, type Envelope, type KaijuDb } from "@kaiju/db";
 import { enabledConnector, storeGrant, type Subject } from "../grants.js";
+import { storeSiteCredential } from "../site-credentials.js";
 import { defaultExpiry } from "../grant-refresh.js";
 import {
   authorizationUrl,
@@ -84,9 +85,14 @@ export async function startFlow(
   deps: OauthFlowDeps,
   subject: Subject,
   returnTo: ReturnTarget = "me",
+  store: "team" | "site" = "team",
 ): Promise<StartOutcome> {
   const connector = await connectorFor(deps.db, subject);
   if (!connector) return { ok: false, failure: "not_available" };
+  // A Site sign-in (KOBE-934) needs a connector in `member` mode, like any Site credential.
+  if (store === "site" && connector.credentialSource !== "member") {
+    return { ok: false, failure: "not_available" };
+  }
   if (connector.authKind !== "oauth") return { ok: false, failure: "not_oauth" };
   try {
     const { info, client } = await withDeadline(
@@ -114,6 +120,7 @@ export async function startFlow(
         clientId: client.clientId,
         ...(client.clientSecret === undefined ? {} : { clientSecret: client.clientSecret }),
         ret: returnTo,
+        ...(store === "site" ? { store: "site" as const } : {}),
       },
       deps.now(),
     );
@@ -197,10 +204,10 @@ export async function finishFlow(
     // token is still refreshed (KOBE-778, P2-28).
     const expiresAt =
       tokens.expiresAt ?? (tokens.refreshToken ? defaultExpiry(deps.now()) : undefined);
-    const stored = await storeGrant(deps.db, deps.envelope, subject, {
+    const material = {
       // The URL the flow started for: refused if the connector points elsewhere now (P2-27).
       resource: payload.resource,
-      kind: "oauth",
+      kind: "oauth" as const,
       hint: "••••",
       ...(expiresAt ? { expiresAt } : {}),
       plaintext: serializeOauthBundle({
@@ -213,7 +220,12 @@ export async function finishFlow(
         issuer: payload.issuer,
         resource: payload.resource,
       }),
-    });
+    };
+    // KOBE-934: a Site sign-in is stored for the member (all Workspaces), not in the team.
+    const stored =
+      payload.store === "site"
+        ? await storeSiteCredential(deps.db, deps.envelope, subject, material)
+        : await storeGrant(deps.db, deps.envelope, subject, material);
     return stored.ok
       ? { ok: true, connectorId: subject.connectorId, returnTo }
       : fail("not_available");

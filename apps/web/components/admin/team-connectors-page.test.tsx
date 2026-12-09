@@ -566,3 +566,72 @@ describe("App write grants (KOBE-642)", () => {
     ).toBeGreaterThan(0);
   });
 });
+
+describe("Members may use their Site credential (KOBE-934)", () => {
+  const SWITCH = "Members may use their Site credential";
+  const enabled = (over: Record<string, unknown> = {}) =>
+    connector({
+      enabled: true,
+      exposure: "all",
+      credential_source: "member",
+      member_site_credentials: true,
+      ...over,
+    });
+
+  it("shows the switch, on by default, for an enabled member-mode connector with a key", async () => {
+    stubApi({ [`GET ${BASE}`]: [200, { connectors: [enabled()] }] });
+    renderTeam(<TeamConnectorsPage />);
+    await screen.findByRole("article", { name: "jira" });
+    const sw = card("jira").getByRole("switch", { name: SWITCH });
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    expect(
+      card("jira").getByText(/Off: members need a credential for this Workspace/),
+    ).toBeTruthy();
+  });
+
+  it.each([
+    ["not enabled", { enabled: false, exposure: null }],
+    ["in site mode", { credential_source: "site" }],
+    ["without auth", { auth_kind: "none" }],
+  ])("has no switch for a connector %s", async (_why, over) => {
+    stubApi({ [`GET ${BASE}`]: [200, { connectors: [enabled(over)] }] });
+    renderTeam(<TeamConnectorsPage />);
+    await screen.findByRole("article", { name: "jira" });
+    expect(card("jira").queryByRole("switch", { name: SWITCH })).toBeNull();
+  });
+
+  it("turns it off with the new PUT and shows the saved state", async () => {
+    const calls = stubApi({
+      [`GET ${BASE}`]: [
+        [200, { connectors: [enabled({ auth_kind: "oauth" })] }],
+        [200, { connectors: [enabled({ auth_kind: "oauth", member_site_credentials: false })] }],
+      ],
+      [`PUT ${BASE}/c-1/member-site-credentials`]: [
+        200,
+        { connector: enabled({ auth_kind: "oauth", member_site_credentials: false }) },
+      ],
+    });
+    renderTeam(<TeamConnectorsPage />, { permissions: ["team.connectors.manage"] });
+    await screen.findByRole("article", { name: "jira" });
+    await userEvent.click(card("jira").getByRole("switch", { name: SWITCH }));
+    expect(
+      await screen.findByText("Members of this Workspace now need their own credential for jira."),
+    ).toBeTruthy();
+    const put = calls.find((c) => c.url.endsWith("/member-site-credentials"));
+    expect(JSON.parse(String(put?.body))).toEqual({ enabled: false });
+    await vi.waitFor(() =>
+      expect(card("jira").getByRole("switch", { name: SWITCH }).getAttribute("aria-checked")).toBe(
+        "false",
+      ),
+    );
+  });
+
+  it("is read-only without team.connectors.manage", async () => {
+    stubApi({ [`GET ${BASE}`]: [200, { connectors: [enabled()] }] });
+    renderTeam(<TeamConnectorsPage />, { role: "member", permissions: ["team.read"] });
+    await screen.findByRole("article", { name: "jira" });
+    expect((card("jira").getByRole("switch", { name: SWITCH }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+});

@@ -1,0 +1,324 @@
+import {
+  and,
+  connectorGrants,
+  connectors,
+  eq,
+  isNull,
+  listMemberships,
+  memberConnectorCredentials,
+  sql,
+  withTeam,
+  withUser,
+  Envelope,
+  type ConnectorGrantKind,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
+import { recordAudit } from "../audit/record.js";
+import { enabledConnector, grantContext, type Subject } from "./grant-read.js";
+import { maskHint } from "./mask.js";
+import { parseOauthBundle } from "./oauth/bundle.js";
+import { sameUrl } from "./oauth/discovery.js";
+import { siteCredentialContext } from "./site-credential-store.js";
+import { urlSha256 } from "./site-key.js";
+
+/**
+ * A member's own Site credentials (KOBE-934, docs/specs/site-member-credentials.md): set, replace,
+ * remove and promote, always for the signed-in member only (`userId` from the session). The secret
+ * is sealed before it reaches Postgres and never returned: callers get {@link SiteCredentialSummary}.
+ * Set, replace and remove are audited in the Site log without the key or its hint.
+ */
+
+/** Who and what: the signed-in member and a connector. */
+export interface SiteSubject {
+  readonly userId: string;
+  readonly connectorId: string;
+}
+
+export interface SiteCredentialSummary {
+  readonly connectorId: string;
+  readonly hint: string;
+  readonly kind: ConnectorGrantKind;
+  readonly expiresAt: Date | null;
+  readonly createdAt: Date;
+  readonly updatedAt: Date;
+}
+
+const summaryColumns = {
+  connectorId: memberConnectorCredentials.connectorId,
+  hint: memberConnectorCredentials.hint,
+  kind: memberConnectorCredentials.kind,
+  expiresAt: memberConnectorCredentials.expiresAt,
+  createdAt: memberConnectorCredentials.createdAt,
+  updatedAt: memberConnectorCredentials.updatedAt,
+};
+
+/**
+ * The member's Site credentials (masked) plus, for OAuth ones, whether Kaiju renews them by itself
+ * (a refresh token is held and `canRefresh`). Only that one fact is read from a sealed bundle.
+ */
+export async function listSiteCredentials(
+  db: KaijuDb,
+  envelope: Envelope | undefined,
+  userId: string,
+  canRefresh: boolean,
+): Promise<(SiteCredentialSummary & { readonly refreshable: boolean })[]> {
+  const rows = await withUser(db, userId, (tx) =>
+    tx
+      .select({ ...summaryColumns, sealed: memberConnectorCredentials.sealed })
+      .from(memberConnectorCredentials)
+      .where(eq(memberConnectorCredentials.userId, userId)),
+  );
+  return rows.map(({ sealed, ...summary }) => ({
+    ...summary,
+    refreshable:
+      canRefresh &&
+      summary.kind === "oauth" &&
+      envelope !== undefined &&
+      hasRefreshToken(envelope, userId, summary.connectorId, sealed),
+  }));
+}
+
+function hasRefreshToken(
+  envelope: Envelope,
+  userId: string,
+  connectorId: string,
+  sealed: string,
+): boolean {
+  try {
+    const plaintext = envelope.openString(sealed, siteCredentialContext(userId, connectorId));
+    return parseOauthBundle(plaintext).refresh_token !== undefined;
+  } catch {
+    return false;
+  }
+}
+
+/** A connector a member may hold a Site credential for, as it is now. */
+interface SiteConnector {
+  readonly name: string;
+  readonly url: string;
+  readonly authKind: "api_key" | "oauth" | "none";
+}
+
+/**
+ * The connector, if the member may hold a Site credential for it: registered, active, not removed,
+ * in `member` mode, and enabled in at least one of the member's Workspaces (members never see the
+ * rest of the registry). `provided_by_site` for a `site`-mode connector.
+ */
+export async function siteConnectorFor(
+  db: KaijuDb,
+  subject: SiteSubject,
+): Promise<SiteConnector | "not_available" | "provided_by_site"> {
+  const [row] = await db
+    .select({
+      name: connectors.name,
+      url: connectors.url,
+      authKind: connectors.authKind,
+      credentialSource: connectors.credentialSource,
+      status: connectors.status,
+    })
+    .from(connectors)
+    .where(and(eq(connectors.id, subject.connectorId), isNull(connectors.deletedAt)));
+  if (!row || row.status !== "active") return "not_available";
+  for (const team of await listMemberships(db, subject.userId)) {
+    const enabled = await withTeam(db, team.teamId, (tx) =>
+      enabledConnector(tx, { teamId: team.teamId, ...subject }),
+    );
+    if (enabled) {
+      return row.credentialSource === "site"
+        ? "provided_by_site"
+        : { name: row.name, url: row.url, authKind: row.authKind };
+    }
+  }
+  return "not_available";
+}
+
+/** What a stored Site credential is made of, before sealing. */
+export interface SiteMaterial {
+  readonly kind: ConnectorGrantKind;
+  readonly plaintext: string;
+  readonly hint: string;
+  readonly expiresAt?: Date | undefined;
+  /** OAuth: the resource the tokens were issued for; refused unless it is the connector's URL. */
+  readonly resource?: string | undefined;
+}
+
+export type SiteFailure = "not_available" | "not_api_key" | "provided_by_site";
+
+export type SitePutOutcome =
+  | { readonly ok: true; readonly replaced: boolean; readonly credential: SiteCredentialSummary }
+  | { readonly ok: false; readonly failure: SiteFailure };
+
+/**
+ * Seals and upserts the member's Site credential (KOBE-934), bound to user + connector and to the
+ * connector's current URL. `reason: promoted` when copied from a Workspace grant.
+ */
+export async function storeSiteCredential(
+  db: KaijuDb,
+  envelope: Envelope,
+  subject: SiteSubject,
+  material: SiteMaterial,
+  reason?: "promoted",
+): Promise<SitePutOutcome> {
+  const connector = await siteConnectorFor(db, subject);
+  if (typeof connector === "string") return { ok: false, failure: connector };
+  if (connector.authKind !== material.kind) return { ok: false, failure: "not_api_key" };
+  if (material.resource !== undefined && !sameUrl(material.resource, connector.url)) {
+    return { ok: false, failure: "not_available" };
+  }
+  const sealed = envelope.seal(
+    material.plaintext,
+    siteCredentialContext(subject.userId, subject.connectorId),
+  );
+  const values = {
+    userId: subject.userId,
+    connectorId: subject.connectorId,
+    kind: material.kind,
+    sealed,
+    keyId: Envelope.keyIdOf(sealed),
+    hint: material.hint,
+    urlSha256: urlSha256(connector.url),
+    expiresAt: material.expiresAt ?? null,
+  };
+  return withUser(db, subject.userId, async (tx): Promise<SitePutOutcome> => {
+    const [existing] = await tx
+      .select({ connectorId: memberConnectorCredentials.connectorId })
+      .from(memberConnectorCredentials)
+      .where(ownRow(subject))
+      .for("update");
+    const [credential] = await tx
+      .insert(memberConnectorCredentials)
+      .values(values)
+      .onConflictDoUpdate({
+        target: [memberConnectorCredentials.userId, memberConnectorCredentials.connectorId],
+        set: {
+          kind: values.kind,
+          sealed: values.sealed,
+          keyId: values.keyId,
+          hint: values.hint,
+          urlSha256: values.urlSha256,
+          expiresAt: values.expiresAt,
+          // A new credential voids any refresh lease on the old one (KOBE-778).
+          refreshLeaseUntil: null,
+          refreshLeaseOwner: null,
+          updatedAt: sql`now()`,
+        },
+      })
+      .returning(summaryColumns);
+    if (!credential) throw new Error("site credential upsert returned nothing");
+    const replaced = existing !== undefined;
+    await recordAudit(tx, {
+      action: replaced ? "mcp.site_credential.replaced" : "mcp.site_credential.added",
+      target: {
+        connectorId: subject.connectorId,
+        name: connector.name,
+        kind: material.kind,
+        ...(reason !== undefined && !replaced ? { reason } : {}),
+      },
+    });
+    return { ok: true, replaced, credential };
+  });
+}
+
+const ownRow = (s: SiteSubject) =>
+  and(
+    eq(memberConnectorCredentials.userId, s.userId),
+    eq(memberConnectorCredentials.connectorId, s.connectorId),
+  );
+
+/** Adds or replaces the member's Site API key for a connector. */
+export const putSiteCredential = (
+  db: KaijuDb,
+  envelope: Envelope,
+  subject: SiteSubject,
+  apiKey: string,
+): Promise<SitePutOutcome> =>
+  storeSiteCredential(db, envelope, subject, {
+    kind: "api_key",
+    plaintext: apiKey,
+    hint: maskHint(apiKey),
+  });
+
+/** Removes the member's own Site credential; false when there was none. */
+export function removeSiteCredential(db: KaijuDb, subject: SiteSubject): Promise<boolean> {
+  return withUser(db, subject.userId, async (tx) => {
+    const removed = await tx
+      .delete(memberConnectorCredentials)
+      .where(ownRow(subject))
+      .returning({ connectorId: memberConnectorCredentials.connectorId });
+    if (removed.length === 0) return false;
+    await recordAudit(tx, {
+      action: "mcp.site_credential.removed",
+      target: { connectorId: subject.connectorId, name: await connectorName(tx, subject) },
+    });
+    return true;
+  });
+}
+
+async function connectorName(tx: KaijuTx, s: SiteSubject): Promise<string> {
+  const [row] = await tx
+    .select({ name: connectors.name })
+    .from(connectors)
+    .where(eq(connectors.id, s.connectorId));
+  return row?.name ?? "unknown";
+}
+
+export type PromoteOutcome =
+  | { readonly ok: true; readonly credential: SiteCredentialSummary }
+  | { readonly ok: false; readonly failure: SiteFailure | "no_grant" | "exists" };
+
+/**
+ * "Use this for all Workspaces" (KOBE-934 decision 7): copies the member's own grant in the active
+ * team to Site level, re-sealed for user + connector. Refused when a Site credential already
+ * exists (the member removes it first). The team grant stays; the caller asks the member whether
+ * to remove it. Nothing is ever moved without this request.
+ */
+export async function promoteGrant(
+  db: KaijuDb,
+  envelope: Envelope,
+  subject: Subject,
+): Promise<PromoteOutcome> {
+  const [existing] = await withUser(db, subject.userId, (tx) =>
+    tx
+      .select({ id: memberConnectorCredentials.connectorId })
+      .from(memberConnectorCredentials)
+      .where(ownRow(subject)),
+  );
+  if (existing) return { ok: false, failure: "exists" };
+  const [grant] = await withTeam(db, subject.teamId, (tx) =>
+    tx
+      .select({
+        sealed: connectorGrants.sealed,
+        kind: connectorGrants.kind,
+        hint: connectorGrants.hint,
+        expiresAt: connectorGrants.expiresAt,
+      })
+      .from(connectorGrants)
+      .where(
+        and(
+          eq(connectorGrants.teamId, subject.teamId),
+          eq(connectorGrants.userId, subject.userId),
+          eq(connectorGrants.connectorId, subject.connectorId),
+        ),
+      ),
+  );
+  if (!grant) return { ok: false, failure: "no_grant" };
+  const plaintext = envelope.openString(
+    grant.sealed,
+    grantContext(subject.teamId, subject.userId, subject.connectorId),
+  );
+  const stored = await storeSiteCredential(
+    db,
+    envelope,
+    subject,
+    {
+      kind: grant.kind,
+      plaintext,
+      hint: grant.hint,
+      expiresAt: grant.expiresAt ?? undefined,
+      resource: grant.kind === "oauth" ? parseOauthBundle(plaintext).resource : undefined,
+    },
+    "promoted",
+  );
+  return stored.ok ? { ok: true, credential: stored.credential } : stored;
+}

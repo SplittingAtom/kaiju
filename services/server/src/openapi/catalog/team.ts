@@ -141,6 +141,12 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "put",
+        "/v1/team/connectors/{id}/member-site-credentials",
+        "Let members use their Site credential for an enabled connector, or not",
+        "Team admins (`team.connectors.manage`). Off: members need a credential in this team, with no fallback (KOBE-934). 404 when the team has not enabled it.",
+      ],
+      [
+        "put",
         "/v1/team/connectors/{id}/app-grants",
         "Let one MCP App of the connector call one write tool",
         "Team admins (`team.connectors.manage`). 409 `confirm_required` for a destructive or unannotated tool without `confirm`, `not_exposed` when the team's exposure leaves the tool out (KOBE-642).",

@@ -8,7 +8,7 @@ import type {
 } from "../../../lib/admin/api/site/connectors";
 import type { OauthReturn } from "../../../lib/connectors/oauth-return";
 import { fetchMyTeams } from "../../../lib/teams";
-import { connectAccount, oauthStateOf } from "../../me/oauth-connector-card";
+import { connectAccount, oauthStateOf } from "../../me/oauth-sign-in";
 import { Badge, Button, Section } from "../../ui/console";
 import { MutationStatus } from "../error-notice";
 import { OauthReturnNotice } from "../oauth-return";

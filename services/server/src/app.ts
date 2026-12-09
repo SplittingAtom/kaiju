@@ -66,6 +66,7 @@ import { siteWideLegalHoldRoutes } from "./routes/site-wide-legal-hold.js";
 import { sitePolicyRoutes } from "./routes/site-policy.js";
 import { siteRetentionRoutes } from "./routes/site-retention.js";
 import { connectorGrantRoutes } from "./routes/connector-grants.js";
+import { siteCredentialRoutes } from "./routes/site-credentials.js";
 import {
   OAUTH_CALLBACK_PATH,
   connectorOauthRoutes,
@@ -374,6 +375,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/files", fileRoutes(deps));
   api.route("/connector-grants", connectorOauthRoutes(deps));
   api.route("/connector-grants", connectorGrantRoutes(deps));
+  // KOBE-934: a member's own credentials for every Workspace.
+  api.route("/site-credentials", siteCredentialRoutes(deps));
   // Before the file routes, whose guard answers 503 without workspace storage (KOBE-492).
   api.route("/workspace", workspaceFileThreadRoutes(deps));
   api.route("/workspace/rebuild", workspaceRebuildRoutes(deps));

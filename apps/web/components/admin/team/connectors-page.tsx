@@ -6,6 +6,7 @@ import {
   disableTeamConnector,
   listTeamConnectors,
   setTeamConnector,
+  takesMemberCredentials,
   type Exposure,
   type TeamConnector,
   type TeamConnectorTool,
@@ -31,6 +32,7 @@ import { ToolFilterField, useToolFilter } from "../tool-filter";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 import { AppGrantChecks } from "./app-grants";
 import { KaijuConnectorCard } from "./kaiju-connector-card";
+import { MemberSiteSwitch } from "./member-site-switch";
 
 const HINT = "text-sm text-console-muted";
 
@@ -48,7 +50,7 @@ export function TeamConnectorsPage() {
     <>
       <PageHeader
         title="Connectors"
-        description="Connectors are off until you enable them. Enabled connectors offer their tools to the team's agents; each member adds their own API key where one is needed."
+        description="Connectors are off until you enable them. Enabled connectors offer their tools to the team's agents; each member adds their own API key or sign-in where one is needed, for this Workspace or for all their Workspaces."
       />
       <MutationStatus error={mutation.error} notice={mutation.notice} />
       <div className="mb-4">
@@ -161,6 +163,9 @@ function ConnectorCard({
             {c.enabled ? "" : " and the team cannot enable it"}.
           </p>
         </Notice>
+      ) : null}
+      {c.enabled && takesMemberCredentials(c) ? (
+        <MemberSiteSwitch teamId={teamId} connector={c} mutation={mutation} onChanged={onChanged} />
       ) : null}
       <form onSubmit={save} aria-label={`Exposure of ${c.name}`} className="mt-3">
         {blocked ? null : (

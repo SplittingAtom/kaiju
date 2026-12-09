@@ -246,6 +246,37 @@ export const connectorGrantsDetails: Readonly<Record<string, CatalogDetail>> = {
   },
 };
 
+const SiteCredentialEnvelope = untyped("SiteCredentialEnvelope", obj({ credential: grantSummary }));
+
+export const siteCredentialsDetails: Readonly<Record<string, CatalogDetail>> = {
+  "get /v1/site-credentials": {
+    response: untyped("SiteCredentialList", obj({ credentials: arr(listedGrant) })),
+  },
+  "put /v1/site-credentials/{connectorId}": {
+    body: named("PutSiteCredentialBody", putGrantSchema),
+    response: SiteCredentialEnvelope,
+    responseDescription: "An existing Site credential was replaced.",
+    otherSuccess: {
+      "201": { response: SiteCredentialEnvelope, description: "The Site credential is new." },
+    },
+    errors: ["400", "404", "409", "422", "503"],
+  },
+  "delete /v1/site-credentials/{connectorId}": { status: 204, errors: ["404"] },
+  "post /v1/site-credentials/{connectorId}/promote": {
+    body: null,
+    status: 201,
+    response: SiteCredentialEnvelope,
+    errors: ["404", "409", "503"],
+  },
+  "post /v1/site-credentials/{connectorId}/oauth/start": {
+    body: null,
+    response: untyped("SiteCredentialOauthStart", obj({ authorization_url: str })),
+    responseDescription:
+      "Send the browser to `authorization_url`. The callback stores the sign-in for every Workspace and brings the browser back to My connectors.",
+    errors: ["404", "422", "429", "502", "503"],
+  },
+};
+
 export const setupDetails: Readonly<Record<string, CatalogDetail>> = {
   "get /v1/setup": { response: untyped("SetupStatus", obj({ required: bool })) },
   "post /v1/setup": {
