@@ -261,40 +261,133 @@ export function SplitColumn({
   );
 }
 
+/** A band no thinner than this where the panel leaves the column no margin (under 820 px). */
+const MIN_BAND_PX = 40;
+
+/** Where the band goes (fixed): the column's edge, as deep as the panel's margin there. */
+export function bandBox(column: DOMRect, panel: DOMRect | null, side: boolean): CSSProperties {
+  if (side) {
+    const margin = panel === null ? 0 : column.right - panel.right;
+    const width = Math.max(MIN_BAND_PX, Math.round(margin));
+    return { top: column.top, height: column.height, left: column.right - width, width };
+  }
+  const margin = panel === null ? 0 : column.bottom - panel.bottom;
+  const height = Math.max(MIN_BAND_PX, Math.round(margin));
+  return { left: column.left, width: column.width, top: column.bottom - height, height };
+}
+
+interface BandRects {
+  readonly column: DOMRect;
+  readonly panel: DOMRect | null;
+}
+
+function measureBand(): BandRects | null {
+  const column = document.getElementById("kaiju-chat-main")?.getBoundingClientRect();
+  if (column === undefined) return null;
+  const panel = document.querySelector("[data-kaiju-panel='threads']")?.getBoundingClientRect();
+  return { column, panel: panel ?? null };
+}
+
+const sameRect = (a: DOMRect | null, b: DOMRect | null) =>
+  a === b ||
+  (a !== null &&
+    b !== null &&
+    a.left === b.left &&
+    a.top === b.top &&
+    a.width === b.width &&
+    a.height === b.height);
+
+/**
+ * The column and the panel while a thread is dragged (KOBE-940): measured at the drag's start
+ * and again on a window resize or a drag moving over the page (a frame at most apart), so the band
+ * follows the column when the artifact column opens or the window crosses a width mid-drag.
+ * Ends with the drag, or with the next press when the browser lost the drag's end (its row went
+ * away), so the band never stays over the column.
+ */
+function useDragRects(): readonly [BandRects | null, () => void] {
+  const [rects, setRects] = useState<BandRects | null>(null);
+  const dragging = useRef(false);
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      if (!dragging.current) return;
+      const next = measureBand();
+      setRects((prev) =>
+        prev !== null &&
+        next !== null &&
+        sameRect(prev.column, next.column) &&
+        sameRect(prev.panel, next.panel)
+          ? prev
+          : next,
+      );
+    };
+    const later = () => {
+      if (dragging.current && frame === 0) frame = requestAnimationFrame(measure);
+    };
+    const start = (e: globalThis.DragEvent) => {
+      if (!carriesThread(e.dataTransfer)) return;
+      dragging.current = true;
+      measure();
+    };
+    const end = () => {
+      dragging.current = false;
+      if (frame !== 0) cancelAnimationFrame(frame);
+      frame = 0;
+      setRects(null);
+    };
+    const listeners: readonly (readonly [EventTarget, string, EventListener])[] = [
+      [document, "dragstart", start as EventListener],
+      [document, "dragend", end],
+      [document, "drop", end],
+      [document, "pointerdown", end],
+      [document, "dragover", later],
+      [window, "resize", later],
+    ];
+    for (const [target, type, fn] of listeners) target.addEventListener(type, fn, true);
+    return () => {
+      for (const [target, type, fn] of listeners) target.removeEventListener(type, fn, true);
+      if (frame !== 0) cancelAnimationFrame(frame);
+    };
+  }, []);
+  const stop = () => {
+    dragging.current = false;
+    setRects(null);
+  };
+  return [rects, stop];
+}
+
 /**
  * While the Threads panel covers the column, a thread dragged out of it can still open in split:
  * a band along the column's lower edge (stacked) or right edge (side by side), over the panel's
- * margin, takes the drop. Shown only while a thread is being dragged.
+ * margin, takes the drop. Shown only while a thread is being dragged; it covers the margin
+ * outside the panel (at least 40 px), never the panel's own rows (KOBE-940).
  */
 export function SplitDropBand() {
   const split = useSplit();
-  const [box, setBox] = useState<DOMRect | null>(null);
-  const [over, setOver] = useState(false);
-  useEffect(() => {
-    const start = (e: globalThis.DragEvent) => {
-      if (!carriesThread(e.dataTransfer)) return;
-      const column = document.getElementById("kaiju-chat-main");
-      setBox(column?.getBoundingClientRect() ?? null);
-    };
-    const end = () => {
-      setBox(null);
-      setOver(false);
-    };
-    document.addEventListener("dragstart", start, true);
-    document.addEventListener("dragend", end, true);
-    document.addEventListener("drop", end, true);
-    return () => {
-      document.removeEventListener("dragstart", start, true);
-      document.removeEventListener("dragend", end, true);
-      document.removeEventListener("drop", end, true);
-    };
-  }, []);
-  if (split === null || box === null) return null;
+  const [rects, stop] = useDragRects();
+  if (split === null || rects === null) return null;
   const side = split.view.kind === "split" && split.view.arrangement === "side_by_side";
-  const band = 64;
-  const style: CSSProperties = side
-    ? { position: "fixed", top: box.top, height: box.height, left: box.right - band, width: band }
-    : { position: "fixed", left: box.left, width: box.width, top: box.bottom - band, height: band };
+  return (
+    <DropBand
+      split={split}
+      stop={stop}
+      style={{ position: "fixed", ...bandBox(rects.column, rects.panel, side) }}
+    />
+  );
+}
+
+/** The band of one drag (its hover state goes with it). */
+function DropBand({
+  split,
+  stop,
+  style,
+}: {
+  readonly split: SplitApi;
+  readonly stop: () => void;
+  readonly style: CSSProperties;
+}) {
+  const [over, setOver] = useState(false);
   // Rendered beside the panel, not portalled (only the shell's slots portal): `data-kaiju-portal`
   // keeps it out of the panel's inert sweep, and `fixed` places it over the column.
   return (
@@ -312,8 +405,7 @@ export function SplitDropBand() {
       onDragLeave={() => setOver(false)}
       onDrop={(e) => {
         const id = e.dataTransfer.getData(THREAD_DRAG_TYPE);
-        setBox(null);
-        setOver(false);
+        stop();
         if (id === "") return;
         e.preventDefault();
         split.openInSplit(id);
