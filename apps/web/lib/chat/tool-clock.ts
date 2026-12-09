@@ -9,7 +9,7 @@
 
 /** One tool call's clock, in server milliseconds. */
 export interface ToolClock {
-  /** `tool.call`. */
+  /** `tool.call`, or an `approval.requested` that came before it (KOBE-954). */
   readonly callAt: number;
   /** Approval waits already over (approval.requested → approval.resolved). */
   readonly waitedMs: number;
@@ -30,6 +30,11 @@ export function toolClockOnEvent(
   at: number,
 ): ToolClock | undefined {
   if (type === "tool.call") return clock ?? { callAt: at, waitedMs: 0 };
+  // The policy check that asks can overtake its call's queued Pi events (KOBE-953), so the
+  // request may come first: the call was running by then, so the clock starts there, waiting.
+  if (clock === undefined && type === "approval.requested") {
+    return { callAt: at, waitedMs: 0, waitingSince: at };
+  }
   if (clock === undefined) return undefined;
   switch (type) {
     case "approval.requested":

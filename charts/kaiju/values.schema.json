@@ -881,6 +881,9 @@
         },
         "gatewayInternalKeySecret": {
           "type": "string"
+        },
+        "schedulerInternalKeySecret": {
+          "type": "string"
         }
       }
     },

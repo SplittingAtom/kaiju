@@ -1,6 +1,7 @@
 import { sql, type KaijuTx } from "@kaiju/db";
 import type { SemanticMemoryKind } from "@kaiju/protocol";
 import { MemoryItemError, inactive } from "../items/errors.js";
+import { afterCursor, createdStamp, pageOf } from "./page-cursor.js";
 import { storedCandidateSchema, type StoredCandidate } from "../review/stored.js";
 
 /**
@@ -77,37 +78,64 @@ function toRow(r: Raw): ProposalRow {
   };
 }
 
-const SELECT = sql`
+const COLUMNS = sql`
   SELECT p.id, p.candidate_ref, p.statement, p.kind, p.rationale, p.state,
          (p.state = 'pending' AND p.expires_at <= now()) AS lapsed,
          p.proposer_id, u.name AS proposer_name, p.decided_by, p.decided_at, p.reason,
-         p.expires_at, p.created_at, lp.thread_id, c.state AS candidate_state, c.payload
+         p.expires_at, p.created_at, lp.thread_id, c.state AS candidate_state, c.payload`;
+const FROM = sql`
     FROM memory_proposals p
     JOIN users u ON u.id = p.proposer_id
     LEFT JOIN memory_candidates c ON c.team_id = p.team_id AND c.id = p.candidate_ref
     LEFT JOIN memory_learning_passes lp ON lp.team_id = c.team_id AND lp.id = c.pass_id`;
+const SELECT = sql`${COLUMNS} ${FROM}`;
 
-/** Most proposals one list returns (the queue is oldest first, a member's own newest first). */
+/** Most proposals one page holds (the queue is oldest first, a member's own newest first). */
 export const PROPOSALS_LIST_MAX = 50;
 
-/** The curators' queue: pending and unexpired, oldest first. */
-export async function pendingProposals(tx: KaijuTx, teamId: string): Promise<ProposalRow[]> {
-  const { rows } = await tx.execute<Raw>(sql`${SELECT}
-    WHERE p.team_id = ${teamId} AND p.state = 'pending' AND p.expires_at > now()
-    ORDER BY p.created_at ASC LIMIT ${PROPOSALS_LIST_MAX}`);
-  return rows.map(toRow);
+export interface ProposalPage {
+  readonly rows: ProposalRow[];
+  /** The next page's opaque cursor (KOBE-667); null on the last page. */
+  readonly nextCursor: string | null;
 }
 
-/** A member's own proposals, newest first. */
-export async function proposalsOf(
+async function page(
+  tx: KaijuTx,
+  where: ReturnType<typeof sql>,
+  ascending: boolean,
+  cursor: string | undefined,
+): Promise<ProposalPage> {
+  const order = ascending ? sql`ASC` : sql`DESC`;
+  const { rows } = await tx.execute<Raw & { stamp: string }>(sql`
+    ${COLUMNS}, ${createdStamp}::text AS stamp ${FROM}
+    WHERE ${where}${afterCursor(cursor, ascending)}
+    ORDER BY p.created_at ${order}, p.id ${order} LIMIT ${PROPOSALS_LIST_MAX + 1}`);
+  const { page: rowsOfPage, nextCursor } = pageOf(rows, PROPOSALS_LIST_MAX);
+  return { rows: rowsOfPage.map(toRow), nextCursor };
+}
+
+/** The curators' queue: pending and unexpired, oldest first, one page. */
+export function pendingProposals(
+  tx: KaijuTx,
+  teamId: string,
+  cursor?: string,
+): Promise<ProposalPage> {
+  return page(
+    tx,
+    sql`p.team_id = ${teamId} AND p.state = 'pending' AND p.expires_at > now()`,
+    true,
+    cursor,
+  );
+}
+
+/** A member's own proposals, newest first, one page. */
+export function proposalsOf(
   tx: KaijuTx,
   teamId: string,
   userId: string,
-): Promise<ProposalRow[]> {
-  const { rows } = await tx.execute<Raw>(sql`${SELECT}
-    WHERE p.team_id = ${teamId} AND p.proposer_id = ${userId}
-    ORDER BY p.created_at DESC LIMIT ${PROPOSALS_LIST_MAX}`);
-  return rows.map(toRow);
+  cursor?: string,
+): Promise<ProposalPage> {
+  return page(tx, sql`p.team_id = ${teamId} AND p.proposer_id = ${userId}`, false, cursor);
 }
 
 export const proposalNotFound = () =>

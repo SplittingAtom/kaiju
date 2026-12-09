@@ -8,7 +8,8 @@ import { AssistantRuntimeProvider, Suggestions, useAui } from "@assistant-ui/rea
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { ChatSession } from "../../lib/chat/session";
-import { paneForThread } from "../../lib/chat/panes";
+import { newDraftKey, paneForThread } from "../../lib/chat/panes";
+import { handOverDraft } from "../../lib/chat/draft-handover";
 import { threadFromUrl, useThreadUrls, UUID } from "../../lib/chat/use-thread-url";
 import { createFilesApi } from "../../lib/files/api";
 import { AREAS, areaFromUrl, onChatPage } from "../../lib/shell/areas";
@@ -140,8 +141,17 @@ export function ChatWorkspace({
   useEffect(() => {
     if (second === undefined) setFocusedPane("primary");
   }, [second]);
-  // The panels return here, to this thread (CE4, KOBE-452).
-  useEffect(() => rememberLastThread(session.teamId, threadId), [session, threadId]);
+  // The panels return here, to this thread (CE4, KOBE-452), and to the split's second one where
+  // Close cannot step Back (no Navigation API, KOBE-940).
+  useEffect(
+    () =>
+      rememberLastThread(
+        session.teamId,
+        threadId,
+        onChatPage() ? window.location.search : undefined,
+      ),
+    [session, threadId, second],
+  );
   // A thread opens in the pane it was chosen from (the palette and the search: the focused one);
   // a thread already on screen focuses its pane instead of showing twice (`paneForThread`).
   const openFrom = useCallback(
@@ -251,12 +261,33 @@ export function ChatWorkspace({
       },
       close: (pane) => {
         if (pane === "secondary") setSecond(undefined);
-        else closeFirst();
+        else {
+          // KOBE-940: a new conversation in the second pane keeps its draft in the first.
+          if (second === null) {
+            handOverDraft(
+              session.composerTexts,
+              session,
+              newDraftKey("secondary"),
+              newDraftKey("primary"),
+            );
+          }
+          closeFirst();
+        }
         setFocusedPane("primary");
       },
       focus: setFocusedPane,
     }),
-    [threadId, threadsOpen, replace, setSecond, openFrom, closeFirst, setFocusedPane],
+    [
+      threadId,
+      threadsOpen,
+      replace,
+      second,
+      session,
+      setSecond,
+      openFrom,
+      closeFirst,
+      setFocusedPane,
+    ],
   );
   // Another thread on screen while the Threads panel is open (its title, Regenerate, Make a skill
   // from this): the panel closes onto it.

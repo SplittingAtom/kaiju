@@ -31,6 +31,7 @@ import {
   requestSiteChangesSchema,
   siteProposalListQuerySchema,
 } from "../../../memory/proposals/site/schemas.js";
+import { proposalListQuerySchema } from "../../../memory/proposals/list.js";
 import { candidateIdsSchema, saveCandidateSchema } from "../../../memory/review/decide.js";
 import { notesAddSchema, notesPreviewSchema } from "../../../memory/review/project-notes.js";
 import {
@@ -360,6 +361,7 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
 
   // Workspace proposals (`routes/memory-proposals.ts`).
   "get /v1/memory/proposals": {
+    query: proposalListQuerySchema,
     response: untyped(
       "MemoryProposalQueue",
       obj({
@@ -371,6 +373,7 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
             policy_conflicts: arr(related),
           }),
         ),
+        next_cursor: nullable(str),
       }),
     ),
     errors: ["409"],
@@ -398,10 +401,12 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["404", "409"],
   },
   "get /v1/memory/proposals/mine": {
+    query: proposalListQuerySchema,
     response: untyped(
       "MemoryProposalsMine",
       obj({
         proposals: arr(obj({ ...proposalBase, back_in_review: bool, may_repropose: bool })),
+        next_cursor: nullable(str),
       }),
     ),
     errors: ["409"],
@@ -515,9 +520,9 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
     query: siteProposalListQuerySchema.omit({ from_team_id: true }),
     response: untyped(
       "WorkspaceSiteProposalList",
-      obj({ proposals: arr(workspaceProposalView), counts }),
+      obj({ proposals: arr(workspaceProposalView), counts, next_cursor: nullable(str) }),
     ),
-    responseDescription: "The proposals and how many there are per state.",
+    responseDescription: "One page of proposals and how many there are per state.",
     errors: ["409"],
   },
   "post /v1/memory/site-proposals": {
@@ -622,8 +627,11 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
 export const siteMemoryDetails: Readonly<Record<string, CatalogDetail>> = {
   "get /v1/site/memory/proposals": {
     query: siteProposalListQuerySchema,
-    response: untyped("SiteMemoryProposalList", obj({ proposals: arr(siteProposalView), counts })),
-    responseDescription: "The proposals and how many there are per state.",
+    response: untyped(
+      "SiteMemoryProposalList",
+      obj({ proposals: arr(siteProposalView), counts, next_cursor: nullable(str) }),
+    ),
+    responseDescription: "One page of proposals and how many there are per state.",
   },
   "get /v1/site/memory/proposals/{id}": {
     response: untyped(

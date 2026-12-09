@@ -30,9 +30,9 @@ metadata only unless `telemetry.captureContent` is true (an install-level opt-in
 {{- end -}}
 
 {{/*
-The proxies and the model gateway ask the server's internal listener for the tracing
-configuration in force (KOBE-643: the Site console's setting, applied without a restart), each
-with its own internal key. Call with (dict "root" . "secret" <Secret name>).
+The proxies, the model gateway and the scheduler (KOBE-932) ask the server's internal listener for
+the tracing configuration in force (KOBE-643: the Site console's setting, applied without a
+restart), each with its own internal key. Call with (dict "root" . "secret" <Secret name>).
 */}}
 {{- define "kaiju.telemetryConfigEnv" -}}
 - name: KAIJU_OTEL_CONFIG_URL
@@ -67,6 +67,21 @@ exports its spans to the server's internal relay route, which forwards them.
   valueFrom:
     secretKeyRef:
       name: {{ include "kaiju.gatewayInternalKeySecretName" . }}
+      key: key
+{{- end -}}
+
+{{/* The scheduler's key for the tracing configuration (KOBE-932). */}}
+{{- define "kaiju.schedulerInternalKeySecretName" -}}
+{{- $t := .Values.telemetry | default dict -}}
+{{- default (printf "%s-scheduler-internal" (include "kaiju.fullname" .)) $t.schedulerInternalKeySecret -}}
+{{- end -}}
+
+{{/* Server env: the key the scheduler presents for the tracing configuration (KOBE-932). */}}
+{{- define "kaiju.serverSchedulerKeyEnv" -}}
+- name: KAIJU_SCHEDULER_INTERNAL_KEY
+  valueFrom:
+    secretKeyRef:
+      name: {{ include "kaiju.schedulerInternalKeySecretName" . }}
       key: key
 {{- end -}}
 

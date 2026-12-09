@@ -93,7 +93,7 @@ describe("Confirmation queue (Team admins, ac-1)", () => {
     expect(c.getByText("Round 2")).toBeTruthy();
     expect(c.getByText("Every workspace files expenses.")).toBeTruthy();
     expect(c.getByText(/Say which day of the month\./)).toBeTruthy();
-    expect(api.list).toHaveBeenCalledWith();
+    expect(api.list).toHaveBeenCalledWith("closed");
   });
 
   it("confirms with an edit, and the proposal moves on to the Site", async () => {
@@ -205,18 +205,43 @@ describe("Propose to Site on a Workspace memory (curators)", () => {
   });
 });
 
-describe("Lists hold at most 100 (no cursor)", () => {
-  it("says when a group shows fewer than there are", async () => {
+describe("Lists page past 100 (KOBE-667)", () => {
+  it("reads each group on its own and says when a group shows fewer than there are", async () => {
     const api = fakeApi([sp()]);
     api.list.mockImplementation(() =>
       ok({ proposals: [sp()], counts: { awaiting_team: 1, rejected: 140 } }),
     );
     render(<WorkspaceSiteQueue teamId="t1" api={api} />);
     expect(await screen.findByText(/Showing 0 of 140 closed proposals/)).toBeTruthy();
-    expect(screen.queryByText(/proposals waiting for a Team admin \(at most/)).toBeNull();
+    expect(screen.queryByText(/Showing \d+ of \d+ proposals waiting for a Team admin/)).toBeNull();
     // Open ones are read separately, so a long closed list never hides them.
     expect(api.list).toHaveBeenCalledWith("awaiting_team");
     expect(api.list).toHaveBeenCalledWith("awaiting_site");
+    expect(api.list).toHaveBeenCalledWith("closed");
+  });
+
+  it("loads the next page of a group with Show more", async () => {
+    const api = fakeApi([]);
+    api.list.mockImplementation(((state?: string, cursor?: string) =>
+      ok({
+        proposals:
+          state !== "closed"
+            ? []
+            : cursor
+              ? [sp({ id: "c2", state: "rejected", statement: "Second page" })]
+              : [sp({ id: "c1", state: "rejected", statement: "First page" })],
+        counts: { rejected: 2 },
+        nextCursor: state === "closed" && !cursor ? "next" : null,
+      })) as never);
+    render(<WorkspaceSiteQueue teamId="t1" api={api} />);
+    const closed = await screen.findByRole("list", { name: "Closed" });
+    expect(within(closed).getByText("First page")).toBeTruthy();
+    expect(screen.getByText(/Showing 1 of 2 closed proposals/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Show more closed proposals" }));
+    expect(await within(closed).findByText("Second page")).toBeTruthy();
+    expect(api.list).toHaveBeenLastCalledWith("closed", "next");
+    expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
+    expect(screen.queryByText(/Showing 2 of 2/)).toBeNull();
   });
 });
 
@@ -247,6 +272,33 @@ describe("Your Site proposals (My memory)", () => {
       "00000000-0000-4000-8000-0000000000b1",
     );
     expect(screen.getByRole("button", { name: "Withdraw…" })).toBeTruthy();
+  });
+
+  it("loads more of your own with Show more (KOBE-667)", async () => {
+    const own = { proposer: { id: "u-me", name: "Ada" } };
+    const api = fakeApi([]);
+    api.list.mockImplementation(((state?: string, cursor?: string) =>
+      ok({
+        proposals:
+          state !== "closed"
+            ? []
+            : [
+                sp({
+                  ...own,
+                  id: cursor ? "o2" : "o1",
+                  state: "rejected",
+                  statement: cursor ? "Older" : "Newer",
+                }),
+              ],
+        counts: {},
+        nextCursor: state === "closed" && !cursor ? "next" : null,
+      })) as never);
+    render(<MySiteProposals teamId="t1" userId="u-me" api={api} />);
+    expect(await screen.findByText("Newer")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Show more of your Site proposals" }));
+    expect(await screen.findByText("Older")).toBeTruthy();
+    expect(api.list).toHaveBeenLastCalledWith("closed", "next");
+    expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
   });
 
   it("stays hidden when you have none", async () => {

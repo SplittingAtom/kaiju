@@ -127,6 +127,30 @@ describe("workspace_volumes", () => {
     });
   });
 
+  it("asks Prometheus for team namespaces only (KOBE-950 ac-2)", async () => {
+    const calls: Parameters<typeof fakeProm>[1] = [];
+    await workspaceVolumesCheck.run(
+      clusterCtx({ prometheus: fakeProm({}, calls), fake: { teams, pvcs: { [NS]: [] } } }),
+    );
+    expect(calls).toEqual([{ name: "volumes", params: { prefix: "kaiju-team-" } }]);
+  });
+
+  it("still judges the other namespaces when one fails (KOBE-950 ac-1)", async () => {
+    const r = await workspaceVolumesCheck.run(
+      clusterCtx({
+        prometheus: fakeProm({ volumes: use(0.9) }),
+        fake: {
+          teams: [...teams, { namespace: "kaiju-team-ws-b", slug: "ws-b" }],
+          pvcs: { [NS]: [], "kaiju-team-ws-b": kubeError(403) },
+        },
+      }),
+    );
+    expect(r).toMatchObject({
+      status: "yellow",
+      label: "Volumes filling up in ws-a (1 Workspace not read)",
+    });
+  });
+
   it("is unknown when the volumes cannot be listed", async () => {
     const r = await workspaceVolumesCheck.run(
       clusterCtx({ prometheus: fakeProm({}), fake: { teams, pvcs: kubeError(403) } }),

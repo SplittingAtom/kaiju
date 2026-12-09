@@ -10,7 +10,7 @@ import {
   SLOW_MS,
   type Rated,
 } from "../shared.js";
-import { embedCalls, oldestDueSchedule, oldestPendingSync } from "./team-scans.js";
+import { oldestPendingSync, teamActivityOf } from "./team-scans.js";
 
 /** Embeddings, the scheduler and workspace sync (KOBE-930, spec §4.4), from their own records. */
 
@@ -54,8 +54,7 @@ export const embeddingsCheck: SystemCheckDef = {
     if (settings.embedding_model === null) {
       return rateEmbeddings({ configured: false }, thresholdsOf(ctx.thresholds));
     }
-    const since = new Date(ctx.now.getTime() - 3_600_000);
-    const counts = await embedCalls(ctx.db, since);
+    const { embedCalls: counts } = await teamActivityOf(ctx);
     return rateEmbeddings({ configured: true, ...counts }, thresholdsOf(ctx.thresholds));
   },
 };
@@ -94,7 +93,11 @@ export const schedulerCheck: SystemCheckDef = {
   threshold: ({ scheduler: s }) =>
     `Problem: a due schedule not started for ${s.overdueMinutesRed} min; warning: ${s.overdueMinutesYellow} min`,
   run: async (ctx) =>
-    rateScheduler(await oldestDueSchedule(ctx.db), ctx.now, thresholdsOf(ctx.thresholds)),
+    rateScheduler(
+      (await teamActivityOf(ctx)).oldestDueSchedule,
+      ctx.now,
+      thresholdsOf(ctx.thresholds),
+    ),
 };
 
 export const rateWorkspaceSync = (

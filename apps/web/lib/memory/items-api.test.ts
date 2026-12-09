@@ -55,4 +55,17 @@ describe("memory items: stale (KOBE-386)", () => {
       expect(query.stale).toBe(stale);
     }
   });
+
+  it("sends a search the server accepts, trimmed and capped (KOBE-667)", () => {
+    const params = (q: string | undefined) =>
+      Object.fromEntries(
+        new URL(listPath({ scope: "site", status: "active", q }), "http://x").searchParams,
+      );
+    expect(params("  invoices  ").q).toBe("invoices");
+    expect(params("   ").q).toBeUndefined();
+    expect(params(undefined).q).toBeUndefined();
+    const long = params("a".repeat(500));
+    expect(long.q).toHaveLength(200);
+    expect(semanticMemoryListQuerySchema.parse(long).q).toHaveLength(200);
+  });
 });

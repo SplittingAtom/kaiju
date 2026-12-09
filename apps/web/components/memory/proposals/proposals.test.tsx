@@ -166,3 +166,40 @@ describe("Your Workspace proposals", () => {
     expect(container.textContent).toBe("");
   });
 });
+
+describe("Paging past 50 (KOBE-667)", () => {
+  it("loads the next page of the curators' queue with Show more", async () => {
+    const api = queueApi([]);
+    api.queue.mockImplementation(((cursor?: string) =>
+      ok({
+        proposals: [queued(cursor ? { id: "p2", statement: "Second page" } : {})],
+        nextCursor: cursor ? null : "c1",
+      })) as never);
+    render(<ProposalQueue teamId="t1" userId={ME} api={api} />);
+    expect(await screen.findByText("We deploy from main")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Show more proposals" }));
+    expect(await screen.findByText("Second page")).toBeTruthy();
+    expect(screen.getByText("We deploy from main")).toBeTruthy();
+    expect(api.queue).toHaveBeenLastCalledWith("c1");
+    expect(screen.queryByRole("button", { name: "Show more proposals" })).toBeNull();
+  });
+
+  it("loads the next page of your own proposals with Show more", async () => {
+    const api = {
+      mine: vi.fn((cursor?: string) =>
+        ok({
+          proposals: [mine(cursor ? { id: "m2", statement: "Older one" } : { id: "m1" })],
+          nextCursor: cursor ? null : "c1",
+        }),
+      ),
+      repropose: vi.fn(() => ok({ proposalId: "c", candidateId: "x", expiresAt: "" })),
+    } satisfies Pick<ProposalsApi, "mine" | "repropose">;
+    render(<MyProposals teamId="t1" api={api} />);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Show more of your Workspace proposals" }),
+    );
+    expect(await screen.findByText("Older one")).toBeTruthy();
+    expect(api.mine).toHaveBeenLastCalledWith("c1");
+    expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
+  });
+});

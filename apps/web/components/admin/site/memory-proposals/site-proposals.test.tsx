@@ -253,6 +253,69 @@ describe("Site proposal actions", () => {
     expect(await screen.findByText(/Merged: the Site memory has a new version/)).toBeTruthy();
   });
 
+  it("searches every Site memory on the server for the merge target (KOBE-667)", async () => {
+    const api = fakeApi([proposal()]);
+    const found = { id: "far", version: 4, statement: "Quarterly invoices need the controller" };
+    const list = vi.fn((q: { q?: string | undefined }) =>
+      ok({
+        scope: "site" as const,
+        items: (q.q
+          ? [found]
+          : [
+              { id: "o1", version: 1, statement: "Office hours are 9 to 5" },
+            ]) as unknown as MemoryItem[],
+        nextCursor: q.q ? null : "more",
+        usage: { count: 300, max: 1000 },
+      }),
+    );
+    render(
+      <SiteProposals userId={ME} canSetPolicy={false} focusId="p1" api={api} itemsApi={{ list }} />,
+    );
+    const region = await screen.findByRole("region", { name: "We deploy from the main branch" });
+    await userEvent.click(within(region).getByRole("button", { name: "Merge into existing…" }));
+    expect(await within(region).findByText(/newest 100 Site memories/)).toBeTruthy();
+    const search = within(region).getByRole("searchbox", { name: "Search Site memories" });
+    expect(search.getAttribute("maxlength")).toBe("200");
+    await userEvent.type(search, "controller invoices{Enter}");
+    await waitFor(() =>
+      expect(list).toHaveBeenLastCalledWith({
+        scope: "site",
+        status: "active",
+        q: "controller invoices",
+      }),
+    );
+    const target = within(region).getByRole("combobox", { name: "Site memory" });
+    await waitFor(() => expect(within(target).getByRole("option", { name: found.statement })));
+    expect(within(target).queryByRole("option", { name: "Office hours are 9 to 5" })).toBeNull();
+    await userEvent.selectOptions(target, "far");
+    await userEvent.click(within(region).getByRole("button", { name: "Merge" }));
+    expect(api.merge).toHaveBeenCalledWith("p1", { itemId: "far", expectedVersion: 4 }, {});
+  });
+
+  it("pages the queue past 100 with Show more (KOBE-667)", async () => {
+    const api = fakeApi([]);
+    api.list.mockImplementation((q: SiteQueueQuery) =>
+      ok({
+        proposals: q.cursor
+          ? [proposal({ id: "p2", statement: "Second page" })]
+          : [proposal({ id: "p1", statement: "First page" })],
+        counts: { awaiting_site: 101 },
+        nextCursor: q.cursor ? null : "c1",
+      }),
+    );
+    show(api);
+    expect(await screen.findByText(/Showing 1 of 101/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Show more" }));
+    expect(await screen.findByRole("button", { name: /Review: Second page/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Review: First page/ })).toBeTruthy();
+    expect(api.list).toHaveBeenLastCalledWith({
+      state: "awaiting_site",
+      fromTeamId: undefined,
+      cursor: "c1",
+    });
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
   it("needs a reason to reject", async () => {
     const api = fakeApi([proposal()]);
     const region = await open(api);

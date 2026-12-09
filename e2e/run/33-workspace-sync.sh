@@ -30,7 +30,10 @@ contains "the sandbox holds no object-storage credentials or endpoint (env)" '^0
   "$(in_sync_sandbox 'env | grep -ciE "s3|aws|secret.?access|access.?key" || true')"
 contains "the agent can write a report into its workspace" '^written$' \
   "$(in_sync_sandbox "mkdir -p /workspace/reports && printf '%s' '$SYNC_CONTENT' > /workspace/reports/q3.md && echo written")"
-contains "the idle sandbox hibernates" '"hibernated":true' "$(sync_lifecycle hibernate)"
+# On the hibernated answer, bounded, not one attempt (KOBE-563; see 32-hibernate-wake.sh).
+sync_hibernated() { sync_last_hibernate=$(sync_lifecycle hibernate); [[ "$sync_last_hibernate" == *'"hibernated":true'* ]]; }
+if until_ok 30 sync_hibernated; then ok "the idle sandbox hibernates"
+else fail "the idle sandbox hibernates: got [${sync_last_hibernate:-}]"; fi
 if until_ok 120 sync_pod_gone; then ok "its pod is gone"; else fail "its pod is gone"; fi
 # Pushed by the agent's final flush on the way down (the periodic push is 60 s; this is sooner).
 if until_ok 60 sync_row_present; then ok "hibernation pushed the file to the durable copy (manifest row)"

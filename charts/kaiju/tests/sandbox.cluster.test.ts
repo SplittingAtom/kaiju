@@ -171,6 +171,7 @@ describe("session keys Secret", () => {
         "global.allowGeneratedSecretsOffline": "false",
         "sandbox.teamNamespacePrefix": "kaiju-team-",
         "auth.existingSecret": "a",
+        "telemetry.schedulerInternalKeySecret": "s",
       }),
     ).toMatch(/sandbox\.sessionKeysSecret/);
   });

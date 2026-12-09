@@ -1,4 +1,5 @@
 import { withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { z } from "zod";
 import { evaluateMemoryWrite } from "../checks.js";
 import { openOp, type Op } from "../items/context.js";
 import { notAllowed } from "../items/errors.js";
@@ -6,6 +7,7 @@ import { readItem } from "../items/rows.js";
 import { curates, type MemoryWho } from "../items/who.js";
 import { workspaceOf } from "../review/ids.js";
 import { policyStatements } from "../review/list.js";
+import { proposalCursorSchema } from "./page-cursor.js";
 import {
   backInReview,
   mayRepropose,
@@ -66,25 +68,34 @@ async function queueCard(tx: KaijuTx, op: Op, p: ProposalRow) {
 
 export type ProposalCard = Awaited<ReturnType<typeof queueCard>>;
 
-export function listQueue(db: KaijuDb, who: MemoryWho) {
+/** `GET /` and `GET /mine` take only a cursor (KOBE-667). */
+export const proposalListQuerySchema = z.strictObject({ cursor: proposalCursorSchema.optional() });
+export type ProposalListQuery = z.infer<typeof proposalListQuerySchema>;
+
+export function listQueue(db: KaijuDb, who: MemoryWho, q: ProposalListQuery = {}) {
   const teamId = workspaceOf(who);
   if (!curates(who, "team"))
     throw notAllowed("Only Team admins and memory stewards review Workspace proposals.");
   return withTeam(db, teamId, async (tx) => {
     const op = await openOp(tx, who, "team");
+    const page = await pendingProposals(tx, teamId, q.cursor);
     const proposals: ProposalCard[] = [];
-    for (const p of await pendingProposals(tx, teamId)) proposals.push(await queueCard(tx, op, p));
-    return { proposals };
+    for (const p of page.rows) proposals.push(await queueCard(tx, op, p));
+    return { proposals, next_cursor: page.nextCursor };
   });
 }
 
-export function listMine(db: KaijuDb, who: MemoryWho) {
+export function listMine(db: KaijuDb, who: MemoryWho, q: ProposalListQuery = {}) {
   const teamId = workspaceOf(who);
-  return withTeam(db, teamId, async (tx) => ({
-    proposals: (await proposalsOf(tx, teamId, who.userId)).map((p) => ({
-      ...base(p),
-      back_in_review: backInReview(p),
-      may_repropose: mayRepropose(p),
-    })),
-  }));
+  return withTeam(db, teamId, async (tx) => {
+    const page = await proposalsOf(tx, teamId, who.userId, q.cursor);
+    return {
+      proposals: page.rows.map((p) => ({
+        ...base(p),
+        back_in_review: backInReview(p),
+        may_repropose: mayRepropose(p),
+      })),
+      next_cursor: page.nextCursor,
+    };
+  });
 }
