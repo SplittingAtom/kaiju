@@ -32,7 +32,14 @@
 
 ## Open questions (for Chris or the coordinator)
 
-- none
+- **Paced 512 KiB fails when the model streams faster than the pace (ac-3 finding).** Any tool
+  call is affected once its deltas build a backlog > 60 s at 400 frames/s (~24,000 deltas, about
+  380 KiB of input from a model that streams faster than 400 deltas/s). A real model at
+  50–200 tokens/s does not build the backlog, so gate1 may pass; a fast provider would not.
+  Candidate fixes for a new ticket (sandbox-agent): coalesce queued `toolcall_delta`/`text_delta`
+  `message_update`s of a run while the pacer is backlogged, or send `policy.check` ahead of
+  queued `pi.event`s (check the server does not rely on that order), or start the 60 s timer when
+  the frame leaves the pacer. File it?
 
 ## Evidence (acceptance criteria → test or command output)
 
@@ -46,7 +53,14 @@
 - **ac-2:** `tool-frame-gate.test.ts` "refuses a frame whose later duplicate type key differs from
   its prefix" (`file.edit_propose` prefix + trailing `"type":"file.open"` → `malformed_frame`,
   nothing reached, no allowance asked); `connection-limits.test.ts` (the prefix check).
-- **ac-3 (local, paced):** PACED_RESULT
+- **ac-3 (local, paced, real Pi 1.6.1 + faux model; test edited locally, not committed):** paced
+  (`SANDBOX_SEND_PACE`) proposals of 16 / 64 / 128 / 256 KiB arrive whole in 2.4 / 9.8 / 20 / 41 s
+  (about 1,070 / 4,180 / 8,320 / 16,650 `pi.event` frames, ~420 B each, i.e. the 400 frames/s
+  pace). **512 KiB fails, twice:** ~33,000 frames, the last delta arrives at ~85 s, then the run
+  settles with **no `policy.check` ever sent**. Likely cause: the faux model streams the whole
+  call in a few seconds, the pacer is FIFO, so the `policy.check` queues behind ~80 s of deltas;
+  the policy extension's `FIRST_REPLY_TIMEOUT_MS` (60 s) blocks the call first. Not fixed here
+  (sandbox-agent design: see open questions).
 - **ac-3 (gate1, coordinator after the deploy):** see below.
 
 ### ac-3 on gate1: a paced 512 KiB proposal arrives whole
@@ -69,5 +83,7 @@ one reply, so the content is made in the sandbox and the agent is told to propos
    `byte_rate` or `kaiju.event_dropped` for that sandbox:
    `kubectl -n kobe-gate1 logs deploy/<server deployment> --since=15m | grep -E 'frame_size|byte_rate|event_dropped'`
    → empty.
-5. Busy (ac-1) live is optional: it needs five proposals in flight on one connection at once,
+5. If the tool instead fails with "policy check timed out", that is the pacing finding under Open
+   questions (deltas queued > 60 s ahead of the `policy.check`); note the model and elapsed time.
+6. Busy (ac-1) live is optional: it needs five proposals in flight on one connection at once,
    which a model does not do; the unit and connection tests cover it.
