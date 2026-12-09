@@ -6,6 +6,10 @@ are counted in memory by the OpenTelemetry metrics SDK and exposed by its Promet
 (`packages/telemetry/src/metrics`); nothing is pushed anywhere. Traces stay as they are
 ([tracing.md](tracing.md)).
 
+The Site console's System health page reads a Prometheus the other way round, with fixed queries
+of its own (node disk, volumes, clocks, scrape targets): see the install guide's
+[System health](install.md#system-health) section (`systemHealth.prometheus`).
+
 ## Where the endpoint is, and who may reach it
 
 | Setting                             | Default | What it does                                                                                                          |

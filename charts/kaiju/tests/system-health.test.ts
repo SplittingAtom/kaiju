@@ -197,6 +197,16 @@ describe("System health server settings (KOBE-928, D7)", () => {
   });
 });
 
+describe("System health test override (KOBE-931, test installs only)", () => {
+  it("is off by default and on only with systemHealth.testOverrides.enabled", () => {
+    const flag = (ms: Manifest[]) =>
+      envOf(ms, "kaiju-server").find((e) => e.name === "KAIJU_SYSTEM_HEALTH_TEST_OVERRIDES")?.value;
+    expect(flag(render())).toBeUndefined();
+    expect(flag(render({ "systemHealth.testOverrides.enabled": "true" }))).toBe("true");
+    expect(renderError({ "systemHealth.testOverrides.nope": "true" })).toMatch(/systemHealth/);
+  });
+});
+
 describe("System health Longhorn check (KOBE-929, SH-2 ac-3)", () => {
   it("tells the server Longhorn's namespace only when systemHealth.longhorn.enabled", () => {
     const on = envOf(

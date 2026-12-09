@@ -320,6 +320,18 @@ show the summed runs, the top Workspaces and a status per system health check. T
 the tiles for 60 s, so the spec waits up to 150 s. One model call:
 `npx playwright test admin-summary`.
 
+## System health (KOBE-931)
+
+`system-health.spec.ts`: `KAIJU_USER` (the Owner or a site Admin) opens Site console → System →
+System health, sees the overall status and a status word on each of the five cards, then sets a
+test-only threshold override (`PUT /v1/site/system-health/test-override`, `pg_connections` at
+0.01 %, 10 minutes) that turns the Database connections row to Problem at once: the row says
+Problem, the Site home's **System health problems** card links to the page, and the row's Guide
+link opens the guide at `#pg-connections`. The spec clears the override at the end; it expires on
+its own after 10 minutes if the run dies. Needs `systemHealth.testOverrides.enabled: true` on the
+install (test installs only; without it the route is a 404 and the spec says so). No tokens:
+`npx playwright test system-health`.
+
 ## Workspace deletion (`workspace-deletion.spec.ts`, KOBE-791)
 
 `KAIJU_USER` (a Site admin; the gate1 Owner) asks to delete a throwaway Workspace in Site console ›

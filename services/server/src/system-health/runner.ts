@@ -3,6 +3,7 @@ import type { Logger } from "pino";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
 import {
   runSystemChecks,
+  SLOW_INTERVAL_MS,
   SYSTEM_CHECKS,
   type CheckStatus,
   type ProviderCallCounts,
@@ -43,6 +44,11 @@ export interface SystemHealthRunnerOptions {
   readonly log: Pick<Logger, "warn" | "debug">;
   readonly sources?: HealthSources;
   readonly thresholds?: SystemHealthThresholds;
+  /**
+   * The thresholds for this pass (KOBE-931: Helm's, with the test-only override while it lasts);
+   * default: `thresholds`.
+   */
+  readonly thresholdsNow?: (now: Date) => Promise<SystemHealthThresholds>;
   readonly checks?: readonly SystemCheckDef[];
   readonly now?: () => Date;
   /** The last hour's model calls across the Site; default: a `scanTeams()` count of run_usage. */
@@ -79,6 +85,28 @@ export function siteProviderCalls(db: KaijuDb, now: Date): Promise<ProviderCallC
 }
 
 /** Whether `check` is due at `now` given its last `checked_at` (none: due). */
+/** On Refresh, a slow check re-runs only when its last result is at least this old (spec §5.3). */
+export const REFRESH_SLOW_MIN_MS = 2 * 60_000;
+
+/**
+ * What a forced pass runs (KOBE-931): Refresh re-runs every fast check and the slow ones last run
+ * `REFRESH_SLOW_MIN_MS` ago or more; `only` re-runs just the named checks (the test override).
+ */
+export type RefreshScope =
+  { readonly kind: "refresh" } | { readonly kind: "only"; readonly ids: readonly string[] };
+
+/** Whether a forced pass runs `check`, given its last `checked_at` (none: it runs). */
+export function isForced(
+  check: Pick<SystemCheckDef, "id" | "intervalMs">,
+  last: Date | null,
+  now: Date,
+  scope: RefreshScope,
+): boolean {
+  if (scope.kind === "only") return scope.ids.includes(check.id);
+  if (check.intervalMs < SLOW_INTERVAL_MS || last === null) return true;
+  return now.getTime() - last.getTime() >= REFRESH_SLOW_MIN_MS;
+}
+
 export function isDue(check: Pick<SystemCheckDef, "intervalMs">, last: Date | null, now: Date) {
   return last === null || now.getTime() - last.getTime() >= check.intervalMs - DUE_SLACK_MS;
 }
@@ -103,7 +131,16 @@ export class SystemHealthRunner {
     return res.ran ? { ran: true, checked: res.value } : { ran: false };
   }
 
-  private async pass(): Promise<string[]> {
+  /**
+   * A forced pass now (KOBE-931: Refresh, the test override), under the same lock: when another
+   * replica holds it (a pass is running there) nothing runs here and `ran` is false.
+   */
+  async refresh(scope: RefreshScope = { kind: "refresh" }): Promise<RunnerTick> {
+    const res = await this.o.lock.runExclusive(() => this.pass(scope));
+    return res.ran ? { ran: true, checked: res.value } : { ran: false };
+  }
+
+  private async pass(scope?: RefreshScope): Promise<string[]> {
     const { db } = this.o;
     const now = this.now();
     const latest = await db.execute<LatestRow>(
@@ -112,14 +149,15 @@ export class SystemHealthRunner {
     const prev = new Map(latest.rows.map((r) => [r.check_id, r]));
     const checks = (this.o.checks ?? SYSTEM_CHECKS).filter((c) => {
       const row = prev.get(c.id);
-      return isDue(c, row ? new Date(row.checked_at) : null, now);
+      const last = row ? new Date(row.checked_at) : null;
+      return scope === undefined ? isDue(c, last, now) : isForced(c, last, now, scope);
     });
     if (checks.length === 0) return [];
     const ctx: SystemCheckContext = {
       ...this.o.sources,
       db,
       now,
-      thresholds: this.o.thresholds ?? DEFAULT_THRESHOLDS,
+      thresholds: (await this.o.thresholdsNow?.(now)) ?? this.o.thresholds ?? DEFAULT_THRESHOLDS,
       jobRuns: () => readJobRuns(db),
       providerCalls: this.o.providerCalls ?? (() => siteProviderCalls(db, now)),
     };

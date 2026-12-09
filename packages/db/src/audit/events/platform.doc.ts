@@ -99,6 +99,10 @@ export const PLATFORM_EVENT_DOCS = {
       "`setting` (require_two_factor, audit_pii_retention_hours, kaiju_mcp_mode, kaiju_reads_per_minute, kaiju_writes_per_hour, git_connections, git_allowed_hosts, file_version_keep_versions, file_version_keep_days, smart_starters_allowed; rows from before the rename say kobe_mcp_mode, kobe_reads_per_minute and kobe_writes_per_hour), `value`, `hosts?`, `previous?`, `previousHosts?`",
     when: "Site setting changed",
   },
+  "site.system_health.test_override": {
+    fields: "`checks` (the check ids it names), `minutes` (how long it lasts; 0 when cleared)",
+    when: "The test-only System health threshold override was set or cleared (KOBE-931; test installs with `systemHealth.testOverrides.enabled` only)",
+  },
   "site.tracing.updated": {
     fields:
       "`enabled`, `capture` (the Capture content switch), `endpointHost` (the collector's host and port, null without an endpoint), `headers` (set, cleared, kept), `headerNames` (names only; values are never recorded)",

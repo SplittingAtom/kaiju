@@ -314,6 +314,25 @@ commit it was built from), then the build date and time in UTC, for example
 and its number come first. **Development build** means the server was built without these
 details, as in local development. Quote the build number when you report a problem.
 
+## For site admins: which System health check to look at
+
+The Site console's [System health](../admin/system-health.md) page (Owner and Admins) has a check
+for most site-wide symptoms. Start there:
+
+| Symptom                                                       | Check                                                                                                                                                                                 |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sandboxes fail to wake, "sandbox stopped", slow first answers | [Sandbox wakes](../admin/system-health.md#sandbox-wakes), [Sandbox pods](../admin/system-health.md#sandbox-pods), [Warm pools](../admin/system-health.md#warm-pool)                   |
+| "Ran out of temporary space" for many people                  | [Sandbox evictions](../admin/system-health.md#sandbox-evictions), [Node disks](../admin/system-health.md#node-disk)                                                                   |
+| Files missing after a restart, uploads not saved              | [Workspace sync](../admin/system-health.md#workspace-sync), [Object storage](../admin/system-health.md#object-store), [Lost workspace volumes](../admin/system-health.md#volume-loss) |
+| Models answer with errors for everyone                        | [Model providers](../admin/system-health.md#model-providers), [Site budget](../admin/system-health.md#site-budget)                                                                    |
+| Connector tools fail for everyone                             | [Connectors](../admin/system-health.md#connectors), [MCP proxy](../admin/system-health.md#mcp-proxy)                                                                                  |
+| Websites blocked that are allowed                             | [Egress proxy](../admin/system-health.md#egress-proxy)                                                                                                                                |
+| Schedules do not run                                          | [Scheduler](../admin/system-health.md#scheduler), [Background jobs](../admin/system-health.md#background-jobs)                                                                        |
+| Invitations and notices not emailed                           | [Mail](../admin/system-health.md#mail)                                                                                                                                                |
+| Pages slow or failing for everyone                            | [Postgres](../admin/system-health.md#postgres), [Database connections](../admin/system-health.md#pg-connections), [Kaiju services](../admin/system-health.md#deployments)             |
+| Agents disabled                                               | [Sandbox isolation](../admin/system-health.md#isolation)                                                                                                                              |
+| Single sign-on fails                                          | [Single sign-on](../admin/system-health.md#sso), [TLS certificate](../admin/system-health.md#tls-expiry)                                                                              |
+
 ## Related
 
 - [Glossary](../glossary.md)

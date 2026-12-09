@@ -68,4 +68,5 @@ export const KAIJU_SITE_SAMPLES: Readonly<Record<string, unknown>> = {
   site_budget_set: { change: { from: { daily_usd: null }, to: { daily_usd: 10 } } },
   site_usage_read: {},
   site_audit_list: {},
+  site_system_health: {},
 };

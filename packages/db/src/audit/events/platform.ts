@@ -91,6 +91,18 @@ export const PLATFORM_EVENTS = {
     ]),
     value: z.union([z.string().regex(/^[0-9a-f]{64}$/), label]),
   }),
+  /**
+   * The test-only System health threshold override was set or cleared (KOBE-931; only on a test
+   * install with `systemHealth.testOverrides.enabled`): the checks it names and how many minutes
+   * it lasts (0: cleared). Never the threshold values.
+   */
+  "site.system_health.test_override": event("site", {
+    checks: z
+      .array(z.string().regex(/^[a-z][a-z0-9_]{0,63}$/))
+      .min(1)
+      .max(64),
+    minutes: z.number().int().min(0).max(15),
+  }),
 
   // ── platform: isolation runtime, restore (actor: system) ──
   /** A server replica's isolation state changed (spec D4); boot-time "verified" is not recorded. */

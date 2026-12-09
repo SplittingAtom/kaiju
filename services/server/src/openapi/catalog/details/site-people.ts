@@ -12,6 +12,7 @@ import {
   deletionRequestSchema,
 } from "../../../routes/site-team-deletion.js";
 import { settingsSchema } from "../../../routes/site-settings.js";
+import { testOverrideInput } from "../../../system-health/test-override.js";
 import { expectedStateSchema, purgeBodySchema } from "../../../routes/site-users.js";
 import { createMappingSchema } from "../../../sso/mappings.js";
 import { mfaRuleSchema } from "../../../sso/schemas.js";
@@ -289,6 +290,51 @@ const isolation = {
   ],
 };
 const Isolation = untyped("SiteIsolationStatus", isolation);
+
+// KOBE-931: the System health page.
+const HEALTH_STATUS = oneOfStrings("green", "yellow", "red", "unknown", "not_configured");
+const HEALTH_SUMMARY = oneOfStrings("green", "yellow", "red", "unknown");
+const HEALTH_CARD = oneOfStrings("compute", "storage", "database", "services", "security");
+const SystemHealth = untyped(
+  "SystemHealth",
+  obj({
+    status: HEALTH_SUMMARY,
+    checkedAt: nullable(dateTime),
+    cards: arr(
+      obj({
+        id: HEALTH_CARD,
+        title: str,
+        status: HEALTH_SUMMARY,
+        summary: str,
+        checkedAt: nullable(dateTime),
+      }),
+    ),
+    checks: arr(
+      obj({
+        id: str,
+        title: str,
+        card: HEALTH_CARD,
+        status: HEALTH_STATUS,
+        label: str,
+        value: nullable(str),
+        threshold: nullable(str),
+        href: nullable(str),
+        docs: str,
+        checkedAt: nullable(dateTime),
+        changedAt: nullable(dateTime),
+        history: arr(nullable(HEALTH_STATUS)),
+      }),
+    ),
+    history: obj({ start: dateTime, cellMinutes: int }),
+    refreshSeconds: int,
+    "testOverride?": nullable(obj({ checks: arr(str), expiresAt: dateTime })),
+    "refreshed?": bool,
+  }),
+);
+const SystemHealthDetails = untyped(
+  "SystemHealthDetails",
+  obj({ nodes: obj({ available: bool }), services: obj({ available: bool }) }),
+);
 
 // KOBE-811: install checks for the Site console overview (one check today).
 const SiteHealth = untyped(
@@ -782,6 +828,26 @@ export const sitePeopleDetails: Readonly<Record<string, CatalogDetail>> = {
       "Install checks. `info` is a notice, not an error: `ingress_rate_limit` is `none` when the " +
       "chart's Ingress has no per-client rate limit, `unknown` when Kaiju's Ingress is not managed " +
       "by the chart and no edge limit was declared.",
+  },
+  "get /v1/site/system-health": { response: SystemHealth },
+  "get /v1/site/system-health/details": {
+    response: SystemHealthDetails,
+    responseDescription:
+      "`nodes` and `services`: `{available: true, rows}` or `{available: false, reason}`.",
+  },
+  "post /v1/site/system-health/refresh": {
+    body: null,
+    response: SystemHealth,
+    responseDescription: "The page after the refresh; `refreshed` false inside the 30 s window.",
+  },
+  "put /v1/site/system-health/test-override": {
+    body: named("SystemHealthTestOverride", testOverrideInput),
+    response: SystemHealth,
+    errors: ["400", "404"],
+  },
+  "delete /v1/site/system-health/test-override": {
+    response: SystemHealth,
+    errors: ["404"],
   },
   "post /v1/site/isolation/check": {
     body: null,

@@ -253,6 +253,41 @@ describe("GET /v1/site/attention", () => {
     const qs = await queues(as.rita, SITE_URL);
     expect(qs.map((q) => q.kind)).toEqual(["registry_reviews"]);
   });
+
+  // KOBE-931 (system-health §7, D5): red rows of the System health page, the oldest's age.
+  it("counts System health problems: current red rows only, aged by when they turned red", async () => {
+    const owner = { userId: ids.owner, siteRole: "owner" as const, grants: [] };
+    const now = Date.now();
+    const at = (ms: number) => new Date(now - ms).toISOString();
+    await h.admin.query(`DELETE FROM system_health_latest`);
+    try {
+      await h.admin.query(
+        `INSERT INTO system_health_latest (check_id, status, label, checked_at, changed_at) VALUES
+           ('postgres', 'red', 'Not reachable', $1, $2),
+           ('nodes', 'red', '1 of 2 nodes ready', $1, $3),
+           ('deployments', 'yellow', 'web below desired replicas', $1, $3),
+           -- Stale (no pass for 10 min): read as unknown, never counted.
+           ('team_reconcile', 'red', '1 of 2 namespaces failed', $4, $4)`,
+        [at(5_000), at(3_600_000), at(600_000), at(600_000)],
+      );
+      const qs = (await siteAttention(h.deps.database.db, owner, {
+        onError: () => undefined,
+      })) as Queue[];
+      expect(byKind(qs, "system_health_problems")).toMatchObject({
+        category: "attention",
+        count: 2,
+        oldestAt: at(3_600_000),
+        href: "/admin/site/health",
+      });
+    } finally {
+      await h.admin.query(`DELETE FROM system_health_latest`);
+    }
+    const after = await siteAttention(h.deps.database.db, owner, { onError: () => undefined });
+    expect(byKind(after as Queue[], "system_health_problems")).toMatchObject({
+      count: 0,
+      oldestAt: null,
+    });
+  });
 });
 
 describe("one failing queue never hides the others (review M2)", () => {

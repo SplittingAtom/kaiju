@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-950 packages, 665 of them shipped in an image.
+951 packages, 665 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -488,6 +488,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | asynckit | 0.4.0 | MIT | linked, bundled | server | [license](https://unpkg.com/asynckit@0.4.0/LICENSE) |
 | atomic-sleep | 1.0.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/atomic-sleep@1.0.0/LICENSE) |
 | available-typed-arrays | 1.0.7 | MIT | linked, bundled | server | [license](https://unpkg.com/available-typed-arrays@1.0.7/LICENSE) |
+| axe-core | 4.14.1 | MPL-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/axe-core@4.14.1/LICENSE) |
 | b4a | 1.9.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/b4a@1.9.0/LICENSE) |
 | bail | 2.0.2 | MIT | linked, bundled | web | [license](https://unpkg.com/bail@2.0.2/license) |
 | balanced-match | 4.0.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/balanced-match@4.0.4/LICENSE.md) |

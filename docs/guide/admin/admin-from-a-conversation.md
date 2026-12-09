@@ -70,7 +70,9 @@ role or remove them; site invitations; the model catalog (labels, prices, limits
 connector status; the egress ceiling and site access requests; the skill blocklist; site grants
 (Skill reviewer and Site memory steward); Site memories, Policy included (read only); the Site
 memory settings, memory placement included (read only); branding;
-the site budget; usage and the audit log. A Skill reviewer can claim, comment on
+the site budget; usage and the audit log; and, for the Owner and Admins, the
+[System health](system-health.md) checks (`site_system_health`, read only: each check's status,
+label and value; there is no Refresh tool). A Skill reviewer can claim, comment on
 and decide registry reviews.
 
 Results are compact and paged (at most 50 rows a call). Audit reads through the agent never

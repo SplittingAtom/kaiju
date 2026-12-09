@@ -159,6 +159,7 @@ describe("Site console home", () => {
           queues: [
             queue("registry_reviews", 3, "/admin/site/skill-review", daysAgo(1)),
             queue("team_reconcile_failed", 1, "/admin/site/teams", daysAgo(0)),
+            queue("system_health_problems", 2, "/admin/site/health", daysAgo(1)),
             queue("something_new", 2, "/admin/site/teams"),
           ],
         },
@@ -173,6 +174,9 @@ describe("Site console home", () => {
       within(area).getByRole("listitem", { name: /Team namespaces that failed to reconcile/ }),
     ).toBeTruthy();
     expect(within(area).getByRole("listitem", { name: /Other items: 2/ })).toBeTruthy();
+    // KOBE-931: red System health rows, linking to the page (no email, D5).
+    const health = within(area).getByRole("listitem", { name: /System health problems: 2/ });
+    expect(within(health).getByRole("link").getAttribute("href")).toBe("/admin/site/health");
   });
 
   it("is shown to a Skill reviewer, not to a plain user", async () => {

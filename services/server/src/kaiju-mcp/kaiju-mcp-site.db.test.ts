@@ -363,6 +363,39 @@ describe("audit reads (ac-3)", () => {
   });
 });
 
+// KOBE-931 (system-health §9): the System health read, Owner and Admins only, an admin read.
+describe("site_system_health", () => {
+  it("is listed and answered for a site admin, refused to a team admin without a site role", async () => {
+    const w = await world();
+    const admin = await sandboxFor(w.team, w.siteAdmin);
+    expect(await siteNames(admin)).toContain("site_system_health");
+    const out = await call(admin, "site_system_health", {});
+    expect(out.isError).toBeUndefined();
+    const checks = out.structured?.checks as { id: string; card: string; status: string }[];
+    expect(checks.map((c) => c.id)).toContain("postgres");
+    expect(Object.keys(checks[0] ?? {}).sort()).toEqual(
+      ["card", "checked_at", "id", "label", "status", "value"].sort(),
+    );
+    // A Skill reviewer and a team admin have no site.health.view.
+    for (const p of [w.teamAdmin, w.reviewer]) {
+      const s = await sandboxFor(w.team, p);
+      expect(await siteNames(s)).not.toContain("site_system_health");
+      const refused = await call(s, "site_system_health", {});
+      expect(refused.isError).toBe(true);
+    }
+  });
+
+  it("counts against the per-person admin reads limit", async () => {
+    const w = await world();
+    const s = await sandboxFor(w.team, w.siteAdmin);
+    await setSite("kaiju_mcp.reads_per_minute", "1");
+    expect((await call(s, "site_system_health", {})).isError).toBeUndefined();
+    const limited = await call(s, "site_system_health", {});
+    expect(limited.isError).toBe(true);
+    expect(limited.text).toMatch(/Too many Kaiju admin reads/);
+  });
+});
+
 describe("writes run exactly what was approved", () => {
   it("deactivates with an approval, audited as the person via agent", async () => {
     const w = await world();
@@ -623,6 +656,7 @@ describe("site catalog contract (ac-5)", () => {
     },
     site_usage_read: async () => ({}),
     site_audit_list: async () => ({ limit: 5 }),
+    site_system_health: async () => ({}),
   };
   /** Read routes that are public or looser than the page (refused by the Kaiju layer instead). */
   const LOOSER_ROUTE = new Set(["site_branding_get"]);

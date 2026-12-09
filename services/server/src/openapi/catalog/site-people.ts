@@ -250,6 +250,39 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
       ["get", "/v1/site/health", "Show install checks for the Site console", SETTINGS],
       [
         "get",
+        "/v1/site/system-health",
+        "Show the System health page",
+        "Owner and Admins (`site.health.view`, KOBE-931): the overall status, the five cards and " +
+          "every check with its threshold in force and 24 h strip, from the runner's record (runs no check).",
+      ],
+      [
+        "get",
+        "/v1/site/system-health/details",
+        "Show the System health Details tables",
+        "Owner and Admins (`site.health.view`): per node and per Kaiju service, node names and image tags only.",
+      ],
+      [
+        "post",
+        "/v1/site/system-health/refresh",
+        "Re-run the fast System health checks",
+        "Owner and Admins (`site.health.view`). At most once per 30 s for the whole Site; inside " +
+          "that window it answers the latest results with `refreshed: false`. Not audited.",
+      ],
+      [
+        "put",
+        "/v1/site/system-health/test-override",
+        "Set the test-only threshold override",
+        "Test installs only (`systemHealth.testOverrides.enabled`, else 404); Site admins " +
+          "(`site.settings.manage`). Expires after at most 15 minutes. Audited.",
+      ],
+      [
+        "delete",
+        "/v1/site/system-health/test-override",
+        "Clear the test-only threshold override",
+        "Test installs only (else 404); Site admins (`site.settings.manage`). Audited.",
+      ],
+      [
+        "get",
         "/v1/site/attention",
         "Count what needs a Site admin's attention",
         "Site admins, Skill reviewers and Site memory stewards: only the queues they may act on (KOBE-850).",

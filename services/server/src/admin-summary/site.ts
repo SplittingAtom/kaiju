@@ -19,11 +19,8 @@ import { settleTile, type SiteTileKind, type Tile, type WorkspaceRow } from "./t
 /** Workspaces with fewer runs in 7 days are left out of the failure-rate ranking (noise). */
 export const MIN_RUNS_FOR_RATE = 5;
 export const TOP_WORKSPACES = 5;
-/**
- * The System health page (KOBE-637) the summary links to once it exists; until then the tile has
- * no link and its checks are the detail.
- */
-export const SYSTEM_HEALTH_HREF: string | null = null;
+/** The System health page (KOBE-931, SH-4) the tile links to. */
+export const SYSTEM_HEALTH_HREF: string | null = "/admin/site/health";
 
 const SITE_TILE_ACCESS: Readonly<Record<SiteTileKind, Parameters<typeof siteRoleAllows>[1]>> = {
   runs: "site.usage.read",
@@ -253,7 +250,7 @@ export async function siteSummary(
         HREFS.system_health,
         async () => {
           const latest = await readLatestHealth(db, now);
-          const checks = latest.map(({ checkedAt: _at, ...check }) => check);
+          const checks = latest.map(({ checkedAt: _at, changedAt: _ch, ...check }) => check);
           return { status: worstStatus(checks), checks };
         },
         onError,
