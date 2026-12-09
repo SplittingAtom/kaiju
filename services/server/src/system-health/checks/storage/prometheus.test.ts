@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { createPrometheusClient, parseVector, PROM_QUERIES, queryText } from "./prometheus.js";
+import {
+  createPrometheusClient,
+  parseVector,
+  PROM_MAX_BYTES,
+  PROM_QUERIES,
+  queryText,
+} from "./prometheus.js";
 
 // KOBE-929 (SH-2 ac-2): the Prometheus client sends fixed queries only, bounded by a timeout, and
 // answers a fixed reason on any failure.
@@ -69,6 +75,44 @@ describe("createPrometheusClient", () => {
     expect(await c.query("nodeDisk")).toEqual({ ok: false, reason });
   });
 
+  // KOBE-950 ac-2: an answer over the cap is refused, whether it says its length or not.
+  it("refuses an answer larger than its cap", async () => {
+    const big = "x".repeat(PROM_MAX_BYTES + 1);
+    const declared = fakeFetch(
+      () => new Response(big, { status: 200, headers: { "content-length": String(big.length) } }),
+    );
+    expect(
+      await createPrometheusClient({ url: URL_, fetch: declared.f }).query("nodeDisk"),
+    ).toEqual({ ok: false, reason: "too_large" });
+    let pulled = 0;
+    const chunk = new TextEncoder().encode("x".repeat(64 * 1024));
+    const endless = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled++;
+        controller.enqueue(chunk);
+      },
+    });
+    const streamed = fakeFetch(() => new Response(endless, { status: 200 }));
+    expect(
+      await createPrometheusClient({ url: URL_, fetch: streamed.f }).query("nodeDisk"),
+    ).toEqual({ ok: false, reason: "too_large" });
+    // It stopped reading soon after the cap.
+    expect(pulled * chunk.length).toBeLessThan(PROM_MAX_BYTES + 4 * chunk.length);
+  });
+
+  it("filters the volumes query to the team namespace prefix in PromQL", async () => {
+    const { f, calls } = fakeFetch(() => vector([]));
+    await createPrometheusClient({ url: URL_, fetch: f }).query("volumes", {
+      prefix: "kaiju-team-",
+    });
+    const q = new URL(calls[0]?.url ?? "").searchParams.get("query");
+    expect(q).toBe(
+      "max by (namespace, persistentvolumeclaim) " +
+        '(kubelet_volume_stats_used_bytes{namespace=~"kaiju-team-.+"} ' +
+        '/ kubelet_volume_stats_capacity_bytes{namespace=~"kaiju-team-.+"})',
+    );
+  });
+
   it("gives up after its timeout", async () => {
     const { f } = fakeFetch(
       (_u, init) =>
@@ -86,6 +130,11 @@ describe("queryText", () => {
     expect(queryText("scrape", { ns: "kaiju" })).toBe('up{namespace="kaiju"}');
     expect(() => queryText("scrape", { ns: 'x"} or vector(1) #' })).toThrow(/DNS label/);
     expect(() => queryText("scrape")).toThrow(/DNS label/);
+  });
+
+  it("fills the namespace prefix only with DNS label characters", () => {
+    expect(() => queryText("volumes", { prefix: 'a.*"} or vector(1) #' })).toThrow(/prefix/);
+    expect(() => queryText("volumes")).toThrow(/prefix/);
   });
 });
 

@@ -3,10 +3,10 @@ import { percent } from "../../thresholds.js";
 import {
   docsAnchor,
   FAST_MS,
-  mapLimit,
   someOf,
   thresholdsOf,
   unknown,
+  withUnread,
   type Result,
 } from "./common.js";
 import {
@@ -19,7 +19,7 @@ import {
   podRequests,
   type NodeInfo,
 } from "./pods.js";
-import { readFailure, TEAM_READ_CONCURRENCY, type KubeHealthReader } from "./sources.js";
+import { readFailure, readTeams, type KubeHealthReader, type TeamNamespace } from "./sources.js";
 import { isIsolationHandler } from "../../../isolation/runtime-class.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 
@@ -42,17 +42,24 @@ async function read<T>(what: string, fn: () => Promise<T>): Promise<Read<T>> {
   }
 }
 
-/** Kaiju's pods in the release namespace and in every team namespace. */
-export async function allKaijuPods(kube: KubeHealthReader): Promise<Read<KubeObject[]>> {
+/**
+ * Kaiju's pods in the release namespace and in every team namespace; `failed` lists the team
+ * namespaces that could not be read (KOBE-950: the others still count).
+ */
+export async function allKaijuPods(
+  kube: KubeHealthReader,
+): Promise<Read<{ pods: KubeObject[]; failed: readonly TeamNamespace[] }>> {
   const release = await read("Kaiju's pods", () => kube.releasePods());
   if (!release.ok) return release;
-  const teams = await read("Workspace namespaces", () => kube.teamNamespaces());
-  if (!teams.ok) return teams;
-  const perTeam = await read("sandbox pods", () =>
-    mapLimit(teams.value, TEAM_READ_CONCURRENCY, (t) => kube.teamPods(t.namespace)),
+  const perTeam = await readTeams(
+    kube,
+    "sandbox pods",
+    (ns) => kube.teamPods(ns),
+    "Workspace namespaces",
   );
   if (!perTeam.ok) return perTeam;
-  return { ok: true, value: [...release.value, ...perTeam.value.flat()] };
+  const pods = [...release.value, ...perTeam.teams.flatMap((t) => t.items)];
+  return { ok: true, value: { pods, failed: perTeam.failed } };
 }
 
 interface NodeShare {
@@ -105,34 +112,38 @@ export const nodeAllocationCheck: SystemCheckDef = {
     if (!pods.ok) return unknown(pods.reason);
     const infos = nodes.value.map(nodeInfo).filter((n) => n.ready);
     if (infos.length === 0) return unknown("No ready nodes listed");
-    const shares = requestedShares(infos, pods.value).sort((a, b) => b.share - a.share);
-    const top = shares[0] as NodeShare;
-    const t = thresholdsOf(ctx).node_allocation;
-    const value = percent(top.share);
-    const over = (limit: number) => shares.filter((s) => s.share >= limit).map((s) => s.node);
-    const red = over(t.requestedShareRed);
-    if (red.length > 0) {
-      return {
-        status: "red",
-        label: `Kaiju's share of requests nearly full on ${someOf(red)}`,
-        value,
-      };
-    }
-    const yellow = over(t.requestedShareYellow);
-    if (yellow.length > 0) {
-      return {
-        status: "yellow",
-        label: `Kaiju's share of requests high on ${someOf(yellow)}`,
-        value,
-      };
-    }
-    return {
-      status: "green",
-      label: `Kaiju's share of requests: at most ${value} ${top.kind} on any node`,
-      value,
-    };
+    const shares = requestedShares(infos, pods.value.pods).sort((a, b) => b.share - a.share);
+    return withUnread(judgeShares(ctx, shares), pods.value.failed);
   },
 };
+
+function judgeShares(ctx: SystemCheckContext, shares: readonly NodeShare[]): Result {
+  const top = shares[0] as NodeShare;
+  const t = thresholdsOf(ctx).node_allocation;
+  const value = percent(top.share);
+  const over = (limit: number) => shares.filter((s) => s.share >= limit).map((s) => s.node);
+  const red = over(t.requestedShareRed);
+  if (red.length > 0) {
+    return {
+      status: "red",
+      label: `Kaiju's share of requests nearly full on ${someOf(red)}`,
+      value,
+    };
+  }
+  const yellow = over(t.requestedShareYellow);
+  if (yellow.length > 0) {
+    return {
+      status: "yellow",
+      label: `Kaiju's share of requests high on ${someOf(yellow)}`,
+      value,
+    };
+  }
+  return {
+    status: "green",
+    label: `Kaiju's share of requests: at most ${value} ${top.kind} on any node`,
+    value,
+  };
+}
 
 /** The images every node should hold: the sandbox image and the server's (also the scheduler's). */
 function expectedImages(ctx: SystemCheckContext, releasePods: readonly KubeObject[]): string[] {

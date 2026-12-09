@@ -78,7 +78,7 @@ async function nodeTable(s: Sources): Promise<Table<NodeRow>> {
   let shares = new Map<string, { cpu: number; memory: number }>();
   if (kube !== undefined) {
     const [nodes, pods] = await Promise.all([kube.nodes(), allKaijuPods(kube)]);
-    if (pods.ok) shares = requestedByNode(nodes.map(nodeInfo), pods.value);
+    if (pods.ok) shares = requestedByNode(nodes.map(nodeInfo), pods.value.pods);
   }
   const disk = new Map<string, number>();
   const prom = await s.cluster?.prometheus?.query("nodeDisk");

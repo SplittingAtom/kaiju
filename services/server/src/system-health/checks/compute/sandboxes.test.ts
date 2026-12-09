@@ -58,6 +58,41 @@ describe("sandbox_pods", () => {
     const r = await sandboxPodsCheck.run(clusterCtx({ fake: { teams: kubeError(403) } }));
     expect(r).toEqual({ status: "unknown", label: "Kaiju has no permission to list sandbox pods" });
   });
+
+  // KOBE-950 ac-1: one namespace failing (being deleted, timed out) does not blank the check.
+  it("reports the namespaces it could read and says how many it could not", async () => {
+    const r = await sandboxPodsCheck.run(
+      clusterCtx({
+        fake: {
+          teams,
+          teamPods: {
+            [NS_A]: [pod("a", { namespace: NS_A, phase: "Failed" })],
+            [NS_B]: kubeError(403),
+          },
+        },
+      }),
+    );
+    expect(r).toEqual({
+      status: "yellow",
+      label: "1 failed in ws-a (1 Workspace not read)",
+      value: "1",
+    });
+    const green = await sandboxPodsCheck.run(
+      clusterCtx({ fake: { teams, teamPods: { [NS_A]: [], [NS_B]: new Error("timed out") } } }),
+    );
+    expect(green).toEqual({
+      status: "green",
+      label: "No failed or stuck sandbox pods (1 Workspace not read)",
+      value: "0",
+    });
+  });
+
+  it("is unknown only when no team namespace could be read", async () => {
+    const r = await sandboxPodsCheck.run(
+      clusterCtx({ fake: { teams, teamPods: { [NS_A]: kubeError(403), [NS_B]: kubeError(403) } } }),
+    );
+    expect(r).toEqual({ status: "unknown", label: "Kaiju has no permission to list sandbox pods" });
+  });
 });
 
 describe("sandbox_wakes (KOBE-636 ended-pod wakes, from the audit log)", () => {
@@ -129,5 +164,21 @@ describe("warm_pool", () => {
   it("is unknown without the get/list grant", async () => {
     const r = await warmPoolCheck.run(clusterCtx({ fake: { teams, warmPools: kubeError(403) } }));
     expect(r).toEqual({ status: "unknown", label: "Kaiju has no permission to list warm pools" });
+  });
+
+  it("keeps a failing namespace's clock and reports the rest (KOBE-950 ac-1)", async () => {
+    const memory = new HealthMemory();
+    const run = (poolsA: KubeObject[] | Error, minutes: number) =>
+      warmPoolCheck.run({
+        ...clusterCtx({ memory, fake: { teams, warmPools: { [NS_A]: poolsA } } }),
+        now: later(minutes),
+      });
+    await run([pool(0)], 0);
+    expect(await run(kubeError(500), 5)).toEqual({
+      status: "green",
+      label: "No warm pools configured (1 Workspace not read)",
+    });
+    // The empty pool's clock was not reset by the failed read.
+    expect((await run([pool(0)], 11)).status).toBe("red");
   });
 });
