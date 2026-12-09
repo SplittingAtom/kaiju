@@ -136,6 +136,28 @@ describe("recall query embedding (KOBE-664)", () => {
     expect(await slow.recallVector(input)).toBeUndefined();
     expect(Date.now() - t0).toBeLessThan(200);
   });
+
+  it("asks for nothing without pgvector, even with a Site model set (KOBE-673)", async () => {
+    for (const extension of ["available", "missing", "enabled"] as const) {
+      let called = false;
+      const s = new MemoryEmbeddings({
+        db: undefined as unknown as KaijuDb,
+        client: {
+          embed: async () => {
+            called = true;
+            return [[1]];
+          },
+        },
+        background: new BackgroundTasks(),
+        log: silent,
+      });
+      s.model = async () => ({ ok: true, model: "kaiju-local/nomic-embed-text" });
+      // "enabled" without the embedding columns (migration 0230's ensure has not run) counts too.
+      s.support = async () => ({ extension, columns: false });
+      expect(await s.recallVector(input)).toBeUndefined();
+      expect(called).toBe(false);
+    }
+  });
 });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
