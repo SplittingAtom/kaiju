@@ -1,0 +1,4 @@
+ALTER TABLE "system_health_latest" DROP CONSTRAINT "system_health_latest_status";--> statement-breakpoint
+ALTER TABLE "system_health_transitions" DROP CONSTRAINT "system_health_transitions_status";--> statement-breakpoint
+ALTER TABLE "system_health_latest" ADD CONSTRAINT "system_health_latest_status" CHECK ("system_health_latest"."status" IN ('green', 'yellow', 'red', 'unknown', 'not_configured'));--> statement-breakpoint
+ALTER TABLE "system_health_transitions" ADD CONSTRAINT "system_health_transitions_status" CHECK ("system_health_transitions"."to_status" IN ('green', 'yellow', 'red', 'unknown', 'not_configured') AND ("system_health_transitions"."from_status" IS NULL OR "system_health_transitions"."from_status" IN ('green', 'yellow', 'red', 'unknown', 'not_configured')));
