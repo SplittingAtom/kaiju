@@ -47,9 +47,7 @@ export class SystemHealthHandle {
    * and audited, and the checks it named re-run in that pass. Nothing without the override routes.
    */
   expireTestOverride(now: Date = new Date()): Promise<string[]> {
-    return this.testOverrides
-      ? expireTestOverride(this.options.db, now)
-      : Promise.resolve([]);
+    return this.testOverrides ? expireTestOverride(this.options.db, now) : Promise.resolve([]);
   }
 
   refresh(scope?: RefreshScope): Promise<RunnerTick> {
