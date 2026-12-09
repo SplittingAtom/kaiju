@@ -1,6 +1,6 @@
 # KOBE-953: a paced 512 KiB proposal never gets its policy check (send queue ahead of the timeout)
 
-- **Status:** in review (PR #)
+- **Status:** in review (PR #886)
 - **Branch / worktree:** `kobe-953-wire-control-priority` in `../Kaiju-wt953`
 - **Depends on:** KOBE-943 (#868), KOBE-946 (#881)
 
@@ -79,6 +79,7 @@
 - **#881 review (b):** `gated-frame.test.ts` three tests (release on consume, none for check
   mode, acts once then `replayed`); `tool-frame-gate.test.ts` "gives the allowance back when
   skill.draft_save is refused after it".
+- **Checks:** `pnpm verify` green; server `test:db` on `src/sandbox-wire/` 94/94.
 - **ac-3 (gate1, coordinator after the deploy):** see below.
 
 ### ac-3 on gate1: a 512 KiB proposal gets its check and lands
@@ -95,6 +96,6 @@ reconciled" with failed:0).
 3. Expect the proposal card (no "policy check timed out", no "too large", no reset); Accept
    writes it. Note the time from the end of streaming to the card.
 4. Postgres (gate1 pg pod): `SELECT octet_length(payload->>'content') FROM run_events WHERE type
-   = 'file.edit_proposed' ORDER BY created_at DESC LIMIT 1;` → 524224.
+= 'file.edit_proposed' ORDER BY created_at DESC LIMIT 1;` → 524224.
 5. `kubectl -n kobe-gate1 logs deploy/<server> --since=15m | grep -E
-   'frame_size|byte_rate|frame_rate|event_dropped'` → empty.
+'frame_size|byte_rate|frame_rate|event_dropped'` → empty.
