@@ -26,6 +26,13 @@ server only.
   The scheduler has no egress policy, so nothing else is needed to reach the server or a collector.
 - **Fallback:** without `KAIJU_OTEL_CONFIG_URL`/`KEY` (not a chart install) the scheduler keeps the
   KOBE-643 database path (`schedulerTracing`).
+- **Distinct caller keys (review hardening):** the server's config refuses to start when any two
+  of `KAIJU_MCP_PROXY_INTERNAL_KEY`, `KAIJU_EGRESS_PROXY_INTERNAL_KEY` (git + relay),
+  `KAIJU_MODEL_GATEWAY_INTERNAL_KEY`, `KAIJU_SCHEDULER_INTERNAL_KEY` are equal (names only in the
+  error); a direct key equal to the relay key would give the relay caller the headers. The routes
+  key is excluded (the server's own key towards the proxy, defaults to the MCP key). The chart's
+  generated keys are separate `randAlphaNum 48` values, so they cannot collide in practice. Test:
+  `core/config.test.ts` "refuses to start when two internal callers share a key".
 - `@kaiju/telemetry` gains `followServerTelemetry(controller, env, options)`; `startTelemetry`
   uses it, behaviour unchanged. Neither logs the key or the answer (status only).
 

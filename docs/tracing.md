@@ -93,7 +93,10 @@ deployment/<release>-model-gateway`). Nothing is sealed with it; until both run 
   KOBE-932) and gets the configuration in force, header values included, then exports its spans
   (schedule fires) itself. Until the first answer, and while the server cannot be reached, it keeps
   the configuration it has (at start: the Helm values). A locked setting reaches it the same way.
-  Rotate its key like the gateway's (above; restart the server and the scheduler). Without that
+  Rotate its key like the gateway's (above; restart the server and the scheduler). Each caller
+  needs its own key: the server refuses to start when two of the MCP proxy's, the egress proxy's,
+  the gateway's and the scheduler's keys are equal (the error names the variables, never a value).
+  The keys the chart generates are independent random values. Without that
   key (not installed with the chart) it reads the setting from the database and follows it only
   while it uses the Helm endpoint with the Helm headers (or none). The scheduler has no egress
   NetworkPolicy of its own, so it reaches a collector in `telemetry.allowedEgress` without a rule.
