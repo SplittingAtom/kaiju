@@ -238,6 +238,9 @@ export const budgetAlertEmails = pgTable(
     index("budget_alert_emails_due_idx")
       .on(t.nextAttemptAt)
       .where(sql`${t.status} = 'pending'`),
+    // The System health Mail check's settled attempts, newest first (KOBE-949): partial index
+    // budget_alert_emails_settled_idx on coalesce(sent_at, next_attempt_at). SQL-only (migration
+    // `*_system_health_mail_indexes.sql`, CONCURRENTLY); not declared here.
     check("budget_alert_emails_status", sql`${t.status} IN (${list(BUDGET_EMAIL_STATUSES)})`),
     check(
       "budget_alert_emails_error",
