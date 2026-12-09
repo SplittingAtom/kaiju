@@ -3,7 +3,6 @@ import { percent } from "../../thresholds.js";
 import {
   docsAnchor,
   FAST_MS,
-  mapLimit,
   notConfigured,
   plural,
   someOf,
@@ -12,8 +11,9 @@ import {
   type Result,
 } from "../compute/common.js";
 import { podPhase, createdAt } from "../compute/pods.js";
-import { readFailure, TEAM_READ_CONCURRENCY } from "../compute/sources.js";
-import { NOT_CONFIGURED, PROM_REASON, type PromFailure } from "./prometheus.js";
+import { readTeams, withUnread, type TeamNamespace } from "../compute/sources.js";
+import type { KubeObject } from "../../../sandbox/manifests.js";
+import { NOT_CONFIGURED, PROM_REASON, type PromFailure, type PromResult } from "./prometheus.js";
 
 /**
  * The checks that read Prometheus (KOBE-929, spec §4.2, §4.4, §4.5, §5.2): `node_disk`,
@@ -99,61 +99,74 @@ export const workspaceVolumesCheck: SystemCheckDef = {
   async run(ctx: SystemCheckContext): Promise<Result> {
     const kube = ctx.cluster?.kube;
     if (kube === undefined) return unknown("Not visible to Kaiju");
-    let teams;
-    let pvcs;
-    try {
-      teams = await kube.teamNamespaces();
-      pvcs = await mapLimit(teams, TEAM_READ_CONCURRENCY, (t) => kube.pvcs(t.namespace));
-    } catch (err) {
-      return unknown(readFailure(err, "workspace volumes"));
-    }
+    const read = await readTeams<KubeObject>(kube, "workspace volumes", (ns) => kube.pvcs(ns));
+    if (!read.ok) return unknown(read.reason);
     const now = ctx.now.getTime();
-    const pending = teams.filter((_, i) =>
-      (pvcs[i] ?? []).some(
-        (c) =>
-          podPhase(c) === "Pending" && now - (createdAt(c) ?? now) >= PVC_PENDING_MINUTES * 60_000,
-      ),
+    const pending = read.teams
+      .filter(({ items }) =>
+        items.some(
+          (c) =>
+            podPhase(c) === "Pending" &&
+            now - (createdAt(c) ?? now) >= PVC_PENDING_MINUTES * 60_000,
+        ),
+      )
+      .map(({ team }) => team);
+    const teams = [...read.teams.map(({ team }) => team), ...read.failed];
+    // Filtered to team namespaces in PromQL (KOBE-950), and again here by the listed ones.
+    const res = await promOf(ctx).query("volumes", { prefix: kube.teamNamespacePrefix });
+    return withUnread(
+      ctx,
+      "workspace_volumes",
+      judgeVolumes(ctx, teams, pending, res),
+      read.failed,
     );
-    const slugOf = new Map(teams.map((t) => [t.namespace, t.slug]));
-    const res = await promOf(ctx).query("volumes");
-    const t = thresholdsOf(ctx).workspace_volumes;
-    const usage = res.ok
-      ? res.samples.flatMap((s) => {
-          const slug = slugOf.get(s.labels.namespace ?? "");
-          return slug === undefined ? [] : [{ slug, share: s.value }];
-        })
-      : [];
-    const over = (limit: number) => usage.filter((u) => u.share >= limit).map((u) => u.slug);
-    const top = usage.length > 0 ? Math.max(...usage.map((u) => u.share)) : undefined;
-    const value = top === undefined ? undefined : percent(top);
-    const withValue = (r: Result): Result => (value === undefined ? r : { ...r, value });
-    if (over(t.usedShareRed).length > 0) {
-      return withValue({
-        status: "red",
-        label: `Volumes nearly full in ${someOf(over(t.usedShareRed))}`,
-      });
-    }
-    if (over(t.usedShareYellow).length > 0) {
-      return withValue({
-        status: "yellow",
-        label: `Volumes filling up in ${someOf(over(t.usedShareYellow))}`,
-      });
-    }
-    if (pending.length > 0) {
-      return withValue({
-        status: "yellow",
-        label: `Volumes stuck Pending in ${someOf(pending.map((p) => p.slug))}`,
-      });
-    }
-    if (!res.ok) return promFailure(res.reason, "; no volume Pending");
-    if (top === undefined) {
-      return teams.length === 0
-        ? { status: "green", label: "No Workspace volumes yet" }
-        : unknown("Prometheus has no volume metrics for Workspaces");
-    }
-    return withValue({ status: "green", label: `Fullest workspace volume ${value} used` });
   },
 };
+
+function judgeVolumes(
+  ctx: SystemCheckContext,
+  teams: readonly TeamNamespace[],
+  pending: readonly TeamNamespace[],
+  res: PromResult,
+): Result {
+  const slugOf = new Map(teams.map((t) => [t.namespace, t.slug]));
+  const t = thresholdsOf(ctx).workspace_volumes;
+  const usage = res.ok
+    ? res.samples.flatMap((s) => {
+        const slug = slugOf.get(s.labels.namespace ?? "");
+        return slug === undefined ? [] : [{ slug, share: s.value }];
+      })
+    : [];
+  const over = (limit: number) => usage.filter((u) => u.share >= limit).map((u) => u.slug);
+  const top = usage.length > 0 ? Math.max(...usage.map((u) => u.share)) : undefined;
+  const value = top === undefined ? undefined : percent(top);
+  const withValue = (r: Result): Result => (value === undefined ? r : { ...r, value });
+  if (over(t.usedShareRed).length > 0) {
+    return withValue({
+      status: "red",
+      label: `Volumes nearly full in ${someOf(over(t.usedShareRed))}`,
+    });
+  }
+  if (over(t.usedShareYellow).length > 0) {
+    return withValue({
+      status: "yellow",
+      label: `Volumes filling up in ${someOf(over(t.usedShareYellow))}`,
+    });
+  }
+  if (pending.length > 0) {
+    return withValue({
+      status: "yellow",
+      label: `Volumes stuck Pending in ${someOf(pending.map((p) => p.slug))}`,
+    });
+  }
+  if (!res.ok) return promFailure(res.reason, "; no volume Pending");
+  if (top === undefined) {
+    return teams.length === 0
+      ? { status: "green", label: "No Workspace volumes yet" }
+      : unknown("Prometheus has no volume metrics for Workspaces");
+  }
+  return withValue({ status: "green", label: `Fullest workspace volume ${value} used` });
+}
 
 export const clockSkewCheck: SystemCheckDef = {
   id: "clock_skew",

@@ -18,34 +18,60 @@ export interface MailFacts {
 
 type Q = ReturnType<typeof sql>;
 
-const failedSince = (table: Q, where: Q, since: string): Q => sql`
-  SELECT count(*)::int AS n FROM ${table}
-   WHERE ${where} AND last_error IS NOT NULL AND status IN ('pending', 'failed')
-     AND next_attempt_at >= ${since}::timestamptz`;
+/** Which outbox: the Site's budget alert emails, or one Workspace's notification emails. */
+export type Outbox = "site" | { readonly team: string };
 
-const recentAttempts = (table: Q, where: Q, limit: number): Q => sql`
-  SELECT status <> 'sent' AS failed, coalesce(sent_at, next_attempt_at) AS at FROM ${table}
-   WHERE ${where} AND attempts > 0
-     AND (status IN ('sent', 'failed') OR (status = 'pending' AND last_error IS NOT NULL))
-   ORDER BY coalesce(sent_at, next_attempt_at) DESC LIMIT ${limit}`;
+/**
+ * A settled attempt: sent, failed for good, or pending a retry after a failure. Word for word the
+ * predicate of the outboxes' `*_settled_idx` partial indexes (KOBE-949, migration
+ * `*_system_health_mail_indexes.sql`), so the planner proves the index holds every row read.
+ */
+const SETTLED = sql.raw(
+  `attempts > 0 AND (status IN ('sent', 'failed') OR (status = 'pending' AND last_error IS NOT NULL))`,
+);
+/** When the attempt happened: the indexes' key (after `team_id` for a Workspace's outbox). */
+const AT = sql.raw("coalesce(sent_at, next_attempt_at)");
+
+const target = (o: Outbox): { table: Q; where: Q } =>
+  o === "site"
+    ? { table: sql.raw("budget_alert_emails"), where: sql`true` }
+    : { table: sql.raw("notification_emails"), where: sql`team_id = ${o.team}::uuid` };
+
+/**
+ * Failures whose last attempt falls after `since` (a failed or retrying row was never sent, so its
+ * attempt time is `next_attempt_at`).
+ */
+export const mailFailedQuery = (o: Outbox, since: string): Q => {
+  const { table, where } = target(o);
+  return sql`
+  SELECT count(*)::int AS n FROM ${table}
+   WHERE ${where} AND ${SETTLED} AND status <> 'sent' AND last_error IS NOT NULL
+     AND ${AT} >= ${since}::timestamptz`;
+};
+
+/** The newest `limit` settled attempts (true = failed). */
+export const mailRecentQuery = (o: Outbox, limit: number): Q => {
+  const { table, where } = target(o);
+  return sql`
+  SELECT status <> 'sent' AS failed, ${AT} AS at FROM ${table}
+   WHERE ${where} AND ${SETTLED}
+   ORDER BY ${AT} DESC LIMIT ${limit}`;
+};
 
 type Recent = { failed: boolean; at: Date | string };
 
 export async function readMail(db: KaijuDb, now: Date, limit: number): Promise<MailFacts> {
   const since = new Date(now.getTime() - 3_600_000).toISOString();
-  const site = sql.raw("budget_alert_emails");
-  const notif = sql.raw("notification_emails");
   // The Site's outbox, outside any Workspace (RLS shows its rows only there).
-  const siteFailed = await db.execute<{ n: number }>(failedSince(site, sql`true`, since));
-  const siteRecent = await db.execute<Recent>(recentAttempts(site, sql`true`, limit));
+  const siteFailed = await db.execute<{ n: number }>(mailFailedQuery("site", since));
+  const siteRecent = await db.execute<Recent>(mailRecentQuery("site", limit));
   const teams = await scanTeams(
     db,
     "system health: mail",
     VISIBLE_TEAM_STATES,
     async (tx, team) => {
-      const where = sql`team_id = ${team.id}::uuid`;
-      const failed = await tx.execute<{ n: number }>(failedSince(notif, where, since));
-      const recent = await tx.execute<Recent>(recentAttempts(notif, where, limit));
+      const failed = await tx.execute<{ n: number }>(mailFailedQuery({ team: team.id }, since));
+      const recent = await tx.execute<Recent>(mailRecentQuery({ team: team.id }, limit));
       return { failed: Number(failed.rows[0]?.n ?? 0), recent: recent.rows };
     },
   );

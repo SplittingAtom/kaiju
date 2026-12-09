@@ -1,5 +1,5 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { createServer as createHttpServer } from "node:http";
+import { createServer as createHttpServer, type ServerResponse } from "node:http";
 import { createServer, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -146,6 +146,110 @@ describe("createKubeClient delete options (KOBE-795 review M3)", () => {
     expect(url.searchParams.get("propagationPolicy")).toBe("Foreground");
     expect(JSON.parse(deletes[0]?.body ?? "{}")).toMatchObject({
       preconditions: { uid: "u-1", resourceVersion: "7" },
+    });
+  });
+});
+
+describe("createKubeClient list options (KOBE-950 ac-3)", () => {
+  async function withApi(
+    handle: (url: URL, res: ServerResponse) => void,
+    run: (kube: ReturnType<typeof createKubeClient>) => Promise<void>,
+  ): Promise<{ urls: URL[]; closed: number }> {
+    const urls: URL[] = [];
+    let closed = 0;
+    const server = createHttpServer((req, res) => {
+      const url = new URL(req.url ?? "", "http://x");
+      res.on("close", () => {
+        if (!res.writableEnded) closed++;
+      });
+      res.setHeader("content-type", "application/json");
+      if (url.pathname === "/api/v1") {
+        res.end(
+          JSON.stringify({
+            kind: "APIResourceList",
+            groupVersion: "v1",
+            resources: [{ name: "pods", kind: "Pod", namespaced: true, verbs: ["list"] }],
+          }),
+        );
+        return;
+      }
+      urls.push(url);
+      handle(url, res);
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const address = server.address();
+    if (address === null || typeof address === "string") throw new Error("no port");
+    const dir = mkdtempSync(join(tmpdir(), "kaiju-kube-"));
+    const file = join(dir, "config");
+    writeFileSync(
+      file,
+      [
+        "apiVersion: v1",
+        "kind: Config",
+        `clusters: [{name: c, cluster: {server: 'http://127.0.0.1:${address.port}', insecure-skip-tls-verify: true}}]`,
+        "users: [{name: u, user: {token: t}}]",
+        "contexts: [{name: x, context: {cluster: c, user: u}}]",
+        "current-context: x",
+      ].join("\n"),
+    );
+    vi.stubEnv("KUBECONFIG", file);
+    try {
+      await run(createKubeClient("kaiju-server", 5_000));
+    } finally {
+      vi.unstubAllEnvs();
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+      rmSync(dir, { recursive: true, force: true });
+    }
+    return { urls, closed };
+  }
+
+  const podItem = (name: string) => ({ apiVersion: "v1", kind: "Pod", metadata: { name } });
+
+  it("aborts the request itself when the signal fires", async () => {
+    const { closed } = await withApi(
+      () => undefined, // never answers
+      async (kube) => {
+        const started = Date.now();
+        await expect(
+          kube.list("v1", "Pod", "n", undefined, { signal: AbortSignal.timeout(100) }),
+        ).rejects.toThrow();
+        expect(Date.now() - started).toBeLessThan(2_000);
+        // Let the server see the connection go.
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      },
+    );
+    expect(closed).toBe(1);
+  });
+
+  it("pages with limit and continue, and refuses past maxItems", async () => {
+    const pages: Record<string, { items: unknown[]; next?: string }> = {
+      "": { items: [podItem("a"), podItem("b")], next: "c1" },
+      c1: { items: [podItem("c")] },
+    };
+    const handle = (url: URL, res: ServerResponse) => {
+      const page = pages[url.searchParams.get("continue") ?? ""];
+      res.end(
+        JSON.stringify({
+          apiVersion: "v1",
+          kind: "PodList",
+          metadata: page?.next ? { continue: page.next } : {},
+          items: page?.items ?? [],
+        }),
+      );
+    };
+    const { urls } = await withApi(handle, async (kube) => {
+      const items = await kube.list("v1", "Pod", "n", undefined, { pageSize: 2 });
+      expect(items.map((i) => i.metadata.name)).toEqual(["a", "b", "c"]);
+    });
+    expect(urls.map((u) => [u.searchParams.get("limit"), u.searchParams.get("continue")])).toEqual([
+      ["2", null],
+      ["2", "c1"],
+    ]);
+    await withApi(handle, async (kube) => {
+      await expect(
+        kube.list("v1", "Pod", "n", undefined, { pageSize: 2, maxItems: 2 }),
+      ).rejects.toThrow(/more than 2/);
     });
   });
 });

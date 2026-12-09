@@ -3,8 +3,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openHarness, type Harness } from "../../../testing/harness.js";
 import type { SystemCheckContext } from "../../checks.js";
 import { HealthMemory } from "../compute/sources.js";
-import { sandboxWakesCheck } from "../compute/sandboxes.js";
+import { sandboxPodsCheck as podsCheck, sandboxWakesCheck } from "../compute/sandboxes.js";
 import { volumeLossCheck } from "./volumes.js";
+import { fakeReader, kubeError } from "../../../testing/cluster-health.js";
 
 /**
  * KOBE-929 (SH-2 ac-1, ac-3): the two SH-2 checks that read Postgres, against the real schema:
@@ -92,5 +93,51 @@ describe("sandbox_wakes", () => {
     });
     // An hour later it no longer counts.
     expect((await sandboxWakesCheck.run(now(61))).status).toBe("green");
+  });
+});
+
+describe("an unread namespace (review of #880)", () => {
+  it("warns after 10 minutes unless its Workspace is being deleted (teams.state)", async () => {
+    const active = `ua${randomUUID().slice(0, 6)}`;
+    const deleting = `ud${randomUUID().slice(0, 6)}`;
+    await h.admin.query(`INSERT INTO teams (id, slug, name) VALUES ($1, $2, $2)`, [
+      randomUUID(),
+      active,
+    ]);
+    // Only the teams guard may set `deleting`; a fixture skips the triggers, as cli-resume does.
+    await h.admin.query(`SET session_replication_role = replica`);
+    try {
+      await h.admin.query(
+        `INSERT INTO teams (id, slug, name, state) VALUES ($1, $2, $2, 'deleting')`,
+        [randomUUID(), deleting],
+      );
+    } finally {
+      await h.admin.query(`SET session_replication_role = origin`);
+    }
+    const teams = [
+      { namespace: "kaiju-team-ok", slug: "ok" },
+      { namespace: `kaiju-team-${active}`, slug: active },
+      { namespace: `kaiju-team-${deleting}`, slug: deleting },
+    ];
+    const memory = new HealthMemory();
+    const kube = fakeReader({
+      teams,
+      teamPods: {
+        "kaiju-team-ok": [],
+        [`kaiju-team-${active}`]: kubeError(403),
+        [`kaiju-team-${deleting}`]: kubeError(403),
+      },
+    });
+    const at = (minutes: number): SystemCheckContext => ({
+      db: h.deps.database.db,
+      now: new Date(NOW.getTime() + minutes * 60_000),
+      cluster: { memory, kube },
+    });
+    await podsCheck.run(at(0));
+    expect(await podsCheck.run(at(11))).toEqual({
+      status: "yellow",
+      label: `No failed or stuck sandbox pods (2 Workspaces not read; ${active} for over 10 minutes)`,
+      value: "0",
+    });
   });
 });

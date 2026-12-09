@@ -14,7 +14,8 @@ import {
 import WebSocket from "ws";
 import { DEFAULT_BACKOFF, backoffDelay, type BackoffPolicy } from "./backoff.js";
 import { encodeOutbound, type OutboundFrame } from "./encode.js";
-import { SendPacer, type PaceLimits } from "./pacer.js";
+import { laneOf } from "./lanes.js";
+import { SendPacer, type PaceLane, type PaceLimits } from "./pacer.js";
 
 /**
  * The agent's single outbound WebSocket (D13, connection.ts). Dials `wss://…/v1/sandbox/connect`
@@ -99,9 +100,11 @@ export class WireClient {
   #lastInbound = 0;
   #epoch = 0;
   /**
-   * Every outbound frame (hello, pings, pongs, replays, live frames) goes through one FIFO pacer,
-   * so a reconnect replaying a long backlog never exceeds the server's frame or byte rate and
-   * gets closed for it (KOBE-429). Reset on each new socket, like the server's buckets.
+   * Every outbound frame (hello, pings, pongs, replays, live frames) goes through one pacer, so a
+   * reconnect replaying a long backlog never exceeds the server's frame or byte rate and gets
+   * closed for it (KOBE-429). Policy checks, tool requests and the wire's own frames take its
+   * control lane, ahead of queued events (KOBE-953, `laneOf`). Reset on each new socket, like the
+   * server's buckets.
    */
   readonly #pacer: SendPacer;
   /** Runs that ended locally (Stop, abort, finish, no longer leased): their frames are dropped. */
@@ -144,12 +147,12 @@ export class WireClient {
       this.#options.logger.warn({ type: frame.type, code: encoded.code }, "unsendable frame");
       return false;
     }
-    return this.#enqueue(encoded.text, runId);
+    return this.#enqueue(encoded.text, runId, laneOf(frame));
   }
 
-  /** Send pre-encoded (already validated) text, e.g. buffered `pi.event` frames. */
+  /** Send pre-encoded (already validated) bulk text: `pi.event` (live, replayed) and trace spans. */
   sendText(text: string): boolean {
-    return this.#enqueue(text, undefined);
+    return this.#enqueue(text, undefined, "bulk");
   }
 
   /**
@@ -178,10 +181,10 @@ export class WireClient {
     this.#endedRuns.delete(runId);
   }
 
-  #enqueue(text: string, tag: string | undefined): boolean {
+  #enqueue(text: string, tag: string | undefined, lane: PaceLane): boolean {
     const socket = this.#socket;
     if (!this.#ready || socket === undefined || socket.readyState !== WebSocket.OPEN) return false;
-    this.#pacer.send(text, tag);
+    this.#pacer.send(text, tag, lane);
     return true;
   }
 
@@ -267,7 +270,7 @@ export class WireClient {
       socket.close(1011, "invalid hello");
       return;
     }
-    this.#pacer.send(encoded.text);
+    this.#pacer.send(encoded.text, undefined, "control");
   }
 
   #onMessage(socket: WebSocket, data: WebSocket.RawData, isBinary: boolean): void {
@@ -284,7 +287,11 @@ export class WireClient {
     }
     const frame = decoded.frame;
     if (frame.type === "ping") {
-      this.#pacer.send(JSON.stringify({ v: 1, type: "pong", nonce: frame.nonce }));
+      this.#pacer.send(
+        JSON.stringify({ v: 1, type: "pong", nonce: frame.nonce }),
+        undefined,
+        "control",
+      );
       return;
     }
     if (frame.type === "pong") return;
@@ -316,7 +323,11 @@ export class WireClient {
         socket.terminate();
         return;
       }
-      this.#pacer.send(JSON.stringify({ v: 1, type: "ping", nonce: randomUUID() }));
+      this.#pacer.send(
+        JSON.stringify({ v: 1, type: "ping", nonce: randomUUID() }),
+        undefined,
+        "control",
+      );
     }, interval);
     this.#renewTimer = setInterval(
       () => void this.#renew(socket),
@@ -377,6 +388,8 @@ export class WireClient {
     if (socket !== this.#socket) return;
     this.#pacer.send(
       JSON.stringify({ v: 1, type: "error", code, message: message.slice(0, 2000) }),
+      undefined,
+      "control",
     );
   }
 }

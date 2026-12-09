@@ -115,6 +115,71 @@ describe("WireClient send pacing (KOBE-429)", () => {
   }, 15_000);
 });
 
+describe("WireClient control lane (KOBE-953)", () => {
+  it("sends a policy check ahead of a long event backlog, and the events still in order", async () => {
+    const server = rateLimitedServer();
+    const slow: PaceLimits = {
+      framesPerSec: 50,
+      frameBurst: 5,
+      bytesPerSec: 48 * 1024,
+      byteBurst: 32 * 1024,
+    };
+    const run = "11111111-1111-4111-8111-111111111111";
+    const backlog = Array.from({ length: 500 }, (_, i) =>
+      JSON.stringify({ v: 1, type: "pi.event", run_id: run, seq: i + 1 }),
+    );
+    const ready = new Promise<void>((resolve) => {
+      client = new WireClient({
+        url: server.url,
+        readToken: () => Promise.resolve("t"),
+        hello: () =>
+          ({
+            v: 1,
+            type: "hello",
+            sandbox_id: "6f1c2b9e-3a4d-4e5f-8a7b-1c2d3e4f5a6b",
+            agent_version: "0.0.0-test",
+            pi_version: "1.0.0",
+            runs: [],
+          }) as never,
+        onReady: () => resolve(),
+        onFrame: () => undefined,
+        onDisconnected: () => undefined,
+        onFatal: () => undefined,
+        logger: { info: () => undefined, warn: () => undefined, debug: () => undefined },
+        pace: slow,
+      });
+      client.start();
+    });
+    await ready;
+    const c = client as WireClient;
+    for (const text of backlog) c.sendText(text); // 10 s of events at 50 frames/s
+    const sent = c.send({
+      v: 1,
+      type: "policy.check",
+      request_id: "pc_1",
+      run_id: run,
+      thread_id: "33333333-3333-4333-8333-333333333333",
+      tool_call_id: "c1",
+      tool: "propose_file_edit",
+      input: { path: "a.md", content: "x", summary: "s" },
+    });
+    expect(sent).toBe(true);
+    const deadline = Date.now() + 2_000;
+    const types = () => server.received.map((t) => (JSON.parse(t) as { type: string }).type);
+    while (!types().includes("policy.check") && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    const at = types().indexOf("policy.check");
+    expect(at).toBeGreaterThanOrEqual(0);
+    expect(at).toBeLessThan(20); // after the burst and a frame or two, not after 500 events
+    const seqs = server.received
+      .map((t) => JSON.parse(t) as { type: string; seq?: number })
+      .filter((f) => f.type === "pi.event")
+      .map((f) => f.seq);
+    expect(seqs).toEqual(Array.from({ length: seqs.length }, (_, i) => i + 1));
+  }, 10_000);
+});
+
 describe("WireClient ended runs (KOBE-483)", () => {
   const RUN_A = "11111111-1111-4111-8111-111111111111";
   const RUN_B = "22222222-2222-4222-8222-222222222222";
