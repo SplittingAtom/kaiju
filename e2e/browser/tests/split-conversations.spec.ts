@@ -278,6 +278,8 @@ test("split conversations: the artifact column follows the conversations on scre
   }
 });
 
+type Box = { x: number; y: number; width: number; height: number };
+
 test("split conversations: the drop band keeps to the panel's margin and follows a resize; closing the first pane keeps the second's draft", async ({
   chat,
   page,
@@ -305,13 +307,20 @@ test("split conversations: the drop band keeps to the panel's margin and follows
     if (!panel || !column || !shown) throw new Error("no panel, column or band");
     return { panel, column, shown };
   };
+  // The band sits below the panel, but keeps at least 40 px (MIN_BAND_PX in split-layout.tsx)
+  // when the panel reaches the column's foot, as it does with many threads.
+  const bandTop = (b: { panel: Box; column: Box }) =>
+    Math.min(
+      Math.floor(b.panel.y + b.panel.height),
+      Math.floor(b.column.y + b.column.height) - 40,
+    ) - 1;
   try {
     // KOBE-940 ac-1: the band covers the margin below the panel, not the panel's rows.
     await chat.openThreads();
     await drag("dragstart");
     await expect(band).toBeVisible();
     let { panel, column, shown } = await boxes();
-    expect(shown.y).toBeGreaterThanOrEqual(Math.floor(panel.y + panel.height) - 1);
+    expect(shown.y).toBeGreaterThanOrEqual(bandTop({ panel, column }));
     expect(Math.round(shown.width)).toBe(Math.round(column.width));
     // The window narrows mid-drag: the band follows the column.
     await page.setViewportSize({ width: 1000, height: 700 });
@@ -323,7 +332,7 @@ test("split conversations: the drop band keeps to the panel's margin and follows
       })
       .toBe(0);
     ({ panel, shown } = await boxes());
-    expect(shown.y).toBeGreaterThanOrEqual(Math.floor(panel.y + panel.height) - 1);
+    expect(shown.y).toBeGreaterThanOrEqual(bandTop(await boxes()));
     await drag("dragend");
     await expect(band).toHaveCount(0);
     await page.keyboard.press("Escape");
