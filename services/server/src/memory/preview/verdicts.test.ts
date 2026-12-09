@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type {
-  RunSemanticMemory,
-  RunSemanticMemoryItem,
-  SemanticMemoryScope,
+import {
+  semanticContextText,
+  type RunSemanticMemory,
+  type RunSemanticMemoryItem,
+  type SemanticMemoryScope,
 } from "@kaiju/protocol";
-import { semanticContextText } from "@kaiju/sandbox-agent/semantic-context";
 import { applyPlacement } from "../items/placement.js";
 import { memoryScore, rankVectors, selectRunMemory, type Candidate } from "../items/select.js";
 import {

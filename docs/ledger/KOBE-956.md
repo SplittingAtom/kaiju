@@ -36,10 +36,14 @@ Engine only (routes/MCP are KOBE-957, UI KOBE-958, guide MWB-4).
   used and, when no agent is chosen, the thread's agent setting (`readRunMemoryPlan`).
 - **Agent (MW-12)**: current published version's setting and name; archived, unpublished, or
   another person's personal Site agent = `agent_not_found`. Routes still check who may use it.
-- **Rendered block** uses the sandbox's own renderer (`semanticContextText`, new subpath export
-  `@kaiju/sandbox-agent/semantic-context`; server now depends on `@kaiju/sandbox-agent`). Gives the
-  exact text and the sandbox-cap verdict by construction. Nonce shown as zeros (a sandbox derives
-  its own per thread). Alternative was moving the renderer into `@kaiju/protocol` (own PR rule).
+- **Rendered block** (coordinator: no service→service dependency): the sandbox's renderer and cap
+  (`semanticContextText`, headers, `semanticCapBytes`) moved to
+  `packages/protocol/src/semantic-memory/render.ts` with the fence helpers it uses (`fence.ts`,
+  browser-safe: TextEncoder instead of Buffer); the sandbox's `memory/semantic-context.ts` now
+  re-exports them, the server imports them, so sandbox and preview share one function (exact text,
+  sandbox-cap verdict by construction). kaiju-tools' `memory-fence.ts` stays a dependency-free copy
+  (the Pi extension ships alone); `memory-fence-parity.test.ts` pins both give the same output.
+  Nonce shown as zeros (a sandbox derives its own per thread).
 - **Placement**: preview assumes a current agent (`agentPlaces: true`). `tool_only` picks get the
   extra verdict `placement`; `stable_plus_delta` is shown as an epoch start (picks = held set).
 - **Not eligible** only appears for vector-leg rows: the keyword read selects eligible rows only
@@ -56,7 +60,6 @@ Engine only (routes/MCP are KOBE-957, UI KOBE-958, guide MWB-4).
 
 - MW-15 "Site layers only" (no Workspace) is not in the engine: every preview needs a Workspace
   for `withTeam()`. KOBE-957 can add it (Site switches + Policy + Site lane) if wanted.
-- Server → sandbox-agent dependency for the renderer: OK, or move the renderer to protocol later?
 
 ## Evidence (acceptance criteria → test or command output)
 

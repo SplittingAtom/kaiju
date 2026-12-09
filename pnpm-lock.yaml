@@ -648,9 +648,6 @@ importers:
       '@kaiju/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@kaiju/sandbox-agent':
-        specifier: workspace:*
-        version: link:../sandbox-agent
       '@kaiju/session-token':
         specifier: workspace:*
         version: link:../../packages/session-token

@@ -2,11 +2,11 @@ import { withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import {
   SEMANTIC_MEMORY_BLOCK_MAX_BYTES,
   SEMANTIC_MEMORY_BLOCK_MIN_BYTES,
+  semanticContextText,
   semanticMemoryRenderedBytes,
   type AgentMemorySetting,
   type RunSemanticMemory,
 } from "@kaiju/protocol";
-import { semanticContextText } from "@kaiju/sandbox-agent/semantic-context";
 import { memoryPlan, readAgentMemory, readRunMemoryPlan } from "../../agents/run-memory.js";
 import { OPERATION_LIMITS, admitOperation } from "../../operation-limits.js";
 import type { RateLimitDb, RateLimitVerdict } from "../../rate-limit.js";
