@@ -7,11 +7,10 @@ import {
   someOf,
   thresholdsOf,
   unknown,
-  withUnread,
   type Result,
 } from "./common.js";
 import { createdAt, podPhase } from "./pods.js";
-import { readTeams, type HealthMemory, type TeamNamespace } from "./sources.js";
+import { readTeams, withUnread, type HealthMemory, type TeamNamespace } from "./sources.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 
 /**
@@ -38,7 +37,7 @@ export const sandboxPodsCheck: SystemCheckDef = {
     if (kube === undefined) return unknown(NOT_VISIBLE);
     const res = await readTeams<KubeObject>(kube, "sandbox pods", (ns) => kube.teamPods(ns));
     if (!res.ok) return unknown(res.reason);
-    return withUnread(judgePods(ctx, res.teams), res.failed);
+    return withUnread(ctx, "sandbox_pods", judgePods(ctx, res.teams), res.failed);
   },
 };
 
@@ -130,7 +129,12 @@ export const warmPoolCheck: SystemCheckDef = {
     if (cluster === undefined || kube === undefined) return unknown(NOT_VISIBLE);
     const res = await readTeams<KubeObject>(kube, "warm pools", (ns) => kube.warmPools(ns));
     if (!res.ok) return unknown(res.reason);
-    return withUnread(judgePools(ctx, cluster.memory, res.teams, res.failed), res.failed);
+    return withUnread(
+      ctx,
+      "warm_pool",
+      judgePools(ctx, cluster.memory, res.teams, res.failed),
+      res.failed,
+    );
   },
 };
 

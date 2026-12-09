@@ -20,6 +20,13 @@
   ("(1 Workspace not read)") and never named; the status comes from the namespaces that answered.
   Unknown only when the namespace list fails or every namespace failed (first error's fixed
   reason). Not raised to Warning: a namespace being deleted is routine and would flap the row.
+- **Long-unread namespaces warn (coordinator, review of #880):** the same namespace unread on
+  every pass for over 10 minutes (`UNREAD_WARN_MS`, `HealthMemory` key `unread:<check>:<ns>`)
+  turns an OK row Warning and names its Workspace, unless `teams.state = 'deleting'` (one Site
+  query, only once a namespace passes 10 minutes; if it fails, no Warning). A worse status stays.
+- **Probe always deletes (review of #880):** once the PUT was sent, the DELETE runs whatever the
+  PUT or GET answered (a lost PUT answer may still have written); the first failing step is
+  reported.
 - **Warm pool clocks survive a failed read:** `HealthMemory.keepOnly()` takes prefixes of unread
   namespaces and keeps their conditions, so one failed read does not restart "none ready for
   10 minutes".
@@ -47,8 +54,7 @@ storage probe (steps, object-scoped key, versioned buckets).
 
 ## Open questions (for Chris or the coordinator)
 
-- None blocking. A namespace that fails on every pass only shows in the label; if that should turn
-  Warning after some time, it is a small follow-up on `withUnread()`.
+- None (the unread-namespace question was settled by the coordinator; see Decisions).
 
 ## Evidence (acceptance criteria → test or command output)
 
@@ -59,4 +65,7 @@ storage probe (steps, object-scoped key, versioned buckets).
   prefix validation), `prometheus-checks.test.ts` (query sent with the prefix).
 - ac-3: `sandbox/kube.test.ts` (request aborted at the stub API server; `limit`/`continue`
   paging; `maxItems`), `sources.test.ts` (reader aborts its signal and gives up at the deadline).
-- ac-4: `object-store.test.ts` (PUT, GET, DELETE only; no HEAD bucket).
+- ac-4: `object-store.test.ts` (PUT, GET, DELETE only; no HEAD bucket; DELETE still runs after a
+  failed or timed-out GET and after a failed PUT).
+- Unread Warning: `sandboxes.test.ts` ("a namespace that stays unread"), `volumes.db.test.ts`
+  (real `teams.state`).

@@ -8,11 +8,10 @@ import {
   someOf,
   thresholdsOf,
   unknown,
-  withUnread,
   type Result,
 } from "../compute/common.js";
 import { podPhase, createdAt } from "../compute/pods.js";
-import { readTeams, type TeamNamespace } from "../compute/sources.js";
+import { readTeams, withUnread, type TeamNamespace } from "../compute/sources.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 import { NOT_CONFIGURED, PROM_REASON, type PromFailure, type PromResult } from "./prometheus.js";
 
@@ -115,7 +114,12 @@ export const workspaceVolumesCheck: SystemCheckDef = {
     const teams = [...read.teams.map(({ team }) => team), ...read.failed];
     // Filtered to team namespaces in PromQL (KOBE-950), and again here by the listed ones.
     const res = await promOf(ctx).query("volumes", { prefix: kube.teamNamespacePrefix });
-    return withUnread(judgeVolumes(ctx, teams, pending, res), read.failed);
+    return withUnread(
+      ctx,
+      "workspace_volumes",
+      judgeVolumes(ctx, teams, pending, res),
+      read.failed,
+    );
   },
 };
 

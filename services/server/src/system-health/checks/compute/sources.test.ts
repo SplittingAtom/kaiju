@@ -20,7 +20,6 @@ import {
   readFailure,
   readTeams,
 } from "./sources.js";
-import { withUnread } from "./common.js";
 import { KubeApiError } from "../../../sandbox/kube.js";
 
 // KOBE-929 (SH-2): sources, helpers and registration of the compute and storage checks.
@@ -159,10 +158,6 @@ describe("readTeams (KOBE-950 ac-1)", () => {
       ok: true,
       teams: [{ team: teams[0], items: ["kaiju-team-ws-a"] }],
       failed: [teams[1]],
-    });
-    expect(withUnread({ status: "green", label: "Fine" }, r.ok ? r.failed : [])).toEqual({
-      status: "green",
-      label: "Fine (1 Workspace not read)",
     });
   });
 

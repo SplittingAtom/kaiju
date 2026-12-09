@@ -87,6 +87,65 @@ describe("sandbox_pods", () => {
     });
   });
 
+  // Coordinator decision on #880: the same namespace unread for over 10 minutes is a Warning,
+  // unless its Workspace is being deleted.
+  describe("a namespace that stays unread", () => {
+    const failingB: Record<string, KubeObject[] | Error> = { [NS_A]: [], [NS_B]: kubeError(403) };
+    const deletingDb = (slugs: string[]) => {
+      const seen: unknown[] = [];
+      const db = {
+        execute: async (q: unknown) => {
+          seen.push(q);
+          return { rows: slugs.map((slug) => ({ slug })) };
+        },
+      } as unknown as KaijuDb;
+      return { db, seen };
+    };
+    const runAt = (memory: HealthMemory, minutes: number, db?: KaijuDb, pods = failingB) =>
+      sandboxPodsCheck.run({
+        ...clusterCtx({ memory, fake: { teams, teamPods: pods } }, db ? { db } : {}),
+        now: later(minutes),
+      });
+
+    it("turns Warning after 10 minutes, naming the Workspace", async () => {
+      const memory = new HealthMemory();
+      expect((await runAt(memory, 0)).status).toBe("green");
+      expect((await runAt(memory, 9)).status).toBe("green");
+      expect(await runAt(memory, 11)).toEqual({
+        status: "yellow",
+        label: "No failed or stuck sandbox pods (1 Workspace not read; ws-b for over 10 minutes)",
+        value: "0",
+      });
+    });
+
+    it("never raises a worse status, and restarts the clock once the namespace reads", async () => {
+      const memory = new HealthMemory();
+      await runAt(memory, 0);
+      await runAt(memory, 5, undefined, { [NS_A]: [], [NS_B]: [] });
+      expect((await runAt(memory, 11)).status).toBe("green");
+      const five = Array.from({ length: 5 }, (_, i) =>
+        pod(`f${i}`, { namespace: NS_A, phase: "Failed" }),
+      );
+      const red = new HealthMemory();
+      await runAt(red, 0, undefined, { [NS_A]: five, [NS_B]: kubeError(403) });
+      expect(
+        (await runAt(red, 11, undefined, { [NS_A]: five, [NS_B]: kubeError(403) })).status,
+      ).toBe("red");
+    });
+
+    it("stays OK while that Workspace is being deleted", async () => {
+      const memory = new HealthMemory();
+      const { db, seen } = deletingDb(["ws-b"]);
+      await runAt(memory, 0, db);
+      expect(await runAt(memory, 11, db)).toEqual({
+        status: "green",
+        label: "No failed or stuck sandbox pods (1 Workspace not read)",
+        value: "0",
+      });
+      expect(seen).toHaveLength(1); // asked only once a namespace passed 10 minutes
+    });
+  });
+
   it("is unknown only when no team namespace could be read", async () => {
     const r = await sandboxPodsCheck.run(
       clusterCtx({ fake: { teams, teamPods: { [NS_A]: kubeError(403), [NS_B]: kubeError(403) } } }),

@@ -7,7 +7,9 @@ import type { SandboxNames } from "../../../sandbox/constants.js";
 import { unavailableReason } from "../../../session-usage/metrics.js";
 import type { ObjectStoreProbe } from "../storage/object-store.js";
 import type { PrometheusClient } from "../storage/prometheus.js";
-import { mapLimit } from "./common.js";
+import { sql } from "@kaiju/db";
+import type { SystemCheckContext } from "../../checks.js";
+import { mapLimit, plural, someOf, type Result } from "./common.js";
 
 /**
  * What the compute and storage checks read (KOBE-929, SH-2): cached Kubernetes reads, the optional
@@ -220,6 +222,54 @@ export async function readTeams<T>(
     return { ok: false, reason: readFailure(failed[0]?.err, what) };
   }
   return { ok: true, teams: answered, failed: failed.map((r) => r.team) };
+}
+
+/** A team namespace unread this long on every pass turns the row Warning (review of #880). */
+export const UNREAD_WARN_MS = 10 * 60_000;
+
+/**
+ * Says how many Workspaces could not be read (KOBE-950 ac-1): the status stands for the others.
+ * When the same namespace has stayed unread for over `UNREAD_WARN_MS` and its Workspace is not
+ * being deleted (`teams.state`), an OK row turns Warning and names it; a worse status is kept.
+ */
+export async function withUnread(
+  ctx: SystemCheckContext,
+  checkId: string,
+  result: Result,
+  failed: readonly TeamNamespace[],
+): Promise<Result> {
+  const memory = ctx.cluster?.memory;
+  const now = ctx.now.getTime();
+  const prefix = `unread:${checkId}:`;
+  const seen = new Set(failed.map((t) => `${prefix}${t.namespace}`));
+  const long = failed.filter((t) => {
+    const held = memory?.heldFor(`${prefix}${t.namespace}`, true, now) ?? null;
+    return held !== null && held >= UNREAD_WARN_MS;
+  });
+  memory?.keepOnly(prefix, seen);
+  if (failed.length === 0) return result;
+  const note = `${plural(failed.length, "Workspace")} not read`;
+  const stuck = long.length > 0 ? await notDeleting(ctx, long) : [];
+  if (stuck.length === 0) return { ...result, label: `${result.label} (${note})` };
+  const label = `${result.label} (${note}; ${someOf(stuck.map((t) => t.slug))} for over ${UNREAD_WARN_MS / 60_000} minutes)`;
+  return { ...result, label, status: result.status === "green" ? "yellow" : result.status };
+}
+
+/** The namespaces whose Workspace is not in deletion; none when that cannot be told. */
+async function notDeleting(
+  ctx: SystemCheckContext,
+  teams: readonly TeamNamespace[],
+): Promise<readonly TeamNamespace[]> {
+  try {
+    // `teams` is a Site table (D6); slugs are unique. Drizzle expands the array to ($1, $2, …).
+    const res = await ctx.db.execute<{ slug: string }>(sql`
+      SELECT slug FROM teams
+       WHERE state = 'deleting' AND slug IN ${teams.map((t) => t.slug)}`);
+    const deleting = new Set(res.rows.map((r) => r.slug));
+    return teams.filter((t) => !deleting.has(t.slug));
+  } catch {
+    return []; // can't tell whether it is being deleted: no Warning
+  }
 }
 
 /** One hour of restart-count samples per container. */

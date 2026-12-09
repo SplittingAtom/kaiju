@@ -28,15 +28,6 @@ export const notConfigured = (reason: string): Result => ({
   label: reason,
 });
 
-/**
- * Says how many Workspaces could not be read (KOBE-950 ac-1): the result stands for the others.
- * Never names them (a namespace being deleted is routine) and never changes the status.
- */
-export function withUnread(result: Result, failed: readonly unknown[]): Result {
-  if (failed.length === 0) return result;
-  return { ...result, label: `${result.label} (${plural(failed.length, "Workspace")} not read)` };
-}
-
 /** At most `max` names, then "and N more" (labels stay one line). */
 export function someOf(names: readonly string[], max = 3): string {
   const unique = [...new Set(names)];

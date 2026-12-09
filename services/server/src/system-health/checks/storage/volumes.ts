@@ -9,10 +9,9 @@ import {
   someOf,
   thresholdsOf,
   unknown,
-  withUnread,
   type Result,
 } from "../compute/common.js";
-import { readFailure, readTeams } from "../compute/sources.js";
+import { readFailure, readTeams, withUnread } from "../compute/sources.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 
 /**
@@ -142,7 +141,7 @@ export const sandboxEvictionsCheck: SystemCheckDef = {
         where.push(team.slug);
       }
     }
-    return withUnread(judgeEvictions(ctx, n, where), res.failed);
+    return withUnread(ctx, "sandbox_evictions", judgeEvictions(ctx, n, where), res.failed);
   },
 };
 

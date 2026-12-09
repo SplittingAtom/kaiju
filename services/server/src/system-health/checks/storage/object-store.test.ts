@@ -16,9 +16,9 @@ const settings: S3Settings = {
   credentials: null,
 };
 
-function client(fail?: { step: string; status?: number }) {
+function client(fail?: { step: string; status?: number; hang?: boolean }) {
   const sent: unknown[] = [];
-  const send = async (command: unknown) => {
+  const send = async (command: unknown, options?: { abortSignal?: AbortSignal }) => {
     sent.push(command);
     const step =
       command instanceof PutObjectCommand
@@ -26,6 +26,13 @@ function client(fail?: { step: string; status?: number }) {
         : command instanceof GetObjectCommand
           ? "get"
           : "delete";
+    if (fail?.step === step && fail.hang) {
+      await new Promise((_, reject) =>
+        options?.abortSignal?.addEventListener("abort", () =>
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+        ),
+      );
+    }
     if (fail?.step === step) {
       throw Object.assign(new Error("https://s3.example.test said no"), {
         name: fail.status === 403 ? "AccessDenied" : "TimeoutError",
@@ -71,13 +78,45 @@ describe("createObjectStoreProbe", () => {
     const { c, sent } = client({ step: "put", status: 403 });
     const p = createObjectStoreProbe({ settings, serverId: "s", client: c });
     expect(await p.probe()).toMatchObject({ ok: false, step: "put", denied: true });
-    expect(sent).toHaveLength(1);
+    // The read is skipped; the delete still runs (the write may have landed).
+    expect(sent).toHaveLength(2);
     const get = createObjectStoreProbe({
       settings,
       serverId: "s",
       client: client({ step: "get" }).c,
     });
     expect(await get.probe()).toMatchObject({ ok: false, step: "get", denied: false });
+  });
+
+  // Review of #880: spec §8, the probe object is deleted after each probe, whatever failed.
+  const names = (sent: unknown[]) =>
+    sent.map((x) => (x as { constructor: { name: string } }).constructor.name);
+
+  it("still deletes the object when the read back fails, reporting the read", async () => {
+    const { c, sent } = client({ step: "get", status: 403 });
+    const p = createObjectStoreProbe({ settings, serverId: "s", client: c });
+    expect(await p.probe()).toMatchObject({ ok: false, step: "get", denied: true });
+    expect(names(sent)).toEqual(["PutObjectCommand", "GetObjectCommand", "DeleteObjectCommand"]);
+  });
+
+  it("still deletes the object when the read back times out", async () => {
+    const { c, sent } = client({ step: "get", hang: true });
+    const p = createObjectStoreProbe({ settings, serverId: "s", client: c, stepTimeoutMs: 20 });
+    expect(await p.probe()).toMatchObject({ ok: false, step: "get", denied: false });
+    expect(names(sent)).toEqual(["PutObjectCommand", "GetObjectCommand", "DeleteObjectCommand"]);
+  });
+
+  it("tries the delete after a failed write too, and reports the write", async () => {
+    const { c, sent } = client({ step: "put" });
+    const p = createObjectStoreProbe({ settings, serverId: "s", client: c });
+    expect(await p.probe()).toMatchObject({ ok: false, step: "put", denied: false });
+    expect(names(sent)).toEqual(["PutObjectCommand", "DeleteObjectCommand"]);
+  });
+
+  it("reports a failed delete when the rest passed", async () => {
+    const { c } = client({ step: "delete", status: 403 });
+    const p = createObjectStoreProbe({ settings, serverId: "s", client: c });
+    expect(await p.probe()).toMatchObject({ ok: false, step: "delete", denied: true });
   });
 
   it("keeps the key to a safe segment", () => {

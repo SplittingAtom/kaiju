@@ -1,14 +1,6 @@
 import type { SystemCheckContext, SystemCheckDef } from "../../checks.js";
 import { percent } from "../../thresholds.js";
-import {
-  docsAnchor,
-  FAST_MS,
-  someOf,
-  thresholdsOf,
-  unknown,
-  withUnread,
-  type Result,
-} from "./common.js";
+import { docsAnchor, FAST_MS, someOf, thresholdsOf, unknown, type Result } from "./common.js";
 import {
   containers,
   isActive,
@@ -19,7 +11,13 @@ import {
   podRequests,
   type NodeInfo,
 } from "./pods.js";
-import { readFailure, readTeams, type KubeHealthReader, type TeamNamespace } from "./sources.js";
+import {
+  readFailure,
+  readTeams,
+  withUnread,
+  type KubeHealthReader,
+  type TeamNamespace,
+} from "./sources.js";
 import { isIsolationHandler } from "../../../isolation/runtime-class.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 
@@ -113,7 +111,7 @@ export const nodeAllocationCheck: SystemCheckDef = {
     const infos = nodes.value.map(nodeInfo).filter((n) => n.ready);
     if (infos.length === 0) return unknown("No ready nodes listed");
     const shares = requestedShares(infos, pods.value.pods).sort((a, b) => b.share - a.share);
-    return withUnread(judgeShares(ctx, shares), pods.value.failed);
+    return withUnread(ctx, "node_allocation", judgeShares(ctx, shares), pods.value.failed);
   },
 };
 
