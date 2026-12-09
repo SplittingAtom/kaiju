@@ -515,9 +515,9 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
     query: siteProposalListQuerySchema.omit({ from_team_id: true }),
     response: untyped(
       "WorkspaceSiteProposalList",
-      obj({ proposals: arr(workspaceProposalView), counts }),
+      obj({ proposals: arr(workspaceProposalView), counts, next_cursor: nullable(str) }),
     ),
-    responseDescription: "The proposals and how many there are per state.",
+    responseDescription: "One page of proposals and how many there are per state.",
     errors: ["409"],
   },
   "post /v1/memory/site-proposals": {
@@ -622,8 +622,11 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
 export const siteMemoryDetails: Readonly<Record<string, CatalogDetail>> = {
   "get /v1/site/memory/proposals": {
     query: siteProposalListQuerySchema,
-    response: untyped("SiteMemoryProposalList", obj({ proposals: arr(siteProposalView), counts })),
-    responseDescription: "The proposals and how many there are per state.",
+    response: untyped(
+      "SiteMemoryProposalList",
+      obj({ proposals: arr(siteProposalView), counts, next_cursor: nullable(str) }),
+    ),
+    responseDescription: "One page of proposals and how many there are per state.",
   },
   "get /v1/site/memory/proposals/{id}": {
     response: untyped(

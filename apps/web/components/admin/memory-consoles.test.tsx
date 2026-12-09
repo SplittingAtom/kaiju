@@ -131,7 +131,7 @@ describe("Workspace console Memory page (ac-1)", () => {
     window.history.replaceState(null, "", `/admin/team/memory?site_proposal=${id}`);
     const calls = stubApi({
       ...routes,
-      "GET /v1/memory/site-proposals?limit=100": [200, { proposals: [], counts: {} }],
+      "GET /v1/memory/site-proposals?state=closed&limit=100": [200, { proposals: [], counts: {} }],
       "GET /v1/memory/site-proposals?state=awaiting_team&limit=100": [
         200,
         { proposals: [], counts: {} },

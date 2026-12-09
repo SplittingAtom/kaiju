@@ -10,7 +10,6 @@ import {
 import { Notice, Section } from "../../ui/console";
 import { SiteProposalCard, type SiteAction } from "./site-proposal-card";
 
-const LIST_MAX = 100;
 const DONE: Readonly<Record<SiteAction, string>> = {
   confirmed: "Confirmed: it waits for the Site's admins and memory stewards.",
   endorsed: "Endorsed.",
@@ -37,6 +36,7 @@ export function MySiteProposals({
 }) {
   const api = useMemo(() => givenApi ?? createSiteProposalsApi(teamId), [givenApi, teamId]);
   const [list, setList] = useState<readonly SiteProposal[]>([]);
+  const [partial, setPartial] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
@@ -45,7 +45,10 @@ export function MySiteProposals({
     void loadSiteProposals(api).then((res) => {
       if (!current) return;
       // Curators get the Workspace's list: keep their own here.
-      if (res.ok) setList(res.data.proposals.filter((p) => p.proposer.id === userId));
+      if (res.ok) {
+        setList(res.data.proposals.filter((p) => p.proposer.id === userId));
+        setPartial(Object.values(res.data.cursors).some((c) => c !== null));
+      }
       // A Site link that fails says so; otherwise the section stays hidden.
       else if (focusId) setError(res.error.message);
     });
@@ -85,9 +88,10 @@ export function MySiteProposals({
           </Notice>
         )}
       </div>
-      {list.length >= LIST_MAX && (
+      {partial && (
         <p className="m-0 mb-2 text-sm text-console-muted">
-          Showing your newest proposals (at most {LIST_MAX} per list).
+          Showing the first 100 of each list: waiting for a Team admin, waiting for the Site, and
+          the newest closed.
         </p>
       )}
       <ul aria-label="Your Site proposals" className="m-0 flex list-none flex-col gap-3 p-0">

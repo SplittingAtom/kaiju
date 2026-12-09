@@ -9,7 +9,7 @@ import {
   SITE_MEMORY_PROPOSAL_TEXT_MAX,
   SITE_MEMORY_PROPOSAL_ROUNDS_MAX,
 } from "@kaiju/db";
-import { SITE_PROPOSALS_LIST_MAX } from "./rows.js";
+import { SITE_PROPOSALS_CURSOR_MAX, SITE_PROPOSALS_LIST_MAX } from "./rows.js";
 
 /**
  * Request bodies and queries of the Site proposal API (KOBE-403), kept with the service like the
@@ -91,9 +91,14 @@ export const requestSiteChangesSchema = z.strictObject({
     .max(SITE_PROPOSAL_NOTE_MAX, `A note is at most ${SITE_PROPOSAL_NOTE_MAX} characters.`),
 });
 
+/**
+ * A list: one state, or `closed` (decided, withdrawn or expired, newest first; KOBE-667), at most
+ * 100 a page; `cursor` is the previous page's opaque `next_cursor`.
+ */
 export const siteProposalListQuerySchema = z.strictObject({
-  state: z.enum(SITE_MEMORY_PROPOSAL_STATE_VALUES).optional(),
+  state: z.enum([...SITE_MEMORY_PROPOSAL_STATE_VALUES, "closed"]).optional(),
   from_team_id: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(SITE_PROPOSALS_LIST_MAX).optional(),
+  cursor: z.string().min(1).max(SITE_PROPOSALS_CURSOR_MAX).optional(),
 });
 export type SiteProposalListQuery = z.infer<typeof siteProposalListQuerySchema>;

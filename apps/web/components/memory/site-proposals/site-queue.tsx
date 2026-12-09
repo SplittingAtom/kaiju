@@ -7,10 +7,11 @@ import {
   loadSiteProposals,
   moreThanShown,
   type SiteChecks,
+  type SiteListGroup,
   type SiteProposal,
   type SiteProposalsApi,
 } from "../../../lib/memory/site-proposals-api";
-import { EmptyState, Notice, Section } from "../../ui/console";
+import { Button, EmptyState, Notice, Section } from "../../ui/console";
 import { SiteProposalCard, type SiteAction } from "./site-proposal-card";
 
 const DONE: Readonly<Record<SiteAction, string>> = {
@@ -19,16 +20,22 @@ const DONE: Readonly<Record<SiteAction, string>> = {
   withdrawn: "Withdrawn. It won't reach the Site.",
 };
 
+const NONE: Readonly<Record<SiteListGroup, string | null>> = {
+  awaiting_team: null,
+  awaiting_site: null,
+  closed: null,
+};
+
 const GROUPS = [
   {
-    key: "team",
+    key: "awaiting_team",
     title: "Waiting for a Team admin",
     empty: "Nothing waits for a Team admin.",
     what: "proposals waiting for a Team admin",
     has: (p: SiteProposal) => p.state === "awaiting_team",
   },
   {
-    key: "site",
+    key: "awaiting_site",
     title: "Waiting for the Site",
     empty: "Nothing waits for the Site.",
     what: "proposals waiting for the Site",
@@ -38,7 +45,7 @@ const GROUPS = [
     key: "closed",
     title: "Closed",
     empty: "No decided, withdrawn or expired proposals yet.",
-    what: "closed proposals, newest first",
+    what: "closed proposals",
     has: (p: SiteProposal) => p.state !== "awaiting_team" && p.state !== "awaiting_site",
   },
 ] as const;
@@ -47,8 +54,8 @@ const GROUPS = [
 function totalOf(group: (typeof GROUPS)[number]["key"], counts: Readonly<Record<string, number>>) {
   const team = counts.awaiting_team ?? 0;
   const site = counts.awaiting_site ?? 0;
-  if (group === "team") return team;
-  if (group === "site") return site;
+  if (group === "awaiting_team") return team;
+  if (group === "awaiting_site") return site;
   return Object.values(counts).reduce((a, b) => a + b, 0) - team - site;
 }
 
@@ -71,6 +78,8 @@ export function WorkspaceSiteQueue({
   const api = useMemo(() => givenApi ?? createSiteProposalsApi(teamId), [givenApi, teamId]);
   const [list, setList] = useState<readonly SiteProposal[] | null>(null);
   const [counts, setCounts] = useState<Readonly<Record<string, number>>>({});
+  const [cursors, setCursors] = useState<Readonly<Record<SiteListGroup, string | null>>>(NONE);
+  const [loadingMore, setLoadingMore] = useState<SiteListGroup | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -82,6 +91,7 @@ export function WorkspaceSiteQueue({
       if (res.ok) {
         setList(res.data.proposals);
         setCounts(res.data.counts);
+        setCursors(res.data.cursors);
       } else setError(res.error.message);
     });
     return () => {
@@ -108,6 +118,24 @@ export function WorkspaceSiteQueue({
       </Notice>
     );
   if (list === null) return <p role="status">Loading Site proposals…</p>;
+
+  /** A group's next page (KOBE-667), appended without repeating one already listed. */
+  async function showMore(group: SiteListGroup, cursor: string) {
+    setLoadingMore(group);
+    const res = await api.list(group, cursor);
+    setLoadingMore(null);
+    if (!res.ok) {
+      setDone(null);
+      setError(res.error.message);
+      return;
+    }
+    setList((l) => {
+      const seen = new Set((l ?? []).map((p) => p.id));
+      return [...(l ?? []), ...res.data.proposals.filter((p) => !seen.has(p.id))];
+    });
+    setCounts(res.data.counts);
+    setCursors((c) => ({ ...c, [group]: res.data.nextCursor ?? null }));
+  }
 
   const changed = (p: SiteProposal, action: SiteAction, checks?: SiteChecks) => {
     setList((l) => (l ? l.map((x) => (x.id === p.id ? p : x)) : l));
@@ -137,6 +165,7 @@ export function WorkspaceSiteQueue({
       ) : (
         GROUPS.map((g) => {
           const shown = list.filter(g.has);
+          const cursor = cursors[g.key];
           const more = moreThanShown(shown.length, totalOf(g.key, counts), g.what);
           return (
             <Section key={g.key} level={3} title={`${g.title} (${shown.length})`} className="mt-2">
@@ -151,6 +180,17 @@ export function WorkspaceSiteQueue({
                     </li>
                   ))}
                 </ul>
+              )}
+              {cursor !== null && (
+                <Button
+                  size="sm"
+                  className="mt-2 w-fit"
+                  aria-label={`Show more ${g.what}`}
+                  disabled={loadingMore !== null}
+                  onClick={() => void showMore(g.key, cursor)}
+                >
+                  Show more
+                </Button>
               )}
             </Section>
           );

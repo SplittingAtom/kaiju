@@ -1,6 +1,7 @@
-import { sql, type KaijuTx, type SiteMemoryProposalState } from "@kaiju/db";
+import { makeCursorCodec, sql, type KaijuTx, type SiteMemoryProposalState } from "@kaiju/db";
 import type { SemanticMemoryKind } from "@kaiju/protocol";
-import { MemoryItemError, inactive } from "../../items/errors.js";
+import { z } from "zod";
+import { MemoryItemError, inactive, invalid } from "../../items/errors.js";
 
 /**
  * Site proposals as stored (`site_memory_proposals`, KOBE-402; KOBE-403, SM19/SM20). The table is
@@ -104,7 +105,7 @@ function toRow(r: Raw): SiteProposalRow {
 /** States a proposal can still be acted on in (`changes_requested` is unused: see the ledger). */
 export const OPEN_STATES: readonly SiteMemoryProposalState[] = ["awaiting_team", "awaiting_site"];
 
-const SELECT = sql`
+const COLUMNS = sql`
   SELECT p.id, p.from_team_id, t.name AS team_name, p.statement, p.kind, p.justification,
          p.endorsed, p.state,
          (p.state IN ('awaiting_team', 'awaiting_site', 'changes_requested')
@@ -118,13 +119,15 @@ const SELECT = sql`
                   AND a.target ->> 'proposalId' = p.id::text AND a.actor_id IS NOT NULL)
            AS confirmer_ids,
          p.decided_by, du.name AS decider_name,
-         p.decided_at, p.reason, p.merged_into, p.expires_at, p.created_at, p.updated_at
+         p.decided_at, p.reason, p.merged_into, p.expires_at, p.created_at, p.updated_at`;
+const FROM = sql`
     FROM site_memory_proposals p
     -- team-walker-ok: the proposing Workspace's name, for display (DW-9 settles proposals)
     JOIN teams t ON t.id = p.from_team_id
     JOIN users pu ON pu.id = p.proposer_id
     LEFT JOIN users cu ON cu.id = p.team_confirmed_by
     LEFT JOIN users du ON du.id = p.decided_by`;
+const SELECT = sql`${COLUMNS} ${FROM}`;
 
 /** What a caller may see: one Workspace's proposals, or the Site's (confirmed by a Team admin). */
 export type Audience =
@@ -171,23 +174,39 @@ export async function lockOpen(
 
 /** Most proposals one list returns. */
 export const SITE_PROPOSALS_LIST_MAX = 100;
+/** Longest `cursor` a list accepts. */
+export const SITE_PROPOSALS_CURSOR_MAX = 512;
+
+/** A list's state filter: one state, or every closed one (decided, withdrawn, expired). */
+export type ListState = SiteMemoryProposalState | "closed";
 
 export interface ListFilter {
-  readonly state?: SiteMemoryProposalState | undefined;
+  readonly state?: ListState | undefined;
   readonly fromTeamId?: string | undefined;
   /** Only this person's proposals (a member's own list). */
   readonly proposerId?: string | undefined;
   readonly limit?: number | undefined;
+  /** The previous page's `next_cursor` (KOBE-667). */
+  readonly cursor?: string | undefined;
 }
 
-const stateMatch = (state: SiteMemoryProposalState) =>
-  state === "expired"
-    ? sql`(p.state = 'expired' OR (p.state IN ('awaiting_team', 'awaiting_site') AND p.expires_at <= now()))`
-    : OPEN_STATES.includes(state)
-      ? sql`(p.state = ${state} AND p.expires_at > now())`
-      : sql`p.state = ${state}`;
+/** Keyset position (KOBE-667): the last proposal's creation time (µs) and id. */
+const listCursor = makeCursorCodec(
+  z.object({ us: z.string().regex(/^\d{1,20}$/), id: z.string().regex(/^[0-9a-f-]{36}$/) }),
+);
 
-function where(audience: Audience, f: ListFilter) {
+const openNow = sql`(p.state IN ('awaiting_team', 'awaiting_site') AND p.expires_at > now())`;
+
+const stateMatch = (state: ListState) =>
+  state === "closed"
+    ? sql`NOT ${openNow}`
+    : state === "expired"
+      ? sql`(p.state = 'expired' OR (p.state IN ('awaiting_team', 'awaiting_site') AND p.expires_at <= now()))`
+      : OPEN_STATES.includes(state)
+        ? sql`(p.state = ${state} AND p.expires_at > now())`
+        : sql`p.state = ${state}`;
+
+function where(audience: Audience, f: Omit<ListFilter, "limit" | "cursor">) {
   const parts = [visible(audience)];
   if (f.state) parts.push(stateMatch(f.state));
   if (f.fromTeamId) parts.push(sql`p.from_team_id = ${f.fromTeamId}`);
@@ -195,25 +214,52 @@ function where(audience: Audience, f: ListFilter) {
   return sql.join(parts, sql` AND `);
 }
 
-/** Open proposals oldest first (a queue); decided ones newest first. */
+const stamp = sql`floor(extract(epoch FROM p.created_at) * 1000000)::bigint`;
+
+export interface SiteProposalPage {
+  readonly rows: SiteProposalRow[];
+  /** Opaque; null on the last page. */
+  readonly nextCursor: string | null;
+}
+
+/**
+ * Open proposals oldest first (a queue); decided ones and mixed lists newest first. One page of
+ * at most 100; `nextCursor` continues it (keyset on creation time and id, so rows made while
+ * paging never repeat one).
+ */
 export async function listSiteProposals(
   tx: KaijuTx,
   audience: Audience,
   f: ListFilter,
-): Promise<SiteProposalRow[]> {
-  const order =
-    f.state && OPEN_STATES.includes(f.state) ? sql`p.created_at ASC` : sql`p.created_at DESC`;
+): Promise<SiteProposalPage> {
+  const ascending = f.state !== undefined && f.state !== "closed" && OPEN_STATES.includes(f.state);
   const limit = Math.min(f.limit ?? SITE_PROPOSALS_LIST_MAX, SITE_PROPOSALS_LIST_MAX);
-  const { rows } = await tx.execute<Raw>(sql`${SELECT}
-    WHERE ${where(audience, f)} ORDER BY ${order}, p.id LIMIT ${limit}`);
-  return rows.map(toRow);
+  const at = f.cursor === undefined ? undefined : listCursor.decode(f.cursor);
+  if (f.cursor !== undefined && !at) throw invalid("cursor is not one this list returned.");
+  const after = at
+    ? ascending
+      ? sql` AND (${stamp}, p.id) > (${at.us}::bigint, ${at.id}::uuid)`
+      : sql` AND (${stamp}, p.id) < (${at.us}::bigint, ${at.id}::uuid)`
+    : sql``;
+  const order = ascending ? sql`ASC` : sql`DESC`;
+  const { rows } = await tx.execute<Raw & { stamp: string }>(sql`
+    ${COLUMNS}, ${stamp}::text AS stamp ${FROM}
+     WHERE ${where(audience, f)}${after}
+     ORDER BY p.created_at ${order}, p.id ${order} LIMIT ${limit + 1}`);
+  const page = rows.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    rows: page.map(toRow),
+    nextCursor:
+      rows.length > limit && last ? listCursor.encode({ us: last.stamp, id: last.id }) : null,
+  };
 }
 
 /** How many proposals per state the audience sees (open ones past expiry count as expired). */
 export async function countSiteProposals(
   tx: KaijuTx,
   audience: Audience,
-  f: Omit<ListFilter, "state" | "limit">,
+  f: Omit<ListFilter, "state" | "limit" | "cursor">,
 ): Promise<Record<string, number>> {
   const { rows } = await tx.execute<{ state: string; n: number }>(sql`
     SELECT CASE WHEN p.state IN ('awaiting_team', 'awaiting_site') AND p.expires_at <= now()

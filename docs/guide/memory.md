@@ -416,7 +416,9 @@ The team console's **Memory** page has a **To the Site** tab for curators (Team 
 stewards; members don't see it), with the workspace's Site proposals grouped as **Waiting for a
 Team admin**, **Waiting for the Site** and **Closed**. The bell's **Open the Site proposal** opens
 it there. Each proposal shows its statement, kind, justification, who proposed it, whether a
-curator endorsed it, and, when the Site asked for changes, the Site's note and the round.
+curator endorsed it, and, when the Site asked for changes, the Site's note and the round. Each
+group lists 100 at a time (the oldest waiting first; the newest closed first); **Show more** under
+a group loads the next 100, and "Showing N of M" says how many there are in all.
 
 - **Confirm** (Team admins) sends it to the Site's curators; **Edit and confirm…** lets you change
   the statement, kind or justification first (the edit is recorded in the audit log, never its
@@ -608,7 +610,8 @@ conversation, quotes or notes it came from.
 The site console's **Memory** page has a **Proposals** tab for Site admins and Site memory
 stewards; the bell's **Open the Site proposal** opens the proposal there. It shows how many
 proposals are in each state (waiting for the Site, back with the Team admins, approved, merged,
-rejected, expired, withdrawn) and filters by state and by source workspace. **Review** opens one:
+rejected, expired, withdrawn) and filters by state and by source workspace. It lists 100 at a
+time; **Show more** loads the next 100. **Review** opens one:
 its statement, kind, the justification, the source workspace, who proposed and confirmed it, the
 date, whether a workspace curator endorsed it, and the round. Below that is what the
 [checks](#what-kaiju-checks-before-a-memory-is-saved) find now: Site Policy it may contradict and
@@ -619,8 +622,10 @@ words the proposal's), other warnings, and a secret, which can't be saved.
   Policy conflicts ask you to **Save anyway**, which is recorded). Site admins can tick **Make it
   Policy** first.
 - **Merge into existing…** makes it the next version of a Site memory you choose (similar ones
-  are listed first; Policy items only for Site admins). You see the saved wording against the new
-  one and can edit the new wording. If the wording would not change, reject the proposal as a
+  are listed first, then the newest 100 Site memories; Policy items only for Site admins).
+  **Search Site memories** finds any active Site memory by its words (at most 200 characters),
+  however old: the list then shows the matches, and **Clear search** goes back to the newest. You
+  see the saved wording against the new one and can edit the new wording. If the wording would not change, reject the proposal as a
   duplicate instead.
 - **Reject…** needs a reason, which the workspace's Team admins and the proposer read.
 - **Request changes…** sends it back to the workspace's Team admins with a note (at most 500

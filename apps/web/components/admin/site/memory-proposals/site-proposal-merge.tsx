@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { MemoryItemsApi } from "../../../../lib/memory/items-api";
+import { ITEM_QUERY_MAX, type MemoryItemsApi } from "../../../../lib/memory/items-api";
 import type {
   RelatedSiteItem,
   SiteProposal,
   SiteProposalChecks,
 } from "../../../../lib/memory/site-proposals-admin-api";
 import { visible } from "../../../../lib/security/visible";
-import { Button, Field, Select, Textarea } from "../../../ui/console";
+import { Button, Field, Select, Textarea, TextInput } from "../../../ui/console";
 import { StatementDiff } from "../../../memory/review/statement-diff";
 
 export interface MergeChoice {
@@ -24,8 +24,9 @@ const short = (s: string) => {
 
 /**
  * Merge into existing (KOBE-405): pick the Site memory (similar ones first, then the Site's
- * active memories; Policy only for Site admins, the store's rule), see the diff of its saved
- * wording against the new one, and edit the new wording. The merge is that memory's next version.
+ * newest 100 active memories, or a server-side search over all of them, KOBE-667; Policy only for
+ * Site admins, the store's rule), see the diff of its saved wording against the new one, and edit
+ * the new wording. The merge is that memory's next version.
  */
 export function MergePanel({
   proposal,
@@ -47,19 +48,29 @@ export function MergePanel({
   const allowed = (r: { readonly policy?: boolean }) => canSetPolicy || !r.policy;
   const similar = [...checks.nearDuplicates, ...(canSetPolicy ? checks.policyConflicts : [])];
   const [others, setOthers] = useState<readonly RelatedSiteItem[]>([]);
+  const [more, setMore] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const [query, setQuery] = useState("");
   const [targetId, setTargetId] = useState("");
   const [statement, setStatement] = useState(proposal.statement);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
-    void itemsApi.list({ scope: "site", status: "active" }).then((res) => {
+    const list = itemsApi.list(
+      query === "" ? { scope: "site", status: "active" } : { scope: "site", status: "active", q: query },
+    );
+    void list.then((res) => {
       if (!current) return;
       if (!res.ok) {
+        setOthers([]);
+        setMore(false);
         setLoadError(`Only the similar memories are listed: ${res.error.message}`);
         return;
       }
+      setLoadError(null);
+      setMore(res.data.nextCursor !== null);
       setOthers(
         res.data.items.map((i) => ({
           id: i.id,
@@ -72,7 +83,7 @@ export function MergePanel({
     return () => {
       current = false;
     };
-  }, [itemsApi]);
+  }, [itemsApi, query]);
 
   const similarIds = new Set(similar.map((s) => s.id));
   const rest = others.filter((o) => !similarIds.has(o.id) && allowed(o));
@@ -91,8 +102,54 @@ export function MergePanel({
     onMerge({ itemId: target.id, version: target.version, statement: statement.trim() });
   }
 
+  const restLabel = query === "" ? "Newest Site memories" : `Matching “${query}”`;
+
   return (
     <div role="group" aria-label="Merge into existing" className="flex flex-col gap-3">
+      <form
+        role="search"
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setQuery(draft.trim().slice(0, ITEM_QUERY_MAX));
+        }}
+      >
+        <Field
+          label="Search Site memories"
+          hint="Finds any active Site memory by its words, not only the newest 100."
+          className="min-w-0 flex-1"
+        >
+          <TextInput
+            type="search"
+            value={draft}
+            maxLength={ITEM_QUERY_MAX}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+        </Field>
+        <Button type="submit">Search</Button>
+        {query !== "" && (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => {
+              setDraft("");
+              setQuery("");
+            }}
+          >
+            Clear search
+          </Button>
+        )}
+      </form>
+      {more && (
+        <p className="m-0 text-sm text-console-muted">
+          {query === ""
+            ? "Listing the newest 100 Site memories: search to find an older one."
+            : "Listing the newest 100 matches: add words to narrow the search."}
+        </p>
+      )}
+      {query !== "" && rest.length === 0 && loadError === null && (
+        <p className="m-0 text-sm text-console-muted">No other Site memory matches.</p>
+      )}
       <Field
         label="Site memory"
         hint="Its next version gets the wording below; earlier versions are kept."
@@ -110,7 +167,7 @@ export function MergePanel({
             </optgroup>
           )}
           {rest.length > 0 && (
-            <optgroup label="All Site memories">
+            <optgroup label={restLabel}>
               {rest.map((r) => (
                 <option key={r.id} value={r.id}>
                   {short(r.statement)}

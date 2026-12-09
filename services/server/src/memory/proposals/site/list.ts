@@ -38,14 +38,16 @@ export function listWorkspaceSiteProposals(db: KaijuDb, who: MemoryWho, q: SiteP
   // A member's list is their own; curators see the Workspace's.
   const proposerId = curatesWorkspace(who) ? undefined : who.userId;
   return withTeam(db, teamId, async (tx) => {
-    const rows = await listSiteProposals(tx, ws(teamId), {
+    const page = await listSiteProposals(tx, ws(teamId), {
       state: q.state,
       limit: q.limit,
+      cursor: q.cursor,
       proposerId,
     });
     return {
-      proposals: rows.map((p) => workspaceView(who, p)),
+      proposals: page.rows.map((p) => workspaceView(who, p)),
       counts: await countSiteProposals(tx, ws(teamId), { proposerId }),
+      next_cursor: page.nextCursor,
     };
   });
 }
@@ -63,14 +65,16 @@ export async function listSiteQueue(db: KaijuDb, who: MemoryWho, q: SiteProposal
   assertSiteCurator(who);
   const filter = { fromTeamId: q.from_team_id };
   return db.transaction(async (tx) => {
-    const rows = await listSiteProposals(tx, SITE, {
+    const page = await listSiteProposals(tx, SITE, {
       ...filter,
       state: q.state ?? "awaiting_site",
       limit: q.limit,
+      cursor: q.cursor,
     });
     return {
-      proposals: rows.map((r) => siteView(who, r)),
+      proposals: page.rows.map((r) => siteView(who, r)),
       counts: await countSiteProposals(tx, SITE, filter),
+      next_cursor: page.nextCursor,
     };
   });
 }

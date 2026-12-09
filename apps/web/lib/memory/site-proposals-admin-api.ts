@@ -94,11 +94,15 @@ export type SiteProposalCounts = Readonly<Partial<Record<SiteProposalState, numb
 export interface SiteQueue {
   readonly proposals: readonly SiteProposal[];
   readonly counts: SiteProposalCounts;
+  /** The next page's cursor (KOBE-667); null (or absent) on the last page. */
+  readonly nextCursor?: string | null;
 }
 
 export interface SiteQueueQuery {
   readonly state: SiteProposalState;
   readonly fromTeamId?: string | undefined;
+  /** The previous page's `nextCursor` (pages of at most 100). */
+  readonly cursor?: string | undefined;
 }
 
 export interface ApproveEdit {
@@ -146,6 +150,7 @@ export function countsFromWire(raw: Readonly<Record<string, number>>): SitePropo
 export function listQuery(q: SiteQueueQuery): string {
   const params = new URLSearchParams({ state: q.state });
   if (q.fromTeamId) params.set("from_team_id", q.fromTeamId);
+  if (q.cursor) params.set("cursor", q.cursor);
   return `${BASE}?${params.toString()}`;
 }
 
@@ -158,7 +163,11 @@ export function createSiteProposalsApi(
     apiRequest<T>(path, { method, json, teamId, fetchFn, errorDetails: true });
   return {
     list: async (q) => {
-      const res = await send<{ proposals: SiteProposal[]; counts: Record<string, number> }>(
+      const res = await send<{
+        proposals: SiteProposal[];
+        counts: Record<string, number>;
+        nextCursor?: string | null;
+      }>(
         listQuery(q),
         "GET",
       );
