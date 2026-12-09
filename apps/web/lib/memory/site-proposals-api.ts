@@ -72,7 +72,12 @@ export interface SiteProposed {
 export interface SiteProposalList {
   readonly proposals: readonly SiteProposal[];
   readonly counts: Readonly<Partial<Record<SiteProposalState, number>>>;
+  /** The next page's cursor (KOBE-667); null (or absent) on the last page. */
+  readonly nextCursor?: string | null;
 }
+
+/** What a list reads: one state, or `closed` (decided, withdrawn or expired, newest first). */
+export type SiteListState = SiteProposalState | "closed";
 
 export interface SiteProposalEdit {
   readonly statement?: string;
@@ -89,7 +94,8 @@ export interface SiteProposalsApi {
     itemId: string,
     body: { readonly justification: string; readonly statement?: string; readonly kind?: ItemKind },
   ): Promise<ApiResult<SiteProposed>>;
-  list(state?: SiteProposalState): Promise<ApiResult<SiteProposalList>>;
+  /** One page (at most 100); `cursor` is the previous page's `nextCursor`. */
+  list(state?: SiteListState, cursor?: string): Promise<ApiResult<SiteProposalList>>;
   confirm(id: string, edit: SiteProposalEdit): Promise<ApiResult<SiteProposed>>;
   endorse(id: string): Promise<ApiResult<{ readonly proposal: SiteProposal }>>;
   withdraw(id: string): Promise<ApiResult<{ readonly proposal: SiteProposal }>>;
@@ -107,8 +113,13 @@ export function createSiteProposalsApi(teamId: string, fetchFn?: typeof fetch): 
     proposeCandidate: (candidateId, body) =>
       send(`${BASE}/candidates/${enc(candidateId)}`, "POST", body),
     proposeItem: (itemId, body) => send(BASE, "POST", { item_id: itemId, ...body }),
-    list: (state) =>
-      send(`${BASE}?${state ? `state=${enc(state)}&` : ""}limit=${LIST_LIMIT}`, "GET"),
+    list: (state, cursor) => {
+      const params = new URLSearchParams();
+      if (state) params.set("state", state);
+      params.set("limit", String(LIST_LIMIT));
+      if (cursor) params.set("cursor", cursor);
+      return send(`${BASE}?${params.toString()}`, "GET");
+    },
     confirm: (id, edit) => send(`${BASE}/${enc(id)}/confirm`, "POST", edit),
     endorse: (id) => send(`${BASE}/${enc(id)}/endorse`, "POST", {}),
     withdraw: (id) => send(`${BASE}/${enc(id)}/withdraw`, "POST", {}),
@@ -149,40 +160,47 @@ export function describeSiteChecks(checks: SiteChecks): string | null {
   return `Note: ${parts.join(", and ")}. The Site's curators see this when they decide.`;
 }
 
-/** Proposals loaded for a page: every open one (up to the list limit per step) and the newest closed. */
+/** The three lists a page shows, each read and paged on its own (KOBE-667). */
+export const SITE_LIST_GROUPS = ["awaiting_team", "awaiting_site", "closed"] as const;
+export type SiteListGroup = (typeof SITE_LIST_GROUPS)[number];
+
+/** Proposals loaded for a page: the first page of each group, and where each continues. */
 export interface LoadedSiteProposals {
   readonly proposals: readonly SiteProposal[];
   readonly counts: SiteProposalList["counts"];
+  /** Each group's next page (null: all of it is loaded). */
+  readonly cursors: Readonly<Record<SiteListGroup, string | null>>;
 }
 
 /**
- * Reads what a page shows in three lists (each at most 100, the API has no cursor): waiting for
- * a Team admin and waiting for the Site, oldest first, and all states, newest first, for the
- * closed ones. Merged by id; the counts say how many there are in all.
+ * Reads the first page (at most 100) of the three lists a page shows: waiting for a Team admin
+ * and waiting for the Site, oldest first, and closed, newest first. Merged by id; the counts say
+ * how many there are in all, and `cursors` where each list continues
+ * (pass one to `list` with the group's state for the next page).
  */
 export async function loadSiteProposals(
   api: Pick<SiteProposalsApi, "list">,
 ): Promise<ApiResult<LoadedSiteProposals>> {
-  const answers = await Promise.all([
-    api.list("awaiting_team"),
-    api.list("awaiting_site"),
-    api.list(),
-  ]);
+  const answers = await Promise.all(SITE_LIST_GROUPS.map((g) => api.list(g)));
   const failed = answers.find((a) => !a.ok);
   if (failed && !failed.ok) return failed;
   const byId = new Map<string, SiteProposal>();
   let counts: SiteProposalList["counts"] = {};
-  for (const a of answers)
+  const cursors: Record<SiteListGroup, string | null> = {
+    awaiting_team: null,
+    awaiting_site: null,
+    closed: null,
+  };
+  for (const [i, a] of answers.entries())
     if (a.ok) {
       for (const p of a.data.proposals) if (!byId.has(p.id)) byId.set(p.id, p);
       counts = a.data.counts;
+      cursors[SITE_LIST_GROUPS[i] as SiteListGroup] = a.data.nextCursor ?? null;
     }
-  return { ok: true, status: 200, data: { proposals: [...byId.values()], counts } };
+  return { ok: true, status: 200, data: { proposals: [...byId.values()], counts, cursors } };
 }
 
-/** "Showing 100 of 140 closed proposals (at most 100 per list)." when a group holds more. */
+/** "Showing 100 of 140 closed proposals." when a group holds more than is loaded. */
 export function moreThanShown(shown: number, total: number, what: string): string | null {
-  return total > shown
-    ? `Showing ${shown} of ${total} ${what} (at most ${LIST_LIMIT} per list).`
-    : null;
+  return total > shown ? `Showing ${shown} of ${total} ${what}.` : null;
 }

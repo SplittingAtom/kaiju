@@ -101,8 +101,13 @@ export interface ListQuery {
   readonly policy?: boolean | undefined;
   /** KOBE-386: only stale items (true) or only fresh ones (false); see {@link MemoryItem.stale}. */
   readonly stale?: boolean | undefined;
+  /** KOBE-667: only items whose current wording matches (words or close spelling), server-side. */
+  readonly q?: string | undefined;
   readonly cursor?: string | null;
 }
+
+/** Longest search the API takes (`SEMANTIC_MEMORY_QUERY_MAX`). */
+export const ITEM_QUERY_MAX = 200;
 
 /** The API's largest page. */
 export const ITEM_PAGE_SIZE = 100;
@@ -113,6 +118,8 @@ export function listPath(q: ListQuery): string {
   if (q.kind !== undefined) params.set("kind", q.kind);
   if (q.policy !== undefined) params.set("policy", String(q.policy));
   if (q.stale !== undefined) params.set("stale", String(q.stale));
+  const search = q.q?.trim().slice(0, ITEM_QUERY_MAX);
+  if (search) params.set("q", search);
   params.set("limit", String(ITEM_PAGE_SIZE));
   if (q.cursor) params.set("cursor", q.cursor);
   return `${BASE}?${params.toString()}`;

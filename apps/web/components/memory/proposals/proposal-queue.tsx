@@ -6,7 +6,7 @@ import {
   type ProposalsApi,
   type QueuedProposal,
 } from "../../../lib/memory/proposals-api";
-import { EmptyState, Notice } from "../../ui/console";
+import { Button, EmptyState, Notice } from "../../ui/console";
 import { ProposalCard, type Outcome } from "./proposal-card";
 
 const DONE: Readonly<Record<Outcome, string>> = {
@@ -17,7 +17,7 @@ const DONE: Readonly<Record<Outcome, string>> = {
 
 /**
  * Workspace console › Memory › Proposals (KOBE-397, SM22): the pending proposals of this
- * Workspace, oldest first, for its curators. `focusId` (`?proposal=<id>` from the bell) takes
+ * Workspace, oldest first, 50 at a time (Show more), for its curators. `focusId` (`?proposal=<id>` from the bell) takes
  * focus when it is in the list.
  */
 export function ProposalQueue({
@@ -33,6 +33,8 @@ export function ProposalQueue({
 }) {
   const api = useMemo(() => givenApi ?? createProposalsApi(teamId), [givenApi, teamId]);
   const [list, setList] = useState<readonly QueuedProposal[] | null>(null);
+  const [next, setNext] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement | null>(null);
@@ -41,8 +43,10 @@ export function ProposalQueue({
     let current = true;
     void api.queue().then((res) => {
       if (!current) return;
-      if (res.ok) setList(res.data.proposals);
-      else setError(res.error.message);
+      if (res.ok) {
+        setList(res.data.proposals);
+        setNext(res.data.nextCursor ?? null);
+      } else setError(res.error.message);
     });
     return () => {
       current = false;
@@ -68,6 +72,23 @@ export function ProposalQueue({
       </Notice>
     );
   if (list === null) return <p role="status">Loading proposals…</p>;
+
+  /** The next 50 (KOBE-667), appended without repeating one already listed. */
+  async function showMore(cursor: string) {
+    setLoadingMore(true);
+    const res = await api.queue(cursor);
+    setLoadingMore(false);
+    if (!res.ok) {
+      setError(res.error.message);
+      return;
+    }
+    setList((l) => {
+      const seen = new Set((l ?? []).map((p) => p.id));
+      return [...(l ?? []), ...res.data.proposals.filter((p) => !seen.has(p.id))];
+    });
+    setNext(res.data.nextCursor ?? null);
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <p className="m-0 text-console-muted">
@@ -97,6 +118,17 @@ export function ProposalQueue({
             </li>
           ))}
         </ul>
+      )}
+      {next !== null && (
+        <Button
+          size="sm"
+          className="w-fit"
+          aria-label="Show more proposals"
+          disabled={loadingMore}
+          onClick={() => void showMore(next)}
+        >
+          Show more
+        </Button>
       )}
     </div>
   );

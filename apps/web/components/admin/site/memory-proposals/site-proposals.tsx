@@ -6,6 +6,7 @@ import { createMemoryItemsApi } from "../../../../lib/memory/items-api";
 import {
   SITE_PROPOSAL_STATES,
   createSiteProposalsApi,
+  type SiteProposal,
   type SiteProposalsApi,
   type SiteQueue,
   type SiteProposalState,
@@ -55,6 +56,7 @@ export function SiteProposals({
   const [queue, setQueue] = useState<SiteQueue | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [openId, setOpenId] = useState<string | null>(focusId ?? null);
   const [done, setDone] = useState<string | null>(null);
   // Every Workspace seen in a list stays in the filter (Site stewards can't list the teams).
@@ -80,6 +82,36 @@ export function SiteProposals({
       current = false;
     };
   }, [api, state, fromTeamId, generation]);
+
+  const remember = (proposals: readonly SiteProposal[]) =>
+    setWorkspaces((known) => {
+      const next = new Map(known);
+      for (const p of proposals) next.set(p.fromWorkspace.id, workspaceName(p));
+      return next;
+    });
+
+  /** The next page (KOBE-667): appended, without repeating one already listed. */
+  async function showMore(cursor: string) {
+    setLoadingMore(true);
+    const res = await api.list({ state, fromTeamId, cursor });
+    setLoadingMore(false);
+    if (!res.ok) {
+      setError(res.error.message);
+      return;
+    }
+    setQueue((q) => {
+      if (q === null) return res.data;
+      const seen = new Set(q.proposals.map((p) => p.id));
+      return {
+        proposals: [...q.proposals, ...res.data.proposals.filter((p) => !seen.has(p.id))],
+        counts: res.data.counts,
+        nextCursor: res.data.nextCursor ?? null,
+      };
+    });
+    remember(res.data.proposals);
+  }
+
+  const total = queue?.counts[state] ?? 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -173,6 +205,20 @@ export function SiteProposals({
             </li>
           ))}
         </ul>
+      )}
+      {queue && !error && (queue.nextCursor ?? null) !== null && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="m-0 text-sm text-console-muted">
+            {`Showing ${queue.proposals.length} of ${Math.max(total, queue.proposals.length)}.`}
+          </p>
+          <Button
+            size="sm"
+            disabled={loadingMore}
+            onClick={() => void showMore(queue.nextCursor as string)}
+          >
+            Show more
+          </Button>
+        </div>
       )}
     </div>
   );

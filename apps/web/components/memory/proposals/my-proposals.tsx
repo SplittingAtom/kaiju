@@ -30,11 +30,16 @@ export function MyProposals({
   const [list, setList] = useState<readonly MyProposal[]>([]);
   const [notice, setNotice] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [generation, setGeneration] = useState(0);
+  const [next, setNext] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
 
   useEffect(() => {
     let current = true;
     void api.mine().then((res) => {
-      if (current && res.ok) setList(res.data.proposals);
+      if (current && res.ok) {
+        setList(res.data.proposals);
+        setNext(res.data.nextCursor ?? null);
+      }
     });
     return () => {
       current = false;
@@ -52,6 +57,22 @@ export function MyProposals({
   }, [focusId, list]);
 
   if (list.length === 0 && notice === null) return null;
+
+  /** The next 50 (KOBE-667), appended without repeating one already listed. */
+  async function showMore(cursor: string) {
+    setLoadingMore(true);
+    const res = await api.mine(cursor);
+    setLoadingMore(false);
+    if (!res.ok) {
+      setNotice({ tone: "error", text: res.error.message });
+      return;
+    }
+    setList((l) => {
+      const seen = new Set(l.map((p) => p.id));
+      return [...l, ...res.data.proposals.filter((p) => !seen.has(p.id))];
+    });
+    setNext(res.data.nextCursor ?? null);
+  }
 
   async function again(p: MyProposal) {
     const res = await api.repropose(p.id);
@@ -115,6 +136,17 @@ export function MyProposals({
           </li>
         ))}
       </ul>
+      {next !== null && (
+        <Button
+          size="sm"
+          className="mt-3 w-fit"
+          aria-label="Show more of your Workspace proposals"
+          disabled={loadingMore}
+          onClick={() => void showMore(next)}
+        >
+          Show more
+        </Button>
+      )}
     </Section>
   );
 }

@@ -4,13 +4,20 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createSiteProposalsApi,
   loadSiteProposals,
+  SITE_LIST_GROUPS,
+  type SiteListGroup,
   type SiteProposal,
   type SiteProposalsApi,
 } from "../../../lib/memory/site-proposals-api";
-import { Notice, Section } from "../../ui/console";
+import { Button, Notice, Section } from "../../ui/console";
 import { SiteProposalCard, type SiteAction } from "./site-proposal-card";
 
-const LIST_MAX = 100;
+const NONE: Readonly<Record<SiteListGroup, string | null>> = {
+  awaiting_team: null,
+  awaiting_site: null,
+  closed: null,
+};
+
 const DONE: Readonly<Record<SiteAction, string>> = {
   confirmed: "Confirmed: it waits for the Site's admins and memory stewards.",
   endorsed: "Endorsed.",
@@ -37,6 +44,8 @@ export function MySiteProposals({
 }) {
   const api = useMemo(() => givenApi ?? createSiteProposalsApi(teamId), [givenApi, teamId]);
   const [list, setList] = useState<readonly SiteProposal[]>([]);
+  const [cursors, setCursors] = useState<Readonly<Record<SiteListGroup, string | null>>>(NONE);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
@@ -45,7 +54,10 @@ export function MySiteProposals({
     void loadSiteProposals(api).then((res) => {
       if (!current) return;
       // Curators get the Workspace's list: keep their own here.
-      if (res.ok) setList(res.data.proposals.filter((p) => p.proposer.id === userId));
+      if (res.ok) {
+        setList(res.data.proposals.filter((p) => p.proposer.id === userId));
+        setCursors(res.data.cursors);
+      }
       // A Site link that fails says so; otherwise the section stays hidden.
       else if (focusId) setError(res.error.message);
     });
@@ -67,6 +79,33 @@ export function MySiteProposals({
   }, [focusId, list]);
 
   if (list.length === 0 && error === null) return null;
+
+  /** The next page of every list that has one (KOBE-667); your own only, appended. */
+  async function showMore() {
+    setLoadingMore(true);
+    const groups = SITE_LIST_GROUPS.filter((g) => cursors[g] !== null);
+    const answers = await Promise.all(groups.map((g) => api.list(g, cursors[g] ?? undefined)));
+    setLoadingMore(false);
+    const failed = answers.find((a) => !a.ok);
+    if (failed && !failed.ok) {
+      setError(failed.error.message);
+      return;
+    }
+    const nextCursors = { ...cursors };
+    const added: SiteProposal[] = [];
+    for (const [i, a] of answers.entries())
+      if (a.ok) {
+        nextCursors[groups[i] as SiteListGroup] = a.data.nextCursor ?? null;
+        added.push(...a.data.proposals.filter((p) => p.proposer.id === userId));
+      }
+    setList((l) => {
+      const seen = new Set(l.map((p) => p.id));
+      return [...l, ...added.filter((p) => !seen.has(p.id))];
+    });
+    setCursors(nextCursors);
+  }
+
+  const more = SITE_LIST_GROUPS.some((g) => cursors[g] !== null);
   return (
     <Section id="memory-my-site-proposals" title="Your Site proposals">
       <p className="m-0 mb-3 text-console-muted">
@@ -85,11 +124,6 @@ export function MySiteProposals({
           </Notice>
         )}
       </div>
-      {list.length >= LIST_MAX && (
-        <p className="m-0 mb-2 text-sm text-console-muted">
-          Showing your newest proposals (at most {LIST_MAX} per list).
-        </p>
-      )}
       <ul aria-label="Your Site proposals" className="m-0 flex list-none flex-col gap-3 p-0">
         {list.map((p) => (
           <li key={p.id} data-my-site-proposal={p.id} tabIndex={-1}>
@@ -104,6 +138,17 @@ export function MySiteProposals({
           </li>
         ))}
       </ul>
+      {more && (
+        <Button
+          size="sm"
+          className="mt-3 w-fit"
+          aria-label="Show more of your Site proposals"
+          disabled={loadingMore}
+          onClick={() => void showMore()}
+        >
+          Show more
+        </Button>
+      )}
     </Section>
   );
 }

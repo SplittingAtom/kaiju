@@ -440,10 +440,12 @@ whether one stopped (see the install guide's "Workspace deletion").
   only; a Policy row imports only for Site admins and only while Policy has room. Exports are
   audited. Your own workspace's memory switches don't limit what you curate here (they decide
   what reaches that workspace's runs). The **Proposals** tab is the queue of workspace proposals
-  a Team admin confirmed for the Site, with counts per state and filters by state and workspace:
+  a Team admin confirmed for the Site, with counts per state, filters by state and workspace, and
+  **Show more** past the first 100:
   open one to see its statement, kind, justification, source workspace, proposer, date,
   endorsement and round, and what the checks find against Site memories and Policy (each with a
-  word diff), then **Approve**, **Merge into existing…**, **Reject…** (reason required) or
+  word diff), then **Approve**, **Merge into existing…** (with **Search Site memories** to find
+  any Site memory to merge into), **Reject…** (reason required) or
   **Request changes…** (see [Decide on Site proposals](../memory.md#decide-on-site-proposals-site-admins-and-site-memory-stewards)).
   The memory switches stay under **Settings**.
 - **Portable memory access**: break-glass for one person's portable preferences, which follow
