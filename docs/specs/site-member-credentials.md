@@ -187,7 +187,8 @@ replaces an existing Site credential (409 `site_credential_exists`; audited `add
   2026-12-09). One refresh token must not be refreshed under two leases, so the Workspace grant is
   deleted right after the Site row is stored (`mcp.grant.removed`, reason `moved_to_site`). A user
   table and a team table cannot share one transaction, so the Site row commits first and the
-  Workspace delete follows at once. The UI says it moves the sign-in before confirming and asks
+  Workspace delete follows at once; if that delete fails, running promote again finds the Site
+  credential and deletes the Workspace grant anyway (idempotent). The UI says it moves the sign-in before confirming and asks
   nothing after. The old token's refresh state is not preserved or migrated; if the provider then
   rejects the token, the member signs in again once (acceptable: not in production).
 

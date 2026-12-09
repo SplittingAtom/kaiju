@@ -408,6 +408,90 @@ describe("promoting an OAuth sign-in moves it (review of #891, Chris 2026-12-09)
   });
 });
 
+describe("promote recovery and races (re-review of #891)", () => {
+  const bundle = (token: string) =>
+    serializeOauthBundle({
+      access_token: token,
+      refresh_token: `rt-${token}`,
+      client_id: "c",
+      token_endpoint: "https://auth.example.com/token",
+      issuer: "https://auth.example.com",
+      resource: "https://mcp.example.com/mcp",
+    });
+  const grantOauth = (connectorId: string, token: string) => {
+    const env = h.deps.envelope;
+    if (!env) throw new Error("no envelope");
+    return runWithAuditContext(
+      { actor: { kind: "user", id: aliceId }, ip: null, userAgent: null },
+      () =>
+        storeGrant(
+          h.deps.database.db,
+          env,
+          { teamId: teamT, userId: aliceId, connectorId },
+          {
+            kind: "oauth",
+            hint: "••••",
+            resource: "https://mcp.example.com/mcp",
+            expiresAt: new Date(Date.now() + 3600_000),
+            plaintext: bundle(token),
+          },
+        ),
+    );
+  };
+  const grantCount = async (connectorId: string) =>
+    (
+      await h.admin.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM connector_grants WHERE connector_id = $1`,
+        [connectorId],
+      )
+    ).rows[0]?.n;
+
+  it("an OAuth promote whose Workspace delete never happened finishes the move when re-run", async () => {
+    const oauth = await connector("halfdone", [teamT], "member", "oauth");
+    expect((await grantOauth(oauth, "at-half")).ok).toBe(true);
+    // Half done: the Site row committed, the Workspace delete did not (simulated: copy it back).
+    expect((await alice.post(`${BASE}/${oauth}/promote`, {})).status).toBe(201);
+    expect((await grantOauth(oauth, "at-half")).ok).toBe(true);
+    expect(await grantCount(oauth)).toBe(1);
+    const again = await alice.post(`${BASE}/${oauth}/promote`, {});
+    expect(again.status, again.text).toBe(201);
+    expect(again.json).toMatchObject({ moved: true, credential: { connector_id: oauth } });
+    expect(await grantCount(oauth)).toBe(0);
+    expect((await reveal(teamT, aliceId, oauth)).body.source).toBe("member_site");
+    expect((await alice.delete(`${BASE}/${oauth}`)).status).toBe(204);
+  });
+
+  it("two concurrent promotes leave one Site credential and one added row", async () => {
+    const racy = await connector("racy", [teamT]);
+    expect((await alice.put(`/v1/connector-grants/${racy}`, { api_key: TEAM_KEY })).status).toBe(
+      201,
+    );
+    const before = (await siteAudit()).length;
+    const results = await Promise.all([
+      alice.post(`${BASE}/${racy}/promote`, {}),
+      alice.post(`${BASE}/${racy}/promote`, {}),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    const { rows } = await h.admin.query(
+      `SELECT count(*)::int AS n FROM member_connector_credentials WHERE connector_id = $1`,
+      [racy],
+    );
+    expect(rows).toEqual([{ n: 1 }]);
+    const added = (await siteAudit())
+      .slice(before)
+      .filter((r) => (r.target as { connectorId?: string }).connectorId === racy);
+    expect(added).toEqual([
+      expect.objectContaining({
+        action: "mcp.site_credential.added",
+        target: expect.objectContaining({ reason: "promoted" }),
+      }),
+    ]);
+    expect(await grantCount(racy)).toBe(1);
+    expect((await alice.delete(`${BASE}/${racy}`)).status).toBe(204);
+    expect((await alice.delete(`/v1/connector-grants/${racy}`)).status).toBe(204);
+  });
+});
+
 describe("lifecycle (decision 4)", () => {
   it("survives leaving a Workspace", async () => {
     await h.admin.query(`DELETE FROM team_members WHERE team_id = $1 AND user_id = $2`, [

@@ -42,6 +42,9 @@
   token, not in production): Site row first, Workspace grant deleted right after
   (`mcp.grant.removed`, `moved_to_site`); old refresh state not preserved; member signs in again
   if the provider refuses. API keys keep the "remove the copy?" question.
+- Re-review: a half-done OAuth move (Site row stored, Workspace delete failed) is finished by
+  re-running promote (`exists` + OAuth deletes the Workspace grant); tests for that and for two
+  concurrent promotes (one Site row, one `added` audit row).
 - Promote is one insert (`ON CONFLICT DO NOTHING`); `credential: member_site` only when a Site
   credential exists (switch + grant read with the connector, no extra team transaction).
 

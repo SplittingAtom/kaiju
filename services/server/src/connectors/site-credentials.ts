@@ -336,8 +336,25 @@ export async function promoteGrant(
     },
     "promoted",
   );
-  if (!stored.ok) return stored;
-  if (grant.kind !== "oauth") return { ok: true, credential: stored.credential, moved: false };
+  if (stored.ok) {
+    if (grant.kind !== "oauth") return { ok: true, credential: stored.credential, moved: false };
+    await removeMovedGrant(db, subject);
+    return { ok: true, credential: stored.credential, moved: true };
+  }
+  // Re-review of #891: an OAuth move whose Workspace delete never happened (the Site row committed
+  // first) is finished by running it again: the Site credential exists, so the Workspace grant
+  // goes anyway, and one token is never refreshed under two leases.
+  if (stored.failure !== "exists" || grant.kind !== "oauth") return stored;
+  const [existing] = await withUser(db, subject.userId, (tx) =>
+    tx.select(summaryColumns).from(memberConnectorCredentials).where(ownRow(subject)),
+  );
+  if (!existing) return stored;
+  await removeMovedGrant(db, subject);
+  return { ok: true, credential: existing, moved: true };
+}
+
+/** Deletes the member's grant in the team after its OAuth sign-in moved to Site level (audited). */
+async function removeMovedGrant(db: KaijuDb, subject: Subject): Promise<void> {
   await withTeam(db, subject.teamId, async (tx) => {
     const removed = await tx
       .delete(connectorGrants)
@@ -359,7 +376,6 @@ export async function promoteGrant(
       },
     });
   });
-  return { ok: true, credential: stored.credential, moved: true };
 }
 
 const teamGrantKey = (s: Subject) =>
