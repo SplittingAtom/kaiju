@@ -91,7 +91,13 @@ attempt on a healthy install) and print the last answer on failure.
 
 **Slow-runner reproduction.** e2e.yml takes a manual `cpu_hogs` input (0-16, validated, manual
 runs only): that many busy loops share the hosted runner's 4 vCPUs with k3d for the whole shard.
-Run of the executor shard alone with 4 hogs: RESULT_PLACEHOLDER
+Run of the executor shard alone with 4 hogs
+(`gh workflow run e2e.yml --ref kobe-563-executor-shard -f shards='["executor"]' -f cpu_hogs=4`,
+run 48342647374, job 148456970554): **passed**, 628 ok, no FAIL, 37.6 min (normal 27-31). Tool
+runs took about 2x as long (4.6-6.5 s vs about 2.4 s); all 8 trials `hibernate=ok`, executor-on
+first-token p50 7.3 s / p95 8.3 s (limit 20 s); "an idle sandbox can be hibernated" and both "the
+idle sandbox hibernates" ok. A loaded runner slows the shard but hibernation still happens on time,
+which matches the cause above. (`stories` and `k3d` fail on any partial manual run by design.)
 
 Tests first: shell e2e checks, no unit seam; the reproduction run is their test.
 Docs: none (CI harness only; nothing a member, admin or agent sees).
