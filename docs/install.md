@@ -1868,8 +1868,11 @@ systemHealth:
   `GRANT pg_read_all_stats TO <app role>;` (without it the row is Unknown).
 - **`testOverrides.enabled`** is for test installs only: it lets a Site admin set a threshold
   override through the API (`PUT /v1/site/system-health/test-override` with
-  `{"thresholds": {"<check>": {"<key>": <n>}}, "minutes": 1-15}`, `DELETE` to clear) that expires
-  on its own after at most 15 minutes and is audited (`site.system_health.test_override`). The
+  `{"thresholds": {"<check>": {"<key>": <n>}}, "minutes": 1-15}`, `DELETE` to clear). It must name
+  at least one threshold and may only tighten them (move each toward Problem; a looser value is
+  refused with 400). It expires on its own after at most 15 minutes: within about 30 seconds the
+  runner removes it and re-runs the checks it named. Setting, clearing and expiry are audited
+  (`site.system_health.test_override`, check ids and minutes only). The
   browser spec `e2e/browser/tests/system-health.spec.ts` uses it to force a row to Problem. Leave it
   off elsewhere: then the routes answer 404 and the thresholds come from the values only.
 

@@ -100,8 +100,9 @@ export const PLATFORM_EVENT_DOCS = {
     when: "Site setting changed",
   },
   "site.system_health.test_override": {
-    fields: "`checks` (the check ids it names), `minutes` (how long it lasts; 0 when cleared)",
-    when: "The test-only System health threshold override was set or cleared (KOBE-931; test installs with `systemHealth.testOverrides.enabled` only)",
+    fields:
+      "`checks` (the check ids it names), `minutes` (how long it lasts; 0 when cleared or expired), `expired?` (true when it ran out: the runner removed it and re-ran those checks, system actor)",
+    when: "The test-only System health threshold override was set, cleared or expired (KOBE-931, KOBE-951; test installs with `systemHealth.testOverrides.enabled` only)",
   },
   "site.tracing.updated": {
     fields:

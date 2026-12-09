@@ -267,7 +267,12 @@ function systemHealthJobs(c: ProcessJobsContext): ProcessJob[] {
     thresholds: c.config.systemHealth.thresholds,
     sources,
     // KOBE-931: the test-only override, when the chart turns it on (test installs only).
-    ...(handle ? { thresholdsNow: (now: Date) => handle.thresholds(now) } : {}),
+    ...(handle
+      ? {
+          thresholdsNow: (now: Date) => handle.thresholds(now),
+          expiredOverride: (now: Date) => handle.expireTestOverride(now),
+        }
+      : {}),
   });
   handle?.attach(runner, sources);
   return [
