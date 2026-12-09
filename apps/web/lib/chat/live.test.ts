@@ -458,7 +458,7 @@ describe("control events before their tool.call (KOBE-954)", () => {
   const denied = {
     tool_call_id: "tc2",
     tool: "mcp__jira__delete",
-    reasons: [{ code: "team_deny_rule", stage: "team_deny" as const, message: "No" }],
+    reasons: [{ code: "team_deny_rule" as const, stage: "team_deny" as const, message: "No" }],
   };
   const proposal = {
     tool_call_id: "tc3",
@@ -468,7 +468,13 @@ describe("control events before their tool.call (KOBE-954)", () => {
     summary: "Tidies the note",
   };
   const result = (id: string) =>
-    ev("tool.result", { tool_call_id: id, tool: "bash", is_error: false, preview: "ok", truncated: false });
+    ev("tool.result", {
+      tool_call_id: id,
+      tool: "bash",
+      is_error: false,
+      preview: "ok",
+      truncated: false,
+    });
 
   it("keeps each call's approval, denial and proposal, and one tool part per call", () => {
     seq = 0;

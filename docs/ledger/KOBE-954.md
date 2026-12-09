@@ -1,6 +1,6 @@
 # KOBE-954: event-stream readers tolerate control events before their tool.call
 
-- **Status:** in review (PR #TBD)
+- **Status:** in review (PR #893)
 - **Branch / worktree:** `kobe-954-event-order-readers` in `../Kaiju-wt954`
 - **Depends on:** KOBE-953 (#886)
 
@@ -27,32 +27,32 @@ of `run_events` / the event stream and check it for a "tool.call first" assumpti
 
 ### Readers checked (ac-1)
 
-| Reader                                                                         | Reads                                                     | Verdict                                                                                                |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| web `lib/chat/live.ts` (live reducer, also history replay)                     | every event, keyed by `tool_call_id`                      | tolerant (`withTool` creates on first sight; checked in KOBE-953); now pinned by a test                |
-| web `lib/chat/tool-clock.ts`                                                   | call / approval / result times                            | **assumed call first: fixed** + tests                                                                  |
-| web `thread-controller/history.ts` `liveFileRequest`                           | newest `file.opened` / `file.edit_proposed`               | tolerant (payload only)                                                                                |
-| web `lib/files/editor-state.ts`, `lib/notebooks/executions.ts`                 | proposal / notebook payloads                              | tolerant (payload only)                                                                                |
-| server `sandbox-wire/run-latency.ts` (tool spans)                              | Pi-translated `tool.call` → `tool.result` only            | tolerant (never sees server events; call/result order unchanged)                                       |
-| server `apps/claim.ts` (MCP app results)                                       | `tool.result` → `tool.call` input                         | tolerant (call/result order unchanged)                                                                 |
-| server `skills/detect.ts`, `skills/usage.ts`                                   | `tool.result` → `tool.call` input                         | tolerant (same)                                                                                        |
-| server `threads/agent-files.ts` (thread file map)                              | write/edit call+result pairs; proposals on their own      | tolerant: proposals never need a call (already pinned: `thread-files.db.test.ts` seeds proposals only) |
-| server `sync-conflicts/store.ts`, `artifacts/content-checks.ts`                | `tool.call` (+ its result)                                | tolerant (no control events)                                                                           |
-| server `threads/stats.ts`, `skills/evals/runner.ts`                            | count of `policy.denied`                                  | tolerant (count, no join)                                                                              |
-| server `admin-summary/queries.ts`, `smart-starters/gather.ts`                  | `tool.result` only                                        | tolerant                                                                                               |
-| server `threads/admin-redaction.ts`                                            | per-event redaction of `tool.result`                      | tolerant (stateless)                                                                                   |
-| server `skills/drafts/saves.ts`, `projects/from-proposal.ts`                   | `skill.draft_saved` / `file.edit_proposed` payloads       | tolerant (payload only)                                                                                |
-| server `routes/workspace-proposal-frame.ts`, `workspace-files/versions.ts`     | `file.edit_proposed` by `proposal_id`                     | tolerant                                                                                               |
-| server `routes/thread-file-edits.ts`, `sandbox-wire/file-edit-propose.ts`      | `file.edit_proposed` by path                              | tolerant                                                                                               |
-| server `notebooks/*`, `egress/thread-blocked.ts`, `feedback/store.ts`          | notebook / egress / `run.started` events                  | tolerant (no tool.call join)                                                                           |
-| server `runs/run-prompt*.ts`, `server-calls/service.ts`, `runs/lifecycle.ts`   | `run.started` / `entry.committed` / `run.completed`       | tolerant                                                                                               |
-| server `routes/thread-markers.ts`                                              | approvals table, `run.failed`                             | tolerant (not the stream's order)                                                                      |
-| server `event-stream/read.ts`, `routes/run-events.ts`, SSE                     | pages by `seq`                                            | tolerant (transport; no interpretation)                                                                |
-| server `retention/compaction.ts`, `purge.ts`, `table-sweeps.ts`                | deletes by run / age                                      | tolerant                                                                                               |
-| transcript export (`retention/export*.ts`), memory learn pass                  | `thread_entries`, not the event stream                    | not a reader                                                                                           |
-| admin MCP (`kaiju-mcp/*`)                                                      | audit log, counts                                         | not a reader                                                                                           |
-| orbit-eval image                                                               | its own inspect-ai environment                            | not a reader                                                                                           |
-| e2e clients (`gate2/3/4/7`, `gate-apps`)                                       | filter by type; gate4 waits for any `tool.call`           | tolerant (no order between a call and its approval)                                                    |
+| Reader                                                                       | Reads                                                | Verdict                                                                                                |
+| ---------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| web `lib/chat/live.ts` (live reducer, also history replay)                   | every event, keyed by `tool_call_id`                 | tolerant (`withTool` creates on first sight; checked in KOBE-953); now pinned by a test                |
+| web `lib/chat/tool-clock.ts`                                                 | call / approval / result times                       | **assumed call first: fixed** + tests                                                                  |
+| web `thread-controller/history.ts` `liveFileRequest`                         | newest `file.opened` / `file.edit_proposed`          | tolerant (payload only)                                                                                |
+| web `lib/files/editor-state.ts`, `lib/notebooks/executions.ts`               | proposal / notebook payloads                         | tolerant (payload only)                                                                                |
+| server `sandbox-wire/run-latency.ts` (tool spans)                            | Pi-translated `tool.call` → `tool.result` only       | tolerant (never sees server events; call/result order unchanged)                                       |
+| server `apps/claim.ts` (MCP app results)                                     | `tool.result` → `tool.call` input                    | tolerant (call/result order unchanged)                                                                 |
+| server `skills/detect.ts`, `skills/usage.ts`                                 | `tool.result` → `tool.call` input                    | tolerant (same)                                                                                        |
+| server `threads/agent-files.ts` (thread file map)                            | write/edit call+result pairs; proposals on their own | tolerant: proposals never need a call (already pinned: `thread-files.db.test.ts` seeds proposals only) |
+| server `sync-conflicts/store.ts`, `artifacts/content-checks.ts`              | `tool.call` (+ its result)                           | tolerant (no control events)                                                                           |
+| server `threads/stats.ts`, `skills/evals/runner.ts`                          | count of `policy.denied`                             | tolerant (count, no join)                                                                              |
+| server `admin-summary/queries.ts`, `smart-starters/gather.ts`                | `tool.result` only                                   | tolerant                                                                                               |
+| server `threads/admin-redaction.ts`                                          | per-event redaction of `tool.result`                 | tolerant (stateless)                                                                                   |
+| server `skills/drafts/saves.ts`, `projects/from-proposal.ts`                 | `skill.draft_saved` / `file.edit_proposed` payloads  | tolerant (payload only)                                                                                |
+| server `routes/workspace-proposal-frame.ts`, `workspace-files/versions.ts`   | `file.edit_proposed` by `proposal_id`                | tolerant                                                                                               |
+| server `routes/thread-file-edits.ts`, `sandbox-wire/file-edit-propose.ts`    | `file.edit_proposed` by path                         | tolerant                                                                                               |
+| server `notebooks/*`, `egress/thread-blocked.ts`, `feedback/store.ts`        | notebook / egress / `run.started` events             | tolerant (no tool.call join)                                                                           |
+| server `runs/run-prompt*.ts`, `server-calls/service.ts`, `runs/lifecycle.ts` | `run.started` / `entry.committed` / `run.completed`  | tolerant                                                                                               |
+| server `routes/thread-markers.ts`                                            | approvals table, `run.failed`                        | tolerant (not the stream's order)                                                                      |
+| server `event-stream/read.ts`, `routes/run-events.ts`, SSE                   | pages by `seq`                                       | tolerant (transport; no interpretation)                                                                |
+| server `retention/compaction.ts`, `purge.ts`, `table-sweeps.ts`              | deletes by run / age                                 | tolerant                                                                                               |
+| transcript export (`retention/export*.ts`), memory learn pass                | `thread_entries`, not the event stream               | not a reader                                                                                           |
+| admin MCP (`kaiju-mcp/*`)                                                    | audit log, counts                                    | not a reader                                                                                           |
+| orbit-eval image                                                             | its own inspect-ai environment                       | not a reader                                                                                           |
+| e2e clients (`gate2/3/4/7`, `gate-apps`)                                     | filter by type; gate4 waits for any `tool.call`      | tolerant (no order between a call and its approval)                                                    |
 
 ## Open questions (for Chris or the coordinator)
 

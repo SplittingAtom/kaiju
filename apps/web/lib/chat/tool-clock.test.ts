@@ -72,7 +72,10 @@ describe("tool clock when the approval comes before its call (KOBE-954)", () => 
   // Since KOBE-953 the sandbox agent sends a call's policy check ahead of queued Pi events, so
   // under a backlog `approval.requested` (and its resolve) can land before the `tool.call`.
   const run = (events: readonly [Parameters<typeof toolClockOnEvent>[1], number][]) =>
-    events.reduce<ToolClock | undefined>((c, [type, at]) => toolClockOnEvent(c, type, at), undefined);
+    events.reduce<ToolClock | undefined>(
+      (c, [type, at]) => toolClockOnEvent(c, type, at),
+      undefined,
+    );
 
   it("excludes the whole wait when the call arrives after the resolve", () => {
     const done = must(
