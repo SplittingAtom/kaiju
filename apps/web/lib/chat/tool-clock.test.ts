@@ -57,13 +57,64 @@ describe("tool clock (KOBE-871 D1)", () => {
     expect(toolDurationMs(call)).toBeUndefined();
   });
 
-  it("ignores approval events without a call, and a resolve without a request", () => {
-    expect(toolClockOnEvent(undefined, "approval.requested", T0)).toBeUndefined();
+  it("ignores a resolve or a result without a clock, and a resolve without a request", () => {
+    expect(toolClockOnEvent(undefined, "approval.resolved", T0)).toBeUndefined();
+    expect(toolClockOnEvent(undefined, "tool.result", T0)).toBeUndefined();
     expect(toolClockOnEvent(call, "approval.resolved", T0 + 5)).toBe(call);
   });
 
   it("keeps the first call time when a call is replayed", () => {
     expect(toolClockOnEvent(call, "tool.call", T0 + 9_000)).toBe(call);
+  });
+});
+
+describe("tool clock when the approval comes before its call (KOBE-954)", () => {
+  // Since KOBE-953 the sandbox agent sends a call's policy check ahead of queued Pi events, so
+  // under a backlog `approval.requested` (and its resolve) can land before the `tool.call`.
+  const run = (events: readonly [Parameters<typeof toolClockOnEvent>[1], number][]) =>
+    events.reduce<ToolClock | undefined>((c, [type, at]) => toolClockOnEvent(c, type, at), undefined);
+
+  it("excludes the whole wait when the call arrives after the resolve", () => {
+    const done = must(
+      run([
+        ["approval.requested", T0 + 1_000],
+        ["approval.resolved", T0 + 31_000],
+        ["tool.call", T0 + 40_000],
+        ["tool.result", T0 + 44_000],
+      ]),
+    );
+    // The tool ran from the allow (31 s) to its result (44 s).
+    expect(toolDurationMs(done)).toBe(13_000);
+  });
+
+  it("excludes the whole wait when the call arrives during it", () => {
+    const asked = must(run([["approval.requested", T0 + 1_000]]));
+    expect(toolElapsedMs(asked, T0 + 20_000)).toBe(0);
+    const done = must(
+      run([
+        ["approval.requested", T0 + 1_000],
+        ["tool.call", T0 + 5_000],
+        ["approval.resolved", T0 + 31_000],
+        ["tool.result", T0 + 34_000],
+      ]),
+    );
+    expect(toolDurationMs(done)).toBe(3_000);
+  });
+
+  it("matches the call-first order's duration when nothing waits in between", () => {
+    const callFirst = run([
+      ["tool.call", T0],
+      ["approval.requested", T0],
+      ["approval.resolved", T0 + 30_000],
+      ["tool.result", T0 + 34_000],
+    ]);
+    const askFirst = run([
+      ["approval.requested", T0],
+      ["approval.resolved", T0 + 30_000],
+      ["tool.call", T0 + 30_500],
+      ["tool.result", T0 + 34_000],
+    ]);
+    expect(toolDurationMs(must(askFirst))).toBe(toolDurationMs(must(callFirst)));
   });
 });
 
