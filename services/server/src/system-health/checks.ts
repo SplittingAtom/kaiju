@@ -140,7 +140,10 @@ export function cardStatuses(
 ): Record<CheckCard, SummaryStatus> {
   const cardOf = new Map(checks.map((c) => [c.id, c.card]));
   return Object.fromEntries(
-    CHECK_CARDS.map((card) => [card, worstStatus(results.filter((r) => cardOf.get(r.id) === card))]),
+    CHECK_CARDS.map((card) => [
+      card,
+      worstStatus(results.filter((r) => cardOf.get(r.id) === card)),
+    ]),
   ) as Record<CheckCard, SummaryStatus>;
 }
 

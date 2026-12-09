@@ -96,7 +96,12 @@ describe("status rank (KOBE-948)", () => {
 describe("cardStatuses (KOBE-948)", () => {
   const def = (id: string, card: SystemCheckDef["card"]) =>
     ({ id, card }) as unknown as SystemCheckDef;
-  const checks = [def("a", "compute"), def("b", "compute"), def("c", "storage"), def("d", "storage")];
+  const checks = [
+    def("a", "compute"),
+    def("b", "compute"),
+    def("c", "storage"),
+    def("d", "storage"),
+  ];
 
   it("rates each card by its counted checks only", () => {
     const out = cardStatuses(

@@ -1,7 +1,15 @@
 import type { SystemCheckDef } from "../../checks.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "../../thresholds.js";
 import { readMemorySiteSettings } from "../../../memory/site-settings.js";
-import { docsFor, duration, FAST_MS, notConfigured, plural, SLOW_MS, type Rated } from "../shared.js";
+import {
+  docsFor,
+  duration,
+  FAST_MS,
+  notConfigured,
+  plural,
+  SLOW_MS,
+  type Rated,
+} from "../shared.js";
 import { embedCalls, oldestDueSchedule, oldestPendingSync } from "./team-scans.js";
 
 /** Embeddings, the scheduler and workspace sync (KOBE-930, spec §4.4), from their own records. */

@@ -23,7 +23,10 @@ export type Result = Omit<CheckResult, "id">;
 export const unknown = (label: string): Result => ({ status: "unknown", label });
 
 /** A feature the check needs is not set up (KOBE-948): listed, never counted. */
-export const notConfigured = (reason: string): Result => ({ status: "not_configured", label: reason });
+export const notConfigured = (reason: string): Result => ({
+  status: "not_configured",
+  label: reason,
+});
 
 /** At most `max` names, then "and N more" (labels stay one line). */
 export function someOf(names: readonly string[], max = 3): string {

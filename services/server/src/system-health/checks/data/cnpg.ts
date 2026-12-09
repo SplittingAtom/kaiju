@@ -1,6 +1,14 @@
 import type { SystemCheckDef } from "../../checks.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "../../thresholds.js";
-import { docsFor, duration, FAST_MS, notConfigured, plural, SLOW_MS, type Rated } from "../shared.js";
+import {
+  docsFor,
+  duration,
+  FAST_MS,
+  notConfigured,
+  plural,
+  SLOW_MS,
+  type Rated,
+} from "../shared.js";
 import type { CnpgBackup, CnpgCluster, CnpgResult } from "./cnpg-reader.js";
 
 /**

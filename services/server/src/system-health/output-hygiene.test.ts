@@ -48,7 +48,8 @@ const LEAKS: readonly [string, RegExp][] = [
 const seen: string[] = [];
 
 /** A Kubernetes node name: a DNS-1123 subdomain (it may look like a hostname or an IPv4). */
-const NODE_NAME = /^(?=.{1,253}$)[a-z0-9](?:[-a-z0-9]*[a-z0-9])?(?:\.[a-z0-9](?:[-a-z0-9]*[a-z0-9])?)*$/;
+const NODE_NAME =
+  /^(?=.{1,253}$)[a-z0-9](?:[-a-z0-9]*[a-z0-9])?(?:\.[a-z0-9](?:[-a-z0-9]*[a-z0-9])?)*$/;
 
 /**
  * The text with the cluster's own node names taken out (KOBE-948, decision of 2026-12-08: Site
