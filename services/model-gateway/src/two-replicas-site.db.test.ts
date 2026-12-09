@@ -8,7 +8,8 @@ import {
   type BudgetLine,
   type KaijuDatabase,
 } from "@kaiju/db";
-import { afterAll, beforeAll, describe, expect, inject, it } from "vitest";
+import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { BudgetGate } from "./budget-gate.js";
 import { DbReservations } from "./reservations-db.js";
 import type { ReserveRequest, ReserveVerdict } from "./reservations.js";
@@ -22,20 +23,31 @@ import type { CallContext, GateDecision } from "./seams.js";
  * replica's holds expire and free the budget, and leave no live row behind.
  *
  * KOBE-278 / KOBE-261: no wall-clock races. Every fire-and-forget release and settle is tracked
- * and awaited, expiries are waited for on the database clock (bounded polls), and the load test
- * runs until the budget is used up rather than for a fixed time. A check made on a spend read
- * that predates the calls that used the budget up is reproduced step by step.
+ * and awaited, and the load test runs until the budget is used up rather than for a fixed time. A
+ * check made on a spend read that predates the calls that used the budget up is reproduced step
+ * by step.
  *
  * KOBE-286: the reservation reads the spend itself, so settled holds end at once, as in
  * production (no `settleHoldMs`), and a nearly used-up budget is not refused early.
+ *
+ * KOBE-952: the file has a database of its own. The site counters and holds it measures are shared
+ * by every team in a database, and the suite's other files, run at the same time when
+ * VITEST_MAX_WORKERS overrides `fileParallelism: false`, wrote spend into them mid-test (a budget
+ * used up before 20 calls, or 59 tokens too many). Nothing depends on the wall clock either: the
+ * gates' spend caches run on a test clock that only the test moves, and a crashed replica's holds
+ * expire because the test moves their database-clock expiry back by one TTL, after checking that
+ * each expiry was set one TTL after its hold was taken. A failed test's leftover holds are cleared
+ * after it, so one failure cannot fail the next tests.
  */
 const CALL = 100;
 const ALLOWED = 20;
 /** The budget on top of what the site spent before each test (the counters are site-wide). */
 const LIMIT = ALLOWED * CALL + CALL / 2;
 const CACHE_TTL_MS = 300;
-/** Safety cap for loops and polls: far above what they need, only to fail instead of hanging. */
-const CAP_MS = 20_000;
+/** How far the test clock moves per admit attempt in the load test (a cache lives 12 attempts). */
+const STEP_MS = 25;
+/** Safety cap for the load test's attempts: far above what it needs, only to fail instead of hanging. */
+const MAX_ATTEMPTS = 20_000;
 const salt = "two-replica-test-salt";
 const teamIds = [randomUUID(), randomUUID(), randomUUID()];
 const member = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`;
@@ -46,6 +58,11 @@ const MEMBERS = [
   ...Array.from({ length: 6 }, (_, i) => 300 + i),
 ];
 
+/** The gates' clock (spend caches): moves only when a test moves it. */
+const clock = { t: 0 };
+const now = () => clock.t;
+
+let database: TestDatabase;
 let owner: KaijuDatabase;
 let writer: KaijuDatabase;
 const dbs: KaijuDatabase[] = [];
@@ -123,7 +140,7 @@ class TrackedReservations extends DbReservations {
 
 /** A replica as production wires it: the spend from the counters, cached; no settle hold. */
 const replica = (reservationTtlMs: number) => {
-  const app = createDb(inject("appUrl"), { max: 4 });
+  const app = createDb(database.appUrl, { max: 4 });
   dbs.push(app);
   const reservations = new TrackedReservations(app.db, { ttlMs: reservationTtlMs, salt });
   const gate = new BudgetGate(
@@ -131,33 +148,31 @@ const replica = (reservationTtlMs: number) => {
       load: async () => ({ lines: [siteLine(await siteSpent())], requestsPerMinute: 10_000 }),
       prices: async () => new Map(),
     },
-    { ttlMs: CACHE_TTL_MS, reservations },
+    { ttlMs: CACHE_TTL_MS, reservations, now },
   );
   return { gate, reservations };
 };
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Yields to the other workers (interleaving only: no result depends on how long it takes). */
+const yieldTurn = () => new Promise((r) => setImmediate(r));
 const liveHolds = async () => {
   const r = await owner.db.execute<{ n: string }>(
     sql`SELECT count(*) AS n FROM site_budget_reservations WHERE expires_at > clock_timestamp()`,
   );
   return Number(r.rows[0]?.n ?? 0);
 };
-/** Waits (bounded) until no hold is live on the database clock. */
-const noLiveHolds = async () => {
-  const end = Date.now() + CAP_MS;
-  while ((await liveHolds()) > 0) {
-    if (Date.now() > end) throw new Error("holds still live after the cap");
-    await sleep(50);
-  }
+/** The database clock, as text (full precision), to compare expiries with in SQL. */
+const dbNow = async () => {
+  const r = await owner.db.execute<{ t: string }>(sql`SELECT clock_timestamp()::text AS t`);
+  return r.rows[0]?.t ?? "";
 };
 /** A fresh start: no live hold, and the budget counted from the site's spend now. */
 const fresh = async () => {
-  await noLiveHolds();
+  expect(await liveHolds()).toBe(0);
   base.spent = await siteSpent();
 };
 /** Admits `n` calls one after another; the budget leaves room for all of them. */
 const admitAll = async (n: number, admit: (i: number) => Promise<GateDecision>) => {
-  for (let i = 0; i < n; i++) expect((await admit(i)).ok).toBe(true);
+  for (let i = 0; i < n; i++) expect(await admit(i), `admit ${i}`).toMatchObject({ ok: true });
 };
 /** Writes an admitted call's ledger row (one call's tokens), as the sink does. */
 const write = (ctx: CallContext) =>
@@ -190,17 +205,24 @@ const finish = async (gate: BudgetGate, ctx: CallContext, d: GateDecision) => {
 };
 
 beforeAll(async () => {
-  owner = createDb(inject("ownerUrl"));
+  // Its own database: no other test file can write site-wide spend or holds into it.
+  database = await createTestDatabase(testServerUrl());
+  owner = createDb(database.ownerUrl);
   await owner.db
     .insert(teams)
     .values(teamIds.map((id) => ({ id, slug: `ir-${id.slice(0, 8)}`, name: "I" })));
-  writer = createDb(inject("appUrl"), { max: 8 });
+  writer = createDb(database.appUrl, { max: 8 });
   await writer.db
     .insert(users)
     .values(MEMBERS.map((i) => ({ id: member(i), name: "M", email: `${member(i)}@ir.test` })));
 });
+afterEach(async () => {
+  // A failed test may leave holds behind: they must not decide the next test.
+  await owner.db.execute(sql`DELETE FROM site_budget_reservations`);
+});
 afterAll(async () => {
   await Promise.all([...dbs, writer, owner].map((d) => d.close()));
+  await database.drop();
 });
 
 describe("two gate replicas, one site-wide hard budget (KOBE-121 ac-1)", () => {
@@ -210,14 +232,14 @@ describe("two gate replicas, one site-wide hard budget (KOBE-121 ac-1)", () => {
     let admitted = 0;
     let written = 0;
     // Runs until the budget is used up, then for two more cache lifetimes: every cache goes stale
-    // while calls keep coming, however slow the machine is.
+    // while calls keep coming. The test clock moves one step per admit attempt, so how slow the
+    // machine is changes nothing.
     let usedUpAt: number | undefined;
-    const started = Date.now();
+    let attempts = 0;
     const running = () => {
-      const t = Date.now();
-      if (t - started > CAP_MS) return false;
-      if (usedUpAt === undefined && written * CALL >= LIMIT) usedUpAt = t;
-      return usedUpAt === undefined || t - usedUpAt < 2 * CACHE_TTL_MS;
+      if (attempts >= MAX_ATTEMPTS) return false;
+      if (usedUpAt === undefined && written * CALL >= LIMIT) usedUpAt = clock.t;
+      return usedUpAt === undefined || clock.t - usedUpAt < 2 * CACHE_TTL_MS;
     };
     // 40 members over 3 teams, half on each replica, each making calls back to back.
     const worker = async (i: number) => {
@@ -225,16 +247,17 @@ describe("two gate replicas, one site-wide hard budget (KOBE-121 ac-1)", () => {
       if (!gate) throw new Error("no replica");
       while (running()) {
         const ctx = call(teamIds[i % 3] ?? "", member(i));
+        attempts++;
+        clock.t += STEP_MS;
         const d = await gate.admit(ctx);
         if (!d.ok) {
-          await sleep(20);
+          await yieldTurn();
           continue;
         }
         admitted++;
-        await sleep(15);
+        await yieldTurn();
         await finish(gate, ctx, d);
         written++;
-        await sleep(5);
       }
     };
     await Promise.all(Array.from({ length: 40 }, (_, i) => worker(i)));
@@ -248,7 +271,7 @@ describe("two gate replicas, one site-wide hard budget (KOBE-121 ac-1)", () => {
     expect(spent).toBe(admitted * CALL);
     expect(overshoot).toBeLessThanOrEqual(CALL);
     expect(admitted).toBeGreaterThanOrEqual(ALLOWED);
-    await noLiveHolds();
+    expect(await liveHolds()).toBe(0);
   });
 
   it("a check made on a spend read older than the calls that used the budget up is refused (KOBE-278)", async () => {
@@ -261,7 +284,7 @@ describe("two gate replicas, one site-wide hard budget (KOBE-121 ac-1)", () => {
       const ctx = call(teamIds[i % 3] ?? "", member(100 + i));
       return b.gate.admit(ctx);
     });
-    while (b.reservations.waiting < late.length) await sleep(5);
+    while (b.reservations.waiting < late.length) await yieldTurn();
     // Meanwhile A uses up the budget; the rows land and settle slowly, after the cache TTL.
     const done: [CallContext, GateDecision][] = [];
     await admitAll(ALLOWED + 1, async (i) => {
@@ -270,7 +293,7 @@ describe("two gate replicas, one site-wide hard budget (KOBE-121 ac-1)", () => {
       if (d.ok) done.push([ctx, d]);
       return d;
     });
-    await sleep(CACHE_TTL_MS);
+    clock.t += CACHE_TTL_MS;
     for (const [ctx, d] of done) await finish(a.gate, ctx, d);
     await a.reservations.idle();
     // A's holds are gone; B's spend read predates every one of those rows.
@@ -284,42 +307,44 @@ describe("two gate replicas, one site-wide hard budget (KOBE-121 ac-1)", () => {
     const overshoot = Math.max(0, (await spentSinceStart()) + admittedLate * CALL - LIMIT);
     console.info(`KOBE-278 slow check: admitted late ${admittedLate}, overshoot ${overshoot}`);
     expect(overshoot).toBeLessThanOrEqual(CALL);
-    expect(decisions.every((d) => !d.ok && d.code === "budget_exhausted")).toBe(true);
+    for (const d of decisions) expect(d).toMatchObject({ ok: false, code: "budget_exhausted" });
     expect(await liveHolds()).toBe(0);
   });
 
   it("a crashed replica's holds free the budget by themselves and leave no live row", async () => {
-    const CRASH_TTL_MS = 3_000;
+    await fresh();
+    // Long enough that no hold can expire while the test runs, however slow the machine is.
+    const CRASH_TTL_MS = 600_000;
     const healthy = replica(60_000);
-    // The crashing replica takes the whole budget (20 calls and a half) and then dies. Its holds
-    // are certainly all live at the healthy replica's check only if that check ended within the
-    // TTL of the first hold: a run slower than that proves nothing and is made again. The first
-    // attempt is made that slow on purpose, so the retry path runs every time.
-    let blocked: GateDecision | undefined;
-    let attempts = 0;
-    for (; attempts < 4 && blocked === undefined; attempts++) {
-      // Wait out the previous tests' (or attempt's) holds.
-      await fresh();
-      const crashing = replica(CRASH_TTL_MS);
-      const started = Date.now();
-      await admitAll(ALLOWED + 1, (i) =>
-        crashing.gate.admit(call(teamIds[i % 3] ?? "", randomUUID())),
-      );
-      if (attempts === 0) await sleep(CRASH_TTL_MS);
-      const d = await healthy.gate.admit(call(teamIds[0] ?? "", randomUUID()));
-      if (Date.now() - started < CRASH_TTL_MS) {
-        blocked = d;
-      } else if (d.ok) {
-        // Inconclusive and admitted: free its hold so the next attempt starts clean.
-        d.release?.(false);
-        await healthy.reservations.idle();
-      }
-    }
-    expect(attempts).toBeGreaterThan(1);
+    const crashing = replica(CRASH_TTL_MS);
+    // The crashing replica takes the whole budget (20 calls and a half) and then dies.
+    const before = await dbNow();
+    await admitAll(ALLOWED + 1, (i) =>
+      crashing.gate.admit(call(teamIds[i % 3] ?? "", randomUUID())),
+    );
+    const after = await dbNow();
+    // Each hold expires one TTL after it was taken, on the database clock.
+    const ttl = sql`make_interval(secs => ${CRASH_TTL_MS / 1000})`;
+    const timed = await owner.db.execute<{ n: string; ok: string }>(
+      sql`SELECT count(*) AS n,
+                 count(*) FILTER (WHERE expires_at BETWEEN ${before}::timestamptz + ${ttl}
+                                                       AND ${after}::timestamptz + ${ttl}) AS ok
+            FROM site_budget_reservations`,
+    );
+    expect(timed.rows[0]).toEqual({ n: String(ALLOWED + 1), ok: String(ALLOWED + 1) });
     // Full of the crashed replica's holds, not of spend: wait and retry (KOBE-443 review H1).
-    expect(blocked).toMatchObject({ ok: false, status: 429, code: "too_many_calls_in_flight" });
-    // The holds expire by themselves (database clock), then the budget is free again.
-    await noLiveHolds();
+    expect(await healthy.gate.admit(call(teamIds[0] ?? "", randomUUID()))).toMatchObject({
+      ok: false,
+      status: 429,
+      code: "too_many_calls_in_flight",
+    });
+    // One TTL passes on the database clock for those holds (each expiry moves back by the TTL,
+    // so it lies before `after`, which is in the past): nobody ends them, they expire.
+    await owner.db.execute(
+      sql`UPDATE site_budget_reservations SET expires_at = expires_at - ${ttl}`,
+    );
+    expect(await liveHolds()).toBe(0);
+    // Then the budget is free again.
     const again = await healthy.gate.admit(call(teamIds[0] ?? "", randomUUID()));
     expect(again.ok).toBe(true);
     if (again.ok) again.release?.(false);
