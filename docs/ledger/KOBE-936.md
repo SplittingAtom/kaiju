@@ -1,6 +1,6 @@
 # KOBE-936: Connectors: a tool whose upstream annotations change is never flagged for re-approval
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #884)
 - **Branch / worktree:** `kobe-936-annotation-pin` in `../Kaiju-wt936`
 - **Depends on:** KOBE-101/102 (pinning, drift), KOBE-642 (app write grants)
 
@@ -75,4 +75,4 @@ annotations clears the tool's KOBE-642 grants; no mass re-approval on upgrade.
   `connector-tool-changes.test.ts`; guide pages above.
 - Rollout: `drift.test.ts` "adopts the new hash of an older pin silently…", "drifts an older pin
   whose annotations changed…", "refreshes an older pending proposal's hash…"; DB test
-  `connectors.db.test.ts` "an upgrade re-hashes pins made before KOBE-936…".
+  `connectors.db.test.ts` "an upgrade re-hashes pins made before KOBE-936…"; `connector-templates.db.test.ts` HIGH-1 now writes the G10 hash explicitly (fresh pins use the new format).
