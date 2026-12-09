@@ -1982,13 +1982,6 @@
       "when": 1796780241835,
       "tag": "0282_system_health_not_configured",
       "breakpoints": true
-    },
-    {
-      "idx": 283,
-      "version": "7",
-      "when": 1796811871374,
-      "tag": "0283_system_health_mail_indexes",
-      "breakpoints": true
     }
   ]
 }
