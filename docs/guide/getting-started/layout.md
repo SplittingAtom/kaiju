@@ -93,7 +93,9 @@ box; both can run at the same time. To open a second one:
   or **New conversation in split**;
 - the command palette (Ctrl+K, Cmd+K on a Mac): **Open in split**;
 - drag a thread from the Threads panel onto the column: drop it on the second half to open it in
-  split, on the first half to open it in place of the first conversation.
+  split, on the first half to open it in place of the first conversation. While the panel still
+  covers the column, drop it on **Drop here to open in split**, the band in the margin between
+  the panel and the column's lower edge (its right edge when side by side).
 
 The two sit one above the other (stacked) by default, and side by side when the window is 1,280
 pixels or wider and the artifact column is closed or collapsed. **Split** → **Side by side** or
@@ -101,7 +103,9 @@ pixels or wider and the artifact column is closed or collapsed. **Split** → **
 Enter puts it back to half and half) to resize. Kaiju remembers your choice and the line's
 position on any device you sign in on, separately for wide and medium windows. **New
 conversation** replaces the conversation you last worked in; **Close this pane** (the **×** on its
-title line, or in the **Split** menu) closes one, and the other takes the whole column. The address
+title line, or in the **Split** menu) closes one, and the other takes the whole column; a new
+conversation in the second pane keeps its unsent message, files and chips when you close the
+first. The address
 names both conversations (`?thread=…&thread2=…`), so a reload or a link brings both back.
 
 Below 820 pixels only one conversation is on screen: **Show the other conversation** on the title
