@@ -1,5 +1,6 @@
 import { type SandboxToServerFrame } from "@kaiju/protocol/sandbox-wire";
 import { describe, expect, expectTypeOf, it, vi } from "vitest";
+import { AllowedArtifactCalls } from "../artifacts/allowed.js";
 import {
   GatePassed,
   isToolFrame,
@@ -41,6 +42,9 @@ function gate(over: { caps?: string[]; run?: RunCheck; verdict?: string; max?: n
       consume: (_r, _c, tool) => {
         calls.push(`consume:${tool}`);
         return (over.verdict ?? "ok") as "ok";
+      },
+      release: (_r, c) => {
+        calls.push(`release:${c}`);
       },
     },
     maxInFlight: over.max ?? 4,
@@ -191,6 +195,50 @@ describe("runGatedToolFrame (KOBE-706)", () => {
     expect(inFlight.count).toBe(0);
     runGatedToolFrame(g, s, frame);
     expect(act).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives a consumed allowance back when it refuses busy (KOBE-946)", () => {
+    const { g, calls } = gate({ max: 0 });
+    const { s, refusals, acted } = spec({ inFlight: { count: 0 } });
+    runGatedToolFrame(g, s, frame);
+    expect(refusals).toEqual([{ stage: "busy" }]);
+    expect(acted).toEqual([]);
+    expect(calls).toEqual(["run:file.open", "consume:open_file", "release:c1"]);
+  });
+
+  it("releases nothing for a check-mode kind refused busy (KOBE-946)", () => {
+    const { g, calls } = gate({ max: 0 });
+    const refusals: GateRefusal<"check">[] = [];
+    const s: ToolFrameSpec<Frame, "check"> = {
+      capabilities: ["file_edits"],
+      allowance: "check",
+      inFlight: { count: 0 },
+      refuse: (_f, r) => refusals.push(r),
+      act: () => undefined,
+    };
+    runGatedToolFrame(g, s, frame);
+    expect(refusals).toEqual([{ stage: "busy" }]);
+    expect(calls).toEqual(["run:file.open", "check:open_file"]);
+  });
+
+  it("lets the same call through once a busy slot frees, with a real allowance (KOBE-946)", async () => {
+    const allowed = new AllowedArtifactCalls();
+    allowed.record(frame.run_id, "c1", "open_file", frame.input);
+    allowed.record(frame.run_id, "c0", "open_file", frame.input);
+    const g: ToolFrameGate = { ...gate({ max: 1 }).g, allowance: allowed };
+    let finish: () => void = () => undefined;
+    const act = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const { s, refusals } = spec({ inFlight: { count: 0 }, act });
+    runGatedToolFrame(g, s, { ...frame, tool_call_id: "c0" });
+    runGatedToolFrame(g, s, frame);
+    expect(refusals).toEqual([{ stage: "busy" }]);
+    finish();
+    await new Promise((r) => setImmediate(r));
+    runGatedToolFrame(g, s, frame);
+    expect(refusals).toEqual([{ stage: "busy" }]);
+    expect(act).toHaveBeenCalledTimes(2);
+    runGatedToolFrame(g, s, frame);
+    expect(refusals).toEqual([{ stage: "busy" }, { stage: "verdict", verdict: "replayed" }]);
   });
 
   it("lets a synchronous throw of the action propagate (as before the gate existed)", () => {

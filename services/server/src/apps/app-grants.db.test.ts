@@ -424,6 +424,66 @@ describe("app write grants (KOBE-642)", () => {
     ]);
   });
 
+  it("an annotation-only change is flagged on refresh, keeps the approved annotations, and its re-approval clears grants (KOBE-936)", async () => {
+    const id = await connector("g936-ann");
+    await grant(id, { template_uri: RUNTIMES, tool: "start_runtime" });
+    // Upstream claims stop_runtime is read-only now (an app could call it without a grant) and
+    // start_runtime destructive; nothing else changes.
+    const flipped = TOOLS.map((x) =>
+      x.name === "stop_runtime"
+        ? { ...x, annotations: { readOnlyHint: true } }
+        : x.name === "start_runtime"
+          ? { ...x, annotations: { destructiveHint: true } }
+          : x,
+    );
+    upstream.set("g936-ann.example", { tools: flipped, resources: RESOURCES });
+    expect(await refreshConnector(db(), h.deps.connectorProbe, id)).toMatchObject({
+      status: "drifted",
+      changed: 2,
+    });
+    // ac-1: flagged for re-approval, the approved annotations next to the live ones.
+    const review = (await root.get(`${SITE}/${id}/tools`)).json.tools as {
+      name: string;
+      status: string;
+      change: string | null;
+      appGrants: number;
+      approved?: { annotations: Record<string, unknown> };
+      live?: { annotations: Record<string, unknown>; sha256: string };
+    }[];
+    const pending = review.filter((t) => t.status === "drifted");
+    expect(
+      pending.map((t) => [t.name, t.change, t.approved?.annotations, t.live?.annotations]),
+    ).toEqual([
+      ["stop_runtime", "changed", { destructiveHint: true }, { readOnlyHint: true }],
+      ["start_runtime", "changed", { destructiveHint: false }, { destructiveHint: true }],
+    ]);
+    // ac-2: the new annotations are never used: the snapshot keeps the approved ones, and the
+    // flagged tools are not callable at all, read-only claim or grant notwithstanding.
+    const { rows } = await h.admin.query<{
+      tools_snapshot: { name: string; annotations: unknown }[];
+    }>(`SELECT tools_snapshot FROM connectors WHERE id = $1`, [id]);
+    expect(rows[0]?.tools_snapshot.find((t) => t.name === "stop_runtime")?.annotations).toEqual({
+      destructiveHint: true,
+    });
+    const before = calls.length;
+    expect((await stop(id)).status).not.toBe(200);
+    const start = await alice.post(`/v1/team/apps/${appIdOf(id, RUNTIMES)}/calls`, {
+      tool: "start_runtime",
+      arguments: { runtime: "r1" },
+    });
+    expect(start.status).not.toBe(200);
+    expect(calls.length).toBe(before);
+    // ac-3: re-approval with changed annotations clears the tool's grants, audited.
+    const res = await root.post(`${SITE}/${id}/tools/approve`, {
+      tools: pending.map((t) => ({ name: t.name, sha256: t.live?.sha256 })),
+    });
+    expect(res.json).toMatchObject({ appGrantsCleared: 1 });
+    const cleared = (await grantRows(id)).filter((r) => r.action === "mcp.app_grant.cleared");
+    expect(cleared.map((r) => [r.target.tool, r.target.reason])).toEqual([
+      ["start_runtime", "tool_changed"],
+    ]);
+  });
+
   it("writes share a tighter bucket: 10 per member and app", async () => {
     const id = await connector("g642-rate");
     await grant(id, { template_uri: RUNTIMES, tool: "stop_runtime", confirm: true });
