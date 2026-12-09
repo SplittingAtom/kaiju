@@ -27,7 +27,8 @@ const STATUS: Readonly<
 };
 
 export function StatusMark({ status }: { readonly status: CheckStatus }) {
-  const s = STATUS[status];
+  // A status this build does not know (old and new pods mixed in a rollout or a rollback): Unknown.
+  const s = STATUS[status] ?? STATUS.unknown;
   const Icon = s.icon;
   return (
     <span className={`inline-flex items-center gap-1 ${s.cls}`}>
