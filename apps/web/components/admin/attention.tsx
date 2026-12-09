@@ -8,6 +8,7 @@ import {
   FileCheckIcon,
   GaugeIcon,
   GlobeIcon,
+  HeartPulseIcon,
   InboxIcon,
   KeyRoundIcon,
   PlugZapIcon,
@@ -69,6 +70,8 @@ const QUEUES: Readonly<Record<string, QueueText>> = {
   legal_hold_requests: { label: "Legal holds to approve", icon: ScaleIcon },
   connector_templates_drifted: { label: "MCP App templates to approve", icon: PlugZapIcon },
   budget_over_warning: { label: "Site budget past the warning", icon: GaugeIcon },
+  // KOBE-931: red rows on the System health page; the age is how long the oldest has been red.
+  system_health_problems: { label: "System health problems", icon: HeartPulseIcon },
   team_reconcile_failed: {
     label: "Team namespaces that failed to reconcile",
     icon: ServerCrashIcon,

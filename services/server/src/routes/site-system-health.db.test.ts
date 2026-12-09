@@ -76,12 +76,13 @@ interface Row {
   threshold: string | null;
   href: string | null;
   docs: string;
+  history: (string | null)[];
 }
 interface Body {
   status: string;
   cards: { id: string; title: string; status: string; summary: string }[];
   checks: Row[];
-  history: { cellMinutes: number; cells: Record<string, (string | null)[]> };
+  history: { cellMinutes: number };
   testOverride?: { checks: string[]; expiresAt: string } | null;
   refreshed?: boolean;
 }
@@ -141,12 +142,13 @@ describe("GET /v1/site/system-health", () => {
     );
     const body = (await admin.get(URL)).json as Body;
     expect(body.history.cellMinutes).toBe(15);
-    const cells = body.history.cells.nodes ?? [];
+    const cells = body.checks.find((c) => c.id === "nodes")?.history ?? [];
     expect(cells).toHaveLength(96);
     expect(cells[0]).toBe("green");
     expect(cells.filter((c) => c === "red").length).toBeGreaterThanOrEqual(1);
     expect(cells.at(-1)).toBe("green");
-    expect(body.history.cells.pg_size?.every((c) => c === null)).toBe(true);
+    const none = body.checks.find((c) => c.id === "pg_size")?.history;
+    expect(none?.every((c) => c === null)).toBe(true);
   });
 });
 

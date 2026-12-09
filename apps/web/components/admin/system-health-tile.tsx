@@ -1,41 +1,15 @@
 "use client";
 
-import {
-  CircleAlertIcon,
-  CircleCheckIcon,
-  CircleDashedIcon,
-  CircleHelpIcon,
-  CircleXIcon,
-  type LucideIcon,
-} from "lucide-react";
 import Link from "next/link";
-import type { CheckStatus, TileData, WorkspaceRow } from "../../lib/admin/api/summary";
+import type { TileData, WorkspaceRow } from "../../lib/admin/api/summary";
+import { StatusMark } from "./health-status";
+
+export { StatusMark };
 
 /**
  * The Site home's Workspace ranking and system health summary (KOBE-852). Status is text and an
- * icon shape, never colour alone. The System health page (KOBE-637) will be the tile's link.
+ * icon shape, never colour alone. The tile links to the System health page (KOBE-931).
  */
-
-const STATUS: Readonly<
-  Record<CheckStatus, { readonly text: string; readonly icon: LucideIcon; readonly cls: string }>
-> = {
-  green: { text: "OK", icon: CircleCheckIcon, cls: "text-console-success" },
-  yellow: { text: "Warning", icon: CircleAlertIcon, cls: "text-console-warning" },
-  red: { text: "Problem", icon: CircleXIcon, cls: "text-console-danger" },
-  unknown: { text: "Unknown", icon: CircleHelpIcon, cls: "text-console-muted" },
-  not_configured: { text: "Not configured", icon: CircleDashedIcon, cls: "text-console-muted" },
-};
-
-export function StatusMark({ status }: { readonly status: CheckStatus }) {
-  const s = STATUS[status];
-  const Icon = s.icon;
-  return (
-    <span className={`inline-flex items-center gap-1 ${s.cls}`}>
-      <Icon aria-hidden className="size-4 shrink-0" />
-      <span>{s.text}</span>
-    </span>
-  );
-}
 
 export function SystemHealthTile({ d }: { readonly d: TileData["system_health"] }) {
   return (

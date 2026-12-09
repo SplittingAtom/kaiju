@@ -23,6 +23,7 @@ const row = (id: string, status: PageCheck["status"], label = `${id} label`): Pa
   docs: `/docs/admin/system-health#${id}`,
   checkedAt: null,
   changedAt: null,
+  history: [],
 });
 
 describe("cardSummary", () => {

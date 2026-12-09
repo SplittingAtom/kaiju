@@ -46,6 +46,8 @@ export interface PageCheck {
   readonly docs: string;
   readonly checkedAt: string | null;
   readonly changedAt: string | null;
+  /** The 24 h strip, oldest first: the worst status in each cell; null before its first result. */
+  readonly history: readonly (CheckStatus | null)[];
 }
 
 export interface PageCard {
@@ -63,12 +65,8 @@ export interface HealthPage {
   readonly checkedAt: string | null;
   readonly cards: readonly PageCard[];
   readonly checks: readonly PageCheck[];
-  readonly history: {
-    readonly start: string;
-    readonly cellMinutes: number;
-    /** Per check id, oldest first: the worst status in each cell; null before its first result. */
-    readonly cells: Readonly<Record<string, readonly (CheckStatus | null)[]>>;
-  };
+  /** Where the strips start and how long each cell is (each row carries its own cells). */
+  readonly history: { readonly start: string; readonly cellMinutes: number };
 }
 
 const iso = (d: Date | null | undefined): string | null => (d ? d.toISOString() : null);
@@ -157,6 +155,8 @@ export async function readHealthPage(
   checks: readonly SystemCheckDef[] = SYSTEM_CHECKS,
 ): Promise<HealthPage> {
   const latest = new Map((await readLatestHealth(db, now, checks)).map((l) => [l.id, l]));
+  const start = new Date(now.getTime() - HISTORY_CELLS * HISTORY_CELL_MS);
+  const history = await readHistory(db, start);
   const rows: PageCheck[] = checks.map((c) => {
     const l = latest.get(c.id);
     return {
@@ -171,6 +171,7 @@ export async function readHealthPage(
       docs: c.docs,
       checkedAt: iso(l?.checkedAt),
       changedAt: iso(l?.changedAt),
+      history: historyCells(history.get(c.id) ?? [], start.getTime()),
     };
   });
   const order = new Map(checks.map((c, i) => [c.id, i]));
@@ -187,16 +188,11 @@ export async function readHealthPage(
       checkedAt: newest(mine.map((r) => r.checkedAt)),
     };
   });
-  const start = new Date(now.getTime() - HISTORY_CELLS * HISTORY_CELL_MS);
-  const history = await readHistory(db, start);
-  const cells = Object.fromEntries(
-    checks.map((c) => [c.id, historyCells(history.get(c.id) ?? [], start.getTime())]),
-  );
   return {
     status: worstStatus(rows),
     checkedAt: newest(rows.map((r) => r.checkedAt)),
     cards,
     checks: grouped,
-    history: { start: start.toISOString(), cellMinutes: HISTORY_CELL_MS / 60_000, cells },
+    history: { start: start.toISOString(), cellMinutes: HISTORY_CELL_MS / 60_000 },
   };
 }
