@@ -43,7 +43,7 @@ connect, which is a different failure from this one.
 
 - The file creates **its own database** (`createTestDatabase(testServerUrl())` in `beforeAll`,
   dropped in `afterAll`), so no other file can write site spend or holds into it, whatever the
-  worker count. A comment in `vitest.db.config.ts` explains the override.
+  worker count.
 - **No wall clock:** both gates take `now` from a test clock. The load test moves it one step
   (25 ms) per admit attempt: it runs until the budget is used up, then two cache lifetimes more,
   with an attempt cap instead of a 20 s cap. The KOBE-278 test moves the clock by one cache TTL
@@ -63,12 +63,23 @@ Coverage kept: overshoot of at most one call across stale caches on two replicas
 stale spend read refused, crashed holds blocking (429, not 402) and then expiring on the database
 clock with no live row, and KOBE-286.
 
-## Open questions (for Chris or the coordinator)
+## Root cause fixed for every serial suite (coordinator request)
 
-- The same `VITEST_MAX_WORKERS` override disables `fileParallelism: false` in
-  `packages/db`, `packages/cli`, `services/egress-proxy` (`vitest.db.config.ts`) and
-  `services/server/vitest.eval.config.ts`. They were not changed here; a follow-up could make those
-  configs drop the variable (or document it) if their files really need to run one at a time.
+- Configs with `fileParallelism: false`: `packages/cli`, `packages/db`, `services/egress-proxy`,
+  `services/model-gateway` (`vitest.db.config.ts`) and `services/server/vitest.eval.config.ts`
+  (`services/server/vitest.db.config.ts` is parallel on purpose; no `singleFork`/`maxWorkers: 1`
+  elsewhere).
+- What wins in Vitest 5 (checked by resolving each config with `VITEST_MAX_WORKERS=2`): a pinned
+  `maxWorkers: 1` loses (still 2); `delete process.env.VITEST_MAX_WORKERS` at the top of the config
+  wins (1). Each serial config now drops the variable; unit configs keep it, so the VM's cap
+  still applies to the parallel suites.
+- Observed: three probe files that log start and end, run under `vitest.db.config.ts` with
+  `VITEST_MAX_WORKERS=2`, ran a, b, c one after another with the guard. Without it, a and b
+  overlapped.
+- Guard: `packages/db/src/serial-suites.test.ts` (a repo-wide test, never cached) lists every
+  tracked `*vitest*.config.*` that has `fileParallelism: false`, resolves each in its own package
+  with `VITEST_MAX_WORKERS=2` and expects one worker. It failed 5 of 5 before the change and
+  passes after.
 
 ## Docs
 
