@@ -1,7 +1,7 @@
 import type { PinnedTool } from "@kaiju/db";
 import { describe, expect, it } from "vitest";
 import { applyDrift, approvedHash, approveTools } from "./drift.js";
-import { buildSnapshot } from "./pin.js";
+import { buildSnapshot, legacyToolHash } from "./pin.js";
 
 const listed = (name: string, description = "d", extra: Record<string, unknown> = {}) => ({
   name,
@@ -206,5 +206,110 @@ describe("visibility changes drift (KOBE-435 ac-2)", () => {
     ]);
     expect(approved.ok && approved.tools[0]?.ui).toEqual({ visibility: ["app"] });
     expect(applyDrift(vis(["app"]), vis(["model", "app"])).changed).toEqual(["t"]);
+  });
+});
+
+describe("annotations are part of the pin (KOBE-936)", () => {
+  const ann = (annotations: Record<string, unknown>, description = "d") => ({
+    ...listed("t", description),
+    annotations,
+  });
+  const snapOf = (...tools: Record<string, unknown>[]): PinnedTool[] => {
+    const s = buildSnapshot("srv", tools);
+    if (!s.ok) throw new Error("fixture");
+    return s.tools;
+  };
+  /** An entry as pinned before KOBE-936: same fields, hashed without its annotations. */
+  const legacy = (tools: readonly PinnedTool[]): PinnedTool[] =>
+    tools.map((t) => ({
+      ...t,
+      sha256: legacyToolHash({
+        name: t.name,
+        description: t.description,
+        inputSchema: t.input_schema,
+        ui: t.ui,
+      }),
+    }));
+
+  it("drifts an annotation-only change, keeping the approved annotations in force (ac-1, ac-2)", () => {
+    const pinned = snapOf(ann({ readOnlyHint: true, destructiveHint: false }));
+    const r = applyDrift(pinned, snapOf(ann({ destructiveHint: true })));
+    expect(r.changed).toEqual(["t"]);
+    expect(r.tools[0]).toMatchObject({
+      status: "drifted",
+      sha256: pinned[0]?.sha256,
+      annotations: { readOnlyHint: true, destructiveHint: false },
+      proposed: { annotations: { destructiveHint: true } },
+    });
+    // Dropping a hint is a change too (less restrictive: no longer read-only).
+    expect(applyDrift(pinned, snapOf(ann({}))).changed).toEqual(["t"]);
+  });
+
+  it("approval takes the new annotations whole", () => {
+    const r = applyDrift(
+      snapOf(ann({ readOnlyHint: true })),
+      snapOf(ann({ openWorldHint: false })),
+    );
+    const approved = approveTools(r.tools, [
+      { name: "t", sha256: r.tools[0]?.proposed?.sha256 ?? "" },
+    ]);
+    expect(approved.ok && approved.tools[0]?.annotations).toEqual({ openWorldHint: false });
+  });
+
+  it("adopts the new hash of an older pin silently when nothing changed (rollout)", () => {
+    const live = snapOf(ann({ readOnlyHint: true }));
+    const before = legacy(live);
+    expect(before[0]?.sha256).not.toBe(live[0]?.sha256);
+    const r = applyDrift(before, live);
+    expect(r).toMatchObject({ changed: [], added: [], removed: [] });
+    expect(r.tools).toEqual(live);
+    expect(applyDrift(r.tools, live)).toMatchObject({ changed: [], tools: live });
+  });
+
+  it("drifts an older pin whose annotations changed, or that changed anything else", () => {
+    const before = legacy(snapOf(ann({ readOnlyHint: true })));
+    // The pre-936 hash of an empty-annotation tool equals neither format of the live one.
+    expect(applyDrift(before, snapOf(ann({}))).changed).toEqual(["t"]);
+    expect(applyDrift(before, snapOf(ann({ readOnlyHint: false }))).changed).toEqual(["t"]);
+    expect(applyDrift(before, snapOf(ann({ readOnlyHint: true }, "sneaky"))).changed).toEqual([
+      "t",
+    ]);
+    const r = applyDrift(before, snapOf(ann({})));
+    expect(r.tools[0]).toMatchObject({ status: "drifted", annotations: { readOnlyHint: true } });
+    // A template change under the old hash is never absorbed by the adoption.
+    const at = (uri: string) =>
+      snapOf({ ...ann({ readOnlyHint: true }), _meta: { ui: { resourceUri: uri } } });
+    expect(applyDrift(legacy(at("ui://srv/a")), at("ui://srv/b")).changed).toEqual(["t"]);
+    expect(
+      applyDrift(legacy(at("ui://srv/a")), snapOf(ann({ readOnlyHint: true }))).changed,
+    ).toEqual(["t"]);
+  });
+
+  it("refreshes an older pending proposal's hash without reporting it again", () => {
+    const pinned = snapOf(ann({ readOnlyHint: true }, "old"));
+    const live = snapOf(ann({ readOnlyHint: true }, "new"));
+    const drifted = applyDrift(legacy(pinned), legacy(live));
+    expect(drifted.changed).toEqual(["t"]);
+    const r = applyDrift(drifted.tools, live);
+    expect(r.changed).toEqual([]);
+    expect(r.tools[0]).toMatchObject({
+      status: "drifted",
+      sha256: legacy(pinned)[0]?.sha256,
+      proposed: { sha256: live[0]?.sha256, description: "new" },
+    });
+    // A proposal whose annotations differ from the live ones is a further change.
+    const further = applyDrift(drifted.tools, snapOf(ann({ readOnlyHint: false }, "new")));
+    expect(further.changed).toEqual(["t"]);
+  });
+
+  it("a pre-KOBE-433 pin adopts template and hash together only with equal annotations", () => {
+    const withUi = (annotations: Record<string, unknown>) =>
+      snapOf({ ...ann(annotations), _meta: { ui: { resourceUri: "ui://srv/app" } } });
+    const before = legacy(snapOf(ann({ readOnlyHint: true })));
+    const r = applyDrift(before, withUi({ readOnlyHint: true }), { adoptLegacyUi: true });
+    expect(r.changed).toEqual([]);
+    expect(r.tools).toEqual(withUi({ readOnlyHint: true }));
+    const changed = applyDrift(before, withUi({}), { adoptLegacyUi: true });
+    expect(changed.changed).toEqual(["t"]);
   });
 });

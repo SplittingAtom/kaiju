@@ -334,6 +334,18 @@ whether one stopped (see the install guide's "Workspace deletion").
   Kaiju's built-in connectors and cannot be used for a registered connector. The upgrade to these
   names renamed a registered connector that already had one to `<name>-registered`, with its
   rules and settings, and recorded that in the audit log.
+- **Tools awaiting approval.** Kaiju pins each tool as you approved it and checks the server
+  for changes periodically (and on **Re-probe**). A tool counts as changed when its description,
+  input schema, risk hints (the MCP annotations `readOnlyHint`, `destructiveHint`,
+  `idempotentHint`, `openWorldHint` and the annotation title), app template or visibility
+  changed. A changed tool is disabled for every team until you approve it again in **Review**,
+  which shows the **Approved** definition next to **Now** and says what changed, such as
+  "Changed: risk hints" when the server only flipped a hint (for example claims a tool is
+  read-only now). Until you approve, Kaiju keeps using the approved hints, never the new ones:
+  for the **Read-only tools** exposure, which tools an app may call without a grant, and app
+  write grants. Tools pinned before risk hints were part of the pin are not flagged by the
+  upgrade: the next check re-pins each one whose hints still match silently, and flags only
+  those whose hints changed.
 - **App write grants.** Team admins may let one app call one Write tool (see
   [Team admin](team-admin.md)). Approving a changed tool whose input schema or annotations
   changed, or a changed app template, removes those grants in every team, so the review says

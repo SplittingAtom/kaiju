@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { KAIJU_BUILTIN_CONNECTOR_ID, seedKaijuBuiltinConnector } from "@kaiju/db";
-import { toolHash } from "./pin.js";
+import { legacyToolHash, toolHash } from "./pin.js";
 import { refreshAllConnectors, refreshConnector } from "./refresh.js";
 import type { ProbeResult } from "./probe.js";
 import { openHarness, type Harness } from "../testing/harness.js";
@@ -558,6 +558,59 @@ describe("drift and re-approval (KOBE-102)", () => {
       tools: [{ name: "a", sha256: a.live.sha256 }],
     });
     expect(again.status).toBe(409);
+  });
+
+  it("an upgrade re-hashes pins made before KOBE-936 without flagging a tool, unless its annotations changed", async () => {
+    const annotated = (annotations: Record<string, unknown>) => ({ ...t("same"), annotations });
+    probeAnswer = () => ({ ok: true, tools: [annotated({ readOnlyHint: true }), t("other")] });
+    const id = (await create({ name: "drift-936", url: "https://drift-936.example/mcp" })).json
+      .connector.id as string;
+    const pinnedNow = (await state(id)).tools_snapshot as unknown as {
+      name: string;
+      description: string;
+      input_schema: Record<string, unknown>;
+      sha256: string;
+    }[];
+    // As an install pinned it before KOBE-936: the same entries, hashed without annotations.
+    const old = pinnedNow.map((x) => ({
+      ...x,
+      sha256: legacyToolHash({
+        name: x.name,
+        description: x.description,
+        inputSchema: x.input_schema,
+      }),
+    }));
+    await h.admin.query(`UPDATE connectors SET tools_snapshot = $2::jsonb WHERE id = $1`, [
+      id,
+      JSON.stringify(old),
+    ]);
+    const events = (await drifts()).length;
+    expect(await refresh(id)).toEqual({ status: "unchanged" });
+    expect((await drifts()).length).toBe(events);
+    const s = await state(id);
+    expect(s.tools_snapshot.map((x) => [x.name, x.status])).toEqual([
+      ["same", "pinned"],
+      ["other", "pinned"],
+    ]);
+    expect((s.tools_snapshot as unknown as { sha256: string }[]).map((x) => x.sha256)).toEqual(
+      pinnedNow.map((x) => x.sha256),
+    );
+    // On an older pin whose annotations changed meanwhile, the tool is flagged.
+    await h.admin.query(`UPDATE connectors SET tools_snapshot = $2::jsonb WHERE id = $1`, [
+      id,
+      JSON.stringify(old),
+    ]);
+    probeAnswer = () => ({ ok: true, tools: [annotated({}), t("other")] });
+    expect(await refresh(id)).toMatchObject({ status: "drifted", changed: 1 });
+    const flagged = (await root.get(`${BASE}/${id}/tools`)).json.tools.find(
+      (x: { name: string }) => x.name === "same",
+    );
+    expect(flagged).toMatchObject({
+      status: "drifted",
+      change: "changed",
+      approved: { annotations: { readOnlyHint: true } },
+      live: { annotations: {} },
+    });
   });
 
   it("drops removed tools and adds new ones disabled (ac-2)", async () => {
