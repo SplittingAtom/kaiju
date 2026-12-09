@@ -1,6 +1,6 @@
 # KOBE-951: System health SH-4 follow-ups from the #878 review
 
-- **Status:** in review (PR #)
+- **Status:** in review (PR #879)
 - **Branch / worktree:** `kobe-951-sh4-followups` in `../Kaiju-wt951`
 - **Depends on:** KOBE-931 (#878, on main)
 
