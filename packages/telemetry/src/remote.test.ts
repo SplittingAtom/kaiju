@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { InMemorySpanExporter } from "@opentelemetry/sdk-trace";
+import { createTelemetryController } from "./controller.js";
 import {
+  followServerTelemetry,
   remoteToConfig,
   startTelemetry,
   type RemoteTelemetry,
@@ -130,6 +132,50 @@ describe("relay mode (the egress proxy)", () => {
   it("refuses relay mode without the server URL and key", () => {
     expect(() => startTelemetry({ KAIJU_OTEL_RELAY: "true" }, "egress-proxy")).toThrow(
       /KAIJU_OTEL_RELAY/,
+    );
+  });
+});
+
+describe("followServerTelemetry (KOBE-932: a process that built its controller itself)", () => {
+  const env = {
+    KAIJU_OTEL_CONFIG_URL: "http://kaiju-server:8082",
+    KAIJU_OTEL_CONFIG_KEY: "s".repeat(40),
+  };
+  const off = {
+    enabled: false,
+    headers: {},
+    captureContent: false,
+    serviceName: "kaiju-scheduler",
+  };
+
+  it("applies the server's answer to the given controller, keeping its service name", async () => {
+    const controller = createTelemetryController(off);
+    const { calls, fetchFn } = fakeServer([{ ...ON, restricted: true }]);
+    const follow = followServerTelemetry(
+      controller,
+      { ...env, KAIJU_OTEL_ALLOWED_EGRESS: JSON.stringify(LIST) },
+      { fetch: fetchFn, pollMs: 3_600_000 },
+    );
+    expect(follow).toBeDefined();
+    await follow?.refresh();
+    follow?.stop();
+    expect(calls[0]?.auth).toBe(`Bearer ${"s".repeat(40)}`);
+    expect(controller.current()).toEqual({
+      enabled: true,
+      endpoint: "http://192.0.2.20:4318",
+      headers: { authorization: "Bearer test-only" },
+      captureContent: false,
+      serviceName: "kaiju-scheduler",
+      restrictTo: LIST,
+    });
+    await controller.shutdown();
+  });
+
+  it("is undefined without the URL and key, so the caller keeps its own way", () => {
+    const controller = createTelemetryController(off);
+    expect(followServerTelemetry(controller, {}, {})).toBeUndefined();
+    expect(followServerTelemetry(controller, { KAIJU_OTEL_CONFIG_URL: "http://x" }, {})).toBe(
+      undefined,
     );
   });
 });

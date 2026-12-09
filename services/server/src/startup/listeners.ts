@@ -175,14 +175,17 @@ function internalListener(
               },
             }
           : {}),
-        // The tracing configuration for the proxies and the gateway (KOBE-643), each its own key.
+        // The tracing configuration for the proxies, the gateway (KOBE-643) and the scheduler
+        // (KOBE-932), each its own key.
         telemetry: {
           db: deps.database.db,
           envelope: deps.envelope,
           helm: i.tracing,
-          keys: [internalKey, i.config.modelGatewayInternalKey].filter(
-            (k): k is string => k !== undefined,
-          ),
+          keys: [
+            internalKey,
+            i.config.modelGatewayInternalKey,
+            i.config.schedulerInternalKey,
+          ].filter((k): k is string => k !== undefined),
           // The egress proxy carries sandbox traffic: it never dials a collector, its spans go
           // through the server (relay), and it never gets the collector's headers.
           relayKeys: i.config.egressProxyInternalKey ? [i.config.egressProxyInternalKey] : [],

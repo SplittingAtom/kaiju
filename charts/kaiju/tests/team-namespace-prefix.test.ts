@@ -127,6 +127,7 @@ describe("team namespace prefix detection (helm install/upgrade)", () => {
       "mcpProxy.internalKeySecret": "i",
       "egressProxy.git.internalKeySecret": "g",
       "telemetry.gatewayInternalKeySecret": "gw",
+      "telemetry.schedulerInternalKeySecret": "sc",
       "egressProxy.headerSecret": "h",
       "envelope.keySecret": "e",
     };
