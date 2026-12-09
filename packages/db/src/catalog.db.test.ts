@@ -228,9 +228,9 @@ describe("RLS catalog check (ac-1)", () => {
     const user = new Set<string>(USER_TABLES);
     const governed = (await relations()).filter((r) => user.has(r.name));
     expect(governed.map((r) => r.name).sort()).toEqual([...USER_TABLES].sort());
-    expect(governed.filter((r) => !r.rls || !r.force || r.relkind !== "r").map((r) => r.name)).toEqual(
-      [],
-    );
+    expect(
+      governed.filter((r) => !r.rls || !r.force || r.relkind !== "r").map((r) => r.name),
+    ).toEqual([]);
   });
 
   it.each(USER_TABLES)(

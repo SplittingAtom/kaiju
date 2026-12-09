@@ -146,9 +146,7 @@ describe.each(USER_TABLES)("cross-user probe: %s", (table) => {
   });
 
   it("cannot insert outside withUser", async () => {
-    await expectRlsViolation(
-      app.db.transaction((tx) => USER_PROBE_FIXTURES[table](tx, userA)),
-    );
+    await expectRlsViolation(app.db.transaction((tx) => USER_PROBE_FIXTURES[table](tx, userA)));
   });
 });
 
@@ -163,7 +161,9 @@ describe("withUser (Postgres, KOBE-934)", () => {
       `SELECT NULLIF(current_setting('kaiju.user_id', true), '') AS v`,
     );
     expect(after.rows[0]?.v).toBeNull();
-    const n = await single.pool.query(`SELECT count(*)::int AS n FROM member_connector_credentials`);
+    const n = await single.pool.query(
+      `SELECT count(*)::int AS n FROM member_connector_credentials`,
+    );
     expect(n.rows[0]).toEqual({ n: 0 });
   });
 
@@ -199,14 +199,10 @@ describe("withUser (Postgres, KOBE-934)", () => {
     );
     const before = await userIdsIn("member_connector_credentials", userA);
     const connectorIds = await withUser(app.db, userA, (tx) =>
-      tx
-        .select({ id: memberConnectorCredentials.connectorId })
-        .from(memberConnectorCredentials),
+      tx.select({ id: memberConnectorCredentials.connectorId }).from(memberConnectorCredentials),
     );
     const last = connectorIds.at(-1)?.id ?? "";
     await owner.db.delete(connectors).where(eq(connectors.id, last));
-    expect((await userIdsIn("member_connector_credentials", userA)).length).toBe(
-      before.length - 1,
-    );
+    expect((await userIdsIn("member_connector_credentials", userA)).length).toBe(before.length - 1);
   });
 });

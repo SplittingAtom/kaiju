@@ -19,7 +19,8 @@ const ALLOWED_SETTERS: Readonly<Record<string, string>> = {
 };
 const ALLOWED_MENTIONS: Readonly<Record<string, string>> = {
   "packages/db/src/settings.ts": "defines USER_ID_SETTING",
-  "packages/telemetry/src/spans.ts": "an OpenTelemetry span attribute name, not the Postgres setting",
+  "packages/telemetry/src/spans.ts":
+    "an OpenTelemetry span attribute name, not the Postgres setting",
 };
 
 /**

@@ -13,7 +13,11 @@ export const ALL_PRIVILEGES: readonly Privilege[] = ["SELECT", "INSERT", "UPDATE
  * One domain's slice of the tenancy registry. Each spec area owns one file in this directory so
  * parallel tickets add tables without touching each other's lists; `../tenancy.ts` combines them.
  */
-export interface TenancyDomain<Team extends string, SiteWide extends string, User extends string = never> {
+export interface TenancyDomain<
+  Team extends string,
+  SiteWide extends string,
+  User extends string = never,
+> {
   /** Team tables (`team_id uuid NOT NULL`, ENABLE + FORCE RLS, team policy). */
   readonly team: readonly Team[];
   /**

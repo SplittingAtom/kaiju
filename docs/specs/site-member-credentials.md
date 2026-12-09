@@ -57,18 +57,18 @@ is no fallback to the admin site key (there never was one for a `member` connect
 
 ### 3.1 `member_connector_credentials` (new, user-scoped)
 
-| column | type | notes |
-| --- | --- | --- |
-| `user_id` | uuid NOT NULL → `users` ON DELETE CASCADE | the owner; RLS key |
-| `connector_id` | uuid NOT NULL → `connectors` ON DELETE CASCADE | |
-| `kind` | text `api_key` \| `oauth` | as `connector_grants` |
-| `sealed` | text, `e1.` envelope, ≤ 16384 | AAD below |
-| `key_id` | text | KEK id, for rotation |
-| `hint` | text ≤ 16 | masked, owner-visible |
-| `url_sha256` | text, 64 hex | the connector URL the credential was set for |
-| `expires_at` | timestamptz NULL | OAuth access-token expiry |
-| `refresh_lease_until`, `refresh_lease_owner` | | KOBE-778 lease, as `connector_grants` |
-| `created_at`, `updated_at` | timestamptz | |
+| column                                       | type                                           | notes                                        |
+| -------------------------------------------- | ---------------------------------------------- | -------------------------------------------- |
+| `user_id`                                    | uuid NOT NULL → `users` ON DELETE CASCADE      | the owner; RLS key                           |
+| `connector_id`                               | uuid NOT NULL → `connectors` ON DELETE CASCADE |                                              |
+| `kind`                                       | text `api_key` \| `oauth`                      | as `connector_grants`                        |
+| `sealed`                                     | text, `e1.` envelope, ≤ 16384                  | AAD below                                    |
+| `key_id`                                     | text                                           | KEK id, for rotation                         |
+| `hint`                                       | text ≤ 16                                      | masked, owner-visible                        |
+| `url_sha256`                                 | text, 64 hex                                   | the connector URL the credential was set for |
+| `expires_at`                                 | timestamptz NULL                               | OAuth access-token expiry                    |
+| `refresh_lease_until`, `refresh_lease_owner` |                                                | KOBE-778 lease, as `connector_grants`        |
+| `created_at`, `updated_at`                   | timestamptz                                    |                                              |
 
 Primary key `(user_id, connector_id)` (also the user-led index). Checks as `connector_grants`.
 
@@ -82,7 +82,7 @@ Primary key `(user_id, connector_id)` (also the user-led index). Checks as `conn
   ENABLE + FORCE, exactly the canonical user policy, an index led by user_id) and a user probe
   suite with a fixture per user table.
 - **Sealing:** KOBE-107 envelope, context `{teamId: <nil uuid>, kind: "member_site_credential",
-  recordId: "<user_id>:<connector_id>"}`: it opens only for that user and connector and cannot be
+recordId: "<user_id>:<connector_id>"}`: it opens only for that user and connector and cannot be
   swapped with a Workspace grant (other kind) or another user's row.
 - **URL binding:** `url_sha256` must equal SHA-256 of the connector's current URL for the row to
   count (facts) or open (reveal), the KOBE-303 rule: a URL changed by any path fails closed. The
