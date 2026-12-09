@@ -26,3 +26,9 @@
 ## Evidence (acceptance criteria → test or command output)
 
 - ac-1: `docs/specs/site-member-credentials.md`.
+- ac-3 (migration PR): `packages/db/src/user-probe.db.test.ts` (another member, a team transaction
+  of a shared team with a Workspace admin, break-glass settings: zero rows; no insert/update/delete
+  across users), `user-setters.test.ts`, catalog user-table checks; `@kaiju/db test:db` 151 files /
+  2733 tests green locally.
+- Docs: the migration PR changes nothing a member or admin sees (no guide change); the feature PR
+  carries the guide pages.

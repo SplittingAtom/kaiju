@@ -11,3 +11,10 @@ export const TEAM_ID_SETTING = "kobe.team_id";
  */
 export const BREAK_GLASS_GRANT_SETTING = "kobe.break_glass_grant";
 export const BREAK_GLASS_ACTOR_SETTING = "kobe.break_glass_actor";
+
+/**
+ * The member whose own user-scoped rows a transaction may see (KOBE-934): read by the
+ * `user_isolation` policy of every user table (`tenancy/types.ts`), set transaction-locally by
+ * `withUser()` only (`user-setters.test.ts`). A new setting, so it takes the Kaiju name.
+ */
+export const USER_ID_SETTING = "kaiju.user_id";

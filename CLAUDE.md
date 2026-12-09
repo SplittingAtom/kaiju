@@ -103,6 +103,19 @@ this repository is public, so infrastructure details never go into tracked files
     other than to read it (tests excluded). Its allowlist also holds the migrations of the budget
     functions and migration `0047_budgets_rls.sql`, a one-off backfill that set the team per team
     at migration time (KOBE-42).
+- (KOBE-934, user-approved 2026-12-09; spec `docs/specs/site-member-credentials.md`) **User
+  tables** are a second documented exception to the every-team-table rule: a member's own rows
+  (today only `member_connector_credentials`, their Site-level connector credentials), listed under
+  `user` in `packages/db/src/tenancy/<area>.ts`. Each has `user_id uuid NOT NULL`, `ENABLE` +
+  `FORCE ROW LEVEL SECURITY` and exactly the policy `user_isolation` on
+  `current_setting('kaiju.user_id')`, no break-glass policy, and a fixture in the cross-user
+  probe suite (`packages/db/src/user-probe.db.test.ts`); never readable by another member, a
+  Workspace admin or a Site admin. Only `withUser()` in `packages/db/src/with-user.ts` sets the
+  setting (`set_config(..., true)`), and it refuses inside `withTeam()` or another `withUser()`
+  (`withTeam()` refuses inside it). `packages/db/src/user-setters.test.ts` fails on any other
+  setter or mention of the setting and on any `withUser()` caller not on its reviewed allowlist
+  (each passes the acting member's own id, the verified sandbox principal's, or a lifecycle job's
+  target). Secrets are sealed with AAD bound to user + connector.
 - (KOBE-741, user-approved 2026-11-21) `run_usage` is append-only except for the retention sweep:
   only `services/server/src/retention/table-sweeps.ts` may set `kobe.run_usage_retention`
   (transaction-locally, `set_config(..., true)`), which lets it delete rows older than 90 days.
