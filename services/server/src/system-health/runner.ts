@@ -168,7 +168,7 @@ export class SystemHealthRunner {
       providerCalls: this.o.providerCalls ?? (() => siteProviderCalls(db, now)),
     };
     const results = await runSystemChecks(ctx, checks, (id, err) => this.warn(id, err, now));
-    await this.write(results, now);
+    await this.write(results, now, prev);
     return results.map((r) => r.id);
   }
 
@@ -179,7 +179,11 @@ export class SystemHealthRunner {
     this.o.log.warn({ err, check: id }, "system health check could not run");
   }
 
-  private async write(results: readonly SystemCheckOutcome[], now: Date): Promise<void> {
+  private async write(
+    results: readonly SystemCheckOutcome[],
+    now: Date,
+    seen: ReadonlyMap<string, LatestRow>,
+  ): Promise<void> {
     const at = now.toISOString();
     await this.o.db.transaction(async (tx) => {
       // One writer at a time (KOBE-949): a row-level FOR UPDATE locks nothing before a check's
@@ -194,10 +198,12 @@ export class SystemHealthRunner {
           SELECT status, changed_at, checked_at FROM system_health_latest
            WHERE check_id = ${r.id} FOR UPDATE`);
         const before = cur.rows[0];
-        // A result older than the one written is stale: it never overwrites the newer one.
-        if (before !== undefined && new Date(before.checked_at).getTime() >= now.getTime()) {
-          continue;
-        }
+        // Another replica wrote a newer result after this pass read the table: this one is stale
+        // and never overwrites it (a row this pass already saw is replaced as before).
+        const was = seen.get(r.id);
+        const written = before === undefined ? null : new Date(before.checked_at).getTime();
+        const wasAt = was === undefined ? null : new Date(was.checked_at).getTime();
+        if (written !== null && written !== wasAt && written >= now.getTime()) continue;
         const changed = before === undefined || before.status !== r.status;
         const changedAt = changed ? at : new Date(before.changed_at).toISOString();
         await tx.execute(sql`

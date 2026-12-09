@@ -37,8 +37,14 @@ next_attempt_at)`, both partial on the settled-attempt predicate. `mail.ts` writ
   scan, 2N statements).
 - **(3) Write race.** `write()` takes `pg_advisory_xact_lock(hashtextextended('kaiju.system-health.write', 0))`
   first, so two replicas' writes serialise even before a check's first row exists; then a result
-  whose `now` is not newer than the row's `checked_at` is skipped (never overwrites, never records
-  a transition). Distinct from the session-level pass lock `kaiju.system-health`.
+  is skipped (never overwrites, never records a transition) when another writer changed the row
+  after this pass read the table and its `checked_at` is not older than this pass's `now`. Only
+  rows changed since the pass's read count, so a row written with the database clock (tests) or
+  under small replica clock skew is replaced as before (first version compared every row and
+  failed `site-system-health.db.test.ts` after #879 merged). Distinct from the session-level pass
+  lock `kaiju.system-health`.
+- #879 merged before this went ready: `scripts/onto-main.sh` on both branches (migration
+  regenerated as 0283, no conflict in `runner.ts`).
 
 ## User-facing docs
 
