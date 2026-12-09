@@ -261,7 +261,9 @@ describe("Site proposal actions", () => {
         scope: "site" as const,
         items: (q.q
           ? [found]
-          : [{ id: "o1", version: 1, statement: "Office hours are 9 to 5" }]) as unknown as MemoryItem[],
+          : [
+              { id: "o1", version: 1, statement: "Office hours are 9 to 5" },
+            ]) as unknown as MemoryItem[],
         nextCursor: q.q ? null : "more",
         usage: { count: 300, max: 1000 },
       }),

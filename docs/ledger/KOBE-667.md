@@ -64,7 +64,7 @@
   other-Workspace walls, bad/oversized cursor and limit refused, Site memory found by `q` beyond
   the newest 100, 201-char `q` refused). Existing `memory-site-proposals.db.test.ts` and
   `memory-site-proposal-sweeps.db.test.ts` still pass (42 tests together).
-- Web: `site-proposals.test.tsx` (admin: search for merge target, Show more), 
+- Web: `site-proposals.test.tsx` (admin: search for merge target, Show more),
   `components/memory/site-proposals/site-proposals.test.tsx` (groups read on their own incl.
   `closed`, Show more), `lib/memory/items-api.test.ts` (`q` trimmed, capped, accepted by the
   protocol schema), `memory-consoles.test.tsx` (wire paths).

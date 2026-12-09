@@ -167,10 +167,7 @@ export function createSiteProposalsApi(
         proposals: SiteProposal[];
         counts: Record<string, number>;
         nextCursor?: string | null;
-      }>(
-        listQuery(q),
-        "GET",
-      );
+      }>(listQuery(q), "GET");
       return res.ok
         ? { ...res, data: { ...res.data, counts: countsFromWire(res.data.counts) } }
         : res;

@@ -59,7 +59,9 @@ export function MergePanel({
   useEffect(() => {
     let current = true;
     const list = itemsApi.list(
-      query === "" ? { scope: "site", status: "active" } : { scope: "site", status: "active", q: query },
+      query === ""
+        ? { scope: "site", status: "active" }
+        : { scope: "site", status: "active", q: query },
     );
     void list.then((res) => {
       if (!current) return;

@@ -26,10 +26,7 @@ type Page = {
 beforeAll(async () => {
   h = await openHarness();
   for (const who of Object.keys(ids) as Who[])
-    ids[who] = await h.createUser(
-      `${who}@smpg.test`,
-      who === "siteAdmin" ? "admin" : undefined,
-    );
+    ids[who] = await h.createUser(`${who}@smpg.test`, who === "siteAdmin" ? "admin" : undefined);
   await h.admin.query(
     `INSERT INTO teams (id, slug, name) VALUES ($1, 'smpg-a', 'Paging A'), ($2, 'smpg-b', 'B')`,
     [team, otherTeam],
@@ -158,7 +155,10 @@ describe("paging the Workspace side", () => {
 
 describe("paging the Site side", () => {
   it("pages the Site queue and the closed list past 100", async () => {
-    const queue = await allPages(as.siteSteward, `${SITE}?state=awaiting_site&from_team_id=${team}`);
+    const queue = await allPages(
+      as.siteSteward,
+      `${SITE}?state=awaiting_site&from_team_id=${team}`,
+    );
     expect(queue).toHaveLength(130);
     expect(distinct(queue)).toBe(130);
     // The Site sees only what a Team admin confirmed: the 55 rejected and 55 confirmed-then-withdrawn.
