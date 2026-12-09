@@ -4,7 +4,7 @@ import { recordAudit } from "../audit/record.js";
 import type { AuthVariables } from "../auth/session.js";
 import { requireSitePermission } from "../authz/middleware.js";
 import { parseBody } from "../http/request.js";
-import { hitRateLimit } from "../rate-limit.js";
+import { countRateLimitHit, refundRateLimitHit } from "../rate-limit.js";
 import type { SystemHealthHandle } from "../system-health/handle.js";
 import { readHealthPage, type HealthPage } from "../system-health/page.js";
 import {
@@ -19,8 +19,9 @@ import {
  * Site console → System → System health (KOBE-931, spec §3, §5.3, §8), `site.health.view` (Owner
  * and Admins). `GET /` is the page (read from the runner's tables: viewing runs no check),
  * `GET /details` the Details tables, `POST /refresh` re-runs the fast checks now (at most once per
- * 30 s for the whole Site; inside that window it answers the latest results with
- * `refreshed: false`). Viewing and Refresh are reads and not audited.
+ * 30 s for the whole Site; inside that window, or while another replica's pass holds the runner
+ * lock, it answers the latest results with `refreshed: false`, and only a pass that ran starts the
+ * window, KOBE-951). Viewing and Refresh are reads and not audited.
  *
  * Test installs only (`systemHealth.testOverrides.enabled`): `PUT` and `DELETE /test-override` set
  * and clear a short-lived threshold override (`test-override.ts`), audited; otherwise 404.
@@ -67,12 +68,16 @@ export function siteSystemHealthRoutes(
   app.get("/details", async (c) => c.json(await handle.details()));
 
   app.post("/refresh", async (c) => {
-    const allowed = await hitRateLimit(db, `${REFRESH_BUCKET}:site`, {
-      windowMs: REFRESH_WINDOW_MS,
-      max: 1,
-    });
+    // The window counts passes that ran (KOBE-951): a click that runs nothing (inside the window,
+    // or another replica holds the runner lock) gives its hit back, so it never blocks the next.
+    const key = `${REFRESH_BUCKET}:site`;
+    const hit = await countRateLimitHit(db, key, { windowMs: REFRESH_WINDOW_MS });
     let refreshed = false;
-    if (allowed) refreshed = (await handle.refresh({ kind: "refresh" })).ran;
+    try {
+      if (hit.count <= 1) refreshed = (await handle.refresh({ kind: "refresh" })).ran;
+    } finally {
+      if (!refreshed) await refundRateLimitHit(db, key, hit.windowStart);
+    }
     return c.json({ ...(await body(db, handle)), refreshed });
   });
 

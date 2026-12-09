@@ -49,6 +49,8 @@ export interface SystemHealthRunnerOptions {
    * default: `thresholds`.
    */
   readonly thresholdsNow?: (now: Date) => Promise<SystemHealthThresholds>;
+  /** Checks to run in this pass whatever their schedule (KOBE-951: an expired test override's). */
+  readonly expiredOverride?: (now: Date) => Promise<readonly string[]>;
   readonly checks?: readonly SystemCheckDef[];
   readonly now?: () => Date;
   /** The last hour's model calls across the Site; default: a `scanTeams()` count of run_usage. */
@@ -147,7 +149,9 @@ export class SystemHealthRunner {
       sql`SELECT check_id, status, checked_at, changed_at FROM system_health_latest`,
     );
     const prev = new Map(latest.rows.map((r) => [r.check_id, r]));
+    const expired = (await this.o.expiredOverride?.(now)) ?? [];
     const checks = (this.o.checks ?? SYSTEM_CHECKS).filter((c) => {
+      if (expired.includes(c.id)) return true;
       const row = prev.get(c.id);
       const last = row ? new Date(row.checked_at) : null;
       return scope === undefined ? isDue(c, last, now) : isForced(c, last, now, scope);

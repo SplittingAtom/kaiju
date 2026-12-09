@@ -43,6 +43,8 @@ every 10 minutes.
 **Refresh** runs every fast check again at once (slow ones only if their last result is at least
 two minutes old). It can run once every 30 seconds for the whole Site: a second press inside that
 time, by you or another admin, shows the latest results and says **Checked less than 30 s ago**.
+Only a press that runs the checks starts those 30 seconds: if a scheduled pass is running at that
+moment, the press shows the latest results and you can press again straight away.
 
 ## Unknown and Not configured
 

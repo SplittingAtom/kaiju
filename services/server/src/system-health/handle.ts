@@ -1,7 +1,7 @@
 import type { KaijuDb } from "@kaiju/db";
 import { readHealthDetails, type HealthDetails } from "./details.js";
 import type { HealthSources, RefreshScope, RunnerTick, SystemHealthRunner } from "./runner.js";
-import { thresholdsInForce } from "./test-override.js";
+import { expireTestOverride, thresholdsInForce } from "./test-override.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "./thresholds.js";
 
 /**
@@ -40,6 +40,16 @@ export class SystemHealthHandle {
 
   thresholds(now: Date = new Date()): Promise<SystemHealthThresholds> {
     return thresholdsInForce(this.options.db, this.helmThresholds, this.testOverrides, now);
+  }
+
+  /**
+   * The runner's hook at the start of each pass (KOBE-951): an expired test override is removed
+   * and audited, and the checks it named re-run in that pass. Nothing without the override routes.
+   */
+  expireTestOverride(now: Date = new Date()): Promise<string[]> {
+    return this.testOverrides
+      ? expireTestOverride(this.options.db, now)
+      : Promise.resolve([]);
   }
 
   refresh(scope?: RefreshScope): Promise<RunnerTick> {
