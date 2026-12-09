@@ -23,6 +23,7 @@ import {
   DeniedEventBuckets,
   FrameRate,
   frameSizeOk,
+  prefixTypeMatches,
   MAX_BUFFERED_BYTES,
 } from "./connection-limits.js";
 import type { LeaseViolation, SandboxLimit, WireContext } from "./context.js";
@@ -441,6 +442,11 @@ export class SandboxConnection implements RegisteredConnection {
       return;
     }
     const frame = decoded.frame;
+    // Sized by its prefix's type, so it must be that type (KOBE-946); only a hostile agent differs.
+    if (!prefixTypeMatches(raw, frame.type)) {
+      this.#overLimit("frame_size", "frame type differs from its prefix");
+      return;
+    }
     if (frame.type === "ping") {
       this.send({ v: 1, type: "pong", nonce: frame.nonce });
       return;

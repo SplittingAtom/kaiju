@@ -51,6 +51,22 @@ export class FrameRate {
   }
 }
 
+/** The type a frame's raw prefix names (its first 64 bytes), or undefined when unreadable. */
+function prefixType(raw: Buffer): string | undefined {
+  return FRAME_PREFIX.exec(raw.subarray(0, 64).toString("latin1"))?.[1];
+}
+
+/**
+ * Whether the decoded frame is of the type its prefix named (KOBE-946): a frame sized by its prefix
+ * must not decode as another type. The decoder already refuses duplicate keys; this holds the size
+ * cap to the type that is dispatched even if that ever changes. No prefix: nothing to compare (such
+ * a frame passed the size check only as a small frame).
+ */
+export function prefixTypeMatches(raw: Buffer, decodedType: string): boolean {
+  const type = prefixType(raw);
+  return type === undefined || type === decodedType;
+}
+
 /**
  * Size cap by frame type, read from the raw prefix (KOBE-23 writes `{"v":1,"type":…` first):
  * only `pi.event` / `command.result` may use the full 4 MiB, `policy.check` a smaller cap, and
@@ -64,7 +80,7 @@ export function frameSizeOk(
 ): boolean {
   if (raw.length <= max.small) return true;
   if (!ready) return false;
-  const type = FRAME_PREFIX.exec(raw.subarray(0, 64).toString("latin1"))?.[1];
+  const type = prefixType(raw);
   if (type === "pi.event" || type === "command.result") return raw.length <= max.bulk;
   if (type === "policy.check") return raw.length <= max.policyCheck;
   if (type === "artifact.put") return raw.length <= max.artifactPut;

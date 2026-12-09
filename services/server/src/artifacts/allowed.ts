@@ -112,4 +112,14 @@ export class AllowedArtifactCalls {
     allowed.used = true;
     return "ok";
   }
+
+  /**
+   * Gives back an allowance {@link consume} just took for a call that was refused before its
+   * action ran (the gate's in-flight cap, KOBE-946), so the same call can be sent again. Only the
+   * gate calls it, in the same synchronous step as the consume; it never creates an allowance.
+   */
+  release(runId: string, toolCallId: string): void {
+    const allowed = this.#calls.get(this.#key(runId, toolCallId));
+    if (allowed) allowed.used = false;
+  }
 }
