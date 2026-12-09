@@ -74,10 +74,10 @@ describe("break_glass and sso", () => {
     });
   });
 
-  it("sso is stubbed not configured until KOBE-626/631", async () => {
+  it("sso is stubbed not configured until KOBE-626/631, in words true with or without SSO", async () => {
     expect(await ssoCheck.run({} as never)).toEqual({
       status: "not_configured",
-      label: "Not checked yet",
+      label: "Single sign-on check not available yet",
     });
   });
 });

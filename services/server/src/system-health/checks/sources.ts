@@ -29,6 +29,8 @@ export type TlsProbeResult =
 export interface Sh3Sources {
   /** The CNPG cluster and its backups (chart `postgres.mode=cnpg` + `systemHealth.cnpg.enabled`). */
   readonly cnpg?: CnpgReader;
+  /** CNPG reads are set up (`systemHealth.cnpg` names the cluster), with or without a reader. */
+  readonly cnpgExpected?: boolean;
   readonly auditAnchor?: () => AnchorVerification;
   /** Audit forwarding destinations configured on this install (empty: forwarding off). */
   readonly auditForwarding?: readonly ForwardDestination[];

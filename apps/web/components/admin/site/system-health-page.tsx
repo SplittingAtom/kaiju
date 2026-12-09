@@ -12,7 +12,7 @@ import {
 } from "../../../lib/admin/api/site/system-health";
 import type { ApiError } from "../../../lib/api/client";
 import { ErrorNotice } from "../error-notice";
-import { HEALTH_STATUS, StatusMark } from "../health-status";
+import { StatusMark, statusMeta } from "../health-status";
 import {
   Button,
   Notice,
@@ -152,7 +152,7 @@ function HealthView({ data, now }: { readonly data: SystemHealth; readonly now: 
 
 function CardTile({ card, now }: { readonly card: HealthCard; readonly now: number }) {
   return (
-    <li aria-label={`${card.title}: ${HEALTH_STATUS[card.status].text}`}>
+    <li aria-label={`${card.title}: ${statusMeta(card.status).text}`}>
       <a
         href={`#${cardAnchor(card.id)}`}
         className="kaiju-panel box-border block h-full rounded-lg border border-console-border bg-console-bg p-3 text-inherit no-underline hover:border-console-control"

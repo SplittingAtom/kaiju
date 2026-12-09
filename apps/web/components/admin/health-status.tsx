@@ -49,8 +49,12 @@ export const HEALTH_STATUS: Readonly<
   },
 };
 
+/** A status's words and colours; an unknown status (a newer server in a rollout) reads Unknown. */
+export const statusMeta = (status: CheckStatus) => HEALTH_STATUS[status] ?? HEALTH_STATUS.unknown;
+
 export function StatusMark({ status }: { readonly status: CheckStatus }) {
-  const s = HEALTH_STATUS[status];
+  // A status this build does not know (old and new pods mixed in a rollout or a rollback): Unknown.
+  const s = statusMeta(status);
   const Icon = s.icon;
   return (
     <span className={`inline-flex items-center gap-1 ${s.cls}`}>

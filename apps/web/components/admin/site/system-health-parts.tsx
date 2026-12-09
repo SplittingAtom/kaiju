@@ -7,7 +7,7 @@ import {
   type HealthDetails,
 } from "../../../lib/admin/api/site/system-health";
 import type { ApiResult } from "../../../lib/api/client";
-import { HEALTH_STATUS } from "../health-status";
+import { statusMeta } from "../health-status";
 import {
   Table,
   TableBody,
@@ -43,7 +43,7 @@ export function historyText(cells: readonly (CheckStatus | null)[]): string {
   for (const c of cells) counts.set(c, (counts.get(c) ?? 0) + 1);
   const parts = ORDER.flatMap((s) => {
     const n = counts.get(s) ?? 0;
-    return n === 0 ? [] : [`${HEALTH_STATUS[s].text} ${n}`];
+    return n === 0 ? [] : [`${statusMeta(s).text} ${n}`];
   });
   const none = counts.get(null) ?? 0;
   if (none > 0) parts.push(`no result ${none}`);
@@ -59,7 +59,7 @@ export function HistoryStrip({ cells }: { readonly cells: readonly (CheckStatus 
         <span
           // Cells are positional (one per 15 minutes); the index is their identity.
           key={i}
-          className={`w-[3px] ${c === null ? "bg-transparent" : HEALTH_STATUS[c].fill}`}
+          className={`w-[3px] ${c === null ? "bg-transparent" : statusMeta(c).fill}`}
         />
       ))}
     </div>

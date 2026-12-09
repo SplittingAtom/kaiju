@@ -95,7 +95,7 @@ export const ssoCheck: SystemCheckDef = {
   href: "/admin/site/sso",
   docs: docsFor("sso"),
   threshold: () => "Problem: discovery fails; warning: no SCIM sync in 24 h",
-  run: async () => notConfigured("Not checked yet"),
+  run: async () => notConfigured("Single sign-on check not available yet"),
 };
 
 export const SECURITY_CHECKS: readonly SystemCheckDef[] = [

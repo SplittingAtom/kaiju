@@ -31,8 +31,11 @@ a feature is not set up.
     red still wins for node_disk); unreachable/refused/bad answer stay unknown.
   - `workspace_volumes`: "Prometheus not configured; no volume Pending" (Pending still yellow).
   - `longhorn` (check off), `object_store` (no S3), `pg_replication` + `backup_age` (no CNPG
-    source: "External Postgres or CNPG reads off"; forbidden/not found/read errors stay unknown),
-    `mail` (no SMTP), `tls_expiry` (public URL not https), `sso` (stub until KOBE-626/631).
+    source and `systemHealth.cnpg` unset: "External Postgres or CNPG reads off"; set up but no
+    reader, i.e. no Kubernetes access: unknown "Not visible to Kaiju" (review of #877, via the
+    `cnpgExpected` source); forbidden/not found/read errors stay unknown),
+    `mail` (no SMTP), `tls_expiry` (public URL not https), `sso` (stub until KOBE-626/631,
+    reason "Single sign-on check not available yet", true with or without SSO; review of #877).
   - Were green, now not_configured: `audit_forwarding` with no destination ("No forwarding
     destination set"), `embeddings` with no model set. Both are features not set up; left green
     they would look like a passing check.
@@ -47,7 +50,8 @@ a feature is not set up.
   an IPv4-shaped node name and pins that other hosts, IPs, URLs, errors and a node name embedded
   in a longer host still trip it.
 - Web: `CheckStatus` gains `not_configured`; the Site home tile shows it as "Not configured" with
-  a dashed-circle icon, muted. The OpenAPI response description says it is never counted.
+  a dashed-circle icon, muted, and any status it does not know (old/new pods in a rollout or a
+  rollback) as Unknown instead of crashing (`system-health-tile.test.tsx`). The OpenAPI response description says it is never counted.
 - Protocol: the status is not in `packages/protocol` (web has its own admin API types), so no
   contract PR is needed.
 - Guide: `docs/guide/admin/site-admin.md` (System health tile) now lists Not configured, says
@@ -59,8 +63,8 @@ a feature is not set up.
 
 - `embeddings` and `audit_forwarding` moved from green to not_configured (not in the brief's
   list); revert if Chris wants them green.
-- `tls_expiry` on an http public URL is not_configured, not a finding; SH-4 could add a security
-  hint for it.
+- Decided (coordinator, review of #877, by Chris's rule): `tls_expiry` on an http public URL stays
+  not_configured (TLS not set up = not configured).
 
 ## Evidence (acceptance criteria → test or command output)
 
