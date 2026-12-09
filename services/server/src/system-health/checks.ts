@@ -1,6 +1,8 @@
 import { sql, type KaijuDb } from "@kaiju/db";
 import { isCurrent, readTeamReconcile } from "../admin-attention/reconcile-state.js";
 import type { MetricsReader } from "../session-usage/metrics.js";
+import { SH2_CHECKS } from "./checks/compute/index.js";
+import type { ClusterHealthSources } from "./checks/compute/sources.js";
 import { SH3_CHECKS } from "./checks/sh3.js";
 import type { DeploymentReader } from "./deployments.js";
 import type { JobRunRow } from "./job-runs.js";
@@ -57,6 +59,8 @@ export interface SystemCheckContext {
   /** KOBE-851's metrics reader: its cached Node list gives the node conditions. */
   readonly metrics?: MetricsReader;
   readonly deployments?: DeploymentReader;
+  /** SH-2 (KOBE-929): cached cluster reads, Prometheus, the object-store probe. */
+  readonly cluster?: ClusterHealthSources;
   /** Model calls of the last hour, rolled up by the caller (the Site summary already scans them). */
   readonly providerCalls?: () => Promise<ProviderCallCounts>;
   /** The thresholds in force (Helm override, D7); the defaults when absent. */
@@ -336,6 +340,7 @@ export const SYSTEM_CHECKS: readonly SystemCheckDef[] = [
   teamReconcileCheck,
   modelProvidersCheck,
   backgroundJobsCheck,
+  ...SH2_CHECKS,
   ...SH3_CHECKS,
 ];
 

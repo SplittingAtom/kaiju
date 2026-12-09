@@ -18,6 +18,12 @@
       key: token
 {{- end }}
 {{- end }}
+{{- $lh := $sh.longhorn | default dict -}}
+{{- if $lh.enabled }}
+{{- /* KOBE-929: the longhorn check lists volumes there (the Role of system-health-rbac.yaml). */}}
+- name: KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE
+  value: {{ $lh.namespace | quote }}
+{{- end }}
 {{- if and (eq .Values.postgres.mode "cnpg") ($sh.cnpg | default dict).enabled }}
 {{- /* KOBE-930: the CNPG Cluster the pg_replication and backup_age checks read (Role above). */}}
 - name: KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER

@@ -419,6 +419,7 @@ export async function startServer(
     serverJobs: isServer ? serverJobsOptions(config, settings) : undefined,
     startSeeds,
     sandbox,
+    s3: settings.s3,
     providerRuntime,
     lifecycle,
     workspaceSync,
