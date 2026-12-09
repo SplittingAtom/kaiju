@@ -173,9 +173,7 @@ describe("one pane, and the Threads panel closing (KOBE-940)", { timeout: 30_000
     openApp(fake, a);
     await focused();
     const dialog = await openPanel();
-    await userEvent
-      .setup()
-      .click(within(dialog).getByRole("button", { name: "Close Threads" }));
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Close Threads" }));
     await closed();
     await focused();
     expect(window.location.search).toBe(`?thread=${a}`);

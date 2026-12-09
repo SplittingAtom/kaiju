@@ -265,11 +265,7 @@ export function SplitColumn({
 const MIN_BAND_PX = 40;
 
 /** Where the band goes (fixed): the column's edge, as deep as the panel's margin there. */
-export function bandBox(
-  column: DOMRect,
-  panel: DOMRect | null,
-  side: boolean,
-): CSSProperties {
+export function bandBox(column: DOMRect, panel: DOMRect | null, side: boolean): CSSProperties {
   if (side) {
     const margin = panel === null ? 0 : column.right - panel.right;
     const width = Math.max(MIN_BAND_PX, Math.round(margin));

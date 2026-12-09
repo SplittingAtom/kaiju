@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in progress
+- **Status:** in review (PR #885)
 - **Branch / worktree:** `kobe-940-split-followups` in `../Kaiju-wt940`
 - **Depends on:** KOBE-917 (#862), KOBE-916, KOBE-947
 
