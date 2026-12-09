@@ -432,3 +432,93 @@ describe("tool clocks (KOBE-871)", () => {
     expect(apply(newLiveRun(RUN), [call()]).run.clock).toBeUndefined();
   });
 });
+
+describe("control events before their tool.call (KOBE-954)", () => {
+  // KOBE-953: under a Pi event backlog the server can append a call's approval, denial or file
+  // proposal before the `tool.call` that the queued Pi events still carry.
+  const at = (iso: string, e: KaijuEvent): KaijuEvent => ({ ...e, ts: iso });
+  const call = (id: string, tool: string) =>
+    ev("tool.call", { tool_call_id: id, message_id: "m1", tool, input: {}, risk: "write" });
+  const approval = {
+    approval_id: "00000000-0000-4000-8000-000900000002",
+    tool_call_id: "tc1",
+    tool: "bash",
+    input: {},
+    risk: "write" as const,
+    reasons: [],
+    expires_at: "2026-12-03T11:00:00Z",
+  };
+  const resolved = {
+    approval_id: approval.approval_id,
+    tool_call_id: "tc1",
+    decision: "allowed" as const,
+    cause: "user" as const,
+    remembered: false,
+  };
+  const denied = {
+    tool_call_id: "tc2",
+    tool: "mcp__jira__delete",
+    reasons: [{ code: "team_deny_rule" as const, stage: "team_deny" as const, message: "No" }],
+  };
+  const proposal = {
+    tool_call_id: "tc3",
+    path: "notes.md",
+    base_sha256: "a".repeat(64),
+    content: "new\n",
+    summary: "Tidies the note",
+  };
+  const result = (id: string) =>
+    ev("tool.result", {
+      tool_call_id: id,
+      tool: "bash",
+      is_error: false,
+      preview: "ok",
+      truncated: false,
+    });
+
+  it("keeps each call's approval, denial and proposal, and one tool part per call", () => {
+    seq = 0;
+    const { run } = apply(newLiveRun(RUN), [
+      ev("approval.requested", approval),
+      ev("policy.denied", denied),
+      ev("file.edit_proposed", proposal),
+      call("tc1", "bash"),
+      call("tc2", "mcp__jira__delete"),
+      call("tc3", "propose_file_edit"),
+      ev("approval.resolved", resolved),
+      result("tc1"),
+    ]);
+    expect(run.tools.tc1?.approvalRequested).toEqual(approval);
+    expect(run.tools.tc1?.approvalResolved).toEqual(resolved);
+    expect(run.tools.tc1?.call?.tool).toBe("bash");
+    expect(run.tools.tc1?.result?.is_error).toBe(false);
+    expect(run.tools.tc2?.denied).toEqual(denied);
+    expect(run.tools.tc2?.call?.tool).toBe("mcp__jira__delete");
+    expect(run.tools.tc3?.fileEdit).toEqual(proposal);
+    expect(run.tools.tc3?.call?.tool).toBe("propose_file_edit");
+    expect(run.messages).toEqual([
+      {
+        messageId: "m1",
+        parts: [
+          { kind: "tool", toolCallId: "tc1" },
+          { kind: "tool", toolCallId: "tc2" },
+          { kind: "tool", toolCallId: "tc3" },
+        ],
+      },
+    ]);
+  });
+
+  it("leaves the approval wait out of the tool's time when the call arrives after the allow", () => {
+    seq = 0;
+    const { run } = apply(newLiveRun(RUN), [
+      at("2026-12-03T10:00:01.000Z", ev("approval.requested", approval)),
+      at("2026-12-03T10:00:31.000Z", ev("approval.resolved", resolved)),
+      at("2026-12-03T10:00:40.000Z", call("tc1", "bash")),
+      at("2026-12-03T10:00:44.000Z", result("tc1")),
+    ]);
+    const clock = run.tools.tc1?.clock;
+    expect(clock?.callAt).toBe(Date.parse("2026-12-03T10:00:01.000Z"));
+    expect(clock?.waitedMs).toBe(30_000);
+    expect(clock?.resultAt).toBe(Date.parse("2026-12-03T10:00:44.000Z"));
+  });
+});
