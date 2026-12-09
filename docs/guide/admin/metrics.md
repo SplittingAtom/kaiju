@@ -38,3 +38,10 @@ be required on top.
 Ask whoever installed Kaiju. The installation guide (`docs/install.md`, section "Metrics
 (Prometheus)") and `docs/metrics.md` describe the settings, the full list of metrics, a starter
 Grafana dashboard and how to scrape the model gateway's own provider metrics.
+
+## Prometheus and System health
+
+The Site console's [System health](system-health.md) page can also read a Prometheus for node
+disk use, workspace volume use, node clocks and scrape targets. Without one those rows say **Not
+configured**. It is the same kind of deployment setting (`systemHealth.prometheus.url`, install
+guide section "System health"), and Kaiju sends that Prometheus only fixed queries.

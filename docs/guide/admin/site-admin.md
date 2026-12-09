@@ -33,8 +33,10 @@ next refresh; the other cards are not affected.
 | **Connectors failing their check**           | Connectors (the last periodic check failed)                        |
 | **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                      |
 | **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began |
+| **System health problems**                   | System health (the checks now at Problem; the age is the oldest)   |
 
-Site admins see every card. A **Skill reviewer** sees only the Skill Registry card and a **Site
+Site admins see every card. **System health problems** never sends email: the card and the
+page are the only notice. A **Skill reviewer** sees only the Skill Registry card and a **Site
 memory steward** only the Site memory proposals card; other users don't see the area. Each card
 counts only what you can decide: your own break-glass and legal hold requests, your own Registry
 submissions and Site proposals you made or confirmed are left out (they wait for another admin),
@@ -90,8 +92,8 @@ workspace for the last 24 hours and the last 7 days. Two more tiles:
   install has not set up (for example no Prometheus URL, no mail server, no object storage, an
   external Postgres, or the Longhorn check turned off); the line says what is missing. The overall
   status is the worst line, leaving Not configured lines out, so an install without optional
-  features can still be OK; Unknown ranks below Warning. A fuller **System health** page will
-  follow; the tile then links to it.
+  features can still be OK; Unknown ranks below Warning. The tile's title opens the
+  [System health](system-health.md) page, with every check, its thresholds and what to do.
 
 Tool-call failures, median answer times and the most used skills are per workspace only (they
 are on each Team console home). The tiles are for site admins (the System health tile for the
@@ -446,6 +448,10 @@ whether one stopped (see the install guide's "Workspace deletion").
 
 ## System
 
+- **System health**: the whole install's health on one page: an overall status, the Compute,
+  Storage, Database, Services and Security cards, every check with its threshold in force, the
+  last 24 hours and what to do, and **Refresh**. Owner and Admins only; see
+  [System health](system-health.md).
 - **Appearance**: the site name (also used in email subjects and text), logo, dark logo, favicon
   and style preset. See
   [Appearance](../appearance.md).

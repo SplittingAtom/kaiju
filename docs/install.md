@@ -1831,6 +1831,50 @@ starter Grafana dashboard and the cardinality rules are in [metrics.md](metrics.
 without a Prometheus: `kubectl -n <ns> port-forward deploy/<release>-server 9464` and
 `curl -s localhost:9464/metrics | grep kaiju_build_info` (port-forward bypasses NetworkPolicy).
 
+### System health
+
+The Site console's **System health** page (Owner and Admins; guide: `docs/guide/admin/system-health.md`)
+checks the install every minute. It needs nothing to start; these values add to it:
+
+```yaml
+systemHealth:
+  thresholds: {} # e.g. { postgres: { slowMs: 500 }, node_disk: { usedShareRed: 0.85 } }
+  prometheus:
+    url: "" # e.g. http://prometheus.monitoring.svc:9090: node disk, volumes, clocks, scrapes
+    bearerTokenSecret: "" # optional Secret (key `token`)
+    namespaceSelector: {} # with server.networkPolicy.restrictEgress: where Prometheus runs
+    podSelector: {}
+    port: 9090
+  rbac: { releasePods: true, teamReads: true }
+  longhorn: { enabled: false, namespace: longhorn-system }
+  cnpg: { enabled: true }
+  testOverrides: { enabled: false } # test installs only (below)
+```
+
+- **Thresholds** are changed here only (each check's keys are in
+  `services/server/src/system-health/thresholds.ts`); an unknown check or key, or a warning limit
+  past its problem limit, fails the server's start. The page shows the thresholds in force.
+- **Prometheus** is optional. Without it the node disk, workspace volume, clock and scrape rows
+  say **Not configured** (node disk still turns Problem on the DiskPressure condition). Kaiju
+  sends only fixed queries.
+- **RBAC** the checks add, all read-only: `pods` list in the release namespace
+  (`rbac.releasePods`); `sandboxwarmpools` get/list and `persistentvolumeclaims` list in each team
+  namespace (`rbac.teamReads`); Longhorn `volumes` list in its namespace (`longhorn.enabled`);
+  the CNPG `clusters` get and `backups` list (`cnpg.enabled`, with `postgres.mode=cnpg`). Never a
+  cluster-wide pod list, `nodes/proxy`, Secrets or any write. Turn a grant off and its rows say
+  Unknown.
+- **Long transactions** need the app role in `pg_read_all_stats`. The bundled CloudNativePG
+  cluster sets it; on an external Postgres run once, as an admin:
+  `GRANT pg_read_all_stats TO <app role>;` (without it the row is Unknown).
+- **`testOverrides.enabled`** is for test installs only: it lets a Site admin set a threshold
+  override through the API (`PUT /v1/site/system-health/test-override` with
+  `{"thresholds": {"<check>": {"<key>": <n>}}, "minutes": 1-15}`, `DELETE` to clear) that expires
+  on its own after at most 15 minutes and is audited (`site.system_health.test_override`). The
+  browser spec `e2e/browser/tests/system-health.spec.ts` uses it to force a row to Problem. Leave it
+  off elsewhere: then the routes answer 404 and the thresholds come from the values only.
+
+The checks' metrics for Prometheus are separate: see [Metrics (Prometheus)](#metrics-prometheus).
+
 ### Private certificate authorities
 
 When a service the server calls over TLS (a syslog or OTLP collector for audit forwarding, an OIDC
