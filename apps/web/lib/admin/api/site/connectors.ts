@@ -144,6 +144,32 @@ export function appGrantsRemovedBy(t: ToolReview): number {
   return same ? 0 : (t.appGrants ?? 0);
 }
 
+/**
+ * KOBE-936 ac-4: what differs between a changed tool's approved and live definitions, so the
+ * review says why it waits (an annotation-only change is drift since KOBE-936). Empty for a new
+ * tool.
+ */
+export function changedParts(t: ToolReview): string[] {
+  const { approved, live } = t;
+  if (!approved || !live) return [];
+  const differs = (a: unknown, b: unknown) => canonicalJson(a ?? null) !== canonicalJson(b ?? null);
+  const parts: [string, boolean][] = [
+    ["description", approved.description !== live.description],
+    ["input schema", differs(approved.inputSchema, live.inputSchema)],
+    ["risk hints", differs(approved.annotations ?? {}, live.annotations ?? {})],
+    ["app template", differs(approved.ui?.resourceUri, live.ui?.resourceUri)],
+    ["visibility", differs(approved.ui?.visibility, live.ui?.visibility)],
+  ];
+  return parts.filter(([, changed]) => changed).map(([part]) => part);
+}
+
+/** "Changed: description, input schema and risk hints". */
+export function changedPartsText(parts: readonly string[]): string {
+  const head = parts.slice(0, -1);
+  const list = head.length === 0 ? parts.join("") : `${head.join(", ")} and ${parts.at(-1)}`;
+  return `Changed: ${list}`;
+}
+
 export async function listConnectorTools(id: string): Promise<ApiResult<readonly ToolReview[]>> {
   const res = await apiRequest<{ tools: readonly ToolReview[] }>(
     `${BASE}/${encodeURIComponent(id)}/tools`,

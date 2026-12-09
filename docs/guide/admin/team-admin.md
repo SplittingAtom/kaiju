@@ -214,8 +214,8 @@ not be offered under Read-only tools**. A tool only an app may call (not the age
 tools in either column, or use **Choose all** and **Clear all**. A connector with 12 tools or more
 gets a **Filter tools** field (by name or title, "10 of 140 tools"); the buttons then read
 **Choose all shown** and **Clear all shown** and act on the filtered tools only, and each column
-scrolls on its own. On a narrow window the columns stack. A tool changed upstream shows
-**Unavailable** until a site admin approves it again. A tool that opens an app card (an MCP Apps
+scrolls on its own. On a narrow window the columns stack. A tool changed upstream (its
+description, inputs or risk hints) shows **Unavailable** until a site admin approves it again. A tool that opens an app card (an MCP Apps
 `ui://` template) carries an **MCP-UI** badge; hover or focus it to see the template and whether a
 site admin has approved it (an app that is not approved yet does not open).
 
