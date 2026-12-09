@@ -1,3 +1,4 @@
+import { SystemHealthHandle } from "../system-health/handle.js";
 import { loadMetricsConfig, startMetrics } from "@kaiju/telemetry";
 import { startTracingSync } from "../tracing/runtime.js";
 import type { Logger } from "pino";
@@ -411,8 +412,18 @@ export async function startServer(
   if (lifecycle) waker.set(lifecycle.waker);
   // An approved Workspace deletion hibernates the Workspace's sandboxes (KOBE-790).
   if (lifecycle && deps) deps.teamHibernator.set(lifecycle);
+  // KOBE-931: the System health routes reach this process's runner through the handle.
+  const systemHealth =
+    isServer && deps
+      ? new SystemHealthHandle({
+          db: deps.database.db,
+          thresholds: config.systemHealth.thresholds,
+          testOverrides: config.systemHealth.testOverrides,
+        })
+      : undefined;
   const context: ProcessJobsContext = {
     config,
+    ...(systemHealth ? { systemHealth } : {}),
     log,
     isolation: isolation.gate,
     deps,
@@ -440,6 +451,7 @@ export async function startServer(
   const stopJobs = startServerJobs(jobs, log, JOB_STOP_TIMEOUT_MS);
   const app: AppOptions = {
     isolation: isolation.gate,
+    ...(systemHealth ? { systemHealth } : {}),
     hstsIncludeSubDomains: config.auth?.hstsIncludeSubDomains ?? false,
     ingressRateLimit: config.auth?.ingressRateLimit ?? "unknown",
     tracing: { helm: settings.tracing, ...(tracingSync ? { sync: tracingSync } : {}) },

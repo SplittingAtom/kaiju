@@ -24,6 +24,7 @@ import {
   siteUsersReactivate,
 } from "./people.js";
 import { siteAuditList, siteUsageRead } from "./reads.js";
+import { siteSystemHealth } from "./system-health.js";
 import {
   siteTeamMembersAdd,
   siteTeamMembersList,
@@ -98,4 +99,5 @@ export const KAIJU_SITE_TOOLS: readonly KaijuTool[] = [
   siteBudgetSet,
   siteUsageRead,
   siteAuditList,
+  siteSystemHealth,
 ];

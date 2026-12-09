@@ -457,6 +457,9 @@ describe("Site console home tiles", () => {
     };
     // web is one replica short: yellow is the worst.
     expect(health.status).toBe("yellow");
+    // KOBE-931: the tile links to the System health page.
+    expect(ts.find((t) => t.kind === "system_health")?.href).toBe("/admin/site/health");
+    expect(Object.keys(health.checks[0] ?? {})).not.toContain("changedAt");
     // KOBE-852's checks; SH-2 and SH-3 add more (their own tests).
     expect(Object.fromEntries(health.checks.map((c) => [c.id, [c.status, c.label]]))).toMatchObject(
       {

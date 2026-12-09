@@ -52,6 +52,8 @@ import { scimRoutes } from "./routes/scim.js";
 import { siteAttentionRoutes, teamAttentionRoutes } from "./routes/admin-attention.js";
 import { siteSummaryRoutes, teamSummaryRoutes } from "./routes/admin-summary.js";
 import { siteHealthRoutes } from "./routes/site-health.js";
+import { siteSystemHealthRoutes } from "./routes/site-system-health.js";
+import { SystemHealthHandle } from "./system-health/handle.js";
 import { siteIsolationRoutes } from "./routes/site-isolation.js";
 import { siteTracingRoutes } from "./routes/site-tracing.js";
 import type { TracingSync } from "./tracing/runtime.js";
@@ -190,6 +192,8 @@ export interface AppOptions {
   readonly ingressRateLimit?: IngressRateLimitSource;
   /** Sandbox CPU/memory for the console homes (KOBE-851); unset: "not available". */
   readonly sessionUsage?: SessionUsageSource;
+  /** Site console → System → System health (KOBE-931): this process's runner handle. */
+  readonly systemHealth?: SystemHealthHandle;
   /** Site console → System → Observability (KOBE-643): the Helm values and this replica's sync. */
   readonly tracing?: {
     readonly helm: TracingHelm;
@@ -448,6 +452,14 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
     );
   }
   api.route("/site/sessions", siteSessionRoutes(deps, options.sessionUsage));
+  // KOBE-931: the System health page, Refresh and the test-only override.
+  api.route(
+    "/site/system-health",
+    siteSystemHealthRoutes(
+      deps.database.db,
+      options.systemHealth ?? new SystemHealthHandle({ db: deps.database.db }),
+    ),
+  );
   api.route(
     "/site/health",
     siteHealthRoutes({ ingressRateLimit: options.ingressRateLimit ?? "unknown" }),

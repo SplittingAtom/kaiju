@@ -43,7 +43,7 @@ async function read<T>(what: string, fn: () => Promise<T>): Promise<Read<T>> {
 }
 
 /** Kaiju's pods in the release namespace and in every team namespace. */
-async function allKaijuPods(kube: KubeHealthReader): Promise<Read<KubeObject[]>> {
+export async function allKaijuPods(kube: KubeHealthReader): Promise<Read<KubeObject[]>> {
   const release = await read("Kaiju's pods", () => kube.releasePods());
   if (!release.ok) return release;
   const teams = await read("Workspace namespaces", () => kube.teamNamespaces());

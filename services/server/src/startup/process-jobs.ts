@@ -29,7 +29,12 @@ import { createClusterHealthSources } from "../system-health/checks/compute/wiri
 import { buildSh3Sources } from "../system-health/checks/sources-build.js";
 import { createDeploymentReader } from "../system-health/deployments.js";
 import { createJobRunRecorder, type JobRunRecorder } from "../system-health/job-runs.js";
-import { SYSTEM_HEALTH_LOCK, SystemHealthRunner } from "../system-health/runner.js";
+import type { SystemHealthHandle } from "../system-health/handle.js";
+import {
+  SYSTEM_HEALTH_LOCK,
+  SystemHealthRunner,
+  type HealthSources,
+} from "../system-health/runner.js";
 
 /** Orbit evals and external scans whose driver died with a server are swept this often. */
 export const EVAL_SWEEP_MS = 60_000;
@@ -62,6 +67,8 @@ export interface ProcessJobsContext {
   readonly skillEvalRunner: SkillEvalRunner | undefined;
   readonly kickSkillEvals: () => void;
   readonly skillEvalReaperLock: ReconcileLock | undefined;
+  /** The System health routes' handle (KOBE-931): the runner attaches itself here. */
+  readonly systemHealth?: SystemHealthHandle;
 }
 
 const job = (name: string, start: () => () => unknown): ProcessJob => ({ name, start });
@@ -224,6 +231,31 @@ function systemHealthJobs(c: ProcessJobsContext): ProcessJob[] {
   const deps = c.deps;
   if (!deps || c.config.process !== "server") return [];
   const sandbox = c.sandbox;
+  const handle = c.systemHealth;
+  const sources: HealthSources = {
+    ...(sandbox
+      ? {
+          metrics: createMetricsReader({
+            kube: sandbox.kube,
+            enabled: sandbox.settings.sessionMetrics.enabled,
+          }),
+          deployments: createDeploymentReader({
+            kube: sandbox.kube,
+            namespace: sandbox.settings.releaseNamespace,
+          }),
+        }
+      : {}),
+    // SH-2 (KOBE-929): cluster reads, Prometheus, the object-store probe.
+    cluster: createClusterHealthSources({
+      ...(sandbox ? { kube: sandbox.kube, sandbox: sandbox.settings } : {}),
+      isolation: () => c.isolation.status(),
+      prometheusUrl: c.config.systemHealth.prometheusUrl,
+      prometheusToken: c.config.systemHealth.prometheusToken,
+      longhornNamespace: c.config.systemHealth.longhornNamespace,
+      ...(c.s3 ? { s3: c.s3 } : {}),
+    }),
+    ...buildSh3Sources({ config: c.config, deps, sandbox }),
+  };
   const runner = new SystemHealthRunner({
     db: deps.database.db,
     lock: createPgReconcileLock(
@@ -233,31 +265,11 @@ function systemHealthJobs(c: ProcessJobsContext): ProcessJob[] {
     ),
     log: c.log,
     thresholds: c.config.systemHealth.thresholds,
-    sources: {
-      ...(sandbox
-        ? {
-            metrics: createMetricsReader({
-              kube: sandbox.kube,
-              enabled: sandbox.settings.sessionMetrics.enabled,
-            }),
-            deployments: createDeploymentReader({
-              kube: sandbox.kube,
-              namespace: sandbox.settings.releaseNamespace,
-            }),
-          }
-        : {}),
-      // SH-2 (KOBE-929): cluster reads, Prometheus, the object-store probe.
-      cluster: createClusterHealthSources({
-        ...(sandbox ? { kube: sandbox.kube, sandbox: sandbox.settings } : {}),
-        isolation: () => c.isolation.status(),
-        prometheusUrl: c.config.systemHealth.prometheusUrl,
-        prometheusToken: c.config.systemHealth.prometheusToken,
-        longhornNamespace: c.config.systemHealth.longhornNamespace,
-        ...(c.s3 ? { s3: c.s3 } : {}),
-      }),
-      ...buildSh3Sources({ config: c.config, deps, sandbox }),
-    },
+    sources,
+    // KOBE-931: the test-only override, when the chart turns it on (test installs only).
+    ...(handle ? { thresholdsNow: (now: Date) => handle.thresholds(now) } : {}),
   });
+  handle?.attach(runner, sources);
   return [
     job("system-health", () => {
       runner.start();

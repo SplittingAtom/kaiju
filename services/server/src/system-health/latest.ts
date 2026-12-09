@@ -19,6 +19,8 @@ export const STALE_LABEL = "Not checked recently";
 
 export interface LatestOutcome extends SystemCheckOutcome {
   readonly checkedAt: Date;
+  /** When the stored status last changed (KOBE-931: the attention card's age). */
+  readonly changedAt: Date;
 }
 
 export async function readLatestHealth(
@@ -32,14 +34,18 @@ export async function readLatestHealth(
     label: string;
     value: string | null;
     checked_at: Date | string;
-  }>(sql`SELECT check_id, status, label, value, checked_at FROM system_health_latest`);
+    changed_at: Date | string;
+  }>(sql`SELECT check_id, status, label, value, checked_at, changed_at FROM system_health_latest`);
   const rows = new Map(res.rows.map((r) => [r.check_id, r]));
   return checks.flatMap((c): LatestOutcome[] => {
     const r = rows.get(c.id);
     if (r === undefined) return [];
     const checkedAt = new Date(r.checked_at);
+    const changedAt = new Date(r.changed_at);
     if (now.getTime() - checkedAt.getTime() > STALE_INTERVALS * c.intervalMs) {
-      return [{ id: c.id, title: c.title, status: "unknown", label: STALE_LABEL, checkedAt }];
+      return [
+        { id: c.id, title: c.title, status: "unknown", label: STALE_LABEL, checkedAt, changedAt },
+      ];
     }
     return [
       {
@@ -49,6 +55,7 @@ export async function readLatestHealth(
         label: r.label,
         ...(r.value === null ? {} : { value: r.value }),
         checkedAt,
+        changedAt,
       },
     ];
   });

@@ -24,6 +24,11 @@
 - name: KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE
   value: {{ $lh.namespace | quote }}
 {{- end }}
+{{- if ($sh.testOverrides | default dict).enabled }}
+{{- /* KOBE-931: test installs only; the server's test-override routes answer 404 without it. */}}
+- name: KAIJU_SYSTEM_HEALTH_TEST_OVERRIDES
+  value: "true"
+{{- end }}
 {{- if and (eq .Values.postgres.mode "cnpg") ($sh.cnpg | default dict).enabled }}
 {{- /* KOBE-930: the CNPG Cluster the pg_replication and backup_age checks read (Role above). */}}
 - name: KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER

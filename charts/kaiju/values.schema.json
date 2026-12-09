@@ -150,6 +150,12 @@
           "type": "object",
           "additionalProperties": false,
           "properties": { "enabled": { "type": "boolean" } }
+        },
+        "testOverrides": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Test installs only (KOBE-931): the short-lived threshold override API.",
+          "properties": { "enabled": { "type": "boolean" } }
         }
       }
     },

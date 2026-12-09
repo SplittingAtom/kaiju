@@ -227,6 +227,12 @@ const configSchema = z.object({
     )
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  // KOBE-931: the test-only threshold override of the System health page (chart
+  // systemHealth.testOverrides.enabled; test installs only, off by default).
+  KAIJU_SYSTEM_HEALTH_TEST_OVERRIDES: z
+    .enum(["true", "false", ""])
+    .optional()
+    .transform((v) => v === "true"),
   // Seconds between reconciles of every team namespace's managed objects (KOBE-115); 0 turns the
   // interval off (the run at server start stays).
   KAIJU_TEAM_RECONCILE_SECONDS: z.coerce
@@ -423,6 +429,8 @@ export interface Config {
     readonly prometheusToken: string | undefined;
     /** Longhorn's namespace when its check is on (KOBE-929). */
     readonly longhornNamespace: string | undefined;
+    /** The test-only threshold override routes (KOBE-931); false on real installs. */
+    readonly testOverrides: boolean;
     /** The CNPG cluster's name (KOBE-930); undefined for an external Postgres or reads off. */
     readonly cnpgCluster: string | undefined;
   };
@@ -512,6 +520,7 @@ export function loadConfig(
       prometheusToken: base.data.KAIJU_SYSTEM_HEALTH_PROMETHEUS_TOKEN || undefined,
       longhornNamespace: base.data.KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE,
       cnpgCluster: base.data.KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER,
+      testOverrides: base.data.KAIJU_SYSTEM_HEALTH_TEST_OVERRIDES,
     },
   };
   if (config.process !== "server") return config;

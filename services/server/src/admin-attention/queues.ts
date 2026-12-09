@@ -38,6 +38,8 @@ export const SITE_ATTENTION_KINDS = [
   "connectors_failing",
   "budget_over_warning",
   "team_reconcile_failed",
+  // KOBE-931 (system-health §7): red rows on the System health page; no email (D5).
+  "system_health_problems",
 ] as const;
 
 export type TeamAttentionKind = (typeof TEAM_ATTENTION_KINDS)[number];

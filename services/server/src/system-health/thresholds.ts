@@ -87,19 +87,33 @@ const ORDERED: readonly (readonly [string, string, string])[] = [
  * Throws with the offending paths only (never the values) when the override is invalid.
  */
 export function parseThresholds(json: string | undefined): SystemHealthThresholds {
-  const merged = structuredClone(DEFAULT_THRESHOLDS) as unknown as SystemHealthThresholds;
-  if (json === undefined || json.trim() === "") return merged;
+  const defaults = structuredClone(DEFAULT_THRESHOLDS) as unknown as SystemHealthThresholds;
+  if (json === undefined || json.trim() === "") return defaults;
   let raw: unknown;
   try {
     raw = JSON.parse(json);
   } catch {
     throw new Error("KAIJU_SYSTEM_HEALTH_THRESHOLDS is not valid JSON");
   }
+  return applyThresholdOverride(defaults, raw, "KAIJU_SYSTEM_HEALTH_THRESHOLDS");
+}
+
+/**
+ * `base` with an override object laid over it (a new object; `base` is not changed), validated as
+ * the Helm override is: unknown checks or keys, wrong types and a yellow limit past its red one
+ * throw, naming paths only. Also used by the test-only override of KOBE-931 (`test-override.ts`).
+ */
+export function applyThresholdOverride(
+  base: SystemHealthThresholds,
+  raw: unknown,
+  what = "The thresholds override",
+): SystemHealthThresholds {
   const parsed = overrideSchema.safeParse(raw);
   if (!parsed.success) {
     const paths = parsed.error.issues.map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`);
-    throw new Error(`KAIJU_SYSTEM_HEALTH_THRESHOLDS is invalid: ${paths.join("; ")}`);
+    throw new Error(`${what} is invalid: ${paths.join("; ")}`);
   }
+  const merged = structuredClone(base);
   const table = merged as unknown as Record<string, Record<string, number>>;
   for (const [check, keys] of Object.entries(parsed.data)) {
     for (const [key, value] of Object.entries(keys ?? {})) {
@@ -109,9 +123,7 @@ export function parseThresholds(json: string | undefined): SystemHealthThreshold
   for (const [check, yellow, red] of ORDERED) {
     const t = table[check] as Record<string, number>;
     if ((t[yellow] as number) > (t[red] as number)) {
-      throw new Error(
-        `KAIJU_SYSTEM_HEALTH_THRESHOLDS is invalid: ${check}.${yellow} must not exceed ${check}.${red}`,
-      );
+      throw new Error(`${what} is invalid: ${check}.${yellow} must not exceed ${check}.${red}`);
     }
   }
   return merged;

@@ -17,6 +17,7 @@ import {
   type SiteAttentionKind,
   type Tally,
 } from "./queues.js";
+import { readLatestHealth } from "../system-health/latest.js";
 import { isCurrent, readTeamReconcile } from "./reconcile-state.js";
 
 type SQL = ReturnType<typeof sql>;
@@ -261,6 +262,19 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
       const last = await readTeamReconcile(db);
       if (last === null || last.failed === 0 || !isCurrent(last, now)) return EMPTY_TALLY;
       return { count: last.failed, oldestAt: last.firstFailedAt ?? last.at };
+    },
+  },
+  {
+    kind: "system_health_problems",
+    category: "attention",
+    allows: role("site.health.view"),
+    href: "/admin/site/health",
+    // KOBE-931 (system-health §7, D5: in-app only): the checks whose latest result is red, from
+    // the runner's record (a stale result reads unknown, never red); the age is how long the
+    // oldest has been red.
+    count: async ({ db, now }) => {
+      const red = (await readLatestHealth(db, now)).filter((r) => r.status === "red");
+      return addTallies(red.map((r) => ({ count: 1, oldestAt: r.changedAt.toISOString() })));
     },
   },
   // KOBE-788..799: Workspace deletion requests go here once they exist (kind
