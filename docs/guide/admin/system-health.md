@@ -296,5 +296,6 @@ Problem). See the **Break-glass** page.
 
 #### SSO
 
-Shown as **Single sign-on**. Problem: the identity provider's discovery fails; Warning: no SCIM sync
-in 24 hours. See the **Single sign-on** page.
+Shown as **Single sign-on**. For now the row says Not configured ("Single sign-on check not
+available yet"); once the check ships: Problem when the identity provider's discovery fails,
+Warning with no SCIM sync in 24 hours. See the **Single sign-on** page.
