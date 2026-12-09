@@ -61,8 +61,8 @@ export const CONNECTORS_EVENT_DOCS = {
   },
   "mcp.connector.team_changed": {
     fields:
-      "`connectorId`, `name`, `change` (enabled, exposure_changed, disabled), `exposure?` (read_only, all, custom), `tools?` (the custom tick list, Pi tool names)",
-    when: "A team admin enabled a connector for the team, changed its exposure or tick list, or disabled it (KOBE-104); no event when nothing changed; never URLs or credentials",
+      "`connectorId`, `name`, `change` (enabled, exposure_changed, disabled, member_site_credentials), `exposure?` (read_only, all, custom), `tools?` (the custom tick list, Pi tool names), `memberSiteCredentials?`",
+    when: 'A team admin enabled a connector for the team, changed its exposure or tick list, disabled it (KOBE-104), or turned "Members may use their Site credential" on or off (KOBE-934, `memberSiteCredentials`); no event when nothing changed; never URLs or credentials',
   },
   "mcp.connector.template_placement_set": {
     fields: "`connectorId`, `name`, `uri`, `previous`, `placement`",

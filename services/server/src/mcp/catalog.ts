@@ -1,4 +1,5 @@
 import { modelVisible } from "../connectors/visibility.js";
+import { factMatches, loadSiteCredentialFacts } from "../connectors/site-credential-store.js";
 import {
   isOpenWorld,
   parseMcpToolName,
@@ -10,6 +11,7 @@ import {
   GIT_BUILTIN_CONNECTOR_ID,
   KAIJU_BUILTIN_CONNECTOR_ID,
   and,
+  connectorGrants,
   connectors,
   eq,
   parseToolsSnapshot,
@@ -50,6 +52,10 @@ export interface TeamConnector {
 /** An enabled connector with whose key members call it: their own, or the site's (KOBE-303). */
 export interface EnabledConnector extends TeamConnector {
   readonly credentialSource: ConnectorCredentialSource;
+  /** KOBE-934: the team's switch for members' Site credentials. */
+  readonly memberSiteCredentials?: boolean;
+  /** KOBE-934: whether the member it was loaded for has a grant in the team (when asked). */
+  readonly memberHasGrant?: boolean;
 }
 
 /**
@@ -63,11 +69,34 @@ export function credentialUsed(
   return c.authKind === "none" ? "none" : c.credentialSource;
 }
 
+/**
+ * The credential an allowed call of `principal` goes out with (KOBE-449, KOBE-934), as the reveal
+ * will choose it: for a `member` connector, the member's grant in the team when there is one
+ * (read with the connector, {@link loadTeamConnector}), else their Site credential only when the
+ * team's switch allows it and one exists for the connector's current URL and auth kind (one read
+ * in the member's own transaction, after the team's). No secret is read.
+ */
+export async function credentialFor(
+  db: KaijuDb,
+  principal: { readonly teamId: string; readonly userId: string },
+  c: Pick<EnabledConnector, "id" | "url" | "authKind" | "credentialSource"> &
+    Partial<Pick<EnabledConnector, "memberSiteCredentials" | "memberHasGrant">>,
+): Promise<"none" | "member" | "member_site" | "site"> {
+  const used = credentialUsed(c);
+  if (used !== "member" || c.memberHasGrant !== false || c.memberSiteCredentials !== true) {
+    return used;
+  }
+  const facts = await loadSiteCredentialFacts(db, principal.userId, [c.id]);
+  return facts.some((f) => factMatches(f, c)) ? "member_site" : "member";
+}
+
 /** The connector as enabled in `teamId`, or undefined (not registered, disabled, not enabled). */
 export async function loadTeamConnector(
   db: KaijuDb,
   teamId: string,
   connectorId: string,
+  /** KOBE-934: also read whether this member has a grant in the team (same query). */
+  userId?: string,
 ): Promise<EnabledConnector | undefined> {
   const [row] = await withTeam(db, teamId, (tx) =>
     tx
@@ -81,6 +110,14 @@ export async function loadTeamConnector(
         snapshot: connectors.toolsSnapshot,
         exposure: teamConnectors.exposure,
         enabledTools: teamConnectors.enabledTools,
+        memberSiteCredentials: teamConnectors.memberSiteCredentials,
+        memberHasGrant:
+          userId === undefined
+            ? sql<null>`NULL`
+            : sql<boolean>`EXISTS (SELECT 1 FROM ${connectorGrants}
+                WHERE ${connectorGrants.teamId} = ${teamId}
+                  AND ${connectorGrants.userId} = ${userId}
+                  AND ${connectorGrants.connectorId} = ${connectorId})`,
       })
       .from(teamConnectors)
       .innerJoin(connectors, eq(connectors.id, teamConnectors.connectorId))
@@ -96,6 +133,8 @@ export async function loadTeamConnector(
     exposure: row.exposure,
     enabledTools: row.enabledTools,
     tools: parseToolsSnapshot(row.snapshot),
+    memberSiteCredentials: row.memberSiteCredentials,
+    ...(row.memberHasGrant === null ? {} : { memberHasGrant: row.memberHasGrant }),
   };
 }
 

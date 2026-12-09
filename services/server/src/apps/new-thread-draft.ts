@@ -3,7 +3,11 @@ import type { z } from "zod";
 import { launchAppCardBodySchema } from "@kaiju/protocol";
 import { defaultNewThreadPin } from "../agents/default-agent.js";
 import { resolveAgentPin, type AgentPin } from "../agents/versions.js";
-import { checkConnectorsOff, turnOffAtCreation } from "../connectors/thread-connectors.js";
+import {
+  checkConnectorsOff,
+  turnOffAtCreation,
+  type ChatViewer,
+} from "../connectors/thread-connectors.js";
 import { createThreadBodySchema } from "../threads/schemas.js";
 
 /**
@@ -36,7 +40,7 @@ export type DraftRefusal =
 /** The new thread's pin, checked as thread creation checks it; or why the draft is refused. */
 export async function checkNewThreadDraft(
   tx: KaijuTx,
-  viewer: { readonly teamId: string; readonly userId: string },
+  viewer: ChatViewer,
   draft: NewThreadDraft,
 ): Promise<{ ok: true; pin: AgentPin | null } | { ok: false; error: DraftRefusal }> {
   const off = await checkConnectorsOff(tx, viewer, draft.connectorsOff);
@@ -51,7 +55,7 @@ export async function checkNewThreadDraft(
 /** Writes the draft's off connectors on the thread just created (same transaction). */
 export const writeDraftOff = (
   tx: KaijuTx,
-  viewer: { readonly teamId: string; readonly userId: string },
+  viewer: ChatViewer,
   threadId: string,
   draft: NewThreadDraft,
 ): Promise<void> => turnOffAtCreation(tx, viewer, threadId, draft.connectorsOff);

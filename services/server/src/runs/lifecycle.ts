@@ -146,7 +146,10 @@ export async function promoteInTx(
   if (hold > 0 && (await abortPending(tx, teamId, threadId, hold))) return { transitions };
   // App cards launched during the run that just ended go in first (KOBE-440, D17).
   if (!(await threadRunRows(tx, teamId, threadId)).some((r) => isActiveRunStatus(r.status))) {
-    thread = { ...thread, ...(await insertQueuedAppCardsInTx(tx, teamId, thread)) };
+    thread = {
+      ...thread,
+      ...(await insertQueuedAppCardsInTx(tx, teamId, thread, agents.siteCredentialFacts)),
+    };
   }
   // Stop paused the queue (KOBE-26): it waits for Resume or a new message.
   const paused = await isQueuePaused(tx, teamId, threadId);

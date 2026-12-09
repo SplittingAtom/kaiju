@@ -19,6 +19,7 @@ import { reinstateReturning } from "./reinstate.js";
 import { reopenRetentionInTx, reopenReturnedInTx } from "./reopen.js";
 import { sweepDepartedDrafts } from "../retention/skill-drafts.js";
 import { sweepDepartedGrants } from "../connectors/grant-departures.js";
+import { sweepDeactivatedSiteCredentials } from "../connectors/site-credential-lifecycle.js";
 import {
   purgePortableForUser,
   type PortablePurgeOutcome,
@@ -199,6 +200,13 @@ export function createOffboarding(options: OffboardingOptions): Offboarding {
     } catch (err) {
       failed += 1;
       log.error({ err }, "departed members' connector grants cleanup failed");
+    }
+    try {
+      // KOBE-934: Site credentials of deactivated accounts (a failed deactivation hook's leftovers).
+      grants += await sweepDeactivatedSiteCredentials(ctx.db, { log });
+    } catch (err) {
+      failed += 1;
+      log.error({ err }, "deactivated members' site credentials cleanup failed");
     }
     return { offboarded, purged, held, drafts, grants, failed };
   };

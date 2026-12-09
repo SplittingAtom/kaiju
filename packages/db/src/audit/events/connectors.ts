@@ -54,8 +54,10 @@ export const CONNECTORS_EVENTS = {
   "mcp.connector.team_changed": event("team", {
     connectorId: id,
     name: z.string().max(64),
-    change: z.enum(["enabled", "exposure_changed", "disabled"]),
+    change: z.enum(["enabled", "exposure_changed", "disabled", "member_site_credentials"]),
     exposure: z.enum(["read_only", "all", "custom"]).optional(),
+    /** KOBE-934: the team's switch "Members may use their Site credential", when it changed. */
+    memberSiteCredentials: z.boolean().optional(),
     /** The custom tick list (Pi tool names); empty unless exposure is custom. */
     tools: z.array(z.string().max(256)).max(1000).optional(),
   }),

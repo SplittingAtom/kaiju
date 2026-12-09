@@ -71,6 +71,8 @@ import {
   deleteDeactivatedUserGrants,
   deleteReactivatedUserGrants,
 } from "./connectors/grant-departures.js";
+import { loadSiteCredentialFacts } from "./connectors/site-credential-store.js";
+import { withSiteCredentialFacts } from "./runs/site-facts.js";
 import { NO_PROBE, type ConnectorProbe } from "./connectors/probe.js";
 import type { AppResultsDeps } from "./apps/results.js";
 import { captureKey } from "./apps/capture-ticket.js";
@@ -309,6 +311,9 @@ export interface ServerDeps {
   close(): Promise<void>;
 }
 
+/** Connections of the KOBE-934 Site facts pool (reads only, one short transaction each). */
+const SITE_FACTS_POOL_MAX = 4;
+
 const digest = (value: string): Buffer => createHash("sha256").update(value).digest();
 
 export function createServerDeps(options: ServerDepsOptions): ServerDeps {
@@ -328,6 +333,17 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     applicationName: options.dbPool?.applicationName ?? "kaiju-server",
   });
   observePool("main", database.pool);
+  // KOBE-934: members' Site credential facts read from inside a team transaction (run start,
+  // queued app cards) go through their own small pool: a reader never waits on the main pool, so
+  // team transactions holding main connections cannot starve each other.
+  const siteFactsDatabase = createDb(options.databaseUrl, {
+    ...session,
+    max: SITE_FACTS_POOL_MAX,
+    applicationName: "kaiju-server-site-facts",
+  });
+  observePool("site-facts", siteFactsDatabase.pool);
+  const siteCredentialFacts = (userId: string) =>
+    loadSiteCredentialFacts(siteFactsDatabase.db, userId);
   const authAttempts = new AuthAttemptAudit(database.db);
   authAttempts.start();
   const background = options.background ?? new BackgroundTasks();
@@ -414,7 +430,10 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
   const runContext = options.sandboxWire?.runContext ?? createDbRunContextSource();
   // Workbench test chats (KOBE-323) run their draft alone, whatever resolver runs the rest.
   const runAgents = withSkillEvals(
-    withDraftTests(options.runs?.agents ?? PINNED_AGENTS, options.blobs),
+    withDraftTests(
+      withSiteCredentialFacts(options.runs?.agents ?? PINNED_AGENTS, siteCredentialFacts),
+      options.blobs,
+    ),
   );
   // Titles (KOBE-219) and follow-ups (KOBE-222) after a completed run, off its path.
   const serverCallClient = options.serverCalls
@@ -840,6 +859,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
       await reader.close();
       options.mailer.close();
       await authAttempts.stop();
+      await siteFactsDatabase.close();
       await database.close();
     },
   };

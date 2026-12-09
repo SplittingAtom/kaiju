@@ -30,6 +30,12 @@ const ALLOWED_MENTIONS: Readonly<Record<string, string>> = {
  */
 const ALLOWED_CALLERS: Readonly<Record<string, string>> = {
   "packages/db/src/with-user.ts": "the definition",
+  "services/server/src/connectors/site-credentials.ts":
+    "the member's own store: set, replace, remove, list, promote; userId from the session",
+  "services/server/src/connectors/site-credential-store.ts":
+    "reveal, facts and the KOBE-778 lease for the verified sandbox principal's or session's user",
+  "services/server/src/connectors/site-credential-lifecycle.ts":
+    "lifecycle jobs: deactivation and reactivation hooks, connector-change sweep, offboarding backstop",
 };
 
 const SOURCE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs|sql|sh|bash|py)$/;

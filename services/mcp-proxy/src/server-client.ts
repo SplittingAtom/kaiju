@@ -104,7 +104,7 @@ export type ServerAnswer<T> =
 
 // `source` (KOBE-449): whose key it is, for the call log. A server older than KOBE-449 does not
 // say; it only ever served the member's own grants through this path before KOBE-303.
-const grantSource = z.enum(["member", "site"]).default("member");
+const grantSource = z.enum(["member", "member_site", "site"]).default("member");
 const grantSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("api_key"), api_key: z.string().min(1), source: grantSource }),
   z.object({ kind: z.literal("oauth"), access_token: z.string().min(1), source: grantSource }),

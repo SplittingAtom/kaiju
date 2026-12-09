@@ -2,6 +2,7 @@ import type { ApprovalMode, ErrorInfo, RunTrigger } from "@kaiju/protocol";
 import type { PiThreadConfig, RunMcpContext, SkillBundleRef } from "@kaiju/protocol/sandbox-wire";
 import type { AgentScope, KaijuTx, RunSkillRef } from "@kaiju/db";
 import type { Omission, SkillRef } from "../resolver/resolve.js";
+import type { SiteCredentialFact, SiteFactsReader } from "../connectors/site-credential-store.js";
 
 /**
  * Seams the orchestrator calls on the run-start path, filled in by later tickets. Each runs inside
@@ -37,6 +38,11 @@ export interface AgentResolutionInput {
    * connectors that need no personal credential connect (a team's, under its policy).
    */
   readonly noPersonalGrants?: true;
+  /**
+   * KOBE-934: the owner's Site credential facts (no secret), read outside the run-start
+   * transaction; absent: none (`withSiteCredentialFacts` fills them in).
+   */
+  readonly siteCredentialFacts?: readonly SiteCredentialFact[];
 }
 
 export type AgentResolution =
@@ -83,6 +89,11 @@ export interface RunAgentResolver {
    * reads: it must only read Postgres through `tx` (history reads never wake a sandbox, D14).
    */
   pinnedModel?(tx: KaijuTx, input: AgentPinInput): Promise<string | undefined>;
+  /**
+   * KOBE-934: reads a member's Site credential facts on the Site facts pool (safe inside a team
+   * transaction: it never waits on the main pool). Absent: no member has any.
+   */
+  readonly siteCredentialFacts?: SiteFactsReader;
 }
 
 /** The thread's agent pin as `pinnedModel` reads it (no run yet). */

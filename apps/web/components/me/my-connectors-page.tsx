@@ -1,37 +1,24 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  KEY_HINT,
-  KEY_PATTERN,
-  listGrants,
-  removeGrant,
-  saveGrant,
-  type ConnectorGrant,
-} from "../../lib/admin/api/team/connector-grants";
+import { listGrants, type ConnectorGrant } from "../../lib/admin/api/team/connector-grants";
 import { listTeamConnectors, type TeamConnector } from "../../lib/admin/api/team/connectors";
+import {
+  listSiteCredentials,
+  type SiteCredential,
+} from "../../lib/admin/api/team/site-credentials";
 import { useTeamAccess } from "../admin/console-context";
 import { MyGitConnections } from "../admin/team/git/member-view";
 import { MutationStatus } from "../admin/error-notice";
 import { OauthReturnNotice, useOauthReturn } from "../admin/oauth-return";
-import { DateTime, ResourceView } from "../admin/parts";
-import { useMutation, useResource, type Mutation } from "../admin/use-resource";
-import {
-  Button,
-  Card,
-  EmptyState,
-  Field,
-  FormRow,
-  PageHeader,
-  TextInput,
-  eventTrigger,
-  useConfirm,
-} from "../ui/console";
-import { OauthConnectorCard } from "./oauth-connector-card";
+import { ResourceView } from "../admin/parts";
+import { useMutation, useResource } from "../admin/use-resource";
+import { Card, EmptyState, PageHeader } from "../ui/console";
+import { MemberConnectorCard } from "./member-connector-card";
 
 interface Loaded {
   readonly connectors: readonly TeamConnector[];
   readonly grants: readonly ConnectorGrant[];
+  readonly site: readonly SiteCredential[];
 }
 
 /**
@@ -39,18 +26,24 @@ interface Loaded {
  * credentials; `/v1/connector-grants`): API keys (KOBE-108; sent once and never shown again, only
  * a masked hint comes back) and OAuth sign-ins (KOBE-835: Connect, Reconnect, Disconnect; the
  * callback's result is shown once). OAuth connectors are listed even before they have tools, so a
- * member (or a site admin) can connect first.
+ * member (or a site admin) can connect first. KOBE-934: a `member`-mode connector also takes the
+ * member's Site credential ("For all Workspaces", `/v1/site-credentials`).
  */
 export function MyConnectorsPage() {
   const teamId = useTeamAccess().team.id;
   const { state, reload } = useResource(async () => {
-    const [connectors, grants] = await Promise.all([
+    const [connectors, grants, site] = await Promise.all([
       listTeamConnectors(teamId),
       listGrants(teamId),
+      listSiteCredentials(teamId),
     ]);
     if (!connectors.ok) return connectors;
     if (!grants.ok) return grants;
-    return { ...connectors, data: { connectors: connectors.data, grants: grants.data } };
+    if (!site.ok) return site;
+    return {
+      ...connectors,
+      data: { connectors: connectors.data, grants: grants.data, site: site.data },
+    };
   });
   const mutation = useMutation();
   const returned = useOauthReturn();
@@ -59,7 +52,7 @@ export function MyConnectorsPage() {
     <>
       <PageHeader
         title="My connectors"
-        description="Some connectors act as you: connect your own account (OAuth) or add your own API key. Kaiju stores it encrypted, uses it only for your runs, and never shows it again."
+        description="Some connectors act as you: connect your own account (OAuth) or add your own API key, once for all your Workspaces or for this Workspace only. Kaiju stores it encrypted, uses it only for your runs, and never shows it again."
       />
       <MutationStatus error={mutation.error} notice={mutation.notice} />
       {/* One notice, shown once the list has loaded so its text (the name) never changes after it
@@ -90,23 +83,17 @@ export function MyConnectorsPage() {
           return (
             <div className="flex flex-col gap-3">
               {needYou.map((c) =>
-                c.authKind === "oauth" ? (
-                  <OauthConnectorCard
-                    key={c.id}
-                    teamId={teamId}
-                    connector={c}
-                    grant={data.grants.find((g) => g.connectorId === c.id) ?? null}
-                    mutation={mutation}
-                    onChanged={reload}
-                  />
-                ) : c.credentialSource === "site" ? (
+                c.credentialSource === "site" && c.authKind === "api_key" ? (
                   <ProvidedCard key={c.id} connector={c} />
                 ) : (
-                  <KeyCard
+                  <MemberConnectorCard
                     key={c.id}
                     teamId={teamId}
                     connector={c}
                     grant={data.grants.find((g) => g.connectorId === c.id) ?? null}
+                    site={
+                      data.site.find((s) => s.connectorId === c.id && s.kind === c.authKind) ?? null
+                    }
                     mutation={mutation}
                     onChanged={reload}
                   />
@@ -130,111 +117,6 @@ function ProvidedCard({ connector: c }: { readonly connector: TeamConnector }) {
           ? "Provided by your organization: you need no key of your own."
           : "Your organization provides the key but has not set it yet: ask a site admin. You need no key of your own."}
       </p>
-    </Card>
-  );
-}
-
-function KeyCard({
-  teamId,
-  connector: c,
-  grant,
-  mutation,
-  onChanged,
-}: {
-  readonly teamId: string;
-  readonly connector: TeamConnector;
-  readonly grant: ConnectorGrant | null;
-  readonly mutation: Mutation;
-  readonly onChanged: () => void;
-}) {
-  const [key, setKey] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const [confirm, confirmDialog] = useConfirm();
-  const input = useRef<HTMLInputElement>(null);
-  // The Remove button goes with the key: once the list shows it gone, focus moves to the field.
-  const removed = useRef(false);
-  useEffect(() => {
-    if (removed.current && grant === null) {
-      removed.current = false;
-      input.current?.focus();
-    }
-  }, [grant]);
-
-  async function save(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!KEY_PATTERN.test(key)) {
-      setProblem(KEY_HINT);
-      return;
-    }
-    setProblem(null);
-    const done = await mutation.run(
-      () => saveGrant(teamId, c.id, key),
-      () => (grant ? "Key replaced." : "Key added."),
-    );
-    // The field is emptied whatever the outcome: the key is never kept on the page.
-    setKey("");
-    if (done) onChanged();
-  }
-
-  async function remove(trigger: HTMLElement | null) {
-    const yes = await confirm(
-      {
-        title: `Remove your key for ${c.name}?`,
-        description: "Your runs can't use it until you add one.",
-        confirmLabel: "Remove key",
-      },
-      trigger,
-    );
-    if (!yes) return;
-    const done = await mutation.run(
-      () => removeGrant(teamId, c.id),
-      () => "Key removed.",
-    );
-    if (done) {
-      removed.current = true;
-      onChanged();
-    }
-  }
-
-  return (
-    <Card role="article" aria-label={c.name} title={c.name} level={2}>
-      <p className="m-0 text-sm text-console-muted">
-        {grant ? (
-          <>
-            Key ending {grant.hint} (updated <DateTime value={grant.updatedAt} />)
-          </>
-        ) : (
-          "No key added"
-        )}
-      </p>
-      <form onSubmit={save} aria-label={`Key for ${c.name}`}>
-        <FormRow className="mb-0">
-          <Field label="API key" error={problem}>
-            <TextInput
-              ref={input}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={2048}
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" variant="primary" disabled={mutation.pending}>
-            {grant ? "Replace key" : "Add key"}
-          </Button>
-          {grant ? (
-            <Button
-              variant="danger"
-              disabled={mutation.pending}
-              onClick={(e) => void remove(eventTrigger(e))}
-            >
-              Remove key
-            </Button>
-          ) : null}
-        </FormRow>
-      </form>
-      {confirmDialog}
     </Card>
   );
 }

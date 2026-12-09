@@ -8,6 +8,10 @@ import {
 import { exposedTools } from "../mcp/catalog.js";
 import { memberProjectIds } from "../projects/access.js";
 import {
+  loadSiteCredentialFacts,
+  type SiteCredentialFact,
+} from "../connectors/site-credential-store.js";
+import {
   connectedConnectorNames,
   loadTeamConnectorRows,
   loadUsableSiteKeys,
@@ -105,10 +109,11 @@ async function usableConnectors(
   tx: KaijuTx,
   viewer: Viewer,
   now: Date,
+  siteFacts: readonly SiteCredentialFact[],
 ): Promise<Map<string, { readonly name: string; readonly tools: ReadonlySet<string> }>> {
   const rows = await loadTeamConnectorRows(tx, viewer.teamId);
   if (rows.length === 0) return new Map();
-  const grants = await loadUserGrantFacts(tx, viewer.teamId, viewer.userId);
+  const grants = await loadUserGrantFacts(tx, viewer.teamId, viewer.userId, siteFacts);
   const siteKeys = await loadUsableSiteKeys(tx, rows);
   const names = new Set(connectedConnectorNames(rows, grants, now, siteKeys));
   const usable = new Map<string, { name: string; tools: ReadonlySet<string> }>();
@@ -186,6 +191,8 @@ export async function readChips(
   viewer: Viewer,
   now: Date = new Date(),
 ): Promise<SmartStarterChip[]> {
+  // KOBE-934: Site credential facts first, in the member's own transaction.
+  const siteFacts = await loadSiteCredentialFacts(db, viewer.userId);
   return withTeam(db, viewer.teamId, async (tx) => {
     const settings = await readWorkspaceSmartStarters(tx, viewer.teamId);
     if (!settings.active) return [];
@@ -202,7 +209,9 @@ export async function readChips(
     const projects = new Set(
       needsProjects ? await memberProjectIds(tx, viewer.teamId, viewer.userId) : [],
     );
-    const connectors = needsConnectors ? await usableConnectors(tx, viewer, now) : new Map();
+    const connectors = needsConnectors
+      ? await usableConnectors(tx, viewer, now, siteFacts)
+      : new Map();
     const resources = rows
       .map((r) => resourceChip(r, projects, connectors))
       .filter((c): c is SmartStarterChip => c !== null);

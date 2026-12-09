@@ -25,9 +25,13 @@ import {
   refusal,
   UNAVAILABLE,
   type GrantRow,
+  type GrantStore,
   type RevealOutcome,
   type Subject,
 } from "./grant-read.js";
+import { dropConnectorSiteCredentials } from "./site-credential-lifecycle.js";
+import { readSiteCredential, siteGrantStore } from "./site-credential-store.js";
+import { teamGrantStore } from "./team-grant-store.js";
 import {
   FORCED_REFRESH_MIN_AGE_MS,
   refreshAndReveal,
@@ -292,18 +296,25 @@ export async function revealCredential(
   refresh?: RefreshSupport,
   options: { readonly force?: boolean } = {},
 ): Promise<RevealOutcome> {
-  const row = await readGrant(db, subject);
+  let store: GrantStore = teamGrantStore(db, subject);
+  let row = await readGrant(db, subject);
   if (row === "site_key") return revealSiteCredential(db, envelope, subject.connectorId);
-  const refused = await refusal(db, subject, row);
+  if (row === "not_connected") {
+    // KOBE-934 precedence: no grant in this team, so the member's own Site credential, if the
+    // team allows it (the switch is checked inside, with the whole chain again).
+    store = siteGrantStore(db, subject);
+    row = await readSiteCredential(db, subject);
+  }
+  const refused = await refusal(store, row);
   if (refused) return refused;
   const grant = row as GrantRow;
   try {
     if (needsRefresh(grant, now) || (options.force === true && forceable(grant, now, refresh))) {
       if (!refresh)
-        return isExpired(grant, now) ? UNAVAILABLE : await openRow(db, envelope, subject, grant);
-      return await refreshAndReveal(db, envelope, subject, now, refresh, grant);
+        return isExpired(grant, now) ? UNAVAILABLE : await openRow(envelope, store, grant);
+      return await refreshAndReveal(envelope, store, now, refresh, grant);
     }
-    return await openRow(db, envelope, subject, grant);
+    return await openRow(envelope, store, grant);
   } catch {
     return UNAVAILABLE;
   }
@@ -354,7 +365,7 @@ export async function adminProbeGrant(
       new Date(),
       refresh,
     );
-    if (!found.ok || found.source !== "member") continue;
+    if (!found.ok || found.source === "site") continue;
     const credential = found.credential;
     if (kind === "api_key" && credential.kind === "api_key") return credential.apiKey;
     if (kind === "oauth" && credential.kind === "oauth") return credential.accessToken;
@@ -363,7 +374,8 @@ export async function adminProbeGrant(
 }
 
 /**
- * Drops every user's grants for a connector, in every team, one `withTeam()` transaction per team
+ * Drops every user's grants for a connector, in every team, one `withTeam()` transaction per team,
+ * and every member's Site credential for it (KOBE-934, one `withUser()` transaction per member)
  * (RLS: no query sees two teams). Used when the connector is removed (KOBE-454) or its URL or
  * credential mode changes: a credential issued for one server must never reach another, and users
  * reconnect or re-enter their key. Audits one `mcp.grant.removed` per grant, in its team.
@@ -400,5 +412,6 @@ export async function dropConnectorGrants(
       return removed.length;
     });
   }
-  return dropped;
+  // KOBE-934: members' Site credentials for it too, each in its member's own transaction.
+  return dropped + (await dropConnectorSiteCredentials(db, connectorId, name));
 }

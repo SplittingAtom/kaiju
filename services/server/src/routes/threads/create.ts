@@ -1,3 +1,4 @@
+import { loadSiteCredentialFacts } from "../../connectors/site-credential-store.js";
 import { checkConnectorsOff, turnOffAtCreation } from "../../connectors/thread-connectors.js";
 import { Hono } from "hono";
 import { type TeamVariables } from "../../authz/middleware.js";
@@ -35,7 +36,12 @@ export function threadCreateRoutes(kit: ThreadKit): Hono<{ Variables: TeamVariab
       return invalidRequest(c, "A test conversation starts with every connector on.");
     }
     const actor = { userId: c.get("user").id, role: c.get("team").role };
-    const result = await asViewer(c, async (tx, viewer) => {
+    // KOBE-934: connectors turned off at creation are checked with the member's Site credential
+    // facts, read before the team transaction.
+    const siteFacts =
+      off.length > 0 ? await loadSiteCredentialFacts(deps.database.db, c.get("user").id) : [];
+    const result = await asViewer(c, async (tx, plain) => {
+      const viewer = { ...plain, siteFacts };
       const projectId = body.project_id ?? null;
       if (projectId !== null && !(await canCreateInProject(tx, viewer, projectId))) {
         return "project_not_found" as const;

@@ -140,6 +140,8 @@ interface Audited {
   readonly templateSha256?: string | undefined;
   /** KOBE-642: the grant that let a write call through. */
   readonly grantId?: string | undefined;
+  /** Allowed calls (KOBE-934): which credential goes out (the reveal's source). */
+  readonly credential?: "none" | "member" | "member_site" | "site" | undefined;
 }
 
 async function audit(
@@ -166,6 +168,7 @@ async function audit(
         reason,
         ...(what.templateSha256 === undefined ? {} : { templateSha256: what.templateSha256 }),
         ...(what.grantId === undefined ? {} : { grantId: what.grantId }),
+        ...(what.credential === undefined ? {} : { credential: what.credential }),
       },
     }),
   );
@@ -357,6 +360,7 @@ export async function callApp(
   const { app, what } = decided;
 
   let credential: Parameters<AppCaller["call"]>[0]["credential"];
+  let used: Audited["credential"] = "none";
   if (app.connector.authKind !== "none") {
     const revealed = await withSpan("app_call.credential", {}, async (span) => {
       const r = await deps.mcp.revealForMember(p.teamId, p.userId, app.connector.id);
@@ -374,8 +378,11 @@ export async function callApp(
       return deny(deps, p, what, reason);
     }
     credential = revealed.credential;
+    used = revealed.source;
   }
-  await withSpan("app_call.audit", {}, () => audit(deps.db, p, what, "allowed"));
+  await withSpan("app_call.audit", {}, () =>
+    audit(deps.db, p, { ...what, credential: used }, "allowed"),
+  );
   const answer = await withSpan("app_call.proxy", { kind: SpanKind.CLIENT }, async (span) => {
     const a = await deps.caller.call({
       connectorId: app.connector.id,

@@ -164,6 +164,29 @@ describe("Connectors (ac-2, ac-3, ac-6)", { timeout: 30_000 }, () => {
     expect(fake.connectorsOff.get(t)).toEqual(new Set([KEYED]));
   });
 
+  it("says when this Workspace needs its own credential, with the same fix (KOBE-934)", async () => {
+    fake.chatConnectors.push({
+      connector_id: "33333333-3333-4333-8333-333333333333",
+      name: "massive",
+      problem: {
+        code: "workspace_credential_required",
+        message: "This Workspace needs its own credential for this server.",
+        fix: { href: "/me/connectors", label: "My connectors" },
+      },
+    });
+    openApp(fake, answered());
+    const { sub } = await openSub("Connectors");
+    const broken = await within(sub).findByRole("menuitem", { name: /massive/ }, WAIT);
+    expect(broken.getAttribute("data-kaiju-connector-problem")).toBe(
+      "workspace_credential_required",
+    );
+    expect(broken.textContent).toContain(
+      "This Workspace needs its own credential for this server.",
+    );
+    expect(broken.textContent).toContain("My connectors");
+    expect(within(sub).queryByRole("menuitemcheckbox", { name: /massive/ })).toBeNull();
+  });
+
   it("a new conversation's toggles go with its creation (review MEDIUM-3)", async () => {
     openApp(fake);
     const { user, sub } = await openSub("Connectors");

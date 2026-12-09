@@ -31,6 +31,11 @@ const payloadSchema = z.object({
   clientSecret: z.string().optional(),
   /** Where the browser goes after the callback (KOBE-835); a fixed name, never a URL. */
   ret: z.enum(["me", "site"]).optional(),
+  /**
+   * Where the tokens go (KOBE-934): `site` = the member's Site credential, used in every Workspace
+   * that enables the connector; absent = their grant in the state's team.
+   */
+  store: z.literal("site").optional(),
 });
 export type FlowPayload = z.infer<typeof payloadSchema>;
 

@@ -1,3 +1,4 @@
+import { loadSiteCredentialFacts } from "../connectors/site-credential-store.js";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { and, eq, isNull, threads, withTeam } from "@kaiju/db";
@@ -63,13 +64,15 @@ export function threadConnectorRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
     await next();
     c.header("Cache-Control", "no-store");
   });
-  const viewerOf = (c: Context<{ Variables: TeamVariables }>) => ({
+  // KOBE-934: the member's Site credential facts, read before the team transaction.
+  const viewerOf = async (c: Context<{ Variables: TeamVariables }>) => ({
     teamId: c.get("team").id,
     userId: c.get("user").id,
+    siteFacts: await loadSiteCredentialFacts(db, c.get("user").id),
   });
 
   app.get("/connectors", async (c) => {
-    const viewer = viewerOf(c);
+    const viewer = await viewerOf(c);
     const list = await withTeam(db, viewer.teamId, (tx) => listChatConnectors(tx, viewer, null));
     return c.json({ connectors: list.map(body) });
   });
@@ -77,7 +80,7 @@ export function threadConnectorRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
   app.get("/:id/connectors", async (c) => {
     const id = param(c, "id", uuidSchema);
     if (!id.success) return invalidRequest(c);
-    const viewer = viewerOf(c);
+    const viewer = await viewerOf(c);
     const list = await withTeam(db, viewer.teamId, async (tx) => {
       const [own] = await tx
         .select({ id: threads.id })
@@ -106,7 +109,7 @@ export function threadConnectorRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
     if (!id.success || !connectorId.success || !toggle) {
       return invalidRequest(c, "Give enabled: true or false.");
     }
-    const viewer = viewerOf(c);
+    const viewer = await viewerOf(c);
     const result = await withTeam(db, viewer.teamId, (tx) =>
       setThreadConnector(tx, viewer, id.data, connectorId.data, toggle.enabled),
     );

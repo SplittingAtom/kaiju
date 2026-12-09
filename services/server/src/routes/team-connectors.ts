@@ -7,6 +7,7 @@ import type { ServerDeps } from "../deps.js";
 import {
   disableTeamConnector,
   listTeamConnectors,
+  setMemberSiteCredentials,
   setTeamConnector,
 } from "../connectors/team-store.js";
 import {
@@ -34,6 +35,9 @@ export const bodySchema = z
   .refine((b) => (b.exposure === "custom") === (b.enabled_tools !== undefined), {
     message: "enabled_tools is required for custom exposure and not allowed otherwise",
   });
+
+/** KOBE-934: the team's switch for members' Site credentials. */
+export const memberSiteCredentialsSchema = z.strictObject({ enabled: z.boolean() });
 
 export const kaijuLevelSchema = z.strictObject({
   level: z.enum(KAIJU_MCP_TEAM_LEVELS),
@@ -143,6 +147,26 @@ export function teamConnectorsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVa
     const [status, code, message] = MESSAGES[result.error];
     return c.json({ code, message }, status);
   });
+
+  // KOBE-934: "Members may use their Site credential" for an enabled connector.
+  app.put(
+    "/:id/member-site-credentials",
+    requireTeamPermission("team.connectors.manage"),
+    async (c) => {
+      const id = param(c, "id", z.uuid());
+      if (!id.success) return c.json(notFound(), 404);
+      const body = await parseBody(c, memberSiteCredentialsSchema);
+      if (!body) return invalidRequest(c, 'Send {"enabled": true} or {"enabled": false}.');
+      const result = await setMemberSiteCredentials(db, c.get("team").id, id.data, body.enabled);
+      if (result === "not_enabled") {
+        return c.json(
+          { code: "connector_not_found", message: "The team has not enabled that connector." },
+          404,
+        );
+      }
+      return c.json({ connector: result });
+    },
+  );
 
   // KOBE-642: let one app (template) of the connector call one write tool.
   app.put("/:id/app-grants", requireTeamPermission("team.connectors.manage"), async (c) => {

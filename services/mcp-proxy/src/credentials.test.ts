@@ -181,6 +181,16 @@ describe("policy server grant client", () => {
     expect(seen.at(-1)?.headers.get("authorization")).toBe(`Bearer ${"i".repeat(40)}`);
   });
 
+  it("parses a member's Site credential as its own source (KOBE-934)", async () => {
+    const out = await client(
+      respond(200, { kind: "api_key", api_key: KEY, source: "member_site" }),
+    ).fetchGrant("tok", "c1");
+    expect(out).toEqual({
+      ok: true,
+      value: { kind: "api_key", apiKey: KEY, source: "member_site" },
+    });
+  });
+
   it("asks for a forced refresh only when told, and sends no body otherwise (KOBE-778)", async () => {
     const f = respond(200, { kind: "oauth", access_token: "at-2", source: "member" });
     await client(f).fetchGrant("tok", "c1");

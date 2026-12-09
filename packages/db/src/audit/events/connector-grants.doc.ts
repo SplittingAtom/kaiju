@@ -20,8 +20,8 @@ export const CONNECTOR_GRANTS_EVENT_DOCS = {
   },
   "mcp.grant.removed": {
     fields:
-      "`connectorId`, `name`, `userId`?, `reason`? (member_removed, deactivated, deprovisioned, reactivated)",
-    when: "A user's grant for a connector was removed: by the user (KOBE-108), or dropped by a URL/mode change or the connector's removal (KOBE-454), or because the member left (KOBE-696: removed from the team, deactivated, or deprovisioned by the identity provider; also the offboarding sweep's cleanup, actor system; `reactivated`: keys a failed deactivation step left, deleted on reactivation)",
+      "`connectorId`, `name`, `userId`?, `reason`? (member_removed, deactivated, deprovisioned, reactivated, moved_to_site)",
+    when: "A user's grant for a connector was removed: by the user (KOBE-108), or dropped by a URL/mode change or the connector's removal (KOBE-454), or because the member left (KOBE-696: removed from the team, deactivated, or deprovisioned by the identity provider; also the offboarding sweep's cleanup, actor system; `reactivated`: keys a failed deactivation step left, deleted on reactivation; `moved_to_site`: an OAuth sign-in the member moved to their Site credential with Use this for all Workspaces, KOBE-934)",
   },
   "mcp.grant.replaced": {
     fields: "`connectorId`, `name`",
@@ -30,6 +30,19 @@ export const CONNECTOR_GRANTS_EVENT_DOCS = {
   "mcp.kobe.team_level_changed": {
     fields: "`from`, `to` (docs, read, read_write)",
     when: "A team admin changed the team's level of the built-in Kaiju connector in Team console › Connectors (KOBE-623); no event when nothing changed",
+  },
+  "mcp.site_credential.added": {
+    fields: "`connectorId`, `name`, `kind` (api_key, oauth), `reason`? (promoted)",
+    when: "A member set their own Site credential for a connector, used in every Workspace that enables it (KOBE-934, My connectors); `promoted`: copied from their credential in a Workspace. Site log; never the key, token or hint",
+  },
+  "mcp.site_credential.removed": {
+    fields:
+      "`connectorId`, `name`, `userId`?, `reason`? (deactivated, deprovisioned, reactivated, connector_changed, refresh_rejected, no_refresh_token)",
+    when: "A member's Site credential was deleted (KOBE-934): by the member (no reason), or by the system when the account was deactivated or deprovisioned (or reactivated after a failed step), the connector's URL, auth kind or mode changed or it was removed, or the OAuth server refused a refresh for good",
+  },
+  "mcp.site_credential.replaced": {
+    fields: "`connectorId`, `name`, `kind` (api_key, oauth)",
+    when: "A member replaced their Site credential for a connector: a new key, or signed in again (KOBE-934)",
   },
   "mcp.web_search.configured": {
     fields: "`provider`, `enabled`, `keyChanged`",

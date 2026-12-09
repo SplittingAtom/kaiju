@@ -19,6 +19,7 @@ import { callSchema, frameQuerySchema, linkSchema } from "../../../routes/team-a
 import {
   bodySchema as enableConnectorBodySchema,
   kaijuLevelSchema,
+  memberSiteCredentialsSchema,
 } from "../../../routes/team-connectors.js";
 import { grantBodySchema } from "../../../connectors/app-grants.js";
 import { decisionBodySchema, headersBodySchema } from "../../../routes/team-egress.js";
@@ -229,6 +230,7 @@ const teamConnector = obj({
   enabled: bool,
   exposure: nullable(oneOfStrings(...connectorExposure.enumValues)),
   enabled_tools: arr(str),
+  member_site_credentials: bool,
   tools: arr(teamConnectorTool),
   apps: arr(obj({ uri: str, title: str })),
   app_grants: arr(appGrant),
@@ -438,6 +440,11 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("EnableTeamConnectorBody", enableConnectorBodySchema),
     response: untyped("TeamConnectorEnvelope", obj({ connector: teamConnector })),
     errors: ["404", "409", "422"],
+  },
+  "put /v1/team/connectors/{id}/member-site-credentials": {
+    body: named("MemberSiteCredentialsBody", memberSiteCredentialsSchema),
+    response: untyped("TeamConnectorEnvelope", obj({ connector: teamConnector })),
+    errors: ["400", "404"],
   },
   "put /v1/team/connectors/{id}/app-grants": {
     body: named("GrantAppToolBody", grantBodySchema),

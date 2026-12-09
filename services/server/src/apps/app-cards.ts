@@ -23,6 +23,11 @@ import { recordAudit } from "../audit/record.js";
 import { usableSiteKeyIds } from "../connectors/site-key.js";
 import type { SharedRateLimit } from "../rate-limit.js";
 import { loadUserGrantFacts } from "../runs/run-mcp.js";
+import {
+  loadSiteCredentialFacts,
+  type SiteCredentialFact,
+  type SiteFactsReader,
+} from "../connectors/site-credential-store.js";
 import { piBranchPoint } from "../runs/run-prompt.js";
 import { abortPending } from "../runs/store.js";
 import { fallbackTitle } from "../threads/title.js";
@@ -60,6 +65,8 @@ import { persistAppResult, type AppResultStoreDeps } from "./results-store.js";
  * - at most {@link APP_CARDS_PER_RUN_MAX} cards follow each other, so one `run.start` carries the
  *   whole chain.
  */
+const NO_SITE_FACTS: SiteFactsReader = () => Promise.resolve([]);
+
 export interface AppCardDeps {
   readonly call: AppCallDeps;
   readonly store: AppResultStoreDeps;
@@ -282,12 +289,16 @@ export async function launchAppCard(
 ): Promise<LaunchOutcome> {
   if (!(await deps.launches.allow(p.userId))) return RATE_LIMITED;
   const db = deps.call.db;
+  // KOBE-934: the member's Site credential facts, read before any team transaction below.
+  const mine = await loadSiteCredentialFacts(db, p.userId);
+  const viewer = { ...p, siteFacts: mine };
+  const ownFacts: SiteFactsReader = (userId) => Promise.resolve(userId === p.userId ? mine : []);
   const app = await memberApp(db, p.teamId, p.userId, appId);
   if (!app) return NOT_AVAILABLE;
   if (threadId === null) {
     // Checked before the app is called, and again where the thread is created.
     if (draft.connectorsOff.includes(app.connector.id)) return CONNECTOR_OFF;
-    const checked = await withTeam(db, p.teamId, (tx) => checkNewThreadDraft(tx, p, draft));
+    const checked = await withTeam(db, p.teamId, (tx) => checkNewThreadDraft(tx, viewer, draft));
     if (!checked.ok) return DRAFT_REFUSED[checked.error];
   } else {
     const pre = await withTeam(db, p.teamId, async (tx) => {
@@ -307,8 +318,9 @@ export async function launchAppCard(
   const called = await callApp(deps.call, p, appId, { tool: app.tool.name, arguments: {} });
   if (!called.ok) return called;
   if (called.result["isError"] === true) return OPEN_FAILED;
-  return storeCard(deps.store, p, { existing: threadId, draft }, app, called.result, {
+  return storeCard(deps.store, viewer, { existing: threadId, draft }, app, called.result, {
     abortHoldMs: deps.abortHoldMs?.() ?? 0,
+    ownFacts,
   });
 }
 
@@ -319,12 +331,13 @@ export function titleOf(app: Pick<MemberApp, "tool" | "title">): string {
 
 async function storeCard(
   store: AppResultStoreDeps,
-  p: BrowserPrincipal,
+  viewer: BrowserPrincipal & { readonly siteFacts: readonly SiteCredentialFact[] },
   { existing, draft }: { existing: string | null; draft: NewThreadDraft },
   app: MemberApp,
   result: Record<string, unknown>,
-  { abortHoldMs }: { abortHoldMs: number },
+  { abortHoldMs, ownFacts }: { abortHoldMs: number; ownFacts: SiteFactsReader },
 ): Promise<LaunchOutcome> {
+  const p = viewer;
   const id = randomUUID();
   // A new thread is created in the same transaction as its card (review LOW-4): a refusal or a
   // failure leaves no empty thread behind.
@@ -352,7 +365,7 @@ async function storeCard(
       async (tx, storage, kept, bytes) => {
         if (existing === null) {
           // KOBE-458: the thread the member's new conversation would be, checked as at creation.
-          const checked = await checkNewThreadDraft(tx, p, draft);
+          const checked = await checkNewThreadDraft(tx, viewer, draft);
           if (!checked.ok) return { stored: false, value: DRAFT_REFUSED[checked.error] };
           await createThread(tx, {
             id: threadId,
@@ -362,7 +375,7 @@ async function storeCard(
             agent: checked.pin,
             title: titleOf(app),
           });
-          await writeDraftOff(tx, p, threadId, draft);
+          await writeDraftOff(tx, viewer, threadId, draft);
         }
         let thread = await lockWritable(tx, p.teamId, threadId, p.userId);
         if (!thread) return { stored: false, value: THREAD_NOT_FOUND };
@@ -375,7 +388,7 @@ async function storeCard(
           return { stored: false, value: TOO_MANY_QUEUED };
         }
         // Cards still waiting with no run left to end go in first, in launch order (LOW-2).
-        if (!queued) thread = await insertQueuedAppCardsInTx(tx, p.teamId, thread);
+        if (!queued) thread = await insertQueuedAppCardsInTx(tx, p.teamId, thread, ownFacts);
         if (queued && !appCardEntrySchema.shape.content.safeParse(content).success) {
           return { stored: false, value: INVALID_CARD };
         }
@@ -434,7 +447,12 @@ export type DropReason = "no_access" | "expired" | "too_many_cards" | "invalid";
  * pinned and approved one, and the member can still call it (`none`, a site key bound to its URL,
  * or their own grant of its kind).
  */
-async function stillLaunchable(tx: KaijuTx, teamId: string, row: QueuedRow): Promise<boolean> {
+async function stillLaunchable(
+  tx: KaijuTx,
+  teamId: string,
+  row: QueuedRow,
+  siteFacts: SiteFactsReader,
+): Promise<boolean> {
   if (row.opened_by === null) return false;
   const res = await tx.execute<{
     auth_kind: string;
@@ -467,7 +485,12 @@ async function stillLaunchable(tx: KaijuTx, teamId: string, row: QueuedRow): Pro
   if (c.credential_source === "site") {
     return (await usableSiteKeyIds(tx, [row.connector_id])).has(row.connector_id);
   }
-  const grants = await loadUserGrantFacts(tx, teamId, row.opened_by);
+  const grants = await loadUserGrantFacts(
+    tx,
+    teamId,
+    row.opened_by,
+    await siteFacts(row.opened_by),
+  );
   return grants.some((g) => g.connectorId === row.connector_id && g.kind === c.auth_kind);
 }
 
@@ -510,6 +533,11 @@ export async function insertQueuedAppCardsInTx<T extends CardThread>(
   tx: KaijuTx,
   teamId: string,
   thread: T,
+  /**
+   * KOBE-934: the openers' Site credential facts, from outside this transaction (the Site facts
+   * pool, or facts read before it); default: none.
+   */
+  siteFacts: SiteFactsReader = NO_SITE_FACTS,
 ): Promise<T> {
   const res = await tx.execute<QueuedRow>(sql`
     SELECT id, entry_id, card_text, connector_id, app_id, tool, template_uri, template_sha256,
@@ -523,7 +551,7 @@ export async function insertQueuedAppCardsInTx<T extends CardThread>(
     const reason: DropReason | undefined =
       Number(row.waited_ms) > QUEUED_APP_CARD_MAX_AGE_MS
         ? "expired"
-        : !(await stillLaunchable(tx, teamId, row))
+        : !(await stillLaunchable(tx, teamId, row, siteFacts))
           ? "no_access"
           : undefined;
     if (reason !== undefined) {

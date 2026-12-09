@@ -6,6 +6,11 @@ import { apiRequest, type ApiResult } from "../api/client";
  * thread: its lists come from the team-level reads (connectors all on; skills of the picked agent).
  */
 export interface ChatConnectorProblem {
+  /**
+   * The server's reason, e.g. `no_key`, `not_connected`, or (KOBE-934)
+   * `workspace_credential_required`: the Workspace turned off members' Site credentials for this
+   * connector and the member has no credential here. Shown with the server's message and fix.
+   */
   readonly code: string;
   readonly message: string;
   readonly fix: { readonly href: string; readonly label: string } | null;

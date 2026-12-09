@@ -120,6 +120,11 @@ export interface TeamConnectorView {
   readonly enabled: boolean;
   readonly exposure: ConnectorExposureKind | null;
   readonly enabled_tools: readonly string[];
+  /**
+   * KOBE-934: members without a credential in this team may use their own Site credential (the
+   * team admin's switch; true when not enabled, the default).
+   */
+  readonly member_site_credentials: boolean;
   readonly tools: readonly TeamConnectorToolView[];
   /** KOBE-642: the connector's apps (pinned, approved templates) a write tool can be granted to. */
   readonly apps: readonly ConnectorAppView[];
@@ -128,7 +133,9 @@ export interface TeamConnectorView {
 }
 
 type Row = typeof connectors.$inferSelect;
-type Enablement = Pick<typeof teamConnectors.$inferSelect, "exposure" | "enabledTools">;
+type Enablement = Pick<typeof teamConnectors.$inferSelect, "exposure" | "enabledTools"> & {
+  readonly memberSiteCredentials?: boolean;
+};
 
 const NONE: ReadonlySet<string> = new Set();
 
@@ -156,6 +163,7 @@ function view(
     enabled: e !== undefined,
     exposure: e?.exposure ?? null,
     enabled_tools: e?.enabledTools ?? [],
+    member_site_credentials: e?.memberSiteCredentials ?? true,
     tools: parseToolsSnapshot(row.toolsSnapshot).map((t) => ({
       pi_name: t.pi_name,
       name: t.name,
@@ -298,7 +306,11 @@ export async function setTeamConnector(
     if (expected !== undefined && (before?.exposure ?? "off") !== expected) {
       return { ok: false, error: "changed_since_approval" } as const;
     }
-    const next: Enablement = { exposure: input.exposure, enabledTools: tools };
+    const next: Enablement = {
+      exposure: input.exposure,
+      enabledTools: tools,
+      memberSiteCredentials: before?.memberSiteCredentials ?? true,
+    };
     if (!before || before.exposure !== next.exposure || !same(before.enabledTools, tools)) {
       const insert = tx
         .insert(teamConnectors)
@@ -310,7 +322,7 @@ export async function setTeamConnector(
           : await insert
               .onConflictDoUpdate({
                 target: [teamConnectors.teamId, teamConnectors.connectorId],
-                set: next,
+                set: { exposure: next.exposure, enabledTools: next.enabledTools },
               })
               .returning({ id: teamConnectors.connectorId });
       if (written.length === 0) return { ok: false, error: "changed_since_approval" } as const;
@@ -331,6 +343,48 @@ export async function setTeamConnector(
       ok: true,
       connector: view(row, next, siteKeys, await templateStates(tx, [row.id])),
     } as const;
+  });
+}
+
+/**
+ * KOBE-934: the team admin's switch "Members may use their Site credential" for an enabled
+ * connector. Off: a member needs a credential in this team, with no fallback. Audited only when it
+ * changes; `not_enabled` when the team has not enabled the connector.
+ */
+export async function setMemberSiteCredentials(
+  db: KaijuDb,
+  teamId: string,
+  connectorId: string,
+  enabled: boolean,
+): Promise<TeamConnectorView | "not_enabled"> {
+  return withTeam(db, teamId, async (tx) => {
+    const key = and(eq(teamConnectors.teamId, teamId), eq(teamConnectors.connectorId, connectorId));
+    const [before] = await tx.select().from(teamConnectors).where(key).for("update");
+    const [row] = await tx
+      .select()
+      .from(connectors)
+      .where(and(eq(connectors.id, connectorId), isNull(connectors.deletedAt)));
+    if (!before || !row) return "not_enabled";
+    if (before.memberSiteCredentials !== enabled) {
+      await tx.update(teamConnectors).set({ memberSiteCredentials: enabled }).where(key);
+      await recordAudit(tx, {
+        action: "mcp.connector.team_changed",
+        teamId,
+        target: {
+          connectorId,
+          name: row.name,
+          change: "member_site_credentials",
+          memberSiteCredentials: enabled,
+        },
+      });
+    }
+    const siteKeys = row.credentialSource === "site" ? await usableSiteKeyIds(tx, [row.id]) : NONE;
+    return view(
+      row,
+      { ...before, memberSiteCredentials: enabled },
+      siteKeys,
+      await templateStates(tx, [row.id]),
+    );
   });
 }
 

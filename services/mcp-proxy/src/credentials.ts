@@ -16,8 +16,8 @@ export interface CredentialRequest {
   };
 }
 
-/** Whose key a grant is: the member's own, or the connector's site-wide key (KOBE-303). */
-export type GrantSourceKind = "member" | "site";
+/** Whose key a grant is: the member's own grant, their Site credential (KOBE-934), or the site key (KOBE-303). */
+export type GrantSourceKind = "member" | "member_site" | "site";
 
 /** Which credential a call used (KOBE-449, logged per call; the key itself never is). */
 export type CredentialUsed = "none" | GrantSourceKind;

@@ -8,7 +8,7 @@ import type { MCP_EVENTS } from "./mcp.js";
 export const MCP_EVENT_DOCS = {
   "mcp.app_call": {
     fields:
-      "`connectorId`, `userId`, `tool`, `decision` (allowed, denied), `reason`, `templateSha256?`, `grantId?`",
+      "`connectorId`, `userId`, `tool`, `decision` (allowed, denied), `reason`, `templateSha256?`, `grantId?`, `credential?` (none, member, member_site, site; allowed calls)",
     when: "An MCP App asked for a `tools/call` under the viewing member (KOBE-436): read-only, app-visible tools of its connector, and write tools a team admin granted to that app (KOBE-642, `grantId`); every decision is recorded before a call is forwarded. Never arguments, results or credentials",
   },
   "mcp.app_card_dropped": {
@@ -42,7 +42,7 @@ export const MCP_EVENT_DOCS = {
   },
   "mcp.tool_call": {
     fields:
-      "`sandboxId`, `userId`, `connectorId`, `tool`, `runId?`, `threadId?`, `toolCallId?`, `decision` (allowed, denied), `reason`, `risk?`, `approvalId?`, `approvalFailure?`, `ruleId?`, `credential?` (none, member, site; allowed calls)",
+      "`sandboxId`, `userId`, `connectorId`, `tool`, `runId?`, `threadId?`, `toolCallId?`, `decision` (allowed, denied), `reason`, `risk?`, `approvalId?`, `approvalFailure?`, `ruleId?`, `credential?` (none, member, member_site, site; allowed calls)",
     when: "The server decided an MCP `tools/call` for the MCP proxy (actor: the sandbox's user); every allowed call before it is forwarded, denials throttled per sandbox",
   },
 } satisfies Record<keyof typeof MCP_EVENTS, AuditEventDoc>;

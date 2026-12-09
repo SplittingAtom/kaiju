@@ -17,6 +17,8 @@ const GIT = {
     200,
     { connections: [], site: { enabled: true }, limit: 5, envelope_configured: true },
   ],
+  // KOBE-934: the member's Site credentials (none here).
+  "GET /v1/site-credentials": [200, { credentials: [] }],
 } as const;
 const massive = {
   id: ID,

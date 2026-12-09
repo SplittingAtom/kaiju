@@ -19,6 +19,7 @@ import {
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
+import { deleteUserSiteCredentials } from "./site-credential-lifecycle.js";
 
 /**
  * A member's connector grants (API keys, OAuth tokens) end with their standing in the team
@@ -79,7 +80,10 @@ export async function auditRemovedGrants(
 }
 
 /** `deactivated` for a Site admin's deactivation, `deprovisioned` for an identity provider's (SCIM). */
-async function deactivationReason(db: KaijuDb, userId: string): Promise<GrantRemovalReason> {
+async function deactivationReason(
+  db: KaijuDb,
+  userId: string,
+): Promise<"deactivated" | "deprovisioned"> {
   const [row] = await db
     .select({ via: users.deactivatedVia })
     .from(users)
@@ -120,9 +124,14 @@ async function deleteUserGrantsEverywhere(
   return deleted;
 }
 
-/** Deactivation (a lifecycle hook, after the deactivation committed). */
+/**
+ * Deactivation (a lifecycle hook, after the deactivation committed): the grants in every team and
+ * the member's Site credentials (KOBE-934).
+ */
 export async function deleteDeactivatedUserGrants(db: KaijuDb, userId: string): Promise<number> {
-  return deleteUserGrantsEverywhere(db, userId, await deactivationReason(db, userId));
+  const reason = await deactivationReason(db, userId);
+  const site = await deleteUserSiteCredentials(db, userId, reason);
+  return site + (await deleteUserGrantsEverywhere(db, userId, reason));
 }
 
 /**
@@ -131,7 +140,8 @@ export async function deleteDeactivatedUserGrants(db: KaijuDb, userId: string): 
  * they must not work again. Reason `reactivated`.
  */
 export async function deleteReactivatedUserGrants(db: KaijuDb, userId: string): Promise<number> {
-  return deleteUserGrantsEverywhere(db, userId, "reactivated");
+  const site = await deleteUserSiteCredentials(db, userId, "reactivated");
+  return site + (await deleteUserGrantsEverywhere(db, userId, "reactivated"));
 }
 
 /** Grants deleted per team per sweep pass; the next pass goes on. */
