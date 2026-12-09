@@ -9,11 +9,11 @@ import { readEffectiveTracing, telemetryConfigOf, type TracingHelm } from "../tr
 
 /**
  * The server's internal listener, tracing (KOBE-643), each caller with its own internal key; the
- * listener admits only the MCP proxy, the egress proxy and the model gateway (NetworkPolicy), and
- * no sandbox holds one of the keys.
+ * listener admits only the MCP proxy, the egress proxy, the model gateway and the scheduler
+ * (KOBE-932) (NetworkPolicy), and no sandbox holds one of the keys.
  *
  * - `GET /internal/v1/telemetry/config`: the configuration in force. Header values go only to the
- *   callers that dial the collector themselves (MCP proxy, model gateway); a relay caller gets
+ *   callers that dial the collector themselves (MCP proxy, model gateway, scheduler); a relay caller gets
  *   none.
  * - `POST /internal/v1/telemetry/relay/v1/traces`: relay callers only (the egress proxy, which
  *   carries sandbox traffic and so gets no NetworkPolicy route to any collector). The server

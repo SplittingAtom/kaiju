@@ -1,0 +1,22 @@
+{{- $t := .Values.telemetry | default dict -}}
+{{- if not $t.schedulerInternalKeySecret -}}
+{{- include "kaiju.requireOnlineToGenerate" (dict "root" . "what" "the scheduler internal key" "value" "telemetry.schedulerInternalKeySecret") -}}
+{{- $name := include "kaiju.schedulerInternalKeySecretName" . -}}
+{{- $existing := lookup "v1" "Secret" .Release.Namespace $name -}}
+{{- $data := ($existing).data | default dict -}}
+# key: what the scheduler presents to the server's internal listener to read the tracing
+# configuration in force (KOBE-932: it holds no envelope key, so it cannot open headers sealed in
+# the Site console). Separate from the other callers' keys. Generated once and kept across
+# upgrades; held by the server and the scheduler only.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+  annotations:
+    helm.sh/resource-policy: keep
+type: Opaque
+stringData:
+  key: {{ ternary (index $data "key" | default "" | b64dec) (randAlphaNum 48) (hasKey $data "key") | quote }}
+{{- end }}

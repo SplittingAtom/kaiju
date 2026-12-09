@@ -485,6 +485,9 @@ telemetry:
   # Existing Secret (key `key`) the model gateway presents to read the tracing setting from the
   # server; empty generates one and keeps it across upgrades.
   gatewayInternalKeySecret: ""
+  # Existing Secret (key `key`) the scheduler presents to read the tracing setting from the server
+  # (KOBE-932); empty generates one and keeps it across upgrades.
+  schedulerInternalKeySecret: ""
 
 # Prometheus metrics (KOBE-854; docs/metrics.md). Every Kaiju service and the web serve /metrics on
 # `port`, a port of its own the ingress never routes. A NetworkPolicy admits that port only from the

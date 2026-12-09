@@ -138,6 +138,7 @@ give your own through its values key. When you install, copy every one into your
 | `<release>-mcp-proxy-internal`     | `mcpProxy.internalKeySecret`         | `key`                                                                                                                                              | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
 | `<release>-egress-proxy-internal`  | `egressProxy.git.internalKeySecret`  | `key` (KOBE-763)                                                                                                                                   | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
 | `<release>-model-gateway-internal` | `telemetry.gatewayInternalKeySecret` | `key` (KOBE-643)                                                                                                                                   | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
+| `<release>-scheduler-internal` | `telemetry.schedulerInternalKeySecret` | `key` (KOBE-932) | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret. |
 | `<release>-db-app` (CNPG only)     | `postgres.cnpg.existingAppSecret`    | `username`, `password`                                                                                                                             | The bundled database's app credentials; with your own Postgres they are your database credentials.                                    |
 
 Restore each with a new name and point the fresh install's values key at it (see
@@ -153,7 +154,7 @@ example (release `kaiju` in namespace `kaiju`):
 
 ```bash
 umask 077
-for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal; do
+for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal scheduler-internal; do
   kubectl -n kaiju get secret "kaiju-$s" -o json > "/secure/kaiju-$s.json"
 done
 ```
@@ -343,7 +344,7 @@ target someone has already configured is not a fresh install.
    the JSON exports above, for example:
 
    ```bash
-   for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal; do
+   for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal scheduler-internal; do
      jq --arg n "kaiju-$s-restored" 'del(.metadata) | .metadata.name = $n' "/secure/kaiju-$s.json" \
        | kubectl -n kaiju apply -f -
    done
@@ -368,7 +369,8 @@ target someone has already configured is not a fresh install.
      --set sandbox.sessionVerifyKeysConfigMap=kaiju-sandbox-session-verify-keys-restored \
      --set mcpProxy.internalKeySecret=kaiju-mcp-proxy-internal-restored \
      --set egressProxy.git.internalKeySecret=kaiju-egress-proxy-internal-restored \
-     --set telemetry.gatewayInternalKeySecret=kaiju-model-gateway-internal-restored
+     --set telemetry.gatewayInternalKeySecret=kaiju-model-gateway-internal-restored \
+     --set telemetry.schedulerInternalKeySecret=kaiju-scheduler-internal-restored
      ```
 
      The session tokens' public keys (KOBE-513) are a ConfigMap made from the restored session

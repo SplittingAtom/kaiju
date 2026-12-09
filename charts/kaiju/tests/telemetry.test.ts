@@ -111,10 +111,10 @@ describe("tracing set in the Site console (KOBE-643)", () => {
     "telemetry.allowedEgress[1].ports[0]": "443",
   };
 
-  it("lets the proxies and the gateway ask the server, each with its own key", () => {
+  it("lets the proxies, the gateway and the scheduler ask the server, each with its own key", () => {
     const ms = render();
     const keys = Object.fromEntries(
-      ["kaiju-mcp-proxy", "kaiju-egress-proxy", "kaiju-model-gateway"].map((d) => {
+      ["kaiju-mcp-proxy", "kaiju-egress-proxy", "kaiju-model-gateway", "kaiju-scheduler"].map((d) => {
         const env = deploymentEnv(ms, d);
         expect(env.find((e) => e.name === "KAIJU_OTEL_CONFIG_URL")?.value, d).toBe(
           "http://kaiju-server:8082",
@@ -129,19 +129,32 @@ describe("tracing set in the Site console (KOBE-643)", () => {
       "kaiju-mcp-proxy": "kaiju-mcp-proxy-internal",
       "kaiju-egress-proxy": "kaiju-egress-proxy-internal",
       "kaiju-model-gateway": "kaiju-model-gateway-internal",
+      "kaiju-scheduler": "kaiju-scheduler-internal",
     });
-    expect(
-      ms.some((m) => m.kind === "Secret" && m.metadata.name === "kaiju-model-gateway-internal"),
-    ).toBe(true);
+    for (const name of ["kaiju-model-gateway-internal", "kaiju-scheduler-internal"]) {
+      expect(ms.some((m) => m.kind === "Secret" && m.metadata.name === name), name).toBe(true);
+    }
     const server = deploymentEnv(ms, "kaiju-server");
     expect(server.find((e) => e.name === "KAIJU_MODEL_GATEWAY_INTERNAL_KEY")?.valueFrom).toEqual({
       secretKeyRef: { name: "kaiju-model-gateway-internal", key: "key" },
     });
-    // Only the server's internal listener's admitted callers include the gateway.
+    // KOBE-932: the scheduler holds its own key, never the envelope key.
+    expect(server.find((e) => e.name === "KAIJU_SCHEDULER_INTERNAL_KEY")?.valueFrom).toEqual({
+      secretKeyRef: { name: "kaiju-scheduler-internal", key: "key" },
+    });
+    const scheduler = deploymentEnv(ms, "kaiju-scheduler");
+    expect(JSON.stringify(scheduler)).not.toMatch(/envelope|KAIJU_SCHEDULER_INTERNAL_KEY/i);
+    for (const d of ["kaiju-mcp-proxy", "kaiju-egress-proxy", "kaiju-model-gateway", "kaiju-web"]) {
+      expect(JSON.stringify(deploymentEnv(ms, d)), d).not.toContain("kaiju-scheduler-internal");
+    }
+    // The server's internal listener admits exactly these callers' pods, nothing else.
     const internal = policy(ms, "kaiju-not-from-sandboxes")?.spec.ingress.find((r: any) =>
       r.ports.some((p: any) => p.port === 8082),
     );
-    expect(JSON.stringify(internal.from)).toContain("model-gateway");
+    expect(
+      internal.from.map((f: any) => f.podSelector.matchLabels["app.kubernetes.io/component"]),
+    ).toEqual(["mcp-proxy", "egress-proxy", "model-gateway", "scheduler"]);
+    expect(internal.from.every((f: any) => f.namespaceSelector === undefined)).toBe(true);
     const gw = policy(ms, "kaiju-model-gateway")?.spec.egress;
     expect(JSON.stringify(gw)).toContain('"port":8082');
   });

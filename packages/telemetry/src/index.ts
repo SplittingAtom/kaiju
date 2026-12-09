@@ -69,6 +69,7 @@ export {
   type TelemetryController,
 } from "./controller.js";
 export {
+  followServerTelemetry,
   REMOTE_CONFIG_PATH,
   RELAY_PATH,
   relayConfig,
@@ -76,8 +77,10 @@ export {
   remoteTelemetrySchema,
   remoteToConfig,
   startTelemetry,
+  type FollowServerOptions,
   type RemoteLog,
   type RemoteTelemetry,
+  type ServerTelemetryFollow,
   type StartTelemetryOptions,
   type TelemetryHandle,
 } from "./remote.js";
