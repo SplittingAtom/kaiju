@@ -27,6 +27,7 @@ import { useBindCommands, useBoundCommands } from "../shell/command-bindings";
 import { cn } from "../../lib/utils";
 import { ComposerSelectors, useComposerPicker, useFoldedSelectors } from "./composer-selectors";
 import { ModelWarning } from "./model-picker";
+import { useComposerHandover } from "./use-composer-handover";
 import { useReloadDraft } from "./use-reload-draft";
 import { useComposerAutoFocus } from "./use-composer-focus";
 import { SkillPickChip } from "./plus-skills";
@@ -116,6 +117,7 @@ export function Composer({
     if (prefill !== undefined) aui.composer.setText(prefill);
   }, [remoteId, session, aui]);
   useReloadDraft(draft);
+  useComposerHandover(draft);
   useComposerAutoFocus(
     input,
     focusRequest === undefined ? threadKey : `${threadKey}#${focusRequest}`,

@@ -6,12 +6,16 @@ import {
   SITE_WIDE_TABLES,
   TEAM_REFERENCING_SITE_WIDE,
   TEAM_TABLES,
+  USER_TABLES,
   appPrivilegesFor,
 } from "./tenancy.js";
 
 /** pg_get_expr rendering of the one allowed team policy (USING and WITH CHECK). */
 const CANONICAL_TEAM_EXPR =
   "(team_id = (NULLIF(current_setting('kobe.team_id'::text, true), ''::text))::uuid)";
+/** The user tables' policy expression (KOBE-934), as pg_get_expr renders it. */
+const CANONICAL_USER_EXPR =
+  "(user_id = (NULLIF(current_setting('kaiju.user_id'::text, true), ''::text))::uuid)";
 
 /** Whitespace-insensitive form of a pg_get_expr / pg_get_functiondef rendering. */
 const squash = (text: string | null): string | null =>
@@ -140,7 +144,7 @@ describe("RLS catalog check (ac-1)", () => {
   });
 
   it("classifies every top-level table as team-owned or site-wide", async () => {
-    const known = new Set<string>([...TEAM_TABLES, ...SITE_WIDE_TABLES]);
+    const known = new Set<string>([...TEAM_TABLES, ...USER_TABLES, ...SITE_WIDE_TABLES]);
     const tables = (await relations()).filter((r) => !r.ispartition);
     expect(tables.map((t) => t.name).filter((name) => !known.has(name))).toEqual([]);
     expect(tables.map((t) => t.name)).toEqual(expect.arrayContaining([...TEAM_TABLES]));
@@ -213,6 +217,61 @@ describe("RLS catalog check (ac-1)", () => {
         },
         { ...canonical, qual: squash(CANONICAL_TEAM_EXPR) },
       ]);
+    },
+  );
+
+  it("has at least one user table to check (KOBE-934; guards against vacuous passes)", () => {
+    expect(USER_TABLES.length).toBeGreaterThan(0);
+  });
+
+  it("enables and forces RLS on every user table (KOBE-934)", async () => {
+    const user = new Set<string>(USER_TABLES);
+    const governed = (await relations()).filter((r) => user.has(r.name));
+    expect(governed.map((r) => r.name).sort()).toEqual([...USER_TABLES].sort());
+    expect(
+      governed.filter((r) => !r.rls || !r.force || r.relkind !== "r").map((r) => r.name),
+    ).toEqual([]);
+  });
+
+  it.each(USER_TABLES)(
+    "%s has exactly the canonical user policy for PUBLIC and no team column (KOBE-934)",
+    async (table) => {
+      const policies = await rows<{
+        name: string;
+        cmd: string;
+        permissive: boolean;
+        roles: string;
+        qual: string;
+        check: string | null;
+      }>(
+        `SELECT polname AS name, polcmd::text AS cmd, polpermissive AS permissive, polroles::text AS roles,
+              pg_get_expr(polqual, polrelid) AS qual, pg_get_expr(polwithcheck, polrelid) AS check
+       FROM pg_policy WHERE polrelid = to_regclass($1) ORDER BY polname`,
+        [`public.${table}`],
+      );
+      expect(policies).toEqual([
+        {
+          name: "user_isolation",
+          cmd: "*",
+          permissive: true,
+          roles: "{0}",
+          qual: CANONICAL_USER_EXPR,
+          check: CANONICAL_USER_EXPR,
+        },
+      ]);
+      const [col] = await rows<{ data_type: string; is_nullable: string }>(
+        `SELECT data_type, is_nullable FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = $1 AND column_name = 'user_id'`,
+        [table],
+      );
+      expect(col).toEqual({ data_type: "uuid", is_nullable: "NO" });
+      const indexes = await rows<{ name: string }>(
+        `SELECT i.indexrelid::regclass::text AS name
+         FROM pg_index i JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
+         WHERE i.indrelid = to_regclass($1) AND a.attname = 'user_id'`,
+        [`public.${table}`],
+      );
+      expect(indexes.length).toBeGreaterThan(0);
     },
   );
 

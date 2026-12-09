@@ -79,7 +79,11 @@ contains "the harness cleaned up its thread" '^0$' \
   "$(psql_kaiju "SELECT count(*) FROM threads WHERE team_id = '$E2E_TEAM_ID' AND owner_user_id = '$COLD_USER_ID'")"
 fi # cold-start trials
 
-contains "an idle sandbox can be hibernated" '"hibernated":true' "$(lifecycle hibernate)"
+# On the hibernated answer, not one attempt (KOBE-563): the CLI refuses while a run or command of
+# the user is still settling, or while the idle sweep holds the row; a slow runner widens both.
+hibernated_now() { last_hibernate=$(lifecycle hibernate); [[ "$last_hibernate" == *'"hibernated":true'* ]]; }
+if until_ok 30 hibernated_now; then ok "an idle sandbox can be hibernated"
+else fail "an idle sandbox can be hibernated: got [${last_hibernate:-}]"; fi
 contains "hibernation suspends the agent-sandbox Sandbox" '^Suspended$' \
   "$($KUBECTL -n "$TEAM_NS" get sandbox "${claim_sandbox:-none}" -o jsonpath='{.spec.operatingMode}' 2>&1)"
 if until_ok 120 pod_gone; then ok "a hibernated sandbox has no pod"; else fail "a hibernated sandbox has no pod"; fi

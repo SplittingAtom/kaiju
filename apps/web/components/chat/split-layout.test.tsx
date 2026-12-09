@@ -228,6 +228,57 @@ describe("opening and closing (ac-2)", { timeout: 30_000 }, () => {
   });
 });
 
+describe(
+  "closing the first pane keeps a second-pane draft (KOBE-940 ac-2)",
+  { timeout: 30_000 },
+  () => {
+    it("the new conversation's text moves into the first pane", async () => {
+      const { a } = twoThreads();
+      openApp(fake, a);
+      await waitFor(() => within(pane("primary")).getByText("hello from the report"), WAIT);
+      await splitMenu("primary", "New conversation in split");
+      const user = userEvent.setup();
+      const second = await waitFor(() => {
+        const box = within(pane("secondary")).getByLabelText("Message") as HTMLTextAreaElement;
+        expect(box.disabled).toBe(false);
+        return box;
+      }, WAIT);
+      await user.click(second);
+      await user.keyboard("a draft worth keeping");
+      await user.click(within(pane("primary")).getByRole("button", { name: "Close this pane" }));
+      await waitFor(() => expect(paneBox("secondary")).toBeNull());
+      await waitFor(
+        () =>
+          expect(
+            (within(pane("primary")).getByLabelText("Message") as HTMLTextAreaElement).value,
+          ).toBe("a draft worth keeping"),
+        WAIT,
+      );
+      expect(window.location.search).toBe("");
+    });
+
+    it("replaces the first pane's own new-conversation text", async () => {
+      openApp(fake);
+      await screen.findByLabelText("Message", undefined, WAIT);
+      await splitMenu("primary", "New conversation in split");
+      const user = userEvent.setup();
+      const box = (which: "primary" | "secondary") =>
+        waitFor(() => {
+          const input = within(pane(which)).getByLabelText("Message") as HTMLTextAreaElement;
+          expect(input.disabled).toBe(false);
+          return input;
+        }, WAIT);
+      await user.click(await box("primary"));
+      await user.keyboard("closed with its pane");
+      await user.click(await box("secondary"));
+      await user.keyboard("the one to keep");
+      await user.click(within(pane("primary")).getByRole("button", { name: "Close this pane" }));
+      await waitFor(() => expect(paneBox("secondary")).toBeNull());
+      await waitFor(async () => expect((await box("primary")).value).toBe("the one to keep"), WAIT);
+    });
+  },
+);
+
 describe("below 820 px (ac-3)", { timeout: 30_000 }, () => {
   it("shows one pane and a switch to the other; both stay mounted", async () => {
     windowWidth(800);

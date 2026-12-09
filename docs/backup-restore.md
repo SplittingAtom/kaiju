@@ -128,17 +128,18 @@ material: data in Postgres is sealed or signed with them, and a site installed w
 cannot open it. The chart generates each of these (kept across upgrades and uninstalls) unless you
 give your own through its values key. When you install, copy every one into your secret store:
 
-| Secret (generated name)            | Values key to reuse it               | Keys                                                                                                                                               | Without the same value after a restore                                                                                                |
-| ---------------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `<release>-auth`                   | `auth.existingSecret`                | `secret`, `setup-token`                                                                                                                            | Every enrolled TOTP factor is unusable. Rotating it is not supported.                                                                 |
-| `<release>-envelope-key`           | `envelope.keySecret`                 | `key`, `key-previous` during a rotation (KOBE-107)                                                                                                 | Every stored credential (connector grants, site-wide connector keys) is unreadable; decrypts fail closed and users must reconnect.    |
-| `<release>-model-keys`             | `bifrost.keysSecret`                 | `provider-keys`, `virtual-keys` (and `-previous`), `bifrost-admin-password`, `bifrost-encryption-key`                                              | The model provider API keys and members' virtual keys can't be opened: no run reaches a model until the Owner enters every key again. |
-| `<release>-egress-headers`         | `egressProxy.headerSecret`           | `secret`, `secret-previous` during a rotation (KOBE-39)                                                                                            | Header values team admins set for egress domains can't be opened; they must be entered again.                                         |
-| `<release>-sandbox-session-keys`   | `sandbox.sessionKeysSecret`          | `<audience>.key` and `.pub` per audience (KOBE-513), `trace-span` (KOBE-521; add one, ≥ 32 bytes, when restoring an older backup), `approval-hmac` | Approvals allowed but not yet used are void (`approval-hmac`); sandbox session tokens are simply issued again.                        |
-| `<release>-mcp-proxy-internal`     | `mcpProxy.internalKeySecret`         | `key`                                                                                                                                              | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
-| `<release>-egress-proxy-internal`  | `egressProxy.git.internalKeySecret`  | `key` (KOBE-763)                                                                                                                                   | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
-| `<release>-model-gateway-internal` | `telemetry.gatewayInternalKeySecret` | `key` (KOBE-643)                                                                                                                                   | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
-| `<release>-db-app` (CNPG only)     | `postgres.cnpg.existingAppSecret`    | `username`, `password`                                                                                                                             | The bundled database's app credentials; with your own Postgres they are your database credentials.                                    |
+| Secret (generated name)            | Values key to reuse it                 | Keys                                                                                                                                               | Without the same value after a restore                                                                                                |
+| ---------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `<release>-auth`                   | `auth.existingSecret`                  | `secret`, `setup-token`                                                                                                                            | Every enrolled TOTP factor is unusable. Rotating it is not supported.                                                                 |
+| `<release>-envelope-key`           | `envelope.keySecret`                   | `key`, `key-previous` during a rotation (KOBE-107)                                                                                                 | Every stored credential (connector grants, site-wide connector keys) is unreadable; decrypts fail closed and users must reconnect.    |
+| `<release>-model-keys`             | `bifrost.keysSecret`                   | `provider-keys`, `virtual-keys` (and `-previous`), `bifrost-admin-password`, `bifrost-encryption-key`                                              | The model provider API keys and members' virtual keys can't be opened: no run reaches a model until the Owner enters every key again. |
+| `<release>-egress-headers`         | `egressProxy.headerSecret`             | `secret`, `secret-previous` during a rotation (KOBE-39)                                                                                            | Header values team admins set for egress domains can't be opened; they must be entered again.                                         |
+| `<release>-sandbox-session-keys`   | `sandbox.sessionKeysSecret`            | `<audience>.key` and `.pub` per audience (KOBE-513), `trace-span` (KOBE-521; add one, ≥ 32 bytes, when restoring an older backup), `approval-hmac` | Approvals allowed but not yet used are void (`approval-hmac`); sandbox session tokens are simply issued again.                        |
+| `<release>-mcp-proxy-internal`     | `mcpProxy.internalKeySecret`           | `key`                                                                                                                                              | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
+| `<release>-egress-proxy-internal`  | `egressProxy.git.internalKeySecret`    | `key` (KOBE-763)                                                                                                                                   | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
+| `<release>-model-gateway-internal` | `telemetry.gatewayInternalKeySecret`   | `key` (KOBE-643)                                                                                                                                   | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
+| `<release>-scheduler-internal`     | `telemetry.schedulerInternalKeySecret` | `key` (KOBE-932)                                                                                                                                   | Nothing: no data is sealed with it, a new one works at once. Copy it anyway, so one procedure covers every Secret.                    |
+| `<release>-db-app` (CNPG only)     | `postgres.cnpg.existingAppSecret`      | `username`, `password`                                                                                                                             | The bundled database's app credentials; with your own Postgres they are your database credentials.                                    |
 
 Restore each with a new name and point the fresh install's values key at it (see
 [Restore onto a fresh cluster](#restore-onto-a-fresh-cluster), step 1). A server started with a
@@ -153,7 +154,7 @@ example (release `kaiju` in namespace `kaiju`):
 
 ```bash
 umask 077
-for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal; do
+for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal scheduler-internal; do
   kubectl -n kaiju get secret "kaiju-$s" -o json > "/secure/kaiju-$s.json"
 done
 ```
@@ -343,7 +344,7 @@ target someone has already configured is not a fresh install.
    the JSON exports above, for example:
 
    ```bash
-   for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal; do
+   for s in auth envelope-key model-keys egress-headers sandbox-session-keys mcp-proxy-internal egress-proxy-internal model-gateway-internal scheduler-internal; do
      jq --arg n "kaiju-$s-restored" 'del(.metadata) | .metadata.name = $n' "/secure/kaiju-$s.json" \
        | kubectl -n kaiju apply -f -
    done
@@ -368,7 +369,8 @@ target someone has already configured is not a fresh install.
      --set sandbox.sessionVerifyKeysConfigMap=kaiju-sandbox-session-verify-keys-restored \
      --set mcpProxy.internalKeySecret=kaiju-mcp-proxy-internal-restored \
      --set egressProxy.git.internalKeySecret=kaiju-egress-proxy-internal-restored \
-     --set telemetry.gatewayInternalKeySecret=kaiju-model-gateway-internal-restored
+     --set telemetry.gatewayInternalKeySecret=kaiju-model-gateway-internal-restored \
+     --set telemetry.schedulerInternalKeySecret=kaiju-scheduler-internal-restored
      ```
 
      The session tokens' public keys (KOBE-513) are a ConfigMap made from the restored session

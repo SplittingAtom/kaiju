@@ -2052,6 +2052,13 @@ from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it dur
   longer exports to the collector itself: its spans go through the server, so a collector rule
   in `egressProxy.networkPolicy.extraEgress` is no longer needed (remove it). See
   [Tracing](tracing.md#site-console).
+- **The scheduler follows the Site console's tracing setting (KOBE-932).** It now asks the
+  server's internal port 8082 for the setting in force, like the MCP proxy and the model gateway,
+  so schedule fires are exported to an endpoint chosen in the console and with auth headers
+  entered there. The chart generates one more Secret, `<release>-scheduler-internal` (or name
+  your own with `telemetry.schedulerInternalKeySecret`; offline renders need it), held by the
+  server and the scheduler only, and lets the scheduler's pods reach port 8082. Copy the new
+  Secret with the others ([backups](backup-restore.md#secrets)).
 - **MCP App templates up to 3 MiB (KOBE-884).** Migration `0271` raises the check on
   `connector_ui_resources.html` from 512 KiB to 3 MiB (a constraint swap; it rewrites no rows).
   mcp-proxy reads a template's `resources/read` answer up to 8 MiB even when

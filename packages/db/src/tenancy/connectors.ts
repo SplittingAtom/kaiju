@@ -7,6 +7,9 @@ export const connectors = defineDomain({
   // A conversation's connectors turned off by its owner (KOBE-451). A team admin's grant letting one
   // MCP App call one write tool (KOBE-642).
   team: ["team_connectors", "connector_grants", "thread_connectors_off", "app_tool_grants"],
+  // A member's own credential for a connector, set once for the whole Site and used in every
+  // Workspace that enables it (KOBE-934; sealed like connector_grants, bound to user + connector).
+  user: ["member_connector_credentials"],
   siteWide: ["connectors", "connector_site_keys", "connector_ui_resources"],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no

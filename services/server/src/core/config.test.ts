@@ -250,6 +250,32 @@ describe("loadConfig", () => {
     );
   });
 
+  it("refuses to start when two internal callers share a key, naming the variables only (KOBE-932)", () => {
+    const keys = {
+      KAIJU_MCP_PROXY_INTERNAL_KEY: "m".repeat(40),
+      KAIJU_EGRESS_PROXY_INTERNAL_KEY: "e".repeat(40),
+      KAIJU_MODEL_GATEWAY_INTERNAL_KEY: "g".repeat(40),
+      KAIJU_SCHEDULER_INTERNAL_KEY: "s".repeat(40),
+    };
+    expect(loadConfig({ ...REQUIRED, ...keys }).schedulerInternalKey).toBe("s".repeat(40));
+    const names = Object.keys(keys) as (keyof typeof keys)[];
+    for (const a of names) {
+      for (const b of names) {
+        if (a >= b) continue;
+        const shared = "x".repeat(41);
+        let message = "";
+        try {
+          loadConfig({ ...REQUIRED, ...keys, [a]: shared, [b]: shared });
+        } catch (err) {
+          message = (err as Error).message;
+        }
+        expect(message, `${a} = ${b}`).toMatch(new RegExp(`${a}.*${b}|${b}.*${a}`));
+        expect(message).toMatch(/must differ/);
+        expect(message).not.toContain(shared);
+      }
+    }
+  });
+
   it("reads the MCP proxy address for the pinning probe (KOBE-101)", () => {
     expect(loadConfig(REQUIRED).mcpProxyUrl).toBeUndefined();
     expect(

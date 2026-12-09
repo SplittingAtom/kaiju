@@ -524,8 +524,8 @@ whether one stopped (see the install guide's "Workspace deletion").
 
 ### Observability
 
-**System → Observability** sets tracing: Kaiju's server, MCP proxy, egress proxy (through the
-server) and model gateway send OpenTelemetry spans (ids, names, durations, status codes and sizes; message text
+**System → Observability** sets tracing: Kaiju's server, scheduler (schedule runs), MCP proxy,
+egress proxy (through the server) and model gateway send OpenTelemetry spans (ids, names, durations, status codes and sizes; message text
 only with **Capture content**) to one OTLP/HTTP collector such as Langfuse, Tempo or Phoenix.
 Site Owners and Admins only.
 

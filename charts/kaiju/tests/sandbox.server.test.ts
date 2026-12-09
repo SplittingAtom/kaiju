@@ -409,6 +409,16 @@ describe("release-side NetworkPolicy", () => {
               },
             },
           },
+          // KOBE-932: the scheduler reads it too.
+          {
+            podSelector: {
+              matchLabels: {
+                "app.kubernetes.io/name": "kobe",
+                "app.kubernetes.io/instance": "kaiju",
+                "app.kubernetes.io/component": "scheduler",
+              },
+            },
+          },
         ],
         ports: [{ protocol: "TCP", port: 8082 }],
       },

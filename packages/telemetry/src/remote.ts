@@ -93,30 +93,40 @@ export interface TelemetryHandle {
   shutdown(): Promise<void>;
 }
 
+export interface FollowServerOptions {
+  readonly fetch?: typeof fetch;
+  readonly pollMs?: number;
+  readonly log?: RemoteLog;
+  /** Relay mode: what the server answers is reshaped to export through the relay route. */
+  readonly shape?: (config: TelemetryConfig) => TelemetryConfig;
+  /** Relay mode: the server applies the allowed list itself. */
+  readonly relay?: boolean;
+}
+
+export interface ServerTelemetryFollow {
+  /** Asks the server now (tests; the timer does this every poll interval). */
+  refresh(): Promise<void>;
+  stop(): void;
+}
+
 /**
- * Starts tracing from the Helm values (`KAIJU_OTEL_*`) and, when `KAIJU_OTEL_CONFIG_URL` and
- * `KAIJU_OTEL_CONFIG_KEY` are set, follows the server's configuration from then on.
+ * Keeps `controller` on the server's configuration in force (`KAIJU_OTEL_CONFIG_URL`,
+ * `KAIJU_OTEL_CONFIG_KEY`), asking every {@link REMOTE_POLL_MS}; undefined when either is unset.
+ * The proxies and the gateway use it through {@link startTelemetry}; the scheduler (KOBE-932),
+ * which holds no envelope key and so cannot open headers sealed in the Site console, uses it with
+ * the controller it already built. The key and the answer are never logged.
  */
-export function startTelemetry(
+export function followServerTelemetry(
+  controller: TelemetryController,
   env: Readonly<Record<string, string | undefined>>,
-  service: string,
-  options: StartTelemetryOptions = {},
-): TelemetryHandle {
-  const allowedEgress = parseCollectorEgress(env.KAIJU_OTEL_ALLOWED_EGRESS);
+  options: FollowServerOptions = {},
+): ServerTelemetryFollow | undefined {
   const url = env.KAIJU_OTEL_CONFIG_URL?.trim().replace(/\/+$/, "");
   const key = env.KAIJU_OTEL_CONFIG_KEY?.trim();
-  const relay = env.KAIJU_OTEL_RELAY?.trim() === "true";
-  if (relay && (!url || !key)) {
-    throw new Error(
-      "Invalid configuration: KAIJU_OTEL_RELAY needs KAIJU_OTEL_CONFIG_URL and KAIJU_OTEL_CONFIG_KEY",
-    );
-  }
-  const shape = (c: TelemetryConfig) => (relay && url && key ? relayConfig(c, url, key) : c);
-  const base = shape(loadTelemetryConfig(env, service));
-  const controller = createTelemetryController(base, options);
-  if (!url || !key) {
-    return { controller, refresh: () => Promise.resolve(), shutdown: () => controller.shutdown() };
-  }
+  if (!url || !key) return undefined;
+  const allowedEgress = parseCollectorEgress(env.KAIJU_OTEL_ALLOWED_EGRESS);
+  const serviceName = controller.current().serviceName;
+  const shape = options.shape ?? ((c: TelemetryConfig) => c);
   const doFetch = options.fetch ?? fetch;
   let failing = false;
   let inFlight: Promise<void> | undefined;
@@ -132,11 +142,10 @@ export function startTelemetry(
       const parsed = remoteTelemetrySchema.parse(await res.json());
       failing = false;
       const changed = await controller.apply(
-        // Relayed spans leave through the server, which applies the allowed list itself.
         shape(
           remoteToConfig(
-            relay ? { ...parsed, restricted: false } : parsed,
-            base.serviceName,
+            options.relay ? { ...parsed, restricted: false } : parsed,
+            serviceName,
             allowedEgress,
           ),
         ),
@@ -163,11 +172,44 @@ export function startTelemetry(
   const timer = setInterval(() => void refresh(), options.pollMs ?? REMOTE_POLL_MS);
   timer.unref();
   void refresh();
+  return { refresh, stop: () => clearInterval(timer) };
+}
+
+/**
+ * Starts tracing from the Helm values (`KAIJU_OTEL_*`) and, when `KAIJU_OTEL_CONFIG_URL` and
+ * `KAIJU_OTEL_CONFIG_KEY` are set, follows the server's configuration from then on.
+ */
+export function startTelemetry(
+  env: Readonly<Record<string, string | undefined>>,
+  service: string,
+  options: StartTelemetryOptions = {},
+): TelemetryHandle {
+  const url = env.KAIJU_OTEL_CONFIG_URL?.trim().replace(/\/+$/, "");
+  const key = env.KAIJU_OTEL_CONFIG_KEY?.trim();
+  const relay = env.KAIJU_OTEL_RELAY?.trim() === "true";
+  if (relay && (!url || !key)) {
+    throw new Error(
+      "Invalid configuration: KAIJU_OTEL_RELAY needs KAIJU_OTEL_CONFIG_URL and KAIJU_OTEL_CONFIG_KEY",
+    );
+  }
+  const shape = (c: TelemetryConfig) => (relay && url && key ? relayConfig(c, url, key) : c);
+  const controller = createTelemetryController(shape(loadTelemetryConfig(env, service)), options);
+  // Relayed spans leave through the server, which applies the allowed list itself.
+  const follow = followServerTelemetry(controller, env, {
+    shape,
+    relay,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
+    ...(options.pollMs !== undefined ? { pollMs: options.pollMs } : {}),
+    ...(options.log ? { log: options.log } : {}),
+  });
+  if (!follow) {
+    return { controller, refresh: () => Promise.resolve(), shutdown: () => controller.shutdown() };
+  }
   return {
     controller,
-    refresh,
+    refresh: follow.refresh,
     async shutdown() {
-      clearInterval(timer);
+      follow.stop();
       await controller.shutdown();
     },
   };

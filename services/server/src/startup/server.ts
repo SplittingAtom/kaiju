@@ -1,6 +1,6 @@
 import { SystemHealthHandle } from "../system-health/handle.js";
 import { loadMetricsConfig, startMetrics } from "@kaiju/telemetry";
-import { startTracingSync } from "../tracing/runtime.js";
+import { startProcessTracing } from "../tracing/runtime.js";
 import type { Logger } from "pino";
 import { EvalRunner } from "../agents/eval/service.js";
 import type { AppOptions } from "../app.js";
@@ -355,15 +355,17 @@ export async function startServer(
   const startSeeds = deps && isServer ? await seedAtStart(deps, log) : undefined;
   if (deps && isServer) await checkSealedKeysAtStart(deps, settings, log);
   if (deps) isolation.audit.record = isolationAuditor(deps.database.db);
-  // KOBE-643: the Site console's tracing setting, applied without a restart.
+  // KOBE-643: the Site console's tracing setting, applied without a restart (the scheduler asks
+  // the server's internal listener, KOBE-932).
   const tracingSync = deps
-    ? startTracingSync({
+    ? startProcessTracing({
         db: deps.database.db,
         helm: settings.tracing,
         controller: telemetry,
         envelope: isServer ? deps.envelope : undefined,
         process: config.process,
         log,
+        env,
       })
     : undefined;
   if (isServer) warnMissingServerSettings(settings, log);
