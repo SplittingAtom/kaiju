@@ -53,6 +53,12 @@ moment, the press shows the latest results and you can press again straight away
   not reachable", "Couldn't check" (the check failed or took too long) or "Not checked recently"
   (no replica has run the checks lately). Unknown counts above OK and below Warning. A row never
   shows a raw error, an address or a URL; the server log has the details.
+- A row that reads every Workspace's namespace (sandbox pods, warm pools, workspace volumes,
+  evictions, Kaiju's share of node capacity) still answers when some namespaces cannot be read,
+  for example one being deleted: it judges the others and ends with "(2 Workspaces not read)".
+  If the same Workspace stays unread for over 10 minutes and is not being deleted, an OK row
+  turns Warning and names it ("…; ws-a for over 10 minutes"). It is Unknown only when none could
+  be read.
 - **Not configured** means the check is for something this site has not set up (no Prometheus
   URL, no mail server, no object storage, an external Postgres, the Longhorn check off). The row
   gives the reason, shows no threshold, and never counts toward the overall or a card's status.
@@ -160,9 +166,14 @@ faulted; Warning: degraded. What to do: open the Longhorn UI.
 
 #### Object store
 
-Shown as **Object storage**, every 10 minutes: Kaiju reads the bucket and writes and deletes a
-small empty probe object. Problem: the probe fails; Warning: slower than 5 s. What to do: check
-the S3 credentials and endpoint in the Helm values.
+Shown as **Object storage**, every 10 minutes: Kaiju writes a small empty probe object, reads it
+back and deletes it, at `<prefix>kaiju-health/<server pod>` (one key per server, reused). The
+delete runs even when the read back fails, so no probe object is left behind. It uses
+object calls only, so a key limited to the bucket's objects (no ListBucket) passes as long as
+workspace sync works. Problem: the probe fails (the row names the step: writing, reading or
+deleting); Warning: slower than 5 s. What to do: check the S3 credentials and endpoint in the Helm
+values. On a bucket with versioning, each probe leaves an old version and a delete marker of that
+one key; add a lifecycle rule that expires noncurrent versions under `kaiju-health/`.
 
 #### Sandbox evictions
 

@@ -5,16 +5,20 @@
  * failure is an answer with a fixed reason, never the error's text (it may name internal hosts).
  */
 
-/** The queries, fixed in code. `{ns}` is replaced by a namespace already checked as a DNS label. */
+/**
+ * The queries, fixed in code. `{ns}` is replaced by a namespace already checked as a DNS label,
+ * `{prefix}` by the team namespace prefix (DNS label characters only, so no regex syntax).
+ */
 export const PROM_QUERIES = {
   /** Root filesystem used share per node (node_exporter). */
   nodeDisk:
     '1 - node_filesystem_avail_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}' +
     ' / node_filesystem_size_bytes{mountpoint="/",fstype!~"tmpfs|overlay|squashfs"}',
-  /** Used share per PVC (kubelet volume stats). */
+  /** Used share per PVC in team namespaces (kubelet volume stats), filtered by Prometheus. */
   volumes:
     "max by (namespace, persistentvolumeclaim) " +
-    "(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes)",
+    '(kubelet_volume_stats_used_bytes{namespace=~"{prefix}.+"} ' +
+    '/ kubelet_volume_stats_capacity_bytes{namespace=~"{prefix}.+"})',
   /** Largest clock offset of any node (node_exporter timex collector). */
   clockSkew: "max(abs(node_timex_offset_seconds))",
   /** Scrape targets in the release namespace (the chart's ServiceMonitors). */
@@ -29,6 +33,12 @@ export type PromQueryName = keyof typeof PROM_QUERIES;
  */
 export const PROM_TIMEOUT_MS = 2_500;
 
+/**
+ * The largest answer read (KOBE-950): a bigger one is refused, not parsed. The queries are filtered
+ * server-side, so a real answer is far smaller (about 200 bytes a sample).
+ */
+export const PROM_MAX_BYTES = 2 * 1024 * 1024;
+
 export type PromFailure =
   /** systemHealth.prometheus.url is empty. */
   | "not_configured"
@@ -37,7 +47,9 @@ export type PromFailure =
   /** 401 or 403: the bearer token is missing or wrong. */
   | "unauthorized"
   /** Anything else: a 4xx, a body that is not a Prometheus answer. */
-  | "bad_answer";
+  | "bad_answer"
+  /** The answer is larger than `PROM_MAX_BYTES`. */
+  | "too_large";
 
 export interface PromSample {
   readonly labels: Readonly<Record<string, string>>;
@@ -48,8 +60,13 @@ export type PromResult =
   | { readonly ok: true; readonly samples: readonly PromSample[] }
   | { readonly ok: false; readonly reason: PromFailure };
 
+export interface PromQueryParams {
+  readonly ns?: string;
+  readonly prefix?: string;
+}
+
 export interface PrometheusClient {
-  query(name: PromQueryName, params?: { readonly ns?: string }): Promise<PromResult>;
+  query(name: PromQueryName, params?: PromQueryParams): Promise<PromResult>;
 }
 
 /** The fixed reason sentences of `PromFailure` (spec §6.3). */
@@ -58,6 +75,7 @@ export const PROM_REASON: Readonly<Record<PromFailure, string>> = {
   unreachable: "Prometheus not reachable",
   unauthorized: "Prometheus refused Kaiju's token",
   bad_answer: "Prometheus gave no usable answer",
+  too_large: "Prometheus answer too large",
 };
 
 export const NOT_CONFIGURED: PrometheusClient = {
@@ -66,14 +84,49 @@ export const NOT_CONFIGURED: PrometheusClient = {
 
 const DNS_LABEL = /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/;
 
-/** The query text for `name`; throws for a parameter that is not a DNS label. */
-export function queryText(name: PromQueryName, params: { readonly ns?: string } = {}): string {
-  const q: string = PROM_QUERIES[name];
-  if (!q.includes("{ns}")) return q;
-  if (params.ns === undefined || !DNS_LABEL.test(params.ns)) {
-    throw new TypeError("namespace must be a DNS label");
+/** A namespace prefix: DNS label characters, may end in `-` (`kaiju-team-`). */
+const NS_PREFIX = /^[a-z0-9][-a-z0-9]{0,61}$/;
+
+/** The query text for `name`; throws for a parameter that is not a DNS label (or prefix). */
+export function queryText(name: PromQueryName, params: PromQueryParams = {}): string {
+  let q: string = PROM_QUERIES[name];
+  if (q.includes("{ns}")) {
+    if (params.ns === undefined || !DNS_LABEL.test(params.ns)) {
+      throw new TypeError("namespace must be a DNS label");
+    }
+    q = q.replace("{ns}", params.ns);
   }
-  return q.replace("{ns}", params.ns);
+  if (q.includes("{prefix}")) {
+    if (params.prefix === undefined || !NS_PREFIX.test(params.prefix)) {
+      throw new TypeError("namespace prefix must be DNS label characters");
+    }
+    q = q.replaceAll("{prefix}", params.prefix);
+  }
+  return q;
+}
+
+/** The body as text, or undefined once it passes `max` bytes (reading stops there). */
+async function boundedText(res: Response, max: number): Promise<string | undefined> {
+  const declared = Number(res.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > max) {
+    await res.body?.cancel().catch(() => undefined);
+    return undefined;
+  }
+  if (res.body === null) return "";
+  const reader = res.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => undefined);
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
 }
 
 type VectorBody = {
@@ -106,11 +159,13 @@ export function createPrometheusClient(options: {
   readonly token?: string;
   readonly fetch?: typeof fetch;
   readonly timeoutMs?: number;
+  readonly maxBytes?: number;
 }): PrometheusClient {
   if (!options.url) return NOT_CONFIGURED;
   const base = options.url.replace(/\/+$/, "");
   const doFetch = options.fetch ?? fetch;
   const timeoutMs = options.timeoutMs ?? PROM_TIMEOUT_MS;
+  const maxBytes = options.maxBytes ?? PROM_MAX_BYTES;
   return {
     async query(name, params) {
       const url = `${base}/api/v1/query?query=${encodeURIComponent(queryText(name, params))}`;
@@ -131,7 +186,9 @@ export function createPrometheusClient(options: {
       if (res.status >= 500) return { ok: false, reason: "unreachable" };
       let body: unknown;
       try {
-        body = await res.json();
+        const text = await boundedText(res, maxBytes);
+        if (text === undefined) return { ok: false, reason: "too_large" };
+        body = JSON.parse(text);
       } catch {
         return { ok: false, reason: "bad_answer" };
       }

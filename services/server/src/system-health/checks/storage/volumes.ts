@@ -2,7 +2,6 @@ import { scanTeams, sql, VISIBLE_TEAM_STATES } from "@kaiju/db";
 import type { SystemCheckContext, SystemCheckDef } from "../../checks.js";
 import {
   docsAnchor,
-  mapLimit,
   notConfigured,
   plural,
   SLOW_MS,
@@ -12,7 +11,7 @@ import {
   unknown,
   type Result,
 } from "../compute/common.js";
-import { readFailure, TEAM_READ_CONCURRENCY } from "../compute/sources.js";
+import { readFailure, readTeams, withUnread } from "../compute/sources.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 
 /**
@@ -129,38 +128,36 @@ export const sandboxEvictionsCheck: SystemCheckDef = {
   async run(ctx: SystemCheckContext): Promise<Result> {
     const kube = ctx.cluster?.kube;
     if (kube === undefined) return unknown("Not visible to Kaiju");
-    let teams;
-    let events;
-    try {
-      teams = await kube.teamNamespaces();
-      events = await mapLimit(teams, TEAM_READ_CONCURRENCY, (t) => kube.events(t.namespace));
-    } catch (err) {
-      return unknown(readFailure(err, "events"));
-    }
+    const res = await readTeams<KubeObject>(kube, "events", (ns) => kube.events(ns));
+    if (!res.ok) return unknown(res.reason);
     const since = ctx.now.getTime() - EVICTION_WINDOW_MS;
     const where: string[] = [];
     let n = 0;
-    teams.forEach((team, i) => {
-      for (const e of events[i] ?? []) {
+    for (const { team, items } of res.teams) {
+      for (const e of items) {
         if (e.reason !== "Evicted") continue;
         if ((eventTime(e) ?? 0) < since) continue;
         n++;
         where.push(team.slug);
       }
-    });
-    const t = thresholdsOf(ctx).sandbox_evictions;
-    const value = String(n);
-    if (n === 0) return { status: "green", label: "No sandbox evictions recorded", value };
-    const label = `${plural(n, "sandbox pod")} evicted in ${someOf(where)}`;
-    if (n >= t.evictionsRed) return { status: "red", label, value };
-    if (n >= t.evictionsYellow) return { status: "yellow", label, value };
-    return { status: "green", label, value };
+    }
+    return withUnread(ctx, "sandbox_evictions", judgeEvictions(ctx, n, where), res.failed);
   },
 };
 
+function judgeEvictions(ctx: SystemCheckContext, n: number, where: readonly string[]): Result {
+  const t = thresholdsOf(ctx).sandbox_evictions;
+  const value = String(n);
+  if (n === 0) return { status: "green", label: "No sandbox evictions recorded", value };
+  const label = `${plural(n, "sandbox pod")} evicted in ${someOf(where)}`;
+  if (n >= t.evictionsRed) return { status: "red", label, value };
+  if (n >= t.evictionsYellow) return { status: "yellow", label, value };
+  return { status: "green", label, value };
+}
+
 const STEP_TEXT = {
-  head: "The bucket could not be reached",
   put: "Writing to the bucket failed",
+  get: "Reading from the bucket failed",
   delete: "Deleting from the bucket failed",
 } as const;
 
@@ -172,7 +169,7 @@ export const objectStoreCheck: SystemCheckDef = {
   href: null,
   docs: docsAnchor("object_store"),
   threshold: ({ object_store: t }) =>
-    `Problem: the probe (read bucket, write and delete an object) fails; warning: slower than ${t.slowMs / 1000} s`,
+    `Problem: the probe (write, read back and delete an object) fails; warning: slower than ${t.slowMs / 1000} s`,
   async run(ctx: SystemCheckContext): Promise<Result> {
     const probe = ctx.cluster?.objectStore;
     if (probe === undefined) return notConfigured("Object storage not configured");

@@ -10,6 +10,7 @@ import {
 } from "../system-health/checks/compute/sources.js";
 import type {
   PromQueryName,
+  PromQueryParams,
   PromResult,
   PrometheusClient,
 } from "../system-health/checks/storage/prometheus.js";
@@ -110,10 +111,11 @@ export interface FakeCluster {
   nodes?: KubeObject[] | Error;
   releasePods?: KubeObject[] | Error;
   teams?: TeamNamespace[] | Error;
-  teamPods?: Record<string, KubeObject[]>;
-  warmPools?: Record<string, KubeObject[]> | Error;
-  pvcs?: Record<string, KubeObject[]> | Error;
-  events?: Record<string, KubeObject[]> | Error;
+  /** Per namespace; an Error there fails that namespace only (KOBE-950). */
+  teamPods?: PerNamespace;
+  warmPools?: PerNamespace | Error;
+  pvcs?: PerNamespace | Error;
+  events?: PerNamespace | Error;
   longhorn?: KubeObject[] | Error;
 }
 
@@ -121,14 +123,19 @@ const answer = async <T>(v: T | Error | undefined, fallback: T): Promise<T> => {
   if (v instanceof Error) throw v;
   return v ?? fallback;
 };
-const byNs = async (v: Record<string, KubeObject[]> | Error | undefined, ns: string) => {
+type PerNamespace = Record<string, KubeObject[] | Error>;
+
+const byNs = async (v: PerNamespace | Error | undefined, ns: string) => {
   if (v instanceof Error) throw v;
-  return v?.[ns] ?? [];
+  const items = v?.[ns];
+  if (items instanceof Error) throw items;
+  return items ?? [];
 };
 
 export function fakeReader(c: FakeCluster): KubeHealthReader {
   return {
     releaseNamespace: "kaiju",
+    teamNamespacePrefix: "kaiju-team-",
     nodes: () => answer(c.nodes, []),
     releasePods: () => answer(c.releasePods, []),
     teamNamespaces: () => answer(c.teams, []),
@@ -142,8 +149,12 @@ export function fakeReader(c: FakeCluster): KubeHealthReader {
 
 export const fakeProm = (
   answers: Partial<Record<PromQueryName, PromResult>>,
+  calls: { name: PromQueryName; params?: PromQueryParams }[] = [],
 ): PrometheusClient => ({
-  query: async (name) => answers[name] ?? { ok: true, samples: [] },
+  query: async (name, params) => {
+    calls.push({ name, ...(params ? { params } : {}) });
+    return answers[name] ?? { ok: true, samples: [] };
+  },
 });
 
 export const samples = (...values: [number, Record<string, string>?][]): PromResult => ({

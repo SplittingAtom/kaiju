@@ -81,6 +81,25 @@ describe("sandbox_evictions", () => {
     expect((await run(ten)).status).toBe("red");
   });
 
+  it("still counts the other namespaces when one fails (KOBE-950 ac-1)", async () => {
+    const r = await sandboxEvictionsCheck.run(
+      clusterCtx({
+        fake: {
+          teams: [
+            { namespace: NS, slug: "ws-a" },
+            { namespace: "kaiju-team-ws-b", slug: "ws-b" },
+          ],
+          events: { [NS]: [event("Evicted", 5)], "kaiju-team-ws-b": new Error("timed out") },
+        },
+      }),
+    );
+    expect(r).toEqual({
+      status: "yellow",
+      label: "1 sandbox pod evicted in ws-a (1 Workspace not read)",
+      value: "1",
+    });
+  });
+
   it("is unknown when events cannot be listed", async () => {
     expect((await run(kubeError(403))).label).toBe("Kaiju has no permission to list events");
   });
@@ -104,9 +123,9 @@ describe("object_store", () => {
   });
 
   it("is red naming the failed step, never the error", async () => {
-    expect(await run({ ok: false, step: "head", denied: false, ms: 3000 })).toMatchObject({
+    expect(await run({ ok: false, step: "get", denied: false, ms: 3000 })).toMatchObject({
       status: "red",
-      label: "The bucket could not be reached",
+      label: "Reading from the bucket failed",
     });
     expect(await run({ ok: false, step: "put", denied: true, ms: 40 })).toMatchObject({
       status: "red",

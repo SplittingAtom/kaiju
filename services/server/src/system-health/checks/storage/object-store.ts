@@ -1,18 +1,21 @@
 import {
   DeleteObjectCommand,
-  HeadBucketCommand,
+  GetObjectCommand,
   PutObjectCommand,
   type S3Client,
 } from "@aws-sdk/client-s3";
 import { createS3Client, type S3Settings } from "../../../workspace-sync/s3.js";
 
 /**
- * The object-store probe of the `object_store` check (KOBE-929, spec §4.2): HEAD the bucket, PUT
- * an empty probe object `<prefix>kaiju-health/<server-id>` and DELETE it again (spec §8: it holds
- * no data and is deleted after each probe). Answers which step failed, never the error's text
- * (it may name the endpoint or the bucket).
+ * The object-store probe of the `object_store` check (KOBE-929, spec §4.2): PUT an empty probe
+ * object `<prefix>kaiju-health/<server-id>`, GET it back and DELETE it (spec §8: it holds no data
+ * and is deleted after each probe, also when the read back fails). Object calls only (KOBE-950 ac-4): no HEAD bucket, which needs
+ * ListBucket, so a key scoped to objects under the prefix passes while workspace sync works. Each
+ * server reuses its one key, so on a versioned bucket the probes leave noncurrent versions and
+ * delete markers of that key only (the guide suggests a lifecycle rule). Answers which step
+ * failed, never the error's text (it may name the endpoint or the bucket).
  */
-export type ProbeStep = "head" | "put" | "delete";
+export type ProbeStep = "put" | "get" | "delete";
 
 export type ProbeResult =
   | { readonly ok: true; readonly ms: number }
@@ -42,19 +45,26 @@ export function createObjectStoreProbe(options: {
   readonly serverId: string;
   readonly client?: Pick<S3Client, "send">;
   readonly now?: () => number;
+  readonly stepTimeoutMs?: number;
 }): ObjectStoreProbe {
   const { settings } = options;
   const s3 = options.client ?? createS3Client(settings);
   const now = options.now ?? (() => performance.now());
+  const stepTimeoutMs = options.stepTimeoutMs ?? PROBE_STEP_TIMEOUT_MS;
   const Bucket = settings.bucket;
   const Key = probeKey(settings.prefix, options.serverId);
-  const step = async (
-    name: ProbeStep,
-    command: HeadBucketCommand | PutObjectCommand | DeleteObjectCommand,
-  ): Promise<ProbeStep | { step: ProbeStep; denied: boolean }> => {
+  type Command = PutObjectCommand | GetObjectCommand | DeleteObjectCommand;
+  type Failure = { readonly step: ProbeStep; readonly denied: boolean };
+  /** Runs one step; its failure, or undefined. Never throws. */
+  const step = async (name: ProbeStep, command: Command): Promise<Failure | undefined> => {
     try {
-      await s3.send(command as never, { abortSignal: AbortSignal.timeout(PROBE_STEP_TIMEOUT_MS) });
-      return name;
+      const abortSignal = AbortSignal.timeout(stepTimeoutMs);
+      const out = (await s3.send(command as never, { abortSignal })) as {
+        Body?: { transformToByteArray?: () => Promise<Uint8Array> };
+      };
+      // Read the (empty) body, so the connection goes back to the pool.
+      await out?.Body?.transformToByteArray?.();
+      return undefined;
     } catch (err) {
       return { step: name, denied: isDenied(err) };
     }
@@ -62,19 +72,17 @@ export function createObjectStoreProbe(options: {
   return {
     async probe() {
       const started = now();
-      const steps: [ProbeStep, () => HeadBucketCommand | PutObjectCommand | DeleteObjectCommand][] =
-        [
-          ["head", () => new HeadBucketCommand({ Bucket })],
-          ["put", () => new PutObjectCommand({ Bucket, Key, Body: "", ContentLength: 0 })],
-          ["delete", () => new DeleteObjectCommand({ Bucket, Key })],
-        ];
-      for (const [name, command] of steps) {
-        const r = await step(name, command());
-        if (typeof r !== "string") {
-          return { ok: false, step: r.step, denied: r.denied, ms: Math.round(now() - started) };
-        }
-      }
-      return { ok: true, ms: Math.round(now() - started) };
+      const put = await step(
+        "put",
+        new PutObjectCommand({ Bucket, Key, Body: "", ContentLength: 0 }),
+      );
+      const get = put ?? (await step("get", new GetObjectCommand({ Bucket, Key })));
+      // Spec §8: once the write was sent the object is deleted, whatever failed (the write may
+      // have landed even when its answer was lost). The first failing step is reported.
+      const del = await step("delete", new DeleteObjectCommand({ Bucket, Key }));
+      const failed = put ?? get ?? del;
+      const ms = Math.round(now() - started);
+      return failed === undefined ? { ok: true, ms } : { ok: false, ...failed, ms };
     },
   };
 }
