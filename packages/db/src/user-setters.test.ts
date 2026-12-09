@@ -51,9 +51,30 @@ const PLAIN_IMPORT = /\b(?:import|export)\s+(?:type\s+)?\{[^}]*\}\s*from\s*["'][
 const MENTION = [
   /USER_ID_SETTING/,
   /kaiju\.user_id/i,
-  /["'`]kaiju\.["'`]\s*(?:\+|\|\|)/i,
+  // Built from parts: "kaiju" or "kaiju." joined to the rest, or interpolated into a template.
+  /["'`]kaiju\.?["'`]\s*(?:\+|\|\|)\s*["'`]/i,
+  /(?:\+|\|\|)\s*["'`]\.?user_id["'`]/i,
   /kaiju\.\$\{/i,
+  /\$\{\s*["']kaiju["']\s*\}\.?user_id/i,
 ];
+
+/**
+ * `set_config(` whose first argument is not a string literal: a constant, an interpolation, a
+ * positional parameter or a column could carry the user setting past the name checks above (the
+ * telemetry attribute in spans.ts has the same text). Only the reviewed files below may do it.
+ */
+const COMPUTED_SET_CONFIG = /set_config\s*\(\s*(?![\s'"])/i;
+
+/** Files allowed a computed set_config name, each with the setting it sets. */
+const ALLOWED_COMPUTED_SETTERS: Readonly<Record<string, string>> = {
+  "packages/db/src/with-user.ts": "USER_ID_SETTING: the rule itself",
+  "packages/db/src/with-team.ts": "TEAM_ID_SETTING: withTeam()",
+  "packages/db/src/team-scan.ts": "TEAM_ID_SETTING: scanTeams (KOBE-697)",
+  "packages/db/src/break-glass/portable-read.ts":
+    "TEAM_ID_SETTING: Site break-glass Workspace lookup (KOBE-697)",
+  "packages/db/src/break-glass/read.ts":
+    "BREAK_GLASS_GRANT_SETTING and BREAK_GLASS_ACTOR_SETTING (KOBE-16)",
+};
 const CALLS = /\bwithUser\b/;
 
 function withoutComments(file: string, source: string): string {
@@ -70,6 +91,10 @@ const setsUser = (source: string): boolean => SETS_USER.some((p) => p.test(sourc
 function mentionsUser(file: string, source: string): boolean {
   const rest = stripPlainImports(withoutComments(file, source).replace(READ, ""));
   return MENTION.some((pattern) => pattern.test(rest));
+}
+
+function computedSetter(file: string, source: string): boolean {
+  return COMPUTED_SET_CONFIG.test(withoutComments(file, source));
 }
 
 const callsWithUser = (file: string, source: string): boolean =>
@@ -101,6 +126,34 @@ describe("user setters (KOBE-934)", () => {
     expect(ts("sql`SELECT current_setting(${USER_ID_SETTING}, true)`")).toBe(false);
     expect(ts(`import { USER_ID_SETTING } from "./settings.js";`)).toBe(false);
     expect(ts("// kaiju.user_id in prose")).toBe(false);
+    expect(ts(`if (source !== "kaiju" || other) return;`)).toBe(false);
+  });
+
+  it("catches names built from parts and set_config with a computed name (review of #889)", () => {
+    const ts = (src: string) => mentionsUser("x.ts", src);
+    expect(ts(`const s = "kaiju" + ".user_id";`)).toBe(true);
+    expect(ts(`const s = 'kaiju' + '.' + 'user_id';`)).toBe(true);
+    expect(ts("const s = `${'kaiju'}.user_id`;")).toBe(true);
+    expect(ts("const s = `${PREFIX}.user_id`;")).toBe(false); // caught at the set_config below
+    expect(mentionsUser("x.sql", "SELECT set_config('kaiju' || '.user_id', u, true);")).toBe(true);
+    const computed = (src: string) => computedSetter("x.ts", src);
+    // The telemetry attribute (same text as the setting) or any variable as the name.
+    expect(computed("sql`SELECT set_config(${SPAN_ATTRIBUTES.userId}, ${id}, true)`")).toBe(true);
+    expect(computed("client.query('SELECT set_config($1, $2, true)', [name, id])")).toBe(true);
+    expect(computed("SELECT set_config(name, id, true)")).toBe(true);
+    expect(computed("SELECT set_config(  'lock_timeout', '5s', true)")).toBe(false);
+    expect(computed(`SELECT set_config("kaiju.user_id", '1', true)`)).toBe(false);
+    expect(computed("// set_config(..., true) in a comment")).toBe(false);
+    expect(computedSetter("x.sql", "-- uses set_config(..., true)")).toBe(false);
+  });
+
+  it("only reviewed files call set_config with a name that is not a string literal", () => {
+    const files = trackedSources().filter((f) => computedSetter(f, read(f)));
+    expect(
+      files.filter((f) => !Object.hasOwn(ALLOWED_COMPUTED_SETTERS, f)),
+      "set_config with a computed setting name: use a literal, or review and list it",
+    ).toEqual([]);
+    expect(Object.keys(ALLOWED_COMPUTED_SETTERS).filter((f) => !files.includes(f))).toEqual([]);
   });
 
   it("recognises calls and aliases of withUser, not imports or prose", () => {

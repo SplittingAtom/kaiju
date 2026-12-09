@@ -87,6 +87,10 @@ recordId: "<user_id>:<connector_id>"}`: it opens only for that user and connecto
 - **URL binding:** `url_sha256` must equal SHA-256 of the connector's current URL for the row to
   count (facts) or open (reveal), the KOBE-303 rule: a URL changed by any path fails closed. The
   sweep in §5.4 then deletes such rows.
+- **Backups:** the backup role (`BYPASSRLS` + `pg_read_all_data`, `packages/cli/src/backup.ts`)
+  dumps these rows like every other table; they stay sealed (AAD user + connector), so a dump
+  holds no usable credential, and a restore keeps them unreadable without the envelope key they
+  were sealed with (the same rule as `connector_grants`; docs/backup-restore.md, "Secrets").
 
 ### 3.2 `team_connectors.member_site_credentials` (new column)
 
