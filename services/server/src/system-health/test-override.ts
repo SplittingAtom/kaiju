@@ -1,5 +1,6 @@
-import { eq, siteSettings, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { SYSTEM_ACTOR, eq, siteSettings, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { z } from "zod";
+import { recordAudit } from "../audit/record.js";
 import { applyThresholdOverride, type SystemHealthThresholds } from "./thresholds.js";
 
 /**
@@ -9,10 +10,13 @@ import { applyThresholdOverride, type SystemHealthThresholds } from "./threshold
  * off the routes answer 404 and the runner never reads the row, so on a real install the
  * thresholds come from Helm values only (decision D7).
  *
- * Safe by construction: it may only tighten or loosen thresholds the Helm override itself accepts
- * (same validation, yellow never past red), it expires on its own after at most
- * `TEST_OVERRIDE_MAX_MINUTES` (a spec that dies leaves no lasting red row), it is one
- * `site_settings` row that clearing deletes, and setting or clearing it is audited.
+ * Safe by construction: it takes only thresholds the Helm override itself accepts (same
+ * validation, yellow never past red), and it may only tighten them, moving each toward red
+ * (KOBE-951: it can make a row look worse, never hide a problem). It expires on its own after at
+ * most `TEST_OVERRIDE_MAX_MINUTES` (a spec that dies leaves no lasting red row): the runner's next
+ * pass deletes it, re-runs the checks it named and audits the expiry (`expireTestOverride`). It
+ * is one `site_settings` row that clearing deletes, and setting, clearing and expiry are audited
+ * (check ids and minutes only, never values).
  */
 
 export const TEST_OVERRIDE_KEY = "system_health.test_override";
@@ -27,8 +31,13 @@ const stored = z.object({
 export type StoredTestOverride = z.infer<typeof stored>;
 
 /** The request body: the override object as the Helm value takes it, and how long it lasts. */
+const nonEmpty = <T extends z.ZodType>(r: T) =>
+  r.refine((o) => Object.keys(o as object).length > 0, "Name at least one threshold.");
+
 export const testOverrideInput = z.strictObject({
-  thresholds: z.record(z.string().max(64), z.record(z.string().max(64), z.number())),
+  thresholds: nonEmpty(
+    z.record(z.string().max(64), nonEmpty(z.record(z.string().max(64), z.number()))),
+  ),
   minutes: z.number().int().min(1).max(TEST_OVERRIDE_MAX_MINUTES).optional(),
 });
 
@@ -58,7 +67,42 @@ export async function readTestOverride(
 }
 
 /**
- * Validates `thresholds` over the Helm thresholds in force (throws naming paths only) and stores
+ * Thresholds where red comes sooner with a larger number (days left on a certificate); for every
+ * other threshold a smaller number is tighter. A new threshold of that kind must be added here.
+ */
+export const LARGER_IS_TIGHTER: ReadonlySet<string> = new Set([
+  "tls_expiry.daysYellow",
+  "tls_expiry.daysRed",
+]);
+
+/**
+ * Throws (naming paths only, never values) when `thresholds` moves any threshold away from red
+ * compared with Helm's (KOBE-951): the test override may only tighten. An equal value is fine.
+ */
+export function assertTightensOnly(
+  helm: SystemHealthThresholds,
+  thresholds: Readonly<Record<string, Readonly<Record<string, number>>>>,
+): void {
+  const table = helm as unknown as Record<string, Record<string, number> | undefined>;
+  const looser: string[] = [];
+  for (const [check, keys] of Object.entries(thresholds)) {
+    for (const [key, value] of Object.entries(keys)) {
+      const base = table[check]?.[key];
+      if (base === undefined) continue;
+      const path = `${check}.${key}`;
+      if (LARGER_IS_TIGHTER.has(path) ? value < base : value > base) looser.push(path);
+    }
+  }
+  if (looser.length > 0) {
+    throw new Error(
+      `The test override is invalid: it may only tighten thresholds (move toward red): ${looser.join(", ")}`,
+    );
+  }
+}
+
+/**
+ * Validates `thresholds` over the Helm thresholds in force (throws naming paths only; a loosened
+ * threshold is refused, `assertTightensOnly`) and stores
  * it until `now + minutes`. Returns what was stored.
  */
 export async function writeTestOverride(
@@ -68,6 +112,7 @@ export async function writeTestOverride(
   now: Date,
 ): Promise<StoredTestOverride> {
   applyThresholdOverride(helm, input.thresholds, "The test override");
+  assertTightensOnly(helm, input.thresholds);
   const minutes = input.minutes ?? TEST_OVERRIDE_DEFAULT_MINUTES;
   const value: StoredTestOverride = {
     thresholds: input.thresholds,
@@ -89,6 +134,41 @@ export async function clearTestOverride(
   const before = await readTestOverride(db, now);
   await db.delete(siteSettings).where(eq(siteSettings.key, TEST_OVERRIDE_KEY));
   return before;
+}
+
+/**
+ * Deletes an expired override and audits its expiry with the system as actor (KOBE-951); returns
+ * the checks it named, for the runner to re-run in the same pass (else a forced red row would
+ * stay red until the check's next scheduled run). Locks the row, so only one replica audits a
+ * given expiry. An override in force, none, or an unreadable row (never applied): nothing.
+ */
+export async function expireTestOverride(db: KaijuDb, now: Date): Promise<string[]> {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .select({ value: siteSettings.value })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, TEST_OVERRIDE_KEY))
+      .for("update");
+    if (row === undefined) return [];
+    let json: unknown;
+    try {
+      json = JSON.parse(row.value);
+    } catch {
+      return [];
+    }
+    const parsed = stored.safeParse(json);
+    if (!parsed.success || Date.parse(parsed.data.expiresAt) > now.getTime()) return [];
+    await tx.delete(siteSettings).where(eq(siteSettings.key, TEST_OVERRIDE_KEY));
+    const checks = overrideChecks(parsed.data);
+    if (checks.length > 0) {
+      await recordAudit(tx, {
+        action: "site.system_health.test_override",
+        actor: SYSTEM_ACTOR,
+        target: { checks, minutes: 0, expired: true },
+      });
+    }
+    return checks;
+  });
 }
 
 /**

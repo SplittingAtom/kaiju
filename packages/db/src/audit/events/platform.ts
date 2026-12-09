@@ -94,7 +94,8 @@ export const PLATFORM_EVENTS = {
   /**
    * The test-only System health threshold override was set or cleared (KOBE-931; only on a test
    * install with `systemHealth.testOverrides.enabled`): the checks it names and how many minutes
-   * it lasts (0: cleared). Never the threshold values.
+   * it lasts (0: cleared). Never the threshold values. `expired`: it ran out and the runner
+   * removed it and re-ran those checks (KOBE-951; system actor).
    */
   "site.system_health.test_override": event("site", {
     checks: z
@@ -102,6 +103,7 @@ export const PLATFORM_EVENTS = {
       .min(1)
       .max(64),
     minutes: z.number().int().min(0).max(15),
+    expired: z.literal(true).optional(),
   }),
 
   // ── platform: isolation runtime, restore (actor: system) ──
