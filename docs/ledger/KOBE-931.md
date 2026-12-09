@@ -1,6 +1,6 @@
 # KOBE-931: System health SH-4: page, notifications, admin MCP and docs
 
-- **Status:** in review (PR #878, stacked on #877 / `kobe-948-not-configured`)
+- **Status:** in review (PR #878, on main since #877 merged)
 - **Branch / worktree:** `kobe-931-system-health-page` in `../Kaiju-wt931`
 - **Depends on:** KOBE-928, 929, 930 (on main), KOBE-948 (#877, `not_configured`)
 
