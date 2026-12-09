@@ -1,4 +1,4 @@
-import { scanTeams, sql, VISIBLE_TEAM_STATES, type KaijuDb } from "@kaiju/db";
+import { sql, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
 import {
@@ -11,6 +11,7 @@ import {
   type SystemCheckDef,
   type SystemCheckOutcome,
 } from "./checks.js";
+import { teamActivityOf } from "./checks/services/team-scans.js";
 import { readJobRuns } from "./job-runs.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "./thresholds.js";
 
@@ -53,7 +54,10 @@ export interface SystemHealthRunnerOptions {
   readonly expiredOverride?: (now: Date) => Promise<readonly string[]>;
   readonly checks?: readonly SystemCheckDef[];
   readonly now?: () => Date;
-  /** The last hour's model calls across the Site; default: a `scanTeams()` count of run_usage. */
+  /**
+   * The last hour's model calls across the Site; default: the pass's shared `scanTeams()` read
+   * (`teamActivityOf`, KOBE-949).
+   */
   readonly providerCalls?: () => Promise<ProviderCallCounts>;
 }
 
@@ -66,25 +70,6 @@ type LatestRow = {
   readonly checked_at: Date | string;
   readonly changed_at: Date | string;
 };
-
-/** The last hour's model calls and provider errors (5xx, 429) over every Workspace. */
-export function siteProviderCalls(db: KaijuDb, now: Date): Promise<ProviderCallCounts> {
-  const hour = new Date(now.getTime() - 3_600_000).toISOString();
-  return scanTeams(db, "systemHealth", VISIBLE_TEAM_STATES, async (tx, team) => {
-    const res = await tx.execute<{ calls: string | number; errors: string | number }>(sql`
-      SELECT count(*) AS calls,
-             count(*) FILTER (WHERE u.status >= 500 OR u.status = 429) AS errors
-        FROM run_usage u
-       WHERE u.team_id = ${team.id}::uuid AND u.at >= ${hour}::timestamptz`);
-    const r = res.rows[0];
-    return { calls: Number(r?.calls ?? 0), errors: Number(r?.errors ?? 0) };
-  }).then((rows) =>
-    rows.reduce((a, r) => ({ calls: a.calls + r.calls, errors: a.errors + r.errors }), {
-      calls: 0,
-      errors: 0,
-    }),
-  );
-}
 
 /** Whether `check` is due at `now` given its last `checked_at` (none: due). */
 /** On Refresh, a slow check re-runs only when its last result is at least this old (spec §5.3). */
@@ -165,7 +150,8 @@ export class SystemHealthRunner {
       now,
       thresholds: (await this.o.thresholdsNow?.(now)) ?? this.o.thresholds ?? DEFAULT_THRESHOLDS,
       jobRuns: () => readJobRuns(db),
-      providerCalls: this.o.providerCalls ?? (() => siteProviderCalls(db, now)),
+      providerCalls:
+        this.o.providerCalls ?? (() => teamActivityOf(ctx).then((a) => a.providerCalls)),
     };
     const results = await runSystemChecks(ctx, checks, (id, err) => this.warn(id, err, now));
     await this.write(results, now, prev);

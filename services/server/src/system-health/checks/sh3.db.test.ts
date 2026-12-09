@@ -27,7 +27,7 @@ import {
   readTeamActivity,
   teamActivityQuery,
 } from "./services/team-scans.js";
-import { runSystemChecks } from "../checks.js";
+import { modelProvidersCheck, runSystemChecks } from "../checks.js";
 
 /**
  * KOBE-930 (SH-3 ac-1, ac-2, ac-3) against a real Postgres: the database checks as the app role
@@ -281,6 +281,13 @@ describe("Site and team reads (ac-2, ac-3)", () => {
        VALUES ($1, $2, 'memory_embed', gen_random_uuid(), 'openai', 'local/embed', 503, 'reported', 5)`,
       [team, owner],
     );
+    await h.admin.query(
+      `INSERT INTO run_usage (team_id, user_id, kind, sandbox_id, route, model, status, usage_source,
+                              duration_ms)
+       VALUES ($1, $2, 'run', gen_random_uuid(), 'openai', 'alpha/m1', 200, 'reported', 5),
+              ($1, $2, 'run', gen_random_uuid(), 'openai', 'alpha/m1', 429, 'reported', 5)`,
+      [team, owner],
+    );
     // Counts the transactions and the statements sent inside them.
     const counted = () => {
       const n = { tx: 0, statements: 0 };
@@ -316,6 +323,8 @@ describe("Site and team reads (ac-2, ac-3)", () => {
       const now = new Date();
       const facts = await readTeamActivity(one.db, now);
       expect(facts.embedCalls).toEqual({ calls: 1, failed: 1 });
+      // SH-1's model calls ride the same pass: every call of the last hour, 5xx and 429 as errors.
+      expect(facts.providerCalls).toEqual({ calls: 3, errors: 2 });
       const waited = now.getTime() - (facts.oldestDueSchedule?.getTime() ?? 0);
       expect(Math.round(waited / 60_000)).toBe(20);
       // One transaction; scanTeams' own two statements, then a set_config and one query per Workspace.
@@ -340,6 +349,30 @@ describe("Site and team reads (ac-2, ac-3)", () => {
       ]);
       expect(results.map((r) => r.status)).toEqual(["yellow", "yellow"]);
       expect(pass.n).toEqual(two.n);
+
+      // A runner pass of the fast team-table checks, model providers included: the shared read
+      // and the write of the results, nothing per check.
+      // In sync, so the check goes on to read the calls.
+      await h.admin.query(
+        `UPDATE model_gateway_state SET synced_version = desired_version, last_error = NULL`,
+      );
+      const runnerDb = counted();
+      const runner = new SystemHealthRunner({
+        db: runnerDb.db,
+        lock: { runExclusive: async (fn) => ({ ran: true, value: await fn() }) },
+        log: { warn: () => undefined, debug: () => undefined },
+        checks: [schedulerCheck, embeddingsCheck, modelProvidersCheck],
+      });
+      const tick = await runner.tick();
+      expect(tick).toEqual({
+        ran: true,
+        checked: ["scheduler", "embeddings", "model_providers"],
+      });
+      expect(runnerDb.n.tx).toBe(2);
+      const mp = await h.admin.query(
+        `SELECT label FROM system_health_latest WHERE check_id = 'model_providers'`,
+      );
+      expect(mp.rows[0]?.label).toMatch(/3 calls in the last hour/);
     } finally {
       await h.admin.query(`DELETE FROM site_settings WHERE key = 'memory.settings'`);
       await h.admin.query(`DELETE FROM schedules WHERE team_id = $1`, [team]);

@@ -1,4 +1,5 @@
 import { scanTeams, sql, VISIBLE_TEAM_STATES, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
+import type { ProviderCallCounts } from "../../checks.js";
 import { toDate } from "../shared.js";
 
 /**
@@ -7,8 +8,8 @@ import { toDate } from "../shared.js";
  * `sh3.db.test.ts`). Each returns Site totals only: never a Workspace's name or data.
  *
  * Team tables are behind RLS for the app role, so there is no Site-level query over them; the fast
- * checks (scheduler, embeddings) share one pass per runner pass instead, one query per Workspace
- * (`readTeamActivity`, KOBE-949).
+ * checks (scheduler, embeddings, model providers) share one pass per runner pass instead, one
+ * query per Workspace (`readTeamActivity`, KOBE-949).
  */
 
 type Q = ReturnType<typeof sql>;
@@ -27,9 +28,9 @@ export const providerCallsQuery = (team: string, since: string): Q => sql`
    GROUP BY 1`;
 
 /**
- * The fast cycle's read of one Workspace (KOBE-949): its last hour's embedding calls and, for a
- * working Workspace, its oldest due schedule, in one statement (`schedules_due_idx`,
- * `run_usage_team_at_idx`).
+ * The fast cycle's read of one Workspace (KOBE-949): its last hour's model calls (SH-1's provider
+ * error share) and embedding calls and, for a working Workspace, its oldest due schedule, in one
+ * statement (`schedules_due_idx`, `run_usage_team_at_idx`).
  */
 export const teamActivityQuery = (team: string, since: string, working: boolean): Q => sql`
   SELECT ${
@@ -38,16 +39,30 @@ export const teamActivityQuery = (team: string, since: string, working: boolean)
                WHERE team_id = ${team}::uuid AND active AND next_due_at IS NOT NULL)`
       : sql`NULL::timestamptz`
   } AS oldest,
-         count(*)::int AS calls, count(*) FILTER (WHERE status >= 400 OR aborted)::int AS failed
+         count(*)::int AS calls,
+         count(*) FILTER (WHERE status >= 500 OR status = 429)::int AS errors,
+         count(*) FILTER (WHERE kind = 'memory_embed')::int AS embed_calls,
+         count(*) FILTER (WHERE kind = 'memory_embed' AND (status >= 400 OR aborted))::int
+           AS embed_failed
     FROM run_usage
-   WHERE team_id = ${team}::uuid AND at >= ${since}::timestamptz AND kind = 'memory_embed'`;
+   WHERE team_id = ${team}::uuid AND at >= ${since}::timestamptz`;
 
 export interface TeamActivity {
   /** The oldest due, not yet started schedule over every working Workspace. */
   readonly oldestDueSchedule: Date | null;
   /** The last hour's embedding calls and failures over every visible Workspace. */
   readonly embedCalls: { readonly calls: number; readonly failed: number };
+  /** The last hour's model calls and provider errors (5xx, 429) over every visible Workspace. */
+  readonly providerCalls: ProviderCallCounts;
 }
+
+type ActivityRow = {
+  oldest: Date | string | null;
+  calls: number;
+  errors: number;
+  embed_calls: number;
+  embed_failed: number;
+};
 
 /** One `scanTeams()` pass for the fast checks' team-table facts (KOBE-949). */
 export async function readTeamActivity(db: KaijuDb, now: Date): Promise<TeamActivity> {
@@ -58,26 +73,23 @@ export async function readTeamActivity(db: KaijuDb, now: Date): Promise<TeamActi
     VISIBLE_TEAM_STATES,
     async (tx, team) => {
       const working = WORKING_TEAM_STATES.includes(team.state);
-      const res = await tx.execute<{
-        oldest: Date | string | null;
-        calls: number;
-        failed: number;
-      }>(teamActivityQuery(team.id, since, working));
+      const res = await tx.execute<ActivityRow>(teamActivityQuery(team.id, since, working));
       const r = res.rows[0];
       return {
         oldest: toDate(r?.oldest),
         calls: Number(r?.calls ?? 0),
-        failed: Number(r?.failed ?? 0),
+        errors: Number(r?.errors ?? 0),
+        embedCalls: Number(r?.embed_calls ?? 0),
+        embedFailed: Number(r?.embed_failed ?? 0),
       };
     },
   );
   const due = rows.flatMap((r) => (r.oldest === null ? [] : [r.oldest.getTime()]));
+  const sum = (pick: (r: (typeof rows)[number]) => number) => rows.reduce((a, r) => a + pick(r), 0);
   return {
     oldestDueSchedule: due.length === 0 ? null : new Date(Math.min(...due)),
-    embedCalls: rows.reduce((a, r) => ({ calls: a.calls + r.calls, failed: a.failed + r.failed }), {
-      calls: 0,
-      failed: 0,
-    }),
+    embedCalls: { calls: sum((r) => r.embedCalls), failed: sum((r) => r.embedFailed) },
+    providerCalls: { calls: sum((r) => r.calls), errors: sum((r) => r.errors) },
   };
 }
 
@@ -85,7 +97,8 @@ const passActivity = new WeakMap<object, Promise<TeamActivity>>();
 
 /**
  * The pass's shared `readTeamActivity` (KOBE-949): checks run by one `runSystemChecks()` call get
- * the same context object, so the scheduler and embeddings checks read once per pass between them.
+ * the same context object, so the scheduler, embeddings and model providers checks (the runner's
+ * `providerCalls`) read once per pass between them.
  */
 export function teamActivityOf(ctx: { readonly db: KaijuDb; readonly now: Date }) {
   let p = passActivity.get(ctx);

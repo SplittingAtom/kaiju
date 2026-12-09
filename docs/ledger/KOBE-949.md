@@ -25,16 +25,18 @@ next_attempt_at)`, both partial on the settled-attempt predicate. `mail.ts` writ
   FORCE RLS for the non-owner app role and CLAUDE.md allows no new team setter, so a single
   Site-level query is not allowed. Correction to the review: `scanTeams()` is one transaction for
   all Workspaces (a `set_config` plus the visit's queries per Workspace), so the transaction count
-  per cycle was already bounded; the cost that grows is statements. Now the scheduler and embeddings
-  checks share one pass per runner pass (`readTeamActivity`, memoised per check context by
-  `teamActivityOf`) with one statement per Workspace (`teamActivityQuery`: oldest due schedule for
-  working Workspaces + embedding calls). Fast cycle: 3 scans / 6N statements per minute -> 2 scans
-  (this + SH-1's provider calls) / 4N. Slow checks (mail, workspace sync, volumes) stay on their own
-  10-minute scans. The cycle is not slowed.
-- **SH-1 provider calls left in its own scan.** `siteProviderCalls` lives in `runner.ts`, and the
-  brief keeps runner changes to the write race while #879 is open. Folding it into
-  `readTeamActivity` is a two-line follow-up once #879 has merged (would make the fast cycle one
-  scan, 2N statements).
+  per cycle was already bounded; the cost that grows is statements. Now the scheduler, embeddings
+  and model providers checks share one pass per runner pass (`readTeamActivity`, memoised per check
+  context by `teamActivityOf`; the runner's default `providerCalls` reads it, `siteProviderCalls`
+  is gone) with one statement per Workspace (`teamActivityQuery`: oldest due schedule for working
+  Workspaces, plus the last hour's model calls, provider errors and embedding calls from one
+  `run_usage` range). Fast cycle, N visible Workspaces: 3 scans / 3 transactions / 6N + 6
+  statements per minute -> 1 scan / 1 transaction / 2N + 2 (a `set_config` and the query per
+  Workspace, plus scanTeams' own team check and clear; the teams list is a third, non-`execute`
+  read). Slow checks (mail, workspace sync, volumes) stay on their own 10-minute scans. The cycle
+  is not slowed.
+- **SH-1 folded in after #879 merged** (coordinator, 2026-12-09). Test: a runner pass of
+  scheduler + embeddings + model providers costs 2 transactions (the shared read and the write).
 - **(3) Write race.** `write()` takes `pg_advisory_xact_lock(hashtextextended('kaiju.system-health.write', 0))`
   first, so two replicas' writes serialise even before a check's first row exists; then a result
   is skipped (never overwrites, never records a transition) when another writer changed the row
@@ -53,7 +55,7 @@ and the guide describes behaviour, not query plans or runner locking.
 
 ## Open questions (for Chris or the coordinator)
 
-- Fold SH-1 `siteProviderCalls` into the shared pass after #879 merges (follow-up above)?
+- None.
 
 ## Evidence (acceptance criteria → test or command output)
 
@@ -62,7 +64,8 @@ and the guide describes behaviour, not query plans or runner locking.
   its settled-attempt index" (`budget_alert_emails_settled_idx`).
 - **ac-2:** `sh3.db.test.ts` "the fast checks read every Workspace in one shared pass": one
   transaction; one more Workspace adds exactly 2 statements and no transaction; scheduler +
-  embeddings in one `runSystemChecks()` cost the same as one `readTeamActivity`. EXPLAIN of
+  embeddings in one `runSystemChecks()` cost the same as one `readTeamActivity`; a runner pass
+  with model providers too costs 2 transactions and reports the shared call count. EXPLAIN of
   `teamActivityQuery` uses `schedules_due_idx` and `run_usage_*_at_idx`.
 - **ac-3:** `sh3.db.test.ts` "runner writes from two replicas": two concurrent first runs record
   one `null -> red` transition and keep the newer `checked_at`; an older result written after a
