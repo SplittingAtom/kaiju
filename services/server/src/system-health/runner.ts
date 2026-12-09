@@ -1,4 +1,4 @@
-import { scanTeams, sql, VISIBLE_TEAM_STATES, type KaijuDb } from "@kaiju/db";
+import { sql, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
 import type { ReconcileLock } from "../sandbox/reconcile-lock.js";
 import {
@@ -11,6 +11,7 @@ import {
   type SystemCheckDef,
   type SystemCheckOutcome,
 } from "./checks.js";
+import { teamActivityOf } from "./checks/services/team-scans.js";
 import { readJobRuns } from "./job-runs.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "./thresholds.js";
 
@@ -53,7 +54,10 @@ export interface SystemHealthRunnerOptions {
   readonly expiredOverride?: (now: Date) => Promise<readonly string[]>;
   readonly checks?: readonly SystemCheckDef[];
   readonly now?: () => Date;
-  /** The last hour's model calls across the Site; default: a `scanTeams()` count of run_usage. */
+  /**
+   * The last hour's model calls across the Site; default: the pass's shared `scanTeams()` read
+   * (`teamActivityOf`, KOBE-949).
+   */
   readonly providerCalls?: () => Promise<ProviderCallCounts>;
 }
 
@@ -66,25 +70,6 @@ type LatestRow = {
   readonly checked_at: Date | string;
   readonly changed_at: Date | string;
 };
-
-/** The last hour's model calls and provider errors (5xx, 429) over every Workspace. */
-export function siteProviderCalls(db: KaijuDb, now: Date): Promise<ProviderCallCounts> {
-  const hour = new Date(now.getTime() - 3_600_000).toISOString();
-  return scanTeams(db, "systemHealth", VISIBLE_TEAM_STATES, async (tx, team) => {
-    const res = await tx.execute<{ calls: string | number; errors: string | number }>(sql`
-      SELECT count(*) AS calls,
-             count(*) FILTER (WHERE u.status >= 500 OR u.status = 429) AS errors
-        FROM run_usage u
-       WHERE u.team_id = ${team.id}::uuid AND u.at >= ${hour}::timestamptz`);
-    const r = res.rows[0];
-    return { calls: Number(r?.calls ?? 0), errors: Number(r?.errors ?? 0) };
-  }).then((rows) =>
-    rows.reduce((a, r) => ({ calls: a.calls + r.calls, errors: a.errors + r.errors }), {
-      calls: 0,
-      errors: 0,
-    }),
-  );
-}
 
 /** Whether `check` is due at `now` given its last `checked_at` (none: due). */
 /** On Refresh, a slow check re-runs only when its last result is at least this old (spec §5.3). */
@@ -114,6 +99,8 @@ export function isDue(check: Pick<SystemCheckDef, "intervalMs">, last: Date | nu
 }
 
 const WARN_EVERY_MS = 10 * 60_000;
+/** Serialises the writes of `system_health_latest` across replicas (KOBE-949). */
+const WRITE_LOCK = "kaiju.system-health.write";
 
 export class SystemHealthRunner {
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -163,10 +150,11 @@ export class SystemHealthRunner {
       now,
       thresholds: (await this.o.thresholdsNow?.(now)) ?? this.o.thresholds ?? DEFAULT_THRESHOLDS,
       jobRuns: () => readJobRuns(db),
-      providerCalls: this.o.providerCalls ?? (() => siteProviderCalls(db, now)),
+      providerCalls:
+        this.o.providerCalls ?? (() => teamActivityOf(ctx).then((a) => a.providerCalls)),
     };
     const results = await runSystemChecks(ctx, checks, (id, err) => this.warn(id, err, now));
-    await this.write(results, now);
+    await this.write(results, now, prev);
     return results.map((r) => r.id);
   }
 
@@ -177,16 +165,31 @@ export class SystemHealthRunner {
     this.o.log.warn({ err, check: id }, "system health check could not run");
   }
 
-  private async write(results: readonly SystemCheckOutcome[], now: Date): Promise<void> {
+  private async write(
+    results: readonly SystemCheckOutcome[],
+    now: Date,
+    seen: ReadonlyMap<string, LatestRow>,
+  ): Promise<void> {
     const at = now.toISOString();
     await this.o.db.transaction(async (tx) => {
+      // One writer at a time (KOBE-949): a row-level FOR UPDATE locks nothing before a check's
+      // first row exists, so two replicas (one that lost the pass lock mid-pass) could both read
+      // "no row" and both record none -> status. Every statement after this sees the other
+      // writer's committed rows.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${WRITE_LOCK}, 0))`);
       for (const r of results) {
-        // The row as it stands now, locked (KOBE-930, review of KOBE-928): if this replica lost
-        // the lock mid-pass and another wrote in between, the transition is judged against that
-        // write, never recorded twice.
-        const cur = await tx.execute<Pick<LatestRow, "status" | "changed_at">>(sql`
-          SELECT status, changed_at FROM system_health_latest WHERE check_id = ${r.id} FOR UPDATE`);
+        // The row as it stands now (KOBE-930, review of KOBE-928): if another replica wrote in
+        // between, the transition is judged against that write, never recorded twice.
+        const cur = await tx.execute<Pick<LatestRow, "status" | "changed_at" | "checked_at">>(sql`
+          SELECT status, changed_at, checked_at FROM system_health_latest
+           WHERE check_id = ${r.id} FOR UPDATE`);
         const before = cur.rows[0];
+        // Another replica wrote a newer result after this pass read the table: this one is stale
+        // and never overwrites it (a row this pass already saw is replaced as before).
+        const was = seen.get(r.id);
+        const written = before === undefined ? null : new Date(before.checked_at).getTime();
+        const wasAt = was === undefined ? null : new Date(was.checked_at).getTime();
+        if (written !== null && written !== wasAt && written >= now.getTime()) continue;
         const changed = before === undefined || before.status !== r.status;
         const changedAt = changed ? at : new Date(before.changed_at).toISOString();
         await tx.execute(sql`
