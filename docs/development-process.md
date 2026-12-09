@@ -6,7 +6,7 @@ projects with Hadron tracking the work. The rules agents follow day to day live 
 
 ## Overview
 
-Kaiju (first called Kobe) was built by one person and a team of Claude agents. A coordinator agent runs the work, ticket agents write the code, reviewer agents check it, and Hadron keeps the record. The owner makes the decisions and approves gates; nothing else needs the owner. Every ticket, criterion, cost and decision lives in Hadron or in the repo, so any session can stop and a new one can pick up from the record.
+Kaiju was built by one person and a team of Claude agents. A coordinator agent runs the work, ticket agents write the code, reviewer agents check it, and Hadron keeps the record. The owner makes the decisions and approves gates; nothing else needs the owner. Every ticket, criterion, cost and decision lives in Hadron or in the repo, so any session can stop and a new one can pick up from the record.
 
 | Role         | Who                                                 | Does                                                                                         | Never does                                       |
 | ------------ | --------------------------------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
@@ -49,7 +49,7 @@ Kaiju reached about 950 tickets and 875 PRs this way between October and Decembe
 
 Hadron is the one place that says what exists, what is ready, who is on it and what it cost. The coordinator and the owner both read it; only the coordinator writes to it. Ticket agents never touch Hadron, so there is one writer and no races.
 
-**What Hadron holds for a project** (project `kobe`):
+**What Hadron holds for a project:**
 
 | Object              | What it is                                                          | How it is used                                              |
 | ------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -157,7 +157,7 @@ Then the coordinator starts a background subagent with a short prompt from a fix
 **The prompt template, in full:**
 
 ```text
-Implement KOBE-<N> in ../Kaiju-wt<N> (branch kobe-<N>-<slug>). Work only there.
+Implement KOBE-<N> in ../Kaiju-wt<N> (branch <branch>). Work only there.
 Read BRIEF.md first (ticket, criteria, spec, decisions), then CLAUDE.md and
 docs/parallel-work.md. Read other code and ledgers only as needed; prefer grep.
 
