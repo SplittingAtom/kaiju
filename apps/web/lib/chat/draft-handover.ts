@@ -1,12 +1,15 @@
 /**
  * A new conversation's draft handed from one composer to another (KOBE-940): closing the first
- * pane while the second holds a new conversation moves the second's text, files, file chips,
- * skill pick, app items and page picks into the first pane, which now shows that conversation.
+ * pane while the second holds a new conversation moves the second's text, files (uploads in
+ * flight too), file chips, skill pick, app items and page picks into the first pane, which now
+ * shows that conversation.
  */
 
 /** What a draft handover moves besides the text (the session's per-draft stores). */
 export interface DraftStores {
-  readonly attachments: { move(from: string, to: string): void };
+  readonly attachments: {
+    move(from: string, to: string, options?: { readonly uploading?: boolean }): void;
+  };
   readonly mentions: { move(from: string, to: string): void };
   readonly skillPicks: { move(from: string, to: string): void };
   readonly appItems: { move(from: string, to: string): void };
@@ -65,7 +68,7 @@ export function handOverDraft(
   to: string,
 ): void {
   if (from === to) return;
-  stores.attachments.move(from, to);
+  stores.attachments.move(from, to, { uploading: true });
   stores.mentions.move(from, to);
   stores.skillPicks.move(from, to);
   stores.appItems.move(from, to);

@@ -315,9 +315,13 @@ test("split conversations: the drop band keeps to the panel's margin and follows
     expect(Math.round(shown.width)).toBe(Math.round(column.width));
     // The window narrows mid-drag: the band follows the column.
     await page.setViewportSize({ width: 1000, height: 700 });
+    // Both sides read together on each poll.
     await expect
-      .poll(async () => Math.round((await boxes()).shown.width))
-      .toBe(Math.round((await boxes()).column.width));
+      .poll(async () => {
+        const now = await boxes();
+        return Math.round(now.shown.width) - Math.round(now.column.width);
+      })
+      .toBe(0);
     ({ panel, shown } = await boxes());
     expect(shown.y).toBeGreaterThanOrEqual(Math.floor(panel.y + panel.height) - 1);
     await drag("dragend");

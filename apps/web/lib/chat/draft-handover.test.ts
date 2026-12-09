@@ -5,7 +5,8 @@ import { ComposerTexts, handOverDraft, type DraftStores } from "./draft-handover
 function stores(): DraftStores & { readonly moves: string[] } {
   const moves: string[] = [];
   const store = (name: string) => ({
-    move: (from: string, to: string) => void moves.push(`${name}:${from}->${to}`),
+    move: (from: string, to: string, options?: { readonly uploading?: boolean }) =>
+      void moves.push(`${name}:${from}->${to}${options?.uploading === true ? " (uploading)" : ""}`),
   });
   return {
     moves,
@@ -26,7 +27,7 @@ describe("handOverDraft (KOBE-940)", () => {
     texts.subscribe(heard);
     handOverDraft(texts, s, "new-2", "new");
     expect(s.moves).toEqual([
-      "attachments:new-2->new",
+      "attachments:new-2->new (uploading)",
       "mentions:new-2->new",
       "skillPicks:new-2->new",
       "appItems:new-2->new",

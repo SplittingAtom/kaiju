@@ -141,8 +141,17 @@ export function ChatWorkspace({
   useEffect(() => {
     if (second === undefined) setFocusedPane("primary");
   }, [second]);
-  // The panels return here, to this thread (CE4, KOBE-452).
-  useEffect(() => rememberLastThread(session.teamId, threadId), [session, threadId]);
+  // The panels return here, to this thread (CE4, KOBE-452), and to the split's second one where
+  // Close cannot step Back (no Navigation API, KOBE-940).
+  useEffect(
+    () =>
+      rememberLastThread(
+        session.teamId,
+        threadId,
+        onChatPage() ? window.location.search : undefined,
+      ),
+    [session, threadId, second],
+  );
   // A thread opens in the pane it was chosen from (the palette and the search: the focused one);
   // a thread already on screen focuses its pane instead of showing twice (`paneForThread`).
   const openFrom = useCallback(

@@ -189,6 +189,19 @@ describe("one pane, and the Threads panel closing (KOBE-940)", { timeout: 30_000
     await focused();
   });
 
+  it("two panes: Close on the Threads panel keeps both conversations without the Navigation API", async () => {
+    const { a, b } = twoThreads();
+    openApp(fake, undefined, undefined, `?thread=${a}&thread2=${b}`);
+    await boxIn("primary");
+    const second = await boxIn("secondary");
+    act(() => second.focus());
+    const dialog = await openPanel();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Close Threads" }));
+    await closed();
+    expect(window.location.search).toBe(`?thread=${a}&thread2=${b}`);
+    await waitFor(() => expect(document.activeElement).toBe(second), WAIT);
+  });
+
   for (const which of ["primary", "secondary"] as const) {
     it(`two panes: the Threads panel closed gives the focus back to the ${which} pane's box`, async () => {
       const { a, b } = twoThreads();

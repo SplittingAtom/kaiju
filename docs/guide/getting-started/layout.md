@@ -103,10 +103,10 @@ pixels or wider and the artifact column is closed or collapsed. **Split** → **
 Enter puts it back to half and half) to resize. Kaiju remembers your choice and the line's
 position on any device you sign in on, separately for wide and medium windows. **New
 conversation** replaces the conversation you last worked in; **Close this pane** (the **×** on its
-title line, or in the **Split** menu) closes one, and the other takes the whole column; a new
+title line, or in the **Split** menu) closes one, and the other takes the whole column. A new
 conversation in the second pane keeps its unsent message, files and chips when you close the
-first. The address
-names both conversations (`?thread=…&thread2=…`), so a reload or a link brings both back.
+first. The address names both conversations (`?thread=…&thread2=…`), so a reload or a link brings
+both back.
 
 Below 820 pixels only one conversation is on screen: **Show the other conversation** on the title
 line switches between them, and a run in the hidden one carries on.
