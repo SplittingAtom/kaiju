@@ -56,7 +56,7 @@ const NOT_SET_UP = [
   "sso",
 ].sort();
 
-function freshInstall(now: Date): SystemCheckContext {
+function freshSite(now: Date): SystemCheckContext {
   return {
     db,
     now,
@@ -120,7 +120,7 @@ function freshInstall(now: Date): SystemCheckContext {
 describe("a fresh install with no optional features (KOBE-948 ac-3)", () => {
   it("is green overall and per card; the features not set up are listed as not configured", async () => {
     const errors: string[] = [];
-    const out = await runSystemChecks(freshInstall(new Date()), SYSTEM_CHECKS, (id) =>
+    const out = await runSystemChecks(freshSite(new Date()), SYSTEM_CHECKS, (id) =>
       errors.push(id),
     );
     expect(errors).toEqual([]);

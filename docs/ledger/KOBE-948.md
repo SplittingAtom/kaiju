@@ -70,7 +70,7 @@ a feature is not set up.
 - ac-2: per-check tests updated in `checks/storage/*.test.ts`, `checks/data/data.test.ts`,
   `checks/security/security.test.ts`, `checks/services/services.test.ts`, `checks/sh3.db.test.ts`
   (not set up -> not_configured; unreachable/forbidden -> unknown).
-- ac-3: `fresh-install.db.test.ts` runs every registered check against a fresh database and a
+- ac-3: `fresh-site.db.test.ts` runs every registered check against a fresh database and a
   healthy fake cluster with no optional feature: exactly the 13 checks above are not_configured,
   all others green, overall and every card green.
 - Hygiene: `output-hygiene.test.ts` "node names in check output (KOBE-948)".
