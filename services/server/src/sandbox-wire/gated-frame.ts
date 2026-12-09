@@ -13,9 +13,12 @@ import type { AllowedArtifactCalls, AllowedVerdict } from "../artifacts/allowed.
  * 4. the allowed call: this tool call was allowed here by the policy check, for this tool, with the
  *    same canonical input hash (`check`, or `consume` for single-use tools);
  * 5. the kind's optional check after the allowance (storage configured);
- * 6. the per-connection in-flight cap, when the kind has one; a `consume` allowance refused
- *    here is given back (KOBE-946), so the same call can be tried again once a slot frees;
+ * 6. the per-connection in-flight cap, when the kind has one;
  * 7. the action, which gets a {@link GatePassed} only this module can make.
+ *
+ * A `consume` allowance refused at 5 or 6 is given back in the same synchronous step (KOBE-946
+ * busy, KOBE-953 after the allowance): nothing ran, so the same call can be tried again, and it
+ * still acts at most once (the next consume takes it; a repeat after that is "replayed").
  *
  * Tool frames are every sandbox frame that names a `tool_call_id`, except `policy.check` (the
  * decision itself) and the legacy `web_search.query` (answered unavailable, does nothing).
@@ -149,7 +152,11 @@ export function runGatedToolFrame<F extends ToolFrame, M extends AllowanceMode>(
     spec.refuse(frame, { stage: "verdict", verdict: verdict as Exclude<GateVerdict<M>, "ok"> });
     return;
   }
-  if (spec.afterAllowance?.(frame) === true) return;
+  if (spec.afterAllowance?.(frame) === true) {
+    // Nothing ran: give a single-use allowance back, as for busy below.
+    if (spec.allowance === "consume") gate.allowance.release(frame.run_id, frame.tool_call_id);
+    return;
+  }
   const slots = spec.inFlight;
   if (slots !== undefined) {
     if (slots.count >= gate.maxInFlight) {
