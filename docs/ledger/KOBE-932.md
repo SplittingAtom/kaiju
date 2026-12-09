@@ -1,6 +1,6 @@
 # KOBE-932: Scheduler exports no traces when tracing is set in the Site console
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #888)
 - **Branch / worktree:** `kobe-932-scheduler-tracing` in `../Kaiju-wt932`
 - **Depends on:** KOBE-643 (PR #852)
 
