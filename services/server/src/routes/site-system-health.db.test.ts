@@ -19,6 +19,7 @@ let h: Harness;
 let handle: SystemHealthHandle;
 let admin: TestBrowser;
 let user: TestBrowser;
+let runner: SystemHealthRunner;
 const runs: string[] = [];
 
 /** A fast check that only counts its runs (Refresh's target). */
@@ -41,12 +42,13 @@ beforeAll(async () => {
     handle = new SystemHealthHandle({ db: deps.database.db, testOverrides: true });
     return { systemHealth: handle };
   });
-  const runner = new SystemHealthRunner({
+  runner = new SystemHealthRunner({
     db: h.deps.database.db,
     lock: createPgReconcileLock(h.deps.database.pool, () => undefined, SYSTEM_HEALTH_LOCK),
     log: { warn: () => undefined, debug: () => undefined },
     checks: [counter, pgConnectionsCheck],
     thresholdsNow: (now) => handle.thresholds(now),
+    expiredOverride: (now) => handle.expireTestOverride(now),
     providerCalls: async () => ({ calls: 0, errors: 0 }),
   });
   handle.attach(runner, {});
@@ -164,6 +166,21 @@ describe("POST /v1/site/system-health/refresh", () => {
     expect((second.json as Body).refreshed).toBe(false);
     expect(runs).toEqual(["postgres"]);
   });
+
+  it("uses the window only when a pass runs (KOBE-951 ac-3)", async () => {
+    // Another replica holds the runner lock: nothing runs here, and the window stays open.
+    handle.attach({ refresh: async () => ({ ran: false }) }, {});
+    try {
+      const busy = (await admin.post(`${URL}/refresh`)).json as Body;
+      expect(busy.refreshed).toBe(false);
+    } finally {
+      handle.attach(runner, {});
+    }
+    const next = (await admin.post(`${URL}/refresh`)).json as Body;
+    expect(next.refreshed).toBe(true);
+    expect(runs).toEqual(["postgres"]);
+    expect(((await admin.post(`${URL}/refresh`)).json as Body).refreshed).toBe(false);
+  });
 });
 
 describe("the test-only threshold override (ac-5)", () => {
@@ -199,6 +216,10 @@ describe("the test-only threshold override (ac-5)", () => {
       { thresholds: { pg_connections: { shareYellow: 0.9, shareRed: 0.5 } } },
       { thresholds: { no_such_check: { x: 1 } } },
       { thresholds: { pg_connections: { shareRed: 0.1 } }, minutes: 60 },
+      // KOBE-951: at least one threshold (ac-1), and only toward red (ac-4).
+      { thresholds: {} },
+      { thresholds: { pg_connections: {} } },
+      { thresholds: { pg_connections: { shareRed: 0.99 } } },
     ]) {
       expect((await admin.put(`${URL}/test-override`, bad)).status).toBe(400);
     }
@@ -218,6 +239,45 @@ describe("the test-only threshold override (ac-5)", () => {
     const body = (await admin.get(URL)).json as Body;
     expect(body.testOverride).toBeNull();
     expect((await handle.thresholds()).pg_connections.shareRed).toBe(0.9);
+  });
+
+  it("re-runs the checks it named when it expires, and audits that (KOBE-951 ac-2)", async () => {
+    await latest("pg_connections", "red", "Forced red", 0);
+    await h.admin.query(
+      `INSERT INTO site_settings (key, value) VALUES ('system_health.test_override', $1)`,
+      [
+        JSON.stringify({
+          thresholds: { pg_connections: { shareYellow: 0.0001, shareRed: 0.0001 } },
+          expiresAt: new Date(Date.now() - 1_000).toISOString(),
+        }),
+      ],
+    );
+    const tick = await runner.tick();
+    expect(tick.ran && tick.checked).toContain("pg_connections");
+    const body = (await admin.get(URL)).json as Body;
+    expect(body.checks.find((c) => c.id === "pg_connections")?.status).toBe("green");
+    const left = await h.admin.query(
+      `SELECT 1 FROM site_settings WHERE key = 'system_health.test_override'`,
+    );
+    expect(left.rowCount).toBe(0);
+    const audit = await h.admin.query<{ target: unknown; actor_kind: string }>(
+      `SELECT target, actor_kind FROM audit_log
+        WHERE action = 'site.system_health.test_override' ORDER BY seq DESC LIMIT 1`,
+    );
+    expect(audit.rows[0]).toEqual({
+      target: { checks: ["pg_connections"], minutes: 0, expired: true },
+      actor_kind: "system",
+    });
+    // Once only: the next pass finds nothing to expire.
+    expect(await handle.expireTestOverride(new Date())).toEqual([]);
+  });
+
+  it("leaves an override in force alone", async () => {
+    await admin.put(`${URL}/test-override`, {
+      thresholds: { pg_connections: { shareYellow: 0.4, shareRed: 0.5 } },
+    });
+    expect(await handle.expireTestOverride(new Date())).toEqual([]);
+    expect((await handle.thresholds()).pg_connections.shareRed).toBe(0.5);
   });
 
   it("does not exist unless the chart turns it on", async () => {

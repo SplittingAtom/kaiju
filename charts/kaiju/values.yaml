@@ -987,7 +987,7 @@ systemHealth:
   cnpg:
     enabled: true
   # Test installs only (KOBE-931): lets a Site admin set a short-lived threshold override from the
-  # API (at most 15 minutes, audited) so a browser test can force a row red. Leave off on real
-  # installs: there the thresholds come from `thresholds` above only (decision D7).
+  # API (tighten only, at most 15 minutes, audited) so a browser test can force a row red. Leave
+  # off on real installs: there the thresholds come from `thresholds` above only (decision D7).
   testOverrides:
     enabled: false
