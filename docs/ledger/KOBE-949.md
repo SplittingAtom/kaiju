@@ -15,8 +15,8 @@
 ## Decisions
 
 - **(1) Mail index.** `notification_emails_settled_idx` on `(team_id, coalesce(sent_at,
-  next_attempt_at))` and `budget_alert_emails_settled_idx` on `coalesce(sent_at,
-  next_attempt_at)`, both partial on the settled-attempt predicate. `mail.ts` writes that predicate
+next_attempt_at))` and `budget_alert_emails_settled_idx` on `coalesce(sent_at,
+next_attempt_at)`, both partial on the settled-attempt predicate. `mail.ts` writes that predicate
   once (`SETTLED`, word for word the index's) and both reads (recent attempts, failures of the last
   hour) now range over the index key; the failure count reads `coalesce(...) >= since`, which for a
   never-sent row is `next_attempt_at` as before. SQL-only like `runs_team_created_idx`, so no
