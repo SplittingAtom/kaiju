@@ -51,6 +51,19 @@ describe("AllowedArtifactCalls (D-3)", () => {
     expect(calls.check("r", "c2", "share_file", { path: "a" })).toBe("ok");
     expect(calls.check("r", "c2", "share_file", { path: "a" })).toBe("ok");
   });
+
+  it("release() gives a consumed allowance back, once, for a call that never ran (KOBE-946)", () => {
+    const calls = new AllowedArtifactCalls();
+    const input = { path: "a.md" };
+    calls.record("r", "c1", "propose_file_edit", input);
+    expect(calls.consume("r", "c1", "propose_file_edit", input)).toBe("ok");
+    calls.release("r", "c1");
+    expect(calls.consume("r", "c1", "propose_file_edit", input)).toBe("ok");
+    expect(calls.consume("r", "c1", "propose_file_edit", input)).toBe("replayed");
+    // An unknown call stays unknown: release never creates an allowance.
+    calls.release("r", "never");
+    expect(calls.consume("r", "never", "propose_file_edit", input)).toBe("not_allowed");
+  });
 });
 
 describe("ruleAllowed (KOBE-579, commit_project)", () => {

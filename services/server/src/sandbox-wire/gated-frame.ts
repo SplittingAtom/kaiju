@@ -13,7 +13,8 @@ import type { AllowedArtifactCalls, AllowedVerdict } from "../artifacts/allowed.
  * 4. the allowed call: this tool call was allowed here by the policy check, for this tool, with the
  *    same canonical input hash (`check`, or `consume` for single-use tools);
  * 5. the kind's optional check after the allowance (storage configured);
- * 6. the per-connection in-flight cap, when the kind has one;
+ * 6. the per-connection in-flight cap, when the kind has one; a `consume` allowance refused
+ *    here is given back (KOBE-946), so the same call can be tried again once a slot frees;
  * 7. the action, which gets a {@link GatePassed} only this module can make.
  *
  * Tool frames are every sandbox frame that names a `tool_call_id`, except `policy.check` (the
@@ -102,7 +103,7 @@ export type ToolFrameSpecs = { readonly [K in ToolFrameType]: AnyToolFrameSpec<T
 export interface ToolFrameGate {
   hasCapability(name: string): boolean;
   checkToolRun(runId: string, threadId: string, frameType: string): RunCheck;
-  readonly allowance: Pick<AllowedArtifactCalls, "check" | "consume">;
+  readonly allowance: Pick<AllowedArtifactCalls, "check" | "consume" | "release">;
   /** The in-flight maximum per kind (`maxPendingArtifactPuts`). */
   readonly maxInFlight: number;
 }
@@ -152,6 +153,8 @@ export function runGatedToolFrame<F extends ToolFrame, M extends AllowanceMode>(
   const slots = spec.inFlight;
   if (slots !== undefined) {
     if (slots.count >= gate.maxInFlight) {
+      // Nothing ran: a single-use allowance taken above goes back, or "Try again" would replay.
+      if (spec.allowance === "consume") gate.allowance.release(frame.run_id, frame.tool_call_id);
       spec.refuse(frame, { stage: "busy" });
       return;
     }
