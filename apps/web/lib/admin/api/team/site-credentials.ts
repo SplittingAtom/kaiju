@@ -52,8 +52,9 @@ export const removeSiteCredential = (
   apiRequest(`${BASE}/${enc(connectorId)}`, { method: "DELETE", teamId });
 
 /**
- * Copies the caller's credential in the active Workspace to Site level, re-sealed (spec §7). The
- * Workspace copy stays until the member removes it.
+ * Copies the caller's API key in the active Workspace to Site level, re-sealed (spec §7); the
+ * Workspace copy stays until the member removes it. An OAuth sign-in is moved: the server removes
+ * the Workspace copy.
  */
 export async function promoteToSite(
   teamId: string,

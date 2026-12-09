@@ -20,6 +20,7 @@ import { servedTemplate } from "../connectors/template-store.js";
 import { appVisible } from "../connectors/visibility.js";
 import type { TeamConnector } from "../mcp/catalog.js";
 import { loadUserGrantFacts, type GrantFact } from "../runs/run-mcp.js";
+import { loadSiteCredentialFacts } from "../connectors/site-credential-store.js";
 import { exposedToApps } from "./decide.js";
 import { appIdOf } from "./app-id.js";
 import { appTitle, HEAD_SCAN_CHARS, templateTitle } from "./app-title.js";
@@ -83,6 +84,8 @@ async function enabledConnectors(
   teamId: string,
   userId: string,
 ): Promise<{ rows: MemberAppConnector[]; grants: GrantFact[] }> {
+  // KOBE-934: Site credential facts first, in the member's own transaction.
+  const siteFacts = await loadSiteCredentialFacts(db, userId);
   return withTeam(db, teamId, async (tx) => {
     const rows = await tx
       .select({
@@ -117,7 +120,7 @@ async function enabledConnectors(
         enabledTools: r.enabledTools,
         tools: parseToolsSnapshot(r.snapshot),
       })),
-      grants: await loadUserGrantFacts(tx, teamId, userId),
+      grants: await loadUserGrantFacts(tx, teamId, userId, siteFacts),
     };
   });
 }

@@ -265,7 +265,9 @@ export const siteCredentialsDetails: Readonly<Record<string, CatalogDetail>> = {
   "post /v1/site-credentials/{connectorId}/promote": {
     body: null,
     status: 201,
-    response: SiteCredentialEnvelope,
+    response: untyped("SiteCredentialPromoted", obj({ credential: grantSummary, moved: bool })),
+    responseDescription:
+      "An API key is copied (`moved: false`); an OAuth sign-in is moved and the Workspace copy removed (`moved: true`).",
     errors: ["404", "409", "503"],
   },
   "post /v1/site-credentials/{connectorId}/oauth/start": {

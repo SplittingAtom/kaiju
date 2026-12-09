@@ -278,6 +278,52 @@ describe("Use this for all Workspaces (promote)", () => {
   });
 });
 
+describe("Use this for all Workspaces with an OAuth sign-in (moves it)", () => {
+  const massive = connector({ id: "c-2", name: "massive", auth_kind: "oauth" });
+  const oauthGrant = { ...grant, connector_id: "c-2", kind: "oauth", hint: "••••" };
+  const moved = siteCred({ connector_id: "c-2", kind: "oauth", hint: "••••" });
+
+  it("says it moves the sign-in before doing it, and asks nothing after", async () => {
+    const calls = routes(
+      {
+        connectors: [massive],
+        grants: [
+          [200, { grants: [oauthGrant] }],
+          [200, { grants: [] }],
+        ],
+        site: [
+          [200, { credentials: [] }],
+          [200, { credentials: [moved] }],
+        ],
+      },
+      { [`POST ${SITE}/c-2/promote`]: [201, { credential: moved, moved: true }] },
+    );
+    renderTeam(<MyConnectorsPage />, MEMBER);
+    await screen.findByRole("article", { name: "massive" });
+    await userEvent.click(
+      workspaceRow("massive").getByRole("button", { name: "Use this for all Workspaces" }),
+    );
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+    expect(await answerConfirm("Move your sign-in to all Workspaces?", "Move it")).toMatch(
+      /removed from this Workspace/,
+    );
+    expect(await screen.findByText("Moved to all Workspaces.")).toBeTruthy();
+    expect(screen.queryByText("Remove the copy in this Workspace?")).toBeNull();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(false);
+  });
+
+  it("does nothing when the member cancels", async () => {
+    const calls = routes({ connectors: [massive], grants: [200, { grants: [oauthGrant] }] });
+    renderTeam(<MyConnectorsPage />, MEMBER);
+    await screen.findByRole("article", { name: "massive" });
+    await userEvent.click(
+      workspaceRow("massive").getByRole("button", { name: "Use this for all Workspaces" }),
+    );
+    await answerConfirm("Move your sign-in to all Workspaces?", "Cancel");
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+});
+
 describe("OAuth for all Workspaces", () => {
   const massive = connector({ id: "c-2", name: "massive", auth_kind: "oauth" });
   const oauthCred = (over: Record<string, unknown> = {}) =>

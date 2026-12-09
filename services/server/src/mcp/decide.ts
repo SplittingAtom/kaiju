@@ -181,10 +181,9 @@ async function checkTool(c: Deciding): Promise<
     }
 > {
   const { deps, principal, request } = c;
-  const connector = await (deps.loadConnector ?? ((t, id) => loadTeamConnector(deps.db, t, id)))(
-    principal.teamId,
-    request.connectorId,
-  );
+  const connector = await (
+    deps.loadConnector ?? ((t, id) => loadTeamConnector(deps.db, t, id, principal.userId))
+  )(principal.teamId, request.connectorId);
   if (!connector) {
     // Not enabled (or not registered): the name is unknown, the refusal is still audited.
     c.facts = {

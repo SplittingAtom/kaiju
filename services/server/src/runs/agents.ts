@@ -242,7 +242,12 @@ export const PINNED_AGENTS: RunAgentResolver = {
       ? connectedConnectorNames(connectorRows, [], new Date())
       : connectedConnectorNames(
           connectorRows,
-          await loadUserGrantFacts(tx, input.teamId, input.ownerUserId),
+          await loadUserGrantFacts(
+            tx,
+            input.teamId,
+            input.ownerUserId,
+            input.siteCredentialFacts ?? [],
+          ),
           new Date(),
           await loadUsableSiteKeys(tx, connectorRows),
         );

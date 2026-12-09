@@ -65,9 +65,10 @@ const unavailable = (c: Context) =>
  *                                   enabled in any of the member's Workspaces; 422 `not_api_key`;
  *                                   409 `provided_by_site`; 503 no envelope key
  * DELETE /{connector_id}           → 204; 404 when there is none
- * POST   /{connector_id}/promote   → 201 `{credential}`: copies the member's credential in the
- *                                   active Workspace; 404 `not_found` (none there); 409
- *                                   `site_credential_exists`
+ * POST   /{connector_id}/promote   → 201 `{credential, moved}`: copies the member's API key in
+ *                                   the active Workspace, or MOVES an OAuth sign-in (`moved: true`,
+ *                                   the Workspace copy is removed); 404 `not_found` (none there);
+ *                                   409 `site_credential_exists`
  * POST   /{connector_id}/oauth/start → 200 `{authorization_url}`: signs in for every Workspace;
  *                                   the callback (`/v1/connector-grants/oauth/callback`) stores it
  */
@@ -137,7 +138,9 @@ export function siteCredentialRoutes(deps: ServerDeps): Hono<{ Variables: TeamVa
       userId: c.get("user").id,
       connectorId: id.data,
     });
-    if (result.ok) return c.json({ credential: summaryBody(result.credential) }, 201);
+    if (result.ok) {
+      return c.json({ credential: summaryBody(result.credential), moved: result.moved }, 201);
+    }
     if (result.failure === "no_grant") {
       return notFound(c, "not_found", "No credential in this Workspace.");
     }

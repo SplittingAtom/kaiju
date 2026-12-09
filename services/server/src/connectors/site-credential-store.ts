@@ -68,6 +68,9 @@ export interface SiteCredentialFact {
   readonly urlSha256: string;
 }
 
+/** Reads a member's Site credential facts (in their own `withUser()` transaction). */
+export type SiteFactsReader = (userId: string) => Promise<SiteCredentialFact[]>;
+
 /** The member's Site credential facts, in their own `withUser()` transaction. */
 export async function loadSiteCredentialFacts(
   db: KaijuDb,

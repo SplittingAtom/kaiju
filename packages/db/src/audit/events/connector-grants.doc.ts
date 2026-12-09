@@ -20,8 +20,8 @@ export const CONNECTOR_GRANTS_EVENT_DOCS = {
   },
   "mcp.grant.removed": {
     fields:
-      "`connectorId`, `name`, `userId`?, `reason`? (member_removed, deactivated, deprovisioned, reactivated)",
-    when: "A user's grant for a connector was removed: by the user (KOBE-108), or dropped by a URL/mode change or the connector's removal (KOBE-454), or because the member left (KOBE-696: removed from the team, deactivated, or deprovisioned by the identity provider; also the offboarding sweep's cleanup, actor system; `reactivated`: keys a failed deactivation step left, deleted on reactivation)",
+      "`connectorId`, `name`, `userId`?, `reason`? (member_removed, deactivated, deprovisioned, reactivated, moved_to_site)",
+    when: "A user's grant for a connector was removed: by the user (KOBE-108), or dropped by a URL/mode change or the connector's removal (KOBE-454), or because the member left (KOBE-696: removed from the team, deactivated, or deprovisioned by the identity provider; also the offboarding sweep's cleanup, actor system; `reactivated`: keys a failed deactivation step left, deleted on reactivation; `moved_to_site`: an OAuth sign-in the member moved to their Site credential with Use this for all Workspaces, KOBE-934)",
   },
   "mcp.grant.replaced": {
     fields: "`connectorId`, `name`",

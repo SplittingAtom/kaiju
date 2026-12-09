@@ -1,3 +1,4 @@
+import type { SiteCredentialFact } from "./site-credential-store.js";
 import { gitToolsForRun } from "../git-tools/listing.js";
 import { loadGitBuiltin } from "../git-tools/pinned.js";
 import {
@@ -97,6 +98,11 @@ export interface ChatConnector {
 export interface ChatViewer {
   readonly teamId: string;
   readonly userId: string;
+  /**
+   * KOBE-934: the member's Site credential facts, read before the team transaction (a user table
+   * is never read through it); absent: none.
+   */
+  readonly siteFacts?: readonly SiteCredentialFact[];
 }
 
 function credentialProblem(
@@ -205,7 +211,12 @@ async function listRegisteredChatConnectors(
 ): Promise<ChatConnector[]> {
   const rows = await loadTeamConnectorRows(tx, viewer.teamId);
   if (rows.length === 0) return [];
-  const credentials = await loadUserCredentialFacts(tx, viewer.teamId, viewer.userId);
+  const credentials = await loadUserCredentialFacts(
+    tx,
+    viewer.teamId,
+    viewer.userId,
+    viewer.siteFacts ?? [],
+  );
   const grants = new Map(credentials.facts.map((g) => [g.connectorId, g]));
   const siteKeys = await loadUsableSiteKeys(tx, rows);
   const skipped = new Map(

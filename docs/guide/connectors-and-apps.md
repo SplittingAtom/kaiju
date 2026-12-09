@@ -58,10 +58,13 @@ A line in the **This Workspace** row says which one your runs here use:
   connect in the **This Workspace** row.
 
 **Use this for all Workspaces** appears next to a credential you already have in this Workspace
-while you have no Site credential. It copies that credential to Site level (Kaiju encrypts it
-again; nothing is copied without you pressing it), then asks **Remove the copy in this
+while you have no Site credential. For an API key it copies the key to Site level (Kaiju encrypts
+it again; nothing is copied without you pressing it), then asks **Remove the copy in this
 Workspace?** Choose **Remove copy** to use your Site credential here too, or **Keep it**: the
-Workspace copy then goes on being used here.
+Workspace copy then goes on being used here. For an OAuth sign-in it first asks **Move your
+sign-in to all Workspaces?**: choose **Move it** and the sign-in is used in all your Workspaces and
+removed from this one ("Moved to all Workspaces."). If the service then asks you to sign in again,
+do it once.
 
 Only you can see or use your Site credentials: not other members, not Workspace admins, not site
 admins. Setting, replacing and removing one is recorded in the site's audit log

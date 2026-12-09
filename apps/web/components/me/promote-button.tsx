@@ -7,9 +7,9 @@ import type { Mutation } from "../admin/use-resource";
 import { Button, eventTrigger, useConfirm } from "../ui/console";
 
 /**
- * "Use this for all Workspaces" (KOBE-934, spec §7): copies the member's credential in this
- * Workspace to Site level (the server re-seals it), then asks whether to remove the copy here.
- * Kept, the Workspace copy goes on taking precedence in this Workspace.
+ * "Use this for all Workspaces" (KOBE-934, spec §7): copies the member's API key in this Workspace
+ * to Site level (the server re-seals it), then asks whether to remove the copy here (kept, it goes
+ * on taking precedence in this Workspace). An OAuth sign-in is moved instead, after a confirm.
  */
 export function PromoteButton({
   teamId,
@@ -25,6 +25,7 @@ export function PromoteButton({
   const [confirm, confirmDialog] = useConfirm();
 
   async function promote(trigger: HTMLElement | null) {
+    if (c.authKind === "oauth") return moveSignIn(trigger);
     const copied = await mutation.run(
       () => promoteToSite(teamId, c.id),
       () => "Copied to all Workspaces.",
@@ -46,6 +47,29 @@ export function PromoteButton({
         () => "Removed the copy in this Workspace.",
       );
     }
+    onChanged();
+  }
+
+  /**
+   * An OAuth sign-in is moved, not copied (one refresh token must not be renewed twice): the
+   * member is told before anything happens, and nothing is asked after.
+   */
+  async function moveSignIn(trigger: HTMLElement | null) {
+    const yes = await confirm(
+      {
+        title: "Move your sign-in to all Workspaces?",
+        description: `Your sign-in for ${c.name} will be used in all your Workspaces and removed from this Workspace. If the service asks you to sign in again afterwards, do it once.`,
+        confirmLabel: "Move it",
+        cancelLabel: "Cancel",
+        tone: "primary",
+      },
+      trigger,
+    );
+    if (!yes) return;
+    await mutation.run(
+      () => promoteToSite(teamId, c.id),
+      () => "Moved to all Workspaces.",
+    );
     onChanged();
   }
 

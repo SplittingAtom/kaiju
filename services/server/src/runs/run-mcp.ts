@@ -12,8 +12,7 @@ import {
 } from "@kaiju/db";
 import { matchGlob } from "@kaiju/protocol";
 import { type RunMcpContext } from "@kaiju/protocol/sandbox-wire";
-import { siteCredentialFactsFor } from "../connectors/site-credential-facts.js";
-import { factMatches } from "../connectors/site-credential-store.js";
+import { factMatches, type SiteCredentialFact } from "../connectors/site-credential-store.js";
 import { usableSiteKeyIds } from "../connectors/site-key.js";
 import { exposedTools, type TeamConnector } from "../mcp/catalog.js";
 import { allowListOffers } from "../policy/agent-allow.js";
@@ -90,13 +89,15 @@ export interface UserCredentialFacts {
 /**
  * The user's credentials usable in this team (no secret columns are selected), KOBE-934
  * precedence: their grant in the team, else their Site credential when the team's switch allows
- * it and it was set for the connector's current URL and auth kind. The Site facts are read in the
- * member's own transaction (`site-credential-facts.ts`), never through `tx`.
+ * it and it was set for the connector's current URL and auth kind. `siteFacts` are the member's
+ * own, read before (or beside) this team transaction in their own `withUser()` transaction:
+ * never through `tx`, and never on a second main-pool connection held under it.
  */
 export async function loadUserCredentialFacts(
   tx: KaijuTx,
   teamId: string,
   userId: string,
+  siteFacts: readonly SiteCredentialFact[] = [],
 ): Promise<UserCredentialFacts> {
   const grants: GrantFact[] = await tx
     .select({
@@ -107,7 +108,7 @@ export async function loadUserCredentialFacts(
     .from(connectorGrants)
     .where(and(eq(connectorGrants.teamId, teamId), eq(connectorGrants.userId, userId)));
   const granted = new Set(grants.map((g) => g.connectorId));
-  const site = (await siteCredentialFactsFor(userId)).filter((f) => !granted.has(f.connectorId));
+  const site = siteFacts.filter((f) => !granted.has(f.connectorId));
   const workspaceRequired = new Set<string>();
   if (site.length === 0) return { facts: grants, workspaceRequired };
   const enabled = await tx
@@ -153,8 +154,9 @@ export async function loadUserGrantFacts(
   tx: KaijuTx,
   teamId: string,
   userId: string,
+  siteFacts: readonly SiteCredentialFact[] = [],
 ): Promise<GrantFact[]> {
-  return (await loadUserCredentialFacts(tx, teamId, userId)).facts;
+  return (await loadUserCredentialFacts(tx, teamId, userId, siteFacts)).facts;
 }
 
 /** The `site` connectors of `rows` whose site key is usable now (the proxy's own check). */

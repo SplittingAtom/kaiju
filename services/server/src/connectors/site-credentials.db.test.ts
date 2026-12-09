@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loadEnvelope, sql, withTeam } from "@kaiju/db";
-import { credentialFor } from "../mcp/catalog.js";
+import { credentialFor, loadTeamConnector } from "../mcp/catalog.js";
 import { createInternalApp } from "../routes/internal.js";
 import { loadUserCredentialFacts } from "../runs/run-mcp.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 import { INTERNAL_KEY, mcpToken, activeSandbox, MCP_VERIFY_KEYS } from "../testing/mcp-fixtures.js";
 import { deleteDeactivatedUserGrants } from "./grant-departures.js";
-import { dropConnectorGrants } from "./grants.js";
+import { adminProbeGrant, dropConnectorGrants, storeGrant } from "./grants.js";
+import { serializeOauthBundle } from "./oauth/bundle.js";
+import { runWithAuditContext } from "../audit/context.js";
+import { loadSiteCredentialFacts } from "./site-credential-store.js";
 
 /**
  * Site-level member credentials (KOBE-934, docs/specs/site-member-credentials.md): set once in My
@@ -39,11 +42,16 @@ function envelope() {
   return loaded;
 }
 
-async function connector(name: string, enableFor: string[], source = "member"): Promise<string> {
+async function connector(
+  name: string,
+  enableFor: string[],
+  source = "member",
+  authKind = "api_key",
+): Promise<string> {
   const { rows } = await h.admin.query<{ id: string }>(
     `INSERT INTO connectors (name, url, auth_kind, credential_source)
-     VALUES ($1, 'https://mcp.example.com/mcp', 'api_key', $2) RETURNING id`,
-    [`${name}-${randomUUID().slice(0, 6)}`, source],
+     VALUES ($1, 'https://mcp.example.com/mcp', $3, $2) RETURNING id`,
+    [`${name}-${randomUUID().slice(0, 6)}`, source, authKind],
   );
   const id = rows[0]?.id;
   if (!id) throw new Error("connector insert returned nothing");
@@ -115,6 +123,12 @@ const reveal = async (team: string, user: string, connectorId: string) => {
   return { status: res.status, body: res.status === 200 ? JSON.parse(await res.text()) : null };
 };
 
+/** Site facts as the callers read them: before the team transaction, in the member's own. */
+const siteFactsOf = new Map<string, Awaited<ReturnType<typeof loadSiteCredentialFacts>>>();
+const readFacts = async (...users: string[]) => {
+  for (const u of users) siteFactsOf.set(u, await loadSiteCredentialFacts(h.deps.database.db, u));
+};
+
 const siteAudit = async () =>
   (
     await h.admin.query<{ action: string; team_id: string | null; target: unknown }>(
@@ -151,8 +165,9 @@ describe("setting a Site credential once (ac-2)", () => {
       const served = await reveal(team, aliceId, keyed);
       expect(served.body).toEqual({ kind: "api_key", api_key: KEY, source: "member_site" });
     }
+    await readFacts(aliceId);
     const facts = await withTeam(h.deps.database.db, teamU, (tx) =>
-      loadUserCredentialFacts(tx, teamU, aliceId),
+      loadUserCredentialFacts(tx, teamU, aliceId, siteFactsOf.get(aliceId) ?? []),
     );
     expect(facts.facts).toEqual([
       { connectorId: keyed, kind: "api_key", expiresAt: null, source: "member_site" },
@@ -183,8 +198,9 @@ describe("setting a Site credential once (ac-2)", () => {
 describe("nobody else can read or use it (ac-3)", () => {
   it("never serves it to another member of the same Workspace, a Workspace admin", async () => {
     expect((await reveal(teamT, bobId, keyed)).status).toBe(404);
+    await readFacts(bobId);
     const facts = await withTeam(h.deps.database.db, teamT, (tx) =>
-      loadUserCredentialFacts(tx, teamT, bobId),
+      loadUserCredentialFacts(tx, teamT, bobId, siteFactsOf.get(bobId) ?? []),
     );
     expect(facts.facts).toEqual([]);
     expect((await bob.delete(`${BASE}/${keyed}`)).status).toBe(404);
@@ -217,13 +233,15 @@ describe("precedence and the Workspace switch (ac-4)", () => {
       source: "member",
     });
     expect((await reveal(teamU, aliceId, keyed)).body.source).toBe("member_site");
-    const c = { id: keyed, authKind: "api_key" as const, credentialSource: "member" as const };
-    expect(await credentialFor(h.deps.database.db, { teamId: teamT, userId: aliceId }, c)).toBe(
-      "member",
-    );
-    expect(await credentialFor(h.deps.database.db, { teamId: teamU, userId: aliceId }, c)).toBe(
-      "member_site",
-    );
+    const used = async (teamId: string, userId: string) => {
+      const c = await loadTeamConnector(h.deps.database.db, teamId, keyed, userId);
+      if (!c) throw new Error("connector not enabled");
+      return credentialFor(h.deps.database.db, { teamId, userId }, c);
+    };
+    expect(await used(teamT, aliceId)).toBe("member");
+    expect(await used(teamU, aliceId)).toBe("member_site");
+    // Review of #891: the switch alone is not a Site credential.
+    expect(await used(teamT, bobId)).toBe("member");
     expect((await alice.delete(`/v1/connector-grants/${keyed}`)).status).toBe(204);
   });
 
@@ -238,8 +256,9 @@ describe("precedence and the Workspace switch (ac-4)", () => {
     expect(off.status, off.text).toBe(200);
     expect(off.json).toMatchObject({ connector: { id: keyed, member_site_credentials: false } });
     expect((await reveal(teamT, aliceId, keyed)).status).toBe(404);
+    await readFacts(aliceId);
     const facts = await withTeam(h.deps.database.db, teamT, (tx) =>
-      loadUserCredentialFacts(tx, teamT, aliceId),
+      loadUserCredentialFacts(tx, teamT, aliceId, siteFactsOf.get(aliceId) ?? []),
     );
     expect(facts.facts).toEqual([]);
     expect([...facts.workspaceRequired]).toEqual([keyed]);
@@ -270,6 +289,7 @@ describe("promoting a Workspace credential (decision 7)", () => {
     );
     const res = await alice.post(`${BASE}/${keyed}/promote`, {});
     expect(res.status, res.text).toBe(201);
+    expect(res.json).toMatchObject({ moved: false });
     expect(res.text).not.toContain(TEAM_KEY);
     expect((await reveal(teamU, aliceId, keyed)).body).toEqual({
       kind: "api_key",
@@ -283,6 +303,108 @@ describe("promoting a Workspace credential (decision 7)", () => {
     });
     expect((await alice.post(`${BASE}/${keyed}/promote`, {})).status).toBe(409);
     expect((await alice.delete(`/v1/connector-grants/${keyed}`)).status).toBe(204);
+  });
+});
+
+describe("a Site admin cannot use another member's Site credential (ac-3, review of #891)", () => {
+  it("is not served to a Site admin in the same Workspace nor used for their probes", async () => {
+    const adminId = await h.createUser("admin@site-cred.test", "admin");
+    await h.admin.query(
+      `INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'team_admin')`,
+      [teamT, adminId],
+    );
+    expect((await reveal(teamT, adminId, keyed)).status).toBe(404);
+    expect(
+      await adminProbeGrant(h.deps.database.db, h.deps.envelope, adminId, keyed, "api_key"),
+    ).toBeUndefined();
+    const admin = await h.signIn("admin@site-cred.test");
+    expect((await admin.put("/v1/me/teams/active", { teamId: teamT })).status).toBe(200);
+    admin.team = teamT;
+    expect((await admin.get(BASE)).json).toEqual({ credentials: [] });
+    expect((await admin.delete(`${BASE}/${keyed}`)).status).toBe(404);
+    expect((await reveal(teamT, aliceId, keyed)).body.source).toBe("member_site");
+  });
+});
+
+describe("no pool starvation (review of #891)", () => {
+  it("serves more concurrent run starts and connector lists than the main pool has connections", async () => {
+    const input = (i: number) => ({
+      teamId: teamT,
+      ownerUserId: aliceId,
+      threadId: randomUUID(),
+      runId: randomUUID(),
+      trigger: "user" as const,
+      agentScope: null,
+      agentId: null,
+      agentVersion: null,
+      approvalMode: "ask-on-write" as const,
+      ...(i < 0 ? { skillEval: true as const } : {}),
+    });
+    const many = 3 * 10; // three times the main pool (DEFAULT_POOL_MAX)
+    const started = Date.now();
+    const results = await Promise.all([
+      ...Array.from({ length: many }, (_, i) =>
+        withTeam(h.deps.database.db, teamT, (tx) => h.deps.runAgents.resolve(tx, input(i))),
+      ),
+      ...Array.from({ length: many }, () => alice.get("/v1/threads/connectors")),
+    ]);
+    expect(results).toHaveLength(2 * many);
+    expect(results.slice(many).every((r) => (r as { status: number }).status === 200)).toBe(true);
+    // A starved pool waits for its 10 s acquire timeout; this must finish well before.
+    expect(Date.now() - started).toBeLessThan(8_000);
+  });
+});
+
+describe("promoting an OAuth sign-in moves it (review of #891, Chris 2026-12-09)", () => {
+  it("stores it at Site level and removes the Workspace grant, audited", async () => {
+    const oauth = await connector("signin", [teamT, teamU], "member", "oauth");
+    const env = h.deps.envelope;
+    if (!env) throw new Error("no envelope");
+    const stored = await runWithAuditContext(
+      { actor: { kind: "user", id: aliceId }, ip: null, userAgent: null },
+      () =>
+        storeGrant(
+          h.deps.database.db,
+          env,
+          { teamId: teamT, userId: aliceId, connectorId: oauth },
+          {
+            kind: "oauth",
+            hint: "••••",
+            resource: "https://mcp.example.com/mcp",
+            expiresAt: new Date(Date.now() + 3600_000),
+            plaintext: serializeOauthBundle({
+              access_token: "at-workspace",
+              refresh_token: "rt-workspace",
+              client_id: "c",
+              token_endpoint: "https://auth.example.com/token",
+              issuer: "https://auth.example.com",
+              resource: "https://mcp.example.com/mcp",
+            }),
+          },
+        ),
+    );
+    expect(stored.ok).toBe(true);
+    const res = await alice.post(`${BASE}/${oauth}/promote`, {});
+    expect(res.status, res.text).toBe(201);
+    expect(res.json).toMatchObject({ moved: true, credential: { kind: "oauth" } });
+    const { rows } = await h.admin.query(
+      `SELECT count(*)::int AS n FROM connector_grants WHERE connector_id = $1`,
+      [oauth],
+    );
+    expect(rows).toEqual([{ n: 0 }]);
+    expect((await reveal(teamU, aliceId, oauth)).body).toEqual({
+      kind: "oauth",
+      access_token: "at-workspace",
+      source: "member_site",
+    });
+    const removed = await h.admin.query(
+      `SELECT target FROM audit_log WHERE action = 'mcp.grant.removed' AND team_id = $1 ORDER BY seq DESC LIMIT 1`,
+      [teamT],
+    );
+    expect(removed.rows[0]?.target).toMatchObject({ connectorId: oauth, reason: "moved_to_site" });
+    // Promoting again while the Site credential exists is refused, whatever is in the Workspace.
+    expect((await alice.post(`${BASE}/${oauth}/promote`, {})).status).toBe(404);
+    expect((await alice.delete(`${BASE}/${oauth}`)).status).toBe(204);
   });
 });
 

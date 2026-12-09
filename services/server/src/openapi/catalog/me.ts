@@ -187,7 +187,7 @@ export const meAreas: readonly CatalogArea[] = [
         "post",
         "/v1/site-credentials/{connectorId}/promote",
         "Copy the caller's credential in this Workspace to Site level",
-        "Answers 201; 404 when the caller has none in the active Workspace; 409 `site_credential_exists`. The Workspace copy stays.",
+        "Answers 201; 404 when the caller has none in the active Workspace; 409 `site_credential_exists`. An API key's Workspace copy stays; an OAuth sign-in is moved (`moved: true`).",
       ],
       [
         "post",

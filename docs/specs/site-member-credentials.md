@@ -176,10 +176,20 @@ Audit of use (decision 6): `mcp.tool_call` and `mcp.app_call` in the Workspace's
 Nothing is copied automatically. In My area → Connectors, each connector where the member has a
 Workspace credential in the active Workspace and no Site credential offers **Use this for all
 Workspaces**. The server opens the Workspace grant (team context, the member's own), re-seals it
-for the Site context, stores it in a `withUser()` transaction (audited `added` with reason
-`promoted`, Site log), and the UI then asks **Remove the copy in this Workspace?** (Yes removes the
-Workspace grant with the usual `mcp.grant.removed`; No keeps it, and it keeps taking precedence in
-that Workspace).
+for the Site context and stores it in a `withUser()` transaction with one insert that never
+replaces an existing Site credential (409 `site_credential_exists`; audited `added` with reason
+`promoted`, Site log). Then:
+
+- **API key:** copied. The UI asks **Remove the copy in this Workspace?** (Yes removes the
+  Workspace grant with the usual `mcp.grant.removed`; No keeps it, and it keeps taking precedence
+  in that Workspace).
+- **OAuth sign-in:** moved (coordinator decision after the #891 review; Chris confirmed
+  2026-12-09). One refresh token must not be refreshed under two leases, so the Workspace grant is
+  deleted right after the Site row is stored (`mcp.grant.removed`, reason `moved_to_site`). A user
+  table and a team table cannot share one transaction, so the Site row commits first and the
+  Workspace delete follows at once. The UI says it moves the sign-in before confirming and asks
+  nothing after. The old token's refresh state is not preserved or migrated; if the provider then
+  rejects the token, the member signs in again once (acceptable: not in production).
 
 ## 8. UI and docs
 

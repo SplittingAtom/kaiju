@@ -34,6 +34,17 @@
   (no cross-user read).
 - URL binding by a `url_sha256` column checked on every read (KOBE-303 rule); AAD is user + connector.
 
+- Review of #891: Site facts are read before the team transaction (routes, apps, chips) or, inside
+  run start and queued app cards, on a dedicated 4-connection Site facts pool (`deps.ts`), never a
+  second main-pool connection; the module-level source is gone. Concurrency test: 30 run resolves
+  - 30 connector lists (3x the main pool) finish under 8 s.
+- OAuth promote MOVES the grant (coordinator decision; Chris 2026-12-09: fine if it breaks the old
+  token, not in production): Site row first, Workspace grant deleted right after
+  (`mcp.grant.removed`, `moved_to_site`); old refresh state not preserved; member signs in again
+  if the provider refuses. API keys keep the "remove the copy?" question.
+- Promote is one insert (`ON CONFLICT DO NOTHING`); `credential: member_site` only when a Site
+  credential exists (switch + grant read with the connector, no extra team transaction).
+
 ## Open questions (for Chris or the coordinator)
 
 ## Evidence (acceptance criteria → test or command output)

@@ -147,7 +147,7 @@ export type SiteFailure = "not_available" | "not_api_key" | "provided_by_site";
 
 export type SitePutOutcome =
   | { readonly ok: true; readonly replaced: boolean; readonly credential: SiteCredentialSummary }
-  | { readonly ok: false; readonly failure: SiteFailure };
+  | { readonly ok: false; readonly failure: SiteFailure | "exists" };
 
 /**
  * Seals and upserts the member's Site credential (KOBE-934), bound to user + connector and to the
@@ -181,6 +181,26 @@ export async function storeSiteCredential(
     expiresAt: material.expiresAt ?? null,
   };
   return withUser(db, subject.userId, async (tx): Promise<SitePutOutcome> => {
+    if (reason === "promoted") {
+      // One statement (review of #891): a promote never replaces a Site credential, so two at
+      // once store one and the other is refused, each audited only if it stored.
+      const [added] = await tx
+        .insert(memberConnectorCredentials)
+        .values(values)
+        .onConflictDoNothing()
+        .returning(summaryColumns);
+      if (!added) return { ok: false, failure: "exists" };
+      await recordAudit(tx, {
+        action: "mcp.site_credential.added",
+        target: {
+          connectorId: subject.connectorId,
+          name: connector.name,
+          kind: material.kind,
+          reason,
+        },
+      });
+      return { ok: true, replaced: false, credential: added };
+    }
     const [existing] = await tx
       .select({ connectorId: memberConnectorCredentials.connectorId })
       .from(memberConnectorCredentials)
@@ -213,7 +233,6 @@ export async function storeSiteCredential(
         connectorId: subject.connectorId,
         name: connector.name,
         kind: material.kind,
-        ...(reason !== undefined && !replaced ? { reason } : {}),
       },
     });
     return { ok: true, replaced, credential };
@@ -264,27 +283,30 @@ async function connectorName(tx: KaijuTx, s: SiteSubject): Promise<string> {
 }
 
 export type PromoteOutcome =
-  | { readonly ok: true; readonly credential: SiteCredentialSummary }
+  | {
+      readonly ok: true;
+      readonly credential: SiteCredentialSummary;
+      /** OAuth: the Workspace grant was removed (moved, not copied). */
+      readonly moved: boolean;
+    }
   | { readonly ok: false; readonly failure: SiteFailure | "no_grant" | "exists" };
 
 /**
- * "Use this for all Workspaces" (KOBE-934 decision 7): copies the member's own grant in the active
- * team to Site level, re-sealed for user + connector. Refused when a Site credential already
- * exists (the member removes it first). The team grant stays; the caller asks the member whether
- * to remove it. Nothing is ever moved without this request.
+ * "Use this for all Workspaces" (KOBE-934 decision 7, review of #891): copies the member's own
+ * grant in the active team to Site level, re-sealed for user + connector, never replacing a Site
+ * credential (`exists`). An API key is copied: the caller then asks the member whether to remove
+ * the Workspace copy. An OAuth grant is MOVED (coordinator decision, confirmed by Chris
+ * 2026-12-09): one refresh token must not be refreshed under two leases, so the Workspace grant is
+ * deleted right after the Site row is stored (a user table and a team table cannot share one
+ * transaction: the Site row commits first, then the grant's delete, audited `mcp.grant.removed`
+ * with reason `moved_to_site`). The old token's refresh state is not carried over; if the provider
+ * then refuses the token, the member signs in again once.
  */
 export async function promoteGrant(
   db: KaijuDb,
   envelope: Envelope,
   subject: Subject,
 ): Promise<PromoteOutcome> {
-  const [existing] = await withUser(db, subject.userId, (tx) =>
-    tx
-      .select({ id: memberConnectorCredentials.connectorId })
-      .from(memberConnectorCredentials)
-      .where(ownRow(subject)),
-  );
-  if (existing) return { ok: false, failure: "exists" };
   const [grant] = await withTeam(db, subject.teamId, (tx) =>
     tx
       .select({
@@ -294,13 +316,7 @@ export async function promoteGrant(
         expiresAt: connectorGrants.expiresAt,
       })
       .from(connectorGrants)
-      .where(
-        and(
-          eq(connectorGrants.teamId, subject.teamId),
-          eq(connectorGrants.userId, subject.userId),
-          eq(connectorGrants.connectorId, subject.connectorId),
-        ),
-      ),
+      .where(teamGrantKey(subject)),
   );
   if (!grant) return { ok: false, failure: "no_grant" };
   const plaintext = envelope.openString(
@@ -320,5 +336,35 @@ export async function promoteGrant(
     },
     "promoted",
   );
-  return stored.ok ? { ok: true, credential: stored.credential } : stored;
+  if (!stored.ok) return stored;
+  if (grant.kind !== "oauth") return { ok: true, credential: stored.credential, moved: false };
+  await withTeam(db, subject.teamId, async (tx) => {
+    const removed = await tx
+      .delete(connectorGrants)
+      .where(teamGrantKey(subject))
+      .returning({ id: connectorGrants.connectorId });
+    if (removed.length === 0) return;
+    const [row] = await tx
+      .select({ name: connectors.name })
+      .from(connectors)
+      .where(eq(connectors.id, subject.connectorId));
+    await recordAudit(tx, {
+      action: "mcp.grant.removed",
+      teamId: subject.teamId,
+      target: {
+        connectorId: subject.connectorId,
+        name: row?.name ?? "unknown",
+        userId: subject.userId,
+        reason: "moved_to_site",
+      },
+    });
+  });
+  return { ok: true, credential: stored.credential, moved: true };
 }
+
+const teamGrantKey = (s: Subject) =>
+  and(
+    eq(connectorGrants.teamId, s.teamId),
+    eq(connectorGrants.userId, s.userId),
+    eq(connectorGrants.connectorId, s.connectorId),
+  );
