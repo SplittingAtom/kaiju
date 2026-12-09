@@ -448,7 +448,7 @@ whether one stopped (see the install guide's "Workspace deletion").
 
 ## System
 
-- **System health**: the whole install's health on one page: an overall status, the Compute,
+- **System health**: the whole site's health on one page: an overall status, the Compute,
   Storage, Database, Services and Security cards, every check with its threshold in force, the
   last 24 hours and what to do, and **Refresh**. Owner and Admins only; see
   [System health](system-health.md).

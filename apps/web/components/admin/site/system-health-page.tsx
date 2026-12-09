@@ -95,7 +95,7 @@ export function SystemHealthPage() {
     <>
       <PageHeader
         title="System health"
-        description="The health of the whole install: checks of nodes, storage, the database, Kaiju's services and security, run every minute (slow ones every 10 minutes)."
+        description="The health of the whole site: checks of nodes, storage, the database, Kaiju's services and security, run every minute (slow ones every 10 minutes)."
         actions={
           <Button onClick={() => void refresh()} disabled={refreshing} aria-busy={refreshing}>
             <RefreshCwIcon aria-hidden />
@@ -124,8 +124,8 @@ function HealthView({ data, now }: { readonly data: SystemHealth; readonly now: 
       </p>
       {data.testOverride ? (
         <Notice tone="warn" title="Test threshold override in force">
-          A test install's override changes the thresholds of {data.testOverride.checks.join(", ")}{" "}
-          until {new Date(data.testOverride.expiresAt).toLocaleTimeString()}.
+          A test override changes the thresholds of {data.testOverride.checks.join(", ")} until{" "}
+          {new Date(data.testOverride.expiresAt).toLocaleTimeString()}.
         </Notice>
       ) : null}
       <section aria-labelledby="health-summary" className="mt-4">

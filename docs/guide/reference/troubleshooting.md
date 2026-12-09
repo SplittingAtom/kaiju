@@ -317,7 +317,7 @@ details, as in local development. Quote the build number when you report a probl
 ## For site admins: which System health check to look at
 
 The Site console's [System health](../admin/system-health.md) page (Owner and Admins) has a check
-for most install-wide symptoms. Start there:
+for most site-wide symptoms. Start there:
 
 | Symptom                                                       | Check                                                                                                                                                                                 |
 | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

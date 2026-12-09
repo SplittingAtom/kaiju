@@ -7,7 +7,7 @@ audience: admin
 ---
 
 **Site console → System → System health** (`/admin/site/health`) shows the health of the whole
-install on one page. Only the **Owner** and **Admins** see it, its card on the console home and
+site on one page. Only the **Owner** and **Admins** see it, its card on the console home and
 the **System health** tile; for everyone else it does not exist.
 
 ## The page
@@ -34,7 +34,7 @@ Every status is a word and an icon, never colour alone: **OK**, **Warning**, **P
 **Unknown** and **Not configured**.
 
 The page reloads its results every 30 seconds while the tab is visible. Viewing it runs no check:
-one server replica runs the checks for the whole install, fast ones every minute and slow ones
+one server replica runs the checks for the whole site, fast ones every minute and slow ones
 (object storage, evictions, mail, backups, database size, workspace sync, certificate, sign-in)
 every 10 minutes.
 
@@ -51,7 +51,7 @@ time, by you or another admin, shows the latest results and says **Checked less 
   not reachable", "Couldn't check" (the check failed or took too long) or "Not checked recently"
   (no replica has run the checks lately). Unknown counts above OK and below Warning. A row never
   shows a raw error, an address or a URL; the server log has the details.
-- **Not configured** means the check is for something this install has not set up (no Prometheus
+- **Not configured** means the check is for something this site has not set up (no Prometheus
   URL, no mail server, no object storage, an external Postgres, the Longhorn check off). The row
   gives the reason, shows no threshold, and never counts toward the overall or a card's status.
 
