@@ -106,8 +106,7 @@ describe("annotations are part of the pin (KOBE-936)", () => {
   it("never equals the pre-KOBE-936 hash, even without annotations", () => {
     expect(legacyToolHash(tool)).not.toBe(toolHash(tool));
     // The pre-936 formula, which stored pins carry: name, description, input schema (and ui).
-    const old = (value: unknown) =>
-      createHash("sha256").update(canonicalJson(value)).digest("hex");
+    const old = (value: unknown) => createHash("sha256").update(canonicalJson(value)).digest("hex");
     expect(legacyToolHash(tool)).toBe(old(tool));
     const ui = { resource_uri: "ui://jira/app" };
     expect(legacyToolHash({ ...tool, ui })).toBe(old({ ...tool, ui }));

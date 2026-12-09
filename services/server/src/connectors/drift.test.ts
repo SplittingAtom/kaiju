@@ -246,7 +246,10 @@ describe("annotations are part of the pin (KOBE-936)", () => {
   });
 
   it("approval takes the new annotations whole", () => {
-    const r = applyDrift(snapOf(ann({ readOnlyHint: true })), snapOf(ann({ openWorldHint: false })));
+    const r = applyDrift(
+      snapOf(ann({ readOnlyHint: true })),
+      snapOf(ann({ openWorldHint: false })),
+    );
     const approved = approveTools(r.tools, [
       { name: "t", sha256: r.tools[0]?.proposed?.sha256 ?? "" },
     ]);
@@ -277,8 +280,9 @@ describe("annotations are part of the pin (KOBE-936)", () => {
     const at = (uri: string) =>
       snapOf({ ...ann({ readOnlyHint: true }), _meta: { ui: { resourceUri: uri } } });
     expect(applyDrift(legacy(at("ui://srv/a")), at("ui://srv/b")).changed).toEqual(["t"]);
-    expect(applyDrift(legacy(at("ui://srv/a")), snapOf(ann({ readOnlyHint: true }))).changed)
-      .toEqual(["t"]);
+    expect(
+      applyDrift(legacy(at("ui://srv/a")), snapOf(ann({ readOnlyHint: true }))).changed,
+    ).toEqual(["t"]);
   });
 
   it("refreshes an older pending proposal's hash without reporting it again", () => {

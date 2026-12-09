@@ -451,17 +451,17 @@ describe("app write grants (KOBE-642)", () => {
       live?: { annotations: Record<string, unknown>; sha256: string };
     }[];
     const pending = review.filter((t) => t.status === "drifted");
-    expect(pending.map((t) => [t.name, t.change, t.approved?.annotations, t.live?.annotations]))
-      .toEqual([
-        ["stop_runtime", "changed", { destructiveHint: true }, { readOnlyHint: true }],
-        ["start_runtime", "changed", { destructiveHint: false }, { destructiveHint: true }],
-      ]);
+    expect(
+      pending.map((t) => [t.name, t.change, t.approved?.annotations, t.live?.annotations]),
+    ).toEqual([
+      ["stop_runtime", "changed", { destructiveHint: true }, { readOnlyHint: true }],
+      ["start_runtime", "changed", { destructiveHint: false }, { destructiveHint: true }],
+    ]);
     // ac-2: the new annotations are never used: the snapshot keeps the approved ones, and the
     // flagged tools are not callable at all, read-only claim or grant notwithstanding.
-    const { rows } = await h.admin.query<{ tools_snapshot: { name: string; annotations: unknown }[] }>(
-      `SELECT tools_snapshot FROM connectors WHERE id = $1`,
-      [id],
-    );
+    const { rows } = await h.admin.query<{
+      tools_snapshot: { name: string; annotations: unknown }[];
+    }>(`SELECT tools_snapshot FROM connectors WHERE id = $1`, [id]);
     expect(rows[0]?.tools_snapshot.find((t) => t.name === "stop_runtime")?.annotations).toEqual({
       destructiveHint: true,
     });

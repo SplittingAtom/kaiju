@@ -574,7 +574,11 @@ describe("drift and re-approval (KOBE-102)", () => {
     // As an install pinned it before KOBE-936: the same entries, hashed without annotations.
     const old = pinnedNow.map((x) => ({
       ...x,
-      sha256: legacyToolHash({ name: x.name, description: x.description, inputSchema: x.input_schema }),
+      sha256: legacyToolHash({
+        name: x.name,
+        description: x.description,
+        inputSchema: x.input_schema,
+      }),
     }));
     await h.admin.query(`UPDATE connectors SET tools_snapshot = $2::jsonb WHERE id = $1`, [
       id,
