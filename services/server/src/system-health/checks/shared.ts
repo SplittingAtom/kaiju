@@ -23,6 +23,12 @@ export interface Rated {
   readonly value?: string;
 }
 
+/** A feature the check needs is not set up (KOBE-948): listed, never counted. */
+export const notConfigured = (reason: string): Rated => ({
+  status: "not_configured",
+  label: reason,
+});
+
 /** A duration in words for a label: "45 s", "12 min", "3 h", "4 days". */
 export function duration(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));

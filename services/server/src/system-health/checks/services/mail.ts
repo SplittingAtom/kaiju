@@ -1,13 +1,13 @@
 import { scanTeams, sql, VISIBLE_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import type { SystemCheckDef } from "../../checks.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "../../thresholds.js";
-import { docsFor, plural, SLOW_MS, toDate, type Rated } from "../shared.js";
+import { docsFor, notConfigured, plural, SLOW_MS, toDate, type Rated } from "../shared.js";
 
 /**
  * Mail (KOBE-930, spec §4.4): the two email outboxes' recent results, the Site's budget alert
  * emails and each Workspace's notification emails. Both keep a failure as a fixed code and the
  * time of the last attempt in `next_attempt_at` (the lease or the backoff), so "failed in the last
- * hour" is a failure whose last attempt falls in it. No SMTP configured: unknown.
+ * hour" is a failure whose last attempt falls in it. No SMTP configured: not configured.
  */
 
 export interface MailFacts {
@@ -60,7 +60,7 @@ export async function readMail(db: KaijuDb, now: Date, limit: number): Promise<M
 }
 
 export function rateMail(f: MailFacts | null, t: SystemHealthThresholds): Rated {
-  if (f === null) return { status: "unknown", label: "No mail server configured" };
+  if (f === null) return notConfigured("No mail server configured");
   const { lastFailedRed, failuresYellow } = t.mail;
   if (f.recent.length >= lastFailedRed && f.recent.slice(0, lastFailedRed).every(Boolean)) {
     return { status: "red", label: `The last ${lastFailedRed} emails failed to send` };

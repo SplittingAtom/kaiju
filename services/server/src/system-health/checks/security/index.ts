@@ -1,7 +1,7 @@
 import { sql, type KaijuDb } from "@kaiju/db";
 import type { SystemCheckDef } from "../../checks.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "../../thresholds.js";
-import { docsFor, FAST_MS, plural, SLOW_MS, type Rated } from "../shared.js";
+import { docsFor, FAST_MS, notConfigured, plural, SLOW_MS, type Rated } from "../shared.js";
 import type { TlsProbeResult } from "../sources.js";
 
 /** The Security card's checks of SH-3 (KOBE-930, spec §4.5). `clock_skew` is SH-2's. */
@@ -13,7 +13,7 @@ export function rateTls(
   now: Date,
   t: SystemHealthThresholds,
 ): Rated {
-  if (r === undefined) return { status: "unknown", label: "Public address is not HTTPS" };
+  if (r === undefined) return notConfigured("Public address is not HTTPS");
   if (!r.ok) {
     return r.reason === "invalid"
       ? { status: "red", label: "Certificate not valid for the public address" }
@@ -83,7 +83,10 @@ export const breakGlassCheck: SystemCheckDef = {
 
 // --- sso (stub) ------------------------------------------------------------------------------
 
-/** Stubbed until KOBE-626/631 give it an OIDC discovery fetch and a SCIM sync record. */
+/**
+ * Stubbed until KOBE-626/631 give it an OIDC discovery fetch and a SCIM sync record: not
+ * configured (KOBE-948), so it never holds the Security card or the overall status off green.
+ */
 export const ssoCheck: SystemCheckDef = {
   id: "sso",
   title: "Single sign-on",
@@ -92,7 +95,7 @@ export const ssoCheck: SystemCheckDef = {
   href: "/admin/site/sso",
   docs: docsFor("sso"),
   threshold: () => "Problem: discovery fails; warning: no SCIM sync in 24 h",
-  run: async () => ({ status: "unknown", label: "Not checked yet" }),
+  run: async () => notConfigured("Single sign-on check not available yet"),
 };
 
 export const SECURITY_CHECKS: readonly SystemCheckDef[] = [

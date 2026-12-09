@@ -4,6 +4,11 @@ import type { MetricsReader, NodeCondition } from "../session-usage/metrics.js";
 import {
   backgroundJobsCheck,
   CHECK_CARDS,
+  CHECK_STATUSES,
+  cardStatuses,
+  compareStatus,
+  countsTowardStatus,
+  STATUS_RANK,
   deploymentsCheck,
   FAST_INTERVAL_MS,
   SLOW_INTERVAL_MS,
@@ -57,6 +62,63 @@ describe("worstStatus", () => {
     expect(worstStatus([{ status: "unknown" }, { status: "yellow" }])).toBe("yellow");
     expect(worstStatus([{ status: "green" }])).toBe("green");
     expect(worstStatus([])).toBe("unknown");
+  });
+
+  // KOBE-948: a check for a feature that is not set up is listed but never counted.
+  it("leaves not_configured checks out of the status", () => {
+    expect(worstStatus([{ status: "green" }, { status: "not_configured" }])).toBe("green");
+    expect(worstStatus([{ status: "not_configured" }, { status: "yellow" }])).toBe("yellow");
+    expect(worstStatus([{ status: "not_configured" }, { status: "unknown" }])).toBe("unknown");
+    // Nothing counted: as with no checks at all, Kaiju cannot say.
+    expect(worstStatus([{ status: "not_configured" }])).toBe("unknown");
+    expect(countsTowardStatus("not_configured")).toBe(false);
+    expect(countsTowardStatus("unknown")).toBe(true);
+  });
+});
+
+describe("status rank (KOBE-948)", () => {
+  it("orders every status, not_configured lowest, red highest", () => {
+    expect(CHECK_STATUSES).toEqual(["not_configured", "green", "unknown", "yellow", "red"]);
+    expect(Object.keys(STATUS_RANK).sort()).toEqual([...CHECK_STATUSES].sort());
+    const ranks = CHECK_STATUSES.map((s) => STATUS_RANK[s]);
+    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    expect(new Set(ranks).size).toBe(ranks.length);
+  });
+
+  it("sorts worst first with compareStatus", () => {
+    const sorted = (["green", "not_configured", "red", "unknown", "yellow"] as const)
+      .slice()
+      .sort(compareStatus);
+    expect(sorted).toEqual(["red", "yellow", "unknown", "green", "not_configured"]);
+  });
+});
+
+describe("cardStatuses (KOBE-948)", () => {
+  const def = (id: string, card: SystemCheckDef["card"]) =>
+    ({ id, card }) as unknown as SystemCheckDef;
+  const checks = [
+    def("a", "compute"),
+    def("b", "compute"),
+    def("c", "storage"),
+    def("d", "storage"),
+  ];
+
+  it("rates each card by its counted checks only", () => {
+    const out = cardStatuses(
+      [
+        { id: "a", status: "green" },
+        { id: "b", status: "not_configured" },
+        { id: "c", status: "not_configured" },
+        { id: "d", status: "not_configured" },
+      ],
+      checks,
+    );
+    expect(out.compute).toBe("green");
+    // Every storage check not configured: nothing counted.
+    expect(out.storage).toBe("unknown");
+    // A card with no checks at all.
+    expect(out.security).toBe("unknown");
+    expect(Object.keys(out).sort()).toEqual([...CHECK_CARDS].sort());
   });
 });
 

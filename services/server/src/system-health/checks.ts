@@ -13,7 +13,10 @@ import { DEFAULT_THRESHOLDS, percent, type SystemHealthThresholds } from "./thre
  * as a registry that the System health page (KOBE-637) extends with more checks and detail instead
  * of replacing. Each check answers green / yellow / red with a short text label (never colour
  * alone), or `unknown` when Kaiju cannot see that part of the install (no Kubernetes access, a
- * grant missing). A check never throws: a failure is its own answer.
+ * grant missing). A check for a feature that is not set up (no Prometheus, no SMTP, an external
+ * Postgres, ...) answers `not_configured` with a short reason as its label (KOBE-948): it is listed
+ * but never counted in the overall or a card's status. A check never throws: a failure is its own
+ * answer.
  *
  * Adding a check (KOBE-637): add a `SystemCheckDef` to `SYSTEM_CHECKS` (or pass a longer list to
  * `runSystemChecks`), reading what it needs from `SystemCheckContext`; add a source there when it
@@ -35,7 +38,14 @@ export const SLOW_INTERVAL_MS = 10 * 60_000;
 /** The guide page every check's `docs` anchor points into (written by SH-4, KOBE-931). */
 export const SYSTEM_HEALTH_DOCS = "/docs/admin/system-health";
 
-export type CheckStatus = "green" | "yellow" | "red" | "unknown";
+/**
+ * Every status, from least to most severe (KOBE-948): `not_configured` (a feature not set up,
+ * never counted), `green`, `unknown` (a probe that cannot answer), `yellow`, `red`.
+ */
+export const CHECK_STATUSES = ["not_configured", "green", "unknown", "yellow", "red"] as const;
+export type CheckStatus = (typeof CHECK_STATUSES)[number];
+/** The statuses a summary (overall or card) can have: `not_configured` is never counted. */
+export type SummaryStatus = Exclude<CheckStatus, "not_configured">;
 
 export interface CheckResult {
   readonly id: string;
@@ -93,23 +103,48 @@ export const SLOW_CHECK_TIMEOUT_MS = 10_000;
 const docs = (id: string) => `${SYSTEM_HEALTH_DOCS}#${id.replaceAll("_", "-")}`;
 const thresholdsOf = (ctx: SystemCheckContext) => ctx.thresholds ?? DEFAULT_THRESHOLDS;
 
-const STATUS_RANK: Readonly<Record<CheckStatus, number>> = {
-  green: 0,
-  unknown: 1,
-  yellow: 2,
-  red: 3,
+/** Each status's severity, in `CHECK_STATUSES` order (higher is worse). */
+export const STATUS_RANK: Readonly<Record<CheckStatus, number>> = {
+  not_configured: 0,
+  green: 1,
+  unknown: 2,
+  yellow: 3,
+  red: 4,
 };
 
+/** Sort comparator: worst first, `not_configured` last. */
+export const compareStatus = (a: CheckStatus, b: CheckStatus): number =>
+  STATUS_RANK[b] - STATUS_RANK[a];
+
+/** Whether a check's status counts toward the overall and card status (KOBE-948). */
+export const countsTowardStatus = (s: CheckStatus): s is SummaryStatus => s !== "not_configured";
+
 /**
- * The summary's status: the worst of the checks. `unknown` ranks above green (something could not
- * be checked) and below yellow and red (a real finding wins). No checks: unknown.
+ * The summary's status: the worst of the counted checks (`not_configured` is left out). `unknown`
+ * ranks above green (something could not be checked) and below yellow and red (a real finding
+ * wins). Nothing counted (no checks, or none set up): unknown.
  */
-export function worstStatus(results: readonly { readonly status: CheckStatus }[]): CheckStatus {
-  let worst: CheckStatus | null = null;
-  for (const r of results) {
-    if (worst === null || STATUS_RANK[r.status] > STATUS_RANK[worst]) worst = r.status;
+export function worstStatus(results: readonly { readonly status: CheckStatus }[]): SummaryStatus {
+  let worst: SummaryStatus | null = null;
+  for (const { status } of results) {
+    if (!countsTowardStatus(status)) continue;
+    if (worst === null || STATUS_RANK[status] > STATUS_RANK[worst]) worst = status;
   }
   return worst ?? "unknown";
+}
+
+/** Each card's status: the worst of its counted checks, by `worstStatus` (KOBE-948). */
+export function cardStatuses(
+  results: readonly { readonly id: string; readonly status: CheckStatus }[],
+  checks: readonly Pick<SystemCheckDef, "id" | "card">[] = SYSTEM_CHECKS,
+): Record<CheckCard, SummaryStatus> {
+  const cardOf = new Map(checks.map((c) => [c.id, c.card]));
+  return Object.fromEntries(
+    CHECK_CARDS.map((card) => [
+      card,
+      worstStatus(results.filter((r) => cardOf.get(r.id) === card)),
+    ]),
+  ) as Record<CheckCard, SummaryStatus>;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -288,7 +323,7 @@ export function jobStatus(
   row: JobRunRow,
   now: Date,
   t: SystemHealthThresholds["background_jobs"],
-): Exclude<CheckStatus, "unknown"> {
+): Exclude<CheckStatus, "unknown" | "not_configured"> {
   if (row.failuresInRow >= t.failuresInRowRed) return "red";
   // Never succeeded yet: measured from its first recorded start (a job that just began is fine).
   const since = row.lastSucceededAt ?? row.lastStartedAt ?? row.lastFailedAt;

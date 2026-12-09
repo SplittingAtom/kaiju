@@ -68,7 +68,7 @@ describe("egress_proxy / mcp_proxy", () => {
 describe("embeddings", () => {
   it("rates the last hour's embedding calls when a model is set", () => {
     expect(rateEmbeddings({ configured: false }, T)).toEqual({
-      status: "green",
+      status: "not_configured",
       label: "No embedding model set",
     });
     expect(rateEmbeddings({ configured: true, calls: 0, failed: 0 }, T).status).toBe("green");
@@ -83,7 +83,10 @@ describe("embeddings", () => {
 
 describe("mail", () => {
   it("is unknown without SMTP, yellow on a failure in the hour, red when the last 5 failed", () => {
-    expect(rateMail(null, T)).toEqual({ status: "unknown", label: "No mail server configured" });
+    expect(rateMail(null, T)).toEqual({
+      status: "not_configured",
+      label: "No mail server configured",
+    });
     expect(rateMail({ failedLastHour: 0, recent: [] }, T).label).toBe("No emails sent recently");
     expect(rateMail({ failedLastHour: 0, recent: [false, false] }, T)).toEqual({
       status: "green",
@@ -111,7 +114,10 @@ describe("audit_forwarding", () => {
     }) as never;
   it("rates lag and failing exports per destination", () => {
     expect(rateForwarding(null, NOW, T).status).toBe("unknown");
-    expect(rateForwarding([], NOW, T)).toEqual({ status: "green", label: "Not configured" });
+    expect(rateForwarding([], NOW, T)).toEqual({
+      status: "not_configured",
+      label: "No forwarding destination set",
+    });
     expect(rateForwarding([d({})], NOW, T)).toEqual({ status: "green", label: "Up to date" });
     expect(rateForwarding([d({ behind: 3 })], NOW, T).status).toBe("green");
     expect(

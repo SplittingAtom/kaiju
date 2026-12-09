@@ -18,6 +18,8 @@ import { rateProxy } from "./checks/services/proxies.js";
 import { rateConnectors, rateSiteBudget } from "./checks/services/site.js";
 import type { JobRunRow } from "./job-runs.js";
 import { DEFAULT_THRESHOLDS as T } from "./thresholds.js";
+import { nodeAllocationCheck, nodeImagesCheck } from "./checks/compute/nodes.js";
+import { clusterCtx, node as fakeNode, pod as fakePod } from "../testing/cluster-health.js";
 
 /**
  * KOBE-930 (SH-3 ac-4, spec §6.3/§8): no check output holds a hostname, an IP address, a URL or a
@@ -45,17 +47,45 @@ const LEAKS: readonly [string, RegExp][] = [
 
 const seen: string[] = [];
 
-function assertClean(where: string, text: string | undefined): void {
-  if (text === undefined) return;
-  seen.push(text);
-  for (const [kind, re] of LEAKS) {
-    expect(re.test(text), `${where}: ${kind} in "${text}"`).toBe(false);
+/** A Kubernetes node name: a DNS-1123 subdomain (it may look like a hostname or an IPv4). */
+const NODE_NAME =
+  /^(?=.{1,253}$)[a-z0-9](?:[-a-z0-9]*[a-z0-9])?(?:\.[a-z0-9](?:[-a-z0-9]*[a-z0-9])?)*$/;
+
+/**
+ * The text with the cluster's own node names taken out (KOBE-948, decision of 2026-12-08: Site
+ * admins may see node names, even IP- or hostname-shaped ones). Only names that are valid node
+ * names and are nodes of the fixture are taken out; every other host, IP, URL or error stays.
+ */
+function withoutNodeNames(text: string, nodeNames: readonly string[]): string {
+  let out = text;
+  for (const name of nodeNames) {
+    if (!NODE_NAME.test(name)) throw new Error(`not a node name: ${name}`);
+    // The whole name only: not when it is part of a longer host ("api.<node>.example").
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const whole = new RegExp(`(?<![a-z0-9.-])${escaped}(?![a-z0-9-]|\\.[a-z0-9])`, "gi");
+    out = out.replace(whole, "<node>");
   }
+  return out;
 }
 
-function scan(where: string, r: Pick<CheckResult, "label" | "value">): void {
-  assertClean(`${where} label`, r.label);
-  assertClean(`${where} value`, r.value);
+function leaksIn(text: string, nodeNames: readonly string[] = []): string[] {
+  const rest = withoutNodeNames(text, nodeNames);
+  return LEAKS.filter(([, re]) => re.test(rest)).map(([kind]) => kind);
+}
+
+function assertClean(where: string, text: string | undefined, nodeNames: readonly string[] = []) {
+  if (text === undefined) return;
+  seen.push(text);
+  expect(leaksIn(text, nodeNames), `${where}: leak in "${text}"`).toEqual([]);
+}
+
+function scan(
+  where: string,
+  r: Pick<CheckResult, "label" | "value">,
+  nodeNames: readonly string[] = [],
+): void {
+  assertClean(`${where} label`, r.label, nodeNames);
+  assertClean(`${where} value`, r.value, nodeNames);
 }
 
 const NOW = new Date("2026-12-08T12:00:00Z");
@@ -75,6 +105,54 @@ describe("the scan itself", () => {
         LEAKS.some(([, re]) => re.test(fine)),
         fine,
       ).toBe(false);
+    }
+  });
+});
+
+// --- node names (KOBE-948) -----------------------------------------------------------------------
+
+describe("node names in check output (KOBE-948)", () => {
+  const HOST_NODE = "worker-3.cluster.example.test";
+  const IP_NODE = "192.0.2.17";
+  const NODES = [HOST_NODE, IP_NODE];
+  const SERVER = "registry.example.test/team/kaiju-server:v1";
+
+  it("the scan allows the cluster's node names, even host- or IP-shaped", () => {
+    expect(leaksIn(`Images missing on ${HOST_NODE}, ${IP_NODE}`, NODES)).toEqual([]);
+    // Without the allowance the same text trips the scan: the allowance is what lets it through.
+    expect(leaksIn(`Images missing on ${HOST_NODE}, ${IP_NODE}`)).toEqual(
+      expect.arrayContaining(["IPv4", "hostname"]),
+    );
+  });
+
+  it("other hosts, IPs, URLs and raw errors stay forbidden beside node names", () => {
+    for (const bad of [
+      `Images missing on ${HOST_NODE}, db.internal.example.test`,
+      `Images missing on ${IP_NODE}, 10.42.7.19`,
+      `${HOST_NODE}: ${URL_TEXT}`,
+      `${IP_NODE}: connect ECONNREFUSED`,
+      // A node name as part of a longer host is not the node name.
+      `api.${HOST_NODE}.evil.example`,
+    ]) {
+      expect(leaksIn(bad, NODES), bad).not.toEqual([]);
+    }
+    expect(() => withoutNodeNames("x", ["https://not-a-node"])).toThrow();
+  });
+
+  it("node_allocation and node_images name such nodes and pass the scan", async () => {
+    const nodes = NODES.map((name) => fakeNode(name, { cpu: "1" }));
+    const releasePods = NODES.map((name, i) =>
+      fakePod(`server-${i}`, { component: "server", node: name, cpu: "990m", image: SERVER }),
+    );
+    const ctx = clusterCtx({ fake: { nodes, releasePods } });
+    const alloc = await nodeAllocationCheck.run(ctx);
+    const images = await nodeImagesCheck.run(ctx);
+    expect(alloc.status).toBe("red");
+    expect(images.status).toBe("yellow");
+    for (const r of [alloc, images]) {
+      expect(r.label).toContain(HOST_NODE);
+      expect(r.label).toContain(IP_NODE);
+      scan("node names", r, NODES);
     }
   });
 });

@@ -1,7 +1,7 @@
 import { readForwardingHealth, type DestinationHealth } from "../../../audit/forward/state.js";
 import type { SystemCheckDef } from "../../checks.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "../../thresholds.js";
-import { docsFor, duration, FAST_MS, toDate, type Rated } from "../shared.js";
+import { docsFor, duration, FAST_MS, notConfigured, toDate, type Rated } from "../shared.js";
 
 /**
  * Audit forwarding (KOBE-930, spec §4.4): per configured destination, how long events have waited
@@ -22,7 +22,7 @@ export function rateForwarding(
   t: SystemHealthThresholds,
 ): Rated {
   if (destinations === null) return { status: "unknown", label: "Not checked" };
-  if (destinations.length === 0) return { status: "green", label: "Not configured" };
+  if (destinations.length === 0) return notConfigured("No forwarding destination set");
   let worst: Rated = { status: "green", label: "Up to date" };
   const set = (r: Rated & { status: keyof typeof RANK }) => {
     if (RANK[r.status] > RANK[worst.status as keyof typeof RANK]) worst = r;

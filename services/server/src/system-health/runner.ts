@@ -151,7 +151,7 @@ export class SystemHealthRunner {
           INSERT INTO system_health_latest
                  (check_id, status, label, value, reason, checked_at, changed_at)
           VALUES (${r.id}, ${r.status}, ${r.label}, ${r.value ?? null},
-                  ${r.status === "unknown" ? r.label : null}, ${at}::timestamptz,
+                  ${r.status === "unknown" || r.status === "not_configured" ? r.label : null}, ${at}::timestamptz,
                   ${changedAt}::timestamptz)
           ON CONFLICT (check_id) DO UPDATE SET status = excluded.status, label = excluded.label,
             value = excluded.value, reason = excluded.reason, checked_at = excluded.checked_at,

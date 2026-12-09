@@ -4,6 +4,7 @@ import {
   docsAnchor,
   FAST_MS,
   mapLimit,
+  notConfigured,
   plural,
   someOf,
   thresholdsOf,
@@ -12,18 +13,24 @@ import {
 } from "../compute/common.js";
 import { podPhase, createdAt } from "../compute/pods.js";
 import { readFailure, TEAM_READ_CONCURRENCY } from "../compute/sources.js";
-import { NOT_CONFIGURED, PROM_REASON, type PromResult } from "./prometheus.js";
+import { NOT_CONFIGURED, PROM_REASON, type PromFailure } from "./prometheus.js";
 
 /**
  * The checks that read Prometheus (KOBE-929, spec §4.2, §4.4, §4.5, §5.2): `node_disk`,
- * `workspace_volumes`, `clock_skew` and `metrics_scrape`. Without Prometheus (or when it cannot be
- * read) they answer unknown with the reason, except `node_disk`, which falls back to the nodes'
- * DiskPressure condition (decision D1), and `workspace_volumes`, which still reports Pending
- * volumes. Labels never name a scrape instance (a host and port).
+ * `workspace_volumes`, `clock_skew` and `metrics_scrape`. Without Prometheus they answer not
+ * configured (KOBE-948), and when it cannot be read unknown, with the reason; except `node_disk`,
+ * which still turns red from the nodes' DiskPressure condition (decision D1), and
+ * `workspace_volumes`, which still reports Pending volumes. Labels never name a scrape instance (a
+ * host and port).
  */
 
 const promOf = (ctx: SystemCheckContext) => ctx.cluster?.prometheus ?? NOT_CONFIGURED;
-const failed = (r: PromResult): string | undefined => (r.ok ? undefined : PROM_REASON[r.reason]);
+
+/** A failed query's answer: not configured when no Prometheus URL is set, else unknown. */
+function promFailure(reason: PromFailure, suffix = ""): Result {
+  const label = `${PROM_REASON[reason]}${suffix}`;
+  return reason === "not_configured" ? notConfigured(label) : unknown(label);
+}
 
 export const nodeDiskCheck: SystemCheckDef = {
   id: "node_disk",
@@ -37,9 +44,10 @@ export const nodeDiskCheck: SystemCheckDef = {
     `${percent(t.usedShareYellow)} (without Prometheus: a node reporting disk pressure)`,
   async run(ctx: SystemCheckContext): Promise<Result> {
     const res = await promOf(ctx).query("nodeDisk");
-    if (!res.ok) return diskPressureFallback(ctx, PROM_REASON[res.reason]);
-    if (res.samples.length === 0)
-      return diskPressureFallback(ctx, "Prometheus has no node disk metrics");
+    if (!res.ok) return diskPressureFallback(ctx, promFailure(res.reason));
+    if (res.samples.length === 0) {
+      return diskPressureFallback(ctx, unknown("Prometheus has no node disk metrics"));
+    }
     const t = thresholdsOf(ctx).node_disk;
     const shares = res.samples.map((s) => s.value);
     const top = Math.max(...shares);
@@ -65,14 +73,14 @@ export const nodeDiskCheck: SystemCheckDef = {
 };
 
 /** D1: without Prometheus only the kubelet's DiskPressure condition says anything. */
-async function diskPressureFallback(ctx: SystemCheckContext, reason: string): Promise<Result> {
+async function diskPressureFallback(ctx: SystemCheckContext, otherwise: Result): Promise<Result> {
   const res = ctx.metrics ? await ctx.metrics.nodeStatus() : undefined;
   if (res?.available) {
     const low = res.nodes.filter((n) => n.diskPressure).length;
     if (low > 0)
       return { status: "red", label: `${plural(low, "node")} low on disk (disk pressure)` };
   }
-  return unknown(reason);
+  return otherwise;
 }
 
 /** A workspace volume Pending longer than this is reported (a new volume binds within seconds). */
@@ -137,8 +145,7 @@ export const workspaceVolumesCheck: SystemCheckDef = {
         label: `Volumes stuck Pending in ${someOf(pending.map((p) => p.slug))}`,
       });
     }
-    const reason = failed(res);
-    if (reason !== undefined) return unknown(`${reason}; no volume Pending`);
+    if (!res.ok) return promFailure(res.reason, "; no volume Pending");
     if (top === undefined) {
       return teams.length === 0
         ? { status: "green", label: "No Workspace volumes yet" }
@@ -159,7 +166,7 @@ export const clockSkewCheck: SystemCheckDef = {
     `Problem: a node clock off by more than ${t.offsetSecondsRed} s; warning: ${t.offsetSecondsYellow} s`,
   async run(ctx: SystemCheckContext): Promise<Result> {
     const res = await promOf(ctx).query("clockSkew");
-    if (!res.ok) return unknown(PROM_REASON[res.reason]);
+    if (!res.ok) return promFailure(res.reason);
     const sample = res.samples[0];
     if (sample === undefined) return unknown("Prometheus has no clock metrics");
     const t = thresholdsOf(ctx).clock_skew;
@@ -186,7 +193,7 @@ export const metricsScrapeCheck: SystemCheckDef = {
     const ns = ctx.cluster?.releaseNamespace;
     if (ns === undefined) return unknown("Not visible to Kaiju");
     const res = await promOf(ctx).query("scrape", { ns });
-    if (!res.ok) return unknown(PROM_REASON[res.reason]);
+    if (!res.ok) return promFailure(res.reason);
     const total = res.samples.length;
     if (total === 0) return unknown("Prometheus scrapes no Kaiju targets");
     const down = res.samples.filter((s) => s.value === 0).length;

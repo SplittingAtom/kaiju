@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_THRESHOLDS as T } from "../../thresholds.js";
 import { rateAuditChain } from "./audit-chain.js";
-import { rateBackups, rateReplication } from "./cnpg.js";
+import { backupAgeCheck, pgReplicationCheck, rateBackups, rateReplication } from "./cnpg.js";
 import { backupsOf, clusterOf } from "./cnpg-reader.js";
 import {
   nextSamples,
@@ -96,7 +96,15 @@ describe("pg_replication and backup_age (CNPG)", () => {
   const cluster = (instances: number, readyInstances: number) =>
     ({ available: true, value: { instances, readyInstances } }) as const;
   it("rates ready instances", () => {
-    expect(rateReplication(undefined).status).toBe("unknown");
+    expect(rateReplication(undefined)).toEqual({
+      status: "not_configured",
+      label: "External Postgres or CNPG reads off",
+    });
+    // CNPG reads set up but no reader (no Kubernetes access): a probe that cannot answer.
+    expect(rateReplication(undefined, true)).toEqual({
+      status: "unknown",
+      label: "Not visible to Kaiju",
+    });
     expect(rateReplication({ available: false, reason: "forbidden" })).toEqual({
       status: "unknown",
       label: "Kaiju has no permission to read the database cluster",
@@ -137,7 +145,14 @@ describe("pg_replication and backup_age (CNPG)", () => {
   const backups = (...b: { phase: string; at: Date | null }[]) =>
     ({ available: true, value: b }) as const;
   it("rates the last backup", () => {
-    expect(rateBackups(undefined, NOW, T).label).toMatch(/Not visible/);
+    expect(rateBackups(undefined, NOW, T)).toEqual({
+      status: "not_configured",
+      label: "External Postgres or CNPG reads off",
+    });
+    expect(rateBackups(undefined, NOW, T, true)).toEqual({
+      status: "unknown",
+      label: "Not visible to Kaiju",
+    });
     expect(rateBackups(backups({ phase: "completed", at: ago(2 * H) }), NOW, T)).toEqual({
       status: "green",
       label: "Last backup completed 2 h ago",
@@ -181,5 +196,15 @@ describe("audit_chain", () => {
     expect(
       rateAuditChain({ startedAt: started, verifiedAt: ago(60_000), broken: true }, NOW, T).status,
     ).toBe("red");
+  });
+});
+
+describe("pg_replication / backup_age sources (KOBE-948)", () => {
+  it("are not configured without CNPG reads, unknown when set up but not visible", async () => {
+    const base = { db: {} as never, now: NOW };
+    expect((await pgReplicationCheck.run(base)).status).toBe("not_configured");
+    expect((await backupAgeCheck.run(base)).status).toBe("not_configured");
+    expect((await pgReplicationCheck.run({ ...base, cnpgExpected: true })).status).toBe("unknown");
+    expect((await backupAgeCheck.run({ ...base, cnpgExpected: true })).status).toBe("unknown");
   });
 });

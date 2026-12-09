@@ -8,7 +8,8 @@ import { bigserial, check, index, integer, pgTable, text, timestamp } from "driz
 // `system_job_runs` for the `background_jobs` check. Labels are fixed sentences from the checks,
 // never raw errors; `last_error_class` is one of a fixed set of classes, never an error message.
 
-const STATUS = sql.raw(`('green', 'yellow', 'red', 'unknown')`);
+// `not_configured` (KOBE-948): a check for a feature that is not set up; never counted.
+const STATUS = sql.raw(`('green', 'yellow', 'red', 'unknown', 'not_configured')`);
 
 /** The latest result of each check (one row per check id). */
 export const systemHealthLatest = pgTable(
@@ -19,7 +20,7 @@ export const systemHealthLatest = pgTable(
     label: text().notNull(),
     /** The measured value, short ("82 %"); null when the check has none. */
     value: text(),
-    /** Why the check could not answer (status unknown only). */
+    /** Why the check could not answer (unknown) or what is not set up (not_configured). */
     reason: text(),
     checkedAt: timestamp({ withTimezone: true }).notNull(),
     /** When the status last changed (the transition's `at`). */

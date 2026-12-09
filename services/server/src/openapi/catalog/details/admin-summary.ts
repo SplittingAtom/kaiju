@@ -42,7 +42,9 @@ export const siteSummaryDetails: Readonly<Record<string, CatalogDetail>> = {
       DESCRIPTION +
       " `system_health` (Site admins with `site.health.view`) holds the worst status of the " +
       "system checks (green, yellow, red or unknown) and each check with a text label and, when " +
-      "it has one, its measured `value`, as the System health runner last recorded them.",
+      "it has one, its measured `value`, as the System health runner last recorded them. A check " +
+      "for a feature that is not set up has status `not_configured` and its reason as the label; " +
+      "it is listed but never counted in the worst status.",
     errors: ["429"],
   },
 };

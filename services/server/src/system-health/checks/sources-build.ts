@@ -81,6 +81,7 @@ export function buildSh3Sources(o: {
     auditAnchor: () => deps.auditAnchor.verification(),
     auditForwarding: deps.auditForwardingDestinations,
     mailConfigured: config.smtp !== undefined,
+    cnpgExpected: Boolean(cluster),
     proxies: {
       ...(config.mcpProxyUrl ? { mcp_proxy: healthzProbe(config.mcpProxyUrl) } : {}),
       ...(sandbox ? { egress_proxy: healthzProbe(egressProxyUrl(sandbox.settings)) } : {}),

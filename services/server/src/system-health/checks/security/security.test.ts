@@ -11,7 +11,7 @@ const inDays = (d: number) => new Date(NOW.getTime() + d * 86_400_000);
 describe("tls_expiry", () => {
   it("rates the days left and an invalid certificate", () => {
     expect(rateTls(undefined, NOW, T)).toEqual({
-      status: "unknown",
+      status: "not_configured",
       label: "Public address is not HTTPS",
     });
     expect(rateTls({ ok: false, reason: "unreachable" }, NOW, T).status).toBe("unknown");
@@ -74,10 +74,10 @@ describe("break_glass and sso", () => {
     });
   });
 
-  it("sso is stubbed unknown until KOBE-626/631", async () => {
+  it("sso is stubbed not configured until KOBE-626/631, in words true with or without SSO", async () => {
     expect(await ssoCheck.run({} as never)).toEqual({
-      status: "unknown",
-      label: "Not checked yet",
+      status: "not_configured",
+      label: "Single sign-on check not available yet",
     });
   });
 });

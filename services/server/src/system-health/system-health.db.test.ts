@@ -100,6 +100,39 @@ describe("System health runner (ac-2)", () => {
     expect(rows).toEqual([{ reason: "is unknown" }]);
   });
 
+  // KOBE-948: the stored status enum takes not_configured; its label is kept as the reason.
+  it("stores a not_configured answer with its reason and its transitions", async () => {
+    const a = fakeCheck("alpha");
+    let now = T0;
+    const r = runner([a.def], () => now);
+    a.state.status = "not_configured";
+    await r.tick();
+    expect((await h.admin.query(`SELECT status, reason FROM system_health_latest`)).rows).toEqual([
+      { status: "not_configured", reason: "is not_configured" },
+    ]);
+    a.state.status = "green";
+    now = plus(FAST_INTERVAL_MS);
+    await r.tick();
+    const t = await h.admin.query(
+      `SELECT from_status, to_status FROM system_health_transitions ORDER BY at`,
+    );
+    expect(t.rows).toEqual([
+      { from_status: null, to_status: "not_configured" },
+      { from_status: "not_configured", to_status: "green" },
+    ]);
+    const latest = await readLatestHealth(h.deps.database.db, now, [a.def]);
+    expect(latest.map((l) => l.status)).toEqual(["green"]);
+  });
+
+  it("refuses a status outside the enum", async () => {
+    await expect(
+      h.admin.query(
+        `INSERT INTO system_health_latest (check_id, status, label, checked_at, changed_at)
+         VALUES ('beta', 'purple', 'x', now(), now())`,
+      ),
+    ).rejects.toThrow(/system_health_latest_status/);
+  });
+
   it("runs no check on a second replica: not while the lock is held, nor right after a pass", async () => {
     const a = fakeCheck("alpha");
     const first = runner([a.def], () => T0);
