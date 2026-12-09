@@ -12,7 +12,7 @@ import { clip } from "./shared.js";
 const STATUS = z.enum(["green", "yellow", "red", "unknown", "not_configured"]);
 const SUMMARY = z.enum(["green", "yellow", "red", "unknown"]);
 const CARD = z.enum(["compute", "storage", "database", "services", "security"]);
-const CHECKS_MAX = 100;
+const CHECKS_MAX = 50;
 
 const row = z.object({
   id: z.string(),

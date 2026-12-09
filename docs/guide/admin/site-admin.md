@@ -92,8 +92,8 @@ workspace for the last 24 hours and the last 7 days. Two more tiles:
   install has not set up (for example no Prometheus URL, no mail server, no object storage, an
   external Postgres, or the Longhorn check turned off); the line says what is missing. The overall
   status is the worst line, leaving Not configured lines out, so an install without optional
-  features can still be OK; Unknown ranks below Warning. The tile's title opens the
-  [System health](system-health.md) page, with every check, its thresholds and what to do.
+  features can still be OK; Unknown ranks below Warning. The tile's **Details** link
+  opens the [System health](system-health.md) page, with every check, its thresholds and what to do.
 
 Tool-call failures, median answer times and the most used skills are per workspace only (they
 are on each Team console home). The tiles are for site admins (the System health tile for the
