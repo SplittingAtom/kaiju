@@ -364,6 +364,9 @@ export const notificationEmails = pgTable(
     index("notification_emails_due_idx")
       .on(t.teamId, t.nextAttemptAt)
       .where(sql`${t.status} = 'pending'`),
+    // The System health Mail check's settled attempts, newest first (KOBE-949): partial index
+    // notification_emails_settled_idx on (team_id, coalesce(sent_at, next_attempt_at)).
+    // SQL-only (migration `*_system_health_mail_indexes.sql`, CONCURRENTLY); not declared here.
     check("notification_emails_status", sql`${t.status} IN (${list(NOTIFICATION_EMAIL_STATUSES)})`),
     check("notification_emails_attempts", sql`${t.attempts} >= 0`),
     check(
