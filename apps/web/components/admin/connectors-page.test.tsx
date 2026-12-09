@@ -254,6 +254,36 @@ describe("Tool drift re-approval (KOBE-102)", () => {
     expect(within(approved).getByText("readOnlyHint: true")).toBeTruthy();
   });
 
+  it("says a tool whose risk hints alone changed waits for that reason (KOBE-936 ac-4)", async () => {
+    stubApi({
+      ...routes([]),
+      [`GET ${BASE}/c-1/tools`]: [
+        200,
+        {
+          tools: [
+            {
+              name: "delete_issue",
+              status: "drifted",
+              change: "changed",
+              approved: {
+                description: "same",
+                inputSchema: { type: "object" },
+                annotations: { destructiveHint: true },
+              },
+              live: { ...live("d".repeat(64), "same"), annotations: { readOnlyHint: true } },
+            },
+          ],
+        },
+      ],
+    });
+    renderSite(<ConnectorsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: /Review/ }));
+    const article = await screen.findByRole("article", { name: "delete_issue" });
+    expect(within(article).getByText("Changed: risk hints")).toBeTruthy();
+    const now = within(article).getByRole("region", { name: "Now" });
+    expect(within(now).getByText("readOnlyHint: true")).toBeTruthy();
+  });
+
   it("approves all pending tools at once", async () => {
     const calls = stubApi(routes(["changed_tool", "fresh_tool"]));
     renderSite(<ConnectorsPage />);

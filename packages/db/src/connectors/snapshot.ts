@@ -71,7 +71,7 @@ export const pinnedToolSchema = z.object({
   annotations: pinnedToolAnnotationsSchema.default({}),
   /** The template it opens (MCP Apps), when the server declares one. */
   ui: pinnedToolUiSchema.optional(),
-  /** SHA-256 (hex) of the pinned name, description and schema (and `ui`, when present). */
+  /** SHA-256 (hex) of the pinned name, description, schema and annotations (and `ui`, when present). */
   sha256: z.string().regex(/^[0-9a-f]{64}$/),
   /** `drifted`: the live tool changed since it was pinned; disabled until re-approved (D27). */
   status: z.enum(["pinned", "drifted"]),

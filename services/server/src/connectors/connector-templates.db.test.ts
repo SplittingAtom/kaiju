@@ -349,20 +349,24 @@ describe("review fixes (KOBE-433 review)", () => {
     const plain = { name: "open", description: "Opens the app", inputSchema: { type: "object" } };
     const up: Upstream = { tools: [plain], resources: [] };
     const { id } = await register("apps-legacy", up);
-    // What G10 left: pin_version 1 (the column default on upgrade, 0153).
-    await h.admin.query(`UPDATE connectors SET pin_version = 1 WHERE id = $1`, [id]);
+    // What G10 left: pin_version 1 (the column default on upgrade, 0153) and exactly G10's pin,
+    // SHA-256 of the canonical {name, description, inputSchema} (no annotations: KOBE-936).
+    const g10 = sha(
+      canonicalJson({
+        name: "open",
+        description: "Opens the app",
+        inputSchema: { type: "object" },
+      }),
+    );
+    await h.admin.query(
+      `UPDATE connectors SET pin_version = 1,
+         tools_snapshot = jsonb_set(tools_snapshot, '{0,sha256}', to_jsonb($2::text))
+       WHERE id = $1`,
+      [id, g10],
+    );
     const [before] = await toolsOf(id);
     expect(before).not.toHaveProperty("ui");
-    // Exactly G10's pin: SHA-256 of the canonical {name, description, inputSchema}.
-    expect(before?.sha256).toBe(
-      sha(
-        canonicalJson({
-          name: "open",
-          description: "Opens the app",
-          inputSchema: { type: "object" },
-        }),
-      ),
-    );
+    expect(before?.sha256).toBe(g10);
     up.tools = [{ ...plain, _meta: { ui: { resourceUri: "ui://l/app" } } }];
     up.resources = [template("ui://l/app", "<p>app</p>")];
     expect(await refresh(id)).toMatchObject({

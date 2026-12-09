@@ -41,7 +41,8 @@ sandboxed frame with an opaque origin. The app talks to Kaiju only over the fram
   state unchanged. Ask the member to confirm destructive actions in your app: the team admin's
   grant is the team's consent, your confirm is the member's. Granted calls share a limit of 10 a
   minute per member and app. A grant ends when your template or the tool's input schema or
-  annotations change, so set the annotations right before you ship.
+  annotations change, and a changed annotation alone disables the tool until a site admin
+  approves it again, so set the annotations right before you ship.
 - **`ui/message`** puts text, or items (below), into the member's message draft. Kaiju never sends
   it for the member.
 - **`ui/update-model-context`** shows a context chip (at most 8 KiB).
