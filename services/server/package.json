@@ -35,6 +35,7 @@
     "@kaiju/db": "workspace:*",
     "@kaiju/guide": "workspace:*",
     "@kaiju/protocol": "workspace:*",
+    "@kaiju/sandbox-agent": "workspace:*",
     "@kaiju/session-token": "workspace:*",
     "@kaiju/skill-scanner": "workspace:*",
     "@kaiju/telemetry": "workspace:*",

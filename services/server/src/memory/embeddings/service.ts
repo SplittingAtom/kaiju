@@ -71,6 +71,11 @@ export interface QueryEmbedder {
   recallVector?(input: QueryEmbedInput): Promise<QueryVector | undefined>;
 }
 
+/** {@link MemoryEmbeddings.previewVector}'s answer: the vector, or why there is none. */
+export type PreviewVectorAnswer =
+  | { readonly vector: QueryVector }
+  | { readonly skipped: "no_model" | "no_pgvector" | "over_time_budget" | "failed" };
+
 export interface SaveWho {
   readonly userId: string;
   /** The Workspace the person acts in: it pays. None: no vector (keyword search). */
@@ -374,6 +379,42 @@ export class MemoryEmbeddings implements QueryEmbedder {
       void work.finally(() => clearTimeout(timer));
     });
     return Promise.race([work, late]);
+  }
+
+  /**
+   * The Memory Workbench preview's query vector (KOBE-956, MW-D2): no run, paid by the viewer in
+   * the Workspace previewed (`memory_embed` takes no run), within `deadlineMs`. Says why there is
+   * none: no model (or no server calls), no pgvector columns, over the deadline, or failed
+   * (refused, budget). Never throws.
+   */
+  async previewVector(
+    input: { readonly teamId: string; readonly userId: string; readonly message: string },
+    deadlineMs: number,
+  ): Promise<PreviewVectorAnswer> {
+    const client = this.#o.client;
+    if (!client) return { skipped: "no_model" };
+    const signal = AbortSignal.timeout(deadlineMs);
+    try {
+      const [model, support] = await Promise.all([this.model(), this.support()]);
+      if (!support.columns) return { skipped: "no_pgvector" };
+      if (!model.ok) return { skipped: "no_model" };
+      if (input.message.trim() === "") return { skipped: "failed" };
+      const [vector] = await client.embed({
+        teamId: input.teamId,
+        userId: input.userId,
+        model: model.model,
+        inputs: [queryText(model.model, input.message)],
+        signal,
+      });
+      return vector ? { vector: { model: model.model, vector } } : { skipped: "failed" };
+    } catch (err) {
+      if (signal.aborted) return { skipped: "over_time_budget" };
+      this.#o.log.info(
+        { team_id: input.teamId, code: codeOf(err) },
+        "memory preview query embedding failed; keyword search",
+      );
+      return { skipped: "failed" };
+    }
   }
 
   async #embedQuery(input: QueryEmbedInput, signal: AbortSignal): Promise<QueryVector | undefined> {

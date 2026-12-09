@@ -54,6 +54,8 @@ describe("each limit at its boundary (limiter clock)", () => {
       sandboxWake: [20, 10],
       notebookRun: [300, 1],
       feedback: [60, 1],
+      // KOBE-956: spec memory-workbench MW-D2 (approved by Chris 2026-12-09).
+      memoryPreview: [20, 1],
       scimTokenCreate: [10, 60],
       setupAttempt: [10, 10],
     });

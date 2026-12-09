@@ -61,15 +61,20 @@ function laneVectorQuery(who: Who, lane: SelectLane, model: string, dims: number
       ) c`;
 }
 
-/** The nearest rows of every lane (`total` -1 marks them; `sim` is the cosine similarity). */
+/**
+ * The nearest rows of every lane, or of `lanes` only (the Memory Workbench preview never reads a
+ * lane it may not show: KOBE-956); `total` -1 marks them; `sim` is the cosine similarity.
+ */
 export async function readVectorRows(
   db: KaijuDb,
   who: Who,
   query: QueryVector,
   timeoutMs: number = VECTOR_QUERY_TIMEOUT_MS,
+  lanes: readonly SelectLane[] = SELECT_LANES,
 ): Promise<ItemRow[]> {
+  if (lanes.length === 0) return [];
   const dims = query.vector.length;
-  const parts = SELECT_LANES.map(
+  const parts = lanes.map(
     (lane) =>
       sql`SELECT * FROM (${laneVectorQuery(who, lane, query.model, dims)}) AS ${sql.raw(`v_${lane}`)}`,
   );

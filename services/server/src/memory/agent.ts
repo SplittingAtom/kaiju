@@ -627,7 +627,8 @@ export async function showMemory(
 
 // ------------------------------------------------------------------------------ run.start
 
-const indexOf = (content: string) => {
+/** `MEMORY.md` as a run gets it: cut to its first 200 lines (exported for the preview, KOBE-956). */
+export const indexOf = (content: string) => {
   const lines = content === "" ? [] : content.split("\n");
   return lines.length > MEMORY_INDEX_MAX_LINES
     ? { content: lines.slice(0, MEMORY_INDEX_MAX_LINES).join("\n"), truncated: true }
@@ -669,15 +670,30 @@ export async function buildRunMemory(
   });
 }
 
+/**
+ * One scope's live docs and its current `MEMORY.md` text (null when there is none, or no blob
+ * storage), read as {@link buildRunMemory} reads them; the preview (KOBE-956) lists the rest as
+ * topics.
+ */
+export async function readIndexDoc(
+  tx: KaijuTx,
+  blobs: BlobStore | undefined,
+  teamId: string,
+  target: MemoryTarget,
+): Promise<{ docs: ListedDoc[]; doc: ListedDoc | undefined; raw: string | null }> {
+  const docs = await listMemory(tx, teamId, target);
+  const doc = docs.find((d) => d.path === MEMORY_INDEX_FILE);
+  const raw = doc && blobs ? await readCurrent(tx, blobs, teamId, doc) : null;
+  return { docs, doc, raw };
+}
+
 async function loadIndex(
   tx: KaijuTx,
   blobs: BlobStore | undefined,
   teamId: string,
   target: MemoryTarget,
 ) {
-  const docs = await listMemory(tx, teamId, target);
-  const doc = docs.find((d) => d.path === MEMORY_INDEX_FILE);
-  const raw = doc && blobs ? await readCurrent(tx, blobs, teamId, doc) : null;
+  const { doc, raw } = await readIndexDoc(tx, blobs, teamId, target);
   if (!doc || raw === null) return { content: "", version: 0, truncated: false };
   // Provenance for the model (KOBE-157): a panel edit is a person; an agent write into project
   // memory only lands after a member approved it.

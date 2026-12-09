@@ -9,6 +9,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./semantic-context": {
+      "types": "./dist/memory/semantic-context.d.ts",
+      "default": "./dist/memory/semantic-context.js"
     }
   },
   "scripts": {

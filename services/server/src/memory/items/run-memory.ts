@@ -180,16 +180,57 @@ export async function readQueryContext(tx: KaijuTx, input: RunSemanticInput) {
   const messages = (row.earlier ?? [])
     .map((c) => memberText(messageText(c)))
     .filter((m) => m !== input.message);
-  const text = [input.message, row.title, ...messages, row.agent_name, row.project_name]
+  const text = queryContextText({
+    message: input.message,
+    title: row.title,
+    earlier: messages,
+    agentName: row.agent_name,
+    projectName: row.project_name,
+  });
+  return { ...parseRunMemoryState(row), text, sticky: row.sticky ?? [], recorded: row.recorded };
+}
+
+/**
+ * The query text of one message (SM24): the message, the thread's title, the earlier user
+ * messages, then the agent's and the project's names; empty parts left out. Pure; shared by runs
+ * and the Memory Workbench preview (KOBE-956), so both build the same query.
+ */
+export function queryContextText(parts: {
+  readonly message: string;
+  readonly title?: string | null;
+  readonly earlier?: readonly string[];
+  readonly agentName?: string | null;
+  readonly projectName?: string | null;
+}): string {
+  return [parts.message, parts.title, ...(parts.earlier ?? []), parts.agentName, parts.projectName]
     .filter((s): s is string => typeof s === "string" && s !== "")
     .join("\n");
-  return { ...parseRunMemoryState(row), text, sticky: row.sticky ?? [], recorded: row.recorded };
+}
+
+/**
+ * {@link readQueryContext} for a message in a new conversation (the Memory Workbench preview,
+ * KOBE-956, MW-9): the switches and Site settings, and the query text of the message with the
+ * agent's and project's names; no title, no earlier messages, nothing sticky.
+ */
+export async function freshQueryContext(
+  tx: KaijuTx,
+  input: {
+    readonly teamId: string;
+    readonly message: string;
+    readonly agentName?: string | null;
+    readonly projectName?: string | null;
+  },
+) {
+  const state = (await tx.execute<RunMemoryStateRow>(runMemoryStateQuery(input.teamId))).rows[0];
+  const text = queryContextText(input);
+  return { ...parseRunMemoryState(state), text, sticky: [] as string[], recorded: false };
 }
 
 /** A `uuid[]` as one bound parameter (the values are uuids the database returned). */
 const uuidArray = (values: readonly string[]): SQL => sql`${`{${values.join(",")}}`}::uuid[]`;
 
-const toItem = (
+/** One lane row as the item a run gets (exported for the Workbench preview's reads, KOBE-956). */
+export const toItem = (
   scope: SemanticMemoryScope,
   policy: boolean,
   r: ItemRow,
@@ -337,20 +378,16 @@ export async function buildRunSemantic(
     };
   }
   if (!memory.policy && lanes.length === 0) return undefined;
-  const vectorRows = lanes.length > 0 ? input.vectorLeg?.() : undefined;
-  const q: Query = {
-    words: queryWords(context.text),
-    message: trigrams(input.message.slice(0, TRIGRAM_MESSAGE_MAX_CHARS)),
-    sticky: context.sticky,
-  };
-  const rows = await withVectorLeg(
-    vectorRows,
-    lanes,
-    q,
-    await readLanes(tx, input, memory.policy, lanes, q),
-  );
   const budgetBytes = settings.context_budget_kib * 1024;
-  const selected = select(rows, lanes, q, budgetBytes);
+  const { semantic: selected } = await pickSemantic(tx, input, {
+    text: context.text,
+    message: input.message,
+    sticky: context.sticky,
+    policy: memory.policy,
+    lanes,
+    budgetBytes,
+    ...(input.vectorLeg ? { vectorLeg: input.vectorLeg } : {}),
+  });
   if (selected.items.length === 0 && input.policyOnly) return undefined;
   const held =
     placement === "stable_plus_delta"
@@ -404,22 +441,111 @@ export async function readRunCandidates(
 ): Promise<{ readonly candidates: LaneCandidates; readonly semantic: RunSemanticMemory }> {
   const context = await readQueryContext(tx, input);
   const { memory, settings } = context;
-  const lanes = SELECT_LANES.filter((s) => memory.scopes[s]);
+  const pick = await pickSemantic(tx, input, {
+    text: context.text,
+    message: input.message,
+    sticky: context.sticky,
+    policy: memory.policy,
+    lanes: SELECT_LANES.filter((s) => memory.scopes[s]),
+    budgetBytes: settings.context_budget_kib * 1024,
+    ...(input.vectorLeg ? { vectorLeg: input.vectorLeg } : {}),
+  });
+  return { candidates: pick.candidates, semantic: pick.semantic };
+}
+
+/** What one selection reads and picks from ({@link pickSemantic}). */
+export interface PickInput {
+  /** The query text ({@link queryContextText}). */
+  readonly text: string;
+  /** This message (trigram similarity). */
+  readonly message: string;
+  /** Items the thread's previous message run was given. */
+  readonly sticky: readonly string[];
+  /** Site Policy applies. */
+  readonly policy: boolean;
+  /** The lanes read and picked from. */
+  readonly lanes: readonly SelectLane[];
+  readonly budgetBytes: number;
+  /** As {@link RunSemanticInput.vectorLeg}: started only when `lanes` is not empty. */
+  readonly vectorLeg?: () => Promise<readonly ItemRow[] | undefined>;
+}
+
+/** One selection with everything it was made from (KOBE-956). */
+export interface SemanticPick {
+  /** Policy items read (all active ones while Policy applies). */
+  readonly policy: readonly RunSemanticMemoryItem[];
+  /** The candidates of each lane with their relevance parts (vector ranks set). */
+  readonly candidates: LaneCandidates;
+  /** Eligible items per lane past the {@link LANE_READ_MAX} read. */
+  readonly beyond: Partial<Record<SelectLane, number>>;
+  /** The selection, before placement. */
+  readonly semantic: RunSemanticMemory;
+  /** The vector leg's rows were merged in (it answered in time). */
+  readonly vectors: boolean;
+}
+
+/**
+ * The one store read and selection behind every pick (KOBE-956): a run's
+ * ({@link buildRunSemantic}), the relevance harness's ({@link readRunCandidates}) and the Memory
+ * Workbench preview's (`memory/preview`), so a preview and a run on the same input cannot drift.
+ * In the caller's `withTeam()` transaction; personal and portable lanes are `who`'s own.
+ */
+export async function pickSemantic(
+  tx: KaijuTx,
+  who: Pick<RunSemanticInput, "teamId" | "userId">,
+  input: PickInput,
+): Promise<SemanticPick> {
+  const { lanes } = input;
   const vectorRows = lanes.length > 0 ? input.vectorLeg?.() : undefined;
   const q: Query = {
-    words: queryWords(context.text),
+    words: queryWords(input.text),
     message: trigrams(input.message.slice(0, TRIGRAM_MESSAGE_MAX_CHARS)),
-    sticky: context.sticky,
+    sticky: input.sticky,
   };
-  const rows = await withVectorLeg(
-    vectorRows,
-    lanes,
-    q,
-    await readLanes(tx, input, memory.policy, lanes, q),
+  const keyword = await readLanes(tx, who, input.policy, lanes, q);
+  const vector = vectorRows === undefined ? undefined : await vectorRows;
+  const rows =
+    vector === undefined || lanes.length === 0
+      ? keyword
+      : mergeVectorRows(keyword, vector, lanes, q.sticky);
+  const { candidates, beyond } = toCandidates(rows, lanes, q);
+  const policy = rows.filter((r) => r.lane === "policy").map((r) => toItem("site", true, r));
+  const semantic = runSemanticMemorySchema.parse(
+    selectRunMemory({ policy, lanes: candidates, beyond, budgetBytes: input.budgetBytes }),
   );
   return {
-    candidates: toCandidates(rows, lanes, q).candidates,
-    semantic: select(rows, lanes, q, settings.context_budget_kib * 1024),
+    policy,
+    candidates,
+    beyond,
+    semantic,
+    vectors: vector !== undefined && lanes.length > 0,
+  };
+}
+
+/**
+ * The candidates of `lanes` as the selector would read them for this query, without selecting
+ * (the Memory Workbench preview, KOBE-956: lanes a run would not read, shown with why). Policy
+ * is read when `policy`. `vectorRows` are the vector leg's rows, merged for these lanes only.
+ */
+export async function readLaneCandidates(
+  tx: KaijuTx,
+  who: Pick<RunSemanticInput, "teamId" | "userId">,
+  input: Pick<PickInput, "text" | "message" | "sticky" | "policy" | "lanes">,
+  vectorRows?: readonly ItemRow[],
+): Promise<{ readonly policy: RunSemanticMemoryItem[]; readonly candidates: LaneCandidates }> {
+  const q: Query = {
+    words: queryWords(input.text),
+    message: trigrams(input.message.slice(0, TRIGRAM_MESSAGE_MAX_CHARS)),
+    sticky: input.sticky,
+  };
+  const keyword = await readLanes(tx, who, input.policy, input.lanes, q);
+  const rows =
+    vectorRows === undefined || input.lanes.length === 0
+      ? keyword
+      : mergeVectorRows(keyword, vectorRows, input.lanes, q.sticky);
+  return {
+    policy: rows.filter((r) => r.lane === "policy").map((r) => toItem("site", true, r)),
+    candidates: toCandidates(rows, input.lanes, q).candidates,
   };
 }
 
@@ -446,21 +572,6 @@ export async function buildPolicyOnly(
   return runSemanticMemorySchema.parse(
     applyPlacement(semantic, placement, { budgetBytes: settings.context_budget_kib * 1024 }),
   );
-}
-
-/**
- * Hybrid ranking (KOBE-409): the keyword rows plus the vector leg's, when the query vector came
- * in time and the leg answered within its own deadline; otherwise the keyword rows alone.
- */
-async function withVectorLeg(
-  vectorRows: Promise<readonly ItemRow[] | undefined> | undefined,
-  lanes: readonly SelectLane[],
-  q: Query,
-  keyword: ItemRow[],
-): Promise<ItemRow[]> {
-  if (vectorRows === undefined || lanes.length === 0) return keyword;
-  const vector = await vectorRows;
-  return vector === undefined ? keyword : mergeVectorRows(keyword, vector, lanes, q.sticky);
 }
 
 async function readLanes(
@@ -568,7 +679,7 @@ export async function readPolicyItems(
   return rows.map((r) => toItem("site", true, r));
 }
 
-type LaneCandidates = Partial<Record<SelectLane, Candidate[]>>;
+export type LaneCandidates = Partial<Record<SelectLane, Candidate[]>>;
 
 /** The candidates of each lane with their relevance parts, and the eligible ones not read. */
 function toCandidates(

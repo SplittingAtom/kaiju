@@ -83,3 +83,41 @@ export async function readRunMemoryPlan(
   const setting = agentMemorySettingSchema.parse(row.memory);
   return memoryPlan(setting, row.skill_eval ? "skill_eval" : row.is_test ? "test_chat" : "none");
 }
+
+interface AgentMemoryRow extends Record<string, unknown> {
+  readonly memory: string;
+  readonly name: string | null;
+}
+
+/**
+ * An agent's Memory setting and name as a new conversation with it would run them (its current
+ * published version): the Memory Workbench preview (KOBE-956, MW-12). Undefined when the agent is
+ * unknown here, archived, never published, or another person's personal agent. Read inside the Workspace's team transaction.
+ * Whether the viewer may use the agent is the caller's check.
+ */
+export async function readAgentMemory(
+  tx: KaijuTx,
+  teamId: string,
+  agent: { readonly scope: "team" | "site"; readonly id: string },
+  viewerId: string,
+): Promise<{ readonly setting: AgentMemorySetting; readonly name: string | null } | undefined> {
+  const res = await tx.execute<AgentMemoryRow>(
+    agent.scope === "team"
+      ? sql`
+        SELECT v.memory, v.frontmatter ->> 'name' AS name
+          FROM team_agents a
+          JOIN team_agent_versions v
+            ON v.team_id = a.team_id AND v.agent_id = a.id AND v.version = a.current_version
+         WHERE a.team_id = ${teamId} AND a.id = ${agent.id} AND a.archived_at IS NULL`
+      : sql`
+        SELECT v.memory, v.frontmatter ->> 'name' AS name
+          FROM site_agents a
+          JOIN site_agent_versions v ON v.agent_id = a.id AND v.version = a.current_version
+         WHERE a.id = ${agent.id} AND a.archived_at IS NULL
+           AND (a.scope = 'gallery' OR (a.owner_user_id = ${viewerId}
+                AND (a.bound_team_id IS NULL OR a.bound_team_id = ${teamId})))`,
+  );
+  const row = res.rows[0];
+  if (!row) return undefined;
+  return { setting: agentMemorySettingSchema.parse(row.memory), name: row.name };
+}
