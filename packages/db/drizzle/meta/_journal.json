@@ -1989,6 +1989,20 @@
       "when": 1796816495256,
       "tag": "0283_system_health_mail_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1796825425007,
+      "tag": "0284_member_connector_credentials",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1796825431851,
+      "tag": "0285_member_connector_credentials_rls",
+      "breakpoints": true
     }
   ]
 }

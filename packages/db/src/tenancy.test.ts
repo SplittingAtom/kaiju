@@ -7,6 +7,7 @@ import {
   TEAM_REFERENCING_SITE_WIDE,
   TEAM_TABLES,
   TENANCY_DOMAINS,
+  USER_TABLES,
   appPrivilegesFor,
   isTeamTable,
 } from "./tenancy.js";
@@ -25,7 +26,7 @@ describe("tenancy registry", () => {
   });
 
   it("lists every table once across all spec areas", () => {
-    const all = [...TEAM_TABLES, ...SITE_WIDE_TABLES];
+    const all = [...TEAM_TABLES, ...USER_TABLES, ...SITE_WIDE_TABLES];
     expect(all.filter((t, i) => all.indexOf(t) !== i)).toEqual([]);
   });
 
@@ -39,6 +40,21 @@ describe("tenancy registry", () => {
       ].filter((t) => !own.has(t));
       expect(foreign).toEqual([]);
     }
+  });
+
+  it("keeps Site member credentials a user table: RLS on the member, full DML (KOBE-934)", () => {
+    expect(USER_TABLES).toEqual(["member_connector_credentials"]);
+    expect(isTeamTable("member_connector_credentials")).toBe(false);
+    expect(appPrivilegesFor("member_connector_credentials")).toEqual([
+      "SELECT",
+      "INSERT",
+      "UPDATE",
+      "DELETE",
+    ]);
+    const table = schemaTables.find((t) => t.name === "member_connector_credentials");
+    const columns = table?.columns.map((c) => snake(c.name)) ?? [];
+    expect(columns).toContain("user_id");
+    expect(columns).not.toContain("team_id");
   });
 
   it("explicitly lists the spec's site-wide tables", () => {
@@ -160,7 +176,10 @@ describe("tenancy registry", () => {
     const unclassified = schemaTables
       .map((t) => t.name)
       .filter(
-        (name) => !isTeamTable(name) && !(SITE_WIDE_TABLES as readonly string[]).includes(name),
+        (name) =>
+          !isTeamTable(name) &&
+          !(USER_TABLES as readonly string[]).includes(name) &&
+          !(SITE_WIDE_TABLES as readonly string[]).includes(name),
       );
     expect(unclassified).toEqual([]);
   });

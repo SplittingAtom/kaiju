@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+  boolean,
   check,
   integer,
   jsonb,
@@ -306,6 +307,12 @@ export const teamConnectors = pgTable(
       .notNull()
       .references(() => users.id),
     enabledAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    /**
+     * KOBE-934: whether members without a grant in this team may use their own Site credential
+     * (`member_connector_credentials`) for this connector. Off: a team grant is required, with no
+     * fallback. A team admin's switch; on by default.
+     */
+    memberSiteCredentials: boolean().notNull().default(true),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.connectorId] }),
