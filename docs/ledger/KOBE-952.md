@@ -1,6 +1,6 @@
 # KOBE-952: Flaky test: model-gateway budget timing tests fail under load in pnpm verify
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #892)
 - **Branch / worktree:** `kobe-952-gateway-budget-flake` in `../Kaiju-wt952`
 - **Depends on:** none
 
@@ -76,6 +76,7 @@ No guide change: test-only, nothing a member, admin or agent sees changes.
 
 ## Evidence
 
+- `pnpm verify` (2026-12-09, `VITEST_MAX_WORKERS=2`): green, model-gateway `test:db` 32/32.
 - ac-1: see Fix. `grep -n "sleep\|Date.now" two-replicas-site.db.test.ts` finds nothing.
 - Through a TCP proxy adding 60 ms per packet: 2 of the old file's 4 tests failed (the crash test timed out at
   30 s and took the KOBE-286 test with it); the new file passed all 4.
