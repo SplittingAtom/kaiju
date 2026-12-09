@@ -3,6 +3,8 @@ import {
   AuthenticationV1Api,
   CoreV1Api,
   KubeConfig,
+  type Configuration,
+  type HttpMethod,
   KubernetesObjectApi,
   PatchStrategy,
   type KubernetesObject,
@@ -53,6 +55,7 @@ export interface KubeClient {
     kind: string,
     namespace?: string,
     labelSelector?: string,
+    options?: ListOptions,
   ): Promise<KubeObject[]>;
   /**
    * JSON merge patch (RFC 7386) of an existing object. With `resourceVersion` the API server
@@ -77,6 +80,16 @@ export interface KubeClient {
     ref: ObjectRef,
     options: { readonly container: string; readonly limitBytes: number },
   ): Promise<string | undefined>;
+}
+
+/** Bounds for a list (KOBE-950): the System health reads abort and page theirs. */
+export interface ListOptions {
+  /** Aborts the HTTP request itself (not only the wait for it). */
+  readonly signal?: AbortSignal;
+  /** Page with `limit` and `continue`, this many items a page. */
+  readonly pageSize?: number;
+  /** Refuse (throw) rather than read past this many items. */
+  readonly maxItems?: number;
 }
 
 export class KubeApiError extends Error {
@@ -146,6 +159,30 @@ const header = (ref: ObjectRef): Header => ({
   metadata: { name: ref.name, ...(ref.namespace ? { namespace: ref.namespace } : {}) },
 });
 
+/**
+ * The per-request configuration that carries `signal` into the HTTP request (KOBE-950).
+ * `KubernetesObjectApi.list` takes only its base server from the options it is given (auth and
+ * middleware stay the client's), so the base server is wrapped to set the signal on the request.
+ */
+function withSignal(
+  objects: KubernetesObjectApi,
+  signal: AbortSignal | undefined,
+): Configuration | undefined {
+  if (signal === undefined) return undefined;
+  const config = (objects as unknown as { configuration: Configuration }).configuration;
+  const base = config.baseServer;
+  return {
+    ...config,
+    baseServer: {
+      makeRequestContext: (endpoint: string, method: HttpMethod) => {
+        const ctx = base.makeRequestContext(endpoint, method);
+        ctx.setSignal(signal);
+        return ctx;
+      },
+    },
+  } as Configuration;
+}
+
 /** JSON round trip: typed client models (Date fields, classes) become plain JSON objects. */
 const plain = <T>(value: T): KubeObject => JSON.parse(JSON.stringify(value)) as KubeObject;
 
@@ -206,20 +243,37 @@ export function createKubeClient(
         throw err;
       }
     },
-    list: async (apiVersion, kind, namespace, labelSelector) => {
-      const result = await call(`list ${kind} in ${namespace ?? "cluster"}`, () =>
-        objects.list(
-          apiVersion,
-          kind,
-          namespace,
-          undefined,
-          undefined,
-          undefined,
-          undefined,
-          labelSelector,
-        ),
-      );
-      return result.items.map(plain);
+    list: async (apiVersion, kind, namespace, labelSelector, options = {}) => {
+      const what = `list ${kind} in ${namespace ?? "cluster"}`;
+      const config = withSignal(objects, options.signal);
+      const items: KubeObject[] = [];
+      let token: string | undefined;
+      do {
+        const page = await call(what, () =>
+          objects.list(
+            apiVersion,
+            kind,
+            namespace,
+            undefined,
+            undefined,
+            undefined,
+            undefined,
+            labelSelector,
+            options.pageSize,
+            token,
+            config,
+          ),
+        );
+        for (const item of page.items) items.push(plain(item));
+        if (options.maxItems !== undefined && items.length > options.maxItems) {
+          throw new Error(`Kubernetes API ${what}: more than ${options.maxItems} items`);
+        }
+        // Typed lists name it `_continue`; lists of custom resources keep the wire name.
+        const meta = page.metadata as { _continue?: string; continue?: string } | undefined;
+        const next = meta?._continue || meta?.continue;
+        token = options.pageSize === undefined || !next ? undefined : next;
+      } while (token !== undefined);
+      return items;
     },
     patch: async (ref, body, options) =>
       plain(

@@ -3,7 +3,6 @@ import type { SystemCheckContext, SystemCheckDef } from "../../checks.js";
 import {
   docsAnchor,
   FAST_MS,
-  mapLimit,
   plural,
   someOf,
   thresholdsOf,
@@ -11,7 +10,7 @@ import {
   type Result,
 } from "./common.js";
 import { createdAt, podPhase } from "./pods.js";
-import { readFailure, TEAM_READ_CONCURRENCY, type TeamNamespace } from "./sources.js";
+import { readTeams, withUnread, type HealthMemory, type TeamNamespace } from "./sources.js";
 import type { KubeObject } from "../../../sandbox/manifests.js";
 
 /**
@@ -22,25 +21,6 @@ import type { KubeObject } from "../../../sandbox/manifests.js";
  */
 
 const NOT_VISIBLE = "Not visible to Kaiju";
-
-async function perTeam<T>(
-  ctx: SystemCheckContext,
-  what: string,
-  read: (ns: string) => Promise<readonly T[]>,
-): Promise<
-  | { ok: true; teams: { team: TeamNamespace; items: readonly T[] }[] }
-  | { ok: false; reason: string }
-> {
-  const kube = ctx.cluster?.kube;
-  if (kube === undefined) return { ok: false, reason: NOT_VISIBLE };
-  try {
-    const teams = await kube.teamNamespaces();
-    const items = await mapLimit(teams, TEAM_READ_CONCURRENCY, (t) => read(t.namespace));
-    return { ok: true, teams: teams.map((team, i) => ({ team, items: items[i] ?? [] })) };
-  } catch (err) {
-    return { ok: false, reason: readFailure(err, what) };
-  }
-}
 
 export const sandboxPodsCheck: SystemCheckDef = {
   id: "sandbox_pods",
@@ -55,43 +35,50 @@ export const sandboxPodsCheck: SystemCheckDef = {
   async run(ctx: SystemCheckContext): Promise<Result> {
     const kube = ctx.cluster?.kube;
     if (kube === undefined) return unknown(NOT_VISIBLE);
-    const res = await perTeam<KubeObject>(ctx, "sandbox pods", (ns) => kube.teamPods(ns));
+    const res = await readTeams<KubeObject>(kube, "sandbox pods", (ns) => kube.teamPods(ns));
     if (!res.ok) return unknown(res.reason);
-    const t = thresholdsOf(ctx).sandbox_pods;
-    const now = ctx.now.getTime();
-    let failed = 0;
-    let stuck = 0;
-    let longStuck = 0;
-    const where: string[] = [];
-    for (const { team, items } of res.teams) {
-      for (const p of items) {
-        const phase = podPhase(p);
-        const age = now - (createdAt(p) ?? now);
-        if (phase === "Failed") {
-          failed++;
-          where.push(team.slug);
-        } else if (phase === "Pending" && age >= t.pendingMinutes * 60_000) {
-          stuck++;
-          if (age >= t.stuckMinutesRed * 60_000) longStuck++;
-          where.push(team.slug);
-        }
-      }
-    }
-    const bad = failed + stuck;
-    const value = String(bad);
-    const parts = [
-      failed > 0 ? `${failed} failed` : null,
-      stuck > 0 ? `${stuck} stuck starting` : null,
-    ]
-      .filter(Boolean)
-      .join(", ");
-    if (bad === 0) return { status: "green", label: "No failed or stuck sandbox pods", value };
-    const label = `${parts} in ${someOf(where)}`;
-    if (bad >= t.countRed || longStuck > 0) return { status: "red", label, value };
-    if (bad >= t.countYellow) return { status: "yellow", label, value };
-    return { status: "green", label, value };
+    return withUnread(ctx, "sandbox_pods", judgePods(ctx, res.teams), res.failed);
   },
 };
+
+function judgePods(
+  ctx: SystemCheckContext,
+  teams: { team: { slug: string }; items: readonly KubeObject[] }[],
+): Result {
+  const t = thresholdsOf(ctx).sandbox_pods;
+  const now = ctx.now.getTime();
+  let failed = 0;
+  let stuck = 0;
+  let longStuck = 0;
+  const where: string[] = [];
+  for (const { team, items } of teams) {
+    for (const p of items) {
+      const phase = podPhase(p);
+      const age = now - (createdAt(p) ?? now);
+      if (phase === "Failed") {
+        failed++;
+        where.push(team.slug);
+      } else if (phase === "Pending" && age >= t.pendingMinutes * 60_000) {
+        stuck++;
+        if (age >= t.stuckMinutesRed * 60_000) longStuck++;
+        where.push(team.slug);
+      }
+    }
+  }
+  const bad = failed + stuck;
+  const value = String(bad);
+  const parts = [
+    failed > 0 ? `${failed} failed` : null,
+    stuck > 0 ? `${stuck} stuck starting` : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  if (bad === 0) return { status: "green", label: "No failed or stuck sandbox pods", value };
+  const label = `${parts} in ${someOf(where)}`;
+  if (bad >= t.countRed || longStuck > 0) return { status: "red", label, value };
+  if (bad >= t.countYellow) return { status: "yellow", label, value };
+  return { status: "green", label, value };
+}
 
 /** The audit event a wake writes when the pod ended and its replacement failed (KOBE-636). */
 export const POD_FAILED_CAUSE = "pod_failed";
@@ -140,42 +127,60 @@ export const warmPoolCheck: SystemCheckDef = {
     const cluster = ctx.cluster;
     const kube = cluster?.kube;
     if (cluster === undefined || kube === undefined) return unknown(NOT_VISIBLE);
-    const res = await perTeam<KubeObject>(ctx, "warm pools", (ns) => kube.warmPools(ns));
+    const res = await readTeams<KubeObject>(kube, "warm pools", (ns) => kube.warmPools(ns));
     if (!res.ok) return unknown(res.reason);
-    const limit = thresholdsOf(ctx).warm_pool.belowMinutes * 60_000;
-    const now = ctx.now.getTime();
-    const seen = new Set<string>();
-    const empty: string[] = [];
-    const short: string[] = [];
-    let pools = 0;
-    let ready = 0;
-    let desired = 0;
-    for (const { team, items } of res.teams) {
-      for (const pool of items) {
-        const want = num((pool.spec as { replicas?: unknown } | undefined)?.replicas);
-        if (want === 0) continue;
-        const have = num((pool.status as { readyReplicas?: unknown } | undefined)?.readyReplicas);
-        pools++;
-        ready += Math.min(have, want);
-        desired += want;
-        const key = `warm:${team.namespace}/${pool.metadata.name}`;
-        seen.add(`${key}:zero`).add(`${key}:below`);
-        const zero = cluster.memory.heldFor(`${key}:zero`, have === 0, now);
-        const below = cluster.memory.heldFor(`${key}:below`, have < want, now);
-        if (zero !== null && zero >= limit) empty.push(team.slug);
-        else if (below !== null && below >= limit) short.push(team.slug);
-      }
-    }
-    cluster.memory.keepOnly("warm:", seen);
-    if (pools === 0) return { status: "green", label: "No warm pools configured" };
-    const value = `${ready} of ${desired} ready`;
-    if (empty.length > 0) {
-      return { status: "red", label: `No warm sandbox ready in ${someOf(empty)}`, value };
-    }
-    if (short.length > 0) {
-      return { status: "yellow", label: `Warm pool below desired in ${someOf(short)}`, value };
-    }
-    const state = ready === desired ? "full" : "filling";
-    return { status: "green", label: `${plural(pools, "warm pool")} ${state}`, value };
+    return withUnread(
+      ctx,
+      "warm_pool",
+      judgePools(ctx, cluster.memory, res.teams, res.failed),
+      res.failed,
+    );
   },
 };
+
+function judgePools(
+  ctx: SystemCheckContext,
+  memory: HealthMemory,
+  teams: { team: TeamNamespace; items: readonly KubeObject[] }[],
+  failed: readonly TeamNamespace[],
+): Result {
+  const limit = thresholdsOf(ctx).warm_pool.belowMinutes * 60_000;
+  const now = ctx.now.getTime();
+  const seen = new Set<string>();
+  const empty: string[] = [];
+  const short: string[] = [];
+  let pools = 0;
+  let ready = 0;
+  let desired = 0;
+  for (const { team, items } of teams) {
+    for (const pool of items) {
+      const want = num((pool.spec as { replicas?: unknown } | undefined)?.replicas);
+      if (want === 0) continue;
+      const have = num((pool.status as { readyReplicas?: unknown } | undefined)?.readyReplicas);
+      pools++;
+      ready += Math.min(have, want);
+      desired += want;
+      const key = `warm:${team.namespace}/${pool.metadata.name}`;
+      seen.add(`${key}:zero`).add(`${key}:below`);
+      const zero = memory.heldFor(`${key}:zero`, have === 0, now);
+      const below = memory.heldFor(`${key}:below`, have < want, now);
+      if (zero !== null && zero >= limit) empty.push(team.slug);
+      else if (below !== null && below >= limit) short.push(team.slug);
+    }
+  }
+  memory.keepOnly(
+    "warm:",
+    seen,
+    failed.map((t) => `warm:${t.namespace}/`),
+  );
+  if (pools === 0) return { status: "green", label: "No warm pools configured" };
+  const value = `${ready} of ${desired} ready`;
+  if (empty.length > 0) {
+    return { status: "red", label: `No warm sandbox ready in ${someOf(empty)}`, value };
+  }
+  if (short.length > 0) {
+    return { status: "yellow", label: `Warm pool below desired in ${someOf(short)}`, value };
+  }
+  const state = ready === desired ? "full" : "filling";
+  return { status: "green", label: `${plural(pools, "warm pool")} ${state}`, value };
+}

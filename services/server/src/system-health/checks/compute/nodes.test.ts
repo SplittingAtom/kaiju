@@ -66,6 +66,28 @@ describe("node_allocation (D3: Kaiju's own pods only)", () => {
     });
   });
 
+  it("counts the namespaces it could read when one fails (KOBE-950 ac-1)", async () => {
+    const r = await nodeAllocationCheck.run(
+      ctx("1", {
+        teams: [
+          { namespace: "kaiju-team-ws-a", slug: "ws-a" },
+          { namespace: "kaiju-team-ws-b", slug: "ws-b" },
+        ],
+        teamPods: {
+          "kaiju-team-ws-a": [
+            pod("sbx-1", { namespace: "kaiju-team-ws-a", node: "node-a", cpu: "1", memory: "1Gi" }),
+          ],
+          "kaiju-team-ws-b": kubeError(403),
+        },
+      }),
+    );
+    expect(r).toEqual({
+      status: "green",
+      label: "Kaiju's share of requests: at most 50 % CPU on any node (1 Workspace not read)",
+      value: "50 %",
+    });
+  });
+
   it("says in its threshold that other apps' pods are not counted", () => {
     expect(nodeAllocationCheck.threshold(DEFAULT_THRESHOLDS)).toBe(
       "Problem: Kaiju's pods request 95 % of a node's CPU or memory; warning: 85 % (other apps' pods are not counted)",
