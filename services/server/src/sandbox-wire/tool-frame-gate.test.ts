@@ -13,6 +13,8 @@ import {
 } from "@kaiju/protocol";
 import pino from "pino";
 import type * as Db from "@kaiju/db";
+import type * as SandboxWire from "@kaiju/protocol/sandbox-wire";
+import type { SandboxToServerFrame } from "@kaiju/protocol/sandbox-wire";
 import type WebSocket from "ws";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AllowedArtifactCalls } from "../artifacts/allowed.js";
@@ -47,6 +49,18 @@ vi.mock("@kaiju/db", async (importOriginal) => {
       reached.push("withTeam");
       return hang();
     }),
+  };
+});
+/** When set, the connection's decoder returns this frame instead (KOBE-953: the prefix backstop). */
+let decodeAs: Record<string, unknown> | undefined;
+vi.mock("@kaiju/protocol/sandbox-wire", async (importOriginal) => {
+  const orig = await importOriginal<typeof SandboxWire>();
+  return {
+    ...orig,
+    decodeSandboxFrame: (text: string) =>
+      decodeAs === undefined
+        ? orig.decodeSandboxFrame(text)
+        : { ok: true, frame: decodeAs as unknown as SandboxToServerFrame },
   };
 });
 vi.mock("./run-state.js", async (importOriginal) => ({
@@ -376,6 +390,7 @@ function verdict(v: Verdict) {
 }
 
 beforeEach(() => {
+  decodeAs = undefined;
   reached.length = 0;
   armed = false;
 });
@@ -602,6 +617,21 @@ describe("tool frame gate: each kind's own stages (KOBE-706 review)", () => {
     expect(spies.consume).not.toHaveBeenCalled();
   });
 
+  it("closes the connection when the decoded type differs from the prefix's (KOBE-953)", async () => {
+    const spies = verdict("ok");
+    const h = await connected(ALL_CAPABILITIES);
+    const sized = frameOf(kindOf("file.edit_propose"));
+    // A decoder that let a different type through: the prefix said file.edit_propose (1 MiB cap).
+    decodeAs = { ...frameOf(kindOf("file.open")), tool_call_id: sized.tool_call_id };
+    h.socket.deliver(sized);
+    await tick();
+    expect(h.socket.closedWith).toBe(SANDBOX_CLOSE_CODES.protocol_error);
+    expect(h.socket.sent.filter((f) => f.type !== "error")).toEqual([]);
+    expect(reached).toEqual([]);
+    expect(spies.consume).not.toHaveBeenCalled();
+    expect(spies.check).not.toHaveBeenCalled();
+  });
+
   it("refuses notebook.run when the replica has no notebook storage", async () => {
     const spies = verdict("ok");
     const kind = kindOf("notebook.run");
@@ -628,5 +658,17 @@ describe("tool frame gate: each kind's own stages (KOBE-706 review)", () => {
     expect(o.answers[0]).toMatchObject({ ok: false, error: { code: "storage_failed" } });
     expect(spies.consume).toHaveBeenCalledTimes(1);
     expect(o).toMatchSnapshot();
+  });
+
+  it("gives the allowance back when skill.draft_save is refused after it (KOBE-953)", async () => {
+    verdict("ok");
+    const release = vi.spyOn(AllowedArtifactCalls.prototype, "release");
+    const kind = kindOf("skill.draft_save");
+    const h = await connected(ALL_CAPABILITIES, { without: ["skillDrafts"] });
+    const frame = frameOf(kind);
+    h.socket.deliver(frame);
+    await tick();
+    expect(release.mock.calls).toEqual([[RUN, frame.tool_call_id]]);
+    expect(reached).toEqual([]);
   });
 });

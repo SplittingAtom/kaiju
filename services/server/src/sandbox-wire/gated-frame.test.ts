@@ -179,6 +179,43 @@ describe("runGatedToolFrame (KOBE-706)", () => {
     expect(inFlight.count).toBe(0);
   });
 
+  it("gives a consumed allowance back when the check after it refuses (KOBE-953)", () => {
+    const { g, calls } = gate();
+    const { s, acted } = spec({ afterAllowance: () => true });
+    runGatedToolFrame(g, s, frame);
+    expect(acted).toEqual([]);
+    expect(calls).toEqual(["run:file.open", "consume:open_file", "release:c1"]);
+  });
+
+  it("releases nothing for a check-mode kind refused after the allowance (KOBE-953)", () => {
+    const { g, calls } = gate();
+    const s: ToolFrameSpec<Frame, "check"> = {
+      capabilities: ["file_edits"],
+      allowance: "check",
+      afterAllowance: () => true,
+      refuse: () => undefined,
+      act: () => undefined,
+    };
+    runGatedToolFrame(g, s, frame);
+    expect(calls).toEqual(["run:file.open", "check:open_file"]);
+  });
+
+  it("acts once on a call refused after its allowance, then retried (KOBE-953)", () => {
+    const allowed = new AllowedArtifactCalls();
+    allowed.record(frame.run_id, "c1", "open_file", frame.input);
+    const g: ToolFrameGate = { ...gate().g, allowance: allowed };
+    let ready = false;
+    const { s, refusals, acted } = spec({ afterAllowance: () => !ready });
+    runGatedToolFrame(g, s, frame);
+    expect(acted).toEqual([]);
+    ready = true;
+    runGatedToolFrame(g, s, frame);
+    expect(acted).toHaveLength(1);
+    runGatedToolFrame(g, s, frame);
+    expect(acted).toHaveLength(1);
+    expect(refusals).toEqual([{ stage: "verdict", verdict: "replayed" }]);
+  });
+
   it("refuses past the in-flight cap and frees the slot when the action settles", async () => {
     const { g } = gate({ max: 1 });
     const inFlight = { count: 0 };

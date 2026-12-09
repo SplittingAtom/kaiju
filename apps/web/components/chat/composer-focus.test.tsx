@@ -122,6 +122,110 @@ describe("composer focus (KOBE-840)", { timeout: 20_000 }, () => {
   });
 });
 
+/**
+ * KOBE-940 ac-3: the split's focus rules (KOBE-917) leave one pane as it was, and the Threads
+ * panel closed without a choice gives the focus back to the message box it came from, in the
+ * pane it came from.
+ */
+describe("one pane, and the Threads panel closing (KOBE-940)", { timeout: 30_000 }, () => {
+  const paneOf = (which: "primary" | "secondary") =>
+    document.querySelector<HTMLElement>(`[data-kaiju-pane="${which}"]`);
+  const boxIn = (which: "primary" | "secondary") =>
+    waitFor(() => {
+      const pane = paneOf(which);
+      if (pane === null) throw new Error(`no ${which} pane`);
+      const input = within(pane).getByLabelText("Message") as HTMLTextAreaElement;
+      expect(input.disabled).toBe(false);
+      return input;
+    }, WAIT);
+  /** The Threads panel over the column, its address keeping the threads on screen. */
+  const openPanel = async () => {
+    act(() => {
+      window.history.pushState(null, "", `/threads${window.location.search}`);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Threads" }, WAIT);
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true), WAIT);
+    return dialog;
+  };
+  const closed = () =>
+    waitFor(() => expect(screen.queryByRole("dialog", { name: "Threads" })).toBeNull(), WAIT);
+
+  function twoThreads() {
+    const a = fake.addThread("Quarterly report");
+    fake.addEntry(a, null, { role: "user", content: "hello from the report" });
+    const b = fake.addThread("Quick question");
+    fake.addEntry(b, null, { role: "user", content: "hello from the question" });
+    return { a, b };
+  }
+
+  it("one pane: a single message box, focused at load and after a thread is chosen", async () => {
+    const { a } = twoThreads();
+    openApp(fake, a);
+    await focused();
+    expect(document.querySelectorAll("[data-kaiju-pane]").length).toBe(1);
+    expect(document.querySelector("[data-kaiju-pane-focused]")).toBeNull();
+    expect((await message()).id).toBe("kaiju-composer");
+  });
+
+  it("one pane: the Threads panel closed with Close gives the focus back to the message box", async () => {
+    const { a } = twoThreads();
+    openApp(fake, a);
+    await focused();
+    const dialog = await openPanel();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Close Threads" }));
+    await closed();
+    await focused();
+    expect(window.location.search).toBe(`?thread=${a}`);
+  });
+
+  it("one pane: Escape on the Threads panel gives the focus back to the message box", async () => {
+    const { a } = twoThreads();
+    openApp(fake, a);
+    await focused();
+    await openPanel();
+    await userEvent.setup().keyboard("{Escape}");
+    await closed();
+    await focused();
+  });
+
+  it("two panes: Close on the Threads panel keeps both conversations without the Navigation API", async () => {
+    const { a, b } = twoThreads();
+    openApp(fake, undefined, undefined, `?thread=${a}&thread2=${b}`);
+    await boxIn("primary");
+    const second = await boxIn("secondary");
+    act(() => second.focus());
+    const dialog = await openPanel();
+    await userEvent.setup().click(within(dialog).getByRole("button", { name: "Close Threads" }));
+    await closed();
+    expect(window.location.search).toBe(`?thread=${a}&thread2=${b}`);
+    await waitFor(() => expect(document.activeElement).toBe(second), WAIT);
+  });
+
+  for (const which of ["primary", "secondary"] as const) {
+    it(`two panes: the Threads panel closed gives the focus back to the ${which} pane's box`, async () => {
+      const { a, b } = twoThreads();
+      openApp(fake, undefined, undefined, `?thread=${a}&thread2=${b}`);
+      await boxIn("primary");
+      await boxIn("secondary");
+      const box = await boxIn(which);
+      act(() => box.focus());
+      await openPanel();
+      // Close goes Back to the split's entry (the Navigation API, which happy-dom lacks).
+      act(() => {
+        window.history.replaceState(null, "", `/?thread=${a}&thread2=${b}`);
+        window.dispatchEvent(new PopStateEvent("popstate"));
+      });
+      await closed();
+      await waitFor(() => expect(document.activeElement).toBe(box), WAIT);
+      // The other pane does not take it a moment later.
+      await frames();
+      expect(document.activeElement).toBe(box);
+      expect(box.isConnected).toBe(true);
+    });
+  }
+});
+
 describe("the focus rules (KOBE-840)", () => {
   function setUp() {
     const composer = document.createElement("textarea");

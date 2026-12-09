@@ -277,3 +277,75 @@ test("split conversations: the artifact column follows the conversations on scre
     });
   }
 });
+
+test("split conversations: the drop band keeps to the panel's margin and follows a resize; closing the first pane keeps the second's draft", async ({
+  chat,
+  page,
+}) => {
+  await chat.open();
+  const before = await prefs(page, "GET");
+  await prefs(page, "PUT", { split_panes: {} });
+  // Under 1,280 px with nothing stored the column is stacked: the band is its lower margin.
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await page.reload();
+  await expect(chat.composer).toBeVisible();
+  const first = page.locator('[data-kaiju-pane="primary"]');
+  const second = page.locator('[data-kaiju-pane="secondary"]');
+  const band = page.locator("[data-kaiju-split-band]");
+  const drag = (type: "dragstart" | "dragend") =>
+    page.evaluate((type) => {
+      const data = new DataTransfer();
+      data.setData("application/x-kaiju-thread", "00000000-0000-4000-8000-000000000000");
+      document.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true }));
+    }, type);
+  const boxes = async () => {
+    const panel = await page.locator("[data-kaiju-panel='threads']").boundingBox();
+    const column = await page.locator("#kaiju-chat-main").boundingBox();
+    const shown = await band.boundingBox();
+    if (!panel || !column || !shown) throw new Error("no panel, column or band");
+    return { panel, column, shown };
+  };
+  try {
+    // KOBE-940 ac-1: the band covers the margin below the panel, not the panel's rows.
+    await chat.openThreads();
+    await drag("dragstart");
+    await expect(band).toBeVisible();
+    let { panel, column, shown } = await boxes();
+    expect(shown.y).toBeGreaterThanOrEqual(Math.floor(panel.y + panel.height) - 1);
+    expect(Math.round(shown.width)).toBe(Math.round(column.width));
+    // The window narrows mid-drag: the band follows the column.
+    await page.setViewportSize({ width: 1000, height: 700 });
+    // Both sides read together on each poll.
+    await expect
+      .poll(async () => {
+        const now = await boxes();
+        return Math.round(now.shown.width) - Math.round(now.column.width);
+      })
+      .toBe(0);
+    ({ panel, shown } = await boxes());
+    expect(shown.y).toBeGreaterThanOrEqual(Math.floor(panel.y + panel.height) - 1);
+    await drag("dragend");
+    await expect(band).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog", { name: "Threads" })).toHaveCount(0);
+
+    // ac-2: a new conversation in the second pane keeps its draft when the first closes.
+    await first.getByRole("button", { name: "Split", exact: true }).click();
+    await page
+      .getByRole("menu", { name: "Split" })
+      .getByRole("menuitem", { name: "New conversation in split" })
+      .click();
+    const box = second.getByRole("textbox", { name: "Message", exact: true });
+    await expect(box).toBeFocused();
+    await box.fill("a draft worth keeping");
+    await first.getByRole("button", { name: "Close this pane" }).click();
+    await expect(second).toHaveCount(0);
+    await expect(first.getByRole("textbox", { name: "Message", exact: true })).toHaveValue(
+      "a draft worth keeping",
+    );
+    await first.getByRole("textbox", { name: "Message", exact: true }).fill("");
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await prefs(page, "PUT", { split_panes: before["split_panes"] ?? {} });
+  }
+});
