@@ -41,6 +41,13 @@ on:
         description: JSON list of shards to run (empty = all)
         required: false
         default: ""
+      cpu_hogs:
+        # KOBE-563: reproduce a slow runner. This many busy-loop processes share the runner's CPUs
+        # with the cluster for the whole shard (the hosted runner has 4 vCPUs; 4 hogs roughly halve
+        # what k3d gets). Empty or 0: none. Manual runs only.
+        description: Busy-loop processes to run beside the shard (0-16; slow-runner reproduction)
+        required: false
+        default: ""
 
 concurrency:
   group: e2e-${{ github.event_name }}-${{ github.ref }}
@@ -398,6 +405,14 @@ jobs:
           e2e/load-images.sh kaiju "${KAIJU_IMAGE_TAG}"
           # The node now has its own copies (the restore shard loads them again into its second cluster).
           if [ "${SHARD}" != restore ]; then rm -rf "${KAIJU_IMAGE_ARCHIVES}"; fi
+      - name: Slow the runner (manual cpu_hogs input)
+        if: inputs.cpu_hogs != '' && inputs.cpu_hogs != '0'
+        env:
+          CPU_HOGS: ${{ inputs.cpu_hogs }}
+        run: |
+          [[ "${CPU_HOGS}" =~ ^([1-9]|1[0-6])$ ]] || { echo "cpu_hogs must be 0-16: ${CPU_HOGS}" >&2; exit 2; }
+          for _ in $(seq "${CPU_HOGS}"); do nohup sh -c 'while :; do :; done' >/dev/null 2>&1 & done
+          echo "started ${CPU_HOGS} busy loops on $(nproc) CPUs"
       - name: Run the ${{ matrix.shard }} shard
         env:
           KAIJU_SANDBOX_IMAGE: ghcr.io/splittingatom/kaiju-sandbox:${{ env.KAIJU_IMAGE_TAG }}
