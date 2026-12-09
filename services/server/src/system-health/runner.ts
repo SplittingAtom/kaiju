@@ -112,6 +112,8 @@ export function isDue(check: Pick<SystemCheckDef, "intervalMs">, last: Date | nu
 }
 
 const WARN_EVERY_MS = 10 * 60_000;
+/** Serialises the writes of `system_health_latest` across replicas (KOBE-949). */
+const WRITE_LOCK = "kaiju.system-health.write";
 
 export class SystemHealthRunner {
   private timer: ReturnType<typeof setInterval> | undefined;
@@ -176,13 +178,22 @@ export class SystemHealthRunner {
   private async write(results: readonly SystemCheckOutcome[], now: Date): Promise<void> {
     const at = now.toISOString();
     await this.o.db.transaction(async (tx) => {
+      // One writer at a time (KOBE-949): a row-level FOR UPDATE locks nothing before a check's
+      // first row exists, so two replicas (one that lost the pass lock mid-pass) could both read
+      // "no row" and both record none -> status. Every statement after this sees the other
+      // writer's committed rows.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${WRITE_LOCK}, 0))`);
       for (const r of results) {
-        // The row as it stands now, locked (KOBE-930, review of KOBE-928): if this replica lost
-        // the lock mid-pass and another wrote in between, the transition is judged against that
-        // write, never recorded twice.
-        const cur = await tx.execute<Pick<LatestRow, "status" | "changed_at">>(sql`
-          SELECT status, changed_at FROM system_health_latest WHERE check_id = ${r.id} FOR UPDATE`);
+        // The row as it stands now (KOBE-930, review of KOBE-928): if another replica wrote in
+        // between, the transition is judged against that write, never recorded twice.
+        const cur = await tx.execute<Pick<LatestRow, "status" | "changed_at" | "checked_at">>(sql`
+          SELECT status, changed_at, checked_at FROM system_health_latest
+           WHERE check_id = ${r.id} FOR UPDATE`);
         const before = cur.rows[0];
+        // A result older than the one written is stale: it never overwrites the newer one.
+        if (before !== undefined && new Date(before.checked_at).getTime() >= now.getTime()) {
+          continue;
+        }
         const changed = before === undefined || before.status !== r.status;
         const changedAt = changed ? at : new Date(before.changed_at).toISOString();
         await tx.execute(sql`

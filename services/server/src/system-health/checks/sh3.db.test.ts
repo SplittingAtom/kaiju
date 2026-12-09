@@ -3,7 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { periodStarts, sql, withTeam, type KaijuDb } from "@kaiju/db";
 import { runWithAuditContext } from "../../audit/context.js";
-import { createPgReconcileLock } from "../../sandbox/reconcile-lock.js";
+import { createPgReconcileLock, type ReconcileLock } from "../../sandbox/reconcile-lock.js";
 import { createTeamWithAdmin } from "../../teams/members.js";
 import { openHarness, type Harness } from "../../testing/harness.js";
 import type { SystemCheckContext, SystemCheckDef } from "../checks.js";
@@ -18,16 +18,16 @@ import {
 } from "./data/postgres.js";
 import { ACTIVE_BREAK_GLASS_QUERY, breakGlassCheck } from "./security/index.js";
 import { embeddingsCheck, schedulerCheck, workspaceSyncCheck } from "./services/activity.js";
-import { mailCheck, readMail } from "./services/mail.js";
+import { mailCheck, mailFailedQuery, mailRecentQuery, readMail } from "./services/mail.js";
 import { connectorsCheck, siteBudgetCheck } from "./services/site.js";
 import {
-  embedCallsQuery,
-  embedCalls,
-  overdueScheduleQuery,
   pendingSyncQuery,
   providerCallsQuery,
   providerDetails,
+  readTeamActivity,
+  teamActivityQuery,
 } from "./services/team-scans.js";
+import { runSystemChecks } from "../checks.js";
 
 /**
  * KOBE-930 (SH-3 ac-1, ac-2, ac-3) against a real Postgres: the database checks as the app role
@@ -251,10 +251,7 @@ describe("Site and team reads (ac-2, ac-3)", () => {
     await usage("run", "alpha/m1", 200);
     await usage("run", "beta/m2", 200);
     try {
-      expect(await embedCalls(db, new Date(Date.now() - 3_600_000))).toEqual({
-        calls: 2,
-        failed: 1,
-      });
+      expect((await readTeamActivity(db, new Date())).embedCalls).toEqual({ calls: 2, failed: 1 });
       // No embedding model set: nothing to rate.
       expect((await embeddingsCheck.run(ctx())).label).toBe("No embedding model set");
       const details = await providerDetails(db, new Date());
@@ -268,6 +265,84 @@ describe("Site and team reads (ac-2, ac-3)", () => {
       expect(details.find((d) => d.provider === "beta")).toMatchObject({ errors: 0 });
     } finally {
       // Append-only outside the retention sweep: removed as a replica (no triggers).
+      await asReplica(`DELETE FROM run_usage WHERE team_id = $1`, [team]);
+    }
+  });
+
+  it("the fast checks read every Workspace in one shared pass: one transaction, one query each (KOBE-949, ac-2)", async () => {
+    await h.admin.query(
+      `INSERT INTO schedules (team_id, user_id, agent_id, prompt, recurrence, tz, active, next_due_at)
+       VALUES ($1, $2, $3, 'p', '{"kind":"daily","at":"09:00"}', 'UTC', true, now() - interval '20 minutes')`,
+      [team, owner, randomUUID()],
+    );
+    await h.admin.query(
+      `INSERT INTO run_usage (team_id, user_id, kind, run_id, route, model, status, usage_source,
+                              duration_ms)
+       VALUES ($1, $2, 'memory_embed', gen_random_uuid(), 'openai', 'local/embed', 503, 'reported', 5)`,
+      [team, owner],
+    );
+    // Counts the transactions and the statements sent inside them.
+    const counted = () => {
+      const n = { tx: 0, statements: 0 };
+      const proxy = new Proxy(db, {
+        get(target, prop, receiver) {
+          if (prop !== "transaction") return Reflect.get(target, prop, receiver) as unknown;
+          return (fn: (tx: unknown) => Promise<unknown>) => {
+            n.tx += 1;
+            return target.transaction((tx) =>
+              fn(
+                new Proxy(tx, {
+                  get(t, k, r) {
+                    if (k !== "execute") return Reflect.get(t, k, r) as unknown;
+                    return (q: unknown) => {
+                      n.statements += 1;
+                      return t.execute(q as Parameters<typeof t.execute>[0]);
+                    };
+                  },
+                }),
+              ),
+            );
+          };
+        },
+      });
+      return { n, db: proxy };
+    };
+    await h.admin.query(
+      `INSERT INTO site_settings (key, value) VALUES ('memory.settings', '{"embedding_model":"local/embed"}')
+       ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
+    );
+    try {
+      const one = counted();
+      const now = new Date();
+      const facts = await readTeamActivity(one.db, now);
+      expect(facts.embedCalls).toEqual({ calls: 1, failed: 1 });
+      const waited = now.getTime() - (facts.oldestDueSchedule?.getTime() ?? 0);
+      expect(Math.round(waited / 60_000)).toBe(20);
+      // One transaction; scanTeams' own two statements, then a set_config and one query per Workspace.
+      expect(one.n.tx).toBe(1);
+      const teams = (one.n.statements - 2) / 2;
+      expect(Number.isInteger(teams) && teams >= 1).toBe(true);
+
+      // Another Workspace adds statements to the same transaction, never a transaction.
+      await runWithAuditContext(
+        { actor: { kind: "user", id: owner }, ip: null, userAgent: null },
+        () => createTeamWithAdmin(db, { slug: `sh3-x-${Date.now()}`, name: "SH3 extra" }, owner),
+      );
+      const two = counted();
+      await readTeamActivity(two.db, new Date());
+      expect(two.n).toEqual({ tx: 1, statements: one.n.statements + 2 });
+
+      // The scheduler and embeddings checks of one pass share that one read.
+      const pass = counted();
+      const results = await runSystemChecks({ db: pass.db, now: new Date() }, [
+        schedulerCheck,
+        embeddingsCheck,
+      ]);
+      expect(results.map((r) => r.status)).toEqual(["yellow", "yellow"]);
+      expect(pass.n).toEqual(two.n);
+    } finally {
+      await h.admin.query(`DELETE FROM site_settings WHERE key = 'memory.settings'`);
+      await h.admin.query(`DELETE FROM schedules WHERE team_id = $1`, [team]);
       await asReplica(`DELETE FROM run_usage WHERE team_id = $1`, [team]);
     }
   });
@@ -308,14 +383,33 @@ describe("query plans (spec §5.3: indexes or catalog views)", () => {
   it("reads each team table through an index", async () => {
     const hour = new Date(Date.now() - 3_600_000).toISOString();
     for (const [q, index] of [
-      [overdueScheduleQuery(team), /schedules_due_idx/],
       [pendingSyncQuery(team), /workspace_sync_team_id_user_id_pk/],
       // Either time-bounded index (on a near-empty table the planner may take the per-user one).
-      [embedCallsQuery(team, hour), /run_usage_(team|user)_at_idx/],
       [providerCallsQuery(team, hour), /run_usage_(team|user)_at_idx/],
+      // KOBE-949: the Mail check's reads of a Workspace's outbox (ac-1).
+      [mailRecentQuery({ team }, 5), /notification_emails_settled_idx/],
+      [mailFailedQuery({ team }, hour), /notification_emails_settled_idx/],
     ] as const) {
       const p = await plan(q);
       expect(p, p).toMatch(index);
+      expect(p, p).not.toMatch(/Seq Scan/);
+    }
+    // The batched fast-cycle read (KOBE-949, ac-2): both tables through their indexes.
+    const p = await plan(teamActivityQuery(team, hour, true));
+    expect(p, p).toMatch(/schedules_due_idx/);
+    expect(p, p).toMatch(/run_usage_(team|user)_at_idx/);
+    expect(p, p).not.toMatch(/Seq Scan/);
+  });
+
+  it("reads the Site's email outbox through its settled-attempt index (KOBE-949, ac-1)", async () => {
+    const hour = new Date(Date.now() - 3_600_000).toISOString();
+    for (const q of [mailRecentQuery("site", 5), mailFailedQuery("site", hour)]) {
+      const res = await db.transaction(async (tx) => {
+        await tx.execute(sql`SET LOCAL enable_seqscan = off`);
+        return tx.execute<{ "QUERY PLAN": string }>(sql`EXPLAIN ${q}`);
+      });
+      const p = res.rows.map((r) => r["QUERY PLAN"]).join("\n");
+      expect(p, p).toMatch(/budget_alert_emails_settled_idx/);
       expect(p, p).not.toMatch(/Seq Scan/);
     }
   });
@@ -368,5 +462,129 @@ describe("runner transitions (review of KOBE-928)", () => {
       `SELECT to_status FROM system_health_transitions WHERE check_id = 'racing'`,
     );
     expect(t.rows).toEqual([{ to_status: "red" }]);
+  });
+});
+
+describe("runner writes from two replicas (KOBE-949, ac-3)", () => {
+  // Stands in for a replica that lost the advisory lock mid-pass: it always runs.
+  const always: ReconcileLock = { runExclusive: async (fn) => ({ ran: true, value: await fn() }) };
+  const quiet = { warn: () => undefined, debug: () => undefined };
+  const def = (id: string, run: SystemCheckDef["run"]): SystemCheckDef => ({
+    id,
+    title: id,
+    card: "services",
+    intervalMs: 60_000,
+    href: null,
+    docs: `/docs/admin/system-health#${id}`,
+    threshold: () => null,
+    run,
+  });
+  /** `db` whose transactions pause `ms` after their first statement. */
+  const slowAfterFirst = (ms: number): KaijuDb =>
+    new Proxy(db, {
+      get(target, prop, receiver) {
+        if (prop !== "transaction") return Reflect.get(target, prop, receiver) as unknown;
+        return (fn: (tx: unknown) => Promise<unknown>) =>
+          target.transaction((tx) => {
+            let first = true;
+            return fn(
+              new Proxy(tx, {
+                get(t, k, r) {
+                  if (k !== "execute") return Reflect.get(t, k, r) as unknown;
+                  return async (q: unknown) => {
+                    const res = await t.execute(q as Parameters<typeof t.execute>[0]);
+                    if (first) {
+                      first = false;
+                      await new Promise((ok) => setTimeout(ok, ms));
+                    }
+                    return res;
+                  };
+                },
+              }),
+            );
+          });
+      },
+    });
+  const reset = async () => {
+    await h.admin.query(`DELETE FROM system_health_latest`);
+    await h.admin.query(`DELETE FROM system_health_transitions`);
+  };
+  const transitions = async (id: string) =>
+    (
+      await h.admin.query(
+        `SELECT from_status, to_status FROM system_health_transitions WHERE check_id = $1 ORDER BY at`,
+        [id],
+      )
+    ).rows;
+
+  it("two concurrent first runs record one transition", async () => {
+    await reset();
+    let arrived = 0;
+    let release!: () => void;
+    const both = new Promise<void>((ok) => (release = ok));
+    const meet = async () => {
+      arrived += 1;
+      if (arrived === 2) release();
+      await both;
+      return { status: "red" as const, label: "down" };
+    };
+    const t0 = Date.now();
+    const a = new SystemHealthRunner({
+      db: slowAfterFirst(300),
+      lock: always,
+      log: quiet,
+      checks: [def("first", meet)],
+      now: () => new Date(t0),
+      providerCalls: async () => ({ calls: 0, errors: 0 }),
+    });
+    const b = new SystemHealthRunner({
+      db,
+      lock: always,
+      log: quiet,
+      checks: [def("first", meet)],
+      now: () => new Date(t0 + 1_000),
+      providerCalls: async () => ({ calls: 0, errors: 0 }),
+    });
+    await Promise.all([a.tick(), b.tick()]);
+    expect(await transitions("first")).toEqual([{ from_status: null, to_status: "red" }]);
+    const latest = await h.admin.query(
+      `SELECT checked_at FROM system_health_latest WHERE check_id = 'first'`,
+    );
+    expect(new Date(latest.rows[0].checked_at).getTime()).toBe(t0 + 1_000);
+  });
+
+  it("an older result never overwrites a newer one", async () => {
+    await reset();
+    const t0 = Date.now();
+    let newerWritten!: () => void;
+    const after = new Promise<void>((ok) => (newerWritten = ok));
+    const older = new SystemHealthRunner({
+      db,
+      lock: always,
+      log: quiet,
+      // Its pass read the table before the newer pass wrote, and writes after it.
+      checks: [def("stale", async () => (await after, { status: "red", label: "down" }))],
+      now: () => new Date(t0),
+      providerCalls: async () => ({ calls: 0, errors: 0 }),
+    });
+    const newer = new SystemHealthRunner({
+      db,
+      lock: always,
+      log: quiet,
+      checks: [def("stale", async () => ({ status: "green", label: "up" }))],
+      now: () => new Date(t0 + 60_000),
+      providerCalls: async () => ({ calls: 0, errors: 0 }),
+    });
+    const pending = older.tick();
+    await new Promise((ok) => setTimeout(ok, 100));
+    await newer.tick();
+    newerWritten();
+    await pending;
+    const latest = await h.admin.query(
+      `SELECT status, checked_at FROM system_health_latest WHERE check_id = 'stale'`,
+    );
+    expect(latest.rows[0].status).toBe("green");
+    expect(new Date(latest.rows[0].checked_at).getTime()).toBe(t0 + 60_000);
+    expect(await transitions("stale")).toEqual([{ from_status: null, to_status: "green" }]);
   });
 });
