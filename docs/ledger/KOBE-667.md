@@ -39,23 +39,33 @@
   confirmation for the Site side, `proposer_id` for a member). The cursor only narrows.
 - **Web:** Workspace console › Memory › To the Site: **Show more** per group (labelled
   "Show more <group>"), "Showing N of M …" kept. Site console › Memory › Proposals: **Show more**
-  under the list with "Showing N of M.". My memory › Your Site proposals: says when a list holds
-  more than its first 100 (a member with > 100 own proposals; no Show more there, see below).
+  under the list with "Showing N of M.".
 - **Routes:** query params change (`cursor`, `state=closed`) and responses gain `next_cursor` on
   both list routes; the OpenAPI catalog is updated. `openapi.json` is not committed.
 
+## Workspace memory proposals and Your Site proposals (coordinator, after the first CI)
+
+- KOBE-397 lists (`GET /v1/memory/proposals`, `/mine`) page the same way: `cursor` (strict zod
+  query, ≤ 512), `next_cursor`, 50 a page, read inside `withTeam()` as before; order unchanged
+  (queue oldest first, own newest first). Shared keyset helper `memory/proposals/page-cursor.ts`
+  (both proposal kinds). **Show more** on the Proposals tab and Your Workspace proposals.
+- Your Site proposals (My memory): **Show more** (next page of each list that has one) replaces
+  the note.
+- Evidence: `memory-proposals-paging.db.test.ts` (3 tests), `proposals.test.tsx` "Paging past
+  50", `site-proposals.test.tsx` "loads more of your own".
+
 ## Docs
 
-- `docs/guide/memory.md`: Confirm Site proposals (Show more, 100 at a time), Decide on Site
+- `docs/guide/memory.md`: Your Workspace proposals, Your Site proposals, Proposals tab (Show
+  more); Confirm Site proposals (Show more, 100 at a time), Decide on Site
   proposals (Show more; **Search Site memories** in Merge into existing…).
 - `docs/guide/admin/site-admin.md`: Memory › Proposals bullet. No "For agents" change: agents
   never act on Site proposals and their recall is unchanged.
 
 ## Open questions (for Chris or the coordinator)
 
-1. Workspace memory proposals (KOBE-397, `memory/proposals/rows.ts`) cap at 50 open + 50
-   decided with no paging either; not in this ticket's wording. File a follow-up if wanted.
-2. Your Site proposals (My memory) shows a note, not **Show more**, past 100 per list.
+- None (Workspace proposals and Your Site proposals paged in this PR at the coordinator's ask;
+  picker stays newest first, agreed).
 
 ## Evidence (acceptance criteria → test or command output)
 

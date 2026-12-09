@@ -7,7 +7,7 @@ import {
   reasonSchema,
   turnDownProposal,
 } from "../memory/proposals/decide.js";
-import { listMine, listQueue } from "../memory/proposals/list.js";
+import { listMine, listQueue, proposalListQuerySchema } from "../memory/proposals/list.js";
 import { repropose } from "../memory/proposals/propose.js";
 import { uuidSchema } from "../threads/schemas.js";
 import { issueText, memoryRouteKit, refuseAgentWrites } from "./memory-items.js";
@@ -18,8 +18,8 @@ import { invalidRequest } from "../http/request.js";
  * proposes from To review (`POST /v1/memory/review/candidates/:id/propose`); curators decide here.
  * Every decision is re-checked on the server (memory/proposals/decide.ts). Agents never decide.
  *
- * - `GET  /` the curators' queue (pending, oldest first; curators only)
- * - `GET  /mine` the caller's own proposals with their outcomes
+ * - `GET  /` the curators' queue (pending, oldest first; curators only), 50 a page (`cursor`)
+ * - `GET  /mine` the caller's own proposals with their outcomes, newest first, 50 a page
  * - `POST /:id/approve` `{statement?, kind?, overrides?}` (Edit and approve with the fields)
  * - `POST /:id/request-changes` `{reason}`: back to the proposer's To review
  * - `POST /:id/dismiss` `{reason}`
@@ -32,8 +32,16 @@ export function memoryProposalRoutes(deps: ServerDeps): Hono<{ Variables: TeamVa
   const { answer, readBody } = memoryRouteKit(deps);
   const proposalId = (raw: string | undefined) => uuidSchema.safeParse(raw);
 
-  app.get("/", (c) => answer(c, "team", (who) => listQueue(db, who)));
-  app.get("/mine", (c) => answer(c, "user", (who) => listMine(db, who)));
+  app.get("/", (c) => {
+    const q = proposalListQuerySchema.safeParse(c.req.query());
+    if (!q.success) return invalidRequest(c, issueText(q.error));
+    return answer(c, "team", (who) => listQueue(db, who, q.data));
+  });
+  app.get("/mine", (c) => {
+    const q = proposalListQuerySchema.safeParse(c.req.query());
+    if (!q.success) return invalidRequest(c, issueText(q.error));
+    return answer(c, "user", (who) => listMine(db, who, q.data));
+  });
 
   app.post("/:id/approve", async (c) => {
     const id = proposalId(c.req.param("id"));

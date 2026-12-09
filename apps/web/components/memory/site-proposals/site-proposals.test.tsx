@@ -274,6 +274,26 @@ describe("Your Site proposals (My memory)", () => {
     expect(screen.getByRole("button", { name: "Withdraw…" })).toBeTruthy();
   });
 
+  it("loads more of your own with Show more (KOBE-667)", async () => {
+    const own = { proposer: { id: "u-me", name: "Ada" } };
+    const api = fakeApi([]);
+    api.list.mockImplementation(((state?: string, cursor?: string) =>
+      ok({
+        proposals:
+          state !== "closed"
+            ? []
+            : [sp({ ...own, id: cursor ? "o2" : "o1", state: "rejected", statement: cursor ? "Older" : "Newer" })],
+        counts: {},
+        nextCursor: state === "closed" && !cursor ? "next" : null,
+      })) as never);
+    render(<MySiteProposals teamId="t1" userId="u-me" api={api} />);
+    expect(await screen.findByText("Newer")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Show more of your Site proposals" }));
+    expect(await screen.findByText("Older")).toBeTruthy();
+    expect(api.list).toHaveBeenLastCalledWith("closed", "next");
+    expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
+  });
+
   it("stays hidden when you have none", async () => {
     const api = fakeApi([sp()]);
     const { container } = render(<MySiteProposals teamId="t1" userId="u-me" api={api} />);

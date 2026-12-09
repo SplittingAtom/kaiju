@@ -342,7 +342,8 @@ stewards save their own suggestions to the Workspace directly (recorded in the a
 their name), so they never propose.
 
 **Your Workspace proposals**, under To review on the **Memories** tab, lists what you proposed
-with its outcome and the curator's reason. The bell tells you when a curator decides:
+with its outcome and the curator's reason, newest first, 50 at a time (**Show more** loads the
+next 50). The bell tells you when a curator decides:
 
 - **Accepted**: it is a Workspace memory and reaches every member's next run.
 - **Sent back for changes**: the suggestion is back in your To review with the curator's reason
@@ -383,7 +384,8 @@ proposed to the Site from this workspace: where each one waits (a Team admin, th
 Site's note when it asked for changes, its reason when it said no, and **Withdraw…** while it is
 open. The bell tells you when a Team admin confirms it and when the Site decides or asks for
 changes; its button opens your proposal there (Team admins and Site curators open their console's
-Memory page instead).
+Memory page instead). It loads the first 100 waiting and the newest 100 closed; **Show more**
+loads the next ones.
 
 ### Site memories outside the Site console
 
@@ -396,7 +398,8 @@ Site memory stewards see the source workspace, under **Proposals** in the site c
 
 ### Decide on proposals (Team admins and memory stewards)
 
-The team console's **Memory** page has a **Proposals** tab for curators, oldest first; the bell's
+The team console's **Memory** page has a **Proposals** tab for curators, oldest first, 50 at a time
+(**Show more** loads the next 50); the bell's
 **Open the proposal** opens it there. For each proposal:
 
 - **Approve** saves it as a Workspace memory, in your name, with the same checks as any save

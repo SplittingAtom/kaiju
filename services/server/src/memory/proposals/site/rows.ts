@@ -1,7 +1,7 @@
-import { makeCursorCodec, sql, type KaijuTx, type SiteMemoryProposalState } from "@kaiju/db";
+import { sql, type KaijuTx, type SiteMemoryProposalState } from "@kaiju/db";
 import type { SemanticMemoryKind } from "@kaiju/protocol";
-import { z } from "zod";
-import { MemoryItemError, inactive, invalid } from "../../items/errors.js";
+import { MemoryItemError, inactive } from "../../items/errors.js";
+import { afterCursor, createdStamp, pageOf } from "../page-cursor.js";
 
 /**
  * Site proposals as stored (`site_memory_proposals`, KOBE-402; KOBE-403, SM19/SM20). The table is
@@ -174,8 +174,6 @@ export async function lockOpen(
 
 /** Most proposals one list returns. */
 export const SITE_PROPOSALS_LIST_MAX = 100;
-/** Longest `cursor` a list accepts. */
-export const SITE_PROPOSALS_CURSOR_MAX = 512;
 
 /** A list's state filter: one state, or every closed one (decided, withdrawn, expired). */
 export type ListState = SiteMemoryProposalState | "closed";
@@ -189,11 +187,6 @@ export interface ListFilter {
   /** The previous page's `next_cursor` (KOBE-667). */
   readonly cursor?: string | undefined;
 }
-
-/** Keyset position (KOBE-667): the last proposal's creation time (µs) and id. */
-const listCursor = makeCursorCodec(
-  z.object({ us: z.string().regex(/^\d{1,20}$/), id: z.string().regex(/^[0-9a-f-]{36}$/) }),
-);
 
 const openNow = sql`(p.state IN ('awaiting_team', 'awaiting_site') AND p.expires_at > now())`;
 
@@ -214,8 +207,6 @@ function where(audience: Audience, f: Omit<ListFilter, "limit" | "cursor">) {
   return sql.join(parts, sql` AND `);
 }
 
-const stamp = sql`floor(extract(epoch FROM p.created_at) * 1000000)::bigint`;
-
 export interface SiteProposalPage {
   readonly rows: SiteProposalRow[];
   /** Opaque; null on the last page. */
@@ -234,25 +225,13 @@ export async function listSiteProposals(
 ): Promise<SiteProposalPage> {
   const ascending = f.state !== undefined && f.state !== "closed" && OPEN_STATES.includes(f.state);
   const limit = Math.min(f.limit ?? SITE_PROPOSALS_LIST_MAX, SITE_PROPOSALS_LIST_MAX);
-  const at = f.cursor === undefined ? undefined : listCursor.decode(f.cursor);
-  if (f.cursor !== undefined && !at) throw invalid("cursor is not one this list returned.");
-  const after = at
-    ? ascending
-      ? sql` AND (${stamp}, p.id) > (${at.us}::bigint, ${at.id}::uuid)`
-      : sql` AND (${stamp}, p.id) < (${at.us}::bigint, ${at.id}::uuid)`
-    : sql``;
   const order = ascending ? sql`ASC` : sql`DESC`;
   const { rows } = await tx.execute<Raw & { stamp: string }>(sql`
-    ${COLUMNS}, ${stamp}::text AS stamp ${FROM}
-     WHERE ${where(audience, f)}${after}
+    ${COLUMNS}, ${createdStamp}::text AS stamp ${FROM}
+     WHERE ${where(audience, f)}${afterCursor(f.cursor, ascending)}
      ORDER BY p.created_at ${order}, p.id ${order} LIMIT ${limit + 1}`);
-  const page = rows.slice(0, limit);
-  const last = page.at(-1);
-  return {
-    rows: page.map(toRow),
-    nextCursor:
-      rows.length > limit && last ? listCursor.encode({ us: last.stamp, id: last.id }) : null,
-  };
+  const { page, nextCursor } = pageOf(rows, limit);
+  return { rows: page.map(toRow), nextCursor };
 }
 
 /** How many proposals per state the audience sees (open ones past expiry count as expired). */

@@ -52,10 +52,17 @@ export interface Proposed {
   readonly expiresAt: string;
 }
 
+/** One page of a proposal list; `nextCursor` null (or absent) on the last. */
+export interface ProposalPage<P> {
+  readonly proposals: readonly P[];
+  readonly nextCursor?: string | null;
+}
+
 export interface ProposalsApi {
   propose(candidateId: string, edit: ProposeEdit): Promise<ApiResult<Proposed>>;
-  queue(): Promise<ApiResult<{ readonly proposals: readonly QueuedProposal[] }>>;
-  mine(): Promise<ApiResult<{ readonly proposals: readonly MyProposal[] }>>;
+  /** One page (50); `cursor` is the previous page's `nextCursor` (KOBE-667). */
+  queue(cursor?: string): Promise<ApiResult<ProposalPage<QueuedProposal>>>;
+  mine(cursor?: string): Promise<ApiResult<ProposalPage<MyProposal>>>;
   approve(
     id: string,
     edit: { readonly statement?: string; readonly kind?: ItemKind },
@@ -89,8 +96,8 @@ export function createProposalsApi(teamId: string, fetchFn?: typeof fetch): Prop
   return {
     propose: (candidateId, edit) =>
       send(`/v1/memory/review/candidates/${enc(candidateId)}/propose`, "POST", edit),
-    queue: () => send(BASE, "GET"),
-    mine: () => send(`${BASE}/mine`, "GET"),
+    queue: (cursor) => send(`${BASE}${cursor ? `?cursor=${enc(cursor)}` : ""}`, "GET"),
+    mine: (cursor) => send(`${BASE}/mine${cursor ? `?cursor=${enc(cursor)}` : ""}`, "GET"),
     approve: (id, edit, overrides) =>
       send(`${BASE}/${enc(id)}/approve`, "POST", { ...edit, ...overridesBody(overrides) }),
     turnDown: (id, outcome, reason) => send(`${BASE}/${enc(id)}/${outcome}`, "POST", { reason }),
