@@ -73,7 +73,16 @@ export class AttachmentStore {
   }
 
   #patch(draft: string, id: string, patch: Partial<DraftFile>): void {
-    this.#update(draft, (files) => files.map((f) => (f.id === id ? { ...f, ...patch } : f)));
+    this.#update(this.#holding(draft, id), (files) =>
+      files.map((f) => (f.id === id ? { ...f, ...patch } : f)),
+    );
+  }
+
+  /** The draft holding file `id`: `draft`, unless a handover moved it (KOBE-940). */
+  #holding(draft: string, id: string): string {
+    if (this.get(draft).some((f) => f.id === id)) return draft;
+    for (const [key, files] of this.#drafts) if (files.some((f) => f.id === id)) return key;
+    return draft;
   }
 
   /** Adds files to a draft and starts uploading each. Too-large files are listed with their error. */
@@ -162,10 +171,13 @@ export class AttachmentStore {
 
   /**
    * Hands a draft's files to another draft (a new thread was created but the send failed, so the
-   * composer is now on that thread). Only settled files move; uploads in flight keep their draft.
+   * composer is now on that thread). Only settled files move; uploads in flight keep their draft,
+   * unless `uploading` (a new conversation's draft handed to the other pane, KOBE-940: both
+   * drafts upload without a thread, so the uploads finish under the draft they moved to).
    */
-  move(from: string, to: string): void {
-    const moving = this.get(from).filter((f) => f.status !== "uploading");
+  move(from: string, to: string, options?: { readonly uploading?: boolean }): void {
+    const all = options?.uploading === true;
+    const moving = this.get(from).filter((f) => all || f.status !== "uploading");
     if (moving.length === 0) return;
     const ids = new Set(moving.map((f) => f.id));
     this.#drafts.set(

@@ -7,11 +7,19 @@
 const KEY = "kaiju.lastThread";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Records the thread on screen in `teamId`; `undefined` (a new conversation) forgets it. */
-export function rememberLastThread(teamId: string, threadId: string | undefined): void {
+/**
+ * Records the thread on screen in `teamId`; `undefined` (a new conversation) forgets it. `search`
+ * is the chat's whole address with it (a split's `thread2` too, KOBE-940), kept only while it
+ * names that thread.
+ */
+export function rememberLastThread(
+  teamId: string,
+  threadId: string | undefined,
+  search?: string,
+): void {
   try {
     if (threadId === undefined) sessionStorage.removeItem(KEY);
-    else sessionStorage.setItem(KEY, JSON.stringify({ teamId, threadId }));
+    else sessionStorage.setItem(KEY, JSON.stringify({ teamId, threadId, search }));
   } catch {
     // Storage blocked: the way back opens a new conversation instead.
   }
@@ -26,7 +34,22 @@ export function forgetLastThread(): void {
   }
 }
 
-function stored(): { readonly teamId: string; readonly threadId: string } | null {
+interface Stored {
+  readonly teamId: string;
+  readonly threadId: string;
+  /** The chat's address (`?thread=…&thread2=…`), when it names `threadId`. */
+  readonly search: string | undefined;
+}
+
+/** `search` as a chat address, when its first thread is `threadId`. */
+function addressOf(search: unknown, threadId: string): string | undefined {
+  if (typeof search !== "string") return undefined;
+  const params = new URLSearchParams(search);
+  if (params.get("thread")?.toLowerCase() !== threadId.toLowerCase()) return undefined;
+  return `?${params.toString()}`;
+}
+
+function stored(): Stored | null {
   let raw: string | null;
   try {
     raw = sessionStorage.getItem(KEY);
@@ -37,9 +60,9 @@ function stored(): { readonly teamId: string; readonly threadId: string } | null
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== "object" || value === null) return null;
-    const { teamId, threadId } = value as Record<string, unknown>;
+    const { teamId, threadId, search } = value as Record<string, unknown>;
     return typeof teamId === "string" && typeof threadId === "string" && UUID.test(threadId)
-      ? { teamId, threadId }
+      ? { teamId, threadId, search: addressOf(search, threadId) }
       : null;
   } catch {
     return null;
@@ -53,7 +76,7 @@ function stored(): { readonly teamId: string; readonly threadId: string } | null
 export function lastThreadHref(activeTeamId: string | null): string {
   const last = stored();
   if (last === null || last.teamId !== activeTeamId) return "/";
-  return `/?thread=${last.threadId.toLowerCase()}`;
+  return last.search !== undefined ? `/${last.search}` : `/?thread=${last.threadId.toLowerCase()}`;
 }
 
 /**

@@ -36,6 +36,7 @@ import { activityOfState, ThreadActivityStore } from "./thread-activity";
 import { organizeRequest, type OrganizeChange } from "./organize";
 import type { ThreadListSync } from "./thread-list-sync";
 import { createFoldersApi } from "./folders-api";
+import { ComposerTexts } from "./draft-handover";
 import { ThreadFoldersStore } from "./folders-store";
 import { ThreadsPanelMemory } from "./panel-memory";
 import { createThreadCleanupApi, type ThreadCleanupApi } from "./thread-cleanup";
@@ -140,6 +141,8 @@ export class ChatSession {
   readonly draftConnectors = new DraftConnectorStore();
   /** MCP Apps `ui/message` items as chips per composer draft (KOBE-490); never sent by themselves. */
   readonly appItems = new AppItemStore();
+  /** The composers' texts by draft, for a draft handed to the other pane (KOBE-940). */
+  readonly composerTexts = new ComposerTexts();
   /** MCP Apps `ui/message` text for the composer on screen (KOBE-439); never sent by itself. */
   readonly composerInserts = new ComposerInsertChannel();
   /** A pointer drag out of an app frame (KOBE-553): the ghost and the composer on screen follow it. */
