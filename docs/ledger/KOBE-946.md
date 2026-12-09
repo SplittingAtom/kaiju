@@ -1,6 +1,6 @@
 # KOBE-946: Follow-ups from the KOBE-943 security review
 
-- **Status:** in review (PR #TBD)
+- **Status:** in review (PR #881)
 - **Branch / worktree:** `kobe-946-file-edit-followups` in `../Kaiju-wt946`
 - **Depends on:** KOBE-943 (#868, merged)
 
@@ -79,7 +79,7 @@ one reply, so the content is made in the sandbox and the agent is told to propos
    file folded ("N more lines not shown"); Accept writes it.
 4. Check in Postgres (gate1 pg pod, as admin):
    `SELECT octet_length(payload->>'content') FROM run_events WHERE type = 'file.edit_proposed'
-   ORDER BY created_at DESC LIMIT 1;` → 524224; and the server log has no `frame_size`,
+ORDER BY created_at DESC LIMIT 1;` → 524224; and the server log has no `frame_size`,
    `byte_rate` or `kaiju.event_dropped` for that sandbox:
    `kubectl -n kobe-gate1 logs deploy/<server deployment> --since=15m | grep -E 'frame_size|byte_rate|event_dropped'`
    → empty.
