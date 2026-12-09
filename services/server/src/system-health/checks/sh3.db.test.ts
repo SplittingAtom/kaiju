@@ -272,8 +272,8 @@ describe("Site and team reads (ac-2, ac-3)", () => {
     }
   });
 
-  it("mail reads the Site outbox's recent failures; unknown without SMTP", async () => {
-    expect((await mailCheck.run(ctx())).status).toBe("unknown");
+  it("mail reads the Site outbox's recent failures; not configured without SMTP", async () => {
+    expect((await mailCheck.run(ctx())).status).toBe("not_configured");
     await h.admin.query(`DELETE FROM budget_alerts`);
     // Past periods: the guard trigger takes only the current one, so the rows go in as a replica.
     await asReplica(

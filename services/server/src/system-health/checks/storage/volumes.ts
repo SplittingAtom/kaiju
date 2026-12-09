@@ -3,6 +3,7 @@ import type { SystemCheckContext, SystemCheckDef } from "../../checks.js";
 import {
   docsAnchor,
   mapLimit,
+  notConfigured,
   plural,
   SLOW_MS,
   FAST_MS,
@@ -82,7 +83,9 @@ export const longhornCheck: SystemCheckDef = {
   async run(ctx: SystemCheckContext): Promise<Result> {
     const ns = ctx.cluster?.longhornNamespace;
     const kube = ctx.cluster?.kube;
-    if (ns === undefined) return unknown("Longhorn check off (systemHealth.longhorn.enabled)");
+    if (ns === undefined) {
+      return notConfigured("Longhorn check off (systemHealth.longhorn.enabled)");
+    }
     if (kube === undefined) return unknown("Not visible to Kaiju");
     let volumes: readonly KubeObject[];
     try {
@@ -172,7 +175,7 @@ export const objectStoreCheck: SystemCheckDef = {
     `Problem: the probe (read bucket, write and delete an object) fails; warning: slower than ${t.slowMs / 1000} s`,
   async run(ctx: SystemCheckContext): Promise<Result> {
     const probe = ctx.cluster?.objectStore;
-    if (probe === undefined) return unknown("Object storage not configured");
+    if (probe === undefined) return notConfigured("Object storage not configured");
     const r = await probe.probe();
     const value = `${r.ms} ms`;
     if (!r.ok) {

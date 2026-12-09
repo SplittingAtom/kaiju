@@ -51,7 +51,8 @@ export interface WorkspaceRow {
   readonly costUsd: number;
 }
 
-export type CheckStatus = "green" | "yellow" | "red" | "unknown";
+/** `not_configured` (KOBE-948): a feature not set up; listed, never counted in the overall. */
+export type CheckStatus = "green" | "yellow" | "red" | "unknown" | "not_configured";
 
 export interface SystemCheck {
   readonly id: string;

@@ -60,9 +60,9 @@ describe("node_disk", () => {
     expect(r.label).not.toContain("9100");
   });
 
-  it("without Prometheus: unknown with the reason, or red from DiskPressure", async () => {
+  it("without Prometheus: not configured, unknown when unreachable, or red from DiskPressure", async () => {
     expect(await run(notConfigured)).toEqual({
-      status: "unknown",
+      status: "not_configured",
       label: "Prometheus not configured",
     });
     expect(await run(unreachable)).toEqual({
@@ -74,7 +74,7 @@ describe("node_disk", () => {
       label: "1 node low on disk (disk pressure)",
     });
     expect(await nodeDiskCheck.run(clusterCtx({}))).toEqual({
-      status: "unknown",
+      status: "not_configured",
       label: "Prometheus not configured",
     });
   });
@@ -118,8 +118,12 @@ describe("workspace_volumes", () => {
       label: "Volumes stuck Pending in ws-a",
     });
     expect(await run(notConfigured, [pvc("Pending", 2), pvc("Bound", 100)])).toEqual({
-      status: "unknown",
+      status: "not_configured",
       label: "Prometheus not configured; no volume Pending",
+    });
+    expect(await run(unreachable, [pvc("Bound", 100)])).toEqual({
+      status: "unknown",
+      label: "Prometheus not reachable; no volume Pending",
     });
   });
 
@@ -144,8 +148,12 @@ describe("clock_skew", () => {
   ])("%d s: %s", async (s, status, label, value) => {
     expect(await run(samples([s]))).toEqual({ status, label, value });
   });
-  it("is unknown without Prometheus or its series", async () => {
-    expect((await run(notConfigured)).label).toBe("Prometheus not configured");
+  it("is not configured without Prometheus, unknown without its series", async () => {
+    expect(await run(notConfigured)).toEqual({
+      status: "not_configured",
+      label: "Prometheus not configured",
+    });
+    expect((await run(unreachable)).status).toBe("unknown");
     expect((await run(samples())).label).toBe("Prometheus has no clock metrics");
   });
 });
@@ -167,10 +175,15 @@ describe("metrics_scrape", () => {
       value: "1 of 2 up",
     });
   });
-  it("is unknown without Prometheus or targets", async () => {
-    expect((await run({ ok: false, reason: "unauthorized" })).label).toBe(
-      "Prometheus refused Kaiju's token",
-    );
+  it("is not configured without Prometheus, unknown when refused or without targets", async () => {
+    expect(await run(notConfigured)).toEqual({
+      status: "not_configured",
+      label: "Prometheus not configured",
+    });
+    expect(await run({ ok: false, reason: "unauthorized" })).toEqual({
+      status: "unknown",
+      label: "Prometheus refused Kaiju's token",
+    });
     expect((await run(samples())).label).toBe("Prometheus scrapes no Kaiju targets");
   });
 });

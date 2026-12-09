@@ -75,7 +75,7 @@ workspace for the last 24 hours and the last 7 days. Two more tiles:
   share of failed runs (only workspaces with at least five runs). Each name links to the workspace
   on the **Teams** page.
 - **System health**: an overall status and one line per check, each **OK**, **Warning**,
-  **Problem** or **Unknown** with what was found:
+  **Problem**, **Unknown** or **Not configured** with what was found:
 
   | Check                    | OK                                  | Warning                                              | Problem                                                                                                                                     |
   | ------------------------ | ----------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -86,8 +86,12 @@ workspace for the last 24 hours and the last 7 days. Two more tiles:
   | **Model providers**      | Answering                           | 10% or more of the last hour's calls failed          | Half the calls failed, or the model gateway cannot apply provider settings (Warning when it has not applied the latest ones for 10 minutes) |
 
   **Unknown** means Kaiju cannot see that part of the install (for example no Kubernetes access,
-  or a chart from before this release). The overall status is the worst line; Unknown ranks below
-  Warning. A fuller **System health** page will follow; the tile then links to it.
+  or a chart from before this release). **Not configured** means the check is for a feature this
+  install has not set up (for example no Prometheus URL, no mail server, no object storage, an
+  external Postgres, or the Longhorn check turned off); the line says what is missing. The overall
+  status is the worst line, leaving Not configured lines out, so an install without optional
+  features can still be OK; Unknown ranks below Warning. A fuller **System health** page will
+  follow; the tile then links to it.
 
 Tool-call failures, median answer times and the most used skills are per workspace only (they
 are on each Team console home). The tiles are for site admins (the System health tile for the

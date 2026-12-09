@@ -26,8 +26,11 @@ describe("longhorn", () => {
     expect(await run(states.map(volume))).toMatchObject({ status, label });
   });
 
-  it("is unknown when off, when the CRD is absent and when not allowed", async () => {
-    expect((await run([], null)).label).toBe("Longhorn check off (systemHealth.longhorn.enabled)");
+  it("is not configured when off; unknown when the CRD is absent and when not allowed", async () => {
+    expect(await run([], null)).toEqual({
+      status: "not_configured",
+      label: "Longhorn check off (systemHealth.longhorn.enabled)",
+    });
     expect(await run(kubeError(404))).toEqual({
       status: "unknown",
       label: "Longhorn volumes not available in this cluster",
@@ -111,9 +114,9 @@ describe("object_store", () => {
     });
   });
 
-  it("is unknown without object storage", async () => {
+  it("is not configured without object storage", async () => {
     expect(await objectStoreCheck.run(clusterCtx({}))).toEqual({
-      status: "unknown",
+      status: "not_configured",
       label: "Object storage not configured",
     });
   });

@@ -1,14 +1,15 @@
 import type { SystemCheckDef } from "../../checks.js";
 import { DEFAULT_THRESHOLDS, type SystemHealthThresholds } from "../../thresholds.js";
-import { docsFor, duration, FAST_MS, plural, SLOW_MS, type Rated } from "../shared.js";
+import { docsFor, duration, FAST_MS, notConfigured, plural, SLOW_MS, type Rated } from "../shared.js";
 import type { CnpgBackup, CnpgCluster, CnpgResult } from "./cnpg-reader.js";
 
 /**
  * Replicas and backups of the chart's CloudNativePG cluster (KOBE-930, spec §4.3). An external
- * Postgres (no CNPG source) is not visible to Kaiju: unknown, never green.
+ * Postgres or CNPG reads turned off (no CNPG source) is not configured (KOBE-948), never green;
+ * a cluster Kaiju cannot read is unknown.
  */
 
-const NOT_VISIBLE = "Not visible to Kaiju (external Postgres or CNPG reads off)";
+const NOT_SET_UP = "External Postgres or CNPG reads off";
 
 function unavailable(reason: string): Rated {
   switch (reason) {
@@ -23,7 +24,7 @@ function unavailable(reason: string): Rated {
 }
 
 export function rateReplication(r: CnpgResult<CnpgCluster> | undefined): Rated {
-  if (r === undefined) return { status: "unknown", label: NOT_VISIBLE };
+  if (r === undefined) return notConfigured(NOT_SET_UP);
   if (!r.available) return unavailable(r.reason);
   const { instances, readyInstances } = r.value;
   const value = `${readyInstances} of ${instances}`;
@@ -52,7 +53,7 @@ export function rateBackups(
   now: Date,
   t: SystemHealthThresholds,
 ): Rated {
-  if (r === undefined) return { status: "unknown", label: NOT_VISIBLE };
+  if (r === undefined) return notConfigured(NOT_SET_UP);
   if (!r.available) return unavailable(r.reason);
   const finished = r.value.filter((b) => b.phase === "completed" || b.phase === "failed");
   const last = finished[0];

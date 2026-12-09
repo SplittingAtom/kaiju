@@ -96,7 +96,10 @@ describe("pg_replication and backup_age (CNPG)", () => {
   const cluster = (instances: number, readyInstances: number) =>
     ({ available: true, value: { instances, readyInstances } }) as const;
   it("rates ready instances", () => {
-    expect(rateReplication(undefined).status).toBe("unknown");
+    expect(rateReplication(undefined)).toEqual({
+      status: "not_configured",
+      label: "External Postgres or CNPG reads off",
+    });
     expect(rateReplication({ available: false, reason: "forbidden" })).toEqual({
       status: "unknown",
       label: "Kaiju has no permission to read the database cluster",
@@ -137,7 +140,10 @@ describe("pg_replication and backup_age (CNPG)", () => {
   const backups = (...b: { phase: string; at: Date | null }[]) =>
     ({ available: true, value: b }) as const;
   it("rates the last backup", () => {
-    expect(rateBackups(undefined, NOW, T).label).toMatch(/Not visible/);
+    expect(rateBackups(undefined, NOW, T)).toEqual({
+      status: "not_configured",
+      label: "External Postgres or CNPG reads off",
+    });
     expect(rateBackups(backups({ phase: "completed", at: ago(2 * H) }), NOW, T)).toEqual({
       status: "green",
       label: "Last backup completed 2 h ago",

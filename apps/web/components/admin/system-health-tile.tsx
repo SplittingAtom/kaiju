@@ -3,6 +3,7 @@
 import {
   CircleAlertIcon,
   CircleCheckIcon,
+  CircleDashedIcon,
   CircleHelpIcon,
   CircleXIcon,
   type LucideIcon,
@@ -22,6 +23,7 @@ const STATUS: Readonly<
   yellow: { text: "Warning", icon: CircleAlertIcon, cls: "text-console-warning" },
   red: { text: "Problem", icon: CircleXIcon, cls: "text-console-danger" },
   unknown: { text: "Unknown", icon: CircleHelpIcon, cls: "text-console-muted" },
+  not_configured: { text: "Not configured", icon: CircleDashedIcon, cls: "text-console-muted" },
 };
 
 export function StatusMark({ status }: { readonly status: CheckStatus }) {
