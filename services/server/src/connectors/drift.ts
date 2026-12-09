@@ -1,13 +1,15 @@
 import type { PinnedTool, ProposedTool } from "@kaiju/db";
-import { snapshotHash, toolHash } from "./pin.js";
+import { canonicalJson } from "@kaiju/protocol";
+import { legacyToolHash, snapshotHash, toolHash } from "./pin.js";
 
 /**
  * Drift (KOBE-102, spec D27): compares a connector's stored snapshot with a fresh one built from
  * the live `tools/list`. Pure; nothing here touches the database. The per-tool rules:
  *
  * - unchanged (same SHA-256): stays `pinned`;
- * - changed (name stays, description or schema differ): `drifted`; the entry keeps the approved
- *   definition and carries the live one as `proposed`;
+ * - changed (name stays, description, schema, annotations or `ui` differ): `drifted`; the entry
+ *   keeps the approved definition (annotations included, KOBE-936) and carries the live one as
+ *   `proposed`;
  * - new upstream: `drifted` with the live definition and no `proposed`;
  * - gone upstream: removed from the snapshot, so nothing offers it any more;
  * - a drifted tool whose live definition equals the approved one again: `pinned` again.
@@ -39,11 +41,36 @@ function approvedOf(tool: PinnedTool): PinnedTool {
   return { ...rest, status: "pinned" };
 }
 
+const sameAnnotations = (a: PinnedTool["annotations"], b: PinnedTool["annotations"]): boolean =>
+  canonicalJson(a) === canonicalJson(b);
+
 /**
- * Only for a legacy snapshot ({@link DriftOptions.adoptLegacyUi}): a tool pinned before KOBE-433 has no `ui` and a hash without it. When the live tool names a
- * template and is otherwise exactly the approved definition, the pin is adopted silently: the
- * tool keeps its approved fields and gains `ui` and the new hash. The template itself still
- * arrives as a new, unapproved template (review HIGH-1).
+ * Whether `pinned` (an approved entry or a proposal) holds exactly the live definition under the
+ * hash pins carried before KOBE-936, which left the annotations out. Only with the same
+ * annotations: the old hash cannot tell, so they are compared field by field. Then the live hash
+ * replaces the old one silently (rollout: an upgrade flags no tool for re-approval).
+ */
+function legacyEqual(
+  pinned: Pick<PinnedTool, "annotations" | "sha256">,
+  live: PinnedTool,
+  ui: PinnedTool["ui"],
+): boolean {
+  if (!sameAnnotations(pinned.annotations, live.annotations)) return false;
+  const old = legacyToolHash({
+    name: live.name,
+    description: live.description,
+    inputSchema: live.input_schema,
+    ui,
+  });
+  return old === pinned.sha256;
+}
+
+/**
+ * Only for a legacy snapshot ({@link DriftOptions.adoptLegacyUi}): a tool pinned before KOBE-433
+ * has no `ui` and a hash without it. When the live tool names a template and is otherwise exactly
+ * the approved definition (annotations included), the pin is adopted silently: the tool keeps its
+ * approved fields and gains `ui` and the new hash. The template itself still arrives as a new,
+ * unapproved template (review HIGH-1).
  */
 function adoptsTemplate(stored: PinnedTool, live: PinnedTool): boolean {
   if (stored.ui !== undefined || live.ui === undefined) return false;
@@ -51,8 +78,9 @@ function adoptsTemplate(stored: PinnedTool, live: PinnedTool): boolean {
     name: live.name,
     description: live.description,
     inputSchema: live.input_schema,
+    annotations: live.annotations,
   });
-  return without === stored.sha256;
+  return without === stored.sha256 || legacyEqual(stored, live, undefined);
 }
 
 export interface DriftOptions {
@@ -89,10 +117,14 @@ export function applyDrift(
     }
     if (now.sha256 === tool.sha256) {
       tools.push(approvedOf(tool));
+    } else if (legacyEqual(tool, now, now.ui)) {
+      tools.push({ ...approvedOf(tool), sha256: now.sha256 });
     } else if (options.adoptLegacyUi === true && adoptsTemplate(tool, now)) {
       tools.push({ ...approvedOf(tool), ui: now.ui, sha256: now.sha256 });
     } else if (tool.proposed?.sha256 === now.sha256) {
       tools.push(tool);
+    } else if (tool.proposed !== undefined && legacyEqual(tool.proposed, now, now.ui)) {
+      tools.push({ ...tool, proposed: proposalOf(now) });
     } else {
       tools.push({ ...approvedOf(tool), status: "drifted", proposed: proposalOf(now) });
       changed.push(tool.name);

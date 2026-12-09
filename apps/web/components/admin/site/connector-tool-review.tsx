@@ -3,6 +3,8 @@
 import {
   appGrantsRemovedBy,
   approveConnectorTools,
+  changedParts,
+  changedPartsText,
   grantsClearedText,
   grantsWillGoText,
   listConnectorTools,
@@ -127,8 +129,9 @@ function PendingTools({
   return (
     <>
       <p className="m-0 mb-3 text-sm text-console-muted">
-        Changed and new tools are disabled for every team until you approve them. Tools the server
-        no longer lists are no longer offered.
+        Changed and new tools are disabled for every team until you approve them. A tool counts as
+        changed when its description, input schema, risk hints, app template or visibility
+        changed. Tools the server no longer lists are no longer offered.
       </p>
       {pending.length === 0 ? <p>No tools are waiting for approval.</p> : null}
       <ToolFilterField
@@ -142,6 +145,9 @@ function PendingTools({
             <h3 className="m-0 mb-2 text-base font-semibold">
               <code>{t.name}</code> {t.change === "added" ? "(new)" : "(changed)"}
             </h3>
+            {changedParts(t).length > 0 ? (
+              <p className="m-0 mb-2 text-sm">{changedPartsText(changedParts(t))}</p>
+            ) : null}
             {appGrantsRemovedBy(t) > 0 ? (
               <Notice tone="warn">
                 <p>

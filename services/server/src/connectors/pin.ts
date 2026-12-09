@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { canonicalJson, mcpServerSegment } from "@kaiju/protocol";
 import {
   UI_RESOURCE_URI_PATTERN,
+  pinnedToolAnnotationsSchema,
   pinnedToolSchema,
   type PinnedTool,
   type PinnedToolUi,
@@ -12,11 +13,14 @@ import { schemaWithinLimits } from "./schema-limits.js";
 /**
  * Pinning (KOBE-101, spec D27 "rug-pull resistant tool surfaces"): turns a server's live
  * `tools/list` into the snapshot stored on `connectors.tools_snapshot`. Each tool is pinned by the
- * SHA-256 of the canonical JSON (RFC 8785 via `canonicalJson`) of exactly its name, description and
- * input schema, so key order and JSON whitespace never change a pin and any change to the three
- * fields does. Title, annotations and output schema are stored but not part of the pin. A tool
- * that names an MCP Apps template (`_meta.ui.resourceUri`, KOBE-433) pins it too, so pointing the
- * tool at another template is drift; tools without one keep the hash they always had.
+ * SHA-256 of the canonical JSON (RFC 8785 via `canonicalJson`) of exactly its name, description,
+ * input schema and annotations, so key order and JSON whitespace never change a pin and any change
+ * to those fields does. The annotations (readOnlyHint, destructiveHint, idempotentHint,
+ * openWorldHint, title) are pinned as Kaiju keeps them (KOBE-936): exposure, the read-only app
+ * rule and app write grants depend on them, so an annotation-only change is drift too. Title and
+ * output schema are stored but not part of the pin. A tool that names an MCP Apps template
+ * (`_meta.ui.resourceUri`, KOBE-433) pins it too, so pointing the tool at another template is
+ * drift; tools without one carry no `ui` key in the hash.
  */
 
 /** What a server may send per tool; unknown keys are dropped, malformed ones fail the snapshot. */
@@ -74,18 +78,47 @@ export interface PinInput {
   readonly ui?: PinnedToolUi | undefined;
 }
 
+export interface AnnotatedPinInput extends PinInput {
+  /** As listed (unknown keys are dropped) or as pinned; missing means none. */
+  readonly annotations?: Record<string, unknown> | undefined;
+}
+
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-/** SHA-256 (hex) over the canonical form of `{description, inputSchema, name}` (and `ui`). */
-export function toolHash(tool: PinInput): string {
+const pinFields = (tool: PinInput) => ({
+  name: tool.name,
+  description: tool.description ?? "",
+  inputSchema: tool.inputSchema,
+  ...(tool.ui === undefined ? {} : { ui: tool.ui }),
+});
+
+/**
+ * The annotations as Kaiju stores them (unknown keys dropped), so the hash covers exactly what is
+ * pinned. Malformed ones hash as listed: `pinnedToolSchema` then refuses the tool anyway.
+ */
+function pinnedAnnotations(annotations: Record<string, unknown> | undefined): unknown {
+  const parsed = pinnedToolAnnotationsSchema.safeParse(annotations ?? {});
+  return parsed.success ? parsed.data : annotations;
+}
+
+/**
+ * SHA-256 (hex) over the canonical form of `{annotations, description, inputSchema, name}` (and
+ * `ui`). `annotations` is always present (`{}` when none), so this hash never equals a
+ * {@link legacyToolHash}.
+ */
+export function toolHash(tool: AnnotatedPinInput): string {
   return sha256(
-    canonicalJson({
-      name: tool.name,
-      description: tool.description ?? "",
-      inputSchema: tool.inputSchema,
-      ...(tool.ui === undefined ? {} : { ui: tool.ui }),
-    }),
+    canonicalJson({ ...pinFields(tool), annotations: pinnedAnnotations(tool.annotations) }),
   );
+}
+
+/**
+ * The hash pins carried before KOBE-936: name, description and input schema (and `ui`), without
+ * the annotations. Only for recognizing such a pin on refresh (`applyDrift` adopts the new
+ * hash when the stored annotations equal the live ones); never for pinning.
+ */
+export function legacyToolHash(tool: PinInput): string {
+  return sha256(canonicalJson(pinFields(tool)));
 }
 
 /** One hash over the whole snapshot: the sorted `(name, sha256)` pairs, so tool order is moot. */

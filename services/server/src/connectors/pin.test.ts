@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
+import { canonicalJson } from "@kaiju/protocol";
 import { describe, expect, it } from "vitest";
-import { buildSnapshot, snapshotHash, toolHash } from "./pin.js";
+import { buildSnapshot, legacyToolHash, snapshotHash, toolHash } from "./pin.js";
 
 const tool = {
   name: "create_issue",
@@ -41,8 +43,8 @@ describe("toolHash", () => {
     expect(toolHash(spaced)).toBe(toolHash(tool));
   });
 
-  it("ignores fields outside name, description and input schema", () => {
-    const extra = { ...tool, title: "x", annotations: { readOnlyHint: true } };
+  it("ignores fields outside name, description, input schema and annotations", () => {
+    const extra = { ...tool, title: "x", outputSchema: { type: "object" } };
     expect(toolHash(extra)).toBe(toolHash(tool));
   });
 
@@ -68,6 +70,50 @@ describe("toolHash", () => {
   });
 });
 
+describe("annotations are part of the pin (KOBE-936)", () => {
+  const hints = [
+    { readOnlyHint: true },
+    { readOnlyHint: false },
+    { destructiveHint: true },
+    { destructiveHint: false },
+    { idempotentHint: true },
+    { openWorldHint: false },
+    { title: "Create" },
+  ];
+
+  it("changes when any annotation is added, removed or flipped", () => {
+    const hashes = [{}, ...hints].map((annotations) => toolHash({ ...tool, annotations }));
+    expect(new Set(hashes).size).toBe(hints.length + 1);
+  });
+
+  it("hashes missing annotations like empty ones, and ignores keys Kaiju does not keep", () => {
+    expect(toolHash(tool)).toBe(toolHash({ ...tool, annotations: {} }));
+    expect(toolHash({ ...tool, annotations: { readOnlyHint: true, junk: 1 } })).toBe(
+      toolHash({ ...tool, annotations: { readOnlyHint: true } }),
+    );
+  });
+
+  it("buildSnapshot pins a tool's annotations: an annotation-only change is a new hash", () => {
+    const pin = (annotations: Record<string, unknown>) => {
+      const r = buildSnapshot("s", [{ ...tool, annotations }]);
+      if (!r.ok) throw new Error("fixture");
+      return r.tools[0]?.sha256;
+    };
+    expect(pin({ readOnlyHint: true })).not.toBe(pin({ readOnlyHint: false }));
+    expect(pin({ destructiveHint: true })).not.toBe(pin({}));
+  });
+
+  it("never equals the pre-KOBE-936 hash, even without annotations", () => {
+    expect(legacyToolHash(tool)).not.toBe(toolHash(tool));
+    // The pre-936 formula, which stored pins carry: name, description, input schema (and ui).
+    const old = (value: unknown) =>
+      createHash("sha256").update(canonicalJson(value)).digest("hex");
+    expect(legacyToolHash(tool)).toBe(old(tool));
+    const ui = { resource_uri: "ui://jira/app" };
+    expect(legacyToolHash({ ...tool, ui })).toBe(old({ ...tool, ui }));
+  });
+});
+
 describe("buildSnapshot", () => {
   it("pins every tool with its Pi name, hash and status", () => {
     const result = buildSnapshot("my-jira", [
@@ -81,7 +127,7 @@ describe("buildSnapshot", () => {
       ["get.issue", "mcp__my_jira__get_issue", "pinned"],
     ]);
     expect(result.tools[0]).toMatchObject({
-      sha256: toolHash(tool),
+      sha256: toolHash({ ...tool, annotations: { readOnlyHint: false } }),
       title: "Create",
       description: "Create an issue",
       annotations: { readOnlyHint: false },
