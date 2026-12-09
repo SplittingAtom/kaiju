@@ -77,4 +77,11 @@ No guide change: test-only, nothing a member, admin or agent sees changes.
 ## Evidence
 
 - ac-1: see Fix. `grep -n "sleep\|Date.now" two-replicas-site.db.test.ts` finds nothing.
-- ac-2: see below.
+- Through a TCP proxy adding 60 ms per packet: 2 of the old file's 4 tests failed (the crash test timed out at
+  30 s and took the KOBE-286 test with it); the new file passed all 4.
+- ac-2: **50 of 50** consecutive runs of the whole package
+  (`vitest run -c vitest.db.config.ts`, 7 files, 32 tests) with `VITEST_MAX_WORKERS=2`, so files
+  ran side by side as they did when it failed (2026-12-09 09:24 to 09:45 local). Load at the same
+  time: 4 CPU burners (`node -e 'for(;;){}'`), the `@kaiju/db` Postgres suite run back to back on
+  the same dev Postgres (2 workers), and the other agents' lanes on the VM (load average 6 to 8 on
+  12 cores). Before the fix the same package runs failed 3 times in 46.
