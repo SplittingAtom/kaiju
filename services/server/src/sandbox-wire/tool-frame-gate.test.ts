@@ -561,6 +561,47 @@ describe("tool frame gate: each kind's own stages (KOBE-706 review)", () => {
     },
   );
 
+  it("gives the allowance back when file.edit_propose is refused busy, so a retry passes (KOBE-946)", async () => {
+    const spies = verdict("ok");
+    const release = vi.spyOn(AllowedArtifactCalls.prototype, "release");
+    const kind = kindOf("file.edit_propose");
+    const h = await connected(ALL_CAPABILITIES);
+    h.socket.deliver(frameOf(kind));
+    await tick(30); // the first proposal holds the connection's one slot (maxPendingArtifactPuts 1)
+    expect(reached.length).toBeGreaterThan(0);
+    reached.length = 0;
+    const second = frameOf(kind);
+    h.socket.deliver(second);
+    await tick();
+    const o = outcome(h, kind);
+    expect(o.reached).toEqual([]);
+    expect(o.answers).toEqual([
+      {
+        v: 1,
+        type: "file.edit_propose_result",
+        ok: false,
+        error: {
+          code: "storage_failed",
+          message: "Too many edits are being proposed at once. Try again.",
+        },
+      },
+    ]);
+    expect(spies.consume).toHaveBeenCalledTimes(2);
+    expect(release.mock.calls).toEqual([[RUN, second.tool_call_id]]);
+  });
+
+  it("refuses a frame whose later duplicate type key differs from its prefix (KOBE-946)", async () => {
+    const spies = verdict("ok");
+    const kind = kindOf("file.edit_propose");
+    const h = await connected(ALL_CAPABILITIES);
+    const text = JSON.stringify(frameOf(kind)).replace(/}$/, ',"type":"file.open"}');
+    h.socket.emit("message", Buffer.from(text), false);
+    await tick();
+    expect(h.socket.sent.map((f) => [f.type, f.code])).toEqual([["error", "malformed_frame"]]);
+    expect(reached).toEqual([]);
+    expect(spies.consume).not.toHaveBeenCalled();
+  });
+
   it("refuses notebook.run when the replica has no notebook storage", async () => {
     const spies = verdict("ok");
     const kind = kindOf("notebook.run");
