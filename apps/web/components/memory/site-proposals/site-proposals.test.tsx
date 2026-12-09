@@ -282,7 +282,14 @@ describe("Your Site proposals (My memory)", () => {
         proposals:
           state !== "closed"
             ? []
-            : [sp({ ...own, id: cursor ? "o2" : "o1", state: "rejected", statement: cursor ? "Older" : "Newer" })],
+            : [
+                sp({
+                  ...own,
+                  id: cursor ? "o2" : "o1",
+                  state: "rejected",
+                  statement: cursor ? "Older" : "Newer",
+                }),
+              ],
         counts: {},
         nextCursor: state === "closed" && !cursor ? "next" : null,
       })) as never);
