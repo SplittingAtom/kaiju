@@ -1,6 +1,7 @@
 # KOBE-563: executor shard, idle sandbox never hibernates
 
-- **Status:** committed on `kobe-563-executor-shard`, not pushed
+- **Status:** first fix merged (b13b6aa5a, via the egress-access lane); second pass 2026-12-09 on
+  `kobe-563-executor-shard` (PR below): ac-3 evidence, remaining single-shot hibernates, slow-runner run
 - **Kind of fix:** e2e harness (containment and diagnostics). The underlying product hang is the
   open KOBE-415 one, below; it is not fixed here.
 
@@ -68,6 +69,32 @@ had a trial tool run hit the timeout: the hang is rare and not tied to runner sp
   tool run after a wake completed", fails for that shard. The hang is a real product
   bug, so it should not pass silently, but it no longer drags the sync and token-rotation
   checks down or pushes the job toward its timeout (worst case about 2 min plus 30 s instead of 17 min).
+
+## Second pass, 2026-12-09
+
+Cause re-checked against the product code: the idle timer is right. `lockIfIdle` measures idle from
+the later of `sandboxes.last_active_at` and the user's latest run end, and refuses only while a run
+is queued/running/waiting or a command is pending/delivered (or another replica holds the row,
+SKIP LOCKED). Nothing there depends on runner speed; the 2026-11-07 failures were the hung run
+above (its cause fixed by KOBE-607). No product change.
+
+**ac-3 (CI history).** Every completed, non-cancelled e2e run from 2026-11-25 to 2026-12-09 (last
+200 runs of e2e.yml): 93 executor shards, all `success` (38 merge-queue, 53 pull request, 2
+nightly), 27-37 min against the 60-min limit. In the 46 job logs read (2026-12-03 onward), all 8
+trials printed `hibernate=ok`, no `sandbox is busy` report (the cancel fallback never fired), no
+`did not end` block, no FAIL; executor-on first-token p95 4.4-7.6 s (limit 20 s).
+
+**ac-2, the rest.** Two hibernations outside e2e/executor/ were still one attempt (a fixed window):
+"an idle sandbox can be hibernated" (32-hibernate-wake.sh) and "the idle sandbox hibernates"
+(33-workspace-sync.sh). Both now poll for the `"hibernated":true` answer with a 30 s budget (one
+attempt on a healthy install) and print the last answer on failure.
+
+**Slow-runner reproduction.** e2e.yml takes a manual `cpu_hogs` input (0-16, validated, manual
+runs only): that many busy loops share the hosted runner's 4 vCPUs with k3d for the whole shard.
+Run of the executor shard alone with 4 hogs: RESULT_PLACEHOLDER
+
+Tests first: shell e2e checks, no unit seam; the reproduction run is their test.
+Docs: none (CI harness only; nothing a member, admin or agent sees).
 
 ## What CI should show (ac-3, coordinator)
 
