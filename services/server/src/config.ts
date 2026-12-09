@@ -116,10 +116,7 @@ const configSchema = z.object({
     .string()
     .transform((v) => (v === "" ? undefined : v))
     .pipe(
-      z
-        .string()
-        .min(32, "KAIJU_SCHEDULER_INTERNAL_KEY must be at least 32 characters")
-        .optional(),
+      z.string().min(32, "KAIJU_SCHEDULER_INTERNAL_KEY must be at least 32 characters").optional(),
     )
     .optional(),
   // What the server presents to the MCP proxy's internal routes (probe, app calls; KOBE-693),

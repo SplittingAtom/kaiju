@@ -141,7 +141,12 @@ describe("followServerTelemetry (KOBE-932: a process that built its controller i
     KAIJU_OTEL_CONFIG_URL: "http://kaiju-server:8082",
     KAIJU_OTEL_CONFIG_KEY: "s".repeat(40),
   };
-  const off = { enabled: false, headers: {}, captureContent: false, serviceName: "kaiju-scheduler" };
+  const off = {
+    enabled: false,
+    headers: {},
+    captureContent: false,
+    serviceName: "kaiju-scheduler",
+  };
 
   it("applies the server's answer to the given controller, keeping its service name", async () => {
     const controller = createTelemetryController(off);

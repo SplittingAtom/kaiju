@@ -185,9 +185,7 @@ function internalListener(
             internalKey,
             i.config.modelGatewayInternalKey,
             i.config.schedulerInternalKey,
-          ].filter(
-            (k): k is string => k !== undefined,
-          ),
+          ].filter((k): k is string => k !== undefined),
           // The egress proxy carries sandbox traffic: it never dials a collector, its spans go
           // through the server (relay), and it never gets the collector's headers.
           relayKeys: i.config.egressProxyInternalKey ? [i.config.egressProxyInternalKey] : [],

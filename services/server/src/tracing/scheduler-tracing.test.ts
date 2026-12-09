@@ -45,8 +45,7 @@ afterEach(async () => {
 
 const dbWith = (stored: StoredTracing | undefined) =>
   ({
-    execute: () =>
-      Promise.resolve({ rows: stored ? [{ value: JSON.stringify(stored) }] : [] }),
+    execute: () => Promise.resolve({ rows: stored ? [{ value: JSON.stringify(stored) }] : [] }),
   }) as unknown as KaijuDb;
 
 /** The console saved headers for the Helm endpoint: sealed, so only the server can open them. */
@@ -79,7 +78,10 @@ function schedulerWith(stored: StoredTracing | undefined, env: Record<string, st
     keys: [SCHEDULER_KEY],
   });
   const fetchFn = ((url: string, init?: RequestInit) =>
-    routes.request(new URL(url).pathname.replace("/internal/v1/telemetry", ""), init)) as typeof fetch;
+    routes.request(
+      new URL(url).pathname.replace("/internal/v1/telemetry", ""),
+      init,
+    )) as typeof fetch;
   const schedEnv = {
     ...helmEnv,
     KAIJU_OTEL_CONFIG_URL: "http://kaiju-server:8082",

@@ -114,16 +114,18 @@ describe("tracing set in the Site console (KOBE-643)", () => {
   it("lets the proxies, the gateway and the scheduler ask the server, each with its own key", () => {
     const ms = render();
     const keys = Object.fromEntries(
-      ["kaiju-mcp-proxy", "kaiju-egress-proxy", "kaiju-model-gateway", "kaiju-scheduler"].map((d) => {
-        const env = deploymentEnv(ms, d);
-        expect(env.find((e) => e.name === "KAIJU_OTEL_CONFIG_URL")?.value, d).toBe(
-          "http://kaiju-server:8082",
-        );
-        return [
-          d,
-          env.find((e) => e.name === "KAIJU_OTEL_CONFIG_KEY")?.valueFrom.secretKeyRef.name,
-        ];
-      }),
+      ["kaiju-mcp-proxy", "kaiju-egress-proxy", "kaiju-model-gateway", "kaiju-scheduler"].map(
+        (d) => {
+          const env = deploymentEnv(ms, d);
+          expect(env.find((e) => e.name === "KAIJU_OTEL_CONFIG_URL")?.value, d).toBe(
+            "http://kaiju-server:8082",
+          );
+          return [
+            d,
+            env.find((e) => e.name === "KAIJU_OTEL_CONFIG_KEY")?.valueFrom.secretKeyRef.name,
+          ];
+        },
+      ),
     );
     expect(keys).toEqual({
       "kaiju-mcp-proxy": "kaiju-mcp-proxy-internal",
@@ -132,7 +134,10 @@ describe("tracing set in the Site console (KOBE-643)", () => {
       "kaiju-scheduler": "kaiju-scheduler-internal",
     });
     for (const name of ["kaiju-model-gateway-internal", "kaiju-scheduler-internal"]) {
-      expect(ms.some((m) => m.kind === "Secret" && m.metadata.name === name), name).toBe(true);
+      expect(
+        ms.some((m) => m.kind === "Secret" && m.metadata.name === name),
+        name,
+      ).toBe(true);
     }
     const server = deploymentEnv(ms, "kaiju-server");
     expect(server.find((e) => e.name === "KAIJU_MODEL_GATEWAY_INTERNAL_KEY")?.valueFrom).toEqual({
