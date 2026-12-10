@@ -119,7 +119,14 @@ export interface PreviewPicked {
 
 /** Why the vector leg was or was not used (MW-D2). */
 export type PreviewVectorStatus =
-  "used" | "not_needed" | "no_model" | "no_pgvector" | "over_time_budget" | "failed";
+  | "used"
+  | "not_needed"
+  | "no_model"
+  | "no_pgvector"
+  | "over_time_budget"
+  | "failed"
+  /** Site layers only (MW-15): no Workspace pays for the prompt's embedding, so keywords only. */
+  | "no_workspace";
 
 export interface PreviewNotesFile {
   readonly scope: MemoryScope;
@@ -145,7 +152,8 @@ export interface PreviewNotes {
 }
 
 export interface PreviewResult {
-  readonly viewpoint: PreviewViewpoint["kind"];
+  /** `site_layers`: Site layers only, no Workspace (MW-15). */
+  readonly viewpoint: PreviewViewpoint["kind"] | "site_layers";
   readonly query: {
     readonly text: string;
     readonly words: readonly string[];
@@ -172,6 +180,12 @@ export interface PreviewResult {
   readonly picked: readonly PreviewPicked[];
   /** Eligible items left out (the block's own count). */
   readonly omittedCount: number;
+  /**
+   * Picked items marked `held` (placement `stable_plus_delta`, KOBE-957): started from a message,
+   * the thread's held set as that run gets it; in a fresh conversation (an epoch start) its own
+   * picks. 0 under any other placement.
+   */
+  readonly heldCount: number;
   /** Eligible items per lane past the per-lane read (counted as did not fit, not listed). */
   readonly notRead: Partial<Record<SelectLane, number>>;
   /** Counted only, never read (MW-7); null in the viewer's own view. */

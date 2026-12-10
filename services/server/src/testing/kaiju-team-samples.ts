@@ -53,6 +53,7 @@ export const KAIJU_TEAM_SAMPLES: Readonly<Record<string, unknown>> = {
   },
   team_memory_items_list: {},
   team_memory_item_get: { id: ID },
+  team_memory_preview: { prompt: "What do we know about invoices?" },
   team_egress_list: {},
   team_egress_enable: { domain: "*.example.com", from_enabled: false },
   team_egress_disable: { domain: "example.com", from_enabled: true },

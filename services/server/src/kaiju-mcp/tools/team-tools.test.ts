@@ -62,6 +62,7 @@ const TEAM_TOOLS = [
   "team_memory_set",
   "team_memory_items_list",
   "team_memory_item_get",
+  "team_memory_preview",
   "team_egress_list",
   "team_egress_enable",
   "team_egress_disable",

@@ -48,6 +48,7 @@ import {
 import { suggestSchema } from "../../../memory/suggestions/suggest.js";
 import { siteItemsQuery, workspaceItemsQuery } from "../../../routes/memory-quality.js";
 import { threadQuery } from "../../../routes/memory-review.js";
+import { memoryPreviewRequestSchema } from "../../../memory/preview/wire.js";
 import { listQuery as suggestionListQuery } from "../../../routes/memory-suggestions.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
 import {
@@ -333,6 +334,39 @@ const passSignals = {
   edited_before_save: int,
 };
 
+// The Memory Workbench preview (`routes/memory-workbench.ts`, KOBE-957): one body, three places.
+const PreviewBody = named("MemoryPreviewBody", memoryPreviewRequestSchema);
+const Preview = untyped("MemoryPreview", {
+  ...obj({
+    viewpoint: oneOfStrings("self", "all_members", "member", "site_layers"),
+    query: { type: "object" },
+    agent: { type: "object" },
+    budget: { type: "object" },
+    placement: str,
+    candidates: arr({ type: "object" }),
+    picked: arr({ type: "object" }),
+    omittedCount: int,
+    heldCount: int,
+    notRead: counts,
+    hidden: nullable({ type: "object" }),
+    rendered: nullable({ type: "object" }),
+    notes: { type: "object" },
+    vectors: { type: "object" },
+    recall: nullable(arr({ type: "object" })),
+    weights: { type: "object" },
+  }),
+  description:
+    "The engine's answer (`memory/preview/types.ts` PreviewResult): every candidate with its " +
+    "verdict, reason and score parts, the picked list in delivery order with bytes, notes, " +
+    "vector status, what recall would return. Shared views never carry personal memories.",
+});
+const PREVIEW_ERRORS = ["403", "404", "429"] as const;
+const preview: CatalogDetail = {
+  body: PreviewBody,
+  response: Preview,
+  errors: [...PREVIEW_ERRORS],
+};
+
 export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
   // Notes docs (`routes/memory/`): storage failures are 503.
   "get /v1/memory": {
@@ -615,6 +649,8 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
       }),
     ),
   },
+  "post /v1/memory/workbench/preview": preview,
+  "post /v1/team/memory/workbench/preview": preview,
   "post /v1/memory/vectors/build": {
     body: null,
     status: 202,
@@ -625,6 +661,7 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
 };
 
 export const siteMemoryDetails: Readonly<Record<string, CatalogDetail>> = {
+  "post /v1/site/memory/workbench/preview": preview,
   "get /v1/site/memory/proposals": {
     query: siteProposalListQuerySchema,
     response: untyped(

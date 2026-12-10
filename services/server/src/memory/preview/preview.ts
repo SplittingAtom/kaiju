@@ -1,27 +1,31 @@
 import { withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import {
-  SEMANTIC_MEMORY_BLOCK_MAX_BYTES,
-  SEMANTIC_MEMORY_BLOCK_MIN_BYTES,
   semanticContextText,
   semanticMemoryRenderedBytes,
   type AgentMemorySetting,
   type RunSemanticMemory,
 } from "@kaiju/protocol";
 import { memoryPlan, readAgentMemory, readRunMemoryPlan } from "../../agents/run-memory.js";
-import { OPERATION_LIMITS, admitOperation } from "../../operation-limits.js";
-import type { RateLimitDb, RateLimitVerdict } from "../../rate-limit.js";
 import type { BlobStore } from "../../retention/blobs.js";
 import { canAccessProject } from "../access.js";
 import { applyPlacement, effectivePlacement } from "../items/placement.js";
 import type { ItemRow } from "../items/item-row.js";
 import {
   freshQueryContext,
+  heldFor,
   pickSemantic,
   queryWords,
   readLaneCandidates,
   readQueryContext,
 } from "../items/run-memory.js";
 import { SELECT_LANES, type SelectLane } from "../items/select.js";
+import {
+  PreviewError,
+  assertMayPreview,
+  chargePreview,
+  checkInput,
+  type PreviewViewer,
+} from "./guard.js";
 import { previewRecall } from "./recall.js";
 import {
   isWorkspaceMember,
@@ -43,8 +47,11 @@ import { PREVIEW_WEIGHTS, buildVerdicts, renderedItems, type WithheldLane } from
  * the vector leg, `rankVectors`, `memoryScore` and `selectRunMemory`, the placement, the sandbox's
  * renderer, `buildRunMemory`'s `MEMORY.md` read, `rankRecall`), so a preview and a run on the same
  * input pick the same items in the same order. It records nothing, starts no sandbox and needs no
- * run; the only cost is the prompt's embedding, paid by the viewer (rate limited by the routes:
- * {@link admitMemoryPreview}).
+ * run; the only cost is the prompt's embedding, paid by the viewer, so every call is counted
+ * against the viewer's limit here, before anything else (KOBE-957: no route or tool can skip it).
+ *
+ * Who may ask (KOBE-957, `guard.ts`): a member of the Workspace for their own view; a shared view
+ * only for a Workspace or Site memory curator who is a member (MW-13, MW-16).
  *
  * Viewpoint (MW-7) is applied before anything is read: in a shared view the personal and portable
  * lanes and personal notes are never read, for anyone (the viewer included), only counted. In the
@@ -59,45 +66,16 @@ export interface PreviewDeps {
   readonly embeddings?: PreviewEmbedder;
 }
 
-export interface PreviewViewer {
-  readonly userId: string;
-}
-
-export type PreviewErrorCode =
-  | "invalid_prompt"
-  | "invalid_budget"
-  | "not_a_member"
-  | "agent_not_found"
-  | "project_not_found"
-  | "message_not_found";
-
-export class PreviewError extends Error {
-  constructor(
-    readonly code: PreviewErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = "PreviewError";
-  }
-}
+export {
+  PREVIEW_PROMPT_MAX_CHARS,
+  PreviewError,
+  admitMemoryPreview,
+  type PreviewViewer,
+} from "./guard.js";
+export type { PreviewErrorCode } from "./guard.js";
 
 /** The fence nonce shown in the rendered block (a sandbox derives its own per thread). */
 export const PREVIEW_NONCE = "0000000000000000";
-/** Longest prompt accepted (the query uses its first 4,000 characters, the trigram 500). */
-export const PREVIEW_PROMPT_MAX_CHARS = 20_000;
-
-function checkInput(input: PreviewInput): void {
-  if (input.prompt.trim() === "" || input.prompt.length > PREVIEW_PROMPT_MAX_CHARS)
-    throw new PreviewError("invalid_prompt", "Type a prompt of at most 20,000 characters.");
-  const kib = input.budgetKib;
-  if (
-    kib !== undefined &&
-    (!Number.isInteger(kib) ||
-      kib * 1024 < SEMANTIC_MEMORY_BLOCK_MIN_BYTES ||
-      kib * 1024 > SEMANTIC_MEMORY_BLOCK_MAX_BYTES)
-  )
-    throw new PreviewError("invalid_budget", "The budget is a whole number from 4 to 16 KiB.");
-}
 
 interface Context {
   readonly text: string;
@@ -107,6 +85,8 @@ interface Context {
   readonly setting: AgentMemorySetting;
   readonly projectId: string | null;
   readonly source: "fresh" | "message";
+  /** The source message's thread (held set); null for a fresh conversation. */
+  readonly threadId: string | null;
 }
 
 /** The query context: a new conversation, or the viewer's own past message (MW-9). */
@@ -117,7 +97,12 @@ async function readContext(
 ): Promise<Context> {
   const { teamId } = input;
   const agent = input.agent
-    ? await readAgentMemory(tx, teamId, input.agent, viewer.userId)
+    ? await readAgentMemory(
+        tx,
+        teamId,
+        input.agent,
+        input.viewpoint.kind === "self" ? viewer.userId : null,
+      )
     : undefined;
   if (input.agent && agent === undefined)
     throw new PreviewError("agent_not_found", "That agent was not found in this Workspace.");
@@ -134,7 +119,13 @@ async function readContext(
     });
     // No agent chosen: the conversation's own (its version's setting, as its runs read it).
     const setting = agent?.setting ?? (await readRunMemoryPlan(tx, { teamId, runId })).setting;
-    return { ...ctx, setting, projectId: source.projectId, source: "message" };
+    return {
+      ...ctx,
+      setting,
+      projectId: source.projectId,
+      source: "message",
+      threadId: source.threadId,
+    };
   }
   const projectId = input.projectId ?? null;
   const projectName = projectId === null ? null : await readProjectName(tx, teamId, projectId);
@@ -146,7 +137,7 @@ async function readContext(
     agentName: agent?.name ?? null,
     projectName,
   });
-  return { ...ctx, setting: agent?.setting ?? "all", projectId, source: "fresh" };
+  return { ...ctx, setting: agent?.setting ?? "all", projectId, source: "fresh", threadId: null };
 }
 
 /** Whose project access counts: may the viewer read it, and would the subject's run get it. */
@@ -177,10 +168,10 @@ export async function previewRunMemory(
   input: PreviewInput,
 ): Promise<PreviewResult> {
   checkInput(input);
+  await chargePreview(deps.db, viewer.userId);
   return withTeam(deps.db, input.teamId, async (tx) => {
-    if (!(await isWorkspaceMember(tx, input.teamId, viewer.userId)))
-      throw new PreviewError("not_a_member", "You are not a member of this Workspace.");
     const vp = input.viewpoint;
+    await assertMayPreview(tx, input.teamId, viewer, vp.kind !== "self");
     if (vp.kind === "member" && !(await isWorkspaceMember(tx, input.teamId, vp.userId)))
       throw new PreviewError("not_a_member", "That person is not a member of this Workspace.");
     return previewIn(tx, deps, viewer, input);
@@ -241,9 +232,20 @@ async function previewIn(
   const placement = effectivePlacement(settings.placement, { agentPlaces: true });
   const nothing =
     (!policy && lanes.length === 0) || (!plan.semantic && pick.semantic.items.length === 0);
+  // From a message under stable_plus_delta: the thread's held set as that run would get it
+  // (KOBE-957), over the lanes this view reads. A fresh conversation starts its epoch: none.
+  const held =
+    !nothing && placement === "stable_plus_delta" && ctx.threadId !== null && input.sourceRunId
+      ? await heldFor(
+          tx,
+          { ...who, threadId: ctx.threadId, runId: input.sourceRunId },
+          lanes,
+          settings.stable_repick_every,
+        )
+      : undefined;
   const sent: RunSemanticMemory = nothing
     ? { items: [], omitted_count: 0 }
-    : applyPlacement(pick.semantic, placement, { budgetBytes });
+    : applyPlacement(pick.semantic, placement, { budgetBytes, ...(held ? { held } : {}) });
 
   const access = await projectAccess(tx, viewer, input, ctx.projectId);
   const self = input.viewpoint.kind === "self";
@@ -313,6 +315,7 @@ async function previewIn(
     candidates,
     picked,
     omittedCount: sent.omitted_count + dropped,
+    heldCount: shown.filter((i) => i.held === true).length,
     notRead: pick.beyond,
     hidden,
     rendered: render
@@ -323,17 +326,4 @@ async function previewIn(
     recall,
     weights: PREVIEW_WEIGHTS,
   };
-}
-
-/**
- * Counts one preview against the member's limit (MW-D2: 20 a minute, across Workspaces and
- * levels), for the routes to apply before {@link previewRunMemory}; refused: answer
- * `rateLimited(c, OPERATION_LIMITS.memoryPreview, verdict)`.
- */
-export function admitMemoryPreview(
-  db: RateLimitDb,
-  userId: string,
-  now?: number,
-): Promise<RateLimitVerdict> {
-  return admitOperation(db, OPERATION_LIMITS.memoryPreview, userId, now);
 }

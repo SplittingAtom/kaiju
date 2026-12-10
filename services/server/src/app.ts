@@ -33,6 +33,11 @@ import {
 import { memorySuggestionRoutes } from "./routes/memory-suggestions.js";
 import { memorySettingsRoutes } from "./routes/memory-settings.js";
 import { memoryVectorRoutes } from "./routes/memory-vectors.js";
+import {
+  memoryWorkbenchRoutes,
+  siteMemoryWorkbenchRoutes,
+  teamMemoryWorkbenchRoutes,
+} from "./routes/memory-workbench.js";
 import { memoryQualityRoutes, siteMemoryQualityRoutes } from "./routes/memory-quality.js";
 import { siteMemoryStewardRoutes, teamMemoryStewardRoutes } from "./routes/memory-stewards.js";
 import { uploadRoutes } from "./routes/uploads.js";
@@ -319,6 +324,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/workspaces", teamWorkspaceRebuildRoutes(deps));
   api.route("/team/agent-roster", teamAgentRosterRoutes(deps));
   api.route("/team/memory/stewards", teamMemoryStewardRoutes(deps));
+  api.route("/team/memory/workbench", teamMemoryWorkbenchRoutes(deps));
   // The console homes' "Needs your attention" (KOBE-850).
   api.route("/team/attention", teamAttentionRoutes(deps));
   // The console homes' summary tiles (KOBE-852).
@@ -363,6 +369,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/notifications", notificationRoutes(deps));
   api.route("/memory/settings", memorySettingsRoutes(deps));
   api.route("/memory/vectors", memoryVectorRoutes(deps));
+  api.route("/memory/workbench", memoryWorkbenchRoutes(deps));
   api.route("/memory/semantic/items", memoryItemRoutes(deps));
   api.route("/memory/semantic", memoryTransferRoutes(deps));
   api.route("/memory/review", memoryReviewRoutes(deps));
@@ -411,6 +418,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/site/memory/stewards", siteMemoryStewardRoutes(deps));
   api.route("/site/memory/proposals", siteMemoryProposalRoutes(deps));
   api.route("/site/memory/quality", siteMemoryQualityRoutes(deps));
+  api.route("/site/memory/workbench", siteMemoryWorkbenchRoutes(deps));
   api.route("/site/sso", siteSsoMappingRoutes(deps));
   api.route("/site/policy", sitePolicyRoutes(deps));
   api.route("/site/users", siteUsersRoutes(deps));

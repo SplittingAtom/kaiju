@@ -11,7 +11,9 @@ import {
   admitMemoryPreview,
   previewRunMemory,
   type PreviewDeps,
+  type PreviewViewer,
 } from "./preview/preview.js";
+import { previewSiteLayers } from "./preview/site-layers.js";
 import type { PreviewInput, PreviewResult } from "./preview/types.js";
 import type { PreviewEmbedder } from "./preview/vectors.js";
 
@@ -94,7 +96,12 @@ beforeAll(async () => {
 afterAll(() => fx.teardown());
 afterEach(async () => {
   await fx.admin.query(`UPDATE teams SET settings = settings - 'memory' WHERE id = $1`, [team]);
+  await clearPreviewLimit();
 });
+
+/** The engine counts every preview (20 a minute per member): tests start each case afresh. */
+const clearPreviewLimit = () =>
+  fx.admin.query(`DELETE FROM kobe_rate_limits WHERE key LIKE '%memory-preview:%'`);
 
 /** One item and its first version, written as the database owner. */
 async function seed(o: {
@@ -169,17 +176,25 @@ const deps = (embeddings?: PreviewEmbedder): PreviewDeps => ({
   ...(embeddings ? { embeddings } : {}),
 });
 
-const preview = (who: Person, input: Partial<PreviewInput>, embeddings?: PreviewEmbedder) =>
-  previewRunMemory(
-    deps(embeddings),
-    { userId: who.id },
-    {
-      teamId: team,
-      viewpoint: { kind: "self" },
-      prompt: `Tell me about the ${WORD}`,
-      ...input,
-    },
-  );
+const viewerOf = (who: Person, site: Partial<PreviewViewer> = {}): PreviewViewer => ({
+  userId: who.id,
+  siteRole: null,
+  grants: [],
+  ...site,
+});
+
+const preview = (
+  who: Person,
+  input: Partial<PreviewInput>,
+  embeddings?: PreviewEmbedder,
+  site: Partial<PreviewViewer> = {},
+) =>
+  previewRunMemory(deps(embeddings), viewerOf(who, site), {
+    teamId: team,
+    viewpoint: { kind: "self" },
+    prompt: `Tell me about the ${WORD}`,
+    ...input,
+  });
 
 const verdictOf = (r: PreviewResult, id: string | undefined) =>
   r.candidates.find((c) => c.item.id === id)?.verdict;
@@ -471,5 +486,172 @@ describe("memory preview (KOBE-956)", () => {
     const before = await count();
     await preview(runner, {});
     expect(await count()).toBe(before);
+  });
+});
+
+async function setPlacement(settings: Record<string, unknown> | null) {
+  if (settings === null) {
+    await fx.admin.query(`DELETE FROM site_settings WHERE key = 'memory.settings'`);
+    return;
+  }
+  await fx.admin.query(
+    `INSERT INTO site_settings (key, value) VALUES ('memory.settings', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [JSON.stringify(settings)],
+  );
+}
+
+describe("memory preview: who may ask, and the run's rules (KOBE-957)", () => {
+  it("the engine itself counts every preview: the 21st in a minute is refused", async () => {
+    for (let i = 0; i < 20; i++) await preview(runner, {});
+    const refused = await preview(runner, {}).catch((e: unknown) => e);
+    expect(refused).toBeInstanceOf(PreviewError);
+    expect(refused).toMatchObject({ code: "rate_limited" });
+    expect((refused as PreviewError).retryAfterSeconds).toBeGreaterThan(0);
+    // Every kind of preview counts against the same limit: shared views and Site layers too.
+    await expect(
+      previewSiteLayers(deps(), viewerOf(runner, { siteRole: "admin" }), { prompt: "x" }),
+    ).rejects.toMatchObject({ code: "rate_limited" });
+    // Other members are not affected.
+    expect((await preview(other, {})).viewpoint).toBe("self");
+  });
+
+  it("a plain member never gets a shared view; Workspace and Site curators who are members do", async () => {
+    for (const viewpoint of [
+      { kind: "all_members" as const },
+      { kind: "member" as const, userId: other.id },
+    ]) {
+      await expect(preview(runner, { viewpoint })).rejects.toMatchObject({ code: "not_allowed" });
+      // A Workspace memory steward of any role.
+      await fx.admin.query(
+        `INSERT INTO memory_stewards (team_id, user_id, granted_by) VALUES ($1, $2, $3)`,
+        [team, runner.id, admin.id],
+      );
+      try {
+        expect((await preview(runner, { viewpoint })).viewpoint).toBe(viewpoint.kind);
+      } finally {
+        await fx.admin.query(`DELETE FROM memory_stewards WHERE team_id = $1 AND user_id = $2`, [
+          team,
+          runner.id,
+        ]);
+      }
+      // A Site admin or Site memory steward who is a plain member (MW-13, MW-16).
+      for (const site of [
+        { siteRole: "admin" as const },
+        { grants: ["memory_steward" as const] },
+      ]) {
+        expect((await preview(runner, { viewpoint }, undefined, site)).viewpoint).toBe(
+          viewpoint.kind,
+        );
+      }
+      // Another grant gives nothing.
+      await expect(
+        preview(runner, { viewpoint }, undefined, { grants: ["skill_reviewer"] }),
+      ).rejects.toMatchObject({ code: "not_allowed" });
+    }
+    // A Site admin who is not a member of the Workspace cannot preview it at all (MW-16).
+    const outsider = await fx.person(`out${randomBytes(2).toString("hex")}`);
+    await expect(
+      preview(outsider, { viewpoint: { kind: "all_members" } }, undefined, { siteRole: "admin" }),
+    ).rejects.toMatchObject({ code: "not_a_member" });
+  });
+
+  it("a personal agent counts only in the viewer's own view", async () => {
+    const res = await runner.browser.post("/v1/agents", {
+      scope: "personal",
+      frontmatter: { name: `Mine ${WORD}` },
+      prompt: "You are mine.",
+    });
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    const id = (res.json as { agent: { id: string } }).agent.id;
+    const pub = await runner.browser.request(
+      "POST",
+      `/v1/agents/${id}/publish`,
+      {},
+      { "if-match": "*" },
+    );
+    expect(pub.status, JSON.stringify(pub.json)).toBe(201);
+    const agent = { scope: "site" as const, id };
+    expect((await preview(runner, { agent })).query.text).toContain(`Mine ${WORD}`);
+    // Its owner as a curator in a shared view, and an admin viewing that member: not found.
+    await expect(
+      preview(runner, { agent, viewpoint: { kind: "all_members" } }, undefined, {
+        siteRole: "admin",
+      }),
+    ).rejects.toMatchObject({ code: "agent_not_found" });
+    await expect(
+      preview(admin, { agent, viewpoint: { kind: "member", userId: runner.id } }),
+    ).rejects.toMatchObject({ code: "agent_not_found" });
+    await expect(preview(admin, { agent })).rejects.toMatchObject({ code: "agent_not_found" });
+  });
+
+  it("stable_plus_delta from a message: the thread's held set is applied as the run would", async () => {
+    await setPlacement({ placement: "stable_plus_delta", stable_repick_every: 10 });
+    try {
+      // The thread's first message (its epoch run) was given the Workspace fact.
+      const first = await messageRun(runner, `About the ${WORD}`);
+      await fx.admin.query(
+        `INSERT INTO run_memory_items (team_id, run_id, item_id, version) VALUES ($1, $2, $3, 1)`,
+        [team, first.runId, item.team],
+      );
+      await fx.complete(team, first.runId);
+      const second = await withTeam(fx.db, team, async (tx) => {
+        const r = await tx.execute<{ id: string }>(sql`
+          INSERT INTO runs (team_id, thread_id, trigger, status, started_at, input)
+          VALUES (${team}, ${first.threadId}, 'user', 'running', now(), 'lorem ipsum dolor')
+          RETURNING id`);
+        return must(r.rows[0], "run").id;
+      });
+      const message = "lorem ipsum dolor";
+      const real = await withTeam(fx.db, team, (tx) =>
+        buildRunSemantic(tx, {
+          teamId: team,
+          userId: runner.id,
+          threadId: first.threadId,
+          runId: second,
+          message,
+          agentPlaces: true,
+        }),
+      );
+      const p = await preview(runner, { sourceRunId: second, prompt: message });
+      expect(p.placement).toBe("stable_plus_delta");
+      const held = p.picked.filter((i) => i.item.held === true).map((i) => i.item.id);
+      expect(held).toEqual([item.team]);
+      expect(p.heldCount).toBe(1);
+      expect(p.picked.map((i) => i.item.id)).toEqual(real?.semantic.items.map((i) => i.id));
+      // A fresh conversation starts its epoch: its own picks become the held set.
+      const fresh = await preview(runner, { prompt: `About the ${WORD}` });
+      const picks = fresh.picked.filter((i) => !i.item.policy && !i.item.pinned);
+      expect(picks.length).toBeGreaterThan(0);
+      expect(fresh.heldCount).toBe(picks.length);
+    } finally {
+      await setPlacement(null);
+    }
+  });
+
+  it("Site layers only: Policy and Site memories, for Site curators, nothing of any Workspace", async () => {
+    const outsider = await fx.person(`sl${randomBytes(2).toString("hex")}`);
+    for (const site of [{ siteRole: "admin" as const }, { grants: ["memory_steward" as const] }]) {
+      const p = await previewSiteLayers(deps(), viewerOf(outsider, site), {
+        prompt: `Tell me about the ${WORD}`,
+      });
+      expect(p.viewpoint).toBe("site_layers");
+      expect(p.candidates.every((c) => c.layer === "policy" || c.layer === "site")).toBe(true);
+      expect(p.picked.map((i) => i.item.id)).toEqual(
+        expect.arrayContaining([item.policy, item.site]),
+      );
+      expect(p.vectors.status).toBe("no_workspace");
+      expect(p.hidden).toBeNull();
+      const text = JSON.stringify(p);
+      for (const id of [item.team, item.mine, item.portable, item.theirs])
+        expect(text).not.toContain(id);
+      expect(text).not.toContain(SECRET);
+    }
+    await expect(
+      previewSiteLayers(deps(), viewerOf(runner), { prompt: "x" }),
+    ).rejects.toMatchObject({ code: "not_allowed" });
+    await expect(
+      previewSiteLayers(deps(), viewerOf(runner, { siteRole: "admin" }), { prompt: " " }),
+    ).rejects.toMatchObject({ code: "invalid_prompt" });
   });
 });

@@ -205,6 +205,23 @@ export function runMemoryStateQuery(teamId: string): ReturnType<typeof sql> {
       LEFT JOIN team_memory_settings s ON s.team_id = ${teamId}`;
 }
 
+/**
+ * {@link runMemoryStateQuery} without a Workspace (the Memory Workbench's "Site layers only",
+ * KOBE-957, MW-15): the Site switches and settings, the Workspace switches at their defaults
+ * (what every Workspace gets from the Site). Reads `site_settings` only.
+ */
+export function siteMemoryStateQuery(): ReturnType<typeof sql> {
+  const keys = [...Object.values(SITE_SWITCH_KEYS), MEMORY_SITE_SETTINGS_KEY];
+  return sql`
+    SELECT (SELECT jsonb_agg(jsonb_build_object('key', key, 'value', value)) FROM site_settings
+             WHERE key IN (${sql.join(
+               keys.map((k) => sql`${k}`),
+               sql`, `,
+             )})) AS site,
+           NULL::boolean AS memory_enabled, NULL::boolean AS project_memory_enabled,
+           NULL::jsonb AS memory`;
+}
+
 export function parseRunMemoryState(row: RunMemoryStateRow | undefined): {
   readonly memory: EffectiveMemory;
   readonly settings: MemorySiteSettings;
