@@ -99,3 +99,24 @@ export function decodeWorkspaceAccessHint(payload: string | undefined): string |
   const userId = payload.slice(WORKSPACE_ACCESS_PREFIX.length);
   return uuid.safeParse(userId).success ? userId.toLowerCase() : undefined;
 }
+
+/**
+ * Skill draft hint (KOBE-961): "this draft has a new revision, or its queued edits changed". Ids
+ * only: the draft id, never its team, name or content. The hub wakes the draft's open change
+ * streams, which re-read under their own session's team and the viewer's draft rights, so a hint
+ * from another team, or a forged one, costs one indexed read and sends nothing.
+ */
+const SKILL_DRAFT_PREFIX = "sd:";
+
+export function encodeSkillDraftHint(draftId: string): string {
+  return `${SKILL_DRAFT_PREFIX}${draftId}`;
+}
+
+/** The draft id of a skill draft hint; undefined for anything else (never throws). */
+export function decodeSkillDraftHint(payload: string | undefined): string | undefined {
+  if (payload === undefined || payload.length > 64 || !payload.startsWith(SKILL_DRAFT_PREFIX)) {
+    return undefined;
+  }
+  const draftId = payload.slice(SKILL_DRAFT_PREFIX.length);
+  return uuid.safeParse(draftId).success ? draftId.toLowerCase() : undefined;
+}

@@ -5,6 +5,7 @@ import type { ImportDeps } from "../skills/import/service.js";
 import type { WorkspaceSync } from "../workspace-sync/index.js";
 import { draftEditRoutes } from "./skill-drafts/edits.js";
 import { draftManifestRoutes } from "./skill-drafts/manifest.js";
+import { draftRevisionRoutes } from "./skill-drafts/revisions.js";
 import { draftSaveRoutes } from "./skill-drafts/saves.js";
 import { draftKit } from "./skill-drafts/shared.js";
 import { draftStartRoutes } from "./skill-drafts/starts.js";
@@ -19,8 +20,9 @@ export { draftJson, readBounded } from "./skill-drafts/shared.js";
  * `PATCH /:id` (`shared`) change it under `If-Match: <rev>` (missing: 428; stale: 409 with who
  * changed it); `DELETE /:id` removes it (author only); `POST /:id/versions` saves it as a version
  * (destination team or personal, semver, changelog). `GET /:id/scan` is the live scan preview
- * and `GET /:id/bump?destination=` the suggested semver bump (KOBE-321). A draft the caller may
- * not see is a 404.
+ * and `GET /:id/bump?destination=` the suggested semver bump (KOBE-321). `GET /:id/revisions`,
+ * `POST /:id/undo`, `POST /:id/revisions/:rev/restore` and the `GET /:id/changes` stream are the
+ * revisions, Undo and live changes (KOBE-961). A draft the caller may not see is a 404.
  */
 export function skillDraftRoutes(
   deps: ServerDeps,
@@ -38,5 +40,6 @@ export function skillDraftRoutes(
   app.route("/", draftEditRoutes(kit));
   app.route("/", draftManifestRoutes(kit));
   app.route("/", draftSaveRoutes(kit));
+  app.route("/", draftRevisionRoutes(kit));
   return app;
 }

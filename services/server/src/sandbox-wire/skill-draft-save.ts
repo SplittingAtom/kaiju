@@ -105,7 +105,6 @@ export function skillDraftSaveSpec(
               created: result.created,
               rev: result.rev,
               file_count: result.fileCount,
-              ...(result.newBecause ? { new_because: result.newBecause } : {}),
             });
             return;
           }

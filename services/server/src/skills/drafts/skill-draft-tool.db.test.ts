@@ -402,7 +402,7 @@ describe("save_skill_draft: review fixes (KOBE-442 review)", () => {
     expect(md2.text).not.toContain("Other.");
   });
 
-  it("M2: a shared or edited draft is left alone; the save makes a new private draft and says why", async () => {
+  it("KOBE-961: sharing or a member's edit never sends the agent to a second draft", async () => {
     const w = await world();
     const sb = await started(w);
     const md = await push(w.team, w.owner.id, "skills/kept/SKILL.md", skillMd("kept"));
@@ -410,48 +410,82 @@ describe("save_skill_draft: review fixes (KOBE-442 review)", () => {
       draft_id: string;
       rev: number;
     };
-    // The member shares it: the tool may not write into it any more.
+    const id = first.draft_id;
+    // The agent's save holds the draft for its turn: the member's edits wait for its end.
     const shared = await w.owner.browser.request(
       "PATCH",
-      `/v1/skills/drafts/${first.draft_id}`,
+      `/v1/skills/drafts/${id}`,
       { shared: true },
       ifMatch(first.rev),
     );
     expect(shared.status, JSON.stringify(shared.json)).toBe(200);
-    const second = await allowedSave(sb, w, "k2", "kept", [md]);
-    expect(second).toMatchObject({ ok: true, created: true, new_because: "shared" });
-    const secondId = (second as { draft_id: string }).draft_id;
-    expect(secondId).not.toBe(first.draft_id);
-    // The member edits the new one by hand: the next save makes another, saying so.
-    const draft = await w.owner.browser.get(`/v1/skills/drafts/${secondId}`);
-    const edited = await w.owner.browser.request(
+    const held = await w.owner.browser.request(
       "PUT",
-      `/v1/skills/drafts/${secondId}/files/references/note.md`,
+      `/v1/skills/drafts/${id}/files/references/note.md`,
       new RawBody("Mine.", "text/plain; charset=utf-8"),
+      ifMatch(shared.json.draft.rev as number),
+    );
+    expect([held.status, held.json.queued]).toEqual([202, true]);
+    // The turn ends: the held edit lands on top.
+    await fx.admin.query(`UPDATE runs SET status = 'completed', ended_at = now() WHERE id = $1`, [
+      w.runId,
+    ]);
+    const after = await w.owner.browser.get(`/v1/skills/drafts/${id}`);
+    expect((after.json.files as { path: string }[]).map((f) => f.path).sort()).toEqual([
+      "SKILL.md",
+      "references/note.md",
+    ]);
+    // The next turn's save merges: the agent's SKILL.md, the member's note stays.
+    await fx.admin.query(`UPDATE runs SET status = 'running', ended_at = NULL WHERE id = $1`, [
+      w.runId,
+    ]);
+    const md2 = await push(w.team, w.owner.id, "skills/kept/SKILL.md", skillMd("kept", "Two."));
+    const second = await allowedSave(sb, w, "k2", "kept", [md2]);
+    expect(second).toMatchObject({ ok: true, draft_id: id, created: false });
+    expect(second).not.toHaveProperty("new_because");
+    const files = await w.owner.browser.get(`/v1/skills/drafts/${id}`);
+    expect((files.json.files as { path: string }[]).map((f) => f.path).sort()).toEqual([
+      "SKILL.md",
+      "references/note.md",
+    ]);
+    expect((await w.owner.browser.get(`/v1/skills/drafts/${id}/files/SKILL.md`)).text).toContain(
+      "Two.",
+    );
+    const revs = await w.owner.browser.get(`/v1/skills/drafts/${id}/revisions`);
+    const head = (revs.json.revisions as { author: { kind: string }; runId: string }[])[0];
+    expect(head).toMatchObject({ author: { kind: "agent" }, runId: w.runId });
+    expect(await draftsOf(w)).toHaveLength(1);
+  });
+
+  it("KOBE-961: a file both changed keeps the member's content, and says so", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const md = await push(w.team, w.owner.id, "skills/both/SKILL.md", skillMd("both"));
+    const first = (await allowedSave(sb, w, "b1", "both", [md])) as { draft_id: string };
+    await fx.admin.query(`UPDATE runs SET status = 'completed', ended_at = now() WHERE id = $1`, [
+      w.runId,
+    ]);
+    const draft = await w.owner.browser.get(`/v1/skills/drafts/${first.draft_id}`);
+    const mine = await w.owner.browser.request(
+      "PUT",
+      `/v1/skills/drafts/${first.draft_id}/files/SKILL.md`,
+      new RawBody(skillMd("both", "Member's words."), "text/plain; charset=utf-8"),
       ifMatch(draft.json.draft.rev as number),
     );
-    expect(edited.status, JSON.stringify(edited.json)).toBe(200);
-    const third = await allowedSave(sb, w, "k3", "kept", [md]);
-    expect(third).toMatchObject({ ok: true, created: true, new_because: "edited" });
-    const drafts = await draftsOf(w);
-    expect(drafts.map((d) => [d.shared, d.synced_rev !== null])).toEqual([
-      [true, false],
-      [false, false],
-      [false, true],
+    expect(mine.status, JSON.stringify(mine.json)).toBe(200);
+    await fx.admin.query(`UPDATE runs SET status = 'running', ended_at = NULL WHERE id = $1`, [
+      w.runId,
     ]);
-    // The server's record, which the card reads, says why.
-    const saves = await w.owner.browser.get(`/v1/skills/drafts/saves?threadId=${w.threadId}`);
-    expect(saves.status).toBe(200);
-    expect(
-      (saves.json.saves as { toolCallId: string; newBecause?: string }[]).map((s) => [
-        s.toolCallId,
-        s.newBecause ?? null,
-      ]),
-    ).toEqual([
-      ["k1", null],
-      ["k2", "shared"],
-      ["k3", "edited"],
-    ]);
+    const md2 = await push(w.team, w.owner.id, "skills/both/SKILL.md", skillMd("both", "Agent's."));
+    expect((await allowedSave(sb, w, "b2", "both", [md2])).ok).toBe(true);
+    const text = (await w.owner.browser.get(`/v1/skills/drafts/${first.draft_id}/files/SKILL.md`))
+      .text;
+    expect(text).toContain("Member's words.");
+    const revs = await w.owner.browser.get(`/v1/skills/drafts/${first.draft_id}/revisions`);
+    expect((revs.json.revisions as { summary: string }[])[0]?.summary).toBe(
+      "Saved from the conversation: 0 files changed; kept your changes to SKILL.md",
+    );
+    expect(await draftsOf(w)).toHaveLength(1);
   });
 
   it("L1, L3: the skill must be named after its folder; success audits name the tool call", async () => {
@@ -475,12 +509,21 @@ describe("save_skill_draft: review fixes (KOBE-442 review)", () => {
     expect((await tool().save(target(w), frameOf(w, "x1", "one-a", [a]))).ok).toBe(true);
     const second = await tool().save(target(w), frameOf(w, "x2", "one-b", [b]));
     if (!second.ok) throw new Error(second.message);
-    const renamed = await w.owner.browser.request(
-      "PUT",
-      `/v1/skills/drafts/${second.draftId}/files/SKILL.md`,
-      new RawBody(skillMd("one-a"), "text/plain; charset=utf-8"),
-      ifMatch(second.rev),
-    );
+    const rename = (rev: number) =>
+      w.owner.browser.request(
+        "PUT",
+        `/v1/skills/drafts/${second.draftId}/files/SKILL.md`,
+        new RawBody(skillMd("one-a"), "text/plain; charset=utf-8"),
+        ifMatch(rev),
+      );
+    // During the agent's turn the edit is held (KOBE-961); applied after it, the name stays.
+    expect((await rename(second.rev)).status).toBe(202);
+    await fx.admin.query(`UPDATE runs SET status = 'completed', ended_at = now() WHERE id = $1`, [
+      w.runId,
+    ]);
+    const after = await w.owner.browser.get(`/v1/skills/drafts/${second.draftId}`);
+    expect(after.json.draft).toMatchObject({ name: "one-b", rev: second.rev + 1 });
+    const renamed = await rename(after.json.draft.rev as number);
     expect([renamed.status, renamed.json.code]).toEqual([409, "name_taken"]);
   });
 

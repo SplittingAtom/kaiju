@@ -115,7 +115,29 @@ const draftFile = obj({
   updatedAt: dateTime,
 });
 const SkillDraftEnvelope = untyped("SkillDraftEnvelope", obj({ draft }));
-const SkillDraftChange = untyped("SkillDraftChange", obj({ rev: int, draft }));
+const SkillDraftChange = untyped("SkillDraftChange", obj({ rev: int, "queued?": bool, draft }));
+/** A file change held during an agent's turn (KOBE-961, SB-10). */
+const HELD = {
+  "202": {
+    response: SkillDraftChange,
+    description:
+      "An agent turn holds the draft: the change is held (`queued: true`, same revision) and applied on top when the turn ends.",
+  },
+};
+const draftRevision = obj({
+  rev: int,
+  author: obj({ kind: oneOfStrings("member", "agent"), userId: uuid, name: nullable(str) }),
+  runId: nullable(uuid),
+  summary: str,
+  at: dateTime,
+  restoredFrom: nullable(int),
+  squashed: int,
+  files: arr(obj({ path: str, sha256: str })),
+});
+const SkillDraftRestored = untyped(
+  "SkillDraftRestored",
+  obj({ rev: int, restoredFrom: int, draft }),
+);
 const manifestModelAnswer = {
   manifest: manifestJson,
   /** The model alias that answered. */
@@ -607,7 +629,10 @@ const draftDetails: Readonly<Record<string, CatalogDetail>> = {
   },
   "delete /v1/skills/drafts/{id}": { status: 204, errors: ["404"] },
   "get /v1/skills/drafts/{id}": {
-    response: untyped("SkillDraftDetail", obj({ draft, files: arr(draftFile) })),
+    response: untyped(
+      "SkillDraftDetail",
+      obj({ draft, files: arr(draftFile), "agentTurn?": bool }),
+    ),
     responseDescription: "The draft and its files; the `ETag` header is the draft's revision.",
     errors: ["404"],
   },
@@ -632,8 +657,55 @@ const draftDetails: Readonly<Record<string, CatalogDetail>> = {
     ),
     errors: ["404", "429", "503"],
   },
+  "get /v1/skills/drafts/{id}/changes": {
+    query: { team: uuid },
+    requiredQuery: ["team"],
+    produces: "text/event-stream",
+    responseDescription:
+      "`skill_draft.state`, then `skill_draft.changed` on each new revision, held edit or agent turn; `gone: true` ends it.",
+    errors: ["400", "404", "409", "429"],
+  },
+  "get /v1/skills/drafts/{id}/revisions": {
+    response: untyped(
+      "SkillDraftRevisions",
+      obj({
+        draft,
+        agentTurn: bool,
+        revisions: arr(draftRevision),
+        queued: arr(
+          obj({
+            path: str,
+            deleted: bool,
+            author: obj({ userId: uuid, name: nullable(str) }),
+            queuedAt: dateTime,
+          }),
+        ),
+      }),
+    ),
+    responseDescription: "The kept revisions, newest first (the last 100; older ones squashed).",
+    errors: ["404"],
+  },
+  "get /v1/skills/drafts/{id}/revisions/{rev}/files/{path}": {
+    produces: "application/octet-stream",
+    responseDescription: "The file's bytes at that revision, typed as the current file read.",
+    errors: ["404"],
+  },
+  "post /v1/skills/drafts/{id}/revisions/{rev}/restore": {
+    body: null,
+    response: SkillDraftRestored,
+    responseDescription: "Under `If-Match: <rev>`; a new revision with that revision's files.",
+    errors: ["404", "409", "428", "429"],
+  },
+  "post /v1/skills/drafts/{id}/undo": {
+    body: null,
+    response: SkillDraftRestored,
+    responseDescription:
+      "Under `If-Match: <rev>`; back one step (repeated Undos walk back). 409 `nothing_to_undo` or `agent_turn`.",
+    errors: ["404", "409", "428", "429"],
+  },
   "delete /v1/skills/drafts/{id}/files/{path}": {
     response: SkillDraftChange,
+    otherSuccess: HELD,
     responseDescription: "Under `If-Match: <rev>`; the new revision.",
     errors: ["404", "409", "428", "429"],
   },
@@ -647,6 +719,7 @@ const draftDetails: Readonly<Record<string, CatalogDetail>> = {
     body: null,
     rawBody: ["application/octet-stream"],
     response: SkillDraftChange,
+    otherSuccess: HELD,
     responseDescription: "The file's raw bytes, under `If-Match: <rev>`; the new revision.",
     errors: ["404", "409", "413", "422", "428", "429"],
   },

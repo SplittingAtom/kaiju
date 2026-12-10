@@ -37,6 +37,10 @@ export interface DraftRecord {
   readonly coEdited: boolean;
   /** The revision the conversation's last save wrote; null: no conversation saves into it. */
   readonly syncedRev: number | null;
+  /** The run whose agent turn holds the draft (KOBE-961, SB-10); null: none. */
+  readonly agentRunId: string | null;
+  /** The newest revision the agent has been told about (SB-10); null: none yet. */
+  readonly agentToldRev: number | null;
   readonly rev: number;
   readonly sizeBytes: number;
   readonly fileCount: number;
@@ -75,6 +79,8 @@ const columns = {
   origin: skillDrafts.origin,
   coEdited: skillDrafts.coEdited,
   syncedRev: skillDrafts.syncedRev,
+  agentRunId: skillDrafts.agentRunId,
+  agentToldRev: skillDrafts.agentToldRev,
   rev: skillDrafts.rev,
   sizeBytes: skillDrafts.sizeBytes,
   fileCount: skillDrafts.fileCount,
@@ -97,6 +103,19 @@ export async function visibleDraft(
   const query = tx.select(columns).from(skillDrafts).where(byId(teamId, id));
   const [row] = lock ? await query.for("update") : await query;
   return row && canEdit(row, viewer) ? row : null;
+}
+
+/** The drafts an agent turn of `runId` holds (KOBE-961), row-locked. */
+export async function draftsHeldBy(
+  tx: KaijuTx,
+  teamId: string,
+  runId: string,
+): Promise<DraftRecord[]> {
+  return tx
+    .select(columns)
+    .from(skillDrafts)
+    .where(and(eq(skillDrafts.teamId, teamId), eq(skillDrafts.agentRunId, runId)))
+    .for("update");
 }
 
 /** A page of the list: drafts changed before this point (newest change first). */
@@ -328,9 +347,65 @@ export async function markSynced(tx: KaijuTx, teamId: string, id: string): Promi
     .where(byId(teamId, id));
 }
 
-/** Its conversation no longer saves into the draft (it was shared or edited since; KOBE-442). */
-export async function detachSynced(tx: KaijuTx, teamId: string, id: string): Promise<void> {
-  await tx.update(skillDrafts).set({ syncedRev: null }).where(byId(teamId, id));
+/**
+ * Whether the draft may take `name` (KOBE-442 H1): a draft its conversation saves into can't share
+ * a name with another such draft of the same author and conversation. A change that would clash
+ * keeps the draft's name (the SKILL.md content still changes).
+ */
+export async function renameAllowed(
+  tx: KaijuTx,
+  draft: DraftRecord,
+  name: string,
+): Promise<boolean> {
+  if (name === draft.name || draft.fromThreadId === null || draft.syncedRev === null) return true;
+  const [row] = await tx
+    .select({ id: skillDrafts.id })
+    .from(skillDrafts)
+    .where(
+      and(
+        eq(skillDrafts.teamId, draft.teamId),
+        eq(skillDrafts.ownerUserId, draft.ownerUserId),
+        eq(skillDrafts.fromThreadId, draft.fromThreadId),
+        eq(skillDrafts.name, name),
+        sql`${skillDrafts.syncedRev} IS NOT NULL`,
+        sql`${skillDrafts.id} <> ${draft.id}`,
+      ),
+    )
+    .limit(1);
+  return row === undefined;
+}
+
+/** The file set the agent's last save pushed (KOBE-961), or null. */
+export async function agentFilesOf(
+  tx: KaijuTx,
+  teamId: string,
+  id: string,
+): Promise<Map<string, string> | null> {
+  const [row] = await tx
+    .select({ files: skillDrafts.agentFiles })
+    .from(skillDrafts)
+    .where(byId(teamId, id));
+  return row?.files ? new Map(row.files.map((f) => [f.path, f.sha256])) : null;
+}
+
+/** After an agent's save: its pushed files (the next merge's base) and the turn that holds it. */
+export async function markAgentSave(
+  tx: KaijuTx,
+  teamId: string,
+  id: string,
+  files: ReadonlyMap<string, string>,
+  runId: string | null,
+): Promise<void> {
+  await tx
+    .update(skillDrafts)
+    .set({
+      syncedRev: sql`${skillDrafts.rev}`,
+      agentFiles: [...files]
+        .sort(([a], [b]) => (a < b ? -1 : 1))
+        .map(([path, sha256]) => ({ path, sha256 })),
+      ...(runId ? { agentRunId: runId } : {}),
+    })
+    .where(byId(teamId, id));
 }
 
 export async function deleteDraft(tx: KaijuTx, teamId: string, id: string): Promise<void> {

@@ -159,8 +159,17 @@ export function draftKit(deps: ServerDeps): DraftKit {
         return error(c, 413, f.error, f.message);
       case "name_taken":
         return error(c, 409, "name_taken", f.message);
-      case "not_sync_target":
-        return error(c, 409, "not_sync_target", "This draft is no longer saved into.");
+      case "agent_turn":
+        return error(
+          c,
+          409,
+          "agent_turn",
+          "The agent is working on this draft. Try again when its turn ends.",
+        );
+      case "nothing_to_undo":
+        return error(c, 409, "nothing_to_undo", "There is no earlier revision to go back to.");
+      case "no_such_revision":
+        return error(c, 404, "no_such_revision", "That revision is no longer kept.");
     }
   };
 

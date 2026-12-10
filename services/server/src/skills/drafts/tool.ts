@@ -32,7 +32,6 @@ export type SkillDraftToolResult =
       readonly created: boolean;
       readonly rev: number;
       readonly fileCount: number;
-      readonly newBecause?: "shared" | "edited";
     }
   | {
       readonly ok: false;
@@ -120,7 +119,9 @@ function refusalOf(result: Extract<WorkspaceSaveResult, { ok: false }>, folder: 
     case "forbidden":
     case "stale_revision":
     case "name_taken":
-    case "not_sync_target":
+    case "agent_turn":
+    case "nothing_to_undo":
+    case "no_such_revision":
       return fail("not_allowed", "That draft can't be updated from this conversation.");
   }
 }
@@ -150,7 +151,6 @@ async function recordSaved(
             draft_id: saved.draftId,
             name: saved.name,
             created: saved.created,
-            ...(saved.newBecause ? { new_because: saved.newBecause } : {}),
           },
         },
       ]);
@@ -204,7 +204,6 @@ export function createSkillDraftTool(
         created: result.created !== false,
         rev: draft.rev,
         fileCount: draft.fileCount,
-        ...(result.newBecause ? { newBecause: result.newBecause } : {}),
       };
       await recordSaved(db, runMaxEvents, target.teamId, frame, saved);
       return saved;
