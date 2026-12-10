@@ -150,7 +150,7 @@ charts/k{obe,aiju}/tests/team-namespace-prefix.test.ts services/server/src/sandb
 e2e/fixtures/memory-relevance/items.json /\bKobe\b/
 
 == permanent: Headers as written before the rename, read back from notes and prompts captured before the upgrade (the context viewer accepts both); removed with the one-release fallbacks in KOBE-754
-services/sandbox-agent/src/memory/semantic-context.ts services/sandbox-agent/src/context/sections.test.ts /## What Kobe knows\b/
+packages/protocol/src/semantic-memory/render.ts services/sandbox-agent/src/context/sections.test.ts /## What Kobe knows\b/
 
 == permanent: Old environment variable names read for one release (KOBE-748, spec §3 change 5): the fallback helper, the startup warning that names them, the tests that start each service with them, the dev check for the renamed test database URL, the skill-scan result marker of scanner images built before the rename (review LOW-1), the Services named kobe-* whose Kubernetes service-link variables the helper skips (KOBE-836) and the operator docs; removed with the one-release fallbacks in KOBE-754
 packages/protocol/src/node/legacy-env.ts packages/protocol/src/node/legacy-env.test.ts /\bKOBE_(?:\*|[A-Z0-9_]*)/

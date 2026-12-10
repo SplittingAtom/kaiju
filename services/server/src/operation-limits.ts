@@ -87,6 +87,16 @@ export const OPERATION_LIMITS = {
     max: 60,
     message: "Too many ratings. Wait a minute and try again.",
   },
+  /**
+   * Memory Workbench previews (KOBE-956, MW-D2): each may embed the prompt with the Site model,
+   * paid by the member, so they are limited per member across Workspaces and levels.
+   */
+  memoryPreview: {
+    bucket: "memory-preview",
+    windowMs: MINUTE,
+    max: 20,
+    message: "Too many memory previews. Wait a minute and try again.",
+  },
   /** Creating and rotating a provider's SCIM tokens, per Site admin. */
   scimTokenCreate: {
     bucket: "scim-token-create",

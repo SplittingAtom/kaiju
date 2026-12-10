@@ -100,7 +100,8 @@ export interface SelectInput {
   readonly budgetBytes: number;
 }
 
-const recency = (ageDays: number) => Math.max(0, 1 - Math.max(0, ageDays) / RECENCY_DAYS);
+/** 1 for a version saved today, falling linearly to 0 at {@link RECENCY_DAYS}. */
+export const recency = (ageDays: number) => Math.max(0, 1 - Math.max(0, ageDays) / RECENCY_DAYS);
 
 /**
  * Sets every candidate's {@link Candidate.vectorBest} and {@link Candidate.vectorRank} across all
