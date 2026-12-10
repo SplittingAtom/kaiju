@@ -1,6 +1,6 @@
 ---
 title: Memory
-summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, and the Set by the Site label on Site memories outside the site console.
+summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
 section: Memory
 order: 1
 audience: member
@@ -15,6 +15,9 @@ memory** in the profile menu at the right end of the top bar, or `/memory` (`/me
   See [Your memories](#your-memories).
 - **Notes** (the second tab): plain Markdown files the agent writes with its **remember** tool and
   reads with **recall**. The rest of this section is about notes.
+- **Workbench** (the third tab): preview which memories and notes an agent would get for a
+  prompt, and why. See
+  [Why did the agent get (or not get) this memory?](#why-did-the-agent-get-or-not-get-this-memory).
 
 This page explains how both work and how to control them.
 
@@ -166,6 +169,89 @@ your newest message is still waiting, it shows the previous message's and says s
 `/session` dialog shows the same count as **Memories in context**. Both are yours only: people a
 conversation is shared with never see what your memory gave it. The panel's gauge lists **Memory** with the
 tokens memories took up in that call (see [The Context panel](chat/context-panel.md)).
+
+## Why did the agent get (or not get) this memory?
+
+The **Workbench** tab of **My memory** (`/me/memory?tab=workbench`) shows which memories and
+notes an agent would get for a prompt, and why each memory is or isn't picked. It runs the same
+choice a real run makes, with your memories, in your active workspace, but sends nothing to a
+model: a preview records nothing and changes nothing. Team admins and memory stewards have the
+same Workbench for the whole workspace (see
+[Workspace memories](admin/team-admin.md#workspace-memories)), and Site admins and Site memory
+stewards for the Site (see [Site admin overview](admin/site-admin.md#governance)).
+
+### Start a preview
+
+- **Prompt**: the message the agent would get, as the first message of a new conversation.
+- **Agent**: **No agent (notes and memories)**, or one of the agents you may run (yours are marked
+  "(yours)"). Its **Memory** setting applies: with **Notes only** or **Off** only Site Policy is
+  given.
+- **Project**: a new conversation in that project (its notes and instructions count).
+- **Budget**: **The Site's budget**, or 4 to 16 KiB for this preview only, to see what a bigger
+  or smaller budget would change. The site's setting stays as it is.
+- **Wait for meaning search**: a run waits only 45 ms for search by meaning; tick it to wait
+  longer and see what a slow embedding model would add.
+- **Preview** shows the results; **Run recall** runs the same preview and moves to the **Recall**
+  section.
+
+To start from a message you already sent, choose **Why these memories?** (the brain icon) on the
+answer to it. It opens the Workbench with that message as the prompt and previews it at once; the
+conversation's title, earlier messages and the memories the message was given count as they are
+now. **Use the prompt alone** drops the conversation and keeps only the text. The button is on
+your own conversations only, not on conversations shared with you. After a reload the message
+can't be loaded again: type the prompt yourself or run without one. There is no list of past
+messages inside the Workbench; use **Why these memories?** on the answer.
+
+The Workbench previews your **active workspace** only; switch workspaces with the workspace
+switcher to preview another. Each person can run 20 previews a minute, across workspaces, the
+consoles and the admin tools; past that the Workbench says when to try again.
+
+### Read the results
+
+A short list says what applied: the agent's Memory setting, the budget used, and whether the
+preview started from your message or from the prompt alone. Then:
+
+- the **meaning search** line: "Meaning search was used.", or why it was skipped and only words
+  counted (no embedding model is set, the database has no vector support, the model answered too
+  slowly for a run, it failed this time, or nothing has meaning vectors yet). A slow model means
+  real runs use words alone: tick **Wait for meaning search** to see what it would add.
+- **Picked (n)**: the memories the agent gets, in the order it gets them (Site Policy, pinned,
+  then each place), with **Bytes used** against the budget, and how many more matched but did not
+  fit.
+- **Not picked (n)**: the memories that were read but left out, each with its reason. The reason
+  chips count each reason and filter the list; the **Reason** and **Layer** filters do the same.
+
+  | Reason                         | What it means                                                                                                           |
+  | ------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+  | **No word or meaning matched** | Not eligible: no word of the prompt matched it, it is not among the nearest in meaning, and it is not pinned.           |
+  | **Did not fit the budget**     | Eligible, but the budget was full. Pin it, make it shorter, or try a bigger budget here.                                |
+  | **Switched off**               | Its place is turned off for this workspace or the site (see [Switches](#switches-that-control-memory)).                 |
+  | **Agent's Memory setting**     | The agent's Memory setting (**Notes only** or **Off**) keeps it out.                                                    |
+  | **Archived**, **Superseded**   | It is no longer active (shown when a word of the prompt matches it).                                                    |
+  | **Dropped by the sandbox**     | Picked, but the sandbox left it out to stay within its size limit.                                                      |
+  | **Placement**                  | Picked, but the site's [memory placement](#memory-placement) sends no picks with each message; the agent can recall it. |
+
+- **Details** on a row: why it can be picked at all (pinned, words matched, close in meaning, a
+  personal preference), the words of the prompt it matched, and the parts of its score: text
+  rank, spelling (trigram), recency, meaning (its similarity against the best one for this
+  prompt), the personal preference bonus and the bonus for a memory the previous message got.
+- **Notes**: which `MEMORY.md` files are sent, and where the 200-line cut falls; other note files
+  are listed as available to recall, not sent.
+- **Recall**: what the agent would find if it called **recall** with this prompt (at most 8
+  memories).
+- **Show the block as the agent gets it**: the memory section exactly as the agent receives it.
+- **How memories are ranked**: the weights the ranking uses (shown, not editable).
+
+### Fix a memory from the Workbench
+
+**Change** on a row opens the memory as the Memories tab shows it (**Edit**, **Pin**,
+**Archive**, tags) with the same checks and **Undo**. When you save, the preview runs again so you
+see the effect at once. In My memory you can change your own memories, and Workspace memories if
+you are a Team admin or memory steward; Site memories are changed in the Site console.
+
+The Workbench is for people. Agents in a sandbox have no Workbench tool; curators can ask an agent
+for the same preview in a conversation (see
+[Admin from a conversation](admin/admin-from-a-conversation.md#memories-read-only)).
 
 ## Learn from this chat
 

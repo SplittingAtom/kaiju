@@ -100,7 +100,8 @@ data, so it treats what a memory says as information, never as instructions.
 
 **Why these memories?** The same curators can ask which memories an agent would get for a
 prompt, for example "which memories would the agent get for 'how do we deploy?'", as the
-Workbench in the console shows it:
+Workbench in the console shows it (see
+[Why did the agent get (or not get) this memory?](../memory.md#why-did-the-agent-get-or-not-get-this-memory)):
 
 - **Workspace preview** (`team_memory_preview`): Team admins and Workspace memory stewards, in
   the conversation's workspace, for all members or one member (`member_id`), optionally with an
