@@ -203,8 +203,8 @@ export const SKILLS_EVENT_DOCS = {
     when: "A draft was saved as its author's personal skill (every personal save, in the draft's team); the flags say what the author confirmed (KOBE-320, SK11)",
   },
   "skill.draft.restored": {
-    fields: "`draftId`, `rev`, `restoredFrom`, `undo`",
-    when: "Someone who may edit a draft put its files back to a kept revision, by Undo or a restore; the result is revision `rev` (KOBE-961)",
+    fields: "`draftId`, `draftRevision`, `restoredFrom`, `undo`",
+    when: "Someone who may edit a draft put its files back to a kept revision, by Undo or a restore; the result is revision `draftRevision` (KOBE-961)",
   },
   "skill.draft.shared": {
     fields: "`draftId`, `shared`",

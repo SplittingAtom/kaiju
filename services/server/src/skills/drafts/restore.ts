@@ -96,7 +96,7 @@ function restore(
     await recordAudit(tx, {
       action: "skill.draft.restored",
       teamId: ctx.teamId,
-      target: { draftId: id, rev: next.rev, restoredFrom: target.rev, undo },
+      target: { draftId: id, draftRevision: next.rev, restoredFrom: target.rev, undo },
     });
     return { ok: true, draft: next, restoredFrom: target.rev };
   });

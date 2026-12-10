@@ -639,11 +639,11 @@ export const SKILLS_EVENTS = {
   }),
   /**
    * A draft's files were put back to a kept revision (KOBE-961): Undo (`undo: true`) or a restore,
-   * as a new revision `rev`.
+   * as a new revision `draftRevision`.
    */
   "skill.draft.restored": event("team", {
     draftId: id,
-    rev: z.number().int().positive(),
+    draftRevision: z.number().int().positive(),
     restoredFrom: z.number().int().positive(),
     undo: z.boolean(),
   }),

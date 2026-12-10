@@ -58,7 +58,7 @@
   instead of a CHECK 500). L2 a member's Save to Workbench during an agent turn is refused
   (`agent_turn`), not held: held edits land file by file on top of the turn, and a held whole-folder
   replace would delete the agent's new files of that turn. L3 Undo/restore audit
-  `skill.draft.restored` (`rev`, `restoredFrom`, `undo`). L4 a held edit that replaces an earlier
+  `skill.draft.restored` (`draftRevision`, `restoredFrom`, `undo`). L4 a held edit that replaces an earlier
   held edit of the same path answers `replacedHeld: {authorUserId, queuedAt}`.
 - **For SKB-3:** tell the member when their held edit was replaced (`replacedHeld` on the 202,
   and `GET /:id/revisions` lists who holds each path); the change stream's signature does not

@@ -133,9 +133,9 @@ describe("revisions, Undo and restore (ac-1)", () => {
       [w.team],
     );
     expect(audit.map((a) => a.target)).toEqual([
-      { draftId: d.id, rev: 5, restoredFrom: 3, undo: true },
-      { draftId: d.id, rev: 6, restoredFrom: 2, undo: true },
-      { draftId: d.id, rev: 7, restoredFrom: 1, undo: false },
+      { draftId: d.id, draftRevision: 5, restoredFrom: 3, undo: true },
+      { draftId: d.id, draftRevision: 6, restoredFrom: 2, undo: true },
+      { draftId: d.id, draftRevision: 7, restoredFrom: 1, undo: false },
     ]);
   });
 
