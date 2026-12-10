@@ -33,6 +33,34 @@ export interface LiveInput {
 export interface LiveState {
   /** An agent turn holds the draft: edits are saved but apply when it ends (SB-10). */
   readonly agentTurn: boolean;
+  /** The newest kept revision the stream reported (KOBE-963: the builder's agent-edit notice). */
+  readonly revision: SkillDraftChange["revision"];
+  /** Builder edits waiting for the agent's turn to end. */
+  readonly queuedEdits: number;
+}
+
+export interface DraftState {
+  readonly draft: DraftSummary;
+  readonly files: readonly DraftFileInfo[];
+  readonly texts: Readonly<Record<string, string>>;
+}
+
+/** The draft as it is now, with the text of each of `open` that is still a text file. */
+export async function readDraftState(
+  api: DraftClient,
+  id: string,
+  open: readonly string[],
+): Promise<DraftState | null> {
+  const res = await api.get(id);
+  if (!res.ok) return null;
+  const files = res.data.files;
+  const texts: Record<string, string> = {};
+  for (const path of open) {
+    if (!files.some((f) => f.path === path && f.kind === "text")) continue;
+    const text = await api.readText(id, path);
+    if (text.ok) texts[path] = text.data;
+  }
+  return { draft: res.data.draft, files, texts };
 }
 
 /**
@@ -43,6 +71,8 @@ export interface LiveState {
  */
 export function useDraftLive(input: LiveInput): LiveState {
   const [agentTurn, setAgentTurn] = useState(false);
+  const [revision, setRevision] = useState<SkillDraftChange["revision"]>(null);
+  const [queuedEdits, setQueuedEdits] = useState(0);
   const latest = useRef(input);
   useEffect(() => {
     latest.current = input;
@@ -56,26 +86,19 @@ export function useDraftLive(input: LiveInput): LiveState {
     const reload = async (change: SkillDraftChange) => {
       const l = latest.current;
       if (change.rev === l.rev.current || l.pending.current.size > 0) return;
-      const res = await l.api.get(id);
-      if (!res.ok || l.pending.current.size > 0) return;
-      const files = res.data.files;
-      const open = Object.keys(l.texts.current).filter((p) =>
-        files.some((f) => f.path === p && f.kind === "text"),
-      );
-      const texts: Record<string, string> = {};
-      for (const path of open) {
-        const text = await l.api.readText(id, path);
-        if (text.ok) texts[path] = text.data;
-      }
-      l.rev.current = res.data.draft.rev;
-      l.setDraft(res.data.draft);
-      l.setFiles(files);
-      l.setTexts(texts);
+      const read = await readDraftState(l.api, id, Object.keys(l.texts.current));
+      if (!read || l.pending.current.size > 0) return;
+      l.rev.current = read.draft.rev;
+      l.setDraft(read.draft);
+      l.setFiles(read.files);
+      l.setTexts(read.texts);
       l.rescan();
     };
     return followDraftChanges(url, (change) => {
       if (change.gone) return;
       setAgentTurn(change.agent_turn);
+      setRevision(change.revision);
+      setQueuedEdits(change.queued_edits);
       const l = latest.current;
       if (!change.agent_turn && change.queued_edits === 0)
         l.setStatus((s) => (s === "held" ? "saved" : s));
@@ -83,5 +106,5 @@ export function useDraftLive(input: LiveInput): LiveState {
     });
   }, [api, id, ready]);
 
-  return { agentTurn };
+  return { agentTurn, revision, queuedEdits };
 }

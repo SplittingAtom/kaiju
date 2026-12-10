@@ -227,7 +227,9 @@ async function createForAgent(
   }
   if (!created.ok) return failureOutcome(created);
   const { draft } = created;
-  await withTeam(ctx.db, ctx.teamId, (tx) => markToldInTx(tx, ctx.teamId, draft.id, draft.rev));
+  await withTeam(ctx.db, ctx.teamId, (tx) =>
+    markToldInTx(tx, ctx.teamId, draft.id, t.threadId, draft.rev),
+  );
   return {
     ok: true,
     result: {
@@ -302,7 +304,7 @@ async function editExisting(
     // The turn holds the draft (SB-10, `agent_run_id`); the file set is what the agent knows, the
     // base of a later folder save's merge; and the agent has seen this revision.
     await markAgentSave(tx, ctx.teamId, draft.id, manifestOf(after), t.runId);
-    await markToldInTx(tx, ctx.teamId, draft.id, next.rev);
+    await markToldInTx(tx, ctx.teamId, draft.id, t.threadId, next.rev);
     await recordAudit(tx, {
       action: "skill.draft.updated",
       teamId: ctx.teamId,

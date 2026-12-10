@@ -39,8 +39,6 @@ export interface DraftRecord {
   readonly syncedRev: number | null;
   /** The run whose agent turn holds the draft (KOBE-961, SB-10); null: none. */
   readonly agentRunId: string | null;
-  /** The newest revision the agent has been told about (SB-10); null: none yet. */
-  readonly agentToldRev: number | null;
   readonly rev: number;
   readonly sizeBytes: number;
   readonly fileCount: number;
@@ -80,7 +78,6 @@ const columns = {
   coEdited: skillDrafts.coEdited,
   syncedRev: skillDrafts.syncedRev,
   agentRunId: skillDrafts.agentRunId,
-  agentToldRev: skillDrafts.agentToldRev,
   rev: skillDrafts.rev,
   sizeBytes: skillDrafts.sizeBytes,
   fileCount: skillDrafts.fileCount,

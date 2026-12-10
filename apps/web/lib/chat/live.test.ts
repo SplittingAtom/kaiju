@@ -522,3 +522,20 @@ describe("control events before their tool.call (KOBE-954)", () => {
     expect(clock?.resultAt).toBe(Date.parse("2026-12-03T10:00:44.000Z"));
   });
 });
+
+describe("skill.draft_saved (KOBE-963)", () => {
+  const D1 = "00000000-0000-4000-8000-000000000301";
+  const D2 = "00000000-0000-4000-8000-000000000302";
+  it("keeps the drafts the run created, once each, for the builder to open", () => {
+    seq = 0;
+    const saved = (id: string, created: boolean, tc: string) =>
+      ev("skill.draft_saved", { tool_call_id: tc, draft_id: id, name: "weekly-report", created });
+    const run = apply(newLiveRun(RUN), [
+      saved(D1, true, "tc1"),
+      saved(D1, false, "tc2"),
+      saved(D2, false, "tc3"),
+      saved(D1, true, "tc4"),
+    ]).run;
+    expect(run.skillDraftsCreated).toEqual([D1]);
+  });
+});

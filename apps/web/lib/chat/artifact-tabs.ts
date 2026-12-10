@@ -5,6 +5,7 @@
  */
 import { isAppTab } from "../apps/app-tabs";
 import { filePathOfTab, fileTabId } from "../files/preview";
+import { isSkillTab } from "../skills/skill-tabs";
 
 export interface ArtifactTabs {
   /** Artifact ids and file tab ids (`lib/files/preview.ts`) in order of opening. */
@@ -20,8 +21,11 @@ export const MAX_TABS = 20;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** An artifact id, or a workspace file's tab (`file:<path>`, KOBE-268). */
-const isTabId = (id: string) => UUID.test(id) || filePathOfTab(id) !== null;
+/**
+ * An artifact id, a workspace file's tab (`file:<path>`, KOBE-268) or a skill builder's
+ * (`skill:<draftId>`, KOBE-963).
+ */
+const isTabId = (id: string) => UUID.test(id) || filePathOfTab(id) !== null || isSkillTab(id);
 
 /** Opens `id` (at the end, unless it is open already) and makes it active. */
 export function openTab(tabs: ArtifactTabs, id: string): ArtifactTabs {
@@ -60,9 +64,10 @@ export function closeTab(tabs: ArtifactTabs, id: string): ArtifactTabs {
  * (KOBE-268) are not the list's: the file viewer drops one when its file is gone.
  */
 export function retainTabs(tabs: ArtifactTabs, existing: ReadonlySet<string>): ArtifactTabs {
-  // App tabs (KOBE-438) are not the list's either: they close with their card.
+  // App tabs (KOBE-438) are not the list's either: they close with their card. Nor skill
+  // builders (KOBE-963): the builder closes its tab when the draft is gone.
   const open = tabs.open.filter(
-    (id) => existing.has(id) || filePathOfTab(id) !== null || isAppTab(id),
+    (id) => existing.has(id) || filePathOfTab(id) !== null || isAppTab(id) || isSkillTab(id),
   );
   if (open.length === tabs.open.length) return tabs;
   return normalise(open, tabs.active);

@@ -9,7 +9,7 @@ import {
   and,
   eq,
   getMembership,
-  skillDrafts,
+  skillDraftThreadTold,
   sql,
   withTeam,
   type KaijuDb,
@@ -23,10 +23,11 @@ import { listRevisions, type Manifest, type RevisionRow } from "../revisions.js"
 /**
  * "The agent is told what changed" (KOBE-962, skill builder SB-10). A conversation's drafts are the
  * ones it started (`from_thread_id`) and the ones its agent changed (an agent revision by one of
- * its runs). For each, what members changed since the agent last saw it (`agent_told_rev`, set when
- * the agent reads or edits the draft, and when a run start that carried the note is accepted) is
- * the paths that differ and the members' revision summaries: never content. Members' text is
- * untrusted; the sandbox fences it.
+ * its runs). For each, what members changed since the agent in this conversation last saw it
+ * (`skill_draft_thread_told`, per draft and conversation (KOBE-963): set when the agent reads or
+ * edits the draft, and when a run start that carried the note is accepted) is the paths that
+ * differ and the members' revision summaries: never content. Members' text is untrusted; the
+ * sandbox fences it. The per-draft `skill_drafts.agent_told_rev` (KOBE-962) is no longer read.
  */
 
 /** The most conversation drafts read for one note or list. */
@@ -66,14 +67,27 @@ export async function conversationDrafts(
   return out;
 }
 
-/** The revision the agent last saw: its told revision, else its own newest one from this thread. */
+/**
+ * The revision the agent in this conversation last saw: its told revision there, else its own
+ * newest one from this thread.
+ */
 async function baseRev(
   tx: KaijuTx,
   draft: DraftRecord,
   threadId: string,
   revisions: readonly RevisionRow[],
 ): Promise<number | null> {
-  if (draft.agentToldRev !== null) return draft.agentToldRev;
+  const [told] = await tx
+    .select({ rev: skillDraftThreadTold.toldRev })
+    .from(skillDraftThreadTold)
+    .where(
+      and(
+        eq(skillDraftThreadTold.teamId, draft.teamId),
+        eq(skillDraftThreadTold.draftId, draft.id),
+        eq(skillDraftThreadTold.threadId, threadId),
+      ),
+    );
+  if (told) return told.rev;
   const agentRuns = revisions.filter((r) => r.authorKind === "agent" && r.runId !== null);
   if (agentRuns.length === 0) return null;
   const res = await tx.execute<{ id: string }>(sql`
@@ -126,17 +140,28 @@ export async function memberChangesSince(
   };
 }
 
-/** The agent saw the draft at `rev` (it never goes back). */
+/** The agent in conversation `threadId` saw the draft at `rev` (it never goes back). */
 export async function markToldInTx(
   tx: KaijuTx,
   teamId: string,
   draftId: string,
+  threadId: string,
   rev: number,
 ): Promise<void> {
   await tx
-    .update(skillDrafts)
-    .set({ agentToldRev: sql`greatest(coalesce(${skillDrafts.agentToldRev}, 0), ${rev})` })
-    .where(and(eq(skillDrafts.teamId, teamId), eq(skillDrafts.id, draftId)));
+    .insert(skillDraftThreadTold)
+    .values({ teamId, draftId, threadId, toldRev: rev })
+    .onConflictDoUpdate({
+      target: [
+        skillDraftThreadTold.teamId,
+        skillDraftThreadTold.draftId,
+        skillDraftThreadTold.threadId,
+      ],
+      set: {
+        toldRev: sql`greatest(${skillDraftThreadTold.toldRev}, ${rev})`,
+        toldAt: sql`now()`,
+      },
+    });
 }
 
 export interface UntoldDraftChanges {
@@ -163,14 +188,15 @@ export async function untoldDraftChanges(
   });
 }
 
-/** A run start that carried `notes` was accepted: the agent has been told. */
+/** A run start of conversation `threadId` that carried `notes` was accepted: its agent was told. */
 export async function markDraftsTold(
   db: KaijuDb,
   teamId: string,
+  threadId: string,
   notes: readonly Pick<SkillDraftChangeNote, "draft_id" | "rev">[],
 ): Promise<void> {
   if (notes.length === 0) return;
   await withTeam(db, teamId, async (tx) => {
-    for (const n of notes) await markToldInTx(tx, teamId, n.draft_id, n.rev);
+    for (const n of notes) await markToldInTx(tx, teamId, n.draft_id, threadId, n.rev);
   });
 }

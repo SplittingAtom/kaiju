@@ -126,7 +126,7 @@ export async function readForAgent(
     const changes = await memberChangesSince(tx, draft, t.threadId);
     const evalRun = await latestEval(tx, ctx, draft.id);
     const busy = draft.agentRunId !== null && draft.agentRunId !== t.runId;
-    await markToldInTx(tx, ctx.teamId, draft.id, draft.rev);
+    await markToldInTx(tx, ctx.teamId, draft.id, t.threadId, draft.rev);
     const result = {
       ...draftSummary(draft),
       files: files.map((f) => ({ path: f.path, size: f.size, kind: f.kind })),

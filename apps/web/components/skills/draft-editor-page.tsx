@@ -30,22 +30,15 @@ import { SaveVersionDialog } from "./save-version-dialog";
 import { SkillMdEditor } from "./skill-md-editor";
 import { EvalsPanel } from "./evals-panel";
 import { SkillTestPane } from "./test-pane";
-import { useDraftEditor, type DraftEditor, type SaveStatus } from "./use-draft-editor";
+import { useDraftEditor, type DraftEditor } from "./use-draft-editor";
+import { DraftNotices } from "./draft-notices";
+import { OpenBesideChat } from "./open-beside-chat";
 import { DefineLayout } from "./define-layout";
 import { useSavedSkillRuns } from "./use-saved-skill-runs";
 import { WorkbenchTabs } from "./workbench-tabs";
 import { useNavigate } from "../shell/use-navigate";
 
 export const WORKBENCH_HREF = "/me/skills?tab=workbench";
-
-const STATUS_TEXT: Readonly<Record<SaveStatus, string>> = {
-  saved: "All changes saved.",
-  held: "Saved. The agent is working on this draft: your changes apply when its turn ends.",
-  pending: "Unsaved changes…",
-  saving: "Saving…",
-  error: "Your latest change isn't saved.",
-  conflict: "Not saved: someone else changed this draft.",
-};
 
 const Back = () => <Link href={WORKBENCH_HREF}>Workbench</Link>;
 const NO_SCRIPTS: readonly string[] = [];
@@ -170,35 +163,20 @@ function Editor({ editor, tab }: { readonly editor: DraftEditor; readonly tab: D
         back={<Back />}
         description={draft.mine ? "Your draft in this team." : "A draft shared with you."}
         actions={
-          <Button
-            ref={saveButton}
-            variant="primary"
-            onClick={() => setSaving(true)}
-            disabled={!canTeam && !canPersonal}
-          >
-            Save version
-          </Button>
+          <>
+            <OpenBesideChat draftId={draft.id} flush={editor.flush} />
+            <Button
+              ref={saveButton}
+              variant="primary"
+              onClick={() => setSaving(true)}
+              disabled={!canTeam && !canPersonal}
+            >
+              Save version
+            </Button>
+          </>
         }
       />
-      <p className="m-0 mb-3 text-sm text-console-muted" role="status">
-        {STATUS_TEXT[editor.status]}
-      </p>
-      {editor.agentTurn && editor.status !== "held" && (
-        <Notice tone="info">
-          <p>
-            The agent is working on this draft. Your edits are saved and apply when its turn ends.
-          </p>
-        </Notice>
-      )}
-      {editor.status === "conflict" && (
-        <Notice tone="error">
-          <p>{editor.error?.message} Copy anything you want to keep, then reload.</p>
-          <Button size="sm" onClick={() => window.location.reload()}>
-            Reload the draft
-          </Button>
-        </Notice>
-      )}
-      {editor.status === "error" && editor.error && <ErrorNotice error={editor.error} />}
+      <DraftNotices editor={editor} viewerId={access.user.id} />
       {problem && <ErrorNotice error={problem} />}
       {notice && (
         <Notice tone="success">
@@ -275,7 +253,7 @@ function Editor({ editor, tab }: { readonly editor: DraftEditor; readonly tab: D
 }
 
 /** Eval: the evals panel, its history merged with the saved skill's version runs (KOBE-459). */
-function EvalTab({
+export function EvalTab({
   teamId,
   editor,
   active,
@@ -354,14 +332,17 @@ export function FilePane({
 }
 
 /** The author's controls: share with the team's Builders and Team admins, or delete the draft. */
-function DraftSettings({
+export function DraftSettings({
   editor,
   teamId,
   confirm,
+  onDeleted,
 }: {
   readonly editor: DraftEditor;
   readonly teamId: string;
   readonly confirm: ReturnType<typeof useConfirm>[0];
+  /** After a delete; the Workbench page goes back to the list. */
+  readonly onDeleted?: () => void;
 }) {
   const mutation = useMutation();
   const navigate = useNavigate();
@@ -398,7 +379,10 @@ function DraftSettings({
             return;
           await mutation.run(async () => {
             const res = await deleteDraft(teamId, draft.id);
-            if (res.ok) navigate(WORKBENCH_HREF);
+            if (res.ok) {
+              if (onDeleted) onDeleted();
+              else navigate(WORKBENCH_HREF);
+            }
             return res;
           });
         }}

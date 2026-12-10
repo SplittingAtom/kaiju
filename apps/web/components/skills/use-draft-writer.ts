@@ -16,6 +16,7 @@ import {
   SAVE_IDLE_MS,
   SAVE_MAX_WAIT_MS,
   UNSAVED,
+  type HeldReplacement,
   type SaveStatus,
 } from "./draft-editor-model";
 
@@ -28,6 +29,8 @@ export interface WriterInput {
   readonly setFiles: Dispatch<SetStateAction<readonly DraftFileInfo[]>>;
   readonly setStatus: Dispatch<SetStateAction<SaveStatus>>;
   readonly setError: Dispatch<SetStateAction<ApiError | null>>;
+  /** A held write replaced an earlier held edit of its path (KOBE-963). */
+  readonly setReplaced?: Dispatch<SetStateAction<HeldReplacement | null>>;
 }
 
 type Timer = MutableRefObject<ReturnType<typeof setTimeout> | null>;
@@ -52,6 +55,7 @@ export function useDraftWriter({
   setFiles,
   setStatus,
   setError,
+  setReplaced,
 }: WriterInput) {
   const pending = useRef(new Map<string, string>());
   const queue = useRef<Promise<unknown>>(Promise.resolve());
@@ -94,6 +98,8 @@ export function useDraftWriter({
       changed(res.data);
       wrote = true;
       held = res.data.queued === true;
+      const replaced = held ? res.data.replacedHeld : null;
+      if (replaced) setReplaced?.({ path, ...replaced });
       setFiles((fs) => fs.map((f) => (f.path === path ? { ...f, size: byteLength(text) } : f)));
     }
     if (stopped.current) return null;
@@ -102,7 +108,7 @@ export function useDraftWriter({
     // Only a write makes a new revision to scan (a flush before Save version may write nothing).
     if (wrote) rescan();
     return rev.current;
-  }, [api, id, changed, failed, rescan]);
+  }, [api, id, changed, failed, rescan, setReplaced]);
 
   const flush = useCallback((): Promise<number | null> => {
     clearTimers([idleTimer, maxTimer]);

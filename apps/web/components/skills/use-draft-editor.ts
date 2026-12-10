@@ -6,15 +6,16 @@ import { teamDraftClient, type DraftClient } from "../../lib/skills/draft-client
 import type { DraftFileInfo, DraftSummary } from "../../lib/skills/drafts-api";
 import type { ManifestDraftChoice } from "../../lib/skills/manifest-choice";
 import { SKILL_MD } from "../../lib/skills/skill-md";
-import type { ManifestOutcome, SaveStatus } from "./draft-editor-model";
+import type { SkillDraftChange } from "@kaiju/protocol";
+import type { HeldReplacement, ManifestOutcome, SaveStatus } from "./draft-editor-model";
 import { useDraftFileOps } from "./use-draft-file-ops";
-import { useDraftLive } from "./use-draft-live";
+import { readDraftState, useDraftLive } from "./use-draft-live";
 import { useDraftWriter, useFlushOnLeave } from "./use-draft-writer";
 import { useScanPreview, type ScanState } from "./use-scan-preview";
 
 export type { ScanState } from "./use-scan-preview";
 export { MANIFEST, SAVE_IDLE_MS, SAVE_MAX_WAIT_MS } from "./draft-editor-model";
-export type { ManifestOutcome, SaveStatus } from "./draft-editor-model";
+export type { HeldReplacement, ManifestOutcome, SaveStatus } from "./draft-editor-model";
 
 /**
  * The Workbench editor's state (KOBE-321, SK11/SK12). Edits autosave: a file is written once its
@@ -54,6 +55,18 @@ export interface DraftEditor {
   readonly flush: () => Promise<number | null>;
   /** An agent turn holds the draft: edits are saved but apply when it ends (KOBE-961). */
   readonly agentTurn: boolean;
+  /** The newest kept revision the live stream reported; null before one arrived (KOBE-963). */
+  readonly revision: SkillDraftChange["revision"];
+  /** Builder edits held for the agent's turn (anyone's). */
+  readonly queuedEdits: number;
+  /** The member's last held write replaced an earlier held edit of the same path (KOBE-963). */
+  readonly replacedHeld: HeldReplacement | null;
+  readonly dismissReplaced: () => void;
+  /**
+   * Undo the newest revision, or put back a kept one (KOBE-963), in the editor's own write queue
+   * (pending edits are written first) and re-read; absent where the client keeps no revisions.
+   */
+  readonly putBack?: (to: number | "undo") => Promise<ApiError | null>;
 }
 
 export type EditorLoad =
@@ -118,6 +131,8 @@ function useEditorState(
   const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
   const [status, setStatus] = useState<SaveStatus>("saved");
   const [error, setError] = useState<ApiError | null>(null);
+  const [replacedHeld, setReplaced] = useState<HeldReplacement | null>(null);
+  const dismissReplaced = useCallback(() => setReplaced(null), []);
 
   const rev = useRef(0);
   const currentRev = useCallback(() => rev.current, []);
@@ -126,7 +141,17 @@ function useEditorState(
     [api],
   );
   const { scan, rescan } = useScanPreview(teamId, id, currentRev, scanFn);
-  const writer = useDraftWriter({ api, id, rev, rescan, setDraft, setFiles, setStatus, setError });
+  const writer = useDraftWriter({
+    api,
+    id,
+    rev,
+    rescan,
+    setDraft,
+    setFiles,
+    setStatus,
+    setError,
+    setReplaced,
+  });
 
   // Adopt a loaded draft once; start its first scan.
   useEffect(() => {
@@ -143,7 +168,7 @@ function useEditorState(
   useEffect(() => {
     textsRef.current = texts;
   }, [texts]);
-  const { agentTurn } = useDraftLive({
+  const { agentTurn, revision, queuedEdits } = useDraftLive({
     api,
     id,
     ready: draft !== null,
@@ -172,7 +197,26 @@ function useEditorState(
     changed: writer.changed,
     change: writer.change,
   });
-  const { flush } = writer;
+  const { flush, change, changed } = writer;
+  const putBackFn = api.putBack;
+  const putBack = useCallback(
+    async (to: number | "undo"): Promise<ApiError | null> => {
+      if (!putBackFn) return null;
+      const err = await change((at) => putBackFn(id, at, to), changed);
+      if (err) return err;
+      // The files changed under the editor: read them again (its open texts too).
+      const read = await readDraftState(api, id, Object.keys(textsRef.current));
+      if (read) {
+        rev.current = read.draft.rev;
+        setDraft(read.draft);
+        setFiles(read.files);
+        setTexts(read.texts);
+        rescan();
+      }
+      return null;
+    },
+    [change, changed, putBackFn, api, id, rescan],
+  );
 
   if (!draft) return null;
   return {
@@ -190,5 +234,10 @@ function useEditorState(
     share,
     flush,
     agentTurn,
+    revision,
+    queuedEdits,
+    replacedHeld,
+    dismissReplaced,
+    ...(putBackFn ? { putBack } : {}),
   };
 }
