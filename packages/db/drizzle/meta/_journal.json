@@ -2017,6 +2017,20 @@
       "when": 1796899355414,
       "tag": "0287_skill_draft_revisions_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1796930621071,
+      "tag": "0288_skill_draft_thread_told",
+      "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1796930628713,
+      "tag": "0289_skill_draft_thread_told_rls",
+      "breakpoints": true
     }
   ]
 }

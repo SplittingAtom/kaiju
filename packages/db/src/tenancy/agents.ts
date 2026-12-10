@@ -28,6 +28,8 @@ export const agents = defineDomain({
     "skill_draft_revisions",
     "skill_draft_blobs",
     "skill_draft_queued_edits",
+    // What the agent in each conversation was told of a draft's changes (KOBE-963).
+    "skill_draft_thread_told",
     // Skill eval runs and their executions (KOBE-325).
     "skill_eval_runs",
     "skill_eval_results",

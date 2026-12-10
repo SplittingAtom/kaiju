@@ -9,6 +9,7 @@ import {
   skillDraftBlobs,
   skillDraftQueuedEdits,
   skillDraftRevisions,
+  skillDraftThreadTold,
   skillDrafts,
   skillEvalResults,
   skillEvalRuns,
@@ -32,6 +33,7 @@ import {
   teamSkillSettings,
   teamSkills,
   teamSkillVersions,
+  threads,
   users,
 } from "../../schema/index.js";
 import type { agents } from "../../tenancy/agents.js";
@@ -355,6 +357,18 @@ export const agentsFixtures: Record<(typeof agents.team)[number], ProbeFixture> 
       { teamId, draftId, path: "SKILL.md", sha256: PROBE_SHA256, authorUserId: userId },
       { teamId, draftId, path: "references/old.md", sha256: null, authorUserId: userId },
     ]);
+  },
+  skill_draft_thread_told: async (tx, teamId) => {
+    // The agent in a conversation of the draft's author was told revision 1 (KOBE-963).
+    const { userId, draftId } = await probeDraft(tx, teamId);
+    const [thread] = await tx
+      .insert(threads)
+      .values({ teamId, ownerUserId: userId, title: "Probe" })
+      .returning({ id: threads.id });
+    if (!thread) throw new Error("probe thread insert returned no row");
+    await tx
+      .insert(skillDraftThreadTold)
+      .values({ teamId, draftId, threadId: thread.id, toldRev: 1 });
   },
   skill_draft_history: async (tx, teamId) => {
     // A deleted draft kept for a hold; written here directly, as the trigger would.
