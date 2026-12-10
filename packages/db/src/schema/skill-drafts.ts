@@ -99,6 +99,22 @@ export const skillDrafts = pgTable(
      * agent's tool updates the draft only while `rev` still equals it and the draft is private.
      */
     syncedRev: integer(),
+    /**
+     * The run whose agent turn holds the draft (KOBE-961, SB-10): set when the agent changes the
+     * draft in that run; while the run is active, builder edits wait in `skill_draft_queued_edits`
+     * and are applied on top once it ends (then this is cleared). No key: runs are purged.
+     */
+    agentRunId: uuid(),
+    /**
+     * The newest revision the agent has been told about (SB-10: the agent learns what members
+     * changed since on its next turn); null: nothing told yet.
+     */
+    agentToldRev: integer(),
+    /**
+     * The file set (path → SHA-256) the agent's last save pushed (KOBE-961): the base its next save
+     * merges against, so a file only the member changed since keeps the member's content.
+     */
+    agentFiles: jsonb().$type<{ path: string; sha256: string }[]>(),
     ownerDepartedAt: ts(),
     rev: integer().notNull().default(1),
     sizeBytes: integer().notNull().default(0),
@@ -137,6 +153,10 @@ export const skillDrafts = pgTable(
       sql`(${t.startedFrom} = 'thread') = (${t.fromThreadId} IS NOT NULL) AND (${t.startedFrom} = 'fork') = (${t.parentRef} IS NOT NULL)`,
     ),
     check("skill_drafts_rev_positive", sql`${t.rev} > 0`),
+    check(
+      "skill_drafts_agent_files",
+      sql`${t.agentFiles} IS NULL OR (jsonb_typeof(${t.agentFiles}) = 'array' AND jsonb_array_length(${t.agentFiles}) <= ${sql.raw(String(SKILL_DRAFT_MAX_FILES))} AND octet_length(${t.agentFiles}::text) <= ${sql.raw(String(SKILL_DRAFT_MAX_FILES * 368))})`,
+    ),
     check(
       "skill_drafts_size",
       sql`${t.sizeBytes} BETWEEN 0 AND ${sql.raw(String(SKILL_DRAFT_MAX_BYTES))} AND ${t.fileCount} BETWEEN 0 AND ${sql.raw(String(SKILL_DRAFT_MAX_FILES))}`,

@@ -6,6 +6,9 @@ import {
   skillDraftFileHistory,
   skillDraftFiles,
   skillDraftHistory,
+  skillDraftBlobs,
+  skillDraftQueuedEdits,
+  skillDraftRevisions,
   skillDrafts,
   skillEvalResults,
   skillEvalRuns,
@@ -314,6 +317,45 @@ export const agentsFixtures: Record<(typeof agents.team)[number], ProbeFixture> 
       },
     ]);
   },
+  skill_draft_revisions: async (tx, teamId) => {
+    // A member's revision and an agent's (KOBE-961).
+    const { userId, draftId } = await probeDraft(tx, teamId);
+    const files = [{ path: "SKILL.md", sha256: PROBE_SHA256 }];
+    await tx.insert(skillDraftRevisions).values([
+      {
+        teamId,
+        draftId,
+        rev: 1,
+        authorKind: "member",
+        authorUserId: userId,
+        summary: "Created",
+        files,
+      },
+      {
+        teamId,
+        draftId,
+        rev: 2,
+        authorKind: "agent",
+        authorUserId: userId,
+        runId: randomUUID(),
+        summary: "Edited SKILL.md",
+        files,
+      },
+    ]);
+  },
+  skill_draft_blobs: async (tx, teamId) => {
+    const { draftId } = await probeDraft(tx, teamId);
+    await probeDraftBlob(tx, teamId, draftId);
+  },
+  skill_draft_queued_edits: async (tx, teamId) => {
+    // A queued write and a queued delete (KOBE-961).
+    const { userId, draftId } = await probeDraft(tx, teamId);
+    await probeDraftBlob(tx, teamId, draftId);
+    await tx.insert(skillDraftQueuedEdits).values([
+      { teamId, draftId, path: "SKILL.md", sha256: PROBE_SHA256, authorUserId: userId },
+      { teamId, draftId, path: "references/old.md", sha256: null, authorUserId: userId },
+    ]);
+  },
   skill_draft_history: async (tx, teamId) => {
     // A deleted draft kept for a hold; written here directly, as the trigger would.
     const userId = await probeUser(tx);
@@ -414,6 +456,15 @@ async function probeUser(tx: Parameters<ProbeFixture>[0]): Promise<string> {
 }
 
 /** A Workbench draft (KOBE-320), shared with the team's builders. */
+/** SHA-256 of "probe". */
+const PROBE_SHA256 = "ba9c736f19e7f60b7f6764adb0b7908c0a2b394e09b6c09863528c7f2bc86095";
+
+async function probeDraftBlob(tx: Parameters<ProbeFixture>[0], teamId: string, draftId: string) {
+  await tx
+    .insert(skillDraftBlobs)
+    .values({ teamId, draftId, sha256: PROBE_SHA256, textContent: "probe", size: 5 });
+}
+
 async function probeDraft(tx: Parameters<ProbeFixture>[0], teamId: string) {
   const userId = await probeUser(tx);
   const [draft] = await tx
