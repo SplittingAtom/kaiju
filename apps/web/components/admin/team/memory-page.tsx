@@ -20,6 +20,7 @@ import { ProposeItemToSite } from "../../memory/site-proposals/propose-item";
 import { WorkspaceSiteQueue } from "../../memory/site-proposals/site-queue";
 import { createSiteProposalsApi } from "../../../lib/memory/site-proposals-api";
 import { MemoryQuality } from "../../memory/quality/memory-quality";
+import { Workbench } from "../../memory/workbench/workbench";
 import { isUuid } from "../../../lib/memory/ids";
 import { useTeamAccess } from "../console-context";
 import {
@@ -92,7 +93,8 @@ export const WORKSPACE_SWITCHES: readonly SwitchSpec<WorkspaceSwitch>[] = [
  * proposals to approve, send back or dismiss; `?proposal=<id>` (the bell) opens it there. **To
  * the Site** (curators, KOBE-404): this Workspace's Site proposals, the Team admins'
  * confirmation queue (stewards endorse); `?site_proposal=<id>` opens it. Curators also get
- * Propose to Site on each active Workspace memory.
+ * Propose to Site on each active Workspace memory. **Workbench** (curators, KOBE-958): which
+ * shared memories an agent would get for a prompt, for all members or one member (MW-7, MW-13).
  */
 export function TeamMemoryPage() {
   const access = useTeamAccess();
@@ -121,6 +123,7 @@ export function TeamMemoryPage() {
           {curate && <TabsTrigger value="site">To the Site</TabsTrigger>}
           {curate && <TabsTrigger value="quality">Quality</TabsTrigger>}
           {curate && <TabsTrigger value="transfer">Import and export</TabsTrigger>}
+          {curate && <TabsTrigger value="workbench">Workbench</TabsTrigger>}
           {manage && <TabsTrigger value="settings">Settings</TabsTrigger>}
         </TabsList>
         <TabsContent value="memories">
@@ -171,6 +174,15 @@ export function TeamMemoryPage() {
             <ExportPanel teamId={teamId} scope="team" />
           </TabsContent>
         )}
+        {curate && (
+          <TabsContent value="workbench">
+            <Workbench
+              level="team"
+              teamId={teamId}
+              rights={{ own: false, team: true, site: false, policy: false }}
+            />
+          </TabsContent>
+        )}
         {manage && (
           <TabsContent value="settings">
             <TeamMemorySettings />
@@ -187,10 +199,10 @@ function idFromLocation(param: "proposal" | "site_proposal"): string | null {
   return id !== null && isUuid(id) ? id.toLowerCase() : null;
 }
 
-/** `?tab=proposals` or `?tab=site`: the console home's Review links (KOBE-850). */
-function tabFromLocation(): "proposals" | "site" | null {
+/** `?tab=proposals` or `?tab=site`: the console home's Review links (KOBE-850); `?tab=workbench`. */
+function tabFromLocation(): "proposals" | "site" | "workbench" | null {
   const tab = new URLSearchParams(window.location.search).get("tab");
-  return tab === "proposals" || tab === "site" ? tab : null;
+  return tab === "proposals" || tab === "site" || tab === "workbench" ? tab : null;
 }
 
 /** The Settings tab: the Workspace's memory switches and learning model (KOBE-155, KOBE-381). */

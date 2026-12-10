@@ -140,6 +140,8 @@ async function readContext(
   return { ...ctx, setting: agent?.setting ?? "all", projectId, source: "fresh", threadId: null };
 }
 
+const MEMBER_NOT_FOUND = "That member was not found in this Workspace.";
+
 /** Whose project access counts: may the viewer read it, and would the subject's run get it. */
 async function projectAccess(
   tx: KaijuTx,
@@ -172,8 +174,10 @@ export async function previewRunMemory(
   return withTeam(deps.db, input.teamId, async (tx) => {
     const vp = input.viewpoint;
     await assertMayPreview(tx, input.teamId, viewer, vp.kind !== "self");
+    // One answer for an unknown id and for a real person outside the Workspace, so a member view
+    // never tells which user ids exist (KOBE-958, KOBE-957 review).
     if (vp.kind === "member" && !(await isWorkspaceMember(tx, input.teamId, vp.userId)))
-      throw new PreviewError("not_a_member", "That person is not a member of this Workspace.");
+      throw new PreviewError("member_not_found", MEMBER_NOT_FOUND);
     return previewIn(tx, deps, viewer, input);
   });
 }

@@ -66,14 +66,15 @@ describe("Workspace console Memory page (ac-1)", () => {
       [`POST ${ITEMS}/team/${WS.id}/archive`]: [200, { ...WS, status: "archived", version: 1 }],
     });
     renderTeam(<TeamMemoryPage />, { permissions: CURATOR });
-    // A steward: Memories, Proposals (KOBE-397), To the Site (KOBE-404), Quality (KOBE-411) and
-    // Import and export, no Settings.
+    // A steward: Memories, Proposals (KOBE-397), To the Site (KOBE-404), Quality (KOBE-411),
+    // Import and export and Workbench (KOBE-958), no Settings.
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
       "Memories",
       "Proposals",
       "To the Site",
       "Quality",
       "Import and export",
+      "Workbench",
     ]);
     const ws = await screen.findByRole("list", { name: "Workspace memories" });
     const row = within(ws).getByRole("listitem");
@@ -113,6 +114,7 @@ describe("Workspace console Memory page (ac-1)", () => {
       "To the Site",
       "Quality",
       "Import and export",
+      "Workbench",
       "Settings",
     ]);
     await screen.findByRole("list", { name: "Workspace memories" });

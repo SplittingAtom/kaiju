@@ -81,7 +81,9 @@ second-admin-approved break-glass grant. Run records and the context viewer are 
   composer from that message (MW-9); results reflect memories as they are now.
 - **MW-9 (Chris) Context.** By default the prompt alone (a fresh thread). Optionally "start from a
   message": pick one of your own past messages; the composer fills in its prompt and uses its
-  thread's title, previous two user messages and sticky items as they are now.
+  thread's title, previous two user messages and sticky items as they are now. Shared views
+  (Workspace and Site console) may also start from a message, but only from the viewer's own
+  (KOBE-957 review; the UI offers it from an answer, which opens My memory).
 - **MW-10 (Chris) Detail.** Picked memories in delivery order with bytes used against the budget,
   plus **every** candidate not picked with a plain reason; a Details expander per item shows the
   score breakdown and matched words.
@@ -95,7 +97,9 @@ second-admin-approved break-glass grant. Run records and the context viewer are 
 - **MW-14 (Chris) Tools.** A read-only preview tool on the existing admin MCP server, same
   permissions as the UI, shared layers only. Nothing new inside sandboxes (agents keep `recall`).
 - **MW-15 (Chris) Site level.** Pick a Workspace and preview its shared layers there, or "Site
-  layers only" (Policy + Site memories, what every Workspace gets from the Site).
+  layers only" (Policy + Site memories, what every Workspace gets from the Site). Site layers only
+  is keyword-only (no Workspace pays for the prompt's embedding); the UI says "meaning search
+  needs a Workspace".
 - **MW-16 (Chris) Site read.** The Site Workbench's Workspace picker lists only Workspaces the
   viewer is a member of; for others, "Site layers only". No new cross-Workspace read.
 

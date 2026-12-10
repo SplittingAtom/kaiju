@@ -80,6 +80,7 @@ export const PREVIEW_ERROR_STATUS: Readonly<Record<PreviewErrorCode, 400 | 403 |
   not_allowed: 403,
   rate_limited: 429,
   agent_not_found: 404,
+  member_not_found: 404,
   project_not_found: 404,
   message_not_found: 404,
 };
