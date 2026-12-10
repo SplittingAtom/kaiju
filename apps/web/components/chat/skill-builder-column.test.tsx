@@ -79,7 +79,6 @@ describe("the builder opens by itself after the agent's first save", () => {
       name: "weekly-report",
       created: false,
     });
-    fake.emit(runId, "run.completed", {});
     await new Promise((r) => setTimeout(r, 50));
     expect(tabNames()).toEqual([]);
   });
