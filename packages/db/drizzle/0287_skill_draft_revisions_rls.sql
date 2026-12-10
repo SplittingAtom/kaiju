@@ -12,6 +12,8 @@
 -- Legal hold: no triggers here. These rows are working copies of content that lived in
 -- skill_draft_files, whose triggers (0144) keep what an edit overwrites or deletes while a hold
 -- covers its author or writer; pruning a revision or its content loses nothing a hold needs.
+-- Queued edits not yet applied are lost with their draft when it is deleted (accepted: they never
+-- reached skill_draft_files, so no legal hold covers them).
 
 ALTER TABLE "skill_draft_revisions" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "skill_draft_revisions" FORCE ROW LEVEL SECURITY;--> statement-breakpoint

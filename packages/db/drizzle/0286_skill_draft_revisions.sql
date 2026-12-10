@@ -59,4 +59,5 @@ ALTER TABLE "skill_draft_revisions" ADD CONSTRAINT "skill_draft_revisions_author
 ALTER TABLE "skill_draft_revisions" ADD CONSTRAINT "skill_draft_revisions_draft_fk" FOREIGN KEY ("team_id","draft_id") REFERENCES "public"."skill_drafts"("team_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "skill_draft_queued_edits_author_idx" ON "skill_draft_queued_edits" USING btree ("team_id","author_user_id");--> statement-breakpoint
 CREATE INDEX "skill_draft_revisions_author_idx" ON "skill_draft_revisions" USING btree ("team_id","author_user_id");--> statement-breakpoint
+CREATE INDEX "skill_drafts_agent_run_idx" ON "skill_drafts" USING btree ("team_id","agent_run_id") WHERE "skill_drafts"."agent_run_id" IS NOT NULL;--> statement-breakpoint
 ALTER TABLE "skill_drafts" ADD CONSTRAINT "skill_drafts_agent_files" CHECK ("skill_drafts"."agent_files" IS NULL OR (jsonb_typeof("skill_drafts"."agent_files") = 'array' AND jsonb_array_length("skill_drafts"."agent_files") <= 200 AND octet_length("skill_drafts"."agent_files"::text) <= 73600));

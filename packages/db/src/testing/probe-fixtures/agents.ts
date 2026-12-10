@@ -455,7 +455,6 @@ async function probeUser(tx: Parameters<ProbeFixture>[0]): Promise<string> {
   return userId;
 }
 
-/** A Workbench draft (KOBE-320), shared with the team's builders. */
 /** SHA-256 of "probe". */
 const PROBE_SHA256 = "ba9c736f19e7f60b7f6764adb0b7908c0a2b394e09b6c09863528c7f2bc86095";
 
@@ -465,6 +464,7 @@ async function probeDraftBlob(tx: Parameters<ProbeFixture>[0], teamId: string, d
     .values({ teamId, draftId, sha256: PROBE_SHA256, textContent: "probe", size: 5 });
 }
 
+/** A Workbench draft (KOBE-320), shared with the team's builders. */
 async function probeDraft(tx: Parameters<ProbeFixture>[0], teamId: string) {
   const userId = await probeUser(tx);
   const [draft] = await tx
