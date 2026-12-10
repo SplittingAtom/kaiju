@@ -58,9 +58,9 @@ describe("Run evals (Workbench)", () => {
     renderTeam(<EvalRun teamId="t-1" draftId="d-1" rev={3} flush={async () => 3} />, MEMBER);
     await screen.findByLabelText("Estimate");
     await userEvent.click(screen.getByRole("button", { name: "Run evals" }));
-    expect(
-      (await screen.findByRole("alert")).textContent,
-    ).toBe("The draft changed since the estimate. Review the new estimate and click Run evals again.");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The draft changed since the estimate. Review the new estimate and click Run evals again.",
+    );
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(post.body as string)).toEqual({
       mode: "full",

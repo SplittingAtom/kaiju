@@ -22,9 +22,14 @@ const access = (permissions: readonly string[]): TeamAccess => ({
   permissions,
 });
 const skillMd = (body: string) =>
-  ["---", "name: report-writer", "description: Writes reports. Use when asked.", "---", body, ""].join(
-    "\n",
-  );
+  [
+    "---",
+    "name: report-writer",
+    "description: Writes reports. Use when asked.",
+    "---",
+    body,
+    "",
+  ].join("\n");
 const DRAFT = (rev: number, over: Record<string, unknown> = {}) => ({
   id: "d-1",
   name: "report-writer",
@@ -117,7 +122,10 @@ const change = (rev: number, extra: Record<string, unknown> = {}, kind = "agent"
 function routes(over: Record<string, unknown> = {}) {
   return stubApi({
     "GET /v1/skills/drafts/d-1": [200, { draft: DRAFT(4), files: FILES }],
-    "GET /v1/skills/drafts/d-1/files/SKILL.md": [200, bytes(skillMd("Be brief. End with a table."))],
+    "GET /v1/skills/drafts/d-1/files/SKILL.md": [
+      200,
+      bytes(skillMd("Be brief. End with a table.")),
+    ],
     "GET /v1/skills/drafts/d-1/scan": [200, SCAN(4)],
     "GET /v1/skills/drafts/d-1/revisions": [200, REVISIONS],
     "GET /v1/skills/drafts/d-1/revisions/4/files/SKILL.md": [
@@ -211,15 +219,14 @@ describe("Skill builder beside the chat: sections and rights (ac-1)", () => {
 describe("Skill builder: the agent's edits, live, with a diff and Undo (ac-2)", () => {
   it("shows the agent's newest change as a red/green diff, and Undo puts the one before back", async () => {
     const calls = routes({
-      "POST /v1/skills/drafts/d-1/undo": [
-        200,
-        { rev: 5, restored_from: 3, draft: DRAFT(5) },
-      ],
+      "POST /v1/skills/drafts/d-1/undo": [200, { rev: 5, restored_from: 3, draft: DRAFT(5) }],
     });
     open();
     await screen.findByRole("heading", { name: "report-writer" });
     FakeEventSource.last?.emit("skill_draft.state", change(4));
-    expect(await screen.findByText(/Kaiju \(Ada.s agent\) changed this draft at .*: Asked for a table/)).toBeDefined();
+    expect(
+      await screen.findByText(/Kaiju \(Ada.s agent\) changed this draft at .*: Asked for a table/),
+    ).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Show changes" }));
     const diff = await screen.findByRole("region", { name: "Changes to SKILL.md" });
     const removed = diff.querySelector('[data-diff="removed"]');
@@ -247,7 +254,9 @@ describe("Skill builder: the agent's edits, live, with a diff and Undo (ac-2)", 
     await screen.findByText(/Kaiju \(Ada.s agent\) changed this draft/);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("Undo is available when the agent's turn ends.")).toBeDefined();
-    expect(screen.getByText(/The agent is working on this draft\. Your edits are saved/)).toBeDefined();
+    expect(
+      screen.getByText(/The agent is working on this draft\. Your edits are saved/),
+    ).toBeDefined();
   });
 
   it("tells the member when their held edit replaced a co-editor's", async () => {

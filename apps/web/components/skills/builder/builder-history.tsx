@@ -2,11 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ApiError } from "../../../lib/api/client";
-import {
-  authorLabel,
-  listRevisions,
-  type DraftRevisions,
-} from "../../../lib/skills/revisions-api";
+import { authorLabel, listRevisions, type DraftRevisions } from "../../../lib/skills/revisions-api";
 import { useTeamAccess } from "../../admin/console-context";
 import { ErrorNotice } from "../../admin/error-notice";
 import { Button, eventTrigger, useConfirm } from "../../ui/console";
@@ -19,9 +15,10 @@ const when = (at: string) =>
 
 /** The draft's kept revisions and held edits, read again whenever the draft moves on. */
 function useRevisions(teamId: string, editor: DraftEditor) {
-  const [state, setState] = useState<
-    { readonly data: DraftRevisions | null; readonly error: ApiError | null } | null
-  >(null);
+  const [state, setState] = useState<{
+    readonly data: DraftRevisions | null;
+    readonly error: ApiError | null;
+  } | null>(null);
   const { id, rev } = editor.draft;
   const { queuedEdits } = editor;
   useEffect(() => {

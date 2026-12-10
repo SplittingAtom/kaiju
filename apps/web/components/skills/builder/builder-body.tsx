@@ -5,7 +5,15 @@ import type { SkillSaved } from "../../../lib/admin/api/team/skills";
 import type { Destination } from "../../../lib/skills/drafts-api";
 import { useTeamAccess } from "../../admin/console-context";
 import { useOpenPanel } from "../../shell/panel-close";
-import { Button, Notice, Tabs, TabsContent, TabsList, TabsTrigger, useConfirm } from "../../ui/console";
+import {
+  Button,
+  Notice,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  useConfirm,
+} from "../../ui/console";
 import { draftHref } from "../draft-href";
 import { DraftNotices } from "../draft-notices";
 import { SaveVersionDialog } from "../save-version-dialog";

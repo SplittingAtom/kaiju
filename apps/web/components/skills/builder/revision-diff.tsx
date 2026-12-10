@@ -47,7 +47,8 @@ async function diffOf(
   const before = revisions[at + 1];
   const diffs: FileDiff[] = [];
   for (const change of changedFiles(before?.files, after.files)) {
-    const old = change.kind === "added" ? "" : await textAt(teamId, draftId, before?.rev, change.path);
+    const old =
+      change.kind === "added" ? "" : await textAt(teamId, draftId, before?.rev, change.path);
     const now = change.kind === "deleted" ? "" : await textAt(teamId, draftId, rev, change.path);
     diffs.push({ change, rows: old === null || now === null ? null : lineDiff(old, now) });
   }

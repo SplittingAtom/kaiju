@@ -35,7 +35,9 @@ export function AgentChangeNotice({
   if (revision === null || revision.author.kind !== "agent" || dismissed === revision.rev)
     return null;
   const whose =
-    revision.author.user_id === viewerId ? "Kaiju" : `Kaiju (${revision.author.name ?? "a member"}'s agent)`;
+    revision.author.user_id === viewerId
+      ? "Kaiju"
+      : `Kaiju (${revision.author.name ?? "a member"}'s agent)`;
   const at = new Date(revision.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   const undo = async () => {
     setBusy(true);

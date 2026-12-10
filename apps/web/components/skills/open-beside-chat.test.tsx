@@ -70,7 +70,9 @@ function inPanel(ui: ReactElement) {
 
 describe("Open beside chat (Workbench list)", () => {
   it("opens the draft's builder beside the chat and closes the panel", async () => {
-    stubApi({ "GET /v1/skills/drafts": [200, { drafts: [DRAFT(D1, "weekly-report")], next: null }] });
+    stubApi({
+      "GET /v1/skills/drafts": [200, { drafts: [DRAFT(D1, "weekly-report")], next: null }],
+    });
     const close = inPanel(<WorkbenchList />);
     await userEvent.click(
       await screen.findByRole("button", { name: "Open weekly-report beside the chat" }),
@@ -80,7 +82,9 @@ describe("Open beside chat (Workbench list)", () => {
   });
 
   it("is not offered outside the panel over the chat", async () => {
-    stubApi({ "GET /v1/skills/drafts": [200, { drafts: [DRAFT(D1, "weekly-report")], next: null }] });
+    stubApi({
+      "GET /v1/skills/drafts": [200, { drafts: [DRAFT(D1, "weekly-report")], next: null }],
+    });
     renderTeam(<WorkbenchList />, BUILDER);
     await screen.findByRole("link", { name: "weekly-report" });
     expect(screen.queryByRole("button", { name: /beside the chat/ })).toBeNull();

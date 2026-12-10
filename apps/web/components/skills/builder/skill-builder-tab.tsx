@@ -120,7 +120,10 @@ function BuilderLoad({
           <ErrorNotice
             error={
               load.error.status === 404
-                ? { ...load.error, message: "This draft was deleted, or is no longer shared with you." }
+                ? {
+                    ...load.error,
+                    message: "This draft was deleted, or is no longer shared with you.",
+                  }
                 : load.error
             }
           />
