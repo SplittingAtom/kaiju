@@ -59,15 +59,34 @@ export interface DraftEditor {
   readonly revision: SkillDraftChange["revision"];
   /** Builder edits held for the agent's turn (anyone's). */
   readonly queuedEdits: number;
+  /** The draft revision at which the live stream reported `revision` as the newest; null before. */
+  readonly liveRev: number | null;
   /** The member's last held write replaced an earlier held edit of the same path (KOBE-963). */
   readonly replacedHeld: HeldReplacement | null;
   readonly dismissReplaced: () => void;
   /**
-   * Undo the newest revision, or put back a kept one (KOBE-963), in the editor's own write queue
-   * (pending edits are written first) and re-read; absent where the client keeps no revisions.
+   * Undo the newest revision, or put back a kept one (KOBE-963), as of draft revision `at` (the
+   * one the member saw: a draft that moved on since is refused, never a different change undone).
+   * Refused while edits are unsaved; on success the files are read again. Absent where the client
+   * keeps no revisions.
    */
-  readonly putBack?: (to: number | "undo") => Promise<ApiError | null>;
+  readonly putBack?: (to: number | "undo", at: number) => Promise<ApiError | null>;
 }
+
+/** Undo/restore while edits are unsaved (review H1). */
+export const EDITS_PENDING: ApiError = {
+  status: 0,
+  code: "unsaved_changes",
+  message: "Your latest edits are still being saved. Try again once they are.",
+};
+
+/** The draft moved on since the revision the member chose to undo or restore from. */
+export const MOVED_ON: ApiError = {
+  status: 409,
+  code: "stale_revision",
+  message:
+    "The draft changed since this change, so nothing was put back. Look at History for the newest revision, then try again.",
+};
 
 export type EditorLoad =
   | { readonly status: "loading" }
@@ -168,7 +187,7 @@ function useEditorState(
   useEffect(() => {
     textsRef.current = texts;
   }, [texts]);
-  const { agentTurn, revision, queuedEdits } = useDraftLive({
+  const { agentTurn, revision, queuedEdits, liveRev } = useDraftLive({
     api,
     id,
     ready: draft !== null,
@@ -197,25 +216,30 @@ function useEditorState(
     changed: writer.changed,
     change: writer.change,
   });
-  const { flush, change, changed } = writer;
+  const { flush, enqueue, changed, pending } = writer;
   const putBackFn = api.putBack;
   const putBack = useCallback(
-    async (to: number | "undo"): Promise<ApiError | null> => {
-      if (!putBackFn) return null;
-      const err = await change((at) => putBackFn(id, at, to), changed);
-      if (err) return err;
-      // The files changed under the editor: read them again (its open texts too).
-      const read = await readDraftState(api, id, Object.keys(textsRef.current));
-      if (read) {
-        rev.current = read.draft.rev;
-        setDraft(read.draft);
-        setFiles(read.files);
-        setTexts(read.texts);
+    (to: number | "undo", at: number): Promise<ApiError | null> =>
+      enqueue(async (): Promise<ApiError | null> => {
+        if (!putBackFn) return null;
+        // Never write pending edits first (review H1): they would become the newest revision,
+        // which an Undo would then take back instead of the change the member saw.
+        if (pending.current.size > 0) return EDITS_PENDING;
+        const res = await putBackFn(id, at, to);
+        if (!res.ok) return res.error.code === "stale_revision" ? MOVED_ON : res.error;
+        changed(res.data);
+        // The files changed under the editor: read them again (its open texts too).
+        const read = await readDraftState(api, id, Object.keys(textsRef.current));
+        if (read) {
+          rev.current = read.draft.rev;
+          setDraft(read.draft);
+          setFiles(read.files);
+          setTexts(read.texts);
+        }
         rescan();
-      }
-      return null;
-    },
-    [change, changed, putBackFn, api, id, rescan],
+        return null;
+      }),
+    [enqueue, changed, putBackFn, api, id, rescan, pending],
   );
 
   if (!draft) return null;
@@ -236,6 +260,7 @@ function useEditorState(
     agentTurn,
     revision,
     queuedEdits,
+    liveRev,
     replacedHeld,
     dismissReplaced,
     ...(putBackFn ? { putBack } : {}),

@@ -100,7 +100,7 @@ function Drafts({ teamId }: { readonly teamId: string }) {
                     <OpenBesideChat
                       draftId={d.id}
                       size="sm"
-                      aria-label={`Open ${d.name} beside the chat`}
+                      aria-label={`Open beside chat: ${d.name}`}
                     />
                   </TableCell>
                 )}

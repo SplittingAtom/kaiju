@@ -60,7 +60,7 @@ export function SkillDraftCard({
         <Button
           size="sm"
           variant="outline"
-          aria-label={`Open ${draft.name} beside the chat`}
+          aria-label={`Open beside chat: ${draft.name}`}
           onClick={() => panel.openSkill(draft.draftId)}
         >
           Open beside chat

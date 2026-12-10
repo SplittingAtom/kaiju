@@ -133,7 +133,7 @@ export function SkillList({ scope }: { readonly scope: SkillScope }) {
                             size="sm"
                             variant="ghost"
                             disabled={mutation.pending}
-                            aria-label={`Edit ${s.slug} beside the chat`}
+                            aria-label={`Edit beside chat: ${s.slug}`}
                             onClick={() => void edit(s.id, true)}
                           >
                             Edit beside chat

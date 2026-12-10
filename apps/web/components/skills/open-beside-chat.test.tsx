@@ -75,7 +75,7 @@ describe("Open beside chat (Workbench list)", () => {
     });
     const close = inPanel(<WorkbenchList />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Open weekly-report beside the chat" }),
+      await screen.findByRole("button", { name: "Open beside chat: weekly-report" }),
     );
     expect(opened).toEqual([D1]);
     expect(close).toHaveBeenCalled();
@@ -87,7 +87,7 @@ describe("Open beside chat (Workbench list)", () => {
     });
     renderTeam(<WorkbenchList />, BUILDER);
     await screen.findByRole("link", { name: "weekly-report" });
-    expect(screen.queryByRole("button", { name: /beside the chat/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /beside chat/ })).toBeNull();
   });
 });
 
@@ -99,7 +99,7 @@ describe("Edit beside chat (published skills, SB-D3)", () => {
     });
     const close = inPanel(<SkillList scope="personal" />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Edit my-notes beside the chat" }),
+      await screen.findByRole("button", { name: "Edit beside chat: my-notes" }),
     );
     await waitFor(() => expect(opened).toEqual([D2]));
     expect(close).toHaveBeenCalled();

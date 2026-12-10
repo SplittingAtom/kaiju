@@ -225,8 +225,14 @@ describe("Skill builder: the agent's edits, live, with a diff and Undo (ac-2)", 
     await screen.findByRole("heading", { name: "report-writer" });
     FakeEventSource.last?.emit("skill_draft.state", change(4));
     expect(
-      await screen.findByText(/Kaiju \(Ada.s agent\) changed this draft at .*: Asked for a table/),
+      await screen.findAllByText(
+        /Kaiju \(Ada.s agent\) changed this draft at .*: Asked for a table/,
+      ),
     ).toBeDefined();
+    // A live region that stays mounted announces it (review L5).
+    expect(document.querySelector('p[aria-live="polite"].sr-only')?.textContent).toMatch(
+      /changed this draft at .*: Asked for a table/,
+    );
     await userEvent.click(screen.getByRole("button", { name: "Show changes" }));
     const diff = await screen.findByRole("region", { name: "Changes to SKILL.md" });
     const removed = diff.querySelector('[data-diff="removed"]');
@@ -243,7 +249,83 @@ describe("Skill builder: the agent's edits, live, with a diff and Undo (ac-2)", 
     );
     // The stream then reports the member's restore: the agent's notice goes.
     FakeEventSource.last?.emit("skill_draft.changed", change(5, {}, "member"));
-    await waitFor(() => expect(screen.queryByText(/changed this draft at/)).toBeNull());
+    await waitFor(() => expect(screen.queryAllByText(/changed this draft at/)).toEqual([]));
+  });
+
+  it("Undo after the member typed undoes the agent's change, never the member's edit (review H1)", async () => {
+    const calls = routes({
+      "PUT /v1/skills/drafts/d-1/files/SKILL.md": [200, { rev: 5, queued: false, draft: DRAFT(5) }],
+      "POST /v1/skills/drafts/d-1/undo": [
+        409,
+        { code: "stale_revision", message: "Ada changed this draft." },
+      ],
+    });
+    open();
+    await screen.findByRole("heading", { name: "report-writer" });
+    FakeEventSource.last?.emit("skill_draft.state", change(4));
+    await screen.findAllByText(/changed this draft at/);
+    await userEvent.click(screen.getByRole("tab", { name: "Files" }));
+    fireEvent.change(await screen.findByLabelText("Instructions (SKILL.md body)"), {
+      target: { value: "Mine." },
+    });
+    // While the edit is unsaved, Undo waits.
+    expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
+    await screen.findByText("All changes saved.");
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls.some((c) => c.url.endsWith("/undo"))).toBe(true));
+    // It names the revision the notice showed, so the server refuses rather than undo rev 5.
+    expect(calls.find((c) => c.url.endsWith("/undo"))?.headers.get("if-match")).toBe('"4"');
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The draft changed since this change");
+    // Autosave goes on: no conflict.
+    expect(screen.queryByText(/Not saved: someone else changed this draft/)).toBeNull();
+  });
+
+  it("keeps autosaving when the agent changes another file while the member types (review M4)", async () => {
+    const calls = routes({
+      "GET /v1/skills/drafts/d-1": [
+        [200, { draft: DRAFT(4), files: FILES }],
+        [
+          200,
+          {
+            draft: DRAFT(5),
+            files: [...FILES, { path: "references/x.md", size: 3, kind: "text", updated_at: "x" }],
+          },
+        ],
+      ],
+      "GET /v1/skills/drafts/d-1/revisions": [
+        200,
+        {
+          ...REVISIONS,
+          draft: DRAFT(5),
+          revisions: [
+            {
+              ...REVISIONS.revisions[0],
+              rev: 5,
+              files: [
+                { path: "SKILL.md", sha256: "b".repeat(64) },
+                { path: "references/x.md", sha256: "c".repeat(64) },
+              ],
+            },
+            ...REVISIONS.revisions,
+          ],
+        },
+      ],
+      "PUT /v1/skills/drafts/d-1/files/SKILL.md": [200, { rev: 6, queued: false, draft: DRAFT(6) }],
+    });
+    open();
+    await screen.findByRole("heading", { name: "report-writer" });
+    FakeEventSource.last?.emit("skill_draft.state", change(4));
+    await userEvent.click(screen.getByRole("tab", { name: "Files" }));
+    fireEvent.change(await screen.findByLabelText("Instructions (SKILL.md body)"), {
+      target: { value: "Mine." },
+    });
+    FakeEventSource.last?.emit("skill_draft.changed", change(5));
+    await screen.findByText("All changes saved.");
+    const put = calls.find((c) => c.method === "PUT");
+    expect(put?.headers.get("if-match")).toBe('"5"');
+    expect(screen.getByDisplayValue("Mine.")).toBeDefined();
+    expect(screen.queryByText(/Not saved: someone else changed this draft/)).toBeNull();
   });
 
   it("waits with Undo while the agent's turn holds the draft, and says edits are held", async () => {
@@ -251,7 +333,7 @@ describe("Skill builder: the agent's edits, live, with a diff and Undo (ac-2)", 
     open();
     await screen.findByRole("heading", { name: "report-writer" });
     FakeEventSource.last?.emit("skill_draft.state", change(4, { agent_turn: true }));
-    await screen.findByText(/Kaiju \(Ada.s agent\) changed this draft/);
+    await screen.findAllByText(/Kaiju \(Ada.s agent\) changed this draft/);
     expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(true);
     expect(screen.getByText("Undo is available when the agent's turn ends.")).toBeDefined();
     expect(

@@ -8,6 +8,7 @@ import { ErrorNotice } from "../../admin/error-notice";
 import { Button, eventTrigger, useConfirm } from "../../ui/console";
 import type { DraftEditor } from "../use-draft-editor";
 import { UNDO_WAITS } from "./agent-change-notice";
+import { ActionError, unsaved } from "./action-error";
 import { RevisionDiff } from "./revision-diff";
 
 const when = (at: string) =>
@@ -57,18 +58,29 @@ export function BuilderHistory({
   const teamId = access.team.id;
   const state = useRevisions(teamId, editor);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
+  // Which action failed ("undo" or the revision restored), shown by its button (review L6).
+  const [failed, setFailed] = useState<{
+    readonly at: number | "undo";
+    readonly error: ApiError;
+  } | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const putBack = editor.putBack;
   const waiting = editor.agentTurn;
 
-  const run = async (to: number | "undo") => {
-    if (!putBack) return;
-    setBusy(true);
-    setError(await putBack(to));
-    setBusy(false);
-  };
   const data = state?.data ?? null;
+  const run = async (to: number | "undo") => {
+    if (!putBack || !data) return;
+    setBusy(true);
+    setFailed(null);
+    try {
+      // As of the draft revision this list was read at (review H1).
+      const error = await putBack(to, data.draft.rev);
+      if (error) setFailed({ at: to, error });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const blocked = busy || waiting || unsaved(editor.status);
   const revisions = data?.revisions ?? [];
   const head = revisions[0];
 
@@ -81,7 +93,7 @@ export function BuilderHistory({
         {putBack && (
           <Button
             size="sm"
-            disabled={busy || waiting || revisions.length < 2}
+            disabled={blocked || revisions.length < 2}
             title={waiting ? UNDO_WAITS : undefined}
             onClick={() => void run("undo")}
           >
@@ -89,8 +101,8 @@ export function BuilderHistory({
           </Button>
         )}
       </div>
+      {failed?.at === "undo" && <ActionError error={failed.error} />}
       {waiting && <p className="m-0 text-sm">{UNDO_WAITS} Restore waits too.</p>}
-      {error && <ErrorNotice error={error} />}
       {state?.error && <ErrorNotice error={state.error} />}
       {data && data.queued.length > 0 && (
         <div>
@@ -125,7 +137,7 @@ export function BuilderHistory({
                   size="sm"
                   variant="ghost"
                   aria-expanded={showing}
-                  aria-label={`${showing ? "Hide" : "Show"} the changes of revision ${r.rev}`}
+                  aria-label={`${showing ? "Hide changes" : "Show changes"}: revision ${r.rev}`}
                   onClick={() => onShowRev(showing ? null : r.rev)}
                 >
                   {showing ? "Hide changes" : "Show changes"}
@@ -134,7 +146,7 @@ export function BuilderHistory({
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={busy || waiting}
+                    disabled={blocked}
                     aria-label={`Restore revision ${r.rev}`}
                     onClick={async (e) => {
                       const ok = await confirm(
@@ -153,6 +165,7 @@ export function BuilderHistory({
                   </Button>
                 )}
               </div>
+              {failed?.at === r.rev && <ActionError error={failed.error} />}
               {showing && (
                 <div className="mt-2">
                   <RevisionDiff

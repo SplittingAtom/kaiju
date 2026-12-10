@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ApiError } from "../../../lib/api/client";
 import { displayRows, lineDiff, type DiffRow } from "../../../lib/files/line-diff";
 import {
@@ -55,6 +55,16 @@ async function diffOf(
   return { status: "ready", diffs, first: before === undefined };
 }
 
+/** The compared pair's revisions and file hashes, or "" when the caller gives no list. */
+function pairKey(revisions: readonly DraftRevision[] | undefined, rev: number): string {
+  if (!revisions) return "";
+  const at = revisions.findIndex((r) => r.rev === rev);
+  return revisions
+    .slice(Math.max(at, 0), at + 2)
+    .map((r) => `${r.rev}:${r.files.map((f) => `${f.path}=${f.sha256}`).join(",")}`)
+    .join("|");
+}
+
 const KIND_TEXT: Readonly<Record<FileChange["kind"], string>> = {
   added: "added",
   edited: "changed",
@@ -79,10 +89,16 @@ export function RevisionDiff({
   readonly revisions?: readonly DraftRevision[] | undefined;
 }) {
   const [state, setState] = useState<State>({ status: "loading" });
+  // Only the two revisions compared matter (review L7): a newer revision elsewhere in the list
+  // neither reloads nor flickers this diff.
+  const pair = useMemo(() => pairKey(revisions, rev), [revisions, rev]);
+  const list = useRef(revisions);
+  list.current = revisions;
   useEffect(() => {
     let live = true;
     const run = async (): Promise<State> => {
-      if (revisions) return diffOf(teamId, draftId, revisions, rev);
+      const known = list.current;
+      if (known) return diffOf(teamId, draftId, known, rev);
       const res = await listRevisions(teamId, draftId);
       return res.ok
         ? diffOf(teamId, draftId, res.data.revisions, rev)
@@ -94,7 +110,7 @@ export function RevisionDiff({
     return () => {
       live = false;
     };
-  }, [teamId, draftId, rev, revisions]);
+  }, [teamId, draftId, rev, pair]);
 
   if (state.status === "loading") return <p role="status">Loading the changes…</p>;
   if (state.status === "error") return <ErrorNotice error={state.error} />;

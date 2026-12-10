@@ -72,6 +72,7 @@ function editor(over: Partial<DraftEditor> = {}): DraftEditor {
     agentTurn: false,
     revision: null,
     queuedEdits: 0,
+    liveRev: null,
     replacedHeld: null,
     dismissReplaced: vi.fn(),
     ...over,

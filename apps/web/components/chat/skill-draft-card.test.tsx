@@ -61,7 +61,7 @@ describe("Open in Workbench card", () => {
     ]);
     openApp(fake, thread);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Open close-helper beside the chat" }),
+      await screen.findByRole("button", { name: "Open beside chat: close-helper" }),
     );
     await waitFor(() =>
       expect(screen.getByRole("tab", { name: "Skill draft", selected: true })).toBeTruthy(),

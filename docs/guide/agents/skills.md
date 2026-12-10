@@ -133,9 +133,17 @@ is working on this draft…**), and five tabs:
   until the agent's turn ends**.
 
 When the agent changes the draft, the builder says so straight away (**Kaiju changed this draft
-at …:** and the change's summary), with **Show changes** for the diff, **Undo** to put the
-draft back as it was before that change, and **History**. Undo waits until the agent's turn ends
-(**Undo is available when the agent's turn ends.**).
+at …:** and the change's summary; on a draft shared with you, a teammate's agent shows as
+**Kaiju (Ana's agent) changed this draft at …:**), with **Show changes** for the diff, **Undo**
+to put the draft back as it was before that change, and **History**. Undo waits until the
+agent's turn ends (**Undo is available when the agent's turn ends.**) and while your own edits
+are still saving. It only ever takes back the change it shows: if the draft changed again since
+(your edit, a teammate's), nothing is put back and the builder says so; look at History and try
+again. Restore does the same with the revision list you see.
+
+If the agent changes other files while you type, your edits keep saving as usual. If it changed
+the same file you are editing, your edit is not saved over its change: the builder says **Not
+saved: someone else changed this draft.**, so copy what you want to keep and reload.
 
 Your rights are the Workbench's: you edit your own drafts and the drafts shared with you as a
 contributor or team admin; **Save version** needs the right to save team or personal skills, and
