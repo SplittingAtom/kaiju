@@ -66,6 +66,12 @@ awaiting_member`). The chat card under the call (`SkillEvalCard`) re-reads the d
   not stop early when the parent run ends (bounded 120 s, one in-flight slot); L4 the eval card
   takes the draft id from the call's input (the member still sees the server's name and
   estimate and clicks Run); L5 "told" is per draft, not per (draft, thread).
+- PR #906 review (coordinator, MEDIUM): what runs is what was estimated. The estimate answers the
+  draft `rev`; `POST …/evals` takes optional `estimated: {rev, executions}` and refuses a draft
+  that moved on with 409 `estimate_stale`; the chat card sends it and, refused, shows the new
+  estimate for a second click. Tests `skill-eval-estimated.db.test.ts`, `skill-eval-card.test.tsx`.
+  LOW "told per draft, not per thread": needs a table or column (a migration), so left for
+  KOBE-963.
 - Protocol change is additive (new capability, frames, optional field) and stays in this PR.
 
 ## Open questions (for Chris or the coordinator)

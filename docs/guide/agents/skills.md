@@ -85,7 +85,9 @@ second draft for it.
 - **Tests run at once, evals wait for you**: the agent can try the draft on a prompt (a test chat
   with only the draft loaded, like the Test tab), which runs without asking. It never starts an
   eval: it shows the eval's cost estimate in a card under its message, and the eval runs only when
-  you click **Run** there (or in the Workbench's Eval tab), on the draft as it is then.
+  you click **Run** there (or in the Workbench's Eval tab). What runs is what you saw: if the
+  draft changed since the estimate (say the agent added cases), Run is refused, the card shows the
+  new estimate, and you click Run again.
 - **Only your drafts**: the agent works only on drafts you may edit (your own, or one shared with
   you as a contributor or team admin), only in your own conversations, and never inside a test
   chat or an eval. Your team's tool rules apply to these tools like to any other.

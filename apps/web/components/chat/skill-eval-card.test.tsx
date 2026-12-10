@@ -49,6 +49,7 @@ describe("SkillEvalCard (KOBE-962)", () => {
         estimate: { executions: 4, costUsd: 0.12, minutes: 3, basis: "own_history" },
         runModel: { requested: null, used: "kimi", fellBack: false },
         blocked: null,
+        rev: 5,
       }),
     );
     api.startDraftEval.mockReturnValue(ok({ evalRunId: "e1" }));
@@ -58,9 +59,48 @@ describe("SkillEvalCard (KOBE-962)", () => {
     expect(api.estimateDraftEval).toHaveBeenCalledWith("team-1", DRAFT, "full");
     expect(api.startDraftEval).not.toHaveBeenCalled();
     await userEvent.setup().click(screen.getByRole("button", { name: "Run" }));
-    await waitFor(() => expect(api.startDraftEval).toHaveBeenCalledWith("team-1", DRAFT, "full"));
+    // What runs is what was estimated: the Run names the estimated revision and run count.
+    await waitFor(() =>
+      expect(api.startDraftEval).toHaveBeenCalledWith("team-1", DRAFT, "full", {
+        rev: 5,
+        executions: 4,
+      }),
+    );
     expect(await screen.findByRole("status")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run" })).toBeNull();
+  });
+
+  it("shows the new estimate when the draft changed since, and runs only on a second click", async () => {
+    api.getDraft.mockReturnValue(ok({ draft: { name: "weekly-report" }, files: [] }));
+    const view = (rev: number, executions: number) =>
+      ok({
+        estimate: { executions, costUsd: 0.1, minutes: 1, basis: "own_history" },
+        runModel: { requested: null, used: "kimi", fellBack: false },
+        blocked: null,
+        rev,
+      });
+    api.estimateDraftEval.mockReturnValueOnce(view(5, 2)).mockReturnValue(view(6, 4));
+    api.startDraftEval.mockReturnValueOnce(
+      Promise.resolve({
+        ok: false,
+        status: 409,
+        error: { status: 409, code: "estimate_stale", message: "changed" },
+      }),
+    );
+    show({ draft_id: DRAFT });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Run" }));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(await screen.findByText("≈ $0.10, ≈ 1 min · 4 runs")).toBeTruthy();
+    expect(api.startDraftEval).toHaveBeenCalledTimes(1);
+    api.startDraftEval.mockReturnValue(ok({ evalRunId: "e2" }));
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() =>
+      expect(api.startDraftEval).toHaveBeenLastCalledWith("team-1", DRAFT, "full", {
+        rev: 6,
+        executions: 4,
+      }),
+    );
   });
 
   it("can't run when a budget blocks it, and shows nothing for a call still going or malformed", async () => {

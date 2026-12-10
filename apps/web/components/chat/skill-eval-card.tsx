@@ -49,6 +49,8 @@ export function SkillEvalCard({ args, done }: { readonly args: unknown; readonly
   const [state, setState] = useState<State>({ kind: "loading" });
   const draftId = call?.draftId;
   const mode = call?.mode ?? "full";
+  const [stale, setStale] = useState(false);
+  const [reads, setReads] = useState(0);
   useEffect(() => {
     if (!done || !teamId || !draftId) return;
     let live = true;
@@ -63,7 +65,7 @@ export function SkillEvalCard({ args, done }: { readonly args: unknown; readonly
     return () => {
       live = false;
     };
-  }, [done, teamId, draftId, mode]);
+  }, [done, teamId, draftId, mode, reads]);
   if (!done || !call || !teamId || state.kind === "loading") return null;
   if (state.kind === "failed")
     return (
@@ -71,13 +73,23 @@ export function SkillEvalCard({ args, done }: { readonly args: unknown; readonly
         The eval can't be prepared: {state.message}
       </p>
     );
+  // What runs is what was estimated (KOBE-962): the Run names the estimated revision and run
+  // count; a draft that changed since is refused and the card shows the new estimate.
+  const { rev } = state.view;
+  const estimated =
+    rev === undefined ? undefined : { rev, executions: state.view.estimate.executions };
   const run = () => {
     setState({ ...state, kind: "starting" });
-    void startDraftEval(teamId, call.draftId, mode).then((res) =>
-      setState(
-        res.ok ? { ...state, kind: "started" } : { kind: "failed", message: res.error.message },
-      ),
-    );
+    void startDraftEval(teamId, call.draftId, mode, estimated).then((res) => {
+      if (res.ok) {
+        setStale(false);
+        setState({ ...state, kind: "started" });
+      } else if (res.error.code === "estimate_stale") {
+        setStale(true);
+        setState({ ...state, kind: "ready" });
+        setReads((n) => n + 1);
+      } else setState({ kind: "failed", message: res.error.message });
+    });
   };
   const blocked = state.view.blocked;
   return (
@@ -90,6 +102,11 @@ export function SkillEvalCard({ args, done }: { readonly args: unknown; readonly
         </span>
         <span className={styles.fileMeta}>{estimateText(state.view.estimate)}</span>
         {blocked && <span className={styles.fileMeta}>{blocked.message}</span>}
+        {stale && state.kind === "ready" && (
+          <span className={styles.fileMeta} role="alert">
+            The draft changed since the estimate. Review the new estimate and click Run again.
+          </span>
+        )}
         {state.kind === "started" && (
           <span className={styles.fileMeta} role="status">
             Started. Results appear in the draft's Evals.

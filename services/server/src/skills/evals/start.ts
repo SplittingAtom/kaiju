@@ -292,6 +292,9 @@ async function openEvalsRefusal(tx: KaijuTx, who: EvalStarter): Promise<string |
 }
 
 /** The subject's package, validated and gated, with its suite parsed (no scan yet). */
+export const ESTIMATE_STALE =
+  "The draft changed since this estimate. Review the new estimate and click Run again.";
+
 async function prepareSubject(
   deps: { readonly db: KaijuDb; readonly blobs: BlobStore },
   who: EvalStarter,
@@ -361,6 +364,8 @@ export async function estimateSkillEval(
         estimate: SkillEvalEstimate;
         runModel: SkillEvalRunModel;
         blocked: { code: string; message: string } | null;
+        /** The draft revision (or version seq) estimated: Run sends it back (KOBE-962). */
+        rev: number;
       };
     }
   | { ok: false; refusal: StartRefusal }
@@ -386,7 +391,12 @@ export async function estimateSkillEval(
   if (!result) return refuse(409, "no_model", "The team has no model enabled for evals.");
   return {
     ok: true,
-    value: { estimate: result.estimate, runModel: result.run, blocked: result.blocked },
+    value: {
+      estimate: result.estimate,
+      runModel: result.run,
+      blocked: result.blocked,
+      rev: prepared.pkg.rev,
+    },
   };
 }
 
@@ -395,6 +405,8 @@ export async function startSkillEval(
   who: EvalStarter,
   subject: StartSubject,
   mode: SkillEvalMode,
+  /** The estimate the member confirmed (KOBE-962): refused when the draft has moved on. */
+  estimated?: { readonly rev: number; readonly executions: number },
 ): Promise<{ ok: true; value: SkillEvalStarted } | { ok: false; refusal: StartRefusal }> {
   // Bounded queues (review M4): refused before the scan, checked again under the team's lock.
   const full = await withTeam(deps.db, who.teamId, (tx) => openEvalsRefusal(tx, who));
@@ -405,6 +417,12 @@ export async function startSkillEval(
   const prepared = await prepareSubject(deps, who, subject);
   if (!prepared.ok) return prepared;
   const { pkg, valid, runtime, runtimeHash, suite, limits } = prepared;
+  if (
+    estimated !== undefined &&
+    (pkg.rev !== estimated.rev ||
+      planSkillEvalExecutions(suite, mode).length !== estimated.executions)
+  )
+    return refuse(409, "estimate_stale", ESTIMATE_STALE);
   // A double start is refused before the scan; checked again under the team's lock below.
   const twice = await withTeam(deps.db, who.teamId, (tx) =>
     sameEvalOpen(tx, who, { kind: pkg.kind, id: pkg.id, rev: pkg.rev }, mode),

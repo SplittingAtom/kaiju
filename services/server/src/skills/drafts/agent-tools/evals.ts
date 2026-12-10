@@ -55,6 +55,7 @@ export async function estimateForAgent(
     result: {
       status: "awaiting_member",
       draft_id: input.draft_id,
+      rev: out.value.rev,
       mode,
       estimate: {
         executions: estimate.executions,
