@@ -60,6 +60,22 @@ conversation with the current one attached read-only. When the agent has written
 `skills/<name>/` in My files, **Save skill to Workbench** (or `/saveskill <name>`) brings it into
 the Workbench as a private draft.
 
+### The agent and you on one draft
+
+A draft is one copy, whoever changes it. When the agent saves the skill again from the same
+conversation, it updates that draft, also after you edited or shared it: files the agent did not
+change keep your edits, and where you both changed a file, your version stays. Kaiju never makes a
+second draft for it.
+
+- **Live**: an open draft shows changes made elsewhere (the agent's save, another tab, a teammate
+  co-editing a shared draft) without a reload, as long as you have no unsaved edits.
+- **While the agent works**: once the agent has saved into the draft during its turn, your edits
+  are saved but wait: the editor says **The agent is working on this draft**, and they apply on top
+  of the agent's changes when its turn ends.
+- **History**: every change is kept as a revision (who made it, you or the agent, when, and what
+  changed), the last 100 per draft. Undo and restoring an earlier revision come with the skill
+  builder beside the chat.
+
 ## kaiju.skill.yaml
 
 `kaiju.skill.yaml` sits next to `SKILL.md` and describes the skill for the registry: its name and
