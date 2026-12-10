@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { draftHref } from "./draft-href";
 import { NewDraft } from "./new-draft";
+import { OpenBesideChat, useOpenBesideChat } from "./open-beside-chat";
 import { listDrafts, type DraftSummary } from "../../lib/skills/drafts-api";
 import {
   Badge,
@@ -54,6 +55,8 @@ function Drafts({ teamId }: { readonly teamId: string }) {
     next: null,
   });
   const mutation = useMutation();
+  // KOBE-963: only over the chat, where there is a conversation to open the builder beside.
+  const beside = useOpenBesideChat() !== null;
   if (state.status === "loading") return <p role="status">Loading drafts…</p>;
   if (state.status === "error") return <ErrorNotice error={state.error} />;
   const drafts = [...state.data.drafts, ...more.drafts];
@@ -69,6 +72,7 @@ function Drafts({ teamId }: { readonly teamId: string }) {
               <TableHeader>Draft</TableHeader>
               <TableHeader>Sharing</TableHeader>
               <TableHeader>Changed</TableHeader>
+              {beside && <TableHeader>Actions</TableHeader>}
             </TableRow>
           </TableHead>
           <TableBody>
@@ -91,6 +95,15 @@ function Drafts({ teamId }: { readonly teamId: string }) {
                 <TableCell>
                   <DateTime value={d.updatedAt} compact />
                 </TableCell>
+                {beside && (
+                  <TableCell>
+                    <OpenBesideChat
+                      draftId={d.id}
+                      size="sm"
+                      aria-label={`Open beside chat: ${d.name}`}
+                    />
+                  </TableCell>
+                )}
               </TableRow>
             ))}
           </TableBody>

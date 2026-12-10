@@ -47,6 +47,31 @@ describe("Run evals (Workbench)", () => {
     expect(JSON.parse(post.body as string)).toEqual({ mode: "with_only" });
   });
 
+  it("runs what was estimated, and shows the new estimate when the draft moved on (KOBE-963)", async () => {
+    const calls = stubApi({
+      "GET /v1/skills/drafts/d-1/evals/estimate?mode=full": [200, { ...ESTIMATE(), rev: 3 }],
+      "POST /v1/skills/drafts/d-1/evals": [
+        409,
+        { code: "estimate_stale", message: "The draft changed since the estimate." },
+      ],
+    });
+    renderTeam(<EvalRun teamId="t-1" draftId="d-1" rev={3} flush={async () => 3} />, MEMBER);
+    await screen.findByLabelText("Estimate");
+    await userEvent.click(screen.getByRole("button", { name: "Run evals" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "The draft changed since the estimate. Review the new estimate and click Run evals again.",
+    );
+    const post = must(calls.find((c) => c.method === "POST"));
+    expect(JSON.parse(post.body as string)).toEqual({
+      mode: "full",
+      estimated: { rev: 3, executions: 8 },
+    });
+    await waitFor(() =>
+      expect(calls.filter((c) => c.method === "GET").length).toBeGreaterThanOrEqual(2),
+    );
+    expect(screen.queryByText("Eval started.")).toBeNull();
+  });
+
   it("shows why a start would be refused instead of the button", async () => {
     const message =
       "Your team's monthly eval cap ($5.00) is used up. A Team admin can raise or remove it.";

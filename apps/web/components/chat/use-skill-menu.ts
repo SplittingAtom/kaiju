@@ -4,7 +4,7 @@ import { useAui } from "@assistant-ui/react";
 import { useEffect, useState } from "react";
 import { startSkillFromConversation, startSkillInThread } from "../../lib/skills/from-conversation";
 import { saveWorkspaceSkill } from "../../lib/skills/drafts-api";
-import { showSavedSkill } from "../../lib/skills/saved-notice";
+import { saveRefusedText, showSavedSkill } from "../../lib/skills/saved-notice";
 import type { MenuBindings } from "../../lib/shell/menu";
 import { useChatSession, useKaijuExtras } from "./kaiju-runtime";
 import type { Notice } from "./use-thread-menu";
@@ -114,7 +114,7 @@ export function useSkillMenu(input: {
   const save = (folder: string) => {
     void saveWorkspaceSkill(session.teamId, threadId, folder).then((res) => {
       if (!res.ok) {
-        notify({ short: "Not saved", full: res.error.message });
+        notify(saveRefusedText(res.error));
         return;
       }
       notify({ short: "Saved", full: `Saved ${res.data.name} to your Workbench.` });

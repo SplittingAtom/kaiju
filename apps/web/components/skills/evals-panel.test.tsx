@@ -70,6 +70,11 @@ function editor(over: Partial<DraftEditor> = {}): DraftEditor {
     share: vi.fn(async () => null),
     flush: vi.fn(async () => 4),
     agentTurn: false,
+    revision: null,
+    queuedEdits: 0,
+    liveRev: null,
+    replacedHeld: null,
+    dismissReplaced: vi.fn(),
     ...over,
   };
 }

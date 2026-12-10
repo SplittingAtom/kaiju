@@ -154,7 +154,9 @@ conversation that has that file's tab open.
 ## The artifact column
 
 The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent
-made, app cards and notebooks. Each conversation remembers its own tabs, in this browser, and the
+made, app cards, notebooks and skill drafts (the
+[skill builder](../agents/skills.md#the-skill-builder-beside-the-chat), which opens by itself when
+the agent starts a skill draft in your conversation). Each conversation remembers its own tabs, in this browser, and the
 column shows those of the conversation on screen (of both, with
 [two conversations at once](#two-conversations-at-once)). It keeps up to 20 tabs per conversation. Show or hide it with **Show or hide the
 artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or

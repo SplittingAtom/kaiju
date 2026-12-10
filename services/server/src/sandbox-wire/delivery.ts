@@ -575,7 +575,11 @@ export class CommandDelivery {
     if (drafts === undefined) return;
     this.#draftNotes.delete(issued);
     if (!outcome.ok) return;
-    void markDraftsTold(this.#ctx.db, this.#host.target.teamId, drafts).catch((err: unknown) =>
+    const { teamId } = this.#host.target;
+    // One start is one conversation's: every note names the same thread.
+    const threadId = drafts[0]?.thread_id;
+    if (threadId === undefined) return;
+    void markDraftsTold(this.#ctx.db, teamId, threadId, drafts).catch((err: unknown) =>
       this.#host.log.warn({ err }, "skill draft changes could not be marked told"),
     );
   }

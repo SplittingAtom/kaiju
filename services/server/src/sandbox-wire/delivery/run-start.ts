@@ -32,9 +32,10 @@ export interface RunStartHooks {
   draftChangesCarried(drafts: readonly DraftTold[]): void;
 }
 
-/** A draft and the revision the agent is told about. */
+/** A draft and the revision the agent in conversation `thread_id` is told about. */
 export interface DraftTold {
   readonly draft_id: string;
+  readonly thread_id: string;
   readonly rev: number;
 }
 
@@ -109,7 +110,9 @@ export async function prepareRunStart(
     const notes = await runDraftChanges(env, row.threadId);
     if (notes.length > 0) {
       out = { ...out, skill_draft_changes: notes } as ServerToSandboxFrame;
-      hooks.draftChangesCarried(notes.map((n) => ({ draft_id: n.draft_id, rev: n.rev })));
+      hooks.draftChangesCarried(
+        notes.map((n) => ({ draft_id: n.draft_id, thread_id: row.threadId, rev: n.rev })),
+      );
     }
   }
   // Git identity and connected organizations (KOBE-764): only for agents that write the tools'

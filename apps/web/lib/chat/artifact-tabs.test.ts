@@ -160,3 +160,20 @@ describe("app tabs (KOBE-438)", () => {
     expect(addTab(tabs, A)).toBe(tabs);
   });
 });
+
+describe("skill builder tabs (KOBE-963)", () => {
+  const S = `skill:${id(9)}`;
+  it("are kept when the thread's artifact list doesn't name them, and remembered", () => {
+    const tabs = openTab(openTab(NO_TABS, A), S);
+    expect(retainTabs(tabs, new Set())).toEqual({ open: [S], active: S });
+    const key = tabsKey("t", "th");
+    writeTabs(key, tabs);
+    expect(readTabs(key)).toEqual({ open: [A, S], active: S });
+  });
+
+  it("drops a remembered skill tab whose id is no draft id", () => {
+    const key = tabsKey("t", "th");
+    localStorage.setItem(key, JSON.stringify({ open: [A, "skill:nope"], active: A }));
+    expect(readTabs(key)).toEqual({ open: [A], active: A });
+  });
+});

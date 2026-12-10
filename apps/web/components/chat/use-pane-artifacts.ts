@@ -13,8 +13,10 @@ import type { ArtifactSummaryView } from "../../lib/chat/artifacts";
 import type { LiveRun } from "../../lib/chat/live";
 import { newDraftKey, type PaneId } from "../../lib/chat/panes";
 import type { FileEntry } from "../../lib/files/api";
+import { skillTabId } from "../../lib/skills/skill-tabs";
 import { kaijuExtrasOf, useChatSession } from "./kaiju-runtime";
 import { useArtifactTabs, type ArtifactTabsApi } from "./use-artifact-tabs";
+import { useThreadReadOnly } from "./use-thread-read-only";
 import { useThreadFiles } from "./use-thread-files";
 
 interface ArtifactEvent {
@@ -82,6 +84,29 @@ function useAgentCreated(
   return useMemo(() => Object.fromEntries(entries.filter(([, t]) => t !== "")), [entries]);
 }
 
+/**
+ * Opens the builder of each skill draft the agent creates on the live run of `threadId` once
+ * (KOBE-963, spec SB-2: the builder shows up beside the chat once the draft exists), for the
+ * member whose run it is: a reader of a shared conversation gets no tab of a draft not theirs.
+ */
+function useAgentSkillDrafts(threadId: string | undefined, onCreated: (id: string) => void) {
+  const readOnly = useThreadReadOnly();
+  const created = useAuiState((s) => {
+    const extras = kaijuExtrasOf(s);
+    if (threadId === undefined || extras?.state.threadId !== threadId) return "";
+    return (extras.state.live?.skillDraftsCreated ?? []).join("\n");
+  });
+  const seen = useRef(new Set<string>());
+  useEffect(() => {
+    if (created === "" || readOnly) return;
+    for (const id of created.split("\n")) {
+      if (seen.current.has(id)) continue;
+      seen.current.add(id);
+      onCreated(skillTabId(id));
+    }
+  }, [created, readOnly, onCreated]);
+}
+
 interface ThreadList {
   readonly threadId: string;
   readonly artifacts: readonly ArtifactSummaryView[] | null;
@@ -144,6 +169,7 @@ export function usePaneArtifacts(
     conversation,
   );
   const createdTitles = useAgentCreated(threadId, t.autoOpen);
+  useAgentSkillDrafts(threadId, t.autoOpen);
   const artifacts = useThreadArtifacts(threadId, t.prune);
   const files = useThreadFiles(threadId);
   const owner = threadId ?? newDraftKey(pane);

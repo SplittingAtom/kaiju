@@ -100,6 +100,19 @@ const put = (w: World, id: string, path: string, rev: number, body: string) =>
     { "if-match": `"${rev}"` },
   );
 
+/** The revision the agent in `threadId` was told of `draftId`, once it passes `after` (or null). */
+async function toldIn(draftId: string, threadId: string, after: number): Promise<number | null> {
+  for (let i = 0; i < 50; i += 1) {
+    const [row] = await rows<{ told: number }>(
+      `SELECT told_rev AS told FROM skill_draft_thread_told WHERE draft_id = $1 AND thread_id = $2`,
+      [draftId, threadId],
+    );
+    if (row && row.told > after) return row.told;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return null;
+}
+
 async function newDraft(ws: FakeWorkspace, start: RunStart) {
   const made = await call(ws, start, "edit_skill_draft", {
     summary: "Started the weekly report skill",
@@ -240,16 +253,7 @@ describe("edit_skill_draft and read_skill_draft (ac-1)", () => {
         summaries: [expect.stringContaining("Applied 1 edit")],
       }),
     ]);
-    let told: number | null = null;
-    for (let i = 0; i < 50 && told === null; i += 1) {
-      await new Promise((r) => setTimeout(r, 100));
-      [{ told } = { told: null }] = await rows<{ told: number | null }>(
-        `SELECT agent_told_rev AS told FROM skill_drafts WHERE id = $1`,
-        [draft.draft_id],
-      );
-      if (told !== null && told <= draft.rev) told = null;
-    }
-    expect(told).toBeGreaterThan(draft.rev);
+    expect(await toldIn(draft.draft_id, threadId, draft.rev)).toBeGreaterThan(draft.rev);
     ws.reply(second.start, "Ok.");
     await f.until(w.team, second.runId, "completed");
 
@@ -258,6 +262,53 @@ describe("edit_skill_draft and read_skill_draft (ac-1)", () => {
     expect(third.start.skill_draft_changes).toBeUndefined();
     ws.reply(third.start, "Ok.");
     await f.until(w.team, third.runId, "completed");
+  }, 60_000);
+
+  it("tells each conversation on the same draft on its own (KOBE-963, review L5)", async () => {
+    const w = await f.world();
+    const ws = await f.connect(w, 0, CAPS);
+    const threadA = await f.thread(w.owner);
+    const a1 = await turn(w, threadA, ws, "Make a weekly report skill");
+    const draft = await newDraft(ws, a1.start);
+    ws.reply(a1.start, "Drafted.");
+    await f.until(w.team, a1.runId, "completed");
+
+    // A second conversation's agent works on the same draft: it is that conversation's too.
+    const threadB = await f.thread(w.owner);
+    const b1 = await turn(w, threadB, ws, "Add a style guide to weekly-report");
+    const edited = await call(ws, b1.start, "edit_skill_draft", {
+      draft_id: draft.draft_id,
+      rev: draft.rev,
+      changes: [{ op: "create", path: "references/style.md", content: "Short sentences." }],
+    });
+    expect(edited.result).toMatchObject({ applied: true });
+    const rev = edited.result?.rev as number;
+    ws.reply(b1.start, "Added.");
+    await f.until(w.team, b1.runId, "completed");
+
+    // The member edits in the builder (no turn holds the draft: applied at once).
+    const changed = await put(w, draft.draft_id, "references/team.md", rev, "Our team's terms.");
+    expect(changed.status).toBe(200);
+
+    // The first conversation is told, and marked told there only.
+    const a2 = await turn(w, threadA, ws, "Anything new?");
+    expect(a2.start.skill_draft_changes).toEqual([
+      expect.objectContaining({ draft_id: draft.draft_id }),
+    ]);
+    expect(await toldIn(draft.draft_id, threadA, rev)).toBeGreaterThan(rev);
+    ws.reply(a2.start, "Ok.");
+    await f.until(w.team, a2.runId, "completed");
+
+    // The second still hears of it at its next start (the per-draft mark lost it).
+    const b2 = await turn(w, threadB, ws, "Anything new?");
+    expect(b2.start.skill_draft_changes).toEqual([
+      expect.objectContaining({
+        draft_id: draft.draft_id,
+        changes: [{ path: "references/team.md", kind: "added" }],
+      }),
+    ]);
+    ws.reply(b2.start, "Ok.");
+    await f.until(w.team, b2.runId, "completed");
   }, 60_000);
 
   it("never reaches another member's private draft, nor edits a shared one", async () => {

@@ -18,6 +18,7 @@ function saveFile(bytes: Uint8Array, name: string): void {
 import { MutationStatus } from "../admin/error-notice";
 import { useMutation } from "../admin/use-resource";
 import { draftHref } from "./draft-href";
+import { useOpenBesideChat } from "./open-beside-chat";
 import { PromotePanel } from "./promote-panel";
 import {
   Button,
@@ -70,10 +71,16 @@ export function SkillList({ scope }: { readonly scope: SkillScope }) {
       if (res.ok) saveFile(res.data, `${s.slug}-v${s.latestSemver}${evals ? "-evals" : ""}.zip`);
       return res;
     });
-  const edit = (skillId: string) =>
+  // "Edit beside chat" (KOBE-963, SB-D3): a draft of the latest version, its builder beside
+  // the conversation on screen; only over the chat.
+  const openBeside = useOpenBesideChat();
+  const edit = (skillId: string, beside = false) =>
     mutation.run(async () => {
       const res = await forkToDraft(teamId, { kind: scope, skillId });
-      if (res.ok) navigate(draftHref(res.data.id));
+      if (res.ok) {
+        if (beside && openBeside) openBeside(res.data.id);
+        else navigate(draftHref(res.data.id));
+      }
       return res;
     });
   return (
@@ -121,6 +128,17 @@ export function SkillList({ scope }: { readonly scope: SkillScope }) {
                         >
                           Edit in Workbench
                         </Button>
+                        {openBeside && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            disabled={mutation.pending}
+                            aria-label={`Edit beside chat: ${s.slug}`}
+                            onClick={() => void edit(s.id, true)}
+                          >
+                            Edit beside chat
+                          </Button>
+                        )}
                         <Button
                           size="sm"
                           variant="ghost"

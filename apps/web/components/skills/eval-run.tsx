@@ -43,6 +43,9 @@ export function EvalRun({
   const [error, setError] = useState<ApiError | null>(null);
   const [started, setStarted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // KOBE-962/963: the draft moved on since the estimate the member saw; a new one is read.
+  const [stale, setStale] = useState(false);
+  const [reads, setReads] = useState(0);
   // A click while a start is on its way does nothing (state updates may not have landed yet).
   const starting = useRef(false);
   // "Eval started." goes once that eval is no longer running (review L5).
@@ -66,7 +69,7 @@ export function EvalRun({
       live = false;
       clearTimeout(timer);
     };
-  }, [teamId, draftId, mode, rev]);
+  }, [teamId, draftId, mode, rev, reads]);
 
   async function run() {
     if (starting.current) return;
@@ -74,11 +77,18 @@ export function EvalRun({
     setBusy(true);
     try {
       await flush();
-      const res = await startDraftEval(teamId, draftId, mode);
+      // What runs is what was estimated (KOBE-962): the server refuses a draft that moved on.
+      const estimated =
+        view?.rev === undefined
+          ? undefined
+          : { rev: view.rev, executions: view.estimate.executions };
+      const res = await startDraftEval(teamId, draftId, mode, estimated);
+      setStale(!res.ok && res.error.code === "estimate_stale");
       if (res.ok) {
         setStarted(res.data.evalRunId);
         onStarted?.(res.data.evalRunId);
-      } else setError(res.error);
+      } else if (res.error.code === "estimate_stale") setReads((n) => n + 1);
+      else setError(res.error);
     } catch {
       setError({
         status: 0,
@@ -125,6 +135,11 @@ export function EvalRun({
         >
           Run evals
         </Button>
+      )}
+      {stale && (
+        <p role="alert" className="mt-2 text-sm">
+          The draft changed since the estimate. Review the new estimate and click Run evals again.
+        </p>
       )}
       {started && (
         <p role="status" className="mt-2 text-sm">

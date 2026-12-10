@@ -1,4 +1,5 @@
 import type { ApiError } from "../../lib/api/client";
+import type { ReplacedHeld } from "../../lib/skills/drafts-api";
 import type { ManifestWritten } from "../../lib/skills/manifest-choice";
 
 /** How long a file's edits pause before it is written, and the longest it waits while typing goes on. */
@@ -22,3 +23,8 @@ export const UNSAVED: ApiError = {
   code: "unsaved_changes",
   message: "An earlier change isn't saved yet. Fix that first.",
 };
+
+/** A held write of `path` that replaced an earlier held edit of it (KOBE-963): tell the member. */
+export interface HeldReplacement extends ReplacedHeld {
+  readonly path: string;
+}

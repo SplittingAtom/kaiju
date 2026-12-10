@@ -201,11 +201,19 @@ export async function readDraftText(
   return res.ok ? { ...res, data: res.data.text } : res;
 }
 
+/** An earlier held edit of the same path that a held write replaced (KOBE-961 review L4). */
+export interface ReplacedHeld {
+  readonly authorUserId: string;
+  readonly queuedAt: string;
+}
+
 export interface Changed {
   readonly rev: number;
   readonly draft: DraftSummary;
   /** Held until the agent's turn ends, then applied on top (KOBE-961, 202). */
   readonly queued?: boolean;
+  /** With `queued`: the earlier held edit of this path it replaced (whose, when), else null. */
+  readonly replacedHeld?: ReplacedHeld | null;
 }
 
 export function putDraftFile(
