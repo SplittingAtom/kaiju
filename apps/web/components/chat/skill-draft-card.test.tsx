@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { NEW_DRAFT_NOTE } from "./skill-draft-card";
@@ -53,6 +54,20 @@ function recorded(result: Record<string, unknown>) {
 }
 
 describe("Open in Workbench card", () => {
+  it("opens the draft's builder beside the chat (KOBE-963)", async () => {
+    const thread = recorded({ draft_id: DRAFT, name: "close-helper", created: true });
+    fake.skillDraftSaves.set(thread, [
+      { toolCallId: "tc1", draftId: DRAFT, name: "close-helper", created: true },
+    ]);
+    openApp(fake, thread);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Open close-helper beside the chat" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Skill draft", selected: true })).toBeTruthy(),
+    );
+  });
+
   it("links the draft the server recorded for the call", async () => {
     const thread = recorded({ draft_id: FORGED, name: "forged-name", created: true });
     fake.skillDraftSaves.set(thread, [

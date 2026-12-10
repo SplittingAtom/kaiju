@@ -33,3 +33,20 @@ export function subscribeSavedSkill(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+/**
+ * What a refused "Save skill to Workbench" tells the member (KOBE-963). During an agent turn on
+ * that draft the whole-folder save is refused (`agent_turn`, KOBE-961 review L2): held edits land
+ * file by file on top of the turn, but a whole folder would replace the files the agent wrote.
+ */
+export function saveRefusedText(error: { readonly code: string; readonly message: string }): {
+  readonly short: string;
+  readonly full: string;
+} {
+  if (error.code === "agent_turn")
+    return {
+      short: "Not saved yet",
+      full: "The agent is working on this skill draft right now. Saving the whole folder would replace what it changes in this turn, so it waits: save again when the agent's turn ends, or edit the draft beside the chat, where your edits are held and applied after the turn.",
+    };
+  return { short: "Not saved", full: error.message };
+}

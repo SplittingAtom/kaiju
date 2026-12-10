@@ -58,8 +58,9 @@ depends on its review:
 From a conversation, **Make a skill from this** (or `/skill`) puts a request to the agent's
 skill-creator in this conversation's message box: review it and send it, and the interview runs
 right here, with everything above as its source. As soon as the agent knows the skill's name and
-description it starts your private draft, so you can open it in the Workbench (from the **Skill
-draft saved** card under its call) and follow or edit it while you keep talking. In a conversation
+description it starts your private draft, and the skill builder opens by itself beside the
+conversation (see [The skill builder beside the chat](#the-skill-builder-beside-the-chat)), so
+you can follow or edit the draft while you keep talking. In a conversation
 you can only read (one shared with you), it opens a new conversation with this one attached
 instead. If the agent built the skill as a folder under `skills/<name>/` in My files, **Save
 skill to Workbench** (or `/saveskill <name>`) brings it into the Workbench as a private draft.
@@ -75,10 +76,15 @@ second draft for it.
   co-editing a shared draft) without a reload, as long as you have no unsaved edits.
 - **While the agent works**: once the agent has saved into the draft during its turn, your edits
   are saved but wait: the editor says **The agent is working on this draft**, and they apply on top
-  of the agent's changes when its turn ends.
+  of the agent's changes when its turn ends. Only the newest held edit of a file waits: if a
+  later edit of the same file (yours or a co-editor's) replaces it, the builder tells you
+  (**Your held edit of … replaced …**). **Save skill to Workbench** of a whole folder is refused
+  while the agent's turn lasts (it would replace what the agent changes in that turn): save again
+  when the turn ends.
 - **History**: every change is kept as a revision (who made it, you or the agent, when, and what
   changed), the last 100 per draft. Everything the agent changes in one turn is one revision.
-  Undo and restoring an earlier revision come with the skill builder beside the chat.
+  **Undo** and **Restore** are in the builder's History (below); both wait until the agent's turn
+  ends.
 - **The agent works on the draft itself**: it reads the draft and changes it file by file. If you
   changed the draft since it last read it, its change is not applied; it reads your version and
   applies its change again. At its next turn it is told which files you changed.
@@ -91,6 +97,50 @@ second draft for it.
 - **Only your drafts**: the agent works only on drafts you may edit (your own, or one shared with
   you as a contributor or team admin), only in your own conversations, and never inside a test
   chat or an eval. Your team's tool rules apply to these tools like to any other.
+
+### The skill builder beside the chat
+
+The skill builder shows one draft in the artifact column, next to the conversation, so you can
+keep talking to the agent and edit the draft yourself at the same time. It opens:
+
+- by itself, when the agent first saves a new draft in your conversation (after **Make a skill
+  from this** or `/skill`); your cursor stays in the message box;
+- from the **Skill draft saved** card under the agent's call: **Open beside chat**;
+- from the Skills page: **Open beside chat** next to a draft on the **Workbench** tab, or **Edit
+  beside chat** next to one of your skills, which makes a draft of its latest version first.
+
+The builder belongs to the conversation it was opened in: it is one of that conversation's tabs
+in the artifact column, comes back when you return to it, and shows while that conversation is on
+screen (also when two conversations share the screen). Its tab is named after the draft. At the
+top are the draft's name, **Open in Workbench** (the same draft on the full-width Workbench page)
+and **Save version**, then where your edits stand (**All changes saved.**, or **Saved. The agent
+is working on this draft…**), and five tabs:
+
+- **Overview**: the skill's name and description (the description decides when the skill is
+  used), whether the draft is private or shared, its size, **Lint** and the scan. For your own
+  draft: **Share with team builders** and **Delete draft**. **Edit SKILL.md** opens Files.
+- **Files**: the file tree and the editors, as in the Workbench's Define tab. Edits save as you
+  type.
+- **Test**: a test chat with only this draft loaded, as it is now.
+- **Evals**: **Suggest trigger cases**, the estimate and **Run evals**, progress, scorecards and
+  the eval history. If the draft changed since the estimate you saw, the eval does not start: the
+  builder shows the new estimate and you click **Run evals** again.
+- **History**: every revision, newest first, with who made it (**You**, a co-editor, or **Kaiju
+  (your agent)**), when and its one-line summary. **Show changes** shows what it changed as a
+  red/green diff (removed lines struck through, added lines marked). **Undo last change** puts
+  back the revision before the newest; **Restore** puts back any kept revision, after asking. Both
+  add a new revision, so nothing is lost. Edits held for the agent's turn are listed under **Held
+  until the agent's turn ends**.
+
+When the agent changes the draft, the builder says so straight away (**Kaiju changed this draft
+at …:** and the change's summary), with **Show changes** for the diff, **Undo** to put the
+draft back as it was before that change, and **History**. Undo waits until the agent's turn ends
+(**Undo is available when the agent's turn ends.**).
+
+Your rights are the Workbench's: you edit your own drafts and the drafts shared with you as a
+contributor or team admin; **Save version** needs the right to save team or personal skills, and
+a team version still waits for a team admin's review. Sharing and promoting saved versions stay
+on the Skills page.
 
 ## kaiju.skill.yaml
 
