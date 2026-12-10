@@ -1,4 +1,5 @@
 import { withTeam, type KaijuTx } from "@kaiju/db";
+import { recordAudit } from "../../audit/record.js";
 import { SKILL_MD_PATH } from "./files.js";
 import { agentTurnActive } from "./queued-edits.js";
 import { bumpRevision, putFile, removeFile, type DraftRecord } from "./records.js";
@@ -79,6 +80,7 @@ function restore(
   rev: number,
   pick: Pick,
   summary: (target: RevisionRow, revisions: readonly RevisionRow[]) => string,
+  undo: boolean,
 ): Promise<RestoreOutcome> {
   return withTeam(ctx.db, ctx.teamId, async (tx) => {
     const draft = await lockedAt(tx, ctx, id, rev);
@@ -91,6 +93,11 @@ function restore(
     if ("error" in target) return { ok: false, ...target };
     if (!head) return { ok: false, error: "nothing_to_undo" };
     const next = await putBack(tx, ctx, draft, head, target, summary(target, revisions));
+    await recordAudit(tx, {
+      action: "skill.draft.restored",
+      teamId: ctx.teamId,
+      target: { draftId: id, rev: next.rev, restoredFrom: target.rev, undo },
+    });
     return { ok: true, draft: next, restoredFrom: target.rev };
   });
 }
@@ -103,6 +110,7 @@ export function undoDraft(ctx: DraftContext, id: string, rev: number): Promise<R
     rev,
     (revisions) => undoTarget(revisions) ?? { error: "nothing_to_undo" },
     (target, revisions) => `Undid: ${undone(target, revisions)?.summary ?? "a change"}`,
+    true,
   );
 }
 
@@ -119,5 +127,6 @@ export function restoreDraft(
     rev,
     (revisions) => revisions.find((r) => r.rev === to) ?? { error: "no_such_revision" },
     (target) => `Restored revision ${target.rev}`,
+    false,
   );
 }

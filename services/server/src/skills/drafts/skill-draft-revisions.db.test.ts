@@ -127,6 +127,16 @@ describe("revisions, Undo and restore (ac-1)", () => {
     );
     expect([gone.status, gone.json.code]).toEqual([404, "no_such_revision"]);
     expect((await b.request("POST", `/v1/skills/drafts/${d.id}/undo`, undefined)).status).toBe(428);
+    // Each put-back is audited (review L3).
+    const audit = await rows<{ target: Record<string, unknown> }>(
+      `SELECT target FROM audit_log WHERE team_id = $1 AND action = 'skill.draft.restored' ORDER BY seq`,
+      [w.team],
+    );
+    expect(audit.map((a) => a.target)).toEqual([
+      { draftId: d.id, rev: 5, restoredFrom: 3, undo: true },
+      { draftId: d.id, rev: 6, restoredFrom: 2, undo: true },
+      { draftId: d.id, rev: 7, restoredFrom: 1, undo: false },
+    ]);
   });
 
   it("answers nobody who may not edit the draft", async () => {
@@ -186,8 +196,12 @@ describe("edits during an agent turn (ac-3)", () => {
     expect((await b.get(`/v1/skills/drafts/${d.id}`)).json.agentTurn).toBe(true);
 
     // Held: 202, no revision, the file unchanged; a stale If-Match does not matter.
+    const first = await put(b, d.id, "references/mine.md", 1, "first");
+    expect([first.status, first.json.replacedHeld]).toEqual([202, null]);
+    // A later held edit of the same path replaces it and says whose it replaced (review L4).
     const held = await put(b, d.id, "references/mine.md", 1, "mine");
     expect([held.status, held.json.queued, held.json.rev]).toEqual([202, true, 2]);
+    expect(held.json.replacedHeld).toMatchObject({ authorUserId: w.owner.id });
     expect((await del(b, d.id, "references/keep.md", 2)).status).toBe(202);
     expect((await del(b, d.id, "references/none.md", 2)).status).toBe(404);
     expect(await fileText(b, d.id, "references/mine.md")).toBeNull();

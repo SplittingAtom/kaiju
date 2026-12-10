@@ -18,7 +18,12 @@ import {
   type DraftRecord,
   type DraftViewer,
 } from "./records.js";
-import { agentTurnActive, queueEdit, releaseEndedTurn } from "./queued-edits.js";
+import {
+  agentTurnActive,
+  queueEdit,
+  releaseEndedTurn,
+  type ReplacedHeldEdit,
+} from "./queued-edits.js";
 import {
   ensureBaseline,
   notifyDraftChanged,
@@ -276,7 +281,12 @@ export async function writeRoom(
 }
 
 /** A member's file change: written or deleted at once, or held while an agent turn lasts. */
-export type FileOutcome = DraftOutcome<{ draft: DraftRecord; queued: boolean }>;
+export type FileOutcome = DraftOutcome<{
+  draft: DraftRecord;
+  queued: boolean;
+  /** A held edit of the same path this one replaced (KOBE-961 review L4). */
+  replaced?: ReplacedHeldEdit | null;
+}>;
 
 /**
  * Writes one file at `rev`; a SKILL.md whose frontmatter parses renames the draft. While an agent
@@ -327,8 +337,9 @@ function memberChange(
     const locked = await lockedDraft(tx, ctx, id);
     if (!locked) return fail({ error: "not_found" });
     if (await agentTurnActive(tx, locked)) {
-      const problem = await queueEdit(tx, locked, path, bytes, ctx.viewer.userId);
-      return problem ? fail(problem) : { ok: true, draft: locked, queued: true };
+      const held = await queueEdit(tx, locked, path, bytes, ctx.viewer.userId);
+      if ("error" in held) return fail(held);
+      return { ok: true, draft: locked, queued: true, replaced: held.replaced };
     }
     if (locked.rev !== rev)
       return fail({

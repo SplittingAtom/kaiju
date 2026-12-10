@@ -159,10 +159,12 @@ export function draftEditRoutes(kit: DraftKit): Hono<{ Variables: TeamVariables 
     if (!result.ok) return failure(c, result);
     c.header("ETag", `"${result.draft.rev}"`);
     // `queued`: held until the agent's turn ends, then applied on top (KOBE-961, SB-10); 202.
+    // `replacedHeld`: the earlier held edit of this path it replaced (whose, when), else null.
     return c.json(
       {
         rev: result.draft.rev,
         queued: result.queued,
+        ...(result.queued ? { replacedHeld: result.replaced ?? null } : {}),
         draft: draftJson(result.draft, c.get("user").id),
       },
       result.queued ? 202 : 200,

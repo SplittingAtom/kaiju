@@ -1,7 +1,8 @@
 import { withTeam, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../../audit/record.js";
-import { SKILL_MD_PATH } from "./files.js";
+import { DRAFT_LIMITS, SKILL_MD_PATH, draftPathProblem } from "./files.js";
 import { mergeAgentSave } from "./merge.js";
+import { agentTurnActive } from "./queued-edits.js";
 import {
   agentFilesOf,
   bumpRevision,
@@ -19,6 +20,7 @@ import {
   renameTo,
   startFilesProblem,
   type DraftContext,
+  type DraftFailure,
   type DraftOutcome,
   type ToolCallRef,
 } from "./service.js";
@@ -65,16 +67,54 @@ const agentSummary = (changed: number, kept: readonly string[]) =>
   `Saved from the conversation: ${changed} file${changed === 1 ? "" : "s"} changed` +
   (kept.length > 0 ? `; kept your changes to ${kept.join(", ")}` : "");
 
+/**
+ * The draft as the change would leave it, checked against the draft's own limits (review M1): a
+ * merge keeps member files next to the agent's, so the union can pass 200 files or 5 MiB, or put
+ * a file where the other side has a folder of that name. The failure, or null.
+ */
+async function mergedProblem(
+  tx: KaijuTx,
+  draft: DraftRecord,
+  files: ReadonlyMap<string, Uint8Array>,
+  take: readonly string[],
+  drop: readonly string[],
+): Promise<DraftFailure | null> {
+  const sizes = new Map((await fileInfos(tx, draft.teamId, draft.id)).map((f) => [f.path, f.size]));
+  for (const path of drop) sizes.delete(path);
+  for (const path of take) sizes.set(path, (files.get(path) as Uint8Array).length);
+  if (sizes.size > DRAFT_LIMITS.maxFiles) return { error: "too_many_files" };
+  const paths = [...sizes.keys()];
+  for (const path of paths) {
+    const problem = draftPathProblem(path, paths);
+    if (problem) return { error: "invalid_path", message: `${path}: ${problem}.` };
+  }
+  if ((sizes.get(SKILL_MD_PATH) ?? 0) > DRAFT_LIMITS.maxSkillMdBytes)
+    return {
+      error: "file_too_large",
+      message: `SKILL.md may be at most ${DRAFT_LIMITS.maxSkillMdBytes} bytes.`,
+    };
+  let total = 0;
+  for (const size of sizes.values()) total += size;
+  if (total > DRAFT_LIMITS.maxDraftBytes)
+    return {
+      error: "draft_too_large",
+      message: `A draft may hold at most ${DRAFT_LIMITS.maxDraftBytes} bytes in all.`,
+    };
+  return null;
+}
+
 async function applyReplace(
   tx: KaijuTx,
   ctx: DraftContext,
   draft: DraftRecord,
   files: ReadonlyMap<string, Uint8Array>,
   source: ReplaceSource,
-): Promise<ReplaceResult> {
+): Promise<ReplaceResult | DraftFailure> {
   const agent = source.via === "tool";
   await ensureBaseline(tx, draft);
   const { take, drop, kept } = await plan(tx, draft, files, agent);
+  const problem = await mergedProblem(tx, draft, files, take, drop);
+  if (problem) return problem;
   for (const path of drop) await removeFile(tx, ctx.teamId, draft.id, path);
   const written = new Map<string, Uint8Array>();
   for (const path of take) {
@@ -126,7 +166,13 @@ export async function replaceDraftFiles(
         error: "forbidden",
         message: "Only the draft's author can sync into it.",
       };
+    // A member's whole-folder save while an agent turn holds the draft (review L2): refused, not
+    // held. Held edits land on top of the turn file by file; a held replace would delete the
+    // agent's new files of the turn, the overwrite SB-10 exists to prevent.
+    if (source.via !== "tool" && (await agentTurnActive(tx, draft)))
+      return { ok: false, error: "agent_turn" };
     const result = await applyReplace(tx, ctx, draft, files, source);
+    if ("error" in result) return { ok: false, ...result };
     await recordAudit(tx, {
       action: "skill.draft.updated",
       teamId: ctx.teamId,

@@ -11,6 +11,8 @@ import {
   sandboxListener,
 } from "../../testing/fake-sandbox.js";
 import { MemoryObjects } from "../../testing/memory-objects.js";
+import { runWithAuditContext } from "../../audit/context.js";
+import { replaceDraftFiles } from "./replace.js";
 import { createWorkspaceSync, workspaceBlobKey } from "../../workspace-sync/index.js";
 
 /**
@@ -486,6 +488,84 @@ describe("save_skill_draft: review fixes (KOBE-442 review)", () => {
       "Saved from the conversation: 0 files changed; kept your changes to SKILL.md",
     );
     expect(await draftsOf(w)).toHaveLength(1);
+  });
+
+  it("KOBE-961 review M1: a merge that breaks the draft's limits or paths is refused", async () => {
+    const w = await world();
+    const sb = await started(w);
+    const md = await push(w.team, w.owner.id, "skills/lim/SKILL.md", skillMd("lim"));
+    const first = (await allowedSave(sb, w, "m1", "lim", [md])) as { draft_id: string };
+    const id = first.draft_id;
+    const endTurn = () =>
+      fx.admin.query(`UPDATE runs SET status = 'completed', ended_at = now() WHERE id = $1`, [
+        w.runId,
+      ]);
+    const resume = () =>
+      fx.admin.query(`UPDATE runs SET status = 'running', ended_at = NULL WHERE id = $1`, [
+        w.runId,
+      ]);
+    const memberPut = async (path: string, body: string | Uint8Array) => {
+      const draft = await w.owner.browser.get(`/v1/skills/drafts/${id}`);
+      const res = await w.owner.browser.request(
+        "PUT",
+        `/v1/skills/drafts/${id}/files/${path}`,
+        new RawBody(body, "application/octet-stream"),
+        ifMatch(draft.json.draft.rev as number),
+      );
+      expect(res.status, JSON.stringify(res.json)).toBe(200);
+    };
+    await endTurn();
+    // A member file named like the agent's new folder: the merge would clash.
+    await memberPut("scripts", "a file");
+    await resume();
+    const clash = await push(w.team, w.owner.id, "skills/lim/scripts/x.py", "print(1)");
+    expect(errorCode(await allowedSave(sb, w, "m2", "lim", [md, clash]))).toBe("invalid_skill");
+    // Member bytes plus the agent's would pass 5 MiB.
+    await endTurn();
+    await memberPut("assets/big.bin", new Uint8Array(4_500_000).fill(1));
+    await resume();
+    const big = await push(w.team, w.owner.id, "skills/lim/assets/more.txt", "x".repeat(900_000));
+    expect(errorCode(await allowedSave(sb, w, "m3", "lim", [md, big]))).toBe("too_large");
+    // 200 files with the member's: one more from the agent is too many.
+    await endTurn();
+    await fx.admin.query(
+      `DELETE FROM skill_draft_files WHERE draft_id = $1 AND path <> 'SKILL.md'`,
+      [id],
+    );
+    await fx.admin.query(
+      `INSERT INTO skill_draft_files (team_id, draft_id, path, text_content, size, updated_by)
+       SELECT $1, $2, 'references/m' || g || '.md', 'm', 1, $3 FROM generate_series(1, 199) g`,
+      [w.team, id, w.owner.id],
+    );
+    await resume();
+    const extra = await push(w.team, w.owner.id, "skills/lim/references/agent.md", "a");
+    expect(errorCode(await allowedSave(sb, w, "m4", "lim", [md, extra]))).toBe("too_many_files");
+    expect(await draftsOf(w)).toHaveLength(1);
+  });
+
+  it("KOBE-961 review L2: a member's whole-folder save during an agent turn is refused", async () => {
+    const w = await world();
+    const md = await push(w.team, w.owner.id, "skills/fold/SKILL.md", skillMd("fold"));
+    const saved = await tool().save(target(w), frameOf(w, "f1", "fold", [md]));
+    if (!saved.ok) throw new Error(saved.message);
+    const ctx = {
+      db: fx.db,
+      teamId: w.team,
+      viewer: { userId: w.owner.id, role: "team_admin" as const },
+    };
+    const files = new Map([["SKILL.md", new TextEncoder().encode(skillMd("fold", "Mine."))]]);
+    expect(await replaceDraftFiles(ctx, saved.draftId, files)).toMatchObject({
+      ok: false,
+      error: "agent_turn",
+    });
+    await fx.admin.query(`UPDATE runs SET status = 'completed', ended_at = now() WHERE id = $1`, [
+      w.runId,
+    ]);
+    const after = await runWithAuditContext(
+      { actor: { kind: "user", id: w.owner.id }, ip: null, userAgent: null },
+      () => replaceDraftFiles(ctx, saved.draftId, files),
+    );
+    expect(after.ok).toBe(true);
   });
 
   it("L1, L3: the skill must be named after its folder; success audits name the tool call", async () => {

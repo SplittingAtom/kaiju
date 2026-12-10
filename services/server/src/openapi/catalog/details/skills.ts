@@ -115,7 +115,16 @@ const draftFile = obj({
   updatedAt: dateTime,
 });
 const SkillDraftEnvelope = untyped("SkillDraftEnvelope", obj({ draft }));
-const SkillDraftChange = untyped("SkillDraftChange", obj({ rev: int, "queued?": bool, draft }));
+const SkillDraftChange = untyped(
+  "SkillDraftChange",
+  obj({
+    rev: int,
+    "queued?": bool,
+    /** A held change only: the earlier held edit of the same path it replaced, or null. */
+    "replacedHeld?": nullable(obj({ authorUserId: uuid, queuedAt: dateTime })),
+    draft,
+  }),
+);
 /** A file change held during an agent's turn (KOBE-961, SB-10). */
 const HELD = {
   "202": {

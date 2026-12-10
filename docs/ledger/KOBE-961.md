@@ -53,6 +53,17 @@
   table the same `TEAM_TABLE_PRIVILEGES` (no per-table override, the catalog test checks it), and
   immutable team tables (`team_skill_versions`, `run_usage`) rely on triggers, as the blobs do.
 
+- #904 review: M1 an agent save's merged result is checked against the draft's limits and path
+  rules before writing (`too_many_files`, `draft_too_large`, `file_too_large`, `invalid_path`
+  instead of a CHECK 500). L2 a member's Save to Workbench during an agent turn is refused
+  (`agent_turn`), not held: held edits land file by file on top of the turn, and a held whole-folder
+  replace would delete the agent's new files of that turn. L3 Undo/restore audit
+  `skill.draft.restored` (`rev`, `restoredFrom`, `undo`). L4 a held edit that replaces an earlier
+  held edit of the same path answers `replacedHeld: {authorUserId, queuedAt}`.
+- **For SKB-3:** tell the member when their held edit was replaced (`replacedHeld` on the 202,
+  and `GET /:id/revisions` lists who holds each path); the change stream's signature does not
+  change on a replace (same count), so read it from the write answer or the revisions list.
+
 ## Open questions (for Chris or the coordinator)
 
 - "The agent is told what changed on its next turn" (SB-10): the server keeps what to tell

@@ -122,16 +122,39 @@ export function editProblem(
   return null;
 }
 
-/** Holds a member's write (`bytes`) or delete (null) of `path` until the agent's turn ends. */
+/** A held edit a later one of the same path replaced (review L4): whose, and when it was held. */
+export interface ReplacedHeldEdit {
+  readonly authorUserId: string;
+  readonly queuedAt: Date;
+}
+
+/**
+ * Holds a member's write (`bytes`) or delete (null) of `path` until the agent's turn ends. A held
+ * edit of the same path is replaced (one per path, SB-10); the answer names it, so the builder can
+ * tell the member (above all when it was a co-editor's).
+ */
 export async function queueEdit(
   tx: KaijuTx,
   draft: DraftRecord,
   path: string,
   bytes: Uint8Array | null,
   authorUserId: string,
-): Promise<QueueProblem | null> {
+): Promise<QueueProblem | { readonly replaced: ReplacedHeldEdit | null }> {
   const problem = editProblem(await filesWithQueue(tx, draft), path, bytes);
   if (problem) return problem;
+  const [earlier] = await tx
+    .select({
+      authorUserId: skillDraftQueuedEdits.authorUserId,
+      queuedAt: skillDraftQueuedEdits.queuedAt,
+    })
+    .from(skillDraftQueuedEdits)
+    .where(
+      and(
+        eq(skillDraftQueuedEdits.teamId, draft.teamId),
+        eq(skillDraftQueuedEdits.draftId, draft.id),
+        eq(skillDraftQueuedEdits.path, path),
+      ),
+    );
   const sha256 = bytes === null ? null : await putBlob(tx, draft.teamId, draft.id, bytes);
   await tx
     .insert(skillDraftQueuedEdits)
@@ -146,7 +169,7 @@ export async function queueEdit(
     });
   await sweepBlobs(tx, draft.teamId, draft.id);
   await notifyDraftChanged(tx, draft.id);
-  return null;
+  return { replaced: earlier ?? null };
 }
 
 /** The held edits grouped by author, in the order each author first queued one. */
