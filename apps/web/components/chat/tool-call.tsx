@@ -21,8 +21,9 @@ import { FullOutputStatus, Output, PRE, useFullOutput, type FullOutput } from ".
 import { useSkillOfToolCall } from "./skill-badge";
 import { ApprovalSlot, ArtifactSlot, EgressBlocked, FileSlot } from "./slots";
 import { SkillDraftCard } from "./skill-draft-card";
+import { RUN_SKILL_DRAFT_EVAL_TOOL, SkillEvalCard } from "./skill-eval-card";
 import { ToolElapsed } from "./tool-elapsed";
-import { SAVE_SKILL_DRAFT_TOOL } from "../../lib/skills/draft-tool-result";
+import { EDIT_SKILL_DRAFT_TOOL, SAVE_SKILL_DRAFT_TOOL } from "../../lib/skills/draft-tool-result";
 import { OPEN_FILE_TOOL, PROPOSE_FILE_EDIT_TOOL, SHOW_MEMORY_ITEM_TOOL } from "@kaiju/protocol";
 import { FileEditCard } from "../files/file-edit-card";
 import { OpenFileCard } from "../files/open-file-card";
@@ -271,8 +272,12 @@ function ToolCardSlots({
       {activity.files.map((file) => (
         <FileSlot key={file.file_id} file={file} />
       ))}
-      {toolName === SAVE_SKILL_DRAFT_TOOL && toolCallId !== undefined && (
-        <SkillDraftCard toolCallId={toolCallId} done={result !== undefined} />
+      {(toolName === SAVE_SKILL_DRAFT_TOOL || toolName === EDIT_SKILL_DRAFT_TOOL) &&
+        toolCallId !== undefined && (
+          <SkillDraftCard toolCallId={toolCallId} done={result !== undefined} />
+        )}
+      {toolName === RUN_SKILL_DRAFT_EVAL_TOOL && (
+        <SkillEvalCard args={args} done={result !== undefined && !failed} />
       )}
       {toolName === PROPOSE_FILE_EDIT_TOOL && toolCallId !== undefined && (
         <FileEditCard

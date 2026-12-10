@@ -53,7 +53,11 @@ const start = {
   thread_id: THREAD,
   message: "hi",
 } as unknown as ServerToSandboxFrame;
-const hooks = { recordMemory: () => undefined, conflictsCarried: () => undefined };
+const hooks = {
+  recordMemory: () => undefined,
+  conflictsCarried: () => undefined,
+  draftChangesCarried: () => undefined,
+};
 const prepare = (e: DeliveryEnv) =>
   prepareRunStart(e, row, start as RunStartFrame, start, hooks) as Promise<RunStartFrame>;
 

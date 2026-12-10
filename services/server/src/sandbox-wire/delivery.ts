@@ -10,6 +10,7 @@ import { withTeam, type SandboxCommandKind } from "@kaiju/db";
 import type { Logger } from "pino";
 import { recordRunMemory } from "../memory/items/run-records.js";
 import { markTold } from "../sync-conflicts/store.js";
+import { markDraftsTold } from "../skills/drafts/agent-tools/changes.js";
 import { completeCommand, pendingCommands, type CommandRow } from "./commands.js";
 import type { WireContext } from "./context.js";
 import { claimDelivery, type Claimed } from "./delivery/claim.js";
@@ -23,7 +24,7 @@ import {
 } from "./delivery/frames.js";
 import type { MemoryRecord } from "./delivery/memory-plan.js";
 import { deliveryRefusal, failure } from "./delivery/preflight.js";
-import { prepareRunStart } from "./delivery/run-start.js";
+import { prepareRunStart, type DraftTold } from "./delivery/run-start.js";
 import {
   endRun,
   recordResult,
@@ -121,6 +122,8 @@ export class CommandDelivery {
   readonly #synced = new Set<string>();
   /** Sync conflicts a `run.start` carried, marked told when it is accepted (KOBE-492). */
   readonly #conflictNotes = new WeakMap<IssuedCommand, readonly string[]>();
+  /** Skill drafts a `run.start` told the agent about (KOBE-962), marked told on acceptance. */
+  readonly #draftNotes = new WeakMap<IssuedCommand, readonly DraftTold[]>();
   /** Semantic memory a `run.start` carried, recorded once the sandbox accepts it (KOBE-382). */
   readonly #memoryRecords = new WeakMap<IssuedCommand, MemoryRecord>();
   /** What the `delivery/` helpers get (settlement also fetches entries). */
@@ -222,6 +225,7 @@ export class CommandDelivery {
   /** Records a command's outcome (and its effect on the run, for `run.start`). */
   settle(issued: IssuedCommand, outcome: CommandOutcome): void {
     this.#conflictsTold(issued, outcome);
+    this.#draftsTold(issued, outcome);
     this.#memoryRecorded(issued, outcome);
     if (issued.kind === "internal") {
       issued.resolve(outcome);
@@ -544,6 +548,10 @@ export class CommandDelivery {
               const issued = this.#issued.get(commandId);
               if (issued !== undefined) this.#conflictNotes.set(issued, ids);
             },
+            draftChangesCarried: (drafts) => {
+              const issued = this.#issued.get(commandId);
+              if (issued !== undefined) this.#draftNotes.set(issued, drafts);
+            },
           })
         : wire;
     this.#host.send(out);
@@ -558,6 +566,17 @@ export class CommandDelivery {
     const { teamId, userId } = this.#host.target;
     void markTold(this.#ctx.db, { teamId, userId }, ids).catch((err: unknown) =>
       this.#host.log.warn({ err }, "sync conflicts could not be marked told"),
+    );
+  }
+
+  /** A `run.start` that carried members' draft changes was accepted: told now (KOBE-962). */
+  #draftsTold(issued: IssuedCommand, outcome: CommandOutcome): void {
+    const drafts = this.#draftNotes.get(issued);
+    if (drafts === undefined) return;
+    this.#draftNotes.delete(issued);
+    if (!outcome.ok) return;
+    void markDraftsTold(this.#ctx.db, this.#host.target.teamId, drafts).catch((err: unknown) =>
+      this.#host.log.warn({ err }, "skill draft changes could not be marked told"),
     );
   }
 

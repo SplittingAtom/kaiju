@@ -3,6 +3,7 @@ import { LineReader } from "./lines.js";
 import { parseMemoryReply } from "./memory-reply.js";
 import { parseProjectCommitReply } from "./project-reply.js";
 import { parseSkillDraftReply } from "./skill-draft-tool.js";
+import { parseSkillDraftToolReply } from "./skill-draft-agent-tools.js";
 import { parseFileEditReply } from "./file-edit-tool.js";
 import { parseFileOpenReply } from "./open-file-tool.js";
 import { parseNotebookReply } from "./notebook-tool.js";
@@ -20,6 +21,7 @@ import {
   type ToolsResponse,
   type ProjectCommitAnswer,
   type SkillDraftAnswer,
+  type SkillDraftToolAnswer,
   type FileEditAnswer,
   type FileOpenAnswer,
   type NotebookRunAnswer,
@@ -32,6 +34,7 @@ export type ToolsOutcome =
   | MemoryShowAnswer
   | ProjectCommitAnswer
   | SkillDraftAnswer
+  | SkillDraftToolAnswer
   | NotebookRunAnswer
   | EditorReadAnswer
   | FileEditAnswer
@@ -148,6 +151,7 @@ function parseResponse(line: string): ToolsResponse | undefined {
   if (value.ok === true && "file_id" in value) return parseFileReply(value);
   if (value.ok === true && value.op === "project_commit") return parseProjectCommitReply(value);
   if (value.ok === true && value.op === "skill_draft_save") return parseSkillDraftReply(value);
+  if (value.ok === true && value.op === "skill_draft_tool") return parseSkillDraftToolReply(value);
   if (value.ok === true && value.op === "file_edit_propose") return parseFileEditReply(value);
   if (value.ok === true && value.op === "file_open") return parseFileOpenReply(value);
   if (value.ok === true && value.op === "notebook_run") return parseNotebookReply(value);

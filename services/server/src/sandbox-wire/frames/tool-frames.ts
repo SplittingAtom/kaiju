@@ -8,6 +8,7 @@ import type { InFlight, ToolFrameSpecs } from "../gated-frame.js";
 import { notebookRunSpec } from "../notebook-run.js";
 import { projectCommitSpec } from "../project-commit.js";
 import { skillDraftSaveSpec } from "../skill-draft-save.js";
+import { skillDraftToolSpec } from "../skill-draft-tool.js";
 import type { CommandOutcome } from "../types.js";
 import { artifactPutSpec, fileShareSpec } from "./artifacts-files.js";
 import { memoryPutSpec, memoryReadSpec, memoryShowSpec } from "./memory.js";
@@ -22,6 +23,8 @@ export interface ToolFrameDeps {
     readonly fileShares: InFlight;
     readonly memory: InFlight;
     readonly skillDrafts: InFlight;
+    /** KOBE-962: the agent's draft tool calls (a test prompt waits for its reply). */
+    readonly skillDraftTools: InFlight;
     readonly fileEdits: InFlight;
   };
   readonly allowed: Pick<AllowedArtifactCalls, "ruleAllowed">;
@@ -99,6 +102,14 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
       sandboxId: port.sandboxId,
       log: port.log,
       inFlight: d.inFlight.skillDrafts,
+      send: (out) => port.send(out),
+    }),
+    "skill.draft_tool": skillDraftToolSpec({
+      ctx,
+      target,
+      sandboxId: port.sandboxId,
+      log: port.log,
+      inFlight: d.inFlight.skillDraftTools,
       send: (out) => port.send(out),
     }),
   };

@@ -117,7 +117,7 @@ export function useThreadMenuBindings(input: ThreadMenuInput): MenuBindings {
     notify,
   });
   const share = useShareMenu({ threadId: threadId ?? "", title, custom, readOnly, state, notify });
-  const skills = useSkillMenu({ threadId, title, open, notify });
+  const skills = useSkillMenu({ threadId, title, open, readOnly, notify });
   if (threadId === undefined) return {};
 
   /** Runs `act` on the thread's controller once read, held until `act` is done. */

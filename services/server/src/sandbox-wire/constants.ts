@@ -81,6 +81,8 @@ export interface WireTuning {
     readonly notebookRun: number;
     /** `file.edit_propose` (KOBE-943): a proposal of at most 512 KiB of content, escaped. */
     readonly fileEditPropose: number;
+    /** `skill.draft_tool` (KOBE-962): an `edit_skill_draft` call, capped like its `policy.check`. */
+    readonly skillDraftTool: number;
     /** Everything else (`hello`, `ping`, `pi.ui_request`, …). */
     readonly small: number;
   };
@@ -152,6 +154,7 @@ export const WIRE_DEFAULTS: WireTuning = {
     compactResult: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["thread.compact_result"],
     notebookRun: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["notebook.run"],
     fileEditPropose: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["file.edit_propose"],
+    skillDraftTool: SANDBOX_FRAME_MAX_BYTES_BY_TYPE["skill.draft_tool"],
     small: SANDBOX_SMALL_FRAME_MAX_BYTES,
   },
   maxPendingPolicyChecks: 16,

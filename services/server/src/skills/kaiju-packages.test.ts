@@ -94,6 +94,10 @@ const PUBLISHED: Record<string, Record<string, { runtime: string; package: strin
       runtime: "b38a1154d4bc65a1489c392cecfa6ba5d6883cf26bd40775f1ff55e9887bd374",
       package: "8c8f05fa8eb0d04c262eb6a2260cbbec1d9d0eb3a9645a228783a1c33c52d39c",
     },
+    "1.4.0": {
+      runtime: "29de084102c602ed2c73cb751740939cd646fc13d46c44005afc64dba84c41c0",
+      package: "f968ce91a814d748a34d2e2e42f15e0627e8331feb2133f5479f94da9a87856f",
+    },
   },
   // Published as kobe-guide (KOBE-620); KOBE-833 renamed the catalog skill (migration 0263), which
   // keeps this version as history next to kaiju-guide's.
@@ -201,7 +205,7 @@ function must<T>(x: T | undefined): T {
   return x;
 }
 
-describe("skill-creator saves to the Workbench (KOBE-442 ac-4)", () => {
+describe("skill-creator works on the draft in Kaiju (KOBE-442 ac-4, KOBE-962 ac-3)", () => {
   const files = async () => {
     const creator = (await loadKaijuPackages()).find((p) => p.name === "skill-creator");
     const all = unzipSync(must(creator).bundle.zip);
@@ -209,16 +213,27 @@ describe("skill-creator saves to the Workbench (KOBE-442 ac-4)", () => {
     return { creator: must(creator), text, all };
   };
 
-  it("calls save_skill_draft after validation and describes the Workbench flow", async () => {
+  it("starts the draft early with the draft tools and never starts an eval itself", async () => {
     const { creator, text } = await files();
-    expect(creator.semver).toBe("1.3.0");
+    expect(creator.semver).toBe("1.4.0");
     const md = text("SKILL.md");
-    expect(md).toContain("save_skill_draft");
-    expect(md).toMatch(/after\s+`validate\.py`\s+passes/i);
-    expect(md).toMatch(/test pane/);
-    expect(md).toMatch(/Run evals/);
+    for (const tool of [
+      "edit_skill_draft",
+      "read_skill_draft",
+      "test_skill_draft",
+      "run_skill_draft_eval",
+      "suggest_cases",
+    ])
+      expect(md).toContain(tool);
+    expect(md).toMatch(/Start the draft early/);
+    expect(md).toMatch(/without `draft_id`/);
+    expect(md).toMatch(/stale_revision/);
+    expect(md).toMatch(/never starts the eval/);
+    expect(md).toMatch(/click \*\*Run\*\*/);
     expect(md).toContain("evals/cases.yaml");
     expect(md).toMatch(/Save version/);
+    // The folder path stays the fallback for agents without the draft tools.
+    expect(md).toContain("save_skill_draft");
     expect(md).toMatch(/Save skill to\s+Workbench/); // the manual fallback (/saveskill)
   });
 

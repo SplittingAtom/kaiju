@@ -189,6 +189,8 @@ interface NewRevision {
   readonly summary: string;
   readonly files: Manifest;
   readonly restoredFrom?: number;
+  /** Revisions squashed into this one (carried over when a turn's revision is replaced). */
+  readonly squashed?: number;
 }
 
 async function insertRevision(
@@ -208,6 +210,7 @@ async function insertRevision(
     summary: summaryOf(r.summary),
     files: fromManifest(r.files),
     restoredFrom: r.restoredFrom ?? null,
+    squashed: r.squashed ?? 0,
   });
 }
 
@@ -242,6 +245,53 @@ export async function recordRevision(
     ...(restoredFrom === undefined ? {} : { restoredFrom }),
   });
   await squashOld(tx, draft.teamId, draft.id);
+  await notifyDraftChanged(tx, draft.id);
+}
+
+/** Two summaries of one agent turn as one line (cut to the column's length). */
+export const turnSummary = (before: string, now: string): string =>
+  before === now ? now : summaryOf(`${before}; ${now}`);
+
+/**
+ * Records an agent's change as its turn's revision (KOBE-962, "each agent turn on a draft becomes
+ * one revision"): when the newest revision is this run's own (and not a restore), it is replaced
+ * by one at the draft's new revision holding both changes, so the builder shows one diff and one
+ * Undo for the whole turn; otherwise a new revision is recorded as {@link recordRevision} does.
+ * During the turn nobody else's revision can come between: member edits are held (SB-10) and
+ * Undo/restore wait for the turn to end.
+ */
+export async function recordTurnRevision(
+  tx: KaijuTx,
+  draft: { readonly teamId: string; readonly id: string; readonly rev: number },
+  author: RevisionAuthor & { readonly kind: "agent"; readonly runId: string },
+  summary: string,
+  change: FileChange,
+): Promise<void> {
+  const head = await headRevision(tx, draft.teamId, draft.id);
+  if (
+    !head ||
+    head.authorKind !== "agent" ||
+    head.runId !== author.runId ||
+    head.restoredFrom !== null ||
+    head.rev >= draft.rev
+  ) {
+    await recordRevision(tx, draft, author, summary, change);
+    return;
+  }
+  const files = new Map(head.files);
+  for (const path of change.deleted) files.delete(path);
+  for (const [path, bytes] of change.written)
+    files.set(path, await putBlob(tx, draft.teamId, draft.id, bytes));
+  await tx
+    .delete(skillDraftRevisions)
+    .where(and(ofDraft(draft.teamId, draft.id), eq(skillDraftRevisions.rev, head.rev)));
+  await insertRevision(tx, draft.teamId, draft.id, draft.rev, {
+    author,
+    summary: turnSummary(head.summary, summary),
+    files,
+    squashed: head.squashed,
+  });
+  await sweepBlobs(tx, draft.teamId, draft.id);
   await notifyDraftChanged(tx, draft.id);
 }
 

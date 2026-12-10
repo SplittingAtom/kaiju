@@ -3,6 +3,7 @@ import {
   APPROVAL_TTL_MS,
   MEMORY_TOOLS,
   PROJECT_TOOLS,
+  SKILL_DRAFT_AGENT_TOOLS,
   approvalModeSchema,
   type ApprovalMode,
   type PolicyDecision,
@@ -254,6 +255,8 @@ const EVAL_ISOLATED_TOOLS: ReadonlySet<string> = new Set([
   "propose_file_edit",
   "open_file",
   ...EDITOR_TOOLS,
+  // KOBE-962: the member's skill drafts are never an eval's business.
+  ...SKILL_DRAFT_AGENT_TOOLS,
 ]);
 
 /**

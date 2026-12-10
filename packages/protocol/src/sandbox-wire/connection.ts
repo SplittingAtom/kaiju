@@ -44,6 +44,9 @@
  *   `project.commit_result` and `run.start.project`; same refusal rule.
  *   `skill_drafts` (`CAPABILITY_SKILL_DRAFTS`, skill-draft-tool.ts, KOBE-442): `skill.draft_save` /
  *   `skill.draft_save_result` (push-then-save, as `file.share`); same refusal rule.
+ *   `skill_draft_tools` (`CAPABILITY_SKILL_DRAFT_TOOLS`, skill-draft-agent-tools.ts, KOBE-962):
+ *   `skill.draft_tool` / `skill.draft_tool_result` and `run.start.skill_draft_changes`; same
+ *   refusal rule.
  *   `file_edits` (`CAPABILITY_FILE_EDITS`, file-editor.ts, KOBE-462): `file.edit_propose` /
  *   `file.edit_propose_result`, `run.start.viewing`, and `file.open` / `file.open_result`
  *   (`open_file`, file-open.ts, KOBE-484).
@@ -132,6 +135,7 @@ export const SANDBOX_FRAME_MAX_BYTES_BY_TYPE = {
   "thread.compact_result": 1024 * 1024, // KOBE-212: up to 256 KiB of summary plus JSON escaping
   "notebook.run": 1024 * 1024, // KOBE-464: up to 256 KiB of code plus JSON escaping
   "file.edit_propose": 1024 * 1024, // KOBE-943: up to 512 KiB of content plus JSON escaping
+  "skill.draft_tool": 1024 * 1024, // KOBE-962: an edit_skill_draft call, as its policy.check
 } as const;
 /**
  * The agent's outbound send pace per connection (KOBE-429): a frame and a byte token bucket the

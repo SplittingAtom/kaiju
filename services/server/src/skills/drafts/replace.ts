@@ -13,7 +13,13 @@ import {
   removeFile,
   type DraftRecord,
 } from "./records.js";
-import { ensureBaseline, headRevision, recordRevision, type RevisionAuthor } from "./revisions.js";
+import {
+  ensureBaseline,
+  headRevision,
+  recordRevision,
+  recordTurnRevision,
+  type RevisionAuthor,
+} from "./revisions.js";
 import {
   lockedDraft,
   manifestOf,
@@ -131,7 +137,17 @@ async function applyReplace(
   const summary = agent
     ? agentSummary(take.length + drop.length, kept)
     : "Saved from the workspace folder";
-  await recordRevision(tx, next, author, summary, { written, deleted: drop });
+  const change = { written, deleted: drop };
+  // One revision per agent turn (KOBE-962): a later save in the same run replaces its revision.
+  if (author.kind === "agent" && author.runId !== undefined)
+    await recordTurnRevision(
+      tx,
+      next,
+      { ...author, kind: "agent", runId: author.runId },
+      summary,
+      change,
+    );
+  else await recordRevision(tx, next, author, summary, change);
   if (agent)
     await markAgentSave(
       tx,

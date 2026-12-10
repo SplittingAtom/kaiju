@@ -3,6 +3,7 @@ import {
   type RunMemoryContext,
   type RunProjectContext,
   type RunViewingContext,
+  type SkillDraftChangeNote,
   type SyncConflict,
 } from "@kaiju/protocol";
 import {
@@ -424,6 +425,8 @@ export class Thread {
     repo?: RunGitRepo,
     /** KOBE-827: the sandbox folder notice, carried with the start-of-run conflicts note. */
     stateFolderNotice?: string,
+    /** KOBE-962 (SB-10): members' skill draft changes, in the same start-of-run note. */
+    draftChanges?: readonly SkillDraftChangeNote[],
   ): Promise<void> {
     this.#liveConflicts = [];
     // Per-thread fence nonce (KOBE-383): the memory blocks stay byte-stable across runs.
@@ -435,6 +438,7 @@ export class Thread {
       conflicts,
       repo,
       stateFolderNotice,
+      draftChanges,
     );
     // KOBE-662: what kaiju-tools will put before this run's message, kept for later messages.
     const note =

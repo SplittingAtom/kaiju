@@ -9,6 +9,7 @@ import { NotebookBroker } from "../tools/notebook-broker.js";
 import { ProjectCommitBroker } from "../tools/project-commit-broker.js";
 import { FileShareBroker } from "../tools/share-broker.js";
 import { SkillDraftBroker } from "../tools/skill-draft-broker.js";
+import { SkillDraftToolBroker } from "../tools/skill-draft-tool-broker.js";
 import type { Capabilities } from "./capabilities.js";
 import type { AgentDeps } from "./deps.js";
 
@@ -18,6 +19,8 @@ export interface ToolBrokers {
   readonly shares: FileShareBroker;
   readonly commits: ProjectCommitBroker;
   readonly skillDrafts: SkillDraftBroker;
+  /** KOBE-962: the agent skill draft tools. */
+  readonly draftTools: SkillDraftToolBroker;
   readonly fileEdits: FileEditBroker;
   readonly fileOpens: FileOpenBroker;
   readonly notebooks: NotebookBroker;
@@ -65,7 +68,18 @@ export function createToolBrokers(deps: AgentDeps, wiring: ToolBrokerWiring): To
     send: (frame) => send(frame),
     pushPath: pushPath ?? (() => Promise.reject(new Error("workspace sync is not available"))),
   });
-  return { artifacts, shares, commits, skillDrafts, fileEdits, fileOpens, notebooks, memory };
+  const draftTools = new SkillDraftToolBroker({ send: (frame) => send(frame) });
+  return {
+    artifacts,
+    shares,
+    commits,
+    skillDrafts,
+    draftTools,
+    fileEdits,
+    fileOpens,
+    notebooks,
+    memory,
+  };
 }
 
 /** One kaiju-tools request to the broker of its op, or `not_allowed` when this agent lacks it. */
@@ -113,6 +127,11 @@ export function routeToolsRequest(
     else reply(toolsError(request.id, "not_allowed", "skill drafts are not available"));
     return;
   }
+  if (request.op === "skill.draft_tool") {
+    if (caps.skillDraftTools) tools.draftTools.request(threadId, runId, request, reply);
+    else reply(toolsError(request.id, "not_allowed", "skill draft tools are not available"));
+    return;
+  }
   if (request.op === "file.share") {
     if (caps.files) tools.shares.share(threadId, runId, request, reply);
     else reply(toolsError(request.id, "not_allowed", "file sharing is not available"));
@@ -135,6 +154,9 @@ export function routeToolResult(tools: ToolBrokers, frame: ServerToSandboxFrame)
       return true;
     case "skill.draft_save_result":
       tools.skillDrafts.onResult(frame);
+      return true;
+    case "skill.draft_tool_result":
+      tools.draftTools.onResult(frame);
       return true;
     case "file.edit_propose_result":
       tools.fileEdits.onResult(frame);

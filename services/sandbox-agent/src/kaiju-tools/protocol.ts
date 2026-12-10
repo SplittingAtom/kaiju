@@ -8,6 +8,7 @@
  *                       {"id","op":"file.share","tool_call_id","tool":"share_file","input"}
  *                       {"id","op":"project.commit","tool_call_id","tool":"commit_project","input"}
  *                       {"id","op":"skill.draft_save","tool_call_id","tool":"save_skill_draft","input"}
+ *                       {"id","op":"skill.draft_tool","tool_call_id","tool":"read_skill_draft"|…,"input"}
  *                       {"id","op":"file.edit_propose","tool_call_id","tool":"propose_file_edit","input"}
  *                       {"id","op":"file.open","tool_call_id","tool":"open_file","input"}
  *   agent → extension   {"id","ok":true,"artifact_id","version"}            (artifact.put)
@@ -36,6 +37,8 @@ export const OP_MEMORY_PUT = "memory.put";
 export const OP_MEMORY_READ = "memory.read";
 export const OP_MEMORY_SHOW = "memory.show";
 export const OP_SKILL_DRAFT_SAVE = "skill.draft_save";
+/** KOBE-962: the agent skill draft tools (read, edit, test, eval estimate, case suggestions). */
+export const OP_SKILL_DRAFT_TOOL = "skill.draft_tool";
 export const OP_FILE_EDIT_PROPOSE = "file.edit_propose";
 export const OP_FILE_OPEN = "file.open";
 export const OP_NOTEBOOK_RUN = "notebook.run";
@@ -49,6 +52,7 @@ export const OPS = [
   OP_MEMORY_READ,
   OP_MEMORY_SHOW,
   OP_SKILL_DRAFT_SAVE,
+  OP_SKILL_DRAFT_TOOL,
   OP_FILE_EDIT_PROPOSE,
   OP_FILE_OPEN,
   OP_NOTEBOOK_RUN,
@@ -101,6 +105,26 @@ export const TOOLS_SKILL_DRAFTS_ENV = "KAIJU_TOOLS_SKILL_DRAFTS";
 export const TOOL_SAVE_SKILL_DRAFT = "save_skill_draft";
 /** Mirrors packages/protocol `skill-package/layout.ts` SKILL_NAME_PATTERN (pinned by a test). */
 export const SKILL_NAME_RE = /^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$/;
+
+/**
+ * Env var set to `1` by an agent that announced the `skill_draft_tools` capability (KOBE-962).
+ * Read once, removed. The draft tools are registered only then; the server also checks it.
+ */
+export const TOOLS_SKILL_DRAFT_TOOLS_ENV = "KAIJU_TOOLS_SKILL_DRAFT_TOOLS";
+/** Mirror packages/protocol `skill-draft-agent-tools.ts` (pinned by a test). */
+export const SKILL_DRAFT_AGENT_TOOLS = [
+  "read_skill_draft",
+  "edit_skill_draft",
+  "test_skill_draft",
+  "run_skill_draft_eval",
+  "suggest_cases",
+] as const;
+export const SKILL_DRAFT_EDIT_CHANGES_MAX = 50;
+export const SKILL_DRAFT_EDIT_CONTENT_MAX = 512 * 1024;
+export const SKILL_DRAFT_TEST_PROMPT_MAX = 8000;
+export const SKILL_DRAFT_TEST_WAIT_MS = 120_000;
+/** How long past the server's wait for a test reply the tool waits for the answer. */
+export const SKILL_DRAFT_TEST_ANSWER_MARGIN_MS = 30_000;
 
 /**
  * Env var set to `1` by an agent that announced the `file_edits` capability (KOBE-462). Read once,
@@ -213,6 +237,14 @@ export interface SkillDraftAnswer {
   readonly new_because?: "shared" | "edited";
 }
 
+/** A draft tool's answer (KOBE-962): the server's JSON result for the model. */
+export interface SkillDraftToolAnswer {
+  readonly ok: true;
+  readonly op: "skill_draft_tool";
+  readonly tool: (typeof SKILL_DRAFT_AGENT_TOOLS)[number];
+  readonly result: Record<string, unknown>;
+}
+
 /** `propose_file_edit` answer: nothing was written; the member reviews and commits it. */
 export interface FileEditAnswer {
   readonly ok: true;
@@ -301,6 +333,7 @@ export type ToolsResponse =
   | ({ readonly id: string } & MemoryShowAnswer)
   | ({ readonly id: string } & ProjectCommitAnswer)
   | ({ readonly id: string } & SkillDraftAnswer)
+  | ({ readonly id: string } & SkillDraftToolAnswer)
   | ({ readonly id: string } & FileEditAnswer)
   | ({ readonly id: string } & FileOpenAnswer)
   | ({ readonly id: string } & NotebookRunAnswer)

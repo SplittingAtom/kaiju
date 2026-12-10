@@ -53,7 +53,7 @@ export const SANDBOX_WIRE_EVENT_DOCS = {
   "sandbox.skill_draft_refused": {
     fields:
       "`sandboxId`, `userId`, `reason` (capability_missing, run_not_active, not_allowed, input_mismatch, path_mismatch, not_synced, not_found, invalid_skill, too_large, draft_limit, rate_limited, replayed), `runId?`, `toolCallId?`",
-    when: "The server refused a `skill.draft_save` (KOBE-442); never records names, paths or content (system; at most one per 5 minutes per reason and user)",
+    when: "The server refused a `skill.draft_save` (KOBE-442), or a `skill.draft_tool` call of the agent's skill draft tools at the gate or for a run that is not the member's own active one (KOBE-962); never records names, paths or content (system; at most one per 5 minutes per reason and user)",
   },
   "sandbox.token_rejected": {
     fields: "`sandboxId`, `userId`, `reason` (not_live, not_allowed, sandbox_mismatch)",

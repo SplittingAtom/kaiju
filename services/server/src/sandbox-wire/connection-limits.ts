@@ -87,6 +87,7 @@ export function frameSizeOk(
   if (type === "thread.compact_result") return raw.length <= max.compactResult;
   if (type === "notebook.run") return raw.length <= max.notebookRun;
   if (type === "file.edit_propose") return raw.length <= max.fileEditPropose;
+  if (type === "skill.draft_tool") return raw.length <= max.skillDraftTool;
   return false;
 }
 

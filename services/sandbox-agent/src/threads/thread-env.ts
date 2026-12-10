@@ -101,6 +101,11 @@ export interface ThreadEnv {
   readonly projectTools?: boolean | undefined;
   /** The agent announced `skill_drafts` (KOBE-442): kaiju-tools registers `save_skill_draft`. */
   readonly skillDraftTools?: boolean | undefined;
+  /**
+   * The agent announced `skill_draft_tools` (KOBE-962): kaiju-tools registers the draft tools and
+   * runs get the members' draft changes note.
+   */
+  readonly skillDraftAgentTools?: boolean | undefined;
   /** The agent announced `file_edits` (KOBE-462): kaiju-tools registers `propose_file_edit`. */
   readonly fileEditTools?: boolean | undefined;
   /** The agent announced `notebooks` (KOBE-464): kaiju-tools registers `run_python`. */

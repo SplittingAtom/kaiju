@@ -161,6 +161,12 @@ describe("server-side tool registry", () => {
         "recall",
         "remember",
         "save_skill_draft",
+        // KOBE-962: the agent skill draft tools.
+        "read_skill_draft",
+        "edit_skill_draft",
+        "test_skill_draft",
+        "run_skill_draft_eval",
+        "suggest_cases",
         "share_file",
         "show_memory_item",
         "tool_search",

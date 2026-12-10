@@ -310,6 +310,7 @@ describe("tool frame types (KOBE-706)", () => {
       | "notebook.run"
       | "editor.read"
       | "skill.draft_save"
+      | "skill.draft_tool"
     >();
   });
 
