@@ -92,14 +92,20 @@ interface AgentMemoryRow extends Record<string, unknown> {
 /**
  * An agent's Memory setting and name as a new conversation with it would run them (its current
  * published version): the Memory Workbench preview (KOBE-956, MW-12). Undefined when the agent is
- * unknown here, archived, never published, or another person's personal agent. Read inside the Workspace's team transaction.
- * Whether the viewer may use the agent is the caller's check.
+ * unknown here, archived, never published, or a personal agent of anyone but `ownerId`. Read
+ * inside the Workspace's team transaction. Whether the viewer may use the agent is the caller's
+ * check.
+ *
+ * `ownerId` (KOBE-957): whose personal agents count, the viewer's in their own view; null in a
+ * shared view (all members, or one member as an admin sees them), where no personal agent is
+ * found: the viewer's own would not be the viewed member's, and the viewed member's personal agent
+ * is theirs alone (MW-7: no new way to read another member's personal things).
  */
 export async function readAgentMemory(
   tx: KaijuTx,
   teamId: string,
   agent: { readonly scope: "team" | "site"; readonly id: string },
-  viewerId: string,
+  ownerId: string | null,
 ): Promise<{ readonly setting: AgentMemorySetting; readonly name: string | null } | undefined> {
   const res = await tx.execute<AgentMemoryRow>(
     agent.scope === "team"
@@ -114,8 +120,12 @@ export async function readAgentMemory(
           FROM site_agents a
           JOIN site_agent_versions v ON v.agent_id = a.id AND v.version = a.current_version
          WHERE a.id = ${agent.id} AND a.archived_at IS NULL
-           AND (a.scope = 'gallery' OR (a.owner_user_id = ${viewerId}
-                AND (a.bound_team_id IS NULL OR a.bound_team_id = ${teamId})))`,
+           AND ${
+             ownerId === null
+               ? sql`a.scope = 'gallery'`
+               : sql`(a.scope = 'gallery' OR (a.owner_user_id = ${ownerId}
+                  AND (a.bound_team_id IS NULL OR a.bound_team_id = ${teamId})))`
+           }`,
   );
   const row = res.rows[0];
   if (!row) return undefined;

@@ -1,5 +1,6 @@
 import type { KaijuTool } from "../../catalog.js";
 import { siteMemoryItemGet, siteMemoryItemsList } from "../memory-items.js";
+import { siteMemoryPreview } from "../memory-preview.js";
 import {
   siteEgressCeilingAdd,
   siteEgressCeilingList,
@@ -92,6 +93,7 @@ export const KAIJU_SITE_TOOLS: readonly KaijuTool[] = [
   siteGrantsTake,
   siteMemoryItemsList,
   siteMemoryItemGet,
+  siteMemoryPreview,
   siteBrandingGet,
   siteBrandingSet,
   siteBudgetGet,

@@ -9,6 +9,7 @@ export const KAIJU_SITE_SAMPLES: Readonly<Record<string, unknown>> = {
   site_users_list: {},
   site_memory_items_list: {},
   site_memory_item_get: { id: ID },
+  site_memory_preview: { prompt: "What do we know about invoices?" },
   site_users_deactivate: { user_id: ID, from_state: "active" },
   site_users_reactivate: { user_id: ID, from_state: "deactivated" },
   site_teams_list: {},

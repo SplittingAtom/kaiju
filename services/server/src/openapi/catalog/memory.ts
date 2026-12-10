@@ -165,6 +165,18 @@ export const memoryAreas: readonly CatalogArea[] = [
       ["get", "/v1/memory/vectors", "Read vector search status and coverage", "Site admins."],
       [
         "post",
+        "/v1/memory/workbench/preview",
+        "Preview which memories an agent would get for a prompt (My memory)",
+        "Any member, their own view. Records nothing; 20 previews a minute per member.",
+      ],
+      [
+        "post",
+        "/v1/team/memory/workbench/preview",
+        "Preview the Workspace's shared memories for a prompt (Workspace console)",
+        "Team admins and memory stewards; all members or one member. 20 a minute per member.",
+      ],
+      [
+        "post",
         "/v1/memory/vectors/build",
         "Start the Site-wide vector build",
         "Site admins. Answers 202; 409 when running.",
@@ -206,6 +218,12 @@ export const memoryAreas: readonly CatalogArea[] = [
       ["get", "/v1/site/memory/quality/items", "List Site items with their use across Workspaces"],
       ["get", "/v1/site/memory/quality/passes", "Read Learn's totals and per-Workspace numbers"],
       ["get", "/v1/site/memory/quality/queues", "Read the Site proposal queue health"],
+      [
+        "post",
+        "/v1/site/memory/workbench/preview",
+        "Preview a Workspace's shared memories, or the Site layers only, for a prompt",
+        "Site admins and memory stewards; only Workspaces they are a member of. 20 a minute.",
+      ],
     ],
   },
 ];

@@ -18,6 +18,7 @@ import { teamGitConnectionsList } from "./team-git.js";
 import { teamInvitesCreate, teamInvitesList, teamInvitesRevoke } from "./team-invites.js";
 import { teamMembersList, teamMembersRemove, teamMembersSetRole } from "./team-members.js";
 import { teamMemoryItemGet, teamMemoryItemsList } from "./memory-items.js";
+import { teamMemoryPreview } from "./memory-preview.js";
 import { teamMemoryGet, teamMemorySet } from "./team-memory.js";
 import { teamModelsList, teamModelsSet } from "./team-models.js";
 import { teamAuditList, teamUsageGet } from "./team-reports.js";
@@ -55,6 +56,7 @@ export const KAIJU_ADMIN_TOOLS: readonly KaijuTool[] = [
   teamMemorySet,
   teamMemoryItemsList,
   teamMemoryItemGet,
+  teamMemoryPreview,
   teamEgressList,
   teamEgressEnable,
   teamEgressDisable,

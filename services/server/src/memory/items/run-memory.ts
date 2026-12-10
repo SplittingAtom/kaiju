@@ -399,10 +399,13 @@ export async function buildRunSemantic(
   return { semantic, fresh: true };
 }
 
-/** The held set, or undefined when this run starts its epoch (its own picks become it). */
-async function heldFor(
+/**
+ * The held set, or undefined when this run starts its epoch (its own picks become it). Also the
+ * Memory Workbench preview's, for a preview started from a message (KOBE-957).
+ */
+export async function heldFor(
   tx: KaijuTx,
-  input: RunSemanticInput,
+  input: Pick<RunSemanticInput, "teamId" | "userId" | "threadId" | "runId">,
   lanes: readonly SelectLane[],
   every: number,
 ) {

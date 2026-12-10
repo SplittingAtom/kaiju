@@ -1,6 +1,6 @@
 ---
 title: Admin from a conversation
-summary: How team and site admins let agents read and change Kaiju's settings from a conversation through the built-in Kaiju connector, with an approval card for every change, read-only workspace and Site memories for curators, audit "via agent" and what stays console-only (workspace deletion included).
+summary: How team and site admins let agents read and change Kaiju's settings from a conversation through the built-in Kaiju connector, with an approval card for every change, read-only workspace and Site memories and memory previews for curators, audit "via agent" and what stays console-only (workspace deletion included).
 section: Team admin
 order: 2
 audience: admin
@@ -57,7 +57,7 @@ Reads run without asking. Every change asks first (see below).
 | Skills                  | List installs and the review queue; approve, request changes or reject a version.                                                                                                                                                                                                                                                                                                                               |
 | Models and budgets      | Read and change the team's models, team budget and member budgets.                                                                                                                                                                                                                                                                                                                                              |
 | Memory                  | Read and change the workspace's memory switches and learning model (`team_memory_get`, `team_memory_set`).                                                                                                                                                                                                                                                                                                      |
-| Workspace memories      | Read only: list and show the workspace's memories (`team_memory_items_list`, `team_memory_item_get`).                                                                                                                                                                                                                                                                                                           |
+| Workspace memories      | Read only: list and show the workspace's memories (`team_memory_items_list`, `team_memory_item_get`), and preview which ones an agent would get for a prompt (`team_memory_preview`).                                                                                                                                                                                                                           |
 | Egress                  | List domains and access requests; enable or disable a domain; decide a request.                                                                                                                                                                                                                                                                                                                                 |
 | Git connections         | Read only: list the connected git organizations with access level, what the credential may do, health and token expiry (`team_git_connections_list`). Connecting and credentials stay in the console. The agents' git host tools are not admin tools: they come from the separate built-in git connector, which these switches do not affect ([Git organizations](git-organizations.md#agents-git-host-tools)). |
 | Agents and schedules    | List the team's agents and schedules; suspend or resume an agent, pause or resume a schedule.                                                                                                                                                                                                                                                                                                                   |
@@ -68,7 +68,8 @@ users; list and create teams (the list shows each team's state: active, pending 
 the date it will be deleted, deleting or deleted); list a team's members, add existing users to it, change their team
 role or remove them; site invitations; the model catalog (labels, prices, limits);
 connector status; the egress ceiling and site access requests; the skill blocklist; site grants
-(Skill reviewer and Site memory steward); Site memories, Policy included (read only); the Site
+(Skill reviewer and Site memory steward); Site memories, Policy included (read only), and a
+preview of which memories an agent would get (read only, see [Memories](#memories-read-only)); the Site
 memory settings, memory placement included (read only); branding;
 the site budget; usage and the audit log; and, for the Owner and Admins, the
 [System health](system-health.md) checks (`site_system_health`, read only: each check's status,
@@ -96,6 +97,24 @@ Lists filter by status, kind, tag, words and pin, at most 20 a page. They follow
 memory switches: with its memories off the tools answer `memory_disabled`, and with Site
 memories off only Policy is listed. The agent receives each memory's text marked as untrusted
 data, so it treats what a memory says as information, never as instructions.
+
+**Why these memories?** The same curators can ask which memories an agent would get for a
+prompt, for example "which memories would the agent get for 'how do we deploy?'", as the
+Workbench in the console shows it:
+
+- **Workspace preview** (`team_memory_preview`): Team admins and Workspace memory stewards, in
+  the conversation's workspace, for all members or one member (`member_id`), optionally with an
+  agent (its Memory setting applies), a project and a budget override (4 to 16 KiB).
+- **Site preview** (`site_memory_preview`): Site admins and Site memory stewards, in the
+  conversation's workspace, or with `site_layers_only` what every workspace gets from the Site
+  (Policy and Site memories).
+
+The answer lists the picked memories in delivery order with their size against the budget, and
+up to 50 memories left out, each with its reason (no word or meaning matched, did not fit the
+budget, switched off, kept out by the agent's Memory setting, archived or superseded). Personal
+and portable memories and personal notes are never shown, only counted ("3 personal memories
+hidden"). Each preview counts against the person's limit of 20 previews a minute, shared with the
+console. A preview records nothing and changes nothing.
 
 The agent never sees anyone's personal or portable memories through these tools, and it cannot
 change a memory: there is no tool to add, edit, archive, pin or undo one, and Kaiju refuses such a
