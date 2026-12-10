@@ -1,6 +1,6 @@
 ---
 title: Site admin overview
-summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export and the Site proposals queue, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, backups, and where Prometheus monitoring is set up).
+summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export, the Site proposals queue and the Workbench preview, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, backups, and where Prometheus monitoring is set up).
 section: Site admin
 order: 1
 audience: admin
@@ -459,6 +459,17 @@ whether one stopped (see the install guide's "Workspace deletion").
   word diff), then **Approve**, **Merge into existing…** (with **Search Site memories** to find
   any Site memory to merge into), **Reject…** (reason required) or
   **Request changes…** (see [Decide on Site proposals](../memory.md#decide-on-site-proposals-site-admins-and-site-memory-stewards)).
+  The **Workbench** tab previews which shared memories and notes an agent would get for a prompt,
+  and why each memory is or isn't picked, as in My memory (see
+  [Why did the agent get (or not get) this memory?](../memory.md#why-did-the-agent-get-or-not-get-this-memory)).
+  Its **Workspace** picker lists only the workspaces you are a member of, plus **Site layers
+  only**: Site Policy and Site memories, what every workspace gets from the Site. **Site layers
+  only** uses keyword search alone, because meaning search needs a workspace to pay for it. Agents,
+  projects and **Whose view** › **A member** are offered for your active workspace only; for
+  another workspace the preview shows all members' view without an agent or project. Personal
+  memories and notes are only counted, never shown, as in the Team console. **Change** on a row
+  edits a Site memory in place and runs the preview again (only Site admins change Policy). Each
+  preview counts against your limit of 20 a minute; a preview records nothing and changes nothing.
   The memory switches stay under **Settings**.
 - **Portable memory access**: break-glass for one person's portable preferences, which follow
   them into every workspace and so are outside any team's break-glass. A site admin picks the
