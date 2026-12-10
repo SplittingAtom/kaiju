@@ -134,6 +134,12 @@ export const skillsAreas: readonly CatalogArea[] = [
       ["get", "/v1/skills/drafts/{id}", "Get a Workbench draft"],
       ["patch", "/v1/skills/drafts/{id}", "Update a draft's details"],
       ["get", "/v1/skills/drafts/{id}/bump", "Suggest the version number Save version would use"],
+      [
+        "get",
+        "/v1/skills/drafts/{id}/changes",
+        "Follow a draft's changes live",
+        "Server-sent events: `skill_draft.state`, then `skill_draft.changed`.",
+      ],
       ["post", "/v1/skills/drafts/{id}/evals", "Start an eval run for a draft"],
       [
         "get",
@@ -154,7 +160,29 @@ export const skillsAreas: readonly CatalogArea[] = [
         "/v1/skills/drafts/{id}/manifest",
         "Draft a kaiju.skill.yaml for the draft with a model",
       ],
+      [
+        "get",
+        "/v1/skills/drafts/{id}/revisions",
+        "List a draft's revisions and the edits held during an agent's turn",
+      ],
+      [
+        "get",
+        "/v1/skills/drafts/{id}/revisions/{rev}/files/{path}",
+        "Read a file of a draft as it was at a revision",
+      ],
+      [
+        "post",
+        "/v1/skills/drafts/{id}/revisions/{rev}/restore",
+        "Put back the files of a kept draft revision",
+        "Honors `If-Match` against the draft's revision.",
+      ],
       ["get", "/v1/skills/drafts/{id}/scan", "Get the live scan verdict and findings of a draft"],
+      [
+        "post",
+        "/v1/skills/drafts/{id}/undo",
+        "Undo the newest change of a draft",
+        "Honors `If-Match` against the draft's revision.",
+      ],
       ["post", "/v1/skills/drafts/{id}/versions", "Save a draft as a new skill version"],
       [
         "post",

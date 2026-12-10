@@ -8,6 +8,7 @@ import type { ManifestDraftChoice } from "../../lib/skills/manifest-choice";
 import { SKILL_MD } from "../../lib/skills/skill-md";
 import type { ManifestOutcome, SaveStatus } from "./draft-editor-model";
 import { useDraftFileOps } from "./use-draft-file-ops";
+import { useDraftLive } from "./use-draft-live";
 import { useDraftWriter, useFlushOnLeave } from "./use-draft-writer";
 import { useScanPreview, type ScanState } from "./use-scan-preview";
 
@@ -24,6 +25,8 @@ export type { ManifestOutcome, SaveStatus } from "./draft-editor-model";
  * (computed on every keystroke) and the scan reflect an edit within 2 s. Leaving the editor (an
  * in-app link, the bar, the palette) writes what is pending (review B2); closing the tab asks
  * first. A stale revision (someone else saved) stops autosave until the draft is reloaded.
+ * Changes made elsewhere (the agent, another tab, a co-editor) arrive live (KOBE-961,
+ * `use-draft-live.ts`); while an agent turn holds the draft, edits are saved but held (`held`).
  */
 export interface DraftEditor {
   readonly draft: DraftSummary;
@@ -49,6 +52,8 @@ export interface DraftEditor {
   readonly share: (shared: boolean) => Promise<ApiError | null>;
   /** Writes every pending edit now; the revision after them, or null when a write failed. */
   readonly flush: () => Promise<number | null>;
+  /** An agent turn holds the draft: edits are saved but apply when it ends (KOBE-961). */
+  readonly agentTurn: boolean;
 }
 
 export type EditorLoad =
@@ -134,6 +139,24 @@ function useEditorState(
   }, [loaded, rescan]);
 
   useFlushOnLeave(writer.pending, writer.flush, writer.idleTimer, writer.maxTimer);
+  const textsRef = useRef(texts);
+  useEffect(() => {
+    textsRef.current = texts;
+  }, [texts]);
+  const { agentTurn } = useDraftLive({
+    api,
+    id,
+    ready: draft !== null,
+    rev,
+    pending: writer.pending,
+    texts: textsRef,
+    enqueue: writer.enqueue,
+    rescan,
+    setDraft,
+    setFiles,
+    setTexts,
+    setStatus,
+  });
   const { edit, open, addFile, createManifest, removeFile, share } = useDraftFileOps({
     api,
     id,
@@ -166,5 +189,6 @@ function useEditorState(
     removeFile,
     share,
     flush,
+    agentTurn,
   };
 }

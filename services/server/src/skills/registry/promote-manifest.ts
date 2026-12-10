@@ -184,8 +184,11 @@ export function messageOf(failure: DraftFailure): string {
       return "The version has more files than a draft may hold.";
     case "stale_revision":
       return "The draft changed meanwhile. Reload it and try again.";
-    case "not_sync_target":
-      return "This draft is no longer saved into.";
+    case "agent_turn":
+      return "The agent is working on this draft. Try again when its turn ends.";
+    case "nothing_to_undo":
+    case "no_such_revision":
+      return "That revision is no longer kept.";
     case "not_found":
       return "No such draft.";
   }

@@ -2,6 +2,7 @@ import { createListenClient, type ListenClient } from "../pg-listen.js";
 import {
   decodeAccessHint,
   decodeHint,
+  decodeSkillDraftHint,
   decodeWorkspaceAccessHint,
   decodeWorkspaceHint,
   RUN_EVENTS_CHANNEL,
@@ -36,6 +37,11 @@ export interface RunEventHub {
   subscribe(runId: string, subscriber: HubSubscriber): () => void;
   /** The same for one user's workspace changes (KOBE-496), on the same LISTEN connection. */
   subscribeWorkspace(userId: string, subscriber: WorkspaceHubSubscriber): () => void;
+  /**
+   * The same for one skill draft's change stream (KOBE-961): `changed` on each `sd:<draft>` hint.
+   * The stream's slot is a workspace slot of its user ({@link acquireWorkspaceSlot}).
+   */
+  subscribeSkillDraft(draftId: string, subscriber: WorkspaceHubSubscriber): () => void;
   /** Reserves one of the user's concurrent stream slots on this replica; null when at the cap. */
   acquireSlot(userId: string): (() => void) | null;
   /**
@@ -112,6 +118,7 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
   const opts = { ...HUB_DEFAULTS, ...options };
   const byRun = new Map<string, Set<HubSubscriber>>();
   const byUser = new Map<string, Set<WorkspaceHubSubscriber>>();
+  const byDraft = new Map<string, Set<WorkspaceHubSubscriber>>();
   const slots = new Map<string, number>();
   const workspaceSlots = new Map<string, number>();
   let lastWorkspacePoll = 0;
@@ -135,6 +142,7 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
   const each = (fn: (s: { close(): void }) => void) => {
     for (const set of byRun.values()) for (const s of [...set]) fn(s);
     for (const set of byUser.values()) for (const s of [...set]) fn(s);
+    for (const set of byDraft.values()) for (const s of [...set]) fn(s);
   };
 
   /**
@@ -169,6 +177,17 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
       if (windowMs <= 0) fire();
       else setTimeout(fire, Math.random() * windowMs).unref();
     }
+    // Skill draft streams (KOBE-961): one random delay per draft.
+    for (const draftId of byDraft.keys()) {
+      const fire = () => {
+        for (const s of [...(byDraft.get(draftId) ?? [])]) {
+          s.resync();
+          s.revalidate?.();
+        }
+      };
+      if (windowMs <= 0) fire();
+      else setTimeout(fire, Math.random() * windowMs).unref();
+    }
   };
 
   const dispatch = (payload: string) => {
@@ -176,6 +195,12 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
     const workspaceUser = decodeWorkspaceHint(payload);
     if (workspaceUser !== undefined) {
       const watchers = byUser.get(workspaceUser);
+      if (watchers) for (const s of [...watchers]) s.changed();
+      return;
+    }
+    const draft = decodeSkillDraftHint(payload);
+    if (draft !== undefined) {
+      const watchers = byDraft.get(draft);
       if (watchers) for (const s of [...watchers]) s.changed();
       return;
     }
@@ -273,6 +298,7 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
       let n = 0;
       for (const set of byRun.values()) n += set.size;
       for (const set of byUser.values()) n += set.size;
+      for (const set of byDraft.values()) n += set.size;
       return n;
     },
     subscribe(runId, subscriber) {
@@ -288,6 +314,13 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
         return () => undefined;
       }
       return register(byUser, userId, subscriber);
+    },
+    subscribeSkillDraft(draftId, subscriber) {
+      if (closed) {
+        queueMicrotask(() => subscriber.close());
+        return () => undefined;
+      }
+      return register(byDraft, draftId, subscriber);
     },
     acquireSlot: (userId) => takeSlot(slots, userId, opts.maxStreamsPerUser),
     acquireWorkspaceSlot: (userId) =>

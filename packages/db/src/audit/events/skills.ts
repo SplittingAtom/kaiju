@@ -637,6 +637,16 @@ export const SKILLS_EVENTS = {
     runId: id.optional(),
     toolCallId: toolCallId.optional(),
   }),
+  /**
+   * A draft's files were put back to a kept revision (KOBE-961): Undo (`undo: true`) or a restore,
+   * as a new revision `draftRevision`.
+   */
+  "skill.draft.restored": event("team", {
+    draftId: id,
+    draftRevision: z.number().int().positive(),
+    restoredFrom: z.number().int().positive(),
+    undo: z.boolean(),
+  }),
   /** A draft's author shared it with the team's Builders and Team admins, or stopped sharing. */
   "skill.draft.shared": event("team", { draftId: id, shared: z.boolean() }),
   /** A draft's author deleted it (its saved versions stay). */

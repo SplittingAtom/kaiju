@@ -232,6 +232,7 @@ describe("startServer (KOBE-709)", () => {
         "hibernation",
         "pod-reconciler",
         "scheduled-run-hook",
+        "skill-draft-turns",
         "run-metrics",
         "orbit-eval-sweep",
       ]),

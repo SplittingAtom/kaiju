@@ -15,9 +15,20 @@ import { logger as rootLogger } from "../logger.js";
 export interface HintStreamInput {
   readonly userId: string;
   readonly hub: RunEventHub;
+  /**
+   * Registers for the hints that mark the stream dirty; the user's workspace hint unless given
+   * (a skill draft's change stream subscribes to its draft, KOBE-961).
+   */
+  readonly subscribe?: (subscriber: WorkspaceHubSubscriber) => () => void;
   /** Logger component name. */
   readonly component: string;
-  readonly produce: (first: boolean) => Promise<string>;
+  /**
+   * The SSE text to send (empty: nothing new); `{ text, end: true }` sends it and ends the stream
+   * (a skill draft that is gone for the caller, KOBE-961).
+   */
+  readonly produce: (
+    first: boolean,
+  ) => Promise<string | { readonly text: string; readonly end: true }>;
   /** Whether the caller may still read their workspace in this team. */
   readonly revalidate: () => Promise<boolean>;
   readonly timings?: Partial<StreamTimings>;
@@ -141,9 +152,11 @@ export function createWorkspaceHintStream(input: HintStreamInput): ReadableStrea
       if (dirty) {
         dirty = false;
         lastReadAt = Date.now();
-        const text = await input.produce(first);
+        const produced = await input.produce(first);
         if (ended) return;
         first = false;
+        const text = typeof produced === "string" ? produced : produced.text;
+        if (typeof produced !== "string") endRequested = true;
         if (text) {
           enqueue(ctrl, text);
           return;
@@ -161,7 +174,9 @@ export function createWorkspaceHintStream(input: HintStreamInput): ReadableStrea
   return new ReadableStream<Uint8Array>({
     start(ctrl) {
       controller = ctrl;
-      unsubscribe = input.hub.subscribeWorkspace(input.userId, subscriber);
+      unsubscribe = input.subscribe
+        ? input.subscribe(subscriber)
+        : input.hub.subscribeWorkspace(input.userId, subscriber);
       ctrl.enqueue(encoder.encode(formatSseRetry(t.retryMs)));
       lastChunkAt = Date.now();
       ticker = setInterval(tick, t.keepaliveMs);

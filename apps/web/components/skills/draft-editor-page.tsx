@@ -40,6 +40,7 @@ export const WORKBENCH_HREF = "/me/skills?tab=workbench";
 
 const STATUS_TEXT: Readonly<Record<SaveStatus, string>> = {
   saved: "All changes saved.",
+  held: "Saved. The agent is working on this draft: your changes apply when its turn ends.",
   pending: "Unsaved changes…",
   saving: "Saving…",
   error: "Your latest change isn't saved.",
@@ -182,6 +183,13 @@ function Editor({ editor, tab }: { readonly editor: DraftEditor; readonly tab: D
       <p className="m-0 mb-3 text-sm text-console-muted" role="status">
         {STATUS_TEXT[editor.status]}
       </p>
+      {editor.agentTurn && editor.status !== "held" && (
+        <Notice tone="info">
+          <p>
+            The agent is working on this draft. Your edits are saved and apply when its turn ends.
+          </p>
+        </Notice>
+      )}
       {editor.status === "conflict" && (
         <Notice tone="error">
           <p>{editor.error?.message} Copy anything you want to keep, then reload.</p>

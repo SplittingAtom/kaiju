@@ -10,10 +10,10 @@ import { validateZipBundle, type BundleError } from "../bundle.js";
 import { SKILL_LIMITS } from "../limits.js";
 import { DRAFT_LIMITS } from "./files.js";
 import { packageFiles } from "./starts.js";
+import { replaceDraftFiles } from "./replace.js";
 import {
   createDraft,
   isSyncNameClash,
-  replaceDraftFiles,
   type DraftContext,
   type DraftOutcome,
   type DraftStartInput,
@@ -36,8 +36,8 @@ import { readCappedStream } from "../../http/read-capped.js";
 export type WorkspaceSaveResult =
   | (DraftOutcome<{ draft: DraftRecord }> & {
       readonly created?: boolean;
-      /** A new draft although the conversation had one: it was shared or edited (KOBE-442 M2). */
-      readonly newBecause?: "shared" | "edited";
+      /** Files both changed, where the member's content stayed (an agent's save, KOBE-961). */
+      readonly kept?: readonly string[];
     })
   | { readonly ok: false; readonly error: "name_mismatch"; readonly name: string }
   | {
@@ -190,9 +190,9 @@ const SAVE_ATTEMPTS = 3;
 /**
  * Writes `files` into the conversation's draft of `name`, or makes it (KOBE-322, KOBE-442). The
  * unique save target per (author, conversation, name) makes concurrent saves meet on one draft:
- * the loser of a create looks again and updates the winner. The agent's tool updates only a
- * private draft nobody changed since its last save; otherwise it makes a new private draft (the
- * old one keeps its files and is no longer saved into) and says why.
+ * the loser of a create looks again and updates the winner. The draft is the one source of truth
+ * (KOBE-961, SB-8): an agent's save merges into it however it was edited or shared since, never
+ * into a second draft.
  */
 async function writeTarget(
   ctx: DraftContext,
@@ -217,11 +217,7 @@ async function writeTarget(
         fromThreadId: input.threadId,
         ...tool,
       });
-      if (replaced.ok || replaced.error !== "not_sync_target")
-        return { ...replaced, created: false };
-      const made = await tryCreate(ctx, { ...start, detach: target });
-      if (made === "clash") continue;
-      return { ...made, created: true, newBecause: replaced.because };
+      return { ...replaced, created: false };
     }
     const made = await tryCreate(ctx, start);
     if (made !== "clash") return { ...made, created: true };

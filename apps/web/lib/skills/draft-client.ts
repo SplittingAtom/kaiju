@@ -4,6 +4,7 @@
  * revisions, autosave and scan preview behind other routes.
  */
 import type { ApiResult } from "../api/client";
+import { draftChangesUrl } from "./draft-changes";
 import type { ManifestDraftChoice, ManifestWritten } from "./manifest-choice";
 import {
   createDraftManifest,
@@ -26,6 +27,8 @@ export interface DraftClient {
   remove(id: string, path: string, rev: number): Promise<ApiResult<Changed>>;
   share(id: string, rev: number, shared: boolean): Promise<ApiResult<DraftSummary>>;
   scan(id: string, signal?: AbortSignal): Promise<ApiResult<ScanPreview>>;
+  /** The draft's live change stream (KOBE-961); absent where the server offers none. */
+  changesUrl?(id: string): string;
   /** Create kaiju.skill.yaml with a model (KOBE-564); absent where the server offers none. */
   manifest?(
     id: string,
@@ -44,5 +47,6 @@ export function teamDraftClient(teamId: string): DraftClient {
     share: (id, rev, shared) => shareDraft(teamId, id, rev, shared),
     scan: (id, signal) => scanDraft(teamId, id, signal),
     manifest: (id, rev, choice) => createDraftManifest(teamId, id, rev, choice),
+    changesUrl: (id) => draftChangesUrl(teamId, id),
   };
 }

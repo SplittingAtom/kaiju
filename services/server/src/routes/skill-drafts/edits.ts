@@ -60,6 +60,8 @@ export function draftEditRoutes(kit: DraftKit): Hono<{ Variables: TeamVariables 
     return c.json({
       draft: draftJson(found.draft, c.get("user").id),
       files: found.files.map(fileJson),
+      // An agent turn holds the draft: file changes wait for it to end (KOBE-961, SB-10).
+      agentTurn: found.agentTurn,
     });
   });
 
@@ -156,7 +158,17 @@ export function draftEditRoutes(kit: DraftKit): Hono<{ Variables: TeamVariables 
   ): Response | Promise<Response> => {
     if (!result.ok) return failure(c, result);
     c.header("ETag", `"${result.draft.rev}"`);
-    return c.json({ rev: result.draft.rev, draft: draftJson(result.draft, c.get("user").id) });
+    // `queued`: held until the agent's turn ends, then applied on top (KOBE-961, SB-10); 202.
+    // `replacedHeld`: the earlier held edit of this path it replaced (whose, when), else null.
+    return c.json(
+      {
+        rev: result.draft.rev,
+        queued: result.queued,
+        ...(result.queued ? { replacedHeld: result.replaced ?? null } : {}),
+        draft: draftJson(result.draft, c.get("user").id),
+      },
+      result.queued ? 202 : 200,
+    );
   };
 
   app.put("/:id/files/*", (c) => fileChange(c, "put"));

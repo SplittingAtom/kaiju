@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   decodeAccessHint,
   decodeHint,
+  decodeSkillDraftHint,
   decodeWorkspaceHint,
   encodeAccessHint,
+  encodeSkillDraftHint,
   encodeHint,
   encodeWorkspaceHint,
 } from "./notify.js";
@@ -66,6 +68,25 @@ describe("workspace hint (KOBE-496)", () => {
     "ignores malformed payload %j",
     (payload) => {
       expect(decodeWorkspaceHint(payload)).toBeUndefined();
+    },
+  );
+});
+
+describe("skill draft hint (KOBE-961)", () => {
+  it("round-trips the draft id only, and is never read as another hint", () => {
+    const payload = encodeSkillDraftHint(RUN);
+    expect(payload).toBe(`sd:${RUN}`);
+    expect(decodeSkillDraftHint(payload)).toBe(RUN);
+    expect(decodeHint(payload)).toBeUndefined();
+    expect(decodeAccessHint(payload)).toBeUndefined();
+    expect(decodeWorkspaceHint(payload)).toBeUndefined();
+    expect(decodeSkillDraftHint(encodeWorkspaceHint(RUN))).toBeUndefined();
+  });
+
+  it.each([undefined, "", "sd:", "sd:nope", `${RUN}:1`, `sd:${RUN}x`, "x".repeat(100)])(
+    "ignores malformed payload %j",
+    (payload) => {
+      expect(decodeSkillDraftHint(payload)).toBeUndefined();
     },
   );
 });

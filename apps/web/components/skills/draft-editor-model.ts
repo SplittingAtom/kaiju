@@ -5,7 +5,8 @@ import type { ManifestWritten } from "../../lib/skills/manifest-choice";
 export const SAVE_IDLE_MS = 400;
 export const SAVE_MAX_WAIT_MS = 1200;
 
-export type SaveStatus = "saved" | "pending" | "saving" | "error" | "conflict";
+/** `held`: saved, but waiting for the agent's turn to end before it applies (KOBE-961). */
+export type SaveStatus = "saved" | "held" | "pending" | "saving" | "error" | "conflict";
 
 export type ManifestOutcome =
   ({ readonly ok: true } & ManifestWritten) | { readonly ok: false; readonly error: ApiError };

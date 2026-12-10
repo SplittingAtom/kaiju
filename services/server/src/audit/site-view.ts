@@ -146,6 +146,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "domain",
   "draftId",
   "draftRevision",
+  // KOBE-961 skill.draft.restored: the revision put back and whether by Undo (numbers, a flag).
+  "restoredFrom",
+  "undo",
   "dropped",
   "durationMinutes",
   "durationMs",

@@ -80,6 +80,7 @@ export function useDraftWriter({
   /** Writes the pending edits (inside the queue); the revision after them, or null. */
   const writePending = useCallback(async (): Promise<number | null> => {
     let wrote = false;
+    let held = false;
     while (pending.current.size > 0 && !stopped.current) {
       const [path, text] = pending.current.entries().next().value as [string, string];
       pending.current.delete(path);
@@ -92,11 +93,12 @@ export function useDraftWriter({
       }
       changed(res.data);
       wrote = true;
+      held = res.data.queued === true;
       setFiles((fs) => fs.map((f) => (f.path === path ? { ...f, size: byteLength(text) } : f)));
     }
     if (stopped.current) return null;
     setError(null);
-    setStatus(pending.current.size > 0 ? "pending" : "saved");
+    setStatus(pending.current.size > 0 ? "pending" : held ? "held" : "saved");
     // Only a write makes a new revision to scan (a flush before Save version may write nothing).
     if (wrote) rescan();
     return rev.current;
