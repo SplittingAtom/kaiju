@@ -15,7 +15,7 @@ import { type Done } from "../item-row";
 import { UndoBar } from "../my-memories";
 import { type RowEditing } from "./candidate-row";
 import { Composer, SITE_LAYERS, emptyComposer, requestOf, type ComposerState } from "./composer";
-import { PICKED_HEADING, RECALL_HEADING } from "./ids";
+import { PICKED_HEADING, RECALL_HEADING, rowSelector } from "./ids";
 import { WorkbenchResults } from "./results";
 
 type RunState =
@@ -56,16 +56,27 @@ export function Workbench({
   /** Site console: Workspaces the viewer is a member of. */
   readonly workspaces?: readonly { readonly id: string; readonly name: string }[];
   /** "Why these memories?" from an answer (MW-9): its prompt and run. */
-  readonly initial?: { readonly prompt: string; readonly sourceRunId: string };
+  readonly initial?: { readonly prompt: string | null; readonly sourceRunId: string };
 }) {
   const [form, setForm] = useState<ComposerState>(() => ({
     ...emptyComposer(level === "site" ? (teamId ?? workspaces?.[0]?.id ?? SITE_LAYERS) : ""),
-    ...(initial ? { prompt: initial.prompt, sourceRunId: initial.sourceRunId } : {}),
+    ...(initial
+      ? {
+          prompt: initial.prompt ?? "",
+          sourceRunId: initial.sourceRunId,
+          sourceLost: initial.prompt === null,
+        }
+      : {}),
   }));
   const [run, setRun] = useState<RunState>({ status: "idle" });
   const [pending, setPending] = useState(false);
-  const [done, setDone] = useState<{ readonly n: number; readonly done: Done } | null>(null);
-  const [focus, setFocus] = useState<string | null>(null);
+  const [done, setDone] = useState<{
+    readonly n: number;
+    readonly done: Done;
+    readonly itemId: string;
+  } | null>(null);
+  /** After a preview: a heading id, or the row of an item (`{ item }`) when it is still shown. */
+  const [focus, setFocus] = useState<string | { readonly item: string } | null>(null);
   const generation = useRef(0);
   const lastForm = useRef<ComposerState | null>(null);
 
@@ -74,7 +85,10 @@ export function Workbench({
   const siteLayers = level === "site" && form.workspace === SITE_LAYERS;
   const pickerTeamId = level !== "site" ? teamId : form.workspace === teamId ? teamId : undefined;
 
-  const preview = async (state: ComposerState, after: string | null) => {
+  const preview = async (
+    state: ComposerState,
+    after: string | { readonly item: string } | null,
+  ) => {
     const mine = ++generation.current;
     lastForm.current = state;
     setPending(true);
@@ -92,20 +106,26 @@ export function Workbench({
   // "Why these memories?" opens with its message ready: preview it at once.
   const started = useRef(false);
   useEffect(() => {
-    if (started.current || !initial || initial.prompt.trim() === "") return;
+    if (started.current || !initial?.prompt || initial.prompt.trim() === "") return;
     started.current = true;
     void preview(form, null);
     // Once, on mount, with the prefilled form.
   }, []);
 
+  // A changed memory may move between groups or leave them: its row if still shown, else Picked.
   useEffect(() => {
     if (focus === null) return;
-    document.getElementById(focus)?.focus();
+    const row =
+      typeof focus === "string"
+        ? null
+        : document.querySelector<HTMLElement>(rowSelector(focus.item));
+    (row ?? document.getElementById(typeof focus === "string" ? focus : PICKED_HEADING))?.focus();
     setFocus(null);
   }, [focus]);
 
-  const rerun = () => {
-    if (lastForm.current !== null) void preview(lastForm.current, null);
+  const rerun = (itemId: string | null) => {
+    if (lastForm.current !== null)
+      void preview(lastForm.current, itemId === null ? PICKED_HEADING : { item: itemId });
   };
 
   const editing: RowEditing = {
@@ -119,9 +139,10 @@ export function Workbench({
             ? rights.site
             : rights.policy,
     canSetPolicy: rights.policy,
-    onChanged: (_item: MemoryItem, d: Done) => {
-      setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d }));
-      rerun();
+    busy: pending,
+    onChanged: (item: MemoryItem, d: Done) => {
+      setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d, itemId: item.id }));
+      rerun(item.id);
     },
   };
 
@@ -144,11 +165,21 @@ export function Workbench({
       <div role="status" className="mt-4">
         {pending && <p className="m-0">Previewing…</p>}
         {done && (
-          <UndoBar key={done.n} done={done.done} known={new Map()} onUndone={() => rerun()} />
+          // Off while the preview runs again, like the rows (a click would act on old results).
+          <fieldset disabled={pending} className="m-0 min-w-0 border-0 p-0">
+            <UndoBar
+              key={done.n}
+              done={done.done}
+              known={new Map()}
+              onUndone={() => rerun(done.itemId)}
+            />
+          </fieldset>
         )}
       </div>
       {run.status === "error" && <ErrorNotice error={run.error} />}
-      {run.status === "ready" && <WorkbenchResults result={run.result} editing={editing} />}
+      {run.status === "ready" && (
+        <WorkbenchResults result={run.result} editing={editing} busy={pending} />
+      )}
     </div>
   );
 }

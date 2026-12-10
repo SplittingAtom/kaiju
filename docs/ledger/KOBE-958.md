@@ -97,3 +97,15 @@ these exact labels:
 - ac-3: same file, axe check (WCAG 2.1 A/AA, contrast off as elsewhere); `lib/memory/workbench-api.test.ts`;
   `components/chat/why-memories.test.tsx`.
 - Server: `services/server` DB tests memory-preview, workbench routes, admin MCP preview: 31 passed.
+
+## Review fixes (PR #900)
+
+- Focus after a change, Undo or re-run: the changed memory's row (`data-workbench-item`,
+  focusable) if still shown, else the Picked heading.
+- While a preview re-runs: results region `aria-busy`, dimmed, inside a disabled fieldset (rows,
+  filters, Change, the editor and Undo are off until the answer arrives).
+- "Why these memories?" after a reload (no stashed text): "Your message couldn't be loaded; type a
+  prompt or run without one", no automatic preview.
+- Empty prompt: the error focuses the prompt.
+- 429: the UI shows the server's own sentence (KOBE-813 convention); the route test and the web test
+  assert the text.

@@ -32,13 +32,16 @@ function showInUrl(projectId: string | null): void {
   window.history.replaceState(null, "", url);
 }
 
-/** `?run=<uuid>` (an answer's "Why these memories?", MW-9): its run and the prompt it handed over. */
+/**
+ * `?run=<uuid>` (an answer's "Why these memories?", MW-9): its run and the prompt it handed over;
+ * `prompt` null when the text didn't arrive (a reload, storage off).
+ */
 function startFromLocation():
-  { readonly prompt: string; readonly sourceRunId: string } | undefined {
+  { readonly prompt: string | null; readonly sourceRunId: string } | undefined {
   const run = new URLSearchParams(window.location.search).get("run");
   if (run === null || !isUuid(run)) return undefined;
   const id = run.toLowerCase();
-  return { prompt: takePrompt(id) ?? "", sourceRunId: id };
+  return { prompt: takePrompt(id), sourceRunId: id };
 }
 
 /**

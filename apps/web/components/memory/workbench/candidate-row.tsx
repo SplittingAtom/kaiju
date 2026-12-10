@@ -22,6 +22,8 @@ export interface RowEditing {
   /** May the viewer change memories of this layer here (the server decides again). */
   readonly canChange: (layer: PreviewLayer) => boolean;
   readonly canSetPolicy: boolean;
+  /** The preview is running again: Change stays off until its answer arrives. */
+  readonly busy: boolean;
   /** A change was saved: the Workbench shows it (with Undo) and runs the preview again. */
   readonly onChanged: (item: MemoryItem, done: Done) => void;
 }
@@ -64,7 +66,12 @@ export function CandidateRow({
   };
 
   return (
-    <li aria-label={name} className="box-border rounded-md border border-console-border p-3">
+    <li
+      aria-label={name}
+      data-workbench-item={item.id}
+      tabIndex={-1}
+      className="box-border rounded-md border border-console-border p-3 focus:outline-2 focus:outline-console-accent"
+    >
       <p className="m-0 [overflow-wrap:anywhere] whitespace-pre-wrap">{visible(item.statement)}</p>
       <p className="m-0 mt-2 flex flex-wrap items-center gap-1 text-sm text-console-muted">
         <Badge>{LAYER_LABELS[layer]}</Badge>
@@ -96,7 +103,7 @@ export function CandidateRow({
           <Button
             size="sm"
             aria-label={`Change: ${name}`}
-            disabled={loading}
+            disabled={loading || editing.busy}
             aria-busy={loading || undefined}
             onClick={() => void startChange()}
           >

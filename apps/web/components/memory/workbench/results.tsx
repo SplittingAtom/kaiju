@@ -29,32 +29,42 @@ import { NotesSection, RecallSection, RenderedBlock } from "./result-parts";
 export function WorkbenchResults({
   result,
   editing,
+  busy = false,
 }: {
   readonly result: PreviewResult;
   readonly editing: RowEditing;
+  /** The preview is running again: the old answer is dimmed and its actions are off. */
+  readonly busy?: boolean;
 }) {
   const hidden = hiddenText(result.hidden);
   const siteLayers = result.viewpoint === "site_layers";
   return (
-    <div aria-label="Preview results" role="region">
-      <Summary result={result} />
-      {hidden !== null && (
-        <Notice tone="info" role="status">
-          <p>{hidden}</p>
+    <div
+      aria-label="Preview results"
+      role="region"
+      aria-busy={busy || undefined}
+      className={busy ? "opacity-60" : undefined}
+    >
+      <fieldset disabled={busy} className="m-0 min-w-0 border-0 p-0">
+        <Summary result={result} />
+        {hidden !== null && (
+          <Notice tone="info" role="status">
+            <p>{hidden}</p>
+          </Notice>
+        )}
+        <Notice tone={result.vectors.status === "used" ? "info" : "warn"} role="status">
+          <p>
+            {VECTOR_STATUS_TEXT[result.vectors.status]}
+            {result.vectors.waited ? " (waited for it)" : ""}
+          </p>
         </Notice>
-      )}
-      <Notice tone={result.vectors.status === "used" ? "info" : "warn"} role="status">
-        <p>
-          {VECTOR_STATUS_TEXT[result.vectors.status]}
-          {result.vectors.waited ? " (waited for it)" : ""}
-        </p>
-      </Notice>
-      <Picked result={result} editing={editing} />
-      <NotPicked result={result} editing={editing} />
-      {!siteLayers && <NotesSection notes={result.notes} />}
-      <RecallSection result={result} editing={editing} />
-      <RenderedBlock rendered={result.rendered} />
-      <Weights weights={result.weights} />
+        <Picked result={result} editing={editing} />
+        <NotPicked result={result} editing={editing} />
+        {!siteLayers && <NotesSection notes={result.notes} />}
+        <RecallSection result={result} editing={editing} />
+        <RenderedBlock rendered={result.rendered} />
+        <Weights weights={result.weights} />
+      </fieldset>
     </div>
   );
 }

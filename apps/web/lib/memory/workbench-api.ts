@@ -215,11 +215,12 @@ export function previewMemory(
   });
 }
 
-/** Plain words for the preview's refusals; the server's own sentence otherwise. */
+/**
+ * Plain words for the preview's refusals; the server's own sentence otherwise (the rate limit
+ * names itself, KOBE-813).
+ */
 export function describePreviewError(error: ApiError): string {
   switch (error.code) {
-    case "rate_limited":
-      return "That's a lot of previews in a minute. Wait a moment and try again.";
     case "message_not_found":
       return "That message can't be a starting point: only your own messages can.";
     case "member_not_found":

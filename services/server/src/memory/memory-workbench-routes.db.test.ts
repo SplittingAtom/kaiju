@@ -207,7 +207,10 @@ describe("rate limit (MW-D2)", () => {
       expect((await admin.browser.post(TEAM, { prompt })).status).toBe(200);
     const res = await admin.browser.post(TEAM, { prompt });
     expect(res.status).toBe(429);
-    expect((res.json as { code: string }).code).toBe("rate_limited");
+    expect(res.json).toEqual({
+      code: "rate_limited",
+      message: "Too many memory previews. Wait a minute and try again.",
+    });
     expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
     expect((await member.browser.post(ME, { prompt })).status).toBe(200);
   });

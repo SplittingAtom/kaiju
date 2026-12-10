@@ -14,6 +14,8 @@ import { createProjectsApi } from "../../../lib/projects/api";
 import { useResource } from "../../admin/use-resource";
 import { Button, Checkbox, ChoiceGroup, Field, Radio, Select, Textarea } from "../../ui/console";
 
+const PROMPT_ID = "workbench-prompt";
+
 /** "Site layers only" in the Site console's Workspace picker (MW-15). */
 export const SITE_LAYERS = "site-layers";
 
@@ -31,6 +33,8 @@ export interface ComposerState {
   readonly workspace: string;
   /** Started from one of the viewer's messages (MW-9). */
   readonly sourceRunId: string | null;
+  /** Its text didn't reach the Workbench (a reload, storage off): the prompt is the viewer's. */
+  readonly sourceLost?: boolean;
 }
 
 export const emptyComposer = (workspace = ""): ComposerState => ({
@@ -102,7 +106,11 @@ export function Composer({
   const siteLayers = level === "site" && value.workspace === SITE_LAYERS;
   const set = (change: Partial<ComposerState>) => onChange({ ...value, ...change });
   const run = (mode: "preview" | "recall") => {
-    if (value.prompt.trim() === "") return setInvalid("Type a prompt to preview.");
+    if (value.prompt.trim() === "") {
+      setInvalid("Type a prompt to preview.");
+      document.getElementById(PROMPT_ID)?.focus();
+      return;
+    }
     setInvalid(null);
     onRun(mode);
   };
@@ -116,15 +124,17 @@ export function Composer({
       {value.sourceRunId !== null && (
         <p className="m-0 flex flex-wrap items-center gap-2 text-sm">
           <span>
-            Started from your message: its conversation&apos;s title, earlier messages and the
-            memories it was given count as they are now.
+            {value.sourceLost
+              ? "Your message couldn't be loaded; type a prompt or run without one. Its conversation's title, earlier messages and the memories it was given still count."
+              : "Started from your message: its conversation's title, earlier messages and the memories it was given count as they are now."}
           </span>
-          <Button size="sm" onClick={() => set({ sourceRunId: null })}>
+          <Button size="sm" onClick={() => set({ sourceRunId: null, sourceLost: false })}>
             Use the prompt alone
           </Button>
         </p>
       )}
       <Field
+        id={PROMPT_ID}
         label="Prompt"
         required
         error={invalid ?? undefined}

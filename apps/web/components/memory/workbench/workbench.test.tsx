@@ -286,13 +286,51 @@ describe("My memory › Workbench (ac-1: the member's own view)", () => {
   it("says why a preview was refused", async () => {
     stubApi({
       ...PICKERS,
-      [ME_PREVIEW]: [429, { code: "rate_limited", message: "Too many previews." }],
+      [ME_PREVIEW]: [
+        429,
+        {
+          code: "rate_limited",
+          message: "Too many memory previews. Wait a minute and try again.",
+        },
+      ],
     });
     renderTeam(<MyMemoryPage />, { role: "member", permissions: ["team.chat"] });
     await openWorkbench();
     await userEvent.type(screen.getByLabelText(/^Prompt/), "x");
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
-    expect(await screen.findByText(/a lot of previews in a minute/)).toBeTruthy();
+    // The limit names itself: the server's sentence, as sent.
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Too many memory previews. Wait a minute and try again.",
+    );
+  });
+
+  it("asks for a prompt and puts focus on it", async () => {
+    const calls = stubApi({ ...PICKERS, [ME_PREVIEW]: [200, result()] });
+    renderTeam(<MyMemoryPage />, { role: "member", permissions: ["team.chat"] });
+    await openWorkbench();
+    await userEvent.click(screen.getByRole("button", { name: "Run recall" }));
+    expect(await screen.findByText("Type a prompt to preview.")).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Prompt/));
+    expect(previews(calls, ME_PREVIEW)).toHaveLength(0);
+  });
+
+  it("says when the message's text didn't arrive, and previews nothing until asked", async () => {
+    // A reload (or storage off): the run id is in the address, the text is gone.
+    window.history.replaceState(null, "", `/me/memory?tab=workbench&run=${RUN}`);
+    const calls = stubApi({ ...PICKERS, [ME_PREVIEW]: [200, result()] });
+    renderTeam(<MyMemoryPage />, { role: "member", permissions: ["team.chat"] });
+    expect(
+      await screen.findByText(/Your message couldn't be loaded; type a prompt or run without one/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Started from your message/)).toBeNull();
+    expect(previews(calls, ME_PREVIEW)).toHaveLength(0);
+    await userEvent.type(screen.getByLabelText(/^Prompt/), "deploys");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await waitFor(() => expect(previews(calls, ME_PREVIEW)).toHaveLength(1));
+    expect(bodyOf(previews(calls, ME_PREVIEW)[0])).toEqual({
+      prompt: "deploys",
+      source_run_id: RUN,
+    });
   });
 
   it("starts from a message: Why these memories? hands over the prompt and run (MW-9)", async () => {
@@ -374,14 +412,20 @@ describe("Workspace console › Memory › Workbench (ac-1: all members or a mem
       ...PICKERS,
       [TEAM_PREVIEW]: [200, SHARED],
       [`GET /v1/memory/semantic/items/team/${DEPLOY.id}`]: [200, full],
+      [`POST /v1/memory/semantic/items/team/${DEPLOY.id}/archive`]: [
+        200,
+        { ...full, status: "archived", version: 2 },
+      ],
       [`POST /v1/memory/semantic/items/team/${DEPLOY.id}/pin`]: [
         200,
         { ...full, pinned: true, version: 2 },
       ],
     });
+    const gate = gatePreviews(TEAM_PREVIEW);
     renderTeam(<TeamMemoryPage />, { permissions: ["team.memory.curate"] });
     await openWorkbench();
-    const results = within(await preview());
+    const region = await preview();
+    const results = within(region);
     // Site memories and Policy are not the Workspace console's to change; a Workspace memory is.
     expect(results.queryByRole("button", { name: /^Change: The wiki/ })).toBeNull();
     expect(results.queryByRole("button", { name: /^Change: Customer data/ })).toBeNull();
@@ -390,13 +434,76 @@ describe("Workspace console › Memory › Workbench (ac-1: all members or a mem
     );
     const editor = await screen.findByRole("list", { name: "Change Deploys are on Tuesdays." });
     expect(within(editor).getByText("ops")).toBeTruthy();
+    gate.hold();
     await userEvent.click(within(editor).getByRole("button", { name: /^Pin:/ }));
     expect(await screen.findByText("Pinned.")).toBeTruthy();
+    // The re-run is held at the gate (recorded once it passes).
+    expect(await screen.findByText("Previewing…")).toBeTruthy();
+    // While it runs again the old answer is busy, dimmed and its actions are off.
+    expect(region.getAttribute("aria-busy")).toBe("true");
+    expect(region.className).toContain("opacity-60");
+    // Inside a disabled fieldset (the browser turns every control in it off).
+    const off = (el: HTMLElement) =>
+      (el.closest("fieldset") as HTMLFieldSetElement | null)?.disabled === true;
+    expect(off(within(editor).getByRole("button", { name: /^Pin:/ }))).toBe(true);
+    expect(off(screen.getByRole("button", { name: "Undo" }))).toBe(true);
+    gate.release();
     await waitFor(() => expect(previews(calls, TEAM_PREVIEW)).toHaveLength(2));
+    // Then focus is on the changed memory's row, still in Picked.
+    await waitFor(() =>
+      expect(document.activeElement?.getAttribute("data-workbench-item")).toBe(DEPLOY.id),
+    );
+    expect(region.getAttribute("aria-busy")).toBeNull();
     const pin = calls.find((c) => c.url.endsWith("/pin"));
     expect(pin?.headers.get("x-kaiju-team")).toBe(TEAM.id);
     expect(bodyOf(previews(calls, TEAM_PREVIEW)[1])).toEqual(
       bodyOf(previews(calls, TEAM_PREVIEW)[0]),
+    );
+  });
+
+  it("puts focus on Picked when the changed memory leaves the results", async () => {
+    const full = {
+      id: DEPLOY.id,
+      scope: "team",
+      kind: "fact",
+      status: "active",
+      statement: DEPLOY.statement,
+      tags: [],
+      pinned: false,
+      policy: false,
+      as_of: null,
+      version: 1,
+      updated_at: "2026-12-01T09:00:00Z",
+    };
+    const without = {
+      ...SHARED,
+      candidates: SHARED.candidates.filter((c) => c.item.id !== DEPLOY.id),
+      picked: SHARED.picked.filter((p) => p.item.id !== DEPLOY.id),
+      recall: [],
+    };
+    const calls = stubApi({
+      ...PICKERS,
+      [TEAM_PREVIEW]: [
+        [200, SHARED],
+        [200, without],
+      ],
+      [`GET /v1/memory/semantic/items/team/${DEPLOY.id}`]: [200, full],
+      [`POST /v1/memory/semantic/items/team/${DEPLOY.id}/archive`]: [
+        200,
+        { ...full, status: "archived", version: 2 },
+      ],
+    });
+    renderTeam(<TeamMemoryPage />, { permissions: ["team.memory.curate"] });
+    await openWorkbench();
+    const results = within(await preview());
+    await userEvent.click(
+      must(results.getAllByRole("button", { name: "Change: Deploys are on Tuesdays." })[0]),
+    );
+    const editor = await screen.findByRole("list", { name: "Change Deploys are on Tuesdays." });
+    await userEvent.click(within(editor).getByRole("button", { name: /^Archive:/ }));
+    await waitFor(() => expect(previews(calls, TEAM_PREVIEW)).toHaveLength(2));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Picked (1)" })),
     );
   });
 
@@ -505,6 +612,29 @@ describe("Site console › Memory › Workbench (ac-1: a Workspace, or Site laye
     expect(results.queryByRole("button", { name: /^Change: Deploys/ })).toBeNull();
   });
 });
+
+/**
+ * Holds the next answers of `route` until `release()` once `hold()` is called, so a test sees the
+ * page while the preview runs again. Call after `stubApi`.
+ */
+function gatePreviews(route: string) {
+  const inner = globalThis.fetch;
+  let gate: Promise<void> | null = null;
+  let open = () => {};
+  vi.stubGlobal("fetch", async (url: string, init: RequestInit = {}) => {
+    if (`${init.method ?? "GET"} ${url}` === route && gate !== null) await gate;
+    return inner(url, init);
+  });
+  return {
+    hold: () => {
+      gate = new Promise<void>((resolve) => (open = resolve));
+    },
+    release: () => {
+      gate = null;
+      open();
+    },
+  };
+}
 
 function must<T>(value: T | undefined): T {
   if (value === undefined) throw new Error("missing");
