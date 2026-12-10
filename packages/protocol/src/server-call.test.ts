@@ -137,6 +137,7 @@ describe("server-call token", () => {
       "memory_learn",
       "memory_embed",
       "smart_starters",
+      "skill_trigger_test",
     ]);
     expect(parse({ purpose: "eval_judge", max_output_tokens: 512 })).toBe(true);
     expect(
@@ -162,7 +163,11 @@ describe("server-call token", () => {
     const parse = (claims: Record<string, unknown>) =>
       serverCallClaimsSchema.safeParse(claims).success;
     const { thread_id: _t, run_id: _r, ...runless } = CLAIMS;
-    expect(RUNLESS_SERVER_CALL_PURPOSES).toEqual(["skill_manifest", "smart_starters"]);
+    expect(RUNLESS_SERVER_CALL_PURPOSES).toEqual([
+      "skill_manifest",
+      "smart_starters",
+      "skill_trigger_test",
+    ]);
     expect(serverCallBoundToRun("skill_manifest")).toBe(false);
     for (const p of ["title", "followups", "eval_judge"] as const) {
       expect(serverCallBoundToRun(p)).toBe(true);
@@ -473,6 +478,38 @@ describe("epilogue events", () => {
     expect(decideStreamOpen({ ...base, epilogue_open: true })).toEqual({ kind: "stream" });
     expect(decideStreamOpen({ ...base, events_compacted: true, epilogue_open: true })).toEqual({
       kind: "gone",
+    });
+  });
+});
+
+describe("skill_trigger_test purpose (KOBE-964)", () => {
+  const parse = (claims: Record<string, unknown>) =>
+    serverCallClaimsSchema.safeParse(claims).success;
+  const { thread_id: _t, run_id: _r, ...runless } = CLAIMS;
+
+  it("is a member's run-less call on the member's own budget, never an epilogue", () => {
+    expect(serverCallBoundToRun("skill_trigger_test")).toBe(false);
+    expect(serverCallWorkspaceBilled("skill_trigger_test")).toBe(false);
+    expect(parse({ ...runless, purpose: "skill_trigger_test", max_output_tokens: 1024 })).toBe(
+      true,
+    );
+    expect(parse({ ...CLAIMS, purpose: "skill_trigger_test", max_output_tokens: 1024 })).toBe(
+      false,
+    );
+    expect(
+      parse({
+        ...runless,
+        purpose: "skill_trigger_test",
+        max_output_tokens: SERVER_CALL_LIMITS.skill_trigger_test.reasoning_max_output_tokens + 1,
+      }),
+    ).toBe(false);
+    expect(() =>
+      parseEventPayload("run.completed", { leaf_entry_id: null, epilogue: ["skill_trigger_test"] }),
+    ).toThrow();
+    expect(SERVER_CALL_LIMITS.skill_trigger_test).toMatchObject({
+      timeout_ms: 60_000,
+      skip_at_percent: 100,
+      temperature: 0,
     });
   });
 });

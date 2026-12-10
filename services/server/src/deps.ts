@@ -109,6 +109,7 @@ import {
   createSkillManifestGenerator,
   type SkillManifestGenerator,
 } from "./skills/manifest/index.js";
+import { createTriggerTester, type TriggerTester } from "./skills/trigger-test/tester.js";
 import { NO_SERVER_CALLS, createServerCalls } from "./server-calls/service.js";
 import { createLearningPasses, type LearningPasses } from "./memory/learn/run.js";
 import { createSkillEvalJudge, type SkillEvalJudge } from "./skills/evals/judge.js";
@@ -220,6 +221,11 @@ export interface ServerDeps {
    * gateway; undefined when server calls are not configured (the routes answer 503).
    */
   readonly skillManifests: SkillManifestGenerator | undefined;
+  /**
+   * The skill builder's trigger test (KOBE-964): run-less `skill_trigger_test` server calls;
+   * undefined when server calls are not configured (the routes answer 503).
+   */
+  readonly skillTriggerTests: TriggerTester | undefined;
   /** Learn from this chat (KOBE-393): starts learning passes; refuses without a gateway. */
   readonly learningPasses: LearningPasses;
   /**
@@ -472,6 +478,14 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
         db: database.db,
         client: serverCallClient,
         log: logger.child({ component: "skill-manifests" }),
+      })
+    : undefined;
+  // The skill builder's trigger test (KOBE-964): a run-less server call too.
+  const skillTriggerTests = serverCallClient
+    ? createTriggerTester({
+        db: database.db,
+        client: serverCallClient,
+        log: logger.child({ component: "skill-trigger-tests" }),
       })
     : undefined;
   // Smart Starters (KOBE-894): a run-less server call too, purpose smart_starters.
@@ -786,6 +800,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     runAgents,
     skillEvalJudge,
     skillManifests,
+    skillTriggerTests,
     learningPasses,
     smartStarters,
     memoryEmbeddings,

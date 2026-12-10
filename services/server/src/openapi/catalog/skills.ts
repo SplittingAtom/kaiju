@@ -183,6 +183,18 @@ export const skillsAreas: readonly CatalogArea[] = [
         "Undo the newest change of a draft",
         "Honors `If-Match` against the draft's revision.",
       ],
+      [
+        "post",
+        "/v1/skills/drafts/{id}/trigger-test",
+        "Run a trigger test of a draft's description",
+        "Which prompts the description would fire, judged by the team's default model.",
+      ],
+      [
+        "get",
+        "/v1/skills/drafts/{id}/trigger-test/estimate",
+        "Estimate the cost of a draft's trigger test",
+        "Nothing is stored.",
+      ],
       ["post", "/v1/skills/drafts/{id}/versions", "Save a draft as a new skill version"],
       [
         "post",
