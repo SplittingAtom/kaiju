@@ -137,7 +137,10 @@ test("My memory › Workbench: a pinned memory is picked whatever the prompt", a
     await expect(row.getByText("Pinned", { exact: true })).toBeVisible();
     await row.getByRole("button", { name: `Details: ${statement}` }).click();
     await expect(row.getByText(/^Can be picked because: pinned/)).toBeVisible();
-    await expect(results.getByRole("list", { name: "Not picked" })).not.toContainText(statement);
+    // The "Not picked" list is absent when every candidate was picked, so count rows, not text.
+    await expect(
+      results.getByRole("list", { name: "Not picked" }).getByRole("listitem", { name: statement }),
+    ).toHaveCount(0);
   } finally {
     await archivePersonal(page, made);
   }
