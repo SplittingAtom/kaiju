@@ -128,15 +128,16 @@ function refusalOf(result: Extract<WorkspaceSaveResult, { ok: false }>, folder: 
 
 /**
  * The server's own record of the save (review L4): a `skill.draft_saved` event on the run, which
- * the web's Open in Workbench card reads (never the tool result the sandbox relays). Kept clear
- * of the run's event cap like `file.shared`; the draft is saved either way.
+ * the web's Open in Workbench card reads (never the tool result the sandbox relays); also for
+ * `edit_skill_draft` (KOBE-962). Kept clear of the run's event cap like `file.shared`; the draft
+ * is saved either way.
  */
-async function recordSaved(
+export async function recordSaved(
   db: KaijuDb,
   runMaxEvents: number,
   teamId: string,
-  frame: SkillDraftSaveFrame,
-  saved: Extract<SkillDraftToolResult, { ok: true }>,
+  frame: Pick<SkillDraftSaveFrame, "run_id" | "tool_call_id">,
+  saved: Pick<Extract<SkillDraftToolResult, { ok: true }>, "draftId" | "name" | "created">,
 ): Promise<void> {
   try {
     await withAppendTx(db, teamId, async (tx) => {

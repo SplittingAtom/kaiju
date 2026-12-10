@@ -18,7 +18,7 @@ const PINNED: Readonly<Record<string, { verdict: string; rules: readonly string[
   "docx@1.1.0": { verdict: "pass", rules: [] },
   "kaiju-guide@1.1.0": { verdict: "pass", rules: [] },
   "pdf@1.1.0": { verdict: "pass", rules: [] },
-  "skill-creator@1.3.0": {
+  "skill-creator@1.4.0": {
     verdict: "caution",
     rules: ["network:node-http", "network:python-http", "network:socket"],
   },

@@ -521,6 +521,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
         fileShares: { count: 0 },
         memory: { count: 0 },
         skillDrafts: { count: 0 },
+        skillDraftTools: { count: 0 },
         fileEdits: { count: 0 },
       },
       allowed: new AllowedArtifactCalls(),
@@ -548,6 +549,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
       "notebook.run": { allowance: "consume", tool: "(frame.tool)" },
       "editor.read": { allowance: "consume", tool: "(frame.tool)" },
       "skill.draft_save": { allowance: "consume", tool: "(frame.tool)" },
+      "skill.draft_tool": { allowance: "consume", tool: "(frame.tool)" },
     });
   });
 });

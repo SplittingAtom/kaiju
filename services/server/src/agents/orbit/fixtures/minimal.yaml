@@ -10,6 +10,7 @@ setup:
         - commit_project
         - create_artifact
         - edit
+        - edit_skill_draft
         - editor_read
         - editor_run
         - find
@@ -19,12 +20,16 @@ setup:
         - powershell
         - propose_file_edit
         - read
+        - read_skill_draft
         - recall
         - remember
         - run_python
+        - run_skill_draft_eval
         - save_skill_draft
         - share_file
         - show_memory_item
+        - suggest_cases
+        - test_skill_draft
         - tool_search
         - update_artifact
         - write

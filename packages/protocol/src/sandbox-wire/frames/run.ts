@@ -12,6 +12,10 @@ import { runMemoryContextSchema } from "../../memory.js";
 import { runProjectContextSchema } from "../../projects.js";
 import { runTokenGrantSchema } from "../../run-token.js";
 import { SYNC_CONFLICT_NOTES_MAX, syncConflictSchema } from "../../sync-conflicts.js";
+import {
+  SKILL_DRAFT_CHANGES_DRAFTS_MAX,
+  skillDraftChangeNoteSchema,
+} from "../../skill-draft-agent-tools.js";
 import { connectorNameSchema } from "../../tools.js";
 import { UPLOAD_MAX_FILES_PER_MESSAGE, uploadFileNameSchema } from "../../uploads.js";
 import { runGitContextSchema } from "../git-config.js";
@@ -148,6 +152,15 @@ export const runStartFrameSchema = frame("run.start", {
    * for agents with capability `sync_conflicts`.
    */
   sync_conflicts: z.array(syncConflictSchema).max(SYNC_CONFLICT_NOTES_MAX).optional(),
+  /**
+   * What members changed in skill drafts this thread's agent works on since it last saw them
+   * (KOBE-962, SB-10, skill-draft-agent-tools.ts): paths and summaries, fenced as a note in this
+   * run's system prompt only. Only for agents with capability `skill_draft_tools`.
+   */
+  skill_draft_changes: z
+    .array(skillDraftChangeNoteSchema)
+    .max(SKILL_DRAFT_CHANGES_DRAFTS_MAX)
+    .optional(),
   /**
    * The run's trace context (KOBE-274, trace-frames.ts): only for agents with capability
    * `trace_spans`, and only when the server traces this run. Absent = record and send no spans.

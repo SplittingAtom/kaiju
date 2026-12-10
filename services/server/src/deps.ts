@@ -91,6 +91,10 @@ import { createProjectMounts, type ProjectMounts } from "./projects/mounts.js";
 import { endUserProjects } from "./projects/offboard.js";
 import { createSkillDraftTool, type SkillDraftTool } from "./skills/drafts/tool.js";
 import {
+  createSkillDraftAgentTools,
+  type SkillDraftAgentTools,
+} from "./skills/drafts/agent-tools/index.js";
+import {
   markMaintainedAgain,
   markUnmaintained,
   notifyUnmaintained,
@@ -291,6 +295,8 @@ export interface ServerDeps {
   readonly projectMounts: ProjectMounts;
   /** `save_skill_draft` (KOBE-442); `startup/server.ts` binds the workspace store later. */
   readonly skillDraftTool: SkillDraftTool;
+  /** The agent's skill draft tools (KOBE-962); test prompts submit through `runs`. */
+  readonly skillDraftAgentTools: SkillDraftAgentTools;
   /** Notebook cells and outputs in members' workspaces (KOBE-464); bound like `skillDraftTool`. */
   readonly notebookFiles: NotebookFiles;
   /** Base versions `propose_file_edit` edit lists apply to (KOBE-879); bound like `notebookFiles`. */
@@ -524,6 +530,13 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
       ? {}
       : { runMaxEvents: options.sandboxWire.tuning.runMaxEvents }),
   });
+  // The agent's skill draft tools (KOBE-962); test prompts submit through the orchestrator below.
+  const skillDraftAgentTools = createSkillDraftAgentTools(database.db, {
+    blobs: options.blobs,
+    ...(options.sandboxWire?.tuning?.runMaxEvents === undefined
+      ? {}
+      : { runMaxEvents: options.sandboxWire.tuning.runMaxEvents }),
+  });
   // Notebooks (KOBE-464): `run_python` and the member's runs read cells and save outputs here.
   const notebookFiles = createNotebookFiles(database.db, {
     teamQuotaDefaultBytes: (options.uploads ?? DEFAULT_UPLOAD_SETTINGS).defaultQuotaBytes,
@@ -543,6 +556,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     ...(options.uploads ? { uploads: options.uploads } : {}),
     projectMounts,
     skillDrafts: skillDraftTool,
+    skillDraftAgentTools,
     notebooks: notebookFiles,
     fileEditBases,
     gitSiteHost: new URL(options.publicUrl).hostname,
@@ -587,6 +601,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     prefetchQuery: (query) => memoryEmbeddings.prefetchQuery(query),
   });
   late.runs = runs;
+  skillDraftAgentTools.use({ submit: (actor, command) => runs.submitMessage(actor, command) });
   approvals.bind({
     router: sandboxWire.router,
     onRunEnded: (event) => runs.onRunEnded(event),
@@ -801,6 +816,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     modelTokenDefaults,
     projectMounts,
     skillDraftTool,
+    skillDraftAgentTools,
     notebookFiles,
     fileEditBases,
     runWorkspace,

@@ -23,6 +23,7 @@ export function frameSizeProblem(
     "file.share",
     "project.commit",
     "file.edit_propose",
+    "skill.draft_tool",
   ]) {
     const frame = {
       v: 1,

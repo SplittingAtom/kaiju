@@ -45,7 +45,20 @@ export const skillEvalSubjectSchema = z.discriminatedUnion("kind", [
 ]);
 export type SkillEvalSubject = z.infer<typeof skillEvalSubjectSchema>;
 
-export const startSkillEvalBodySchema = z.strictObject({ mode: z.enum(SKILL_EVAL_MODES) });
+export const startSkillEvalBodySchema = z.strictObject({
+  mode: z.enum(SKILL_EVAL_MODES),
+  /**
+   * KOBE-962 (estimate + confirm, SB-14): the estimate the member confirmed. A draft whose
+   * revision or execution count differs is refused (409 `estimate_stale`), so what runs is what
+   * was estimated. Optional: the Workbench's own Run omits it.
+   */
+  estimated: z
+    .strictObject({
+      rev: z.number().int().positive(),
+      executions: z.number().int().positive(),
+    })
+    .optional(),
+});
 export type StartSkillEvalBody = z.infer<typeof startSkillEvalBodySchema>;
 
 /**

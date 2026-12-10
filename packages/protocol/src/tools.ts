@@ -136,6 +136,47 @@ export const BUILTIN_TOOLS: Readonly<Record<string, BuiltinTool>> = {
     primary_arg: "/folder",
   },
   /**
+   * KOBE-962 (skill builder SB-8, SB-D2): the member's skill draft in Kaiju's database. Edits and
+   * test prompts change or run only the member's private draft, so they are not prompted in
+   * ask-on-write (`PROMPT_EXEMPT_KAIJU_TOOLS`); the eval tool only estimates (the member clicks
+   * Run, SB-14). Deny/ask rules and `ask-all` still apply.
+   */
+  read_skill_draft: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/draft_id",
+  },
+  edit_skill_draft: {
+    source: "kaiju",
+    risk: "write",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/draft_id",
+  },
+  test_skill_draft: {
+    source: "kaiju",
+    risk: "write",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/draft_id",
+  },
+  run_skill_draft_eval: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/draft_id",
+  },
+  suggest_cases: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/draft_id",
+  },
+  /**
    * KOBE-462: proposes a new content for a workspace file and writes nothing (the member commits
    * it in the web), so it is a read: not prompted in ask-on-write; deny/ask rules still apply.
    */

@@ -61,6 +61,7 @@ export function skillEvalRoutes(
       viewerOf(c),
       subject,
       body.data.mode,
+      body.data.estimated,
     );
     if (!started.ok) {
       const { status, code, message, issues } = started.refusal;

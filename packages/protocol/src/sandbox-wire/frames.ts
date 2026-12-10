@@ -24,6 +24,10 @@ import {
   skillDraftSaveResultFrameSchema,
 } from "./skill-draft-frames.js";
 import {
+  skillDraftToolFrameSchema,
+  skillDraftToolResultFrameSchema,
+} from "./skill-draft-agent-frames.js";
+import {
   workspaceSyncedFrameSchema,
   workspaceSyncNowFrameSchema,
 } from "./workspace-sync-now-frames.js";
@@ -110,6 +114,7 @@ export const sandboxToServerFrameSchema = z.union([
   memoryShowFrameSchema,
   projectCommitFrameSchema,
   skillDraftSaveFrameSchema,
+  ...skillDraftToolFrameSchema.options, // KOBE-962
   fileEditProposeFrameSchema,
   fileOpenFrameSchema,
   workspaceConflictFrameSchema,
@@ -148,6 +153,7 @@ export const serverToSandboxFrameSchema = z.union([
   memoryResultFrameSchema,
   projectCommitResultFrameSchema,
   skillDraftSaveResultFrameSchema,
+  skillDraftToolResultFrameSchema, // KOBE-962
   fileEditProposeResultFrameSchema,
   fileOpenResultFrameSchema,
   workspaceConflictNoteFrameSchema,

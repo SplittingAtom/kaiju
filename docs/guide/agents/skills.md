@@ -55,10 +55,14 @@ depends on its review:
   team admins;
 - **Rejected**: nobody.
 
-From a conversation, **Make a skill from this** (or `/skill`) opens a new skill-writing
-conversation with the current one attached read-only. When the agent has written the skill under
-`skills/<name>/` in My files, **Save skill to Workbench** (or `/saveskill <name>`) brings it into
-the Workbench as a private draft.
+From a conversation, **Make a skill from this** (or `/skill`) puts a request to the agent's
+skill-creator in this conversation's message box: review it and send it, and the interview runs
+right here, with everything above as its source. As soon as the agent knows the skill's name and
+description it starts your private draft, so you can open it in the Workbench (from the **Skill
+draft saved** card under its call) and follow or edit it while you keep talking. In a conversation
+you can only read (one shared with you), it opens a new conversation with this one attached
+instead. If the agent built the skill as a folder under `skills/<name>/` in My files, **Save
+skill to Workbench** (or `/saveskill <name>`) brings it into the Workbench as a private draft.
 
 ### The agent and you on one draft
 
@@ -73,8 +77,20 @@ second draft for it.
   are saved but wait: the editor says **The agent is working on this draft**, and they apply on top
   of the agent's changes when its turn ends.
 - **History**: every change is kept as a revision (who made it, you or the agent, when, and what
-  changed), the last 100 per draft. Undo and restoring an earlier revision come with the skill
-  builder beside the chat.
+  changed), the last 100 per draft. Everything the agent changes in one turn is one revision.
+  Undo and restoring an earlier revision come with the skill builder beside the chat.
+- **The agent works on the draft itself**: it reads the draft and changes it file by file. If you
+  changed the draft since it last read it, its change is not applied; it reads your version and
+  applies its change again. At its next turn it is told which files you changed.
+- **Tests run at once, evals wait for you**: the agent can try the draft on a prompt (a test chat
+  with only the draft loaded, like the Test tab), which runs without asking. It never starts an
+  eval: it shows the eval's cost estimate in a card under its message, and the eval runs only when
+  you click **Run** there (or in the Workbench's Eval tab). What runs is what you saw: if the
+  draft changed since the estimate (say the agent added cases), Run is refused, the card shows the
+  new estimate, and you click Run again.
+- **Only your drafts**: the agent works only on drafts you may edit (your own, or one shared with
+  you as a contributor or team admin), only in your own conversations, and never inside a test
+  chat or an eval. Your team's tool rules apply to these tools like to any other.
 
 ## kaiju.skill.yaml
 

@@ -34,6 +34,8 @@ export const PROMPT_EXEMPT_KAIJU_TOOLS: ReadonlySet<string> = new Set([
   "create_artifact",
   "update_artifact",
   "save_skill_draft",
+  "edit_skill_draft",
+  "test_skill_draft",
 ]);
 
 /**
@@ -46,6 +48,9 @@ export const PROMPT_EXEMPT_KAIJU_TOOLS: ReadonlySet<string> = new Set([
  *   Kaiju-owned content into the user's own thread, shown in a sandboxed frame with no network;
  * - `save_skill_draft` (KOBE-442; Chris, 2026-10-19): it only writes the member's own private
  *   Workbench draft; saving a version, review and evals stay the member's actions there.
+ * - `edit_skill_draft` and `test_skill_draft` (KOBE-962, skill builder SB-D2 and SB-14): a draft
+ *   is private until saved and every agent change is a revision with Undo; a single test prompt
+ *   runs without asking. Evals are never started by the agent (the member clicks Run).
  * - `git_create_branch` of the built-in git connector (KOBE-762, spec workspace-git G9): a branch is
  *   allowed by default, unlike the other git writes.
  * Site/team ask rules and `ask-all` still prompt for them (evaluate.ts runs those first).

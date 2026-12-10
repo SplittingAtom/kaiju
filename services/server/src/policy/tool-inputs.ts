@@ -8,6 +8,7 @@ import {
   editorToolInputSchema,
   projectToolInputSchema,
   skillDraftToolInputSchema,
+  skillDraftAgentToolInputSchema,
   type JsonObject,
   type ToolDescriptor,
 } from "@kaiju/protocol";
@@ -65,6 +66,8 @@ export const BUILTIN_INPUT_SCHEMAS: Readonly<Record<string, z.ZodType<unknown>>>
   update_artifact: artifactToolInputSchema.update_artifact,
   commit_project: projectToolInputSchema.commit_project,
   save_skill_draft: skillDraftToolInputSchema.save_skill_draft,
+  // KOBE-962: the agent's skill draft tools.
+  ...skillDraftAgentToolInputSchema,
   propose_file_edit: fileEditToolInputSchema.propose_file_edit,
   open_file: fileOpenToolInputSchema.open_file,
   run_python: notebookToolInputSchema.run_python,

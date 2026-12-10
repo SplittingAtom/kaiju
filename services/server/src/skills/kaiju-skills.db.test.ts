@@ -131,9 +131,9 @@ describe("the seed (ac-1)", () => {
       expect(r, r.name).toMatchObject({
         sp: "kaiju",
         vp: "kaiju",
-        // Each one's version under the new name (KOBE-833): skill-creator 1.3.0 (1.2.0 saved
+        // Each one's version under the new name (KOBE-833): skill-creator 1.4.0 since KOBE-962 (1.2.0 saved
         // Workbench drafts, KOBE-442), the others 1.1.0.
-        semver: r.name === "skill-creator" ? "1.3.0" : "1.1.0",
+        semver: r.name === "skill-creator" ? "1.4.0" : "1.1.0",
         state: "approved",
         submitted_by: null,
         reviewed_by: null,

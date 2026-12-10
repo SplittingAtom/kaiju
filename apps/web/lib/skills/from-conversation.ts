@@ -1,5 +1,12 @@
 /**
- * "Make a skill from this" (KOBE-322, spec SK10 start 2): a new conversation with the Kaiju agent
+ * "Make a skill from this" (`/skill`). Since KOBE-962 (skill builder SB-11) it runs the
+ * skill-creator interview in the **current** conversation: the composer gets the request (not
+ * sent: the member reads and sends it, so no model turn is spent unasked), and skill-creator
+ * starts the member's skill draft with the draft tools as soon as it has a name and description,
+ * so the builder can open after that first save. {@link startSkillInThread} does this.
+ *
+ * A conversation the member can only read (a shared one) can't take a message, so there it keeps
+ * the older way (KOBE-322, spec SK10 start 2): a new conversation with the Kaiju agent
  * (which carries skill-creator), with the source conversation attached as a Markdown file. An
  * attachment lands read-only in the new thread's `/workspace/uploads/<thread>/`, so the source
  * thread itself is never touched. The composer is prefilled with the request to skill-creator
@@ -21,6 +28,26 @@ export const skillPrompt = (title: string) =>
     "Take the steps, tools, corrections and formats from it, ask me only about the gaps,",
     "and build the skill under /workspace/skills/<name>/. When it passes validation, save it to my Workbench as a draft.",
   ].join(" ");
+
+/** The request in the current conversation (KOBE-962): its history is the source. */
+export const IN_THREAD_SKILL_PROMPT = [
+  "Use the skill-creator skill to turn this conversation into a reusable skill.",
+  "Take the steps, tools, corrections and formats from it and ask me only about the gaps.",
+  "Start my skill draft as soon as you know its name and description, so I can follow and edit it in the skill builder.",
+].join(" ");
+
+/**
+ * `/skill` in the member's own conversation: the request goes into this thread's composer (shown
+ * at once when it is open, else when it opens). Nothing is sent.
+ */
+export function startSkillInThread(
+  deps: {
+    readonly prefill: (threadId: string, text: string) => void;
+  },
+  threadId: string,
+): void {
+  deps.prefill(threadId, IN_THREAD_SKILL_PROMPT);
+}
 
 const failed = (message: string): ApiResult<never> => ({
   ok: false,

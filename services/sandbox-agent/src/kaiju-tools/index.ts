@@ -8,6 +8,7 @@ import {
   projectsEnabled,
   registerKaijuTools,
   skillDraftsEnabled,
+  skillDraftToolsEnabled,
   type ExtensionApiLike,
 } from "./extension.js";
 import type { ToolsTransport } from "./tools.js";
@@ -15,7 +16,7 @@ import type { ToolsTransport } from "./tools.js";
 /**
  * kaiju-tools: the Pi 1.0.x extension that gives the model Kaiju's own tools (spec D13; KOBE-128):
  * `create_artifact` and `update_artifact`, `share_file` (only when the agent announced the `files`
- * capability: KAIJU_TOOLS_FILES=1), `commit_project` (only with `projects`: KAIJU_TOOLS_PROJECTS=1; `commit_project` listed only in runs whose viewer may edit the project), `save_skill_draft` (only with `skill_drafts`: KAIJU_TOOLS_SKILL_DRAFTS=1), `propose_file_edit` and `open_file` (only with `file_edits`: KAIJU_TOOLS_FILE_EDITS=1), `run_python`, `editor_run` and `editor_read` (only with `notebooks`: KAIJU_TOOLS_NOTEBOOKS=1) and `remember` / `recall` (only when the agent announced `memory`: KAIJU_TOOLS_MEMORY=1). Each call goes
+ * capability: KAIJU_TOOLS_FILES=1), `commit_project` (only with `projects`: KAIJU_TOOLS_PROJECTS=1; `commit_project` listed only in runs whose viewer may edit the project), `save_skill_draft` (only with `skill_drafts`: KAIJU_TOOLS_SKILL_DRAFTS=1), the skill draft tools `read_skill_draft`, `edit_skill_draft`, `test_skill_draft`, `run_skill_draft_eval` and `suggest_cases` (only with `skill_draft_tools`: KAIJU_TOOLS_SKILL_DRAFT_TOOLS=1, KOBE-962), `propose_file_edit` and `open_file` (only with `file_edits`: KAIJU_TOOLS_FILE_EDITS=1), `run_python`, `editor_run` and `editor_read` (only with `notebooks`: KAIJU_TOOLS_NOTEBOOKS=1) and `remember` / `recall` (only when the agent announced `memory`: KAIJU_TOOLS_MEMORY=1). Each call goes
  * through kaiju-policy first (it is the last extension, so it checks the tool call before this
  * extension's `execute` runs), then to kaiju-sandbox-agent on fd 4 (`KAIJU_TOOLS_FD`), which forwards
  * it to the Kaiju server; the server's answer is the tool result.
@@ -31,6 +32,7 @@ let transport: ToolsTransport | undefined;
 let files = false;
 let projects = false;
 let skillDrafts = false;
+let skillDraftTools = false;
 let fileEdits = false;
 let notebooks = false;
 let memory = false;
@@ -43,6 +45,7 @@ export default function kaijuTools(pi: ExtensionApiLike): void {
     files = filesEnabled(process.env);
     projects = projectsEnabled(process.env);
     skillDrafts = skillDraftsEnabled(process.env);
+    skillDraftTools = skillDraftToolsEnabled(process.env);
     fileEdits = fileEditsEnabled(process.env);
     notebooks = notebooksEnabled(process.env);
     memory = memoryEnabled(process.env);
@@ -57,6 +60,7 @@ export default function kaijuTools(pi: ExtensionApiLike): void {
     files,
     projects,
     skillDrafts,
+    skillDraftTools,
     fileEdits,
     notebooks,
     memory,

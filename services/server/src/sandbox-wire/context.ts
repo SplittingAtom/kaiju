@@ -21,6 +21,7 @@ import type { MemoryAgentDeps } from "../memory/agent.js";
 import type { ProjectMounts } from "../projects/mounts.js";
 import type { ProjectCommitDeps } from "./project-commit.js";
 import type { SkillDraftTool } from "../skills/drafts/tool.js";
+import type { SkillDraftAgentTools } from "../skills/drafts/agent-tools/index.js";
 import type { PolicyCheckDeps } from "./policy-check.js";
 import type {
   RunLifecycleHooks,
@@ -121,6 +122,8 @@ export interface WireContext {
   readonly projectCommits: ProjectCommitDeps;
   /** `skill.draft_save` (KOBE-442); absent: refused as storage unavailable. */
   readonly skillDrafts?: SkillDraftTool;
+  /** The agent skill draft tools (KOBE-962, `skill.draft_tool`); absent: refused as unavailable. */
+  readonly skillDraftAgentTools?: SkillDraftAgentTools;
   /** Notebook files (KOBE-464, `run_python`); absent: `notebook.run` is refused. */
   readonly notebooks?: NotebookFiles;
   /** Base versions edit-list proposals apply to (KOBE-879); absent: such proposals are refused. */

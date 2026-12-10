@@ -39,6 +39,7 @@ import { DENY_APPROVALS } from "./policy-check.js";
 import { ConnectionRegistry } from "./registry.js";
 import { syncNowRequests, type SyncNowTarget } from "./sync-now.js";
 import type { SkillDraftTool } from "../skills/drafts/tool.js";
+import type { SkillDraftAgentTools } from "../skills/drafts/agent-tools/index.js";
 import { CommandRouter } from "./router.js";
 import { RelayBudget } from "./trace-budget.js";
 import { TraceIntake } from "./trace-intake.js";
@@ -82,6 +83,8 @@ export interface SandboxWireOptions {
   readonly projectMounts?: ProjectMounts;
   /** `skill.draft_save` (KOBE-442); unset: refused as storage unavailable. */
   readonly skillDrafts?: SkillDraftTool;
+  /** The agent skill draft tools (KOBE-962); unset: refused as unavailable. */
+  readonly skillDraftAgentTools?: SkillDraftAgentTools;
   /** Notebook files (KOBE-464): `run_python` reads cells and saves outputs through them. */
   readonly notebooks?: NotebookFiles;
   /** Base versions edit-list proposals apply to (KOBE-879); unset: such proposals are refused. */
@@ -358,6 +361,7 @@ export function createSandboxWire(options: SandboxWireOptions): SandboxWire {
       ...(options.repoCommit ? { repo: options.repoCommit } : {}),
     },
     ...(options.skillDrafts ? { skillDrafts: options.skillDrafts } : {}),
+    ...(options.skillDraftAgentTools ? { skillDraftAgentTools: options.skillDraftAgentTools } : {}),
     ...(options.notebooks ? { notebooks: options.notebooks } : {}),
     ...(options.fileEditBases ? { fileEditBases: options.fileEditBases } : {}),
     ...(options.gitSiteHost ? { gitSiteHost: options.gitSiteHost } : {}),

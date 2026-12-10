@@ -188,9 +188,13 @@ function noPromptReason(ctx: Prepared): PolicyReason {
           "creates a branch on the git host, which needs no approval by default"
         : tool.name === "save_skill_draft"
           ? "saves a private draft in your Workbench, which needs no approval"
-          : PROMPT_EXEMPT_KAIJU_TOOLS.has(tool.name)
-            ? "writes a versioned artifact in this conversation, which needs no approval"
-            : "writes your personal memory, which needs no approval and can be undone";
+          : tool.name === "edit_skill_draft"
+            ? "changes a private skill draft (each change can be undone), which needs no approval"
+            : tool.name === "test_skill_draft"
+              ? "runs one test prompt on a private skill draft, which needs no approval"
+              : PROMPT_EXEMPT_KAIJU_TOOLS.has(tool.name)
+                ? "writes a versioned artifact in this conversation, which needs no approval"
+                : "writes your personal memory, which needs no approval and can be undone";
   return { code: RISK_REASON[tool.risk], stage: "risk_class", message: `${tool.name} ${where}.` };
 }
 

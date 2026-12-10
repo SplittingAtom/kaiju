@@ -28,6 +28,8 @@ export interface EvalEstimateView {
   };
   /** A budget or the team eval cap that would refuse a start now, and why. */
   readonly blocked: { readonly code: string; readonly message: string } | null;
+  /** The draft revision estimated (KOBE-962); absent from older servers. */
+  readonly rev?: number;
 }
 
 const enc = encodeURIComponent;
@@ -44,10 +46,12 @@ export function startDraftEval(
   teamId: string,
   draftId: string,
   mode: EvalMode,
+  /** The estimate the member confirmed (KOBE-962): the server refuses a draft that moved on. */
+  estimated?: { readonly rev: number; readonly executions: number },
 ): Promise<ApiResult<{ readonly evalRunId: string; readonly estimate: EvalEstimate }>> {
   return apiRequest(`/v1/skills/drafts/${enc(draftId)}/evals`, {
     method: "POST",
-    json: { mode },
+    json: estimated ? { mode, estimated } : { mode },
     teamId,
   });
 }

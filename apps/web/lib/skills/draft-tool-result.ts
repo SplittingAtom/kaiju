@@ -15,6 +15,8 @@ export interface SavedSkillDraft {
 }
 
 export const SAVE_SKILL_DRAFT_TOOL = "save_skill_draft";
+/** KOBE-962: the agent's draft edits; the server records each as a save the same card shows. */
+export const EDIT_SKILL_DRAFT_TOOL = "edit_skill_draft";
 
 export async function recordedSkillDraftSaves(
   teamId: string,

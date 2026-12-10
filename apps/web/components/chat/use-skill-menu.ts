@@ -2,11 +2,11 @@
 
 import { useAui } from "@assistant-ui/react";
 import { useEffect, useState } from "react";
-import { startSkillFromConversation } from "../../lib/skills/from-conversation";
+import { startSkillFromConversation, startSkillInThread } from "../../lib/skills/from-conversation";
 import { saveWorkspaceSkill } from "../../lib/skills/drafts-api";
 import { showSavedSkill } from "../../lib/skills/saved-notice";
 import type { MenuBindings } from "../../lib/shell/menu";
-import { useChatSession } from "./kaiju-runtime";
+import { useChatSession, useKaijuExtras } from "./kaiju-runtime";
 import type { Notice } from "./use-thread-menu";
 
 const LOADING = "Looking for skill folders in /workspace/skills…";
@@ -43,9 +43,10 @@ function useSkillFolders(open: boolean): Folders {
 }
 
 /**
- * The thread menu's skill actions (KOBE-322, SK10): "Make a skill from this" opens a Workbench
- * conversation with this one attached and the request to skill-creator in its composer (sent by
- * the member, not by the menu); "Save skill to Workbench" lists the folders under
+ * The thread menu's skill actions (KOBE-322, SK10): "Make a skill from this" puts the request to
+ * skill-creator in this conversation's composer (KOBE-962, SB-11: the interview runs here; sent by
+ * the member, not by the menu), or, for a conversation the member can only read, opens a Workbench
+ * conversation with this one attached and the request in its composer; "Save skill to Workbench" lists the folders under
  * /workspace/skills and makes the chosen one a draft that records this conversation. The chat
  * stays open and shows a link to the draft (SavedSkillNotice).
  */
@@ -53,15 +54,41 @@ export function useSkillMenu(input: {
   readonly threadId: string | undefined;
   readonly title: string;
   readonly open: boolean;
+  /** The member can only read this conversation (KOBE-962: then `/skill` opens a new one). */
+  readonly readOnly?: boolean;
   readonly notify: (notice: Notice) => void;
 }): MenuBindings {
   const aui = useAui();
   const session = useChatSession();
+  const shownThreadId = useKaijuExtras()?.state.threadId ?? undefined;
   const folders = useSkillFolders(input.open);
   const { threadId, title, notify } = input;
   if (threadId === undefined) return {};
 
+  const here = () => {
+    startSkillInThread(
+      {
+        prefill: (thread, text) => {
+          if (thread === shownThreadId) aui.composer.setText(text);
+          else {
+            session.setComposerDraft(thread, text);
+            aui.threads.switchToThread(thread);
+          }
+        },
+      },
+      threadId,
+    );
+    notify({
+      short: "Skill request ready",
+      full: "The request to skill-creator is in the composer: review it and send it. Your skill draft opens beside the chat once it is saved.",
+    });
+  };
+
   const start = () => {
+    if (input.readOnly !== true) {
+      here();
+      return;
+    }
     notify({ short: "Starting…", full: `Starting a skill conversation from “${title}”.` });
     void startSkillFromConversation(
       {

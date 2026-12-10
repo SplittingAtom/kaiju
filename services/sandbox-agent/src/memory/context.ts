@@ -7,6 +7,7 @@ import {
   type RunProjectContext,
   type RunMemoryContext,
   type RunViewingContext,
+  type SkillDraftChangeNote,
   type SyncConflict,
 } from "@kaiju/protocol";
 import {
@@ -22,6 +23,7 @@ import { projectContextText } from "./project-context.js";
 import type { RunGitRepo } from "@kaiju/protocol/sandbox-wire";
 import { viewingContextText } from "./viewing-context.js";
 import { conflictNoteText } from "./conflict-context.js";
+import { draftChangesNoteText } from "./draft-changes-context.js";
 import { semanticContextText, type SemanticRender } from "./semantic-context.js";
 
 /**
@@ -117,11 +119,15 @@ export function memoryRunFileContent(
   repo?: RunGitRepo,
   /** KOBE-827 review M2: the sandbox folder notice, carried in the same start-of-run block. */
   stateFolderNotice?: string,
+  /** KOBE-962 (SB-10): members' changes to this conversation's skill drafts. */
+  draftChanges?: readonly SkillDraftChangeNote[],
 ): MemoryFileContent {
   const tools = memory !== undefined && memory.scopes.length > 0;
-  const notes = [conflictNoteText(conflicts), stateFolderNotice].filter(
-    (n): n is string => n !== undefined && n !== "",
-  );
+  const notes = [
+    conflictNoteText(conflicts),
+    draftChangesNoteText(draftChanges),
+    stateFolderNotice,
+  ].filter((n): n is string => n !== undefined && n !== "");
   const note = notes.length === 0 ? undefined : notes.join("\n\n");
   const fence = nonce ?? newNonce();
   // What Kaiju knows (KOBE-383): independent of Notes, so Policy reaches agents set to Notes only

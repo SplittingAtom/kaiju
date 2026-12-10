@@ -214,6 +214,8 @@ export class ThreadManager {
           frame.sync_conflicts,
           this.#options.projectTools ? frame.git?.repo : undefined,
           this.#options.stateFolderNotice,
+          // KOBE-962: only for an agent that announced `skill_draft_tools`.
+          this.#options.skillDraftAgentTools ? frame.skill_draft_changes : undefined,
         );
         // Git identity and connected organizations (KOBE-764): the tools' git config.
         await thread.attachGit(frame.git);
@@ -597,6 +599,7 @@ export class ThreadManager {
       toolsFiles: this.#options.shareFiles,
       toolsProjects: this.#options.projectTools,
       toolsSkillDrafts: this.#options.skillDraftTools,
+      toolsSkillDraftAgentTools: this.#options.skillDraftAgentTools,
       toolsFileEdits: this.#options.fileEditTools,
       toolsNotebooks: this.#options.notebookTools,
       toolsMemory: this.#options.memoryTools,
