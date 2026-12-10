@@ -11,6 +11,8 @@ import { MyProposals } from "../memory/proposals/my-proposals";
 import { MySiteProposals } from "../memory/site-proposals/my-site-proposals";
 import { MyMemoryQuality } from "../memory/quality/my-memory-quality";
 import { ReviewSection } from "../memory/review/review-section";
+import { Workbench } from "../memory/workbench/workbench";
+import { takePrompt } from "../../lib/memory/workbench-api";
 import { SuggestionsReview } from "../memory/suggestions/suggestions-review";
 import { lastThreadId } from "../../lib/shell/last-thread";
 import { ProjectPicker } from "../projects/project-picker";
@@ -30,11 +32,22 @@ function showInUrl(projectId: string | null): void {
   window.history.replaceState(null, "", url);
 }
 
+/** `?run=<uuid>` (an answer's "Why these memories?", MW-9): its run and the prompt it handed over. */
+function startFromLocation():
+  { readonly prompt: string; readonly sourceRunId: string } | undefined {
+  const run = new URLSearchParams(window.location.search).get("run");
+  if (run === null || !isUuid(run)) return undefined;
+  const id = run.toLowerCase();
+  return { prompt: takePrompt(id) ?? "", sourceRunId: id };
+}
+
 /**
  * The one Memory page (`/me/memory`, the bar's My memory; KOBE-384, SM5): **Memories** (default,
  * the Me editor) and **Notes** (the memory files of KOBE-158, unchanged, with the project picker
- * of KOBE-164). `?tab=notes` or `?project=` opens Notes. The page's one label is My memory; the
- * tabs name its parts (no second title, KOBE-384 review M5).
+ * of KOBE-164) and **Workbench** (KOBE-958: which memories an agent would get for a prompt, the
+ * member's own full view in the active Workspace). `?tab=notes` or `?project=` opens Notes;
+ * `?tab=workbench&run=<id>` the Workbench started from that message. The page's one label is My
+ * memory; the tabs name its parts (no second title, KOBE-384 review M5).
  */
 export function MyMemoryPage() {
   const access = useTeamAccess();
@@ -59,6 +72,7 @@ export function MyMemoryPage() {
     return id !== null && isUuid(id) ? id.toLowerCase() : null;
   });
   const [projectId, setProjectId] = useState(projectFromLocation);
+  const [start] = useState(startFromLocation);
   const target: MemoryTarget =
     projectId === null ? { scope: "user" } : { scope: "project", projectId };
   return (
@@ -67,7 +81,7 @@ export function MyMemoryPage() {
       <Tabs
         value={tab}
         onValueChange={(value) => {
-          const next: MemoryTab = value === "notes" ? "notes" : "memories";
+          const next: MemoryTab = value === "notes" || value === "workbench" ? value : "memories";
           showTabInUrl(next);
           if (next === "notes") showInUrl(projectId);
           setTab(next);
@@ -76,6 +90,7 @@ export function MyMemoryPage() {
         <TabsList label="Memory">
           <TabsTrigger value="memories">Memories</TabsTrigger>
           <TabsTrigger value="notes">Notes</TabsTrigger>
+          <TabsTrigger value="workbench">Workbench</TabsTrigger>
         </TabsList>
         {/* Kept mounted while Notes is shown, so an unsent memory and the Undo bar survive. */}
         <TabsContent value="memories" forceMount hidden={tab !== "memories"}>
@@ -96,6 +111,19 @@ export function MyMemoryPage() {
             }}
           />
           <MemoryPanel key={projectId ?? "me"} teamId={teamId} target={target} />
+        </TabsContent>
+        <TabsContent value="workbench">
+          <Workbench
+            level="me"
+            teamId={teamId}
+            rights={{
+              own: true,
+              team: access.permissions.includes("team.memory.curate"),
+              site: false,
+              policy: false,
+            }}
+            {...(start ? { initial: start } : {})}
+          />
         </TabsContent>
       </Tabs>
     </>

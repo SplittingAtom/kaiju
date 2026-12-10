@@ -7,6 +7,7 @@ import { CuratorMemories } from "../../memory/curator-memories";
 import { ExportPanel } from "../../memory/export-panel";
 import { ImportPanel } from "../../memory/import-panel";
 import { MemoryQuality } from "../../memory/quality/memory-quality";
+import { Workbench } from "../../memory/workbench/workbench";
 import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
 import { SiteProposals } from "./memory-proposals/site-proposals";
@@ -21,7 +22,9 @@ const POLICY_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
  * memory stewards, with filters, edit, archive, restore, pin, tags, import and export, and the
  * Policy budget. **Proposals** (KOBE-405): what Team admins confirmed for the Site, to approve,
  * merge, reject or send back; `?site_proposal=<id>` (the bell) opens it there. Only Site admins make an item Policy or change one (the `site.memory.policy`
- * guard; the server refuses anyone else). The memory switches stay in Settings.
+ * guard; the server refuses anyone else). **Workbench** (KOBE-958, MW-15, MW-16): which shared
+ * memories an agent would get for a prompt in a Workspace the viewer is a member of, or Site layers
+ * only. The memory switches stay in Settings.
  *
  * Requests carry the session's active Workspace when there is one (`X-Kaiju-Team`, which the
  * server needs on writes then); its switches don't limit curation (they govern what reaches its
@@ -33,9 +36,12 @@ export function SiteMemoryPage() {
   const active = useResource(async () => {
     try {
       const my = await fetchMyTeams();
-      return { ok: true as const, status: 200, data: my?.activeTeamId ?? null };
+      const teams = (my?.teams ?? [])
+        .filter((t) => !t.registry)
+        .map((t) => ({ id: t.id, name: t.name }));
+      return { ok: true as const, status: 200, data: { id: my?.activeTeamId ?? null, teams } };
     } catch {
-      return { ok: true as const, status: 200, data: null };
+      return { ok: true as const, status: 200, data: { id: null, teams: [] } };
     }
   });
   const [generation, setGeneration] = useState(0);
@@ -48,8 +54,8 @@ export function SiteMemoryPage() {
     <>
       <PageHeader title="Memory" />
       <ResourceView state={active.state} label="memory">
-        {(activeTeamId) => {
-          const teamId = activeTeamId ?? undefined;
+        {(mine) => {
+          const teamId = mine.id ?? undefined;
           return (
             <Tabs defaultValue={proposal === null && !proposalsTab ? "memories" : "proposals"}>
               <TabsList label="Memory">
@@ -57,6 +63,7 @@ export function SiteMemoryPage() {
                 <TabsTrigger value="proposals">Proposals</TabsTrigger>
                 <TabsTrigger value="quality">Quality</TabsTrigger>
                 <TabsTrigger value="transfer">Import and export</TabsTrigger>
+                <TabsTrigger value="workbench">Workbench</TabsTrigger>
               </TabsList>
               <TabsContent value="memories">
                 <p className="m-0 mb-4 text-console-muted">
@@ -92,6 +99,14 @@ export function SiteMemoryPage() {
                   onImported={() => setGeneration((g) => g + 1)}
                 />
                 <ExportPanel teamId={teamId} scope="site" />
+              </TabsContent>
+              <TabsContent value="workbench">
+                <Workbench
+                  level="site"
+                  teamId={teamId}
+                  workspaces={mine.teams}
+                  rights={{ own: false, team: false, site: true, policy: canSetPolicy }}
+                />
               </TabsContent>
             </Tabs>
           );

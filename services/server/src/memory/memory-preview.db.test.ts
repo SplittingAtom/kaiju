@@ -302,9 +302,16 @@ describe("memory preview (KOBE-956)", () => {
       personalNotes: 1,
     });
     const stranger = await fx.person("stranger");
-    await expect(
-      preview(admin, { viewpoint: { kind: "member", userId: stranger.id } }),
-    ).rejects.toMatchObject({ code: "not_a_member" });
+    // A real person outside the Workspace and an id nobody has get the same answer.
+    const outside = await preview(admin, {
+      viewpoint: { kind: "member", userId: stranger.id },
+    }).catch((e: unknown) => e as PreviewError);
+    const unknown = await preview(admin, {
+      viewpoint: { kind: "member", userId: randomUUID() },
+    }).catch((e: unknown) => e as PreviewError);
+    expect(outside).toMatchObject({ code: "member_not_found" });
+    expect(unknown).toMatchObject({ code: "member_not_found" });
+    expect((outside as PreviewError).message).toBe((unknown as PreviewError).message);
     await expect(preview(stranger, {})).rejects.toMatchObject({ code: "not_a_member" });
   });
 

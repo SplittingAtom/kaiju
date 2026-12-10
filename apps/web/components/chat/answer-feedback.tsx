@@ -188,6 +188,18 @@ function useAnswerFeedback() {
   return { answer, entryId: meta.entryIds.at(-1) ?? null, context, scope };
 }
 
+/**
+ * This answer's run id, once the thread's answers are read (KOBE-958: "Why these memories?"
+ * starts the Workbench from it); undefined for a live answer or one without a run.
+ */
+export function useAnswerRunId(): string | undefined {
+  const meta = useAuiState((s) => s.message.metadata.custom as KaijuMessageMeta | undefined);
+  const context = useContext(FeedbackContext);
+  if (!context?.answers || meta?.kind !== "assistant" || meta.live) return undefined;
+  const prompt = meta.promptEntryId;
+  return prompt === undefined ? undefined : context.answers.get(prompt)?.runId;
+}
+
 /** The thumbs, in the answer's action bar. */
 export function AnswerFeedbackButtons() {
   const found = useAnswerFeedback();

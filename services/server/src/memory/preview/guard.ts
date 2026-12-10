@@ -30,6 +30,7 @@ export type PreviewErrorCode =
   | "not_allowed"
   | "rate_limited"
   | "agent_not_found"
+  | "member_not_found"
   | "project_not_found"
   | "message_not_found";
 

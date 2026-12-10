@@ -588,6 +588,8 @@ const LIST = [
     scope: "message",
     readOnlySafe: true,
   },
+  // Memory Workbench (KOBE-958, MW-9): My memory › Workbench started from this answer's message.
+  { id: "why-memories", name: "Why these memories?", icon: BrainIcon, scope: "message" },
   // The branch picker's arrows; the palette runs them on the focused message (CT4, KOBE-546).
   {
     id: "previous-branch",
