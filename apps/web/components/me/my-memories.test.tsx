@@ -91,7 +91,7 @@ describe("My memory page (ac-3, review M5, L4)", () => {
       within(tabs)
         .getAllByRole("tab")
         .map((t) => t.textContent),
-    ).toEqual(["Memories", "Notes"]);
+    ).toEqual(["Memories", "Notes", "Workbench"]);
     expect(screen.getByRole("tab", { name: "Memories" }).getAttribute("aria-selected")).toBe(
       "true",
     );
