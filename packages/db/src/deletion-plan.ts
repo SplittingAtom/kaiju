@@ -179,6 +179,8 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   skill_draft_revisions: cascade("skill_drafts"),
   skill_draft_blobs: cascade("skill_drafts"),
   skill_draft_queued_edits: cascade("skill_drafts"),
+  // Also keyed to its conversation, which the threads step removes first (cascade).
+  skill_draft_thread_told: cascade("threads"),
   skill_draft_history: batch("agents-skills", 6),
   skill_draft_file_history: batch("agents-skills", 7),
   skill_promotion_requests: batch("agents-skills", 8),
