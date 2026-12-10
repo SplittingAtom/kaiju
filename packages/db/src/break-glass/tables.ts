@@ -24,6 +24,11 @@ export const BREAK_GLASS_READABLE_TABLES = [
   "skill_draft_files",
   "skill_draft_history",
   "skill_draft_file_history",
+  // Draft revisions, their content and queued edits (KOBE-961): team grants, user grants by the
+  // draft's author or the row's author.
+  "skill_draft_revisions",
+  "skill_draft_blobs",
+  "skill_draft_queued_edits",
   // Skill eval runs and their executions (KOBE-325): team grants, user grants by the starter.
   "skill_eval_runs",
   "skill_eval_results",

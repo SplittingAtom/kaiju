@@ -176,6 +176,9 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   skill_eval_results: cascade("skill_eval_runs"),
   skill_drafts: batch("agents-skills", 5),
   skill_draft_files: cascade("skill_drafts"),
+  skill_draft_revisions: cascade("skill_drafts"),
+  skill_draft_blobs: cascade("skill_drafts"),
+  skill_draft_queued_edits: cascade("skill_drafts"),
   skill_draft_history: batch("agents-skills", 6),
   skill_draft_file_history: batch("agents-skills", 7),
   skill_promotion_requests: batch("agents-skills", 8),
@@ -285,6 +288,11 @@ export const SAME_STATEMENT_EDGES: readonly {
     child: "team_agent_versions",
     parent: "team_agents",
     reason: "agent_id: the agent step deletes the agent and its versions in one statement",
+  },
+  {
+    child: "skill_draft_queued_edits",
+    parent: "skill_draft_blobs",
+    reason: "the key carries draft_id: a queued edit and its content cascade with the same draft",
   },
 ];
 

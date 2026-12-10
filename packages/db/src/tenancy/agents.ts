@@ -24,6 +24,10 @@ export const agents = defineDomain({
     "skill_draft_files",
     "skill_draft_history",
     "skill_draft_file_history",
+    // Draft revisions, their content and queued builder edits (KOBE-961).
+    "skill_draft_revisions",
+    "skill_draft_blobs",
+    "skill_draft_queued_edits",
     // Skill eval runs and their executions (KOBE-325).
     "skill_eval_runs",
     "skill_eval_results",

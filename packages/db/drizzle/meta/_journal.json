@@ -2003,6 +2003,20 @@
       "when": 1796825431851,
       "tag": "0285_member_connector_credentials_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1796899348830,
+      "tag": "0286_skill_draft_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1796899355414,
+      "tag": "0287_skill_draft_revisions_rls",
+      "breakpoints": true
     }
   ]
 }

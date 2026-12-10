@@ -68,6 +68,22 @@ const BREAK_GLASS_QUALS: Record<string, string> = {
   skill_draft_file_history:
     `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
     `((${g("user_id")} IS NULL) OR (owner_user_id = ${g("user_id")}) OR (written_by = ${g("user_id")})))`,
+  // Draft revisions, content and queued edits (KOBE-961): by the draft's author or the row's.
+  skill_draft_revisions:
+    `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
+    `((${g("user_id")} IS NULL) OR (author_user_id = ${g("user_id")}) OR (EXISTS ( SELECT 1 FROM skill_drafts d ` +
+    `WHERE ((d.team_id = skill_draft_revisions.team_id) AND (d.id = skill_draft_revisions.draft_id) ` +
+    `AND (d.owner_user_id = ${g("user_id")}))))))`,
+  skill_draft_blobs:
+    `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
+    `((${g("user_id")} IS NULL) OR (EXISTS ( SELECT 1 FROM skill_drafts d ` +
+    `WHERE ((d.team_id = skill_draft_blobs.team_id) AND (d.id = skill_draft_blobs.draft_id) ` +
+    `AND (d.owner_user_id = ${g("user_id")}))))))`,
+  skill_draft_queued_edits:
+    `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
+    `((${g("user_id")} IS NULL) OR (author_user_id = ${g("user_id")}) OR (EXISTS ( SELECT 1 FROM skill_drafts d ` +
+    `WHERE ((d.team_id = skill_draft_queued_edits.team_id) AND (d.id = skill_draft_queued_edits.draft_id) ` +
+    `AND (d.owner_user_id = ${g("user_id")}))))))`,
   // Builders' Promote to Site requests (KOBE-333): team grants, user grants by the requester.
   skill_promotion_requests:
     `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
