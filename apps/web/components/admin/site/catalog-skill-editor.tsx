@@ -38,6 +38,8 @@ import { CatalogSaveDialog } from "./catalog-save-dialog";
 
 const STATUS_TEXT: Readonly<Record<SaveStatus, string>> = {
   saved: "All changes saved.",
+  // Site drafts have no agent turns (KOBE-961); kept for the shared editor's status type.
+  held: "Saved.",
   pending: "Unsaved changes…",
   saving: "Saving…",
   error: "Your latest change isn't saved.",

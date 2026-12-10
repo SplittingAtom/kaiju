@@ -69,6 +69,7 @@ function editor(over: Partial<DraftEditor> = {}): DraftEditor {
     removeFile: vi.fn(async () => null),
     share: vi.fn(async () => null),
     flush: vi.fn(async () => 4),
+    agentTurn: false,
     ...over,
   };
 }

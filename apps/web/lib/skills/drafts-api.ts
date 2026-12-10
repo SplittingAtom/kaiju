@@ -204,6 +204,8 @@ export async function readDraftText(
 export interface Changed {
   readonly rev: number;
   readonly draft: DraftSummary;
+  /** Held until the agent's turn ends, then applied on top (KOBE-961, 202). */
+  readonly queued?: boolean;
 }
 
 export function putDraftFile(
