@@ -495,7 +495,7 @@ describe("Site console › Memory › Workbench (ac-1: a Workspace, or Site laye
 
   it("lets Site admins change Site memories and Policy, stewards Site memories only", async () => {
     stubApi({ ...MY_TEAMS, ...PICKERS, [SITE_PREVIEW]: [200, SHARED] });
-    renderSite(<SiteMemoryPage />, "member", ["memory_steward"]);
+    renderSite(<SiteMemoryPage />, "user", ["memory_steward"]);
     await openWorkbench();
     const results = within(await preview());
     expect(
