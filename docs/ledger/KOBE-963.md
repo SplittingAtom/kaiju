@@ -48,6 +48,13 @@
   written; column left for a later cleanup migration). No backfill: a conversation without a row
   falls back to its agent's own newest revision there (KOBE-962's fallback).
 - Promote stays on the Skills page (saved versions); Overview says so (no new rights, SB-15).
+- #908 review: H1 Undo/Restore take the draft revision the member saw (`putBack(to, at)`: notice
+  = the stream's rev, History = the list's rev), never flush pending edits first, wait while edits
+  save; a moved-on draft answers a notice, not a conflict. M4 a live change that leaves the files
+  being edited alone is rebased under pending edits (kept revisions' file hashes), so autosave
+  goes on; a change to the same file still ends in the conflict notice. M2/L5-L7 try/finally,
+  persistent live region, errors by the failing button (focused), diff keyed on its pair. M3
+  label-in-name ("Open beside chat: <name>"). L8 guide wording.
 - Not done here (SKB-4): trigger test, test exchange → case, improve from failures, select and ask.
 
 ## Open questions (for Chris or the coordinator)
