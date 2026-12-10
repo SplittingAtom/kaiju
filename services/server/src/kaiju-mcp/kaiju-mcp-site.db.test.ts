@@ -514,6 +514,7 @@ describe("site catalog contract (ac-5)", () => {
   const samples: Readonly<Record<string, (ctx: Ctx) => Promise<Record<string, unknown>>>> = {
     site_users_list: async () => ({}),
     site_memory_items_list: async () => ({}),
+    site_memory_preview: async () => ({ prompt: "What do we know about invoices?" }),
     site_memory_item_get: async ({ w }) => {
       const r = await w.siteAdmin.browser.post("/v1/memory/semantic/items", {
         scope: "site",

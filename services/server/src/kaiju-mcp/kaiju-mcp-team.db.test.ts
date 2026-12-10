@@ -275,6 +275,9 @@ const CASES: Readonly<Record<string, Case>> = {
   },
   team_memory_items_list: { arrange: async (w) => (await teamItem(w), {}) },
   team_memory_item_get: { arrange: async (w) => ({ id: await teamItem(w) }) },
+  team_memory_preview: {
+    arrange: async (w) => (await teamItem(w), { prompt: "What do we know about this team?" }),
+  },
   team_egress_list: { arrange: async (w) => (await enabledDomain(w), {}) },
   team_egress_enable: {
     arrange: async () => ({ domain: await ceiling(), from_enabled: false }),
