@@ -29,6 +29,12 @@
 - `skill_draft_queued_edits.sha256` references its blob (NO ACTION), so a sweep can never drop the
   content of a waiting edit; both cascade with the draft (listed in `SAME_STATEMENT_EDGES`).
 
+- #903 review (LOW): partial index `skill_drafts_agent_run_idx`; the file-set cap is one
+  constant; the 0287 header says unapplied queued edits go with a deleted draft. Not done:
+  SELECT/INSERT/DELETE-only grants on `skill_draft_blobs`: the tenancy model grants every team
+  table the same `TEAM_TABLE_PRIVILEGES` (no per-table override, the catalog test checks it), and
+  immutable team tables (`team_skill_versions`, `run_usage`) rely on triggers, as the blobs do.
+
 ## Open questions (for Chris or the coordinator)
 
 ## Evidence (acceptance criteria → test or command output)

@@ -13,7 +13,12 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
-import { skillDrafts, SKILL_DRAFT_MAX_FILES, SKILL_DRAFT_MAX_BYTES } from "./skill-drafts.js";
+import {
+  skillDrafts,
+  SKILL_DRAFT_FILE_SET_MAX_BYTES,
+  SKILL_DRAFT_MAX_FILES,
+  SKILL_DRAFT_MAX_BYTES,
+} from "./skill-drafts.js";
 import { teams } from "./teams.js";
 
 // Skill builder (KOBE-961, spec docs/specs/skill-builder.md SB-8..SB-10, SB-D4): every content
@@ -41,8 +46,6 @@ export type SkillDraftRevisionAuthor = (typeof SKILL_DRAFT_REVISION_AUTHORS)[num
 
 /** Mirrors skill_draft_files' path cap. */
 const PATH_MAX_BYTES = 240;
-/** A file set of at most 200 `{path, sha256}` pairs, as JSON. */
-const FILES_MAX_BYTES = SKILL_DRAFT_MAX_FILES * (PATH_MAX_BYTES + 128);
 const SHA256 = "'^[0-9a-f]{64}$'";
 
 const list = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
@@ -109,7 +112,7 @@ export const skillDraftRevisions = pgTable(
     ),
     check(
       "skill_draft_revisions_files",
-      sql`jsonb_typeof(${t.files}) = 'array' AND jsonb_array_length(${t.files}) <= ${sql.raw(String(SKILL_DRAFT_MAX_FILES))} AND octet_length(${t.files}::text) <= ${sql.raw(String(FILES_MAX_BYTES))}`,
+      sql`jsonb_typeof(${t.files}) = 'array' AND jsonb_array_length(${t.files}) <= ${sql.raw(String(SKILL_DRAFT_MAX_FILES))} AND octet_length(${t.files}::text) <= ${sql.raw(String(SKILL_DRAFT_FILE_SET_MAX_BYTES))}`,
     ),
     check("skill_draft_revisions_squashed", sql`${t.squashed} >= 0`),
     check(

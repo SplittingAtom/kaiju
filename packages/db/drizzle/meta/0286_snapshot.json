@@ -1,5 +1,5 @@
 {
-  "id": "6bed149b-be2c-4962-9096-7683aafed404",
+  "id": "142d2688-0ca0-4af3-a0ba-effc6366ba5e",
   "prevId": "d8a1ba4c-726b-4cd7-a402-ca08b2b69d33",
   "version": "7",
   "dialect": "postgresql",
@@ -20167,6 +20167,28 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "skill_drafts_agent_run_idx": {
+          "name": "skill_drafts_agent_run_idx",
+          "columns": [
+            {
+              "expression": "team_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "agent_run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"skill_drafts\".\"agent_run_id\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
           "with": {}
