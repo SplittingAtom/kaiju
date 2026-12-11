@@ -149,28 +149,4 @@ spec:
         inRoles: ["pg_read_all_stats"]
         passwordSecret:
           name: {{ $secretName }}
-{{- if $c.pooler.enabled }}
----
-# Optional PgBouncer in front of the primary (KOBE-967), session mode only: LISTEN and session
-# advisory locks need it. The app's connections go through it; migrations connect directly.
-apiVersion: postgresql.cnpg.io/v1
-kind: Pooler
-metadata:
-  name: {{ include "kaiju.cnpgPoolerName" . }}
-  labels:
-    {{- include "kaiju.labels" . | nindent 4 }}
-spec:
-  cluster:
-    name: {{ $fullname }}-pg
-  instances: {{ $c.pooler.instances }}
-  type: rw
-  pgbouncer:
-    poolMode: {{ $c.pooler.poolMode }}
-    {{- with $c.pooler.parameters }}
-    parameters:
-      {{- range $k, $v := . }}
-      {{ $k }}: {{ $v | quote }}
-      {{- end }}
-    {{- end }}
-{{- end }}
 {{- end }}

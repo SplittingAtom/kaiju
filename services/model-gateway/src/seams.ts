@@ -54,7 +54,7 @@ export type GateDecision =
     }
   | {
       readonly ok: false;
-      readonly status: 402 | 403 | 429 | 503;
+      readonly status: 402 | 403 | 429 | 500 | 503;
       readonly code: string;
       readonly message: string;
       readonly retryAfterSeconds?: number;

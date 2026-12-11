@@ -42,7 +42,9 @@ spec:
           port: 53
     {{- if eq .Values.postgres.mode "cnpg" }}
     - to:
-        {{- include "kaiju.cnpgDatabasePeers" . | nindent 8 }}
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: {{ $fullname }}-pg
       ports:
         - protocol: TCP
           port: 5432

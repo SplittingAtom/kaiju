@@ -3,6 +3,7 @@ import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { CommitOutcomeUnknownError, createDb, type KaijuDatabase } from "./client.js";
 import { isTransientDbError, retryTransient } from "./failover.js";
+import { mayHaveCommitted, withDbWriteTracking } from "./write-tracking.js";
 import { attachPoolErrorLogger } from "./test-support/pool-errors.js";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "./test-support/database.js";
 
@@ -20,8 +21,9 @@ const database = (): TestDatabase => {
   return db;
 };
 const opened: KaijuDatabase[] = [];
-const open = (max = 1): KaijuDatabase => {
+const open = (max = 1, extra: Parameters<typeof createDb>[1] = {}): KaijuDatabase => {
   const d = createDb(database().appUrl, {
+    ...extra,
     max,
     applicationName: "kaiju-failover-test",
     onConnectionError: () => undefined,
@@ -40,6 +42,10 @@ beforeAll(async () => {
       CREATE TABLE failover_probe (id serial PRIMARY KEY, note text NOT NULL);
       CREATE FUNCTION failover_probe_slow_commit() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN PERFORM pg_sleep(1); RETURN NULL; END $$;
+      CREATE FUNCTION failover_probe_slow_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN PERFORM pg_sleep(1); RETURN NULL; END $$;
+      CREATE TRIGGER failover_probe_insert AFTER INSERT ON failover_probe
+        FOR EACH ROW WHEN (NEW.note = 'slow-insert') EXECUTE FUNCTION failover_probe_slow_insert();
       CREATE CONSTRAINT TRIGGER failover_probe_commit AFTER INSERT ON failover_probe
         DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
         WHEN (NEW.note = 'slow-commit') EXECUTE FUNCTION failover_probe_slow_commit();
@@ -194,6 +200,82 @@ describe("app pools across a switchover (KOBE-967)", () => {
       );
     expect(isTransientDbError(err)).toBe(true);
     expect(await pidOf(d)).not.toBe(pid);
+  });
+});
+
+describe("what may have committed (KOBE-967 review)", () => {
+  const cut = (pidQuery: Promise<number>, afterMs: number) =>
+    void pidQuery.then((pid) => setTimeout(() => void terminate(pid), afterMs));
+
+  it("treats an autocommit write cut mid-statement as outcome unknown, never transient", async () => {
+    const d = open();
+    const pid = pidOf(d);
+    cut(pid, 300);
+    await pid;
+    const err = await d.db
+      .execute(sql`INSERT INTO failover_probe (note) VALUES ('slow-insert')`)
+      .then(
+        () => undefined,
+        (e: unknown) => e,
+      );
+    expect(chain(err).some((e) => e instanceof CommitOutcomeUnknownError)).toBe(true);
+    expect(isTransientDbError(err)).toBe(false);
+  });
+
+  it("treats an autocommit read cut mid-statement as transient", async () => {
+    const d = open();
+    const pid = pidOf(d);
+    cut(pid, 300);
+    await pid;
+    const err = await d.db.execute(sql`SELECT pg_sleep(1)`).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(isTransientDbError(err)).toBe(true);
+  });
+
+  it("records a committed write in the scope, but not reads or read-only transactions", async () => {
+    const d = open();
+    await withDbWriteTracking(async () => {
+      await d.db.execute(sql`SELECT 1`);
+      await d.db.transaction(async (tx) => {
+        await tx.execute(sql`SELECT count(*) FROM failover_probe`);
+      });
+      expect(mayHaveCommitted()).toBe(false);
+      await d.db.transaction(async (tx) => {
+        await tx.execute(sql`INSERT INTO failover_probe (note) VALUES ('scoped')`);
+      });
+      expect(mayHaveCommitted()).toBe(true);
+    });
+    await withDbWriteTracking(async () => {
+      await d.db.execute(sql`INSERT INTO failover_probe (note) VALUES ('scoped-auto')`);
+      expect(mayHaveCommitted()).toBe(true);
+    });
+    await withDbWriteTracking(async () => {
+      // A transaction that wrote and rolled back committed nothing.
+      await d.db
+        .transaction(async (tx) => {
+          await tx.execute(sql`INSERT INTO failover_probe (note) VALUES ('rolled-back')`);
+          throw new Error("abort");
+        })
+        .catch(() => undefined);
+      expect(mayHaveCommitted()).toBe(false);
+    });
+  });
+
+  it("never keeps a connection that reached a standby (pg_is_in_recovery), reads included", async () => {
+    // The probe stands in for a demoted instance: the test server is never in recovery.
+    const d = open(1, { standbyProbeSql: "SELECT true AS standby" });
+    const err = await d.db.execute(sql`SELECT 1`).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    expect(isTransientDbError(err)).toBe(true);
+    expect(chain(err).some((e) => (e as { code?: unknown }).code === "25006")).toBe(true);
+    expect(d.pool.totalCount).toBe(0);
+    // A primary passes the real probe.
+    const ok = open(1);
+    await expect(ok.db.execute(sql`SELECT 1`)).resolves.toBeDefined();
   });
 });
 

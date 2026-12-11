@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { annotate, honoMetrics, honoTracing } from "@kaiju/telemetry";
-import { AuditBusyError, isTransientDbError } from "@kaiju/db";
+import { AuditBusyError, dbFailureKind, mayHaveCommitted, withDbWriteTracking } from "@kaiju/db";
 import { auditRequestContext, auditUserContext } from "./audit/context.js";
 import { requireSession, type AuthVariables } from "./auth/session.js";
 import { delegationOf } from "./kaiju-mcp/delegation.js";
@@ -217,6 +217,9 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   // who knows a run id write into that run's trace. Every request starts its own trace.
   app.use("*", honoTracing({ joinCallerTrace: false }));
   app.use("*", honoMetrics());
+  // What the request may have committed, so a switchover's error never invites a retry that
+  // could write twice (KOBE-967 review).
+  app.use("*", (_c, next) => withDbWriteTracking(next));
   // HSTS on an https install, nosniff and X-Frame-Options DENY unless a frame route set its own
   // (KOBE-695): /v1 and /api/auth reach the server straight from the ingress.
   app.use(
@@ -231,9 +234,10 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
     if (err instanceof AuditBusyError) {
       return c.json({ code: err.code, message: err.message }, 503);
     }
-    // A Postgres switchover or failover cut the request's connection before anything committed
-    // (KOBE-967): the client may simply try again once the new primary is up.
-    if (isTransientDbError(err)) {
+    // A Postgres switchover or failover cut the request's connection (KOBE-967). Only when
+    // nothing in the request may have committed is it safe to invite a retry.
+    const db = dbFailureKind(err, mayHaveCommitted());
+    if (db === "retry") {
       logger.warn({ err }, "request failed: database switching over");
       c.header("retry-after", "2");
       return c.json(
@@ -242,6 +246,17 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
           message: "The database is switching over; try again in a few seconds.",
         },
         503,
+      );
+    }
+    if (db === "unknown") {
+      logger.error({ err }, "request failed: database connection lost after a possible commit");
+      return c.json(
+        {
+          code: "database_outcome_unknown",
+          message:
+            "The database connection was lost after part of this request may have been saved. Check before trying again.",
+        },
+        500,
       );
     }
     // Hono's default handling for everything else.

@@ -136,26 +136,6 @@ securityContext:
     drop: ["ALL"]
 {{- end -}}
 
-{{/* The CloudNativePG Pooler's name, which is also its Service's (KOBE-967). */}}
-{{- define "kaiju.cnpgPoolerName" -}}
-{{- printf "%s-pg-pooler-rw" (include "kaiju.fullname" .) -}}
-{{- end -}}
-
-{{/*
-Egress peers for the bundled Postgres: the Cluster's instances, and the Pooler's pods when it is
-on (KOBE-967). A list for a NetworkPolicy rule's `to`.
-*/}}
-{{- define "kaiju.cnpgDatabasePeers" -}}
-- podSelector:
-    matchLabels:
-      cnpg.io/cluster: {{ include "kaiju.fullname" . }}-pg
-{{- if (.Values.postgres.cnpg.pooler | default dict).enabled }}
-- podSelector:
-    matchLabels:
-      cnpg.io/poolerName: {{ include "kaiju.cnpgPoolerName" . }}
-{{- end }}
-{{- end -}}
-
 {{/* Postgres app-role connection (never the owner). */}}
 {{- define "kaiju.databaseEnv" -}}
 {{- $fullname := include "kaiju.fullname" . -}}
@@ -166,8 +146,8 @@ on (KOBE-967). A list for a NetworkPolicy rule's `to`.
       name: {{ include "kaiju.cnpgAppSecretName" . }}
       key: password
 - name: KAIJU_DATABASE_URL
-  {{- /* The -rw Service follows the primary; the optional Pooler sits in front of it (KOBE-967). */}}
-  value: {{ printf "postgres://kobe_app:$(KAIJU_DB_PASSWORD)@%s:5432/kobe" (ternary (include "kaiju.cnpgPoolerName" .) (printf "%s-pg-rw" $fullname) (.Values.postgres.cnpg.pooler | default dict).enabled) | quote }}
+  {{- /* The -rw Service follows the primary; no pooler in between (KOBE-967 HA-2). */}}
+  value: {{ printf "postgres://kobe_app:$(KAIJU_DB_PASSWORD)@%s-pg-rw:5432/kobe" $fullname | quote }}
 {{- else }}
 - name: KAIJU_DATABASE_URL
   valueFrom:

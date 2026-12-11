@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 import { parseAllDocuments } from "yaml";
 
 // KOBE-967: the bundled CloudNativePG Cluster's HA settings (instances spread over nodes, PDBs,
-// switchover on updates, replication mode, the read Services) and the optional PgBouncer Pooler.
+// switchover on updates, replication mode, the read Services) and the one-time import.
 
 const CHART_DIR = fileURLToPath(new URL("..", import.meta.url));
 const HELM = process.env.HELM_BIN ?? "helm";
@@ -56,9 +56,6 @@ const envOf = (ms: Manifest[], component: string) => {
   const env = d?.spec.template.spec.containers[0].env as { name: string; value?: string }[];
   return Object.fromEntries(env.map((e) => [e.name, e.value]));
 };
-const policy = (ms: Manifest[], name: string) =>
-  ms.find((m) => m.kind === "NetworkPolicy" && m.metadata.name === name);
-
 describe("CloudNativePG HA defaults (KOBE-967)", () => {
   it("spreads instances over nodes, keeps the PDBs and switches over on updates", () => {
     const spec = clusterOf(render())?.spec;
@@ -138,59 +135,10 @@ postgres:
   });
 });
 
-describe("optional PgBouncer Pooler (KOBE-967)", () => {
-  it("is off by default", () => {
+describe("no connection pooler (KOBE-967 HA-2)", () => {
+  it("has no pooler setting and renders no Pooler", () => {
     expect(render().find((m) => m.kind === "Pooler")).toBeUndefined();
-  });
-
-  it("runs in session mode, carries the app connections, leaves migrations direct", () => {
-    const ms = render("postgres:\n  cnpg:\n    pooler:\n      enabled: true\n");
-    const pooler = ms.find((m) => m.kind === "Pooler");
-    expect(pooler?.metadata.name).toBe("kaiju-pg-pooler-rw");
-    expect(pooler?.spec).toMatchObject({
-      cluster: { name: "kaiju-pg" },
-      instances: 2,
-      type: "rw",
-      pgbouncer: { poolMode: "session" },
-    });
-    // Two instances of at most this many server connections each stay under max_connections.
-    expect(Number(pooler?.spec.pgbouncer.parameters.default_pool_size)).toBe(90);
-    for (const c of ["server", "scheduler", "model-gateway", "egress-proxy"]) {
-      expect(envOf(ms, c).KAIJU_DATABASE_URL, c).toContain("@kaiju-pg-pooler-rw:5432/kobe");
-    }
-    const migrate = ms.find((m) => m.kind === "Job" && m.metadata.name.includes("migrate"));
-    expect(JSON.stringify(migrate)).not.toContain("pooler");
-  });
-
-  it("refuses a transaction-mode pooler (LISTEN and session advisory locks need session mode)", () => {
-    expect(() =>
-      render("postgres:\n  cnpg:\n    pooler:\n      enabled: true\n      poolMode: transaction\n"),
-    ).toThrow(/poolMode/);
-  });
-
-  it("lets the pooler reach Postgres and the app reach the pooler", () => {
-    const ms = render(`
-postgres:
-  cnpg:
-    pooler:
-      enabled: true
-server:
-  networkPolicy:
-    restrictEgress: true
-    kubernetesApi:
-      peers: [{ ipBlock: { cidr: 10.0.0.1/32 } }]
-`);
-    const pg = JSON.stringify(policy(ms, "kaiju-pg")?.spec.ingress);
-    expect(pg).toContain('"cnpg.io/poolerName":"kaiju-pg-pooler-rw"');
-    const pooler = policy(ms, "kaiju-pg-pooler");
-    expect(pooler?.spec.podSelector).toEqual({
-      matchLabels: { "cnpg.io/poolerName": "kaiju-pg-pooler-rw" },
-    });
-    expect(JSON.stringify(pooler?.spec.ingress)).toContain("model-gateway");
-    for (const name of ["kaiju-server-egress", "kaiju-egress-proxy", "kaiju-model-gateway"]) {
-      const egress = JSON.stringify(policy(ms, name)?.spec.egress);
-      expect(egress, name).toContain('"cnpg.io/poolerName":"kaiju-pg-pooler-rw"');
-    }
+    expect(() => render("postgres:\n  cnpg:\n    pooler:\n      enabled: true\n")).toThrow();
   });
 });
 

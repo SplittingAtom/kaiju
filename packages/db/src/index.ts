@@ -118,7 +118,14 @@ export {
   type KaijuDb,
   type KaijuTx,
 } from "./client.js";
-export { isTransientDbError, retryTransient, type RetryTransientOptions } from "./failover.js";
+export {
+  dbFailureKind,
+  isCommitOutcomeUnknown,
+  isTransientDbError,
+  retryTransient,
+  type RetryTransientOptions,
+} from "./failover.js";
+export { mayHaveCommitted, recordPossibleCommit, withDbWriteTracking } from "./write-tracking.js";
 export {
   TEAM_ROLES,
   getMembership,

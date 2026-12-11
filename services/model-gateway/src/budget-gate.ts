@@ -1,4 +1,5 @@
 import {
+  isCommitOutcomeUnknown,
   exhaustedLine,
   scaledDecimal,
   thresholdReached,
@@ -305,6 +306,17 @@ export class BudgetGate implements CallGate {
       // Fail closed: without the reservations an overspend cannot be ruled out.
       this.onError(err);
       rate.giveBack();
+      if (isCommitOutcomeUnknown(err)) {
+        // KOBE-967 review: the reservation may have been recorded before the connection was
+        // lost. A 503 would make Pi retry and reserve twice; a 500 is not retried, and a recorded
+        // hold expires by itself.
+        return {
+          ok: false,
+          status: 500,
+          code: "budget_outcome_unknown",
+          message: "The budget check was cut off by a database switchover; try again.",
+        };
+      }
       return {
         ok: false,
         status: 503,

@@ -77,6 +77,26 @@ export function isTransientDbError(err: unknown): boolean {
   return all.some(transientOne);
 }
 
+/** Whether `err` (or one of its causes) is a commit or autocommit write cut mid-flight. */
+export function isCommitOutcomeUnknown(err: unknown): boolean {
+  return causes(err).some((e) => e instanceof CommitOutcomeUnknownError);
+}
+
+/**
+ * How to answer a request that failed on the database (KOBE-967 review): `retry` only when the
+ * failure is transient and nothing in the request may have committed (`mayHaveCommitted` of its
+ * write-tracking scope is false); `unknown` when a write may have been applied (a retry could
+ * write twice); `other` for every other failure.
+ */
+export function dbFailureKind(
+  err: unknown,
+  mayHaveCommitted: boolean | undefined,
+): "retry" | "unknown" | "other" {
+  if (isCommitOutcomeUnknown(err)) return "unknown";
+  if (!isTransientDbError(err)) return "other";
+  return mayHaveCommitted === false ? "retry" : "unknown";
+}
+
 export interface RetryTransientOptions {
   /** Waits between attempts (default about 5 s in all: a CloudNativePG switchover's usual gap). */
   readonly delaysMs?: readonly number[];

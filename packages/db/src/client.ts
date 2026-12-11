@@ -1,10 +1,11 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
-import { installDrizzleBeginFix } from "./drizzle-begin-fix.js";
+import { applyDrizzleBeginFix } from "./drizzle-begin-fix.js";
 import * as schema from "./schema/index.js";
+import { currentWriteScope, isReadStatement } from "./write-tracking.js";
 
 // A failed BEGIN must not leak its pooled connection (KOBE-967); see drizzle-begin-fix.ts.
-installDrizzleBeginFix();
+applyDrizzleBeginFix();
 
 export type KaijuDb = NodePgDatabase<typeof schema>;
 export type KaijuTx = Parameters<Parameters<KaijuDb["transaction"]>[0]>[0];
@@ -98,6 +99,21 @@ function queryText(arg: unknown): string {
 }
 
 const COMMIT = /^\s*(commit|end)\b/i;
+const BEGIN = /^\s*(begin|start\s+transaction)\b/i;
+/** A whole-transaction ROLLBACK (not `ROLLBACK TO SAVEPOINT`). */
+const ROLLBACK = /^\s*(rollback|abort)\b(?!\s+to\b)/i;
+
+type StatementKind = "begin" | "commit" | "rollback" | "read" | "write";
+
+function kindOf(text: string): StatementKind {
+  if (BEGIN.test(text)) return "begin";
+  if (COMMIT.test(text)) return "commit";
+  if (ROLLBACK.test(text)) return "rollback";
+  return isReadStatement(text) ? "read" : "write";
+}
+
+/** Answers whether the session is on a standby; overridable for tests only. */
+const STANDBY_PROBE = "SELECT pg_is_in_recovery() AS standby";
 
 /** Called with an error Postgres sent on a connection outside any query (e.g. a FATAL cut). */
 export type ConnectionErrorLog = (err: unknown, sqlstate: string | undefined) => void;
@@ -116,6 +132,8 @@ export interface AppSessionOptions {
   readonly idleInTransactionTimeoutMs?: number;
   /** Where a lost connection's error goes (default: a console warning with its SQLSTATE). */
   readonly onConnectionError?: ConnectionErrorLog;
+  /** Tests only: the query answering `standby` (a demoted instance cannot be staged). */
+  readonly standbyProbeSql?: string;
 }
 
 export interface CreateDbOptions extends AppSessionOptions {
@@ -183,9 +201,45 @@ export function appSessionHook(
     // Looked up on each call, not bound once: a later patch of the prototype (instrumentation,
     // the query-capturing plan tests) still applies.
     const proto = Object.getPrototypeOf(client) as { query: (...args: unknown[]) => unknown };
-    /** Classifies a failed query: a lost COMMIT, a standby; returns the error to report. */
-    const failed = (err: unknown, text: string): unknown => {
-      if (COMMIT.test(text) && connectionGone(err)) {
+    // Transaction state of this session as seen from the statements sent (KOBE-967 review).
+    let inTx = false;
+    let txWrote = false;
+    /**
+     * Before a statement is sent: whether it commits a write if it succeeds (a COMMIT of a
+     * transaction that wrote, an autocommit statement that may write).
+     */
+    const commitsWrite = (kind: StatementKind): boolean => {
+      switch (kind) {
+        case "begin":
+          inTx = true;
+          txWrote = false;
+          return false;
+        case "commit": {
+          const wrote = inTx && txWrote;
+          inTx = false;
+          txWrote = false;
+          return wrote;
+        }
+        case "rollback":
+          inTx = false;
+          txWrote = false;
+          return false;
+        case "write":
+          if (inTx) txWrote = true;
+          return !inTx;
+        default:
+          return false;
+      }
+    };
+    /** Classifies a failed query: a lost commit of a write, a standby; returns the error to report. */
+    const failed = (
+      err: unknown,
+      commits: boolean,
+      scope: { record(): void } | undefined,
+    ): unknown => {
+      if (commits && connectionGone(err)) {
+        // The COMMIT (or the autocommit write) may have been applied before the cut.
+        scope?.record();
         const unknown = new CommitOutcomeUnknownError(err);
         markLost(unknown);
         return unknown;
@@ -214,24 +268,49 @@ export function appSessionHook(
         }
         return Promise.reject(lost);
       }
-      const text = queryText(args[0]);
+      const commits = commitsWrite(kindOf(queryText(args[0])));
+      const scope = currentWriteScope();
       if (typeof callback === "function") {
-        const wrapped = (err: unknown, ...rest: unknown[]) =>
-          (callback as (...a: unknown[]) => unknown)(err ? failed(err, text) : err, ...rest);
+        const wrapped = (err: unknown, ...rest: unknown[]) => {
+          if (!err && commits) scope?.record();
+          return (callback as (...a: unknown[]) => unknown)(
+            err ? failed(err, commits, scope) : err,
+            ...rest,
+          );
+        };
         return proto.query.apply(client, [...args.slice(0, -1), wrapped]);
       }
       const result = proto.query.apply(client, args);
       if (result instanceof Promise) {
-        return result.catch((err: unknown) => {
-          throw failed(err, text);
-        });
+        return result.then(
+          (value: unknown) => {
+            if (commits) scope?.record();
+            return value;
+          },
+          (err: unknown) => {
+            throw failed(err, commits, scope);
+          },
+        );
       }
       return result; // a Submittable (cursor, stream): reports its own errors
     };
-    await client.query(
+    const results = (await client.query(
       `SET statement_timeout = ${statementTimeout}; ` +
-        `SET idle_in_transaction_session_timeout = ${idleTimeout}`,
-    );
+        `SET idle_in_transaction_session_timeout = ${idleTimeout}; ` +
+        (options.standbyProbeSql ?? STANDBY_PROBE),
+    )) as unknown as pg.QueryResult<{ standby: boolean }>[];
+    // KOBE-967 review: right after a switchover the -rw Service may still lead to the demoted
+    // instance. Reads there would see data behind the new primary (a NOTIFY could arrive before
+    // its rows): such a connection is never used, the acquire fails as transient (25006).
+    if (results.at(-1)?.rows[0]?.standby === true) {
+      const standby = Object.assign(
+        new Error("connected to a standby (in recovery), not the primary"),
+        { code: READ_ONLY_SQLSTATE },
+      );
+      log(standby, READ_ONLY_SQLSTATE);
+      (client as pg.Client).end().catch(() => undefined);
+      throw standby;
+    }
   };
 }
 

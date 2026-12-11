@@ -11,7 +11,8 @@ import pg from "pg";
  * `pool.end()` hang. This replaces the method with the same steps, BEGIN inside the try; a
  * connection whose BEGIN, COMMIT or ROLLBACK failed is released as broken (closed, not reused).
  * Nested transactions (savepoints) are `NodePgTransaction.transaction` and unaffected.
- * `drizzle-begin-fix.test.ts` pins the behaviour.
+ * `drizzle-begin-fix.test.ts` pins the behaviour and the drizzle-orm version it was checked
+ * against ({@link CHECKED_DRIZZLE_VERSION}): re-check this patch when drizzle-orm changes.
  */
 
 interface SessionInternals {
@@ -22,6 +23,9 @@ interface SessionInternals {
 }
 
 type TxConfig = PgTransactionConfig;
+
+/** The drizzle-orm release whose `NodePgSession.transaction` this replaces (KOBE-967). */
+export const CHECKED_DRIZZLE_VERSION = "0.45.3";
 
 const PATCHED = Symbol.for("kaiju.drizzle-begin-fix");
 
@@ -34,7 +38,7 @@ function isPool(client: unknown): client is pg.Pool {
   );
 }
 
-export function installDrizzleBeginFix(): void {
+export function applyDrizzleBeginFix(): void {
   const proto = NodePgSession.prototype as unknown as Record<PropertyKey, unknown>;
   if (proto[PATCHED]) return;
   const original = proto.transaction as (...args: unknown[]) => Promise<unknown>;
@@ -86,7 +90,11 @@ function asError(err: unknown): Error {
 function isConnectionError(err: unknown): boolean {
   for (let e = err, i = 0; i < 8 && typeof e === "object" && e !== null; i++) {
     const code = (e as { code?: unknown }).code;
-    if (typeof code === "string" && (code.startsWith("08") || code.startsWith("57P"))) return true;
+    if (
+      typeof code === "string" &&
+      (code.startsWith("08") || code.startsWith("57P") || /^E[A-Z]+$/.test(code))
+    )
+      return true;
     if (
       e instanceof Error &&
       /^(Connection terminated|Client has encountered|Client was closed)/.test(e.message)

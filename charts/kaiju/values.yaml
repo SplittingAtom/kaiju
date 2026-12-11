@@ -792,7 +792,8 @@ postgres:
     # up-to-date standby first (a few seconds of reconnects); restart restarts the primary in place.
     primaryUpdateMethod: switchover
     replication:
-      # Asynchronous by default: a commit waits only for the primary's own disk. Synchronous waits
+      # Asynchronous by default (KOBE-967 HA-1, Chris 2026-12-11): a commit waits only for the
+      # primary's own disk. Synchronous waits
       # for `number` standbys too (no committed transaction lost on failover) at the price of a
       # network round trip on every commit (KOBE-979). Needs instances > number.
       # dataDurability: required (writes stop when too few standbys answer) or preferred (they go
@@ -820,20 +821,6 @@ postgres:
       passwordSecret:
         name: ""
         key: password
-    # A CloudNativePG Pooler (PgBouncer) between the app and Postgres (KOBE-967). Off by default:
-    # Kaiju's pools already bound the connections, LISTEN and session advisory locks need session
-    # mode (one server connection per client connection, so nothing is saved), and it adds a hop
-    # to every commit. Migrations and `kaiju backup` always connect directly.
-    pooler:
-      enabled: false
-      instances: 2
-      # Only session mode works (transaction mode breaks LISTEN and session advisory locks).
-      poolMode: session
-      # PgBouncer settings (strings). default_pool_size caps one Pooler instance's server
-      # connections: instances x default_pool_size must stay below max_connections.
-      parameters:
-        default_pool_size: "90"
-        max_client_conn: "500"
     # Namespace of the CloudNativePG operator (allowed through the Postgres NetworkPolicy).
     operatorNamespace: cnpg-system
     # Pre-created kubernetes.io/basic-auth Secret for kobe_app (username kobe_app, password).

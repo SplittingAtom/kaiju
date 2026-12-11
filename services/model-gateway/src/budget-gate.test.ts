@@ -1,3 +1,4 @@
+import { CommitOutcomeUnknownError } from "@kaiju/db";
 import { randomUUID } from "node:crypto";
 import type { BudgetLine, MemberBudgetState } from "@kaiju/db";
 import { WORKSPACE_SPEND_USER_ID } from "@kaiju/protocol";
@@ -545,6 +546,26 @@ describe("BudgetGate (KOBE-42)", () => {
     const lines = () => ({
       lines: [line({ unit: "tokens", scope: "user", limit: 1e6, spent: 0 })],
       requestsPerMinute: 1_000,
+    });
+
+    it("refuses without inviting a retry when the reservation may have been recorded (KOBE-967)", async () => {
+      const g = new BudgetGate(
+        { load: async () => lines(), prices: async () => new Map() },
+        {
+          ttlMs: 1_000,
+          reservations: {
+            ...failing,
+            reserve: async () => {
+              throw new CommitOutcomeUnknownError(
+                Object.assign(new Error("terminating connection"), { code: "57P01" }),
+              );
+            },
+          },
+        },
+      );
+      const decision = await g.admit(call(randomUUID()));
+      expect(decision).toMatchObject({ ok: false, status: 500, code: "budget_outcome_unknown" });
+      expect(decision).not.toHaveProperty("retryAfterSeconds");
     });
 
     it("fails closed (503) when the store is down, and logs it", async () => {

@@ -1518,22 +1518,6 @@
                 }
               }
             },
-            "pooler": {
-              "type": "object",
-              "additionalProperties": false,
-              "properties": {
-                "enabled": { "type": "boolean" },
-                "instances": { "type": "integer", "minimum": 1 },
-                "poolMode": {
-                  "const": "session",
-                  "description": "postgres.cnpg.pooler.poolMode must be session: LISTEN and session advisory locks break in transaction mode"
-                },
-                "parameters": {
-                  "type": "object",
-                  "additionalProperties": { "type": "string" }
-                }
-              }
-            },
             "imageName": {
               "type": "string",
               "minLength": 1

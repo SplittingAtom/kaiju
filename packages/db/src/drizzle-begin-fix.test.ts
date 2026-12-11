@@ -1,7 +1,10 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { installDrizzleBeginFix } from "./drizzle-begin-fix.js";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { CHECKED_DRIZZLE_VERSION, applyDrizzleBeginFix } from "./drizzle-begin-fix.js";
 
 /** Stands in for pg.Pool (drizzle recognises a pool by its constructor's name). */
 class FakePool {
@@ -28,7 +31,31 @@ const lost = () =>
   });
 
 describe("drizzle transaction connection handling (KOBE-967)", () => {
-  installDrizzleBeginFix();
+  applyDrizzleBeginFix();
+
+  it("was checked against the installed drizzle-orm: re-check the patch after an upgrade", () => {
+    const require = createRequire(import.meta.url);
+    // drizzle-orm does not export its package.json: read it next to its entry point.
+    const dir = dirname(require.resolve("drizzle-orm"));
+    const { version } = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as {
+      version: string;
+    };
+    expect(
+      version,
+      "drizzle-orm changed: compare NodePgSession.transaction with drizzle-begin-fix.ts, then update CHECKED_DRIZZLE_VERSION",
+    ).toBe(CHECKED_DRIZZLE_VERSION);
+  });
+
+  it("releases as broken a connection lost with a network error (ECONNRESET) at BEGIN", async () => {
+    const pool = new FakePool((text) =>
+      /^begin/i.test(text)
+        ? Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" })
+        : undefined,
+    );
+    const db = drizzle({ client: pool as never });
+    await expect(db.transaction(async () => "never")).rejects.toThrow();
+    expect(pool.released[0]).toBeInstanceOf(Error);
+  });
 
   it("returns the connection, as broken, when BEGIN fails on a connection a switchover ended", async () => {
     const pool = new FakePool((text) => (/^begin/i.test(text) ? lost() : undefined));
@@ -59,8 +86,8 @@ describe("drizzle transaction connection handling (KOBE-967)", () => {
   });
 
   it("is installed once, whatever imports it", () => {
-    installDrizzleBeginFix();
-    installDrizzleBeginFix();
+    applyDrizzleBeginFix();
+    applyDrizzleBeginFix();
     const pool = new FakePool(() => undefined);
     return expect(drizzle({ client: pool as never }).transaction(async () => 1)).resolves.toBe(1);
   });

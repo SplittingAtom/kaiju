@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import {
+  isReadStatement,
+  mayHaveCommitted,
+  recordPossibleCommit,
+  withDbWriteTracking,
+} from "./write-tracking.js";
+
+describe("isReadStatement (KOBE-967)", () => {
+  it.each([
+    "SELECT 1",
+    "  select * from runs where id = $1 for no key update",
+    "WITH x AS (SELECT 1) SELECT * FROM x",
+    "SELECT set_config('kobe.team_id', $1, true)",
+    "SHOW max_connections",
+    "SET statement_timeout = 1000",
+    "begin",
+    "BEGIN READ ONLY; SELECT set_config('kobe.team_id', 'x', true)",
+    "commit",
+    "rollback",
+    "savepoint sp1",
+    "release savepoint sp1",
+  ])("reads: %s", (text) => {
+    expect(isReadStatement(text)).toBe(true);
+  });
+
+  it.each([
+    "INSERT INTO runs VALUES (1)",
+    "update runs set x = 1",
+    "DELETE FROM runs",
+    "WITH d AS (DELETE FROM runs RETURNING id) SELECT count(*) FROM d",
+    "SELECT kobe_reserve_budget($1, $2)",
+    "SELECT pg_notify('kobe_models', 'config')",
+    "SELECT nextval('s')",
+    "NOTIFY kobe_models",
+    "TRUNCATE runs",
+    "CALL something()",
+    "", // unknown: counted as a write
+  ])("may write: %s", (text) => {
+    expect(isReadStatement(text)).toBe(false);
+  });
+});
+
+describe("withDbWriteTracking (KOBE-967)", () => {
+  it("is undefined outside a scope and false until a possible commit is recorded", async () => {
+    expect(mayHaveCommitted()).toBeUndefined();
+    await withDbWriteTracking(async () => {
+      expect(mayHaveCommitted()).toBe(false);
+      await Promise.resolve();
+      recordPossibleCommit();
+      expect(mayHaveCommitted()).toBe(true);
+    });
+    expect(mayHaveCommitted()).toBeUndefined();
+  });
+
+  it("keeps concurrent scopes apart", async () => {
+    const seen: boolean[] = [];
+    await Promise.all([
+      withDbWriteTracking(async () => {
+        recordPossibleCommit();
+        await new Promise((r) => setTimeout(r, 5));
+        seen.push(mayHaveCommitted() === true);
+      }),
+      withDbWriteTracking(async () => {
+        await new Promise((r) => setTimeout(r, 5));
+        seen.push(mayHaveCommitted() === false);
+      }),
+    ]);
+    expect(seen).toEqual([true, true]);
+  });
+});
