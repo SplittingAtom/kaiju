@@ -194,10 +194,24 @@ postgres:
     expect(initdb).toMatchObject({ localeCollate: "en_US.utf8", localeCType: "en_US.utf8" });
   });
 
-  it("grants kobe_app pg_read_all_stats by default; a site can turn it off (KOBE-967)", () => {
+  it("gives kobe_app no role memberships: the migration Job refuses any (KOBE-967)", () => {
     const roleOf = (ms: Manifest[]) => clusterOf(ms)?.spec.managed.roles[0];
-    expect(roleOf(render()).inRoles).toEqual(["pg_read_all_stats"]);
+    expect(roleOf(render()).inRoles).toBeUndefined();
     expect(roleOf(render("postgres:\n  cnpg:\n    appRoleInRoles: []\n")).inRoles).toBeUndefined();
+    for (const role of ["pg_read_all_stats", "pg_monitor", "pg_read_all_settings"]) {
+      expect(() => render(`postgres:\n  cnpg:\n    appRoleInRoles: [${role}]\n`), role).toThrow(
+        /appRoleInRoles/,
+      );
+    }
+  });
+
+  it("needs collate and ctype together (KOBE-967 review)", () => {
+    expect(() => render("postgres:\n  cnpg:\n    locale: { collate: en_US.utf8 }\n")).toThrow(
+      /postgres.cnpg.locale/,
+    );
+    expect(() => render("postgres:\n  cnpg:\n    locale: { ctype: en_US.utf8 }\n")).toThrow(
+      /postgres.cnpg.locale/,
+    );
   });
 
   it("refuses an import without a host or a password Secret", () => {

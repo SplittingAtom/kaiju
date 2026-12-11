@@ -129,7 +129,6 @@ async function grantAppConnect(client: pg.ClientBase, appRole: string): Promise<
 
 /** Resets the app role to exactly the grants matrix (tenancy.ts), in one transaction. */
 async function grantAppPrivileges(client: pg.ClientBase, appRole: string): Promise<void> {
-  await grantAppConnect(client, appRole);
   const role = quoteIdent(appRole);
   const { rows } = await client.query<{ name: string }>(
     `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -137,6 +136,8 @@ async function grantAppPrivileges(client: pg.ClientBase, appRole: string): Promi
   );
   await client.query("BEGIN");
   try {
+    // CONNECT first, in the same transaction as every other grant (GRANT is transactional).
+    await grantAppConnect(client, appRole);
     await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
     await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
     await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role}`);

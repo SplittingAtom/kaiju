@@ -137,9 +137,10 @@ end with the deletion of load-c/load-d.
 Cleanup: members deactivated, stub alias/provider and namespace removed, deletion of load-c and
 load-d requested (awaits Chris), Bifrost stub egress removed.
 
-Follow-ups: (a) stalled runs after a DB cut (above); (b) let the migration runner accept
-`pg_read_all_stats` (or default `appRoleInRoles: []`): bundled installs with the default cannot
-migrate; (c) merge this PR before the next gate1 deploy: gate1's values use the new chart keys.
+Follow-ups: (a) stalled runs after a DB cut: KOBE-994; (b) coordinator decision 2026-12-11: the
+migration runner stays strict, so `postgres.cnpg.appRoleInRoles` accepts only `[]` (the
+default) and System health's long-transaction row is Unknown on bundled installs; (c) merge this
+PR before the next gate1 deploy: gate1's values use the new chart keys.
 
 ## Docs
 

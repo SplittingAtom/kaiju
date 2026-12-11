@@ -209,7 +209,8 @@ runs). What to do: grow the volume (install guide: Postgres sizing), or lower **
 #### PG long tx
 
 Shown as **Long transactions**. Problem: a transaction open for over 30 minutes; Warning: over 5
-minutes. Needs the `pg_read_all_stats` role (Unknown without it; see the install guide).
+minutes. Needs the `pg_read_all_stats` role, which Kaiju's database role does not have (its
+migrations refuse any role membership), so this row shows Unknown; see the install guide.
 
 #### Migrations
 

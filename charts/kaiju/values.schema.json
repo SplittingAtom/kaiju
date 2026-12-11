@@ -1498,7 +1498,8 @@
             "readServices": { "type": "boolean" },
             "appRoleInRoles": {
               "type": "array",
-              "items": { "enum": ["pg_read_all_stats", "pg_monitor", "pg_read_all_settings"] }
+              "maxItems": 0,
+              "description": "postgres.cnpg.appRoleInRoles must be empty: the migration Job refuses an app role with any role membership"
             },
             "locale": {
               "type": "object",

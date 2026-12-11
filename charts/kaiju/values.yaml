@@ -806,12 +806,12 @@ postgres:
     # The -ro (standbys) and -r (any instance) Services. Kaiju only ever uses -rw; false removes
     # the other two (CloudNativePG 1.24+).
     readServices: true
-    # Roles kobe_app is a member of (KOBE-928: pg_read_all_stats for System health's long-transaction
-    # check). The migration Job refuses an app role with any membership (KOBE-967 found the two
-    # disagree; follow-up ticket): set [] until the migration runner accepts it.
-    appRoleInRoles: ["pg_read_all_stats"]
+    # Roles kobe_app is a member of: none. The migration Job refuses an app role with any role
+    # membership (KOBE-967), so only [] is accepted; System health's long-transaction row shows
+    # Unknown on a bundled install (docs/install.md "System health").
+    appRoleInRoles: []
     # Collation and character classification of the new database (read only when the Cluster is
-    # created). Empty: CloudNativePG's default (C). When importing, use the old server's (SELECT
+    # created; set both or neither). Empty: CloudNativePG's default (C). When importing, use the old server's (SELECT
     # datcollate, datctype FROM pg_database), so text sorts and lower()/upper() behave as before.
     locale:
       collate: ""
