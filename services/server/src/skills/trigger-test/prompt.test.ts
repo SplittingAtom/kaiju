@@ -5,8 +5,8 @@ const skill = { name: "sales-report", description: "Builds sales reports." };
 
 describe("trigger test prompts (KOBE-964)", () => {
   it("fences the skill and numbers the prompts on one line each, never saying which should fire", () => {
-    const messages = judgeMessages(skill, ["Make a report\nnow", "Hi"], "abc")!;
-    const user = messages[1]!.content;
+    const messages = judgeMessages(skill, ["Make a report\nnow", "Hi"], "abc") ?? [];
+    const user = messages[1]?.content ?? "";
     expect(user).toContain("<<<skill abc>>>");
     expect(user).toContain("1. Make a report now\n2. Hi");
     expect(messages.map((m) => m.content).join("\n")).not.toMatch(/near.miss|should.trigger/i);

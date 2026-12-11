@@ -156,12 +156,7 @@ export function BuilderBody({
               ) : s === "test" ? (
                 <BuilderTest editor={editor} />
               ) : s === "evals" ? (
-                <BuilderEvals
-                  editor={editor}
-                  active={s === section}
-                  refresh={savedSeq}
-                  ask={ask}
-                />
+                <BuilderEvals editor={editor} active={s === section} refresh={savedSeq} ask={ask} />
               ) : (
                 <BuilderHistory editor={editor} shownRev={shownRev} onShowRev={setShownRev} />
               )}

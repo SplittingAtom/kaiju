@@ -3,11 +3,7 @@
  * skill-trigger-test.ts): the estimate, then Run with the estimate the member saw. A draft or
  * prompt count that moved on answers 409 `estimate_stale` with the new estimate (`details`).
  */
-import type {
-  TriggerTestEstimate,
-  TriggerTestOutcome,
-  TriggerTestPrompt,
-} from "@kaiju/protocol";
+import type { TriggerTestEstimate, TriggerTestOutcome, TriggerTestPrompt } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../api/client";
 
 export type { TriggerTestEstimate, TriggerTestOutcome, TriggerTestPrompt };
@@ -46,7 +42,7 @@ export function triggerEstimateText(e: TriggerTestEstimate): string {
   const calls = `${e.calls} model ${e.calls === 1 ? "call" : "calls"} on ${e.model}`;
   if (e.costUsd === null) return `${calls} (no price for this model)`;
   const usd = e.costUsd < 0.01 ? "less than $0.01" : `about $${e.costUsd.toFixed(2)}`;
-  return `${usd[0]!.toUpperCase()}${usd.slice(1)} for ${calls}`;
+  return `${usd.charAt(0).toUpperCase()}${usd.slice(1)} for ${calls}`;
 }
 
 /** Prompts from the two boxes: one per line, blanks dropped. */

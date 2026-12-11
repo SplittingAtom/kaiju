@@ -81,7 +81,9 @@ export function failingCasesOf(card: ScorecardDetails): FailingCase[] {
       const why =
         failed.length > 0
           ? failed.map((c) => {
-              const detail = c.detail ? `: ${cut(oneLine(c.detail), DETAIL_MAX_CHARS, "detail")}` : "";
+              const detail = c.detail
+                ? `: ${cut(oneLine(c.detail), DETAIL_MAX_CHARS, "detail")}`
+                : "";
               return `${c.check} failed (${c.reason ?? "failed"}${detail})`;
             })
           : [d.with.status.replace(/_/g, " ")];

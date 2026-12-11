@@ -135,8 +135,7 @@ export function TriggerTest({ editor }: { readonly editor: DraftEditor }) {
       setStatus(
         `Added ${outcome.results.length} trigger cases to evals/cases.yaml. Run evals to check them in real runs.`,
       );
-    else if ("notAList" in added)
-      setError({ status: 0, code: "not_a_list", message: NOT_A_LIST });
+    else if ("notAList" in added) setError({ status: 0, code: "not_a_list", message: NOT_A_LIST });
     else setError(added.error);
   }
 

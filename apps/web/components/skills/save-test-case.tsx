@@ -2,7 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
-import { appendExchangeCase, caseFromExchange, type ExchangeCase } from "../../lib/skills/test-case";
+import {
+  appendExchangeCase,
+  caseFromExchange,
+  type ExchangeCase,
+} from "../../lib/skills/test-case";
 import { Button, Checkbox, Field, Textarea, TextInput } from "../ui/console";
 import { addCases, CASES_PATH, NOT_A_LIST } from "./add-cases";
 import { ActionError } from "./builder/action-error";

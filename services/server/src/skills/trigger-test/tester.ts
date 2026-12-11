@@ -36,12 +36,7 @@ const JUDGE_TOKENS_PER_PROMPT = 40;
 const JUDGE_BASE_TOKENS = 20;
 
 export type TriggerTestFailure =
-  | "busy"
-  | "no_model"
-  | "model_not_enabled"
-  | "too_large"
-  | "call_failed"
-  | "unreadable_reply";
+  "busy" | "no_model" | "model_not_enabled" | "too_large" | "call_failed" | "unreadable_reply";
 
 export type TriggerTestRun =
   | { readonly ok: true; readonly outcome: Omit<TriggerTestOutcome, "rev"> }
@@ -49,7 +44,11 @@ export type TriggerTestRun =
 
 export type TriggerTestEstimateResult =
   | { readonly ok: true; readonly estimate: Omit<TriggerTestEstimate, "rev"> }
-  | { readonly ok: false; readonly code: "no_model" | "model_not_enabled"; readonly message: string };
+  | {
+      readonly ok: false;
+      readonly code: "no_model" | "model_not_enabled";
+      readonly message: string;
+    };
 
 export interface TriggerTester {
   estimate(teamId: string, skill: SkillText, prompts: number): Promise<TriggerTestEstimateResult>;
@@ -174,11 +173,11 @@ export function createTriggerTester(options: TriggerTesterOptions): TriggerTeste
       outcome: {
         model: target.alias,
         generated: input.prompts === undefined,
-        results: prompts.map((p, i) => ({
-          prompt: p.prompt,
-          shouldTrigger: p.shouldTrigger,
-          triggers: verdicts[i]!.triggers,
-          reason: verdicts[i]!.reason,
+        results: verdicts.map((v, i) => ({
+          prompt: prompts[i]?.prompt ?? "",
+          shouldTrigger: prompts[i]?.shouldTrigger ?? false,
+          triggers: v.triggers,
+          reason: v.reason,
         })),
       },
     };

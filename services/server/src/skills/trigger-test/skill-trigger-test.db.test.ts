@@ -194,7 +194,7 @@ describe("trigger test (KOBE-964)", () => {
       expect(call.body.messages.map((m) => m.content).join("\n")).toContain(DESCRIPTION);
     }
     // The judge never learns which prompts were meant to trigger.
-    const judge = gateway.calls[1]!.body.messages.map((m) => m.content).join("\n");
+    const judge = (gateway.calls[1]?.body.messages ?? []).map((m) => m.content).join("\n");
     expect(judge).not.toMatch(/near.miss|should.trigger/i);
     const results = res.json.results as {
       prompt: string;
@@ -260,7 +260,10 @@ describe("trigger test (KOBE-964)", () => {
       estimated: { rev: d.rev + 1, calls: 2, prompts: 0 },
     });
     expect(count.status).toBe(409);
-    expect(count.json).toMatchObject({ code: "estimate_stale", estimate: { calls: 1, prompts: 1 } });
+    expect(count.json).toMatchObject({
+      code: "estimate_stale",
+      estimate: { calls: 1, prompts: 1 },
+    });
     expect(gateway.calls).toEqual([]);
   });
 

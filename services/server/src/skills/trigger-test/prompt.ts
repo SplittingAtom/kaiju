@@ -139,6 +139,11 @@ export function judgedPrompts(
       ),
     });
   }
-  if (byN.size !== count) return null;
-  return Array.from({ length: count }, (_, i) => byN.get(i + 1)!);
+  const out: { triggers: boolean; reason: string }[] = [];
+  for (let n = 1; n <= count; n += 1) {
+    const verdict = byN.get(n);
+    if (!verdict) return null;
+    out.push(verdict);
+  }
+  return out;
 }

@@ -11,7 +11,7 @@ import { hitRateLimit } from "../../rate-limit.js";
 import { param } from "../../http/request.js";
 import { readFile, visibleDraft } from "../../skills/drafts/records.js";
 import { parseSkillMd } from "../../skills/skill-md.js";
-import { callsFor } from "../../skills/trigger-test/tester.js";
+import { callsFor, type TriggerTester } from "../../skills/trigger-test/tester.js";
 import type { SkillText } from "../../skills/trigger-test/prompt.js";
 import { error, idSchema, type Ctx, type DraftKit } from "./shared.js";
 
@@ -57,12 +57,13 @@ export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVar
   }
 
   async function estimateOf(
+    tester: TriggerTester,
     c: Ctx,
     rev: number,
     skill: SkillText,
     prompts: number,
   ): Promise<TriggerTestEstimate | Response> {
-    const made = await deps.skillTriggerTests!.estimate(ctxOf(c).teamId, skill, prompts);
+    const made = await tester.estimate(ctxOf(c).teamId, skill, prompts);
     if (!made.ok) return error(c, 422, made.code, made.message);
     return { rev, ...made.estimate };
   }
@@ -81,7 +82,13 @@ export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVar
     if (!deps.skillTriggerTests) return unavailable(c);
     const draft = await load(c, id.data);
     if (draft instanceof Response) return draft;
-    const estimate = await estimateOf(c, draft.rev, draft.skill, prompts.data);
+    const estimate = await estimateOf(
+      deps.skillTriggerTests,
+      c,
+      draft.rev,
+      draft.skill,
+      prompts.data,
+    );
     return estimate instanceof Response ? estimate : c.json(estimate);
   });
 
@@ -103,7 +110,7 @@ export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVar
     const count = prompts?.length ?? 0;
     const seen = body.data.estimated;
     if (seen.rev !== draft.rev || seen.prompts !== count || seen.calls !== callsFor(count)) {
-      const estimate = await estimateOf(c, draft.rev, draft.skill, count);
+      const estimate = await estimateOf(deps.skillTriggerTests, c, draft.rev, draft.skill, count);
       if (estimate instanceof Response) return estimate;
       return error(
         c,

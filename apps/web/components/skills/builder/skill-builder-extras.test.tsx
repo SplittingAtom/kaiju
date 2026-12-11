@@ -11,6 +11,7 @@ import { forbidNativeConfirm, ME, renderTeam, stubApi, TEAM } from "../../admin/
 import { EvalsPanel } from "../evals-panel";
 import { SaveCaseForm } from "../save-test-case";
 import type { DraftEditor } from "../use-draft-editor";
+import { must } from "../../../lib/testing/must";
 import { ASK_SENT } from "./ask-kaiju";
 import { SkillBuilderTab } from "./skill-builder-tab";
 
@@ -135,7 +136,7 @@ describe("Trigger test (Overview)", () => {
     expect(JSON.parse(String(post?.body))).toEqual({
       estimated: { rev: 4, calls: 2, prompts: 0 },
     });
-    const missed = within(table).getByText("Report numbers to me").closest("tr")!;
+    const missed = must(within(table).getByText("Report numbers to me").closest("tr"));
     expect(within(missed).getByText("Missed")).toBeDefined();
     expect(within(table).queryByText("False trigger")).toBeNull();
     const status = screen.getAllByRole("status").find((s) => s.textContent?.includes("Trigger"));
@@ -182,9 +183,13 @@ describe("Trigger test (Overview)", () => {
     open();
     await screen.findByText(/for 2 model calls/);
     await userEvent.click(screen.getByRole("button", { name: "Run trigger test" }));
-    const alert = await screen.findByText(/Review the new estimate and click Run trigger test again/);
+    const alert = await screen.findByText(
+      /Review the new estimate and click Run trigger test again/,
+    );
     await waitFor(() => expect(document.activeElement).toBe(alert));
-    expect(screen.getByText("About $0.25 for 2 model calls on k2, from your budget.")).toBeDefined();
+    expect(
+      screen.getByText("About $0.25 for 2 model calls on k2, from your budget."),
+    ).toBeDefined();
     expect(screen.queryByRole("table")).toBeNull();
   });
 });
@@ -285,8 +290,9 @@ describe("Improve from failures (Evals)", () => {
     const card = structuredClone(GOLDEN) as unknown as {
       details: { caseId: string; with: { status: string; checks: unknown[] } }[];
     };
-    card.details[1]!.with.status = "failed";
-    card.details[1]!.with.checks = [
+    const failed = must(card.details[1]);
+    failed.with.status = "failed";
+    failed.with.checks = [
       { check: "contains", passed: false, reason: "no_match", detail: "Total" },
     ];
     stubApi({
@@ -315,8 +321,8 @@ describe("Improve from failures (Evals)", () => {
     renderTeam(<EvalsPanel teamId="t-1" editor={fakeEditor()} ask={ask} />);
     await userEvent.click(await screen.findByRole("button", { name: "Improve from failures" }));
     const text = (ask.mock.calls[0] as unknown as [string])[0];
-    expect(text).toContain(`- ${card.details[1]!.caseId}: contains failed (no_match: Total)`);
-    expect(text).not.toContain(card.details[0]!.caseId);
+    expect(text).toContain(`- ${failed.caseId}: contains failed (no_match: Total)`);
+    expect(text).not.toContain(must(card.details[0]).caseId);
     expect(screen.getByText(ASK_SENT)).toBeDefined();
   });
 
@@ -387,10 +393,14 @@ describe("Save a test exchange as an eval case (Test)", () => {
   it("refuses an id the suite already has, focused", async () => {
     stubApi({});
     const ed = fakeEditor({
-      files: [{ path: "SKILL.md" }, { path: "evals/cases.yaml" }] as unknown as DraftEditor["files"],
+      files: [
+        { path: "SKILL.md" },
+        { path: "evals/cases.yaml" },
+      ] as unknown as DraftEditor["files"],
       texts: {
         "SKILL.md": SKILL_MD,
-        "evals/cases.yaml": "cases:\n  - id: write-the-q3-report\n    prompt: x\n    expect: {triggers: true}\n",
+        "evals/cases.yaml":
+          "cases:\n  - id: write-the-q3-report\n    prompt: x\n    expect: {triggers: true}\n",
       },
     });
     renderTeam(

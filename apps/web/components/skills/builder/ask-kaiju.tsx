@@ -120,12 +120,7 @@ export function SelectAndAsk({
             />
           </Field>
           <div className="flex gap-2">
-            <Button
-              type="submit"
-              size="sm"
-              variant="primary"
-              disabled={instruction.trim() === ""}
-            >
+            <Button type="submit" size="sm" variant="primary" disabled={instruction.trim() === ""}>
               Put the request in the chat
             </Button>
             <Button type="button" size="sm" onClick={() => setOpen(false)}>

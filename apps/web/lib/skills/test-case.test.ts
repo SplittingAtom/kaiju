@@ -19,12 +19,15 @@ describe("test exchange to eval case", () => {
   });
 
   it("appends the case to evals/cases.yaml as a suite that parses", () => {
-    const text = appendExchangeCase("cases:\n  - id: a\n    prompt: A\n    expect: {triggers: true}\n", {
-      id: "q3",
-      prompt: "Line one\nline two",
-      triggers: false,
-      judge: "Says it can't help: \"no\".",
-    });
+    const text = appendExchangeCase(
+      "cases:\n  - id: a\n    prompt: A\n    expect: {triggers: true}\n",
+      {
+        id: "q3",
+        prompt: "Line one\nline two",
+        triggers: false,
+        judge: 'Says it can\'t help: "no".',
+      },
+    );
     const parsed = parseSkillEvalSuite(text ?? "");
     expect(parsed.ok, JSON.stringify(parsed)).toBe(true);
     if (!parsed.ok) return;
@@ -33,11 +36,18 @@ describe("test exchange to eval case", () => {
       prompt: "Line one\nline two",
       expect: { triggers: false, judge: 'Says it can\'t help: "no".' },
     });
-    expect(appendExchangeCase("- a list\n", { id: "x", prompt: "p", triggers: true, judge: "" })).toBeNull();
+    expect(
+      appendExchangeCase("- a list\n", { id: "x", prompt: "p", triggers: true, judge: "" }),
+    ).toBeNull();
   });
 
   it("leaves the judge out when the rubric is empty", () => {
-    const text = appendExchangeCase(undefined, { id: "x", prompt: "p", triggers: true, judge: " " });
+    const text = appendExchangeCase(undefined, {
+      id: "x",
+      prompt: "p",
+      triggers: true,
+      judge: " ",
+    });
     const parsed = parseSkillEvalSuite(text ?? "");
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(parsed.suite.cases[0]?.expect.judge).toBeUndefined();

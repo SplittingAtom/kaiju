@@ -68,7 +68,11 @@ export const USAGE_KINDS = [
   "skill_trigger_test",
 ] as const;
 /** Server-call kinds whose rows name no run (`run_id` NULL): no completed run triggered them. */
-export const RUNLESS_USAGE_KINDS = ["skill_manifest", "smart_starters", "skill_trigger_test"] as const;
+export const RUNLESS_USAGE_KINDS = [
+  "skill_manifest",
+  "smart_starters",
+  "skill_trigger_test",
+] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
 /** Longest gateway model id kept (`<gateway provider>/<model>`). */
