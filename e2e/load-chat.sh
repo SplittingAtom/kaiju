@@ -15,7 +15,7 @@
 #             `load-stub` and catalog alias `load-stub`. Bifrost must be allowed to reach it:
 #               bifrost.networkPolicy.extraEgress: [{to: [{namespaceSelector: {matchLabels:
 #                 {kubernetes.io/metadata.name: kaiju-load-llm}}}], ports: [{protocol: TCP, port: 8080}]}]
-#   fixtures  members load-<a|b><n>@load.test, Workspaces load-a and load-b, the stub model as
+#   fixtures  members load-<a|b><n>@load.test, Workspaces load-a and load-b (KAIJU_LOAD_WORKSPACES), the stub model as
 #             their default (re-runnable: existing ones are reused, deactivated ones reactivated)
 #   load      the measured run (a warm-up turn per member first wakes the sandboxes, unmeasured).
 #             Every answer must be the stub's canned text: a warm-up that is not aborts the run,
@@ -106,7 +106,14 @@ users_json() {
   echo "[$out]"
 }
 USERS=$(users_json)
-TEAMS='[{"key":"a","slug":"load-a","name":"Load A"},{"key":"b","slug":"load-b","name":"Load B"}]'
+# KAIJU_LOAD_WORKSPACES: the two Workspaces' slugs (default "load-a load-b"); another pair lets a
+# later run go ahead while an earlier pair waits for its deletion (KOBE-967).
+read -r WS_A WS_B <<<"${KAIJU_LOAD_WORKSPACES:-load-a load-b}"
+[[ "$WS_A" =~ ^[a-z0-9-]+$ && "$WS_B" =~ ^[a-z0-9-]+$ && "$WS_A" != "$WS_B" ]] || {
+  echo "KAIJU_LOAD_WORKSPACES must name two different slugs" >&2
+  exit 2
+}
+TEAMS=$(printf '[{"key":"a","slug":"%s","name":"Load %s"},{"key":"b","slug":"%s","name":"Load %s"}]' "$WS_A" "$WS_A" "$WS_B" "$WS_B")
 
 if [[ "$STEPS" == *" stub "* ]]; then
   echo "==> stub model: pod llm in $LLM_NS, Site provider $PROVIDER, catalog alias $ALIAS"
@@ -134,12 +141,12 @@ if [[ "$STEPS" == *" stub "* ]]; then
 fi
 
 if [[ "$STEPS" == *" fixtures "* ]]; then
-  echo "==> fixtures: $MEMBERS members in Workspaces load-a and load-b"
+  echo "==> fixtures: $MEMBERS members in Workspaces $WS_A and $WS_B"
   fx=$(load_client "$(printf '{"mode":"fixtures","base":"%s","owner":%s,"password":%s,"modelAlias":"%s","users":%s,"teams":%s}' \
     "$BASE" "$(owner_json)" "$(password_json)" "$ALIAS" "$USERS" "$TEAMS")")
   printf '%s\n' "$fx" | sed 's/^/     /'
-  contains "Workspace load-a uses the stub model by default" '^models_a=200$' "$fx"
-  contains "Workspace load-b uses the stub model by default" '^models_b=200$' "$fx"
+  contains "Workspace $WS_A uses the stub model by default" '^models_a=200$' "$fx"
+  contains "Workspace $WS_B uses the stub model by default" '^models_b=200$' "$fx"
   contains "every member is in their Workspace" "^member_b$((MEMBERS / 2))=200$" "$fx"
   TEAM_IDS=$(field fixtures "$fx" | sed -n 's/.*"teams":\({[^}]*}\).*/\1/p')
 fi
@@ -185,9 +192,8 @@ if [[ "$STEPS" == *" cleanup "* ]]; then
   if grep -q '^deactivate_failed_' <<<"$cl"; then fail "every load member deactivated"; fi
   contains "stub alias removed" '^alias_deleted=(204|404)$' "$cl"
   contains "stub provider removed" '^provider_deleted=(204|404)$' "$cl"
-  for t in a b; do
-    contains "deletion of Workspace load-$t requested (approve it in the Site console)" "^deletion_$t=(201|409|absent)$" "$cl"
-  done
+  contains "deletion of Workspace $WS_A requested (approve it in the Site console)" "^deletion_a=(201|409|absent)$" "$cl"
+  contains "deletion of Workspace $WS_B requested (approve it in the Site console)" "^deletion_b=(201|409|absent)$" "$cl"
   $KUBECTL delete namespace "$LLM_NS" --ignore-not-found --wait=false >/dev/null 2>&1 || true
   ok "stub model namespace removed"
   echo "     remove the Bifrost extraEgress rule to $LLM_NS from the Helm values (helm upgrade --reset-values -f)"
