@@ -84,8 +84,9 @@ describe("loadConfig", () => {
         .pgVolume,
     ).toEqual({ namespace: "kobe-db", claim: "pg-data" });
     expect(loadConfig(REQUIRED).systemHealth.pgVolume).toBeUndefined();
-    expect(loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: "" }).systemHealth.pgVolume)
-      .toBeUndefined();
+    expect(
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: "" }).systemHealth.pgVolume,
+    ).toBeUndefined();
     for (const bad of ["pg-data", "a/b/c", "Db/pg", "db/pg.data", 'db/x"}']) {
       expect(() => loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: bad }), bad).toThrow(
         /KAIJU_SYSTEM_HEALTH_PG_VOLUME/,

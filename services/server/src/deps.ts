@@ -318,7 +318,6 @@ export interface ServerDeps {
   close(): Promise<void>;
 }
 
-
 const digest = (value: string): Buffer => createHash("sha256").update(value).digest();
 
 export function createServerDeps(options: ServerDepsOptions): ServerDeps {

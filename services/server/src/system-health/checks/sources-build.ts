@@ -104,7 +104,10 @@ export function buildSh3Sources(o: {
  * Where the database's volumes are (KOBE-966): the chart's CNPG cluster in the release namespace
  * (known only with the sandbox runtime's settings), else the configured external volume.
  */
-function pgVolumeOf(config: Config, sandbox: SandboxRuntime | undefined): Pick<Sh3Sources, "pgVolume"> {
+function pgVolumeOf(
+  config: Config,
+  sandbox: SandboxRuntime | undefined,
+): Pick<Sh3Sources, "pgVolume"> {
   const cluster = config.systemHealth.cnpgCluster;
   if (cluster && sandbox) {
     return { pgVolume: { namespace: sandbox.settings.releaseNamespace, cluster } };

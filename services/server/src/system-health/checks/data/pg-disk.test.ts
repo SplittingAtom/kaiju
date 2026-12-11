@@ -19,7 +19,10 @@ describe("ratePgDisk", () => {
       label: "Database volume 42 % used",
       value: "42 %",
     });
-    const two = { ok: true as const, samples: [sample("kaiju-pg-1", 0.5), sample("kaiju-pg-2", 0.8)] };
+    const two = {
+      ok: true as const,
+      samples: [sample("kaiju-pg-1", 0.5), sample("kaiju-pg-2", 0.8)],
+    };
     expect(ratePgDisk(two, T)).toMatchObject({ status: "yellow", value: "80 %" });
     expect(ratePgDisk({ ok: true, samples: [sample("kaiju-pg-1", 0.85)] }, T).status).toBe("red");
   });
