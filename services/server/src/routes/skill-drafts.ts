@@ -9,6 +9,7 @@ import { draftRevisionRoutes } from "./skill-drafts/revisions.js";
 import { draftSaveRoutes } from "./skill-drafts/saves.js";
 import { draftKit } from "./skill-drafts/shared.js";
 import { draftStartRoutes } from "./skill-drafts/starts.js";
+import { draftTriggerTestRoutes } from "./skill-drafts/trigger-test.js";
 import { draftImportRoutes } from "./skill-drafts/uploads.js";
 
 export { draftJson, readBounded } from "./skill-drafts/shared.js";
@@ -22,7 +23,8 @@ export { draftJson, readBounded } from "./skill-drafts/shared.js";
  * (destination team or personal, semver, changelog). `GET /:id/scan` is the live scan preview
  * and `GET /:id/bump?destination=` the suggested semver bump (KOBE-321). `GET /:id/revisions`,
  * `POST /:id/undo`, `POST /:id/revisions/:rev/restore` and the `GET /:id/changes` stream are the
- * revisions, Undo and live changes (KOBE-961). A draft the caller may not see is a 404.
+ * revisions, Undo and live changes (KOBE-961); `GET /:id/trigger-test/estimate` and
+ * `POST /:id/trigger-test` the builder's trigger test (KOBE-964). A draft the caller may not see is a 404.
  */
 export function skillDraftRoutes(
   deps: ServerDeps,
@@ -41,5 +43,6 @@ export function skillDraftRoutes(
   app.route("/", draftManifestRoutes(kit));
   app.route("/", draftSaveRoutes(kit));
   app.route("/", draftRevisionRoutes(kit));
+  app.route("/", draftTriggerTestRoutes(kit));
   return app;
 }

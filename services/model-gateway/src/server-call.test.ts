@@ -352,6 +352,38 @@ describe("server calls: Smart Starters (KOBE-894)", () => {
   });
 });
 
+describe("server calls: the skill builder's trigger test (KOBE-964)", () => {
+  const triggerToken = () =>
+    serverToken({
+      purpose: "skill_trigger_test",
+      thread_id: undefined,
+      run_id: undefined,
+      max_output_tokens: 1536,
+    });
+  const triggerBody = {
+    model: MODEL,
+    messages: [
+      { role: "system", content: "Decide which requests would load this skill." },
+      { role: "user", content: "1. Make the quarterly sales report." },
+    ],
+    max_tokens: 1536,
+    temperature: 0,
+  };
+
+  it("forwards without a run check and records the call under the member with no run", async () => {
+    const r = await post("/v1/chat/completions", asServer(triggerToken()), triggerBody);
+    expect(r.status).toBe(200);
+    expect(runChecks).toEqual([]);
+    expect(admitted[0]).toMatchObject({
+      userId: user,
+      runId: undefined,
+      purpose: "skill_trigger_test",
+    });
+    await expect.poll(() => records.length).toBe(1);
+    expect(records[0]).toMatchObject({ purpose: "skill_trigger_test", runId: undefined });
+  });
+});
+
 describe("server calls: the skill manifest (KOBE-564)", () => {
   /** A member's own call: the token names no thread or run by contract. */
   const manifestToken = (over: Partial<ServerCallClaims> = {}) =>

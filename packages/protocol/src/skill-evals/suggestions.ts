@@ -11,6 +11,8 @@ export interface SuggestedCase {
   readonly id: string;
   readonly prompt: string;
   readonly triggers: boolean;
+  /** A rubric for the judge (KOBE-964: a test-chat exchange saved as a case); blank: none. */
+  readonly judge?: string | undefined;
 }
 
 /** Asks no skill should take: at least one is always suggested as a negative case. */
@@ -114,8 +116,11 @@ export function appendCases(
     const item = new YAMLMap();
     item.set("id", c.id);
     item.set("prompt", c.prompt);
-    const expect = doc.createNode({ triggers: c.triggers }) as YAMLMap;
-    expect.flow = true;
+    const judge = c.judge?.trim();
+    const expect = doc.createNode(
+      judge ? { triggers: c.triggers, judge } : { triggers: c.triggers },
+    ) as YAMLMap;
+    expect.flow = !judge;
     item.set("expect", expect);
     list.add(item);
   }

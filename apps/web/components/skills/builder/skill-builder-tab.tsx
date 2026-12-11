@@ -10,6 +10,7 @@ import { ErrorNotice } from "../../admin/error-notice";
 import { Button } from "../../ui/console";
 import { useDraftEditor } from "../use-draft-editor";
 import { BuilderBody } from "./builder-body";
+import type { Ask } from "./ask-kaiju";
 
 type Access =
   | { readonly status: "loading" }
@@ -48,6 +49,7 @@ export function SkillBuilderTab({
   titleId,
   onTitle,
   onClose,
+  ask,
   loadAccess = fetchTeamAccess,
 }: {
   readonly teamId: string;
@@ -58,6 +60,11 @@ export function SkillBuilderTab({
   readonly onTitle: (title: string) => void;
   /** Closes this tab (the draft was deleted, or is gone). */
   readonly onClose: () => void;
+  /**
+   * Puts a request in the conversation's composer (KOBE-964: select and ask, improve from
+   * failures); false when it took nothing. Absent: those actions are not offered.
+   */
+  readonly ask?: Ask | undefined;
   readonly loadAccess?: () => Promise<ApiResult<TeamAccess>>;
 }) {
   useEffect(() => void ensureConsolePortal(), []);
@@ -83,6 +90,7 @@ export function SkillBuilderTab({
         titleId={titleId}
         onTitle={onTitle}
         onClose={onClose}
+        ask={ask}
       />
     </ConsoleAccessContext.Provider>
   );
@@ -94,12 +102,14 @@ function BuilderLoad({
   titleId,
   onTitle,
   onClose,
+  ask,
 }: {
   readonly teamId: string;
   readonly draftId: string;
   readonly titleId: string;
   readonly onTitle: (title: string) => void;
   readonly onClose: () => void;
+  readonly ask?: Ask | undefined;
 }) {
   const load = useDraftEditor(teamId, draftId);
   const name = load.status === "ready" ? load.editor.draft.name : null;
@@ -107,7 +117,7 @@ function BuilderLoad({
     if (name !== null) onTitle(name);
   }, [name, onTitle]);
   if (load.status === "ready")
-    return <BuilderBody editor={load.editor} titleId={titleId} onClose={onClose} />;
+    return <BuilderBody editor={load.editor} titleId={titleId} onClose={onClose} ask={ask} />;
   return (
     <div className="p-3">
       <h2 id={titleId} className="m-0 mb-2 text-base font-semibold">

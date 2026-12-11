@@ -8,13 +8,14 @@ import { useTeamAccess } from "../../admin/console-context";
 import { Button, type useConfirm } from "../../ui/console";
 import { DraftSettings } from "../draft-editor-page";
 import { LintPanel, ScanPanel } from "../feedback";
+import { TriggerTest } from "./trigger-test";
 import type { DraftEditor } from "../use-draft-editor";
 
 const NO_SCRIPTS: readonly string[] = [];
 
 /**
  * Overview (KOBE-963, spec §6.3): the skill's name and description (the description decides when
- * the skill is used), its status, lint and the scan preview; the author's sharing switch and
+ * the skill is used) with its trigger test (KOBE-964), its status, lint and the scan preview; the author's sharing switch and
  * Delete. Name and description are edited in SKILL.md (Files).
  */
 export function BuilderOverview({
@@ -69,6 +70,7 @@ export function BuilderOverview({
           Edit SKILL.md
         </Button>
       </div>
+      <TriggerTest editor={editor} />
       <LintPanel items={lint} />
       <ScanPanel state={scan} />
       {draft.mine && (
