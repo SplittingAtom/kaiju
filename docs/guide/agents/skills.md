@@ -1,6 +1,6 @@
 ---
 title: Skills
-summary: What skills are, how to turn them on, and how to write, test, save and promote a skill in the Workbench, including the kaiju.skill.yaml file.
+summary: What skills are, how to turn them on, how to build one with the agent in a conversation (the skill builder beside the chat, its diffs and Undo, held edits, trigger test and evals) or in the Workbench, and how to save, review and promote it, including the kaiju.skill.yaml file.
 section: Agents and skills
 order: 2
 audience: member
@@ -32,7 +32,151 @@ the agent answer questions about Kaiju from this guide (read through the built-i
 docs tools, with no internet access) and cite the pages it used. Ask "How do I…" in any
 conversation.
 
+## Build a skill in a conversation
+
+The quickest way to a skill is to make it with the agent, in the conversation where you did the
+work. **Make a skill from this** (the conversation's menu, or `/skill`) puts a request to the
+agent's skill-creator in this conversation's message box: review it, add anything you want, and
+send it. The interview runs right here, with the conversation so far as its source. As soon as the
+agent knows the skill's name and description it starts your private draft, and the skill builder
+opens by itself beside the conversation, so you can follow the draft, edit it, test it and run its
+evals while you keep talking.
+
+In a conversation you can only read (one shared with you), **Make a skill from this** opens a new
+conversation with this one attached instead. If the agent built the skill as a folder under
+`skills/<name>/` in My files, **Save skill to Workbench** (or `/saveskill <name>`) brings it into
+the Workbench as a private draft.
+
+### The skill builder beside the chat
+
+The skill builder shows one draft in the artifact column, next to the conversation. It opens:
+
+- by itself, when the agent first starts a draft in your conversation (after **Make a skill
+  from this** or `/skill`); your cursor stays in the message box;
+- from the **Skill draft saved** card under the agent's call: **Open beside chat**;
+- from the Skills page: **Open beside chat** next to a draft on the **Workbench** tab, or **Edit
+  beside chat** next to one of your skills, which makes a draft of its latest version first.
+
+The builder belongs to the conversation it was opened in: it is one of that conversation's tabs
+in the artifact column (named after the draft, with a wand icon when the column is collapsed),
+comes back when you return to it, and shows while that conversation is on screen (also when two
+conversations share the screen). Escape inside one of its fields stays in the field. At the top
+are the draft's name, **Open in Workbench** (the same draft on the full-width Workbench page) and
+**Save version**, then where your edits stand (**All changes saved.**, or **Saved. The agent is
+working on this draft…**), and five tabs:
+
+- **Overview**: the skill's name and description (the description decides when the skill is
+  used), the **Trigger test** (below), whether the draft is private or shared, its size, **Lint**
+  and the scan. For your own draft: **Share with team builders** and **Delete draft**. **Edit
+  SKILL.md** opens Files.
+- **Files**: the file tree and the editors, as in the Workbench's Define tab. Edits save as you
+  type. Select text in a file to **Ask Kaiju to change this** (below).
+- **Test**: a test chat with only this draft loaded, as it is now. **Save as eval case** under an
+  answer turns that exchange into an eval case (below).
+- **Evals**: **Suggest trigger cases**, the estimate and **Run evals**, progress, scorecards and
+  the eval history. **Compare with a no-skill baseline** (on unless you clear it) runs every case
+  with and without the skill, which doubles the runs. If the draft changed since the estimate you
+  saw, the eval does not start: the builder shows the new estimate and you click **Run evals**
+  again. Under a scorecard with failed cases, **Improve from failures** asks the agent to fix them
+  (below).
+- **History**: every revision, newest first, with who made it (**You**, a co-editor, or **Kaiju
+  (your agent)**), when and its one-line summary. **Show changes** shows what it changed as a
+  red/green diff (removed lines struck through, added lines marked). **Undo last change** puts
+  back the revision before the newest; **Restore** puts back any kept revision, after asking. Both
+  add a new revision, so nothing is lost. Edits held for the agent's turn are listed under **Held
+  until the agent's turn ends**.
+
+Your rights are the Workbench's: you edit your own drafts and the drafts shared with you as a
+contributor or team admin; **Save version** needs the right to save team or personal skills, and
+a team version still waits for a team admin's review. Sharing and promoting saved versions stay
+on the Skills page.
+
+### The agent and you on one draft
+
+A draft is one copy, whoever changes it: you in the builder or the Workbench, the agent with its
+draft tools, a teammate you shared it with. Kaiju never makes a second draft for it.
+
+- **The agent works on the draft itself**: it reads the draft and changes it file by file. If you
+  changed the draft since it last read it, its change is not applied; it reads your version and
+  applies its change again. At its next turn it is told which files you changed. If the agent
+  instead saves a skill folder again from the same conversation, that updates the same draft too,
+  also after you edited or shared it: files the agent did not change keep your edits, and where
+  you both changed a file, your version stays.
+- **You see each change at once**: when the agent changes the draft, the builder says so
+  straight away (**Kaiju changed this draft at …:** and the change's summary; on a draft shared
+  with you, a teammate's agent shows as **Kaiju (Ana's agent) changed this draft at …:**), with
+  **Show changes** for the diff, **Undo** to put the draft back as it was before that change,
+  **History** and **Dismiss**. Everything the agent changes in one turn is one revision. Undo
+  only ever takes back the change it shows: if the draft changed again since (your edit, a
+  teammate's), nothing is put back and the builder says so; look at History and try again.
+  Restore does the same with the revision list you see. History keeps the last 100 revisions per
+  draft.
+- **While the agent works, your edits wait**: once the agent has changed the draft during its
+  turn, the builder says **The agent is working on this draft**. Your edits are still saved, but
+  they are held and apply on top of the agent's changes when its turn ends; History lists them
+  meanwhile. Only the newest held edit of a file waits: if a later edit of the same file (yours or
+  a co-editor's) replaces it, the builder tells you (**Your held edit of … replaced …**). Undo and
+  Restore wait too (**Undo is available when the agent's turn ends.**), and so does Undo while
+  your own edits are still saving. **Save skill to Workbench** of a whole folder is refused while
+  the agent's turn lasts (it would replace what the agent changes in that turn): save again when
+  the turn ends.
+- **Live everywhere**: an open draft shows changes made elsewhere (the agent, another tab, a
+  teammate co-editing a shared draft) without a reload, as long as you have no unsaved edits. If
+  someone else changed the same file you are editing, your edit is not saved over their change:
+  the builder says **Not saved: someone else changed this draft.**, so copy what you want to keep
+  and reload.
+- **Tests run at once, evals wait for you**: the agent can try the draft on a prompt (a test chat
+  with only the draft loaded, like the Test tab), which runs without asking. It never starts an
+  eval: it shows the eval's cost estimate in a card under its message, and the eval runs only when
+  you click **Run** there (or **Run evals** in the builder's Evals). What runs is what you saw: if
+  the draft changed since the estimate (say the agent added cases), Run is refused, the card shows
+  the new estimate, and you click Run again.
+- **Only your drafts**: the agent works only on drafts you may edit (your own, or one shared with
+  you as a contributor or team admin), only in your own conversations, and never inside a test
+  chat or an eval. Your team's tool rules apply to these tools like to any other.
+
+### Trigger test, test cases and asking Kaiju
+
+- **Trigger test** (Overview): checks which prompts the description would make the agent use the
+  skill for. Type prompts in **Should trigger (one prompt per line)** and **Near misses (one prompt
+  per line)** (prompts on a nearby topic that should not use the skill), up to 12 in all of at most
+  500 characters each, or leave both empty and Kaiju writes four of each. The cost is shown before you start (for example
+  **Less than $0.01 for 2 model calls on …, from your budget.**); **Run trigger test** runs it on
+  the workspace's default model, from your own budget. The table lists each prompt with **Should
+  trigger**, **Would trigger** and why; a prompt that should have triggered and did not is marked
+  **Missed**, one that should not have and did **False trigger**. If the draft or your prompts
+  changed since the estimate, or the workspace's default model did, nothing runs: the new estimate
+  is shown and you click **Run trigger test** again. **Edit these prompts** copies them into the
+  boxes; **Add as eval cases** adds them to `evals/cases.yaml` as trigger cases, so real eval runs check them too. The trigger test asks a
+  model to judge the description; an eval runs the skill for real.
+- **Save as eval case** (Test): under an answer of the test chat. A form opens above the chat with
+  a **Case id**, the **Prompt**, **The skill should be used** (ticked when the answer used the
+  draft) and **What a good answer does (judge rubric)**, started from the answer; edit them and
+  click **Add to evals/cases.yaml**. Leave the rubric empty for no judge. An id the cases already
+  use is refused at the field (**That id is already in evals/cases.yaml.**). It is saved like any
+  edit: while the agent works, the builder says the case is saved and held until its turn ends.
+- **Improve from failures** (Evals): under a scorecard with failed cases. It puts a request in the
+  conversation's message box listing each failed case and why, naming the eval it comes from;
+  check it and send it. If that eval ran on an earlier revision (or a saved version), the builder
+  says so first: run the evals again to check the current draft, or improve from those results.
+  The agent reads the draft and its cases and proposes edits, which arrive as a revision you can look at
+  with **Show changes** and take back with **Undo**. It is asked not to change the cases to make
+  them pass.
+- **Ask Kaiju to change this** (Files): select text in a file's editor, click it, say **What should
+  change?** and click **Put the request in the chat**. If the selected text changes before you send
+  (your typing, the agent's edit), select it again. The request (the draft, the file, the text
+  you selected and what to change) goes into the message box for you to check and send. The
+  agent's change arrives as a revision with **Show changes** and **Undo**.
+
+Requests from the builder are never sent by themselves: like an app's message, they wait in the
+message box, marked as from the skill builder. They need the conversation's message box, so they
+are not offered on the full-width Workbench page, and not in a conversation you can only read.
+
 ## Write a skill in the Workbench
+
+The Workbench is the full-width page for the same drafts, for wide editing or when you start a
+skill by hand rather than from a conversation. **Open in Workbench** in the builder (or on the
+agent's cards) opens the draft there.
 
 1. On the **Workbench** tab, create a **New draft**: give a **Skill name** and **Start from**
    **Blank** or a template, or **Upload a zip or SKILL.md**. You can also **Import a skill** from a
@@ -54,142 +198,6 @@ depends on its review:
 - **waiting for review** (or suspended by a rescan): the member who saved it, contributors and
   team admins;
 - **Rejected**: nobody.
-
-From a conversation, **Make a skill from this** (or `/skill`) puts a request to the agent's
-skill-creator in this conversation's message box: review it and send it, and the interview runs
-right here, with everything above as its source. As soon as the agent knows the skill's name and
-description it starts your private draft, and the skill builder opens by itself beside the
-conversation (see [The skill builder beside the chat](#the-skill-builder-beside-the-chat)), so
-you can follow or edit the draft while you keep talking. In a conversation
-you can only read (one shared with you), it opens a new conversation with this one attached
-instead. If the agent built the skill as a folder under `skills/<name>/` in My files, **Save
-skill to Workbench** (or `/saveskill <name>`) brings it into the Workbench as a private draft.
-
-### The agent and you on one draft
-
-A draft is one copy, whoever changes it. When the agent saves the skill again from the same
-conversation, it updates that draft, also after you edited or shared it: files the agent did not
-change keep your edits, and where you both changed a file, your version stays. Kaiju never makes a
-second draft for it.
-
-- **Live**: an open draft shows changes made elsewhere (the agent's save, another tab, a teammate
-  co-editing a shared draft) without a reload, as long as you have no unsaved edits.
-- **While the agent works**: once the agent has saved into the draft during its turn, your edits
-  are saved but wait: the editor says **The agent is working on this draft**, and they apply on top
-  of the agent's changes when its turn ends. Only the newest held edit of a file waits: if a
-  later edit of the same file (yours or a co-editor's) replaces it, the builder tells you
-  (**Your held edit of … replaced …**). **Save skill to Workbench** of a whole folder is refused
-  while the agent's turn lasts (it would replace what the agent changes in that turn): save again
-  when the turn ends.
-- **History**: every change is kept as a revision (who made it, you or the agent, when, and what
-  changed), the last 100 per draft. Everything the agent changes in one turn is one revision.
-  **Undo** and **Restore** are in the builder's History (below); both wait until the agent's turn
-  ends.
-- **The agent works on the draft itself**: it reads the draft and changes it file by file. If you
-  changed the draft since it last read it, its change is not applied; it reads your version and
-  applies its change again. At its next turn it is told which files you changed.
-- **Tests run at once, evals wait for you**: the agent can try the draft on a prompt (a test chat
-  with only the draft loaded, like the Test tab), which runs without asking. It never starts an
-  eval: it shows the eval's cost estimate in a card under its message, and the eval runs only when
-  you click **Run** there (or in the Workbench's Eval tab). What runs is what you saw: if the
-  draft changed since the estimate (say the agent added cases), Run is refused, the card shows the
-  new estimate, and you click Run again.
-- **Only your drafts**: the agent works only on drafts you may edit (your own, or one shared with
-  you as a contributor or team admin), only in your own conversations, and never inside a test
-  chat or an eval. Your team's tool rules apply to these tools like to any other.
-
-### The skill builder beside the chat
-
-The skill builder shows one draft in the artifact column, next to the conversation, so you can
-keep talking to the agent and edit the draft yourself at the same time. It opens:
-
-- by itself, when the agent first saves a new draft in your conversation (after **Make a skill
-  from this** or `/skill`); your cursor stays in the message box;
-- from the **Skill draft saved** card under the agent's call: **Open beside chat**;
-- from the Skills page: **Open beside chat** next to a draft on the **Workbench** tab, or **Edit
-  beside chat** next to one of your skills, which makes a draft of its latest version first.
-
-The builder belongs to the conversation it was opened in: it is one of that conversation's tabs
-in the artifact column, comes back when you return to it, and shows while that conversation is on
-screen (also when two conversations share the screen). Its tab is named after the draft. At the
-top are the draft's name, **Open in Workbench** (the same draft on the full-width Workbench page)
-and **Save version**, then where your edits stand (**All changes saved.**, or **Saved. The agent
-is working on this draft…**), and five tabs:
-
-- **Overview**: the skill's name and description (the description decides when the skill is
-  used), the **Trigger test** (below), whether the draft is private or shared, its size, **Lint**
-  and the scan. For your own draft: **Share with team builders** and **Delete draft**. **Edit
-  SKILL.md** opens Files.
-- **Files**: the file tree and the editors, as in the Workbench's Define tab. Edits save as you
-  type. Select text in a file to **Ask Kaiju to change this** (below).
-- **Test**: a test chat with only this draft loaded, as it is now. **Save as eval case** under an
-  answer turns that exchange into an eval case (below).
-- **Evals**: **Suggest trigger cases**, the estimate and **Run evals**, progress, scorecards and
-  the eval history. If the draft changed since the estimate you saw, the eval does not start: the
-  builder shows the new estimate and you click **Run evals** again. Under a scorecard with failed
-  cases, **Improve from failures** asks the agent to fix them (below).
-- **History**: every revision, newest first, with who made it (**You**, a co-editor, or **Kaiju
-  (your agent)**), when and its one-line summary. **Show changes** shows what it changed as a
-  red/green diff (removed lines struck through, added lines marked). **Undo last change** puts
-  back the revision before the newest; **Restore** puts back any kept revision, after asking. Both
-  add a new revision, so nothing is lost. Edits held for the agent's turn are listed under **Held
-  until the agent's turn ends**.
-
-When the agent changes the draft, the builder says so straight away (**Kaiju changed this draft
-at …:** and the change's summary; on a draft shared with you, a teammate's agent shows as
-**Kaiju (Ana's agent) changed this draft at …:**), with **Show changes** for the diff, **Undo**
-to put the draft back as it was before that change, and **History**. Undo waits until the
-agent's turn ends (**Undo is available when the agent's turn ends.**) and while your own edits
-are still saving. It only ever takes back the change it shows: if the draft changed again since
-(your edit, a teammate's), nothing is put back and the builder says so; look at History and try
-again. Restore does the same with the revision list you see.
-
-If the agent changes other files while you type, your edits keep saving as usual. If it changed
-the same file you are editing, your edit is not saved over its change: the builder says **Not
-saved: someone else changed this draft.**, so copy what you want to keep and reload.
-
-### Trigger test, test cases and asking Kaiju
-
-- **Trigger test** (Overview): checks which prompts the description would make the agent use the
-  skill for. Type prompts in **Should trigger (one prompt per line)** and **Near misses (one prompt
-  per line)** (prompts on a nearby topic that should not use the skill), up to 12 in all of at most
-  500 characters each, or leave
-  both empty and Kaiju writes four of each. The cost is shown before you start (for example
-  **Less than $0.01 for 2 model calls on …, from your budget.**); **Run trigger test** runs it on
-  the workspace's default model, from your own budget. The table lists each prompt with **Should
-  trigger**, **Would trigger** and why; a prompt that should have triggered and did not is marked
-  **Missed**, one that should not have and did **False trigger**. If the draft or your prompts
-  changed since the estimate, or the workspace's default model did, nothing runs: the new estimate
-  is shown and you click **Run trigger test** again. **Edit these prompts** copies them into the boxes; **Add as eval cases** adds them
-  to `evals/cases.yaml` as trigger cases, so real eval runs check them too. The trigger test asks a
-  model to judge the description; an eval runs the skill for real.
-- **Save as eval case** (Test): under an answer of the test chat. A form opens above the chat with
-  a **Case id**, the **Prompt**, **The skill should be used** (ticked when the answer used the
-  draft) and **What a good answer does (judge rubric)**, started from the answer; edit them and
-  click **Add to evals/cases.yaml**. Leave the rubric empty for no judge. An id the cases already
-  use is refused at the field (**That id is already in evals/cases.yaml.**). It is saved like any
-  edit: while the agent works, the builder says the case is saved and held until its turn ends.
-- **Improve from failures** (Evals): under a scorecard with failed cases. It puts a request in the
-  conversation's message box listing each failed case and why, naming the eval it comes from;
-  check it and send it. If that eval ran on an earlier revision (or a saved version), the builder
-  says so first: run the evals again to check the current draft, or improve from those results. The agent
-  reads the draft and its cases and proposes edits, which arrive as a revision you can look at
-  with **Show changes** and take back with **Undo**. It is asked not to change the cases to make
-  them pass.
-- **Ask Kaiju to change this** (Files): select text in a file's editor, click it, say **What should
-  change?** and click **Put the request in the chat**. If the selected text changes before you send
-  (your typing, the agent's edit), select it again. The request (the draft, the file, the text
-  you selected and what to change) goes into the message box for you to check and send. The
-  agent's change arrives as a revision with **Show changes** and **Undo**.
-
-Requests from the builder are never sent by themselves: like an app's message, they wait in the
-message box, marked as from the skill builder. They need the conversation's message box, so they
-are not offered on the full-width Workbench page, and not in a conversation you can only read.
-
-Your rights are the Workbench's: you edit your own drafts and the drafts shared with you as a
-contributor or team admin; **Save version** needs the right to save team or personal skills, and
-a team version still waits for a team admin's review. Sharing and promoting saved versions stay
-on the Skills page.
 
 ## kaiju.skill.yaml
 
