@@ -1581,6 +1581,16 @@ transactions a second; the pools at their defaults (10 + 4 per server pod) are n
 install with a stub model (no model tokens): it drives N members x M sessions and records the
 p95 latencies, the peak connections, lock waits and the transaction rate.
 
+**Measured (KOBE-966, a test install on Longhorn, 2026-12-11).** 10 members x 3 sessions for 5
+minutes, about 800 turns: no errors, at most 58 connections in use (of 200), about 700
+transactions a second, Postgres at under one CPU and about 550 MiB. p95: sending a message
+0.5-1.2 s, first event 0.6-1.4 s, a whole turn 11 s (mostly the sandbox and model path), thread
+reads 0.1-0.2 s. The first limit is commit latency: every streamed batch sends a `NOTIFY`, and
+Postgres serialises the commits of notifying transactions on one lock through their WAL flush,
+so the storage's fsync time sets the pace (lock waits over 1 s appear in the log with
+`log_lock_waits`). Put Postgres on storage with low fsync latency (local SSD, or Longhorn with
+data locality) before adding members.
+
 **Settings for this tier.** The bundled cluster's defaults (`postgres.cnpg.parameters` and
 `postgres.cnpg.resources`); apply the same to an external Postgres:
 
