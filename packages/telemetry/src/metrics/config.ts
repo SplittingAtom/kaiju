@@ -32,6 +32,8 @@ export interface BuildInfo {
   readonly version: string;
   readonly sha: string;
   readonly date: string;
+  /** The build's name, `MMDDYY-n` (KOBE-1000, WN-4), or `none`. */
+  readonly number: string;
 }
 
 export interface MetricsConfig {
