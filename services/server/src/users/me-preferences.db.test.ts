@@ -12,6 +12,7 @@ beforeAll(async () => {
   h = await openHarness();
   aliceId = await h.createUser("alice@prefs.test");
   bobId = await h.createUser("bob@prefs.test");
+  await h.createUser("carol@prefs.test");
 });
 afterAll(() => h.close());
 
@@ -28,7 +29,20 @@ describe("/v1/me/preferences", () => {
     const b = await h.signIn("alice@prefs.test");
     const res = await b.get(PATH);
     expect(res.status).toBe(200);
-    expect(res.json).toEqual({ preferences: {} });
+    expect(res.json).toEqual({ preferences: {}, account_created_at: expect.any(String) });
+  });
+
+  it("answers when the account was made and stores the last seen release note (KOBE-1000)", async () => {
+    const b = await h.signIn("carol@prefs.test");
+    const created = (await b.get(PATH)).json.account_created_at as string;
+    expect(Date.parse(created)).toBeGreaterThan(Date.now() - 3_600_000);
+    const put = await b.put(PATH, { last_seen_release: "2026-12-11-whats-new-dialog" });
+    expect(put.status).toBe(200);
+    expect((await b.get(PATH)).json.preferences.last_seen_release).toBe(
+      "2026-12-11-whats-new-dialog",
+    );
+    expect((await b.put(PATH, { last_seen_release: "latest" })).status).toBe(400);
+    expect((await b.put(PATH, { account_created_at: created })).status).toBe(400);
   });
 
   it("follows the member to another browser (ac-1)", async () => {
@@ -43,7 +57,7 @@ describe("/v1/me/preferences", () => {
     expect(put.json).toEqual({
       preferences: { rail_collapsed: true, threads_share: 0.45, artifact_width: 720 },
     });
-    expect((await phone.get(PATH)).json).toEqual(put.json);
+    expect((await phone.get(PATH)).json.preferences).toEqual(put.json.preferences);
   });
 
   it("stores only the keys sent and keeps the others; null resets the width", async () => {
@@ -61,7 +75,7 @@ describe("/v1/me/preferences", () => {
     const put = await laptop.put(PATH, { rail_width: 420 });
     expect(put.status).toBe(200);
     expect(put.json.preferences.rail_width).toBe(420);
-    expect((await phone.get(PATH)).json).toEqual(put.json);
+    expect((await phone.get(PATH)).json.preferences).toEqual(put.json.preferences);
     const reset = await phone.put(PATH, { rail_width: null });
     expect(reset.json.preferences.rail_width).toBeNull();
     // The other keys are kept.
@@ -183,6 +197,6 @@ describe("/v1/me/preferences", () => {
       `UPDATE users SET ui_preferences = '{"rail_collapsed": true, "artifact_width": 12, "old": 1}' WHERE id = $1`,
       [bobId],
     );
-    expect((await b.get(PATH)).json).toEqual({ preferences: { rail_collapsed: true } });
+    expect((await b.get(PATH)).json.preferences).toEqual({ rail_collapsed: true });
   });
 });

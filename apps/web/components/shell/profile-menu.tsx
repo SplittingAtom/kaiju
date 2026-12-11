@@ -8,12 +8,14 @@ import {
   PlugIcon,
   SettingsIcon,
   ShieldCheckIcon,
+  SparklesIcon,
   type LucideIcon,
 } from "lucide-react";
 import { useState, type MouseEvent } from "react";
 import { authClient } from "../../lib/auth-client";
 import { forgetReloadDrafts } from "../../lib/build/reload-draft";
 import { forgetLastThread } from "../../lib/shell/last-thread";
+import { requestWhatsNew } from "../../lib/shell/whats-new-request";
 import { barMenuProps } from "./bar-menu";
 import { IconAction } from "./icon-action";
 import { command } from "../../lib/shell/commands";
@@ -53,7 +55,8 @@ export const PROFILE_LINKS: readonly ProfileLink[] = [
  * schedules among them since KOBE-843) and sign-out, every item after its icon. A
  * disclosure, like the team switcher; one of the two is open at a time. Each page opens as a panel
  * over the workspace (KOBE-452; Skills is a bar command, KOBE-321), and the menu closes behind it.
- * My settings (KOBE-896) holds the member's own settings in the active workspace.
+ * My settings (KOBE-896) holds the member's own settings in the active workspace. What's new
+ * (KOBE-1000) opens the release notes dialog.
  */
 export function ProfileMenu() {
   const [error, setError] = useState<string | null>(null);
@@ -90,6 +93,19 @@ export function ProfileMenu() {
             </MenuLink>
           </li>
         ))}
+        <li>
+          <button
+            type="button"
+            onClick={(e) => {
+              const menu = e.currentTarget.closest("details");
+              if (menu) menu.open = false;
+              requestWhatsNew();
+            }}
+          >
+            <SparklesIcon aria-hidden data-menu-icon="" className={MENU_ICON} />
+            <span>What&apos;s new</span>
+          </button>
+        </li>
         <li>
           <button type="button" onClick={() => void signOut()}>
             <LogOutIcon aria-hidden data-menu-icon="" className={MENU_ICON} />

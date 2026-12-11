@@ -1,5 +1,6 @@
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 import {
+  ALL_NOTES_SEEN,
   RUN_START_TIMEOUT_MS,
   RUN_TIMEOUT_MS,
   SHELL_TIMEOUT_MS,
@@ -68,14 +69,18 @@ export class Chat {
     // Every spec starts with both columns open (KOBE-913): a collapse saved by this member earlier,
     // by hand or by another spec, would fold the conversation (and hide the composer) as soon as
     // an artifact opens.
+    // KOBE-1000: and with the What's new dialog seen (a modal over the chat after every deploy).
     await this.clearCollapsedColumns();
     // Every spec starts on the rail's Files tab, whatever this member last chose (KOBE-448).
     await this.showBothPanels("files");
   }
 
-  /** Forgets the member's saved column collapse (`collapsed_columns`) and reloads if it held any. */
+  /**
+   * Forgets the member's saved column collapse (`collapsed_columns`), marks every release note seen
+   * (`last_seen_release`, KOBE-1000), and reloads if either changed.
+   */
   private async clearCollapsedColumns(): Promise<void> {
-    const had = await this.page.evaluate(async () => {
+    const had = await this.page.evaluate(async (seenAll) => {
       const res = await fetch("/v1/me/preferences");
       const prefs = ((await res.json()) as { preferences: Record<string, unknown> }).preferences;
       const saved = prefs["collapsed_columns"];
@@ -88,15 +93,19 @@ export class Chat {
             band !== null &&
             Object.values(band).some((v) => v === true),
         );
-      if (!any) return false;
+      const unseen = prefs["last_seen_release"] !== seenAll;
+      if (!any && !unseen) return false;
       const put = await fetch("/v1/me/preferences", {
         method: "PUT",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ collapsed_columns: {} }),
+        body: JSON.stringify({
+          ...(any ? { collapsed_columns: {} } : {}),
+          ...(unseen ? { last_seen_release: seenAll } : {}),
+        }),
       });
-      if (!put.ok) throw new Error(`clearing collapsed_columns failed: ${put.status}`);
+      if (!put.ok) throw new Error(`clearing the layout preferences failed: ${put.status}`);
       return true;
-    });
+    }, ALL_NOTES_SEEN);
     if (had) {
       await this.page.reload();
       await expect(this.composer).toBeVisible({ timeout: SHELL_TIMEOUT_MS });

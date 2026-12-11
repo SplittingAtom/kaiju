@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "license": "Apache-2.0",
-  "description": "The Kaiju user guide (docs/guide) built into typed pages, with the llms.txt, llms-full.txt and page Markdown renderers shared by the web routes and the server's docs tools",
+  "description": "The Kaiju user guide (docs/guide) built into typed pages, with the llms.txt, llms-full.txt and page Markdown renderers shared by the web routes and the server's docs tools; and the release notes (docs/release-notes) for the web's What's new dialog",
   "type": "module",
   "files": [
     "dist"
@@ -16,6 +16,10 @@
     "./headings": {
       "types": "./dist/headings.d.ts",
       "default": "./dist/headings.js"
+    },
+    "./whats-new": {
+      "types": "./dist/whats-new.d.ts",
+      "default": "./dist/whats-new.js"
     }
   },
   "scripts": {

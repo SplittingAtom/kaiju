@@ -52,7 +52,8 @@ describe("ProfileMenu items", () => {
   it("gives every item one decorative icon, the same size, before its name", () => {
     const { container } = renderMenu();
     const items = [...container.querySelectorAll("ul > li")];
-    expect(items.length).toBe(PROFILE_LINKS.length + 1);
+    // The links, What's new (KOBE-1000) and Sign out.
+    expect(items.length).toBe(PROFILE_LINKS.length + 2);
     for (const li of items) {
       const control = li.querySelector("a, button");
       const name = control?.textContent ?? "";
@@ -72,6 +73,15 @@ describe("ProfileMenu items", () => {
       expect(screen.getByRole("link", { name: link.name }).getAttribute("href")).toBe(link.href);
     }
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
+
+  it("What's new asks the workspace to open the dialog (KOBE-1000)", async () => {
+    const asked = vi.fn();
+    window.addEventListener("kaiju:whats-new", asked);
+    renderMenu();
+    await userEvent.click(screen.getByRole("button", { name: "What's new" }));
+    window.removeEventListener("kaiju:whats-new", asked);
+    expect(asked).toHaveBeenCalledOnce();
   });
 
   it("lists My memory and My schedules with the icons they had in the bar, routes unchanged", () => {

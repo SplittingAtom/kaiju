@@ -72,6 +72,7 @@ import {
   Share2Icon,
   ShrinkIcon,
   SlidersHorizontalIcon,
+  SparklesIcon,
   SquareIcon,
   SquarePenIcon,
   SunIcon,
@@ -849,6 +850,16 @@ const LIST = [
     scope: "app",
     shortcut: "?",
     slash: "shortcuts",
+    readOnlySafe: true,
+  },
+  // KOBE-1000: the What's new dialog (the release notes since the member last looked); also in
+  // the profile menu. Bound by `WhatsNew`.
+  {
+    id: "whats-new",
+    name: "What's new",
+    icon: SparklesIcon,
+    scope: "app",
+    palette: true,
     readOnlySafe: true,
   },
   {

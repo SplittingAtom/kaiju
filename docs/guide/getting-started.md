@@ -71,10 +71,13 @@ you are away. Your files are kept while it sleeps.
 - Pick another model or thinking level in the composer's toolbar. See [Models](models.md).
 - Press Ctrl+K (Cmd+K) to search actions, threads and files.
 
+After an update, a **What's new in Kaiju** dialog may greet you with what changed since you last
+looked; **Got it** closes it. See [What's new](whats-new.md#the-whats-new-dialog).
+
 ## Where to go next
 
 - [The Kaiju screen](getting-started/layout.md): the rail, the conversation and the artifact column.
 - [Writing messages](chat/composer.md): slash commands, attachments and mentions.
 - [The Threads panel](chat/threads-panel.md): finding, filing and exporting conversations.
 - [Glossary](glossary.md): the words Kaiju uses.
-- [What's new](whats-new.md): what changed in the latest release.
+- [What's new](whats-new.md): what changed in the latest release (also **Profile** → **What's new**).

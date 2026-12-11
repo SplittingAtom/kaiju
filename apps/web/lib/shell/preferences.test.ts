@@ -4,6 +4,7 @@ import {
   applyArtifactWidth,
   createPreferencesSaver,
   loadPreferences,
+  loadStoredPreferences,
   PREFERENCES_PATH,
   readPreferences,
   spaceRightOfRail,
@@ -96,6 +97,24 @@ describe("wire", () => {
     expect(toWire({ splitPanes: split })).toEqual({ split_panes: split });
   });
 
+  it("reads the last seen release note and the account's creation time (KOBE-1000)", () => {
+    expect(
+      readPreferences({
+        preferences: { lastSeenRelease: "2026-12-11-whats-new" },
+        accountCreatedAt: "2026-12-01T10:00:00.000Z",
+      }),
+    ).toEqual({
+      lastSeenRelease: "2026-12-11-whats-new",
+      accountCreatedAt: "2026-12-01T10:00:00.000Z",
+    });
+    expect(
+      readPreferences({ preferences: { lastSeenRelease: "latest" }, accountCreatedAt: "soon" }),
+    ).toEqual({});
+    expect(toWire({ lastSeenRelease: "2026-12-11-a", accountCreatedAt: "x" })).toEqual({
+      last_seen_release: "2026-12-11-a",
+    });
+  });
+
   it("writes only the keys that changed, in wire casing", () => {
     expect(toWire({ railCollapsed: false })).toEqual({ rail_collapsed: false });
     expect(toWire({ railWidth: 360, artifactWidth: null })).toEqual({
@@ -120,6 +139,7 @@ describe("load", () => {
     const fetchFn = vi.fn(async () => Response.json({ code: "server_error" }, { status: 500 }));
     expect(await loadPreferences(fetchFn, log)).toEqual({});
     expect(log).toHaveBeenCalledOnce();
+    expect(await loadStoredPreferences(fetchFn, log)).toBeNull();
   });
 
   it("survives a network failure", async () => {

@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildReleaseNotes,
+  groupByArea,
+  latestNotes,
+  newestNoteId,
+  notesSince,
+  ReleaseNotesBuildError,
+  type ReleaseNote,
+} from "./release-notes.js";
+import { RELEASE_NOTES } from "./whats-new.js";
+
+/** KOBE-1000: release notes are checked at build time and selected per member. */
+const PAGES = [
+  { slug: "agents/skills", section: "Agents and skills" },
+  { slug: "admin/system-health", section: "Site admin" },
+];
+const SECTIONS = ["Agents and skills", "Site admin", "Getting started"];
+const NOTE = [
+  "title: Test tab fixed",
+  "summary: The Test tab works beside the chat.",
+  "guide: agents/skills.md#the-skill-builder",
+  "audience: member",
+].join("\n");
+
+const build = (files: Record<string, string>) =>
+  buildReleaseNotes(
+    Object.entries(files).map(([name, content]) => ({ name, content })),
+    PAGES,
+    SECTIONS,
+  );
+
+function problemsOf(files: Record<string, string>): readonly string[] {
+  try {
+    build(files);
+  } catch (e) {
+    if (e instanceof ReleaseNotesBuildError) return e.problems;
+    throw e;
+  }
+  return [];
+}
+
+describe("buildReleaseNotes", () => {
+  it("reads a note: id and date from the file name, link to the page, area from its section", () => {
+    expect(build({ "2026-12-11-test-tab.yaml": NOTE })).toEqual([
+      {
+        id: "2026-12-11-test-tab",
+        date: "2026-12-11",
+        title: "Test tab fixed",
+        summary: "The Test tab works beside the chat.",
+        href: "/docs/agents/skills#the-skill-builder",
+        audience: "member",
+        area: "Agents and skills",
+        icon: "sparkles",
+      },
+    ]);
+  });
+
+  it("sorts by id and keeps an explicit area and icon", () => {
+    const notes = build({
+      "2026-12-12-b.yaml": NOTE,
+      "2026-12-11-z.yaml": `${NOTE}\narea: Getting started\nicon: zap`,
+    });
+    expect(notes.map((n) => n.id)).toEqual(["2026-12-11-z", "2026-12-12-b"]);
+    expect(notes[0]).toMatchObject({ area: "Getting started", icon: "zap" });
+  });
+
+  it("fails on a malformed note, listing every problem", () => {
+    const problems = problemsOf({
+      "notes.yaml": NOTE,
+      "2026-13-40-bad-date.yaml": NOTE,
+      "2026-12-11-missing.yaml": "title: T\nguide: agents/skills.md\naudience: member",
+      "2026-12-11-audience.yaml": NOTE.replace("audience: member", "audience: everyone"),
+      "2026-12-11-gone.yaml": NOTE.replace("agents/skills.md", "agents/gone.md"),
+      "2026-12-11-area.yaml": `${NOTE}\narea: Nowhere`,
+      "2026-12-11-extra.yaml": `${NOTE}\ncolour: red`,
+      "2026-12-11-icon.yaml": `${NOTE}\nicon: rocket`,
+      "2026-12-11-yaml.yaml": "title: [unclosed",
+    });
+    const text = problems.join("\n");
+    expect(text).toContain("docs/release-notes/notes.yaml: the file name must be");
+    expect(text).toContain("2026-13-40-bad-date.yaml: 2026-13-40 is not a date");
+    expect(text).toContain("2026-12-11-missing.yaml: summary is required");
+    expect(text).toContain("2026-12-11-audience.yaml: audience must be one of: member, admin");
+    expect(text).toContain("2026-12-11-gone.yaml: guide links to docs/guide/agents/gone.md");
+    expect(text).toContain('2026-12-11-area.yaml: unknown area "Nowhere"');
+    expect(text).toContain("2026-12-11-extra.yaml");
+    expect(text).toContain("2026-12-11-icon.yaml: icon must be one of");
+    expect(text).toContain("2026-12-11-yaml.yaml: not valid YAML");
+    expect(problems).toHaveLength(9);
+  });
+
+  it("refuses a summary over one line or too long", () => {
+    expect(
+      problemsOf({ "2026-12-11-a.yaml": `${NOTE}`.replace(/summary: .*/, "summary: |\n  a\n  b") }),
+    ).toEqual(["docs/release-notes/2026-12-11-a.yaml: summary must be one line"]);
+    expect(
+      problemsOf({
+        "2026-12-11-a.yaml": NOTE.replace(/summary: .*/, `summary: ${"x".repeat(241)}`),
+      }),
+    ).toHaveLength(1);
+  });
+});
+
+const note = (id: string, audience: "member" | "admin", area = "A"): ReleaseNote => ({
+  id,
+  date: id.slice(0, 10),
+  title: id,
+  summary: "s",
+  href: "/docs/x",
+  audience,
+  area,
+  icon: "sparkles",
+});
+
+const NOTES = [
+  note("2026-12-01-old", "member"),
+  note("2026-12-05-admin", "admin", "B"),
+  note("2026-12-11-new", "member"),
+  note("2026-12-11-zz-admin", "admin", "B"),
+];
+
+describe("notesSince", () => {
+  it("members get member notes newer than their last seen, newest first", () => {
+    expect(
+      notesSince(NOTES, { lastSeen: "2026-12-01-old", admin: false }).map((n) => n.id),
+    ).toEqual(["2026-12-11-new"]);
+  });
+
+  it("admins also get admin notes", () => {
+    expect(notesSince(NOTES, { lastSeen: "2026-12-01-old", admin: true }).map((n) => n.id)).toEqual(
+      ["2026-12-11-zz-admin", "2026-12-11-new", "2026-12-05-admin"],
+    );
+  });
+
+  it("nothing once the newest note was seen", () => {
+    expect(notesSince(NOTES, { lastSeen: "2026-12-11-zz-admin", admin: true })).toEqual([]);
+  });
+
+  it("never stored: the notes after the account's creation day; a brand-new account none", () => {
+    const since = (accountCreatedAt: string | undefined) =>
+      notesSince(NOTES, { lastSeen: undefined, accountCreatedAt, admin: false }).map((n) => n.id);
+    expect(since("2026-12-04T09:00:00.000Z")).toEqual(["2026-12-11-new"]);
+    expect(since("2026-12-11T09:00:00.000Z")).toEqual([]);
+    expect(since(undefined)).toEqual([]);
+    expect(since("not a date")).toEqual([]);
+  });
+});
+
+describe("selection helpers", () => {
+  it("newestNoteId", () => {
+    expect(newestNoteId(NOTES)).toBe("2026-12-11-zz-admin");
+    expect(newestNoteId([])).toBeNull();
+  });
+
+  it("latestNotes keeps the audience and the limit", () => {
+    expect(latestNotes(NOTES, false, 1).map((n) => n.id)).toEqual(["2026-12-11-new"]);
+  });
+
+  it("groupByArea: the group with the newest note first", () => {
+    const groups = groupByArea(notesSince(NOTES, { lastSeen: "2026-11-01-x", admin: true }));
+    expect(groups.map((g) => [g.area, g.notes.map((n) => n.id)])).toEqual([
+      ["B", ["2026-12-11-zz-admin", "2026-12-05-admin"]],
+      ["A", ["2026-12-11-new", "2026-12-01-old"]],
+    ]);
+  });
+});
+
+describe("the repository's notes (docs/release-notes)", () => {
+  it("are built into the package", () => {
+    expect(RELEASE_NOTES.length).toBeGreaterThan(0);
+    expect(RELEASE_NOTES.some((n) => n.id === "2026-12-11-whats-new-dialog")).toBe(true);
+  });
+});

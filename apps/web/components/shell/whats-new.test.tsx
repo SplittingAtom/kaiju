@@ -1,0 +1,209 @@
+// @vitest-environment happy-dom
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import type { ReleaseNote } from "@kaiju/guide/whats-new";
+import axe from "axe-core";
+import type { ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BuildInfoProvider } from "../../lib/build/build-info-context";
+import type { LayoutPreferences, LayoutPreferencesApi } from "../../lib/shell/preferences";
+import { requestWhatsNew } from "../../lib/shell/whats-new-request";
+import { CommandBindingsProvider, useBoundCommands } from "./command-bindings";
+import { WHATS_NEW_TITLE, WhatsNew } from "./whats-new";
+
+vi.mock("next/link", () => ({
+  default: ({ href, children, onClick, ...rest }: Record<string, unknown>) => (
+    <a
+      href={href as string}
+      {...rest}
+      onClick={(e) => {
+        e.preventDefault();
+        (onClick as (() => void) | undefined)?.();
+      }}
+    >
+      {children as ReactNode}
+    </a>
+  ),
+}));
+
+/**
+ * KOBE-1000 (WN-2, WN-3): the What's new dialog opens once with the notes newer than the member's
+ * last seen, for their audience, grouped by area; Got it, Esc and Learn more store the newest as
+ * seen; it reopens from the palette's command and the profile menu's request.
+ */
+const note = (id: string, audience: "member" | "admin", area: string, title = id): ReleaseNote => ({
+  id,
+  date: id.slice(0, 10),
+  title,
+  summary: `${title} summary.`,
+  href: `/docs/${id}`,
+  audience,
+  area,
+  icon: audience === "admin" ? "database" : "sparkles",
+});
+
+const NOTES: readonly ReleaseNote[] = [
+  note("2026-12-01-old", "member", "Chat and threads", "Old change"),
+  note("2026-12-11-test-tab", "member", "Agents and skills", "Test tab fixed"),
+  note("2026-12-11-ha", "admin", "Site admin", "HA Postgres"),
+  note("2026-12-11-whats-new", "member", "Getting started", "What's new dialog"),
+];
+const NEWEST = "2026-12-11-whats-new";
+
+let siteRole: "admin" | null = null;
+beforeEach(() => {
+  siteRole = null;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL) => {
+      const path = new URL(String(input), "http://kaiju.test").pathname;
+      if (path === "/v1/me") {
+        return Response.json({ user: { id: "u", name: "Ann", email: "a@b.test" }, siteRole });
+      }
+      if (path === "/v1/team") {
+        return Response.json({
+          team: { id: "t", slug: "fin", name: "Finance" },
+          role: "member",
+          permissions: ["team.chat"],
+        });
+      }
+      return Response.json({}, { status: 404 });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+function Palette() {
+  const bound = useBoundCommands();
+  return (
+    <button type="button" onClick={() => bound["whats-new"]?.onSelect?.(undefined as never)}>
+      Run What&apos;s new
+    </button>
+  );
+}
+
+function renderDialog(
+  preferences: LayoutPreferences | null,
+  extra: Partial<LayoutPreferencesApi> = {},
+) {
+  const save = vi.fn();
+  const layout: LayoutPreferencesApi = { preferences, save, ...extra };
+  const view = render(
+    <BuildInfoProvider
+      value={{
+        kind: "image",
+        sha: "1e6fff80abcd",
+        date: "2026-12-11T20:15:00.000Z",
+        version: null,
+      }}
+    >
+      <CommandBindingsProvider>
+        <div data-kaiju-chat="">
+          <Palette />
+          <WhatsNew layout={layout} notes={NOTES} />
+        </div>
+      </CommandBindingsProvider>
+    </BuildInfoProvider>,
+  );
+  return { save, ...view };
+}
+
+const dialog = () => screen.findByRole("dialog", { name: WHATS_NEW_TITLE });
+
+describe("WhatsNew", () => {
+  it("opens once with the member notes since the last seen, grouped by area, newest first", async () => {
+    renderDialog({ lastSeenRelease: "2026-12-01-old" });
+    const d = await dialog();
+    expect(within(d).getByText("Build", { exact: false }).textContent).toContain("1e6fff80abcd");
+    expect(
+      within(d)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(["Getting started", "Agents and skills"]);
+    expect(within(d).queryByText("HA Postgres")).toBeNull();
+    expect(within(d).queryByText("Old change")).toBeNull();
+    expect(within(d).getByRole("link", { name: "Learn more: Test tab fixed" })).toHaveProperty(
+      "href",
+      "http://localhost:3000/docs/2026-12-11-test-tab",
+    );
+  });
+
+  it("admins also see admin notes", async () => {
+    siteRole = "admin";
+    renderDialog({ lastSeenRelease: "2026-12-01-old" });
+    expect(within(await dialog()).getByText("HA Postgres")).toBeTruthy();
+  });
+
+  it("Got it stores the newest note as seen, returns the focus, and does not reopen", async () => {
+    const { save, rerender } = renderDialog({ lastSeenRelease: "2026-12-01-old" });
+    const d = await dialog();
+    await userEvent.click(within(d).getByRole("button", { name: "Got it" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(save).toHaveBeenCalledWith({ lastSeenRelease: NEWEST });
+    rerender(<div />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("Esc closes and counts as seen", async () => {
+    const { save } = renderDialog({ lastSeenRelease: "2026-12-01-old" });
+    await dialog();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(save).toHaveBeenCalledWith({ lastSeenRelease: NEWEST });
+  });
+
+  it("Learn more closes it and counts as seen", async () => {
+    const { save } = renderDialog({ lastSeenRelease: "2026-12-01-old" });
+    await userEvent.click(
+      within(await dialog()).getByRole("link", { name: "Learn more: Test tab fixed" }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(save).toHaveBeenCalledWith({ lastSeenRelease: NEWEST });
+  });
+
+  it("stays closed with nothing new, for a brand-new account, and when loading failed", async () => {
+    const seen = renderDialog({ lastSeenRelease: NEWEST });
+    const fresh = renderDialog({ accountCreatedAt: "2026-12-11T08:00:00.000Z" });
+    const failed = renderDialog({}, { loadFailed: true });
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    for (const v of [seen, fresh, failed]) expect(v.save).not.toHaveBeenCalled();
+  });
+
+  it("an account made before the notes sees them once (no last seen stored yet)", async () => {
+    renderDialog({ accountCreatedAt: "2026-11-20T08:00:00.000Z" });
+    expect(within(await dialog()).getByText("Old change")).toBeTruthy();
+  });
+
+  it("reopens from the palette command and the profile menu, listing the latest notes", async () => {
+    renderDialog({ lastSeenRelease: NEWEST });
+    await userEvent.click(screen.getByRole("button", { name: "Run What's new" }));
+    const d = await dialog();
+    await waitFor(() => expect(within(d).getByText("What's new dialog")).toBeTruthy());
+    expect(
+      within(d).getByText("Nothing new since you last looked.", { exact: false }),
+    ).toBeTruthy();
+    await userEvent.click(within(d).getByRole("button", { name: "Got it" }));
+    act(() => requestWhatsNew());
+    expect(await dialog()).toBeTruthy();
+  });
+
+  it("has no axe violations (WCAG 2.1 A and AA)", async () => {
+    siteRole = "admin";
+    renderDialog({ lastSeenRelease: "2026-12-01-old" });
+    const d = await dialog();
+    await waitFor(() => expect(within(d).getByText("HA Postgres")).toBeTruthy());
+    // The dialog itself: Radix hides the rest of the page (the test palette button) from readers.
+    const found = await axe.run(d, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(found.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+  });
+});

@@ -1,0 +1,6 @@
+title: Faster live updates under load
+summary: Answers and run status stream to open conversations faster when many people use Kaiju at once.
+guide: admin/system-health.md#database
+audience: admin
+area: Site admin
+icon: zap

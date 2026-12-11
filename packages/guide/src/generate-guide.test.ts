@@ -10,14 +10,19 @@ import { afterEach, describe, expect, it } from "vitest";
 const SCRIPT = fileURLToPath(new URL("../scripts/generate-guide.mjs", import.meta.url));
 let dir = "";
 
-function run(files: Record<string, string>) {
+function run(files: Record<string, string>, notes?: Record<string, string>) {
   dir = mkdtempSync(join(tmpdir(), "kaiju-guide-"));
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, "guide", path)), { recursive: true });
     writeFileSync(join(dir, "guide", path), content);
   }
+  mkdirSync(join(dir, "notes"));
+  for (const [name, content] of Object.entries(notes ?? {})) {
+    writeFileSync(join(dir, "notes", name), content);
+  }
   const out = join(dir, "pages.ts");
-  const r = spawnSync(process.execPath, [SCRIPT, join(dir, "guide"), out], { encoding: "utf8" });
+  const args = [SCRIPT, join(dir, "guide"), out, ...(notes ? [join(dir, "notes")] : [])];
+  const r = spawnSync(process.execPath, args, { encoding: "utf8" });
   return { ...r, out };
 }
 
@@ -48,5 +53,20 @@ describe("scripts/generate-guide.mjs", () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain('docs/guide/a.md: unknown section "Nope"');
     expect(r.stderr).toContain("docs/guide/c.md: title is required");
+  });
+
+  it("writes the release notes beside the pages (KOBE-1000)", () => {
+    const note = "title: T\nsummary: S.\nguide: sub/b.md#x\naudience: admin\n";
+    const r = run({ "a.md": PAGE, "sub/b.md": B }, { "2026-12-11-t.yaml": note });
+    expect(r.status, r.stderr).toBe(0);
+    const source = readFileSync(join(dir, "release-notes.ts"), "utf8");
+    expect(source).toContain("export const RELEASE_NOTES: readonly ReleaseNote[] = [");
+    expect(source).toContain('"href": "/docs/sub/b#x"');
+  });
+
+  it("exits 1 on a malformed release note (KOBE-1000)", () => {
+    const r = run({ "a.md": PAGE, "sub/b.md": B }, { "2026-12-11-t.yaml": "title: T\n" });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("docs/release-notes/2026-12-11-t.yaml: summary is required");
   });
 });

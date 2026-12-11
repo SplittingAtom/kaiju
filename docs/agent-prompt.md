@@ -51,7 +51,10 @@ Rules: tests first; a new dependency, image or service gets an entry in THIRD_PA
 tools/license-check/inventory.yaml; outside MIT/Apache/BSD/MPL: mark it `pending: gate review`
 with a reason and carry on, never stop to ask);
 user-facing docs: decide how the change belongs in docs/guide/ (served at /docs and /llms.txt) and
-update the pages in the same change, or note in the ledger why none is needed;
+update the pages in the same change, or note in the ledger why none is needed; a user-visible
+change also adds a release note (docs/release-notes/<YYYY-MM-DD>-<slug>.yaml, see its README)
+for the What's new dialog, else `release-note: none` and the reason in the ledger (CI checks a
+guide change has one or the other);
 notes in docs/ledger/KOBE-<N>.md (template; stay under ~150 lines, link
 evidence instead of pasting logs). An audit event's docs/audit-log.md row goes in its area's
 packages/db/src/audit/events/<area>.doc.ts, then `pnpm --filter @kaiju/db audit:doc`; never edit

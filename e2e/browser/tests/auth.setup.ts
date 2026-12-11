@@ -1,5 +1,5 @@
 import { expect, test as setup } from "@playwright/test";
-import { SHELL_TIMEOUT_MS, STORAGE_STATE } from "./support/constants.js";
+import { ALL_NOTES_SEEN, SHELL_TIMEOUT_MS, STORAGE_STATE } from "./support/constants.js";
 import { pinTeam } from "./support/team.js";
 
 /** Signs in once with the password form and saves the session (cookies, the team in storage). */
@@ -28,6 +28,19 @@ setup("sign in", async ({ page }) => {
       timeout: SHELL_TIMEOUT_MS,
     })
     .toMatch(/^[0-9a-f-]{36}$/);
+  // KOBE-1000: every release note seen, so no spec meets the What's new dialog after a deploy.
+  const seen = await page.evaluate(
+    async (lastSeen) =>
+      (
+        await fetch("/v1/me/preferences", {
+          method: "PUT",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ last_seen_release: lastSeen }),
+        })
+      ).status,
+    ALL_NOTES_SEEN,
+  );
+  expect(seen).toBe(200);
   // KAIJU_TEAM pins the team the specs run in (support/team.ts).
   await pinTeam(page);
   await page.context().storageState({ path: STORAGE_STATE });
