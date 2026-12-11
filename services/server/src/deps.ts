@@ -121,6 +121,7 @@ import { SSO_OFF, ssoNet, type SsoSettings } from "./sso/settings.js";
 import { createListenClient, type ListenClient } from "./pg-listen.js";
 import { registerSaveEmbedder } from "./memory/embeddings/save-hook.js";
 import type { ServerDepsOptions } from "./deps-options.js";
+import { SITE_FACTS_POOL_MAX } from "./startup/db-budget.js";
 import { observePool } from "@kaiju/telemetry";
 
 export type { ServerDepsOptions } from "./deps-options.js";
@@ -317,8 +318,6 @@ export interface ServerDeps {
   close(): Promise<void>;
 }
 
-/** Connections of the KOBE-934 Site facts pool (reads only, one short transaction each). */
-const SITE_FACTS_POOL_MAX = 4;
 
 const digest = (value: string): Buffer => createHash("sha256").update(value).digest();
 

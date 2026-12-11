@@ -159,7 +159,8 @@ securityContext:
 {{/*
 Postgres connection budget (KOBE-736). The server's pool sizes, its replica count and the full
 pools of every other component that connects (scheduler, model gateway, egress proxy: replicas x
-(pool + 1 LISTEN connection); the model gateway also holds the member rate limiter's own pool,
+(pool + 1 LISTEN connection); the scheduler also holds the KOBE-934 Site facts pool (4, counted
+since KOBE-966); the model gateway also holds the member rate limiter's own pool,
 `modelGateway.database.ratePoolMax`, KOBE-810), so the server can warn at start when the total nears
 max_connections. An estimate: rollout surge pods, the migrate Job and `kaiju backup` come on top.
 */}}
@@ -168,7 +169,9 @@ max_connections. An estimate: rollout surge pods, the migrate Job and `kaiju bac
 {{- $sched := .Values.scheduler -}}
 {{- $g := include "kaiju.modelGatewayValues" . | fromJson -}}
 {{- $e := include "kaiju.egressProxyValues" . | fromJson -}}
-{{- $peers := add (mul (int $sched.replicas) (add1 (int $sched.database.poolMax))) (mul (int $g.replicas) (add1 (add (int $g.database.poolMax) (int $g.database.ratePoolMax)))) (mul (int (default 1 $e.replicas)) (add1 (int $e.database.poolMax))) -}}
+{{- /* The scheduler's KOBE-934 Site facts pool: SITE_FACTS_POOL_MAX in services/server/src/startup/db-budget.ts. */ -}}
+{{- $siteFacts := 4 -}}
+{{- $peers := add (mul (int $sched.replicas) (add1 (add (int $sched.database.poolMax) $siteFacts))) (mul (int $g.replicas) (add1 (add (int $g.database.poolMax) (int $g.database.ratePoolMax)))) (mul (int (default 1 $e.replicas)) (add1 (int $e.database.poolMax))) -}}
 - name: KAIJU_DB_POOL_MAX
   value: {{ int $s.poolMax | quote }}
 - name: KAIJU_DB_STREAM_POOL_MAX

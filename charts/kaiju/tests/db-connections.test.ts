@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { parseAllDocuments } from "yaml";
@@ -54,8 +55,9 @@ describe("Postgres connection budget (KOBE-736)", () => {
     expect(value(server, "KAIJU_DB_POOL_MAX")).toBe("10");
     expect(value(server, "KAIJU_DB_STREAM_POOL_MAX")).toBe("4");
     expect(value(server, "KAIJU_DB_BUDGET_SERVER_REPLICAS")).toBe("2");
-    // scheduler 1 x (10 + 1) + model gateway 2 x (10 + 1 + 2 rate limiter) + egress proxy 1 x (10 + 1)
-    expect(value(server, "KAIJU_DB_BUDGET_PEER_CONNECTIONS")).toBe("48");
+    // scheduler 1 x (10 + 4 Site facts + 1) + model gateway 2 x (10 + 1 + 2 rate limiter)
+    // + egress proxy 1 x (10 + 1)
+    expect(value(server, "KAIJU_DB_BUDGET_PEER_CONNECTIONS")).toBe("52");
     for (const name of ["kaiju-scheduler", "kaiju-model-gateway", "kaiju-egress-proxy"]) {
       expect(value(env(ms, name), "KAIJU_DB_POOL_MAX"), name).toBe("10");
     }
@@ -78,11 +80,22 @@ describe("Postgres connection budget (KOBE-736)", () => {
     expect(value(server, "KAIJU_DB_POOL_MAX")).toBe("20");
     expect(value(server, "KAIJU_DB_STREAM_POOL_MAX")).toBe("6");
     expect(value(server, "KAIJU_DB_BUDGET_SERVER_REPLICAS")).toBe("3");
-    // 1 x (4 + 1) + 3 x (5 + 1 + 3 rate limiter) + 2 x (8 + 1)
-    expect(value(server, "KAIJU_DB_BUDGET_PEER_CONNECTIONS")).toBe("50");
+    // 1 x (4 + 4 Site facts + 1) + 3 x (5 + 1 + 3 rate limiter) + 2 x (8 + 1)
+    expect(value(server, "KAIJU_DB_BUDGET_PEER_CONNECTIONS")).toBe("54");
     expect(value(env(ms, "kaiju-model-gateway"), "KAIJU_MODEL_GATEWAY_RATE_POOL_MAX")).toBe("3");
     expect(value(env(ms, "kaiju-model-gateway"), "KAIJU_DB_POOL_MAX")).toBe("5");
     expect(value(env(ms, "kaiju-egress-proxy"), "KAIJU_DB_POOL_MAX")).toBe("8");
+  });
+
+  it("counts the scheduler's Site facts pool at the server's size (KOBE-966)", () => {
+    // The chart cannot read the constant: pin that its 4 is SITE_FACTS_POOL_MAX.
+    const budget = readFileSync(
+      new URL("../../../services/server/src/startup/db-budget.ts", import.meta.url),
+      "utf8",
+    );
+    expect(budget).toMatch(/export const SITE_FACTS_POOL_MAX = 4;/);
+    const helpers = readFileSync(new URL("../templates/_helpers.tpl", import.meta.url), "utf8");
+    expect(helpers).toMatch(/\$siteFacts := 4/);
   });
 
   it("rejects a pool size outside 1..200", () => {
