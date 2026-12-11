@@ -156,7 +156,8 @@ describe("app pools across a switchover (KOBE-967)", () => {
     try {
       // What a standby answers: a write in a read-only transaction fails with 25006.
       await client.query("SET default_transaction_read_only = on");
-      pid = (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]?.pid ?? 0;
+      pid =
+        (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]?.pid ?? 0;
     } finally {
       client.release();
     }
@@ -178,7 +179,8 @@ describe("app pools across a switchover (KOBE-967)", () => {
     let pid: number;
     try {
       await client.query("SET default_transaction_read_only = on");
-      pid = (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]?.pid ?? 0;
+      pid =
+        (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]?.pid ?? 0;
     } finally {
       client.release();
     }
