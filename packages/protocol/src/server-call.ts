@@ -61,7 +61,9 @@ export type ServerCallPurpose = z.infer<typeof serverCallPurposeSchema>;
  * optional: {@link OPTIONAL_RUN_SERVER_CALL_PURPOSES}), and the Smart Starters job's
  * (`smart_starters`, KOBE-894: a Workspace's nightly or on-demand refresh rewords its popular
  * topics into generic starters; run-less, paid by a Workspace admin's budget lines and the
- * Workspace's). Append new purposes at the end, each
+ * Workspace's), and the skill builder's trigger test (`skill_trigger_test`, KOBE-964: a member asks
+ * which prompts a draft's description would fire; run-less, on the member's own budget). Append
+ * new purposes at the end, each
  * with its `SERVER_CALL_LIMITS` entry (the compiler insists) and, if it asks for structured output,
  * a `SERVER_CALL_RESPONSE_FORMATS` entry.
  */
@@ -72,17 +74,22 @@ export const SERVER_CALL_TOKEN_PURPOSES = [
   "memory_learn",
   "memory_embed",
   "smart_starters",
+  "skill_trigger_test",
 ] as const;
 export const serverCallTokenPurposeSchema = z.enum(SERVER_CALL_TOKEN_PURPOSES);
 export type ServerCallTokenPurpose = z.infer<typeof serverCallTokenPurposeSchema>;
 
 /**
- * Purposes no completed run triggers (KOBE-564: a member's own request; KOBE-894: a Workspace's
- * Smart Starters refresh): their token names no `thread_id` or `run_id`, the gateway skips the
+ * Purposes no completed run triggers (KOBE-564 and KOBE-964: a member's own request; KOBE-894: a
+ * Workspace's Smart Starters refresh): their token names no `thread_id` or `run_id`, the gateway skips the
  * run check, and the usage row has a NULL `run_id` (its `kind` is the purpose). Every other
  * purpose is bound to a completed run (or names one optionally).
  */
-export const RUNLESS_SERVER_CALL_PURPOSES = ["skill_manifest", "smart_starters"] as const;
+export const RUNLESS_SERVER_CALL_PURPOSES = [
+  "skill_manifest",
+  "smart_starters",
+  "skill_trigger_test",
+] as const;
 export type RunlessServerCallPurpose = (typeof RUNLESS_SERVER_CALL_PURPOSES)[number];
 
 /**
@@ -262,6 +269,20 @@ export const SERVER_CALL_LIMITS = {
     max_message_chars: 24_000,
     max_body_bytes: SERVER_CALL_MAX_BODY_BYTES,
     temperature: 0.2,
+  },
+  // KOBE-964 (spec skill-builder SB-13): the skill builder's trigger test. Two kinds of call, the
+  // same caps: writing should-trigger and near-miss prompts for a description, then (a separate
+  // call that never sees which is which) judging which prompts the description would fire. The
+  // input is a description (at most 1,024 characters) and up to a dozen short prompts; the reply
+  // a small JSON object. Temperature 0 (a routing judgement); the member clicks Run, so 100 %.
+  skill_trigger_test: {
+    max_output_tokens: 1536,
+    reasoning_max_output_tokens: 4096,
+    timeout_ms: 60_000,
+    skip_at_percent: 100,
+    max_message_chars: 24_000,
+    max_body_bytes: SERVER_CALL_MAX_BODY_BYTES,
+    temperature: 0,
   },
 } as const satisfies Record<ServerCallTokenPurpose, ServerCallLimit>;
 

@@ -30,6 +30,7 @@ import { editSkillKey, useChatSession, useKaijuExtras } from "./kaiju-runtime";
 import { useSkillPick } from "./plus-skills";
 import { isReadOnlyThread } from "./project-bar";
 import { WhyMemoriesAction } from "./why-memories";
+import { SaveAsCaseAction } from "../skills/save-test-case-action";
 import { SentAttachments } from "./attachment-chips";
 import { Markdown } from "./markdown";
 import {
@@ -371,6 +372,7 @@ function AnswerMessage({ meta }: { readonly meta: KaijuMessageMeta | undefined }
               <ContinueAction />
               <AnswerFeedbackButtons />
               <CompactNowButton />
+              <SaveAsCaseAction />
             </ActionBarPrimitive.Root>
             {!running && <MessageFooter />}
           </div>

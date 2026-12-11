@@ -431,6 +431,13 @@ function SkillTab({
   const closeTab = panel?.closeTab;
   const title = useCallback((name: string) => onTitle(id, name), [id, onTitle]);
   const close = useCallback(() => closeTab?.(id), [closeTab, id]);
+  // KOBE-964: the builder's requests go to this conversation's composer, never sent by themselves.
+  const threadId = useKaijuExtras()?.state.threadId ?? null;
+  const ask = useCallback(
+    (text: string) =>
+      threadId !== null && session.composerInserts.request(threadId, text, "the skill builder"),
+    [session, threadId],
+  );
   return (
     <SkillBuilderTab
       teamId={session.teamId}
@@ -438,6 +445,7 @@ function SkillTab({
       titleId={artifactTitleId(id)}
       onTitle={title}
       onClose={close}
+      ask={ask}
     />
   );
 }

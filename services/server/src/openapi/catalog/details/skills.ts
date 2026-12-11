@@ -13,6 +13,8 @@ import {
   skillEvalStartedSchema,
   skillImportRequestSchema,
   startSkillEvalBodySchema,
+  triggerTestEstimateRequestSchema,
+  triggerTestRequestSchema,
 } from "@kaiju/protocol";
 import { z } from "zod";
 import { addSchema, reassignSchema } from "../../../routes/catalog-maintainers.js";
@@ -185,6 +187,17 @@ const SkillEvalEstimateAnswer = named(
     runModel: skillEvalRunModelSchema,
     /** Why a Run would be refused now (shown before the click); null when it would start. */
     blocked: z.object({ code: z.string(), message: z.string() }).nullable(),
+  }),
+);
+const TriggerTestEstimateAnswer = untyped(
+  "SkillDraftTriggerTestEstimate",
+  obj({
+    rev: int,
+    calls: int,
+    prompts: int,
+    promptsHash: str,
+    model: str,
+    costUsd: nullable(num),
   }),
 );
 const evalModeQuery = {
@@ -742,6 +755,28 @@ const draftDetails: Readonly<Record<string, CatalogDetail>> = {
     ),
     responseDescription: "Under `If-Match: <rev>`. The version number inside is a placeholder.",
     errors: ["404", "409", "413", "422", "428", "429", "502", "503"],
+  },
+  "post /v1/skills/drafts/{id}/trigger-test/estimate": {
+    body: named("SkillDraftTriggerTestEstimateBody", triggerTestEstimateRequestSchema),
+    response: TriggerTestEstimateAnswer,
+    responseDescription:
+      "Nothing is stored. Send the result back as `estimated` with the same prompts to run it.",
+    errors: ["400", "404", "422", "503"],
+  },
+  "post /v1/skills/drafts/{id}/trigger-test": {
+    body: named("SkillDraftTriggerTestBody", triggerTestRequestSchema),
+    response: untyped(
+      "SkillDraftTriggerTest",
+      obj({
+        rev: int,
+        model: str,
+        generated: bool,
+        results: arr(obj({ prompt: str, shouldTrigger: bool, triggers: bool, reason: str })),
+      }),
+    ),
+    responseDescription:
+      "409 `estimate_stale` (with `estimate`) when the draft, the prompts or the model moved on since the estimate.",
+    errors: ["400", "404", "409", "413", "422", "429", "502", "503"],
   },
   "get /v1/skills/drafts/{id}/scan": {
     response: untyped(

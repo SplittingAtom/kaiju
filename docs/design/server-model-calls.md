@@ -67,6 +67,19 @@ Limits (`SERVER_CALL_LIMITS.smart_starters`): 1024 / 3072 output tokens, 60 s, m
 follow-ups. The titles travel between per-call nonce markers as data; the reply is screened by
 `services/server/src/smart-starters/privacy.ts` before anything is stored.
 
+**Skill builder trigger test (KOBE-964).** Purpose `skill_trigger_test`: the skill builder's
+**Run trigger test**, a member's own request like `skill_manifest` (`RUNLESS_SERVER_CALL_PURPOSES`:
+no `thread_id` or `run_id`; usage row `kind = skill_trigger_test`, no sandbox, NULL `run_id`,
+migration 0290), on the member's own budget lines. One or two calls per test on the team default
+model (never a fallback): without the member's prompts, one writes four should-trigger prompts and
+four near misses; then one judges each prompt, numbered and unmarked (it never sees which should
+fire). Limits (`SERVER_CALL_LIMITS.skill_trigger_test`): 1536 / 4096 output tokens, 60 s, messages
+up to 24 000 characters, 64 KiB body, temperature 0, skipped only at 100 %. The route
+(`services/server/src/routes/skill-drafts/trigger-test.ts`) answers an estimate first and runs only
+what was estimated (409 `estimate_stale` when the draft revision or prompt count moved on), 20 tests
+per member per 10 minutes, one at a time per member per replica. Name, description and prompts
+travel between per-call nonce delimiters as data.
+
 ## Decisions
 
 | Topic         | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

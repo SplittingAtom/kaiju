@@ -19,6 +19,7 @@ import { DraftNotices } from "../draft-notices";
 import { SaveVersionDialog } from "../save-version-dialog";
 import type { DraftEditor } from "../use-draft-editor";
 import { AgentChangeNotice } from "./agent-change-notice";
+import type { Ask } from "./ask-kaiju";
 import { BuilderEvals } from "./builder-evals";
 import { BuilderFiles } from "./builder-files";
 import { BuilderHistory } from "./builder-history";
@@ -53,10 +54,13 @@ export function BuilderBody({
   editor,
   titleId,
   onClose,
+  ask,
 }: {
   readonly editor: DraftEditor;
   readonly titleId: string;
   readonly onClose: () => void;
+  /** The conversation's composer (KOBE-964); absent: no select-and-ask or improve. */
+  readonly ask?: Ask | undefined;
 }) {
   const access = useTeamAccess();
   const { draft } = editor;
@@ -148,11 +152,11 @@ export function BuilderBody({
                   onDeleted={onClose}
                 />
               ) : s === "files" ? (
-                <BuilderFiles editor={editor} confirm={confirm} />
+                <BuilderFiles editor={editor} confirm={confirm} ask={ask} />
               ) : s === "test" ? (
                 <BuilderTest editor={editor} />
               ) : s === "evals" ? (
-                <BuilderEvals editor={editor} active={s === section} refresh={savedSeq} />
+                <BuilderEvals editor={editor} active={s === section} refresh={savedSeq} ask={ask} />
               ) : (
                 <BuilderHistory editor={editor} shownRev={shownRev} onShowRev={setShownRev} />
               )}
