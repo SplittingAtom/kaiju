@@ -2,8 +2,8 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (phase 1: chart, code, harness, docs); phase 2 (gate1 apply + 30-session
-  load test) waits for the coordinator
+- **Status:** phase 1 merged (#911, 54ba5ed7); phase 2 done on gate1 2026-12-11 (results below);
+  Workspace deletion of load-a / load-b waits for Chris
 - **Branch / worktree:** `kobe-966-postgres-sizing` in `../Kaiju-wt966`
 - **Related:** KOBE-967 (HA, CNPG 3 instances) reuses the connection budget below
 
@@ -67,7 +67,7 @@ Steady 90; worst case (every Deployment surging at once + migrate + backup + res
 `postgresVolume`, upgrade note); guide `docs/guide/admin/system-health.md` (PG disk). No member or
 agent-facing change.
 
-## Phase 2 plan (gate1; not run yet)
+## Phase 2 plan (gate1; run 2026-12-11, see results)
 
 gate1 runs an external Postgres (Deployment `pg`, Recreate, kobe-gate1-deps, PVC `pg-data` 5Gi
 Longhorn, no resources, all settings at defaults: max_connections 100, shared_buffers 128MB).
@@ -101,11 +101,55 @@ Longhorn, no resources, all settings at defaults: max_connections 100, shared_bu
    name back to its saved value) + restart; apply the saved Deployment; `helm upgrade -f
 v.yaml.bak --reset-values`. The PVC stays at 10Gi (volumes cannot shrink).
 
+## Phase 2 results (gate1, 2026-12-11, main 03170a1e37cb)
+
+Backups (never delete): the gate1 host, folder `backups-kobe-966-20261211T073333Z` beside the gate1 values (`kobe.sql`
+plain dump, `\unrestrict` checked; `globals.sql`; `postgresql.auto.conf` (empty before);
+`non-default-settings.txt`; `pg-deploy.yaml`; `pg-data-pvc.yaml`; `v.yaml.bak`, `v-cleanup.yaml`).
+
+Changes on gate1:
+
+- `pg-data` 5Gi -> 10Gi. The online resize failed with the stale-nsenter iSCSI error; pg was
+  stopped and the pg node's Longhorn instance-manager restarted (07:39 UTC). Side effect: every
+  volume with an engine or replica on that node went degraded and rebuilt (healthy again by
+  ~08:03); another app's database pod was recreated and came back. Kaiju was down ~4 min (07:37-07:41).
+- `ALTER SYSTEM` tier settings (as the chart defaults, incl. autovacuum_work_mem 64MB) and pg
+  Deployment resources 1-2 CPU / 2Gi: one restart. All services reconnected (LISTEN connections
+  back, both server pods' /healthz 200).
+- Helm rev 73 added the Bifrost egress rule for the stub; rev 74 removed it (values equal to
+  `v.yaml.bak` again). `systemHealth.postgresVolume` NOT set: gate1's chart predates #911 (the key
+  is unknown to its schema); set `{namespace: kobe-gate1-deps, claim: pg-data}` at the next deploy.
+
+Load test (`e2e/load-chat.sh`, 10 members x 3 sessions, 300 s, 40-line stub answers, ~3 s think):
+
+| Run (volume)      | Turns | Errors | send p95 | first event p95 | first text p95 | turn p95 | list/thread read p95 | Peak conns | Lock waits (peak / samples) | tx/s avg |
+| ----------------- | ----- | ------ | -------- | --------------- | -------------- | -------- | -------------------- | ---------- | --------------------------- | -------- |
+| 1 (degraded, 2/3) | 815   | 0      | 486 ms   | 600 ms          | 8.0 s          | 10.7 s   | 79 / 86 ms           | 52 / 200   | 16 / 85 of 309              | 779      |
+| 2 (healthy)       | 781   | 0      | 1192 ms  | 1368 ms         | 9.1 s          | 11.6 s   | 197 / 205 ms         | 58 / 200   | 17 / 164 of 309             | 692      |
+
+All turns completed, every answer was the stub's, 0 deadlocks, 0 rollbacks, 0 temp files. Peak
+by pool (run 2): server 20, gateway 13, event-stream 8, site-facts 5, gateway-rate 4. pg pod
+~0.8 CPU, ~540 MiB. WAL ~110 KB/s; database 196 -> 223 MB.
+
+**First bottleneck: commit latency x the global NOTIFY lock.** Nearly all lock waits are on
+`AccessExclusiveLock on object 0 of class 1262` (the notify queue lock every NOTIFYing
+transaction holds through its commit's WAL flush): run 2 logged 137 waits over 1 s (max 2.1 s) and
+155 `commit` statements over 1 s. Every event append NOTIFYs, so these commits serialize on
+fdatasync of the Longhorn volume (`pg_test_fsync`: ~3.5 ms fdatasync idle, ~290/s at best). This,
+not connections or CPU, sets send/first-event p95. Not fixed here (a design choice: e.g. NOTIFY
+from fewer transactions or after commit, `synchronous_commit` per append with resend-safe acks,
+or faster/local WAL storage) -> follow-up ticket. KOBE-967: synchronous replication would add
+the standby round trip to every NOTIFYing commit; measure it before turning it on.
+
+Waiting for Chris: approve the deletion of Workspaces **load-a** and **load-b** (requested
+08:11 UTC; Site console -> Workspaces; their sandboxes, claims and volumes go with them). The 10
+`load-*@load.test` members are deactivated; stub provider/alias and namespace removed.
+
 ## Evidence (acceptance criteria -> test or command output)
 
 - ac-1: this ledger + docs/install.md "Postgres connections"; `db-budget.test.ts`,
   `charts/kaiju/tests/db-connections.test.ts`.
-- ac-2: chart defaults + `db-connections.test.ts`; gate1 apply pending (phase 2).
-- ac-3: harness committed; 30-session run pending (phase 2).
+- ac-2: chart defaults + `db-connections.test.ts`; applied on gate1 2026-12-11 (results above).
+- ac-3: two 30-session runs, 0 errors, peak 58 of 200 connections; p95s in the table above.
 - ac-4: docs/install.md "Postgres sizing", System health; `pg_disk` tests
   (`checks/data/pg-disk.test.ts`, `storage/prometheus.test.ts`, chart `system-health.test.ts`).
