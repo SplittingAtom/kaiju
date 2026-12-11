@@ -197,7 +197,8 @@ export function createStreamReader(options: {
     text: string,
     values: readonly unknown[],
   ): Promise<R[]> {
-    if (!UUID.test(teamId)) return Promise.reject(new Error("stream reader: team id must be a UUID"));
+    if (!UUID.test(teamId))
+      return Promise.reject(new Error("stream reader: team id must be a UUID"));
     // Read-only, so safe to run again: a switchover (KOBE-967) is ridden out for a few seconds
     // instead of failing every open stream at once.
     return retryTransient(() => inTeamOnce<R>(teamId, text, values), {

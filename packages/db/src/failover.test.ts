@@ -41,9 +41,7 @@ describe("isTransientDbError (KOBE-967)", () => {
       ),
     ).toBe(true);
     expect(isTransientDbError(new Error("timeout exceeded when trying to connect"))).toBe(true);
-    expect(
-      isTransientDbError(new DatabaseConnectionLostError("lost", coded("57P01"))),
-    ).toBe(true);
+    expect(isTransientDbError(new DatabaseConnectionLostError("lost", coded("57P01")))).toBe(true);
   });
 
   it.each(["23505", "40001", "40P01", "57014", "42501", "28P01", "P0001"])(
@@ -113,7 +111,7 @@ describe("retryTransient (KOBE-967)", () => {
     const sleep = vi.fn((_ms: number) => Promise.resolve());
     const fn = vi.fn<() => Promise<string>>().mockRejectedValue(coded("57P01"));
     await expect(retryTransient(fn, { sleep })).rejects.toMatchObject({ code: "57P01" });
-    const total = sleep.mock.calls.reduce((n, c) => n + (c[0]), 0);
+    const total = sleep.mock.calls.reduce((n, c) => n + c[0], 0);
     expect(total).toBeGreaterThanOrEqual(4_000);
     expect(total).toBeLessThanOrEqual(6_000);
   });

@@ -111,9 +111,7 @@ describe("app pools across a switchover (KOBE-967)", () => {
           attempts += 1;
           await tx.execute(sql`INSERT INTO failover_probe (note) VALUES ('retried')`);
           if (attempts === 1) {
-            const { rows } = await tx.execute<{ pid: number }>(
-              sql`SELECT pg_backend_pid() AS pid`,
-            );
+            const { rows } = await tx.execute<{ pid: number }>(sql`SELECT pg_backend_pid() AS pid`);
             await terminate(rows[0]?.pid ?? 0);
             await tx.execute(sql`SELECT 1`);
           }
@@ -158,16 +156,14 @@ describe("app pools across a switchover (KOBE-967)", () => {
     try {
       // What a standby answers: a write in a read-only transaction fails with 25006.
       await client.query("SET default_transaction_read_only = on");
-      pid = (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
+      pid = (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]?.pid ?? 0;
     } finally {
       client.release();
     }
-    const err = await d.db
-      .execute(sql`INSERT INTO failover_probe (note) VALUES ('standby')`)
-      .then(
-        () => undefined,
-        (e: unknown) => e,
-      );
+    const err = await d.db.execute(sql`INSERT INTO failover_probe (note) VALUES ('standby')`).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
     expect(isTransientDbError(err)).toBe(true);
     expect(chain(err).some((e) => (e as { code?: unknown }).code === "25006")).toBe(true);
     // The next statement gets a fresh connection, which can write.
@@ -182,7 +178,7 @@ describe("app pools across a switchover (KOBE-967)", () => {
     let pid: number;
     try {
       await client.query("SET default_transaction_read_only = on");
-      pid = (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]!.pid;
+      pid = (await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows[0]?.pid ?? 0;
     } finally {
       client.release();
     }

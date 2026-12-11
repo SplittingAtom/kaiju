@@ -54,7 +54,9 @@ export function installDrizzleBeginFix(): void {
       };
       const session = new Session(client, this.dialect, this.schema, this.options);
       const tx = new Tx(this.dialect, session, this.schema);
-      await tx.execute(sql`begin${config ? sql` ${tx.getTransactionConfigSQL(config)}` : undefined}`);
+      await tx.execute(
+        sql`begin${config ? sql` ${tx.getTransactionConfigSQL(config)}` : undefined}`,
+      );
       try {
         const result = await fn(tx);
         await tx.execute(sql`commit`);
@@ -85,7 +87,10 @@ function isConnectionError(err: unknown): boolean {
   for (let e = err, i = 0; i < 8 && typeof e === "object" && e !== null; i++) {
     const code = (e as { code?: unknown }).code;
     if (typeof code === "string" && (code.startsWith("08") || code.startsWith("57P"))) return true;
-    if (e instanceof Error && /^(Connection terminated|Client has encountered|Client was closed)/.test(e.message))
+    if (
+      e instanceof Error &&
+      /^(Connection terminated|Client has encountered|Client was closed)/.test(e.message)
+    )
       return true;
     if ((e as { name?: unknown }).name === "DatabaseConnectionLostError") return true;
     e = (e as { cause?: unknown }).cause;

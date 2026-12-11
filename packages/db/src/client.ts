@@ -199,7 +199,9 @@ export function appSessionHook(
         (err as { code?: unknown } | null)?.code === READ_ONLY_SQLSTATE
       ) {
         log(err, READ_ONLY_SQLSTATE);
-        markLost(new DatabaseConnectionLostError("the connection reached a read-only standby", err));
+        markLost(
+          new DatabaseConnectionLostError("the connection reached a read-only standby", err),
+        );
       }
       return err;
     };
