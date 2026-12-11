@@ -15,11 +15,18 @@
 #             `load-stub` and catalog alias `load-stub`. Bifrost must be allowed to reach it:
 #               bifrost.networkPolicy.extraEgress: [{to: [{namespaceSelector: {matchLabels:
 #                 {kubernetes.io/metadata.name: kaiju-load-llm}}}], ports: [{protocol: TCP, port: 8080}]}]
-#   fixtures  members load-<a|b><n>@load.test (password: e2e/load/client.mjs), Workspaces load-a and
-#             load-b, the stub model as their default (re-runnable: existing ones are reused)
-#   load      the measured run (a warm-up turn per member first wakes the sandboxes, unmeasured)
-#   cleanup   removes the stub pod and its namespace (the provider, members and Workspaces stay;
-#             delete the Workspaces from the Site console when done)
+#   fixtures  members load-<a|b><n>@load.test, Workspaces load-a and load-b, the stub model as
+#             their default (re-runnable: existing ones are reused, deactivated ones reactivated)
+#   load      the measured run (a warm-up turn per member first wakes the sandboxes, unmeasured).
+#             Every answer must be the stub's canned text: a warm-up that is not aborts the run,
+#             and a measured one stops every session, so a real (paid) model is never loaded.
+#   cleanup   deactivates the members, removes the stub alias and provider, asks for the deletion
+#             of Workspaces load-a and load-b (a second Site admin approves it in the Site console;
+#             their sandboxes and volumes go with them), and removes the stub's namespace. Remove
+#             the Bifrost egress rule from the Helm values yourself.
+#
+# The members' password: KAIJU_LOAD_PASSWORD, else one generated on the first run and kept in
+# KAIJU_LOAD_STATE_DIR (default ~/.kaiju-load, mode 600), never printed.
 #
 # Knobs: KAIJU_LOAD_MEMBERS (10), KAIJU_LOAD_SESSIONS per member (3), KAIJU_LOAD_DURATION_S (300),
 # KAIJU_LOAD_LINES per answer (40, one every 60 ms), KAIJU_LOAD_THINK_MS between turns (3000),
@@ -57,11 +64,20 @@ if [[ "$context" != k3d-* && "$context" != "${KAIJU_LOAD_CONTEXT:-}" ]]; then
   echo "refusing to run against context '$context' (expected k3d-*, or set KAIJU_LOAD_CONTEXT=$context)" >&2
   exit 2
 fi
-if [[ "$STEPS" == *" stub "* || "$STEPS" == *" fixtures "* ]] && [[ -z "${KAIJU_LOAD_OWNER_EMAIL:-}" || -z "${KAIJU_LOAD_OWNER_PASSWORD:-}" ]]; then
-  echo "KAIJU_LOAD_OWNER_EMAIL and KAIJU_LOAD_OWNER_PASSWORD are required for the stub and fixtures steps" >&2
+if [[ "$STEPS" == *" stub "* || "$STEPS" == *" fixtures "* || "$STEPS" == *" load "* || "$STEPS" == *" cleanup "* ]] && [[ -z "${KAIJU_LOAD_OWNER_EMAIL:-}" || -z "${KAIJU_LOAD_OWNER_PASSWORD:-}" ]]; then
+  echo "KAIJU_LOAD_OWNER_EMAIL and KAIJU_LOAD_OWNER_PASSWORD are required" >&2
   exit 2
 fi
 
+# The members' password: from the environment, else generated once per install and kept locally.
+if [[ -z "${KAIJU_LOAD_PASSWORD:-}" ]]; then
+  state_dir="${KAIJU_LOAD_STATE_DIR:-$HOME/.kaiju-load}"
+  pw_file="$state_dir/$(printf '%s' "$context-$NS" | tr -c 'A-Za-z0-9_.-' '_').pw"
+  if [[ ! -s "$pw_file" ]]; then
+    (umask 077 && mkdir -p "$state_dir" && head -c 24 /dev/urandom | base64 | tr -d '/+=\n' >"$pw_file")
+  fi
+  KAIJU_LOAD_PASSWORD=$(cat "$pw_file")
+fi
 PODS=()
 # shellcheck source=lib/gate-common.sh
 source e2e/lib/gate-common.sh
@@ -74,6 +90,7 @@ load_client() { # json config → the step's output
   $KUBECTL -n "$NS" exec -i "$SERVER" -c server -- node --input-type=module - "$b64" <e2e/load/client.mjs 2>&1 || true
 }
 json_escape() { printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'; }
+password_json() { printf '"%s"' "$(json_escape "$KAIJU_LOAD_PASSWORD")"; }
 owner_json() {
   printf '{"email":"%s","password":"%s"}' "$(json_escape "${KAIJU_LOAD_OWNER_EMAIL:-}")" "$(json_escape "${KAIJU_LOAD_OWNER_PASSWORD:-}")"
 }
@@ -110,30 +127,41 @@ if [[ "$STEPS" == *" stub "* ]]; then
   printf '%s\n' "$st" | sed 's/^/     /'
   contains "stub provider added (or already there)" '^provider=(201|409)$' "$st"
   contains "stub catalog alias added (or already there)" '^catalog=(201|409)$' "$st"
+  # A 409 passes only if what is there is the stub (keyless, at the stub's URL): never a paid model.
+  contains "provider $PROVIDER is the keyless stub at its in-cluster URL" '^stub_provider=ok$' "$st"
+  contains "alias $ALIAS uses the stub provider's stub model" '^stub_alias=ok$' "$st"
+  if ((failed)); then verdict "Chat load test: FAILED (the stub model is not in place; nothing was loaded)"; exit 1; fi
 fi
 
 if [[ "$STEPS" == *" fixtures "* ]]; then
   echo "==> fixtures: $MEMBERS members in Workspaces load-a and load-b"
-  fx=$(load_client "$(printf '{"mode":"fixtures","base":"%s","owner":%s,"modelAlias":"%s","users":%s,"teams":%s}' \
-    "$BASE" "$(owner_json)" "$ALIAS" "$USERS" "$TEAMS")")
+  fx=$(load_client "$(printf '{"mode":"fixtures","base":"%s","owner":%s,"password":%s,"modelAlias":"%s","users":%s,"teams":%s}' \
+    "$BASE" "$(owner_json)" "$(password_json)" "$ALIAS" "$USERS" "$TEAMS")")
   printf '%s\n' "$fx" | sed 's/^/     /'
-  contains "both Workspaces use the stub model by default" '^models_b=200$' "$fx"
+  contains "Workspace load-a uses the stub model by default" '^models_a=200$' "$fx"
+  contains "Workspace load-b uses the stub model by default" '^models_b=200$' "$fx"
   contains "every member is in their Workspace" "^member_b$((MEMBERS / 2))=200$" "$fx"
   TEAM_IDS=$(field fixtures "$fx" | sed -n 's/.*"teams":\({[^}]*}\).*/\1/p')
 fi
 
 if [[ "$STEPS" == *" load "* ]]; then
   if [[ -z "${TEAM_IDS:-}" ]]; then
-    fx=$(load_client "$(printf '{"mode":"fixtures","base":"%s","owner":%s,"modelAlias":"%s","users":%s,"teams":%s}' \
-      "$BASE" "$(owner_json)" "$ALIAS" "$USERS" "$TEAMS")")
+    fx=$(load_client "$(printf '{"mode":"fixtures","base":"%s","owner":%s,"password":%s,"modelAlias":"%s","users":%s,"teams":%s}' \
+      "$BASE" "$(owner_json)" "$(password_json)" "$ALIAS" "$USERS" "$TEAMS")")
+    if ! grep -q '^models_a=200$' <<<"$fx" || ! grep -q '^models_b=200$' <<<"$fx"; then
+      fail "both Workspaces use the stub model by default"
+      verdict "Chat load test: FAILED (nothing was loaded)"
+      exit 1
+    fi
     TEAM_IDS=$(field fixtures "$fx" | sed -n 's/.*"teams":\({[^}]*}\).*/\1/p')
   fi
   echo "==> load: $MEMBERS members x $SESSIONS sessions for ${DURATION_S}s ($LINES-line answers, ~${THINK_MS} ms between turns)"
-  res=$(load_client "$(printf '{"mode":"load","base":"%s","users":%s,"teamIds":%s,"sessions":%d,"durationS":%d,"lines":%d,"thinkMs":%d,"rampS":%d}' \
-    "$BASE" "$USERS" "$TEAM_IDS" "$SESSIONS" "$DURATION_S" "$LINES" "$THINK_MS" "$RAMP_S")")
+  res=$(load_client "$(printf '{"mode":"load","base":"%s","password":%s,"users":%s,"teamIds":%s,"sessions":%d,"durationS":%d,"lines":%d,"thinkMs":%d,"rampS":%d}' \
+    "$BASE" "$(password_json)" "$USERS" "$TEAM_IDS" "$SESSIONS" "$DURATION_S" "$LINES" "$THINK_MS" "$RAMP_S")")
   printf '%s\n' "$res" | grep -v '^result=' | sed 's/^/     /'
   [[ -n "${KAIJU_LOAD_OUT:-}" ]] && field result "$res" >"$KAIJU_LOAD_OUT"
   contains "every member's warm-up turn was answered by the stub model" "^warm_ok=$MEMBERS$" "$res"
+  contains "every answer was the stub's canned text (no other model answered)" '^not_stub=0$' "$res"
   contains "no errors (API, streams, runs)" '^errors=0$' "$res"
   turns=$(field turns "$res")
   contains "every turn completed" "^completed=${turns:-x}$" "$res"
@@ -149,8 +177,20 @@ if [[ "$STEPS" == *" load "* ]]; then
 fi
 
 if [[ "$STEPS" == *" cleanup "* ]]; then
+  echo "==> cleanup: members, stub alias and provider, Workspace deletion, stub namespace"
+  cl=$(load_client "$(printf '{"mode":"cleanup","base":"%s","owner":%s,"providerId":"%s","modelAlias":"%s","users":%s,"teams":%s}' \
+    "$BASE" "$(owner_json)" "$PROVIDER" "$ALIAS" "$USERS" "$TEAMS")")
+  printf '%s\n' "$cl" | sed 's/^/     /'
+  contains "no load member left active" '^deactivated=[0-9]+$' "$cl"
+  if grep -q '^deactivate_failed_' <<<"$cl"; then fail "every load member deactivated"; fi
+  contains "stub alias removed" '^alias_deleted=(204|404)$' "$cl"
+  contains "stub provider removed" '^provider_deleted=(204|404)$' "$cl"
+  for t in a b; do
+    contains "deletion of Workspace load-$t requested (approve it in the Site console)" "^deletion_$t=(201|409|absent)$" "$cl"
+  done
   $KUBECTL delete namespace "$LLM_NS" --ignore-not-found --wait=false >/dev/null 2>&1 || true
   ok "stub model namespace removed"
+  echo "     remove the Bifrost extraEgress rule to $LLM_NS from the Helm values (helm upgrade --reset-values -f)"
 fi
 
 if ((failed)); then verdict "Chat load test: FAILED"; exit 1; fi

@@ -1588,7 +1588,7 @@ p95 latencies, the peak connections, lock waits and the transaction rate.
 | ----------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | `max_connections`                                                                   | 200                                           | the pools at the defaults (90) plus a full rollout, the migration Job, backups and operators (about 160) |
 | `shared_buffers` / `effective_cache_size`                                           | 512MB / 1536MB                                | a quarter / three quarters of a 2 GiB pod                                                                |
-| `work_mem` / `maintenance_work_mem`                                                 | 8MB / 128MB                                   | short OLTP queries; faster vacuum and index builds                                                       |
+| `work_mem` / `maintenance_work_mem` / `autovacuum_work_mem`                         | 8MB / 128MB / 64MB                            | short OLTP queries; faster vacuum and index builds; each of the 3 autovacuum workers capped              |
 | `max_wal_size` / `min_wal_size` / `checkpoint_timeout`                              | 2GB / 256MB / 10min                           | fewer, spread-out checkpoints under streaming writes                                                     |
 | `wal_compression`                                                                   | on                                            | less WAL for the `runs` and `run_events` page images                                                     |
 | `random_page_cost`                                                                  | 1.1                                           | SSD-backed block storage (Longhorn)                                                                      |
@@ -1596,6 +1596,15 @@ p95 latencies, the peak connections, lock waits and the transaction rate.
 | `log_min_duration_statement` / `log_lock_waits` / `track_io_timing`                 | 1000 / on / on                                | evidence for the next tuning round                                                                       |
 | Pod (`postgres.cnpg.resources`)                                                     | 1-2 CPU, 2 GiB (requests = limits for memory) | shared_buffers lives inside the memory limit                                                             |
 | Volume (`postgres.cnpg.storage.size`)                                               | 20 GiB recommended (default 10 GiB)           | room for WAL (up to `max_wal_size`), vacuum and a year of conversations; expandable                      |
+
+**Memory arithmetic for the 2 GiB pod.** shared_buffers 512 MB + autovacuum 3 x 64 MB
+(192 MB) + one manual maintenance task 128 MB + about 3 MB per open connection (90 at full pools:
+about 270 MB) + `work_mem` for the queries running at once (about 10 under this load, a sort or
+hash or two each: up to about 160 MB) comes to about 1.25 GB, leaving about 0.75 GB (over a third
+of the limit) for the rest and the page cache. At a full rollout's 160 connections it is about
+1.45 GB, still about 0.55 GB under the limit. The chart refuses a `shared_buffers` above 40 % of
+the pod's memory limit (or request), so a larger value cannot OOM-loop the instance; raise
+`postgres.cnpg.resources` with it.
 
 Your keys in `postgres.cnpg.parameters` and `postgres.cnpg.resources` are merged over the
 defaults; set a key to `null` to drop it (Postgres' own default applies). For more members, raise
@@ -2102,7 +2111,12 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
-- **Postgres sized for 10 members and 30 concurrent sessions (KOBE-966).** With
+- **Postgres sized for 10 members and 30 concurrent sessions (KOBE-966).** **Check before
+  upgrading** with `postgres.mode=cnpg`: the instances now get a **2 GiB memory limit** where
+  they had none. If you set your own `postgres.cnpg.parameters.shared_buffers` (or the instances
+  use more than 2 GiB today), set `postgres.cnpg.resources` to fit (requests and limits, about
+  four times shared_buffers) in the same upgrade; the chart refuses a shared_buffers above 40 %
+  of the memory limit rather than let the instance be OOM-killed in a loop. With
   `postgres.mode=cnpg`, `postgres.cnpg.parameters` now has defaults (`max_connections` 200,
   `shared_buffers` 512MB and the rest of [Postgres sizing](#postgres-sizing)) and the new
   `postgres.cnpg.resources` gives each instance 1-2 CPU and 2 GiB of memory. CloudNativePG

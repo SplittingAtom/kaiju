@@ -115,6 +115,7 @@ describe("Postgres connection budget (KOBE-736)", () => {
       effective_cache_size: "1536MB",
       work_mem: "8MB",
       maintenance_work_mem: "128MB",
+      autovacuum_work_mem: "64MB",
       max_wal_size: "2GB",
       checkpoint_timeout: "10min",
       autovacuum_vacuum_scale_factor: "0.05",
@@ -128,19 +129,43 @@ describe("Postgres connection budget (KOBE-736)", () => {
     });
   });
 
+  it("refuses a shared_buffers above 40 % of the Postgres pod's memory (KOBE-966 review)", () => {
+    const cnpg = { "postgres.mode": "cnpg", "postgres.external.existingSecret": "" };
+    // An upgrade that kept its own 4GB shared_buffers under the new 2Gi default limit.
+    expect(() => helm(cnpg, { "postgres.cnpg.parameters.shared_buffers": "4GB" })).toThrow(
+      /shared_buffers \(4GB\) must be at most 40% of the Postgres pod's memory \(2Gi\)/,
+    );
+    expect(() => helm(cnpg, { "postgres.cnpg.parameters.shared_buffers": "1GB" })).toThrow(
+      /at most 40%/,
+    );
+    // 8 kB pages without a unit: 131072 pages = 1GB.
+    expect(() => helm(cnpg, { "postgres.cnpg.parameters.shared_buffers": "131072" })).toThrow(
+      /at most 40%/,
+    );
+    // Raised with the memory, it renders.
+    expect(() =>
+      helm(cnpg, {
+        "postgres.cnpg.parameters.shared_buffers": "2GB",
+        "postgres.cnpg.resources.requests.memory": "8Gi",
+        "postgres.cnpg.resources.limits.memory": "8Gi",
+      }),
+    ).not.toThrow();
+    expect(() => helm(cnpg, { "postgres.cnpg.parameters.shared_buffers": "768MB" })).not.toThrow();
+  });
+
   it("passes postgres.cnpg.parameters verbatim to the Cluster, as strings, over the defaults", () => {
     const ms = render(
       { "postgres.mode": "cnpg", "postgres.external.existingSecret": "" },
       {
         "postgres.cnpg.parameters.max_connections": "300",
-        "postgres.cnpg.parameters.shared_buffers": "1GB",
+        "postgres.cnpg.parameters.shared_buffers": "768MB",
         "postgres.cnpg.parameters.jit": "off",
       },
     );
     const cluster = ms.find((m) => m.kind === "Cluster");
     expect(cluster?.spec.postgresql.parameters).toMatchObject({
       max_connections: "300",
-      shared_buffers: "1GB",
+      shared_buffers: "768MB",
       jit: "off",
       work_mem: "8MB",
     });

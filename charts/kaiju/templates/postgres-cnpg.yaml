@@ -41,6 +41,7 @@ spec:
     {{- with .Values.postgres.cnpg.storage.storageClass }}
     storageClass: {{ . }}
     {{- end }}
+  {{- include "kaiju.cnpgMemoryCheck" . }}
   {{- with .Values.postgres.cnpg.resources }}
   # Each instance's pod (KOBE-966): memory requests equal the limit, shared_buffers lives inside it.
   resources:

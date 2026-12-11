@@ -72,19 +72,34 @@ agent-facing change.
 gate1 runs an external Postgres (Deployment `pg`, Recreate, kobe-gate1-deps, PVC `pg-data` 5Gi
 Longhorn, no resources, all settings at defaults: max_connections 100, shared_buffers 128MB).
 
-1. Backup: `pg_dump` in the pod, `kubectl cp` out, check `\unrestrict`; keep it.
-2. Save `kubectl get deploy pg -o yaml` (rollback copy).
-3. `ALTER SYSTEM SET` the tier settings (postgresql.auto.conf on the PVC).
-4. Patch the Deployment resources (requests 1 CPU / 2Gi, limits 2 CPU / 2Gi): one restart
-   (Recreate, ~30 s outage; pools reconnect) applies both.
-5. Optional: grow `pg-data` 5Gi -> 10Gi (Longhorn online expansion; max_wal_size 2GB).
+1. Backup: `pg_dump` in the pod, `kubectl cp` out, check `\unrestrict`; keep it (never delete).
+2. Save the current settings before any change: `postgresql.auto.conf` (copied out of the pod)
+   and `SELECT name, setting, unit, source FROM pg_settings WHERE source <> 'default'`; save
+   `kubectl get deploy pg -o yaml`. Rollback restores exactly these, never `ALTER SYSTEM RESET ALL`.
+3. Grow `pg-data` 5Gi -> 10Gi (required: max_wal_size 2GB). First check that Longhorn can expand
+   on the pg node (volume healthy, StorageClass `allowVolumeExpansion: true`); patch the PVC and
+   wait for the filesystem to show 10Gi. If the iSCSI resize fails ("cannot open
+   /host/proc/<pid>/ns/mnt"), restart that node's Longhorn instance-manager pod after the backup
+   (CLAUDE.local.md, 2026-10-22) and retry.
+4. `ALTER SYSTEM SET` the tier settings (incl. `autovacuum_work_mem` 64MB).
+5. Patch the Deployment resources (requests 1 CPU / 2Gi, limits 2 CPU / 2Gi); one restart
+   (Recreate, ~30 s outage; pools reconnect) applies 4 and 5.
 6. Helm (after this PR is deployed): `helm get values -o yaml > v.yaml`, keep `v.yaml.bak`, add
    `systemHealth.postgresVolume {kobe-gate1-deps, pg-data}`, optionally
    `systemHealth.prometheus.url` (kube-prometheus-stack in `monitoring`), and Bifrost
    `extraEgress` to namespace `kaiju-load-llm` port 8080; `--reset-values -f v.yaml`.
-7. Load test: `KAIJU_LOAD_CONTEXT=default KUBECTL=<ssh wrapper> e2e/load-chat.sh` (10 x 3, 300 s).
-8. Rollback: `ALTER SYSTEM RESET ALL` + restart; apply the saved Deployment; `helm upgrade -f
-v.yaml.bak --reset-values`.
+7. Load test: `KAIJU_LOAD_CONTEXT=default KUBECTL=<ssh wrapper> e2e/load-chat.sh` (10 x 3,
+   300 s); members' password generated into `~/.kaiju-load/` (mode 600), never printed. The run
+   aborts unless every answer is the stub's canned text.
+8. Cleanup (full): `KAIJU_LOAD_STEPS=cleanup e2e/load-chat.sh` deactivates the 10 load members,
+   deletes alias and provider `load-stub`, requests deletion of Workspaces load-a and load-b (a
+   second Site admin approves in the console; their sandboxes, claims and workspace volumes go
+   with the Workspace deletion; check the `kaiju-team-load-*` namespaces and Longhorn volumes are
+   gone), and deletes namespace `kaiju-load-llm`. Then remove the Bifrost extraEgress rule:
+   `helm get values -o yaml`, drop the rule, `--reset-values -f`.
+9. Rollback: restore the saved `postgresql.auto.conf` (or `ALTER SYSTEM SET`/`RESET` each changed
+   name back to its saved value) + restart; apply the saved Deployment; `helm upgrade -f
+v.yaml.bak --reset-values`. The PVC stays at 10Gi (volumes cannot shrink).
 
 ## Evidence (acceptance criteria -> test or command output)
 

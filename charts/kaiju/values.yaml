@@ -796,6 +796,8 @@ postgres:
       effective_cache_size: "1536MB"
       work_mem: "8MB"
       maintenance_work_mem: "128MB"
+      # Each autovacuum worker's own cap (3 workers): without it they take maintenance_work_mem.
+      autovacuum_work_mem: "64MB"
       # Fewer, spread-out checkpoints under streaming writes (run_events, runs, thread_entries).
       max_wal_size: "2GB"
       min_wal_size: "256MB"
@@ -812,7 +814,9 @@ postgres:
       log_lock_waits: "on"
       track_io_timing: "on"
     # CPU and memory of each instance's pod (spec.resources). Memory requests equal the limit, so
-    # shared_buffers is never squeezed out by node pressure; raise both with shared_buffers.
+    # shared_buffers is never squeezed out by node pressure; raise both with shared_buffers. The
+    # chart refuses a shared_buffers above 40 % of this memory (an OOM loop otherwise); the memory
+    # arithmetic is in docs/install.md "Postgres sizing".
     resources:
       requests: { cpu: "1", memory: 2Gi }
       limits: { cpu: "2", memory: 2Gi }

@@ -614,3 +614,43 @@ missing Secret leaves the mirror unable to push rather than the server down), an
   value: "false"
 {{- end }}
 {{- end -}}
+
+{{/*
+KOBE-966: bytes of a PostgreSQL memory setting ("512MB", "1GB", "131072" = 8 kB pages); 0 when it
+does not parse.
+*/}}
+{{- define "kaiju.pgSettingBytes" -}}
+{{- $v := toString . | trim -}}
+{{- $n := regexFind "^[0-9]+" $v -}}
+{{- $unit := trimPrefix $n $v | trim -}}
+{{- $units := dict "" 8192 "B" 1 "kB" 1024 "MB" 1048576 "GB" 1073741824 "TB" 1099511627776 -}}
+{{- if and $n (hasKey $units $unit) -}}{{ mul (int64 $n) (get $units $unit) }}{{- else -}}0{{- end -}}
+{{- end -}}
+
+{{/* KOBE-966: bytes of a Kubernetes memory quantity ("2Gi", "2048Mi", "2G", "2147483648"); 0 when it does not parse. */}}
+{{- define "kaiju.k8sMemoryBytes" -}}
+{{- $v := toString . | trim -}}
+{{- $n := regexFind "^[0-9]+" $v -}}
+{{- $unit := trimPrefix $n $v -}}
+{{- $units := dict "" 1 "k" 1000 "M" 1000000 "G" 1000000000 "T" 1000000000000 "Ki" 1024 "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 -}}
+{{- if and $n (hasKey $units $unit) -}}{{ mul (int64 $n) (get $units $unit) }}{{- else -}}0{{- end -}}
+{{- end -}}
+
+{{/*
+KOBE-966: the bundled Postgres' shared_buffers must fit well inside its pod's memory (limit, else
+request): at most 40 %, leaving the rest to the backends, autovacuum and the page cache. Stops an
+install whose own large shared_buffers would OOM-loop under the chart's 2Gi default limit.
+*/}}
+{{- define "kaiju.cnpgMemoryCheck" -}}
+{{- $c := .Values.postgres.cnpg -}}
+{{- $sb := (($c.parameters | default dict).shared_buffers) -}}
+{{- $res := $c.resources | default dict -}}
+{{- $mem := (($res.limits | default dict).memory) | default (($res.requests | default dict).memory) -}}
+{{- if and $sb $mem -}}
+{{- $sbBytes := include "kaiju.pgSettingBytes" $sb | int64 -}}
+{{- $memBytes := include "kaiju.k8sMemoryBytes" $mem | int64 -}}
+{{- if and (gt $sbBytes 0) (gt $memBytes 0) (gt (mul $sbBytes 10) (mul $memBytes 4)) -}}
+{{- fail (printf "postgres.cnpg.parameters.shared_buffers (%s) must be at most 40%% of the Postgres pod's memory (%s): raise postgres.cnpg.resources (requests and limits) with it, e.g. a quarter of the memory for shared_buffers (docs/install.md, Postgres sizing)" (toString $sb) (toString $mem)) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}

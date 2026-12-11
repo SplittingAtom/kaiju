@@ -10,12 +10,24 @@
 //   stub      the stub model as a Site provider and catalog entry (admin API, as the Owner)
 //   load      N members x M sessions of streamed chat turns for `durationS`, while a sampler reads
 //             pg_stat_activity and pg_stat_database every second; prints percentiles and peaks
+//   cleanup   deactivates the load members, removes the stub alias and provider, and asks for the
+//             load Workspaces' deletion (a second Site admin approves it in the console)
+// The members' password comes in the config (e2e/load-chat.sh keeps it out of the repository and
+// never prints it); nothing here prints it either.
 // Every mode prints `key=value` lines (and one `result=<json>` for load) for e2e/load-chat.sh.
 
 const config = JSON.parse(Buffer.from(process.argv.at(-1) ?? "", "base64").toString("utf8"));
 const BASE = config.base;
 const ORIGIN = new URL(process.env.KAIJU_PUBLIC_URL).origin;
-const PASSWORD = config.password ?? "kaiju load user password";
+const PASSWORD = config.password;
+if (
+  ["fixtures", "load"].includes(config.mode) &&
+  !(typeof PASSWORD === "string" && PASSWORD.length >= 16)
+) {
+  throw new Error("config.password (at least 16 characters) is required");
+}
+/** The stub's canned answer (fake-llm.ts `openaiLongAnswer`): proof the stub, not a real model, answered. */
+const STUB_TEXT = /\d+\. fake line \d+ of \d+, streamed slowly\./;
 const out = (key, value) => console.log(`${key}=${value}`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const TERMINAL = new Set(["run.completed", "run.failed", "run.interrupted", "run.budget_stopped"]);
@@ -109,7 +121,11 @@ async function ownerClient() {
 
 // --- stub model -----------------------------------------------------------------------------
 
-/** The stub as a keyless OpenAI-compatible Site provider and a catalog alias (idempotent). */
+/**
+ * The stub as a keyless OpenAI-compatible Site provider and a catalog alias (idempotent). Prints
+ * `stub_provider=ok` / `stub_alias=ok` only when what is there (new or already present) points at
+ * the stub: a provider or alias of that name aimed anywhere else (a paid model) is refused.
+ */
 async function stub() {
   const { owner } = await ownerClient();
   const provider = await owner.call("POST", "/v1/site/models/providers", {
@@ -126,13 +142,67 @@ async function stub() {
     model: "stub",
   });
   out("catalog", catalog.status);
+  const models = await owner.call("GET", "/v1/site/models");
+  const p = (models.json.providers ?? []).find((x) => x.id === config.providerId);
+  const a = (models.json.catalog ?? []).find((x) => x.alias === config.modelAlias);
+  const stubBase = (u) => (u ?? "").replace(/\/+$/, "") === config.stubUrl.replace(/\/+$/, "");
+  out(
+    "stub_provider",
+    p && p.kind === "openai_compatible" && stubBase(p.base_url) && !p.key_set ? "ok" : "wrong",
+  );
+  out(
+    "stub_alias",
+    a && a.provider_id === config.providerId && a.model === "stub" ? "ok" : "wrong",
+  );
+}
+
+/** Owner-side undo: members deactivated, stub alias and provider removed, Workspace deletion asked. */
+async function cleanup() {
+  const { owner } = await ownerClient();
+  const emails = new Set(config.users.map((u) => u.email));
+  const users = (await owner.call("GET", "/v1/site/users")).json.users ?? [];
+  let deactivated = 0;
+  for (const u of users.filter((x) => emails.has(x.email) && x.deactivatedAt === null)) {
+    const res = await owner.call("POST", `/v1/site/users/${u.id}/deactivate`, {});
+    if (res.status === 200) deactivated += 1;
+    else out(`deactivate_failed_${u.email.split("@")[0]}`, res.status);
+  }
+  out("deactivated", deactivated);
+  out(
+    "alias_deleted",
+    (await owner.call("DELETE", `/v1/site/models/catalog/${config.modelAlias}`)).status,
+  );
+  out(
+    "provider_deleted",
+    (await owner.call("DELETE", `/v1/site/models/providers/${config.providerId}`)).status,
+  );
+  const teams = (await owner.call("GET", "/v1/site/teams")).json.teams ?? [];
+  for (const team of config.teams) {
+    const t = teams.find((x) => x.slug === team.slug);
+    if (!t) {
+      out(`deletion_${team.key}`, "absent");
+      continue;
+    }
+    const asked = await owner.call("POST", `/v1/site/teams/${t.id}/deletion`, {
+      slug: team.slug,
+      reason: "KOBE-966 load test fixtures",
+    });
+    out(`deletion_${team.key}`, asked.status);
+  }
 }
 
 // --- fixtures -------------------------------------------------------------------------------
 
-async function ensureUser(ownerId, user, database) {
+async function ensureUser(owner, ownerId, user, database) {
   const c = client(user.ip);
   if ((await c.signIn(user.email)).status === 200) return c;
+  // Deactivated by an earlier cleanup: reactivate and sign in again.
+  const listed = (await owner.call("GET", "/v1/site/users")).json.users ?? [];
+  const known = listed.find((u) => u.email === user.email);
+  if (known?.deactivatedAt) {
+    await owner.call("POST", `/v1/site/users/${known.id}/reactivate`, {});
+    if ((await c.signIn(user.email)).status === 200) return c;
+  }
   const { issueInvite } = await import("/app/dist/invitations/site-invites.js");
   const { runWithAuditContext } = await import("/app/dist/audit/context.js");
   // Audited as the Owner, like POST /v1/site/invites (which mails the token instead).
@@ -140,7 +210,9 @@ async function ensureUser(ownerId, user, database) {
     { actor: { kind: "user", id: ownerId }, ip: null, userAgent: "kaiju-load" },
     () => issueInvite(database.db, { email: user.email, invitedBy: ownerId }),
   );
-  if (invite === "user_exists") throw new Error(`${user.email} exists but cannot sign in`);
+  if (invite === "user_exists") {
+    throw new Error(`${user.email} exists but cannot sign in (password differs from this run's)`);
+  }
   const accepted = await c.call("POST", "/api/auth/invitation/accept", {
     token: invite.token,
     name: user.name,
@@ -158,7 +230,7 @@ async function fixtures() {
   const ids = new Map();
   try {
     for (const user of config.users) {
-      const c = await ensureUser(ownerId, user, database);
+      const c = await ensureUser(owner, ownerId, user, database);
       const me = await c.call("GET", "/v1/me");
       clients.set(user.key, c);
       ids.set(user.key, me.json.id ?? me.json.user?.id);
@@ -273,6 +345,7 @@ async function turn(rec, c, threadId, prompt, measured) {
   let first;
   let firstText;
   let terminal;
+  let text = "";
   try {
     const res = await c.stream(runId, controller.signal);
     if (res.status !== 200) {
@@ -281,7 +354,10 @@ async function turn(rec, c, threadId, prompt, measured) {
     }
     await readEvents(res, (e) => {
       first ??= performance.now();
-      if (e.type === "text.delta") firstText ??= performance.now();
+      if (e.type === "text.delta") {
+        firstText ??= performance.now();
+        text += e.data?.payload?.delta ?? "";
+      }
       if (TERMINAL.has(e.type)) {
         terminal = e;
         return true;
@@ -295,8 +371,18 @@ async function turn(rec, c, threadId, prompt, measured) {
   } finally {
     clearTimeout(timer);
   }
-  if (!measured) return { ok: terminal?.type === "run.completed", why: terminal?.type ?? "none" };
+  // Only the stub's canned text counts: any other answer may be a paid model, so the run stops.
+  const stubbed = STUB_TEXT.test(text);
+  if (terminal?.type === "run.completed" && !stubbed) notStub += 1;
+  if (!measured) {
+    const done = terminal?.type === "run.completed";
+    return {
+      ok: done && stubbed,
+      why: done && !stubbed ? "not_the_stub" : (terminal?.type ?? "none"),
+    };
+  }
   const type = terminal?.type ?? "none";
+  if (type === "run.completed" && !stubbed) rec.error("answer not from the stub model", runId);
   rec.terminal(type);
   if (type !== "run.completed") {
     rec.error(`terminal ${type} ${terminal?.data?.payload?.error?.code ?? ""}`.trim(), runId);
@@ -307,6 +393,9 @@ async function turn(rec, c, threadId, prompt, measured) {
   return { ok: type === "run.completed" };
 }
 
+/** Completed turns whose answer was not the stub's: any stops every session at once. */
+let notStub = 0;
+
 /** One session: its own thread, turns until the deadline, a thread read after each turn. */
 async function session(rec, c, key, index, deadline) {
   const made = await timed(rec, "create_thread_ms", () =>
@@ -315,7 +404,7 @@ async function session(rec, c, key, index, deadline) {
   const threadId = made.json.thread_id;
   if (!threadId) return 0;
   let turns = 0;
-  while (performance.now() < deadline) {
+  while (performance.now() < deadline && notStub === 0) {
     const prompt = `load ${key}-${index} turn ${turns + 1}: kaiju-long-answer=${config.lines}`;
     await turn(rec, c, threadId, prompt, true);
     turns += 1;
@@ -327,7 +416,7 @@ async function session(rec, c, key, index, deadline) {
 
 /** The sidebar: each member lists their threads every few seconds while the sessions run. */
 async function sidebar(rec, c, deadline) {
-  while (performance.now() < deadline) {
+  while (performance.now() < deadline && notStub === 0) {
     await timed(rec, "list_threads_ms", () => c.call("GET", "/v1/threads?limit=50"));
     await sleep(5_000 * (0.5 + Math.random()));
   }
@@ -432,7 +521,11 @@ async function load() {
   );
   out("warm_ok", warm.filter((w) => w.ok).length);
   for (const [i, w] of warm.entries()) if (!w.ok) out(`warm_failed_${members[i].user.key}`, w.why);
-  if (warm.some((w) => !w.ok) && !config.ignoreWarmFailures) return;
+  // Abort unless every warm-up was answered by the stub (never load a real, possibly paid, model).
+  if (warm.some((w) => !w.ok)) {
+    out("aborted", "warm-up not answered by the stub model");
+    return;
+  }
 
   const db = sampler(database, sql);
   const started = performance.now();
@@ -450,6 +543,7 @@ async function load() {
     }
   }
   const turns = (await Promise.all(sessions)).reduce((a, t) => a + (t ?? 0), 0);
+  out("not_stub", notStub);
   const elapsedS = Math.round((performance.now() - started) / 1000);
   const dbFacts = await db.finish();
   await database.close();
@@ -485,7 +579,7 @@ function publicConfig() {
   return { ...rest, members: users.length };
 }
 
-const MODES = { stub, fixtures, load };
+const MODES = { stub, fixtures, load, cleanup };
 const run = MODES[config.mode];
 if (!run) {
   console.error(`unknown mode ${config.mode}`);
