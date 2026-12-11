@@ -54,6 +54,10 @@ export const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   sandbox_start_failed:
     "Your sandbox could not start: its workspace folder could not be moved to the new name. Nothing was deleted; an admin can see the details.",
   thread_not_found: "The run could not start: the thread is not available to the workspace.",
+  // KOBE-994: the run sent nothing for a long time (its events stopped, e.g. at a database
+  // failover), so the server's sweep ended it.
+  no_progress:
+    "The run stopped making progress, so Kaiju ended it. Send your message again; if this keeps happening, ask your site admin.",
   start_lost: "The run could not start: the server that started it stopped. Send it again.",
   start_failed: "The run could not start in your workspace.",
   pi_rejected: "Your workspace refused the message (Pi could not take the prompt).",

@@ -15,7 +15,13 @@ import {
   requestStop,
   type AppliedTransition,
 } from "./store.js";
-import type { LostStart, PendingStop, StaleCompaction } from "./sweeper.js";
+import {
+  isStalledInTx,
+  type LostStart,
+  type PendingStop,
+  type StaleCompaction,
+  type StalledRun,
+} from "./sweeper.js";
 import { endRunInTx } from "../sandbox-wire/run-state.js";
 import { failureInfo } from "./failure-codes.js";
 
@@ -26,6 +32,8 @@ export interface DispatchTuning {
   readonly restartWindowMs: number;
   /** A pending stop older than this is given up (the sandbox is gone or never answers). */
   readonly stopGiveUpMs: number;
+  /** A message run with no new event this long is failed `no_progress` (KOBE-994). */
+  readonly progressDeadlineMs: number;
 }
 
 export interface DispatchHost {
@@ -275,6 +283,47 @@ export class RunDispatcher {
     }
     this.#h.emit(lost.teamId, [out.transition]);
     await this.#h.advance(lost.teamId, lost.threadId);
+  }
+
+  /**
+   * A message run with no progress past `progressDeadlineMs` (KOBE-994): it fails visibly with
+   * `no_progress`, Pi is told (durably) to abort it if a sandbox holds it, and the queue moves on
+   * (in an active Workspace only). Re-checked under the thread and run locks.
+   */
+  async failStalledRun(stalled: StalledRun): Promise<void> {
+    const { teamId, runId, threadId } = stalled;
+    const out = await withAppendTx(this.#h.db, teamId, async (tx) => {
+      const thread = await lockThreadRow(tx, teamId, threadId);
+      const run = await lockRunRow(tx, teamId, runId);
+      if (!thread || !run || run.status !== "running") return undefined;
+      if (!(await isStalledInTx(tx, teamId, runId, this.#h.tuning.progressDeadlineMs))) {
+        return undefined;
+      }
+      const applied = await applyTransition(
+        tx,
+        thread,
+        run,
+        "failed",
+        "error",
+        failedEvent("no_progress"),
+      );
+      const lease = await tx.execute(sql`
+        SELECT 1 FROM sandbox_run_leases WHERE team_id = ${teamId} AND run_id = ${runId}`);
+      const leased = lease.rows.length > 0;
+      if (leased) await requestStop(tx, teamId, runId, "abort");
+      return { transition: applied.transition, leased };
+    });
+    if (!out) return;
+    this.#h.log.warn({ run_id: runId, team_id: teamId }, "failed a run with no progress");
+    this.#h.emit(teamId, [out.transition]);
+    if (!out.leased) {
+      if (stalled.advance) await this.#h.advance(teamId, threadId);
+      return;
+    }
+    // Like Stop: the next queued run waits for Pi's abort (or the grace period), in the
+    // background so one sweep pass never waits for several sandboxes in turn.
+    if (stalled.advance) this.#h.track(this.stopThenAdvance(stalled));
+    else this.#h.track(this.sendStop(stalled, "abort"));
   }
 
   /**
