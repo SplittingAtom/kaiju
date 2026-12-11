@@ -36,7 +36,6 @@ export interface StalledRun {
   readonly teamId: string;
   readonly runId: string;
   readonly threadId: string;
-  readonly ownerUserId: string;
   /** The Workspace is active: only then may the thread's queue move on. */
   readonly advance: boolean;
 }
@@ -125,7 +124,7 @@ async function staleCompactions(
 
 /**
  * When the run last made progress: its newest event (`last_seq` is the newest seq), else its
- * start. Shared with the re-check under the run lock ({@link isStalledInTx}).
+ * start. Shared with the re-check under the run lock ({@link stalledMinutesInTx}).
  */
 const lastProgressSql = sql`GREATEST(r.started_at,
   (SELECT e.created_at FROM run_events e
@@ -144,30 +143,27 @@ async function stalledRuns(
   deadlineMs: number,
   advance: boolean,
 ): Promise<StalledRun[]> {
-  const res = await tx.execute<{ id: string; thread_id: string; owner_user_id: string }>(sql`
-    SELECT r.id, r.thread_id, t.owner_user_id
-      FROM runs r JOIN threads t ON t.team_id = r.team_id AND t.id = r.thread_id
+  const res = await tx.execute<{ id: string; thread_id: string }>(sql`
+    SELECT r.id, r.thread_id FROM runs r
      WHERE r.team_id = ${teamId} AND ${stalledSql(deadlineMs)}`);
-  return res.rows.map((r) => ({
-    teamId,
-    runId: r.id,
-    threadId: r.thread_id,
-    ownerUserId: r.owner_user_id,
-    advance,
-  }));
+  return res.rows.map((r) => ({ teamId, runId: r.id, threadId: r.thread_id, advance }));
 }
 
-/** Re-check of one run under its row lock, so an event that just landed keeps it (KOBE-994). */
-export async function isStalledInTx(
+/**
+ * Re-check of one run under its row lock, so an event that just landed keeps it (KOBE-994): the
+ * whole minutes since its last progress, or undefined when it is not stalled (any more).
+ */
+export async function stalledMinutesInTx(
   tx: KaijuTx,
   teamId: string,
   runId: string,
   deadlineMs: number,
-): Promise<boolean> {
-  const res = await tx.execute(sql`
-    SELECT 1 FROM runs r
+): Promise<number | undefined> {
+  const res = await tx.execute<{ idle_minutes: string | number }>(sql`
+    SELECT floor(extract(epoch FROM now() - ${lastProgressSql}) / 60) AS idle_minutes FROM runs r
      WHERE r.team_id = ${teamId} AND r.id = ${runId} AND ${stalledSql(deadlineMs)}`);
-  return res.rows.length > 0;
+  const row = res.rows[0];
+  return row === undefined ? undefined : Math.max(0, Number(row.idle_minutes));
 }
 
 async function pendingStops(tx: KaijuTx, teamId: string, resendMs: number): Promise<PendingStop[]> {

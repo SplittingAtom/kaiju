@@ -47,6 +47,10 @@ export const RUNS_EVENT_DOCS = {
       "`userId`, `threadId`, `runId`, `toolCallId`, `status` (ok, error, interrupted, timeout, restarted, failed, refused)",
     when: "The agent ran the `.py` file the user has open in the editor (`editor_run`, KOBE-848, after its policy decision); never paths, code or output (system)",
   },
+  "run.failed_stalled": {
+    fields: "`runId`, `threadId`, `idleMinutes`",
+    when: "The run sweep failed a run that recorded nothing for `idleMinutes` (`no_progress`, KOBE-994); Pi is told to abort it (system)",
+  },
   "run.interrupted": {
     fields: "`runId`, `threadId`, `cause` (sandbox_gone, not_resumed, pi_exited)",
     when: "The sandbox wire interrupted an active run (D14; system)",

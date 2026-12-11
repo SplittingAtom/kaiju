@@ -16,7 +16,7 @@ import {
   type AppliedTransition,
 } from "./store.js";
 import {
-  isStalledInTx,
+  stalledMinutesInTx,
   type LostStart,
   type PendingStop,
   type StaleCompaction,
@@ -295,10 +295,15 @@ export class RunDispatcher {
     const out = await withAppendTx(this.#h.db, teamId, async (tx) => {
       const thread = await lockThreadRow(tx, teamId, threadId);
       const run = await lockRunRow(tx, teamId, runId);
+      // Another replica's sweep may have failed it first: then the run is no longer running.
       if (!thread || !run || run.status !== "running") return undefined;
-      if (!(await isStalledInTx(tx, teamId, runId, this.#h.tuning.progressDeadlineMs))) {
-        return undefined;
-      }
+      const idleMinutes = await stalledMinutesInTx(
+        tx,
+        teamId,
+        runId,
+        this.#h.tuning.progressDeadlineMs,
+      );
+      if (idleMinutes === undefined) return undefined;
       const applied = await applyTransition(
         tx,
         thread,
@@ -311,7 +316,13 @@ export class RunDispatcher {
         SELECT 1 FROM sandbox_run_leases WHERE team_id = ${teamId} AND run_id = ${runId}`);
       const leased = lease.rows.length > 0;
       if (leased) await requestStop(tx, teamId, runId, "abort");
-      return { transition: applied.transition, leased };
+      await recordAudit(tx, {
+        action: "run.failed_stalled",
+        actor: SYSTEM_ACTOR,
+        teamId,
+        target: { runId, threadId, idleMinutes },
+      });
+      return { transition: applied.transition, leased, ownerUserId: thread.ownerUserId };
     });
     if (!out) return;
     this.#h.log.warn({ run_id: runId, team_id: teamId }, "failed a run with no progress");
@@ -322,8 +333,9 @@ export class RunDispatcher {
     }
     // Like Stop: the next queued run waits for Pi's abort (or the grace period), in the
     // background so one sweep pass never waits for several sandboxes in turn.
-    if (stalled.advance) this.#h.track(this.stopThenAdvance(stalled));
-    else this.#h.track(this.sendStop(stalled, "abort"));
+    const target: StopTarget = { teamId, runId, threadId, ownerUserId: out.ownerUserId };
+    if (stalled.advance) this.#h.track(this.stopThenAdvance(target));
+    else this.#h.track(this.sendStop(target, "abort"));
   }
 
   /**

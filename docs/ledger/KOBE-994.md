@@ -32,14 +32,17 @@ batch that did land answers with the real cursor).
   `progressDeadlineMs` (60 min) is failed `no_progress` with a server message, re-checked under
   the thread and run locks; Pi gets an abort (durable `stop_mode`), the queue moves on like Stop.
   Also in Workspaces pending deletion (safe direction, like stops), without promoting the queue.
-  No migration.
+  No migration. Audited `run.failed_stalled` (`runId`, `threadId`, `idleMinutes`; review M).
+- Review lows: the watch re-arms (uncounted) when it fires during a write; the whole connection
+  stays the unit to drop (the only resume is `hello` on a new connection; same as the existing
+  write-failure limit), documented on `#armWatch`.
 
 ## Decisions
 
 - Watchdog deadline 60 min, tuning only (`RunTuning.progressDeadlineMs`, no env). Bash output
   while a command runs (`tool_execution_update`) is not stored, so a silent command over an hour
-  ends the run; the agent guide says to run such jobs in the background. Chris may want it
-  longer or configurable.
+  ends the run; the agent guide says to run such jobs in the background. Signed off by Chris
+  2026-12-11 (review of #923).
 - `failed` (not `interrupted`): `interrupted` causes are a protocol enum; the member sends again.
 
 ## Docs
@@ -65,4 +68,5 @@ queued were `cancelled` by the deletion approval (`run.cancelled` reason `worksp
   stays `running` past 45 s), green after (completed, all text once, `sandbox_seq` 5).
 - Watchdog: `services/server/src/runs/runs-watchdog.db.test.ts` (stalled leased run failed
   `no_progress` + `run.stop` abort + queue promoted; recent event keeps an old run;
-  `waiting_approval` untouched). Existing `runs.db`, `app-cards.db`, `sandbox-wire.*.db` green.
+  `waiting_approval` untouched; audit row; two replicas racing fail it once; stop pending left
+  alone; pending-deletion Workspace: failed, queue not started). Existing `runs.db`, `app-cards.db`, `sandbox-wire.*.db` green.

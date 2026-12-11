@@ -234,15 +234,23 @@ export class RunIngest {
   /**
    * Asks again when the frames of a `resend` don't come (KOBE-994): the agent may have ignored it
    * as a duplicate, or it was lost. Gives up by dropping the connection; the agent then resumes
-   * the run from the durable cursor.
+   * the run from the durable cursor. The whole connection is the unit on purpose: the protocol's
+   * only resume is `hello` on a new connection (no per-run resume frame), it is what a run's
+   * `maxIngestFailures` write failures already do, and an agent that leaves one run's `resend`
+   * unanswered for over a minute is not one to keep the other runs on either.
    */
   #armWatch(): void {
     if (this.#watch !== undefined || this.#closed || this.#ended) return;
     const delay = RESEND_WATCH_MS[Math.min(this.#unanswered, RESEND_WATCH_MS.length - 1)];
     this.#watch = setTimeout(() => {
       this.#watch = undefined;
-      // Frames arrived meanwhile: a batch failing later asks again itself.
-      if (this.#closed || this.#ended || this.#working || this.#queue.length > 0) return;
+      if (this.#closed || this.#ended) return;
+      // A write is still in flight: it may fail and ask again itself, or succeed while frames are
+      // still owed; look again later without counting this as unanswered.
+      if (this.#working || this.#queue.length > 0) {
+        this.#armWatch();
+        return;
+      }
       const { host, runId, tuning } = this.#o;
       this.#unanswered += 1;
       if (this.#unanswered >= tuning.maxIngestFailures) {
