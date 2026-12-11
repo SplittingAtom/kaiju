@@ -1,0 +1,196 @@
+// @vitest-environment happy-dom
+import { AssistantRuntimeProvider } from "@assistant-ui/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createChatApi } from "../../../lib/chat/api";
+import { ChatSession } from "../../../lib/chat/session";
+import { FakeKaiju } from "../../../lib/chat/testing/fake-kaiju";
+import { createThreadListAdapter } from "../../../lib/chat/thread-list-adapter";
+import { must } from "../../../lib/testing/must";
+import { ChatSessionContext, useKaijuRuntime } from "../../chat/kaiju-runtime";
+import { streaming } from "../../chat/testing";
+import { forbidNativeConfirm, ME, stubApi, TEAM } from "../../admin/testing";
+import { SkillTestPane } from "../test-pane";
+import type { DraftEditor } from "../use-draft-editor";
+import type * as BuilderTestModule from "./builder-test";
+import { SkillBuilderTab } from "./skill-builder-tab";
+
+/** A section that fails, to check it stays in its own tab. */
+const testTab = vi.hoisted(() => ({ fail: false }));
+vi.mock("./builder-test", async (load) => {
+  const real = await load<typeof BuilderTestModule>();
+  return {
+    BuilderTest: (props: Parameters<typeof real.BuilderTest>[0]) => {
+      if (testTab.fail) throw new Error("boom");
+      return real.BuilderTest(props);
+    },
+  };
+});
+
+/**
+ * KOBE-982: the builder's Test tab beside the chat. The artifact column sits inside the
+ * conversation's assistant-ui runtime; the test chat's own runtime must not be nested in it
+ * (assistant-ui refused, and the builder crashed), and must still send, answer and offer "Save
+ * as eval case".
+ */
+const DRAFT = "22222222-2222-4222-8222-222222222222";
+
+/** The conversation's runtime around `children`, as the chat page wraps the artifact column. */
+function OuterChat({ fake, children }: { readonly fake: FakeKaiju; readonly children: ReactNode }) {
+  const session = useMemo(
+    () =>
+      new ChatSession({
+        teamId: fake.teamId,
+        api: createChatApi(fake.teamId, fake.fetch),
+        fetchFn: fake.fetch,
+        eventSource: fake.eventSource,
+      }),
+    [fake],
+  );
+  useEffect(() => () => session.dispose(), [session]);
+  const [threadId, setThreadId] = useState<string | undefined>();
+  const adapter = useMemo(() => createThreadListAdapter(session, { onError: () => {} }), [session]);
+  const runtime = useKaijuRuntime({ session, adapter, threadId, onThreadIdChange: setThreadId });
+  return (
+    <ChatSessionContext.Provider value={session}>
+      <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
+    </ChatSessionContext.Provider>
+  );
+}
+
+class QuietEventSource {
+  readyState = 1;
+  onopen = null;
+  onerror = null;
+  addEventListener() {}
+  close() {}
+}
+
+beforeEach(() => {
+  sessionStorage.clear();
+  testTab.fail = false;
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Skill builder Test tab beside the chat (KOBE-982)", () => {
+  it("sends a test message, shows the answer and offers Save as eval case", async () => {
+    const fake = new FakeKaiju();
+    let n = 0;
+    render(
+      <OuterChat fake={fake}>
+        <SkillTestPane
+          teamId={fake.teamId}
+          draftId={DRAFT}
+          flush={async () => null}
+          editor={{} as DraftEditor}
+          fetchFn={fake.fetch}
+          eventSource={fake.eventSource}
+          newKey={() => `test-${++n}`}
+        />
+      </OuterChat>,
+    );
+    const user = userEvent.setup();
+    const pane = await screen.findByRole("region", { name: "Test" });
+    const input = await waitFor(() => {
+      const box = within(pane).getByLabelText("Message") as HTMLTextAreaElement;
+      expect(box.disabled).toBe(false);
+      return box;
+    });
+    await user.type(input, "Write the Q3 report{Enter}");
+    await waitFor(() => expect(fake.threads.size).toBe(1));
+    const create = must(fake.requests.find((r) => r.method === "POST" && r.path === "/v1/threads"));
+    expect(create.body).toMatchObject({ skill_draft_id: DRAFT });
+    const threadId = must([...fake.threads.keys()][0]);
+    const run = fake.latestRun(threadId);
+    await streaming(fake, run.run_id);
+    fake.agent.commitPrompt(run.run_id);
+    fake.agent.commit(run.run_id, {
+      role: "assistant",
+      content: [{ type: "text", text: "Here is the Q3 report." }],
+    });
+    fake.agent.complete(run.run_id);
+    expect(await screen.findByText("Here is the Q3 report.")).toBeDefined();
+    expect(await screen.findByRole("button", { name: "Save as eval case" })).toBeDefined();
+  });
+});
+
+describe("A failing builder section stays in its tab (KOBE-982)", () => {
+  it("shows the error in that tab; the other sections keep working", async () => {
+    forbidNativeConfirm();
+    vi.stubGlobal("EventSource", QuietEventSource);
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    testTab.fail = true;
+    const draft = {
+      id: "d-1",
+      name: "report-writer",
+      shared: false,
+      mine: true,
+      owner_user_id: ME.id,
+      started_from: "thread",
+      parent_ref: null,
+      from_conversation: true,
+      co_edited: false,
+      rev: 4,
+      size_bytes: 100,
+      file_count: 1,
+      created_at: "2026-12-01T10:00:00Z",
+      updated_at: "2026-12-10T10:00:00Z",
+      updated_by: ME.id,
+    };
+    const md =
+      "---\nname: report-writer\ndescription: Writes reports. Use when asked.\n---\nBe brief.\n";
+    stubApi({
+      "GET /v1/skills/drafts/d-1": [
+        200,
+        { draft, files: [{ path: "SKILL.md", size: 80, kind: "text", updated_at: "x" }] },
+      ],
+      "GET /v1/skills/drafts/d-1/files/SKILL.md": [200, new TextEncoder().encode(md)],
+      "GET /v1/skills/drafts/d-1/scan": [
+        200,
+        { rev: 4, verdict: "pass", findings: [], scripts: [], skipped: [] },
+      ],
+    } as Parameters<typeof stubApi>[0]);
+    render(
+      <SkillBuilderTab
+        teamId={TEAM.id}
+        draftId="d-1"
+        titleId="builder-title"
+        onTitle={() => {}}
+        onClose={() => {}}
+        loadAccess={async () => ({
+          ok: true,
+          status: 200,
+          data: {
+            console: "team",
+            user: ME,
+            team: TEAM,
+            role: "contributor",
+            permissions: ["team.personal.create"],
+          },
+        })}
+      />,
+    );
+    const user = userEvent.setup();
+    const tabs = within(await screen.findByRole("tablist", { name: "Skill builder" }));
+    await user.click(tabs.getByRole("tab", { name: "Test" }));
+    const panel = screen.getByRole("tabpanel", { name: "Test" });
+    expect(within(panel).getByRole("alert").textContent).toMatch(
+      /The Test section could not be shown/,
+    );
+    // The builder itself is still there: another section opens and works.
+    expect(screen.getByRole("heading", { name: "report-writer" })).toBeDefined();
+    await user.click(tabs.getByRole("tab", { name: "Files" }));
+    expect(await screen.findByLabelText("Instructions (SKILL.md body)")).toBeDefined();
+    // Try again shows the section once it no longer fails.
+    testTab.fail = false;
+    await user.click(tabs.getByRole("tab", { name: "Test" }));
+    await user.click(within(panel).getByRole("button", { name: "Try again" }));
+    expect(await within(panel).findByRole("heading", { name: "Test" })).toBeDefined();
+    quiet.mockRestore();
+  });
+});

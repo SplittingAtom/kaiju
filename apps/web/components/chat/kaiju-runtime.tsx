@@ -9,6 +9,8 @@ import { appContextBody } from "../../lib/apps/app-context";
 import { referencesBody } from "../../lib/apps/app-items";
 import type { ItemReference } from "@kaiju/protocol";
 import {
+  AuiConfig,
+  AuiProvider,
   fromThreadMessageLike,
   MessageNotSentError,
   useAui,
@@ -24,6 +26,7 @@ import {
 import {
   createContext,
   useContext,
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -361,4 +364,21 @@ export function useKaijuRuntime(options: {
     onThreadIdChange: options.onThreadIdChange,
     runtimeHook,
   });
+}
+
+const ISOLATED = AuiConfig({});
+
+/**
+ * A chat that runs on its own runtime inside another conversation (KOBE-982): a skill's or an
+ * agent's test chat in the artifact column, which sits inside the conversation's runtime. Its
+ * `useKaijuRuntime` must be called below this scope: assistant-ui refuses a remote thread list
+ * nested in another (and `allowNesting` would make the inner one a no-op), so the scope cuts the
+ * outer client off. Where there is no outer runtime (the Workbench page) it changes nothing.
+ */
+export function IsolatedRuntimeScope({ children }: { readonly children: ReactNode }) {
+  return (
+    <AuiProvider extends={null} config={ISOLATED}>
+      {children}
+    </AuiProvider>
+  );
 }

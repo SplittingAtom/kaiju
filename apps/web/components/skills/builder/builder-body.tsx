@@ -25,6 +25,7 @@ import { BuilderFiles } from "./builder-files";
 import { BuilderHistory } from "./builder-history";
 import { BuilderOverview } from "./builder-overview";
 import { BuilderTest } from "./builder-test";
+import { SectionBoundary } from "./section-boundary";
 
 export const BUILDER_SECTIONS = ["overview", "files", "test", "evals", "history"] as const;
 export type BuilderSection = (typeof BUILDER_SECTIONS)[number];
@@ -48,7 +49,8 @@ export function saveRights(editor: DraftEditor, permissions: readonly string[]) 
  * The builder's content (KOBE-963, spec §6.3): the draft's name and where its edits stand, what
  * the agent last changed (with Undo), then Overview, Files, Test, Evals and History. A section is
  * mounted the first time it is shown and then kept (hidden), so a test chat or an eval's progress
- * survives a trip to another. Leaving Files writes pending edits.
+ * survives a trip to another. Leaving Files writes pending edits. A section that fails shows its
+ * error in its own tab (KOBE-982).
  */
 export function BuilderBody({
   editor,
@@ -144,22 +146,29 @@ export function BuilderBody({
         {BUILDER_SECTIONS.map((s) =>
           visited.has(s) ? (
             <TabsContent key={s} value={s} forceMount hidden={s !== section} className="min-w-0">
-              {s === "overview" ? (
-                <BuilderOverview
-                  editor={editor}
-                  confirm={confirm}
-                  onEditFiles={() => show("files")}
-                  onDeleted={onClose}
-                />
-              ) : s === "files" ? (
-                <BuilderFiles editor={editor} confirm={confirm} ask={ask} />
-              ) : s === "test" ? (
-                <BuilderTest editor={editor} />
-              ) : s === "evals" ? (
-                <BuilderEvals editor={editor} active={s === section} refresh={savedSeq} ask={ask} />
-              ) : (
-                <BuilderHistory editor={editor} shownRev={shownRev} onShowRev={setShownRev} />
-              )}
+              <SectionBoundary label={LABELS[s]}>
+                {s === "overview" ? (
+                  <BuilderOverview
+                    editor={editor}
+                    confirm={confirm}
+                    onEditFiles={() => show("files")}
+                    onDeleted={onClose}
+                  />
+                ) : s === "files" ? (
+                  <BuilderFiles editor={editor} confirm={confirm} ask={ask} />
+                ) : s === "test" ? (
+                  <BuilderTest editor={editor} />
+                ) : s === "evals" ? (
+                  <BuilderEvals
+                    editor={editor}
+                    active={s === section}
+                    refresh={savedSeq}
+                    ask={ask}
+                  />
+                ) : (
+                  <BuilderHistory editor={editor} shownRev={shownRev} onShowRev={setShownRev} />
+                )}
+              </SectionBoundary>
             </TabsContent>
           ) : null,
         )}

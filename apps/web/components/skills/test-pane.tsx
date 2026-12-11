@@ -9,7 +9,7 @@ import { createChatApi, type ChatApi } from "../../lib/chat/api";
 import { ChatSession } from "../../lib/chat/session";
 import type { EventSourceFactory } from "../../lib/chat/stream";
 import { createThreadListAdapter } from "../../lib/chat/thread-list-adapter";
-import { ChatSessionContext, useKaijuRuntime } from "../chat/kaiju-runtime";
+import { ChatSessionContext, IsolatedRuntimeScope, useKaijuRuntime } from "../chat/kaiju-runtime";
 import { ThreadView } from "../chat/thread-view";
 import { IconActionProvider } from "../shell/icon-action";
 import { Button } from "../ui/console";
@@ -151,15 +151,17 @@ export function SkillTestPane({
         className="box-border flex h-[34rem] max-h-[80vh] flex-col overflow-hidden rounded-lg border border-console-border"
       >
         <SaveCaseProvider onSave={onSave}>
-          <TestChat
-            key={generation}
-            teamId={teamId}
-            api={api}
-            draftId={draftId}
-            eventSource={eventSource}
-            newKey={newKey}
-            onError={setError}
-          />
+          {/* Beside the chat, inside the conversation's runtime (KOBE-982). */}
+          <IsolatedRuntimeScope key={generation}>
+            <TestChat
+              teamId={teamId}
+              api={api}
+              draftId={draftId}
+              eventSource={eventSource}
+              newKey={newKey}
+              onError={setError}
+            />
+          </IsolatedRuntimeScope>
         </SaveCaseProvider>
       </div>
     </section>
