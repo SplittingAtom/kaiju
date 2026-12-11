@@ -246,7 +246,10 @@ export class RunIngest {
       const { host, runId, tuning } = this.#o;
       this.#unanswered += 1;
       if (this.#unanswered >= tuning.maxIngestFailures) {
-        host.log.warn({ run_id: runId, from: this.#next }, "resend not answered: dropping the wire");
+        host.log.warn(
+          { run_id: runId, from: this.#next },
+          "resend not answered: dropping the wire",
+        );
         host.failed(new Error("the sandbox did not answer resend"));
         return;
       }

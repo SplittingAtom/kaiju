@@ -53,7 +53,7 @@ tool list is more specific, that wins: it reflects this site's and this team's a
 - A run that records nothing new for an hour (no text, no tool call, no tool result) is ended by
   Kaiju as stalled ("The run stopped making progress"); output a command prints while it runs does
   not count. Start a job that may take that long in the background (`nohup … > /workspace/job.log
-  2>&1 &`) and check on it in later tool calls, or split it into shorter steps.
+2>&1 &`) and check on it in later tool calls, or split it into shorter steps.
 
 - **Truncated tool output.** When a `bash` result or a connector (`mcp__…`) result is too long to
   show in full, you get part of it and a path such as
