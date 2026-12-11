@@ -1,11 +1,18 @@
 /**
  * Postgres connection budget (KOBE-736, storage review STO-5). Every server pod holds up to its
- * query pool, its event-stream read pool and one LISTEN connection; the chart passes the server's
- * replica count and the full pools of every other component that connects (scheduler, model
- * gateway, egress proxy). At start the server compares the total with `max_connections` and warns
+ * query pool, its event-stream read pool, its Site facts pool (KOBE-934, counted since KOBE-966)
+ * and one LISTEN connection; the chart passes the server's replica count and the full pools of
+ * every other component that connects (scheduler, model gateway, egress proxy). At start the server compares the total with `max_connections` and warns
  * when it leaves less than {@link BUDGET_HEADROOM} free. An estimate of full pools in steady state:
  * rollout surge pods, the migration Job and backups come on top, and nothing is refused.
  */
+
+/**
+ * Connections of the KOBE-934 Site facts pool that every server and scheduler process opens beside
+ * its query pool (reads only, one short transaction each). The chart counts the scheduler's at
+ * this size too (`charts/kaiju/templates/_helpers.tpl`, pinned by its db-connections test).
+ */
+export const SITE_FACTS_POOL_MAX = 4;
 
 /** Connections kept free for superusers, the migration Job and operators. */
 export const BUDGET_HEADROOM = 10;
@@ -14,13 +21,19 @@ export interface ConnectionBudgetInput {
   readonly serverReplicas: number;
   readonly poolMax: number;
   readonly streamPoolMax: number;
+  /** The Site facts pool of each server pod ({@link SITE_FACTS_POOL_MAX}). */
+  readonly siteFactsPoolMax: number;
   /** Full pools plus LISTEN connections of every other component (the chart computes it). */
   readonly peerConnections: number;
 }
 
-/** connections = server replicas x (pool + stream pool + 1 listener) + the other components. */
+/**
+ * connections = server replicas x (pool + stream pool + Site facts pool + 1 listener) + the other
+ * components.
+ */
 export function connectionBudget(input: ConnectionBudgetInput): number {
-  return input.serverReplicas * (input.poolMax + input.streamPoolMax + 1) + input.peerConnections;
+  const perPod = input.poolMax + input.streamPoolMax + input.siteFactsPoolMax + 1;
+  return input.serverReplicas * perPod + input.peerConnections;
 }
 
 export interface BudgetCheck {

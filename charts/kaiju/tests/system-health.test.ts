@@ -180,6 +180,23 @@ describe("System health server settings (KOBE-928, D7)", () => {
     expect(name(render())).toBeUndefined();
   });
 
+  it("names an external Postgres' volume for the pg_disk check, both parts or neither (KOBE-966)", () => {
+    const vol = (ms: Manifest[]) =>
+      envOf(ms, "kaiju-server").find((e) => e.name === "KAIJU_SYSTEM_HEALTH_PG_VOLUME")?.value;
+    const named = {
+      "systemHealth.postgresVolume.namespace": "kaiju-db",
+      "systemHealth.postgresVolume.claim": "pg-data",
+    };
+    expect(vol(render(named))).toBe("kaiju-db/pg-data");
+    expect(vol(render())).toBeUndefined();
+    // The bundled cluster's volumes are found from its name: the value is not passed.
+    expect(vol(render({ ...CNPG, ...named }))).toBeUndefined();
+    expect(renderError({ "systemHealth.postgresVolume.claim": "pg-data" })).toMatch(
+      /both namespace and claim/,
+    );
+    expect(renderError({ "systemHealth.postgresVolume.claim": "PG_data" })).toMatch(/systemHealth/);
+  });
+
   it("passes the Prometheus URL and its token from the named Secret", () => {
     const env = envOf(
       render({

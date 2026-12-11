@@ -19,6 +19,14 @@ export const PROM_QUERIES = {
     "max by (namespace, persistentvolumeclaim) " +
     '(kubelet_volume_stats_used_bytes{namespace=~"{prefix}.+"} ' +
     '/ kubelet_volume_stats_capacity_bytes{namespace=~"{prefix}.+"})',
+  /**
+   * Used share of the database's volumes (KOBE-966): `{claims}` is a CloudNativePG cluster's data
+   * and WAL claims (`<cluster>-<n>`, `<cluster>-<n>-wal`) or one named claim.
+   */
+  pgVolume:
+    "max by (namespace, persistentvolumeclaim) " +
+    '(kubelet_volume_stats_used_bytes{namespace="{ns}",persistentvolumeclaim=~"{claims}"} ' +
+    '/ kubelet_volume_stats_capacity_bytes{namespace="{ns}",persistentvolumeclaim=~"{claims}"})',
   /** Largest clock offset of any node (node_exporter timex collector). */
   clockSkew: "max(abs(node_timex_offset_seconds))",
   /** Scrape targets in the release namespace (the chart's ServiceMonitors). */
@@ -63,6 +71,10 @@ export type PromResult =
 export interface PromQueryParams {
   readonly ns?: string;
   readonly prefix?: string;
+  /** `pgVolume`: the CloudNativePG cluster whose claims to match (a DNS label). */
+  readonly cluster?: string;
+  /** `pgVolume`: one claim by name (a DNS label), for an external Postgres in the cluster. */
+  readonly claim?: string;
 }
 
 export interface PrometheusClient {
@@ -102,7 +114,19 @@ export function queryText(name: PromQueryName, params: PromQueryParams = {}): st
     }
     q = q.replaceAll("{prefix}", params.prefix);
   }
+  if (q.includes("{claims}")) q = q.replaceAll("{claims}", claimsPattern(params));
   return q;
+}
+
+/** The `{claims}` regex: built from DNS labels only, so it carries no syntax of its own. */
+function claimsPattern(params: PromQueryParams): string {
+  if (params.cluster !== undefined && DNS_LABEL.test(params.cluster)) {
+    return `${params.cluster}-[0-9]+(-wal)?`;
+  }
+  if (params.cluster === undefined && params.claim !== undefined && DNS_LABEL.test(params.claim)) {
+    return params.claim;
+  }
+  throw new TypeError("database volume: a cluster or claim name (DNS label) is required");
 }
 
 /** The body as text, or undefined once it passes `max` bytes (reading stops there). */

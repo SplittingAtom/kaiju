@@ -784,9 +784,42 @@ postgres:
       size: 10Gi
       storageClass: ""
     # PostgreSQL settings passed verbatim to the Cluster's spec.postgresql.parameters (KOBE-736),
-    # string values, e.g. {max_connections: "200", shared_buffers: "512MB"}. Size max_connections
-    # from docs/install.md "Postgres connections"; the default 100 fits the chart defaults only.
-    parameters: {}
+    # string values. The defaults size one instance for 10 members running 30 chat sessions at
+    # once with the chart's replicas and pools (KOBE-966, docs/install.md "Postgres sizing"): your
+    # keys are merged over them; set a key to null to drop it (Postgres' own default applies).
+    # max_connections must cover the pools x replicas plus a rollout (docs/install.md "Postgres
+    # connections"). CloudNativePG restarts the instances for settings that need it.
+    parameters:
+      max_connections: "200"
+      # About a quarter of the memory limit below; the rest is the OS page cache and backends.
+      shared_buffers: "512MB"
+      effective_cache_size: "1536MB"
+      work_mem: "8MB"
+      maintenance_work_mem: "128MB"
+      # Each autovacuum worker's own cap (3 workers): without it they take maintenance_work_mem.
+      autovacuum_work_mem: "64MB"
+      # Fewer, spread-out checkpoints under streaming writes (run_events, runs, thread_entries).
+      max_wal_size: "2GB"
+      min_wal_size: "256MB"
+      checkpoint_timeout: "10min"
+      wal_compression: "on"
+      # Network block storage (Longhorn) on SSDs: random reads cost little more than sequential.
+      random_page_cost: "1.1"
+      # Hot append and update tables (run_events, run_usage, runs) are vacuumed and analysed sooner.
+      autovacuum_vacuum_scale_factor: "0.05"
+      autovacuum_vacuum_insert_scale_factor: "0.05"
+      autovacuum_analyze_scale_factor: "0.02"
+      # Evidence for tuning: statements slower than 1 s and lock waits past deadlock_timeout.
+      log_min_duration_statement: "1000"
+      log_lock_waits: "on"
+      track_io_timing: "on"
+    # CPU and memory of each instance's pod (spec.resources). Memory requests equal the limit, so
+    # shared_buffers is never squeezed out by node pressure; raise both with shared_buffers. The
+    # chart refuses a shared_buffers above 40 % of this memory (an OOM loop otherwise); the memory
+    # arithmetic is in docs/install.md "Postgres sizing".
+    resources:
+      requests: { cpu: "1", memory: 2Gi }
+      limits: { cpu: "2", memory: 2Gi }
     # Passed verbatim to the Cluster's spec.backup (KOBE-737), e.g. barmanObjectStore (WAL archive
     # and base backups to S3) and retentionPolicy. Empty: no backups. Production installs set it
     # and add a ScheduledBackup (docs/install.md "Bundled Postgres (CloudNativePG)").
@@ -989,6 +1022,12 @@ systemHealth:
   # postgres.mode=cnpg: the CNPG Cluster (get) and its Backups (list) in the release namespace.
   cnpg:
     enabled: true
+  # External Postgres running in this cluster (KOBE-966): its PersistentVolumeClaim, so the
+  # pg_disk check can read its fill from Prometheus (kubelet volume stats). Both or neither; the
+  # bundled CloudNativePG cluster's volumes are found without it. Needs systemHealth.prometheus.
+  postgresVolume:
+    namespace: ""
+    claim: ""
   # Test installs only (KOBE-931): lets a Site admin set a short-lived threshold override from the
   # API (tighten only, at most 15 minutes, audited) so a browser test can force a row red. Leave
   # off on real installs: there the thresholds come from `thresholds` above only (decision D7).

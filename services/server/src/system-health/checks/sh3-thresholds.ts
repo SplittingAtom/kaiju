@@ -16,6 +16,14 @@ export const SH3_DEFAULT_THRESHOLDS = {
     /** Growth over the last 7 days (share of the size a week ago): yellow. Never red alone. */
     weeklyGrowthYellow: 0.2,
   },
+  pg_disk: {
+    /**
+     * Fullest database volume (KOBE-966): yellow, then red. Lower than the workspace volumes':
+     * Postgres needs room for WAL bursts (max_wal_size) and vacuum, and stops writing when full.
+     */
+    usedShareYellow: 0.75,
+    usedShareRed: 0.85,
+  },
   pg_long_tx: {
     /** Oldest open transaction (active or idle in transaction): yellow, then red. */
     minutesYellow: 5,
@@ -73,6 +81,7 @@ const count = z.number().int().positive();
 export const SH3_OVERRIDE_SHAPE = {
   pg_connections: z.strictObject({ shareYellow: share, shareRed: share }).partial(),
   pg_size: z.strictObject({ weeklyGrowthYellow: positive }).partial(),
+  pg_disk: z.strictObject({ usedShareYellow: share, usedShareRed: share }).partial(),
   pg_long_tx: z.strictObject({ minutesYellow: positive, minutesRed: positive }).partial(),
   backup_age: z.strictObject({ hoursYellow: positive, hoursRed: positive }).partial(),
   audit_chain: z.strictObject({ unverifiedHoursYellow: positive }).partial(),
@@ -94,6 +103,7 @@ export const SH3_OVERRIDE_SHAPE = {
 /** [check, first key, second key]: the first must not exceed the second. */
 export const SH3_ORDERED: readonly (readonly [string, string, string])[] = [
   ["pg_connections", "shareYellow", "shareRed"],
+  ["pg_disk", "usedShareYellow", "usedShareRed"],
   ["pg_long_tx", "minutesYellow", "minutesRed"],
   ["backup_age", "hoursYellow", "hoursRed"],
   ["audit_forwarding", "lagMinutesYellow", "lagMinutesRed"],
