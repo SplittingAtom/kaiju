@@ -58,6 +58,15 @@ export interface RunIngestOptions {
 }
 
 const SETTLE_SYNC_ATTEMPTS = 3;
+/**
+ * KOBE-994: after a `resend`, how long to wait for the frames before asking again (then the next
+ * delay, the last one repeating). The agent ignores a `resend` it served within its 2 s dedupe
+ * window (sandbox-agent `RESEND_DEDUPE_MS`), so a retry right after a failed write can be lost; a
+ * run then stayed `running` with its events stopped at a database cut. Every delay is above that
+ * window. After `maxIngestFailures` unanswered asks the connection is dropped and the agent
+ * resumes from the durable cursor (`hello`).
+ */
+export const RESEND_WATCH_MS = [2_500, 5_000, 10_000, 20_000, 30_000] as const;
 /** Reads of Pi's entries for an ended run's prompt (KOBE-290). */
 const LATE_PROMPT_READS = 3;
 
@@ -131,6 +140,9 @@ export class RunIngest {
   #closed = false;
   #ended = false;
   #failures = 0;
+  /** Waits for the frames of the last `resend` (KOBE-994). */
+  #watch: ReturnType<typeof setTimeout> | undefined;
+  #unanswered = 0;
   #translator: RunTranslator;
 
   constructor(options: RunIngestOptions) {
@@ -175,6 +187,7 @@ export class RunIngest {
       return;
     }
     host.metrics.framesAccepted += 1;
+    this.#answered();
     this.#queue.push({ frame, bytes });
     this.#queuedBytes += bytes;
     this.#next = frame.seq + 1;
@@ -193,6 +206,7 @@ export class RunIngest {
 
   close(): void {
     this.#closed = true;
+    this.#answered();
     this.#queue = [];
     this.#queuedBytes = 0;
     this.#wake?.();
@@ -207,6 +221,42 @@ export class RunIngest {
     if (recent && !force) return;
     this.#lastResend = { from, at: now };
     this.#o.host.sendResend(this.#o.runId, from);
+    this.#armWatch();
+  }
+
+  /** Frames are flowing again (or the ingest is closed): nothing is owed any more. */
+  #answered(): void {
+    if (this.#watch !== undefined) clearTimeout(this.#watch);
+    this.#watch = undefined;
+    this.#unanswered = 0;
+  }
+
+  /**
+   * Asks again when the frames of a `resend` don't come (KOBE-994): the agent may have ignored it
+   * as a duplicate, or it was lost. Gives up by dropping the connection; the agent then resumes
+   * the run from the durable cursor.
+   */
+  #armWatch(): void {
+    if (this.#watch !== undefined || this.#closed || this.#ended) return;
+    const delay = RESEND_WATCH_MS[Math.min(this.#unanswered, RESEND_WATCH_MS.length - 1)];
+    this.#watch = setTimeout(() => {
+      this.#watch = undefined;
+      // Frames arrived meanwhile: a batch failing later asks again itself.
+      if (this.#closed || this.#ended || this.#working || this.#queue.length > 0) return;
+      const { host, runId, tuning } = this.#o;
+      this.#unanswered += 1;
+      if (this.#unanswered >= tuning.maxIngestFailures) {
+        host.log.warn({ run_id: runId, from: this.#next }, "resend not answered: dropping the wire");
+        host.failed(new Error("the sandbox did not answer resend"));
+        return;
+      }
+      host.log.warn(
+        { run_id: runId, from: this.#next, unanswered: this.#unanswered },
+        "resend not answered: asking again",
+      );
+      this.#requestResend(this.#next, true);
+    }, delay);
+    this.#watch.unref();
   }
 
   #takeOne(): Queued | undefined {
