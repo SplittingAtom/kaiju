@@ -1439,9 +1439,10 @@
           "additionalProperties": false,
           "properties": {
             "parameters": {
-              "type": "object",
-              "additionalProperties": { "type": "string" }
+              "type": ["object", "null"],
+              "additionalProperties": { "type": ["string", "null"] }
             },
+            "resources": { "$ref": "#/$defs/resources" },
             "backup": {
               "type": "object",
               "description": "Passed verbatim to the CloudNativePG Cluster's spec.backup (e.g. barmanObjectStore, retentionPolicy)"
