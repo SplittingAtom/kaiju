@@ -27,6 +27,19 @@ no-op). The Workbench page has no outer runtime, so it worked there.
   is only on the console page (no outer runtime), so it is left as is; it can use
   `IsolatedRuntimeScope` if it ever moves beside the chat.
 
+## Review (PR #916, Sonnet): no high findings; fixed
+
+- MEDIUM: the component test now sends in the outer conversation after the test chat has sent:
+  its own new thread (no `skill_draft_id`), its runtime on that thread, the test pane unchanged.
+- LOW: composer focus. The test chat's `ThreadView` is outside the shell (`autoFocus` false), so
+  `useComposerAutoFocus` returns before it reads or writes the page's `loadHandled`/`pending`. A
+  test pins this (a pending request survives the test chat mounting; load focus not consumed).
+- LOW: `SectionBoundary` focuses its section after Try again and resets when the draft changes.
+- LOW: the comment by `IsolatedRuntimeScope` names the assistant-ui 0.15 behaviour it relies on and
+  the exact pin.
+- LOW: `[data-role="assistant"]` is rendered by `components/chat/messages.tsx` (the test chat
+  uses the same `ThreadView`), so the spec's selector stays.
+
 ## Guide
 
 No change: the guide already describes the Test tab and Save as eval case beside the chat

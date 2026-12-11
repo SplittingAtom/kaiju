@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
-import { AssistantRuntimeProvider } from "@assistant-ui/react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { AssistantRuntimeProvider, type AssistantRuntime } from "@assistant-ui/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createChatApi } from "../../../lib/chat/api";
 import { ChatSession } from "../../../lib/chat/session";
@@ -11,6 +11,11 @@ import { createThreadListAdapter } from "../../../lib/chat/thread-list-adapter";
 import { must } from "../../../lib/testing/must";
 import { ChatSessionContext, useKaijuRuntime } from "../../chat/kaiju-runtime";
 import { streaming } from "../../chat/testing";
+import {
+  composerFocusStateForTests,
+  resetComposerFocusForTests,
+  useComposerAutoFocus,
+} from "../../chat/use-composer-focus";
 import { forbidNativeConfirm, ME, stubApi, TEAM } from "../../admin/testing";
 import { SkillTestPane } from "../test-pane";
 import type { DraftEditor } from "../use-draft-editor";
@@ -38,7 +43,16 @@ vi.mock("./builder-test", async (load) => {
 const DRAFT = "22222222-2222-4222-8222-222222222222";
 
 /** The conversation's runtime around `children`, as the chat page wraps the artifact column. */
-function OuterChat({ fake, children }: { readonly fake: FakeKaiju; readonly children: ReactNode }) {
+function OuterChat({
+  fake,
+  onRuntime,
+  children,
+}: {
+  readonly fake: FakeKaiju;
+  /** The conversation's runtime, to send in it and read its thread. */
+  readonly onRuntime?: (runtime: AssistantRuntime) => void;
+  readonly children: ReactNode;
+}) {
   const session = useMemo(
     () =>
       new ChatSession({
@@ -53,6 +67,7 @@ function OuterChat({ fake, children }: { readonly fake: FakeKaiju; readonly chil
   const [threadId, setThreadId] = useState<string | undefined>();
   const adapter = useMemo(() => createThreadListAdapter(session, { onError: () => {} }), [session]);
   const runtime = useKaijuRuntime({ session, adapter, threadId, onThreadIdChange: setThreadId });
+  onRuntime?.(runtime);
   return (
     <ChatSessionContext.Provider value={session}>
       <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
@@ -70,6 +85,7 @@ class QuietEventSource {
 
 beforeEach(() => {
   sessionStorage.clear();
+  resetComposerFocusForTests();
   testTab.fail = false;
 });
 afterEach(() => {
@@ -81,8 +97,9 @@ describe("Skill builder Test tab beside the chat (KOBE-982)", () => {
   it("sends a test message, shows the answer and offers Save as eval case", async () => {
     const fake = new FakeKaiju();
     let n = 0;
+    let outer: AssistantRuntime | undefined;
     render(
-      <OuterChat fake={fake}>
+      <OuterChat fake={fake} onRuntime={(r) => (outer = r)}>
         <SkillTestPane
           teamId={fake.teamId}
           draftId={DRAFT}
@@ -116,6 +133,60 @@ describe("Skill builder Test tab beside the chat (KOBE-982)", () => {
     fake.agent.complete(run.run_id);
     expect(await screen.findByText("Here is the Q3 report.")).toBeDefined();
     expect(await screen.findByRole("button", { name: "Save as eval case" })).toBeDefined();
+    // The test chat focused nothing on its own: the conversation's composer keeps that.
+    expect(composerFocusStateForTests().loadHandled).toBe(false);
+
+    // The conversation around it is untouched and still sends: its own thread, no draft.
+    const conversation = must(outer);
+    expect(conversation.thread.getState().messages).toEqual([]);
+    await act(async () => {
+      conversation.thread.append({
+        role: "user",
+        content: [{ type: "text", text: "Back to the conversation" }],
+      });
+    });
+    await waitFor(() => expect(fake.threads.size).toBe(2));
+    const creates = fake.requests.filter((r) => r.method === "POST" && r.path === "/v1/threads");
+    expect(creates).toHaveLength(2);
+    expect(creates[1]?.body).not.toHaveProperty("skill_draft_id");
+    const outerId = must([...fake.threads.keys()].find((id) => id !== threadId));
+    const outerRun = fake.latestRun(outerId);
+    expect(outerRun.input).toBe("Back to the conversation");
+    await waitFor(() => expect(conversation.threads.mainItem.getState().remoteId).toBe(outerId));
+    // The test chat still shows its own exchange only.
+    expect(within(pane).queryByText("Back to the conversation")).toBeNull();
+    expect(within(pane).getByText("Here is the Q3 report.")).toBeDefined();
+  });
+
+  it("leaves the page's pending composer focus to the conversation's composer", async () => {
+    const fake = new FakeKaiju();
+    // A conversation composer asked for the focus and unmounted before its message box came.
+    function Slow() {
+      const ref = useRef<HTMLTextAreaElement>(null);
+      useComposerAutoFocus(ref, "slow");
+      return null;
+    }
+    const slow = render(<Slow />);
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    slow.unmount();
+    expect(composerFocusStateForTests()).toEqual({ loadHandled: true, pending: true });
+    render(
+      <OuterChat fake={fake}>
+        <SkillTestPane
+          teamId={fake.teamId}
+          draftId={DRAFT}
+          flush={async () => null}
+          fetchFn={fake.fetch}
+          eventSource={fake.eventSource}
+        />
+      </OuterChat>,
+    );
+    const pane = await screen.findByRole("region", { name: "Test" });
+    const box = await within(pane).findByLabelText("Message");
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    // The test chat neither took the request nor the focus.
+    expect(composerFocusStateForTests().pending).toBe(true);
+    expect(document.activeElement).not.toBe(box);
   });
 });
 
@@ -191,6 +262,8 @@ describe("A failing builder section stays in its tab (KOBE-982)", () => {
     await user.click(tabs.getByRole("tab", { name: "Test" }));
     await user.click(within(panel).getByRole("button", { name: "Try again" }));
     expect(await within(panel).findByRole("heading", { name: "Test" })).toBeDefined();
+    // The button is gone: the focus is on the section, not lost to the page.
+    expect(document.activeElement).toBe(panel.querySelector('[data-builder-section="Test"]'));
     quiet.mockRestore();
   });
 });

@@ -27,6 +27,11 @@ export function resetComposerFocusForTests(): void {
   pending = null;
 }
 
+/** What the page's focus state holds, for tests (KOBE-982: a test chat leaves it alone). */
+export function composerFocusStateForTests(): { loadHandled: boolean; pending: boolean } {
+  return { loadHandled, pending: pending !== null };
+}
+
 /**
  * Moves the focus to the composer when `threadKey` comes on screen (KOBE-840): the page's load,
  * New chat (a new draft's key) and another conversation chosen from the Threads panel, the palette
@@ -51,6 +56,8 @@ export function useComposerAutoFocus(
     mayFocus.current = allowed;
   }, [allowed]);
   useEffect(() => {
+    // A composer that never takes the focus on its own (a builder's test chat, KOBE-982) leaves
+    // the page's load and pending request to the conversation's composer.
     if (!enabled) return undefined;
     const atLoad = !loadHandled;
     loadHandled = true;

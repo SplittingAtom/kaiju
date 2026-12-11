@@ -146,7 +146,7 @@ export function BuilderBody({
         {BUILDER_SECTIONS.map((s) =>
           visited.has(s) ? (
             <TabsContent key={s} value={s} forceMount hidden={s !== section} className="min-w-0">
-              <SectionBoundary label={LABELS[s]}>
+              <SectionBoundary label={LABELS[s]} resetKey={draft.id}>
                 {s === "overview" ? (
                   <BuilderOverview
                     editor={editor}

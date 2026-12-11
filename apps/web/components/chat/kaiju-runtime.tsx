@@ -374,6 +374,10 @@ const ISOLATED = AuiConfig({});
  * `useKaijuRuntime` must be called below this scope: assistant-ui refuses a remote thread list
  * nested in another (and `allowNesting` would make the inner one a no-op), so the scope cuts the
  * outer client off. Where there is no outer runtime (the Workbench page) it changes nothing.
+ * This relies on assistant-ui 0.15's behaviour: the nesting check reads
+ * `useAui().threadListItem.source`, and `AuiProvider extends={null}` starts from the default
+ * client. `@assistant-ui/react` is pinned exactly (apps/web/package.json): an upgrade re-checks
+ * it with `components/skills/builder/builder-test-in-chat.test.tsx`.
  */
 export function IsolatedRuntimeScope({ children }: { readonly children: ReactNode }) {
   return (
