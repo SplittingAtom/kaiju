@@ -1,5 +1,6 @@
 "use client";
 
+import { usePaneDomId } from "./pane-context";
 import { splitAppContext } from "../../lib/apps/app-context";
 import { splitItemReferences, splitSkillRequest } from "@kaiju/protocol";
 import {
@@ -513,16 +514,18 @@ function EditItemChips() {
 }
 
 export function EditComposer() {
+  // One per pane and per test chat (KOBE-982): the label names only its own box.
+  const inputId = usePaneDomId("kaiju-edit-message");
   return (
     <div className="flex flex-col px-2">
       <ComposerPrimitive.Root className="border-foreground/10 focus-within:border-foreground/25 bg-muted/30 ms-auto flex w-full max-w-[85%] cursor-text flex-col rounded-2xl border transition-[border-color]">
         <EditSkillChip />
         <EditItemChips />
-        <label className="sr-only" htmlFor="kaiju-edit-message">
+        <label className="sr-only" htmlFor={inputId}>
           Edit your message
         </label>
         <ComposerPrimitive.Input
-          id="kaiju-edit-message"
+          id={inputId}
           autoFocus
           className="text-foreground min-h-14 w-full resize-none border-0 bg-transparent px-4 pt-3 pb-1 text-base outline-none focus-visible:shadow-none"
         />

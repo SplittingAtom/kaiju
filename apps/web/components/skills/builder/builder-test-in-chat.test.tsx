@@ -11,6 +11,8 @@ import { createThreadListAdapter } from "../../../lib/chat/thread-list-adapter";
 import { must } from "../../../lib/testing/must";
 import { ChatSessionContext, useKaijuRuntime } from "../../chat/kaiju-runtime";
 import { streaming } from "../../chat/testing";
+import { ThreadView } from "../../chat/thread-view";
+import { IconActionProvider } from "../../shell/icon-action";
 import {
   composerFocusStateForTests,
   resetComposerFocusForTests,
@@ -156,6 +158,36 @@ describe("Skill builder Test tab beside the chat (KOBE-982)", () => {
     // The test chat still shows its own exchange only.
     expect(within(pane).queryByText("Back to the conversation")).toBeNull();
     expect(within(pane).getByText("Here is the Q3 report.")).toBeDefined();
+  });
+
+  it("has ids of its own: no id twice beside the conversation, its box named just Message", async () => {
+    const fake = new FakeKaiju();
+    render(
+      <OuterChat fake={fake}>
+        <IconActionProvider>
+          <ThreadView />
+        </IconActionProvider>
+        <SkillTestPane
+          teamId={fake.teamId}
+          draftId={DRAFT}
+          flush={async () => null}
+          editor={{} as DraftEditor}
+          fetchFn={fake.fetch}
+          eventSource={fake.eventSource}
+        />
+      </OuterChat>,
+    );
+    const pane = await screen.findByRole("region", { name: "Test" });
+    const box = await within(pane).findByRole("textbox", { name: "Message" });
+    expect(screen.getAllByRole("textbox", { name: "Message" })).toHaveLength(2);
+    expect(box.id).not.toBe("kaiju-composer");
+    // The conversation's own message box keeps its id (focus helpers look it up by it).
+    expect(
+      document.getElementById("kaiju-composer")?.closest('[aria-labelledby="skill-test-heading"]'),
+    ).toBeNull();
+    const ids = [...document.querySelectorAll("[id]")].map((el) => el.id);
+    const twice = ids.filter((id, i) => ids.indexOf(id) !== i);
+    expect(twice).toEqual([]);
   });
 
   it("leaves the page's pending composer focus to the conversation's composer", async () => {

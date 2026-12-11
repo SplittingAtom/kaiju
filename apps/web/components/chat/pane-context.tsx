@@ -15,13 +15,25 @@ export function usePane(): PaneId {
   return useContext(PaneContext);
 }
 
-/** An element id unique per pane: `base` in the first pane, `base-2` in the second. */
-export function paneDomId(base: string, pane: PaneId): string {
+/**
+ * A chat of its own inside a pane (KOBE-982: a skill's test chat in the artifact column): its
+ * element ids get this suffix, so they never repeat the conversation's (two `kaiju-composer`
+ * boxes named each other's label). Only ids: it is not a pane, so the focused pane, the split and
+ * the commands never see it, and `isComposerInput` does not count its message box.
+ */
+export const DomIdScopeContext = createContext<string | null>(null);
+
+/**
+ * An element id unique per pane: `base` in the first pane, `base-2` in the second; inside a
+ * `DomIdScopeContext` scope, `base-<scope>`.
+ */
+export function paneDomId(base: string, pane: PaneId, scope: string | null = null): string {
+  if (scope !== null) return `${base}-${scope}`;
   return pane === "primary" ? base : `${base}-2`;
 }
 
 export function usePaneDomId(base: string): string {
-  return paneDomId(base, usePane());
+  return paneDomId(base, usePane(), useContext(DomIdScopeContext));
 }
 
 /** The draft key of this pane's new conversation (`newDraftKey`). */

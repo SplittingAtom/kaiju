@@ -57,3 +57,21 @@ message is a fallback for an unexpected failure, not a feature to document.
   for an answer and **Save as eval case** (last step, since the test box shares the chat's
   "Message" name). Runs on gate1 after the coordinator's deploy.
 - `pnpm verify`: see PR.
+
+## Follow-up: test chat ids (branch `kobe-982-test-chat-ids`)
+
+gate1 (local-fded8319bda6): the test chat's message box was named "Message Message" and spec step
+6 failed. Both composers had the id `kaiju-composer` (the test chat is in the primary pane), so
+both sr-only labels named each box, and a label click or `getElementById` could reach the wrong one.
+
+- `DomIdScopeContext` (`components/chat/pane-context.tsx`): a suffix for element ids only;
+  `usePaneDomId` gives `base-<scope>` inside it. The test chat's `ThreadView` sits in the scope
+  `skill-test` (`kaiju-composer-skill-test`). It is not a `PaneId`: the focused pane, split state
+  and commands never see it, and `isComposerInput` does not count the test box (shortcuts treat it
+  as an ordinary text field), so the conversation's focus helpers still find `kaiju-composer`.
+- `composer-opening.tsx` now uses `usePaneDomId`; the edit box (`kaiju-edit-message`, also
+  repeated across split panes) is per pane and scope too.
+- Test: `builder-test-in-chat.test.tsx` renders the conversation's `ThreadView` beside the Test
+  pane: the test box is named exactly "Message", no id appears twice, `kaiju-composer` is the
+  conversation's. It failed before the fix. The spec is unchanged.
+- Guide: no change (labels as documented).
