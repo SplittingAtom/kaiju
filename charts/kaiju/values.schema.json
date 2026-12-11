@@ -151,6 +151,18 @@
           "additionalProperties": false,
           "properties": { "enabled": { "type": "boolean" } }
         },
+        "postgresVolume": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "KOBE-966: an external Postgres' volume in this cluster, for the pg_disk check (both or neither).",
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)?$"
+            },
+            "claim": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)?$" }
+          }
+        },
         "testOverrides": {
           "type": "object",
           "additionalProperties": false,

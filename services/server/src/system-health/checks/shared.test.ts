@@ -24,6 +24,7 @@ describe("SH-3 shared helpers", () => {
     expect(SH3_CHECKS.map((c) => c.id)).toEqual([
       "pg_connections",
       "pg_size",
+      "pg_disk",
       "pg_long_tx",
       "migrations",
       "pg_replication",

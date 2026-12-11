@@ -19,6 +19,11 @@ export interface AnchorVerification {
   readonly broken: boolean;
 }
 
+/** The database's volumes: a CloudNativePG cluster's claims, or one named claim. */
+export type PgVolume =
+  | { readonly namespace: string; readonly cluster: string; readonly claim?: undefined }
+  | { readonly namespace: string; readonly claim: string; readonly cluster?: undefined };
+
 /** A `/healthz` probe of an in-cluster service: answers, or not (never why). */
 export type ServiceProbe = () => Promise<boolean>;
 
@@ -31,6 +36,12 @@ export interface Sh3Sources {
   readonly cnpg?: CnpgReader;
   /** CNPG reads are set up (`systemHealth.cnpg` names the cluster), with or without a reader. */
   readonly cnpgExpected?: boolean;
+  /**
+   * Where the database's volumes are (KOBE-966), for `pg_disk`: the chart's CloudNativePG cluster
+   * in the release namespace, or `systemHealth.postgresVolume` for an external Postgres in the
+   * cluster. Absent: not configured.
+   */
+  readonly pgVolume?: PgVolume;
   readonly auditAnchor?: () => AnchorVerification;
   /** Audit forwarding destinations configured on this install (empty: forwarding off). */
   readonly auditForwarding?: readonly ForwardDestination[];

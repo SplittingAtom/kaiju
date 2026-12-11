@@ -78,6 +78,21 @@ describe("loadConfig", () => {
     ).toThrow(/KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER/);
   });
 
+  it("reads an external Postgres' volume for the pg_disk check (KOBE-966)", () => {
+    expect(
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: "kobe-db/pg-data" }).systemHealth
+        .pgVolume,
+    ).toEqual({ namespace: "kobe-db", claim: "pg-data" });
+    expect(loadConfig(REQUIRED).systemHealth.pgVolume).toBeUndefined();
+    expect(loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: "" }).systemHealth.pgVolume)
+      .toBeUndefined();
+    for (const bad of ["pg-data", "a/b/c", "Db/pg", "db/pg.data", 'db/x"}']) {
+      expect(() => loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: bad }), bad).toThrow(
+        /KAIJU_SYSTEM_HEALTH_PG_VOLUME/,
+      );
+    }
+  });
+
   it("defaults the retention table sweeps to the owner's periods; 0 turns one off (KOBE-741)", () => {
     expect(loadConfig(REQUIRED).retentionSweeps).toEqual({
       eventsDays: 30,

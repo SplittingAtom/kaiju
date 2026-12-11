@@ -138,6 +138,25 @@ describe("queryText", () => {
   });
 });
 
+describe("queryText pgVolume (KOBE-966)", () => {
+  it("matches a CloudNativePG cluster's data and WAL claims, or one named claim", () => {
+    expect(queryText("pgVolume", { ns: "kaiju", cluster: "kaiju-pg" })).toContain(
+      'namespace="kaiju",persistentvolumeclaim=~"kaiju-pg-[0-9]+(-wal)?"',
+    );
+    expect(queryText("pgVolume", { ns: "db", claim: "pg-data" })).toContain(
+      'namespace="db",persistentvolumeclaim=~"pg-data"',
+    );
+  });
+
+  it("refuses anything but a DNS label for the cluster or claim, and needs one", () => {
+    expect(() => queryText("pgVolume", { ns: "db", claim: '.*"} or vector(1) #' })).toThrow(
+      /claim/,
+    );
+    expect(() => queryText("pgVolume", { ns: "db", cluster: "a.b" })).toThrow(/claim/);
+    expect(() => queryText("pgVolume", { ns: "db" })).toThrow(/claim/);
+  });
+});
+
 describe("parseVector", () => {
   it("skips samples that are not numbers", () => {
     expect(

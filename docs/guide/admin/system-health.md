@@ -196,6 +196,16 @@ to do: raise `max_connections` or lower the pool sizes (install guide: Postgres 
 Shown as **Database size**. Warning: grew more than 20 % in 7 days; never a Problem on its own.
 What to do: check the **Retention** settings.
 
+#### PG disk
+
+Shown as **Database disk**: how full the database's volume is, from Prometheus (kubelet volume
+stats). Problem: 85 % full; Warning: 75 %. Postgres stops accepting writes when its volume fills,
+and needs room for write-ahead log bursts and vacuum, so it warns earlier than the workspace
+volumes. It reads the bundled CloudNativePG cluster's volumes on its own; for a Postgres you run in
+the cluster yourself, name its volume in the Helm values (`systemHealth.postgresVolume`). Not
+configured without Prometheus, or for a Postgres outside the cluster (watch its disk where it
+runs). What to do: grow the volume (install guide: Postgres sizing), or lower **Retention**.
+
 #### PG long tx
 
 Shown as **Long transactions**. Problem: a transaction open for over 30 minutes; Warning: over 5
