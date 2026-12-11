@@ -186,6 +186,20 @@ postgres:
     expect(spec.bootstrap.initdb.import.postImportApplicationSQL[0]).toContain("vector");
   });
 
+  it("bootstraps with CloudNativePG's default locale unless one is set (KOBE-967)", () => {
+    expect(clusterOf(render())?.spec.bootstrap.initdb.localeCollate).toBeUndefined();
+    const initdb = clusterOf(
+      render("postgres:\n  cnpg:\n    locale: { collate: en_US.utf8, ctype: en_US.utf8 }\n"),
+    )?.spec.bootstrap.initdb;
+    expect(initdb).toMatchObject({ localeCollate: "en_US.utf8", localeCType: "en_US.utf8" });
+  });
+
+  it("grants kobe_app pg_read_all_stats by default; a site can turn it off (KOBE-967)", () => {
+    const roleOf = (ms: Manifest[]) => clusterOf(ms)?.spec.managed.roles[0];
+    expect(roleOf(render()).inRoles).toEqual(["pg_read_all_stats"]);
+    expect(roleOf(render("postgres:\n  cnpg:\n    appRoleInRoles: []\n")).inRoles).toBeUndefined();
+  });
+
   it("refuses an import without a host or a password Secret", () => {
     expect(() => render("postgres:\n  cnpg:\n    import:\n      enabled: true\n")).toThrow(
       /postgres.cnpg.import/,

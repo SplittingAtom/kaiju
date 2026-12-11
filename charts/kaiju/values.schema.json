@@ -1496,6 +1496,18 @@
               }
             },
             "readServices": { "type": "boolean" },
+            "appRoleInRoles": {
+              "type": "array",
+              "items": { "enum": ["pg_read_all_stats", "pg_monitor", "pg_read_all_settings"] }
+            },
+            "locale": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "collate": { "type": "string" },
+                "ctype": { "type": "string" }
+              }
+            },
             "import": {
               "type": "object",
               "additionalProperties": false,
