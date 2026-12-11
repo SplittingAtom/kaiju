@@ -100,11 +100,13 @@ const KIND_NOTE: Readonly<Record<FailingCase["kind"], string>> = {
 export function improveRequest(input: {
   readonly draft: DraftRef;
   readonly failing: readonly FailingCase[];
+  /** Which eval these results are from ("revision 3", "version 2"). */
+  readonly of?: string | undefined;
 }): string {
   const shown = input.failing.slice(0, IMPROVE_MAX_CASES);
   const more = input.failing.length - shown.length;
   return [
-    `Improve the skill draft "${input.draft.name}" (draft ${input.draft.id}) so these eval cases pass:`,
+    `Improve the skill draft "${input.draft.name}" (draft ${input.draft.id}) so these eval cases pass${input.of ? ` (from the eval of ${input.of})` : ""}:`,
     "",
     ...shown.map((f) => `- ${f.caseId}${KIND_NOTE[f.kind]}: ${f.why.join("; ")}`),
     ...(more > 0 ? [`- … and ${more} more`] : []),

@@ -1,7 +1,8 @@
 /**
  * The skill builder's trigger test over the API (KOBE-964; contract `@kaiju/protocol`
- * skill-trigger-test.ts): the estimate, then Run with the estimate the member saw. A draft or
- * prompt count that moved on answers 409 `estimate_stale` with the new estimate (`details`).
+ * skill-trigger-test.ts): the estimate of the very prompts Run sends, then Run with the estimate
+ * the member saw. A draft, prompt list or model that moved on answers 409 `estimate_stale` with
+ * the new estimate (`details`).
  */
 import type { TriggerTestEstimate, TriggerTestOutcome, TriggerTestPrompt } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../api/client";
@@ -10,13 +11,19 @@ export type { TriggerTestEstimate, TriggerTestOutcome, TriggerTestPrompt };
 
 const enc = encodeURIComponent;
 
+/** The longest prompt the server takes (`TRIGGER_TEST_PROMPT_MAX_CHARS`). */
+export const TRIGGER_PROMPT_MAX_CHARS = 500;
+export const TRIGGER_MAX_PROMPTS = 12;
+
 export function estimateTriggerTest(
   teamId: string,
   draftId: string,
-  prompts: number,
+  prompts: readonly TriggerTestPrompt[],
 ): Promise<ApiResult<TriggerTestEstimate>> {
-  return apiRequest(`/v1/skills/drafts/${enc(draftId)}/trigger-test/estimate?prompts=${prompts}`, {
+  return apiRequest(`/v1/skills/drafts/${enc(draftId)}/trigger-test/estimate`, {
+    method: "POST",
     teamId,
+    json: prompts.length > 0 ? { prompts } : {},
   });
 }
 
@@ -32,7 +39,13 @@ export function runTriggerTest(
     errorDetails: true,
     json: {
       ...(prompts.length > 0 ? { prompts } : {}),
-      estimated: { rev: estimate.rev, calls: estimate.calls, prompts: estimate.prompts },
+      estimated: {
+        rev: estimate.rev,
+        calls: estimate.calls,
+        prompts: estimate.prompts,
+        model: estimate.model,
+        promptsHash: estimate.promptsHash,
+      },
     },
   });
 }

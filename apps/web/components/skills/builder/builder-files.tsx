@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { ApiError } from "../../../lib/api/client";
 import { SKILL_MD } from "../../../lib/skills/skill-md";
 import { useTeamAccess } from "../../admin/console-context";
@@ -41,6 +41,19 @@ export function BuilderFiles({
     newFileDirty.current = dirty;
   }, []);
   const paths = useMemo(() => files.map((f) => f.path), [files]);
+  // A selection counts only while its text is still in the file (an agent revision, a live
+  // change or typing may have changed it since).
+  const fileText = editor.texts[selected];
+  const current =
+    selection !== null &&
+    selection.path === selected &&
+    fileText !== undefined &&
+    fileText.includes(selection.text)
+      ? selection
+      : null;
+  useEffect(() => {
+    if (selection !== null && current === null) setSelection(null);
+  }, [selection, current]);
   const emptyFolders = useMemo(
     () => folders.filter((f) => !paths.some((p) => p.startsWith(`${f}/`))),
     [folders, paths],
@@ -106,7 +119,7 @@ export function BuilderFiles({
           {ask && (
             <SelectAndAsk
               draft={{ id: editor.draft.id, name: editor.draft.name }}
-              selection={selection?.path === selected ? selection : null}
+              selection={current}
               ask={ask}
             />
           )}

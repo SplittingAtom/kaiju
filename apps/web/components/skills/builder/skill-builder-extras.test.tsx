@@ -54,10 +54,12 @@ const DRAFT = {
   updated_by: ME.id,
 };
 const FILES = [{ path: "SKILL.md", size: 80, kind: "text", updated_at: "x" }];
-const ESTIMATE = (rev: number, calls = 2, prompts = 0) => ({
+const HASH = (n: string) => n.repeat(64);
+const ESTIMATE = (rev: number, calls = 2, prompts = 0, hash = HASH("a")) => ({
   rev,
   calls,
   prompts,
+  prompts_hash: hash,
   model: "k2",
   cost_usd: 0.0021,
 });
@@ -88,8 +90,7 @@ function routes(over: Record<string, unknown> = {}) {
       200,
       { rev: 4, verdict: "pass", findings: [], scripts: [], skipped: [] },
     ],
-    "GET /v1/skills/drafts/d-1/trigger-test/estimate?prompts=0": [200, ESTIMATE(4)],
-    "GET /v1/skills/drafts/d-1/trigger-test/estimate?prompts=2": [200, ESTIMATE(4, 1, 2)],
+    "POST /v1/skills/drafts/d-1/trigger-test/estimate": [200, ESTIMATE(4)],
     ...over,
   } as Parameters<typeof stubApi>[0]);
 }
@@ -132,9 +133,9 @@ describe("Trigger test (Overview)", () => {
     ).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Run trigger test" }));
     const table = await screen.findByRole("table", { name: "Trigger test on k2" });
-    const post = calls.find((c) => c.method === "POST");
+    const post = calls.find((c) => c.url.endsWith("/trigger-test"));
     expect(JSON.parse(String(post?.body))).toEqual({
-      estimated: { rev: 4, calls: 2, prompts: 0 },
+      estimated: { rev: 4, calls: 2, prompts: 0, model: "k2", promptsHash: HASH("a") },
     });
     const missed = must(within(table).getByText("Report numbers to me").closest("tr"));
     expect(within(missed).getByText("Missed")).toBeDefined();
@@ -148,6 +149,10 @@ describe("Trigger test (Overview)", () => {
   it("sends the member's own prompts with their marks", async () => {
     const calls = routes({
       "POST /v1/skills/drafts/d-1/trigger-test": [200, { ...OUTCOME, generated: false }],
+      "POST /v1/skills/drafts/d-1/trigger-test/estimate": [
+        [200, ESTIMATE(4)],
+        [200, ESTIMATE(4, 1, 2, HASH("b"))],
+      ],
     });
     open();
     await screen.findByText(/for 2 model calls/);
@@ -159,14 +164,40 @@ describe("Trigger test (Overview)", () => {
     await screen.findByText(/for 1 model call on k2/);
     await userEvent.click(screen.getByRole("button", { name: "Run trigger test" }));
     await screen.findByRole("table", { name: "Trigger test on k2" });
-    const post = calls.find((c) => c.method === "POST");
+    const prompts = [
+      { prompt: "Write the Q3 report", shouldTrigger: true },
+      { prompt: "A joke", shouldTrigger: false },
+    ];
+    // The estimate is asked for the very prompts Run sends.
+    const estimates = calls.filter((c) => c.url.endsWith("/estimate"));
+    expect(JSON.parse(String(estimates.at(-1)?.body))).toEqual({ prompts });
+    const post = calls.find((c) => c.url.endsWith("/trigger-test"));
     expect(JSON.parse(String(post?.body))).toEqual({
-      prompts: [
-        { prompt: "Write the Q3 report", shouldTrigger: true },
-        { prompt: "A joke", shouldTrigger: false },
-      ],
-      estimated: { rev: 4, calls: 1, prompts: 2 },
+      prompts,
+      estimated: { rev: 4, calls: 1, prompts: 2, model: "k2", promptsHash: HASH("b") },
     });
+  });
+
+  it("refuses a prompt over 500 characters in the browser, and announces a missing estimate", async () => {
+    routes({
+      "POST /v1/skills/drafts/d-1/trigger-test/estimate": [
+        503,
+        { code: "model_calls_unavailable", message: "No model gateway." },
+      ],
+    });
+    open();
+    const status = await screen.findByText(/No estimate right now: No model gateway/);
+    expect(status.closest("[role=status]")).not.toBeNull();
+    cleanup();
+    routes();
+    open();
+    await screen.findByText(/for 2 model calls/);
+    const field = screen.getByLabelText("Should trigger (one prompt per line)");
+    fireEvent.change(field, { target: { value: "x".repeat(501) } });
+    expect(await screen.findByText(/at most 500 characters/)).toBeDefined();
+    expect(screen.getByRole("button", { name: "Run trigger test" }).hasAttribute("disabled")).toBe(
+      true,
+    );
   });
 
   it("on a stale estimate shows the new one and says so, with focus on the notice", async () => {
@@ -205,7 +236,16 @@ describe("Ask Kaiju to change this (Files)", () => {
       "Instructions (SKILL.md body)",
     )) as HTMLTextAreaElement;
     const button = screen.getByRole("button", { name: "Ask Kaiju to change this" });
-    expect(button.hasAttribute("disabled")).toBe(true);
+    // Reachable by keyboard with its hint, but does nothing until text is selected.
+    expect(button.hasAttribute("disabled")).toBe(false);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(button);
+    expect(screen.queryByLabelText("What should change?")).toBeNull();
+    // A selection in another field (the name) is not the file's text.
+    const name = screen.getByLabelText("Name") as HTMLInputElement;
+    name.setSelectionRange(0, 3);
+    fireEvent.select(name);
+    expect(screen.getByText("Select text in the file first.")).toBeDefined();
     const at = body.value.indexOf("End with a table.");
     body.setSelectionRange(at, at + "End with a table.".length);
     fireEvent.select(body);
@@ -223,6 +263,30 @@ describe("Ask Kaiju to change this (Files)", () => {
     expect(text).toContain("End with a bulleted summary");
     expect(text).toContain("SKILL.md");
     expect(screen.getByText(ASK_SENT)).toBeDefined();
+    // Focus goes back to the button that opened the form.
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Ask Kaiju to change this" }),
+    );
+  });
+
+  it("forgets a selection whose text is no longer in the file, and Cancel returns focus", async () => {
+    routes();
+    open(vi.fn(() => true));
+    await screen.findByRole("heading", { name: "report-writer" });
+    await userEvent.click(screen.getByRole("tab", { name: "Files" }));
+    const body = (await screen.findByLabelText(
+      "Instructions (SKILL.md body)",
+    )) as HTMLTextAreaElement;
+    const at = body.value.indexOf("End with a table.");
+    body.setSelectionRange(at, at + "End with a table.".length);
+    fireEvent.select(body);
+    const button = screen.getByRole("button", { name: "Ask Kaiju to change this" });
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(button);
+    fireEvent.change(body, { target: { value: "Be brief." } });
+    expect(await screen.findByText("Select text in the file first.")).toBeDefined();
+    expect(button.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("says why when the composer took nothing, focused, and is not offered without one", async () => {
@@ -323,6 +387,11 @@ describe("Improve from failures (Evals)", () => {
     const text = (ask.mock.calls[0] as unknown as [string])[0];
     expect(text).toContain(`- ${failed.caseId}: contains failed (no_match: Total)`);
     expect(text).not.toContain(must(card.details[0]).caseId);
+    expect(text).toContain("eval of revision 3");
+    // The draft moved on since that eval: said next to the button.
+    expect(
+      screen.getByText(/This eval ran on revision 3; the draft is now at revision 4/),
+    ).toBeDefined();
     expect(screen.getByText(ASK_SENT)).toBeDefined();
   });
 
@@ -360,6 +429,9 @@ describe("Save a test exchange as an eval case (Test)", () => {
     stubApi({});
     const ed = fakeEditor();
     const onDone = vi.fn();
+    const opener = document.createElement("button");
+    document.body.append(opener);
+    opener.focus();
     const { container } = renderTeam(
       <SaveCaseForm
         teamId="t-1"
@@ -369,7 +441,7 @@ describe("Save a test exchange as an eval case (Test)", () => {
       />,
     );
     const id = screen.getByLabelText("Case id") as HTMLInputElement;
-    expect(document.activeElement).toBe(id);
+    await waitFor(() => expect(document.activeElement).toBe(id));
     expect(id.value).toBe("write-the-q3-report");
     expect(
       (screen.getByRole("checkbox", { name: "The skill should be used" }) as HTMLInputElement)
@@ -387,10 +459,52 @@ describe("Save a test exchange as an eval case (Test)", () => {
     expect(path).toBe("evals/cases.yaml");
     expect(text).toContain("id: write-the-q3-report");
     expect(text).toContain("judge:");
-    expect(onDone).toHaveBeenCalledWith("write-the-q3-report");
+    expect(onDone).toHaveBeenCalledWith("Added the case write-the-q3-report to evals/cases.yaml.");
+    // Focus goes back to the answer's Save as eval case.
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
   });
 
-  it("refuses an id the suite already has, focused", async () => {
+  it("says a case added during the agent's turn is held, and shows why a stopped editor can't add", async () => {
+    stubApi({});
+    const held = fakeEditor({ agentTurn: true });
+    const onDone = vi.fn();
+    renderTeam(
+      <SaveCaseForm
+        teamId="t-1"
+        editor={held}
+        exchange={{ prompt: "Write the Q3 report", answer: "x", triggered: true }}
+        onDone={onDone}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add to evals/cases.yaml" }));
+    expect(onDone).toHaveBeenCalledWith(
+      "The case write-the-q3-report is saved and held until the agent's turn ends.",
+    );
+    cleanup();
+    const stopped = fakeEditor({
+      status: "conflict",
+      error: {
+        status: 409,
+        code: "stale_revision",
+        message: "Not saved: someone else changed this draft.",
+      },
+    });
+    renderTeam(
+      <SaveCaseForm
+        teamId="t-1"
+        editor={stopped}
+        exchange={{ prompt: "Write the Q3 report", answer: "x", triggered: true }}
+        onDone={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Add to evals/cases.yaml" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/someone else changed this draft/);
+    expect(stopped.edit).not.toHaveBeenCalled();
+  });
+
+  it("refuses an id the suite already has, at the field, focused", async () => {
     stubApi({});
     const ed = fakeEditor({
       files: [
@@ -411,10 +525,14 @@ describe("Save a test exchange as an eval case (Test)", () => {
         onDone={vi.fn()}
       />,
     );
+    // The suggested id is free; typing a taken one says so at the field.
+    const id = (await screen.findByDisplayValue("write-the-q3-report-2")) as HTMLInputElement;
+    await userEvent.clear(id);
+    await userEvent.type(id, "write-the-q3-report");
+    expect(screen.getByText("That id is already in evals/cases.yaml.")).toBeDefined();
     await userEvent.click(screen.getByRole("button", { name: "Add to evals/cases.yaml" }));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/is taken/);
-    await waitFor(() => expect(document.activeElement).toBe(alert));
+    const error = screen.getByText("That id is already in evals/cases.yaml.");
+    await waitFor(() => expect(document.activeElement).toBe(error));
     expect(ed.edit).not.toHaveBeenCalled();
   });
 });

@@ -35,9 +35,9 @@ export interface FileSelection {
   readonly text: string;
 }
 
-/** Reads the selection of the field an `onSelect` came from. */
+/** Reads the selection of the file editor an `onSelect` came from (a text area, never a field). */
 export function selectionIn(target: EventTarget | null): string {
-  if (!(target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement)) return "";
+  if (!(target instanceof HTMLTextAreaElement)) return "";
   const { selectionStart: start, selectionEnd: end, value } = target;
   return start === null || end === null || end <= start ? "" : value.slice(start, end);
 }
@@ -61,10 +61,15 @@ export function SelectAndAsk({
   const [error, setError] = useState<ApiError | null>(null);
   const [status, setStatus] = useState("");
   const field = useRef<HTMLTextAreaElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open) field.current?.focus();
   }, [open]);
   const has = selection !== null && selection.text.trim() !== "";
+  // The selection went (its text changed): the open form would quote stale text, so it closes.
+  useEffect(() => {
+    if (!has) setOpen(false);
+  }, [has]);
 
   const send = () => {
     if (!selection || instruction.trim() === "") return;
@@ -79,17 +84,21 @@ export function SelectAndAsk({
     setOpen(false);
     setInstruction("");
     setStatus(ASK_SENT);
+    opener.current?.focus();
   };
 
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          ref={opener}
           size="sm"
-          disabled={!has}
+          aria-disabled={!has}
           aria-describedby={hintId}
           aria-expanded={open}
           onClick={() => {
+            // Reachable (aria-disabled), so a keyboard user hears the hint; does nothing yet.
+            if (!has) return;
             setStatus("");
             setOpen(true);
           }}
@@ -123,7 +132,14 @@ export function SelectAndAsk({
             <Button type="submit" size="sm" variant="primary" disabled={instruction.trim() === ""}>
               Put the request in the chat
             </Button>
-            <Button type="button" size="sm" onClick={() => setOpen(false)}>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => {
+                setOpen(false);
+                opener.current?.focus();
+              }}
+            >
               Cancel
             </Button>
           </div>
@@ -145,14 +161,23 @@ export function ImproveFromFailures({
   draft,
   card,
   ask,
+  of,
+  ranOnRev,
+  draftRev,
 }: {
   readonly draft: DraftRef;
   readonly card: ScorecardDetails;
   readonly ask: Ask;
+  /** Which eval this is ("revision 3", "version 2"). */
+  readonly of: string;
+  /** The draft revision it ran on; null for a saved version's eval. */
+  readonly ranOnRev: number | null;
+  readonly draftRev: number;
 }) {
   const [error, setError] = useState<ApiError | null>(null);
   const [status, setStatus] = useState("");
   const failing = failingCasesOf(card);
+  const older = ranOnRev === null || ranOnRev < draftRev;
   return (
     <div className="mt-2 flex flex-col gap-1">
       {failing.length > 0 && (
@@ -160,7 +185,7 @@ export function ImproveFromFailures({
           <Button
             size="sm"
             onClick={() => {
-              if (!ask(improveRequest({ draft, failing }))) {
+              if (!ask(improveRequest({ draft, failing, of }))) {
                 setError(NO_COMPOSER);
                 return;
               }
@@ -171,8 +196,15 @@ export function ImproveFromFailures({
             Improve from failures
           </Button>{" "}
           <span className="text-sm text-console-muted">
-            {failing.length} {failing.length === 1 ? "case" : "cases"} failed.
+            {failing.length} {failing.length === 1 ? "case" : "cases"} failed in the eval of {of}.
           </span>
+          {older && (
+            <p className="m-0 mt-1 text-sm">
+              {ranOnRev === null
+                ? `This eval ran on saved ${of}, not on this draft: the draft may differ.`
+                : `This eval ran on revision ${ranOnRev}; the draft is now at revision ${draftRev}. Run evals again to check the current draft first, or improve from these results.`}
+            </p>
+          )}
         </div>
       )}
       {error && <ActionError error={error} />}

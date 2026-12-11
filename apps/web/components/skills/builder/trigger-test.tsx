@@ -7,6 +7,8 @@ import {
   estimateTriggerTest,
   promptsOf,
   runTriggerTest,
+  TRIGGER_MAX_PROMPTS,
+  TRIGGER_PROMPT_MAX_CHARS,
   triggerEstimateText,
   triggerSummary,
   type TriggerTestEstimate,
@@ -25,13 +27,12 @@ import {
   TableRow,
   Textarea,
 } from "../../ui/console";
-import { addCases, NOT_A_LIST } from "../add-cases";
+import { addCases, addedText, NOT_A_LIST } from "../add-cases";
 import type { DraftEditor } from "../use-draft-editor";
 import { ActionError } from "./action-error";
 
 /** Quiet time after the last keystroke or edit before the estimate is read again. */
 export const TRIGGER_ESTIMATE_DEBOUNCE_MS = 500;
-const MAX_PROMPTS = 12;
 const STALE =
   "The draft or the prompts changed since the estimate. Review the new estimate and click Run trigger test again.";
 
@@ -55,9 +56,16 @@ export function TriggerTest({ editor }: { readonly editor: DraftEditor }) {
   const [should, setShould] = useState("");
   const [nearMiss, setNearMiss] = useState("");
   const prompts = promptsOf(should, nearMiss);
-  const tooMany = prompts.length > MAX_PROMPTS;
-  const count = tooMany ? 0 : prompts.length;
+  const tooMany = prompts.length > TRIGGER_MAX_PROMPTS;
+  const longIn = (want: boolean) =>
+    prompts.some((p) => p.shouldTrigger === want && p.prompt.length > TRIGGER_PROMPT_MAX_CHARS);
+  const LONG = `Each prompt is at most ${TRIGGER_PROMPT_MAX_CHARS} characters.`;
+  const tooLong = longIn(true) || longIn(false);
+  const invalid = tooMany || tooLong;
+  // The estimate is for these exact prompts; Run waits for the estimate of what is typed now.
+  const key = JSON.stringify(prompts);
   const [estimate, setEstimate] = useState<TriggerTestEstimate | null>(null);
+  const [estimateKey, setEstimateKey] = useState<string | null>(null);
   const [estimateError, setEstimateError] = useState<ApiError | null>(null);
   const [reads, setReads] = useState(0);
   const [running, setRunning] = useState(false);
@@ -69,12 +77,13 @@ export function TriggerTest({ editor }: { readonly editor: DraftEditor }) {
   const runningRef = useRef(false);
 
   useEffect(() => {
-    if (tooMany) return undefined;
+    if (invalid) return undefined;
     let live = true;
     const timer = setTimeout(() => {
-      void estimateTriggerTest(teamId, draft.id, count).then((res) => {
+      void estimateTriggerTest(teamId, draft.id, JSON.parse(key) as typeof prompts).then((res) => {
         if (!live) return;
         setEstimate(res.ok ? res.data : null);
+        setEstimateKey(res.ok ? key : null);
         setEstimateError(res.ok ? null : res.error);
       });
     }, TRIGGER_ESTIMATE_DEBOUNCE_MS);
@@ -82,14 +91,14 @@ export function TriggerTest({ editor }: { readonly editor: DraftEditor }) {
       live = false;
       clearTimeout(timer);
     };
-  }, [teamId, draft.id, draft.rev, count, tooMany, reads]);
+  }, [teamId, draft.id, draft.rev, key, invalid, reads]);
 
   useEffect(() => {
     if (stale) staleRef.current?.focus();
   }, [stale]);
 
   async function run() {
-    if (runningRef.current || !estimate) return;
+    if (runningRef.current || !estimate || estimateKey !== key) return;
     runningRef.current = true;
     setRunning(true);
     setError(null);
@@ -103,8 +112,10 @@ export function TriggerTest({ editor }: { readonly editor: DraftEditor }) {
         setStatus(`Trigger test done. ${triggerSummary(res.data.results)}`);
       } else if (res.error.code === "estimate_stale") {
         const fresh = res.error.details?.estimate as TriggerTestEstimate | undefined;
-        if (fresh) setEstimate(fresh);
-        else setReads((n) => n + 1);
+        if (fresh) {
+          setEstimate(fresh);
+          setEstimateKey(key);
+        } else setReads((n) => n + 1);
         setStale(true);
         setStatus("");
       } else {
@@ -133,7 +144,7 @@ export function TriggerTest({ editor }: { readonly editor: DraftEditor }) {
     });
     if (added.ok)
       setStatus(
-        `Added ${outcome.results.length} trigger cases to evals/cases.yaml. Run evals to check them in real runs.`,
+        `${addedText(editor, `${outcome.results.length} trigger cases`, true)} Run evals to check them in real runs.`,
       );
     else if ("notAList" in added) setError({ status: 0, code: "not_a_list", message: NOT_A_LIST });
     else setError(added.error);
@@ -161,28 +172,35 @@ export function TriggerTest({ editor }: { readonly editor: DraftEditor }) {
       </p>
       <Field
         label="Should trigger (one prompt per line)"
-        error={tooMany ? `At most ${MAX_PROMPTS} prompts in all.` : undefined}
+        error={
+          tooMany
+            ? `At most ${TRIGGER_MAX_PROMPTS} prompts in all.`
+            : longIn(true)
+              ? LONG
+              : undefined
+        }
       >
         <Textarea value={should} rows={3} onChange={(e) => setShould(e.target.value)} />
       </Field>
-      <Field label="Near misses (one prompt per line)">
+      <Field
+        label="Near misses (one prompt per line)"
+        error={!tooMany && longIn(false) ? LONG : undefined}
+      >
         <Textarea value={nearMiss} rows={3} onChange={(e) => setNearMiss(e.target.value)} />
       </Field>
-      {estimate && !tooMany && (
+      {estimate && !invalid && (
         <p className="m-0 text-sm" id="trigger-test-estimate">
           {triggerEstimateText(estimate)}, from your budget.
         </p>
       )}
-      {estimateError && (
-        <p className="m-0 text-sm text-console-muted">
-          No estimate right now: {estimateError.message}
-        </p>
-      )}
+      <p role="status" className="m-0 text-sm text-console-muted">
+        {estimateError && !invalid ? `No estimate right now: ${estimateError.message}` : ""}
+      </p>
       <div>
         <Button
           size="sm"
           variant="primary"
-          disabled={running || !estimate || tooMany}
+          disabled={running || !estimate || estimateKey !== key || invalid}
           aria-describedby={estimate ? "trigger-test-estimate" : undefined}
           onClick={() => void run()}
         >

@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
+import { caseIdsOf } from "../../lib/skills/case-suggestions";
+import { readDraftText } from "../../lib/skills/drafts-api";
 import {
   appendExchangeCase,
   caseFromExchange,
   type ExchangeCase,
 } from "../../lib/skills/test-case";
 import { Button, Checkbox, Field, Textarea, TextInput } from "../ui/console";
-import { addCases, CASES_PATH, NOT_A_LIST } from "./add-cases";
+import { addCases, addedText, CASES_PATH, NOT_A_LIST, stoppedError } from "./add-cases";
 import { ActionError } from "./builder/action-error";
 import type { TestExchange } from "./save-test-case-action";
 import type { DraftEditor } from "./use-draft-editor";
@@ -29,29 +31,75 @@ export function SaveCaseForm({
   readonly teamId: string;
   readonly editor: DraftEditor;
   readonly exchange: TestExchange;
-  /** Closed: `added` names the case added, or null when cancelled. */
-  readonly onDone: (added: string | null) => void;
+  /** Closed: what happened (added, or held for the agent's turn), or null when cancelled. */
+  readonly onDone: (message: string | null) => void;
 }) {
   const [draft, setDraft] = useState<ExchangeCase>(() =>
     caseFromExchange({ ...exchange, taken: [] }),
   );
+  const [taken, setTaken] = useState<readonly string[]>([]);
+  const idEdited = useRef(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const first = useRef<HTMLInputElement>(null);
+  const idField = useId();
+  // The control that opened the form (an answer's Save as eval case): focus goes back there.
+  const [opener] = useState(() =>
+    typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null),
+  );
   useEffect(() => first.current?.focus(), []);
-  const idProblem = /^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$/.test(draft.id)
-    ? undefined
-    : "Lowercase letters, digits and hyphens, 1 to 64, starting and ending with a letter or digit.";
+
+  // The suite's ids: the suggested id avoids them, and a taken one is refused at the field.
+  const hasCases = editor.files.some((f) => f.path === CASES_PATH);
+  const casesText = editor.texts[CASES_PATH];
+  const { id: draftId } = editor.draft;
+  useEffect(() => {
+    let live = true;
+    const use = (text: string | undefined) => {
+      const ids = caseIdsOf(text);
+      setTaken(ids);
+      if (!idEdited.current)
+        setDraft((d) => ({ ...d, id: caseFromExchange({ ...exchange, taken: ids }).id }));
+    };
+    if (casesText !== undefined || !hasCases) use(casesText);
+    else
+      void readDraftText(teamId, draftId, CASES_PATH).then((res) => {
+        if (live && res.ok) use(res.data);
+      });
+    return () => {
+      live = false;
+    };
+  }, [teamId, draftId, hasCases, casesText, exchange]);
+
+  const idProblem = !/^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?$/.test(draft.id)
+    ? "Lowercase letters, digits and hyphens, 1 to 64, starting and ending with a letter or digit."
+    : taken.includes(draft.id)
+      ? `That id is already in ${CASES_PATH}.`
+      : undefined;
+
+  const close = (message: string | null) => {
+    if (opener?.isConnected) opener.focus();
+    onDone(message);
+  };
 
   async function add() {
-    if (idProblem || busy) return;
+    if (busy) return;
+    if (idProblem) {
+      // The field's error, focused so it is read; the id field is right above it.
+      const shown = document.getElementById(`${idField}-error`);
+      shown?.setAttribute("tabindex", "-1");
+      shown?.focus();
+      return;
+    }
+    const stopped = stoppedError(editor);
+    if (stopped) return setError(stopped);
     setBusy(true);
     setError(null);
     try {
-      const added = await addCases(teamId, editor, (current, taken) =>
-        taken.includes(draft.id) ? null : appendExchangeCase(current, draft),
+      const added = await addCases(teamId, editor, (current, ids) =>
+        ids.includes(draft.id) ? null : appendExchangeCase(current, draft),
       );
-      if (added.ok) onDone(draft.id);
+      if (added.ok) close(addedText(editor, `the case ${draft.id}`));
       else if ("notAList" in added)
         setError({
           status: 0,
@@ -76,11 +124,14 @@ export function SaveCaseForm({
       <h3 id="save-case-heading" className="m-0 text-sm font-semibold">
         Save this exchange as an eval case
       </h3>
-      <Field label="Case id" error={idProblem}>
+      <Field id={idField} label="Case id" error={idProblem}>
         <TextInput
           ref={first}
           value={draft.id}
-          onChange={(e) => setDraft({ ...draft, id: e.target.value })}
+          onChange={(e) => {
+            idEdited.current = true;
+            setDraft({ ...draft, id: e.target.value });
+          }}
         />
       </Field>
       <Field label="Prompt">
@@ -103,10 +154,10 @@ export function SaveCaseForm({
         />
       </Field>
       <div className="flex gap-2">
-        <Button type="submit" size="sm" variant="primary" disabled={busy || !!idProblem}>
+        <Button type="submit" size="sm" variant="primary" disabled={busy}>
           Add to {CASES_PATH}
         </Button>
-        <Button type="button" size="sm" onClick={() => onDone(null)}>
+        <Button type="button" size="sm" onClick={() => close(null)}>
           Cancel
         </Button>
       </div>

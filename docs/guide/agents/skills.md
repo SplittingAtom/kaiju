@@ -152,28 +152,33 @@ saved: someone else changed this draft.**, so copy what you want to keep and rel
 
 - **Trigger test** (Overview): checks which prompts the description would make the agent use the
   skill for. Type prompts in **Should trigger (one prompt per line)** and **Near misses (one prompt
-  per line)** (prompts on a nearby topic that should not use the skill), up to 12 in all, or leave
+  per line)** (prompts on a nearby topic that should not use the skill), up to 12 in all of at most
+  500 characters each, or leave
   both empty and Kaiju writes four of each. The cost is shown before you start (for example
   **Less than $0.01 for 2 model calls on …, from your budget.**); **Run trigger test** runs it on
   the workspace's default model, from your own budget. The table lists each prompt with **Should
   trigger**, **Would trigger** and why; a prompt that should have triggered and did not is marked
   **Missed**, one that should not have and did **False trigger**. If the draft or your prompts
-  changed since the estimate, nothing runs: the new estimate is shown and you click **Run trigger
-  test** again. **Edit these prompts** copies them into the boxes; **Add as eval cases** adds them
+  changed since the estimate, or the workspace's default model did, nothing runs: the new estimate
+  is shown and you click **Run trigger test** again. **Edit these prompts** copies them into the boxes; **Add as eval cases** adds them
   to `evals/cases.yaml` as trigger cases, so real eval runs check them too. The trigger test asks a
   model to judge the description; an eval runs the skill for real.
 - **Save as eval case** (Test): under an answer of the test chat. A form opens above the chat with
   a **Case id**, the **Prompt**, **The skill should be used** (ticked when the answer used the
   draft) and **What a good answer does (judge rubric)**, started from the answer; edit them and
-  click **Add to evals/cases.yaml**. Leave the rubric empty for no judge. It is saved like any edit
-  (held while the agent works).
+  click **Add to evals/cases.yaml**. Leave the rubric empty for no judge. An id the cases already
+  use is refused at the field (**That id is already in evals/cases.yaml.**). It is saved like any
+  edit: while the agent works, the builder says the case is saved and held until its turn ends.
 - **Improve from failures** (Evals): under a scorecard with failed cases. It puts a request in the
-  conversation's message box listing each failed case and why; check it and send it. The agent
+  conversation's message box listing each failed case and why, naming the eval it comes from;
+  check it and send it. If that eval ran on an earlier revision (or a saved version), the builder
+  says so first: run the evals again to check the current draft, or improve from those results. The agent
   reads the draft and its cases and proposes edits, which arrive as a revision you can look at
   with **Show changes** and take back with **Undo**. It is asked not to change the cases to make
   them pass.
-- **Ask Kaiju to change this** (Files): select text in a file, click it, say **What should
-  change?** and click **Put the request in the chat**. The request (the draft, the file, the text
+- **Ask Kaiju to change this** (Files): select text in a file's editor, click it, say **What should
+  change?** and click **Put the request in the chat**. If the selected text changes before you send
+  (your typing, the agent's edit), select it again. The request (the draft, the file, the text
   you selected and what to change) goes into the message box for you to check and send. The
   agent's change arrives as a revision with **Show changes** and **Undo**.
 

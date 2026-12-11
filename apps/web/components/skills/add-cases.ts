@@ -21,6 +21,9 @@ export async function addCases(
   editor: DraftEditor,
   make: (current: string | undefined, taken: readonly string[]) => string | null,
 ): Promise<AddCasesResult> {
+  // A stopped editor (someone else saved; a write failed) saves nothing more: say why instead.
+  const stopped = stoppedError(editor);
+  if (stopped) return { ok: false, error: stopped };
   const has = editor.files.some((f) => f.path === CASES_PATH);
   let current = editor.texts[CASES_PATH];
   if (has && current === undefined) {
@@ -39,3 +42,22 @@ export async function addCases(
 }
 
 export const NOT_A_LIST = `${CASES_PATH} isn't a list of cases yet: fix it, then try again.`;
+
+/** Why the editor saves nothing now (it stopped after a conflict or a failed write), or null. */
+export function stoppedError(editor: DraftEditor): ApiError | null {
+  if (editor.status !== "conflict" && editor.status !== "error") return null;
+  return (
+    editor.error ?? {
+      status: 0,
+      code: "not_saved",
+      message: "Not saved: the editor stopped saving. Reload the draft, then try again.",
+    }
+  );
+}
+
+/** What adding `what` did: added, or saved and held while the agent's turn holds the draft. */
+export function addedText(editor: DraftEditor, what: string, plural = false): string {
+  return editor.agentTurn
+    ? `${what.charAt(0).toUpperCase()}${what.slice(1)} ${plural ? "are" : "is"} saved and held until the agent's turn ends.`
+    : `Added ${what} to ${CASES_PATH}.`;
+}

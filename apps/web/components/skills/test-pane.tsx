@@ -137,7 +137,7 @@ export function SkillTestPane({
           exchange={saving}
           onDone={(added) => {
             setSaving(null);
-            if (added) setSaved(`Added the case ${added} to evals/cases.yaml.`);
+            if (added) setSaved(added);
           }}
         />
       )}

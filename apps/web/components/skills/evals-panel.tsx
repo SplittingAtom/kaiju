@@ -202,6 +202,9 @@ export function EvalsPanel({
           draft={{ id: draft.id, name: draft.name }}
           card={shown.scorecard}
           ask={ask}
+          of={subjectLabel(shown)}
+          ranOnRev={shown.subject.kind === "draft" ? shown.subject.rev : null}
+          draftRev={draft.rev}
         />
       )}
     </section>

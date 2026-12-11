@@ -44,6 +44,19 @@ costUsd}` (catalog prices × prompt sizes); `POST …/trigger-test` must echo `e
 - Accessibility: visible-text labels; persistent `role=status` regions for results and sent
   requests; failures focus their alert (`ActionError`, stale-estimate notice); axe in tests.
 
+- **Review (#909/#910):** #909 Prettier fixed. Server M1: the estimate is `POST …/estimate` with
+  the prompts and answers `model` + `promptsHash` (sha256 of the prompts and marks); Run is stale
+  unless rev, calls, count, model and hash all match, and the tester refuses if the default model
+  changed between check and call (`model_changed` → 409 `estimate_stale`). M2: priced from real
+  prompt lengths, written prompts at 500 chars. L: one-at-a-time stays per replica (comment: the
+  rate limit and gateway reservations bound it across replicas; a DB lock would pin a connection
+  for two model calls). Web M1: a selection counts only while its text is still in the file;
+  only text areas count. M2: aria-disabled + guard. M3: focus back to the opener on send, Cancel
+  and Add. M4: taken ids refused at the field (suggested id avoids them), error focused. M5:
+  "…saved and held until the agent's turn ends" during a turn; a stopped editor shows its error.
+  L: Improve names the eval and warns for an older revision or saved version; estimate errors in a
+  persistent status region; 500-char limit checked in the browser. Composer prefill unchanged.
+
 ## Open questions (for Chris or the coordinator)
 
 - The builder's requests wait in the message box for Send (as app messages do). If Chris wants
