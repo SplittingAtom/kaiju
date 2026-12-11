@@ -11,7 +11,8 @@ import { RUN_TIMEOUT_MS, SHELL_TIMEOUT_MS } from "./support/constants.js";
  * puts the draft back. During a later agent turn (the agent edits, then its bash sleeps) a manual
  * edit of SKILL.md is saved and held, listed in History, and lands when the turn ends. The Trigger
  * test shows its estimate (not run). Evals: with one case and no baseline the estimate says 1 run,
- * and Run evals completes it. The draft is deleted at the end and the thread goes to Trash.
+ * and Run evals completes it. The Test tab's chat answers one message and offers Save as eval case
+ * (KOBE-982). The draft is deleted at the end and the thread goes to Trash.
  *
  * Needs the team's default agent to be Kaiju (skill-creator 1.4 with the draft tools), bash
  * without approval (as files-refresh), and a model for evals. Spends a few model turns and one
@@ -86,7 +87,7 @@ async function deleteDraft(page: Page): Promise<void> {
   }
 }
 
-test("a skill made in chat: builder opens, diff and Undo, held edit, trigger estimate, eval Run", async ({
+test("a skill made in chat: builder opens, diff and Undo, held edit, trigger estimate, eval Run, Test chat", async ({
   chat,
   page,
 }) => {
@@ -203,6 +204,21 @@ test("a skill made in chat: builder opens, diff and Undo, held edit, trigger est
     // Header plus this draft's one eval (a fresh draft has no other).
     await expect(history.getByRole("row")).toHaveCount(2, { timeout: SHELL_TIMEOUT_MS });
     await expect(history.getByRole("cell", { name: "Completed", exact: true })).toBeVisible({
+      timeout: RUN_TIMEOUT_MS,
+    });
+
+    // 6. Test (KOBE-982): the test chat runs beside the conversation, answers, and the answer
+    // offers Save as eval case. Last, since its message box would share the chat's name.
+    await section(builder, "Test");
+    const test = builder.getByRole("region", { name: "Test", exact: true });
+    await expect(test).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    const testBox = test.getByRole("textbox", { name: "Message", exact: true });
+    await expect(testBox).toBeEnabled({ timeout: SHELL_TIMEOUT_MS });
+    await testBox.fill("No tools. Reply with the single word PONG.");
+    await testBox.press("Enter");
+    const answer = test.locator('[data-role="assistant"]').filter({ hasText: /\S/ });
+    await expect(answer.first()).toBeVisible({ timeout: RUN_TIMEOUT_MS });
+    await expect(test.getByRole("button", { name: "Save as eval case", exact: true })).toBeVisible({
       timeout: RUN_TIMEOUT_MS,
     });
   } finally {
