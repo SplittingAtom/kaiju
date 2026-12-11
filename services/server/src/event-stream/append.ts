@@ -20,7 +20,8 @@ import {
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
-import { encodeHint, RUN_EVENTS_CHANNEL } from "./notify.js";
+import { logger } from "../logger.js";
+import { encodeHint, notifyRunHints, RUN_EVENTS_CHANNEL } from "./notify.js";
 
 /**
  * Most events one append may write. Each row bumps `runs.last_seq` under the run's row lock (KOBE-29
@@ -107,7 +108,8 @@ function validate(events: readonly NewRunEvent[]): ValidEvent[] {
 
 /** Takes run event hints after commit (KOBE-979): the process's {@link RunHintNotifier}. */
 export interface RunHintSink {
-  hint(runId: string, seq: number): void;
+  /** False when it no longer takes hints (closed): the committer then sends the hint itself. */
+  hint(runId: string, seq: number): boolean;
 }
 
 /** Databases whose `withAppendTx` transactions hand their hints to a sink after commit. */
@@ -351,6 +353,21 @@ export async function appendRunEvents(
 }
 
 /**
+ * Sends hints the sink did not take, in a transaction of their own (best effort: a hint lost here
+ * costs the run's watchers one quiet-read interval, `quietReadMs`).
+ */
+async function notifyNow(db: KaijuDb, hints: readonly (readonly [string, number])[]) {
+  try {
+    await notifyRunHints(
+      db,
+      hints.map(([runId, seq]) => encodeHint({ runId, seq })),
+    );
+  } catch (err) {
+    logger.warn({ err, runs: hints.length }, "run event hints not sent after commit");
+  }
+}
+
+/**
  * `withTeam(teamId)` plus `SET LOCAL lock_timeout` (APPEND_LOCK_TIMEOUT), for callers that combine
  * `appendRunEventsInTx` with their own writes (KOBE-24: `runs.sandbox_seq`; KOBE-30: run status), so
  * a stuck lock holder surfaces as an error (55P03) instead of a hung writer. With a hint sink on
@@ -365,7 +382,11 @@ export async function withAppendTx<T>(
   const sink = sinks.get(db);
   const hints = new Map<string, number>();
   const send = () => {
-    for (const [runId, seq] of hints) sink?.hint(runId, seq);
+    if (hints.size === 0) return;
+    // The sink as of now: shutdown may have removed or closed it while the transaction ran.
+    const current = sinks.get(db);
+    const refused = [...hints].filter(([runId, seq]) => current?.hint(runId, seq) !== true);
+    if (refused.length > 0) void notifyNow(db, refused);
   };
   try {
     const out = await withTeam(db, teamId, async (tx) => {

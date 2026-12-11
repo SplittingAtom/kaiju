@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createRunHintNotifier, type RunHintNotifierOptions } from "./hint-notifier.js";
 
@@ -137,8 +138,36 @@ describe("run hint notifier (KOBE-979)", () => {
     await vi.advanceTimersByTimeAsync(20);
     await closed;
     expect(s.sent.map((x) => x.payloads)).toEqual([[`${RUN_A}:1`], [`${RUN_A}:2`]]);
-    n.hint(RUN_B, 1);
+    expect(n.hint(RUN_B, 1)).toBe(false); // refused: the caller sends it itself
     await vi.advanceTimersByTimeAsync(2_000);
     expect(s.sent).toHaveLength(2);
+  });
+
+  it("accepts hints while open", () => {
+    const n = notifier(sender().send);
+    expect(n.hint(RUN_A, 1)).toBe(true);
+  });
+
+  it("sends and logs outside the async context of the caller that scheduled the send", async () => {
+    vi.useRealTimers(); // fake timers do not carry async context
+    const als = new AsyncLocalStorage<string>();
+    const stores: (string | undefined)[] = [];
+    const logger = { warn: vi.fn(() => stores.push(als.getStore())) };
+    let fail = true;
+    const n = createRunHintNotifier({
+      log: logger,
+      minIntervalMs: 5,
+      retryMinMs: 10,
+      send: async () => {
+        stores.push(als.getStore());
+        if (fail) {
+          fail = false;
+          throw new Error("standby");
+        }
+      },
+    });
+    als.run("request-1", () => n.hint(RUN_A, 1));
+    await vi.waitFor(() => expect(stores).toHaveLength(3));
+    expect(stores).toEqual([undefined, undefined, undefined]); // send, warn, retried send
   });
 });

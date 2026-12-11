@@ -1,5 +1,6 @@
-import { sql, type KaijuDb } from "@kaiju/db";
-import { encodeHint, RUN_EVENTS_CHANNEL } from "./notify.js";
+import { AsyncResource } from "node:async_hooks";
+import type { KaijuDb } from "@kaiju/db";
+import { encodeHint, notifyRunHints } from "./notify.js";
 
 /**
  * Run event hints sent after commit, coalesced (KOBE-979).
@@ -18,15 +19,18 @@ import { encodeHint, RUN_EVENTS_CHANNEL } from "./notify.js";
  * `run_events` on every (re)connect of their LISTEN and at least every `safetyReadMs`.
  */
 export interface RunHintNotifier {
-  /** Events of `runId` up to `seq` are committed. Never throws, never blocks. */
-  hint(runId: string, seq: number): void;
+  /**
+   * Events of `runId` up to `seq` are committed. Never throws, never blocks. False once closed:
+   * the caller then sends the hint itself.
+   */
+  hint(runId: string, seq: number): boolean;
   readonly stats: {
     readonly pending: number;
     readonly sent: number;
     readonly failures: number;
     readonly dropped: number;
   };
-  /** Sends what is pending (one attempt) and stops; later hints are ignored. */
+  /** Sends what is pending (one attempt) and stops; later hints are refused. */
   close(): Promise<void>;
 }
 
@@ -62,6 +66,9 @@ export function createRunHintNotifier(options: RunHintNotifierOptions): RunHintN
   let consecutiveFailures = 0;
   let closed = false;
   const stats = { sent: 0, failures: 0, dropped: 0 };
+  // Sends run in the notifier's own async context, never in that of the request whose hint
+  // happened to start the timer chain (its log scope, audit context or write tracking).
+  const scope = new AsyncResource("KaijuRunHintNotifier");
 
   const keep = (runId: string, seq: number): void => {
     const known = pending.get(runId);
@@ -114,9 +121,11 @@ export function createRunHintNotifier(options: RunHintNotifierOptions): RunHintN
     if (closed || timer || inFlight || pending.size === 0) return;
     const wait = Math.max(0, nextAt - Date.now());
     timer = setTimeout(() => {
-      inFlight = flush().finally(() => {
-        inFlight = undefined;
-        schedule();
+      scope.runInAsyncScope(() => {
+        inFlight = flush().finally(() => {
+          inFlight = undefined;
+          schedule();
+        });
       });
     }, wait);
     timer.unref();
@@ -124,9 +133,10 @@ export function createRunHintNotifier(options: RunHintNotifierOptions): RunHintN
 
   return {
     hint(runId, seq) {
-      if (closed) return;
+      if (closed) return false;
       keep(runId, seq);
       schedule();
+      return true;
     },
     get stats() {
       return { pending: pending.size, ...stats };
@@ -144,11 +154,5 @@ export function createRunHintNotifier(options: RunHintNotifierOptions): RunHintN
 
 /** The production sender: one statement, one transaction, `pg_notify` per payload. */
 export function pgHintSender(db: KaijuDb): (payloads: readonly string[]) => Promise<void> {
-  return async (payloads) => {
-    if (payloads.length === 0) return;
-    // Payloads are `<uuid>:<seq>` (no comma), so one text parameter carries the whole batch.
-    await db.execute(
-      sql`SELECT pg_notify(${RUN_EVENTS_CHANNEL}, h) FROM unnest(string_to_array(${payloads.join(",")}, ',')) AS h`,
-    );
-  };
+  return (payloads) => notifyRunHints(db, payloads);
 }

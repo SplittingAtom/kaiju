@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkConnectionBudget, connectionBudget, SITE_FACTS_POOL_MAX } from "./db-budget.js";
+import {
+  checkConnectionBudget,
+  connectionBudget,
+  HINT_CONNECTIONS,
+  SITE_FACTS_POOL_MAX,
+} from "./db-budget.js";
 
 const DEFAULTS = {
   serverReplicas: 2,
@@ -13,9 +18,9 @@ const pool = (max: string) => ({
 });
 
 describe("connection budget (KOBE-736)", () => {
-  it("adds replicas x (pool + stream pool + Site facts pool + listener) to the other components", () => {
-    // Chart defaults: 2 x (10 + 4 + 4 + 1) + scheduler 15 + gateway 26 + egress 11
-    expect(connectionBudget({ ...DEFAULTS, peerConnections: 52 })).toBe(90);
+  it("adds replicas x (pool + stream pool + Site facts pool + listener + hint sender) to the other components", () => {
+    // Chart defaults: 2 x (10 + 4 + 4 + 1 + 1) + scheduler 16 + gateway 26 + egress 11
+    expect(connectionBudget({ ...DEFAULTS, peerConnections: 53 })).toBe(93);
     expect(
       connectionBudget({
         serverReplicas: 1,
@@ -24,7 +29,12 @@ describe("connection budget (KOBE-736)", () => {
         siteFactsPoolMax: 4,
         peerConnections: 0,
       }),
-    ).toBe(12);
+    ).toBe(13);
+  });
+
+  it("counts the KOBE-979 run hint connection of every server pod", () => {
+    expect(HINT_CONNECTIONS).toBe(1);
+    expect(connectionBudget({ ...DEFAULTS, peerConnections: 0 })).toBe(2 * (10 + 4 + 4 + 1 + 1));
   });
 
   it("counts the KOBE-934 Site facts pool the server opens beside its query pool", () => {
@@ -37,7 +47,7 @@ describe("connection budget (KOBE-736)", () => {
     const warn = vi.fn();
     const result = await checkConnectionBudget(
       pool("90"),
-      { ...DEFAULTS, peerConnections: 52 },
+      { ...DEFAULTS, peerConnections: 50 },
       { warn, info: vi.fn() },
     );
     expect(result).toEqual({ budget: 90, maxConnections: 90, exceeded: true });
@@ -51,7 +61,7 @@ describe("connection budget (KOBE-736)", () => {
     const warn = vi.fn();
     const result = await checkConnectionBudget(
       pool("100"),
-      { ...DEFAULTS, peerConnections: 52 },
+      { ...DEFAULTS, peerConnections: 50 },
       { warn, info: vi.fn() },
     );
     expect(result?.exceeded).toBe(false);

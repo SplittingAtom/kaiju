@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sql, type KaijuDb } from "@kaiju/db";
 
 /**
  * Fan-out hint channel (spec D16, CLAUDE.md "No Redis"). A NOTIFY on this channel says only "run X
@@ -19,6 +20,17 @@ const uuid = z.uuid();
 
 export function encodeHint(hint: RunEventsHint): string {
   return `${hint.runId}:${hint.seq}`;
+}
+
+/**
+ * NOTIFYs run hints in one statement and transaction of their own (KOBE-979). Payloads are
+ * `<uuid>:<seq>` (no comma), so one text parameter carries the whole batch.
+ */
+export async function notifyRunHints(db: KaijuDb, payloads: readonly string[]): Promise<void> {
+  if (payloads.length === 0) return;
+  await db.execute(
+    sql`SELECT pg_notify(${RUN_EVENTS_CHANNEL}, h) FROM unnest(string_to_array(${payloads.join(",")}, ',')) AS h`,
+  );
 }
 
 /** Parses a notification payload; undefined for anything malformed (never throws). */

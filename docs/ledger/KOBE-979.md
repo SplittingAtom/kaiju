@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** phase 1 in review (PR pending); phase 2 (gate1 load rerun) waits for the coordinator's go
+- **Status:** phase 1 in review (PR #922, review fixes applied); phase 2 (gate1 load rerun) waits for the coordinator's go
 - **Branch / worktree:** `kobe-979` in `../Kaiju-wt979`
 - **Related:** KOBE-966 (load harness, first measurement), KOBE-967 (CNPG, async replication),
   KOBE-994 (stalled runs after failover; sandbox-wire ingest, not touched here)
@@ -46,6 +46,21 @@
   hold the notify lock for microseconds instead of an fsync. On the stream-event writes
   themselves it would lose the last few ms of deltas on a Postgres crash while the sandbox has
   been acked (it would not resend them): not recommended without resend-safe acks.
+
+## Review fixes (Opus review of #922)
+
+- M1: hints go out on a dedicated connection (`createDb`, max 1, `kaiju-server-hints` /
+  `kaiju-scheduler-hints`; KOBE-967 guards: standby refused, lost connection dropped, next send
+  reconnects). Counted: `HINT_CONNECTIONS` in `startup/db-budget.ts`, chart `$hints` for the
+  scheduler, docs/install.md (defaults 90 -> 93 steady, ~165 peak).
+- M2: run streams re-read after `quietReadMs` (3 s, checked every 1.5 s) without a read, so a
+  lost hint (final event included) costs seconds, not the 60 s safety read. Run streams exist
+  only while the run is active or its epilogue is open; workspace streams unchanged.
+- L3: after commit `withAppendTx` asks the sink current at that moment; if it is gone or refuses
+  (notifier closed), the committer sends the hint itself (logged on failure).
+- L4: the notifier's timer chain runs in its own `AsyncResource` scope.
+- L5: tests for unknown commit outcome, rollback, shutdown race, closed sink
+  (`append-hints.test.ts`), async scope, dropped hints and a standby send (db test).
 
 ## Docs
 

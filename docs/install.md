@@ -1497,23 +1497,25 @@ Every Kaiju pod that uses the database holds up to a fixed number of connections
 open lazily, so a quiet install uses far fewer; size Postgres for the full pools, because peaks
 and rollouts fill them.
 
-| Component     | Per pod (chart value)                                                                                                              | Default pods | Default total |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
-| server        | query pool `server.database.poolMax` (10) + event-stream pool `server.database.streamPoolMax` (4) + Site facts pool (4) + 1 LISTEN | 2            | 38            |
-| scheduler     | `scheduler.database.poolMax` (10) + Site facts pool (4) + 1 LISTEN                                                                 | 1            | 15            |
-| model gateway | `modelGateway.database.poolMax` (10) + 1 LISTEN + member rate limiter `modelGateway.database.ratePoolMax` (2)                      | 2            | 26            |
-| egress proxy  | `egressProxy.database.poolMax` (10) + 1 LISTEN                                                                                     | 1            | 11            |
-| **total**     | connections = replicas x (pools + listener), summed over components                                                                |              | **90**        |
+| Component     | Per pod (chart value)                                                                                                                            | Default pods | Default total |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------- |
+| server        | query pool `server.database.poolMax` (10) + event-stream pool `server.database.streamPoolMax` (4) + Site facts pool (4) + 1 LISTEN + 1 run hints | 2            | 40            |
+| scheduler     | `scheduler.database.poolMax` (10) + Site facts pool (4) + 1 LISTEN + 1 run hints                                                                 | 1            | 16            |
+| model gateway | `modelGateway.database.poolMax` (10) + 1 LISTEN + member rate limiter `modelGateway.database.ratePoolMax` (2)                                    | 2            | 26            |
+| egress proxy  | `egressProxy.database.poolMax` (10) + 1 LISTEN                                                                                                   | 1            | 11            |
+| **total**     | connections = replicas x (pools + listener + run hints), summed over components                                                                  |              | **93**        |
 
 The Site facts pool (KOBE-934; fixed at 4, counted since KOBE-966) reads members' Site credential
-facts from inside a team transaction without waiting on the query pool. The MCP proxy, the web
-and Bifrost hold no Postgres connection.
+facts from inside a team transaction without waiting on the query pool. The run hints connection
+(KOBE-979, one per server and scheduler pod) sends the event stream's NOTIFY hints after each
+commit, so a busy query pool never holds them up. The MCP proxy, the web and Bifrost hold no
+Postgres connection.
 
 On top of that: a rollout starts one extra pod per Deployment before the old one stops (server
-+19, scheduler +15, model gateway +13, egress proxy +11 at the defaults, so +58 if every
++20, scheduler +16, model gateway +13, egress proxy +11 at the defaults, so +60 if every
 Deployment rolls at once), the migration Job uses 2, `kaiju backup` up to 4, and Postgres reserves
 `superuser_reserved_connections` (3) for superusers. At the defaults a full rollout peaks near
-160 if every pool were full at once; in practice pools rarely are (an idle install holds about
+165 if every pool were full at once; in practice pools rarely are (an idle install holds about
 15). The bundled CloudNativePG cluster defaults to `max_connections: "200"` for this reason
 ([Postgres sizing](#postgres-sizing)); PostgreSQL's own default of 100 is too low for the chart
 defaults. Give Postgres headroom when you add replicas or raise pool sizes:
@@ -1536,7 +1538,8 @@ defaults. Give Postgres headroom when you add replicas or raise pool sizes:
 Each connection names its service in `pg_stat_activity.application_name`: `kaiju-server` /
 `kaiju-scheduler` (query pool), `kaiju-event-stream` (the server's stream pool),
 `kaiju-server-listen` / `kaiju-scheduler-listen` (the one LISTEN connection per process, which
-carries every notification channel), `kaiju-gateway`, `kaiju-gateway-listen` and `kaiju-gateway-rate`
+carries every notification channel), `kaiju-server-hints` / `kaiju-scheduler-hints` (the run
+hints connection, KOBE-979), `kaiju-gateway`, `kaiju-gateway-listen` and `kaiju-gateway-rate`
 (the member rate limiter's pool, KOBE-810),
 `kaiju-egress-proxy` and `kaiju-egress-proxy-listen`, `kaiju-migrate`, `kaiju-cli`:
 
@@ -1598,7 +1601,7 @@ Longhorn with data locality) before adding members.
 
 | Setting                                                                             | Value                                         | Why                                                                                                      |
 | ----------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `max_connections`                                                                   | 200                                           | the pools at the defaults (90) plus a full rollout, the migration Job, backups and operators (about 160) |
+| `max_connections`                                                                   | 200                                           | the pools at the defaults (93) plus a full rollout, the migration Job, backups and operators (about 165) |
 | `shared_buffers` / `effective_cache_size`                                           | 512MB / 1536MB                                | a quarter / three quarters of a 2 GiB pod                                                                |
 | `work_mem` / `maintenance_work_mem` / `autovacuum_work_mem`                         | 8MB / 128MB / 64MB                            | short OLTP queries; faster vacuum and index builds; each of the 3 autovacuum workers capped              |
 | `max_wal_size` / `min_wal_size` / `checkpoint_timeout`                              | 2GB / 256MB / 10min                           | fewer, spread-out checkpoints under streaming writes                                                     |

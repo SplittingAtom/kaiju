@@ -1,5 +1,6 @@
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDb, sql } from "@kaiju/db";
 import type { KaijuEvent } from "@kaiju/protocol";
 import { appendRunEvents, appendRunEventsInTx, deferRunHints, withAppendTx } from "./append.js";
 import { createRunHintNotifier, pgHintSender } from "./hint-notifier.js";
@@ -41,7 +42,12 @@ describe("deferred run event hints (KOBE-979)", () => {
     const run = await fx.run(finance, alice);
     const other = await fx.run(finance, alice);
     const sunk: string[] = [];
-    const restore = deferRunHints(fx.db, { hint: (r, s) => sunk.push(`${r}:${s}`) });
+    const restore = deferRunHints(fx.db, {
+      hint: (r, s) => {
+        sunk.push(`${r}:${s}`);
+        return true;
+      },
+    });
     const l = await listen();
     try {
       await appendRunEvents(fx.db, finance, run, [delta("a"), delta("b")]);
@@ -131,5 +137,62 @@ describe("deferred run event hints (KOBE-979)", () => {
     const b = await onB.rest();
     expect(seqs(a)).toEqual(range(1, 51));
     expect(seqs(b)).toEqual(range(1, 51));
+  });
+
+  it("still shows a run's final event within seconds when its hints are lost (quiet read)", async () => {
+    const run = await fx.run(finance, alice);
+    // Every hint of fx.db's appends is dropped (a pod dying between commit and send).
+    const restore = deferRunHints(fx.db, { hint: () => true });
+    try {
+      const watcher = await fx.stream(1, alice, run);
+      await watcher.next(); // retry
+      await appendRunEvents(fx.db, finance, run, [delta("a")]);
+      const started = Date.now();
+      // fx.complete appends inline (its own withTeam): drop that path too by ending through withAppendTx.
+      await withAppendTx(fx.db, finance, async (tx) => {
+        await tx.execute(
+          sql`UPDATE runs SET status = 'completed', ended_at = now() WHERE team_id = ${finance} AND id = ${run}`,
+        );
+        await appendRunEventsInTx(tx, finance, run, [
+          { type: "run.completed", payload: { leaf_entry_id: null } },
+        ]);
+      });
+      expect(seqs(await watcher.rest())).toEqual([1, 2]);
+      // STREAM_DEFAULTS.quietReadMs is 3 s, checked every 1.5 s: far from the 60 s safety read.
+      expect(Date.now() - started).toBeLessThan(6_000);
+    } finally {
+      restore();
+    }
+  });
+
+  it("retries a send that reached a standby and delivers the hint once the primary answers", async () => {
+    const run = await fx.run(finance, alice);
+    // createDb's KOBE-967 guard refuses a connection on a standby (the probe stands in for one).
+    const standby = createDb(fx.database.appUrl, {
+      max: 1,
+      standbyProbeSql: "SELECT true AS standby",
+    });
+    const primary = createDb(fx.database.appUrl, { max: 1 });
+    let target = standby;
+    const notifier = createRunHintNotifier({
+      send: async (payloads) => {
+        const db = target;
+        target = primary; // the switchover finishes after the first attempt
+        await pgHintSender(db.db)(payloads);
+      },
+      log: { warn: () => undefined },
+      retryMinMs: 20,
+    });
+    const l = await listen();
+    try {
+      notifier.hint(run, 7);
+      await expect.poll(() => l.heard, { timeout: 5_000 }).toContain(`${run}:7`);
+      expect(notifier.stats.failures).toBe(1);
+    } finally {
+      await notifier.close();
+      await l.end();
+      await standby.close();
+      await primary.close();
+    }
   });
 });

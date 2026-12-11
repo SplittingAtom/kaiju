@@ -25,6 +25,14 @@ export interface StreamTimings {
    * while the LISTEN connection looked healthy; the hub's ping bounds that window anyway).
    */
   readonly safetyReadMs: number;
+  /**
+   * Run streams only (KOBE-979): a stream that has not read Postgres for this long re-reads once,
+   * checked every half of it. Hints go out after commit, so one can be lost (a server pod dying
+   * between commit and send); a run stream lives only while its run is active or its epilogue
+   * is open, so it re-reads a quiet run often enough that a lost hint, the final event's
+   * included, costs seconds. The read is `seq > cursor` on one indexed run.
+   */
+  readonly quietReadMs: number;
   /** A client that has not taken the last chunk for this long is disconnected (it resumes later). */
   readonly stallTimeoutMs: number;
   /** How often a long-lived stream re-checks the session, membership and visibility. */
@@ -36,6 +44,7 @@ export interface StreamTimings {
 export const STREAM_DEFAULTS: StreamTimings = {
   keepaliveMs: SSE_KEEPALIVE_MS,
   safetyReadMs: 60_000,
+  quietReadMs: 3_000,
   stallTimeoutMs: 60_000,
   revalidateMs: 30_000,
   retryMs: SSE_RETRY_MS,
@@ -196,6 +205,7 @@ export function createRunEventStream(input: RunEventStreamInput): ReadableStream
   let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
   let unsubscribe: (() => void) | undefined;
   let ticker: NodeJS.Timeout | undefined;
+  let quietTicker: NodeJS.Timeout | undefined;
   // KOBE-234: after a `run.completed` that announces an epilogue, the stream stays open for the
   // announced events until each arrived or the window closed (then it ends, as after a terminal).
   let epilogue: EpilogueTracking | undefined;
@@ -232,6 +242,7 @@ export function createRunEventStream(input: RunEventStreamInput): ReadableStream
     ended = true;
     unsubscribe?.();
     if (ticker) clearInterval(ticker);
+    if (quietTicker) clearInterval(quietTicker);
     if (epilogueTimer) clearTimeout(epilogueTimer);
     signal();
     input.onEnd?.(reason);
@@ -371,6 +382,15 @@ export function createRunEventStream(input: RunEventStreamInput): ReadableStream
       lastChunkAt = Date.now();
       ticker = setInterval(tick, t.keepaliveMs);
       ticker.unref();
+      quietTicker = setInterval(
+        () => {
+          if (Date.now() - lastReadAt < t.quietReadMs) return;
+          dirty = true;
+          signal();
+        },
+        Math.max(1, Math.floor(t.quietReadMs / 2)),
+      );
+      quietTicker.unref();
     },
     async pull(ctrl) {
       pulling = true;

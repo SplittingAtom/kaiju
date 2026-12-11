@@ -124,7 +124,7 @@ import { SSO_OFF, ssoNet, type SsoSettings } from "./sso/settings.js";
 import { createListenClient, type ListenClient } from "./pg-listen.js";
 import { registerSaveEmbedder } from "./memory/embeddings/save-hook.js";
 import type { ServerDepsOptions } from "./deps-options.js";
-import { SITE_FACTS_POOL_MAX } from "./startup/db-budget.js";
+import { HINT_CONNECTIONS, SITE_FACTS_POOL_MAX } from "./startup/db-budget.js";
 import { observePool } from "@kaiju/telemetry";
 
 export type { ServerDepsOptions } from "./deps-options.js";
@@ -400,9 +400,17 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     applicationName,
   });
   const hub = createRunEventHub({ ...options.eventStream?.hub, listen });
-  // KOBE-979: run event hints leave the append transactions and go out coalesced after commit.
+  // KOBE-979: run event hints leave the append transactions and go out coalesced after commit, on
+  // a connection of their own (a busy query pool never holds them up). createDb's guards apply:
+  // a standby is refused (25006), a lost connection is dropped and the next send reconnects.
+  const hintDatabase = createDb(options.databaseUrl, {
+    ...session,
+    max: HINT_CONNECTIONS,
+    applicationName: `${options.dbPool?.applicationName ?? "kaiju-server"}-hints`,
+  });
+  observePool("run-hints", hintDatabase.pool);
   const runHints = createRunHintNotifier({
-    send: pgHintSender(database.db),
+    send: pgHintSender(hintDatabase.db),
     log: logger,
     ...options.eventStream?.hints,
   });
@@ -900,6 +908,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
       options.mailer.close();
       await authAttempts.stop();
       await siteFactsDatabase.close();
+      await hintDatabase.close();
       await database.close();
     },
   };
