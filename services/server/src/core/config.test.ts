@@ -80,9 +80,9 @@ describe("loadConfig", () => {
 
   it("reads an external Postgres' volume for the pg_disk check (KOBE-966)", () => {
     expect(
-      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: "kobe-db/pg-data" }).systemHealth
+      loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: "kaiju-db/pg-data" }).systemHealth
         .pgVolume,
-    ).toEqual({ namespace: "kobe-db", claim: "pg-data" });
+    ).toEqual({ namespace: "kaiju-db", claim: "pg-data" });
     expect(loadConfig(REQUIRED).systemHealth.pgVolume).toBeUndefined();
     expect(
       loadConfig({ ...REQUIRED, KAIJU_SYSTEM_HEALTH_PG_VOLUME: "" }).systemHealth.pgVolume,

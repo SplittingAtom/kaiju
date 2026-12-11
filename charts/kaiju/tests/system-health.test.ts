@@ -184,10 +184,10 @@ describe("System health server settings (KOBE-928, D7)", () => {
     const vol = (ms: Manifest[]) =>
       envOf(ms, "kaiju-server").find((e) => e.name === "KAIJU_SYSTEM_HEALTH_PG_VOLUME")?.value;
     const named = {
-      "systemHealth.postgresVolume.namespace": "kobe-db",
+      "systemHealth.postgresVolume.namespace": "kaiju-db",
       "systemHealth.postgresVolume.claim": "pg-data",
     };
-    expect(vol(render(named))).toBe("kobe-db/pg-data");
+    expect(vol(render(named))).toBe("kaiju-db/pg-data");
     expect(vol(render())).toBeUndefined();
     // The bundled cluster's volumes are found from its name: the value is not passed.
     expect(vol(render({ ...CNPG, ...named }))).toBeUndefined();
