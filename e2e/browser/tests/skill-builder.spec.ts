@@ -106,7 +106,11 @@ test("a skill made in chat: builder opens, diff and Undo, held edit, trigger est
       `With edit_skill_draft, add the line "${AGENT_LINE}" at the end of the ${NAME} SKILL.md body and nothing else. Then reply DONE.`,
     );
     await expect(
-      builder.getByText(/^Kaiju changed this draft at .+: /).filter({ visible: true }),
+      // The notice's screen-reader live region repeats the text (sr-only), so skip it.
+      builder
+        .getByText(/^Kaiju changed this draft at .+: /)
+        .and(builder.locator(":not([aria-live])"))
+        .filter({ visible: true }),
     ).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
     // The notice showed the draft's creation first; it moves to this edit as the stream reports it.
     const diff = builder.getByRole("region", { name: "Changes to SKILL.md" });
@@ -171,7 +175,7 @@ test("a skill made in chat: builder opens, diff and Undo, held edit, trigger est
     await builder
       .getByLabel("Near misses (one prompt per line)", { exact: true })
       .fill("Summarise this spreadsheet in a table.");
-    await expect(builder.getByText(/ for \d+ model calls? on .+, from your budget\.$/)).toBeVisible(
+    await expect(builder.getByText(/\b\d+ model calls? on .+, from your budget\.$/)).toBeVisible(
       { timeout: SHELL_TIMEOUT_MS },
     );
     await expect(builder.getByRole("button", { name: "Run trigger test" })).toBeEnabled();
