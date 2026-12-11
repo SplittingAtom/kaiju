@@ -1835,6 +1835,20 @@ stop Kaiju first:
 
    The Cluster imports, then the migration Job runs and the services start on the new database.
 
+   Also set, as found when gate1 moved (KOBE-967):
+   - `postgres.cnpg.imageName` to an image of at least the old server's minor version, pinned
+     (e.g. `ghcr.io/cloudnative-pg/postgresql:17.12-<build>-standard-bookworm`): a dump of 17.12
+     does not restore into 17.11 (`unrecognized parameter "pg_attver"`), and the floating `17`
+     tag may be an older image already on the node.
+   - `postgres.cnpg.locale` to the old database's (`SELECT datcollate, datctype FROM pg_database
+WHERE datname = 'kobe'`), e.g. `{collate: en_US.utf8, ctype: en_US.utf8}`; CloudNativePG
+     creates the database with `C` otherwise, which changes how text sorts and how `lower()`
+     treats non-ASCII letters.
+   - `postgres.cnpg.appRoleInRoles: []` if the old app role has no role memberships: the
+     migration Job refuses an app role with any (the default grants `pg_read_all_stats` for
+     System health's long-transaction check; until the migration runner accepts it, a bundled
+     install needs `[]`, and that row shows Unknown).
+
 5. After checking the install, set `import.enabled: false` (it is ignored once the Cluster
    exists) and keep the old server stopped, not deleted, until you no longer need the way back.
 
