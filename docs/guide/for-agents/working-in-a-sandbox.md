@@ -1,6 +1,6 @@
 ---
 title: Working inside a Kaiju sandbox
-summary: What an AI agent running in a Kaiju sandbox can and cannot do, which tools it has, how the server decides every call, and the rules for files, projects and memory.
+summary: What an AI agent running in a Kaiju sandbox can and cannot do, which tools it has, how the server decides every call, and the rules for files, projects, skill drafts and memory.
 section: For agents
 order: 3
 audience: agent
@@ -250,6 +250,12 @@ there at once as a diff they can undo.
   (frontmatter `name` and `description`) and any other files, starts a private draft from this
   conversation as soon as you know the name and description. `read_skill_draft` without
   `draft_id` lists this conversation's drafts.
+- **The draft, not a folder.** Work on the draft with these tools rather than building the skill
+  under `/workspace/skills/<name>/` and pushing it with `save_skill_draft`: the member sees each
+  draft change as you make it. A folder in the workspace is at most a scratch copy (to run a
+  script, say); `save_skill_draft` stays for a folder that already exists, and saving it updates
+  the same draft. Under each of your draft calls the member sees a **Skill draft saved** (or
+  **updated**) card with **Open beside chat**.
 - **Read, then change at that `rev`.** `read_skill_draft` gives the files, their text (all text
   files, or the `paths` you name), the `rev`, the member's edits waiting for your turn to end
   (`held_edits`), what they changed since you last read (`member_changes`) and the newest eval

@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, how to open two conversations at once (stacked or side by side), and how the screen changes on a phone.
+summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the artifact column (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone.
 section: Getting started
 order: 2
 audience: member
@@ -153,18 +153,25 @@ conversation that has that file's tab open.
 
 ## The artifact column
 
-The centre column, between the rail and the conversation, holds tabs for things you open: files from the Files panel, artifacts the agent
-made, app cards, notebooks and skill drafts (the
-[skill builder](../agents/skills.md#the-skill-builder-beside-the-chat), which opens by itself when
-the agent starts a skill draft in your conversation). Each conversation remembers its own tabs, in this browser, and the
-column shows those of the conversation on screen (of both, with
-[two conversations at once](#two-conversations-at-once)). It keeps up to 20 tabs per conversation. Show or hide it with **Show or hide the
+The centre column, between the rail and the conversation, holds tabs for things you open: files
+from the Files panel, artifacts the agent made, app cards, notebooks and skill drafts. Each
+conversation remembers its own tabs, in this browser, and the column shows those of the
+conversation on screen (of both, with [two conversations at once](#two-conversations-at-once)). It
+keeps up to 20 tabs per conversation. Show or hide it with **Show or hide the
 artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make it wider or
 narrower. **Collapse the artifact column** (at the right end of its tabs) folds it to a slim strip on
 its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
 pixels wide it opens as a full-screen sheet over the conversation, with **Back
 to the conversation**. Files open in the editor or a viewer there; see
 [Editing files](../files/file-editor.md).
+
+A skill draft opens as the
+[skill builder](../agents/skills.md#the-skill-builder-beside-the-chat): a tab named after the
+draft (a wand on the collapsed strip) where you edit, test and run evals of the skill while you
+keep talking to the agent. It opens by itself when the agent starts a draft in your conversation
+(after **Make a skill from this** or `/skill`), or from **Open beside chat** on the agent's
+**Skill draft saved** card and on the Skills page. The agent's changes show in it at once, with a
+diff and **Undo**.
 
 Files and artifacts are for different things. A page or document you will want changed, such as an
 HTML itinerary or a Markdown report, is one file in My files: the agent opens it here and changes
