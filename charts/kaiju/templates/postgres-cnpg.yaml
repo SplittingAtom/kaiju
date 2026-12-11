@@ -104,7 +104,7 @@ spec:
         host: {{ $import.host | quote }}
         port: {{ $import.port | default 5432 | toString | quote }}
         user: {{ $import.user | default "postgres" | quote }}
-        dbname: {{ $import.database | default "kobe" | quote }}
+        dbname: {{ $import.database | quote }}
         sslmode: {{ $import.sslmode | default "prefer" | quote }}
       password:
         name: {{ $import.passwordSecret.name }}
@@ -124,7 +124,7 @@ spec:
       # by kobe_owner; the migrate Job then resets kobe_app's grants.
       import:
         type: microservice
-        databases: [{{ $import.database | default "kobe" | quote }}]
+        databases: [{{ $import.database | quote }}]
         source:
           externalCluster: import-source
         postImportApplicationSQL:

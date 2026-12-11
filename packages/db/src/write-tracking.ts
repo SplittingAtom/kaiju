@@ -40,13 +40,16 @@ export function currentWriteScope(): { record(): void } | undefined {
 
 const READ_START =
   /^\s*(select|with|show|set|reset|begin|start\s+transaction|commit|end|rollback|savepoint|release|values|explain|listen|unlisten|discard)\b/i;
-/** Writes hidden in a read-looking statement: data-modifying CTEs, functions that write. */
+/**
+ * Writes hidden in a read-looking statement: data-modifying CTEs, sequences, NOTIFY, and Kaiju's
+ * own SQL functions that write (budget holds, memory vectors). Names kept from before the rename.
+ */
 const WRITE_HINT =
-  /\b(insert\s+into|update\s+[\w."]+\s+set\b|delete\s+from|merge\s+into|nextval\s*\(|setval\s*\(|pg_notify\s*\(|kobe_\w+\s*\(|kaiju_\w+\s*\()/i;
+  /\b(insert\s+into|update\s+[\w."]+\s+set\b|delete\s+from|merge\s+into|nextval\s*\(|setval\s*\(|pg_notify\s*\(|kaiju_\w+\s*\()|\b(kobe_reserve_budget|kobe_settle_budget|kobe_extend_budget|kobe_ensure_memory_vectors)\b/i;
 
 /**
  * Whether a statement only reads (conservative: anything not recognised counts as a write). A
- * `SELECT` that calls one of Kaiju's own functions (`kobe_*`, e.g. the budget reservation) or
+ * `SELECT` that calls one of Kaiju's own writing functions (e.g. the budget reservation) or
  * `pg_notify` counts as a write.
  */
 export function isReadStatement(text: string): boolean {

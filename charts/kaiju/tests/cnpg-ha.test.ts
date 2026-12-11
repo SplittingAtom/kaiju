@@ -157,6 +157,7 @@ postgres:
     import:
       enabled: true
       host: pg.kaiju-deps.svc
+      database: legacy_db
       passwordSecret: { name: old-pg, key: password }
 `),
     )?.spec;
@@ -167,18 +168,17 @@ postgres:
           host: "pg.kaiju-deps.svc",
           port: "5432",
           user: "postgres",
-          dbname: "kobe",
+          dbname: "legacy_db",
           sslmode: "prefer",
         },
         password: { name: "old-pg", key: "password" },
       },
     ]);
     expect(spec.bootstrap.initdb).toMatchObject({
-      database: "kobe",
       owner: "kobe_owner",
       import: {
         type: "microservice",
-        databases: ["kobe"],
+        databases: ["legacy_db"],
         source: { externalCluster: "import-source" },
       },
     });
