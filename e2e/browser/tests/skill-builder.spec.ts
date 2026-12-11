@@ -175,9 +175,9 @@ test("a skill made in chat: builder opens, diff and Undo, held edit, trigger est
     await builder
       .getByLabel("Near misses (one prompt per line)", { exact: true })
       .fill("Summarise this spreadsheet in a table.");
-    await expect(builder.getByText(/\b\d+ model calls? on .+, from your budget\.$/)).toBeVisible(
-      { timeout: SHELL_TIMEOUT_MS },
-    );
+    await expect(builder.getByText(/\b\d+ model calls? on .+, from your budget\.$/)).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
     await expect(builder.getByRole("button", { name: "Run trigger test" })).toBeEnabled();
 
     // 5. Evals: one case, no baseline, so the estimate says 1 run; Run evals completes it.
