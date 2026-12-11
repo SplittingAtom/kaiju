@@ -773,7 +773,54 @@ postgres:
   migrateJob:
     activeDeadlineSeconds: 1800
   cnpg:
+    # Postgres instances: 1 primary + (instances - 1) streaming standbys. 1 is for evaluation; for
+    # high availability use 3 (KOBE-967, docs/install.md "High availability"): CloudNativePG
+    # promotes a standby when the primary or its node fails, and switches over for updates.
     instances: 1
+    # Passed to the Cluster's spec.affinity (your keys merged over these; e.g. nodeSelector,
+    # tolerations). preferred spreads the instances over nodes when it can; set required when the
+    # cluster has at least `instances` nodes, so one lost node never takes two instances.
+    affinity:
+      enablePodAntiAffinity: true
+      podAntiAffinityType: preferred
+      topologyKey: kubernetes.io/hostname
+    # CloudNativePG's PodDisruptionBudgets (primary and standbys): a node drain waits for a
+    # switchover instead of stopping the primary. With 1 instance they block a drain until the
+    # instance is moved by hand (CloudNativePG docs, "Kubernetes upgrade and maintenance").
+    enablePDB: true
+    # Updates of the primary (a new image, a setting that needs a restart): switchover promotes an
+    # up-to-date standby first (a few seconds of reconnects); restart restarts the primary in place.
+    primaryUpdateMethod: switchover
+    replication:
+      # Asynchronous by default (KOBE-967 HA-1, Chris 2026-12-11): a commit waits only for the
+      # primary's own disk. Synchronous waits
+      # for `number` standbys too (no committed transaction lost on failover) at the price of a
+      # network round trip on every commit (KOBE-979). Needs instances > number.
+      # dataDurability: required (writes stop when too few standbys answer) or preferred (they go
+      # on unprotected). CloudNativePG 1.25+.
+      synchronous:
+        enabled: false
+        method: any
+        number: 1
+        dataDurability: required
+    # The -ro (standbys) and -r (any instance) Services. Kaiju only ever uses -rw; false removes
+    # the other two (CloudNativePG 1.24+).
+    readServices: true
+    # One-time import of an existing Kaiju database into a NEW Cluster (KOBE-967): moving from an
+    # external Postgres to the bundled one (docs/install.md "Moving to bundled Postgres"). Read
+    # only when the Cluster is created; stop Kaiju's writes to the old server first. The password
+    # Secret (in the release namespace) holds the source user's password; the user must be able
+    # to read every table (the source's superuser or database owner).
+    import:
+      enabled: false
+      host: ""
+      port: 5432
+      database: kobe
+      user: postgres
+      sslmode: prefer
+      passwordSecret:
+        name: ""
+        key: password
     # Namespace of the CloudNativePG operator (allowed through the Postgres NetworkPolicy).
     operatorNamespace: cnpg-system
     # Pre-created kubernetes.io/basic-auth Secret for kobe_app (username kobe_app, password).

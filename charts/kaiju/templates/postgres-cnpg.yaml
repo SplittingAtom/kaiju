@@ -30,7 +30,20 @@ metadata:
   labels:
     {{- include "kaiju.labels" . | nindent 4 }}
 spec:
-  instances: {{ .Values.postgres.cnpg.instances }}
+  {{- $c := .Values.postgres.cnpg }}
+  {{- $sync := (($c.replication | default dict).synchronous | default dict) }}
+  {{- if and $sync.enabled (ge (int $sync.number) (int $c.instances)) }}
+  {{- fail (printf "postgres.cnpg.replication.synchronous.number (%d) must be below postgres.cnpg.instances (%d): the primary waits for that many standbys on every commit" (int $sync.number) (int $c.instances)) }}
+  {{- end }}
+  instances: {{ $c.instances }}
+  # High availability (KOBE-967, docs/install.md "High availability"): instances spread over
+  # nodes, PodDisruptionBudgets, and a switchover (not a restart in place) when the primary must
+  # be updated. Writes always go to the -rw Service, which follows the primary.
+  affinity:
+    {{- toYaml $c.affinity | nindent 4 }}
+  enablePDB: {{ $c.enablePDB }}
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: {{ $c.primaryUpdateMethod }}
   imageName: {{ .Values.postgres.cnpg.imageName }}
   {{- with .Values.global.imagePullSecrets }}
   imagePullSecrets:
@@ -51,13 +64,22 @@ spec:
   {{- range $k, $v := (.Values.postgres.cnpg.parameters | default dict) }}
   {{- if not (kindIs "invalid" $v) }}{{ $_ := set $parameters $k $v }}{{ end }}
   {{- end }}
-  {{- with $parameters }}
-  # Sized for 10 members / 30 concurrent sessions by default (KOBE-966, docs/install.md).
+  {{- if or $parameters $sync.enabled }}
   postgresql:
+    {{- with $parameters }}
+    # Sized for 10 members / 30 concurrent sessions by default (KOBE-966, docs/install.md).
     parameters:
       {{- range $k, $v := . }}
       {{ $k }}: {{ $v | quote }}
       {{- end }}
+    {{- end }}
+    {{- if $sync.enabled }}
+    # Quorum-based synchronous replication (KOBE-967): every commit waits for `number` standbys.
+    synchronous:
+      method: {{ $sync.method | default "any" }}
+      number: {{ int $sync.number }}
+      dataDurability: {{ $sync.dataDurability | default "required" }}
+    {{- end }}
   {{- end }}
   {{- with .Values.postgres.cnpg.backup }}
   # Passed verbatim (KOBE-737): e.g. barmanObjectStore and retentionPolicy (docs/install.md).
@@ -69,6 +91,25 @@ spec:
   plugins:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- $vectorSql := "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN CREATE EXTENSION IF NOT EXISTS vector SCHEMA public; END IF; END $$" }}
+  {{- $import := $c.import | default dict }}
+  {{- if $import.enabled }}
+  {{- if or (not $import.host) (not ($import.passwordSecret | default dict).name) }}
+  {{- fail "postgres.cnpg.import needs host and passwordSecret.name: the old server and a Secret with its user's password (docs/install.md, Moving to bundled Postgres)" }}
+  {{- end }}
+  # The old server, read once while the Cluster is created (KOBE-967 import).
+  externalClusters:
+    - name: import-source
+      connectionParameters:
+        host: {{ $import.host | quote }}
+        port: {{ $import.port | default 5432 | toString | quote }}
+        user: {{ $import.user | default "postgres" | quote }}
+        dbname: {{ $import.database | quote }}
+        sslmode: {{ $import.sslmode | default "prefer" | quote }}
+      password:
+        name: {{ $import.passwordSecret.name }}
+        key: {{ $import.passwordSecret.key | default "password" }}
+  {{- end }}
   bootstrap:
     initdb:
       database: kobe
@@ -77,8 +118,24 @@ spec:
       # memory, when the image has it (the default image does). The migration role is never a
       # superuser and cannot create it; existing clusters: docs/install.md.
       postInitApplicationSQL:
-        - "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN CREATE EXTENSION IF NOT EXISTS vector SCHEMA public; END IF; END $$"
+        - {{ $vectorSql | quote }}
+      {{- if $import.enabled }}
+      # Moving an existing database in (KOBE-967): dumped from the old server and restored owned
+      # by kobe_owner; the migrate Job then resets kobe_app's grants.
+      import:
+        type: microservice
+        databases: [{{ $import.database | quote }}]
+        source:
+          externalCluster: import-source
+        postImportApplicationSQL:
+          - {{ $vectorSql | quote }}
+      {{- end }}
   managed:
+    {{- if not $c.readServices }}
+    # Only -rw is used by Kaiju (KOBE-967).
+    services:
+      disabledDefaultServices: ["ro", "r"]
+    {{- end }}
     roles:
       - name: kobe_app
         ensure: present

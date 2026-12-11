@@ -5,7 +5,14 @@ import {
   type KaijuEventType,
   type ServerCallPurpose,
 } from "@kaiju/protocol";
-import { appSessionHook, type AppSessionOptions, type TeamRole } from "@kaiju/db";
+import {
+  KEEPALIVE_IDLE_MS,
+  appSessionHook,
+  bindPoolContext,
+  retryTransient,
+  type AppSessionOptions,
+  type TeamRole,
+} from "@kaiju/db";
 import { observePool } from "@kaiju/telemetry";
 
 /** Most events one read returns: what a stream holds in memory at a time. */
@@ -161,6 +168,8 @@ export function createStreamReader(options: {
   readonly max?: number;
   /** Session timeouts and lost-connection logging, as every app-role pool (KOBE-732). */
   readonly session?: AppSessionOptions;
+  /** Waits between attempts of a read cut by a switchover (default: `retryTransient`'s). */
+  readonly retryDelaysMs?: readonly number[];
 }): StreamReader {
   const pool = new pg.Pool({
     connectionString: options.connectionString,
@@ -169,9 +178,13 @@ export function createStreamReader(options: {
     connectionTimeoutMillis: 10_000,
     // eslint-disable-next-line @typescript-eslint/no-misused-promises -- pg-pool 3.x awaits the hook; @types/pg says void
     onConnect: appSessionHook(options.session),
+    // A primary lost with its node (KOBE-967): dead connections are found in about 20 s.
+    keepAlive: true,
+    keepAliveInitialDelayMillis: KEEPALIVE_IDLE_MS,
   });
   // An idle client's error (e.g. server restart) must not crash the process; the pool drops it.
   pool.on("error", () => undefined);
+  bindPoolContext(pool); // queued reads keep their caller's context (KOBE-967)
   observePool("events", pool);
   const inFlight = new Map<string, Promise<Page>>();
 
@@ -181,12 +194,25 @@ export function createStreamReader(options: {
    * Same RLS context as withTeam(); the setting ends with the transaction. An accepted exception to
    * "only withTeam() sets the team" (KOBE-697, CLAUDE.md; guarded by team-setters.test.ts).
    */
-  async function inTeam<R extends pg.QueryResultRow>(
+  function inTeam<R extends pg.QueryResultRow>(
     teamId: string,
     text: string,
     values: readonly unknown[],
   ): Promise<R[]> {
-    if (!UUID.test(teamId)) throw new Error("stream reader: team id must be a UUID");
+    if (!UUID.test(teamId))
+      return Promise.reject(new Error("stream reader: team id must be a UUID"));
+    // Read-only, so safe to run again: a switchover (KOBE-967) is ridden out for a few seconds
+    // instead of failing every open stream at once.
+    return retryTransient(() => inTeamOnce<R>(teamId, text, values), {
+      ...(options.retryDelaysMs ? { delaysMs: options.retryDelaysMs } : {}),
+    });
+  }
+
+  async function inTeamOnce<R extends pg.QueryResultRow>(
+    teamId: string,
+    text: string,
+    values: readonly unknown[],
+  ): Promise<R[]> {
     const client = await pool.connect();
     let broken: Error | undefined;
     try {
@@ -194,7 +220,10 @@ export function createStreamReader(options: {
         `BEGIN READ ONLY; SELECT set_config('kobe.team_id', '${teamId.toLowerCase()}', true)`,
       );
       const result = await client.query<R>(text, values as unknown[]);
-      await client.query("COMMIT");
+      // A read-only transaction: its rows stand even when the COMMIT is lost with the connection.
+      await client.query("COMMIT").catch((e: unknown) => {
+        broken = e instanceof Error ? e : new Error(String(e));
+      });
       return result.rows;
     } catch (err) {
       await client.query("ROLLBACK").catch((e: unknown) => {

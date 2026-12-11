@@ -1,4 +1,5 @@
 import {
+  KEEPALIVE_IDLE_MS,
   CEILING_CHANGED,
   EGRESS_CHANGES_CHANNEL,
   EGRESS_USER_HINT_PREFIX as USER_PREFIX,
@@ -8,6 +9,9 @@ import type { Logger } from "pino";
 import type { AllowlistCache } from "./allowlist.js";
 import type { TunnelScope } from "./tunnel-registry.js";
 import { kaijuMetrics } from "@kaiju/telemetry";
+
+/** A ping or LISTEN not answered within this means the connection is gone (KOBE-967). */
+const LISTEN_QUERY_TIMEOUT_MS = 10_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -74,6 +78,11 @@ export class ChangeListener {
       connectionString: this.options.connectionString,
       application_name: "kaiju-egress-proxy-listen",
       connectionTimeoutMillis: 10_000,
+      // KOBE-967: a primary lost with its node leaves a half-open socket; keepalives and a
+      // bounded ping find it (about 20 s) so the listener reconnects to the new primary.
+      keepAlive: true,
+      keepAliveInitialDelayMillis: KEEPALIVE_IDLE_MS,
+      query_timeout: LISTEN_QUERY_TIMEOUT_MS,
     });
     client.on("error", (err) => {
       logger.warn({ err }, "egress change listener error");

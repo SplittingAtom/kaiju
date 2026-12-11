@@ -1,4 +1,5 @@
 import type { ServerResponse } from "node:http";
+import { dbFailureKind } from "@kaiju/db";
 import type { Resolution } from "../principals.js";
 import type { RouteKind } from "../routes.js";
 
@@ -52,6 +53,40 @@ export function sendError(
     ...(retryAfterSeconds !== undefined ? { "retry-after": String(retryAfterSeconds) } : {}),
   });
   res.end(payload);
+}
+
+/**
+ * The reply to a failure nothing else handled (KOBE-967). A switchover is 503 + Retry-After (Pi
+ * retries it) only when nothing in the request may have committed (`mayHaveCommitted` of its
+ * write-tracking scope); otherwise 500, which Pi does not retry, so a budget reservation or usage
+ * row is never written twice.
+ */
+export function unhandledFailure(
+  err: unknown,
+  mayHaveCommitted: boolean | undefined,
+): {
+  readonly status: number;
+  readonly code: string;
+  readonly message: string;
+  readonly retryAfterSeconds?: number;
+} {
+  const db = dbFailureKind(err, mayHaveCommitted);
+  if (db === "retry") {
+    return {
+      status: 503,
+      code: "database_unavailable",
+      message: "The database is switching over; retry shortly.",
+      retryAfterSeconds: 2,
+    };
+  }
+  if (db === "unknown") {
+    return {
+      status: 500,
+      code: "database_outcome_unknown",
+      message: "The database connection was lost after this call may have been recorded.",
+    };
+  }
+  return { status: 500, code: "internal_error", message: "Internal error." };
 }
 
 export const REASONS: Readonly<

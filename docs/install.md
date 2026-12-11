@@ -1722,6 +1722,7 @@ for 10 members and 30 concurrent sessions). For production configure:
 
 - **Instances.** `postgres.cnpg.instances: 3` (or at least 2) for a standby that CloudNativePG
   promotes when the primary's node fails; with 1, a lost node stops Kaiju until the volume is back.
+  See [High availability](#high-availability-cloudnativepg).
 - **Storage.** `postgres.cnpg.storage.size` (default `10Gi`) and a StorageClass that can expand
   (`postgres.cnpg.storage.storageClass`). Postgres holds conversations, run events, memory and
   audit, not file contents (those are in S3); size for growth and watch usage. CloudNativePG grows
@@ -1729,6 +1730,117 @@ for 10 members and 30 concurrent sessions). For production configure:
 - **Settings.** `postgres.cnpg.parameters` and `postgres.cnpg.resources`, sized for 10 members
   and 30 concurrent sessions by default (see [Postgres sizing](#postgres-sizing) and
   [Postgres connections](#postgres-connections)).
+
+### High availability (CloudNativePG)
+
+With `postgres.cnpg.instances` above 1, CloudNativePG runs one primary and streaming standbys
+(KOBE-967). Kaiju always writes through the `-rw` Service, which follows the primary; when the
+primary's pod or node fails, CloudNativePG promotes a standby, and for an update of the primary
+(a new image, a setting that needs a restart) it switches over to an updated standby first
+(`postgres.cnpg.primaryUpdateMethod: switchover`, the default). The chart's default stays at one
+instance, for evaluation and single-node clusters; **production sites set 3**:
+
+```yaml
+postgres:
+  cnpg:
+    instances: 3
+    affinity:
+      # Never two instances on one node (needs at least 3 schedulable nodes).
+      podAntiAffinityType: required
+    storage:
+      size: 20Gi
+      # CloudNativePG replicates by itself: a single-replica, node-local StorageClass is enough
+      # (and faster to commit to) than a volume that the storage layer replicates again.
+      storageClass: longhorn-pg
+```
+
+What the chart sets for HA, and what you can change:
+
+| Value                                   | Default                                    | What it does                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `postgres.cnpg.instances`               | `1`                                        | 1 is for evaluation; 3 for HA (2 survives one failure but leaves no standby while the lost one is rebuilt)                                                                  |
+| `postgres.cnpg.affinity`                | anti-affinity `preferred` on the node name | passed to the Cluster's `spec.affinity` (merged); `required` keeps the instances on different nodes; add `nodeSelector` or `tolerations` here                               |
+| `postgres.cnpg.enablePDB`               | `true`                                     | CloudNativePG's PodDisruptionBudgets: a node drain moves the primary by switchover instead of stopping it. With one instance they block the drain until you move it by hand |
+| `postgres.cnpg.primaryUpdateMethod`     | `switchover`                               | or `restart` (the primary restarts in place: longer outage)                                                                                                                 |
+| `postgres.cnpg.replication.synchronous` | off (asynchronous)                         | `enabled`, `method` (`any`), `number` (standbys each commit waits for, below `instances`), `dataDurability` (`required` or `preferred`, CloudNativePG 1.25+); see below     |
+| `postgres.cnpg.readServices`            | `true`                                     | `false` removes the `-ro` and `-r` Services (CloudNativePG 1.24+); Kaiju never reads from standbys                                                                          |
+
+**Replication mode.** Kaiju recommends asynchronous replication, the default (KOBE-967). It
+acknowledges a commit once the
+primary has it on disk; a failover can lose the last moments of commits that had not reached a
+standby yet (usually well under a second of writes). Synchronous replication waits for `number`
+standbys on every commit, so a failover loses nothing, at the price of a network round trip on
+every commit. Kaiju commits once per streamed event batch, so that round trip lands on every
+streaming answer, inside the window in which Postgres serialises every commit that sends a
+`NOTIFY`, so it lowers the number of concurrent sessions an install carries. With
+`dataDurability: required` writes stop while too few standbys answer; `preferred` goes on without
+them.
+
+**Connections.** Standbys run the same `max_connections` as the primary (CloudNativePG applies the
+same parameters to every instance); replication uses WAL sender slots, not client connections, so
+the [connection budget](#postgres-connections) is the same as for one instance: size for the
+pools plus a rollout. After a switchover every pool reconnects on its next use.
+
+**No connection pooler.** The services connect straight to the `-rw` Service; the chart has no
+pooler option. Kaiju's LISTEN connections and session advisory locks would need a session-mode
+PgBouncer, which holds a server connection for every client connection and so saves nothing. A
+transaction-mode pooler may be evaluated later; until then do not put one in front of Kaiju.
+
+**What happens to Kaiju during a switchover or failover.** The old primary ends every session; each
+service drops those connections and opens new ones to the new primary on next use (no restart).
+A connection that lands on an instance still or already in recovery is closed before use (each new
+connection checks `pg_is_in_recovery()`). A request caught in the cut gets `503` with
+`Retry-After: 2` (`database_unavailable`) only when nothing it did can have committed; once a
+write may have been saved it gets `500` (`database_outcome_unknown`), which clients do not retry
+on their own, so nothing is written twice. The event
+streams retry their reads for a few seconds and carry on; the LISTEN connections reconnect and
+catch up from the tables. A streaming answer's frames are re-sent by the sandbox and written once
+(the run's cursor is advanced by compare-and-set). A transaction whose COMMIT was cut is never
+retried automatically, and neither is an autocommit write cut mid-statement: its outcome is
+unknown (`CommitOutcomeUnknownError` in the log). The model gateway refuses a model call whose
+budget reservation was cut that way with `500` (`budget_outcome_unknown`); a reservation that did
+land expires by itself. When a node
+is lost outright (no FIN or RST), TCP keepalives find the dead connections in about 20 s. A
+switchover typically interrupts writes for a few seconds; a failover after a lost node takes as
+long as CloudNativePG needs to notice it (tens of seconds).
+
+**Storage.** Size the volume right when the Cluster is created (`storage.size`): growing a
+volume later relies on online expansion of the StorageClass, which needs a healthy storage layer
+on every node. Each instance has its own volume, so plan `instances` x `size` of disk.
+
+#### Moving to bundled Postgres
+
+An install on an external Postgres moves to a bundled Cluster with a one-time import
+(`postgres.cnpg.import`, read only when the Cluster is created; CloudNativePG's "microservice"
+import: `pg_dump` from the old server, restore owned by `kobe_owner`; the migration Job then
+resets `kobe_app`'s grants). Writes made to the old server after the import are not copied, so
+stop Kaiju first:
+
+1. Back up the old database (`kaiju backup`, or `pg_dump -Fc`), and keep it.
+2. Scale the server, scheduler, model gateway and egress proxy to 0.
+3. Create a Secret in the release namespace with the old server's user password (key
+   `password`); the user must read every table (the superuser or the database owner).
+4. `helm upgrade` with `postgres.mode: cnpg`, the HA values above and:
+
+   ```yaml
+   postgres:
+     cnpg:
+       import:
+         enabled: true
+         host: pg.kaiju-deps.svc # the old server, reachable from the new instances
+         database: kobe
+         user: postgres
+         passwordSecret: { name: old-pg-password, key: password }
+   ```
+
+   The Cluster imports, then the migration Job runs and the services start on the new database.
+
+5. After checking the install, set `import.enabled: false` (it is ignored once the Cluster
+   exists) and keep the old server stopped, not deleted, until you no longer need the way back.
+
+To go back, `helm upgrade` with the previous values (`postgres.mode: external`), which points the
+services at the old server again. Helm then deletes the Cluster and, with it, its volumes: writes
+made on the Cluster in between are lost unless you back them up first (`kaiju backup`).
 
 ClamAV (`clamav.enabled`) gets an egress NetworkPolicy too: DNS and public addresses on 443 and 80,
 for its signature downloads from `database.clamav.net`. A private signature mirror needs a rule in

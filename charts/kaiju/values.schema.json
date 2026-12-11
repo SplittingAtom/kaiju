@@ -1468,6 +1468,56 @@
               "type": "integer",
               "minimum": 1
             },
+            "affinity": {
+              "type": "object",
+              "description": "Merged over the defaults into the CloudNativePG Cluster's spec.affinity",
+              "properties": {
+                "enablePodAntiAffinity": { "type": "boolean" },
+                "podAntiAffinityType": { "enum": ["preferred", "required"] },
+                "topologyKey": { "type": "string", "minLength": 1 }
+              }
+            },
+            "enablePDB": { "type": "boolean" },
+            "primaryUpdateMethod": { "enum": ["switchover", "restart"] },
+            "replication": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "synchronous": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "enabled": { "type": "boolean" },
+                    "method": { "enum": ["any", "first"] },
+                    "number": { "type": "integer", "minimum": 1 },
+                    "dataDurability": { "enum": ["required", "preferred"] }
+                  }
+                }
+              }
+            },
+            "readServices": { "type": "boolean" },
+            "import": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": { "type": "boolean" },
+                "host": { "type": "string" },
+                "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+                "database": { "type": "string", "minLength": 1 },
+                "user": { "type": "string", "minLength": 1 },
+                "sslmode": {
+                  "enum": ["disable", "allow", "prefer", "require", "verify-ca", "verify-full"]
+                },
+                "passwordSecret": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "key": { "type": "string", "minLength": 1 }
+                  }
+                }
+              }
+            },
             "imageName": {
               "type": "string",
               "minLength": 1

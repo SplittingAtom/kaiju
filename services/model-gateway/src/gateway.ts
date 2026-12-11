@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { withRenamedHeaders, type ServerCallClaims } from "@kaiju/protocol";
+import { mayHaveCommitted, withDbWriteTracking } from "@kaiju/db";
 import {
   countNodeRequest,
   telemetryState,
@@ -18,7 +19,7 @@ import {
   serverCallAttribution,
   type CallerIdentity,
 } from "./gateway/auth.js";
-import { REASONS, sendError } from "./gateway/errors.js";
+import { REASONS, sendError, unhandledFailure } from "./gateway/errors.js";
 import { serveEvalCases } from "./gateway/eval-cases.js";
 import { createUpstream, forward, type Upstream } from "./gateway/forward.js";
 import type { GatewayOptions } from "./gateway/options.js";
@@ -80,12 +81,22 @@ export function createModelGateway(options: GatewayOptions): Server {
     // in KOBE-754), so every check below reads only the new names.
     req.headers = withRenamedHeaders(req.headers);
     countNodeRequest(req, res, metricsRoute(req));
-    traceNodeRequest("model_gateway.request", req, res, (span) =>
-      handle(gateway, req, res, span),
-    ).catch((err: unknown) => {
-      logger.error({ err }, "model gateway request failed");
-      if (!res.headersSent) sendError(res, "openai", 500, "internal_error", "Internal error.");
-      else res.destroy();
+    // What the request may have committed (KOBE-967 review): decides whether a switchover's
+    // error may invite a retry.
+    void withDbWriteTracking(async () => {
+      try {
+        await traceNodeRequest("model_gateway.request", req, res, (span) =>
+          handle(gateway, req, res, span),
+        );
+      } catch (err: unknown) {
+        logger.error({ err }, "model gateway request failed");
+        if (res.headersSent) {
+          res.destroy();
+          return;
+        }
+        const f = unhandledFailure(err, mayHaveCommitted());
+        sendError(res, "openai", f.status, f.code, f.message, f.retryAfterSeconds);
+      }
     });
   });
   // Slow-loris bounds: headers within 10 s, the request body within 2 minutes; responses

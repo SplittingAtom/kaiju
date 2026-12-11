@@ -1,4 +1,5 @@
 import { InMemorySpanExporter, initTelemetry } from "@kaiju/telemetry";
+import { CommitOutcomeUnknownError, recordPossibleCommit } from "@kaiju/db";
 import { describe, expect, it } from "vitest";
 import { createApp } from "../app.js";
 import { createSandboxApp, type SandboxRoutesDeps } from "../routes/sandbox.js";
@@ -31,6 +32,61 @@ describe("server health endpoints", () => {
       // No public URL known (health-only app): no HSTS.
       expect(res.headers.get("strict-transport-security"), path).toBeNull();
     }
+  });
+});
+
+describe("database switchover (KOBE-967)", () => {
+  it("answers a request cut by a switchover with 503 and Retry-After, not 500", async () => {
+    const app = createApp();
+    const lost = Object.assign(new Error("terminating connection"), { code: "57P01" });
+    app.get("/v1/test-switchover", () => {
+      throw new Error("Failed query: select 1", { cause: lost });
+    });
+    const res = await app.request("/v1/test-switchover");
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("2");
+    expect(await res.json()).toEqual({
+      code: "database_unavailable",
+      message: "The database is switching over; try again in a few seconds.",
+    });
+  });
+
+  it("never invites a retry once something in the request may have committed", async () => {
+    const app = createApp();
+    const lost = Object.assign(new Error("terminating connection"), { code: "57P01" });
+    app.post("/v1/test-switchover-after-write", async () => {
+      await Promise.resolve();
+      recordPossibleCommit(); // what a committed write in the handler records
+      throw new Error("Failed query: select 1", { cause: lost });
+    });
+    const res = await app.request("/v1/test-switchover-after-write", { method: "POST" });
+    expect(res.status).toBe(500);
+    expect(res.headers.get("retry-after")).toBeNull();
+    expect(await res.json()).toEqual({
+      code: "database_outcome_unknown",
+      message:
+        "The database connection was lost after part of this request may have been saved. Check before trying again.",
+    });
+  });
+
+  it("never invites a retry for a commit whose outcome is unknown", async () => {
+    const app = createApp();
+    app.post("/v1/test-commit-unknown", () => {
+      throw new CommitOutcomeUnknownError(
+        Object.assign(new Error("terminating connection"), { code: "57P01" }),
+      );
+    });
+    const res = await app.request("/v1/test-commit-unknown", { method: "POST" });
+    expect(res.status).toBe(500);
+    expect(((await res.json()) as { code: string }).code).toBe("database_outcome_unknown");
+  });
+
+  it("keeps 500 for other failures", async () => {
+    const app = createApp();
+    app.get("/v1/test-boom", () => {
+      throw new Error("boom");
+    });
+    expect((await app.request("/v1/test-boom")).status).toBe(500);
   });
 });
 

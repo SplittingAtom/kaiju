@@ -146,6 +146,7 @@ securityContext:
       name: {{ include "kaiju.cnpgAppSecretName" . }}
       key: password
 - name: KAIJU_DATABASE_URL
+  {{- /* The -rw Service follows the primary; no pooler in between (KOBE-967 HA-2). */}}
   value: {{ printf "postgres://kobe_app:$(KAIJU_DB_PASSWORD)@%s-pg-rw:5432/kobe" $fullname | quote }}
 {{- else }}
 - name: KAIJU_DATABASE_URL

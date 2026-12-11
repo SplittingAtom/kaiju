@@ -1,6 +1,7 @@
 ALL /* (anonymous)
 ALL /* (anonymous)
 ALL /* (anonymous)
+ALL /* (anonymous)
 GET /healthz (anonymous)
 GET /readyz (anonymous)
 ALL /api/auth/* (anonymous)
