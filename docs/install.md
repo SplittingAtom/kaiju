@@ -1567,13 +1567,13 @@ The chart's defaults (two server and two model gateway replicas, the pools above
 bundled CloudNativePG cluster's default settings are sized for **10 members running 30 chat
 sessions at once** (KOBE-966). What one active chat session costs Postgres:
 
-| Per active session           | Cost                                                                                                                                                                                                                                          |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sending a message            | a few short transactions: the run and its first events, the thread, the memory recall for the run                                                                                                                                             |
-| While the answer streams     | one append transaction per batch of sandbox frames (at most every 75 ms, so at most about 13 a second): the run's cursor (`runs` row update), the new `run_events` rows, mirrored `thread_entries` when a message completes, and one `NOTIFY` |
-| Each member watching the run | one read of the new events per `NOTIFY` on the event-stream pool of the server pod that holds the stream (reads of one run are shared on a pod)                                                                                               |
-| Each model call              | on the model gateway: a budget reservation and a member-rate check (one round trip each, the rate check on its own small pool), then `run_usage` rows; member and budget facts are cached for a few seconds                                   |
-| Connections                  | none of its own: every pool is shared, a transaction holds a connection for a few milliseconds, and the event stream holds none while it waits for the next `NOTIFY`                                                                          |
+| Per active session           | Cost                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sending a message            | a few short transactions: the run and its first events, the thread, the memory recall for the run                                                                                                                                                                                                                                                                |
+| While the answer streams     | one append transaction per batch of sandbox frames (at most every 75 ms, so at most about 13 a second): the run's cursor (`runs` row update), the new `run_events` rows, mirrored `thread_entries` when a message completes; no `NOTIFY` (KOBE-979: each server pod sends the hints after commit, at most one `NOTIFY` transaction every 20 ms for all its runs) |
+| Each member watching the run | one read of the new events per `NOTIFY` on the event-stream pool of the server pod that holds the stream (reads of one run are shared on a pod)                                                                                                                                                                                                                  |
+| Each model call              | on the model gateway: a budget reservation and a member-rate check (one round trip each, the rate check on its own small pool), then `run_usage` rows; member and budget facts are cached for a few seconds                                                                                                                                                      |
+| Connections                  | none of its own: every pool is shared, a transaction holds a connection for a few milliseconds, and the event stream holds none while it waits for the next `NOTIFY`                                                                                                                                                                                             |
 
 So 30 sessions, about half of them streaming at any moment, come to a few hundred short
 transactions a second; the pools at their defaults (10 + 4 per server pod) are not the limit, and
@@ -1585,11 +1585,13 @@ p95 latencies, the peak connections, lock waits and the transaction rate.
 minutes, about 800 turns: no errors, at most 58 connections in use (of 200), about 700
 transactions a second, Postgres at under one CPU and about 550 MiB. p95: sending a message
 0.5-1.2 s, first event 0.6-1.4 s, a whole turn 11 s (mostly the sandbox and model path), thread
-reads 0.1-0.2 s. The first limit is commit latency: every streamed batch sends a `NOTIFY`, and
+reads 0.1-0.2 s. The first limit was commit latency: every streamed batch sent a `NOTIFY`, and
 Postgres serialises the commits of notifying transactions on one lock through their WAL flush,
-so the storage's fsync time sets the pace (lock waits over 1 s appear in the log with
-`log_lock_waits`). Put Postgres on storage with low fsync latency (local SSD, or Longhorn with
-data locality) before adding members.
+so the storage's fsync time set the pace (lock waits over 1 s appear in the log with
+`log_lock_waits`). Since KOBE-979 the streamed batches commit without a `NOTIFY` (they can share
+WAL flushes) and each server pod sends the hints afterwards, coalesced per run; fsync latency
+still bounds the commit rate, so put Postgres on storage with low fsync latency (local SSD, or
+Longhorn with data locality) before adding members.
 
 **Settings for this tier.** The bundled cluster's defaults (`postgres.cnpg.parameters` and
 `postgres.cnpg.resources`); apply the same to an external Postgres:
@@ -1771,8 +1773,9 @@ primary has it on disk; a failover can lose the last moments of commits that had
 standby yet (usually well under a second of writes). Synchronous replication waits for `number`
 standbys on every commit, so a failover loses nothing, at the price of a network round trip on
 every commit. Kaiju commits once per streamed event batch, so that round trip lands on every
-streaming answer, inside the window in which Postgres serialises every commit that sends a
-`NOTIFY`, so it lowers the number of concurrent sessions an install carries. With
+streaming answer (and on the hint transactions, inside the window in which Postgres serialises
+every commit that sends a `NOTIFY`), so it lowers the number of concurrent sessions an install
+carries. With
 `dataDurability: required` writes stop while too few standbys answer; `preferred` goes on without
 them.
 

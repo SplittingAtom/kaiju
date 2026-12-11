@@ -31,6 +31,8 @@ import { createAuth, type KaijuAuth } from "./auth/auth.js";
 import { createClientIpWatch, type ClientIpWatch } from "./auth/client-ip-watch.js";
 import { createSignInThrottle, type SignInThrottle } from "./auth/sign-in-throttle.js";
 import { createRunEventHub, type RunEventHub } from "./event-stream/hub.js";
+import { deferRunHints } from "./event-stream/append.js";
+import { createRunHintNotifier, pgHintSender } from "./event-stream/hint-notifier.js";
 import { notifyWorkspaceAccess } from "./event-stream/access.js";
 import { createStreamReader, type StreamReader } from "./event-stream/read.js";
 import { STREAM_DEFAULTS, type StreamTimings } from "./event-stream/stream.js";
@@ -398,6 +400,13 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     applicationName,
   });
   const hub = createRunEventHub({ ...options.eventStream?.hub, listen });
+  // KOBE-979: run event hints leave the append transactions and go out coalesced after commit.
+  const runHints = createRunHintNotifier({
+    send: pgHintSender(database.db),
+    log: logger,
+    ...options.eventStream?.hints,
+  });
+  const undeferRunHints = deferRunHints(database.db, runHints);
   const reader = createStreamReader({
     connectionString: options.databaseUrl,
     session,
@@ -883,6 +892,8 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
       // In-flight emails and audit writes finish before the mailer and database go away.
       await background.idle();
       await feedbackScores?.idle();
+      undeferRunHints();
+      await runHints.close();
       await hub.close();
       await listen.close();
       await reader.close();
