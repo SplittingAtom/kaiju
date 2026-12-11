@@ -11,6 +11,7 @@ summary: One plain-language line on what changed for the reader. # at most 240 c
 guide: agents/skills.md#the-skill-builder-beside-the-chat # a docs/guide page, optional #anchor
 audience: member # member (everyone) or admin (Workspace and Site admins only)
 area: Agents and skills # optional: a guide section; default the linked page's section
+build: 121226-0 # optional: the build it shipped in (MMDDYY-n); never decides what is new
 icon: wand # optional: sparkles (default), zap, shield, database, wrench, message, bot, wand,
 #            plug, brain, folder, settings, bell, activity
 ```

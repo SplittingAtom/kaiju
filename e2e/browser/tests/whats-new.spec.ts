@@ -35,7 +35,7 @@ test("What's new: once after a build, not again after Got it, reopened from the 
           .preferences.last_seen_release,
       PREFS,
     );
-  const dialog = page.getByRole("dialog", { name: "What's new in Kaiju" });
+  const dialog = page.getByRole("dialog", { name: /^What's new in (Kaiju|build \d{6}-\d{1,3})$/ });
   try {
     expect(await put(OLD)).toBe(200);
     await page.reload();

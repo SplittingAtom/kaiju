@@ -21,6 +21,7 @@ export const ALLOWED_LABELS = [
   "version", // build info
   "build_sha", // build info
   "build_date", // build info
+  "build_number", // build info: MMDDYY-n (KOBE-1000, WN-4) or none
   "method", // HTTP method
   "route", // route template, never the raw path
   "status", // HTTP status code

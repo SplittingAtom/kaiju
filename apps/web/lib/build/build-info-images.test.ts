@@ -9,7 +9,13 @@ import { describe, expect, it } from "vitest";
 const read = (path: string) =>
   readFileSync(fileURLToPath(new URL(`../../../../${path}`, import.meta.url)), "utf8");
 
-const NAMES = ["KAIJU_BUILD_SHA", "KAIJU_BUILD_DATE", "KAIJU_BUILD_VERSION"] as const;
+const NAMES = [
+  "KAIJU_BUILD_SHA",
+  "KAIJU_BUILD_DATE",
+  "KAIJU_BUILD_VERSION",
+  // KOBE-1000 (WN-4): the build's name, MMDDYY-n, passed by the deploy script.
+  "KAIJU_BUILD_NUMBER",
+] as const;
 
 /** The final (runtime) stage of a multi-stage Dockerfile. */
 function runtimeStage(dockerfile: string): string {

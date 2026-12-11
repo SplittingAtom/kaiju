@@ -17,9 +17,14 @@ describe("web metrics listener (KOBE-854)", () => {
     ).toThrow(/KAIJU_METRICS_TOKEN/);
   });
 
+  it("names the build number when it is MMDDYY-n (KOBE-1000)", () => {
+    expect(webMetricsText({ KAIJU_BUILD_NUMBER: "121226-0" })).toContain('build_number="121226-0"');
+    expect(webMetricsText({ KAIJU_BUILD_NUMBER: "1.4.0" })).toContain('build_number="none"');
+  });
+
   it("names the build, with unknown for anything missing or malformed", () => {
     expect(webMetricsText({ KAIJU_BUILD_SHA: "abc123", KAIJU_BUILD_DATE: "a b" })).toContain(
-      'kaiju_build_info{component="kaiju-web",version="unknown",build_sha="abc123",build_date="unknown"} 1',
+      'kaiju_build_info{component="kaiju-web",version="unknown",build_sha="abc123",build_date="unknown",build_number="none"} 1',
     );
   });
 

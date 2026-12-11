@@ -65,6 +65,14 @@ describe("buildReleaseNotes", () => {
     expect(notes[0]).toMatchObject({ area: "Getting started", icon: "zap" });
   });
 
+  it("keeps the build a note shipped in (WN-4) and refuses a malformed one", () => {
+    expect(build({ "2026-12-12-a.yaml": `${NOTE}\nbuild: 121226-0` })[0]?.build).toBe("121226-0");
+    expect(build({ "2026-12-12-a.yaml": NOTE })[0]).not.toHaveProperty("build");
+    expect(problemsOf({ "2026-12-12-a.yaml": `${NOTE}\nbuild: v1.4.0` })).toEqual([
+      "docs/release-notes/2026-12-12-a.yaml: build must be a build number like 121226-0 (MMDDYY-n)",
+    ]);
+  });
+
   it("fails on a malformed note, listing every problem", () => {
     const problems = problemsOf({
       "notes.yaml": NOTE,
@@ -131,6 +139,13 @@ describe("notesSince", () => {
     expect(notesSince(NOTES, { lastSeen: "2026-12-01-old", admin: true }).map((n) => n.id)).toEqual(
       ["2026-12-11-zz-admin", "2026-12-11-new", "2026-12-05-admin"],
     );
+  });
+
+  it("never depends on the build a note names", () => {
+    const withBuild = NOTES.map((n) => ({ ...n, build: "010101-0" }));
+    expect(
+      notesSince(withBuild, { lastSeen: "2026-12-01-old", admin: false }).map((n) => n.id),
+    ).toEqual(["2026-12-11-new"]);
   });
 
   it("nothing once the newest note was seen", () => {

@@ -55,7 +55,9 @@ COPY apps/web/app/fonts/jetbrains-mono/OFL.txt /usr/share/doc/kaiju/fonts/jetbra
 ARG KAIJU_BUILD_SHA=""
 ARG KAIJU_BUILD_DATE=""
 ARG KAIJU_BUILD_VERSION=""
-ENV KAIJU_BUILD_SHA=${KAIJU_BUILD_SHA} KAIJU_BUILD_DATE=${KAIJU_BUILD_DATE} KAIJU_BUILD_VERSION=${KAIJU_BUILD_VERSION}
+# KOBE-1000 (WN-4): the build's name, MMDDYY-n (e.g. 121226-0), from the deploy script; optional.
+ARG KAIJU_BUILD_NUMBER=""
+ENV KAIJU_BUILD_SHA=${KAIJU_BUILD_SHA} KAIJU_BUILD_DATE=${KAIJU_BUILD_DATE} KAIJU_BUILD_VERSION=${KAIJU_BUILD_VERSION} KAIJU_BUILD_NUMBER=${KAIJU_BUILD_NUMBER}
 # Files stay root-owned (read-only to the app); numeric non-root user so runAsNonRoot can verify it.
 USER 1000:1000
 EXPOSE 8080

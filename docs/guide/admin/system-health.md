@@ -114,6 +114,11 @@ Shown as **Service restarts**. Problem: a Kaiju pod in CrashLoopBackOff. Warning
 Shown as **Service versions**. Warning: Kaiju's services run more than one image tag for over 15
 minutes (a stuck rollout). What to do: finish or roll back the upgrade.
 
+Which build is running: the guide (**Docs**) shows it beside its title and the **What's new**
+dialog in its title, as the build number (`MMDDYY-n`: month, day, two-digit year, then that day's
+build count from 0, e.g. `121226-0`), the commit and the build time. Prometheus has the same in
+`kaiju_build_info`'s `build_number` label (`none` when the image was built without one).
+
 #### Isolation
 
 Shown as **Sandbox isolation**. Problem: no gVisor or Kata RuntimeClass, so agents are disabled.

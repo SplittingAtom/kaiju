@@ -71,7 +71,7 @@ you are away. Your files are kept while it sleeps.
 - Pick another model or thinking level in the composer's toolbar. See [Models](models.md).
 - Press Ctrl+K (Cmd+K) to search actions, threads and files.
 
-After an update, a **What's new in Kaiju** dialog may greet you with what changed since you last
+After an update, a **What's new** dialog may greet you with what changed since you last
 looked; **Got it** closes it. See [What's new](whats-new.md#the-whats-new-dialog).
 
 ## Where to go next

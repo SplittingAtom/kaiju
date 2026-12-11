@@ -32,6 +32,26 @@ describe("BuildLine", () => {
     );
   });
 
+  it("leads with the build number when one is set, naming the commit (KOBE-1000)", () => {
+    const { container } = render(
+      <BuildLine
+        build={buildInfoFrom({
+          ...BUILT,
+          KAIJU_BUILD_VERSION: "1.4.0",
+          KAIJU_BUILD_NUMBER: "121226-0",
+        })}
+      />,
+    );
+    expect(container.querySelector("[data-kaiju-build]")?.textContent).toBe(
+      "Build 121226-0 · Version 1.4.0 · Commit 1e6fff80abcd · 2026-11-24 14:03 UTC",
+    );
+  });
+
+  it("names a development build's number", () => {
+    render(<BuildLine build={buildInfoFrom({ KAIJU_BUILD_NUMBER: "121226-3" })} />);
+    expect(screen.getByText("Build 121226-3 (development)")).toBeTruthy();
+  });
+
   it("shows Development build when a value is missing", () => {
     render(<BuildLine build={buildInfoFrom({ KAIJU_BUILD_SHA: BUILT.KAIJU_BUILD_SHA })} />);
     expect(screen.getByText("Development build")).toBeTruthy();

@@ -5,6 +5,7 @@ import type { ReleaseNote } from "@kaiju/guide/whats-new";
 import axe from "axe-core";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { BuildInfo } from "../../lib/build/build-info";
 import { BuildInfoProvider } from "../../lib/build/build-info-context";
 import type { LayoutPreferences, LayoutPreferencesApi } from "../../lib/shell/preferences";
 import { requestWhatsNew } from "../../lib/shell/whats-new-request";
@@ -80,27 +81,29 @@ afterEach(() => {
 function Palette() {
   const bound = useBoundCommands();
   return (
-    <button type="button" onClick={() => bound["whats-new"]?.onSelect?.(undefined as never)}>
+    <button type="button" onClick={() => bound["whats-new"]?.onSelect?.()}>
       Run What&apos;s new
     </button>
   );
 }
 
+const BUILD = {
+  kind: "image",
+  sha: "1e6fff80abcd",
+  date: "2026-12-11T20:15:00.000Z",
+  version: null,
+  number: null,
+} as const;
+
 function renderDialog(
   preferences: LayoutPreferences | null,
   extra: Partial<LayoutPreferencesApi> = {},
+  build: BuildInfo = BUILD,
 ) {
   const save = vi.fn();
   const layout: LayoutPreferencesApi = { preferences, save, ...extra };
   const view = render(
-    <BuildInfoProvider
-      value={{
-        kind: "image",
-        sha: "1e6fff80abcd",
-        date: "2026-12-11T20:15:00.000Z",
-        version: null,
-      }}
-    >
+    <BuildInfoProvider value={build}>
       <CommandBindingsProvider>
         <div data-kaiju-chat="">
           <Palette />
@@ -130,6 +133,28 @@ describe("WhatsNew", () => {
       "href",
       "http://localhost:3000/docs/2026-12-11-test-tab",
     );
+  });
+
+  it("names the build number and its date in the title (WN-4), and a note's build", async () => {
+    const notes = NOTES.map((n) =>
+      n.id === "2026-12-11-test-tab" ? { ...n, build: "121126-0" } : n,
+    );
+    const save = vi.fn();
+    render(
+      <BuildInfoProvider value={{ ...BUILD, number: "121226-0" }}>
+        <div data-kaiju-chat="">
+          <WhatsNew
+            layout={{ preferences: { lastSeenRelease: "2026-12-01-old" }, save }}
+            notes={notes}
+          />
+        </div>
+      </BuildInfoProvider>,
+    );
+    const d = await screen.findByRole("dialog", { name: "What's new in build 121226-0" });
+    expect(within(d).getByText(/^Build 121226-0 · Commit/).textContent).toContain(
+      "2026-12-11 20:15 UTC",
+    );
+    expect(within(d).getByText("· build 121126-0", { exact: false })).toBeTruthy();
   });
 
   it("admins also see admin notes", async () => {

@@ -90,7 +90,7 @@ describe("helpers", () => {
     try {
       const text = await (await fetch(`http://127.0.0.1:${running.port}/metrics`)).text();
       expect(text).toContain(
-        'kaiju_build_info{component="kaiju-server",version="1.2.3",build_sha="abc123",build_date="unknown"} 1',
+        'kaiju_build_info{component="kaiju-server",version="1.2.3",build_sha="abc123",build_date="unknown",build_number="none"} 1',
       );
     } finally {
       await running.close();

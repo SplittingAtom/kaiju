@@ -30,6 +30,7 @@ import { Dialog } from "radix-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSiteAccess, fetchTeamAccess } from "../../lib/admin/api/access";
 import { canOpenConsole } from "../../lib/admin/nav/registry";
+import { buildNumberOf } from "../../lib/build/build-info";
 import { useBuildInfo } from "../../lib/build/build-info-context";
 import type { LayoutPreferencesApi } from "../../lib/shell/preferences";
 import { onWhatsNewRequest } from "../../lib/shell/whats-new-request";
@@ -40,6 +41,11 @@ import { useBindCommands } from "./command-bindings";
 import { InlineLink } from "./text-links";
 
 export const WHATS_NEW_TITLE = "What's new in Kaiju";
+
+/** The title (WN-4): "What's new in build 121226-0" when the build has a number. */
+export function whatsNewTitle(number: string | null): string {
+  return number === null ? WHATS_NEW_TITLE : `What's new in build ${number}`;
+}
 /** Opened by hand with nothing new: the latest notes, at most this many. */
 export const RECENT_LIMIT = 8;
 
@@ -169,7 +175,9 @@ export function WhatsNew({
           className="bg-background text-foreground fixed top-1/2 left-1/2 z-50 grid max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border p-5 shadow-lg"
         >
           <div className="grid gap-1">
-            <Dialog.Title className="m-0 text-base font-semibold">{WHATS_NEW_TITLE}</Dialog.Title>
+            <Dialog.Title className="m-0 text-base font-semibold">
+              {whatsNewTitle(buildNumberOf(build))}
+            </Dialog.Title>
             <BuildLine build={build} className="m-0" />
           </div>
           <Dialog.Description className="text-muted-foreground m-0 text-sm">
@@ -212,7 +220,15 @@ function NoteGroups({
                 <li key={note.id} className="flex gap-3" data-kaiju-release-note={note.id}>
                   <Icon aria-hidden className="text-primary mt-0.5 size-4 shrink-0" />
                   <div className="grid gap-0.5 text-sm">
-                    <span className="font-medium">{note.title}</span>
+                    <span className="font-medium">
+                      {note.title}
+                      {note.build !== undefined && (
+                        <span className="text-muted-foreground font-normal">
+                          {" "}
+                          · build {note.build}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-muted-foreground">{note.summary}</span>
                     <span className="text-primary w-fit underline underline-offset-2">
                       <InlineLink href={note.href} onClick={onLearnMore}>

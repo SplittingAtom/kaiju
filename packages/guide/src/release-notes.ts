@@ -14,7 +14,8 @@ import { z } from "zod";
  * A note's `id` is its file name without `.yaml`; notes sort by id, so by date and then by slug.
  * A member's `last_seen_release` (ui preferences) is the newest id they have seen; a note is new
  * to them when its id sorts after it. Two builds on one day: give the later build's notes slugs
- * that sort after the earlier ones' (or the next day's date).
+ * that sort after the earlier ones' (or the next day's date). A note may name the build it shipped
+ * in (`build: 121226-0`, WN-4); the selection never depends on it.
  */
 
 export const RELEASE_NOTE_AUDIENCES = ["member", "admin"] as const;
@@ -39,6 +40,9 @@ export const RELEASE_NOTE_ICONS = [
 ] as const;
 export type ReleaseNoteIcon = (typeof RELEASE_NOTE_ICONS)[number];
 
+/** A build number (WN-4): month, day, two-digit year, then that day's count from 0. */
+export const BUILD_NUMBER = /^\d{6}-\d{1,3}$/;
+
 /** `2026-12-11-whats-new`: the merge date, then a lowercase slug. */
 export const RELEASE_NOTE_ID = /^(\d{4}-\d{2}-\d{2})-([a-z0-9][a-z0-9-]{0,79})$/;
 
@@ -56,6 +60,8 @@ export interface ReleaseNote {
   /** The guide section it is grouped under: its own `area`, else its page's section. */
   readonly area: string;
   readonly icon: ReleaseNoteIcon;
+  /** The build it shipped in, `MMDDYY-n` (WN-4), when the note names one. */
+  readonly build?: string;
 }
 
 export interface ReleaseNoteFile {
@@ -102,6 +108,10 @@ const noteSchema = z.strictObject({
   area: z.string().trim().min(1).optional(),
   icon: z
     .enum(RELEASE_NOTE_ICONS, { error: `icon must be one of: ${RELEASE_NOTE_ICONS.join(", ")}` })
+    .optional(),
+  build: z
+    .string({ error: "build must be a build number like 121226-0" })
+    .regex(BUILD_NUMBER, "build must be a build number like 121226-0 (MMDDYY-n)")
     .optional(),
 });
 
@@ -165,6 +175,7 @@ function parseNote(
     audience: note.audience,
     area: note.area ?? section,
     icon: note.icon ?? "sparkles",
+    ...(note.build === undefined ? {} : { build: note.build }),
   };
 }
 

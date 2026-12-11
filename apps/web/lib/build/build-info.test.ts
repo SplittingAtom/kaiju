@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildInfoFrom, DEVELOPMENT_BUILD, formatBuildDate } from "./build-info";
+import { buildInfoFrom, buildNumberOf, DEVELOPMENT_BUILD, formatBuildDate } from "./build-info";
 
 /** KOBE-837: the running image's build, from KAIJU_BUILD_SHA / _DATE / _VERSION. */
 const SHA = "1e6fff80abcd0123456789abcdef0123456789ab";
@@ -17,6 +17,7 @@ describe("buildInfoFrom", () => {
       sha: "1e6fff80abcd",
       date: "2026-11-24T14:03:09.000Z",
       version: "1.4.0",
+      number: null,
     });
   });
 
@@ -28,6 +29,7 @@ describe("buildInfoFrom", () => {
       sha: "1e6fff80abcd",
       date: "2026-11-24T14:03:00.000Z",
       version: null,
+      number: null,
     });
   });
 
@@ -58,6 +60,38 @@ describe("buildInfoFrom", () => {
       KAIJU_BUILD_VERSION: "<img src=x>",
     });
     expect(build).toMatchObject({ kind: "image", version: null });
+  });
+});
+
+describe("the build number (KOBE-1000, WN-4)", () => {
+  const BUILT = { KAIJU_BUILD_SHA: SHA, KAIJU_BUILD_DATE: "2026-12-12T09:00:00Z" };
+
+  it("reads MMDDYY-n beside the version, separate from it", () => {
+    const build = buildInfoFrom({
+      ...BUILT,
+      KAIJU_BUILD_NUMBER: " 121226-0 ",
+      KAIJU_BUILD_VERSION: "1.4.0",
+    });
+    expect(build).toMatchObject({ kind: "image", number: "121226-0", version: "1.4.0" });
+    expect(buildNumberOf(build)).toBe("121226-0");
+    expect(buildNumberOf(buildInfoFrom({ ...BUILT, KAIJU_BUILD_NUMBER: "121226-12" }))).toBe(
+      "121226-12",
+    );
+  });
+
+  it.each(["", "1212260", "12122-0", "121226-1000", "121226-a", "v121226-0", "<b>121226-0"])(
+    "means none when missing or malformed (%j)",
+    (number) => {
+      expect(buildNumberOf(buildInfoFrom({ ...BUILT, KAIJU_BUILD_NUMBER: number }))).toBeNull();
+    },
+  );
+
+  it("a development build may carry one", () => {
+    expect(buildInfoFrom({ KAIJU_BUILD_NUMBER: "121226-0" })).toEqual({
+      kind: "development",
+      number: "121226-0",
+    });
+    expect(buildNumberOf(DEVELOPMENT_BUILD)).toBeNull();
   });
 });
 

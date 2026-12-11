@@ -19,6 +19,8 @@ export function webMetricsText(env: Readonly<Record<string, string | undefined>>
     `version="${label(env.KAIJU_BUILD_VERSION)}"`,
     `build_sha="${label(env.KAIJU_BUILD_SHA)}"`,
     `build_date="${label(env.KAIJU_BUILD_DATE)}"`,
+    // KOBE-1000 (WN-4): MMDDYY-n, or none.
+    `build_number="${/^\d{6}-\d{1,3}$/.test(env.KAIJU_BUILD_NUMBER?.trim() ?? "") ? env.KAIJU_BUILD_NUMBER?.trim() : "none"}"`,
   ].join(",");
   return [
     "# HELP kaiju_build_info Always 1; labels name the running build.",
