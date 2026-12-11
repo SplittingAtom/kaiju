@@ -26,7 +26,6 @@ import {
   ZapIcon,
   type LucideIcon,
 } from "lucide-react";
-import Link from "next/link";
 import { Dialog } from "radix-ui";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchSiteAccess, fetchTeamAccess } from "../../lib/admin/api/access";
@@ -38,6 +37,7 @@ import { BuildLine } from "../docs/build-line";
 import { Button } from "../ui/button";
 import { chatPortalContainer } from "../ui/chat-portal";
 import { useBindCommands } from "./command-bindings";
+import { InlineLink } from "./text-links";
 
 export const WHATS_NEW_TITLE = "What's new in Kaiju";
 /** Opened by hand with nothing new: the latest notes, at most this many. */
@@ -214,14 +214,11 @@ function NoteGroups({
                   <div className="grid gap-0.5 text-sm">
                     <span className="font-medium">{note.title}</span>
                     <span className="text-muted-foreground">{note.summary}</span>
-                    <Link
-                      href={note.href}
-                      onClick={onLearnMore}
-                      aria-label={`Learn more: ${note.title}`}
-                      className="text-primary w-fit underline underline-offset-2"
-                    >
-                      Learn more
-                    </Link>
+                    <span className="text-primary w-fit underline underline-offset-2">
+                      <InlineLink href={note.href} onClick={onLearnMore}>
+                        Learn more<span className="sr-only">: {note.title}</span>
+                      </InlineLink>
+                    </span>
                   </div>
                 </li>
               );

@@ -126,7 +126,7 @@ describe("WhatsNew", () => {
     ).toEqual(["Getting started", "Agents and skills"]);
     expect(within(d).queryByText("HA Postgres")).toBeNull();
     expect(within(d).queryByText("Old change")).toBeNull();
-    expect(within(d).getByRole("link", { name: "Learn more: Test tab fixed" })).toHaveProperty(
+    expect(within(d).getByRole("link", { name: /^Learn more\s*: Test tab fixed$/ })).toHaveProperty(
       "href",
       "http://localhost:3000/docs/2026-12-11-test-tab",
     );
@@ -159,7 +159,7 @@ describe("WhatsNew", () => {
   it("Learn more closes it and counts as seen", async () => {
     const { save } = renderDialog({ lastSeenRelease: "2026-12-01-old" });
     await userEvent.click(
-      within(await dialog()).getByRole("link", { name: "Learn more: Test tab fixed" }),
+      within(await dialog()).getByRole("link", { name: /^Learn more\s*: Test tab fixed$/ }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(save).toHaveBeenCalledWith({ lastSeenRelease: NEWEST });

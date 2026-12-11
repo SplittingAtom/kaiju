@@ -41,7 +41,7 @@ test("What's new: once after a build, not again after Got it, reopened from the 
     await page.reload();
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     await expect(dialog.locator("[data-kaiju-release-note]").first()).toBeVisible();
-    await expect(dialog.getByRole("link", { name: /^Learn more: / }).first()).toBeVisible();
+    await expect(dialog.getByRole("link", { name: /^Learn more/ }).first()).toBeVisible();
     await dialog.getByRole("button", { name: "Got it" }).click();
     await expect(dialog).toBeHidden();
     await expect.poll(lastSeen).not.toBe(OLD);
