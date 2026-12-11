@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { annotate, honoMetrics, honoTracing } from "@kaiju/telemetry";
-import { AuditBusyError } from "@kaiju/db";
+import { AuditBusyError, isTransientDbError } from "@kaiju/db";
 import { auditRequestContext, auditUserContext } from "./audit/context.js";
 import { requireSession, type AuthVariables } from "./auth/session.js";
 import { delegationOf } from "./kaiju-mcp/delegation.js";
@@ -230,6 +230,19 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   app.onError((err, c) => {
     if (err instanceof AuditBusyError) {
       return c.json({ code: err.code, message: err.message }, 503);
+    }
+    // A Postgres switchover or failover cut the request's connection before anything committed
+    // (KOBE-967): the client may simply try again once the new primary is up.
+    if (isTransientDbError(err)) {
+      logger.warn({ err }, "request failed: database switching over");
+      c.header("retry-after", "2");
+      return c.json(
+        {
+          code: "database_unavailable",
+          message: "The database is switching over; try again in a few seconds.",
+        },
+        503,
+      );
     }
     // Hono's default handling for everything else.
     if ("getResponse" in err && typeof err.getResponse === "function") {

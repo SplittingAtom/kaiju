@@ -1,4 +1,5 @@
 import type { ServerResponse } from "node:http";
+import { isTransientDbError } from "@kaiju/db";
 import type { Resolution } from "../principals.js";
 import type { RouteKind } from "../routes.js";
 
@@ -52,6 +53,24 @@ export function sendError(
     ...(retryAfterSeconds !== undefined ? { "retry-after": String(retryAfterSeconds) } : {}),
   });
   res.end(payload);
+}
+
+/** The reply to a failure nothing else handled (KOBE-967: a switchover is 503, retried by Pi). */
+export function unhandledFailure(err: unknown): {
+  readonly status: number;
+  readonly code: string;
+  readonly message: string;
+  readonly retryAfterSeconds?: number;
+} {
+  if (isTransientDbError(err)) {
+    return {
+      status: 503,
+      code: "database_unavailable",
+      message: "The database is switching over; retry shortly.",
+      retryAfterSeconds: 2,
+    };
+  }
+  return { status: 500, code: "internal_error", message: "Internal error." };
 }
 
 export const REASONS: Readonly<

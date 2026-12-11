@@ -102,8 +102,11 @@ export {
   APP_IDLE_IN_TRANSACTION_TIMEOUT_MS,
   APP_STATEMENT_TIMEOUT_MS,
   JOB_STATEMENT_TIMEOUT,
+  CommitOutcomeUnknownError,
   DatabaseConnectionLostError,
   IDLE_IN_TRANSACTION_SQLSTATE,
+  KEEPALIVE_IDLE_MS,
+  READ_ONLY_SQLSTATE,
   IdleInTransactionTimeoutError,
   appSessionHook,
   createDb,
@@ -115,6 +118,7 @@ export {
   type KaijuDb,
   type KaijuTx,
 } from "./client.js";
+export { isTransientDbError, retryTransient, type RetryTransientOptions } from "./failover.js";
 export {
   TEAM_ROLES,
   getMembership,

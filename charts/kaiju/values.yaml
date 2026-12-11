@@ -773,7 +773,52 @@ postgres:
   migrateJob:
     activeDeadlineSeconds: 1800
   cnpg:
+    # Postgres instances: 1 primary + (instances - 1) streaming standbys. 1 is for evaluation; for
+    # high availability use 3 (KOBE-967, docs/install.md "High availability"): CloudNativePG
+    # promotes a standby when the primary or its node fails, and switches over for updates.
     instances: 1
+    # Passed to the Cluster's spec.affinity (your keys merged over these; e.g. nodeSelector,
+    # tolerations). preferred spreads the instances over nodes when it can; set required when the
+    # cluster has at least `instances` nodes, so one lost node never takes two instances.
+    affinity:
+      enablePodAntiAffinity: true
+      podAntiAffinityType: preferred
+      topologyKey: kubernetes.io/hostname
+    # CloudNativePG's PodDisruptionBudgets (primary and standbys): a node drain waits for a
+    # switchover instead of stopping the primary. With 1 instance they block a drain until the
+    # instance is moved by hand (CloudNativePG docs, "Kubernetes upgrade and maintenance").
+    enablePDB: true
+    # Updates of the primary (a new image, a setting that needs a restart): switchover promotes an
+    # up-to-date standby first (a few seconds of reconnects); restart restarts the primary in place.
+    primaryUpdateMethod: switchover
+    replication:
+      # Asynchronous by default: a commit waits only for the primary's own disk. Synchronous waits
+      # for `number` standbys too (no committed transaction lost on failover) at the price of a
+      # network round trip on every commit (KOBE-979). Needs instances > number.
+      # dataDurability: required (writes stop when too few standbys answer) or preferred (they go
+      # on unprotected). CloudNativePG 1.25+.
+      synchronous:
+        enabled: false
+        method: any
+        number: 1
+        dataDurability: required
+    # The -ro (standbys) and -r (any instance) Services. Kaiju only ever uses -rw; false removes
+    # the other two (CloudNativePG 1.24+).
+    readServices: true
+    # A CloudNativePG Pooler (PgBouncer) between the app and Postgres (KOBE-967). Off by default:
+    # Kaiju's pools already bound the connections, LISTEN and session advisory locks need session
+    # mode (one server connection per client connection, so nothing is saved), and it adds a hop
+    # to every commit. Migrations and `kaiju backup` always connect directly.
+    pooler:
+      enabled: false
+      instances: 2
+      # Only session mode works (transaction mode breaks LISTEN and session advisory locks).
+      poolMode: session
+      # PgBouncer settings (strings). default_pool_size caps one Pooler instance's server
+      # connections: instances x default_pool_size must stay below max_connections.
+      parameters:
+        default_pool_size: "90"
+        max_client_conn: "500"
     # Namespace of the CloudNativePG operator (allowed through the Postgres NetworkPolicy).
     operatorNamespace: cnpg-system
     # Pre-created kubernetes.io/basic-auth Secret for kobe_app (username kobe_app, password).

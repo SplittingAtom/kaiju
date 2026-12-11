@@ -34,6 +34,31 @@ describe("server health endpoints", () => {
   });
 });
 
+describe("database switchover (KOBE-967)", () => {
+  it("answers a request cut by a switchover with 503 and Retry-After, not 500", async () => {
+    const app = createApp();
+    const lost = Object.assign(new Error("terminating connection"), { code: "57P01" });
+    app.get("/v1/test-switchover", () => {
+      throw new Error("Failed query: select 1", { cause: lost });
+    });
+    const res = await app.request("/v1/test-switchover");
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("2");
+    expect(await res.json()).toEqual({
+      code: "database_unavailable",
+      message: "The database is switching over; try again in a few seconds.",
+    });
+  });
+
+  it("keeps 500 for other failures", async () => {
+    const app = createApp();
+    app.get("/v1/test-boom", () => {
+      throw new Error("boom");
+    });
+    expect((await app.request("/v1/test-boom")).status).toBe(500);
+  });
+});
+
 describe("server tracing (KOBE-10)", () => {
   it("emits a metadata-only span in a trace of its own, never the caller's (KOBE-274)", async () => {
     const exporter = new InMemorySpanExporter();

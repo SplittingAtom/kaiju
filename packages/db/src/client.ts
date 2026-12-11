@@ -1,6 +1,10 @@
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
+import { installDrizzleBeginFix } from "./drizzle-begin-fix.js";
 import * as schema from "./schema/index.js";
+
+// A failed BEGIN must not leak its pooled connection (KOBE-967); see drizzle-begin-fix.ts.
+installDrizzleBeginFix();
 
 export type KaijuDb = NodePgDatabase<typeof schema>;
 export type KaijuTx = Parameters<Parameters<KaijuDb["transaction"]>[0]>[0];
@@ -59,6 +63,42 @@ export class IdleInTransactionTimeoutError extends DatabaseConnectionLostError {
   }
 }
 
+/**
+ * The connection was lost while its COMMIT was in flight (KOBE-967, a switchover or failover):
+ * the transaction may or may not have committed. Never retried automatically
+ * (`isTransientDbError` is false for it): the caller must find out from the data, or the work
+ * must be idempotent by its own keys.
+ */
+export class CommitOutcomeUnknownError extends DatabaseConnectionLostError {
+  constructor(cause: unknown) {
+    super("the database connection was lost during COMMIT; the outcome is unknown", cause);
+    this.name = "CommitOutcomeUnknownError";
+  }
+}
+
+/** SQLSTATE of a write on a read-only connection: a standby, during a switchover (KOBE-967). */
+export const READ_ONLY_SQLSTATE = "25006";
+
+/** A failure that means the connection itself is gone (not the statement's own error). */
+function connectionGone(err: unknown): boolean {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code === "string") {
+    return code.startsWith("08") || code.startsWith("57P") || /^E[A-Z]+$/.test(code);
+  }
+  const message = err instanceof Error ? err.message : "";
+  return /^(Connection terminated|Client has encountered a connection error|Client was closed)/.test(
+    message,
+  );
+}
+
+function queryText(arg: unknown): string {
+  if (typeof arg === "string") return arg;
+  const text = (arg as { text?: unknown } | null)?.text;
+  return typeof text === "string" ? text : "";
+}
+
+const COMMIT = /^\s*(commit|end)\b/i;
+
 /** Called with an error Postgres sent on a connection outside any query (e.g. a FATAL cut). */
 export type ConnectionErrorLog = (err: unknown, sqlstate: string | undefined) => void;
 
@@ -101,6 +141,12 @@ export interface CreateDbOptions extends AppSessionOptions {
  * every later query on the client fail with {@link IdleInTransactionTimeoutError} (or
  * {@link DatabaseConnectionLostError}) caused by it, instead of pg's "not queryable"; the pool then
  * drops the client.
+ *
+ * Switchover and failover (KOBE-967): a COMMIT that fails because the connection went away turns
+ * into {@link CommitOutcomeUnknownError} (and so does every later query on the client, the
+ * ROLLBACK included), so nobody retries work that may have committed. A write refused as
+ * read-only (25006: the connection reached a standby) closes the client, so the pool never hands
+ * the standby connection out again.
  */
 export function appSessionHook(
   options: AppSessionOptions = {},
@@ -113,28 +159,72 @@ export function appSessionHook(
   const log = options.onConnectionError ?? defaultConnectionErrorLog;
   return async (client) => {
     let lost: DatabaseConnectionLostError | undefined;
+    /**
+     * From now on every query fails with `error`. Ending the client marks it `_ending` at once, so
+     * the pool drops it on release even before its socket's close is processed: a client released
+     * right after the failure (drizzle's ROLLBACK fails at once) is never handed out again.
+     */
+    const markLost = (error: DatabaseConnectionLostError) => {
+      lost = error;
+      (client as pg.Client).end().catch(() => undefined);
+    };
     client.on("error", (err: unknown) => {
       // The first error is the cause (a FATAL with its SQLSTATE); the socket's close follows.
       if (lost !== undefined) return;
       const sqlstate = (err as { code?: unknown } | null)?.code;
       const code = typeof sqlstate === "string" ? sqlstate : undefined;
       log(err, code);
-      lost =
+      markLost(
         code === IDLE_IN_TRANSACTION_SQLSTATE
           ? new IdleInTransactionTimeoutError(err)
-          : new DatabaseConnectionLostError("the database connection was lost", err);
+          : new DatabaseConnectionLostError("the database connection was lost", err),
+      );
     });
     // Looked up on each call, not bound once: a later patch of the prototype (instrumentation,
     // the query-capturing plan tests) still applies.
     const proto = Object.getPrototypeOf(client) as { query: (...args: unknown[]) => unknown };
-    (client as { query: unknown }).query = (...args: unknown[]): unknown => {
-      if (lost === undefined) return proto.query.apply(client, args);
-      const callback = args.at(-1);
-      if (typeof callback === "function") {
-        queueMicrotask(() => (callback as (err: Error) => void)(lost as Error));
-        return undefined;
+    /** Classifies a failed query: a lost COMMIT, a standby; returns the error to report. */
+    const failed = (err: unknown, text: string): unknown => {
+      if (COMMIT.test(text) && connectionGone(err)) {
+        const unknown = new CommitOutcomeUnknownError(err);
+        markLost(unknown);
+        return unknown;
       }
-      return Promise.reject(lost);
+      if (lost === undefined && connectionGone(err)) {
+        // A FATAL answering this query: pg does not always emit 'error' for it as well.
+        log(err, (err as { code?: string }).code);
+        markLost(new DatabaseConnectionLostError("the database connection was lost", err));
+      } else if (
+        lost === undefined &&
+        (err as { code?: unknown } | null)?.code === READ_ONLY_SQLSTATE
+      ) {
+        log(err, READ_ONLY_SQLSTATE);
+        markLost(new DatabaseConnectionLostError("the connection reached a read-only standby", err));
+      }
+      return err;
+    };
+    (client as { query: unknown }).query = (...args: unknown[]): unknown => {
+      const callback = args.at(-1);
+      if (lost !== undefined) {
+        if (typeof callback === "function") {
+          queueMicrotask(() => (callback as (err: Error) => void)(lost as Error));
+          return undefined;
+        }
+        return Promise.reject(lost);
+      }
+      const text = queryText(args[0]);
+      if (typeof callback === "function") {
+        const wrapped = (err: unknown, ...rest: unknown[]) =>
+          (callback as (...a: unknown[]) => unknown)(err ? failed(err, text) : err, ...rest);
+        return proto.query.apply(client, [...args.slice(0, -1), wrapped]);
+      }
+      const result = proto.query.apply(client, args);
+      if (result instanceof Promise) {
+        return result.catch((err: unknown) => {
+          throw failed(err, text);
+        });
+      }
+      return result; // a Submittable (cursor, stream): reports its own errors
     };
     await client.query(
       `SET statement_timeout = ${statementTimeout}; ` +
@@ -142,6 +232,9 @@ export function appSessionHook(
     );
   };
 }
+
+/** TCP keepalive idle time of app connections (Node then probes every 1 s, 10 times). */
+export const KEEPALIVE_IDLE_MS = 10_000;
 
 /** Default query pool size of a service (KOBE-736: `KAIJU_DB_POOL_MAX` overrides it). */
 export const DEFAULT_POOL_MAX = 10;
@@ -156,7 +249,15 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
     // Awaited by the pool before it hands the connection out (a failure fails the acquire).
     // eslint-disable-next-line @typescript-eslint/no-misused-promises -- pg-pool 3.x awaits the hook; @types/pg says void
     onConnect: appSessionHook(options),
+    // KOBE-967: detect a peer that vanished (a node lost under the primary) on idle and waiting
+    // connections in about 20 s instead of the OS default of hours.
+    keepAlive: true,
+    keepAliveInitialDelayMillis: KEEPALIVE_IDLE_MS,
   });
+  // pg-pool re-emits an idle client's error (FATAL 57P01 when a switchover stops the primary) on
+  // the pool; without a listener that throws and ends the process (KOBE-967). The hook above has
+  // logged it already; the pool drops the client and opens a new one on the next acquire.
+  pool.on("error", () => undefined);
   const db = drizzle({ client: pool, schema, casing: "snake_case" });
   return { db, pool, close: () => pool.end() };
 }

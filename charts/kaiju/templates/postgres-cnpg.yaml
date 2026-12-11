@@ -30,7 +30,20 @@ metadata:
   labels:
     {{- include "kaiju.labels" . | nindent 4 }}
 spec:
-  instances: {{ .Values.postgres.cnpg.instances }}
+  {{- $c := .Values.postgres.cnpg }}
+  {{- $sync := (($c.replication | default dict).synchronous | default dict) }}
+  {{- if and $sync.enabled (ge (int $sync.number) (int $c.instances)) }}
+  {{- fail (printf "postgres.cnpg.replication.synchronous.number (%d) must be below postgres.cnpg.instances (%d): the primary waits for that many standbys on every commit" (int $sync.number) (int $c.instances)) }}
+  {{- end }}
+  instances: {{ $c.instances }}
+  # High availability (KOBE-967, docs/install.md "High availability"): instances spread over
+  # nodes, PodDisruptionBudgets, and a switchover (not a restart in place) when the primary must
+  # be updated. Writes always go to the -rw Service, which follows the primary.
+  affinity:
+    {{- toYaml $c.affinity | nindent 4 }}
+  enablePDB: {{ $c.enablePDB }}
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: {{ $c.primaryUpdateMethod }}
   imageName: {{ .Values.postgres.cnpg.imageName }}
   {{- with .Values.global.imagePullSecrets }}
   imagePullSecrets:
@@ -51,13 +64,22 @@ spec:
   {{- range $k, $v := (.Values.postgres.cnpg.parameters | default dict) }}
   {{- if not (kindIs "invalid" $v) }}{{ $_ := set $parameters $k $v }}{{ end }}
   {{- end }}
-  {{- with $parameters }}
-  # Sized for 10 members / 30 concurrent sessions by default (KOBE-966, docs/install.md).
+  {{- if or $parameters $sync.enabled }}
   postgresql:
+    {{- with $parameters }}
+    # Sized for 10 members / 30 concurrent sessions by default (KOBE-966, docs/install.md).
     parameters:
       {{- range $k, $v := . }}
       {{ $k }}: {{ $v | quote }}
       {{- end }}
+    {{- end }}
+    {{- if $sync.enabled }}
+    # Quorum-based synchronous replication (KOBE-967): every commit waits for `number` standbys.
+    synchronous:
+      method: {{ $sync.method | default "any" }}
+      number: {{ int $sync.number }}
+      dataDurability: {{ $sync.dataDurability | default "required" }}
+    {{- end }}
   {{- end }}
   {{- with .Values.postgres.cnpg.backup }}
   # Passed verbatim (KOBE-737): e.g. barmanObjectStore and retentionPolicy (docs/install.md).
@@ -79,6 +101,11 @@ spec:
       postInitApplicationSQL:
         - "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN CREATE EXTENSION IF NOT EXISTS vector SCHEMA public; END IF; END $$"
   managed:
+    {{- if not $c.readServices }}
+    # Only -rw is used by Kaiju (KOBE-967).
+    services:
+      disabledDefaultServices: ["ro", "r"]
+    {{- end }}
     roles:
       - name: kobe_app
         ensure: present
@@ -92,4 +119,28 @@ spec:
         inRoles: ["pg_read_all_stats"]
         passwordSecret:
           name: {{ $secretName }}
+{{- if $c.pooler.enabled }}
+---
+# Optional PgBouncer in front of the primary (KOBE-967), session mode only: LISTEN and session
+# advisory locks need it. The app's connections go through it; migrations connect directly.
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: {{ include "kaiju.cnpgPoolerName" . }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+spec:
+  cluster:
+    name: {{ $fullname }}-pg
+  instances: {{ $c.pooler.instances }}
+  type: rw
+  pgbouncer:
+    poolMode: {{ $c.pooler.poolMode }}
+    {{- with $c.pooler.parameters }}
+    parameters:
+      {{- range $k, $v := . }}
+      {{ $k }}: {{ $v | quote }}
+      {{- end }}
+    {{- end }}
+{{- end }}
 {{- end }}

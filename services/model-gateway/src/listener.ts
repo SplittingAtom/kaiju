@@ -1,4 +1,5 @@
 import {
+  KEEPALIVE_IDLE_MS,
   MODELS_BUDGETS_PREFIX,
   MODELS_CHANNEL,
   MODELS_CONFIG_CHANGED,
@@ -9,6 +10,9 @@ import pg from "pg";
 import type { Logger } from "pino";
 import type { PrincipalCache } from "./principals.js";
 import { kaijuMetrics } from "@kaiju/telemetry";
+
+/** A ping or LISTEN not answered within this means the connection is gone (KOBE-967). */
+const LISTEN_QUERY_TIMEOUT_MS = 10_000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -82,6 +86,11 @@ export class ModelsListener {
       connectionString: this.options.connectionString,
       application_name: "kaiju-gateway-listen",
       connectionTimeoutMillis: 10_000,
+      // KOBE-967: a primary lost with its node leaves a half-open socket; keepalives and a
+      // bounded ping find it (about 20 s) so the listener reconnects to the new primary.
+      keepAlive: true,
+      keepAliveInitialDelayMillis: KEEPALIVE_IDLE_MS,
+      query_timeout: LISTEN_QUERY_TIMEOUT_MS,
     });
     client.on("error", (err) => {
       logger.warn({ err }, "models listener error");

@@ -419,6 +419,14 @@ sections:
           A separate server Kaiju talks to over the network; the PostgreSQL License is permissive
           (MIT/BSD-like). The image's build files (cloudnative-pg/postgres-containers) are
           Apache-2.0.
+      - id: pgbouncer
+        component: PgBouncer (CloudNativePG Pooler image `ghcr.io/cloudnative-pg/pgbouncer`)
+        version: chosen by the CloudNativePG operator
+        license: ISC
+        use: optional, separate process (`postgres.cnpg.pooler.enabled`, KOBE-967; off by default)
+        where: cluster (Kaiju's namespace)
+        link: https://github.com/pgbouncer/pgbouncer/blob/master/COPYRIGHT
+        images: [ghcr.io/cloudnative-pg/pgbouncer]
       - id: pgvector
         approval: { by: Chris, on: 2026-11-19, ref: KOBE-401 }
         component: pgvector Postgres extension (`vector`; Debian `postgresql-17-pgvector` in CI)
@@ -788,7 +796,7 @@ chartValues:
   modelGateway: first-party
   bifrost: [bifrost]
   embeddings: [llama-cpp, llama-cpp-image-packages, nomic-embed-text]
-  postgres: [cnpg, postgres]
+  postgres: [cnpg, postgres, pgbouncer]
   retention: first-party
   branding: first-party
   s3: site-provided

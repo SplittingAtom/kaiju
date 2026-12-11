@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { serve, type ServerType } from "@hono/node-server";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { KaijuEvent } from "@kaiju/protocol";
+import { retryTransient } from "@kaiju/db";
 import { appendRunEvents } from "./append.js";
 import { createRunEventHub } from "./hub.js";
 import {
@@ -164,6 +165,46 @@ describe("LISTEN connection loss (ac-2)", () => {
     expect(Date.now() - t1).toBeLessThan(2_000);
     await fx.complete(team, run);
     expect(seqs(await reader.rest())).toEqual([3]);
+  }, 30_000);
+});
+
+describe("switchover: every app session ended at once (KOBE-967 ac-2)", () => {
+  it("survives it: pools reconnect, the listener resubscribes and catches up, streams go on", async () => {
+    const owner = await fx.person("switchover");
+    const team = await fx.team("switchoverteam", owner);
+    const run = await fx.run(team, owner);
+    const replica = fx.replica(1);
+    const hub = replica.deps.eventStream.hub;
+    const reader = await fx.stream(1, owner, run);
+    await reader.next(); // retry
+    await waitFor(() => hub.state === "listening");
+    await appendRunEvents(fx.db, team, run, [delta("before")]);
+    expect((await reader.nextEvent())?.seq).toBe(1);
+
+    // What CloudNativePG's switchover does to the old primary's clients: FATAL 57P01 on every
+    // session (query pools, event-stream pool, Site facts pool, LISTEN), idle or not.
+    const { rows } = await fx.admin.query<{ n: number }>(
+      `SELECT count(pg_terminate_backend(pid))::int AS n FROM pg_stat_activity
+        WHERE datname = current_database() AND pid <> pg_backend_pid()
+          AND usename = $1`,
+      [fx.database.appRole],
+    );
+    expect(rows[0]?.n).toBeGreaterThan(1);
+
+    // A write in the moment of the cut may fail as transient; a retry gets a new connection.
+    await retryTransient(() => appendRunEvents(fx.db, team, run, [delta("during")]), {
+      delaysMs: [100, 200, 400],
+    });
+    expect((await reader.nextEvent())?.seq).toBe(2);
+    await waitFor(() => hub.state === "listening");
+    await appendRunEvents(fx.db, team, run, [delta("after")]);
+    expect((await reader.nextEvent())?.seq).toBe(3);
+    // The API answers on fresh connections of the same pools.
+    const res = await fx.open(1, owner, run, {});
+    expect(res.status).toBe(200);
+    await res.body?.cancel();
+    await fx.complete(team, run);
+    expect(seqs(await reader.rest())).toEqual([4]);
   }, 30_000);
 });
 

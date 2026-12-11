@@ -18,7 +18,7 @@ import {
   serverCallAttribution,
   type CallerIdentity,
 } from "./gateway/auth.js";
-import { REASONS, sendError } from "./gateway/errors.js";
+import { REASONS, sendError, unhandledFailure } from "./gateway/errors.js";
 import { serveEvalCases } from "./gateway/eval-cases.js";
 import { createUpstream, forward, type Upstream } from "./gateway/forward.js";
 import type { GatewayOptions } from "./gateway/options.js";
@@ -84,8 +84,12 @@ export function createModelGateway(options: GatewayOptions): Server {
       handle(gateway, req, res, span),
     ).catch((err: unknown) => {
       logger.error({ err }, "model gateway request failed");
-      if (!res.headersSent) sendError(res, "openai", 500, "internal_error", "Internal error.");
-      else res.destroy();
+      if (res.headersSent) {
+        res.destroy();
+        return;
+      }
+      const f = unhandledFailure(err);
+      sendError(res, "openai", f.status, f.code, f.message, f.retryAfterSeconds);
     });
   });
   // Slow-loris bounds: headers within 10 s, the request body within 2 minutes; responses
