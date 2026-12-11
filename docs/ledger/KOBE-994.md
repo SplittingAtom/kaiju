@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR pending)
+- **Status:** in review (PR #923)
 - **Branch / worktree:** `kobe-994` in `../Kaiju-wt994`
 - **Related:** KOBE-967 (failover test that found it), KOBE-979 (NOTIFY coalescing; not touched)
 
