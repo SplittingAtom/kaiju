@@ -1496,6 +1496,19 @@
               }
             },
             "readServices": { "type": "boolean" },
+            "appRoleInRoles": {
+              "type": "array",
+              "maxItems": 0,
+              "description": "postgres.cnpg.appRoleInRoles must be empty: the migration Job refuses an app role with any role membership"
+            },
+            "locale": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "collate": { "type": "string" },
+                "ctype": { "type": "string" }
+              }
+            },
             "import": {
               "type": "object",
               "additionalProperties": false,

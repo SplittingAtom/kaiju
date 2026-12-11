@@ -135,9 +135,9 @@ describe("System health RBAC (KOBE-928, spec 6.1)", () => {
     expect(reads).toHaveLength(2);
   });
 
-  it("puts the app role in pg_read_all_stats on the bundled CNPG Cluster (D4)", () => {
+  it("gives the app role no pg_read_all_stats on the bundled Cluster: migrations refuse any membership (KOBE-967)", () => {
     const cluster = byKind(ms, "Cluster")[0];
-    expect(cluster?.spec.managed.roles[0].inRoles).toEqual(["pg_read_all_stats"]);
+    expect(cluster?.spec.managed.roles[0].inRoles).toBeUndefined();
   });
 });
 

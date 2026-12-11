@@ -37,6 +37,26 @@ describe("runMigrations role checks", () => {
     ).rejects.toThrow(/owner role, not the app role/);
   });
 
+  it("lets the app role connect when the database does not let PUBLIC (CloudNativePG 1.31, KOBE-967)", async () => {
+    const db = new URL(inject("ownerUrl")).pathname.slice(1);
+    const canConnect = async () =>
+      (
+        await admin.query<{ ok: boolean }>(
+          "SELECT has_database_privilege($1, $2, 'CONNECT') AS ok",
+          [inject("appRole"), db],
+        )
+      ).rows[0]?.ok;
+    await admin.query(`REVOKE CONNECT ON DATABASE "${db}" FROM PUBLIC`);
+    await admin.query(`REVOKE CONNECT ON DATABASE "${db}" FROM ${inject("appRole")}`);
+    try {
+      expect(await canConnect()).toBe(false);
+      await runMigrations({ databaseUrl: inject("ownerUrl"), appRole: inject("appRole") });
+      expect(await canConnect()).toBe(true);
+    } finally {
+      await admin.query(`GRANT CONNECT ON DATABASE "${db}" TO PUBLIC`);
+    }
+  });
+
   it("is idempotent when re-run as the owner", async () => {
     await expect(
       runMigrations({ databaseUrl: inject("ownerUrl"), appRole: inject("appRole") }),

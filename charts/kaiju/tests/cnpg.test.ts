@@ -49,11 +49,20 @@ describe("bundled CloudNativePG Cluster (KOBE-737)", () => {
     const sql = cluster()?.spec.bootstrap.initdb.postInitApplicationSQL as string[];
     expect(sql).toHaveLength(1);
     expect(sql[0]).toContain("CREATE EXTENSION IF NOT EXISTS vector SCHEMA public");
-    expect(sql[0]).toContain("FROM pg_available_extensions WHERE name = 'vector'");
+    expect(sql[0]).toContain("FROM pg_available_extensions WHERE name = ''vector''");
     expect(cluster()?.spec.bootstrap.initdb).toMatchObject({
       database: "kobe",
       owner: "kobe_owner",
     });
+  });
+
+  it("never puts a $ in bootstrap SQL: CloudNativePG turns $$ into $ (KOBE-967, seen on 1.31)", () => {
+    const initdb = cluster(
+      "postgres:\n  cnpg:\n    import:\n      enabled: true\n      host: pg\n      passwordSecret: { name: p }\n",
+    )?.spec.bootstrap.initdb;
+    const sql = [...initdb.postInitApplicationSQL, ...initdb.import.postImportApplicationSQL];
+    expect(sql.length).toBe(2);
+    for (const statement of sql) expect(statement).not.toContain("$");
   });
 
   it("has no backup or plugins section unless set", () => {

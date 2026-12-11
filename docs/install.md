@@ -1835,6 +1835,19 @@ stop Kaiju first:
 
    The Cluster imports, then the migration Job runs and the services start on the new database.
 
+   Also set, as found when gate1 moved (KOBE-967):
+   - `postgres.cnpg.imageName` to an image of at least the old server's minor version, pinned
+     (e.g. `ghcr.io/cloudnative-pg/postgresql:17.12-<build>-standard-bookworm`): a dump of 17.12
+     does not restore into 17.11 (`unrecognized parameter "pg_attver"`), and the floating `17`
+     tag may be an older image already on the node.
+   - `postgres.cnpg.locale` to the old database's collation and ctype, both or neither
+     (`SELECT datcollate, datctype FROM pg_database WHERE datname = '<import.database>'`), e.g.
+     `{collate: en_US.utf8, ctype: en_US.utf8}`; CloudNativePG creates the database with `C`
+     otherwise, which changes how text sorts and how `lower()`
+     treats non-ASCII letters.
+   - Remove any role membership of the old app role first (`\du` in `psql`): the migration Job
+     refuses an app role that is a member of any role.
+
 5. After checking the install, set `import.enabled: false` (it is ignored once the Cluster
    exists) and keep the old server stopped, not deleted, until you no longer need the way back.
 
@@ -2058,9 +2071,9 @@ systemHealth:
   this cluster, name its PersistentVolumeClaim in `postgresVolume` (`namespace` and `claim`, both
   or neither). Without Prometheus, or for a Postgres outside the cluster, the row says **Not
   configured**; watch that disk where the database runs.
-- **Long transactions** need the app role in `pg_read_all_stats`. The bundled CloudNativePG
-  cluster sets it; on an external Postgres run once, as an admin:
-  `GRANT pg_read_all_stats TO <app role>;` (without it the row is Unknown).
+- **Long transactions** would need the app role in `pg_read_all_stats`, but the migration Job
+  refuses an app role with any role membership (KOBE-967), so the app role has none, on the
+  bundled CloudNativePG cluster too, and this row shows Unknown.
 - **`testOverrides.enabled`** is for test installs only: it lets a Site admin set a threshold
   override through the API (`PUT /v1/site/system-health/test-override` with
   `{"thresholds": {"<check>": {"<key>": <n>}}, "minutes": 1-15}`, `DELETE` to clear). It must name

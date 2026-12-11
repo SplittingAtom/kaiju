@@ -91,7 +91,8 @@ spec:
   plugins:
     {{- toYaml . | nindent 4 }}
   {{- end }}
-  {{- $vectorSql := "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN CREATE EXTENSION IF NOT EXISTS vector SCHEMA public; END IF; END $$" }}
+  {{- /* No "$" anywhere: CloudNativePG (1.31) turns "$$" into "$" in these queries (KOBE-967), so the DO body is a plain quoted string. */}}
+  {{- $vectorSql := "DO 'BEGIN IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = ''vector'') THEN CREATE EXTENSION IF NOT EXISTS vector SCHEMA public; END IF; END'" }}
   {{- $import := $c.import | default dict }}
   {{- if $import.enabled }}
   {{- if or (not $import.host) (not ($import.passwordSecret | default dict).name) }}
@@ -114,6 +115,14 @@ spec:
     initdb:
       database: kobe
       owner: kobe_owner
+      {{- $locale := $c.locale | default dict }}
+      {{- if and (or $locale.collate $locale.ctype) (not (and $locale.collate $locale.ctype)) }}
+      {{- fail "postgres.cnpg.locale needs both collate and ctype (e.g. the old database's datcollate and datctype), or neither" }}
+      {{- end }}
+      {{- if $locale.collate }}
+      localeCollate: {{ $locale.collate | quote }}
+      localeCType: {{ $locale.ctype | quote }}
+      {{- end }}
       # Run once as the superuser in the new kobe database (KOBE-737): pgvector for semantic
       # memory, when the image has it (the default image does). The migration role is never a
       # superuser and cannot create it; existing clusters: docs/install.md.
@@ -145,8 +154,7 @@ spec:
         createdb: false
         createrole: false
         inherit: true
-        # KOBE-928 (system-health D4): other sessions' transaction ages for the long-transaction check.
-        inRoles: ["pg_read_all_stats"]
+        # No role memberships: the migration Job refuses any (KOBE-967).
         passwordSecret:
           name: {{ $secretName }}
 {{- end }}

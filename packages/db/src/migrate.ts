@@ -106,6 +106,27 @@ async function ensureMemoryVectors(client: pg.ClientBase): Promise<void> {
   if (rows[0]?.fn) await client.query(`SELECT public.kobe_ensure_memory_vectors()`);
 }
 
+/**
+ * The app role may connect to the database (KOBE-967): CloudNativePG 1.31 creates the database
+ * without PUBLIC's CONNECT, so the owner grants it to the app role alone. A database the
+ * migration role does not own and the app role cannot connect to is a setup error.
+ */
+async function grantAppConnect(client: pg.ClientBase, appRole: string): Promise<void> {
+  const { rows } = await client.query<{ db: string; can: boolean; owns: boolean }>(
+    `SELECT d.datname AS db, has_database_privilege($1, d.oid, 'CONNECT') AS can,
+            pg_has_role(current_user, d.datdba, 'USAGE') AS owns
+     FROM pg_database d WHERE d.datname = current_database()`,
+    [appRole],
+  );
+  const r = rows[0];
+  if (!r || r.can) return;
+  if (!r.owns) {
+    throw new Error(`app role "${appRole}" may not connect to database "${r.db}"; grant CONNECT`);
+  }
+  const db = `"${r.db.replaceAll('"', '""')}"`;
+  await client.query(`GRANT CONNECT ON DATABASE ${db} TO ${quoteIdent(appRole)}`);
+}
+
 /** Resets the app role to exactly the grants matrix (tenancy.ts), in one transaction. */
 async function grantAppPrivileges(client: pg.ClientBase, appRole: string): Promise<void> {
   const role = quoteIdent(appRole);
@@ -115,6 +136,8 @@ async function grantAppPrivileges(client: pg.ClientBase, appRole: string): Promi
   );
   await client.query("BEGIN");
   try {
+    // CONNECT first, in the same transaction as every other grant (GRANT is transactional).
+    await grantAppConnect(client, appRole);
     await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
     await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
     await client.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO ${role}`);
