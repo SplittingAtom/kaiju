@@ -52,7 +52,8 @@ export type UsageSource = (typeof USAGE_SOURCES)[number];
  * (`POST /v1/embeddings`): no sandbox, and a run only when a run's start needed it (the selector's
  * query embedding); saves and background jobs name none (migration 0230). `smart_starters`
  * (KOBE-894) is the Smart Starters job's call: no run triggers it, so like `skill_manifest` its
- * row names no sandbox and no run (migration 0276).
+ * row names no sandbox and no run (migration 0276). `skill_trigger_test` (KOBE-964) is the skill
+ * builder's trigger test, a member's own request: no sandbox, no run (migration 0290).
  */
 export const USAGE_KINDS = [
   "run",
@@ -64,9 +65,14 @@ export const USAGE_KINDS = [
   "memory_learn",
   "memory_embed",
   "smart_starters",
+  "skill_trigger_test",
 ] as const;
 /** Server-call kinds whose rows name no run (`run_id` NULL): no completed run triggered them. */
-export const RUNLESS_USAGE_KINDS = ["skill_manifest", "smart_starters"] as const;
+export const RUNLESS_USAGE_KINDS = [
+  "skill_manifest",
+  "smart_starters",
+  "skill_trigger_test",
+] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
 /** Longest gateway model id kept (`<gateway provider>/<model>`). */

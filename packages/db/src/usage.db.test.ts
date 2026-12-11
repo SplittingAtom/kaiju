@@ -453,6 +453,29 @@ describe("recordModelUsage", () => {
     expect(await shape({ kind: "smart_starters", runId: undefined })).toBe("run_usage_kind_shape");
   });
 
+  it("takes a skill_trigger_test row with no sandbox and no run, booked on the member (KOBE-964)", async () => {
+    const id = randomUUID();
+    await recordModelUsage(app.db, [
+      record({ id, sandboxId: undefined, runId: undefined, kind: "skill_trigger_test" }),
+    ]);
+    const [row] = await withTeam(app.db, teamA, (tx) =>
+      tx.select().from(runUsage).where(eq(runUsage.id, id)),
+    );
+    expect(row).toMatchObject({ kind: "skill_trigger_test", sandboxId: null, runId: null, userId });
+    const shape = async (over: Partial<ModelUsageRecord>) =>
+      (
+        (await recordModelUsage(app.db, [record(over)]).catch((e: unknown) => e)) as {
+          cause?: { constraint?: string };
+        }
+      ).cause?.constraint;
+    expect(
+      await shape({ kind: "skill_trigger_test", sandboxId: undefined, runId: randomUUID() }),
+    ).toBe("run_usage_kind_shape");
+    expect(await shape({ kind: "skill_trigger_test", runId: undefined })).toBe(
+      "run_usage_kind_shape",
+    );
+  });
+
   it("books smart_starters spend on the Workspace's own row, never the member's (KOBE-894)", async () => {
     const calls = async () =>
       new Map(
