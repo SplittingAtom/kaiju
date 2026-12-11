@@ -7,10 +7,11 @@ import { z } from "zod";
  * near miss) or, without any, written by a first call; a second call that never sees the marks
  * judges each prompt. Both are `skill_trigger_test` server calls on the member's own budget.
  *
- * What runs is what was estimated (the eval pattern, KOBE-962): `GET …/trigger-test/estimate`
- * answers the draft revision and the number of calls; `POST …/trigger-test` sends them back as
- * `estimated` and is refused with 409 `estimate_stale` (and the new estimate) when the draft or
- * the prompt count moved on.
+ * What runs is what was estimated (the eval pattern, KOBE-962): `POST …/trigger-test/estimate`
+ * with the prompts answers the draft revision, the calls, the model it priced and a hash of the
+ * prompts; `POST …/trigger-test` sends them back as `estimated` and is refused with 409
+ * `estimate_stale` (and the new estimate) when the draft, the prompts or the team's default model
+ * moved on.
  */
 
 export const TRIGGER_TEST_MAX_PROMPTS = 12;
@@ -41,8 +42,17 @@ export const triggerTestEstimatedSchema = z.strictObject({
   calls: z.number().int().min(1).max(2),
   /** The prompts it was for; 0: Kaiju writes them. */
   prompts: z.number().int().min(0).max(TRIGGER_TEST_MAX_PROMPTS),
+  /** The model alias it was priced on. */
+  model: z.string().min(1).max(128),
+  /** `triggerTestPromptsHash` of the prompts it was for. */
+  promptsHash: z.string().regex(/^[0-9a-f]{64}$/),
 });
 export type TriggerTestEstimated = z.infer<typeof triggerTestEstimatedSchema>;
+
+/** `POST …/trigger-test/estimate`: the prompts Run would send (none: Kaiju writes them). */
+export const triggerTestEstimateRequestSchema = z.strictObject({
+  prompts: z.array(triggerTestPromptSchema).min(1).max(TRIGGER_TEST_MAX_PROMPTS).optional(),
+});
 
 export const triggerTestRequestSchema = z.strictObject({
   /** The member's prompts; left out: Kaiju writes should-trigger and near-miss prompts first. */
@@ -51,11 +61,12 @@ export const triggerTestRequestSchema = z.strictObject({
 });
 export type TriggerTestRequest = z.infer<typeof triggerTestRequestSchema>;
 
-/** `GET …/trigger-test/estimate?prompts=<n>`. */
+/** `POST …/trigger-test/estimate`. */
 export interface TriggerTestEstimate {
   readonly rev: number;
   readonly calls: number;
   readonly prompts: number;
+  readonly promptsHash: string;
   /** The team default model the test runs on (alias). */
   readonly model: string;
   /** Dollars at the model's catalog prices; null when it has none. */

@@ -13,7 +13,7 @@ import {
   skillEvalStartedSchema,
   skillImportRequestSchema,
   startSkillEvalBodySchema,
-  TRIGGER_TEST_MAX_PROMPTS,
+  triggerTestEstimateRequestSchema,
   triggerTestRequestSchema,
 } from "@kaiju/protocol";
 import { z } from "zod";
@@ -191,7 +191,14 @@ const SkillEvalEstimateAnswer = named(
 );
 const TriggerTestEstimateAnswer = untyped(
   "SkillDraftTriggerTestEstimate",
-  obj({ rev: int, calls: int, prompts: int, model: str, costUsd: nullable(num) }),
+  obj({
+    rev: int,
+    calls: int,
+    prompts: int,
+    promptsHash: str,
+    model: str,
+    costUsd: nullable(num),
+  }),
 );
 const evalModeQuery = {
   mode: { ...evalMode, default: "full", description: "The run mode to estimate." },
@@ -749,17 +756,11 @@ const draftDetails: Readonly<Record<string, CatalogDetail>> = {
     responseDescription: "Under `If-Match: <rev>`. The version number inside is a placeholder.",
     errors: ["404", "409", "413", "422", "428", "429", "502", "503"],
   },
-  "get /v1/skills/drafts/{id}/trigger-test/estimate": {
-    query: {
-      prompts: {
-        ...int,
-        minimum: 0,
-        maximum: TRIGGER_TEST_MAX_PROMPTS,
-        default: 0,
-        description: "How many prompts of the member's will be sent; 0: Kaiju writes them.",
-      },
-    },
+  "post /v1/skills/drafts/{id}/trigger-test/estimate": {
+    body: named("SkillDraftTriggerTestEstimateBody", triggerTestEstimateRequestSchema),
     response: TriggerTestEstimateAnswer,
+    responseDescription:
+      "Nothing is stored. Send the result back as `estimated` with the same prompts to run it.",
     errors: ["400", "404", "422", "503"],
   },
   "post /v1/skills/drafts/{id}/trigger-test": {
@@ -774,7 +775,7 @@ const draftDetails: Readonly<Record<string, CatalogDetail>> = {
       }),
     ),
     responseDescription:
-      "409 `estimate_stale` (with `estimate`) when the draft or the prompt count moved on since the estimate.",
+      "409 `estimate_stale` (with `estimate`) when the draft, the prompts or the model moved on since the estimate.",
     errors: ["400", "404", "409", "413", "422", "429", "502", "503"],
   },
   "get /v1/skills/drafts/{id}/scan": {

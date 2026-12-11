@@ -1,31 +1,34 @@
 import {
   TRIGGER_TEST_MAX_PROMPTS,
+  TRIGGER_TEST_PROMPT_MAX_CHARS,
+  triggerTestEstimateRequestSchema,
   triggerTestRequestSchema,
   type TriggerTestEstimate,
+  type TriggerTestPrompt,
 } from "@kaiju/protocol";
 import { withTeam } from "@kaiju/db";
 import { Hono } from "hono";
-import { z } from "zod";
 import type { TeamVariables } from "../../authz/middleware.js";
 import { hitRateLimit } from "../../rate-limit.js";
 import { param } from "../../http/request.js";
 import { readFile, visibleDraft } from "../../skills/drafts/records.js";
 import { parseSkillMd } from "../../skills/skill-md.js";
-import { callsFor, type TriggerTester } from "../../skills/trigger-test/tester.js";
+import type { TriggerTester } from "../../skills/trigger-test/tester.js";
 import type { SkillText } from "../../skills/trigger-test/prompt.js";
 import { error, idSchema, type Ctx, type DraftKit } from "./shared.js";
 
 /** Trigger tests per member: each is one or two small model calls. */
 export const TRIGGER_TEST_RATE = { windowMs: 10 * 60_000, max: 20 } as const;
 
-const promptsQuery = z.coerce.number().int().min(0).max(TRIGGER_TEST_MAX_PROMPTS);
+const PROMPTS_RULE = `Up to ${TRIGGER_TEST_MAX_PROMPTS} prompts of 1 to ${TRIGGER_TEST_PROMPT_MAX_CHARS} characters.`;
 
 /**
- * The skill builder's trigger test (KOBE-964, spec skill-builder SB-13): `GET /:id/trigger-test/
- * estimate?prompts=<n>` and `POST /:id/trigger-test` (contract `@kaiju/protocol`
- * skill-trigger-test.ts). The draft is the caller's to edit (`visibleDraft`, else 404); its
- * SKILL.md description is what is tested. Run is refused with 409 `estimate_stale` and the new
- * estimate when the draft or the prompt count moved on since the estimate the member saw.
+ * The skill builder's trigger test (KOBE-964, spec skill-builder SB-13): `POST /:id/trigger-test/
+ * estimate` and `POST /:id/trigger-test` (contract `@kaiju/protocol` skill-trigger-test.ts). The
+ * draft is the caller's to edit (`visibleDraft`, else 404); its SKILL.md description is what is
+ * tested. Run is refused with 409 `estimate_stale` and the new estimate unless the estimate the
+ * member saw still holds: same draft revision, calls, prompt count and texts (`promptsHash`) and
+ * the same model (the team default may have changed since).
  */
 export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
@@ -61,24 +64,18 @@ export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVar
     c: Ctx,
     rev: number,
     skill: SkillText,
-    prompts: number,
+    prompts: readonly TriggerTestPrompt[] | undefined,
   ): Promise<TriggerTestEstimate | Response> {
     const made = await tester.estimate(ctxOf(c).teamId, skill, prompts);
     if (!made.ok) return error(c, 422, made.code, made.message);
     return { rev, ...made.estimate };
   }
 
-  app.get("/:id/trigger-test/estimate", async (c) => {
+  app.post("/:id/trigger-test/estimate", async (c) => {
     const id = param(c, "id", idSchema);
     if (!id.success) return error(c, 404, "not_found", "No such draft.");
-    const prompts = promptsQuery.safeParse(c.req.query("prompts") ?? "0");
-    if (!prompts.success)
-      return error(
-        c,
-        400,
-        "invalid_request",
-        `prompts is a whole number from 0 to ${TRIGGER_TEST_MAX_PROMPTS}.`,
-      );
+    const prompts = triggerTestEstimateRequestSchema.safeParse((await json(c)) ?? {});
+    if (!prompts.success) return error(c, 400, "invalid_request", PROMPTS_RULE);
     if (!deps.skillTriggerTests) return unavailable(c);
     const draft = await load(c, id.data);
     if (draft instanceof Response) return draft;
@@ -87,7 +84,7 @@ export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVar
       c,
       draft.rev,
       draft.skill,
-      prompts.data,
+      prompts.data.prompts,
     );
     return estimate instanceof Response ? estimate : c.json(estimate);
   });
@@ -101,22 +98,28 @@ export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVar
         c,
         400,
         "invalid_request",
-        `Send estimated {rev, calls, prompts} and, optionally, 1 to ${TRIGGER_TEST_MAX_PROMPTS} prompts.`,
+        `Send the estimate you saw as estimated, and the same prompts. ${PROMPTS_RULE}`,
       );
     if (!deps.skillTriggerTests) return unavailable(c);
     const draft = await load(c, id.data);
     if (draft instanceof Response) return draft;
     const prompts = body.data.prompts;
-    const count = prompts?.length ?? 0;
     const seen = body.data.estimated;
-    if (seen.rev !== draft.rev || seen.prompts !== count || seen.calls !== callsFor(count)) {
-      const estimate = await estimateOf(deps.skillTriggerTests, c, draft.rev, draft.skill, count);
-      if (estimate instanceof Response) return estimate;
+    // What runs is what was estimated: the fresh estimate must match on every bound field.
+    const estimate = await estimateOf(deps.skillTriggerTests, c, draft.rev, draft.skill, prompts);
+    if (estimate instanceof Response) return estimate;
+    if (
+      seen.rev !== estimate.rev ||
+      seen.calls !== estimate.calls ||
+      seen.prompts !== estimate.prompts ||
+      seen.model !== estimate.model ||
+      seen.promptsHash !== estimate.promptsHash
+    ) {
       return error(
         c,
         409,
         "estimate_stale",
-        "The draft or the prompts changed since the estimate. Review the new estimate and run the trigger test again.",
+        "The draft, the prompts or the model changed since the estimate. Review the new estimate and run the trigger test again.",
         { estimate },
       );
     }
@@ -128,7 +131,13 @@ export function draftTriggerTestRoutes(kit: DraftKit): Hono<{ Variables: TeamVar
       userId: user,
       skill: draft.skill,
       prompts,
+      model: estimate.model,
     });
+    if (!ran.ok && ran.code === "model_changed") {
+      const fresh = await estimateOf(deps.skillTriggerTests, c, draft.rev, draft.skill, prompts);
+      if (fresh instanceof Response) return fresh;
+      return error(c, 409, "estimate_stale", ran.message, { estimate: fresh });
+    }
     if (!ran.ok) {
       const status =
         ran.code === "call_failed" || ran.code === "unreadable_reply"

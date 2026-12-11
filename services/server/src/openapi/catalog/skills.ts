@@ -190,7 +190,7 @@ export const skillsAreas: readonly CatalogArea[] = [
         "Which prompts the description would fire, judged by the team's default model.",
       ],
       [
-        "get",
+        "post",
         "/v1/skills/drafts/{id}/trigger-test/estimate",
         "Estimate the cost of a draft's trigger test",
         "Nothing is stored.",

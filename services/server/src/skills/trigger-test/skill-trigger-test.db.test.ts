@@ -120,8 +120,23 @@ async function newDraft(who: TestBrowser, description = DESCRIPTION) {
   return { id, rev: (put.json.draft as { rev: number }).rev };
 }
 
-const estimateOf = async (who: TestBrowser, id: string, prompts = 0) =>
-  who.get(`/v1/skills/drafts/${id}/trigger-test/estimate?prompts=${prompts}`);
+type Prompt = { prompt: string; shouldTrigger: boolean };
+const estimateOf = async (who: TestBrowser, id: string, prompts?: Prompt[]) =>
+  who.post(`/v1/skills/drafts/${id}/trigger-test/estimate`, prompts ? { prompts } : {});
+/** What Run sends back: the estimate the member saw, without its price. */
+const seen = (e: Record<string, unknown>) => {
+  const { costUsd: _c, ...rest } = e;
+  return rest;
+};
+/** Estimate, then run what was estimated. */
+async function estimateAndRun(who: TestBrowser, id: string, prompts?: Prompt[]) {
+  const est = await estimateOf(who, id, prompts);
+  expect(est.status, JSON.stringify(est.json)).toBe(200);
+  return who.post(`/v1/skills/drafts/${id}/trigger-test`, {
+    ...(prompts ? { prompts } : {}),
+    estimated: seen(est.json),
+  });
+}
 
 beforeAll(async () => {
   h = await openHarness({
@@ -168,24 +183,30 @@ beforeEach(() => {
 });
 
 describe("trigger test (KOBE-964)", () => {
-  it("estimates two calls when Kaiju writes the prompts, one for the member's, at catalog prices", async () => {
+  it("estimates two calls when Kaiju writes the prompts, one for the member's, from their real lengths", async () => {
     const d = await newDraft(author);
     const generate = await estimateOf(author, d.id);
     expect(generate.status, JSON.stringify(generate.json)).toBe(200);
     expect(generate.json).toMatchObject({ rev: d.rev, calls: 2, prompts: 0, model: "k2" });
+    expect(generate.json.promptsHash).toMatch(/^[0-9a-f]{64}$/);
     expect(generate.json.costUsd).toBeGreaterThan(0);
-    const own = await estimateOf(author, d.id, 3);
-    expect(own.json).toMatchObject({ rev: d.rev, calls: 1, prompts: 3 });
-    expect(own.json.costUsd as number).toBeLessThan(generate.json.costUsd as number);
-    expect((await estimateOf(author, d.id, 13)).status).toBe(400);
+    const short = await estimateOf(author, d.id, [{ prompt: "Hi", shouldTrigger: true }]);
+    expect(short.json).toMatchObject({ rev: d.rev, calls: 1, prompts: 1 });
+    expect(short.json.costUsd as number).toBeLessThan(generate.json.costUsd as number);
+    const long = await estimateOf(author, d.id, [{ prompt: "x".repeat(500), shouldTrigger: true }]);
+    expect(long.json.costUsd as number).toBeGreaterThan(short.json.costUsd as number);
+    expect(long.json.promptsHash).not.toBe(short.json.promptsHash);
+    const many = Array.from({ length: 13 }, (_, i) => ({ prompt: `p${i}`, shouldTrigger: true }));
+    expect((await estimateOf(author, d.id, many)).status).toBe(400);
+    expect(
+      (await estimateOf(author, d.id, [{ prompt: "x".repeat(501), shouldTrigger: true }])).status,
+    ).toBe(400);
     expect(gateway.calls).toEqual([]);
   });
 
   it("writes should-trigger and near-miss prompts, then judges them blind, on the member's budget", async () => {
     const d = await newDraft(author);
-    const res = await author.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
-      estimated: { rev: d.rev, calls: 2, prompts: 0 },
-    });
+    const res = await estimateAndRun(author, d.id);
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(gateway.calls).toHaveLength(2);
     for (const call of gateway.calls) {
@@ -218,14 +239,10 @@ describe("trigger test (KOBE-964)", () => {
 
   it("judges the member's own prompts in one call", async () => {
     const d = await newDraft(author);
-    const prompts = [
+    const res = await estimateAndRun(author, d.id, [
       { prompt: "Sales report for March", shouldTrigger: true },
       { prompt: "Tell me a joke", shouldTrigger: false },
-    ];
-    const res = await author.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
-      prompts,
-      estimated: { rev: d.rev, calls: 1, prompts: 2 },
-    });
+    ]);
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(gateway.calls).toHaveLength(1);
     expect(res.json).toMatchObject({
@@ -237,8 +254,9 @@ describe("trigger test (KOBE-964)", () => {
     });
   });
 
-  it("refuses a run whose estimate is stale, with the new estimate, and spends nothing", async () => {
+  it("refuses a run whose draft, prompts or model moved on, with the new estimate, and spends nothing", async () => {
     const d = await newDraft(author);
+    const before = seen((await estimateOf(author, d.id)).json);
     const moved = await author.request(
       "PUT",
       `/v1/skills/drafts/${d.id}/files/SKILL.md`,
@@ -247,31 +265,53 @@ describe("trigger test (KOBE-964)", () => {
     );
     expect(moved.status).toBe(200);
     const stale = await author.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
-      estimated: { rev: d.rev, calls: 2, prompts: 0 },
+      estimated: before,
     });
     expect(stale.status).toBe(409);
     expect(stale.json).toMatchObject({
       code: "estimate_stale",
       estimate: { rev: d.rev + 1, calls: 2, prompts: 0 },
     });
-    // The prompt count is part of the estimate too.
-    const count = await author.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
-      prompts: [{ prompt: "Sales report", shouldTrigger: true }],
-      estimated: { rev: d.rev + 1, calls: 2, prompts: 0 },
+    // The prompt texts are part of the estimate: same count, other text.
+    const one = [{ prompt: "Sales report", shouldTrigger: true }];
+    const forOne = seen((await estimateOf(author, d.id, one)).json);
+    const text = await author.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
+      prompts: [{ prompt: "x".repeat(400), shouldTrigger: true }],
+      estimated: forOne,
     });
-    expect(count.status).toBe(409);
-    expect(count.json).toMatchObject({
-      code: "estimate_stale",
-      estimate: { calls: 1, prompts: 1 },
-    });
+    expect(text.status).toBe(409);
+    expect(text.json).toMatchObject({ code: "estimate_stale", estimate: { calls: 1, prompts: 1 } });
+    // So is the model it priced: the team default changed since.
+    await h.admin.query(
+      `INSERT INTO model_catalog (alias, provider_id, model, input_usd_per_mtok, output_usd_per_mtok, created_by)
+       VALUES ('k3', 'openai', 'k3-fake', 20, 100, $1) ON CONFLICT (alias) DO NOTHING`,
+      [authorId],
+    );
+    await h.admin.query(`UPDATE team_models SET is_default = false WHERE team_id = $1`, [team]);
+    await h.admin.query(
+      `INSERT INTO team_models (team_id, alias, is_default, enabled_by) VALUES ($1, 'k3', true, $2)`,
+      [team, authorId],
+    );
+    try {
+      const model = await author.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
+        prompts: one,
+        estimated: forOne,
+      });
+      expect(model.status).toBe(409);
+      expect(model.json).toMatchObject({ code: "estimate_stale", estimate: { model: "k3" } });
+    } finally {
+      await h.admin.query(`DELETE FROM team_models WHERE team_id = $1 AND alias = 'k3'`, [team]);
+      await h.admin.query(`UPDATE team_models SET is_default = true WHERE team_id = $1`, [team]);
+    }
     expect(gateway.calls).toEqual([]);
   });
 
   it("is 404 for another member's draft and 422 without a description", async () => {
     const d = await newDraft(author);
+    const est = await estimateOf(author, d.id);
     expect((await estimateOf(other, d.id)).status).toBe(404);
     const res = await other.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
-      estimated: { rev: d.rev, calls: 2, prompts: 0 },
+      estimated: seen(est.json),
     });
     expect(res.status).toBe(404);
     const made = await author.post("/v1/skills/drafts", { name: "no-desc" });
@@ -290,10 +330,9 @@ describe("trigger test (KOBE-964)", () => {
   it("answers 502 when the model's reply holds no usable answer", async () => {
     const d = await newDraft(author);
     gateway.reply = () => "I'd rather not.";
-    const res = await author.post(`/v1/skills/drafts/${d.id}/trigger-test`, {
-      prompts: [{ prompt: "Sales report", shouldTrigger: true }],
-      estimated: { rev: d.rev, calls: 1, prompts: 1 },
-    });
+    const res = await estimateAndRun(author, d.id, [
+      { prompt: "Sales report", shouldTrigger: true },
+    ]);
     expect(res.status).toBe(502);
     expect(res.json).toMatchObject({ code: "unreadable_reply" });
   });

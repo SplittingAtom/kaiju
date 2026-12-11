@@ -1,8 +1,9 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { sql, withTeam, type KaijuDb } from "@kaiju/db";
 import {
   SERVER_CALL_LIMITS,
   TRIGGER_TEST_GENERATED_EACH,
+  TRIGGER_TEST_PROMPT_MAX_CHARS,
   type TriggerTestEstimate,
   type TriggerTestOutcome,
   type TriggerTestPrompt,
@@ -28,15 +29,18 @@ import {
  * sees which is which, judges each one. One test at a time per member on this replica.
  */
 
-/** Assumed length of a member's prompt when only the count is known (the estimate). */
-const ASSUMED_PROMPT_CHARS = 100;
-/** Assumed output: a written prompt, and one verdict with its reason. */
-const WRITE_TOKENS_PER_PROMPT = 40;
+/** Assumed output: one verdict with its reason. Written prompts are priced at their maximum. */
 const JUDGE_TOKENS_PER_PROMPT = 40;
 const JUDGE_BASE_TOKENS = 20;
 
 export type TriggerTestFailure =
-  "busy" | "no_model" | "model_not_enabled" | "too_large" | "call_failed" | "unreadable_reply";
+  | "busy"
+  | "model_changed"
+  | "no_model"
+  | "model_not_enabled"
+  | "too_large"
+  | "call_failed"
+  | "unreadable_reply";
 
 export type TriggerTestRun =
   | { readonly ok: true; readonly outcome: Omit<TriggerTestOutcome, "rev"> }
@@ -51,12 +55,19 @@ export type TriggerTestEstimateResult =
     };
 
 export interface TriggerTester {
-  estimate(teamId: string, skill: SkillText, prompts: number): Promise<TriggerTestEstimateResult>;
+  /** The member's prompts, or undefined when Kaiju writes them. */
+  estimate(
+    teamId: string,
+    skill: SkillText,
+    prompts: readonly TriggerTestPrompt[] | undefined,
+  ): Promise<TriggerTestEstimateResult>;
   run(input: {
     readonly teamId: string;
     readonly userId: string;
     readonly skill: SkillText;
     readonly prompts?: readonly TriggerTestPrompt[] | undefined;
+    /** The model alias the member's estimate priced: another one now refuses (`model_changed`). */
+    readonly model: string;
   }): Promise<TriggerTestRun>;
 }
 
@@ -74,6 +85,12 @@ const roundUsd = (x: number) => Math.round(x * 1_000_000) / 1_000_000;
 /** The calls a test makes: with the member's `prompts` (n > 0) one, else two. */
 export const callsFor = (prompts: number) => (prompts > 0 ? 1 : 2);
 
+/** What a run is bound to besides the count: the prompts' texts and marks, in order. */
+export function promptsHash(prompts: readonly TriggerTestPrompt[] | undefined): string {
+  const canonical = JSON.stringify((prompts ?? []).map((p) => [p.prompt, p.shouldTrigger]));
+  return createHash("sha256").update(canonical).digest("hex");
+}
+
 function noModel(code: "no_model" | "model_not_enabled") {
   return {
     ok: false as const,
@@ -89,6 +106,9 @@ export function createTriggerTester(options: TriggerTesterOptions): TriggerTeste
   const { db, client, log } = options;
   const resolveModel =
     options.resolveModel ?? ((teamId: string) => resolveManifestModel(db, teamId, undefined));
+  // One test at a time per member on this replica only: across replicas a member is bounded by
+  // the route's rate limit (TRIGGER_TEST_RATE) and the gateway's budget reservations. A DB lock
+  // would hold a pooled connection for the length of two model calls.
   const inFlight = new Set<string>();
 
   async function pricesOf(teamId: string, alias: string) {
@@ -135,6 +155,12 @@ export function createTriggerTester(options: TriggerTesterOptions): TriggerTeste
   async function runOnce(input: Parameters<TriggerTester["run"]>[0]): Promise<TriggerTestRun> {
     const target = await resolveModel(input.teamId);
     if (!target.ok) return noModel(target.code);
+    if (target.alias !== input.model)
+      return {
+        ok: false,
+        code: "model_changed",
+        message: "The team's default model changed since the estimate.",
+      };
     const nonce = () => randomBytes(16).toString("hex");
     let prompts = input.prompts;
     if (prompts === undefined) {
@@ -188,17 +214,19 @@ export function createTriggerTester(options: TriggerTesterOptions): TriggerTeste
       const target = await resolveModel(teamId);
       if (!target.ok) return noModel(target.code);
       const prices = await pricesOf(teamId, target.alias);
-      const generate = prompts === 0;
-      const judged = generate ? 2 * TRIGGER_TEST_GENERATED_EACH : prompts;
+      const count = prompts?.length ?? 0;
+      const generate = count === 0;
+      const judged = generate ? 2 * TRIGGER_TEST_GENERATED_EACH : count;
+      // The member's prompts at their real length; written ones at the most they may be.
+      const promptChars = generate
+        ? judged * TRIGGER_TEST_PROMPT_MAX_CHARS
+        : (prompts ?? []).reduce((n, p) => n + p.prompt.length, 0);
       const skillChars = skill.name.length + skill.description.length + 120;
       const write = generate
-        ? {
-            in: tokens(WRITE_SYSTEM_PROMPT.length + skillChars),
-            out: judged * WRITE_TOKENS_PER_PROMPT,
-          }
+        ? { in: tokens(WRITE_SYSTEM_PROMPT.length + skillChars), out: tokens(promptChars) }
         : { in: 0, out: 0 };
       const judge = {
-        in: tokens(JUDGE_SYSTEM_PROMPT.length + skillChars + judged * ASSUMED_PROMPT_CHARS),
+        in: tokens(JUDGE_SYSTEM_PROMPT.length + skillChars + promptChars + judged * 6),
         out: JUDGE_BASE_TOKENS + judged * JUDGE_TOKENS_PER_PROMPT,
       };
       const costUsd = prices
@@ -209,7 +237,13 @@ export function createTriggerTester(options: TriggerTesterOptions): TriggerTeste
         : null;
       return {
         ok: true,
-        estimate: { calls: callsFor(prompts), prompts, model: target.alias, costUsd },
+        estimate: {
+          calls: callsFor(count),
+          prompts: count,
+          promptsHash: promptsHash(prompts),
+          model: target.alias,
+          costUsd,
+        },
       };
     },
     async run(input) {
