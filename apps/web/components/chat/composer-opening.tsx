@@ -8,7 +8,7 @@ import { useChatSession } from "./kaiju-runtime";
 import { ComposerFooterRow } from "./composer-parts";
 import type { ThreadOpening } from "./thread-on-screen";
 import panelStyles from "./composer.module.css";
-import { COMPOSER_HINT_ID, COMPOSER_ID, paneDomId, usePane } from "./pane-context";
+import { COMPOSER_HINT_ID, COMPOSER_ID, usePaneDomId } from "./pane-context";
 
 export const COMPOSER_OPENING_NOTE = "Opening the conversation…";
 export const COMPOSER_OPENING_SLOW = "Still opening the conversation.";
@@ -43,7 +43,6 @@ export function ComposerOpening({
   const session = useChatSession();
   const aui = useAui();
   const slow = useSlow(opening.id);
-  const pane = usePane();
   // The Files rail asks the composer on screen: this one refuses (the latest listener wins).
   useEffect(
     () => session.composerMentions.listen(() => COMPOSER_OPENING_MENTION_REFUSED),
@@ -67,8 +66,8 @@ export function ComposerOpening({
     opening.cancel();
     aui.threads.switchToNewThread();
   };
-  const composerId = paneDomId(COMPOSER_ID, pane);
-  const hintId = paneDomId(COMPOSER_HINT_ID, pane);
+  const composerId = usePaneDomId(COMPOSER_ID);
+  const hintId = usePaneDomId(COMPOSER_HINT_ID);
   const status =
     opening.error !== null
       ? `The conversation could not be opened: ${opening.error}`

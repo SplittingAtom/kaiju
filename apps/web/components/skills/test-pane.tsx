@@ -10,6 +10,7 @@ import { ChatSession } from "../../lib/chat/session";
 import type { EventSourceFactory } from "../../lib/chat/stream";
 import { createThreadListAdapter } from "../../lib/chat/thread-list-adapter";
 import { ChatSessionContext, IsolatedRuntimeScope, useKaijuRuntime } from "../chat/kaiju-runtime";
+import { DomIdScopeContext } from "../chat/pane-context";
 import { ThreadView } from "../chat/thread-view";
 import { IconActionProvider } from "../shell/icon-action";
 import { Button } from "../ui/console";
@@ -30,6 +31,9 @@ export interface SkillTestPaneProps {
   readonly eventSource?: EventSourceFactory | undefined;
   readonly newKey?: (() => string) | undefined;
 }
+
+/** The suffix of the test chat's element ids (`kaiju-composer-skill-test`). */
+const TEST_CHAT_IDS = "skill-test";
 
 /** One test chat: remounted (`key`) for a fresh one. */
 function TestChat({
@@ -63,7 +67,10 @@ function TestChat({
     <ChatSessionContext.Provider value={session}>
       <AssistantRuntimeProvider runtime={runtime}>
         <IconActionProvider>
-          <ThreadView />
+          {/* Ids of its own beside the conversation's (KOBE-982). */}
+          <DomIdScopeContext value={TEST_CHAT_IDS}>
+            <ThreadView />
+          </DomIdScopeContext>
         </IconActionProvider>
       </AssistantRuntimeProvider>
     </ChatSessionContext.Provider>
