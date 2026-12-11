@@ -8,6 +8,7 @@ import {
 import {
   KEEPALIVE_IDLE_MS,
   appSessionHook,
+  bindPoolContext,
   retryTransient,
   type AppSessionOptions,
   type TeamRole,
@@ -183,6 +184,7 @@ export function createStreamReader(options: {
   });
   // An idle client's error (e.g. server restart) must not crash the process; the pool drops it.
   pool.on("error", () => undefined);
+  bindPoolContext(pool); // queued reads keep their caller's context (KOBE-967)
   observePool("events", pool);
   const inFlight = new Map<string, Promise<Page>>();
 

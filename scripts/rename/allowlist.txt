@@ -50,6 +50,7 @@ packages/db/src/team-setters.test.ts packages/db/src/run-usage-retention-setting
 == permanent: Postgres roles, functions, tables, columns, policies and the LISTEN/NOTIFY channels (spec §3 stays 2, §5 no migration)
 ** /\bkobe_(?:app|owner|backup|listen_probe|rate_limits\w*|run_events|egress(?:_blocked)?|memory_settings|models|sandbox|skill_eval|grants_applied|reserve_budget|settle_budget|extend_budget|count_model_spend|shipped_version|ensure_memory_vectors|spend_guard|run_usage_append_only|install_limits_guard|site_limits_guard|budget_email_guard|budget_alert_verify|budget_alert_emails|refuse_deactivated_session|entry_search_text|cap_sso_session_expiry)\b/
 ** /\b\w*by_kobe\w*/
+packages/db/src/write-tracking.ts /(?<=\(\?:)kobe(?=\|kaiju\)_)/
 ** /\bregistry_(?:skills_kobe_names|versions_kobe_publisher)\b/
 
 == permanent (KOBE-792): `kobe_team_deleting(team)`, the deleting-state check the delete-workspace spec names (§5.7, D9): a new Postgres function, named like the guard functions it gates (kobe_run_usage_append_only, kobe_spend_guard), so the database's functions keep one prefix

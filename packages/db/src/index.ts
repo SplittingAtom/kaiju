@@ -125,7 +125,12 @@ export {
   retryTransient,
   type RetryTransientOptions,
 } from "./failover.js";
-export { mayHaveCommitted, recordPossibleCommit, withDbWriteTracking } from "./write-tracking.js";
+export {
+  bindPoolContext,
+  mayHaveCommitted,
+  recordPossibleCommit,
+  withDbWriteTracking,
+} from "./write-tracking.js";
 export {
   TEAM_ROLES,
   getMembership,

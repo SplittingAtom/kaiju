@@ -9,6 +9,7 @@ import {
 describe("isReadStatement (KOBE-967)", () => {
   it.each([
     "SELECT 1",
+    "SELECT kobe_team_deleting($1)",
     "  select * from runs where id = $1 for no key update",
     "WITH x AS (SELECT 1) SELECT * FROM x",
     "SELECT set_config('kobe.team_id', $1, true)",
@@ -30,6 +31,11 @@ describe("isReadStatement (KOBE-967)", () => {
     "DELETE FROM runs",
     "WITH d AS (DELETE FROM runs RETURNING id) SELECT count(*) FROM d",
     "SELECT kobe_reserve_budget($1, $2)",
+    "SELECT kobe_count_model_spend($1)", // not on the read-only list: may write
+    "SELECT kaiju_anything($1)",
+    "WITH u AS (UPDATE runs AS r SET x = 1 RETURNING r.id) SELECT * FROM u",
+    "WITH u AS (UPDATE ONLY runs SET x = 1 RETURNING id) SELECT * FROM u",
+    "WITH u AS (UPDATE public.runs r SET x = 1 RETURNING id) SELECT * FROM u",
     "SELECT pg_notify('kobe_models', 'config')",
     "SELECT nextval('s')",
     "NOTIFY kobe_models",

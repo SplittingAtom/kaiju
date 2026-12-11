@@ -2,7 +2,7 @@ import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import { applyDrizzleBeginFix } from "./drizzle-begin-fix.js";
 import * as schema from "./schema/index.js";
-import { currentWriteScope, isReadStatement } from "./write-tracking.js";
+import { bindPoolContext, currentWriteScope, isReadStatement } from "./write-tracking.js";
 
 // A failed BEGIN must not leak its pooled connection (KOBE-967); see drizzle-begin-fix.ts.
 applyDrizzleBeginFix();
@@ -339,6 +339,8 @@ export function createDb(connectionString: string, options: CreateDbOptions = {}
   // the pool; without a listener that throws and ends the process (KOBE-967). The hook above has
   // logged it already; the pool drops the client and opens a new one on the next acquire.
   pool.on("error", () => undefined);
+  // Queued statements keep their caller's write-tracking scope (KOBE-967).
+  bindPoolContext(pool);
   const db = drizzle({ client: pool, schema, casing: "snake_case" });
   return { db, pool, close: () => pool.end() };
 }

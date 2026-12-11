@@ -263,6 +263,31 @@ describe("what may have committed (KOBE-967 review)", () => {
     });
   });
 
+  it("records a write in its own request even when a saturated pool runs it from another's release", async () => {
+    const d = open(1); // max 1: the second request waits for the first's connection
+    let releaseA: () => void = () => undefined;
+    const held = new Promise<void>((r) => (releaseA = r));
+    let aState: boolean | undefined;
+    let bState: boolean | undefined;
+    const a = withDbWriteTracking(async () => {
+      const client = await d.pool.connect();
+      await held;
+      client.release(); // pg-pool hands the connection to B from inside this call
+      await new Promise((r) => setTimeout(r, 200));
+      aState = mayHaveCommitted();
+    });
+    const b = withDbWriteTracking(async () => {
+      await new Promise((r) => setTimeout(r, 50)); // A holds the only connection by now
+      const write = d.db.execute(sql`INSERT INTO failover_probe (note) VALUES ('queued')`);
+      setTimeout(() => releaseA(), 50);
+      await write;
+      bState = mayHaveCommitted();
+    });
+    await Promise.all([a, b]);
+    expect(bState).toBe(true);
+    expect(aState).toBe(false);
+  });
+
   it("never keeps a connection that reached a standby (pg_is_in_recovery), reads included", async () => {
     // The probe stands in for a demoted instance: the test server is never in recovery.
     const d = open(1, { standbyProbeSql: "SELECT true AS standby" });
