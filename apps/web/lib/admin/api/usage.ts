@@ -43,7 +43,8 @@ export interface AgentUsage extends UsageTotals {
 /**
  * Who made the calls (KOBE-234 `run_usage.kind`): a run, the server's title / follow-ups, or a
  * skill eval's sandbox and its judge (KOBE-326), and the other server calls (skill manifests,
- * memory learning and embeddings, Smart Starters refreshes: KOBE-896 names them).
+ * memory learning and embeddings, Smart Starters refreshes: KOBE-896 names them; the skill
+ * builder's trigger tests, KOBE-964).
  */
 export interface KindUsage extends UsageTotals {
   readonly kind:
@@ -55,7 +56,8 @@ export interface KindUsage extends UsageTotals {
     | "skill_manifest"
     | "memory_learn"
     | "memory_embed"
-    | "smart_starters";
+    | "smart_starters"
+    | "skill_trigger_test";
 }
 
 export interface TeamUsageSummary extends UsageTotals {

@@ -14,12 +14,17 @@ import { ThreadView } from "../chat/thread-view";
 import { IconActionProvider } from "../shell/icon-action";
 import { Button } from "../ui/console";
 import { ErrorNotice } from "../admin/error-notice";
+import { SaveCaseForm } from "./save-test-case";
+import { SaveCaseProvider, type TestExchange } from "./save-test-case-action";
+import type { DraftEditor } from "./use-draft-editor";
 
 export interface SkillTestPaneProps {
   readonly teamId: string;
   readonly draftId: string;
   /** Writes the editor's pending edits: every message tests the draft as it is now. */
   readonly flush: () => Promise<unknown>;
+  /** The draft's editor: answers then offer "Save as eval case" (KOBE-964). */
+  readonly editor?: DraftEditor | undefined;
   /** Tests inject the API transport and the event stream. */
   readonly fetchFn?: typeof fetch | undefined;
   readonly eventSource?: EventSourceFactory | undefined;
@@ -70,18 +75,34 @@ function TestChat({
  * as it is now (pending edits are saved before each message, and the server scans it before the
  * run). It runs in the member's own workspace under the team's policy, egress and budgets, and the
  * Used-skill badge shows when the draft was used. Test chats are ordinary conversations, kept in
- * the chat's Workbench group under the team's retention.
+ * the chat's Workbench group under the team's retention. With the draft's editor, any answer can
+ * be saved as an eval case (KOBE-964).
  */
 export function SkillTestPane({
   teamId,
   draftId,
   flush,
+  editor,
   fetchFn,
   eventSource,
   newKey,
 }: SkillTestPaneProps) {
   const [generation, setGeneration] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
+  const [saving, setSaving] = useState<TestExchange | null>(null);
+  const [saved, setSaved] = useState("");
+  // One callback while there is an editor: a new editor object per render changes nothing here.
+  const canSave = editor !== undefined;
+  const onSave = useMemo(
+    () =>
+      canSave
+        ? (exchange: TestExchange) => {
+            setSaved("");
+            setSaving(exchange);
+          }
+        : null,
+    [canSave],
+  );
   const api = useMemo((): ChatApi => {
     const base = createChatApi(teamId, fetchFn);
     return {
@@ -108,19 +129,38 @@ export function SkillTestPane({
         group and count toward budgets.
       </p>
       {error && <ErrorNotice error={error} />}
+      {editor && saving && (
+        <SaveCaseForm
+          key={`${saving.prompt}\u0000${saving.answer}`}
+          teamId={teamId}
+          editor={editor}
+          exchange={saving}
+          onDone={(added) => {
+            setSaving(null);
+            if (added) setSaved(`Added the case ${added} to evals/cases.yaml.`);
+          }}
+        />
+      )}
+      {editor && (
+        <p role="status" className="m-0 mb-2 text-sm">
+          {saved}
+        </p>
+      )}
       <div
         data-kaiju-chat
         className="box-border flex h-[34rem] max-h-[80vh] flex-col overflow-hidden rounded-lg border border-console-border"
       >
-        <TestChat
-          key={generation}
-          teamId={teamId}
-          api={api}
-          draftId={draftId}
-          eventSource={eventSource}
-          newKey={newKey}
-          onError={setError}
-        />
+        <SaveCaseProvider onSave={onSave}>
+          <TestChat
+            key={generation}
+            teamId={teamId}
+            api={api}
+            draftId={draftId}
+            eventSource={eventSource}
+            newKey={newKey}
+            onError={setError}
+          />
+        </SaveCaseProvider>
       </div>
     </section>
   );

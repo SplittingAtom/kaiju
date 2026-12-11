@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { EventSourceFactory } from "../../lib/chat/stream";
-import { appendCases, caseIdsOf, suggestTriggerCases } from "../../lib/skills/case-suggestions";
-import { readDraftText } from "../../lib/skills/drafts-api";
+import { appendCases, suggestTriggerCases } from "../../lib/skills/case-suggestions";
 import { evalHref } from "../../lib/skills/eval-href";
 import { RUN_STATUS_TEXT, isOpen, liftText, pct } from "../../lib/skills/eval-format";
 import { listDraftEvals, subjectLabel, type SkillEvalRun } from "../../lib/skills/evals-api";
@@ -24,7 +23,9 @@ import {
 } from "../ui/console";
 import { ErrorNotice } from "../admin/error-notice";
 import { EvalRun } from "./eval-run";
+import { addCases, CASES_PATH, NOT_A_LIST } from "./add-cases";
 import { EvalScorecard } from "./eval-scorecard";
+import { ImproveFromFailures, type Ask } from "./builder/ask-kaiju";
 import type { DraftEditor } from "./use-draft-editor";
 
 /**
@@ -34,7 +35,7 @@ import type { DraftEditor } from "./use-draft-editor";
  * eval of this draft by revision. Since KOBE-459 the history also lists the runs of the skill the
  * draft was saved as (`saved`), each row labelled by its source, newest first.
  */
-export const CASES_PATH = "evals/cases.yaml";
+export { CASES_PATH };
 const NO_SAVED: readonly SavedSkillRuns[] = [];
 
 export function EvalsPanel({
@@ -42,6 +43,7 @@ export function EvalsPanel({
   editor,
   saved = NO_SAVED,
   eventSource,
+  ask,
 }: {
   readonly teamId: string;
   readonly editor: DraftEditor;
@@ -49,6 +51,8 @@ export function EvalsPanel({
   readonly saved?: readonly SavedSkillRuns[];
   /** Tests inject the event stream. */
   readonly eventSource?: EventSourceFactory;
+  /** The builder beside a conversation (KOBE-964): Improve from failures. */
+  readonly ask?: Ask | undefined;
 }) {
   const { draft } = editor;
   const [runs, setRuns] = useState<readonly SkillEvalRun[] | null>(null);
@@ -84,21 +88,12 @@ export function EvalsPanel({
     setNotice(null);
     const parts = splitSkillMd(editor.texts[SKILL_MD] ?? "");
     const description = parts.ok ? parts.value.description : "";
-    let current = editor.texts[CASES_PATH];
-    if (hasCases && current === undefined) {
-      const read = await readDraftText(teamId, draft.id, CASES_PATH);
-      if (!read.ok) return setError(read.error);
-      current = read.data;
-    }
-    const cases = suggestTriggerCases({ name: draft.name, description, taken: caseIdsOf(current) });
-    const next = appendCases(current, cases);
-    if (next === null)
-      return setNotice(`${CASES_PATH} isn't a list of cases yet: fix it, then suggest again.`);
-    if (!hasCases) {
-      const err = await editor.addFile(CASES_PATH);
-      if (err) return setError(err);
-    }
-    editor.edit(CASES_PATH, next);
+    let cases: ReturnType<typeof suggestTriggerCases> = [];
+    const added = await addCases(teamId, editor, (current, taken) => {
+      cases = suggestTriggerCases({ name: draft.name, description, taken });
+      return appendCases(current, cases);
+    });
+    if (!added.ok) return "notAList" in added ? setNotice(NOT_A_LIST) : setError(added.error);
     const negatives = cases.filter((c) => !c.triggers).length;
     setNotice(
       `Added ${cases.length} suggested cases (${negatives} that should not trigger) to ${CASES_PATH}. Edit them before you run.`,
@@ -201,6 +196,14 @@ export function EvalsPanel({
         </Table>
       )}
       {shown && <ShownRun run={shown} />}
+      {shown?.scorecard && ask && (
+        <ImproveFromFailures
+          key={shown.id}
+          draft={{ id: draft.id, name: draft.name }}
+          card={shown.scorecard}
+          ask={ask}
+        />
+      )}
     </section>
   );
 }

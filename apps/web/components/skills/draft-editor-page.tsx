@@ -229,7 +229,12 @@ function Editor({ editor, tab }: { readonly editor: DraftEditor; readonly tab: D
               <ScanPanel state={scan} />
             </DefineLayout>
           ) : t === "test" ? (
-            <SkillTestPane teamId={teamId} draftId={draft.id} flush={editor.flush} />
+            <SkillTestPane
+              teamId={teamId}
+              draftId={draft.id}
+              flush={editor.flush}
+              editor={editor}
+            />
           ) : (
             <EvalTab teamId={teamId} editor={editor} active={shown} refresh={savedSeq} />
           )
@@ -258,11 +263,14 @@ export function EvalTab({
   editor,
   active,
   refresh,
+  ask,
 }: {
   readonly teamId: string;
   readonly editor: DraftEditor;
   readonly active: boolean;
   readonly refresh: number;
+  /** The builder beside a conversation (KOBE-964): Improve from failures. */
+  readonly ask?: ((text: string) => boolean) | undefined;
 }) {
   const skillMd = editor.texts[SKILL_MD] ?? "";
   const draftName = editor.draft.name;
@@ -286,7 +294,7 @@ export function EvalTab({
           <p>The saved skill&apos;s evals can&apos;t be listed right now: {error.message}</p>
         </Notice>
       )}
-      <EvalsPanel teamId={teamId} editor={editor} saved={saved} />
+      <EvalsPanel teamId={teamId} editor={editor} saved={saved} ask={ask} />
     </>
   );
 }

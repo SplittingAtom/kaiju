@@ -11,18 +11,23 @@ import { DraftManifest } from "../draft-manifest";
 import { FileTree } from "../file-tree";
 import { NewFileEditor } from "../new-file-editor";
 import type { DraftEditor } from "../use-draft-editor";
+import { SelectAndAsk, selectionIn, type Ask, type FileSelection } from "./ask-kaiju";
 
 /**
  * Files (KOBE-963, spec §6.3): the Workbench's file tree and editors (the SKILL.md form,
  * references, scripts, assets, evals/cases.yaml), stacked for the column's width. Edits autosave
  * as on the Workbench page; during an agent turn they are saved and held until it ends (SB-10).
+ * Beside a conversation, selected text can go to its agent: "Ask Kaiju to change this" (KOBE-964).
  */
 export function BuilderFiles({
   editor,
   confirm,
+  ask,
 }: {
   readonly editor: DraftEditor;
   readonly confirm: ReturnType<typeof useConfirm>[0];
+  /** KOBE-964: "Ask Kaiju to change this" on a selection; absent: not offered. */
+  readonly ask?: Ask | undefined;
 }) {
   const teamId = useTeamAccess().team.id;
   const { files } = editor;
@@ -30,6 +35,7 @@ export function BuilderFiles({
   const [problem, setProblem] = useState<ApiError | null>(null);
   const [creating, setCreating] = useState<string | null>(null);
   const [folders, setFolders] = useState<readonly string[]>([]);
+  const [selection, setSelection] = useState<FileSelection | null>(null);
   const newFileDirty = useRef(false);
   const onNewFileDirty = useCallback((dirty: boolean) => {
     newFileDirty.current = dirty;
@@ -44,6 +50,7 @@ export function BuilderFiles({
     setCreating(null);
     setSelected(path);
     setProblem(null);
+    setSelection(null);
   };
   const mayLeaveNewFile = async (trigger?: EventTarget | null) =>
     creating === null ||
@@ -86,7 +93,24 @@ export function BuilderFiles({
       <DraftManifest teamId={teamId} editor={editor} onCreated={(path) => void select(path)} />
       {problem && <ErrorNotice error={problem} />}
       {creating === null ? (
-        <FilePane editor={editor} path={selected} onRemove={remove} />
+        <>
+          <div
+            onSelect={(e) => {
+              const text = selectionIn(e.target);
+              // A click that collapses the selection keeps the last one for the button.
+              if (text !== "") setSelection({ path: selected, text });
+            }}
+          >
+            <FilePane editor={editor} path={selected} onRemove={remove} />
+          </div>
+          {ask && (
+            <SelectAndAsk
+              draft={{ id: editor.draft.id, name: editor.draft.name }}
+              selection={selection?.path === selected ? selection : null}
+              ask={ask}
+            />
+          )}
+        </>
       ) : (
         <NewFileEditor
           key={creating}
