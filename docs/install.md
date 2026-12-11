@@ -1497,34 +1497,40 @@ Every Kaiju pod that uses the database holds up to a fixed number of connections
 open lazily, so a quiet install uses far fewer; size Postgres for the full pools, because peaks
 and rollouts fill them.
 
-| Component     | Per pod (chart value)                                                                                         | Default pods | Default total |
-| ------------- | ------------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
-| server        | query pool `server.database.poolMax` (10) + event-stream pool `server.database.streamPoolMax` (4) + 1 LISTEN  | 2            | 30            |
-| scheduler     | `scheduler.database.poolMax` (10) + 1 LISTEN                                                                  | 1            | 11            |
-| model gateway | `modelGateway.database.poolMax` (10) + 1 LISTEN + member rate limiter `modelGateway.database.ratePoolMax` (2) | 2            | 26            |
-| egress proxy  | `egressProxy.database.poolMax` (10) + 1 LISTEN                                                                | 1            | 11            |
-| **total**     | connections = replicas x (pool + stream pool + listener), summed over components                              |              | **78**        |
+| Component     | Per pod (chart value)                                                                                                              | Default pods | Default total |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
+| server        | query pool `server.database.poolMax` (10) + event-stream pool `server.database.streamPoolMax` (4) + Site facts pool (4) + 1 LISTEN | 2            | 38            |
+| scheduler     | `scheduler.database.poolMax` (10) + Site facts pool (4) + 1 LISTEN                                                                 | 1            | 15            |
+| model gateway | `modelGateway.database.poolMax` (10) + 1 LISTEN + member rate limiter `modelGateway.database.ratePoolMax` (2)                      | 2            | 26            |
+| egress proxy  | `egressProxy.database.poolMax` (10) + 1 LISTEN                                                                                     | 1            | 11            |
+| **total**     | connections = replicas x (pools + listener), summed over components                                                                |              | **90**        |
+
+The Site facts pool (KOBE-934; fixed at 4, counted since KOBE-966) reads members' Site credential
+facts from inside a team transaction without waiting on the query pool. The MCP proxy, the web
+and Bifrost hold no Postgres connection.
 
 On top of that: a rollout starts one extra pod per Deployment before the old one stops (server
-+15, model gateway +13, scheduler and egress proxy +11 each at the defaults), the migration Job
-uses 2, `kaiju backup` 1 to 2, and Postgres reserves `superuser_reserved_connections` (3) for
-superusers. At the defaults a rollout peaks near 130, above PostgreSQL's default
-`max_connections` of 100 if every pool were full at once; in practice pools rarely are, but give
-Postgres headroom when you add replicas or raise pool sizes:
++19, scheduler +15, model gateway +13, egress proxy +11 at the defaults, so +58 if every
+Deployment rolls at once), the migration Job uses 2, `kaiju backup` up to 4, and Postgres reserves
+`superuser_reserved_connections` (3) for superusers. At the defaults a full rollout peaks near
+160 if every pool were full at once; in practice pools rarely are (an idle install holds about
+15). The bundled CloudNativePG cluster defaults to `max_connections: "200"` for this reason
+([Postgres sizing](#postgres-sizing)); PostgreSQL's own default of 100 is too low for the chart
+defaults. Give Postgres headroom when you add replicas or raise pool sizes:
 
-- **External Postgres:** raise `max_connections` on the server, or lower the pool sizes above.
-  A session-mode PgBouncer in front works (LISTEN and advisory locks need session mode; never
-  transaction mode).
+- **External Postgres:** raise `max_connections` on the server (200 for the defaults), or lower
+  the pool sizes above. A session-mode PgBouncer in front works (LISTEN and advisory locks need
+  session mode; never transaction mode).
 - **Bundled CloudNativePG** (`postgres.mode=cnpg`, supported in production): set
-  `postgres.cnpg.parameters`, passed verbatim to the Cluster's `spec.postgresql.parameters`
-  (string values; CloudNativePG restarts the instances for settings that need it):
+  `postgres.cnpg.parameters`, passed to the Cluster's `spec.postgresql.parameters` over the
+  chart's defaults (string values; CloudNativePG restarts the instances for settings that need
+  it):
 
   ```yaml
   postgres:
     cnpg:
       parameters:
-        max_connections: "200"
-        shared_buffers: "512MB"
+        max_connections: "300"
   ```
 
 Each connection names its service in `pg_stat_activity.application_name`: `kaiju-server` /
@@ -1554,6 +1560,55 @@ which the chart passes as `KAIJU_DB_BUDGET_SERVER_REPLICAS` and `KAIJU_DB_BUDGET
 and logs a warning (`postgres connection budget exceeds max_connections`) when it comes to more
 than `SHOW max_connections` minus 10. It is an estimate of full pools in steady state: rollout
 pods, the migration Job and backups are not counted, and nothing is refused because of it.
+
+### Postgres sizing
+
+The chart's defaults (two server and two model gateway replicas, the pools above) and the
+bundled CloudNativePG cluster's default settings are sized for **10 members running 30 chat
+sessions at once** (KOBE-966). What one active chat session costs Postgres:
+
+| Per active session           | Cost                                                                                                                                                                                                                                          |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sending a message            | a few short transactions: the run and its first events, the thread, the memory recall for the run                                                                                                                                             |
+| While the answer streams     | one append transaction per batch of sandbox frames (at most every 75 ms, so at most about 13 a second): the run's cursor (`runs` row update), the new `run_events` rows, mirrored `thread_entries` when a message completes, and one `NOTIFY` |
+| Each member watching the run | one read of the new events per `NOTIFY` on the event-stream pool of the server pod that holds the stream (reads of one run are shared on a pod)                                                                                               |
+| Each model call              | on the model gateway: a budget reservation and a member-rate check (one round trip each, the rate check on its own small pool), then `run_usage` rows; member and budget facts are cached for a few seconds                                   |
+| Connections                  | none of its own: every pool is shared, a transaction holds a connection for a few milliseconds, and the event stream holds none while it waits for the next `NOTIFY`                                                                          |
+
+So 30 sessions, about half of them streaming at any moment, come to a few hundred short
+transactions a second; the pools at their defaults (10 + 4 per server pod) are not the limit, and
+`max_connections` covers rollouts and backups rather than sessions. `e2e/load-chat.sh` measures an
+install with a stub model (no model tokens): it drives N members x M sessions and records the
+p95 latencies, the peak connections, lock waits and the transaction rate.
+
+**Settings for this tier.** The bundled cluster's defaults (`postgres.cnpg.parameters` and
+`postgres.cnpg.resources`); apply the same to an external Postgres:
+
+| Setting                                                                             | Value                                         | Why                                                                                                      |
+| ----------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `max_connections`                                                                   | 200                                           | the pools at the defaults (90) plus a full rollout, the migration Job, backups and operators (about 160) |
+| `shared_buffers` / `effective_cache_size`                                           | 512MB / 1536MB                                | a quarter / three quarters of a 2 GiB pod                                                                |
+| `work_mem` / `maintenance_work_mem`                                                 | 8MB / 128MB                                   | short OLTP queries; faster vacuum and index builds                                                       |
+| `max_wal_size` / `min_wal_size` / `checkpoint_timeout`                              | 2GB / 256MB / 10min                           | fewer, spread-out checkpoints under streaming writes                                                     |
+| `wal_compression`                                                                   | on                                            | less WAL for the `runs` and `run_events` page images                                                     |
+| `random_page_cost`                                                                  | 1.1                                           | SSD-backed block storage (Longhorn)                                                                      |
+| `autovacuum_vacuum_scale_factor` / `_insert_scale_factor` / `_analyze_scale_factor` | 0.05 / 0.05 / 0.02                            | `runs` is updated on every streamed batch; `run_events` and `run_usage` grow fast                        |
+| `log_min_duration_statement` / `log_lock_waits` / `track_io_timing`                 | 1000 / on / on                                | evidence for the next tuning round                                                                       |
+| Pod (`postgres.cnpg.resources`)                                                     | 1-2 CPU, 2 GiB (requests = limits for memory) | shared_buffers lives inside the memory limit                                                             |
+| Volume (`postgres.cnpg.storage.size`)                                               | 20 GiB recommended (default 10 GiB)           | room for WAL (up to `max_wal_size`), vacuum and a year of conversations; expandable                      |
+
+Your keys in `postgres.cnpg.parameters` and `postgres.cnpg.resources` are merged over the
+defaults; set a key to `null` to drop it (Postgres' own default applies). For more members, raise
+the pod's memory with `shared_buffers` (a quarter of it) and `effective_cache_size` (three
+quarters), and `max_connections` with the replicas (see the table above).
+
+**Storage.** Postgres holds conversations, run events (compacted after their retention period),
+memory, usage and the audit log; file contents are in S3. A busy test install grew about 80 KB per
+run; 10 members at 30 runs a day each come to roughly 0.5-1 GB a month. Size the volume with
+headroom, use an expandable StorageClass, and watch the **Database disk** row of System health
+(warning at 75 %, problem at 85 %; [System health](#system-health)). The **Database connections**
+row warns at 75 % of `max_connections` and is a problem at 90 %: at the defaults that is 150 and
+180, above the 90 the full pools take and close to a full rollout's peak.
 
 ### Sandbox tool executor
 
@@ -1623,7 +1678,8 @@ kubectl -n kaiju exec "$PRIMARY" -c postgres -- \
 CloudNativePG kubectl plugin.)
 
 **Production.** Bundled CloudNativePG is a supported production option, but the chart's defaults
-are for evaluation: one instance, a 10 GiB volume, no backups. For production configure:
+are for evaluation: one instance, a 10 GiB volume, no backups (the settings and the pod are sized
+for 10 members and 30 concurrent sessions). For production configure:
 
 - **Backups.** `postgres.cnpg.backup` is passed verbatim to the Cluster's `spec.backup` (and
   `postgres.cnpg.plugins` to `spec.plugins`, for the Barman Cloud plugin that CloudNativePG 1.26
@@ -1651,7 +1707,9 @@ are for evaluation: one instance, a 10 GiB volume, no backups. For production co
   (`postgres.cnpg.storage.storageClass`). Postgres holds conversations, run events, memory and
   audit, not file contents (those are in S3); size for growth and watch usage. CloudNativePG grows
   a volume when you raise the size, if the StorageClass allows expansion.
-- **Settings.** `postgres.cnpg.parameters` (see [Postgres connections](#postgres-connections)).
+- **Settings.** `postgres.cnpg.parameters` and `postgres.cnpg.resources`, sized for 10 members
+  and 30 concurrent sessions by default (see [Postgres sizing](#postgres-sizing) and
+  [Postgres connections](#postgres-connections)).
 
 ClamAV (`clamav.enabled`) gets an egress NetworkPolicy too: DNS and public addresses on 443 and 80,
 for its signature downloads from `database.clamav.net`. A private signature mirror needs a rule in
@@ -1848,6 +1906,7 @@ systemHealth:
   rbac: { releasePods: true, teamReads: true }
   longhorn: { enabled: false, namespace: longhorn-system }
   cnpg: { enabled: true }
+  postgresVolume: { namespace: "", claim: "" } # external Postgres in this cluster (below)
   testOverrides: { enabled: false } # test installs only (below)
 ```
 
@@ -1863,6 +1922,11 @@ systemHealth:
   the CNPG `clusters` get and `backups` list (`cnpg.enabled`, with `postgres.mode=cnpg`). Never a
   cluster-wide pod list, `nodes/proxy`, Secrets or any write. Turn a grant off and its rows say
   Unknown.
+- **Database disk** reads the database volume's fill from Prometheus (kubelet volume stats):
+  the bundled CloudNativePG cluster's volumes on their own; for an external Postgres that runs in
+  this cluster, name its PersistentVolumeClaim in `postgresVolume` (`namespace` and `claim`, both
+  or neither). Without Prometheus, or for a Postgres outside the cluster, the row says **Not
+  configured**; watch that disk where the database runs.
 - **Long transactions** need the app role in `pg_read_all_stats`. The bundled CloudNativePG
   cluster sets it; on an external Postgres run once, as an admin:
   `GRANT pg_read_all_stats TO <app role>;` (without it the row is Unknown).
@@ -2038,6 +2102,17 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Postgres sized for 10 members and 30 concurrent sessions (KOBE-966).** With
+  `postgres.mode=cnpg`, `postgres.cnpg.parameters` now has defaults (`max_connections` 200,
+  `shared_buffers` 512MB and the rest of [Postgres sizing](#postgres-sizing)) and the new
+  `postgres.cnpg.resources` gives each instance 1-2 CPU and 2 GiB of memory. CloudNativePG
+  restarts the instances to apply them: with one instance Kaiju loses its database for about
+  half a minute during the upgrade (the pools reconnect on their own); upgrade in a quiet hour.
+  Your own `parameters` keys still win; set a key (or `resources`) to `null` to keep Postgres' or
+  the cluster's previous default. The server's start-time connection budget now counts the Site
+  facts pool (4 per server and scheduler pod), so its warning may appear on installs where
+  `max_connections` was sized to the old total. System health has a new **Database disk** row
+  (`pg_disk`); for an external Postgres in the cluster set `systemHealth.postgresVolume`.
 - **Tracing in the Site console (KOBE-643).** Site admins can now set tracing in Site console →
   System → Observability (endpoint, auth headers, capture content, on/off, Test connection);
   every service applies a change within a minute, without a restart. `telemetry.*` stays the
