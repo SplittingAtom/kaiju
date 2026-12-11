@@ -41,7 +41,18 @@ spec:
     {{- with .Values.postgres.cnpg.storage.storageClass }}
     storageClass: {{ . }}
     {{- end }}
-  {{- with .Values.postgres.cnpg.parameters }}
+  {{- include "kaiju.cnpgMemoryCheck" . }}
+  {{- with .Values.postgres.cnpg.resources }}
+  # Each instance's pod (KOBE-966): memory requests equal the limit, shared_buffers lives inside it.
+  resources:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  {{- $parameters := dict -}}
+  {{- range $k, $v := (.Values.postgres.cnpg.parameters | default dict) }}
+  {{- if not (kindIs "invalid" $v) }}{{ $_ := set $parameters $k $v }}{{ end }}
+  {{- end }}
+  {{- with $parameters }}
+  # Sized for 10 members / 30 concurrent sessions by default (KOBE-966, docs/install.md).
   postgresql:
     parameters:
       {{- range $k, $v := . }}

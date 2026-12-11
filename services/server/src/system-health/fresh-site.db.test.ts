@@ -48,6 +48,7 @@ const NOT_SET_UP = [
   "metrics_scrape",
   "clock_skew",
   "pg_replication",
+  "pg_disk",
   "backup_age",
   "embeddings",
   "mail",

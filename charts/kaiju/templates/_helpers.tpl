@@ -159,7 +159,8 @@ securityContext:
 {{/*
 Postgres connection budget (KOBE-736). The server's pool sizes, its replica count and the full
 pools of every other component that connects (scheduler, model gateway, egress proxy: replicas x
-(pool + 1 LISTEN connection); the model gateway also holds the member rate limiter's own pool,
+(pool + 1 LISTEN connection); the scheduler also holds the KOBE-934 Site facts pool (4, counted
+since KOBE-966); the model gateway also holds the member rate limiter's own pool,
 `modelGateway.database.ratePoolMax`, KOBE-810), so the server can warn at start when the total nears
 max_connections. An estimate: rollout surge pods, the migrate Job and `kaiju backup` come on top.
 */}}
@@ -168,7 +169,9 @@ max_connections. An estimate: rollout surge pods, the migrate Job and `kaiju bac
 {{- $sched := .Values.scheduler -}}
 {{- $g := include "kaiju.modelGatewayValues" . | fromJson -}}
 {{- $e := include "kaiju.egressProxyValues" . | fromJson -}}
-{{- $peers := add (mul (int $sched.replicas) (add1 (int $sched.database.poolMax))) (mul (int $g.replicas) (add1 (add (int $g.database.poolMax) (int $g.database.ratePoolMax)))) (mul (int (default 1 $e.replicas)) (add1 (int $e.database.poolMax))) -}}
+{{- /* The scheduler's KOBE-934 Site facts pool: SITE_FACTS_POOL_MAX in services/server/src/startup/db-budget.ts. */ -}}
+{{- $siteFacts := 4 -}}
+{{- $peers := add (mul (int $sched.replicas) (add1 (add (int $sched.database.poolMax) $siteFacts))) (mul (int $g.replicas) (add1 (add (int $g.database.poolMax) (int $g.database.ratePoolMax)))) (mul (int (default 1 $e.replicas)) (add1 (int $e.database.poolMax))) -}}
 - name: KAIJU_DB_POOL_MAX
   value: {{ int $s.poolMax | quote }}
 - name: KAIJU_DB_STREAM_POOL_MAX
@@ -610,4 +613,44 @@ missing Secret leaves the mirror unable to push rather than the server down), an
 - name: KAIJU_BRANDING_SHOW_NAME
   value: "false"
 {{- end }}
+{{- end -}}
+
+{{/*
+KOBE-966: bytes of a PostgreSQL memory setting ("512MB", "1GB", "131072" = 8 kB pages); 0 when it
+does not parse.
+*/}}
+{{- define "kaiju.pgSettingBytes" -}}
+{{- $v := toString . | trim -}}
+{{- $n := regexFind "^[0-9]+" $v -}}
+{{- $unit := trimPrefix $n $v | trim -}}
+{{- $units := dict "" 8192 "B" 1 "kB" 1024 "MB" 1048576 "GB" 1073741824 "TB" 1099511627776 -}}
+{{- if and $n (hasKey $units $unit) -}}{{ mul (int64 $n) (get $units $unit) }}{{- else -}}0{{- end -}}
+{{- end -}}
+
+{{/* KOBE-966: bytes of a Kubernetes memory quantity ("2Gi", "2048Mi", "2G", "2147483648"); 0 when it does not parse. */}}
+{{- define "kaiju.k8sMemoryBytes" -}}
+{{- $v := toString . | trim -}}
+{{- $n := regexFind "^[0-9]+" $v -}}
+{{- $unit := trimPrefix $n $v -}}
+{{- $units := dict "" 1 "k" 1000 "M" 1000000 "G" 1000000000 "T" 1000000000000 "Ki" 1024 "Mi" 1048576 "Gi" 1073741824 "Ti" 1099511627776 -}}
+{{- if and $n (hasKey $units $unit) -}}{{ mul (int64 $n) (get $units $unit) }}{{- else -}}0{{- end -}}
+{{- end -}}
+
+{{/*
+KOBE-966: the bundled Postgres' shared_buffers must fit well inside its pod's memory (limit, else
+request): at most 40 %, leaving the rest to the backends, autovacuum and the page cache. Stops an
+install whose own large shared_buffers would OOM-loop under the chart's 2Gi default limit.
+*/}}
+{{- define "kaiju.cnpgMemoryCheck" -}}
+{{- $c := .Values.postgres.cnpg -}}
+{{- $sb := (($c.parameters | default dict).shared_buffers) -}}
+{{- $res := $c.resources | default dict -}}
+{{- $mem := (($res.limits | default dict).memory) | default (($res.requests | default dict).memory) -}}
+{{- if and $sb $mem -}}
+{{- $sbBytes := include "kaiju.pgSettingBytes" $sb | int64 -}}
+{{- $memBytes := include "kaiju.k8sMemoryBytes" $mem | int64 -}}
+{{- if and (gt $sbBytes 0) (gt $memBytes 0) (gt (mul $sbBytes 10) (mul $memBytes 4)) -}}
+{{- fail (printf "postgres.cnpg.parameters.shared_buffers (%s) must be at most 40%% of the Postgres pod's memory (%s): raise postgres.cnpg.resources (requests and limits) with it, e.g. a quarter of the memory for shared_buffers (docs/install.md, Postgres sizing)" (toString $sb) (toString $mem)) -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}

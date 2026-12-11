@@ -267,6 +267,16 @@ const configSchema = z
       )
       .optional()
       .or(z.literal("").transform(() => undefined)),
+    // KOBE-966: `<namespace>/<claim>` of an external Postgres' volume in this cluster, for the
+    // pg_disk check (Prometheus kubelet volume stats); the bundled CNPG cluster needs none.
+    KAIJU_SYSTEM_HEALTH_PG_VOLUME: z
+      .string()
+      .regex(
+        /^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?\/[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/,
+        "KAIJU_SYSTEM_HEALTH_PG_VOLUME must be <namespace>/<claim> (Kubernetes names)",
+      )
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
     // KOBE-931: the test-only threshold override of the System health page (chart
     // systemHealth.testOverrides.enabled; test installs only, off by default).
     KAIJU_SYSTEM_HEALTH_TEST_OVERRIDES: z
@@ -391,6 +401,13 @@ export interface AuthConfig {
 }
 
 /** A connection pool size, 1..`max` (KOBE-736). */
+/** `<namespace>/<claim>` (validated by the schema) as its parts. */
+function pgVolumeOf(raw: string | undefined) {
+  if (raw === undefined) return undefined;
+  const [namespace = "", claim = ""] = raw.split("/");
+  return { namespace, claim };
+}
+
 function poolSize(name: string, max: number, fallback: number) {
   return z.coerce
     .number({ error: `${name} must be a number` })
@@ -476,6 +493,8 @@ export interface Config {
     readonly testOverrides: boolean;
     /** The CNPG cluster's name (KOBE-930); undefined for an external Postgres or reads off. */
     readonly cnpgCluster: string | undefined;
+    /** An external Postgres' volume in this cluster (`KAIJU_SYSTEM_HEALTH_PG_VOLUME`, KOBE-966). */
+    readonly pgVolume: { readonly namespace: string; readonly claim: string } | undefined;
   };
   /** Present for the API server only. */
   readonly auth?: AuthConfig;
@@ -564,6 +583,7 @@ export function loadConfig(
       prometheusToken: base.data.KAIJU_SYSTEM_HEALTH_PROMETHEUS_TOKEN || undefined,
       longhornNamespace: base.data.KAIJU_SYSTEM_HEALTH_LONGHORN_NAMESPACE,
       cnpgCluster: base.data.KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER,
+      pgVolume: pgVolumeOf(base.data.KAIJU_SYSTEM_HEALTH_PG_VOLUME),
       testOverrides: base.data.KAIJU_SYSTEM_HEALTH_TEST_OVERRIDES,
     },
   };

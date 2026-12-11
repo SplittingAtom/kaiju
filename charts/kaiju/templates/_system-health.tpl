@@ -29,6 +29,15 @@
 - name: KAIJU_SYSTEM_HEALTH_TEST_OVERRIDES
   value: "true"
 {{- end }}
+{{- $pv := $sh.postgresVolume | default dict -}}
+{{- if and (ne .Values.postgres.mode "cnpg") (or $pv.namespace $pv.claim) }}
+{{- if not (and $pv.namespace $pv.claim) }}
+{{- fail "systemHealth.postgresVolume needs both namespace and claim" }}
+{{- end }}
+{{- /* KOBE-966: the external Postgres' volume the pg_disk check reads from Prometheus. */}}
+- name: KAIJU_SYSTEM_HEALTH_PG_VOLUME
+  value: {{ printf "%s/%s" $pv.namespace $pv.claim | quote }}
+{{- end }}
 {{- if and (eq .Values.postgres.mode "cnpg") ($sh.cnpg | default dict).enabled }}
 {{- /* KOBE-930: the CNPG Cluster the pg_replication and backup_age checks read (Role above). */}}
 - name: KAIJU_SYSTEM_HEALTH_CNPG_CLUSTER

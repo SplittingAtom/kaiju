@@ -151,6 +151,18 @@
           "additionalProperties": false,
           "properties": { "enabled": { "type": "boolean" } }
         },
+        "postgresVolume": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "KOBE-966: an external Postgres' volume in this cluster, for the pg_disk check (both or neither).",
+          "properties": {
+            "namespace": {
+              "type": "string",
+              "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)?$"
+            },
+            "claim": { "type": "string", "pattern": "^([a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?)?$" }
+          }
+        },
         "testOverrides": {
           "type": "object",
           "additionalProperties": false,
@@ -1439,9 +1451,10 @@
           "additionalProperties": false,
           "properties": {
             "parameters": {
-              "type": "object",
-              "additionalProperties": { "type": "string" }
+              "type": ["object", "null"],
+              "additionalProperties": { "type": ["string", "null"] }
             },
+            "resources": { "$ref": "#/$defs/resources" },
             "backup": {
               "type": "object",
               "description": "Passed verbatim to the CloudNativePG Cluster's spec.backup (e.g. barmanObjectStore, retentionPolicy)"

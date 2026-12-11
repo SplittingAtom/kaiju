@@ -26,7 +26,7 @@ import { ExternalScanRunner } from "../skills/registry/external-scan.js";
 import { createAttachmentStager } from "../uploads/attach.js";
 import { createViewingReader } from "../workspace-files/viewing.js";
 import { createWorkspaceSync, type WorkspaceSync } from "../workspace-sync/index.js";
-import { checkConnectionBudget } from "./db-budget.js";
+import { checkConnectionBudget, SITE_FACTS_POOL_MAX } from "./db-budget.js";
 import { seedAtStart, startServerJobs } from "./jobs.js";
 import type { ReclaimSettings } from "../sandbox-lifecycle/reclaim.js";
 import type { SandboxSettings } from "../sandbox/config.js";
@@ -297,6 +297,7 @@ function checkConnectionBudgetSoon(config: Config, deps: ServerDeps | undefined,
         serverReplicas: config.dbBudget.serverReplicas,
         poolMax: config.dbPools.max,
         streamPoolMax: config.dbPools.streamMax,
+        siteFactsPoolMax: SITE_FACTS_POOL_MAX,
         peerConnections: config.dbBudget.peerConnections,
       },
       log,
