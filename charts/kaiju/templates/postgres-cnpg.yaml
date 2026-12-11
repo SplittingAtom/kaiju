@@ -91,6 +91,25 @@ spec:
   plugins:
     {{- toYaml . | nindent 4 }}
   {{- end }}
+  {{- $vectorSql := "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN CREATE EXTENSION IF NOT EXISTS vector SCHEMA public; END IF; END $$" }}
+  {{- $import := $c.import | default dict }}
+  {{- if $import.enabled }}
+  {{- if or (not $import.host) (not ($import.passwordSecret | default dict).name) }}
+  {{- fail "postgres.cnpg.import needs host and passwordSecret.name: the old server and a Secret with its user's password (docs/install.md, Moving to bundled Postgres)" }}
+  {{- end }}
+  # The old server, read once while the Cluster is created (KOBE-967 import).
+  externalClusters:
+    - name: import-source
+      connectionParameters:
+        host: {{ $import.host | quote }}
+        port: {{ $import.port | default 5432 | toString | quote }}
+        user: {{ $import.user | default "postgres" | quote }}
+        dbname: {{ $import.database | default "kobe" | quote }}
+        sslmode: {{ $import.sslmode | default "prefer" | quote }}
+      password:
+        name: {{ $import.passwordSecret.name }}
+        key: {{ $import.passwordSecret.key | default "password" }}
+  {{- end }}
   bootstrap:
     initdb:
       database: kobe
@@ -99,7 +118,18 @@ spec:
       # memory, when the image has it (the default image does). The migration role is never a
       # superuser and cannot create it; existing clusters: docs/install.md.
       postInitApplicationSQL:
-        - "DO $$ BEGIN IF EXISTS (SELECT 1 FROM pg_available_extensions WHERE name = 'vector') THEN CREATE EXTENSION IF NOT EXISTS vector SCHEMA public; END IF; END $$"
+        - {{ $vectorSql | quote }}
+      {{- if $import.enabled }}
+      # Moving an existing database in (KOBE-967): dumped from the old server and restored owned
+      # by kobe_owner; the migrate Job then resets kobe_app's grants.
+      import:
+        type: microservice
+        databases: [{{ $import.database | default "kobe" | quote }}]
+        source:
+          externalCluster: import-source
+        postImportApplicationSQL:
+          - {{ $vectorSql | quote }}
+      {{- end }}
   managed:
     {{- if not $c.readServices }}
     # Only -rw is used by Kaiju (KOBE-967).

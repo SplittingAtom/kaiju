@@ -193,3 +193,54 @@ server:
     }
   });
 });
+
+describe("one-time import into a new Cluster (KOBE-967)", () => {
+  it("is off by default: a plain initdb", () => {
+    const spec = clusterOf(render())?.spec;
+    expect(spec.bootstrap.initdb.import).toBeUndefined();
+    expect(spec.externalClusters).toBeUndefined();
+  });
+
+  it("imports one database from the old server, with its password from a Secret", () => {
+    const spec = clusterOf(
+      render(`
+postgres:
+  cnpg:
+    import:
+      enabled: true
+      host: pg.kaiju-deps.svc
+      passwordSecret: { name: old-pg, key: password }
+`),
+    )?.spec;
+    expect(spec.externalClusters).toEqual([
+      {
+        name: "import-source",
+        connectionParameters: {
+          host: "pg.kaiju-deps.svc",
+          port: "5432",
+          user: "postgres",
+          dbname: "kobe",
+          sslmode: "prefer",
+        },
+        password: { name: "old-pg", key: "password" },
+      },
+    ]);
+    expect(spec.bootstrap.initdb).toMatchObject({
+      database: "kobe",
+      owner: "kobe_owner",
+      import: {
+        type: "microservice",
+        databases: ["kobe"],
+        source: { externalCluster: "import-source" },
+      },
+    });
+    // pgvector exists before the dump's vector columns are restored, and after.
+    expect(spec.bootstrap.initdb.import.postImportApplicationSQL[0]).toContain("vector");
+  });
+
+  it("refuses an import without a host or a password Secret", () => {
+    expect(() => render("postgres:\n  cnpg:\n    import:\n      enabled: true\n")).toThrow(
+      /postgres.cnpg.import/,
+    );
+  });
+});

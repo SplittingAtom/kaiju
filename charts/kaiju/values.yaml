@@ -805,6 +805,21 @@ postgres:
     # The -ro (standbys) and -r (any instance) Services. Kaiju only ever uses -rw; false removes
     # the other two (CloudNativePG 1.24+).
     readServices: true
+    # One-time import of an existing Kaiju database into a NEW Cluster (KOBE-967): moving from an
+    # external Postgres to the bundled one (docs/install.md "Moving to bundled Postgres"). Read
+    # only when the Cluster is created; stop Kaiju's writes to the old server first. The password
+    # Secret (in the release namespace) holds the source user's password; the user must be able
+    # to read every table (the source's superuser or database owner).
+    import:
+      enabled: false
+      host: ""
+      port: 5432
+      database: kobe
+      user: postgres
+      sslmode: prefer
+      passwordSecret:
+        name: ""
+        key: password
     # A CloudNativePG Pooler (PgBouncer) between the app and Postgres (KOBE-967). Off by default:
     # Kaiju's pools already bound the connections, LISTEN and session advisory locks need session
     # mode (one server connection per client connection, so nothing is saved), and it adds a hop
