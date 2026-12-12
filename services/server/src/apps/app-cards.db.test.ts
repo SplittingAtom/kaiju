@@ -650,6 +650,7 @@ describe("KOBE-440 re-review (LOW-R1, LOW-R2)", () => {
       {
         startDeadlineMs: 3_600_000,
         compactionDeadlineMs: 3_600_000,
+        progressDeadlineMs: 3_600_000,
         stallMs: 0,
         stopResendMs: 3_600_000,
       },

@@ -367,6 +367,7 @@ describe("hot thread queries use the team-leading index with the break-glass pol
         {
           startDeadlineMs: 60_000,
           compactionDeadlineMs: 60_000,
+          progressDeadlineMs: 60_000,
           stopResendMs: 60_000,
           stallMs: 60_000,
         } as Parameters<typeof sweepRuns>[1],

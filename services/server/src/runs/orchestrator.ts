@@ -508,6 +508,9 @@ export class DbRunOrchestrator implements ServerRunOrchestrator {
     for (const lost of result.lostStarts) {
       await each("lost start", lost.runId, () => core.dispatch.recoverStart(lost));
     }
+    for (const stalled of result.stalledRuns) {
+      await each("stalled run", stalled.runId, () => core.dispatch.failStalledRun(stalled));
+    }
     for (const stale of result.staleCompactions) {
       await each("stale compaction", stale.runId, () => core.dispatch.failStaleCompaction(stale));
     }
