@@ -66,8 +66,14 @@ console.log(`generate-guide: ${pages.length} page(s) -> ${relative(PKG, OUT)}`);
 
 let notes;
 try {
+  // A missing folder is an error, never "no notes": an image built without docs/release-notes
+  // in its context shipped a What's new dialog with nothing in it (KOBE-1000, gate1 121126-3).
+  if (NOTES !== null && !existsSync(NOTES)) {
+    console.error(`generate-guide: cannot read the release notes: ${NOTES} does not exist`);
+    process.exit(1);
+  }
   const noteFiles =
-    NOTES !== null && existsSync(NOTES)
+    NOTES !== null
       ? readdirSync(NOTES, { withFileTypes: true })
           .filter((e) => e.isFile() && e.name !== "README.md")
           .map((e) => e.name)

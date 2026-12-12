@@ -72,4 +72,17 @@ describe("scripts/generate-guide.mjs", () => {
     expect(r.status).toBe(1);
     expect(r.stderr).toContain("docs/release-notes/2026-12-11-t.yaml: summary is required");
   });
+
+  it("exits 1 when the release notes folder is missing, never building without notes", () => {
+    const r = run({ "a.md": PAGE, "sub/b.md": B }, {});
+    rmSync(join(dir, "notes"), { recursive: true });
+    const again = spawnSync(
+      process.execPath,
+      [SCRIPT, join(dir, "guide"), join(dir, "pages.ts"), join(dir, "notes")],
+      { encoding: "utf8" },
+    );
+    expect(r.status, r.stderr).toBe(0);
+    expect(again.status).toBe(1);
+    expect(again.stderr).toContain("cannot read the release notes");
+  });
 });
