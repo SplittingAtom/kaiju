@@ -60,6 +60,8 @@ source e2e/lib/gate-common.sh
 source e2e/gate2/scan.sh
 # shellcheck source=gate2/sandbox.sh
 source e2e/gate2/sandbox.sh
+# shellcheck source=gate2/day.sh
+source e2e/gate2/day.sh
 
 # The Gate 1 client's helpers (everything above its MODES) plus the Gate 2 steps.
 CLIENT_JS="$(sed '/^const MODES = {/,$d' e2e/gate1/client.mjs; cat e2e/gate2/client.mjs)"
@@ -295,6 +297,13 @@ if [[ "$STEPS" == *" replicas "* ]] && sbx_need "replicas"; then
     rstep() { client "$(printf '{"mode":"replica-budget","base":"%s","admin":%s,"teamId":"%s","userId":"%s","action":"%s","headroom":%s}' "$BASE" "$U_T1" "$TEAM" "$T2" "$1" "$HEADROOM")"; }
     UNDO+=("client '$(printf '{"mode":"replica-budget","base":"%s","admin":%s,"teamId":"%s","userId":"%s","action":"clear"}' "$BASE" "$U_T1" "$TEAM" "$T2")'")
     body='{"model":"openai/gpt-fake","max_tokens":3,"messages":[{"role":"user","content":"hi"}]}'
+    # KOBE-980: the budget and its ledger are per UTC day; a step that crossed midnight read the
+    # new day's spend (0) against the old day's baseline. Start with 3 minutes of the day left.
+    day_wait=$(utc_day_wait "$($KUBECTL -n "$NS" exec "$SERVER" -c server -- date -u +%s)" 180)
+    if ((day_wait > 0)); then
+      echo "     UTC midnight is near: waiting ${day_wait}s so the step stays inside one day"
+      sleep "$day_wait"
+    fi
     # KOBE-259: a request whose input estimate (about 22 tokens here) exceeds the budget's limit is
     # refused outright, so the member first spends a few calls today: the limit (spent + headroom)
     # is then above one request's input.

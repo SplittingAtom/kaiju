@@ -121,10 +121,15 @@ function totp(uri, at = Date.now()) {
   });
 }
 
-/** The Owner invites a new person to the site: the invitation is mailed (no token here). */
+/**
+ * The Owner invites a new person to the site: the invitation is mailed (no token here). Retried
+ * only when the request never got an answer (KOBE-980: "fetch failed" once in the merge queue).
+ */
 async function u1Invite() {
-  const owner = await ownerSession();
-  const r = await owner.call("POST", "/v1/site/invites", { email: config.email });
+  const r = await withConnectionRetry(async () => {
+    const owner = await ownerSession();
+    return owner.call("POST", "/v1/site/invites", { email: config.email });
+  });
   out("site_invite", statusOf(r));
 }
 

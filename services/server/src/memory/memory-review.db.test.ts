@@ -4,6 +4,7 @@ import { semanticMemoryErrorSchema } from "@kaiju/protocol";
 import { withTeam } from "@kaiju/db";
 import { noticeCandidatesReady } from "./review/notify.js";
 import { statementHash } from "./learn/validate.js";
+import { NEAR_DUPLICATE_SIMILARITY } from "./items/duplicates.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { must } from "../testing/event-stream-fixture.js";
 import { openHarness, type Harness } from "../testing/harness.js";
@@ -22,7 +23,12 @@ const ids = { site: "", admin: "", member: "", other: "" };
 const as = {} as Record<keyof typeof ids, TestBrowser>;
 const REVIEW = "/v1/memory/review";
 const ITEMS = "/v1/memory/semantic/items";
-const unique = (label: string) => `${label} ${randomUUID().slice(0, 8)}`;
+/**
+ * A statement no other test's statement resembles (KOBE-980): the whole UUID, so two statements
+ * with the same label stay far below the near-duplicate threshold. An 8-character suffix left the
+ * label's trigrams dominant (~0.53), and a few shared hex trigrams pushed it over 0.6 now and then.
+ */
+const unique = (label: string) => `${label} ${randomUUID()}`;
 /** Status and code; `invalid_request` is the item store's own code beside the contract's. */
 const codeOf = (r: { status: number; json: unknown }) => {
   const code = (r.json as { code?: unknown }).code;
@@ -427,6 +433,21 @@ describe("an update whose target changed since the pass (KOBE-779, P2-46)", () =
       version: 2,
       scope: "team",
     });
+  });
+});
+
+describe("test data (KOBE-980)", () => {
+  it("statements of the same label never count as near-duplicates of each other", async () => {
+    for (const label of ["We ship on Tuesdays", "We ship on Tuesdays and Thursdays"]) {
+      for (let i = 0; i < 20; i += 1) {
+        const { rows } = await h.admin.query<{ s: number }>(
+          `SELECT similarity($1, $2)::float8 AS s`,
+          [unique(label), unique(label)],
+        );
+        // Well clear of the threshold, not just under it.
+        expect(Number(rows[0]?.s)).toBeLessThan(NEAR_DUPLICATE_SIMILARITY - 0.2);
+      }
+    }
   });
 });
 
