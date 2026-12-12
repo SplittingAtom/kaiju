@@ -33,6 +33,11 @@ export const RUNS_EVENTS = {
   "run.queue_reordered": event("team", { threadId: id, queued: count }),
   /** The thread owner retried an interrupted run; `runId` is the new run (D14; KOBE-30). */
   "run.retried": event("team", { runId: id, threadId: id, retryOfRunId: id }),
+  /**
+   * The run sweep failed a message run that recorded nothing for `idleMinutes` (KOBE-994: its
+   * events stopped, e.g. at a database failover; system). Pi was told to abort it.
+   */
+  "run.failed_stalled": event("team", { runId: id, threadId: id, idleMinutes: count }),
   /** A run ended because a budget is used up, after its current step (D30; system). */
   "run.budget_stopped": event("team", {
     runId: id,

@@ -46,6 +46,8 @@ Changes made after the last sync are not recovered, even if that server comes ba
 
 **The agent seems stuck.** Look for an approval card waiting for you higher up in the answer. If
 there is none, press **Stop** and send your message again, or **Retry** an interrupted answer.
+An answer that shows nothing new for an hour (not counting a wait for your approval) is ended for
+you with "The run stopped making progress, so Kaiju ended it."; send your message again.
 
 **My message did not go out.** While the agent works, Enter queues your message until the run
 ends. Use **Steer**, next to **Queue** in the message box, to pass it into the running agent

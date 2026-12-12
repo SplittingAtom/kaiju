@@ -23,6 +23,12 @@ export interface RunTuning {
    * the sweep fails it and aborts it. Above the `thread.compact` command deadline.
    */
   readonly compactionDeadlineMs: number;
+  /**
+   * A message run still `running` (not waiting for an approval) with no new event for this long
+   * has stalled (KOBE-994: e.g. its events stopped at a database cut): the sweep fails it with
+   * `no_progress`, tells Pi to abort it and moves the queue on.
+   */
+  readonly progressDeadlineMs: number;
   /** A thread with queued runs and nothing active for this long is promoted by the sweep. */
   readonly stallMs: number;
   /** Sweep interval (jittered). */
@@ -42,6 +48,7 @@ export const RUN_DEFAULTS: RunTuning = {
   stopGraceMs: 10_000,
   startDeadlineMs: 150_000,
   compactionDeadlineMs: 15 * 60_000,
+  progressDeadlineMs: 60 * 60_000,
   stallMs: 30_000,
   sweepMs: 15_000,
   advanceAttempts: 4,

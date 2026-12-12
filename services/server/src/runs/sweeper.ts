@@ -31,8 +31,19 @@ export interface PendingStop {
   readonly ageMs: number;
 }
 
+/** A message run with no progress past `progressDeadlineMs` (KOBE-994). */
+export interface StalledRun {
+  readonly teamId: string;
+  readonly runId: string;
+  readonly threadId: string;
+  /** The Workspace is active: only then may the thread's queue move on. */
+  readonly advance: boolean;
+}
+
 export interface RunSweepResult {
   readonly lostStarts: readonly LostStart[];
+  /** Message runs with no new event past `progressDeadlineMs` (KOBE-994). */
+  readonly stalledRuns: readonly StalledRun[];
   /** Compaction runs older than their deadline (KOBE-213): their requester is gone. */
   readonly staleCompactions: readonly StaleCompaction[];
   readonly pendingStops: readonly PendingStop[];
@@ -54,6 +65,7 @@ export interface SweepTuning {
   readonly startDeadlineMs: number;
   /** Longer than a compaction's whole command deadline (wake + Pi's 10 min). */
   readonly compactionDeadlineMs: number;
+  readonly progressDeadlineMs: number;
   readonly stallMs: number;
   readonly stopResendMs: number;
 }
@@ -110,6 +122,50 @@ async function staleCompactions(
   }));
 }
 
+/**
+ * When the run last made progress: its newest event (`last_seq` is the newest seq), else its
+ * start. Shared with the re-check under the run lock ({@link stalledMinutesInTx}).
+ */
+const lastProgressSql = sql`GREATEST(r.started_at,
+  (SELECT e.created_at FROM run_events e
+    WHERE e.team_id = r.team_id AND e.run_id = r.id AND e.seq = r.last_seq))`;
+
+/** The stall condition on `runs r` (KOBE-994); stops in flight are the stop sweep's. */
+function stalledSql(deadlineMs: number) {
+  return sql`r.status = 'running' AND r.kind = 'message' AND r.stop_mode IS NULL
+       AND r.started_at IS NOT NULL
+       AND ${lastProgressSql} < now() - make_interval(secs => ${secs(deadlineMs)})`;
+}
+
+async function stalledRuns(
+  tx: KaijuTx,
+  teamId: string,
+  deadlineMs: number,
+  advance: boolean,
+): Promise<StalledRun[]> {
+  const res = await tx.execute<{ id: string; thread_id: string }>(sql`
+    SELECT r.id, r.thread_id FROM runs r
+     WHERE r.team_id = ${teamId} AND ${stalledSql(deadlineMs)}`);
+  return res.rows.map((r) => ({ teamId, runId: r.id, threadId: r.thread_id, advance }));
+}
+
+/**
+ * Re-check of one run under its row lock, so an event that just landed keeps it (KOBE-994): the
+ * whole minutes since its last progress, or undefined when it is not stalled (any more).
+ */
+export async function stalledMinutesInTx(
+  tx: KaijuTx,
+  teamId: string,
+  runId: string,
+  deadlineMs: number,
+): Promise<number | undefined> {
+  const res = await tx.execute<{ idle_minutes: string | number }>(sql`
+    SELECT floor(extract(epoch FROM now() - ${lastProgressSql}) / 60) AS idle_minutes FROM runs r
+     WHERE r.team_id = ${teamId} AND r.id = ${runId} AND ${stalledSql(deadlineMs)}`);
+  const row = res.rows[0];
+  return row === undefined ? undefined : Math.max(0, Number(row.idle_minutes));
+}
+
 async function pendingStops(tx: KaijuTx, teamId: string, resendMs: number): Promise<PendingStop[]> {
   const res = await tx.execute<{
     id: string;
@@ -164,7 +220,7 @@ async function stalledThreads(tx: KaijuTx, teamId: string, stallMs: number) {
 
 /**
  * Finds work a replica dropped (crash between commit and the next step): lost starts, unsent or
- * unanswered stops, stalled queues. Read-only; the orchestrator acts on each finding with a
+ * unanswered stops, stalled queues, runs with no progress (KOBE-994). Read-only; the orchestrator acts on each finding with a
  * re-check under the thread lock, so concurrent sweeps on every replica are harmless. Per team
  * (team tables are only readable inside withTeam); a failing team is logged and skipped.
  */
@@ -174,6 +230,7 @@ export async function sweepRuns(
   log: Logger,
 ): Promise<RunSweepResult> {
   const lost: LostStart[] = [];
+  const stalledRunList: StalledRun[] = [];
   const compactions: StaleCompaction[] = [];
   const stops: PendingStop[] = [];
   const stalled: { teamId: string; threadId: string }[] = [];
@@ -190,7 +247,11 @@ export async function sweepRuns(
     try {
       await withTeam(db, teamId, async (tx) => {
         stops.push(...(await pendingStops(tx, teamId, tuning.stopResendMs)));
-        if (state !== "active") return;
+        // Ending a stalled run is safe in a Workspace pending deletion too (like a stop); its
+        // queue then waits for the deletion, which cancels it (KOBE-994).
+        const active = state === "active";
+        stalledRunList.push(...(await stalledRuns(tx, teamId, tuning.progressDeadlineMs, active)));
+        if (!active) return;
         lost.push(...(await lostStarts(tx, teamId, tuning.startDeadlineMs)));
         compactions.push(...(await staleCompactions(tx, teamId, tuning.compactionDeadlineMs)));
         stalled.push(...(await stalledThreads(tx, teamId, tuning.stallMs)));
@@ -202,6 +263,7 @@ export async function sweepRuns(
   }
   return {
     lostStarts: lost,
+    stalledRuns: stalledRunList,
     staleCompactions: compactions,
     pendingStops: stops,
     stalledThreads: stalled,
