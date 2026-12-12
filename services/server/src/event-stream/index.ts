@@ -5,7 +5,9 @@ export {
   MAX_EVENT_PAYLOAD_BYTES,
   appendRunEvents,
   appendRunEventsInTx,
+  deferRunHints,
   withAppendTx,
+  type RunHintSink,
   type AppendErrorCode,
   type NewRunEvent,
 } from "./append.js";
@@ -15,6 +17,13 @@ export {
   type RunEventBatcher,
   type RunEventBatcherOptions,
 } from "./batcher.js";
+export {
+  HINT_NOTIFIER_DEFAULTS,
+  createRunHintNotifier,
+  pgHintSender,
+  type RunHintNotifier,
+  type RunHintNotifierOptions,
+} from "./hint-notifier.js";
 export {
   HUB_DEFAULTS,
   createRunEventHub,

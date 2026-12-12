@@ -12,6 +12,7 @@ import type { DbTimeouts } from "./config.js";
 import type { ConnectorProbe } from "./connectors/probe.js";
 import type { ConnectorUrlPolicy } from "./connectors/url-policy.js";
 import type { HubOptions } from "./event-stream/hub.js";
+import type { RunHintNotifierOptions } from "./event-stream/hint-notifier.js";
 import type { StreamTimings } from "./event-stream/stream.js";
 import type { Mailer } from "./mail/mailer.js";
 import type { ModelDiscovery } from "./models/discovery.js";
@@ -65,6 +66,8 @@ export interface ServerDepsOptions {
     readonly timings?: Partial<StreamTimings>;
     /** Connections of the stream read pool (default STREAM_POOL_MAX). */
     readonly poolMax?: number;
+    /** Post-commit run hints (KOBE-979; default HINT_NOTIFIER_DEFAULTS). */
+    readonly hints?: Partial<Omit<RunHintNotifierOptions, "send" | "log">>;
   };
   /** SIEM destinations configured by Helm values (KOBE-19); the admin health view lists them. */
   readonly auditForwardingDestinations?: readonly ForwardDestination[];

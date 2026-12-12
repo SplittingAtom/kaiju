@@ -1,7 +1,7 @@
 /**
  * Postgres connection budget (KOBE-736, storage review STO-5). Every server pod holds up to its
- * query pool, its event-stream read pool, its Site facts pool (KOBE-934, counted since KOBE-966)
- * and one LISTEN connection; the chart passes the server's replica count and the full pools of
+ * query pool, its event-stream read pool, its Site facts pool (KOBE-934, counted since KOBE-966),
+ * one LISTEN connection and one run hint connection (KOBE-979); the chart passes the server's replica count and the full pools of
  * every other component that connects (scheduler, model gateway, egress proxy). At start the server compares the total with `max_connections` and warns
  * when it leaves less than {@link BUDGET_HEADROOM} free. An estimate of full pools in steady state:
  * rollout surge pods, the migration Job and backups come on top, and nothing is refused.
@@ -13,6 +13,13 @@
  * this size too (`charts/kaiju/templates/_helpers.tpl`, pinned by its db-connections test).
  */
 export const SITE_FACTS_POOL_MAX = 4;
+
+/**
+ * The run hint connection (KOBE-979) of every server and scheduler process: post-commit event
+ * stream hints go out on a connection of their own, so a busy query pool never holds them up. The
+ * chart counts the scheduler's (`$hints` in `charts/kaiju/templates/_helpers.tpl`).
+ */
+export const HINT_CONNECTIONS = 1;
 
 /** Connections kept free for superusers, the migration Job and operators. */
 export const BUDGET_HEADROOM = 10;
@@ -28,11 +35,12 @@ export interface ConnectionBudgetInput {
 }
 
 /**
- * connections = server replicas x (pool + stream pool + Site facts pool + 1 listener) + the other
- * components.
+ * connections = server replicas x (pool + stream pool + Site facts pool + 1 listener + 1 hint
+ * connection) + the other components.
  */
 export function connectionBudget(input: ConnectionBudgetInput): number {
-  const perPod = input.poolMax + input.streamPoolMax + input.siteFactsPoolMax + 1;
+  const perPod =
+    input.poolMax + input.streamPoolMax + input.siteFactsPoolMax + 1 + HINT_CONNECTIONS;
   return input.serverReplicas * perPod + input.peerConnections;
 }
 

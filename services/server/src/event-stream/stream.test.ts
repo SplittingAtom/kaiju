@@ -276,6 +276,41 @@ describe("run event stream", () => {
     await reader.cancel();
   });
 
+  it("re-reads a quiet run every quietReadMs, so a lost hint delays its final event by seconds (KOBE-979)", async () => {
+    vi.useFakeTimers();
+    const log = new FakeLog();
+    const { reader, ends } = open(log, new FakeHub(), 0, {
+      keepaliveMs: 60_000,
+      safetyReadMs: 60_000,
+      stallTimeoutMs: 120_000,
+      quietReadMs: 3_000,
+    });
+    await reader.next(); // retry
+    log.append(2, true); // the run ends; its hint is lost
+    const rest = reader.rest();
+    await vi.advanceTimersByTimeAsync(5_000); // within 1.5 x quietReadMs, far before safetyReadMs
+    expect(seqs(await rest)).toEqual([1, 2]);
+    expect(ends).toEqual(["terminal"]);
+  });
+
+  it("does not re-read before quietReadMs after a read", async () => {
+    vi.useFakeTimers();
+    const log = new FakeLog();
+    const { reader } = open(log, new FakeHub(), 0, {
+      keepaliveMs: 60_000,
+      safetyReadMs: 60_000,
+      stallTimeoutMs: 120_000,
+      quietReadMs: 3_000,
+    });
+    await reader.next(); // retry
+    const reads = log.reads;
+    await vi.advanceTimersByTimeAsync(2_900);
+    expect(log.reads).toBe(reads);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(log.reads).toBe(reads + 1);
+    await reader.cancel();
+  });
+
   it("does not query Postgres on keep-alive ticks before safetyReadMs", async () => {
     const log = new FakeLog();
     const { reader } = open(log, new FakeHub(), 0, { keepaliveMs: 10, safetyReadMs: 60_000 });

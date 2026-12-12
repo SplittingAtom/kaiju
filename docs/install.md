@@ -1497,23 +1497,25 @@ Every Kaiju pod that uses the database holds up to a fixed number of connections
 open lazily, so a quiet install uses far fewer; size Postgres for the full pools, because peaks
 and rollouts fill them.
 
-| Component     | Per pod (chart value)                                                                                                              | Default pods | Default total |
-| ------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
-| server        | query pool `server.database.poolMax` (10) + event-stream pool `server.database.streamPoolMax` (4) + Site facts pool (4) + 1 LISTEN | 2            | 38            |
-| scheduler     | `scheduler.database.poolMax` (10) + Site facts pool (4) + 1 LISTEN                                                                 | 1            | 15            |
-| model gateway | `modelGateway.database.poolMax` (10) + 1 LISTEN + member rate limiter `modelGateway.database.ratePoolMax` (2)                      | 2            | 26            |
-| egress proxy  | `egressProxy.database.poolMax` (10) + 1 LISTEN                                                                                     | 1            | 11            |
-| **total**     | connections = replicas x (pools + listener), summed over components                                                                |              | **90**        |
+| Component     | Per pod (chart value)                                                                                                                            | Default pods | Default total |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------- |
+| server        | query pool `server.database.poolMax` (10) + event-stream pool `server.database.streamPoolMax` (4) + Site facts pool (4) + 1 LISTEN + 1 run hints | 2            | 40            |
+| scheduler     | `scheduler.database.poolMax` (10) + Site facts pool (4) + 1 LISTEN + 1 run hints                                                                 | 1            | 16            |
+| model gateway | `modelGateway.database.poolMax` (10) + 1 LISTEN + member rate limiter `modelGateway.database.ratePoolMax` (2)                                    | 2            | 26            |
+| egress proxy  | `egressProxy.database.poolMax` (10) + 1 LISTEN                                                                                                   | 1            | 11            |
+| **total**     | connections = replicas x (pools + listener + run hints), summed over components                                                                  |              | **93**        |
 
 The Site facts pool (KOBE-934; fixed at 4, counted since KOBE-966) reads members' Site credential
-facts from inside a team transaction without waiting on the query pool. The MCP proxy, the web
-and Bifrost hold no Postgres connection.
+facts from inside a team transaction without waiting on the query pool. The run hints connection
+(KOBE-979, one per server and scheduler pod) sends the event stream's NOTIFY hints after each
+commit, so a busy query pool never holds them up. The MCP proxy, the web and Bifrost hold no
+Postgres connection.
 
 On top of that: a rollout starts one extra pod per Deployment before the old one stops (server
-+19, scheduler +15, model gateway +13, egress proxy +11 at the defaults, so +58 if every
++20, scheduler +16, model gateway +13, egress proxy +11 at the defaults, so +60 if every
 Deployment rolls at once), the migration Job uses 2, `kaiju backup` up to 4, and Postgres reserves
 `superuser_reserved_connections` (3) for superusers. At the defaults a full rollout peaks near
-160 if every pool were full at once; in practice pools rarely are (an idle install holds about
+165 if every pool were full at once; in practice pools rarely are (an idle install holds about
 15). The bundled CloudNativePG cluster defaults to `max_connections: "200"` for this reason
 ([Postgres sizing](#postgres-sizing)); PostgreSQL's own default of 100 is too low for the chart
 defaults. Give Postgres headroom when you add replicas or raise pool sizes:
@@ -1536,7 +1538,8 @@ defaults. Give Postgres headroom when you add replicas or raise pool sizes:
 Each connection names its service in `pg_stat_activity.application_name`: `kaiju-server` /
 `kaiju-scheduler` (query pool), `kaiju-event-stream` (the server's stream pool),
 `kaiju-server-listen` / `kaiju-scheduler-listen` (the one LISTEN connection per process, which
-carries every notification channel), `kaiju-gateway`, `kaiju-gateway-listen` and `kaiju-gateway-rate`
+carries every notification channel), `kaiju-server-hints` / `kaiju-scheduler-hints` (the run
+hints connection, KOBE-979), `kaiju-gateway`, `kaiju-gateway-listen` and `kaiju-gateway-rate`
 (the member rate limiter's pool, KOBE-810),
 `kaiju-egress-proxy` and `kaiju-egress-proxy-listen`, `kaiju-migrate`, `kaiju-cli`:
 
@@ -1567,13 +1570,13 @@ The chart's defaults (two server and two model gateway replicas, the pools above
 bundled CloudNativePG cluster's default settings are sized for **10 members running 30 chat
 sessions at once** (KOBE-966). What one active chat session costs Postgres:
 
-| Per active session           | Cost                                                                                                                                                                                                                                          |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Sending a message            | a few short transactions: the run and its first events, the thread, the memory recall for the run                                                                                                                                             |
-| While the answer streams     | one append transaction per batch of sandbox frames (at most every 75 ms, so at most about 13 a second): the run's cursor (`runs` row update), the new `run_events` rows, mirrored `thread_entries` when a message completes, and one `NOTIFY` |
-| Each member watching the run | one read of the new events per `NOTIFY` on the event-stream pool of the server pod that holds the stream (reads of one run are shared on a pod)                                                                                               |
-| Each model call              | on the model gateway: a budget reservation and a member-rate check (one round trip each, the rate check on its own small pool), then `run_usage` rows; member and budget facts are cached for a few seconds                                   |
-| Connections                  | none of its own: every pool is shared, a transaction holds a connection for a few milliseconds, and the event stream holds none while it waits for the next `NOTIFY`                                                                          |
+| Per active session           | Cost                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sending a message            | a few short transactions: the run and its first events, the thread, the memory recall for the run                                                                                                                                                                                                                                                                |
+| While the answer streams     | one append transaction per batch of sandbox frames (at most every 75 ms, so at most about 13 a second): the run's cursor (`runs` row update), the new `run_events` rows, mirrored `thread_entries` when a message completes; no `NOTIFY` (KOBE-979: each server pod sends the hints after commit, at most one `NOTIFY` transaction every 20 ms for all its runs) |
+| Each member watching the run | one read of the new events per `NOTIFY` on the event-stream pool of the server pod that holds the stream (reads of one run are shared on a pod)                                                                                                                                                                                                                  |
+| Each model call              | on the model gateway: a budget reservation and a member-rate check (one round trip each, the rate check on its own small pool), then `run_usage` rows; member and budget facts are cached for a few seconds                                                                                                                                                      |
+| Connections                  | none of its own: every pool is shared, a transaction holds a connection for a few milliseconds, and the event stream holds none while it waits for the next `NOTIFY`                                                                                                                                                                                             |
 
 So 30 sessions, about half of them streaming at any moment, come to a few hundred short
 transactions a second; the pools at their defaults (10 + 4 per server pod) are not the limit, and
@@ -1585,18 +1588,20 @@ p95 latencies, the peak connections, lock waits and the transaction rate.
 minutes, about 800 turns: no errors, at most 58 connections in use (of 200), about 700
 transactions a second, Postgres at under one CPU and about 550 MiB. p95: sending a message
 0.5-1.2 s, first event 0.6-1.4 s, a whole turn 11 s (mostly the sandbox and model path), thread
-reads 0.1-0.2 s. The first limit is commit latency: every streamed batch sends a `NOTIFY`, and
+reads 0.1-0.2 s. The first limit was commit latency: every streamed batch sent a `NOTIFY`, and
 Postgres serialises the commits of notifying transactions on one lock through their WAL flush,
-so the storage's fsync time sets the pace (lock waits over 1 s appear in the log with
-`log_lock_waits`). Put Postgres on storage with low fsync latency (local SSD, or Longhorn with
-data locality) before adding members.
+so the storage's fsync time set the pace (lock waits over 1 s appear in the log with
+`log_lock_waits`). Since KOBE-979 the streamed batches commit without a `NOTIFY` (they can share
+WAL flushes) and each server pod sends the hints afterwards, coalesced per run; fsync latency
+still bounds the commit rate, so put Postgres on storage with low fsync latency (local SSD, or
+Longhorn with data locality) before adding members.
 
 **Settings for this tier.** The bundled cluster's defaults (`postgres.cnpg.parameters` and
 `postgres.cnpg.resources`); apply the same to an external Postgres:
 
 | Setting                                                                             | Value                                         | Why                                                                                                      |
 | ----------------------------------------------------------------------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| `max_connections`                                                                   | 200                                           | the pools at the defaults (90) plus a full rollout, the migration Job, backups and operators (about 160) |
+| `max_connections`                                                                   | 200                                           | the pools at the defaults (93) plus a full rollout, the migration Job, backups and operators (about 165) |
 | `shared_buffers` / `effective_cache_size`                                           | 512MB / 1536MB                                | a quarter / three quarters of a 2 GiB pod                                                                |
 | `work_mem` / `maintenance_work_mem` / `autovacuum_work_mem`                         | 8MB / 128MB / 64MB                            | short OLTP queries; faster vacuum and index builds; each of the 3 autovacuum workers capped              |
 | `max_wal_size` / `min_wal_size` / `checkpoint_timeout`                              | 2GB / 256MB / 10min                           | fewer, spread-out checkpoints under streaming writes                                                     |
@@ -1771,8 +1776,9 @@ primary has it on disk; a failover can lose the last moments of commits that had
 standby yet (usually well under a second of writes). Synchronous replication waits for `number`
 standbys on every commit, so a failover loses nothing, at the price of a network round trip on
 every commit. Kaiju commits once per streamed event batch, so that round trip lands on every
-streaming answer, inside the window in which Postgres serialises every commit that sends a
-`NOTIFY`, so it lowers the number of concurrent sessions an install carries. With
+streaming answer (and on the hint transactions, inside the window in which Postgres serialises
+every commit that sends a `NOTIFY`), so it lowers the number of concurrent sessions an install
+carries. With
 `dataDurability: required` writes stop while too few standbys answer; `preferred` goes on without
 them.
 

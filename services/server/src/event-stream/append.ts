@@ -12,8 +12,16 @@ import {
   type KaijuEvent,
   type KaijuEventType,
 } from "@kaiju/protocol";
-import { runEvents, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
-import { encodeHint, RUN_EVENTS_CHANNEL } from "./notify.js";
+import {
+  CommitOutcomeUnknownError,
+  runEvents,
+  sql,
+  withTeam,
+  type KaijuDb,
+  type KaijuTx,
+} from "@kaiju/db";
+import { logger } from "../logger.js";
+import { encodeHint, notifyRunHints, RUN_EVENTS_CHANNEL } from "./notify.js";
 
 /**
  * Most events one append may write. Each row bumps `runs.last_seq` under the run's row lock (KOBE-29
@@ -98,11 +106,40 @@ function validate(events: readonly NewRunEvent[]): ValidEvent[] {
   });
 }
 
+/** Takes run event hints after commit (KOBE-979): the process's {@link RunHintNotifier}. */
+export interface RunHintSink {
+  /** False when it no longer takes hints (closed): the committer then sends the hint itself. */
+  hint(runId: string, seq: number): boolean;
+}
+
+/** Databases whose `withAppendTx` transactions hand their hints to a sink after commit. */
+const sinks = new WeakMap<KaijuDb, RunHintSink>();
+/** Hints of an open `withAppendTx` transaction (newest seq per run), sent if it commits. */
+const deferred = new WeakMap<KaijuTx, Map<string, number>>();
+
+/**
+ * From now on, appends in `withAppendTx(db, ...)` transactions commit without a NOTIFY and hand
+ * `{run, newest seq}` to `sink` once committed (KOBE-979: a NOTIFYing transaction holds Postgres's
+ * global notify lock through its commit's WAL flush, so per-append NOTIFYs serialise every
+ * streaming commit). Appends in other transactions keep their in-transaction NOTIFY. Returns a
+ * function that restores the previous sink.
+ */
+export function deferRunHints(db: KaijuDb, sink: RunHintSink): () => void {
+  const previous = sinks.get(db);
+  sinks.set(db, sink);
+  return () => {
+    if (previous) sinks.set(db, previous);
+    else sinks.delete(db);
+  };
+}
+
 /**
  * Appends events to a run inside the caller's transaction, which must be a `withTeam(teamId)`
- * transaction in READ COMMITTED (the default). Postgres first, then fan-out: the NOTIFY hint is
- * queued in the same transaction, and Postgres delivers it only if and when the transaction
- * commits, so a listener never hears of an event it can't read.
+ * transaction in READ COMMITTED (the default). Postgres first, then fan-out: the hint goes out
+ * only if and when the transaction commits, so a listener never hears of an event it can't read.
+ * In a `withAppendTx` transaction of a database with a hint sink ({@link deferRunHints}) the hint
+ * is handed to the sink after commit; otherwise it is a NOTIFY queued in the transaction, which
+ * Postgres delivers on commit.
  *
  * Locks the run row until commit (as the seq trigger would anyway). Lock order: a transaction
  * that also writes the run's thread must lock the thread row first (KOBE-29). Keep the
@@ -152,9 +189,13 @@ async function appendValid(
   rows.sort((a, b) => a.seq - b.seq);
   const newest = rows[rows.length - 1];
   if (!newest) return [];
-  await tx.execute(
-    sql`SELECT pg_notify(${RUN_EVENTS_CHANNEL}, ${encodeHint({ runId, seq: newest.seq })})`,
-  );
+  const later = deferred.get(tx);
+  if (later) later.set(runId, Math.max(later.get(runId) ?? 0, newest.seq));
+  else {
+    await tx.execute(
+      sql`SELECT pg_notify(${RUN_EVENTS_CHANNEL}, ${encodeHint({ runId, seq: newest.seq })})`,
+    );
+  }
   return rows.map(
     (r) =>
       ({
@@ -312,17 +353,51 @@ export async function appendRunEvents(
 }
 
 /**
+ * Sends hints the sink did not take, in a transaction of their own (best effort: a hint lost here
+ * costs the run's watchers one quiet-read interval, `quietReadMs`).
+ */
+async function notifyNow(db: KaijuDb, hints: readonly (readonly [string, number])[]) {
+  try {
+    await notifyRunHints(
+      db,
+      hints.map(([runId, seq]) => encodeHint({ runId, seq })),
+    );
+  } catch (err) {
+    logger.warn({ err, runs: hints.length }, "run event hints not sent after commit");
+  }
+}
+
+/**
  * `withTeam(teamId)` plus `SET LOCAL lock_timeout` (APPEND_LOCK_TIMEOUT), for callers that combine
  * `appendRunEventsInTx` with their own writes (KOBE-24: `runs.sandbox_seq`; KOBE-30: run status), so
- * a stuck lock holder surfaces as an error (55P03) instead of a hung writer.
+ * a stuck lock holder surfaces as an error (55P03) instead of a hung writer. With a hint sink on
+ * `db` ({@link deferRunHints}) the run hints of its appends go to the sink after commit (also
+ * when the commit's outcome is unknown: a hint for nothing costs one read).
  */
 export async function withAppendTx<T>(
   db: KaijuDb,
   teamId: string,
   fn: (tx: KaijuTx) => Promise<T>,
 ): Promise<T> {
-  return withTeam(db, teamId, async (tx) => {
-    await tx.execute(sql`SELECT set_config('lock_timeout', ${APPEND_LOCK_TIMEOUT}, true)`);
-    return fn(tx);
-  });
+  const sink = sinks.get(db);
+  const hints = new Map<string, number>();
+  const send = () => {
+    if (hints.size === 0) return;
+    // The sink as of now: shutdown may have removed or closed it while the transaction ran.
+    const current = sinks.get(db);
+    const refused = [...hints].filter(([runId, seq]) => current?.hint(runId, seq) !== true);
+    if (refused.length > 0) void notifyNow(db, refused);
+  };
+  try {
+    const out = await withTeam(db, teamId, async (tx) => {
+      if (sink) deferred.set(tx, hints);
+      await tx.execute(sql`SELECT set_config('lock_timeout', ${APPEND_LOCK_TIMEOUT}, true)`);
+      return fn(tx);
+    });
+    send();
+    return out;
+  } catch (err) {
+    if (err instanceof CommitOutcomeUnknownError) send();
+    throw err;
+  }
 }
