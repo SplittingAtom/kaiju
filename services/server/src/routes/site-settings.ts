@@ -36,6 +36,10 @@ import {
 import { readKaijuMode, storeKaijuMode } from "../kaiju-mcp/switches.js";
 import { storeGitSiteSettings } from "../git/site-settings.js";
 import { readSmartStartersAllowed, storeSmartStartersAllowed } from "../smart-starters/settings.js";
+import {
+  readContextStartersAllowed,
+  storeContextStartersAllowed,
+} from "../context-starters/settings.js";
 import { readJson } from "../http/request.js";
 
 export const settingsSchema = z
@@ -74,6 +78,8 @@ export const settingsSchema = z
       .optional(),
     /** Whether Workspaces may turn Smart Starters on (KOBE-893, SS2): default true. */
     smartStartersAllowed: z.boolean().optional(),
+    /** Whether Workspaces may use suggestions for attachments (KOBE-1001, CS-4): default true. */
+    contextStartersAllowed: z.boolean().optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -92,7 +98,8 @@ export const settingsSchema = z
       v.workspaceDeletionRule !== undefined ||
       v.fileVersionKeepVersions !== undefined ||
       v.fileVersionKeepDays !== undefined ||
-      v.smartStartersAllowed !== undefined,
+      v.smartStartersAllowed !== undefined ||
+      v.contextStartersAllowed !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -127,6 +134,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       fileVersionKeepVersions: fileVersions.keepVersions,
       fileVersionKeepDays: fileVersions.keepDays,
       smartStartersAllowed: await readSmartStartersAllowed(db),
+      contextStartersAllowed: await readContextStartersAllowed(db),
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -149,7 +157,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "gitConnectionsEnabled (true or false) and/or gitAllowedHosts (up to 50 host names " +
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
             "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
-            "smartStartersAllowed (true or false).",
+            "smartStartersAllowed and contextStartersAllowed (true or false).",
         },
         400,
       );
@@ -163,6 +171,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       fileVersionKeepVersions,
       fileVersionKeepDays,
       smartStartersAllowed,
+      contextStartersAllowed,
     } = parsed.data;
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
@@ -228,6 +237,9 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         });
         if (smartStartersAllowed !== undefined) {
           await storeSmartStartersAllowed(tx, smartStartersAllowed);
+        }
+        if (contextStartersAllowed !== undefined) {
+          await storeContextStartersAllowed(tx, contextStartersAllowed);
         }
         if (workspaceDeletionRule !== undefined) {
           const change = await setWorkspaceDeletionRule(tx, {

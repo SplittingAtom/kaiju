@@ -1,6 +1,10 @@
 import { RETENTION_PERIODS, TEAM_ROLES, USAGE_KINDS } from "@kaiju/db";
 import {
   REMEMBER_SCOPES,
+  contextStarterHideBodySchema,
+  contextStarterMemberSchema,
+  contextStartersWorkspaceBodySchema,
+  contextStartersWorkspaceSchema,
   rememberLimitsSchema,
   smartStarterChipsSchema,
   teamAgentVariableValuesBodySchema,
@@ -297,6 +301,20 @@ export const teamAdminDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("TeamSmartStartersBody", smartStartersBodySchema),
     response: SmartStarters,
     errors: ["409"],
+  },
+  "get /v1/team/context-starters": {
+    response: named("TeamContextStarters", contextStartersWorkspaceSchema),
+  },
+  "put /v1/team/context-starters": {
+    body: named("TeamContextStartersBody", contextStartersWorkspaceBodySchema),
+    response: named("TeamContextStarters", contextStartersWorkspaceSchema),
+  },
+  "get /v1/team/context-starters/hide": {
+    response: named("ContextStartersHide", contextStarterMemberSchema),
+  },
+  "put /v1/team/context-starters/hide": {
+    body: named("ContextStartersHideBody", contextStarterHideBodySchema),
+    response: named("ContextStartersHide", contextStarterMemberSchema),
   },
   "get /v1/team/smart-starters/chips": {
     response: named("SmartStarterChips", smartStarterChipsSchema),

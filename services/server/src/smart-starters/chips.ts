@@ -105,7 +105,7 @@ async function readResources(tx: KaijuTx, teamId: string): Promise<ResourceRow[]
 }
 
 /** The viewer's usable connectors: id -> name and the upstream names of its exposed tools. */
-async function usableConnectors(
+export async function usableConnectors(
   tx: KaijuTx,
   viewer: Viewer,
   now: Date,

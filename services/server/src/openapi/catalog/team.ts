@@ -473,6 +473,30 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/team/context-starters",
+        "Get the Workspace's suggestions-for-attachments switch and whether the site allows them",
+        "Team members (`team.read`). On unless a Workspace admin turned it off.",
+      ],
+      [
+        "put",
+        "/v1/team/context-starters",
+        "Turn the Workspace's suggestions for attachments on or off",
+        "Team admins (`team.models.manage`). Turning off deletes the cached suggestions. Audited.",
+      ],
+      [
+        "get",
+        "/v1/team/context-starters/hide",
+        "Get whether you hid the suggestions for your attachments, and whether they are on here",
+        "Team members (`team.read`), their own setting.",
+      ],
+      [
+        "put",
+        "/v1/team/context-starters/hide",
+        "Hide the suggestions for your attachments, or show them again",
+        "Team members (`team.read`), their own setting. Audited.",
+      ],
+      [
+        "get",
         "/v1/team/smart-starters/chips",
         "List your Smart Starter chips for the new-conversation screen",
         "Team members (`team.read`). At most 4; resource chips only for what you can open now. Empty while the site forbids Smart Starters or the Workspace has them off.",
