@@ -1,4 +1,7 @@
 import {
+  CONTEXT_STARTER_OBJECT_KINDS,
+  CONTEXT_STARTER_OBJECT_REF_MAX,
+  contextStarterToolCallSchema,
   ITEM_REFERENCES_MAX,
   itemKindOfMeta,
   itemReferenceNameSchema,
@@ -26,11 +29,49 @@ export interface LinkedItem {
   readonly uri: string;
   readonly name: string;
   readonly kind: ItemKind;
+  /** What the picker declared for context-aware starters (`composer.attachObject`), if anything. */
+  readonly attach?: AttachObject | undefined;
 }
 
 /** One chip: the item and the app's title, for "from …". */
 export interface AppItem extends LinkedItem {
   readonly from: string;
+  /**
+   * The connector of the app that added it (KOBE-1002): known for an app's own `ui/message`, not
+   * for a sent message's references or a drag. Only then is it a context-starter artifact.
+   */
+  readonly connectorId?: string | undefined;
+}
+
+/**
+ * The `composer.attachObject` hook (KOBE-1002, spec smart-starters §7.3 "Sampling and access"):
+ * a picker's resource_link may carry, under this `_meta` key, the object's kind and reference and
+ * the read-only calls that describe and sample it. Kaiju passes them to
+ * `POST /v1/context-starters`, whose server checks each tool again (pinned, read-only, exposed,
+ * allowed by policy) before it runs one. A malformed value is ignored (the chip still goes in).
+ */
+export const ATTACH_OBJECT_META_KEY = "io.kaiju/attach-object";
+
+const attachObjectSchema = z.strictObject({
+  objectKind: z.enum(CONTEXT_STARTER_OBJECT_KINDS).optional(),
+  ref: z
+    .string()
+    .min(1)
+    .max(CONTEXT_STARTER_OBJECT_REF_MAX)
+    .regex(/^[^\p{Cc}\p{Cf}]+$/u)
+    .optional(),
+  describe: contextStarterToolCallSchema.optional(),
+  sample: contextStarterToolCallSchema.optional(),
+});
+export type AttachObject = z.infer<typeof attachObjectSchema>;
+
+/** The hook's value of a resource_link's `_meta`, own properties only; undefined when absent or invalid. */
+export function attachObjectOf(
+  meta: Readonly<Record<string, unknown>> | undefined,
+): AttachObject | undefined {
+  if (meta === undefined || !Object.hasOwn(meta, ATTACH_OBJECT_META_KEY)) return undefined;
+  const parsed = attachObjectSchema.safeParse(meta[ATTACH_OBJECT_META_KEY]);
+  return parsed.success ? parsed.data : undefined;
 }
 
 /** No space, control or format characters; a scheme first. */
@@ -68,10 +109,12 @@ export function appItemsOf(content: readonly Record<string, unknown>[]): {
     const parsed = resourceLinkSchema.safeParse(block);
     if (!parsed.success || items.length >= ITEM_REFERENCES_MAX) continue;
     if (items.some((i) => i.uri === parsed.data.uri)) continue;
+    const attach = attachObjectOf(parsed.data._meta);
     items.push({
       uri: parsed.data.uri,
       name: parsed.data.name,
       kind: itemKindOfMeta(parsed.data._meta),
+      ...(attach === undefined ? {} : { attach }),
     });
   }
   return { items, dropped: links.length - items.length };

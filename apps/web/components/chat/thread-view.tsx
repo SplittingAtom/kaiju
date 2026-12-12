@@ -35,6 +35,7 @@ import { SyncConflictNotices } from "../files/sync-conflict-notice";
 import { DroppedAppNotice } from "../apps/queued-app-cards";
 import { ThreadCommands } from "./thread-commands";
 import { SmartStarterChips } from "./smart-starter-chips";
+import { ContextStarterChips, useContextStarters } from "./context-starter-chips";
 import { AgentStarters, FollowupChips, useAgentStarters } from "./suggestion-chips";
 import { ThreadTitle } from "./thread-title";
 import { useThreadOpening } from "./thread-on-screen";
@@ -197,6 +198,11 @@ function MessagesAndComposer({
   const opening = useThreadOpening() !== undefined;
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null);
   const hasMessages = useAuiState((s) => s.thread.messages.length > 0);
+  const offersStarters = state.phase === "ready" && !opening && state.summary?.readOnly !== true;
+  // KOBE-1002 (CS-9): context chips only in a new, empty conversation; they replace the others.
+  const contextStarters = useContextStarters(
+    offersStarters && state.threadId === null && !hasMessages,
+  );
   const follow = useFollowLatest(
     viewport,
     state.threadId,
@@ -287,16 +293,19 @@ function MessagesAndComposer({
             </div>
           </ComposerDictationProvider>
           <AuiIf condition={(s) => s.thread.messages.length === 0 && s.composer.isEmpty}>
-            {state.phase === "ready" && !opening && state.summary?.readOnly !== true && (
-              <>
-                {starters.length > 0 ? (
-                  <AgentStarters starters={starters} />
-                ) : (
-                  <ThreadSuggestions />
-                )}
-                {state.threadId === null && <SmartStarterChips />}
-              </>
-            )}
+            {offersStarters &&
+              (contextStarters.replacing ? (
+                <ContextStarterChips context={contextStarters} />
+              ) : (
+                <>
+                  {starters.length > 0 ? (
+                    <AgentStarters starters={starters} />
+                  ) : (
+                    <ThreadSuggestions />
+                  )}
+                  {state.threadId === null && <SmartStarterChips />}
+                </>
+              ))}
           </AuiIf>
         </div>
       </div>

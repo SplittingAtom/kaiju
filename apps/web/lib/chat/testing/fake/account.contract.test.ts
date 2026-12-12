@@ -1,4 +1,6 @@
 import {
+  contextStarterMemberSchema,
+  contextStartersResponseSchema,
   listNotificationsResponseSchema,
   listSchedulesResponseSchema,
   markNotificationsReadResponseSchema,
@@ -26,6 +28,28 @@ describe("fake account area: answers parse with the protocol (KOBE-717)", () => 
     );
     await expectContract(fake, listSchedulesResponseSchema, "GET", "/v1/schedules");
     await expectContract(fake, projectCheckoutsResponseSchema, "GET", "/v1/me/checkouts");
+  });
+
+  it("context starters and the member's hide (KOBE-1002)", async () => {
+    const fake = new FakeKaiju();
+    fake.contextStarterMember = { hidden: false, active: true };
+    await expectContract(fake, contextStarterMemberSchema, "GET", "/v1/team/context-starters/hide");
+    await expectContract(
+      fake,
+      contextStarterMemberSchema,
+      "PUT",
+      "/v1/team/context-starters/hide",
+      {
+        hidden: true,
+      },
+    );
+    for (const stage of ["template", "model"]) {
+      await expectContract(fake, contextStartersResponseSchema, "POST", "/v1/context-starters", {
+        agentId: null,
+        artifacts: [{ kind: "workspace_file", path: "data/q3.csv" }],
+        stage,
+      });
+    }
   });
 
   it("fails on a deliberate drift", async () => {

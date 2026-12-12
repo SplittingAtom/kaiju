@@ -116,3 +116,60 @@ On the **Usage** page the calls show as the **Smart Starters** kind; the by-memb
 currently lists them under the admin whose account carried the call (the one who pressed Refresh
 now, or a workspace admin for the nightly refresh), although that admin's own budget is not
 charged. Showing them as workspace spend there is planned.
+
+## Suggestions for your attachments
+
+When you add something to the message box of a **new, empty conversation** (a file from your
+computer once it has uploaded, a workspace file with `@`, or a table or other item from a
+connector's picker), the chips under the box change to up to four starters about what you
+attached, under **Suggested for your attachments**, such as "Chart revenue by month from
+`sales_2026`" or "Compare the totals in `q3.csv` and `q4.csv`". While they are shown, the agent's
+conversation starters and the Smart Starter chips step aside; remove the last attachment and they
+come back.
+
+- **Two steps.** The first chips appear at once, built from names, file types and columns only.
+  About two seconds later the workspace's default model rewrites them from a small sample and they
+  take the same places (screen readers hear "Suggestions updated" once). If the model is
+  unavailable, the first chips stay.
+- **Several attachments.** At least one chip combines them when that makes sense (join two
+  tables, compare two files); the rest are about one attachment each.
+- **What you can do with them.** As with every starter, a chip puts its text in the message box
+  and moves the cursor there; nothing is sent until you press **Enter**. They step aside while the
+  box holds text and come back when you empty it. They only suggest what the conversation's agent
+  can do with its tools and skills.
+- **Only in a new conversation.** Once the first message is sent, the follow-up suggestions
+  after each answer take over.
+
+### What is sent and what it costs
+
+Only what **you** attached is read, with your own access: your own uploads and workspace files,
+and a connector's table through its picker with your own key or sign-in. For the model step Kaiju
+sends the names, file types and sizes, columns and types, and a small sample (the first 20 rows
+of a table, or the first 2 KB of a text file; images, PDFs and other binary files by name and type
+only) of up to five attachments, plus the names of the agent's tools and skills, to the provider
+of the workspace's default model, the same provider your conversations go to. The call is charged
+to **your** budget (a few hundred tokens), at most 20 a minute. Kaiju keeps only the suggested
+text for 24 hours, so adding the same attachments again costs nothing; it is never shown to
+anyone else.
+
+### Hide them
+
+**Hide suggestions** next to **Suggested for your attachments** hides them in this workspace and
+sends nothing more. To see them again, open **My settings** (`/me/settings`), turn on **Show
+suggestions for my attachments** and click **Save suggestions for attachments**. Hiding them does
+not hide the Smart Starter chips.
+
+### For admins
+
+- A **site admin** decides whether workspaces may offer them: **Site console › Settings ›
+  Suggestions for attachments › Allow suggestions for attachments** (allowed by default), then
+  **Save suggestions for attachments**.
+- A **workspace admin** (who can manage the workspace's models) can turn them off for the
+  workspace: **Team console › Smart Starters › Suggestions for attachments › Suggest starters for
+  attachments in new conversations**, then **Save suggestions for attachments**. It is **on** by
+  default; while the site does not allow them the switch is disabled with a note. Turning it off
+  deletes the cached suggestions at once.
+
+These switches are independent of Smart Starters: a workspace may have either one without the
+other, and opting out of Smart Starters does not change them. Every change is recorded in the
+audit log. On the **Usage** page the calls show under each member as the **Attachment suggestions** kind.

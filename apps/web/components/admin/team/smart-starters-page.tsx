@@ -16,6 +16,7 @@ import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { SmartStartersPreviewSections } from "./smart-starters-preview";
+import { ContextStartersSection } from "./context-starters-section";
 
 /** The guide page this console page explains itself with. */
 export const SMART_STARTERS_GUIDE = "/docs/chat/smart-starters";
@@ -25,7 +26,8 @@ export const SMART_STARTERS_GUIDE = "/docs/chat/smart-starters";
  * turn the Workspace's Smart Starters on or off (only while the Site allows them), **Refresh now**
  * with the last refresh's outcome, the preview of every starter and popular resource, hiding a
  * generated suggestion and pinning starters of the admin's own wording. Workspace admins
- * (`team.models.manage`, as follow-ups: refreshes spend the Workspace's model budget).
+ * (`team.models.manage`, as follow-ups: refreshes spend the Workspace's model budget). Below it,
+ * the separate switch for suggestions for attachments (KOBE-1002).
  */
 export function TeamSmartStartersPage() {
   const teamId = useTeamAccess().team.id;
@@ -50,6 +52,7 @@ export function TeamSmartStartersPage() {
           </>
         )}
       </ResourceView>
+      <ContextStartersSection teamId={teamId} />
     </>
   );
 }

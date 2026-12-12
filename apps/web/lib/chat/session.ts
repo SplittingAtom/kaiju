@@ -14,7 +14,7 @@ import { NotebookExecStore } from "../notebooks/executions";
 import { createNotebookApi, type NotebookApi } from "../notebooks/api";
 import { DraftConnectorStore } from "./draft-connectors";
 import { AppCardSignal } from "../apps/app-cards";
-import type { SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
+import type { ContextStarterMember, SmartStarterChip, ThinkingLevel } from "@kaiju/protocol";
 import type { ApiResult } from "../api/client";
 import type { TeamModels } from "../admin/api/team/models";
 import type { ChatApi } from "./api";
@@ -97,6 +97,11 @@ export interface AppLaunchDraft {
 export const AGENTS_TTL_MS = 30_000;
 /** How long the Smart Starter chips (KOBE-895) are reused before the welcome screen asks again. */
 export const SMART_STARTERS_TTL_MS = 60_000;
+/**
+ * How long the member's context-starter settings (KOBE-1002) are reused: a Site or Workspace that
+ * turns them off stops the asking within one session minute (spec smart-starters §7.3).
+ */
+export const CONTEXT_STARTERS_TTL_MS = 60_000;
 
 /** A send refused because of the draft's project (NC5): no longer usable, or the mount limit. */
 export interface DraftProjectIssue {
@@ -211,6 +216,9 @@ export class ChatSession {
         readonly result: Promise<readonly SmartStarterChip[]>;
       }
     | undefined;
+  #contextMember:
+    { readonly at: number; readonly result: Promise<ContextStarterMember | null> } | undefined;
+  readonly #contextListeners = new Set<() => void>();
   #models:
     | {
         readonly at: number;
@@ -541,6 +549,47 @@ export class ChatSession {
     this.#smartStarters = { at: now, result };
     return result;
   }
+
+  /**
+   * The member's context-starter settings in this team (KOBE-1002): their own hide and whether the
+   * Site and Workspace have the feature on, reused for `CONTEXT_STARTERS_TTL_MS`; null when the
+   * request fails (then no chips are asked for).
+   */
+  contextStarterMember(): Promise<ContextStarterMember | null> {
+    const now = Date.now();
+    const cached = this.#contextMember;
+    if (cached && now - cached.at < CONTEXT_STARTERS_TTL_MS) return cached.result;
+    const result = this.api.contextStarterMember().then(
+      (res) => (res.ok ? res.data : null),
+      () => null,
+    );
+    this.#contextMember = { at: now, result };
+    return result;
+  }
+
+  /** The member hides (or shows again) their context chips; true once the server saved it. */
+  async setContextStarterHidden(hidden: boolean): Promise<boolean> {
+    const res = await this.api.putContextStarterHidden(hidden);
+    if (!res.ok) return false;
+    this.#setContextMember(res.data);
+    return true;
+  }
+
+  /** The server answered `403 disabled`: nothing is asked again until the settings are re-read. */
+  contextStartersOff(): void {
+    this.#setContextMember({ hidden: false, active: false });
+  }
+
+  #setContextMember(member: ContextStarterMember): void {
+    this.#contextMember = { at: Date.now(), result: Promise.resolve(member) };
+    for (const listener of this.#contextListeners) listener();
+  }
+
+  /** Called when the cached context-starter settings change. */
+  subscribeContextStarters = (listener: () => void): (() => void) => {
+    this.#contextListeners.add(listener);
+    return () => this.#contextListeners.delete(listener);
+  };
 
   /** Agents the user can run in this team, reused for `AGENTS_TTL_MS`. */
   agents(): Promise<ApiResult<readonly RunnableAgent[]>> {

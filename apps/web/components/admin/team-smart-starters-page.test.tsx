@@ -227,3 +227,55 @@ describe("Team console › Smart Starters (KOBE-896 ac-1)", () => {
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
   });
 });
+
+describe("Team console › Smart Starters › Suggestions for attachments (KOBE-1002 ac-6)", () => {
+  const CS = "/v1/team/context-starters";
+
+  it("is on by default and an admin turns it off", async () => {
+    const calls = stubApi({
+      [`GET ${BASE}/preview`]: [200, preview()],
+      [`GET ${CS}`]: [
+        [200, { enabled: true, site_allowed: true, active: true }],
+        [200, { enabled: false, site_allowed: true, active: false }],
+      ],
+      [`PUT ${CS}`]: [200, { enabled: false, site_allowed: true, active: false }],
+    });
+    renderTeam(<TeamSmartStartersPage />);
+    const section = within(
+      await screen.findByRole("region", { name: "Suggestions for attachments" }),
+    );
+    const toggle = (await section.findByRole("checkbox", {
+      name: /Suggest starters for attachments in new conversations/,
+    })) as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    expect(section.getByText(/charged to the member's own budget/)).toBeTruthy();
+    expect(
+      section
+        .getByRole("link", { name: "How suggestions for attachments work" })
+        .getAttribute("href"),
+    ).toBe("/docs/chat/smart-starters#suggestions-for-your-attachments");
+    await userEvent.click(toggle);
+    await userEvent.click(
+      section.getByRole("button", { name: "Save suggestions for attachments" }),
+    );
+    await screen.findByText(/Suggestions for attachments are off for this workspace/);
+    const put = must(calls.find((c) => c.method === "PUT" && c.url === CS));
+    expect(JSON.parse(String(put.body))).toEqual({ enabled: false });
+  });
+
+  it("cannot be turned on while the site does not allow it", async () => {
+    stubApi({
+      [`GET ${BASE}/preview`]: [200, preview()],
+      [`GET ${CS}`]: [200, { enabled: false, site_allowed: false, active: false }],
+    });
+    renderTeam(<TeamSmartStartersPage />);
+    const section = within(
+      await screen.findByRole("region", { name: "Suggestions for attachments" }),
+    );
+    const toggle = (await section.findByRole("checkbox", {
+      name: /Suggest starters for attachments/,
+    })) as HTMLInputElement;
+    expect(toggle.disabled).toBe(true);
+    expect(section.getByText(/This site does not allow suggestions for attachments/)).toBeTruthy();
+  });
+});

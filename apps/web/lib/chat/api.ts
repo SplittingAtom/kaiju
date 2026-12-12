@@ -12,6 +12,9 @@ import type {
   ItemReference,
   MessageViewing,
   SmartStarterChip,
+  ContextStarterMember,
+  ContextStartersRequest,
+  ContextStartersResponse,
   ThinkingLevel,
 } from "@kaiju/protocol";
 import type { SyncConflictView } from "../files/sync-conflicts";
@@ -314,6 +317,17 @@ export interface ChatApi extends FileLinksApi {
    * filtered by the server to what the caller can open; empty while the feature is off.
    */
   smartStarterChips(): Promise<ApiResult<{ readonly chips: readonly SmartStarterChip[] }>>;
+  /**
+   * `POST /v1/context-starters` (KOBE-1002, spec smart-starters §7.3): chips for the artifacts in
+   * a new conversation's composer; aborted when the set changes.
+   */
+  contextStarters(
+    body: ContextStartersRequest,
+    signal?: AbortSignal,
+  ): Promise<ApiResult<ContextStartersResponse>>;
+  /** The member's own hide of those chips and whether the Site and Workspace have them on. */
+  contextStarterMember(): Promise<ApiResult<ContextStarterMember>>;
+  putContextStarterHidden(hidden: boolean): Promise<ApiResult<ContextStarterMember>>;
   /** The member's budgets and how much is used (KOBE-42: the 80 % warning, the 100 % stop). */
   budgetStatus(): Promise<ApiResult<BudgetStatus>>;
   /** One of your approvals with its full input (KOBE-37). */
@@ -587,6 +601,10 @@ export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
     withdrawEvalCase: (caseId) => send("DELETE", `/v1/eval-cases/${enc(caseId)}`),
     toolOutput: (id, entryId) => get(`/v1/threads/${enc(id)}/entries/${enc(entryId)}/output`),
     smartStarterChips: () => get("/v1/team/smart-starters/chips"),
+    contextStarters: (body, signal) =>
+      apiRequest("/v1/context-starters", { method: "POST", json: body, teamId, fetchFn, signal }),
+    contextStarterMember: () => get("/v1/team/context-starters/hide"),
+    putContextStarterHidden: (hidden) => send("PUT", "/v1/team/context-starters/hide", { hidden }),
     budgetStatus: () => get("/v1/team/budgets/status"),
     getApproval: (id) => get(`/v1/approvals/${enc(id)}`),
     requestEgressAccess: (domain, threadId, reason) =>

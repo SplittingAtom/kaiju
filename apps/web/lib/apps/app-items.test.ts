@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  ATTACH_OBJECT_META_KEY,
   AppItemStore,
   appItemsOf,
+  attachObjectOf,
   itemsOfReferences,
   kindLabel,
   referencesBody,
@@ -180,5 +182,48 @@ describe("referencesBody and kindLabel", () => {
   it("labels kinds", () => {
     expect(kindLabel("table")).toBe("Table");
     expect(kindLabel("item")).toBe("Item");
+  });
+});
+
+describe("composer.attachObject: a picker's describe and sample calls (KOBE-1002)", () => {
+  const ATTACH = {
+    objectKind: "table",
+    ref: "cat.ns.orders",
+    describe: { tool: "describe_table", arguments: { table: "cat.ns.orders" } },
+    sample: { tool: "sample_rows", arguments: { table: "cat.ns.orders", limit: 20 } },
+  };
+
+  it("keeps a valid hook value on the item", () => {
+    const { items } = appItemsOf([
+      link({ _meta: { "io.kaiju/item-kind": "table", [ATTACH_OBJECT_META_KEY]: ATTACH } }),
+    ]);
+    expect(items).toEqual([
+      {
+        uri: "catalyst://lakehouse/cat/ns/orders",
+        name: "cat.ns.orders",
+        kind: "table",
+        attach: ATTACH,
+      },
+    ]);
+  });
+
+  it("ignores a malformed value but keeps the chip", () => {
+    for (const bad of [
+      { ...ATTACH, describe: { tool: "rm -rf", arguments: {} } },
+      { ...ATTACH, objectKind: "database" },
+      { ...ATTACH, ref: "a\u0000b" },
+      { ...ATTACH, extra: true },
+      "describe_table",
+    ]) {
+      const { items } = appItemsOf([link({ _meta: { [ATTACH_OBJECT_META_KEY]: bad } })]);
+      expect(items).toHaveLength(1);
+      expect(items[0]?.attach).toBeUndefined();
+    }
+  });
+
+  it("reads own properties only", () => {
+    const meta = Object.create({ [ATTACH_OBJECT_META_KEY]: ATTACH }) as Record<string, unknown>;
+    expect(attachObjectOf(meta)).toBeUndefined();
+    expect(attachObjectOf(undefined)).toBeUndefined();
   });
 });

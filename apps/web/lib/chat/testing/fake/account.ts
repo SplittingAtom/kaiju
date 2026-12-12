@@ -117,6 +117,21 @@ export function teamAccountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
       saves: k.skillDraftSaves.get(url.searchParams.get("threadId") ?? "") ?? [],
     });
   }
+  if (url.pathname === "/v1/team/context-starters/hide") {
+    if (method === "PUT") {
+      const hidden = (req.body as { hidden?: unknown } | undefined)?.hidden;
+      if (typeof hidden !== "boolean") return error(400, "invalid_request", "hidden");
+      k.contextStarterMember = { ...k.contextStarterMember, hidden };
+    }
+    return json(200, k.contextStarterMember);
+  }
+  if (url.pathname === "/v1/context-starters" && method === "POST") {
+    if (k.contextStartersAnswer !== null) {
+      const [status, answer] = k.contextStartersAnswer(req.body as Json);
+      return json(status, answer);
+    }
+    return json(200, defaultContextStarters(req.body));
+  }
   if (url.pathname === "/v1/team/smart-starters/chips" && method === "GET") {
     if (k.smartStarterChips === null) return error(500, "internal", "Chips failed.");
     return json(200, { chips: k.smartStarterChips });
@@ -132,4 +147,19 @@ export function teamAccountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
     });
   }
   return undefined;
+}
+
+/** Chips named after the request's artifacts: "Describe <name>" (template) or "Explore <name>". */
+function defaultContextStarters(body: unknown): Json {
+  const request = body as {
+    readonly stage?: string;
+    readonly artifacts?: readonly Record<string, unknown>[];
+  };
+  const model = request.stage === "model";
+  const chips = (request.artifacts ?? []).slice(0, 4).map((a) => {
+    const name = String(a["name"] ?? a["path"] ?? a["fileId"] ?? "item");
+    const label = `${model ? "Explore" : "Describe"} ${name}`.slice(0, 80);
+    return { label, prompt: `${label}.` };
+  });
+  return { chips, source: model ? "model" : "template" };
 }
