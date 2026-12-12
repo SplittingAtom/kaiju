@@ -23,6 +23,7 @@ export async function startMetrics(
       version: config.build.version,
       build_sha: config.build.sha,
       build_date: config.build.date,
+      build_number: config.build.number,
     },
     1,
   );

@@ -49,6 +49,10 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: ./.github/actions/setup-kaiju
+      # KOBE-1000: a branch that changes docs/guide/** adds a release note (docs/release-notes) or
+      # says `release-note: none` in a ledger it changes. Here because this job has full history.
+      - name: A guide change comes with a release note (KOBE-1000)
+        run: node --test scripts/check-release-note.test.mjs && node scripts/check-release-note.mjs
       - id: plan
         env:
           FULL: ${{ github.event_name != 'push' || github.ref == 'refs/heads/main' }}

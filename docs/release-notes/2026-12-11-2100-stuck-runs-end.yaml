@@ -1,0 +1,6 @@
+title: Stuck runs end on their own
+summary: If a run shows no progress for an hour, Kaiju now ends it with a short explanation so your conversation can carry on; runs waiting for your approval are never ended.
+guide: reference/troubleshooting.md
+audience: member
+area: Chat and threads
+icon: activity

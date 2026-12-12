@@ -1,0 +1,6 @@
+title: Highly available Postgres
+summary: Kaiju's database now runs as a replicated cluster, so replies come back faster and Kaiju keeps working through a database switchover.
+guide: admin/system-health.md#pg-replication
+audience: admin
+area: Site admin
+icon: database

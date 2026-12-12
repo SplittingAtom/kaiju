@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+/** A build number (KOBE-1000, WN-4): month, day, two-digit year, then the day's count. */
+const BUILD_NUMBER = /^\d{6}-\d{1,3}$/;
+const buildNumber = (v: string | undefined) => {
+  const t = v?.trim() ?? "";
+  return BUILD_NUMBER.test(t) ? t : "none";
+};
+
 /**
  * Metrics configuration (KOBE-854), validated at startup. Without `KAIJU_METRICS_PORT` no
  * listener starts (metrics are still counted in memory, which costs next to nothing). The chart
@@ -25,6 +32,8 @@ export interface BuildInfo {
   readonly version: string;
   readonly sha: string;
   readonly date: string;
+  /** The build's name, `MMDDYY-n` (KOBE-1000, WN-4), or `none`. */
+  readonly number: string;
 }
 
 export interface MetricsConfig {
@@ -64,6 +73,8 @@ export function loadMetricsConfig(
       version: blank(env.KAIJU_BUILD_VERSION) ?? "unknown",
       sha: blank(env.KAIJU_BUILD_SHA) ?? "unknown",
       date: blank(env.KAIJU_BUILD_DATE) ?? "unknown",
+      // KOBE-1000 (WN-4): the build's name, MMDDYY-n; separate from the version, none when unset.
+      number: buildNumber(env.KAIJU_BUILD_NUMBER),
     },
   };
 }

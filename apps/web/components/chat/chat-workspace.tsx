@@ -29,6 +29,7 @@ import { ShellGrid } from "../shell/shell-grid";
 import { ShellSlot, useBarMenu } from "../shell/shell-slots";
 import { ShortcutKeys } from "../shell/shortcut-keys";
 import { ShortcutSheet } from "../shell/shortcut-sheet";
+import { WhatsNew } from "../shell/whats-new";
 import { ThreadGroupsProvider } from "../shell/thread-groups";
 import { ThreadSearch } from "../shell/thread-search";
 import { ThreadsPanelContent } from "../shell/threads-panel";
@@ -380,6 +381,8 @@ export function ChatWorkspace({
                             <ShortcutKeys />
                             <CommandPalette onOpenThread={openThread} />
                             <ShortcutSheet />
+                            {/* KOBE-1000: the release notes once after a build, and on request. */}
+                            <WhatsNew layout={layout} />
                             <ShellSlot name="search">
                               <ThreadSearch onOpenThread={openThread} />
                             </ShellSlot>

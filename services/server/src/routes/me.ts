@@ -61,12 +61,17 @@ export function meRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables }> {
    * column's CHECK (a JSON object of at most 4096 bytes as jsonb text) maps to 400, never 500.
    * The client debounces writes: a run's transaction holds FOR SHARE on the user's row.
    */
+  // `account_created_at` (KOBE-1000): the What's new dialog shows a brand-new account nothing
+  // until the next build (its notes start after the account's creation day).
   app.get("/preferences", async (c) => {
     const [row] = await db
-      .select({ prefs: users.uiPreferences })
+      .select({ prefs: users.uiPreferences, createdAt: users.createdAt })
       .from(users)
       .where(eq(users.id, c.get("user").id));
-    return c.json({ preferences: readUiPreferences(row?.prefs ?? null) });
+    return c.json({
+      preferences: readUiPreferences(row?.prefs ?? null),
+      ...(row ? { account_created_at: row.createdAt.toISOString() } : {}),
+    });
   });
 
   app.put(

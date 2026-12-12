@@ -37,7 +37,17 @@ import { z } from "zod";
  * arrangement's divider (`stacked`, `side`: one-word keys, since the web client camel-cases
  * replies), clamped to {@link SPLIT_SHARE_BOUNDS}; absent is half. The client sends the whole
  * value on each change.
+ * `last_seen_release_member` and `last_seen_release_admin` (KOBE-1000, WN-2): the newest member
+ * and admin release notes the member has seen in the What's new dialog (note ids,
+ * `<YYYY-MM-DD>-<slug>`, `@kaiju/guide/whats-new`), each stored only from notes of that audience
+ * actually shown; absent until then.
+ *
+ * `GET` also answers `account_created_at` (KOBE-1000): when the caller's account was made, so the
+ * dialog shows a brand-new account nothing until the next build. Read-only; never stored here.
  */
+
+/** A release note's id (KOBE-1000): the merge date, then a lowercase slug. */
+export const RELEASE_NOTE_ID_PATTERN = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,79}$/;
 
 /** Threads' share of the rail's height over Files (CE5): never squeezing either section out. */
 export const THREADS_SHARE_BOUNDS = { min: 0.2, max: 0.8 } as const;
@@ -182,10 +192,15 @@ export const uiPreferencesSchema = z.strictObject({
     .optional(),
   collapsed_columns: collapsedColumnsSchema.optional(),
   split_panes: splitPanesSchema.optional(),
+  last_seen_release_member: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
+  last_seen_release_admin: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
 });
 export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 
-export const uiPreferencesResponseSchema = z.strictObject({ preferences: uiPreferencesSchema });
+export const uiPreferencesResponseSchema = z.strictObject({
+  preferences: uiPreferencesSchema,
+  account_created_at: z.iso.datetime({ offset: true }).optional(),
+});
 export type UiPreferencesResponse = z.infer<typeof uiPreferencesResponseSchema>;
 
 /**
