@@ -12,6 +12,7 @@
 ** /\bkobe-(?:\d+|<[nN]>)\b/
 CLAUDE.md /(?<=project `)kobe(?=`)/
 docs/agent-prompt.md docs/parallel-work.md /\bkobe-(?=<N>-<slug>)/
+docs/release-notes/README.md scripts/check-release-note.mjs /\bkobe-(?=<N>-|\(\\d\+\))/
 
 == permanent: Past ledgers, gate documents, release notes and reviews keep the name they were written under (spec §3 stays 6)
 docs/ledger/** docs/gates/** docs/releases/** docs/RUN-LEDGER.md docs/review-*.md docs/perf-baseline-*.md /kobe/i
