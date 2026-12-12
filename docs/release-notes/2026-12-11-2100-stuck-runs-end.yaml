@@ -3,4 +3,4 @@ summary: If a run shows no progress for an hour, Kaiju now ends it with a short 
 guide: reference/troubleshooting.md
 audience: member
 area: Conversations
-icon: timer
+icon: activity
