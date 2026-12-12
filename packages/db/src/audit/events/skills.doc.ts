@@ -6,6 +6,15 @@ import type { SKILLS_EVENTS } from "./skills.js";
  * generated from these (`pnpm --filter @kaiju/db audit:doc`). Add an event's row here in name order.
  */
 export const SKILLS_EVENT_DOCS = {
+  "quick_setup.change": {
+    fields:
+      "`op` (installed, copied, published, uninstalled, archived, deprecated), `from` and `to` (catalog, team, mine), `move`, `name`, `skillId`, `targetSkillId?`, `semver`, `access?`, `verdict`, `findingsSha256?` (Caution acknowledged), `manifestGenerated?`",
+    when: "A Site admin's Skills QuickSetup Save applied one change; in the Workspace it touched (KOBE-993)",
+  },
+  "quick_setup.mode_changed": {
+    fields: "`on`, `until` (when it ends; null when off), `expired?` (ran out; system actor)",
+    when: "A Site admin turned Setup mode on or off in Site settings, or it ran out after 7 days (KOBE-993)",
+  },
   "registry.approved": {
     fields:
       "`registryVersionId`, `skillId`, `name`, `semver`, `selfApproved`, `verdict`, `scanOverride?`, `acknowledgedFindings?`, `confirmerApproved?`",

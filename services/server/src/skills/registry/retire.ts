@@ -263,55 +263,61 @@ export function deprecateSkill(
     readonly replacementId?: string | undefined;
   },
 ): Promise<RetireResult> {
+  return db.transaction((tx) => deprecateSkillIn(tx, input));
+}
+
+/** {@link deprecateSkill} in the caller's transaction (QuickSetup's Remove, KOBE-993). */
+export async function deprecateSkillIn(
+  tx: KaijuTx,
+  input: Parameters<typeof deprecateSkill>[1],
+): Promise<RetireResult> {
   const { skillId, actor } = input;
-  return db.transaction(async (tx): Promise<RetireResult> => {
-    const found = await tx.execute<{ name: string; status: string }>(sql`
-      SELECT name, status::text AS status FROM registry_skills WHERE id = ${skillId} FOR UPDATE`);
-    const s = found.rows[0];
-    if (!s) return { ok: false, code: "not_found" };
-    if (!(await mayAct(tx, "deprecate", skillId, actor))) return { ok: false, code: "forbidden" };
-    if (s.status !== "active" && s.status !== "unmaintained")
-      return { ok: false, code: "wrong_state" };
-    if (input.replacementId) {
-      const ok = await tx.execute(sql`
-        SELECT 1 FROM registry_skills r
-         WHERE r.id = ${input.replacementId} AND r.id <> ${skillId}
-           AND r.status IN ('active', 'unmaintained')
-           AND EXISTS (SELECT 1 FROM registry_versions v WHERE v.skill_id = r.id
-                        AND v.state = 'approved' AND v.suspended_at IS NULL)`);
-      if (ok.rows.length === 0) return { ok: false, code: "bad_replacement" };
-    }
-    const before = await versionsBefore(tx, skillId);
-    await tx.execute(sql`
-      UPDATE registry_skills SET status = 'deprecated', replacement_id = ${input.replacementId ?? null},
-        updated_at = now()
-       WHERE id = ${skillId}`);
-    // `from` (review L1): where an undo returns it to.
-    await recordAudit(tx, {
-      action: "skill.catalog.deprecated",
-      target: {
-        skillId,
-        name: s.name,
-        replacementId: input.replacementId ?? null,
-        from: s.status as "active" | "unmaintained",
-        byAdmin: siteRoleAllows(actor.siteRole, "site.skills.catalog.manage"),
-      },
-    });
-    return {
-      ok: true,
-      retired: {
-        skillId,
-        name: s.name,
-        semver: null,
-        versionId: null,
-        act: "deprecate",
-        state: "deprecated",
-        before,
-        siblingIds: [],
-        revokedAt: null,
-      },
-    };
+  const found = await tx.execute<{ name: string; status: string }>(sql`
+    SELECT name, status::text AS status FROM registry_skills WHERE id = ${skillId} FOR UPDATE`);
+  const s = found.rows[0];
+  if (!s) return { ok: false, code: "not_found" };
+  if (!(await mayAct(tx, "deprecate", skillId, actor))) return { ok: false, code: "forbidden" };
+  if (s.status !== "active" && s.status !== "unmaintained")
+    return { ok: false, code: "wrong_state" };
+  if (input.replacementId) {
+    const ok = await tx.execute(sql`
+      SELECT 1 FROM registry_skills r
+       WHERE r.id = ${input.replacementId} AND r.id <> ${skillId}
+         AND r.status IN ('active', 'unmaintained')
+         AND EXISTS (SELECT 1 FROM registry_versions v WHERE v.skill_id = r.id
+                      AND v.state = 'approved' AND v.suspended_at IS NULL)`);
+    if (ok.rows.length === 0) return { ok: false, code: "bad_replacement" };
+  }
+  const before = await versionsBefore(tx, skillId);
+  await tx.execute(sql`
+    UPDATE registry_skills SET status = 'deprecated', replacement_id = ${input.replacementId ?? null},
+      updated_at = now()
+     WHERE id = ${skillId}`);
+  // `from` (review L1): where an undo returns it to.
+  await recordAudit(tx, {
+    action: "skill.catalog.deprecated",
+    target: {
+      skillId,
+      name: s.name,
+      replacementId: input.replacementId ?? null,
+      from: s.status as "active" | "unmaintained",
+      byAdmin: siteRoleAllows(actor.siteRole, "site.skills.catalog.manage"),
+    },
   });
+  return {
+    ok: true,
+    retired: {
+      skillId,
+      name: s.name,
+      semver: null,
+      versionId: null,
+      act: "deprecate",
+      state: "deprecated",
+      before,
+      siblingIds: [],
+      revokedAt: null,
+    },
+  };
 }
 
 export interface PublishedVersionRow {

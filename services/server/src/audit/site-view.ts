@@ -38,6 +38,11 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "url",
   // KOBE-656 app link opens: the app template's ui:// URI (the host is listed above).
   "uri",
+  // KOBE-993 Skills QuickSetup changes: part of a move, the skill made at the target, whether a
+  // kaiju.skill.yaml was generated (skill metadata, nothing from conversations).
+  "move",
+  "targetSkillId",
+  "manifestGenerated",
   // KOBE-642 app write grants: the app's ui:// URI and the tool's pinned risk hints.
   "templateUri",
   "annotations",

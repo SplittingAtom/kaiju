@@ -664,4 +664,44 @@ export const SKILLS_EVENTS = {
     fromConversation: z.boolean(),
     coEdited: z.boolean(),
   }),
+
+  // ── quick_setup: Skills QuickSetup (KOBE-993), a Site admin's placements while Setup mode is on ──
+  /**
+   * Setup mode was turned on (or on again: `until` restarts the 7 days) or off. `expired`: it ran
+   * out after 7 days and Kaiju switched it off (system actor).
+   */
+  "quick_setup.mode_changed": event("site", {
+    on: z.boolean(),
+    until: z.iso.datetime({ offset: true }).nullable(),
+    expired: z.literal(true).optional(),
+  }),
+  /**
+   * One applied QuickSetup change, in the Workspace it touched (Team placements and removals, and
+   * copies or publications from a Workspace's skill); site-only otherwise. `op` is what was done:
+   * `installed` (a catalog skill in the Workspace), `copied` (a version copied to a Workspace or to
+   * the admin's personal skills), `published` (to the Catalog, publisher site), `uninstalled`,
+   * `archived` (a Workspace's skill), `deprecated` (a catalog skill). `move`: part of a move.
+   * The Site admin's Save stands for the Team admin's and the Registry's approval (QS-3).
+   */
+  "quick_setup.change": event("any", {
+    op: z.enum(["installed", "copied", "published", "uninstalled", "archived", "deprecated"]),
+    from: z.enum(["catalog", "team", "mine"]),
+    to: z.enum(["catalog", "team", "mine"]).nullable(),
+    move: z.boolean(),
+    name: catalogName,
+    /** The skill acted on: the source (catalog skill, Workspace skill or personal skill). */
+    skillId: id,
+    /** The skill made or changed at the target (a new Workspace, personal or catalog skill). */
+    targetSkillId: id.optional(),
+    semver: z.string().max(32).nullable(),
+    access: z.enum(["available", "default_on", "required", "hidden"]).optional(),
+    verdict: z.enum(["pass", "caution", "block"]).nullable(),
+    /** Caution findings acknowledged in the grid (their digest). */
+    findingsSha256: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional(),
+    /** A minimal kaiju.skill.yaml was generated for the Catalog (QS-4). */
+    manifestGenerated: z.literal(true).optional(),
+  }),
 } as const satisfies Record<string, AuditEventDef>;

@@ -33,6 +33,7 @@ import { GitSiteForm } from "./git-site-form";
 import { MemorySwitchesSection } from "./memory-switches";
 import { SmartStartersSiteForm } from "./smart-starters-site-form";
 import { ContextStartersSiteForm } from "./context-starters-site-form";
+import { SetupModeForm } from "./setup-mode-form";
 
 /**
  * Site settings (`/v1/site/settings`): required two-factor authentication (D7), how long audit
@@ -85,6 +86,13 @@ export function SettingsPage() {
             )}
             {settings.contextStartersAllowed !== undefined && (
               <ContextStartersSiteForm allowed={settings.contextStartersAllowed} onSaved={reload} />
+            )}
+            {settings.skillsSetupMode !== undefined && (
+              <SetupModeForm
+                on={settings.skillsSetupMode}
+                until={settings.skillsSetupModeUntil ?? null}
+                onSaved={reload}
+              />
             )}
             <MemorySwitchesSection />
           </>

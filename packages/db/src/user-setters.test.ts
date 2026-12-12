@@ -70,6 +70,7 @@ const ALLOWED_COMPUTED_SETTERS: Readonly<Record<string, string>> = {
   "packages/db/src/with-user.ts": "USER_ID_SETTING: the rule itself",
   "packages/db/src/with-team.ts": "TEAM_ID_SETTING: withTeam()",
   "packages/db/src/team-scan.ts": "TEAM_ID_SETTING: scanTeams (KOBE-697)",
+  "packages/db/src/quick-setup.ts": "TEAM_ID_SETTING: withQuickSetupTeam (KOBE-993)",
   "packages/db/src/break-glass/portable-read.ts":
     "TEAM_ID_SETTING: Site break-glass Workspace lookup (KOBE-697)",
   "packages/db/src/break-glass/read.ts":

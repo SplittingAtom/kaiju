@@ -66,6 +66,7 @@ describe("audit event taxonomy", () => {
       "platform",
       "policy",
       "project",
+      "quick_setup",
       "registry",
       "retention",
       "run",

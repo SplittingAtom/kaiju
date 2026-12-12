@@ -68,6 +68,10 @@ import {
 import { objectStorageStep } from "../workspace-deletion/object-storage.js";
 import { settlementStep } from "../workspace-deletion/settlement.js";
 import { verifyStep } from "../workspace-deletion/verify.js";
+import { expireSetupMode } from "../skills/quick-setup/mode.js";
+
+/** How often a run-out Skills Setup mode is switched off (KOBE-993). */
+const SETUP_MODE_SWEEP_MS = 60_000;
 
 const OFFBOARDING_SWEEP_MS = 10 * 60_000;
 const LEARN_SWEEP_MS = 60_000;
@@ -667,6 +671,27 @@ function skillJobs(o: ServerJobsOptions): ServerJob[] {
       "skill-usage-snapshot",
       () => startUsageSnapshots({ db: deps.database.db, pool: deps.database.pool, log }),
       () => ensureUsageSnapshot({ db: deps.database.db, pool: deps.database.pool }),
+    ),
+    // Skills Setup mode (KOBE-993, QS-7): switched off, audited once (system), when its 7 days
+    // run out; checked every minute on every replica (the delete decides which one audits).
+    job(
+      "skills-setup-mode-expiry",
+      () => {
+        let current: Promise<unknown> = Promise.resolve();
+        const sweep = () => {
+          current = expireSetupMode(deps.database.db).catch((err: unknown) =>
+            log.warn({ err }, "skills setup mode expiry failed"),
+          );
+        };
+        sweep();
+        const timer = setInterval(sweep, SETUP_MODE_SWEEP_MS);
+        timer.unref();
+        return () => {
+          clearInterval(timer);
+          return current;
+        };
+      },
+      () => expireSetupMode(deps.database.db),
     ),
   ];
   const blobs = deps.blobs;

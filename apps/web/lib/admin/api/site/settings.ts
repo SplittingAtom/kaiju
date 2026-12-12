@@ -38,6 +38,14 @@ export interface SiteSettings {
    * spec smart-starters §7.3, CS-4): default true. Absent on older servers.
    */
   readonly contextStartersAllowed?: boolean;
+  /**
+   * Skills QuickSetup's Setup mode (KOBE-993): on lets Site admins use QuickSetup on the Skills
+   * page; the server turns it off itself after 7 days (audited). Absent on older servers.
+   * Sending `true` while on restarts the 7 days.
+   */
+  readonly skillsSetupMode?: boolean;
+  /** When Setup mode turns itself off (ISO), or null while it is off. */
+  readonly skillsSetupModeUntil?: string | null;
 }
 
 /** Bounds and defaults of file version retention (the server validates them again). */

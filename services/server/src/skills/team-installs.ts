@@ -172,35 +172,41 @@ export async function uninstallCatalogSkill(
     readonly reason?: string;
   },
 ): Promise<UninstallResult> {
+  return withTeam(db, input.teamId, (tx) => uninstallCatalogSkillIn(tx, input));
+}
+
+/** {@link uninstallCatalogSkill} inside a transaction already in the team (QuickSetup, KOBE-993). */
+export async function uninstallCatalogSkillIn(
+  tx: KaijuTx,
+  input: Parameters<typeof uninstallCatalogSkill>[1],
+): Promise<UninstallResult> {
   const { teamId, skillId } = input;
-  return withTeam(db, teamId, async (tx): Promise<UninstallResult> => {
-    await lockDefaultSet(tx, "shared");
-    await lockSkillInstall(tx, teamId, skillId);
-    const removed = await tx.execute<{ origin: "team" | "default_tag"; name: string }>(sql`
-      DELETE FROM team_skill_installs i USING registry_skills s
-      WHERE i.team_id = ${teamId} AND i.skill_id = ${skillId} AND s.id = i.skill_id
-      RETURNING i.origin, s.name`);
-    const row = removed.rows[0];
-    if (!row) return { ok: false, code: "not_found" };
-    const optedOut = await isDefaultSkill(tx, skillId);
-    if (optedOut)
-      await tx.execute(sql`
-        INSERT INTO team_skill_optouts (team_id, skill_id, opted_out_by, reason)
-        VALUES (${teamId}, ${skillId}, ${input.userId}, ${input.reason ?? null})
-        ON CONFLICT (team_id, skill_id) DO NOTHING`);
-    await recordAudit(tx, {
-      action: "skill.catalog.removed",
-      teamId,
-      target: {
-        skillId,
-        name: row.name,
-        origin: row.origin,
-        optedOut,
-        reasonGiven: optedOut && input.reason !== undefined,
-      },
-    });
-    return { ok: true, optedOut };
+  await lockDefaultSet(tx, "shared");
+  await lockSkillInstall(tx, teamId, skillId);
+  const removed = await tx.execute<{ origin: "team" | "default_tag"; name: string }>(sql`
+    DELETE FROM team_skill_installs i USING registry_skills s
+    WHERE i.team_id = ${teamId} AND i.skill_id = ${skillId} AND s.id = i.skill_id
+    RETURNING i.origin, s.name`);
+  const row = removed.rows[0];
+  if (!row) return { ok: false, code: "not_found" };
+  const optedOut = await isDefaultSkill(tx, skillId);
+  if (optedOut)
+    await tx.execute(sql`
+      INSERT INTO team_skill_optouts (team_id, skill_id, opted_out_by, reason)
+      VALUES (${teamId}, ${skillId}, ${input.userId}, ${input.reason ?? null})
+      ON CONFLICT (team_id, skill_id) DO NOTHING`);
+  await recordAudit(tx, {
+    action: "skill.catalog.removed",
+    teamId,
+    target: {
+      skillId,
+      name: row.name,
+      origin: row.origin,
+      optedOut,
+      reasonGiven: optedOut && input.reason !== undefined,
+    },
   });
+  return { ok: true, optedOut };
 }
 
 export type ReinstallResult =
@@ -327,136 +333,142 @@ export async function installCatalogSkill(
     readonly act?: "move" | "rollback";
   },
 ): Promise<SkillInstallResult> {
+  return withTeam(db, input.teamId, (tx) => catalogSkillInstallIn(tx, input));
+}
+
+/** {@link installCatalogSkill} inside a transaction already in the team (QuickSetup, KOBE-993). */
+export async function catalogSkillInstallIn(
+  tx: KaijuTx,
+  input: Parameters<typeof installCatalogSkill>[1],
+): Promise<SkillInstallResult> {
   const { teamId, skillId } = input;
-  return withTeam(db, teamId, async (tx): Promise<SkillInstallResult> => {
-    await lockDefaultSet(tx, "shared");
-    await lockSkillInstall(tx, teamId, skillId);
-    // The team's skill-name lock (store.ts uploads take it too): the name-clash checks on both
-    // sides see each other's commits (review R-N1).
-    await lockTeamSkillNames(tx, teamId);
-    const skill = await tx.execute<{ name: string; status: string }>(
-      sql`SELECT name, status::text AS status FROM registry_skills WHERE id = ${skillId}`,
-    );
-    const name = skill.rows[0]?.name;
-    if (!name) return { ok: false, code: "not_found" };
-    // A deprecated skill (SK31, KOBE-340): every version installs only with a Team admin's warning.
-    const skillDeprecated = skill.rows[0]?.status === "deprecated";
-    if (await hasOwnSkillNamed(tx, teamId, name)) return { ok: false, code: "name_clash" };
-    const blocked = await tx.execute(sql`
-      SELECT 1 FROM team_skill_blocks WHERE team_id = ${teamId} AND skill_id = ${skillId}`);
-    if (blocked.rows.length > 0) return { ok: false, code: "blocked" };
-    const version = await tx.execute<{ id: string; state: string; suspended: boolean }>(sql`
-      SELECT id, state::text AS state, suspended_at IS NOT NULL AS suspended
-      FROM registry_versions WHERE skill_id = ${skillId} AND semver = ${input.version}`);
-    const v = version.rows[0];
-    if (!v) return { ok: false, code: "no_version" };
-    if ((v.state !== "approved" && v.state !== "deprecated") || v.suspended)
-      return { ok: false, code: "not_installable" };
-    // A version on the site blocklist never loads, so it is never installed (review-337 L3).
-    const versions = await publishedVersions(tx, skillId);
-    if (versions.find((x) => x.id === v.id)?.blocklisted)
-      return { ok: false, code: "not_installable" };
-    const before = await tx.execute<{
-      semver: string;
-      pin_mode: string;
-      access: string;
-      origin: string;
-      by_admin: boolean;
-    }>(sql`
-      SELECT rv.semver, i.pin_mode::text AS pin_mode, i.access::text AS access,
-        i.origin::text AS origin,
-        coalesce((SELECT m.role = 'team_admin' FROM team_members m
-                   WHERE m.team_id = i.team_id AND m.user_id = i.installed_by), true) AS by_admin
-      FROM team_skill_installs i JOIN registry_versions rv ON rv.id = i.version_id
-      WHERE i.team_id = ${teamId} AND i.skill_id = ${skillId}`);
-    const previous = before.rows[0];
-    if (input.act && !previous) return { ok: false, code: "not_found" };
-    const prevPin = previous?.pin_mode as SkillInstallRow["pinMode"] | undefined;
-    const access = input.act ? (previous?.access as SkillInstallRow["access"]) : input.access;
-    let pinMode = input.act ? prevPin : input.pinMode;
-    if (!pinMode || !access) return { ok: false, code: "no_version" };
-    // What runs now, and whether the move goes back past it (review-337 M1).
-    const prevVersion = previous ? versions.find((x) => x.semver === previous.semver) : undefined;
-    const runningFrom =
-      previous && prevPin && prevVersion
-        ? runningVersion(versions, { pinMode: prevPin, versionId: prevVersion.id })
-        : null;
-    if (
-      input.act &&
-      pinMode !== "pinned" &&
-      runningFrom &&
-      compareSemver(input.version, runningFrom.semver) < 0
-    )
-      pinMode = "pinned";
-    const deprecated = v.state === "deprecated" || skillDeprecated;
-    if (
-      input.asBuilder &&
-      !(await builderMay(tx, teamId, access, deprecated ? "deprecated" : v.state, previous))
-    )
-      return { ok: false, code: "forbidden" };
-    const changed = sql`(team_skill_installs.version_id <> EXCLUDED.version_id
-      OR team_skill_installs.pin_mode <> EXCLUDED.pin_mode
-      OR team_skill_installs.access <> EXCLUDED.access)`;
-    await tx.execute(sql`
-      INSERT INTO team_skill_installs
-        (team_id, skill_id, version_id, pin_mode, access, origin, installed_by)
-      VALUES (${teamId}, ${skillId}, ${v.id}, ${pinMode}::skill_pin_mode,
-        ${access}::skill_access, 'team', ${input.userId})
-      ON CONFLICT (team_id, skill_id) DO UPDATE SET
-        version_id = EXCLUDED.version_id, updated_at = now(),
-        pin_mode = EXCLUDED.pin_mode, access = EXCLUDED.access,
-        origin = CASE WHEN ${changed} THEN 'team' ELSE team_skill_installs.origin END,
-        team_changed_at = CASE WHEN ${changed} THEN now()
-          ELSE team_skill_installs.team_changed_at END`);
-    await tx.execute(sql`
-      DELETE FROM team_skill_optouts WHERE team_id = ${teamId} AND skill_id = ${skillId}`);
-    if (!previous) await skillInstallAnswers(tx, teamId, skillId);
-    if (input.act && previous)
-      await recordAudit(tx, {
-        action: input.act === "move" ? "skill.catalog.pin_moved" : "skill.catalog.rolled_back",
-        teamId,
-        target: {
-          skillId,
-          name,
-          from: previous.semver,
-          to: input.version,
-          pinMode,
-          ...(prevPin && prevPin !== "pinned" && pinMode === "pinned"
-            ? { pinModeFrom: prevPin }
-            : {}),
-          runningFrom: runningFrom?.semver ?? null,
-          runningTo: runningVersion(versions, { pinMode, versionId: v.id })?.semver ?? null,
-          deprecated,
-        },
-      });
-    else
-      await recordAudit(tx, {
-        action: "skill.catalog.configured",
-        teamId,
-        target: {
-          skillId,
-          name,
-          semver: input.version,
-          pinMode,
-          access,
-          deprecated,
-          ...(previous
-            ? {
-                previous: {
-                  semver: previous.semver,
-                  pinMode: previous.pin_mode as SkillInstallRow["pinMode"],
-                  access: previous.access as SkillInstallRow["access"],
-                },
-              }
-            : {}),
-        },
-      });
-    return {
-      ok: true,
-      pinMode,
-      semver: input.version,
-      deprecated,
-      requiredCount: await requiredCount(tx, teamId),
-    };
-  });
+  await lockDefaultSet(tx, "shared");
+  await lockSkillInstall(tx, teamId, skillId);
+  // The team's skill-name lock (store.ts uploads take it too): the name-clash checks on both
+  // sides see each other's commits (review R-N1).
+  await lockTeamSkillNames(tx, teamId);
+  const skill = await tx.execute<{ name: string; status: string }>(
+    sql`SELECT name, status::text AS status FROM registry_skills WHERE id = ${skillId}`,
+  );
+  const name = skill.rows[0]?.name;
+  if (!name) return { ok: false, code: "not_found" };
+  // A deprecated skill (SK31, KOBE-340): every version installs only with a Team admin's warning.
+  const skillDeprecated = skill.rows[0]?.status === "deprecated";
+  if (await hasOwnSkillNamed(tx, teamId, name)) return { ok: false, code: "name_clash" };
+  const blocked = await tx.execute(sql`
+    SELECT 1 FROM team_skill_blocks WHERE team_id = ${teamId} AND skill_id = ${skillId}`);
+  if (blocked.rows.length > 0) return { ok: false, code: "blocked" };
+  const version = await tx.execute<{ id: string; state: string; suspended: boolean }>(sql`
+    SELECT id, state::text AS state, suspended_at IS NOT NULL AS suspended
+    FROM registry_versions WHERE skill_id = ${skillId} AND semver = ${input.version}`);
+  const v = version.rows[0];
+  if (!v) return { ok: false, code: "no_version" };
+  if ((v.state !== "approved" && v.state !== "deprecated") || v.suspended)
+    return { ok: false, code: "not_installable" };
+  // A version on the site blocklist never loads, so it is never installed (review-337 L3).
+  const versions = await publishedVersions(tx, skillId);
+  if (versions.find((x) => x.id === v.id)?.blocklisted)
+    return { ok: false, code: "not_installable" };
+  const before = await tx.execute<{
+    semver: string;
+    pin_mode: string;
+    access: string;
+    origin: string;
+    by_admin: boolean;
+  }>(sql`
+    SELECT rv.semver, i.pin_mode::text AS pin_mode, i.access::text AS access,
+      i.origin::text AS origin,
+      coalesce((SELECT m.role = 'team_admin' FROM team_members m
+                 WHERE m.team_id = i.team_id AND m.user_id = i.installed_by), true) AS by_admin
+    FROM team_skill_installs i JOIN registry_versions rv ON rv.id = i.version_id
+    WHERE i.team_id = ${teamId} AND i.skill_id = ${skillId}`);
+  const previous = before.rows[0];
+  if (input.act && !previous) return { ok: false, code: "not_found" };
+  const prevPin = previous?.pin_mode as SkillInstallRow["pinMode"] | undefined;
+  const access = input.act ? (previous?.access as SkillInstallRow["access"]) : input.access;
+  let pinMode = input.act ? prevPin : input.pinMode;
+  if (!pinMode || !access) return { ok: false, code: "no_version" };
+  // What runs now, and whether the move goes back past it (review-337 M1).
+  const prevVersion = previous ? versions.find((x) => x.semver === previous.semver) : undefined;
+  const runningFrom =
+    previous && prevPin && prevVersion
+      ? runningVersion(versions, { pinMode: prevPin, versionId: prevVersion.id })
+      : null;
+  if (
+    input.act &&
+    pinMode !== "pinned" &&
+    runningFrom &&
+    compareSemver(input.version, runningFrom.semver) < 0
+  )
+    pinMode = "pinned";
+  const deprecated = v.state === "deprecated" || skillDeprecated;
+  if (
+    input.asBuilder &&
+    !(await builderMay(tx, teamId, access, deprecated ? "deprecated" : v.state, previous))
+  )
+    return { ok: false, code: "forbidden" };
+  const changed = sql`(team_skill_installs.version_id <> EXCLUDED.version_id
+    OR team_skill_installs.pin_mode <> EXCLUDED.pin_mode
+    OR team_skill_installs.access <> EXCLUDED.access)`;
+  await tx.execute(sql`
+    INSERT INTO team_skill_installs
+      (team_id, skill_id, version_id, pin_mode, access, origin, installed_by)
+    VALUES (${teamId}, ${skillId}, ${v.id}, ${pinMode}::skill_pin_mode,
+      ${access}::skill_access, 'team', ${input.userId})
+    ON CONFLICT (team_id, skill_id) DO UPDATE SET
+      version_id = EXCLUDED.version_id, updated_at = now(),
+      pin_mode = EXCLUDED.pin_mode, access = EXCLUDED.access,
+      origin = CASE WHEN ${changed} THEN 'team' ELSE team_skill_installs.origin END,
+      team_changed_at = CASE WHEN ${changed} THEN now()
+        ELSE team_skill_installs.team_changed_at END`);
+  await tx.execute(sql`
+    DELETE FROM team_skill_optouts WHERE team_id = ${teamId} AND skill_id = ${skillId}`);
+  if (!previous) await skillInstallAnswers(tx, teamId, skillId);
+  if (input.act && previous)
+    await recordAudit(tx, {
+      action: input.act === "move" ? "skill.catalog.pin_moved" : "skill.catalog.rolled_back",
+      teamId,
+      target: {
+        skillId,
+        name,
+        from: previous.semver,
+        to: input.version,
+        pinMode,
+        ...(prevPin && prevPin !== "pinned" && pinMode === "pinned"
+          ? { pinModeFrom: prevPin }
+          : {}),
+        runningFrom: runningFrom?.semver ?? null,
+        runningTo: runningVersion(versions, { pinMode, versionId: v.id })?.semver ?? null,
+        deprecated,
+      },
+    });
+  else
+    await recordAudit(tx, {
+      action: "skill.catalog.configured",
+      teamId,
+      target: {
+        skillId,
+        name,
+        semver: input.version,
+        pinMode,
+        access,
+        deprecated,
+        ...(previous
+          ? {
+              previous: {
+                semver: previous.semver,
+                pinMode: previous.pin_mode as SkillInstallRow["pinMode"],
+                access: previous.access as SkillInstallRow["access"],
+              },
+            }
+          : {}),
+      },
+    });
+  return {
+    ok: true,
+    pinMode,
+    semver: input.version,
+    deprecated,
+    requiredCount: await requiredCount(tx, teamId),
+  };
 }
