@@ -96,7 +96,7 @@ export const PLATFORM_EVENT_DOCS = {
   },
   "site.settings.updated": {
     fields:
-      "`setting` (require_two_factor, audit_pii_retention_hours, kaiju_mcp_mode, kaiju_reads_per_minute, kaiju_writes_per_hour, git_connections, git_allowed_hosts, file_version_keep_versions, file_version_keep_days, smart_starters_allowed; rows from before the rename say kobe_mcp_mode, kobe_reads_per_minute and kobe_writes_per_hour), `value`, `hosts?`, `previous?`, `previousHosts?`",
+      "`setting` (require_two_factor, audit_pii_retention_hours, kaiju_mcp_mode, kaiju_reads_per_minute, kaiju_writes_per_hour, git_connections, git_allowed_hosts, file_version_keep_versions, file_version_keep_days, smart_starters_allowed, context_starters_allowed; rows from before the rename say kobe_mcp_mode, kobe_reads_per_minute and kobe_writes_per_hour), `value`, `hosts?`, `previous?`, `previousHosts?`",
     when: "Site setting changed",
   },
   "site.system_health.test_override": {

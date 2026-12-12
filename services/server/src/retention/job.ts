@@ -72,6 +72,11 @@ import {
   purgeStaleSmartStarters,
   type SmartStarterPurgeCounts,
 } from "./smart-starters.js";
+import {
+  NO_CONTEXT_STARTER_PURGE,
+  purgeExpiredContextStarters,
+  type ContextStarterPurgeCounts,
+} from "./context-starters.js";
 import { PERIOD_DAYS, effectiveAt } from "./periods.js";
 import { readMaximumLayer, readTeamLayer } from "./settings.js";
 import { compactRunEvents, type CompactionCounts } from "./compaction.js";
@@ -126,6 +131,8 @@ import { sweepHealthTransitions } from "../system-health/runner.js";
  *     older than D days (KOBE-876, HI5, `file-versions.ts`).
  * 13. delete Smart Starters not refreshed for 30 days: generated starters and popular resource
  *     rows (KOBE-893, `smart-starters.ts`).
+ * 14. delete expired context-aware starter answers (older than 24 h; KOBE-1001,
+ *     `context-starters.ts`).
  * Every step skips data under legal hold and is audited with counts only (system actor).
  *
  * Every server replica runs the timer; a session-level advisory lock on a dedicated connection
@@ -176,6 +183,8 @@ export interface TeamPassResult {
   readonly fileVersions: FileVersionPurgeCounts;
   /** Smart Starters not refreshed for 30 days, deleted (KOBE-893). */
   readonly smartStarters: SmartStarterPurgeCounts;
+  /** Context-aware starter answers past their 24 h expiry, deleted (KOBE-1001). */
+  readonly contextStarters: ContextStarterPurgeCounts;
   /** Workbench drafts past the window, deleted (KOBE-320). */
   readonly skillDrafts: DraftPurgeCounts;
   /** Copies of drafts and draft files kept for a released hold, deleted (KOBE-320). */
@@ -448,6 +457,11 @@ async function teamPass(
     : await step("smart_starters", NO_SMART_STARTER_PURGE, () =>
         purgeStaleSmartStarters(db, teamId, { stop }),
       );
+  const contextStarters = stop()
+    ? NO_CONTEXT_STARTER_PURGE
+    : await step("context_starters", NO_CONTEXT_STARTER_PURGE, () =>
+        purgeExpiredContextStarters(db, teamId, { stop }),
+      );
   const skillDrafts = stop()
     ? NO_DRAFT_PURGE
     : await step("skill_drafts", NO_DRAFT_PURGE, async () => {
@@ -506,6 +520,7 @@ async function teamPass(
     workspaceHoldHistory,
     fileVersions,
     smartStarters,
+    contextStarters,
     skillDrafts,
     skillDraftHistory,
     skillDraftBundles,

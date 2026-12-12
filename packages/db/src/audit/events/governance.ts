@@ -97,6 +97,11 @@ export const GOVERNANCE_EVENTS = {
    */
   "retention.smart_starters_purged": event("team", { starters: count, resources: count }),
   /**
+   * Expired context-aware starter answers deleted (system; KOBE-1001): cached chips older than
+   * 24 h. A count only (the rows hold generated text, never what was attached).
+   */
+  "retention.context_starters_purged": event("team", { cached: count }),
+  /**
    * Shared eval cases purged (system; KOBE-276): past the team's retention window (`retention`)
    * or copies kept for a released hold (`hold_released`). Counts only, never a member: a departed
    * member's cases go with the offboarding step, unaudited on their own (review S4).

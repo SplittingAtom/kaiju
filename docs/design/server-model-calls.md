@@ -80,6 +80,20 @@ what was estimated (409 `estimate_stale` when the draft revision or prompt count
 per member per 10 minutes, one at a time per member per replica. Name, description and prompts
 travel between per-call nonce delimiters as data.
 
+**Context-aware starters (KOBE-1001).** Purpose `context_starters` (spec
+`docs/specs/smart-starters.md` section 7): a member attached files or connector objects to a new,
+empty conversation and `POST /v1/context-starters` with `stage: "model"` asks for starters that fit
+them. Run-less like `skill_manifest` (no `thread_id` or `run_id`; usage row
+`kind = context_starters`, no sandbox, NULL `run_id`, migration 0293), on the member's own budget
+lines (not Workspace-billed, unlike `smart_starters`). One call on the team default model, after
+the cache missed and a rate token (20 a minute per member, `kobe_rate_limits`) was taken; one at a
+time per member per replica. Limits (`SERVER_CALL_LIMITS.context_starters`): 300 / 1024 output
+tokens, 10 s, messages up to 16 000 characters (the server keeps the prompt near 4k tokens:
+samples shrink first, then extra attachments), 64 KiB body, temperature 0.2, skipped at **80 %**.
+Names, columns, the first 20 rows or 2 KB and the agent's tool and skill names travel between
+per-call nonce markers as data; the reply is screened (`context-starters/prompt.ts`) and any
+failure, cap or budget refusal answers the template chips instead.
+
 ## Decisions
 
 | Topic         | Decision                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |

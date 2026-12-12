@@ -120,6 +120,7 @@ const SKIPPED: Record<ServerCallTokenPurpose, string> = {
   memory_embed: "memory embeddings",
   smart_starters: "Smart Starters refreshes",
   skill_trigger_test: "trigger tests",
+  context_starters: "attachment suggestions",
 };
 
 /** KOBE-234: a server call skipped at its purpose's soft limit (follow-ups at 80 %). */

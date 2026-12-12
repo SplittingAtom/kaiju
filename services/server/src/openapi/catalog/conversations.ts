@@ -20,6 +20,12 @@ export const conversationsAreas: readonly CatalogArea[] = [
     entries: [
       [
         "post",
+        "/v1/context-starters",
+        "Suggest starters for the files and objects attached to a new conversation",
+        "Team members (`team.read`). `stage: template` answers from names and types at once (free); `stage: model` samples with your own access and asks the Workspace's default model on your budget (20 a minute; a cache hit is free). A model failure answers the template chips. 403 `disabled`, 404 `unknown_artifact`, 429 `rate_limited`.",
+      ],
+      [
+        "post",
         "/v1/threads/{id}/app-cards",
         "Launch an app card in a conversation",
         "Team members (`team.chat`). Answers 201; queued when a run is active.",

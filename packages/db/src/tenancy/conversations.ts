@@ -22,6 +22,9 @@ export const conversations = defineDomain({
     "smart_starters",
     "smart_starter_resources",
     "smart_starter_opt_outs",
+    // Context-aware starters (KOBE-1001): a member's cached chips and their own hide.
+    "context_starter_cache",
+    "context_starter_member_prefs",
   ],
   siteWide: [],
   grants: {},

@@ -241,6 +241,9 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   smart_starters: batch("settings", 9),
   smart_starter_resources: batch("settings", 10),
   smart_starter_opt_outs: cascade("team_members"),
+  // Context-aware starters (KOBE-1001): generated chip text only; the hide goes with the membership.
+  context_starter_cache: batch("settings", 11),
+  context_starter_member_prefs: cascade("team_members"),
 
   // 12. Object storage: drain the release queue the earlier steps filled, then the prefixes.
   retention_blob_deletions: {

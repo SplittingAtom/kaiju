@@ -54,6 +54,8 @@ export type UsageSource = (typeof USAGE_SOURCES)[number];
  * (KOBE-894) is the Smart Starters job's call: no run triggers it, so like `skill_manifest` its
  * row names no sandbox and no run (migration 0276). `skill_trigger_test` (KOBE-964) is the skill
  * builder's trigger test, a member's own request: no sandbox, no run (migration 0290).
+ * `context_starters` (KOBE-1001) is a member's context-aware starters call: no sandbox, no run,
+ * billed to the member.
  */
 export const USAGE_KINDS = [
   "run",
@@ -66,12 +68,14 @@ export const USAGE_KINDS = [
   "memory_embed",
   "smart_starters",
   "skill_trigger_test",
+  "context_starters",
 ] as const;
 /** Server-call kinds whose rows name no run (`run_id` NULL): no completed run triggered them. */
 export const RUNLESS_USAGE_KINDS = [
   "skill_manifest",
   "smart_starters",
   "skill_trigger_test",
+  "context_starters",
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 

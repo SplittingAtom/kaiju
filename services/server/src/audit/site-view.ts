@@ -107,6 +107,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "bytes",
   "bytesDown",
   "bytesUp",
+  // Context-aware starters (KOBE-1001): a count of expired cached answers; which sample call.
+  "cached",
+  "call",
   "candidates",
   "candidatesExpired",
   "cap",
@@ -134,6 +137,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "requestReason",
   "cancelReason",
   "deleted",
+  // Context-aware starters (KOBE-1001): a count of cached answers deleted with the switch.
+  "deletedCached",
   // Smart Starters (KOBE-893): counts of derived chips and resource rows, never their text.
   "deletedResources",
   "deletedStarters",
@@ -224,6 +229,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "notified",
   "object",
   "objects",
+  // KOBE-1001 mcp.context_starters_sample: table, view or item, never the object's name.
+  "objectKind",
   "offerToAll",
   "op",
   "optedOut",

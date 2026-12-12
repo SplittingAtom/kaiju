@@ -476,6 +476,26 @@ describe("recordModelUsage", () => {
     );
   });
 
+  it("takes a context_starters row with no sandbox and no run, booked on the member (KOBE-1001)", async () => {
+    const id = randomUUID();
+    await recordModelUsage(app.db, [
+      record({ id, sandboxId: undefined, runId: undefined, kind: "context_starters" }),
+    ]);
+    const [row] = await withTeam(app.db, teamA, (tx) =>
+      tx.select().from(runUsage).where(eq(runUsage.id, id)),
+    );
+    expect(row).toMatchObject({ kind: "context_starters", sandboxId: null, runId: null, userId });
+    const shape = async (over: Partial<ModelUsageRecord>) =>
+      (
+        (await recordModelUsage(app.db, [record(over)]).catch((e: unknown) => e)) as {
+          cause?: { constraint?: string };
+        }
+      ).cause?.constraint;
+    expect(
+      await shape({ kind: "context_starters", sandboxId: undefined, runId: randomUUID() }),
+    ).toBe("run_usage_kind_shape");
+  });
+
   it("books smart_starters spend on the Workspace's own row, never the member's (KOBE-894)", async () => {
     const calls = async () =>
       new Map(

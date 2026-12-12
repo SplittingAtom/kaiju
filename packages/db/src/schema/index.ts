@@ -82,6 +82,7 @@ export * from "./git-mirror.js";
 export * from "./workspace-file-versions.js";
 export * from "./model-logos.js";
 export * from "./smart-starters.js";
+export * from "./context-starters.js";
 export * from "./system-health.js";
 export * from "./app-tool-grants.js";
 export * from "./skill-draft-revisions.js";

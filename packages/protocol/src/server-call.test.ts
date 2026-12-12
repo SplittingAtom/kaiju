@@ -138,6 +138,7 @@ describe("server-call token", () => {
       "memory_embed",
       "smart_starters",
       "skill_trigger_test",
+      "context_starters",
     ]);
     expect(parse({ purpose: "eval_judge", max_output_tokens: 512 })).toBe(true);
     expect(
@@ -167,6 +168,7 @@ describe("server-call token", () => {
       "skill_manifest",
       "smart_starters",
       "skill_trigger_test",
+      "context_starters",
     ]);
     expect(serverCallBoundToRun("skill_manifest")).toBe(false);
     for (const p of ["title", "followups", "eval_judge"] as const) {
@@ -379,7 +381,11 @@ describe("existing purposes are unchanged (KOBE-390 ac-3)", () => {
       max_body_bytes: 512 * 1024,
       temperature: 0.2,
     });
-    expect(Object.keys(SERVER_CALL_RESPONSE_FORMATS)).toEqual(["eval_judge", "memory_learn"]);
+    expect(Object.keys(SERVER_CALL_RESPONSE_FORMATS)).toEqual([
+      "eval_judge",
+      "memory_learn",
+      "context_starters",
+    ]);
     expect(SERVER_CALL_RESPONSE_FORMATS.eval_judge.json_schema.name).toBe("skill_eval_verdict");
     expect(SERVER_CALL_EPILOGUE_MAX_MS).toBe(30_000);
     // An epilogue token with no pass_id still validates exactly as before.
@@ -511,5 +517,33 @@ describe("skill_trigger_test purpose (KOBE-964)", () => {
       skip_at_percent: 100,
       temperature: 0,
     });
+  });
+});
+
+describe("context_starters purpose (KOBE-1001)", () => {
+  const parse = (claims: Record<string, unknown>) =>
+    serverCallClaimsSchema.safeParse(claims).success;
+  const { thread_id: _t, run_id: _r, ...runless } = CLAIMS;
+
+  it("is a member's run-less call on the member's own budget, capped small", () => {
+    expect(serverCallBoundToRun("context_starters")).toBe(false);
+    expect(serverCallWorkspaceBilled("context_starters")).toBe(false);
+    expect(parse({ ...runless, purpose: "context_starters", max_output_tokens: 300 })).toBe(true);
+    expect(parse({ ...CLAIMS, purpose: "context_starters", max_output_tokens: 300 })).toBe(false);
+    expect(
+      parse({
+        ...runless,
+        purpose: "context_starters",
+        max_output_tokens: SERVER_CALL_LIMITS.context_starters.reasoning_max_output_tokens + 1,
+      }),
+    ).toBe(false);
+    expect(() =>
+      parseEventPayload("run.completed", { leaf_entry_id: null, epilogue: ["context_starters"] }),
+    ).toThrow();
+    expect(SERVER_CALL_LIMITS.context_starters).toMatchObject({
+      max_output_tokens: 300,
+      skip_at_percent: 80,
+    });
+    expect(SERVER_CALL_RESPONSE_FORMATS.context_starters.json_schema.name).toBe("context_starters");
   });
 });

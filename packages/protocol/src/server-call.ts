@@ -10,6 +10,7 @@ import {
   MEMORY_LEARN_SCHEMA_RETRIES,
 } from "./semantic-memory/learning.js";
 import { SKILL_EVAL_JUDGE_RESPONSE_SCHEMA } from "./skill-evals/judge.js";
+import { CONTEXT_STARTERS_REPLY_SCHEMA } from "./context-starters.js";
 
 /**
  * Server-originated model calls (KOBE-234; CE18 auto-titles, CE21 follow-ups). After a run
@@ -62,7 +63,10 @@ export type ServerCallPurpose = z.infer<typeof serverCallPurposeSchema>;
  * (`smart_starters`, KOBE-894: a Workspace's nightly or on-demand refresh rewords its popular
  * topics into generic starters; run-less, paid by a Workspace admin's budget lines and the
  * Workspace's), and the skill builder's trigger test (`skill_trigger_test`, KOBE-964: a member asks
- * which prompts a draft's description would fire; run-less, on the member's own budget). Append
+ * which prompts a draft's description would fire; run-less, on the member's own budget), and the
+ * context-aware starters' (`context_starters`, KOBE-1001: a member attached files or tables to a
+ * new conversation and the server writes starters for them; run-less, on the member's own
+ * budget, spec smart-starters CS-3). Append
  * new purposes at the end, each
  * with its `SERVER_CALL_LIMITS` entry (the compiler insists) and, if it asks for structured output,
  * a `SERVER_CALL_RESPONSE_FORMATS` entry.
@@ -75,12 +79,13 @@ export const SERVER_CALL_TOKEN_PURPOSES = [
   "memory_embed",
   "smart_starters",
   "skill_trigger_test",
+  "context_starters",
 ] as const;
 export const serverCallTokenPurposeSchema = z.enum(SERVER_CALL_TOKEN_PURPOSES);
 export type ServerCallTokenPurpose = z.infer<typeof serverCallTokenPurposeSchema>;
 
 /**
- * Purposes no completed run triggers (KOBE-564 and KOBE-964: a member's own request; KOBE-894: a
+ * Purposes no completed run triggers (KOBE-564, KOBE-964, KOBE-1001: a member's own request; KOBE-894: a
  * Workspace's Smart Starters refresh): their token names no `thread_id` or `run_id`, the gateway skips the
  * run check, and the usage row has a NULL `run_id` (its `kind` is the purpose). Every other
  * purpose is bound to a completed run (or names one optionally).
@@ -89,6 +94,7 @@ export const RUNLESS_SERVER_CALL_PURPOSES = [
   "skill_manifest",
   "smart_starters",
   "skill_trigger_test",
+  "context_starters",
 ] as const;
 export type RunlessServerCallPurpose = (typeof RUNLESS_SERVER_CALL_PURPOSES)[number];
 
@@ -284,6 +290,20 @@ export const SERVER_CALL_LIMITS = {
     max_body_bytes: SERVER_CALL_MAX_BODY_BYTES,
     temperature: 0,
   },
+  // KOBE-1001 (spec smart-starters CS-2, CS-3, CSD-1): context-aware starters. Names, columns and
+  // a small sample of up to five attachments (about 4k input tokens; the server shrinks the
+  // sample first) and up to four short chips back (300 output tokens). The member waits for the
+  // chips, so the timeout is short; an optional feature, so skipped at 80 % of a budget line like
+  // follow-ups (the template chips stay, CSD-2).
+  context_starters: {
+    max_output_tokens: 300,
+    reasoning_max_output_tokens: 1024,
+    timeout_ms: 10_000,
+    skip_at_percent: 80,
+    max_message_chars: 16_000,
+    max_body_bytes: SERVER_CALL_MAX_BODY_BYTES,
+    temperature: 0.2,
+  },
 } as const satisfies Record<ServerCallTokenPurpose, ServerCallLimit>;
 
 /** Longest message any server call may send (each purpose's own cap is checked too). */
@@ -312,6 +332,14 @@ export const SERVER_CALL_RESPONSE_FORMATS = {
       name: "memory_extractor",
       strict: true,
       schema: MEMORY_EXTRACTOR_RESPONSE_SCHEMA,
+    },
+  },
+  context_starters: {
+    type: "json_schema",
+    json_schema: {
+      name: "context_starters",
+      strict: true,
+      schema: CONTEXT_STARTERS_REPLY_SCHEMA,
     },
   },
 } as const satisfies Partial<Record<ServerCallTokenPurpose, unknown>>;

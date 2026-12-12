@@ -51,6 +51,14 @@ export const MODELS_EVENT_DOCS = {
     fields: "`alias`, `enabled`, `isDefault`",
     when: "A team admin enabled or disabled a catalog model for the team, or changed its default",
   },
+  "team.context_starters_changed": {
+    fields: "`enabled`, `deletedCached?`",
+    when: "A Workspace admin turned suggestions for attachments (context-aware starters) on or off (KOBE-1001, CS-4); turning them off deletes the Workspace's cached suggestions (count given)",
+  },
+  "team.context_starters_hide_changed": {
+    fields: "`hidden`",
+    when: "A member hid the suggestions for their attachments in this Workspace, or showed them again (KOBE-1001, CS-4)",
+  },
   "team.default_agent_changed": {
     fields: "`agentId` (null: the site default), `previousAgentId`",
     when: "A team admin chose the team's default agent for new conversations from its roster, or went back to the site default (KOBE-571)",
