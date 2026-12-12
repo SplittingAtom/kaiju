@@ -1,5 +1,6 @@
 import {
   QuickSetupTeamError,
+  requireSkillsSetupMode,
   SetupModeOffError,
   sql,
   withQuickSetupTeam,
@@ -26,6 +27,8 @@ import type { AccessMode, ApplyResult, Batch, Change, Column } from "./types.js"
  * stands for the Team admin's approval and the Registry's (QS-3), the scan still gates: a Caution
  * needs the digest of the findings the grid showed, a Block is refused.
  */
+
+const SETUP_MODE_OFF = "setup_mode_off";
 
 type Op = "installed" | "copied" | "published" | "uninstalled" | "archived" | "deprecated";
 
@@ -92,7 +95,11 @@ function inPlace<T>(
       fn(tx, t.id),
     );
   }
-  return ctx.deps.db.transaction((tx) => fn(tx, null));
+  // No Workspace: Setup mode is still checked (and held) in this change's own transaction (M1).
+  return ctx.deps.db.transaction(async (tx) => {
+    await requireSkillsSetupMode(tx);
+    return fn(tx, null);
+  });
 }
 
 const fromTeam = (e: Evaluation) => e.from === "team";
@@ -288,10 +295,11 @@ async function applyOne(ctx: Ctx, change: Change): Promise<ApplyResult> {
   return removed.ok
     ? { ...placed, message: `${placed.message} ${removed.message}` }
     : {
+        // The placement stays applied; only the removal is left to retry.
         id: change.id,
         ok: false,
-        code: removed.code,
-        message: `${placed.message} But: ${removed.message}`,
+        code: "partly_done",
+        message: `${placed.message} But it was not removed from its column: ${removed.message}`,
       };
 }
 
@@ -309,8 +317,15 @@ export async function applyBatch(
 ): Promise<ApplyResult[]> {
   const ctx: Ctx = { deps, actor, teamId: batch.teamId };
   const results: ApplyResult[] = [];
-  for (const change of batch.changes)
-    results.push(await applyOne(ctx, change).catch((err: unknown) => failure(change.id, err)));
+  let off = false;
+  for (const change of batch.changes) {
+    // Setup mode turned off partway: nothing after that is applied.
+    const result = off
+      ? { id: change.id, ok: false, code: SETUP_MODE_OFF, message: new SetupModeOffError().message }
+      : await applyOne(ctx, change).catch((err: unknown) => failure(change.id, err));
+    if (result.code === SETUP_MODE_OFF) off = true;
+    results.push(result);
+  }
   return results;
 }
 

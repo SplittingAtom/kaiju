@@ -117,4 +117,24 @@ describe("staging reducer", () => {
       blockers(s.changes, [item("c1", { refusal: { code: "scan_block", message: "no" } })]),
     ).toContain("c1: no");
   });
+
+  it("settles: drops what succeeded, keeps failures, turns a partly done move into a removal", () => {
+    const s = run(
+      { type: "place", tile: A, from: "catalog", to: "team", mode: "copy" },
+      { type: "place", tile: T, from: "team", to: "catalog", mode: "move" },
+      { type: "place", tile: M, from: "mine", to: "team", mode: "copy" },
+    );
+    const settled = stagingReducer(s, {
+      type: "settle",
+      results: [
+        { id: "c1", ok: true, code: "installed", message: "" },
+        { id: "c2", ok: false, code: "partly_done", message: "kept in Team" },
+        { id: "c3", ok: false, code: "name_clash", message: "x" },
+      ],
+    });
+    expect(settled.changes).toMatchObject([
+      { id: "c2", op: "remove", ref: T.ref, to: null, from: "team" },
+      { id: "c3", op: "add" },
+    ]);
+  });
 });

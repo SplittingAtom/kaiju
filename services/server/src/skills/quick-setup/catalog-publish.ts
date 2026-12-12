@@ -48,7 +48,7 @@ export async function catalogNameRefusal(tx: KaijuTx, name: string): Promise<Ref
   return rows.length > 0
     ? {
         code: "already_there",
-        message: `The Catalog already has a skill named ${name}: publish new versions with Promote to Site.`,
+        message: `A Catalog skill named ${name} already exists. Publish new versions through Promote to Site.`,
       }
     : null;
 }

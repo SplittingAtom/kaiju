@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import type { Column } from "../../../lib/skills/quick-setup-api";
 import { deriveColumns } from "../../../lib/skills/quick-setup-staging";
-import { Button, Notice, PageHeader, Select } from "../../ui/console";
+import { Button, ConfirmDialog, Notice, PageHeader, Select } from "../../ui/console";
 import { QuickSetupColumn } from "./column";
 import { COLUMN_LABELS } from "./labels";
 import { SaveDialog } from "./save-dialog";
@@ -21,6 +21,11 @@ export function QuickSetupPage() {
   const qs = useQuickSetup();
   const [drag, setDrag] = useState<TileDrag | null>(null);
   const [saving, setSaving] = useState(false);
+  const [ask, setAsk] = useState<{
+    drag: TileDrag;
+    to: Column;
+    mode: "copy" | "move";
+  } | null>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const { staging, dispatch, teamId } = qs;
   const columns = useMemo(
@@ -73,12 +78,22 @@ export function QuickSetupPage() {
 
   const find = (d: TileDrag) =>
     d.kind === "pending" ? staging.changes.find((c) => c.id === d.id) : undefined;
+  const stage = (d: TileDrag, to: Column, mode: "copy" | "move") =>
+    d.kind === "tile"
+      ? dispatch({ type: "place", tile: d.tile, from: d.from, to, mode })
+      : find(d) && dispatch({ type: "relocate", id: d.id, to, mode });
   const actions: TileActions = {
     canPlaceIn: (c: Column) => c !== "team" || teamId !== "",
-    place: (d, to, mode) =>
-      d.kind === "tile"
-        ? dispatch({ type: "place", tile: d.tile, from: d.from, to, mode })
-        : find(d) && dispatch({ type: "relocate", id: d.id, to, mode }),
+    place: (d, to, mode) => {
+      const source = d.kind === "tile" ? d.tile : find(d)?.tile;
+      const from = d.kind === "tile" ? d.from : find(d)?.from;
+      // Installing a deprecated Catalog skill asks first; Cancel stages nothing.
+      if (source?.state === "deprecated" && from === "catalog" && to === "team") {
+        setAsk({ drag: d, to, mode });
+        return;
+      }
+      stage(d, to, mode);
+    },
     remove: (tile, from) => dispatch({ type: "remove", tile, from }),
     drop: (id) => dispatch({ type: "drop", id }),
     handlers: {
@@ -168,6 +183,20 @@ export function QuickSetupPage() {
           {...common}
         />
       </div>
+      <ConfirmDialog
+        open={ask !== null}
+        onOpenChange={(o) => {
+          if (!o) setAsk(null);
+        }}
+        title="Install a deprecated skill?"
+        description="This Catalog skill is deprecated: it takes no new installs by default. Install it in the Workspace anyway?"
+        confirmLabel="Install anyway"
+        tone="primary"
+        onConfirm={() => {
+          if (ask) stage(ask.drag, ask.to, ask.mode);
+          setAsk(null);
+        }}
+      />
       <SaveDialog
         open={saving}
         items={qs.previews}

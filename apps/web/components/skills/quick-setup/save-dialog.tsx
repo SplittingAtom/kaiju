@@ -47,26 +47,29 @@ export function SaveDialog({
       }
       returnFocus={returnFocus}
     >
-      <ul className="m-0 mb-4 flex flex-col gap-2 p-0">
-        {items.map((item) => {
-          const result = results?.find((r) => r.id === item.id);
-          return (
-            <li key={item.id} className="list-none text-sm">
-              <span className="font-medium">{line(item)}</span>{" "}
-              <Badge tone={item.verdict ? VERDICT_TONE[item.verdict] : "neutral"}>
-                {verdictText(item.verdict)}
-              </Badge>
-              {result && (
-                <p
-                  className={`m-0 text-xs ${result.ok ? "text-console-muted" : "text-console-danger"}`}
-                >
-                  {result.ok ? "Done" : "Failed"}: {result.message}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      <div role="status" aria-live="polite" className="mb-4">
+        <ul className="m-0 flex flex-col gap-2 p-0">
+          {items.map((item) => {
+            const result = results?.find((r) => r.id === item.id);
+            return (
+              <li key={item.id} className="list-none text-sm">
+                <span className="font-medium">{line(item)}</span>{" "}
+                <Badge tone={item.verdict ? VERDICT_TONE[item.verdict] : "neutral"}>
+                  {verdictText(item.verdict)}
+                </Badge>
+                {result && (
+                  <p
+                    className={`m-0 text-xs ${result.ok ? "text-console-muted" : "text-console-danger"}`}
+                  >
+                    {result.ok ? "Done" : result.code === "partly_done" ? "Partly done" : "Failed"}:{" "}
+                    {result.message}
+                  </p>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
       <div className="flex justify-end gap-2">
         {results ? (
           <Button variant="primary" onClick={onClose}>

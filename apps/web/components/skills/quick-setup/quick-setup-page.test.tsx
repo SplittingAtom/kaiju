@@ -264,4 +264,77 @@ describe("QuickSetup page", () => {
     await userEvent.click(screen.getByRole("button", { name: "Remove alpha from Catalog" }));
     expect(await screen.findByText(/Setup mode is off/)).toBeDefined();
   });
+
+  it("asks before installing a deprecated Catalog skill; Cancel stages nothing", async () => {
+    const cols = {
+      ...COLUMNS,
+      catalog: [tile("catalog", "c9", "old-one", { state: "deprecated" })],
+    };
+    stubApi({
+      ...BASE,
+      [`GET ${P}/columns`]: [200, cols],
+      [`GET ${P}/columns?teamId=t-1`]: [200, cols],
+      [`POST ${P}/preview`]: [
+        200,
+        { changes: [item("c1", { name: "old-one", from: "catalog", to: "team" })] },
+      ],
+    });
+    render(<QuickSetupPage />);
+    await screen.findByText("old-one");
+    expect(screen.getByText("Deprecated")).toBeDefined();
+    await userEvent.selectOptions(screen.getByLabelText("Workspace"), "t-1");
+    await userEvent.click(screen.getByRole("button", { name: "Move old-one to…" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Copy to Team" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Pending")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Move old-one to…" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Copy to Team" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Install anyway",
+      }),
+    );
+    expect(await screen.findByText("Pending")).toBeDefined();
+  });
+
+  it("keeps failed changes staged after Apply and shows Partly done", async () => {
+    stubApi({
+      ...BASE,
+      [`POST ${P}/preview`]: [
+        200,
+        {
+          changes: [
+            item("c1", { name: "my-skill", from: "mine", to: "catalog" }),
+            item("c2", { name: "alpha", op: "move", from: "catalog", to: "mine" }),
+          ],
+        },
+      ],
+      [`POST ${P}/apply`]: [
+        200,
+        {
+          results: [
+            { id: "c1", ok: true, code: "published", message: "Published" },
+            { id: "c2", ok: false, code: "partly_done", message: "Copied, source kept" },
+          ],
+        },
+      ],
+    });
+    render(<QuickSetupPage />);
+    await screen.findByText("alpha");
+    await userEvent.click(screen.getByRole("button", { name: "Move my-skill to…" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Copy to Catalog" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move alpha to…" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Move to Mine" }));
+    const save = screen.getByRole("button", { name: "Save" });
+    await waitFor(() => expect((save as HTMLButtonElement).disabled).toBe(false));
+    await userEvent.click(save);
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply changes" }));
+    expect(await within(dialog).findByText(/Partly done:/)).toBeDefined();
+    expect(within(dialog).getByRole("status")).toBeDefined();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.getByText("1 staged change.")).toBeDefined());
+    expect(screen.getByText("Pending removal")).toBeDefined();
+  });
 });

@@ -44,11 +44,22 @@
 - Eval/scorecard submission rules are not applied to QuickSetup Catalog placements (QS-3: the Save
   is the Registry approval); the scan still gates (Block refused, Caution acknowledged).
 
+## Review round 1 (2026-12-12)
+
+- Chris: Mine is copy-only (no ×); Catalog name clash stays refused ("A Catalog skill named X
+  already exists."); exception extended (team_members read-only ids/roles, member_skill_enablements,
+  team_skill_requests, team_skill_optouts, team_skill_blocks) in CLAUDE.md.
+- HIGH: `quick-setup-tables.db.test.ts` logs every statement QuickSetup sends (helpers and Drizzle
+  included) on its own pool and fails on any team/user table off the list; team_members only
+  read, no column beyond user_id/role/team_id.
+- M1: changes outside a Workspace re-check Setup mode in their own transaction; a batch stops at
+  the first `setup_mode_off`. M2: `requireSkillsSetupMode()` holds the row FOR SHARE per act.
+- LOW: `skills-setup-mode-expiry` job (every minute); web: Deprecated badge + confirm, failed
+  changes stay staged, `partly_done` keeps only the removal, results in a live region.
+
 ## Open questions (for Chris or the coordinator)
 
-- Removing from Mine is not supported (no archive/delete of personal skills exists). OK?
-- Catalog placement of a name the Catalog already has is refused rather than publishing a new
-  version: OK, or should QuickSetup publish a new `site` version?
+- None (answered 2026-12-12).
 
 ## Evidence (acceptance criteria → test or command output)
 

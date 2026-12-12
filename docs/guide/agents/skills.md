@@ -314,11 +314,15 @@ Nothing happens until you **Save**. A change you stage shows as a tile marked **
 - A **Caution** scan needs you to tick **I've read these findings** on the tile. A **Block** scan
   says it can't be placed: the scanner still gates everything, and Save only acts as the Workspace
   admin and as the Site Registry approval for you.
+- A Catalog skill that is **Deprecated** is marked as such; installing one in a Workspace asks
+  **Install a deprecated skill?** first, and **Cancel** stages nothing.
 - Anything the server would refuse (for example the skill is already there) is shown on the tile.
 
 **Save** opens a summary of every copy, move and remove with its scan result; **Apply changes**
 applies them one at a time and shows each one's result (a failure leaves the others in place), then
-the columns reload. **Discard** clears everything you staged.
+the columns reload. A change that fails stays staged so you can fix it and Save again; only the ones that worked
+leave the staging. A move whose copy worked but whose removal of the original failed is shown as
+**Partly done**, and only the removal stays staged. **Discard** clears everything you staged.
 
 A skill placed in the Catalog becomes a new catalog skill, published by you as a Site-published
 version (like a Site console edit): it is live at once, with no Registry review, and the Catalog

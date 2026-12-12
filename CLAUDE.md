@@ -112,8 +112,12 @@ this repository is public, so infrastructure details never go into tracked files
     scanTeams()-style rules (team ids only from teams, set transaction-locally, cleared before
     return, refused when a team is already set), every change is audited per Workspace as
     quick_setup.*, and refused when Setup mode is off. A guard test fails on any other caller.
-    (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the guard is
-    `packages/db/src/quick-setup-callers.test.ts`.)
+    Extended by Chris 2026-12-12: it may also read team_members (read-only, user ids and roles
+    only, to apply install answers) and read and change member_skill_enablements,
+    team_skill_requests, team_skill_optouts and team_skill_blocks (skill install state only).
+    (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the guards are
+    `packages/db/src/quick-setup-callers.test.ts` and the statement log in
+    `services/server/src/skills/quick-setup/quick-setup-tables.db.test.ts`.)
   - No other code may set the team outside `withTeam()`: `packages/db/src/team-setters.test.ts`
     fails on any other tracked source, script or migration that does, or that names the setting
     other than to read it (tests excluded). Its allowlist also holds the migrations of the budget

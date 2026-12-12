@@ -4,6 +4,9 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RawBody, type TestBrowser, type TestResponse } from "../../testing/browser.js";
 import { openHarness, type Harness } from "../../testing/harness.js";
 import { MemoryObjects } from "../../testing/memory-objects.js";
+import { runWithAuditContext } from "../../audit/context.js";
+import { PostgresSkillStore } from "../skill-store.js";
+import { applyBatch } from "./apply.js";
 
 /**
  * Skills QuickSetup (KOBE-993): Setup mode (Site settings, 7 days, audited, runs out by itself),
@@ -13,6 +16,7 @@ import { MemoryObjects } from "../../testing/memory-objects.js";
  * admin's and the Registry's approval, the scan still gates: Caution acknowledged, Block refused).
  */
 const objects = new MemoryObjects();
+const blobStore = { objects, prefix: "kaiju/" };
 let h: Harness;
 const own = randomUUID();
 const foreign = randomUUID();
@@ -53,7 +57,7 @@ const audits = async (action: string) =>
   ).rows;
 
 beforeAll(async () => {
-  h = await openHarness({ blobs: { objects, prefix: "kaiju/" } });
+  h = await openHarness({ blobs: blobStore });
   ids.site = await h.createUser("site@qs.test", "admin");
   ids.member = await h.createUser("member@qs.test");
   ids.builder = await h.createUser("builder@qs.test");
@@ -265,5 +269,30 @@ describe("the scan still gates (QS-3)", () => {
     expect((await as.site.get(`${BASE}/columns?teamId=${foreign}`)).json.code).toBe(
       "setup_mode_off",
     );
+  });
+
+  it("stops a batch whose Setup mode went off, also for changes outside a Workspace (M1)", async () => {
+    const mine = await upload("site", "personal", "late-change");
+    const store = new PostgresSkillStore(h.deps.database.db, blobStore);
+    const deps = { db: h.deps.database.db, blobs: blobStore, store };
+    const results = await runWithAuditContext(
+      { actor: { kind: "user", id: ids.site }, ip: null, userAgent: null },
+      () =>
+        applyBatch(
+          deps,
+          { userId: ids.site, siteRole: "admin" },
+          {
+            changes: [
+              { id: "a", op: "add", ref: { kind: "personal", skillId: mine }, to: "catalog" },
+              { id: "b", op: "remove", ref: { kind: "catalog", skillId: randomUUID() } },
+            ],
+          },
+        ),
+    );
+    expect(results.map((r) => r.code)).toEqual(["setup_mode_off", "setup_mode_off"]);
+    const published = await h.admin.query(
+      `SELECT 1 FROM registry_skills WHERE name = 'late-change'`,
+    );
+    expect(published.rows).toHaveLength(0);
   });
 });

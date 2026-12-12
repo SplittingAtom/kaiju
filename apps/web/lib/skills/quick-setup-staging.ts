@@ -4,6 +4,7 @@
  * `toRequest(...)` to /preview and /apply.
  */
 import type {
+  ApplyResult,
   Change,
   Column,
   Columns,
@@ -57,6 +58,7 @@ export type StagingAction =
   | { readonly type: "setAccess"; readonly id: string; readonly access: TeamAccess }
   | { readonly type: "acknowledge"; readonly id: string; readonly value: boolean }
   | { readonly type: "setManifest"; readonly id: string; readonly manifest: ManifestFields }
+  | { readonly type: "settle"; readonly results: readonly ApplyResult[] }
   | { readonly type: "discard" };
 
 export const columnOfRef = (ref: TileRef): Column =>
@@ -174,6 +176,8 @@ export function stagingReducer(state: StagingState, action: StagingAction): Stag
       return update(state, action.id, { acknowledged: action.value });
     case "setManifest":
       return update(state, action.id, { manifest: action.manifest });
+    case "settle":
+      return settle(state, action.results);
     case "discard":
       return { ...EMPTY_STAGING, seq: state.seq };
   }
@@ -267,4 +271,22 @@ export function describeChange(c: StagedChange): string {
   return c.op === "move"
     ? `Staged: move ${c.tile.name} from ${label[c.from]} to ${to}.`
     : `Staged: copy ${c.tile.name} to ${to}.`;
+}
+
+/**
+ * After Apply: what succeeded leaves the staging; what failed stays for another Save. A
+ * `partly_done` move (placed, but the source could not be removed) becomes a staged removal of
+ * the source, so the retry only removes.
+ */
+function settle(state: StagingState, results: readonly ApplyResult[]): StagingState {
+  const changes = state.changes.flatMap((c): StagedChange[] => {
+    const r = results.find((x) => x.id === c.id);
+    if (!r || r.code === "setup_mode_off") return [c];
+    if (r.ok) return [];
+    if (r.code === "partly_done" && c.op === "move") {
+      return [{ ...c, op: "remove", to: null, acknowledged: false, manifest: null }];
+    }
+    return [c];
+  });
+  return { ...state, changes };
 }

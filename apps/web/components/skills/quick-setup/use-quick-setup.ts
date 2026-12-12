@@ -143,13 +143,14 @@ export function useQuickSetup() {
     else fail(res.error);
   }, [teamId, previews, fail]);
 
-  /** After the results were read: clear the staging and show the columns as they are now. */
+  /** After the results were read: drop what applied, keep the rest staged and show the columns as they are now. */
   const finish = useCallback(() => {
+    const read = results;
     setResults(null);
-    rawDispatch({ type: "discard" });
-    setAnnouncement("Saved. The columns are reloaded.");
+    if (read) rawDispatch({ type: "settle", results: read });
+    setAnnouncement("The columns are reloaded. Changes that did not apply stay staged.");
     void loadColumns();
-  }, [loadColumns]);
+  }, [loadColumns, results]);
 
   return {
     phase,

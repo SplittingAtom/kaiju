@@ -37,6 +37,18 @@ export async function readSkillsSetupMode(db: Reader): Promise<SkillsSetupMode> 
   return { on: row.on === true, until: new Date(row.until) };
 }
 
+/**
+ * Refuses unless Setup mode is on, holding its `site_settings` row (FOR SHARE) until the caller's
+ * transaction ends: a turn-off (which deletes or rewrites the row) waits for every QuickSetup act
+ * already running, and no act starts after it (review M2). Every QuickSetup write calls it first.
+ */
+export async function requireSkillsSetupMode(tx: KaijuTx): Promise<void> {
+  const res = await tx.execute<{ on: boolean | null }>(sql`
+    SELECT CASE WHEN value ~ '^\\d{4}-\\d{2}-\\d{2}T' THEN value::timestamptz > now() END AS on
+      FROM public.site_settings WHERE key = ${SKILLS_SETUP_MODE_KEY} FOR SHARE`);
+  if (res.rows[0]?.on !== true) throw new SetupModeOffError();
+}
+
 /** Thrown when Setup mode is off (or ran out) as a QuickSetup act starts. */
 export class SetupModeOffError extends Error {
   readonly code = "setup_mode_off";
@@ -90,7 +102,7 @@ export async function withQuickSetupTeam<T>(
     if (current.rows[0]?.team || current.rows[0]?.member) {
       throw new Error(`${caller}: cannot run inside a team or user transaction`);
     }
-    if (!(await readSkillsSetupMode(tx)).on) throw new SetupModeOffError();
+    await requireSkillsSetupMode(tx);
     // `teamId` is only compared, never set: the id set below comes from the row.
     const [team] = await tx
       .select({ id: teams.id, slug: teams.slug, name: teams.name })

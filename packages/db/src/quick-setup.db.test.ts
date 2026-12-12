@@ -101,6 +101,22 @@ describe("withQuickSetupTeam (KOBE-993)", () => {
     ).rejects.toThrow(/cannot run inside a team or user transaction/);
   });
 
+  it("holds Setup mode while a visit runs: a turn-off waits for it (review M2)", async () => {
+    const admin = new pg.Client({ connectionString: inject("adminUrl") });
+    await admin.connect();
+    try {
+      await withQuickSetupTeam(app.db, active, "test", async () => {
+        await admin.query(`SET lock_timeout = '200ms'`);
+        await expect(
+          admin.query(`DELETE FROM site_settings WHERE key = $1`, [SKILLS_SETUP_MODE_KEY]),
+        ).rejects.toMatchObject({ code: "55P03" });
+      });
+    } finally {
+      await admin.end();
+    }
+    expect((await readSkillsSetupMode(app.db)).on).toBe(true);
+  });
+
   it("lists working Workspaces only", async () => {
     const ids = (await quickSetupTeams(app.db)).map((t) => t.id);
     expect(ids).toEqual(expect.arrayContaining([active, other]));

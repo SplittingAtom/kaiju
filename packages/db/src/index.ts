@@ -154,6 +154,7 @@ export {
   SKILLS_SETUP_MODE_KEY,
   quickSetupTeams,
   readSkillsSetupMode,
+  requireSkillsSetupMode,
   withQuickSetupTeam,
   type QuickSetupTeam,
   type SkillsSetupMode,
