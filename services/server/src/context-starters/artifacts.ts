@@ -39,6 +39,7 @@ type UploadRow = {
   size_bytes: string | number;
   sha256: string;
   blob_ref: string;
+  scan_status: string;
 };
 
 type WorkspaceRow = { path: string; sha256: string | null; blob_key: string | null; size: number };
@@ -54,6 +55,8 @@ export async function resolveArtifacts(
   viewer: { readonly teamId: string; readonly userId: string },
   artifacts: readonly ContextStarterArtifact[],
   connectors: ReadonlyMap<string, { readonly name: string }>,
+  /** Uploads are scanned on this site: an unscanned upload (`none`) is metadata only. */
+  scanning = false,
 ): Promise<Resolved[] | undefined> {
   const { teamId, userId } = viewer;
   const fileIds = artifacts.flatMap((a) => (a.kind === "upload" ? [a.fileId] : []));
@@ -62,7 +65,7 @@ export async function resolveArtifacts(
   const uploads = new Map<string, UploadRow>();
   if (fileIds.length > 0) {
     const res = await tx.execute<UploadRow>(sql`
-      SELECT id, name, mime_type, size_bytes, sha256, blob_ref FROM files
+      SELECT id, name, mime_type, size_bytes, sha256, blob_ref, scan_status FROM files
        WHERE team_id = ${teamId} AND user_id = ${userId} AND kind = 'upload'
          AND scan_status <> 'rejected' AND id IN ${[...new Set(fileIds)]}`);
     for (const r of res.rows) uploads.set(r.id, r);
@@ -90,7 +93,12 @@ export async function resolveArtifacts(
           mimeType: row.mime_type,
         },
         sha256: row.sha256,
-        blobKey: isTextSample(row.name, row.mime_type) ? row.blob_ref : null,
+        // Only content the scan passed (or a site that does not scan) is ever sampled.
+        blobKey:
+          isTextSample(row.name, row.mime_type) &&
+          (row.scan_status === "clean" || (row.scan_status === "none" && !scanning))
+            ? row.blob_ref
+            : null,
       });
     } else if (a.kind === "workspace_file") {
       const row = files.get(a.path);

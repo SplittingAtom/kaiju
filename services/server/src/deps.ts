@@ -524,6 +524,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     db: database.db,
     client: serverCallClient,
     objects: options.blobs?.objects,
+    scanning: options.uploads?.clamav !== undefined,
     calls: () => {
       if (!built.deps) throw new Error("context starters: server deps not ready");
       return appCallDepsFor(built.deps);

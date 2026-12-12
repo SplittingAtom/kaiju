@@ -48,6 +48,8 @@ interface GatewayCall {
 const gateway = {
   calls: [] as GatewayCall[],
   status: 200,
+  /** When set, every call waits for it first (a slow model). */
+  hold: undefined as Promise<void> | undefined,
   reply: JSON.stringify({
     chips: [
       { label: "Chart revenue by region", prompt: "Chart revenue by region from the file." },
@@ -66,6 +68,7 @@ const gatewayFetch: typeof fetch = async (_url, init) => {
   if (!verified.ok) return new Response("{}", { status: 401 });
   const { claims } = verified;
   gateway.calls.push({ claims, body: JSON.parse(String(init?.body)) as GatewayCall["body"] });
+  if (gateway.hold) await gateway.hold;
   if (gateway.status !== 200) {
     return new Response(JSON.stringify({ code: "budget_exceeded" }), { status: gateway.status });
   }
@@ -486,6 +489,85 @@ describe("model stage (CS-2, CS-3, CS-8)", () => {
       (r) => r.target.decision === "denied",
     );
     expect(denied.at(-1)?.target).toMatchObject({ tool: "drop_table", reason: "app_read_only" });
+  });
+});
+
+describe("review fixes (KOBE-1001 review)", () => {
+  const table = (ref: string) => ({
+    kind: "object",
+    connectorId,
+    objectKind: "table",
+    ref,
+    describe: { tool: "describe_table", arguments: { table: ref } },
+    sample: { tool: "sample_rows", arguments: { table: ref } },
+  });
+
+  it("makes no connector call on a cache hit", async () => {
+    const first = await ask(alice, [table("cache.hit")], "model");
+    expect(first.json.source).toBe("model");
+    const before = proxied.length;
+    const again = await ask(alice, [table("cache.hit")], "model");
+    expect(again.json.source).toBe("cache");
+    expect(proxied.length).toBe(before);
+  });
+
+  it("calls the connector for five objects at most, and only within the member's limit", async () => {
+    // The 429 case above spent Bob's window: start from a full one.
+    await h.admin.query(`DELETE FROM kobe_rate_limits WHERE key LIKE $1`, [
+      `kobe:context-starters:%`,
+    ]);
+    const seven = Array.from({ length: 7 }, (_, i) => table(`cap.t${i}`));
+    const res = await ask(bob, seven, "model");
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    const refs = new Set(proxied.map((p) => p.arguments.table));
+    expect(proxied).toHaveLength(10);
+    expect([...refs].sort()).toEqual(["cap.t0", "cap.t1", "cap.t2", "cap.t3", "cap.t4"]);
+    // Two tokens left: one for the request, one for a single connector call.
+    await h.admin.query(`DELETE FROM kobe_rate_limits WHERE key LIKE $1`, [
+      `kobe:context-starters:%`,
+    ]);
+    for (let i = 0; i < CONTEXT_STARTERS_RATE.max - 2; i += 1) {
+      await hitRateLimit(
+        h.deps.database.db,
+        `context-starters:${team}:${bobId}`,
+        CONTEXT_STARTERS_RATE,
+      );
+    }
+    proxied.length = 0;
+    const limited = await ask(bob, [table("cap.x1"), table("cap.x2")], "model");
+    expect(limited.status).toBe(200);
+    expect(proxied).toHaveLength(1);
+    await h.admin.query(`DELETE FROM kobe_rate_limits WHERE key LIKE $1`, [
+      `kobe:context-starters:%`,
+    ]);
+  });
+
+  it("gives a waiter behind a failed first call the template chips, not 429 (CSD-2)", async () => {
+    const id = await upload(aliceId, "wait.csv", `a,b\n${randomUUID()},1\n`);
+    let release: () => void = () => undefined;
+    gateway.hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    gateway.status = 500;
+    const first = ask(alice, [{ kind: "upload", fileId: id }], "model");
+    while (gateway.calls.length === 0) await new Promise((r) => setTimeout(r, 10));
+    const second = ask(alice, [{ kind: "upload", fileId: id }], "model");
+    await new Promise((r) => setTimeout(r, 50));
+    release();
+    gateway.hold = undefined;
+    const [a, b] = await Promise.all([first, second]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect([a.json.source, b.json.source]).toEqual(["template", "template"]);
+    expect(gateway.calls).toHaveLength(1);
+  });
+
+  it("asks again for a renamed copy, so no chip shows the old name", async () => {
+    const content = `x,y\n${randomUUID()},2\n`;
+    const a = await upload(aliceId, "old-name.csv", content);
+    expect((await ask(alice, [{ kind: "upload", fileId: a }], "model")).json.source).toBe("model");
+    const b = await upload(aliceId, "new-name.csv", content);
+    expect((await ask(alice, [{ kind: "upload", fileId: b }], "model")).json.source).toBe("model");
+    expect(gateway.calls).toHaveLength(2);
   });
 });
 

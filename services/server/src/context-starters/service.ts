@@ -24,7 +24,6 @@ import { callObjectTool, columnsOf, sampleOf } from "./objects.js";
 import { contextStarterMessages, screenReply, type PromptArtifact } from "./prompt.js";
 import { readMemberInTx } from "./settings.js";
 import { templateChips } from "./templates.js";
-import type { ArtifactMeta } from "./artifact-meta.js";
 
 /**
  * Context-aware starters (KOBE-1001, spec docs/specs/smart-starters.md section 7): one endpoint,
@@ -54,6 +53,8 @@ export interface ContextStartersOptions {
   readonly client: ServerCallClient | undefined;
   /** Undefined without an object store: files give metadata only. */
   readonly objects: Pick<ObjectStore, "get"> | undefined;
+  /** Uploads are virus-scanned on this site (unscanned uploads are then never sampled). */
+  readonly scanning?: boolean;
   /** The app-call checks and proxy, read at call time (`appCallDepsFor`). */
   readonly calls: () => AppCallDeps;
   readonly log: Pick<Logger, "warn" | "info">;
@@ -76,7 +77,7 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
   const nonce = options.nonce ?? (() => randomBytes(12).toString("hex"));
   // One model call per member at a time on this replica (spec 7.3); across replicas the rate
   // limit and the gateway's reservations bound a member.
-  const inFlight = new Map<string, Promise<unknown>>();
+  const inFlight = new Map<string, Promise<ContextStartersOutcome>>();
 
   /** Settings, the member's usable connectors, the artifacts and (model stage) the agent. */
   async function load(viewer: Viewer, request: ContextStartersRequest) {
@@ -85,7 +86,13 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
       const member = await readMemberInTx(tx, viewer.teamId, viewer.userId);
       if (!member.active || member.hidden) return { code: "disabled" as const };
       const usable = await usableConnectors(tx, viewer, new Date(), siteFacts);
-      const resolved = await resolveArtifacts(tx, viewer, request.artifacts, usable);
+      const resolved = await resolveArtifacts(
+        tx,
+        viewer,
+        request.artifacts,
+        usable,
+        options.scanning === true,
+      );
       if (!resolved) return { code: "unknown_artifact" as const };
       const agent =
         request.stage === "model"
@@ -95,68 +102,49 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
     });
   }
 
-  /** Connector objects with their describe call's columns (and the picker apps used). */
-  async function describeObjects(
+  /**
+   * The model stage's reads, after the cache missed and the rate token was taken: for the first
+   * {@link CONTEXT_STARTER_SAMPLED_MAX} artifacts a text sample (files) or the picker's describe
+   * and sample calls (connector objects); the rest metadata only. Every connector call takes a
+   * further token of the member's context-starters limit; without one it is skipped.
+   */
+  async function readArtifacts(
     viewer: Viewer,
     resolved: readonly Resolved[],
-  ): Promise<{ metas: ArtifactMeta[]; versions: string[]; apps: Map<string, MemberApp> }> {
-    const needsApps = resolved.some((r) => r.kind === "object" && (r.describe || r.sample));
+    take: () => Promise<boolean>,
+  ): Promise<PromptArtifact[]> {
+    const sampled = resolved.slice(0, CONTEXT_STARTER_SAMPLED_MAX);
+    const needsApps = sampled.some((r) => r.kind === "object" && (r.describe || r.sample));
     const apps = new Map<string, MemberApp>();
     if (needsApps) {
       for (const app of await memberApps(db, viewer.teamId, viewer.userId)) {
         if (!apps.has(app.connector.id)) apps.set(app.connector.id, app);
       }
     }
-    const metas: ArtifactMeta[] = [];
-    const versions: string[] = [];
-    for (const r of resolved) {
-      if (r.kind === "file") {
-        metas.push(r.meta);
-        versions.push(`file:${r.sha256}`);
-        continue;
-      }
+    const call = async (
+      r: Extract<Resolved, { kind: "object" }>,
+      which: "describe" | "sample",
+    ): Promise<Record<string, unknown> | undefined> => {
       const app = apps.get(r.connectorId);
-      let meta: Extract<ArtifactMeta, { kind: "table" | "view" | "item" }> = r.meta;
-      if (app && r.describe) {
-        const result = await callObjectTool(
-          options.calls(),
-          viewer,
-          app,
-          r.describe,
-          "describe",
-          r.objectKind,
-        );
-        if (result) meta = { ...r.meta, ...columnsOf(result) };
-      }
-      metas.push(meta);
-      const columns = meta.columns ?? [];
-      versions.push(`object:${schemaVersion(r.connectorId, r.objectKind, r.ref, columns)}`);
-    }
-    return { metas, versions, apps };
-  }
-
-  async function samples(
-    viewer: Viewer,
-    resolved: readonly Resolved[],
-    apps: ReadonlyMap<string, MemberApp>,
-  ) {
-    const out = [];
+      const request = which === "describe" ? r.describe : r.sample;
+      if (!app || !request || !(await take())) return undefined;
+      return callObjectTool(options.calls(), viewer, app, request, which, r.objectKind);
+    };
+    const out: PromptArtifact[] = [];
     for (const [i, r] of resolved.entries()) {
       if (i >= CONTEXT_STARTER_SAMPLED_MAX) {
-        out.push(undefined);
+        out.push({ meta: r.meta });
       } else if (r.kind === "file") {
-        out.push(
+        const sample =
           r.blobKey && options.objects
             ? await readTextSample(options.objects, r.blobKey, AbortSignal.timeout(3_000))
-            : undefined,
-        );
-      } else {
-        const app = apps.get(r.connectorId);
-        const result =
-          app && r.sample
-            ? await callObjectTool(options.calls(), viewer, app, r.sample, "sample", r.objectKind)
             : undefined;
-        out.push(result ? sampleOf(result) : undefined);
+        out.push({ meta: r.meta, sample });
+      } else {
+        const described = await call(r, "describe");
+        const meta = described ? { ...r.meta, ...columnsOf(described) } : r.meta;
+        const sample = await call(r, "sample");
+        out.push({ meta, sample: sample ? sampleOf(sample) : undefined });
       }
     }
     return out;
@@ -167,17 +155,14 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
     resolved: readonly Resolved[],
     agent: AgentContext,
     target: Extract<ModelTarget, { ok: true }>,
-    described: Awaited<ReturnType<typeof describeObjects>>,
-    templates: ContextStarterChip[],
     key: string,
+    take: () => Promise<boolean>,
   ): Promise<ContextStartersOutcome> {
     const client = options.client;
-    if (!client) return template(templates);
-    const sampled = await samples(viewer, resolved, described.apps);
-    const artifacts: PromptArtifact[] = described.metas.map((meta, i) => ({
-      meta,
-      sample: sampled[i],
-    }));
+    if (!client) return template(templateChips(resolved.map((r) => r.meta)));
+    const artifacts = await readArtifacts(viewer, resolved, take);
+    // Columns learnt from the describe calls make better template chips for the fallback.
+    const templates = templateChips(artifacts.map((a) => a.meta));
     const messages = contextStarterMessages(artifacts, agent.abilities, nonce());
     if (!messages) return template(templates);
     let reply: string;
@@ -211,14 +196,24 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
     return { ok: true, response: { chips, source: "model" } };
   }
 
+  /**
+   * An artifact's version for the cache key, known without calling anything: a file's content
+   * hash and name (a renamed copy is another key, so a chip never shows the old name), a connector
+   * object's connector, kind, reference and name (CS-8's schema version would need the describe
+   * call before the cache, which a hit must not cost).
+   */
+  const versionOf = (r: Resolved): string =>
+    r.kind === "file"
+      ? `file:${r.sha256}:${r.meta.name}`
+      : `object:${schemaVersion(r.connectorId, r.objectKind, r.ref, [])}:${r.meta.name}`;
+
   async function modelStage(
     viewer: Viewer,
     request: ContextStartersRequest,
     resolved: readonly Resolved[],
     agent: AgentContext | undefined,
   ): Promise<ContextStartersOutcome> {
-    const described = await describeObjects(viewer, resolved);
-    const templates = templateChips(described.metas);
+    const templates = templateChips(resolved.map((r) => r.meta));
     if (!agent) return template(templates);
     const target = await resolveModel(viewer.teamId);
     if (!target.ok) return template(templates);
@@ -227,7 +222,7 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
       agentId: request.agentId,
       abilities: [...agent.abilities.tools, ...agent.abilities.skills.map((s) => `skill:${s}`)],
       model: target.alias,
-      versions: described.versions,
+      versions: resolved.map(versionOf),
     });
     const cached = () =>
       withTeam(db, viewer.teamId, (tx) => readCached(tx, viewer.teamId, viewer.userId, key));
@@ -236,21 +231,18 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
     const member = `${viewer.teamId}:${viewer.userId}`;
     const running = inFlight.get(member);
     if (running) {
-      // A second request waits behind the first's result, then hits the cache or is refused.
-      await running.catch(() => undefined);
+      // A second request waits behind the first's result, then hits the cache; otherwise it gets
+      // its own template chips (CSD-2), unless the first was refused by the rate limit.
+      const first = await running.catch(() => undefined);
       const after = await cached();
-      return after
-        ? { ok: true, response: { chips: after, source: "cache" } }
-        : { ok: false, code: "rate_limited" };
+      if (after) return { ok: true, response: { chips: after, source: "cache" } };
+      return first && !first.ok && first.code === "rate_limited" ? first : template(templates);
     }
+    const take = () =>
+      hitRateLimit(db, `context-starters:${viewer.teamId}:${viewer.userId}`, CONTEXT_STARTERS_RATE);
     const work = (async (): Promise<ContextStartersOutcome> => {
-      const admitted = await hitRateLimit(
-        db,
-        `context-starters:${viewer.teamId}:${viewer.userId}`,
-        CONTEXT_STARTERS_RATE,
-      );
-      if (!admitted) return { ok: false, code: "rate_limited" };
-      return modelChips(viewer, resolved, agent, target, described, templates, key);
+      if (!(await take())) return { ok: false, code: "rate_limited" };
+      return modelChips(viewer, resolved, agent, target, key, take);
     })();
     inFlight.set(member, work);
     try {
