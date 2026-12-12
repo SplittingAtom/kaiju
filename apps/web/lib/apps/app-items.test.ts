@@ -227,3 +227,28 @@ describe("composer.attachObject: a picker's describe and sample calls (KOBE-1002
     expect(attachObjectOf(undefined)).toBeUndefined();
   });
 });
+
+describe("AppItemStore: a picker's item upgrades a dragged one (KOBE-1002 review)", () => {
+  const dragged: AppItem = { uri: "catalyst://x/t", name: "cat.ns.t", kind: "table", from: FROM };
+  const C = "11111111-1111-4111-8111-111111111111";
+
+  it("the same uri again with its connector gets the connector and the hook, in place", () => {
+    const store = new AppItemStore();
+    const other: AppItem = { ...dragged, uri: "catalyst://x/u", name: "cat.ns.u" };
+    store.add("d", [dragged, other]);
+    const attach = { ref: "cat.ns.t" };
+    expect(store.add("d", [{ ...dragged, connectorId: C, attach }])).toBe(true);
+    const items = store.forDraft("d");
+    expect(items.map((i) => i.uri)).toEqual(["catalyst://x/t", "catalyst://x/u"]);
+    expect(items[0]).toEqual({ ...dragged, connectorId: C, attach });
+  });
+
+  it("an item that already has a connector is left as it is", () => {
+    const store = new AppItemStore();
+    store.add("d", [{ ...dragged, connectorId: C }]);
+    const before = store.snapshot("d");
+    store.add("d", [{ ...dragged, connectorId: "22222222-2222-4222-8222-222222222222" }]);
+    expect(store.forDraft("d")[0]?.connectorId).toBe(C);
+    expect(store.snapshot("d")).toBe(before);
+  });
+});

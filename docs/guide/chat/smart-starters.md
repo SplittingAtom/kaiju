@@ -127,10 +127,11 @@ attached, under **Suggested for your attachments**, such as "Chart revenue by mo
 conversation starters and the Smart Starter chips step aside; remove the last attachment and they
 come back.
 
-- **Two steps.** The first chips appear at once, built from names, file types and columns only.
-  About two seconds later the workspace's default model rewrites them from a small sample and they
-  take the same places (screen readers hear "Suggestions updated" once). If the model is
-  unavailable, the first chips stay.
+- **Two steps.** The first chips appear at once, built from names, file types and columns only
+  (**Finding suggestions…** shows until they do). A moment later the workspace's default model
+  rewrites them from a small sample and they take the same places (screen readers hear
+  "Suggestions updated" once). If the model is unavailable, the first chips stay; if no
+  suggestion can be made at all, the usual chips come back.
 - **Several attachments.** At least one chip combines them when that makes sense (join two
   tables, compare two files); the rest are about one attachment each.
 - **What you can do with them.** As with every starter, a chip puts its text in the message box
@@ -157,7 +158,9 @@ anyone else.
 **Hide suggestions** next to **Suggested for your attachments** hides them in this workspace and
 sends nothing more. To see them again, open **My settings** (`/me/settings`), turn on **Show
 suggestions for my attachments** and click **Save suggestions for attachments**. Hiding them does
-not hide the Smart Starter chips.
+not hide the Smart Starter chips: once you hide the suggestions (or a site or workspace admin
+turns them off), the agent's conversation starters and the Smart Starter chips show again even
+while something is attached.
 
 ### For admins
 

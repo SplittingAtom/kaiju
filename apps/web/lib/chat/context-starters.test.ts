@@ -157,6 +157,47 @@ describe("ContextStarterLoader", () => {
     expect(labels(loader)).toEqual(["From the cache"]);
   });
 
+  it("a failed model reply while the template reply is pending keeps the template chips (review M1)", async () => {
+    for (const failure of [refused(500, "internal"), ok("template", "Fallback"), ok("model")]) {
+      calls = [];
+      const loader = new ContextStarterLoader(call);
+      loader.update(null, [FILE]);
+      await vi.advanceTimersByTimeAsync(CONTEXT_STARTERS_DEBOUNCE_MS);
+      calls[1]?.answer(failure);
+      await flush();
+      // No empty row while the template stage is still on its way.
+      expect(loader.snapshot().pending).toBe(true);
+      calls[0]?.answer(ok("template", "Summarise q3.csv"));
+      await flush();
+      expect(labels(loader)).toEqual(["Summarise q3.csv"]);
+      expect(loader.snapshot().pending).toBe(false);
+      expect(loader.snapshot().updates).toBe(0);
+    }
+  });
+
+  it("a new set clears the previous set's chips at once (review LOW)", async () => {
+    const loader = new ContextStarterLoader(call);
+    loader.update(null, [FILE]);
+    calls[0]?.answer(ok("template", "Summarise q3.csv"));
+    await flush();
+    loader.update(null, [TABLE]);
+    expect(labels(loader)).toEqual([]);
+    expect(loader.snapshot().pending).toBe(true);
+  });
+
+  it("counts every model update, set after set", async () => {
+    const loader = new ContextStarterLoader(call);
+    loader.update(null, [FILE]);
+    await vi.advanceTimersByTimeAsync(CONTEXT_STARTERS_DEBOUNCE_MS);
+    calls[1]?.answer(ok("model", "A"));
+    await flush();
+    loader.update(null, [FILE, TABLE]);
+    await vi.advanceTimersByTimeAsync(CONTEXT_STARTERS_DEBOUNCE_MS);
+    calls[3]?.answer(ok("model", "B"));
+    await flush();
+    expect(loader.snapshot().updates).toBe(2);
+  });
+
   it("nothing attached: no request, no chips, the pending request aborted", async () => {
     const loader = new ContextStarterLoader(call);
     loader.update(null, []);

@@ -78,7 +78,10 @@ export interface ContextStartersView {
   readonly source: ContextStarterSource | null;
   /** A set is attached and its model stage has not answered yet. */
   readonly pending: boolean;
-  /** How many times model chips replaced the template chips (the row announces each once). */
+  /**
+   * How many times model chips replaced the template chips in this composer, never reset (the
+   * row announces each once).
+   */
   readonly updates: number;
 }
 
@@ -119,38 +122,45 @@ export class ContextStarterLoader {
     this.#key = key;
     this.#cancel();
     if (key === null) {
-      this.#set(IDLE);
+      this.#set({ ...IDLE, updates: this.#view.updates });
       return;
     }
     const abort = new AbortController();
     this.#abort = abort;
     const body = { agentId, artifacts: [...artifacts] };
-    let modelAnswered = false;
-    // The previous set's chips stay until this one's answer, so the row does not blink.
-    this.#set({ ...this.#view, pending: true });
+    // Only a fresh model answer outranks the template answer; a failed one never drops it.
+    let modelFresh = false;
+    let modelSettled = false;
+    let templateSettled = false;
+    // The previous set's chips go at once: they were about other attachments.
+    this.#set({ chips: [], source: null, pending: true, updates: this.#view.updates });
     void this.#ask({ ...body, stage: "template" }, abort.signal).then((res) => {
-      if (res === undefined || modelAnswered) return;
+      if (res === undefined || modelFresh) return;
+      templateSettled = true;
       this.#set({
         ...this.#view,
         chips: res.ok ? res.data.chips : [],
         source: res.ok ? res.data.source : null,
+        pending: !modelSettled,
       });
     });
     this.#timer = setTimeout(() => {
       void this.#ask({ ...body, stage: "model" }, abort.signal).then((res) => {
         if (res === undefined) return;
-        modelAnswered = true;
+        modelSettled = true;
         const fresh = res.ok && res.data.source !== "template" && res.data.chips.length > 0;
-        this.#set(
-          fresh
-            ? {
-                chips: res.data.chips,
-                source: res.data.source,
-                pending: false,
-                updates: this.#view.updates + 1,
-              }
-            : { ...this.#view, pending: false },
-        );
+        if (fresh) {
+          modelFresh = true;
+          this.#set({
+            chips: res.data.chips,
+            source: res.data.source,
+            pending: false,
+            updates: this.#view.updates + 1,
+          });
+        } else {
+          // CSD-2: the template chips stay; still waiting for them if they have not come yet.
+          this.#set({ ...this.#view, pending: !templateSettled });
+        }
       });
     }, this.#options.debounceMs ?? CONTEXT_STARTERS_DEBOUNCE_MS);
   }

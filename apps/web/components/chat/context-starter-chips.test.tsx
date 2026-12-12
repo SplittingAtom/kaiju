@@ -8,6 +8,7 @@ import { isMacPlatform } from "../../lib/shell/shortcuts";
 import { must } from "../../lib/testing/must";
 import type { UploadOutcome, UploadTransport } from "../../lib/chat/uploads";
 import {
+  CONTEXT_STARTERS_FINDING,
   CONTEXT_STARTERS_HEADING,
   CONTEXT_STARTERS_HIDE,
   CONTEXT_STARTERS_UPDATED,
@@ -130,6 +131,9 @@ describe("Suggestions for your attachments (ac-1, ac-4)", { timeout: 30_000 }, (
 
     await attach();
     await waitFor(async () => expect(await chipLabels()).toEqual(["Summarise q3.csv"]), WAIT);
+    // The live region is there from the start and says the first chips (review M2).
+    const status = within(must(region())).getByRole("status");
+    expect(status.textContent).toBe("1 suggestion for your attachments");
     expect(asked("template")[0]?.body).toEqual({
       agentId: "00000000-0000-4000-8000-0000000000aa",
       artifacts: [{ kind: "upload", fileId: "00000000-0000-4000-8000-000000000001" }],
@@ -144,7 +148,9 @@ describe("Suggestions for your attachments (ac-1, ac-4)", { timeout: 30_000 }, (
       WAIT,
     );
     expect(asked("model")).toHaveLength(1);
-    expect(within(must(region())).getByRole("status").textContent).toBe(CONTEXT_STARTERS_UPDATED);
+    // The same live region, new content: announced once.
+    expect(within(must(region())).getByRole("status")).toBe(status);
+    expect(status.textContent).toBe(CONTEXT_STARTERS_UPDATED);
     expect(sentMessages()).toEqual([]);
 
     // Removing the last file brings the other starters back at once.
@@ -170,6 +176,37 @@ describe("Suggestions for your attachments (ac-1, ac-4)", { timeout: 30_000 }, (
     expect(sentMessages()).toEqual([]);
     await userEvent.setup().clear(input);
     await waitFor(() => expect(region()).not.toBeNull(), WAIT);
+  });
+
+  it("each model update is new content in the live region, set after set", async () => {
+    openApp(fake, undefined, transport);
+    await composer();
+    await attach();
+    await screen.findByRole("button", { name: "Chart revenue by month" }, WAIT);
+    const first = within(must(region())).getByRole("status").firstElementChild;
+    expect(first?.textContent).toBe(CONTEXT_STARTERS_UPDATED);
+    await attach();
+    await waitFor(() => {
+      const now = within(must(region())).getByRole("status").firstElementChild;
+      expect(now?.textContent).toBe(CONTEXT_STARTERS_UPDATED);
+      expect(now).not.toBe(first);
+    }, WAIT);
+  });
+
+  it("shows Finding suggestions while no chip has come yet, not an empty row", async () => {
+    fake.contextStartersAnswer = (body) =>
+      body["stage"] === "model"
+        ? [404, { code: "unknown_artifact", message: "Gone." }]
+        : [404, { code: "unknown_artifact", message: "Gone." }];
+    openApp(fake, undefined, transport);
+    await composer();
+    await attach();
+    const r = await waitFor(() => must(region()), WAIT);
+    expect(within(r).getByText(CONTEXT_STARTERS_FINDING)).toBeTruthy();
+    expect(nightly()).toBeNull();
+    // Nothing came: the usual starters come back.
+    await waitFor(() => expect(region()).toBeNull(), WAIT);
+    await waitFor(() => expect(nightly()).not.toBeNull(), WAIT);
   });
 
   it("an empty or failed model stage keeps the template chips", async () => {

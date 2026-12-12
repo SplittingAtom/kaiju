@@ -553,17 +553,22 @@ export class ChatSession {
   /**
    * The member's context-starter settings in this team (KOBE-1002): their own hide and whether the
    * Site and Workspace have the feature on, reused for `CONTEXT_STARTERS_TTL_MS`; null when the
-   * request fails (then no chips are asked for).
+   * request fails (then no chips are asked for, and the next call reads again).
    */
   contextStarterMember(): Promise<ContextStarterMember | null> {
     const now = Date.now();
     const cached = this.#contextMember;
     if (cached && now - cached.at < CONTEXT_STARTERS_TTL_MS) return cached.result;
-    const result = this.api.contextStarterMember().then(
+    const result: Promise<ContextStarterMember | null> = this.api.contextStarterMember().then(
       (res) => (res.ok ? res.data : null),
       () => null,
     );
     this.#contextMember = { at: now, result };
+    // A failed read is not kept: the next attachment change asks again.
+    void result.then((member) => {
+      if (member === null && this.#contextMember?.result === result)
+        this.#contextMember = undefined;
+    });
     return result;
   }
 

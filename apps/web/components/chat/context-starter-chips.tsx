@@ -20,6 +20,17 @@ export const CONTEXT_STARTERS_HEADING = "Suggested for your attachments";
 export const CONTEXT_STARTERS_HIDE = "Hide suggestions";
 /** Said once, politely, when the model's chips replace the first ones. */
 export const CONTEXT_STARTERS_UPDATED = "Suggestions updated";
+/** Shown in the row while something is attached and no chip has come yet. */
+export const CONTEXT_STARTERS_FINDING = "Finding suggestions…";
+
+/** What the live region says: the first chips, then each time the model's chips replace them. */
+export function contextStartersAnnouncement(count: number, updates: number): string {
+  if (count === 0) return "";
+  if (updates > 0) return CONTEXT_STARTERS_UPDATED;
+  return count === 1
+    ? "1 suggestion for your attachments"
+    : `${count} suggestions for your attachments`;
+}
 export const CONTEXT_STARTERS_HIDE_FAILED = "Could not hide the suggestions. Try again.";
 
 /** What the composer of a new conversation offers for its attachments, and whether it replaces. */
@@ -110,15 +121,16 @@ export function useContextStarters(enabled: boolean): ContextStarters {
  * starters and the Smart Starter chips: a labelled list under "Suggested for your attachments",
  * at most four. A chip fills the composer, moves the focus there and never sends; the model's
  * chips take the template chips' slots (the text fades in, at once with reduced motion) and are
- * announced once. "Hide suggestions" saves the member's hide and returns the focus to the
- * composer. Nothing while there are no chips yet.
+ * announced once each. "Hide suggestions" saves the member's hide and returns the focus to the
+ * composer. While no chip has come yet the row says "Finding suggestions…" (the other starters
+ * are hidden meanwhile, so the row does not collapse).
  */
 export function ContextStarterChips({ context }: { readonly context: ContextStarters }) {
   const headingId = useId();
   const hintId = useId();
   const [failed, setFailed] = useState(false);
   const { chips, updates } = context.view;
-  if (chips.length === 0) return null;
+  const announcement = contextStartersAnnouncement(chips.length, updates);
 
   async function onHide(event: MouseEvent<HTMLButtonElement>) {
     const root = event.currentTarget.closest("[data-kaiju-composer]") ?? document;
@@ -149,31 +161,36 @@ export function ContextStarterChips({ context }: { readonly context: ContextStar
       <p id={hintId} className="sr-only">
         {SMART_STARTERS_HINT}
       </p>
-      <ul role="list" aria-labelledby={headingId} className="flex flex-wrap gap-2">
-        {chips.map((chip, slot) => (
-          // Keyed by slot: the model's chips take the template chips' places, the row stays put.
-          <li key={slot} className="max-w-full">
-            <ThreadPrimitive.Suggestion prompt={chip.prompt} asChild>
-              <button
-                type="button"
-                className={STARTER_CHIP}
-                title={chip.prompt}
-                aria-describedby={hintId}
-                onClick={focusComposerOf}
-              >
-                <span
-                  key={chip.label}
-                  className="animate-in fade-in duration-300 motion-reduce:animate-none"
+      {chips.length === 0 ? (
+        <p className="text-muted-foreground m-0 px-1 text-sm">{CONTEXT_STARTERS_FINDING}</p>
+      ) : (
+        <ul role="list" aria-labelledby={headingId} className="flex flex-wrap gap-2">
+          {chips.map((chip, slot) => (
+            // Keyed by slot: the model's chips take the template chips' places, the row stays put.
+            <li key={slot} className="max-w-full">
+              <ThreadPrimitive.Suggestion prompt={chip.prompt} asChild>
+                <button
+                  type="button"
+                  className={STARTER_CHIP}
+                  title={chip.prompt}
+                  aria-describedby={hintId}
+                  onClick={focusComposerOf}
                 >
-                  {chip.label}
-                </span>
-              </button>
-            </ThreadPrimitive.Suggestion>
-          </li>
-        ))}
-      </ul>
+                  <span
+                    key={chip.label}
+                    className="animate-in fade-in duration-300 motion-reduce:animate-none"
+                  >
+                    {chip.label}
+                  </span>
+                </button>
+              </ThreadPrimitive.Suggestion>
+            </li>
+          ))}
+        </ul>
+      )}
+      {/* Mounted with the row; a new span per update is new content, so each is announced. */}
       <p role="status" className="sr-only">
-        {updates > 0 ? CONTEXT_STARTERS_UPDATED : ""}
+        <span key={`${updates}-${chips.length > 0}`}>{announcement}</span>
       </p>
       {failed && (
         <p role="alert" className="text-destructive m-0 px-1 text-xs">

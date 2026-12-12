@@ -180,16 +180,35 @@ export class AppItemStore {
     for (const l of this.#listeners) l();
   }
 
-  /** Adds the items not shown yet (by uri), at most {@link ITEM_REFERENCES_MAX} in all. */
+  /**
+   * Adds the items not shown yet (by uri), at most {@link ITEM_REFERENCES_MAX} in all. An item
+   * shown without a connector (dragged out of a frame) that comes again from its app with one
+   * takes the connector and the app's hook in place (KOBE-1002), so it suggests starters too.
+   */
   add(draft: string, items: readonly AppItem[]): boolean {
-    const current = this.snapshot(draft).items;
+    let upgraded = false;
+    const current = this.snapshot(draft).items.map((shown) => {
+      if (shown.connectorId !== undefined) return shown;
+      const again = items.find((i) => i.uri === shown.uri && i.connectorId !== undefined);
+      if (again === undefined) return shown;
+      upgraded = true;
+      return {
+        ...shown,
+        connectorId: again.connectorId,
+        ...(again.attach === undefined ? {} : { attach: again.attach }),
+      };
+    });
     const fresh = items.filter(
       (item, i) =>
         !current.some((c) => c.uri === item.uri) &&
         items.findIndex((o) => o.uri === item.uri) === i,
     );
     const room = ITEM_REFERENCES_MAX - current.length;
-    if (room <= 0 && fresh.length > 0) return false;
+    if (room <= 0 && fresh.length > 0) {
+      if (upgraded) this.#put(draft, { items: current });
+      return false;
+    }
+    if (fresh.length === 0 && !upgraded && this.snapshot(draft).note === undefined) return true;
     this.#put(draft, { items: [...current, ...fresh.slice(0, Math.max(room, 0))] });
     return true;
   }
