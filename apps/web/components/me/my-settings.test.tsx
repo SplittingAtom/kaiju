@@ -51,3 +51,46 @@ describe("My settings › Smart Starters opt-out (KOBE-896 ac-2)", () => {
     expect(screen.getByText(/Smart Starters are off in this workspace/)).toBeTruthy();
   });
 });
+
+describe("My settings › Suggestions for attachments (KOBE-1002 ac-6)", () => {
+  const CS = "/v1/team/context-starters/hide";
+  const SMART = {
+    [`GET ${BASE}`]: [200, { enabled: true, site_allowed: true, active: true }],
+    [`GET ${BASE}/opt-out`]: [200, { opted_out: false }],
+  } as const;
+
+  it("shows them again after the member hid them", async () => {
+    const calls = stubApi({
+      ...SMART,
+      [`GET ${CS}`]: [
+        [200, { hidden: true, active: true }],
+        [200, { hidden: false, active: true }],
+      ],
+      [`PUT ${CS}`]: [200, { hidden: false, active: true }],
+    });
+    renderTeam(<MySettingsPage />, { role: "member", permissions: [] });
+    const box = (await screen.findByRole("checkbox", {
+      name: /Show suggestions for my attachments/,
+    })) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    expect(screen.getByText(/Suggestions for attachments are on in this workspace/)).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "How suggestions for attachments work" })
+        .getAttribute("href"),
+    ).toBe("/docs/chat/smart-starters#suggestions-for-your-attachments");
+    await userEvent.click(box);
+    await userEvent.click(screen.getByRole("button", { name: "Save suggestions for attachments" }));
+    await screen.findByText(/shown again in this workspace/);
+    expect(
+      JSON.parse(String(must(calls.find((c) => c.url === CS && c.method === "PUT")).body)),
+    ).toEqual({ hidden: false });
+  });
+
+  it("says when the workspace has them off", async () => {
+    stubApi({ ...SMART, [`GET ${CS}`]: [200, { hidden: false, active: false }] });
+    renderTeam(<MySettingsPage />, { role: "member", permissions: [] });
+    await screen.findByRole("checkbox", { name: /Show suggestions for my attachments/ });
+    expect(screen.getByText(/Suggestions for attachments are off in this workspace/)).toBeTruthy();
+  });
+});

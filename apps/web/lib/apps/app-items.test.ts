@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import {
+  ATTACH_OBJECT_META_KEY,
   AppItemStore,
   appItemsOf,
+  attachObjectOf,
   itemsOfReferences,
   kindLabel,
   referencesBody,
@@ -180,5 +182,73 @@ describe("referencesBody and kindLabel", () => {
   it("labels kinds", () => {
     expect(kindLabel("table")).toBe("Table");
     expect(kindLabel("item")).toBe("Item");
+  });
+});
+
+describe("composer.attachObject: a picker's describe and sample calls (KOBE-1002)", () => {
+  const ATTACH = {
+    objectKind: "table",
+    ref: "cat.ns.orders",
+    describe: { tool: "describe_table", arguments: { table: "cat.ns.orders" } },
+    sample: { tool: "sample_rows", arguments: { table: "cat.ns.orders", limit: 20 } },
+  };
+
+  it("keeps a valid hook value on the item", () => {
+    const { items } = appItemsOf([
+      link({ _meta: { "io.kaiju/item-kind": "table", [ATTACH_OBJECT_META_KEY]: ATTACH } }),
+    ]);
+    expect(items).toEqual([
+      {
+        uri: "catalyst://lakehouse/cat/ns/orders",
+        name: "cat.ns.orders",
+        kind: "table",
+        attach: ATTACH,
+      },
+    ]);
+  });
+
+  it("ignores a malformed value but keeps the chip", () => {
+    for (const bad of [
+      { ...ATTACH, describe: { tool: "rm -rf", arguments: {} } },
+      { ...ATTACH, objectKind: "database" },
+      { ...ATTACH, ref: "a\u0000b" },
+      { ...ATTACH, extra: true },
+      "describe_table",
+    ]) {
+      const { items } = appItemsOf([link({ _meta: { [ATTACH_OBJECT_META_KEY]: bad } })]);
+      expect(items).toHaveLength(1);
+      expect(items[0]?.attach).toBeUndefined();
+    }
+  });
+
+  it("reads own properties only", () => {
+    const meta = Object.create({ [ATTACH_OBJECT_META_KEY]: ATTACH }) as Record<string, unknown>;
+    expect(attachObjectOf(meta)).toBeUndefined();
+    expect(attachObjectOf(undefined)).toBeUndefined();
+  });
+});
+
+describe("AppItemStore: a picker's item upgrades a dragged one (KOBE-1002 review)", () => {
+  const dragged: AppItem = { uri: "catalyst://x/t", name: "cat.ns.t", kind: "table", from: FROM };
+  const C = "11111111-1111-4111-8111-111111111111";
+
+  it("the same uri again with its connector gets the connector and the hook, in place", () => {
+    const store = new AppItemStore();
+    const other: AppItem = { ...dragged, uri: "catalyst://x/u", name: "cat.ns.u" };
+    store.add("d", [dragged, other]);
+    const attach = { ref: "cat.ns.t" };
+    expect(store.add("d", [{ ...dragged, connectorId: C, attach }])).toBe(true);
+    const items = store.forDraft("d");
+    expect(items.map((i) => i.uri)).toEqual(["catalyst://x/t", "catalyst://x/u"]);
+    expect(items[0]).toEqual({ ...dragged, connectorId: C, attach });
+  });
+
+  it("an item that already has a connector is left as it is", () => {
+    const store = new AppItemStore();
+    store.add("d", [{ ...dragged, connectorId: C }]);
+    const before = store.snapshot("d");
+    store.add("d", [{ ...dragged, connectorId: "22222222-2222-4222-8222-222222222222" }]);
+    expect(store.forDraft("d")[0]?.connectorId).toBe(C);
+    expect(store.snapshot("d")).toBe(before);
   });
 });

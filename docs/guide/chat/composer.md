@@ -66,6 +66,11 @@ workspace pays for, not you or any admin: it shows on the Usage page as **Smart 
 (Workspace)**. How they are made, what is sent to the model provider and how to keep your
 conversations out: [Smart Starters](smart-starters.md).
 
+When you add files, `@` files or tables from a connector's picker to a new conversation, these
+chips give way to up to four under **Suggested for your attachments**, which suggest what to ask
+about what you attached; remove the last attachment and the usual ones come back. See
+[Suggestions for your attachments](smart-starters.md#suggestions-for-your-attachments).
+
 ## When the conversation waits for you
 
 The edge of the conversation glows gold while the agent is stopped waiting for you: an approval

@@ -1,6 +1,6 @@
 ---
 title: Building MCP Apps for Kaiju
-summary: For developers of MCP Apps (ui:// templates) that run in Kaiju, what the host offers over the bridge, the names Kaiju uses for its own extensions (the item-kind _meta key, the pointer-drag notifications, the host name) and the old names it still accepts until a later release.
+summary: For developers of MCP Apps (ui:// templates) that run in Kaiju, what the host offers over the bridge, the names Kaiju uses for its own extensions (the item-kind _meta key, the attach-object _meta key with describe and sample calls for suggestions, the pointer-drag notifications, the host name) and the old names it still accepts until a later release.
 section: Connectors and apps
 order: 2
 audience: admin
@@ -83,6 +83,28 @@ item's kind from `_meta["io.kaiju/item-kind"]`, which picks the chip's icon: `ca
 `document`. Any other value, or none, shows a generic item.
 
 Send a text block before the links as well: a host that does not show chips still gets the text.
+
+### Describe and sample calls for suggestions (`composer.attachObject`)
+
+A picker can help Kaiju suggest what to ask about an item it puts in a new conversation (see
+[Suggestions for your attachments](chat/smart-starters.md#suggestions-for-your-attachments)): add
+`_meta["io.kaiju/attach-object"]` to the `resource_link`, an object with any of
+
+- `objectKind`: `table`, `view` or `item` (default: the item kind when it is `table` or `view`,
+  else `item`);
+- `ref`: the object's reference for your tools, at most 512 characters, no control characters
+  (default: `name`);
+- `describe`: `{tool, arguments}`, a read-only tool of your own connector that returns the
+  object's columns and types;
+- `sample`: `{tool, arguments}`, a read-only tool of your own connector that returns its first
+  rows.
+
+No other key is allowed; a malformed value is ignored and the chip still goes in. Kaiju takes the
+connector from the frame, never from the app, and the server checks each tool again before it
+runs one: pinned, read-only, offered to apps, in the workspace's exposure and allowed by policy,
+with the member's own credential. A tool that fails a check gives suggestions from the name
+alone. Only a `ui/message` from the app's own frame carries this; an item dragged out of the frame
+gets a chip but no suggestions.
 
 ## Dragging an item out of the frame
 

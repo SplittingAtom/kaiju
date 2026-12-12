@@ -11,7 +11,7 @@ export const SMART_STARTERS_HEADING = "Suggested in this workspace";
 /** What a chip does, for screen readers: it fills the composer and sends nothing. */
 export const SMART_STARTERS_HINT = "Fills the message box. Nothing is sent until you send it.";
 
-const CHIP =
+export const STARTER_CHIP =
   "border-foreground/15 hover:bg-foreground/[0.04] focus-visible:ring-ring/50 max-w-full truncate rounded-full border border-dashed bg-transparent px-3 py-1 text-start text-sm transition-colors outline-none focus-visible:ring-2 motion-reduce:transition-none";
 
 /** The member's chips, read once per session minute (cached by the session); none on failure. */
@@ -37,7 +37,7 @@ function useSmartStarterChips(): readonly SmartStarterChip[] {
  * Moves the focus to this composer once the chip's text is in it: the chips go away as soon as
  * the composer holds text, and the focus must not fall back to the page.
  */
-function focusComposerOf(event: MouseEvent<HTMLElement>): void {
+export function focusComposerOf(event: MouseEvent<HTMLElement>): void {
   const root = event.currentTarget.closest("[data-kaiju-composer]") ?? document;
   requestAnimationFrame(() =>
     requestAnimationFrame(() => root.querySelector<HTMLTextAreaElement>("textarea")?.focus()),
@@ -74,7 +74,7 @@ export function SmartStarterChips() {
             <ThreadPrimitive.Suggestion prompt={chip.prompt} asChild>
               <button
                 type="button"
-                className={CHIP}
+                className={STARTER_CHIP}
                 title={chip.prompt}
                 aria-describedby={hintId}
                 onClick={focusComposerOf}

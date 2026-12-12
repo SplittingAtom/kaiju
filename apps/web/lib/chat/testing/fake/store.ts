@@ -65,6 +65,16 @@ export class FakeStore {
   lastTeamId: string | null = null;
   /** `GET /v1/team/smart-starters/chips` (KOBE-895), wire casing; null answers 500. */
   smartStarterChips: Json[] | null = [];
+  /**
+   * `GET/PUT /v1/team/context-starters/hide` (KOBE-1002), wire casing. Off unless a test turns it
+   * on, so composers elsewhere ask nothing.
+   */
+  contextStarterMember = { hidden: false, active: false };
+  /**
+   * `POST /v1/context-starters`: the answer to one request body (status, wire body); null
+   * answers chips named after the artifacts, "template" or "model" by stage.
+   */
+  contextStartersAnswer: ((body: Json) => readonly [number, Json]) | null = null;
   /** `GET /v1/agents/runnable` (KOBE-122), in this order; `runnablePageSize` pages it. */
   readonly runnableAgents: FakeRunnableAgent[] = [];
   runnablePageSize = 200;

@@ -54,9 +54,9 @@ export function useAppComposer(
         refuse?.(COMPOSER_OPENING_INSERT_REFUSED);
         return false;
       }
-      return applyAppMessage(session, threadId, { text, items, dropped }, title);
+      return applyAppMessage(session, threadId, { text, items, dropped }, title, connectorId);
     },
-    [session, threadId, title, refuse],
+    [session, threadId, title, refuse, connectorId],
   );
   const onModelContext = useCallback(
     (context: ModelContext) =>
@@ -86,18 +86,24 @@ export function useAppComposer(
 /**
  * A `ui/message` (as `appMessageOf` reads it) into the composer of `draft`: its items as chips,
  * which replace the text (KOBE-490), else its text at the caret. False when the composer took
- * nothing. Also how a dropped Lakehouse Picker item gets its chip (KOBE-551).
+ * nothing. Also how a dropped Lakehouse Picker item gets its chip (KOBE-551). `connectorId`, the
+ * app's own connector when known, makes the chips context-starter artifacts (KOBE-1002).
  */
 export function applyAppMessage(
   session: ChatSession,
   draft: string,
   { text, items, dropped }: AppMessage,
   from: string,
+  connectorId?: string,
 ): boolean {
   if (items.length > 0) {
     return session.appItems.add(
       draft,
-      items.map((item) => ({ ...item, from })),
+      items.map((item) => ({
+        ...item,
+        from,
+        ...(connectorId === undefined ? {} : { connectorId }),
+      })),
     );
   }
   if (text !== "") return session.composerInserts.request(draft, text, from);

@@ -498,6 +498,11 @@ whether one stopped (see the install guide's "Workspace deletion").
   conversations; allowed by default, each workspace's own switch is off until its admin turns it
   on; when not allowed no workspace shows or refreshes them; see
   [Smart Starters](../chat/smart-starters.md#who-turns-them-on)),
+  **Allow suggestions for attachments** (whether workspaces may suggest starters for the files
+  and tables a member attaches to a new conversation, written from a small sample by the
+  workspace's default model and charged to the member; allowed by default, each workspace's own
+  switch is on by default; independent of Smart Starters; see
+  [Suggestions for your attachments](../chat/smart-starters.md#suggestions-for-your-attachments)),
   **File version history** (how long the versions of members' files are kept: **Versions kept per
   file**, 1 to 1000, default 50, and **Days every version is kept**, 1 to 3650, default 30;
   whichever keeps more wins, the nightly retention pass deletes the rest, and a legal hold keeps

@@ -33,6 +33,11 @@ export interface SiteSettings {
    * true. Absent on older servers.
    */
   readonly smartStartersAllowed?: boolean;
+  /**
+   * Whether Workspaces may offer suggestions for attachments (context-aware starters, KOBE-1002,
+   * spec smart-starters §7.3, CS-4): default true. Absent on older servers.
+   */
+  readonly contextStartersAllowed?: boolean;
 }
 
 /** Bounds and defaults of file version retention (the server validates them again). */
