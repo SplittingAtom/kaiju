@@ -152,6 +152,23 @@ describe("pulse while running (ac-3)", () => {
     expect(new Set(animated)).toEqual(new Set(["box-shadow"]));
   });
 
+  it("draws a 1px running line, focused or not, over the panel's own border (KOBE-971)", async () => {
+    await running();
+    // The panel's border is Tailwind's 1px `border`, recoloured while running.
+    expect(panel().className.split(/\s+/)).toContain("border");
+    expect(panel().className).not.toMatch(/\bborder-[248]\b/);
+    expect(rule(CSS, ".panel[data-running]")).not.toMatch(/border-width|outline/);
+    // Focused, the outline sits exactly on that border at 1px, so the line stays 1px and
+    // nothing moves when a run starts or ends (outlines take no layout space).
+    const focused = rule(CSS, ".panel[data-running]:focus-within");
+    expect(focused).toMatch(/outline-width:\s*1px/);
+    expect(focused).toMatch(/outline-offset:\s*-1px/);
+    // The halo is unchanged: 2px at rest, 7px at the peak.
+    const frames = CSS.slice(CSS.indexOf("@keyframes kaiju-composer-pulse"));
+    expect(frames).toMatch(/0 0 0 2px color-mix/);
+    expect(frames).toMatch(/0 0 0 7px color-mix/);
+  });
+
   it("has no motion under prefers-reduced-motion", () => {
     const at = CSS.indexOf("@media (prefers-reduced-motion: reduce)");
     expect(at).toBeGreaterThan(CSS.indexOf("@keyframes kaiju-composer-pulse"));
