@@ -5,12 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { agentChoices, chatRequests, composer, openApp } from "./testing";
+import { chatRequests, composer, openApp } from "./testing";
 
 /**
  * KOBE-451: the composer's + menu. Attach files, Connectors (on or off for this thread, a broken
- * one with its reason and fix), Memory (Learn from this chat, KOBE-395: plus-learn.test.tsx), Skills (a removable chip sent with the
- * message) and Apps (an app card, as from the rail).
+ * one with its reason and fix), Memory (Learn from this chat, KOBE-395: plus-learn.test.tsx) and
+ * Skills (a removable chip sent with the message). No Apps or Browse apps since KOBE-975: card
+ * apps open when the agent calls their tool; pickers stay in the rail's Apps tab (Mod+Shift+X).
  */
 let fake: FakeKaiju;
 const WAIT = { timeout: 10_000 };
@@ -90,7 +91,7 @@ async function openSub(name: string) {
 const posts = (end: string) => chatRequests(fake, "POST").filter((r) => r.path.endsWith(end));
 
 describe("the + menu (ac-1)", { timeout: 30_000 }, () => {
-  it("replaces the attach icon: Attach files, Connectors, Memory, Skills, Apps", async () => {
+  it("replaces the attach icon: Attach files, Connectors, Memory, Skills", async () => {
     openApp(fake, answered());
     await composer();
     expect(screen.queryByRole("button", { name: "Attach files" })).toBeNull();
@@ -99,19 +100,27 @@ describe("the + menu (ac-1)", { timeout: 30_000 }, () => {
       within(menu)
         .getAllByRole("menuitem")
         .map((i) => i.textContent),
-    ).toEqual([
-      "Attach files",
-      "Connectors",
-      "Memory",
-      "Skills",
-      // KOBE-844: a line under the name says what Apps does; Browse apps only with apps.
-      "AppsAdd an app card to this conversation",
-    ]);
-    expect(within(menu).getByRole("menuitem", { name: "Apps" })).toBeTruthy();
+    ).toEqual(["Attach files", "Connectors", "Memory", "Skills"]);
     const picker = vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(() => {});
     await user.click(within(menu).getByRole("menuitem", { name: "Attach files" }));
     expect(picker).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("offers no Apps or Browse apps, even to a member with apps (KOBE-975)", async () => {
+    fake.teamApps = [APP];
+    openApp(fake, answered());
+    await composer();
+    // The rail has read the member's apps (its Apps tab is there) before the menu opens.
+    await screen.findByRole("tab", { name: "Apps" }, WAIT);
+    const { menu } = await openMenu();
+    const names = within(menu)
+      .getAllByRole("menuitem")
+      .map((i) => i.textContent);
+    expect(names).toEqual(["Attach files", "Connectors", "Memory", "Skills"]);
+    expect(within(menu).queryByRole("menuitem", { name: /Apps/ })).toBeNull();
+    expect(menu.querySelector('[data-command="browse-apps"]')).toBeNull();
+    expect(menu.querySelector('[data-kaiju-plus="apps"]')).toBeNull();
   });
 
   it("Escape closes it and gives the focus back to the button", async () => {
@@ -200,45 +209,6 @@ describe("Connectors (ac-2, ac-3, ac-6)", { timeout: 30_000 }, () => {
     await waitFor(() => expect(posts("/messages")).toHaveLength(1));
     const created = chatRequests(fake, "POST").find((r) => r.path === "/v1/threads");
     expect(created?.body).toMatchObject({ connectors_off: [KEYED] });
-  });
-
-  it("an app whose connector is off here is not offered (review LOW-5)", async () => {
-    fake.teamApps = [APP];
-    const t = answered();
-    fake.connectorsOff.set(t, new Set([KEYED]));
-    openApp(fake, t);
-    const { sub } = await openSub("Apps");
-    expect(await within(sub).findByText("No apps for you here.", {}, WAIT)).toBeTruthy();
-    expect(within(sub).queryByRole("menuitem", { name: /Lakehouse Explorer/ })).toBeNull();
-  });
-});
-
-describe("Browse apps (KOBE-844, Chris 2026-11-25)", { timeout: 30_000 }, () => {
-  it("selects the rail's Apps tab, with a line saying how it differs from Apps (KOBE-849)", async () => {
-    fake.teamApps = [APP];
-    openApp(fake, answered());
-    await composer();
-    const { user, menu } = await openMenu();
-    const browse = await within(menu).findByRole("menuitem", { name: "Browse apps" }, WAIT);
-    expect(browse.getAttribute("data-command")).toBe("browse-apps");
-    const line = document.getElementById(must(browse.getAttribute("aria-describedby")));
-    expect(line?.textContent).toBe("Open your app pickers in the side rail");
-    expect(browse.querySelector("svg.lucide-app-window")).not.toBeNull();
-    await user.click(browse);
-    const apps = await screen.findByRole("tabpanel", { name: "Apps" }, WAIT);
-    expect(apps.id).toBe("kaiju-rail-apps");
-    await waitFor(() => expect(apps.hidden).toBe(false));
-    expect(screen.getByRole("tab", { name: "Apps" }).getAttribute("aria-selected")).toBe("true");
-    // The rail's view takes the focus; the closing menu does not take it back.
-    await waitFor(() => expect(document.activeElement).toBe(apps));
-    expect(must(document.getElementById("kaiju-rail-files")).hidden).toBe(true);
-  });
-
-  it("is not offered to a member without apps", async () => {
-    openApp(fake, answered());
-    await composer();
-    const { menu } = await openMenu();
-    expect(within(menu).queryByRole("menuitem", { name: "Browse apps" })).toBeNull();
   });
 });
 
@@ -352,73 +322,5 @@ describe("Skills (ac-4)", { timeout: 30_000 }, () => {
     expect(sent.textContent).toBe("Skill: pdf-report");
     expect(screen.getByText("Q3 report")).toBeTruthy();
     expect(screen.queryByText(/read its SKILL\.md/)).toBeNull();
-  });
-});
-
-describe("Apps (ac-7)", { timeout: 30_000 }, () => {
-  it("lists the rail's apps and launches one into this thread as a card, like the rail", async () => {
-    fake.teamApps = [APP];
-    const t = answered();
-    openApp(fake, t);
-    const { user, sub } = await openSub("Apps");
-    await user.click(
-      await within(sub).findByRole("menuitem", { name: /Lakehouse Explorer/ }, WAIT),
-    );
-    await waitFor(() =>
-      expect(posts("/app-cards").map((r) => r.path)).toEqual([`/v1/threads/${t}/app-cards`]),
-    );
-    expect(must(posts("/app-cards")[0]).body).toEqual({ app_id: APP.appId });
-    expect(posts("/messages")).toEqual([]);
-  });
-
-  it("from a new conversation the app starts a new thread", async () => {
-    fake.teamApps = [APP];
-    openApp(fake);
-    const { user, sub } = await openSub("Apps");
-    await user.click(
-      await within(sub).findByRole("menuitem", { name: /Lakehouse Explorer/ }, WAIT),
-    );
-    await waitFor(() =>
-      expect(posts("/app-cards").map((r) => r.path)).toEqual(["/v1/threads/app-cards"]),
-    );
-    // Untouched choices: the server applies the default agent; nothing is off.
-    expect(must(posts("/app-cards")[0]).body).toEqual({ app_id: APP.appId });
-  });
-
-  it("from a new conversation the launch carries the agent and connectors chosen there (KOBE-458)", async () => {
-    fake.teamApps = [APP];
-    fake.runnableAgents.push({
-      id: "a-kaiju",
-      scope: "gallery",
-      galleryKey: "kaiju",
-      default: true,
-      name: "Kaiju",
-      model: null,
-    });
-    openApp(fake);
-    const user = userEvent.setup();
-    await waitFor(async () =>
-      expect(
-        (within(await agentChoices()).getByRole("radio", { name: /Kaiju/ }) as HTMLInputElement)
-          .checked,
-      ).toBe(true),
-    );
-    await user.click(within(await agentChoices()).getByRole("radio", { name: /No agent/ }));
-    await user.keyboard("{Escape}");
-    const connectors = await openSub("Connectors");
-    await connectors.user.click(
-      await within(connectors.sub).findByRole("menuitemcheckbox", { name: /catalyst/ }, WAIT),
-    );
-    await connectors.user.keyboard("{Escape}");
-    const { sub } = await openSub("Apps");
-    await user.click(
-      await within(sub).findByRole("menuitem", { name: /Lakehouse Explorer/ }, WAIT),
-    );
-    await waitFor(() => expect(posts("/app-cards")).toHaveLength(1));
-    expect(must(posts("/app-cards")[0]).body).toEqual({
-      app_id: APP.appId,
-      agent_id: null,
-      connectors_off: [KEYED],
-    });
   });
 });

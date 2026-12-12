@@ -2,7 +2,7 @@ import type { FrameLocator, Page } from "@playwright/test";
 import { expect, test } from "./support/chat.js";
 import { RUN_TIMEOUT_MS } from "./support/constants.js";
 import { pageApi } from "./support/gate5.js";
-import { launchFromPlusMenu } from "./support/plus-apps.js";
+import { openByAgent } from "./support/agent-apps.js";
 
 /**
  * KOBE-490 (ac-1..ac-4, ac-5's browser spec): an MCP App's `ui/message` with resource_links puts
@@ -22,6 +22,7 @@ interface App {
   readonly appId: string;
   readonly connectorName: string;
   readonly title: string;
+  readonly tool: string;
 }
 
 async function theApp(page: Page): Promise<App | undefined> {
@@ -34,10 +35,6 @@ function frameOf(page: Page, app: App): FrameLocator {
     .locator('[data-kaiju-scroll="messages"]')
     .frameLocator(`iframe[title="${app.title} (app from ${app.connectorName})"]`)
     .first();
-}
-
-async function launch(page: Page, app: App): Promise<void> {
-  await launchFromPlusMenu(page, app);
 }
 
 const chipRow = (page: Page) =>
@@ -57,8 +54,8 @@ test("an app's resource_links become typed chips; the send carries them and the 
     }
   });
 
-  await launch(page, app as App);
-  await chat.threadId();
+  // The agent calls the app's opening tool: card apps have no manual launcher (KOBE-975).
+  await openByAgent(chat, app as App);
   const frame = frameOf(page, app as App);
   for (const name of PATH) {
     await frame.getByRole("button", { name, exact: true }).click({ timeout: RUN_TIMEOUT_MS });

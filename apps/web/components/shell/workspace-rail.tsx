@@ -453,9 +453,9 @@ function NewConversation(props: Omit<ComponentProps<typeof IconAction>, "command
 }
 
 /**
- * Browse apps (KOBE-844, Chris 2026-11-25): the + menu's item, Mod+Shift+X and the palette. Since
- * KOBE-849 (Chris 2026-11-27) the Files | Apps tabs are back and Browse apps selects the Apps tab:
- * one Apps view, with a way in from the composer and the keyboard.
+ * Browse apps (KOBE-844, Chris 2026-11-25): Mod+Shift+X and the palette (the + menu's item went in
+ * KOBE-975). Since KOBE-849 (Chris 2026-11-27) the Files | Apps tabs are back and Browse apps
+ * selects the Apps tab: one Apps view, with a way in from the keyboard.
  */
 function useBrowseApps(rail: RailApi, showsApps: boolean) {
   useBindCommands({
