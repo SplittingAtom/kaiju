@@ -11,7 +11,8 @@ import { composer, openApp, streaming } from "../chat/testing";
  * KOBE-438 (MA-9) ac-2, ac-3, ac-5: an MCP tool card renders its app from the stored result (a
  * reload reads Postgres, never the upstream), the text card says why when the viewer gets text,
  * at most 3 frames are live per thread ("Show app" retires the least recent), and Expand moves
- * the app into the artifact column ("Opened in the side column").
+ * the app into the artifact column, where the tool call is then one line that brings its tab
+ * forward (KOBE-976).
  */
 let fake: FakeKaiju;
 /** The options each IntersectionObserver was made with (KOBE-445). */
@@ -93,6 +94,22 @@ function view(prompt: string, id: string, extra: Record<string, unknown> = {}) {
 const frames = () =>
   screen.queryAllByTitle("Lakehouse Explorer (app from Catalyst)") as HTMLIFrameElement[];
 
+const SIDE = /open in the side column/i;
+/** The tool call of a card (its `<section>`). */
+const callOf = (card: HTMLElement) => must(card.closest("section"));
+/** The tool call's one line while its app is open in the side column (KOBE-976). */
+const sideLine = (card: HTMLElement) =>
+  within(callOf(card)).findByRole("button", { name: SIDE }, { timeout: 4_000 });
+/** One line: no placeholder, no Expand row, nothing under the header. */
+function expectOneLine(card: HTMLElement) {
+  const call = callOf(card);
+  expect(within(call).queryByText("Opened in the side column")).toBeNull();
+  expect(call.querySelector("[data-kaiju-app-placeholder]")).toBeNull();
+  expect(within(call).queryByRole("button", { name: "Expand" })).toBeNull();
+  expect(card.textContent).toBe("");
+  expect(card.className).not.toMatch(/border-t/);
+}
+
 describe("apps in tool cards (KOBE-438)", () => {
   it("renders the app from the stored result, and text with its reason otherwise", async () => {
     const { t, prompt } = thread(["tc1", "tc2", "tc3"]);
@@ -154,21 +171,27 @@ describe("apps in tool cards (KOBE-438)", () => {
     await waitFor(() => expect(frames()).toHaveLength(3), { timeout: 4_000 });
     const first = must(document.querySelector('[data-kaiju-app-card="ref-tc1"]')) as HTMLElement;
     fireEvent.click(within(first).getByRole("button", { name: "Expand" }));
-    await within(first).findByText("Opened in the side column");
+    await sideLine(first);
+    expectOneLine(first);
     // Two inline frames and the column's: still three, and the fourth card still waits.
     await waitFor(() => expect(frames()).toHaveLength(3), { timeout: 4_000 });
     expect(screen.getByRole("button", { name: "Show app" })).toBeTruthy();
   });
 
-  it("expands into the artifact column and says so in the card", async () => {
+  it("expands into the artifact column; the tool call is then one line (KOBE-976)", async () => {
     const { t, prompt } = thread(["tc1"]);
     fake.appResults.set(t, [view(prompt, "tc1")]);
     fake.appResultBodies.set("ref-tc1", { id: "tc1" });
     openApp(fake, t);
     await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 4_000 });
     fireEvent.click(screen.getByRole("button", { name: "Expand" }));
-    await screen.findByText("Opened in the side column");
     const card = must(document.querySelector('[data-kaiju-app-card="ref-tc1"]')) as HTMLElement;
+    const line = await sideLine(card);
+    expectOneLine(card);
+    // The line is the tool call's header: its name and status, then the open-in-side cue.
+    expect(line.textContent).toContain(TOOL);
+    expect(line.querySelector("[data-kaiju-app-side-icon]")).not.toBeNull();
+    expect(within(callOf(card)).queryAllByRole("button")).toEqual([line]);
     await waitFor(() => expect(within(card).queryByTitle(/app from Catalyst/)).toBeNull(), {
       timeout: 4_000,
     });
@@ -188,10 +211,56 @@ describe("apps in tool cards (KOBE-438)", () => {
       () => must(document.querySelector('[data-kaiju-app-card="ref-tc1"]')) as HTMLElement,
       { timeout: 4_000 },
     );
-    await within(card).findByText("Opened in the side column", {}, { timeout: 4_000 });
+    await sideLine(card);
+    expectOneLine(card);
     await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 4_000 });
     expect(must(frames()[0]).closest("[role=tabpanel]")).not.toBeNull();
     expect(screen.getByRole("tab", { name: "Lakehouse Explorer", selected: true })).toBeTruthy();
+  });
+
+  it("a click on the line brings the app's tab forward (KOBE-976)", async () => {
+    const { t, prompt } = thread(["tc1", "tc2"]);
+    fake.appResults.set(t, [view(prompt, "tc1"), view(prompt, "tc2")]);
+    fake.appResultBodies.set("ref-tc1", { id: "tc1" });
+    fake.appResultBodies.set("ref-tc2", { id: "tc2" });
+    openApp(fake, t);
+    await waitFor(() => expect(frames()).toHaveLength(2), { timeout: 4_000 });
+    const card = (id: string) =>
+      must(document.querySelector(`[data-kaiju-app-card="ref-${id}"]`)) as HTMLElement;
+    fireEvent.click(within(card("tc1")).getByRole("button", { name: "Expand" }));
+    const first = await sideLine(card("tc1"));
+    fireEvent.click(within(card("tc2")).getByRole("button", { name: "Expand" }));
+    await sideLine(card("tc2"));
+    const selected = () =>
+      screen
+        .getAllByRole("tab", { name: "Lakehouse Explorer" })
+        .map((tab) => tab.getAttribute("aria-selected") === "true");
+    await waitFor(() => expect(selected()).toEqual([false, true]));
+    fireEvent.click(first);
+    await waitFor(() => expect(selected()).toEqual([true, false]));
+    // Still two tabs and one line each: nothing reopened inline.
+    expectOneLine(card("tc1"));
+    expectOneLine(card("tc2"));
+  });
+
+  it("closing the tab gives the card its app back, Expand and all (KOBE-976)", async () => {
+    const { t, prompt } = thread(["tc1"]);
+    fake.appResults.set(t, [view(prompt, "tc1")]);
+    fake.appResultBodies.set("ref-tc1", { id: "tc1" });
+    openApp(fake, t);
+    await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 4_000 });
+    fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    const card = must(document.querySelector('[data-kaiju-app-card="ref-tc1"]')) as HTMLElement;
+    await sideLine(card);
+    fireEvent.click(screen.getByRole("button", { name: "Close Lakehouse Explorer" }));
+    await waitFor(() => expect(within(card).getByTitle(/app from Catalyst/)).toBeTruthy(), {
+      timeout: 4_000,
+    });
+    expect(within(callOf(card)).queryByRole("button", { name: SIDE })).toBeNull();
+    expect(within(card).getByRole("button", { name: "Expand" })).toBeTruthy();
+    // The header is the disclosure again.
+    const header = within(callOf(card)).getByRole("button", { name: new RegExp(TOOL) });
+    expect(header.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("renders the app in the live run's card once its tool result carries the marker", async () => {

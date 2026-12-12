@@ -1,10 +1,11 @@
 "use client";
 
+import { SideLine, type SideOpen } from "../apps/app-side-line";
 import { ToolCardApp } from "../apps/tool-card-app";
 import { useAuiState, type ToolCallMessagePartProps } from "@assistant-ui/react";
 import { BanIcon, CheckIcon, CircleAlertIcon, ClockIcon, LoaderIcon } from "lucide-react";
 import { REMEMBER_SCOPE_LABELS } from "@kaiju/protocol";
-import { useEffect, type ComponentType, type ReactNode } from "react";
+import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { noteUnknownInput } from "../../lib/build/build-watcher";
 import { isKnownToolName } from "../../lib/build/known-tools";
 import { inputSummary } from "../../lib/chat/history";
@@ -333,6 +334,8 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
   const extras = useKaijuExtras();
   const activity = extras?.state.live?.tools[props.toolCallId] ?? NO_ACTIVITY;
   const { open, setOpen } = useDisclosure();
+  // Its MCP app open in the side column: the card is one line that brings it forward (KOBE-976).
+  const [side, setSide] = useState<SideOpen | null>(null);
   const fullEntry = useFullOutputEntry(props.toolCallId);
   const skill = useSkillOfToolCall(props.toolCallId)?.name;
   const { output: full, retry } = useFullOutput(fullEntry, open);
@@ -350,6 +353,16 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
       timing={timing}
     />
   );
+  const header = (
+    <ToolCardHeader
+      toolName={props.toolName}
+      summary={inputSummary((props.args ?? {}) as Readonly<Record<string, unknown>>)}
+      skill={skill}
+      outcome={outcome}
+      label={outcomeLabel(outcome, activity.denied)}
+      took={took}
+    />
+  );
   return (
     <section
       className="kaiju-panel border-border bg-card text-card-foreground my-1 w-full rounded-lg border text-sm whitespace-normal"
@@ -360,15 +373,15 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         onOpenChange={setOpen}
         headerClassName="text-muted-foreground px-3 py-2"
         bodyClassName="border-border border-t px-4 pt-2 pb-3"
-        summary={
-          <ToolCardHeader
-            toolName={props.toolName}
-            summary={inputSummary((props.args ?? {}) as Readonly<Record<string, unknown>>)}
-            skill={skill}
-            outcome={outcome}
-            label={outcomeLabel(outcome, activity.denied)}
-            took={took}
-          />
+        summary={header}
+        header={
+          side === null ? undefined : (
+            <SideLine side={side} className="text-muted-foreground px-3 py-2">
+              {/* Where the disclosure's chevron sits, so the line does not move. */}
+              <span aria-hidden className="size-3.5 shrink-0" />
+              {header}
+            </SideLine>
+          )
         }
       >
         <ToolCardBody
@@ -389,7 +402,11 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         failed={outcome === "error" || outcome === "denied"}
       />
       {props.toolName.startsWith("mcp__") && (
-        <ToolCardApp toolCallId={props.toolCallId} hasMarker={activity.result?.app !== undefined} />
+        <ToolCardApp
+          toolCallId={props.toolCallId}
+          hasMarker={activity.result?.app !== undefined}
+          onSide={setSide}
+        />
       )}
     </section>
   );

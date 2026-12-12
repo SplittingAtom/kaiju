@@ -135,17 +135,21 @@ export function useDisclosure(): { readonly open: boolean; setOpen(next: boolean
 
 /**
  * A collapsible block: the header is a button naming what is inside; the body stays mounted
- * (`hidden` while closed) so its state and any fetched content survive closing it.
+ * (`hidden` while closed) so its state and any fetched content survive closing it. `header`
+ * stands in for the toggle (an MCP app's one line while it is open in the side column, KOBE-976):
+ * the block is then that line alone, its body hidden but kept.
  */
 export function Disclosure({
   open,
   onOpenChange,
   summary,
+  header,
   children,
   className,
   headerClassName,
   bodyClassName,
 }: {
+  readonly header?: ReactNode;
   readonly open: boolean;
   onOpenChange(next: boolean): void;
   readonly summary: ReactNode;
@@ -157,26 +161,28 @@ export function Disclosure({
   const id = useId();
   return (
     <div className={className}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => onOpenChange(!open)}
-        className={cn(
-          "hover:bg-muted/50 hover:text-foreground flex w-full min-w-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 py-1 text-start",
-          headerClassName,
-        )}
-      >
-        <ChevronRightIcon
-          aria-hidden
+      {header ?? (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => onOpenChange(!open)}
           className={cn(
-            "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
-            open && "rotate-90",
+            "hover:bg-muted/50 hover:text-foreground flex w-full min-w-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 py-1 text-start",
+            headerClassName,
           )}
-        />
-        {summary}
-      </button>
-      <div id={id} hidden={!open} className={bodyClassName}>
+        >
+          <ChevronRightIcon
+            aria-hidden
+            className={cn(
+              "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+              open && "rotate-90",
+            )}
+          />
+          {summary}
+        </button>
+      )}
+      <div id={id} hidden={!open || header !== undefined} className={bodyClassName}>
         {children}
       </div>
     </div>

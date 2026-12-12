@@ -9,8 +9,8 @@ import type { ThreadApps } from "./thread-apps";
 
 /**
  * An app a site admin placed in the artifact column (KOBE-531, spec MA3 as amended 2026-10-31):
- * once its stored result is read, its tab opens by itself and the card shows "Opened in the side
- * column", for cards arriving live and in a reopened thread alike. One tab per card, once per
+ * once its stored result is read, its tab opens by itself and the card is one line that brings it
+ * forward (KOBE-976), for cards arriving live and in a reopened thread alike. One tab per card, once per
  * thread on screen (a closed tab returns the frame to the card and stays closed); the newest
  * placed card's tab is the active one. The expanded app holds its card's slot as with Expand, so
  * the thread's 3 live frames hold. Under 820 px (the artifact sheet) nothing opens by itself: the
