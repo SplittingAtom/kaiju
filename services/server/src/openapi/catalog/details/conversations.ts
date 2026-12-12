@@ -1,6 +1,8 @@
 import { UI_RESOURCE_PLACEMENTS } from "@kaiju/db";
 import {
   artifactDetailSchema,
+  contextStartersRequestSchema,
+  contextStartersResponseSchema,
   artifactListResponseSchema,
   createScheduleBodySchema,
   fileEditProposalsResponseSchema,
@@ -89,6 +91,11 @@ const teamQuery = {
 };
 
 export const threadsDetails: Readonly<Record<string, CatalogDetail>> = {
+  "post /v1/context-starters": {
+    body: named("ContextStartersBody", contextStartersRequestSchema),
+    response: named("ContextStarters", contextStartersResponseSchema),
+    errors: ["403", "404", "429"],
+  },
   "post /v1/threads/{id}/app-cards": {
     body: named("LaunchAppCardBody", launchAppCardBodySchema),
     status: 201,

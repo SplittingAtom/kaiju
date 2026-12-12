@@ -195,6 +195,10 @@ export const GOVERNANCE_EVENT_DOCS = {
     fields: "`runs`, `events`",
     when: "Live events of runs that ended 7+ days ago folded away; the entries keep the conversation (system, D18, KOBE-18)",
   },
+  "retention.context_starters_purged": {
+    fields: "`cached`",
+    when: "Expired suggestions for attachments (cached context-aware starters older than 24 h) deleted by the retention pass (system, count only, KOBE-1001)",
+  },
   "retention.eval_cases_purged": {
     fields: "`reason` (retention, hold_released), `rows`",
     when: "Shared eval cases past the team's retention window, or copies kept for a released hold, purged (system, count only, KOBE-276); a departed member's cases go with offboarding, not audited on their own",

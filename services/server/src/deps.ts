@@ -112,6 +112,8 @@ import {
   type SkillManifestGenerator,
 } from "./skills/manifest/index.js";
 import { createTriggerTester, type TriggerTester } from "./skills/trigger-test/tester.js";
+import { createContextStarters, type ContextStarters } from "./context-starters/service.js";
+import { appCallDepsFor } from "./apps/call-deps.js";
 import { NO_SERVER_CALLS, createServerCalls } from "./server-calls/service.js";
 import { createLearningPasses, type LearningPasses } from "./memory/learn/run.js";
 import { createSkillEvalJudge, type SkillEvalJudge } from "./skills/evals/judge.js";
@@ -236,6 +238,12 @@ export interface ServerDeps {
    * fails `unavailable` (previous starters kept) when server calls are not configured.
    */
   readonly smartStarters: SmartStarters;
+  /**
+   * Context-aware starters (KOBE-1001): chips for a new conversation's attachments, template
+   * stage free, model stage a run-less `context_starters` call on the member's budget (template
+   * chips when server calls are not configured).
+   */
+  readonly contextStarters: ContextStarters;
   /** Memory embeddings (KOBE-409): embed on save, query vectors, the Site console's state. */
   readonly memoryEmbeddings: MemoryEmbeddings;
   /** Build vectors / re-embed, started by a Site admin (KOBE-409). */
@@ -508,6 +516,20 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     db: database.db,
     client: serverCallClient,
     log: logger.child({ component: "smart-starters" }),
+  });
+  // Context-aware starters (KOBE-1001): a run-less server call too, purpose context_starters. The
+  // app-call checks (connector samples) need the finished deps, so they are read at call time.
+  const built: { deps?: ServerDeps } = {};
+  const contextStarters = createContextStarters({
+    db: database.db,
+    client: serverCallClient,
+    objects: options.blobs?.objects,
+    scanning: options.uploads?.clamav !== undefined,
+    calls: () => {
+      if (!built.deps) throw new Error("context starters: server deps not ready");
+      return appCallDepsFor(built.deps);
+    },
+    log: logger.child({ component: "context-starters" }),
   });
   // Learning passes (KOBE-393): a server call too, purpose memory_learn, on BackgroundTasks.
   const learningPasses = createLearningPasses({
@@ -818,6 +840,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     skillTriggerTests,
     learningPasses,
     smartStarters,
+    contextStarters,
     memoryEmbeddings,
     memoryVectors,
     mcp,
@@ -913,5 +936,6 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     },
   };
   lateDeps.deps = deps;
+  built.deps = deps;
   return deps;
 }

@@ -67,6 +67,7 @@ describe("loadMetricsConfig", () => {
         KAIJU_BUILD_VERSION: "1.4.0",
         KAIJU_BUILD_SHA: "abc123def456",
         KAIJU_BUILD_DATE: "2026-11-29T00:00:00Z",
+        KAIJU_BUILD_NUMBER: "112926-1",
       },
       "mcp-proxy",
     );
@@ -76,7 +77,12 @@ describe("loadMetricsConfig", () => {
       token: "s3cret-token-0123456789",
       teamLabel: true,
       service: "kaiju-mcp-proxy",
-      build: { version: "1.4.0", sha: "abc123def456", date: "2026-11-29T00:00:00Z" },
+      build: {
+        version: "1.4.0",
+        sha: "abc123def456",
+        date: "2026-11-29T00:00:00Z",
+        number: "112926-1",
+      },
     });
   });
 

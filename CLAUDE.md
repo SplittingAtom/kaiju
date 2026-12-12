@@ -26,7 +26,13 @@ user- and agent-facing guide (`docs/guide/`, served in the app at `/docs` and to
 `/llms.txt`, `/llms-full.txt` and `/docs/<slug>.md`). A change that adds, removes or alters
 anything a member, admin or in-sandbox agent sees or can do updates the guide in the same PR
 (new or changed pages, UI labels, the "For agents" pages); if no doc change is needed, say why in
-the ticket ledger. Ticket briefs and reviews check this like tests.
+the ticket ledger. Ticket briefs and reviews check this like tests. A user-visible change also
+adds a release note in the same PR (`docs/release-notes/<YYYY-MM-DD>-<HHMM>-<slug>.yaml`, see
+its README): the **What's new** dialog shows each member the notes since they last looked
+(KOBE-1000). Notes are public product text (every member's bundle carries them, admin notes
+too): no install details, no secrets. CI (`scripts/check-release-note.mjs`) fails a branch that
+changes `docs/guide/**` without a release note, unless its ticket's ledger says
+`release-note: none` and why, and fails a new note that does not sort after every note on main.
 
 ## Commands
 

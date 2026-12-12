@@ -19,7 +19,7 @@ export const kaijuMetrics = {
   buildInfo: metrics.gauge({
     name: "kaiju_build_info",
     help: "Always 1; labels name the running build.",
-    labels: ["component", "version", "build_sha", "build_date"],
+    labels: ["component", "version", "build_sha", "build_date", "build_number"],
   }),
   httpRequests: metrics.counter({
     name: "kaiju_http_requests_total",

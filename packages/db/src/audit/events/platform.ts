@@ -36,6 +36,8 @@ export const PLATFORM_EVENTS = {
       "file_version_keep_days",
       // KOBE-893 (Smart Starters SS2): whether Workspaces may turn Smart Starters on, value bool.
       "smart_starters_allowed",
+      // KOBE-1001 (context-aware starters CS-4): whether Workspaces may use them, value bool.
+      "context_starters_allowed",
       // The three Kaiju settings as rows recorded before the rename name them (KOBE-826): kept in
       // the append-only log, read as they are and explained by the audit view; never written.
       "kobe_mcp_mode",

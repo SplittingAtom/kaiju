@@ -35,7 +35,9 @@ fi
 scripts/check-public-hygiene.sh
 scripts/check-site-wording.mjs
 node scripts/rename/guard.mjs
-node --test scripts/rename/rename.test.mjs scripts/affected/plan.test.mjs
+node --test scripts/rename/rename.test.mjs scripts/affected/plan.test.mjs scripts/check-release-note.test.mjs
+# KOBE-1000: a guide change comes with a release note (or `release-note: none` in its ledger).
+node scripts/check-release-note.mjs
 
 # shellcheck disable=SC2046,SC2086
 pnpm exec turbo run lint typecheck test $(filters $KAIJU_PLAN_TEST)

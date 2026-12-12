@@ -1,0 +1,5 @@
+title: Skill builder Test tab works beside the chat
+summary: Trying a draft skill on the builder's Test tab now works when the builder is open next to your conversation, not only in the Workbench.
+guide: agents/skills.md#the-skill-builder-beside-the-chat
+audience: member
+icon: wand

@@ -104,7 +104,10 @@ docker build -f services/Dockerfile --build-arg SERVICE=server \
 
 `KAIJU_BUILD_SHA` is the commit (hex, shown as its first 12 characters), `KAIJU_BUILD_DATE` an
 ISO 8601 time with an offset (shown in UTC), and the optional `KAIJU_BUILD_VERSION` a release
-version such as `1.4.0`. They become runtime environment variables in the image, read by the
+version such as `1.4.0`. The optional `KAIJU_BUILD_NUMBER` (KOBE-1000) names the build
+`MMDDYY-n` (month, day, two-digit year, then that day's build count from 0, e.g. `121226-0`);
+the gate1 deploy script passes it, it is kept apart from the version, and a missing or malformed
+value means none. They become runtime environment variables in the image, read by the
 server per request, so they never change the build's cached layers above them. The publish
 workflow passes the commit and its commit time.
 

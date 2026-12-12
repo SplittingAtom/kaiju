@@ -70,6 +70,12 @@ export interface LayoutPreferences {
   readonly collapsedColumns?: CollapsedColumns;
   /** Split conversations' arrangement and divider positions, per window band (KOBE-917). */
   readonly splitPanes?: SplitPanes;
+  /** The newest member release note seen in What's new (KOBE-1000); absent: never stored. */
+  readonly lastSeenReleaseMember?: string;
+  /** The newest admin release note seen in What's new (KOBE-1000); absent: never stored. */
+  readonly lastSeenReleaseAdmin?: string;
+  /** When the account was made (KOBE-1000), as the server answers it; read-only, never saved. */
+  readonly accountCreatedAt?: string;
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
@@ -93,6 +99,12 @@ const fromWire = (p: UiPreferences): LayoutPreferences => ({
     : {}),
   ...(p.collapsed_columns !== undefined ? { collapsedColumns: p.collapsed_columns } : {}),
   ...(p.split_panes !== undefined ? { splitPanes: p.split_panes } : {}),
+  ...(p.last_seen_release_member !== undefined
+    ? { lastSeenReleaseMember: p.last_seen_release_member }
+    : {}),
+  ...(p.last_seen_release_admin !== undefined
+    ? { lastSeenReleaseAdmin: p.last_seen_release_admin }
+    : {}),
 });
 
 /** The wire body (snake_case) for a change. */
@@ -117,6 +129,12 @@ export function toWire(change: LayoutPreferences): UiPreferences {
       ? { collapsed_columns: change.collapsedColumns }
       : {}),
     ...(change.splitPanes !== undefined ? { split_panes: change.splitPanes } : {}),
+    ...(change.lastSeenReleaseMember !== undefined
+      ? { last_seen_release_member: change.lastSeenReleaseMember }
+      : {}),
+    ...(change.lastSeenReleaseAdmin !== undefined
+      ? { last_seen_release_admin: change.lastSeenReleaseAdmin }
+      : {}),
   };
 }
 
@@ -126,7 +144,8 @@ export function toWire(change: LayoutPreferences): UiPreferences {
  */
 export function readPreferences(data: unknown): LayoutPreferences {
   const raw = isRecord(data) && isRecord(data.preferences) ? data.preferences : {};
-  return fromWire(
+  const created = isRecord(data) ? data.accountCreatedAt : undefined;
+  const stored = fromWire(
     readUiPreferences({
       rail_collapsed: raw.railCollapsed,
       artifact_width: raw.artifactWidth,
@@ -141,8 +160,13 @@ export function readPreferences(data: unknown): LayoutPreferences {
       threads_file_rail_width: raw.threadsFileRailWidth,
       collapsed_columns: raw.collapsedColumns,
       split_panes: raw.splitPanes,
+      last_seen_release_member: raw.lastSeenReleaseMember,
+      last_seen_release_admin: raw.lastSeenReleaseAdmin,
     }),
   );
+  return typeof created === "string" && Number.isFinite(Date.parse(created))
+    ? { ...stored, accountCreatedAt: created }
+    : stored;
 }
 
 /**
@@ -194,10 +218,18 @@ export async function loadPreferences(
   fetchFn?: typeof fetch,
   log: Log = warn,
 ): Promise<LayoutPreferences> {
+  return (await loadStoredPreferences(fetchFn, log)) ?? {};
+}
+
+/** As {@link loadPreferences}, but null when loading failed (KOBE-1000: nothing is assumed). */
+export async function loadStoredPreferences(
+  fetchFn?: typeof fetch,
+  log: Log = warn,
+): Promise<LayoutPreferences | null> {
   const res = await apiRequest<unknown>(PREFERENCES_PATH, { fetchFn });
   if (res.ok) return readPreferences(res.data);
   log("layout preferences could not be loaded; using the defaults", res.error);
-  return {};
+  return null;
 }
 
 export interface PreferencesSaver {
@@ -247,6 +279,8 @@ export function createPreferencesSaver({
 export interface LayoutPreferencesApi {
   /** What the member stored; null until loaded (`{}` when loading failed: the defaults). */
   readonly preferences: LayoutPreferences | null;
+  /** True once loading failed (`preferences` is then `{}`): KOBE-1000 stores nothing on a guess. */
+  readonly loadFailed?: boolean;
   save(change: LayoutPreferences): void;
 }
 
@@ -260,13 +294,16 @@ export function useLayoutPreferences(
   enabled = true,
 ): LayoutPreferencesApi {
   const [preferences, setPreferences] = useState<LayoutPreferences | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const saver = useRef<PreferencesSaver | null>(null);
   const fetchRef = useRef(fetchFn);
   useEffect(() => {
     if (!enabled) return;
     let current = true;
-    void loadPreferences(fetchRef.current).then((p) => {
-      if (current) setPreferences(p);
+    void loadStoredPreferences(fetchRef.current).then((p) => {
+      if (!current) return;
+      setLoadFailed(p === null);
+      setPreferences(p ?? {});
     });
     const own = createPreferencesSaver({ fetchFn: fetchRef.current });
     saver.current = own;
@@ -285,7 +322,7 @@ export function useLayoutPreferences(
     };
   }, [enabled]);
   const save = useCallback((change: LayoutPreferences) => saver.current?.save(change), []);
-  return useMemo(() => ({ preferences, save }), [preferences, save]);
+  return useMemo(() => ({ preferences, loadFailed, save }), [preferences, loadFailed, save]);
 }
 
 /**

@@ -7,6 +7,8 @@ import { BrandingProvider } from "../components/shell/branding-context";
 import { NewBuildBanner } from "../components/shell/new-build-banner";
 import { WebVitalsReporter } from "../components/shell/web-vitals-reporter";
 import { WorkspaceHost } from "../components/shell/workspace-host";
+import { currentBuildInfo } from "../lib/build/build-info";
+import { BuildInfoProvider } from "../lib/build/build-info-context";
 import { recordServerTiming } from "../lib/telemetry/server-timing";
 import { brandingCss } from "../lib/theme/branding-css";
 import { getSiteBranding } from "../lib/theme/branding-server";
@@ -44,7 +46,9 @@ export const viewport: Viewport = {
  * scroll-lock style the nonce (KOBE-469). The new-build banner (KOBE-487) offers a reload on every
  * page once the web was redeployed under it. The Web Vitals reporter (KOBE-525) sends every
  * page's vitals and render timings to the server's telemetry. <html> carries the shipped faces'
- * variables (app/faces.ts, KOBE-555); only a theme whose stack names them loads them.
+ * variables (app/faces.ts, KOBE-555); only a theme whose stack names them loads them. The
+ * running build (KOBE-837) reaches client components through BuildInfoProvider (KOBE-1000: the
+ * What's new dialog names it).
  *
  * The site branding (TH5, KOBE-500) is fetched here (cached 30 s, defaults when the server is
  * unreachable): its theme is one nonced `<style>` of token declarations in <head>, rendered only
@@ -73,7 +77,9 @@ export default async function RootLayout({ children }: { readonly children: Reac
       <body>
         <StyleNonce />
         <BrandingProvider value={branding}>
-          <WorkspaceHost>{children}</WorkspaceHost>
+          <BuildInfoProvider value={currentBuildInfo()}>
+            <WorkspaceHost>{children}</WorkspaceHost>
+          </BuildInfoProvider>
           <NewBuildBanner />
           <WebVitalsReporter />
         </BrandingProvider>

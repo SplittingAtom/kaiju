@@ -119,6 +119,16 @@ export const MODELS_EVENTS = {
     deletedResources: count.optional(),
   }),
   /**
+   * A Workspace admin turned context-aware starters on or off (KOBE-1001, spec smart-starters
+   * CS-4); turning them off deletes the Workspace's cached chips at once (`deletedCached`).
+   */
+  "team.context_starters_changed": event("team", {
+    enabled: z.boolean(),
+    deletedCached: count.optional(),
+  }),
+  /** A member hid the suggestions for their attachments, or showed them again (CS-4). */
+  "team.context_starters_hide_changed": event("team", { hidden: z.boolean() }),
+  /**
    * A Workspace admin curated the Workspace's Smart Starters (KOBE-896, SSD5): hid a generated
    * suggestion or showed it again, or added or deleted a starter of their own wording. The
    * starter's id only, never its wording.
