@@ -1,5 +1,5 @@
 title: Runs recover after a database failover
-summary: A conversation that is running when the database fails over picks up again instead of stopping with an error.
+summary: A conversation that is running when the database switches over now picks up where it was instead of staying stuck as running.
 guide: admin/system-health.md#pg-replication
 audience: admin
 area: Site admin
