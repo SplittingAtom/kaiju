@@ -57,7 +57,8 @@ export interface KindUsage extends UsageTotals {
     | "memory_learn"
     | "memory_embed"
     | "smart_starters"
-    | "skill_trigger_test";
+    | "skill_trigger_test"
+    | "context_starters";
 }
 
 export interface TeamUsageSummary extends UsageTotals {

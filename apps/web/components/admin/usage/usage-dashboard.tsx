@@ -129,6 +129,7 @@ const KIND_LABELS: Readonly<Record<KindUsage["kind"], string>> = {
   memory_embed: "Memory embeddings",
   smart_starters: "Smart Starters",
   skill_trigger_test: "Skill trigger tests",
+  context_starters: "Attachment suggestions",
 };
 
 function agentName(a: UsageReport["byAgent"][number]): string {
