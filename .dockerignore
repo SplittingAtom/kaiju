@@ -11,6 +11,9 @@ docs
 # which the web and server images both build.
 !docs/guide
 !docs/guide/**
+# Its release notes too (KOBE-1000): without them the What's new dialog has nothing to show.
+!docs/release-notes
+!docs/release-notes/**
 !apps/**/*.md
 !THIRD_PARTY_LICENSES.md
 **/.env
