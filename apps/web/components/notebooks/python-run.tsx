@@ -16,7 +16,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { KernelCompleter } from "../../lib/notebooks/kernel-completer";
 import { kernelBusy } from "../../lib/notebooks/executions";
 import { useDraft } from "../files/editor-save";
-import type { ToolbarAction } from "../files/editor-toolbar";
+import { FOLD, TOOL_SHORTCUTS, type ToolbarAction } from "../../lib/files/toolbar";
 import { FileEditor, type EditorRunContext, type FileEditorProps } from "../files/file-editor";
 import { kernelActions, kernelBlocker, KernelNotices, KernelState } from "./kernel-bar";
 import { RunClock, useRunPane } from "./run-pane";
@@ -88,6 +88,8 @@ export default function PythonFile({ kernel, ...editor }: PythonFileProps) {
       id: "run",
       label: "Run",
       icon: PlayIcon,
+      fold: FOLD.run,
+      shortcut: TOOL_SHORTCUTS.run,
       disabled: blocker !== undefined || k.busy,
       reason: blocker ?? busyReason,
       onSelect: () => void start(ctx, "all"),
@@ -96,7 +98,8 @@ export default function PythonFile({ kernel, ...editor }: PythonFileProps) {
       id: "run-selection",
       label: "Run selection",
       icon: TextSelectIcon,
-      overflow: true,
+      fold: FOLD.extra,
+      shortcut: TOOL_SHORTCUTS.runSelection,
       disabled: blocker !== undefined || k.busy || ctx.selection === null,
       reason: blocker ?? busyReason ?? SELECT_FIRST_NOTE,
       onSelect: () => void start(ctx, "selection"),
@@ -126,7 +129,7 @@ export default function PythonFile({ kernel, ...editor }: PythonFileProps) {
             id: "run-pane",
             label: "Show run pane",
             icon: PanelBottomOpenIcon,
-            overflow: true,
+            fold: FOLD.extra,
             onSelect: pane.show,
           },
         ];

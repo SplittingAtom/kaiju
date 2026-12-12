@@ -11,7 +11,7 @@ import { PowerIcon, RotateCcwIcon, SquareIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { ErrorNotice } from "../admin/error-notice";
 import { EgressNotice } from "../chat/egress-notice";
-import type { ToolbarAction } from "../files/editor-toolbar";
+import { FOLD, type ToolbarAction } from "../../lib/files/toolbar";
 import { egressNotices, type Execution } from "../../lib/notebooks/executions";
 import type { KernelNote, KernelPhase, KernelWiring } from "./use-kernel";
 
@@ -56,6 +56,7 @@ export function kernelBlocker(wiring: KernelWiring | undefined): string | undefi
  */
 export function kernelActions({
   wiring,
+  busy,
   live = false,
   phase = "unknown",
   onStart,
@@ -70,6 +71,8 @@ export function kernelActions({
     id: "interrupt",
     label: "Interrupt",
     icon: SquareIcon,
+    // A running kernel's Interrupt never folds (KOBE-970, TB-6); an idle one's folds with Start.
+    fold: busy ? undefined : FOLD.kernel,
     disabled: !ready,
     reason,
     onSelect: () => onKernel("interrupt"),
@@ -80,6 +83,7 @@ export function kernelActions({
           id: "restart",
           label: "Restart",
           icon: RotateCcwIcon,
+          fold: FOLD.kernel,
           disabled: !ready || restarting,
           busy: restarting,
           reason: reason ?? (restarting ? "The kernel is restarting." : undefined),
@@ -91,6 +95,7 @@ export function kernelActions({
           id: "start",
           label: "Start",
           icon: PowerIcon,
+          fold: FOLD.kernel,
           disabled: !ready || starting || onStart === undefined,
           busy: starting,
           reason: reason ?? (starting ? "The kernel is starting." : undefined),
@@ -98,6 +103,10 @@ export function kernelActions({
         };
   return [interrupt, second];
 }
+
+/** A status chip at the toolbar's end (KOBE-970); empty, it takes no room. */
+const STATE_CHIP =
+  "bg-muted text-muted-foreground truncate rounded-full px-2 py-0.5 text-xs whitespace-nowrap empty:hidden";
 
 /** The kernel's state at the toolbar's end ("Kernel idle", "Waking sandbox…"). */
 export function KernelState({
@@ -108,18 +117,14 @@ export function KernelState({
 }: Pick<KernelControlProps, "wiring" | "busy" | "live" | "phase">) {
   if (wiring?.readOnly) {
     return (
-      <span
-        role="status"
-        className="text-muted-foreground text-xs"
-        data-kaiju-kernel={busy ? "busy" : "idle"}
-      >
+      <span role="status" className={STATE_CHIP} data-kaiju-kernel={busy ? "busy" : "idle"}>
         {busy ? "Kernel busy" : "Kernel idle"}
       </span>
     );
   }
   const state = kernelState(phase, busy, live);
   return (
-    <span role="status" className="text-muted-foreground text-xs" data-kaiju-kernel={state.key}>
+    <span role="status" className={STATE_CHIP} data-kaiju-kernel={state.key}>
       {state.text}
     </span>
   );

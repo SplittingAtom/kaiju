@@ -2,7 +2,8 @@
 
 /**
  * A workspace HTML file's Rendered tab with its preview tools (KOBE-880, html-iteration HI12):
- * width presets (Phone 390, Tablet 820, Desktop), zoom, Reload; the page's script errors counted
+ * width presets (Phone 390, Tablet 820, Desktop), zoom, Reload (in the file editor's toolbar row
+ * when it sits in one, KOBE-970; otherwise a row of their own); the page's script errors counted
  * on a badge and listed, with Send to agent (the composer's gated insert, as an app's text);
  * Pick an element, which adds a chip naming it to the composer on screen.
  *
@@ -31,7 +32,9 @@ import {
 } from "../../lib/files/preview-tools";
 import { ChatSessionContext } from "../chat/kaiju-runtime";
 import { Button } from "../ui/button";
-import { PreviewToolbar } from "./preview-toolbar";
+import { FileToolbar } from "./file-toolbar";
+import { previewTools } from "./preview-toolbar";
+import { useHostedTools } from "./toolbar-slot";
 
 const NO_COMPOSER = "Open a conversation to send this to the agent.";
 
@@ -117,22 +120,24 @@ export function PreviewFrame({
     setNotice(sent ? "The errors are in your message: check them before you send." : NO_COMPOSER);
   };
 
+  const tools = previewTools({
+    width,
+    zoom,
+    picking,
+    canPick: session !== null,
+    errorCount: errors.length,
+    errorsOpen,
+    onWidth: setWidth,
+    onZoom: setZoom,
+    onReload: reload,
+    onPick: togglePick,
+    onErrors: () => setErrorsOpen((open) => !open),
+  });
+  const hosted = useHostedTools([tools]);
   const px = widthOf(width);
   return (
     <div className="flex min-h-80 min-w-0 flex-1 flex-col">
-      <PreviewToolbar
-        width={width}
-        zoom={zoom}
-        picking={picking}
-        canPick={session !== null}
-        errorCount={errors.length}
-        errorsOpen={errorsOpen}
-        onWidth={setWidth}
-        onZoom={setZoom}
-        onReload={reload}
-        onPick={togglePick}
-        onErrors={() => setErrorsOpen((open) => !open)}
-      />
+      {!hosted && <FileToolbar label="Preview tools" groups={[tools]} />}
       {errorsOpen && errors.length > 0 && (
         <ErrorList errors={errors} canSend={session !== null} onSend={sendErrors} />
       )}

@@ -35,7 +35,10 @@ import {
   UPDATED_NOTE,
 } from "./outside-change-notice";
 import { useDraft, useReview, useSave, type SaveState } from "./editor-save";
-import { EditorToolbar, ModeSwitch, type ToolbarAction } from "./editor-toolbar";
+import { viewTool, type ToolbarAction } from "./editor-toolbar";
+import { FileToolbar } from "./file-toolbar";
+import { useToolbarSlot } from "./toolbar-slot";
+import { FOLD, TOOL_SHORTCUTS, type ToolGroup } from "../../lib/files/toolbar";
 import { FileHistory } from "./file-history";
 import { ProposalReview } from "./proposal-review";
 import { SaveAsForm } from "./save-as";
@@ -104,25 +107,29 @@ export interface EditorRunContext {
   readonly dirty: boolean;
 }
 
-/** Save As's toolbar action (KOBE-615): folds into More when the toolbar is narrow. */
+/** Save As's toolbar action (KOBE-615): folds into More after History (KOBE-970, TB-6). */
 export const saveAsAction = (onSelect: () => void): ToolbarAction => ({
   id: "save-as",
   label: "Save As",
   icon: SaveAllIcon,
-  overflow: true,
+  fold: FOLD.saveAs,
   onSelect,
 });
 
-/** History (KOBE-877, HI6): the file's versions; folds into More when the toolbar is narrow. */
+/** History (KOBE-877, HI6): the file's versions; folds into More before Save As. */
 export const historyAction = (open: boolean, onSelect: () => void): ToolbarAction => ({
   id: "history",
   label: open ? "Close History" : "History",
   icon: HistoryIcon,
-  overflow: true,
+  fold: FOLD.history,
+  pressed: open,
   onSelect,
 });
 
-/** Save's toolbar action: enabled while there is something to save. */
+/**
+ * Save's toolbar action: enabled while there is something to save, with the unsaved dot then
+ * (TB-1); never folds.
+ */
 export function saveAction(
   state: SaveState,
   canSave: boolean,
@@ -134,6 +141,8 @@ export function saveAction(
     label: "Save",
     text: saving ? "Saving…" : "Save",
     icon: SaveIcon,
+    shortcut: TOOL_SHORTCUTS.save,
+    dot: canSave,
     busy: saving,
     disabled: !canSave || saving,
     reason: saving ? undefined : "Nothing to save: no unsaved changes.",
@@ -231,6 +240,7 @@ export function FileEditor(props: FileEditorProps) {
   }, [revealSeq]);
   const [savedAs, setSavedAs] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useHistoryOpen(drafts, path);
+  const slot = useToolbarSlot();
   const { state, save, reset } = useSave(props.api, path, (saved, version) => {
     // Keystrokes typed while the save was in flight stay unsaved, now based on the new version.
     const latest = drafts.get(path);
@@ -286,12 +296,32 @@ export function FileEditor(props: FileEditorProps) {
   };
   const extra = typeof props.actions === "function" ? props.actions(runContext) : props.actions;
   const onRunKey = props.onRunKey;
-  const actions: ToolbarAction[] = [
-    ...(blocked === undefined ? [saveAction(state, canSave, saveNow)] : []),
-    saveAsAction(() => setSavingAs(true)),
-    // Only files the member may write keep versions (their own files and checkouts).
-    ...(blocked === undefined ? [historyAction(historyOpen, () => setHistoryOpen((o) => !o))] : []),
-    ...(extra ?? []),
+  const groups: ToolGroup[] = [
+    {
+      id: "file",
+      label: "File",
+      tools: [
+        ...(blocked === undefined ? [saveAction(state, canSave, saveNow)] : []),
+        saveAsAction(() => setSavingAs(true)),
+        // Only files the member may write keep versions (their own files and checkouts).
+        ...(blocked === undefined
+          ? [historyAction(historyOpen, () => setHistoryOpen((o) => !o))]
+          : []),
+      ],
+    },
+    {
+      id: "view",
+      label: "View",
+      tools: [
+        viewTool(mode, (next) => {
+          drafts.chosenModes.set(path, next);
+          setMode(next);
+        }),
+      ],
+    },
+    { id: "run", label: "Run", tools: extra ?? [] },
+    // The rendered HTML preview's tools while it is on screen (TB-3).
+    ...slot.groups,
   ];
   const updated =
     props.outside?.kind === "updated" && props.outside.sha256 === sha256 && draft === undefined;
@@ -328,7 +358,7 @@ export function FileEditor(props: FileEditorProps) {
                 Rendered shows the saved file; save to see your changes here.
               </p>
             )}
-            {props.rendered}
+            <slot.Provider>{props.rendered}</slot.Provider>
           </>
         ) : (
           <TextModeBody
@@ -353,20 +383,7 @@ export function FileEditor(props: FileEditorProps) {
     );
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2" data-kaiju-file-editor={path}>
-      <EditorToolbar
-        label={`${name} view`}
-        leading={
-          <ModeSwitch
-            mode={mode}
-            onMode={(next) => {
-              drafts.chosenModes.set(path, next);
-              setMode(next);
-            }}
-          />
-        }
-        actions={actions}
-        status={props.status}
-      />
+      <FileToolbar label={`${name} view`} groups={groups} status={props.status} />
       {savingAs && (
         <SaveAsForm
           api={props.api}
