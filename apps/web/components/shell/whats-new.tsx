@@ -3,9 +3,9 @@
 import {
   groupByArea,
   latestNotes,
-  newestNoteId,
   notesSince,
   RELEASE_NOTES,
+  seenAfter,
   type ReleaseNote,
   type ReleaseNoteIcon,
 } from "@kaiju/guide/whats-new";
@@ -66,34 +66,70 @@ const ICONS: Record<ReleaseNoteIcon, LucideIcon> = {
   activity: ActivityIcon,
 };
 
+/** How long a blocked automatic opening waits before it tries again. */
+export const AUTO_OPEN_RETRY_MS = 2_000;
+
+interface AdminAccess {
+  /** null until known. */
+  readonly admin: boolean | null;
+  /** The access check failed: treated as a member, and admin notes are never marked seen. */
+  readonly failed: boolean;
+}
+
 /**
  * Whether the caller is a Workspace or Site admin (any console they can open), asked of the
- * server only while `wanted`: null until known. Admins also see admin notes (WN-2).
+ * server only while `wanted`. Admins also see admin notes (WN-2).
  */
-function useAdminAccess(wanted: boolean): boolean | null {
-  const [admin, setAdmin] = useState<boolean | null>(null);
+function useAdminAccess(wanted: boolean): AdminAccess {
+  const [access, setAccess] = useState<AdminAccess>({ admin: null, failed: false });
   const asked = useRef(false);
   useEffect(() => {
     if (!wanted || asked.current) return;
     asked.current = true;
     Promise.all([fetchSiteAccess(), fetchTeamAccess()]).then(
       ([site, team]) =>
-        setAdmin((site.ok && canOpenConsole(site.data)) || (team.ok && canOpenConsole(team.data))),
-      () => setAdmin(false),
+        setAccess({
+          admin: (site.ok && canOpenConsole(site.data)) || (team.ok && canOpenConsole(team.data)),
+          failed: !site.ok,
+        }),
+      () => setAccess({ admin: false, failed: true }),
     );
   }, [wanted]);
-  return admin;
+  return access;
 }
 
 /**
- * The What's new dialog (KOBE-1000, WN-1..3): the release notes built into the bundle
- * (`docs/release-notes`, `@kaiju/guide/whats-new`) that are new to the member since the newest
- * one they saw (`last_seen_release`), for their audience, newest first and grouped by area. It
- * opens by itself once after a build brings such notes, and from the profile menu and the palette
- * ("What's new"), where with nothing new it lists the latest notes. Got it, Esc, the overlay and
- * Learn more close it and store the newest note as seen. Nothing is stored while the preferences
- * failed to load, and a brand-new account (no `last_seen_release`) sees nothing until notes dated
- * after its creation day arrive. Rendered in the workspace only (never on sign-in or public pages).
+ * Whether an automatic opening would get in the way (review MEDIUM-2): another dialog or alert
+ * dialog is open, or the member is typing (a focused text field with text in it).
+ */
+export function autoOpenBlocked(doc: Document = document): boolean {
+  if (doc.querySelector('[role="dialog"], [role="alertdialog"]') !== null) return true;
+  const active = doc.activeElement;
+  if (active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement) {
+    return active.value.trim() !== "";
+  }
+  return active instanceof HTMLElement && active.isContentEditable
+    ? (active.textContent ?? "").trim() !== ""
+    : false;
+}
+
+interface Display {
+  readonly notes: readonly ReleaseNote[];
+  /** New since the member last looked (else the latest notes, opened by hand). */
+  readonly fresh: boolean;
+}
+
+/**
+ * The What's new dialog (KOBE-1000, WN-1..4): the release notes built into the bundle
+ * (`docs/release-notes`, `@kaiju/guide/whats-new`) that are new to the member, newest first and
+ * grouped by area: member notes after `last_seen_release_member`, and for admins admin notes
+ * after `last_seen_release_admin` (`notesSince`). It opens by itself once after a build brings
+ * such notes (waiting while another dialog is open or the member is typing), and from the
+ * profile menu and the palette ("What's new"), where with nothing new it lists the latest notes.
+ * Got it, Esc, the overlay and Learn more close it and store, per audience, the newest note it
+ * showed (`seenAfter`). Nothing is stored while the preferences failed to load; an audience
+ * never stored gets only the latest batch, and only if dated after the account's creation day.
+ * Rendered in the workspace only (never on sign-in or public pages).
  */
 export function WhatsNew({
   layout,
@@ -106,30 +142,52 @@ export function WhatsNew({
   const build = useBuildInfo();
   const [open, setOpen] = useState(false);
   const [byHand, setByHand] = useState(false);
+  /** What the dialog shows; kept after closing, so the closing dialog does not change. */
+  const [display, setDisplay] = useState<Display | null>(null);
   /** Seen on this page (a save does not reload the preferences). */
-  const [seenNow, setSeenNow] = useState<string | null>(null);
+  const [seenNow, setSeenNow] = useState<{ member?: string; admin?: string }>({});
+  const [retry, setRetry] = useState(0);
   const autoOpened = useRef(false);
   const before = useRef<Element | null>(null);
+  const gotIt = useRef<HTMLButtonElement | null>(null);
 
   const ready = preferences !== null && loadFailed !== true;
-  const lastSeen = seenNow ?? preferences?.lastSeenRelease;
-  const state = { lastSeen, accountCreatedAt: preferences?.accountCreatedAt };
+  const lastSeenMember = seenNow.member ?? preferences?.lastSeenReleaseMember;
+  const lastSeenAdmin = seenNow.admin ?? preferences?.lastSeenReleaseAdmin;
+  const state = { lastSeenMember, lastSeenAdmin, accountCreatedAt: preferences?.accountCreatedAt };
   // The admin question is asked only when an admin note could be new, or the dialog was asked for.
   const adminNoteNew =
     ready && notesSince(notes, { ...state, admin: true }).some((n) => n.audience === "admin");
-  const admin = useAdminAccess(adminNoteNew || byHand);
-  const known = admin !== null || !adminNoteNew;
-  const fresh = ready ? notesSince(notes, { ...state, admin: admin === true }) : [];
+  const access = useAdminAccess(adminNoteNew || byHand);
+  const known = access.admin !== null || !adminNoteNew;
+  const fresh = ready ? notesSince(notes, { ...state, admin: access.admin === true }) : [];
 
   useEffect(() => {
-    if (autoOpened.current || !ready || !known || fresh.length === 0) return;
+    if (autoOpened.current || open || !ready || !known || fresh.length === 0) return;
+    if (autoOpenBlocked()) {
+      const timer = setTimeout(() => setRetry((n) => n + 1), AUTO_OPEN_RETRY_MS);
+      return () => clearTimeout(timer);
+    }
     autoOpened.current = true;
     before.current = document.activeElement;
+    setDisplay({ notes: fresh, fresh: true });
     setOpen(true);
-  }, [ready, known, fresh.length]);
+    return undefined;
+  }, [open, ready, known, fresh, retry]);
+
+  // Opened by hand: the notes once the access is known.
+  useEffect(() => {
+    if (!open || !byHand || display !== null || access.admin === null) return;
+    setDisplay(
+      fresh.length > 0
+        ? { notes: fresh, fresh: true }
+        : { notes: latestNotes(notes, access.admin, RECENT_LIMIT), fresh: false },
+    );
+  }, [open, byHand, display, access.admin, fresh, notes]);
 
   const openByHand = useCallback(() => {
     before.current = document.activeElement;
+    setDisplay(null);
     setByHand(true);
     setOpen(true);
   }, []);
@@ -137,11 +195,14 @@ export function WhatsNew({
   useBindCommands({ "whats-new": { onSelect: openByHand } });
 
   const markSeen = () => {
-    const newest = newestNoteId(notes);
-    if (newest === null || !ready) return;
-    if (lastSeen !== undefined && lastSeen >= newest) return;
-    setSeenNow(newest);
-    save({ lastSeenRelease: newest });
+    if (!ready || display === null) return;
+    const change = seenAfter(display.notes, { member: lastSeenMember, admin: lastSeenAdmin });
+    if (change.member === undefined && change.admin === undefined) return;
+    setSeenNow((now) => ({ ...now, ...change }));
+    save({
+      ...(change.member === undefined ? {} : { lastSeenReleaseMember: change.member }),
+      ...(change.admin === undefined ? {} : { lastSeenReleaseAdmin: change.admin }),
+    });
   };
   const onOpenChange = (next: boolean) => {
     setOpen(next);
@@ -151,12 +212,6 @@ export function WhatsNew({
     }
   };
 
-  const shown =
-    fresh.length > 0
-      ? fresh
-      : byHand && admin !== null
-        ? latestNotes(notes, admin, RECENT_LIMIT)
-        : [];
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal container={chatPortalContainer()}>
@@ -164,6 +219,11 @@ export function WhatsNew({
         <Dialog.Content
           data-kaiju-portal
           data-kaiju-whats-new
+          onOpenAutoFocus={(e) => {
+            // The focus starts on Got it (review LOW), not on the first Learn more.
+            e.preventDefault();
+            gotIt.current?.focus();
+          }}
           onCloseAutoFocus={(e) => {
             const back = before.current;
             before.current = null;
@@ -181,18 +241,22 @@ export function WhatsNew({
             <BuildLine build={build} className="m-0" />
           </div>
           <Dialog.Description className="text-muted-foreground m-0 text-sm">
-            {fresh.length > 0
+            {display === null || display.fresh
               ? "What changed since you last looked."
               : "Nothing new since you last looked. The latest changes:"}
           </Dialog.Description>
-          {shown.length > 0 ? (
-            <NoteGroups notes={shown} onLearnMore={() => onOpenChange(false)} />
+          {display === null ? (
+            <p className="m-0 text-sm">Loading…</p>
+          ) : display.notes.length > 0 ? (
+            <NoteGroups notes={display.notes} onLearnMore={() => onOpenChange(false)} />
           ) : (
-            <p className="m-0 text-sm">{admin === null ? "Loading…" : "No release notes yet."}</p>
+            <p className="m-0 text-sm">No release notes yet.</p>
           )}
           <div className="flex justify-end">
             <Dialog.Close asChild>
-              <Button type="button">Got it</Button>
+              <Button type="button" ref={gotIt}>
+                Got it
+              </Button>
             </Dialog.Close>
           </div>
         </Dialog.Content>

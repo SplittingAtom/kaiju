@@ -77,7 +77,7 @@ export class Chat {
 
   /**
    * Forgets the member's saved column collapse (`collapsed_columns`), marks every release note seen
-   * (`last_seen_release`, KOBE-1000), and reloads if either changed.
+   * (`last_seen_release_member` and `_admin`, KOBE-1000), and reloads if either changed.
    */
   private async clearCollapsedColumns(): Promise<void> {
     const had = await this.page.evaluate(async (seenAll) => {
@@ -93,14 +93,18 @@ export class Chat {
             band !== null &&
             Object.values(band).some((v) => v === true),
         );
-      const unseen = prefs["last_seen_release"] !== seenAll;
+      const unseen =
+        prefs["last_seen_release_member"] !== seenAll ||
+        prefs["last_seen_release_admin"] !== seenAll;
       if (!any && !unseen) return false;
       const put = await fetch("/v1/me/preferences", {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           ...(any ? { collapsed_columns: {} } : {}),
-          ...(unseen ? { last_seen_release: seenAll } : {}),
+          ...(unseen
+            ? { last_seen_release_member: seenAll, last_seen_release_admin: seenAll }
+            : {}),
         }),
       });
       if (!put.ok) throw new Error(`clearing the layout preferences failed: ${put.status}`);

@@ -17,6 +17,7 @@ export {
   RELEASE_NOTE_AUDIENCES,
   RELEASE_NOTE_ICONS,
   RELEASE_NOTE_ID,
+  seenAfter,
   type ReleaseNote,
   type ReleaseNoteAudience,
   type ReleaseNoteGroup,

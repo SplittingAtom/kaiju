@@ -11,11 +11,17 @@ import { z } from "zod";
  * Self-contained on purpose (only `yaml` and `zod`, like `loader.ts`): Node runs this file
  * directly from the generator.
  *
- * A note's `id` is its file name without `.yaml`; notes sort by id, so by date and then by slug.
- * A member's `last_seen_release` (ui preferences) is the newest id they have seen; a note is new
- * to them when its id sorts after it. Two builds on one day: give the later build's notes slugs
- * that sort after the earlier ones' (or the next day's date). A note may name the build it shipped
- * in (`build: 121226-0`, WN-4); the selection never depends on it.
+ * A note's `id` is its file name without `.yaml`; notes sort by id, so by date and time and then
+ * by slug. A member's `last_seen_release_member` and `last_seen_release_admin` (ui preferences)
+ * are the newest member and admin note ids they have seen; a note is new to them when its id
+ * sorts after the one for its audience. So a note added later must sort after every note already
+ * on main: `scripts/check-release-note.mjs` fails a branch whose new note does not (name it
+ * `<YYYY-MM-DD>-<HHMM>-<slug>`, the UTC time it is written, and rename it if main moved past it).
+ * A note may name the build it shipped in (`build: 121226-0`, WN-4); the selection never
+ * depends on it.
+ *
+ * Notes are public product text (this repository is public, and every member's bundle carries
+ * the admin notes too, though only admins are shown them): never an install's details or secrets.
  */
 
 export const RELEASE_NOTE_AUDIENCES = ["member", "admin"] as const;
@@ -70,10 +76,51 @@ export interface ReleaseNoteFile {
   readonly content: string;
 }
 
-/** What the notes may link to: each guide page's slug and section. */
+/** What the notes may link to: each guide page's slug and section, and its Markdown (anchors). */
 export interface GuidePageRef {
   readonly slug: string;
   readonly section: string;
+  /** When given, a link's `#anchor` must be one of the page's h2–h4 headings. */
+  readonly markdown?: string;
+}
+
+const FENCE = /^ {0,3}(`{3,}|~{3,})/;
+const HEADING = /^ {0,3}(#{2,4})[ \t]+(.+?)[ \t]*#*[ \t]*$/;
+
+/**
+ * The anchors of a page's h2–h4 headings, numbered like the viewer's (`headings.ts`,
+ * `search.ts` pageHeadings; a test keeps them in step). Self-contained for the generator.
+ */
+export function headingAnchors(markdown: string): Set<string> {
+  const out = new Set<string>();
+  const used = new Map<string, number>();
+  let fence: string | null = null;
+  for (const line of markdown.split("\n")) {
+    const f = FENCE.exec(line);
+    if (fence !== null) {
+      if (f && f[1]?.[0] === fence[0] && (f[1]?.length ?? 0) >= fence.length) fence = null;
+      continue;
+    }
+    if (f) {
+      fence = f[1] ?? "```";
+      continue;
+    }
+    const m = HEADING.exec(line);
+    if (!m) continue;
+    const text = (m[2] ?? "")
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+      .replace(/[*_`]/g, "")
+      .trim();
+    const base =
+      text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s-]/gu, "")
+        .replace(/\s+/g, "-") || "section";
+    const n = used.get(base) ?? 0;
+    used.set(base, n + 1);
+    out.add(n === 0 ? base : `${base}-${n}`);
+  }
+  return out;
 }
 
 export class ReleaseNotesBuildError extends Error {
@@ -122,7 +169,7 @@ function isValidDate(date: string): boolean {
 
 function parseNote(
   file: ReleaseNoteFile,
-  pages: ReadonlyMap<string, string>,
+  pages: ReadonlyMap<string, GuidePageRef>,
   sections: ReadonlySet<string>,
   problems: string[],
 ): ReleaseNote | null {
@@ -157,9 +204,14 @@ function parseNote(
   const note = parsed.data;
   const [page = "", anchor] = note.guide.split("#");
   const slug = page.slice(0, -".md".length);
-  const section = pages.get(slug);
-  if (section === undefined) {
+  const target = pages.get(slug);
+  if (target === undefined) {
     problems.push(`${where}: guide links to docs/guide/${page}, which does not exist`);
+    return null;
+  }
+  const section = target.section;
+  if (anchor && target.markdown !== undefined && !headingAnchors(target.markdown).has(anchor)) {
+    problems.push(`${where}: docs/guide/${page} has no heading #${anchor}`);
     return null;
   }
   if (note.area !== undefined && !sections.has(note.area)) {
@@ -189,7 +241,7 @@ export function buildReleaseNotes(
   sections: readonly string[],
 ): ReleaseNote[] {
   const problems: string[] = [];
-  const pages = new Map(guidePages.map((p) => [p.slug, p.section]));
+  const pages = new Map(guidePages.map((p) => [p.slug, p]));
   const sectionSet = new Set(sections);
   const notes = files.flatMap((f) => parseNote(f, pages, sectionSet, problems) ?? []);
   if (problems.length > 0) throw new ReleaseNotesBuildError(problems);
@@ -207,28 +259,64 @@ export function newestNoteId(notes: readonly ReleaseNote[]): string | null {
 }
 
 export interface WhatsNewState {
-  /** What `last_seen_release` the member has: an id, or absent (never stored). */
-  readonly lastSeen: string | undefined;
-  /** When the account was created (ISO 8601), if known: its notes start after that day. */
+  /** `last_seen_release_member`: the newest member note seen, or absent (never stored). */
+  readonly lastSeenMember: string | undefined;
+  /** `last_seen_release_admin`: the newest admin note seen, or absent (never stored). */
+  readonly lastSeenAdmin: string | undefined;
+  /** When the account was created (ISO 8601), if known. */
   readonly accountCreatedAt?: string | undefined;
   readonly admin: boolean;
 }
 
+const byIdDesc = (a: ReleaseNote, b: ReleaseNote) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+
+/** One audience's new notes: after `lastSeen`, or (never stored) the latest batch only. */
+function newOf(
+  notes: readonly ReleaseNote[],
+  lastSeen: string | undefined,
+  created: string | undefined,
+): ReleaseNote[] {
+  if (lastSeen !== undefined) return notes.filter((n) => n.id > lastSeen);
+  if (created === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(created)) return [];
+  const latest = notes.reduce((max, n) => (n.date > max ? n.date : max), "");
+  return notes.filter((n) => n.date === latest && n.date > created);
+}
+
 /**
- * The notes new to a member, newest first (WN-2). Stored `lastSeen`: the notes whose id sorts
- * after it. Never stored: the notes dated after the account's creation day (a member who had
- * an account before the dialog existed sees this build's notes once; a brand-new account sees
- * nothing until the next build); without a creation date, none.
+ * The notes new to a member, newest first (WN-2), per audience (admins also get admin notes):
+ * those whose id sorts after the newest id of that audience they saw. Never stored for an
+ * audience (an account from before the dialog, a member just made admin): only the latest
+ * batch (the notes of the newest date), and only if it is dated after the account's creation
+ * day, so a brand-new account sees nothing until the next build; without a creation date, none.
  */
 export function notesSince(notes: readonly ReleaseNote[], state: WhatsNewState): ReleaseNote[] {
   const created = state.accountCreatedAt?.slice(0, 10);
-  const isNew = (n: ReleaseNote) =>
-    state.lastSeen !== undefined
-      ? n.id > state.lastSeen
-      : created !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(created) && n.date > created;
-  return notes
-    .filter((n) => noteVisibleTo(n, state.admin) && isNew(n))
-    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+  const member = notes.filter((n) => n.audience === "member");
+  const admin = state.admin ? notes.filter((n) => n.audience === "admin") : [];
+  return [
+    ...newOf(member, state.lastSeenMember, created),
+    ...newOf(admin, state.lastSeenAdmin, created),
+  ].sort(byIdDesc);
+}
+
+/**
+ * What to store after the member saw `shown` (WN-2): per audience, the newest id shown when it
+ * sorts after the stored one; nothing for an audience none of whose notes were shown.
+ */
+export function seenAfter(
+  shown: readonly ReleaseNote[],
+  stored: { readonly member: string | undefined; readonly admin: string | undefined },
+): { member?: string; admin?: string } {
+  const newest = (audience: ReleaseNoteAudience, current: string | undefined) => {
+    const id = newestNoteId(shown.filter((n) => n.audience === audience));
+    return id !== null && (current === undefined || id > current) ? id : undefined;
+  };
+  const member = newest("member", stored.member);
+  const admin = newest("admin", stored.admin);
+  return {
+    ...(member === undefined ? {} : { member }),
+    ...(admin === undefined ? {} : { admin }),
+  };
 }
 
 /** The latest `limit` notes a member may see, newest first (the dialog opened by hand). */
@@ -239,7 +327,7 @@ export function latestNotes(
 ): ReleaseNote[] {
   return notes
     .filter((n) => noteVisibleTo(n, admin))
-    .sort((a, b) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
+    .sort(byIdDesc)
     .slice(0, limit);
 }
 

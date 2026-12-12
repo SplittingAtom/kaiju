@@ -96,12 +96,15 @@ describe("uiPreferencesSchema", () => {
   });
 
   it("keeps the last seen release note's id (KOBE-1000)", () => {
-    const id = "2026-12-11-whats-new-dialog";
-    expect(uiPreferencesSchema.parse({ last_seen_release: id })).toEqual({ last_seen_release: id });
+    const id = "2026-12-11-2100-whats-new-dialog";
+    const both = { last_seen_release_member: id, last_seen_release_admin: id };
+    expect(uiPreferencesSchema.parse(both)).toEqual(both);
     for (const bad of ["", "whats-new", "2026-12-11", "2026-12-11-Upper", 7, null]) {
-      expect(uiPreferencesSchema.safeParse({ last_seen_release: bad }).success).toBe(false);
+      expect(uiPreferencesSchema.safeParse({ last_seen_release_member: bad }).success).toBe(false);
+      expect(uiPreferencesSchema.safeParse({ last_seen_release_admin: bad }).success).toBe(false);
     }
-    expect(readUiPreferences({ last_seen_release: "nope" })).toEqual({});
+    expect(uiPreferencesSchema.safeParse({ last_seen_release: id }).success).toBe(false);
+    expect(readUiPreferences({ last_seen_release_member: "nope" })).toEqual({});
     expect(
       uiPreferencesResponseSchema.parse({
         preferences: {},

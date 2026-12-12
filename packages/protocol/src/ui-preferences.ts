@@ -37,9 +37,10 @@ import { z } from "zod";
  * arrangement's divider (`stacked`, `side`: one-word keys, since the web client camel-cases
  * replies), clamped to {@link SPLIT_SHARE_BOUNDS}; absent is half. The client sends the whole
  * value on each change.
- * `last_seen_release` (KOBE-1000, WN-2): the newest release note the member has seen in the What's
- * new dialog (its id, `<YYYY-MM-DD>-<slug>`, `@kaiju/guide/whats-new`); absent until the first
- * load after the dialog shipped.
+ * `last_seen_release_member` and `last_seen_release_admin` (KOBE-1000, WN-2): the newest member
+ * and admin release notes the member has seen in the What's new dialog (note ids,
+ * `<YYYY-MM-DD>-<slug>`, `@kaiju/guide/whats-new`), each stored only from notes of that audience
+ * actually shown; absent until then.
  *
  * `GET` also answers `account_created_at` (KOBE-1000): when the caller's account was made, so the
  * dialog shows a brand-new account nothing until the next build. Read-only; never stored here.
@@ -191,7 +192,8 @@ export const uiPreferencesSchema = z.strictObject({
     .optional(),
   collapsed_columns: collapsedColumnsSchema.optional(),
   split_panes: splitPanesSchema.optional(),
-  last_seen_release: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
+  last_seen_release_member: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
+  last_seen_release_admin: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
 });
 export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 

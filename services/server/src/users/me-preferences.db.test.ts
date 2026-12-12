@@ -36,12 +36,15 @@ describe("/v1/me/preferences", () => {
     const b = await h.signIn("carol@prefs.test");
     const created = (await b.get(PATH)).json.account_created_at as string;
     expect(Date.parse(created)).toBeGreaterThan(Date.now() - 3_600_000);
-    const put = await b.put(PATH, { last_seen_release: "2026-12-11-whats-new-dialog" });
+    const id = "2026-12-11-2100-whats-new-dialog";
+    const put = await b.put(PATH, { last_seen_release_member: id });
     expect(put.status).toBe(200);
-    expect((await b.get(PATH)).json.preferences.last_seen_release).toBe(
-      "2026-12-11-whats-new-dialog",
-    );
-    expect((await b.put(PATH, { last_seen_release: "latest" })).status).toBe(400);
+    expect((await b.put(PATH, { last_seen_release_admin: id })).status).toBe(200);
+    expect((await b.get(PATH)).json.preferences).toMatchObject({
+      last_seen_release_member: id,
+      last_seen_release_admin: id,
+    });
+    expect((await b.put(PATH, { last_seen_release_member: "latest" })).status).toBe(400);
     expect((await b.put(PATH, { account_created_at: created })).status).toBe(400);
   });
 

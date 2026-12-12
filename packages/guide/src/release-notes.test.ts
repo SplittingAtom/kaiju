@@ -5,9 +5,13 @@ import {
   latestNotes,
   newestNoteId,
   notesSince,
+  headingAnchors,
   ReleaseNotesBuildError,
+  seenAfter,
   type ReleaseNote,
 } from "./release-notes.js";
+import { PAGES as PAGES_BUILT } from "./pages.js";
+import { pageHeadings } from "./search.js";
 import { RELEASE_NOTES } from "./whats-new.js";
 
 /** KOBE-1000: release notes are checked at build time and selected per member. */
@@ -121,44 +125,88 @@ const note = (id: string, audience: "member" | "admin", area = "A"): ReleaseNote
   icon: "sparkles",
 });
 
-const NOTES = [
-  note("2026-12-01-old", "member"),
-  note("2026-12-05-admin", "admin", "B"),
-  note("2026-12-11-new", "member"),
-  note("2026-12-11-zz-admin", "admin", "B"),
-];
+const OLD = note("2026-12-01-old", "member");
+const ADMIN_05 = note("2026-12-05-admin", "admin", "B");
+const NEW = note("2026-12-11-new", "member");
+const NOTES = [OLD, ADMIN_05, NEW, note("2026-12-11-zz-admin", "admin", "B")];
+
+const seen = (member: string | undefined, admin: string | undefined = member) => ({
+  lastSeenMember: member,
+  lastSeenAdmin: admin,
+});
 
 describe("notesSince", () => {
   it("members get member notes newer than their last seen, newest first", () => {
-    expect(
-      notesSince(NOTES, { lastSeen: "2026-12-01-old", admin: false }).map((n) => n.id),
-    ).toEqual(["2026-12-11-new"]);
+    expect(notesSince(NOTES, { ...seen("2026-12-01-old"), admin: false }).map((n) => n.id)).toEqual(
+      ["2026-12-11-new"],
+    );
   });
 
-  it("admins also get admin notes", () => {
-    expect(notesSince(NOTES, { lastSeen: "2026-12-01-old", admin: true }).map((n) => n.id)).toEqual(
-      ["2026-12-11-zz-admin", "2026-12-11-new", "2026-12-05-admin"],
-    );
+  it("admins also get admin notes, each audience against its own last seen", () => {
+    expect(notesSince(NOTES, { ...seen("2026-12-01-old"), admin: true }).map((n) => n.id)).toEqual([
+      "2026-12-11-zz-admin",
+      "2026-12-11-new",
+      "2026-12-05-admin",
+    ]);
+    // A member note seen after the admin notes does not hide them (review MEDIUM-1).
+    expect(
+      notesSince(NOTES, { ...seen("2026-12-11-new", "2026-12-01-x"), admin: true }).map(
+        (n) => n.id,
+      ),
+    ).toEqual(["2026-12-11-zz-admin", "2026-12-05-admin"]);
   });
 
   it("never depends on the build a note names", () => {
     const withBuild = NOTES.map((n) => ({ ...n, build: "010101-0" }));
     expect(
-      notesSince(withBuild, { lastSeen: "2026-12-01-old", admin: false }).map((n) => n.id),
+      notesSince(withBuild, { ...seen("2026-12-01-old"), admin: false }).map((n) => n.id),
     ).toEqual(["2026-12-11-new"]);
   });
 
-  it("nothing once the newest note was seen", () => {
-    expect(notesSince(NOTES, { lastSeen: "2026-12-11-zz-admin", admin: true })).toEqual([]);
+  it("nothing once the newest notes were seen", () => {
+    expect(
+      notesSince(NOTES, { ...seen("2026-12-11-new", "2026-12-11-zz-admin"), admin: true }),
+    ).toEqual([]);
   });
 
-  it("never stored: the notes after the account's creation day; a brand-new account none", () => {
-    const since = (accountCreatedAt: string | undefined) =>
-      notesSince(NOTES, { lastSeen: undefined, accountCreatedAt, admin: false }).map((n) => n.id);
-    expect(since("2026-12-04T09:00:00.000Z")).toEqual(["2026-12-11-new"]);
+  it("never stored: only the latest batch, after the account's creation day", () => {
+    const since = (accountCreatedAt: string | undefined, admin = false) =>
+      notesSince(NOTES, { ...seen(undefined), accountCreatedAt, admin }).map((n) => n.id);
+    expect(since("2026-11-04T09:00:00.000Z")).toEqual(["2026-12-11-new"]);
+    expect(since("2026-11-04T09:00:00.000Z", true)).toEqual([
+      "2026-12-11-zz-admin",
+      "2026-12-11-new",
+    ]);
     expect(since("2026-12-11T09:00:00.000Z")).toEqual([]);
     expect(since(undefined)).toEqual([]);
     expect(since("not a date")).toEqual([]);
+  });
+
+  it("a member made admin later gets only the latest admin batch", () => {
+    expect(
+      notesSince(NOTES, {
+        ...seen("2026-12-11-new", undefined),
+        accountCreatedAt: "2026-01-01T00:00:00Z",
+        admin: true,
+      }).map((n) => n.id),
+    ).toEqual(["2026-12-11-zz-admin"]);
+  });
+});
+
+describe("seenAfter", () => {
+  it("stores per audience the newest shown, never going back", () => {
+    expect(seenAfter([NEW, ADMIN_05], { member: undefined, admin: undefined })).toEqual({
+      member: "2026-12-11-new",
+      admin: "2026-12-05-admin",
+    });
+    expect(seenAfter([NEW], { member: "2026-12-11-new", admin: undefined })).toEqual({});
+    expect(seenAfter([OLD], { member: "2026-12-11-new", admin: undefined })).toEqual({});
+  });
+
+  it("stores nothing for an audience none of whose notes were shown", () => {
+    expect(seenAfter([NEW], { member: undefined, admin: undefined })).toEqual({
+      member: "2026-12-11-new",
+    });
   });
 });
 
@@ -173,7 +221,7 @@ describe("selection helpers", () => {
   });
 
   it("groupByArea: the group with the newest note first", () => {
-    const groups = groupByArea(notesSince(NOTES, { lastSeen: "2026-11-01-x", admin: true }));
+    const groups = groupByArea(notesSince(NOTES, { ...seen("2026-11-01-x"), admin: true }));
     expect(groups.map((g) => [g.area, g.notes.map((n) => n.id)])).toEqual([
       ["B", ["2026-12-11-zz-admin", "2026-12-05-admin"]],
       ["A", ["2026-12-11-new", "2026-12-01-old"]],
@@ -181,9 +229,44 @@ describe("selection helpers", () => {
   });
 });
 
+describe("heading anchors", () => {
+  it("match the viewer's ids for every guide page", () => {
+    for (const page of PAGES_BUILT) {
+      expect([...headingAnchors(page.markdown)], page.slug).toEqual(
+        pageHeadings(page).map((h) => h.id),
+      );
+    }
+  });
+
+  it("fail a note whose anchor is not a heading of its page", () => {
+    const pages = [
+      {
+        ...{ slug: "agents/skills", section: "Agents and skills" },
+        markdown: "## The skill builder\n\nText.\n",
+      },
+    ];
+    const run = (guide: string) => {
+      try {
+        buildReleaseNotes(
+          [{ name: "2026-12-11-a.yaml", content: NOTE.replace(/guide: .*/, `guide: ${guide}`) }],
+          pages,
+          SECTIONS,
+        );
+        return [];
+      } catch (e) {
+        return (e as ReleaseNotesBuildError).problems;
+      }
+    };
+    expect(run("agents/skills.md#the-skill-builder")).toEqual([]);
+    expect(run("agents/skills.md#gone")).toEqual([
+      "docs/release-notes/2026-12-11-a.yaml: docs/guide/agents/skills.md has no heading #gone",
+    ]);
+  });
+});
+
 describe("the repository's notes (docs/release-notes)", () => {
   it("are built into the package", () => {
     expect(RELEASE_NOTES.length).toBeGreaterThan(0);
-    expect(RELEASE_NOTES.some((n) => n.id === "2026-12-11-whats-new-dialog")).toBe(true);
+    expect(RELEASE_NOTES.some((n) => n.id === "2026-12-11-2100-whats-new-dialog")).toBe(true);
   });
 });

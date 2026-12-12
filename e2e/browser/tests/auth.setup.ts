@@ -35,7 +35,10 @@ setup("sign in", async ({ page }) => {
         await fetch("/v1/me/preferences", {
           method: "PUT",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ last_seen_release: lastSeen }),
+          body: JSON.stringify({
+            last_seen_release_member: lastSeen,
+            last_seen_release_admin: lastSeen,
+          }),
         })
       ).status,
     ALL_NOTES_SEEN,

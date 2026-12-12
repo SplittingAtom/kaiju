@@ -70,8 +70,10 @@ export interface LayoutPreferences {
   readonly collapsedColumns?: CollapsedColumns;
   /** Split conversations' arrangement and divider positions, per window band (KOBE-917). */
   readonly splitPanes?: SplitPanes;
-  /** The newest release note seen in the What's new dialog (KOBE-1000); absent: never stored. */
-  readonly lastSeenRelease?: string;
+  /** The newest member release note seen in What's new (KOBE-1000); absent: never stored. */
+  readonly lastSeenReleaseMember?: string;
+  /** The newest admin release note seen in What's new (KOBE-1000); absent: never stored. */
+  readonly lastSeenReleaseAdmin?: string;
   /** When the account was made (KOBE-1000), as the server answers it; read-only, never saved. */
   readonly accountCreatedAt?: string;
 }
@@ -97,7 +99,12 @@ const fromWire = (p: UiPreferences): LayoutPreferences => ({
     : {}),
   ...(p.collapsed_columns !== undefined ? { collapsedColumns: p.collapsed_columns } : {}),
   ...(p.split_panes !== undefined ? { splitPanes: p.split_panes } : {}),
-  ...(p.last_seen_release !== undefined ? { lastSeenRelease: p.last_seen_release } : {}),
+  ...(p.last_seen_release_member !== undefined
+    ? { lastSeenReleaseMember: p.last_seen_release_member }
+    : {}),
+  ...(p.last_seen_release_admin !== undefined
+    ? { lastSeenReleaseAdmin: p.last_seen_release_admin }
+    : {}),
 });
 
 /** The wire body (snake_case) for a change. */
@@ -122,7 +129,12 @@ export function toWire(change: LayoutPreferences): UiPreferences {
       ? { collapsed_columns: change.collapsedColumns }
       : {}),
     ...(change.splitPanes !== undefined ? { split_panes: change.splitPanes } : {}),
-    ...(change.lastSeenRelease !== undefined ? { last_seen_release: change.lastSeenRelease } : {}),
+    ...(change.lastSeenReleaseMember !== undefined
+      ? { last_seen_release_member: change.lastSeenReleaseMember }
+      : {}),
+    ...(change.lastSeenReleaseAdmin !== undefined
+      ? { last_seen_release_admin: change.lastSeenReleaseAdmin }
+      : {}),
   };
 }
 
@@ -148,7 +160,8 @@ export function readPreferences(data: unknown): LayoutPreferences {
       threads_file_rail_width: raw.threadsFileRailWidth,
       collapsed_columns: raw.collapsedColumns,
       split_panes: raw.splitPanes,
-      last_seen_release: raw.lastSeenRelease,
+      last_seen_release_member: raw.lastSeenReleaseMember,
+      last_seen_release_admin: raw.lastSeenReleaseAdmin,
     }),
   );
   return typeof created === "string" && Number.isFinite(Date.parse(created))

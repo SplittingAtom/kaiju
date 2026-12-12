@@ -97,21 +97,35 @@ describe("wire", () => {
     expect(toWire({ splitPanes: split })).toEqual({ split_panes: split });
   });
 
-  it("reads the last seen release note and the account's creation time (KOBE-1000)", () => {
+  it("reads the last seen release notes per audience and the account's creation (KOBE-1000)", () => {
     expect(
       readPreferences({
-        preferences: { lastSeenRelease: "2026-12-11-whats-new" },
+        preferences: {
+          lastSeenReleaseMember: "2026-12-11-whats-new",
+          lastSeenReleaseAdmin: "2026-12-10-ha",
+        },
         accountCreatedAt: "2026-12-01T10:00:00.000Z",
       }),
     ).toEqual({
-      lastSeenRelease: "2026-12-11-whats-new",
+      lastSeenReleaseMember: "2026-12-11-whats-new",
+      lastSeenReleaseAdmin: "2026-12-10-ha",
       accountCreatedAt: "2026-12-01T10:00:00.000Z",
     });
     expect(
-      readPreferences({ preferences: { lastSeenRelease: "latest" }, accountCreatedAt: "soon" }),
+      readPreferences({
+        preferences: { lastSeenReleaseMember: "latest" },
+        accountCreatedAt: "soon",
+      }),
     ).toEqual({});
-    expect(toWire({ lastSeenRelease: "2026-12-11-a", accountCreatedAt: "x" })).toEqual({
-      last_seen_release: "2026-12-11-a",
+    expect(
+      toWire({
+        lastSeenReleaseMember: "2026-12-11-a",
+        lastSeenReleaseAdmin: "2026-12-11-b",
+        accountCreatedAt: "x",
+      }),
+    ).toEqual({
+      last_seen_release_member: "2026-12-11-a",
+      last_seen_release_admin: "2026-12-11-b",
     });
   });
 

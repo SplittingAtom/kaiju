@@ -56,12 +56,15 @@ describe("scripts/generate-guide.mjs", () => {
   });
 
   it("writes the release notes beside the pages (KOBE-1000)", () => {
-    const note = "title: T\nsummary: S.\nguide: sub/b.md#x\naudience: admin\n";
-    const r = run({ "a.md": PAGE, "sub/b.md": B }, { "2026-12-11-t.yaml": note });
+    const note = "title: T\nsummary: S.\nguide: sub/b.md#x-marks\naudience: admin\n";
+    const r = run(
+      { "a.md": PAGE, "sub/b.md": `${B}\n## X marks\n` },
+      { "2026-12-11-t.yaml": note },
+    );
     expect(r.status, r.stderr).toBe(0);
     const source = readFileSync(join(dir, "release-notes.ts"), "utf8");
     expect(source).toContain("export const RELEASE_NOTES: readonly ReleaseNote[] = [");
-    expect(source).toContain('"href": "/docs/sub/b#x"');
+    expect(source).toContain('"href": "/docs/sub/b#x-marks"');
   });
 
   it("exits 1 on a malformed release note (KOBE-1000)", () => {

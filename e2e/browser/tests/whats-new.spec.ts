@@ -5,7 +5,7 @@ import { ALL_NOTES_SEEN } from "./support/constants.js";
  * KOBE-1000 (WN-2, WN-3): after a build with release notes newer than the member's last seen, the
  * What's new dialog appears once after sign-in; Got it stores the newest note as seen and it does
  * not come back on the next load; the profile menu opens it again. Takes no model tokens. Leaves
- * the member's `last_seen_release` as every spec expects it (all seen).
+ * the member's last seen release notes as every spec expects it (all seen).
  */
 const PREFS = "/v1/me/preferences";
 const OLD = "2000-01-01-browser-spec";
@@ -23,7 +23,10 @@ test("What's new: once after a build, not again after Got it, reopened from the 
           await fetch(path, {
             method: "PUT",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ last_seen_release: lastSeen }),
+            body: JSON.stringify({
+              last_seen_release_member: lastSeen,
+              last_seen_release_admin: lastSeen,
+            }),
           })
         ).status,
       { path: PREFS, lastSeen },
@@ -31,8 +34,11 @@ test("What's new: once after a build, not again after Got it, reopened from the 
   const lastSeen = () =>
     page.evaluate(
       async (path) =>
-        ((await (await fetch(path)).json()) as { preferences: { last_seen_release?: string } })
-          .preferences.last_seen_release,
+        (
+          (await (await fetch(path)).json()) as {
+            preferences: { last_seen_release_member?: string };
+          }
+        ).preferences.last_seen_release_member,
       PREFS,
     );
   const dialog = page.getByRole("dialog", { name: /^What's new in (Kaiju|build \d{6}-\d{1,3})$/ });

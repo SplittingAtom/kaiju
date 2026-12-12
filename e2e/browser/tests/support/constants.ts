@@ -13,5 +13,5 @@ export const SHELL_TIMEOUT_MS = 45_000;
 /** The note under a sent message while its run has not ended (KOBE-288: never after the end). */
 export const WAITING_FOR_AGENT = "Sent, waiting for the agent";
 
-/** A `last_seen_release` after every release note (KOBE-1000): specs never meet What's new. */
+/** A last seen release note after every note (both audiences, (KOBE-1000): specs never meet What's new. */
 export const ALL_NOTES_SEEN = "9999-12-31-browser-specs";

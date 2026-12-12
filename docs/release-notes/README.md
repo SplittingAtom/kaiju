@@ -1,9 +1,15 @@
 # Release notes
 
-One YAML file per user-visible change, named `<YYYY-MM-DD>-<slug>.yaml` (the date the PR merges,
-a lowercase slug). The web's **What's new in Kaiju** dialog (KOBE-1000) shows each member the
-notes added since they last closed it, newest first; the guide's build checks every file and fails
-on a malformed one (`packages/guide/src/release-notes.ts`).
+One YAML file per user-visible change, named `<YYYY-MM-DD>-<HHMM>-<slug>.yaml`: the UTC date and
+time you write it, then a lowercase slug (e.g. `2026-12-11-2100-whats-new-dialog.yaml`). The
+web's **What's new** dialog (KOBE-1000) shows each member the notes added since they last closed
+it, newest first; the guide's build checks every file and fails on a malformed one, a missing
+guide page or an `#anchor` that is not one of the page's headings
+(`packages/guide/src/release-notes.ts`).
+
+**Notes are public product text.** This repository is public, and every member's web bundle
+carries all notes, the admin ones too (only admins are shown those). Never put an install's
+details (host names, addresses, customers, people) or anything secret in a note.
 
 ```yaml
 title: Skill builder Test tab works beside the chat # short, at most 80 characters
@@ -17,10 +23,13 @@ icon: wand # optional: sparkles (default), zap, shield, database, wrench, messag
 ```
 
 A PR that changes what a member, admin or agent sees adds a note in the same PR. CI
-(`scripts/check-release-note.mjs`) fails a branch that changes `docs/guide/**` without adding or
-changing a file here, unless a ledger file the branch changes says `release-note: none` (with
-the reason on the same line).
+(`scripts/check-release-note.mjs`) fails a branch that changes `docs/guide/**` (pages added or
+edited; pure renames and deletions do not count) without adding or changing a file here, unless
+the branch's own ticket ledger (`docs/ledger/KOBE-<N>.md`, from the branch name `kobe-<N>-...`)
+says `release-note: none` with the reason on the same line.
 
-Notes sort by file name. A member's last seen note is the newest name they saw, so a note is new
-to them when its name sorts after it: when one day has two builds, give the later build's notes
-slugs that sort after the earlier ones'.
+Notes sort by file name. Each member's last seen member note and admin note are the newest names
+they were shown, so a note is new to them when its name sorts after that. A note that sorted
+before one already on main would never be shown to those who saw that one, so CI also fails a
+branch whose new note does not sort after every note on `origin/main` (checked again in the merge
+queue): rename it to the current UTC date and time.
