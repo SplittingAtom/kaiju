@@ -9,6 +9,8 @@
 #   public mirror (GitHub-hosted CI: https://mirror.gcr.io); unset, they pull from Docker Hub.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=lib/retry.sh
+source scripts/lib/retry.sh
 
 CLUSTER="${KAIJU_CLUSTER:-kaiju}"
 K3S_IMAGE="${K3S_IMAGE:-rancher/k3s:v1.34.6-k3s1}"
@@ -77,10 +79,17 @@ if "$K3D" cluster get "$CLUSTER" >/dev/null 2>&1; then
     || echo "warning: no local registry ${CLUSTER}-registry (cluster predates it); Tilt needs it — recreate with: k3d cluster delete ${CLUSTER}" >&2
 else
   echo "==> creating k3d cluster '${CLUSTER}' (${K3S_IMAGE})"
-  "$K3D" cluster create "$CLUSTER" --image "$K3S_IMAGE" --agents "$AGENTS" --wait \
-    --registry-create "${CLUSTER}-registry:127.0.0.1:${REGISTRY_PORT}" \
-    ${registry_args[@]+"${registry_args[@]}"} \
-    --k3s-arg "--disable=metrics-server@server:*" >/dev/null
+  # A failed create leaves a half-made cluster (and its registry): remove both before the next try.
+  create_cluster() {
+    "$K3D" cluster create "$CLUSTER" --image "$K3S_IMAGE" --agents "$AGENTS" --wait \
+      --registry-create "${CLUSTER}-registry:127.0.0.1:${REGISTRY_PORT}" \
+      ${registry_args[@]+"${registry_args[@]}"} \
+      --k3s-arg "--disable=metrics-server@server:*" >/dev/null && return 0
+    "$K3D" cluster delete "$CLUSTER" >/dev/null 2>&1 || true
+    docker rm -f "${CLUSTER}-registry" >/dev/null 2>&1 || true
+    return 1
+  }
+  retry 3 10 create_cluster
 fi
 "$K3D" kubeconfig merge "$CLUSTER" --kubeconfig-switch-context >/dev/null
 
@@ -110,7 +119,9 @@ install_gvisor() { # node...
     docker cp "$dropin" "$node:/var/lib/rancher/k3s/agent/etc/containerd/config-v3.toml.d/10-gvisor.toml"
   done
   rm -f "$dropin"
-  docker restart "$@" >/dev/null
+  # KOBE-980: Docker sometimes misses a node's exit event ("tried to kill container, but did not
+  # receive an exit event"); restarting again (or starting the stopped node) recovers.
+  retry 3 10 docker restart "$@" >/dev/null
   echo "==> waiting for nodes after restart"
   for _ in $(seq 1 60); do $KUBECTL get nodes >/dev/null 2>&1 && break; sleep 2; done
   $KUBECTL wait --for=condition=Ready nodes --all --timeout=300s >/dev/null

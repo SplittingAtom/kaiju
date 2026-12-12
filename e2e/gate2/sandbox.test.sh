@@ -113,6 +113,16 @@ run_secret_scan >"$T/out" 2>&1
 check "one INVALID FAIL" '^FAIL ac-5 INVALID: t2.s sandbox has no Running pod to scan' "$T/out"
 check_not "and no ok" '^ok ' "$T/out"
 
+echo "UTC day boundary (KOBE-980)"
+# shellcheck source=day.sh
+source e2e/gate2/day.sh
+midnight=1765497600 # 2025-12-12T00:00:00Z
+check_val "midday: no wait" '^0$' "$(utc_day_wait $((midnight - 43200)) 180)"
+check_val "just over 3 min left: no wait" '^0$' "$(utc_day_wait $((midnight - 181)) 180)"
+check_val "11 s before midnight: wait until 5 s past" '^16$' "$(utc_day_wait $((midnight - 11)) 180)"
+check_val "exactly 3 min left: wait" '^185$' "$(utc_day_wait $((midnight - 180)) 180)"
+check_val "just after midnight: no wait" '^0$' "$(utc_day_wait $((midnight + 1)) 180)"
+
 if ((errors)); then
   echo "gate2 sandbox self-test: $errors FAILED"
   exit 1

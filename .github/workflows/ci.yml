@@ -166,6 +166,10 @@ jobs:
       # secret scan says INVALID (never ok) when its controls fail; a fake kubectl, no cluster.
       - name: Gate 2 harness failure paths
         run: e2e/gate2/sandbox.test.sh
+      # KOBE-980: the bounded retry around k3d cluster create and node restarts, and the
+      # connection-error retry of the gate harness clients.
+      - name: CI retry helpers
+        run: scripts/lib/retry.test.sh && node --test e2e/lib/connection-retry.test.mjs
 
   # KOBE-927: apps/web's unit tests were the longest task (~11.5 min of unit's ~15, measured
   # 2026-12-06), so they run split by file across shards, only when the plan affects the web.
@@ -260,8 +264,9 @@ jobs:
   # The server's Postgres-backed suites (KOBE-300), split by file across shards, each on its own
   # Postgres. Every file opens its own throwaway database, so files also run in parallel within a
   # shard (KAIJU_DB_TEST_WORKERS; each file peaks at ~12 connections, within max_connections 100).
+  # KOBE-980: three shards, not two; two ran 10-15 min each and one timed out at the 15-min limit.
   db-server:
-    name: db-server (${{ matrix.shard }}/2)
+    name: db-server (${{ matrix.shard }}/3)
     needs: plan
     if: ${{ needs.plan.outputs.db == 'true' }}
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
@@ -269,7 +274,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     env:
       KAIJU_TEST_DATABASE_URL: postgres://postgres:ci-only@localhost:5432/postgres
       KAIJU_DB_TEST_WORKERS: "4"
@@ -286,10 +291,10 @@ jobs:
       - uses: ./.github/actions/setup-kaiju
         with:
           turbo-cache: restore
-      - name: Server test:db, shard ${{ matrix.shard }} of 2
+      - name: Server test:db, shard ${{ matrix.shard }} of 3
         env:
           SHARD: ${{ matrix.shard }}
-        run: pnpm test:db --filter=@kaiju/server -- --shard="${SHARD}/2"
+        run: pnpm test:db --filter=@kaiju/server -- --shard="${SHARD}/3"
 
   # The required check (branch protection and the merge-queue ruleset name `db`): passes only when
   # db-core and every db-server shard passed (KOBE-300 split the old single db job), or, on a push

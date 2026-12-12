@@ -71,6 +71,7 @@ source e2e/gate2/scan.sh
 
 # shellcheck disable=SC2034 # read by client() in gate-common.sh
 CLIENT_JS="$(for f in e2e/gate1/client.mjs e2e/gate2/client.mjs e2e/gate3/client.mjs; do sed '/^const MODES = {/,$d' "$f"; done
+  sed 's/^export //' e2e/lib/connection-retry.mjs
   cat e2e/gate4/client.mjs e2e/gate4/connectors.mjs)"
 WORK=$(mktemp -d)
 chmod 700 "$WORK"
