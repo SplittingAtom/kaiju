@@ -41,6 +41,23 @@ export const MCP_EVENTS = {
     credential: z.enum(MCP_CREDENTIAL_SOURCES).optional(),
   }),
   /**
+   * A context-aware starters sample (KOBE-1001, spec smart-starters 7.3): the server called a
+   * connector's read-only describe or sample tool for an object the member attached, under the
+   * member's own credential, exactly as an MCP App's own call is checked. One row per decision;
+   * never the arguments, the object's name, the rows or the credential.
+   */
+  "mcp.context_starters_sample": event("team", {
+    connectorId: id,
+    userId: id,
+    tool: mcpToolName,
+    /** Which of the picker's calls: the object's columns or its first rows. */
+    call: z.enum(["describe", "sample"]),
+    objectKind: z.enum(["table", "view", "item"]),
+    decision: z.enum(["allowed", "denied"]),
+    reason: z.enum(APP_CALL_REASONS),
+    credential: z.enum(MCP_CREDENTIAL_SOURCES).optional(),
+  }),
+  /**
    * KOBE-642: a grant stopped matching what the team admin approved and was removed: the tool was
    * re-approved with another input schema or annotations, or left the connector
    * (`tool_changed`, `tool_removed`), or the template was re-pinned (`template_changed`); or what

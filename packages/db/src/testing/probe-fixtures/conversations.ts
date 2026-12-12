@@ -5,6 +5,8 @@ import {
   answerFeedback,
   answerFeedbackHistory,
   connectors,
+  contextStarterCache,
+  contextStarterMemberPrefs,
   events,
   projects,
   runEvents,
@@ -274,5 +276,24 @@ export const conversationsFixtures: Record<(typeof conversations.team)[number], 
     await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
     await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
     await tx.insert(smartStarterOptOuts).values({ teamId, userId });
+  },
+  context_starter_cache: async (tx, teamId) => {
+    // A member's cached chips for one attachment set (KOBE-1001): text and a hash only.
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
+    await tx.insert(contextStarterCache).values({
+      teamId,
+      userId,
+      cacheKey: "a".repeat(64),
+      chips: [{ label: "Chart revenue by month", prompt: "Chart revenue by month." }],
+      expiresAt: new Date(Date.now() + 86_400_000),
+    });
+  },
+  context_starter_member_prefs: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    await tx.insert(teamMembers).values({ teamId, userId, role: "member" });
+    await tx.insert(contextStarterMemberPrefs).values({ teamId, userId, hidden: true });
   },
 };

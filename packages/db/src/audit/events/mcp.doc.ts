@@ -36,6 +36,11 @@ export const MCP_EVENT_DOCS = {
       "`connectorId`, `userId`, `uri`, `templateSha256`, `host`, `via` (allowlist, confirmed)",
     when: "An MCP App opened a link in a new tab (`ui/open-link`, KOBE-656) after a click or key press in its frame: the origin was on the connector's link allowlist, or the member confirmed it. The destination host only, never the path or query",
   },
+  "mcp.context_starters_sample": {
+    fields:
+      "`connectorId`, `userId`, `tool`, `call` (describe, sample), `objectKind` (table, view, item), `decision` (allowed, denied), `reason`, `credential?` (none, member, member_site, site; allowed calls)",
+    when: "The server called a connector's read-only describe or sample tool for an object a member attached to a new conversation, to write suggestions for it (KOBE-1001); checked like an MCP App's own call. Never arguments, names, rows or credentials",
+  },
   "mcp.list_refused": {
     fields: "`sandboxId`, `userId`, `connectorId`, `reason`",
     when: "The MCP proxy asked to list the tools of a connector the team has not enabled; nothing is offered (KOBE-106), throttled per sandbox",
