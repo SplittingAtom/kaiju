@@ -124,7 +124,7 @@ async function ownTiles(tx: KaijuTx, teamId: string): Promise<Tile[]> {
   }));
 }
 
-async function installTiles(tx: KaijuTx, teamId: string): Promise<Tile[]> {
+async function installedSkillTiles(tx: KaijuTx, teamId: string): Promise<Tile[]> {
   const res = await tx.execute<{
     skill_id: string;
     name: string;
@@ -158,7 +158,7 @@ async function installTiles(tx: KaijuTx, teamId: string): Promise<Tile[]> {
 /** The Workspace column: its own skills and its catalog installs, by name (Setup mode only). */
 export function teamTiles(db: KaijuDb, teamId: string): Promise<Tile[]> {
   return withQuickSetupTeam(db, teamId, "quick setup columns", async (tx, team) => {
-    const tiles = [...(await ownTiles(tx, team.id)), ...(await installTiles(tx, team.id))];
+    const tiles = [...(await ownTiles(tx, team.id)), ...(await installedSkillTiles(tx, team.id))];
     return tiles.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   });
 }

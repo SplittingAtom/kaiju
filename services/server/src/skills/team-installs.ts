@@ -333,11 +333,11 @@ export async function installCatalogSkill(
     readonly act?: "move" | "rollback";
   },
 ): Promise<SkillInstallResult> {
-  return withTeam(db, input.teamId, (tx) => installCatalogSkillIn(tx, input));
+  return withTeam(db, input.teamId, (tx) => catalogSkillInstallIn(tx, input));
 }
 
 /** {@link installCatalogSkill} inside a transaction already in the team (QuickSetup, KOBE-993). */
-export async function installCatalogSkillIn(
+export async function catalogSkillInstallIn(
   tx: KaijuTx,
   input: Parameters<typeof installCatalogSkill>[1],
 ): Promise<SkillInstallResult> {

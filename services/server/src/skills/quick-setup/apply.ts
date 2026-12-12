@@ -13,7 +13,7 @@ import { deprecateSkillIn } from "../registry/retire.js";
 import { decideReviewIn, findingsDigest } from "../review.js";
 import type { SkillLocation } from "../store.js";
 import { sha256Hex } from "../storage.js";
-import { installCatalogSkillIn, uninstallCatalogSkillIn } from "../team-installs.js";
+import { catalogSkillInstallIn, uninstallCatalogSkillIn } from "../team-installs.js";
 import { PlacementRefused, publishToCatalog } from "./catalog-publish.js";
 import { evaluate, type Actor, type Evaluation, type QuickSetupDeps } from "./evaluate.js";
 import type { AccessMode, ApplyResult, Batch, Change, Column } from "./types.js";
@@ -142,7 +142,7 @@ async function placeInTeam(ctx: Ctx, e: Evaluation): Promise<ApplyResult> {
   return inPlace(ctx, true, async (tx, teamId) => {
     const team = teamId as string;
     if (e.change.ref.kind === "catalog") {
-      const installed = await installCatalogSkillIn(tx, {
+      const installed = await catalogSkillInstallIn(tx, {
         teamId: team,
         skillId: e.change.ref.skillId,
         userId: ctx.actor.userId,
@@ -150,7 +150,7 @@ async function placeInTeam(ctx: Ctx, e: Evaluation): Promise<ApplyResult> {
         pinMode: "latest",
         access,
       });
-      if (!installed.ok) refused(installed.code, installMessage(installed.code, e.name));
+      if (!installed.ok) refused(installed.code, catalogRefusalMessage(installed.code, e.name));
       await auditChange(tx, e, "installed", { teamId: team, access });
       return ok(
         e,
@@ -329,7 +329,7 @@ const ACCESS_LABELS: Record<AccessMode, string> = {
 };
 const accessLabel = (a: AccessMode) => ACCESS_LABELS[a];
 
-function installMessage(code: string, name: string): string {
+function catalogRefusalMessage(code: string, name: string): string {
   switch (code) {
     case "name_clash":
       return `The Workspace has its own skill named ${name}: archive it first.`;

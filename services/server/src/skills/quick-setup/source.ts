@@ -71,7 +71,7 @@ export async function catalogSource(tx: KaijuTx, skillId: string): Promise<Sourc
 }
 
 /** The catalog version a Workspace's install has (`tx` in the Workspace). */
-export async function installSource(
+export async function installedSkillSource(
   tx: KaijuTx,
   teamId: string,
   skillId: string,
@@ -127,7 +127,7 @@ export function sourceOf(
     case "personal":
       return personalSource(tx, who.userId, ref.skillId);
     case "team_install":
-      return who.teamId ? installSource(tx, who.teamId, ref.skillId) : Promise.resolve(null);
+      return who.teamId ? installedSkillSource(tx, who.teamId, ref.skillId) : Promise.resolve(null);
     case "team_skill":
       return who.teamId ? teamSkillSource(tx, who.teamId, ref.skillId) : Promise.resolve(null);
   }
