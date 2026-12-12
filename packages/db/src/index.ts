@@ -148,6 +148,17 @@ export { quoteIdent } from "./roles.js";
 export { listTeamInvitationsFor, type PendingTeamInvitation } from "./team-invitations.js";
 export { scanTeams, type ScannedTeam } from "./team-scan.js";
 export {
+  QuickSetupTeamError,
+  SetupModeOffError,
+  SKILLS_SETUP_MODE_DAYS,
+  SKILLS_SETUP_MODE_KEY,
+  quickSetupTeams,
+  readSkillsSetupMode,
+  withQuickSetupTeam,
+  type QuickSetupTeam,
+  type SkillsSetupMode,
+} from "./quick-setup.js";
+export {
   LIVE_TEAM_STATES,
   VISIBLE_TEAM_STATES,
   WORKING_TEAM_STATES,

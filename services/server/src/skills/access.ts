@@ -56,56 +56,62 @@ export function setTeamSkillAccess(
     readonly offerAudit?: boolean;
   },
 ): Promise<AccessResult> {
+  return withTeam(db, input.teamId, (tx) => setTeamSkillAccessIn(tx, input));
+}
+
+/** {@link setTeamSkillAccess} inside a transaction already in the team (QuickSetup, KOBE-993). */
+export async function setTeamSkillAccessIn(
+  tx: KaijuTx,
+  input: Parameters<typeof setTeamSkillAccess>[1],
+): Promise<AccessResult> {
   const { teamId, skillId, access } = input;
-  return withTeam(db, teamId, async (tx): Promise<AccessResult> => {
-    // The same team-wide lock as the offer (reach.ts): the cap counts exactly.
-    await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`kobe.skill_offer:${teamId}`}, 0))`,
-    );
-    const current = await tx.execute<{ slug: string; access: SkillAccess }>(sql`
-      SELECT slug,
-        CASE WHEN offer_to_all AND access = 'available' THEN 'default_on' ELSE access::text END
-          AS access
-      FROM team_skills
-      WHERE team_id = ${teamId} AND id = ${skillId} AND archived_at IS NULL FOR UPDATE`);
-    const skill = current.rows[0];
-    // Archived skills are hidden from new use (SK33): their access mode is not changed.
-    if (!skill) return { ok: false, code: "not_found" };
-    if (input.onlyFrom && !input.onlyFrom.includes(skill.access))
-      return { ok: false, code: "forbidden" };
-    if ((access === "required" || skill.access === "required") && !input.mayRequire)
-      return { ok: false, code: "forbidden" };
-    const loadsForAll = (a: SkillAccess) => a === "default_on" || a === "required";
-    if (loadsForAll(access) && !loadsForAll(skill.access)) {
-      const { rows } = await tx.execute<{ n: number }>(sql`
-        SELECT count(*)::integer AS n FROM team_skills
-        WHERE team_id = ${teamId} AND archived_at IS NULL
-          AND (access IN ('default_on', 'required') OR offer_to_all)`);
-      if (Number(rows[0]?.n ?? 0) >= MAX_OFFERED_SKILLS) return { ok: false, code: "offer_limit" };
-    }
-    await tx.execute(sql`
-      UPDATE team_skills SET access = ${access}::skill_access,
-        offer_to_all = ${access === "default_on"}, updated_at = now()
-      WHERE team_id = ${teamId} AND id = ${skillId}`);
-    if (skill.access !== access) {
+  // The same team-wide lock as the offer (reach.ts): the cap counts exactly.
+  await tx.execute(
+    sql`SELECT pg_advisory_xact_lock(hashtextextended(${`kobe.skill_offer:${teamId}`}, 0))`,
+  );
+  const current = await tx.execute<{ slug: string; access: SkillAccess }>(sql`
+    SELECT slug,
+      CASE WHEN offer_to_all AND access = 'available' THEN 'default_on' ELSE access::text END
+        AS access
+    FROM team_skills
+    WHERE team_id = ${teamId} AND id = ${skillId} AND archived_at IS NULL FOR UPDATE`);
+  const skill = current.rows[0];
+  // Archived skills are hidden from new use (SK33): their access mode is not changed.
+  if (!skill) return { ok: false, code: "not_found" };
+  if (input.onlyFrom && !input.onlyFrom.includes(skill.access))
+    return { ok: false, code: "forbidden" };
+  if ((access === "required" || skill.access === "required") && !input.mayRequire)
+    return { ok: false, code: "forbidden" };
+  const loadsForAll = (a: SkillAccess) => a === "default_on" || a === "required";
+  if (loadsForAll(access) && !loadsForAll(skill.access)) {
+    const { rows } = await tx.execute<{ n: number }>(sql`
+      SELECT count(*)::integer AS n FROM team_skills
+      WHERE team_id = ${teamId} AND archived_at IS NULL
+        AND (access IN ('default_on', 'required') OR offer_to_all)`);
+    if (Number(rows[0]?.n ?? 0) >= MAX_OFFERED_SKILLS) return { ok: false, code: "offer_limit" };
+  }
+  await tx.execute(sql`
+    UPDATE team_skills SET access = ${access}::skill_access,
+      offer_to_all = ${access === "default_on"}, updated_at = now()
+    WHERE team_id = ${teamId} AND id = ${skillId}`);
+  if (skill.access !== access) {
+    await recordAudit(tx, {
+      action: "skill.access.changed",
+      teamId,
+      target: { skillId, slug: skill.slug, access, previous: skill.access },
+    });
+    if (input.offerAudit)
       await recordAudit(tx, {
-        action: "skill.access.changed",
+        action: "skill.offer.changed",
         teamId,
-        target: { skillId, slug: skill.slug, access, previous: skill.access },
+        target: { skillId, slug: skill.slug, offerToAll: access === "default_on" },
       });
-      if (input.offerAudit)
-        await recordAudit(tx, {
-          action: "skill.offer.changed",
-          teamId,
-          target: { skillId, slug: skill.slug, offerToAll: access === "default_on" },
-        });
-    }
-    const n = await requiredCount(tx, teamId);
-    return {
-      ok: true,
-      access,
-      requiredCount: n,
-      ...(n >= REQUIRED_WARN_AT ? { warning: "many_required" as const } : {}),
-    };
-  });
+  }
+  const n = await requiredCount(tx, teamId);
+  return {
+    ok: true,
+    access,
+    requiredCount: n,
+    ...(n >= REQUIRED_WARN_AT ? { warning: "many_required" as const } : {}),
+  };
 }

@@ -28,6 +28,7 @@ import {
   getSkillVersion,
   listSkillVersions,
   uploadSkillVersion,
+  uploadSkillVersionIn,
   type SkillLocation,
   type SkillRecord,
   type SkillVersionRecord,
@@ -44,7 +45,15 @@ import {
  */
 export interface SkillStore {
   /** Stores the package as the next version of its skill (records, bytes, scan, audit). */
-  putPackage(location: SkillLocation, input: PutPackageInput): Promise<UploadResult>;
+  putPackage(
+    location: SkillLocation,
+    input: PutPackageInput,
+    /**
+     * A transaction to write the records in (QuickSetup, KOBE-993: already in the team for a team
+     * location); by default the store opens its own.
+     */
+    options?: { readonly tx?: KaijuTx },
+  ): Promise<UploadResult>;
   /**
    * The verified bytes stored under `hash` in `location`: a runtime zip (`content_hash`) or a
    * package zip (`package_hash`). Null when the location has no such hash or the object is gone;
@@ -136,12 +145,19 @@ export class PostgresSkillStore implements SkillStore {
     private readonly blobs: BlobStore,
   ) {}
 
-  async putPackage(location: SkillLocation, input: PutPackageInput): Promise<UploadResult> {
+  async putPackage(
+    location: SkillLocation,
+    input: PutPackageInput,
+    options: { readonly tx?: KaijuTx } = {},
+  ): Promise<UploadResult> {
     const { bundle } = input;
     const contentHash = sha256Hex(bundle.zip);
-    const existing = await this.inLocation(location, (tx) =>
-      storedKeys(tx, location, contentHash, bundle.packageHash),
-    );
+    const { tx } = options;
+    const existing = tx
+      ? await storedKeys(tx, location, contentHash, bundle.packageHash)
+      : await this.inLocation(location, (t) =>
+          storedKeys(t, location, contentHash, bundle.packageHash),
+        );
     const written: string[] = [];
     const write = async (bytes: Uint8Array, hash: string) => {
       const key = skillBundleKey(this.blobs.prefix, location, hash);
@@ -168,7 +184,7 @@ export class PostgresSkillStore implements SkillStore {
         ? ((await intact(existing.package, bundle.packageHash)) ??
           (await write(bundle.packageZip, bundle.packageHash)))
         : null;
-      const result = await uploadSkillVersion(this.db, location, {
+      const record = {
         slug: bundle.name,
         description: bundle.description,
         frontmatter: bundle.frontmatter,
@@ -185,7 +201,10 @@ export class PostgresSkillStore implements SkillStore {
         ...(input.semver ? { semver: input.semver } : {}),
         ...(input.changelog ? { changelog: input.changelog } : {}),
         ...(input.draft ? { draft: input.draft } : {}),
-      });
+      };
+      const result = tx
+        ? await uploadSkillVersionIn(tx, location, record)
+        : await uploadSkillVersion(this.db, location, record);
       if (!result.ok) await discard();
       return result;
     } catch (err) {

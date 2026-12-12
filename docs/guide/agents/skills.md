@@ -270,6 +270,62 @@ choices for this workspace. They apply from your next run:
 A published team agent keeps the skill versions it was published with: a newly approved version
 reaches that agent only after it is published again.
 
+## QuickSetup (Setup mode)
+
+QuickSetup is a fast way for a Site admin to set up a new site's skills: copy, move and remove
+skills between the Catalog, a Workspace and your own skills on one page. It is for Site admins
+(Owner and Admin) only, and only while **Setup mode** is on. Turn it on in **Site console →
+Settings → Setup mode**; it turns itself off after 7 days (**Restart the 7 days** there keeps it
+on) and the Site console shows **Setup mode is on** until then. When it is on, **QuickSetup**
+appears in the upper right of this page's header and opens `/me/skills/quick-setup`. If Setup mode
+is off, the page says so and links to **Site console → Settings**.
+
+The page has three columns: **Catalog**, **Team** and **Mine**. Pick any Workspace in the **Workspace**
+list of the Team column (all of them are listed, and one you are not a member of is marked "(not a
+member)"). Each skill is a tile with its name, version, scan result (**Scan: Pass**, **Scan:
+Caution**, **Scan: Block** or "Not scanned yet") and, in Team, its access.
+
+- **Drag** a tile to another column to **copy** it; **Alt-drag** to **move** it.
+- Each tile's menu (the **Move to…** button) does the same from the keyboard: **Copy to Catalog**,
+  **Move to Catalog** and so on, and **Remove from** its column. Staged changes are announced to
+  screen readers.
+- The **×** on a tile **removes** it from its column. In **Catalog** that deprecates the skill (no
+  new installs; Workspaces that have it keep it). In **Team** it uninstalls a Catalog skill from
+  the Workspace, or archives a Workspace skill.
+- **Mine** keeps your skills: there is no **×** on a Mine tile, and moving a skill out of Mine
+  copies it.
+
+What each placement does:
+
+| Placement              | Result                                                 |
+| ---------------------- | ------------------------------------------------------ |
+| Catalog → Team         | Installs the skill in the Workspace.                   |
+| Mine or Catalog → Team | Adds it to the Workspace (a copy of a personal skill). |
+| Team or Mine → Catalog | Publishes it to the Site Catalog.                      |
+| Catalog or Team → Mine | Copies it into your own skills.                        |
+
+Nothing happens until you **Save**. A change you stage shows as a tile marked **Pending**:
+
+- A Team tile has an **Access** list: **Required (always loaded)**, **On by default (members may
+  turn it off)** (the default), **Available (members turn it on)** or **Hidden (only agents that
+  name it)**. It tracks the latest version.
+- A skill placed in the Catalog without a `kaiju.skill.yaml` gets a generated one; its **Summary**,
+  **Version**, **License** and **Changelog** are editable on the tile before you save.
+- A **Caution** scan needs you to tick **I've read these findings** on the tile. A **Block** scan
+  says it can't be placed: the scanner still gates everything, and Save only acts as the Workspace
+  admin and as the Site Registry approval for you.
+- Anything the server would refuse (for example the skill is already there) is shown on the tile.
+
+**Save** opens a summary of every copy, move and remove with its scan result; **Apply changes**
+applies them one at a time and shows each one's result (a failure leaves the others in place), then
+the columns reload. **Discard** clears everything you staged.
+
+A skill placed in the Catalog becomes a new catalog skill, published by you as a Site-published
+version (like a Site console edit): it is live at once, with no Registry review, and the Catalog
+must not have a skill of that name yet (publish newer versions of a catalog skill with **Promote to
+Site**). A skill copied into a Workspace is approved there by your Save. Every applied change is
+recorded in the audit log (`quick_setup.change`), in the Workspace it touched.
+
 ## Promote to the Site
 
 **Promote to Site** on a saved team version shows what would leave the team and sends the request

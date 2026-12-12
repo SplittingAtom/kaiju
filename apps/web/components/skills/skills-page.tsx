@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/console";
 import { MySkillChoices } from "../admin/team/skill-editor/my-skill-choices";
+import { QuickSetupLink } from "./quick-setup/quick-setup-link";
 import { CatalogForks } from "./catalog-forks";
 import { CatalogTab } from "./catalog-tab";
 import { SkillList } from "./skill-list";
@@ -29,6 +30,7 @@ export function SkillsPage({ initialTab = "team" }: { readonly initialTab?: Skil
     <>
       <PageHeader
         title="Skills"
+        actions={<QuickSetupLink />}
         description="Skills teach agents how to do a task. Write and test them in the Workbench; each saved version is immutable."
       />
       <Tabs

@@ -41,6 +41,7 @@ import {
   storeContextStartersAllowed,
 } from "../context-starters/settings.js";
 import { readJson } from "../http/request.js";
+import { currentSetupMode, storeSetupMode } from "../skills/quick-setup/mode.js";
 
 export const settingsSchema = z
   .strictObject({
@@ -80,6 +81,11 @@ export const settingsSchema = z
     smartStartersAllowed: z.boolean().optional(),
     /** Whether Workspaces may use suggestions for attachments (KOBE-1001, CS-4): default true. */
     contextStartersAllowed: z.boolean().optional(),
+    /**
+     * Skills Setup mode (KOBE-993, QS-7): true turns it on for 7 days (again: restarts them),
+     * false turns it off. Audited as `quick_setup.mode_changed`.
+     */
+    skillsSetupMode: z.boolean().optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -99,7 +105,8 @@ export const settingsSchema = z
       v.fileVersionKeepVersions !== undefined ||
       v.fileVersionKeepDays !== undefined ||
       v.smartStartersAllowed !== undefined ||
-      v.contextStartersAllowed !== undefined,
+      v.contextStartersAllowed !== undefined ||
+      v.skillsSetupMode !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -122,6 +129,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
     const git = await readGitSiteSettings(db);
     const kaijuMcpMode = await readKaijuMode(db);
     const fileVersions = await readFileVersionRetention(db);
+    const setupMode = await currentSetupMode(db);
     return {
       requireTwoFactor: await readRequireTwoFactor(deps),
       auditPiiRetentionHours: await readAuditPiiRetentionHours(db),
@@ -135,6 +143,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       fileVersionKeepDays: fileVersions.keepDays,
       smartStartersAllowed: await readSmartStartersAllowed(db),
       contextStartersAllowed: await readContextStartersAllowed(db),
+      skillsSetupMode: setupMode.on,
+      skillsSetupModeUntil: setupMode.until,
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -157,7 +167,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "gitConnectionsEnabled (true or false) and/or gitAllowedHosts (up to 50 host names " +
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
             "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
-            "smartStartersAllowed and contextStartersAllowed (true or false).",
+            "smartStartersAllowed, contextStartersAllowed and skillsSetupMode (true or false).",
         },
         400,
       );
@@ -172,6 +182,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       fileVersionKeepDays,
       smartStartersAllowed,
       contextStartersAllowed,
+      skillsSetupMode,
     } = parsed.data;
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
@@ -241,6 +252,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         if (contextStartersAllowed !== undefined) {
           await storeContextStartersAllowed(tx, contextStartersAllowed);
         }
+        if (skillsSetupMode !== undefined) await storeSetupMode(tx, skillsSetupMode);
         if (workspaceDeletionRule !== undefined) {
           const change = await setWorkspaceDeletionRule(tx, {
             actorId: c.get("user").id,
