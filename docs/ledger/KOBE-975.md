@@ -28,15 +28,25 @@
   e2e/gate-apps.sh's API steps (`rail`, `queue`). "No credential" now opens the app with `OPEN`.
   `docs/gates/gate-apps.md` is updated to match.
 
+## Review round (Chris 2026-12-12)
+
+- Removed the web parts nothing can reach any more: `QueuedAppCards` and `DroppedAppNotice`
+  (`components/apps/queued-app-cards.tsx`, the steering panel and the thread view),
+  `launchAppCard`, `LaunchResult`, `removeQueuedAppCard`, `AppCardSignal` (`lib/apps/app-cards.ts`),
+  `session.appCards`, `launchDraft`, `launchDraftTaken` and `AppLaunchDraft` (`lib/chat/session.ts`).
+  In `thread-apps.tsx`: `queued`, `reload`, `dropped`, `forget`, `dismissDropped` and the
+  waiting-card re-reads. Also the fake's `deferCardInsertion`, `dropWaitingCards` and
+  `insertWaitingCards`. Waiting cards are still left out of `byEntry` (an API client may queue one).
+  New test: a waiting card shows nothing (`app-cards.test.tsx`).
+- Kept the server launch API, its server tests and `e2e/gate-apps.sh`.
+- `gate-apps.md` (rows 9 and 10, heading) and `gate-apps-runbook.md` no longer describe browser
+  launches.
+
 ## Open questions (for Chris or the coordinator)
 
-- Without a web launcher, the waiting-card chip (`queued-app-cards.tsx`), `launchAppCard`, the
-  new-conversation launch draft (`session.launchDraft`) and the server's `POST /v1/threads/…/app-cards`
-  are reachable only through the API. Should a follow-up remove them, or keep them for API clients?
 - A member whose only apps are card apps (no picker) still gets an empty Apps tab (except
   "Add your key" hints), as before this change.
-- Merge order with KOBE-976 (#933): both edit the `app-placement.spec.ts` card assertion. The
-  second to merge takes 976's one-line assertion on this change's tool-call card locator.
+- Merge order: this PR first, then #933 rebased onto it (coordinator).
 
 ## Evidence
 

@@ -78,6 +78,19 @@ describe("app cards in the conversation (KOBE-440)", () => {
     await waitFor(() => expect(within(card as HTMLElement).getByTitle(FRAME)).toBeTruthy());
   });
 
+  it("a card waiting for a run (launched through the API) shows nothing until it is inserted (KOBE-975)", async () => {
+    const t = answered();
+    // The server lists a waiting card; the web has no chip, notice or launcher for it any more.
+    fake.appResults.set(t, [fake.cardView(APP, "ref-waiting", null, true)]);
+    openApp(fake, t);
+    await screen.findByText("hi");
+    await new Promise((r) => setTimeout(r, 200));
+    expect(screen.queryByText(/waits for the run/)).toBeNull();
+    expect(document.querySelector("[data-kaiju-queued-apps]")).toBeNull();
+    expect(document.querySelector("[data-kaiju-app-card-entry]")).toBeNull();
+    expect(screen.queryByTitle(FRAME)).toBeNull();
+  });
+
   it("shows the text card's reason to a viewer who gets text", async () => {
     const t = answered();
     fake.addAppCard(t, APP);
