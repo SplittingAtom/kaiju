@@ -56,6 +56,9 @@ describe("each limit at its boundary (limiter clock)", () => {
       feedback: [60, 1],
       // KOBE-956: spec memory-workbench MW-D2 (approved by Chris 2026-12-09).
       memoryPreview: [20, 1],
+      // KOBE-1005: My Approvals list and revokes (rate limit asked in the ticket brief; the
+      // value is the implementer's, to confirm with Chris at the next gate).
+      myApprovals: [120, 1],
       scimTokenCreate: [10, 60],
       setupAttempt: [10, 10],
     });
