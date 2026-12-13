@@ -129,8 +129,8 @@ describe("Delete workspace… only for the people the rule allows (ac-3)", () =>
       "GET /v1/site/settings": settings("two_admins"),
     });
     renderSite(<TeamsPage />, "admin");
-    expect(await screen.findByRole("button", { name: "Delete workspace… Finance" })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Delete workspace… Ops" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Delete workspace Finance" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Delete workspace Ops" })).toBeNull();
     expect(screen.getByRole("button", { name: "Deletion of Ops" })).toBeTruthy();
   });
 
@@ -145,7 +145,7 @@ describe("Delete workspace… only for the people the rule allows (ac-3)", () =>
     expect(screen.queryByRole("button", { name: /Delete workspace/ })).toBeNull();
     cleanup();
     renderSite(<TeamsPage />, "owner");
-    expect(await screen.findByRole("button", { name: "Delete workspace… Finance" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Delete workspace Finance" })).toBeTruthy();
   });
 });
 
@@ -171,7 +171,7 @@ describe("the Delete dialog (ac-1, ac-2)", () => {
       ],
     });
     renderSite(<TeamsPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Delete workspace… Finance" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete workspace Finance" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Finance?" });
     await within(dialog).findByText(/3 members \(1 in no other workspace\)/);
     const text = dialog.textContent ?? "";
@@ -217,7 +217,7 @@ describe("the Delete dialog (ac-1, ac-2)", () => {
       ],
     });
     renderSite(<TeamsPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Delete workspace… Finance" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Delete workspace Finance" }));
     const dialog = await screen.findByRole("dialog", { name: "Delete Finance?" });
     expect(
       (await within(dialog).findByRole("link", { name: "Open Legal hold" })).getAttribute("href"),

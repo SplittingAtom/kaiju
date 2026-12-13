@@ -79,6 +79,8 @@ describe("Site console team members (KOBE-638)", () => {
     });
     renderSite(<TeamMembersPanel team={TEAM} />);
     await screen.findByRole("table");
+    expect(screen.getByRole("heading", { name: /^Members \(\d+\)$/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Add existing users to Finance" }));
     const form = screen.getByRole("form", { name: "Search users for Finance" });
     await userEvent.type(within(form).getByLabelText("Name or email"), "e");
     await userEvent.click(within(form).getByRole("button", { name: "Search" }));
@@ -110,6 +112,7 @@ describe("Site console team members (KOBE-638)", () => {
     });
     renderSite(<TeamMembersPanel team={TEAM} />);
     await screen.findByRole("table");
+    await userEvent.click(screen.getByRole("button", { name: "Add existing users to Finance" }));
     await userEvent.click(screen.getByRole("button", { name: "Search" }));
     await userEvent.click(await screen.findByLabelText("Eve (eve@x.io)"));
     await userEvent.click(screen.getByRole("button", { name: "Add 1 user" }));
@@ -138,7 +141,7 @@ describe("Site console team members (KOBE-638)", () => {
     expect(await answerConfirm("Remove Bob from Finance?", "Remove Bob")).toMatch(/audit log/);
     await screen.findByText("Bob was removed from Finance.");
 
-    await userEvent.click(screen.getByRole("button", { name: "Take over membership of Cy" }));
+    await userEvent.click(screen.getByRole("button", { name: "Take over the membership of Cy" }));
     await answerConfirm("Take over Cy's membership?", "Take over");
     await screen.findByText("Cy's membership is no longer managed by Contoso.");
     expect(summary(calls)).toEqual(

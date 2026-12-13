@@ -1,17 +1,18 @@
 "use client";
 
 import { PlusIcon } from "lucide-react";
-import { useId, type ReactNode, type Ref } from "react";
+import { useId, type ComponentProps, type ReactNode, type Ref } from "react";
 import { cn } from "../../../lib/utils";
 import { Button } from "./button";
 import { EmptyState } from "./empty-state";
+import { FOCUS_RING } from "./focus";
 import { IconButton } from "./icon-button";
 
 type Level = 2 | 3 | 4;
 const HEADING = { 2: "h2", 3: "h3", 4: "h4" } as const;
 
 /** "Providers (4)": the heading and the visible count (none while the list loads). */
-export function listTitle(title: string, count: number | null | undefined): string {
+export function listTitle(title: string, count: number | string | null | undefined): string {
   return count === null || count === undefined ? title : `${title} (${count})`;
 }
 
@@ -37,8 +38,8 @@ export function ListHeading({
   /** The heading's id (focus target, `aria-labelledby` of its section). */
   readonly id: string;
   readonly title: string;
-  /** The items on the list, or null while it loads. */
-  readonly count?: number | null | undefined;
+  /** The items on the list ("50+" for a paged list with more), or null while it loads. */
+  readonly count?: number | string | null | undefined;
   readonly level?: Level | undefined;
   /** The + button's name and tooltip ("Add a provider"). */
   readonly addLabel?: string | undefined;
@@ -145,5 +146,24 @@ export function ListEmpty({
     >
       {children}
     </EmptyState>
+  );
+}
+
+/**
+ * An item's name in its row, as a button that opens its details in the side panel (LP-5); it
+ * reads as a link (accent, underline on hover), and its name is the item's.
+ */
+export function RowName({ className, ...props }: Omit<ComponentProps<"button">, "type">) {
+  return (
+    <button
+      type="button"
+      data-slot="console-row-name"
+      className={cn(
+        "m-0 cursor-pointer rounded-sm border-0 bg-transparent p-0 text-left font-[inherit] font-semibold break-words text-console-accent underline-offset-2 hover:underline",
+        FOCUS_RING,
+        className,
+      )}
+      {...props}
+    />
   );
 }
