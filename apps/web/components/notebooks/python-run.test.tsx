@@ -23,6 +23,9 @@ afterEach(() => {
 const PATH = "src/job.py";
 const toolbar = () => screen.getByRole("toolbar", { name: "job.py view" });
 const button = (name: string) => within(toolbar()).getByRole("button", { name });
+/** A toolbar tool's accessible description: why it is disabled (KOBE-970). */
+const description = (el: HTMLElement) =>
+  document.getElementById(el.getAttribute("aria-describedby") ?? "")?.textContent;
 
 function finish(kernel: Kernel, n = 1, extra: Record<string, unknown> = {}) {
   act(() =>
@@ -127,8 +130,8 @@ describe("Run for .py files (KOBE-615 ac-7, ac-8)", () => {
   it("needs a conversation: disabled with the reason; the agent's runs show in the split", async () => {
     const { kernel } = await renderPython({ threadId: null });
     for (const name of ["Run", "Run selection", "Start"]) {
-      expect(button(name).hasAttribute("disabled")).toBe(true);
-      expect(button(name).getAttribute("title")).toBe(NO_THREAD_NOTE);
+      expect(button(name).getAttribute("aria-disabled")).toBe("true");
+      expect(description(button(name))).toBe(NO_THREAD_NOTE);
     }
     cleanup();
     const { kernel: k2 } = await renderPython();
@@ -156,7 +159,7 @@ describe("Run what you see (KOBE-805)", () => {
     const { kernel, workspace } = await renderPython({ drafts });
     const user = userEvent.setup();
     expect(screen.getByText(SAVE_AND_RUN_NOTE)).toBeTruthy();
-    expect(button("Run").hasAttribute("disabled")).toBe(false);
+    expect(button("Run").hasAttribute("aria-disabled")).toBe(false);
     await user.click(button("Run"));
     await waitFor(() => expect(kernel.runs).toEqual([{ path: PATH }]));
     expect(workspace.saves).toEqual([{ base, text: "print(2)\n" }]);
@@ -200,7 +203,7 @@ describe("Run what you see (KOBE-805)", () => {
     await user.click(button("Run"));
     const clock = await waitFor(() => must(toolbar().querySelector("[data-kaiju-run-clock]")));
     expect(clock.textContent).toMatch(/^Running \d+:\d\d$/u);
-    expect(button("Run").hasAttribute("disabled")).toBe(true);
+    expect(button("Run").getAttribute("aria-disabled")).toBe("true");
     await user.click(button("Stop"));
     expect(kernel.ops).toEqual(["interrupt"]);
     finish(kernel, 1, {
@@ -219,8 +222,8 @@ describe("Run what you see (KOBE-805)", () => {
   it("ac-4: Run selection runs the selected lines; an error's line maps back to the file", async () => {
     const { kernel } = await renderPython({ text: "a = 1\nb = 2\nc = d\n" });
     const user = userEvent.setup();
-    expect(button("Run selection").hasAttribute("disabled")).toBe(true);
-    expect(button("Run selection").getAttribute("title")).toBe(SELECT_FIRST_NOTE);
+    expect(button("Run selection").getAttribute("aria-disabled")).toBe("true");
+    expect(description(button("Run selection"))).toBe(SELECT_FIRST_NOTE);
     const view = await editorView();
     act(() => view.dispatch({ selection: { anchor: 6, head: 17 } }));
     await user.click(button("Run selection"));
@@ -349,13 +352,13 @@ describe("Python opens in Raw (KOBE-802)", () => {
     await renderPython({ drafts });
     const user = userEvent.setup();
     await waitFor(() => expect(editor()).toBeTruthy());
-    const mode = screen.getByRole("switch", { name: "Raw" });
-    expect(mode.getAttribute("aria-checked")).toBe("true");
-    await user.click(mode);
+    const mode = screen.getByRole("button", { name: "Raw" });
+    expect(mode.getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Rendered" }));
     expect(editor()).toBeNull();
     cleanup();
     await renderPython({ drafts });
-    expect(screen.getByRole("switch", { name: "Raw" }).getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByRole("button", { name: "Raw" }).getAttribute("aria-pressed")).toBe("false");
     expect(editor()).toBeNull();
   });
 
@@ -368,7 +371,7 @@ describe("Python opens in Raw (KOBE-802)", () => {
   it("a read-only file opens in Raw, read-only", async () => {
     await renderPython({ readOnly: true });
     await waitFor(() => expect(editor()).toBeTruthy());
-    expect(screen.getByRole("switch", { name: "Raw" }).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", { name: "Raw" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
 
