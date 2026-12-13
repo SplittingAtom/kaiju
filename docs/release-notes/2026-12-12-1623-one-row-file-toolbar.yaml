@@ -1,0 +1,5 @@
+title: One-row file toolbar in the artifact column
+summary: Every open file now has one row of icon tools under its tab, with tooltips and shortcuts. HTML preview tools join that row, and on a narrow column the less-used tools move into the ⋯ menu instead of wrapping.
+guide: files/file-editor.md#the-file-toolbar
+audience: member
+icon: wrench
