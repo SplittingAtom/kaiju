@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { answerConfirm, forbidNativeConfirm, renderTeam, stubApi, TEAM } from "../admin/testing";
@@ -8,6 +9,9 @@ import { MyApprovalsPage } from "./my-approvals-page";
 
 const MEMBER = { role: "member", permissions: ["team.chat"] } as const;
 const THREAD = "00000000-0000-4000-8000-00000000d001";
+const LIST = "GET /v1/me/approvals/remembered";
+const OPS = { id: "t-ops", name: "Ops" };
+const ALPHA = { id: "t-alpha", name: "Alpha" };
 
 const rule = (id: string, over: Record<string, unknown> = {}) => ({
   id,
@@ -25,32 +29,49 @@ const rule = (id: string, over: Record<string, unknown> = {}) => ({
   masked: false,
   applies: true,
   ended_reason: null,
+  team_id: TEAM.id,
+  team_name: TEAM.name,
   ...over,
   arg_pointers: Object.keys((over.arg_pattern as Record<string, string> | null) ?? {}),
 });
 
+const inTeam = (t: { id: string; name: string }) => ({ team_id: t.id, team_name: t.name });
+const STALE = "This tool can delete data, so approvals of it are never remembered.";
+
 const routes = {
-  "GET /v1/team/policy/my-rules": [
+  [LIST]: [
     200,
     {
       rules: [
+        rule("r-ops", { ...inTeam(OPS), tool_glob: "read" }),
         rule("r-1", {
+          tool_glob: "write",
           remember_scope: "thread",
           thread_id: THREAD,
           thread_title: "Q3 <b>report</b>",
           last_used_at: "2026-10-17T09:00:00Z",
         }),
         rule("r-2", {
-          tool_glob: "write",
+          tool_glob: "edit",
           remember_scope: "today",
           arg_pattern: { "/path": "/workspace/q3\\*.md" },
           expires_at: "2026-10-17T22:00:00Z",
         }),
+        rule("r-alpha", { ...inTeam(ALPHA), tool_glob: "web_fetch" }),
+        rule("r-stale", { ...inTeam(OPS), tool_glob: "bash", applies: false, ended_reason: STALE }),
       ],
     },
   ],
   "GET /v1/me/time-zone": [200, { time_zone: "Europe/Berlin" }],
 } as const;
+
+const table = () => screen.findByRole("table", { name: /Your remembered approvals/ });
+/** Each row's text, group header rows included, in order. */
+const rowTexts = async () =>
+  within(await table())
+    .getAllByRole("row")
+    .slice(1)
+    .map((r) => r.textContent ?? "");
 
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
@@ -58,73 +79,112 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("My area, Approvals (KOBE-289 ac-4)", () => {
-  it("lists remembered approvals: tool, scope, exact action, expiry and last use", async () => {
+describe("My Approvals across Workspaces (KOBE-1005)", () => {
+  it("groups by Workspace, the current one first then A-Z, by tool within, with a Workspace column", async () => {
     stubApi(routes);
     const { container } = renderTeam(<MyApprovalsPage />, MEMBER);
-    const table = await screen.findByRole("table", { name: /Your remembered approvals \(2\)/ });
-    const rows = within(table).getAllByRole("row");
-    expect(rows[1]?.textContent).toMatch(
-      /share_file.*this conversation: Q3 <b>report<\/b>.*Any input/,
-    );
+    expect(await table()).toBeTruthy();
+    const headers = within(await table())
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    expect(headers[0]).toBe("Workspace");
+    const rows = await rowTexts();
+    expect(rows.map((r) => r.slice(0, 40))).toEqual([
+      expect.stringMatching(/^Finance \(current Workspace\)/),
+      expect.stringMatching(/^Financeedit/),
+      expect.stringMatching(/^Financewrite/),
+      expect.stringMatching(/^Alpha/),
+      expect.stringMatching(/^Alphaweb_fetch/),
+      expect.stringMatching(/^Ops/),
+      expect.stringMatching(/^Opsread/),
+    ]);
+    expect(screen.getByText(/across your Workspaces/)).toBeTruthy();
+    // Details as before: thread link (text, never markup), the exact pattern as literal text.
     expect(container.querySelector("b")).toBeNull();
-    const link = within(must(rows[1])).getByRole("link", { name: "Q3 <b>report</b>" });
+    const link = screen.getByRole("link", { name: "Q3 <b>report</b>" });
     expect(link.getAttribute("href")).toBe(`/?thread=${THREAD}`);
-    expect(rows[1]?.textContent).toMatch(/With the conversation/);
-    // The exact pattern is shown as the literal text it matches.
-    expect(rows[2]?.textContent).toMatch(
-      /write.*until end of today.*\/path is exactly \/workspace\/q3\*\.md/,
-    );
-    expect(rows[2]?.textContent).toMatch(/Not yet/);
+    expect(rows[1]).toMatch(/until end of today.*\/path is exactly \/workspace\/q3\*\.md/);
+    expect(rows[2]).toMatch(/With the conversation/);
   });
 
-  it("shows a rule the server ignores as no longer applying, with the reason, and only Remove", async () => {
-    const calls = stubApi({
-      "GET /v1/team/policy/my-rules": [
-        200,
-        {
-          rules: [
-            rule("r-9", {
-              tool_glob: "bash",
-              applies: false,
-              ended_reason: "This tool can delete data, so approvals of it are never remembered.",
-            }),
-          ],
-        },
-      ],
-      "GET /v1/me/time-zone": [200, { time_zone: null }],
-      "DELETE /v1/team/policy/my-rules/r-9": [204],
-    });
+  it("filters to one Workspace", async () => {
+    stubApi(routes);
     renderTeam(<MyApprovalsPage />, MEMBER);
-    const table = await screen.findByRole("table", { name: /Your remembered approvals/ });
-    expect(table.textContent).toMatch(/No longer applies.*never remembered/);
-    expect(within(table).queryByRole("button", { name: /^Revoke/ })).toBeNull();
-    await userEvent.click(within(table).getByRole("button", { name: "Remove rule for bash" }));
-    await answerConfirm(/Remove the remembered approval for bash/, "Remove");
-    await screen.findByText("Removed: bash (until revoked).");
-    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+    await table();
+    const filter = screen.getByLabelText("Workspace");
+    expect([...(filter as HTMLSelectElement).options].map((o) => o.text)).toEqual([
+      "All Workspaces",
+      "Finance (current)",
+      "Alpha",
+      "Ops",
+    ]);
+    await userEvent.selectOptions(filter, OPS.id);
+    expect(await rowTexts()).toEqual([
+      expect.stringMatching(/^OpsRevoke all in Ops$/),
+      expect.stringMatching(/^Opsread/),
+    ]);
+    expect(screen.getByRole("table", { name: "Your remembered approvals (1)" })).toBeTruthy();
   });
 
-  it("revokes one after confirming, in the active team", async () => {
+  it("hides ones that no longer apply behind a toggle, with Remove and Remove all", async () => {
     const calls = stubApi({
       ...routes,
-      "DELETE /v1/team/policy/my-rules/r-1": [204],
+      "POST /v1/me/approvals/remembered/revoke": [200, { revoked: 1 }],
     });
     renderTeam(<MyApprovalsPage />, MEMBER);
-    await userEvent.click(
-      await screen.findByRole("button", { name: "Revoke rule for share_file" }),
+    expect((await rowTexts()).join(" ")).not.toMatch(/bash/);
+    const toggle = screen.getByRole("switch", { name: "Show ones that no longer apply (1)" });
+    expect(screen.queryByRole("button", { name: /Remove all that no longer apply/ })).toBeNull();
+    await userEvent.click(toggle);
+    const stale = must((await rowTexts()).find((r) => r.includes("bash")));
+    expect(stale).toMatch(/No longer applies.*never remembered/);
+    expect(screen.getByRole("button", { name: "Remove rule for bash in Ops" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Remove all that no longer apply" }));
+    const text = await answerConfirm(
+      /Remove 1 remembered approval that no longer applies/,
+      "Remove all",
     );
-    const text = await answerConfirm(/Revoke the remembered approval for share_file/, "Revoke");
+    expect(text).toMatch(/Ops/);
+    await screen.findByText("Removed 1 remembered approval that no longer applied.");
+    const post = must(calls.find((c) => c.method === "POST"));
+    expect(post.headers.get("x-kaiju-team")).toBe(OPS.id);
+    expect(JSON.parse(String(post.body))).toEqual({ ids: ["r-stale"] });
+  });
+
+  it("revokes one in its own Workspace, not the active one", async () => {
+    const calls = stubApi({ ...routes, "DELETE /v1/me/approvals/remembered/r-alpha": [204] });
+    renderTeam(<MyApprovalsPage />, MEMBER);
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Revoke rule for web_fetch in Alpha" }),
+    );
+    const text = await answerConfirm(
+      /Revoke the remembered approval for web_fetch in Alpha/,
+      "Revoke",
+    );
     expect(text).toMatch(/asks again/);
-    await screen.findByText("Revoked: share_file (this conversation).");
+    await screen.findByText("Revoked: web_fetch (until revoked) in Alpha.");
     const del = must(calls.find((c) => c.method === "DELETE"));
-    expect(del.url).toBe("/v1/team/policy/my-rules/r-1");
-    expect(del.headers.get("x-kaiju-team")).toBe(TEAM.id);
+    expect(del.headers.get("x-kaiju-team")).toBe(ALPHA.id);
+  });
+
+  it("revokes all in one Workspace after a confirm that gives the count", async () => {
+    const calls = stubApi({
+      ...routes,
+      "POST /v1/me/approvals/remembered/revoke": [200, { revoked: 2 }],
+    });
+    renderTeam(<MyApprovalsPage />, MEMBER);
+    await userEvent.click(await screen.findByRole("button", { name: "Revoke all in Finance" }));
+    await answerConfirm(/Revoke all 2 remembered approvals in Finance/, "Revoke all");
+    await screen.findByText("Revoked 2 remembered approvals in Finance.");
+    const post = must(calls.find((c) => c.method === "POST"));
+    expect(post.headers.get("x-kaiju-team")).toBe(TEAM.id);
+    expect(JSON.parse(String(post.body)).ids.sort()).toEqual(["r-1", "r-2"]);
+    expect(screen.queryByRole("button", { name: /Revoke all$/ })).toBeNull();
   });
 
   it("shows an empty list and saves the time zone", async () => {
     const calls = stubApi({
-      "GET /v1/team/policy/my-rules": [200, { rules: [] }],
+      [LIST]: [200, { rules: [] }],
       "GET /v1/me/time-zone": [200, { time_zone: null }],
       "PUT /v1/me/time-zone": [200, { time_zone: "America/New_York" }],
     });
@@ -137,5 +197,30 @@ describe("My area, Approvals (KOBE-289 ac-4)", () => {
     await screen.findByText("Saved: America/New_York.");
     const put = must(calls.find((c) => c.method === "PUT"));
     expect(JSON.parse(String(put.body))).toEqual({ time_zone: "America/New_York" });
+  });
+
+  it("says so when nothing still applies", async () => {
+    stubApi({
+      [LIST]: [
+        200,
+        { rules: [rule("r-x", { tool_glob: "bash", applies: false, ended_reason: STALE })] },
+      ],
+      "GET /v1/me/time-zone": [200, { time_zone: null }],
+    });
+    renderTeam(<MyApprovalsPage />, MEMBER);
+    expect(await screen.findByText(/None of your remembered approvals still applies/)).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Show ones that no longer apply (1)" })).toBeTruthy();
+  });
+
+  it("has no axe violations (WCAG 2.1 A and AA)", async () => {
+    stubApi(routes);
+    const { container } = renderTeam(<MyApprovalsPage />, MEMBER);
+    await table();
+    await userEvent.click(screen.getByRole("switch", { name: /Show ones that no longer apply/ }));
+    const result = await axe.run(container, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 });
