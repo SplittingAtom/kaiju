@@ -1,25 +1,21 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { ImageIcon, PencilIcon, Trash2Icon } from "lucide-react";
+import { useEffect, useState } from "react";
 import {
-  PROVIDER_KINDS,
-  addProvider,
   deleteProvider,
-  updateProvider,
   type CatalogModel,
   type ModelProvider,
-  type ProviderChange,
-  type ProviderKind,
 } from "../../../lib/admin/api/site/models";
 import {
   Button,
-  Checkbox,
-  EmptyState,
-  Field,
-  FormRow,
+  EntityPanel,
+  FOCUS_RING,
+  IconButton,
+  ListEmpty,
+  ListSection,
   Notice,
-  Section,
-  Select,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -27,40 +23,65 @@ import {
   TableHeader,
   TableRow,
   TableRowHeader,
-  TextInput,
   eventTrigger,
   useConfirm,
+  type EntityPanelState,
 } from "../../ui/console";
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import type { Mutation } from "../use-resource";
-import { KINDS, PROVIDER_ID_PATTERN, insecureForKey, kindLabel } from "./model-kinds";
+import { kindLabel } from "./model-kinds";
 import { LogoCell, ModelLogoEditor } from "./model-logo-editor";
+import { AddProviderForm, EditProviderForm } from "./model-provider-forms";
 
-const HEADING = "providers-heading";
+export const PROVIDERS_HEADING = "providers-heading";
+const ADD = "Add a provider";
+/** A definition list of label and value pairs, side by side. */
+const DL = "m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 [&_dd]:m-0 [&_dt]:font-medium";
 
 /**
- * Providers (KOBE-44 over the KOBE-40 API): add, edit, remove. API keys are write-only: the page
- * shows only whether one is set, and a keyed provider's endpoint moves only with its key re-entered.
+ * Providers (KOBE-44 over the KOBE-40 API), on the Providers tab of Models and providers
+ * (KOBE-974): list first, the + adds one in the side panel, a name opens its details, the row's
+ * icons edit it, change its logo or remove it (KOBE-997). API keys are write-only: the page shows
+ * only whether one is set.
  */
 export function ProvidersSection({
   providers,
   catalog,
   configured,
   mutation,
+  panel,
   onChanged,
+  focusHeading = false,
 }: {
   readonly providers: readonly ModelProvider[];
   readonly catalog: readonly CatalogModel[];
   readonly configured: boolean;
   readonly mutation: Mutation;
+  /** The page's panel for providers (it hides the page's error while the panel shows it). */
+  readonly panel: EntityPanelState<string>;
   readonly onChanged: () => void;
+  /** Takes focus to the heading when shown (the Models tab's "Go to Providers"). */
+  readonly focusHeading?: boolean;
 }) {
-  const [editing, setEditing] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
+  useEffect(() => {
+    if (focusHeading) document.getElementById(PROVIDERS_HEADING)?.focus();
+  }, [focusHeading]);
   const focus = useFocusAfterRemoval(
     providers.map((p) => p.id),
-    HEADING,
+    PROVIDERS_HEADING,
   );
+  const view = panel.view;
+  const current = view && view.mode !== "create" ? providers.find((p) => p.id === view.item) : null;
+  const open = (action: () => void) => {
+    mutation.clear();
+    action();
+  };
+  const create = () => open(() => panel.create(document.activeElement));
+  const saved = () => {
+    panel.close();
+    onChanged();
+  };
 
   async function remove(p: ModelProvider, index: number, trigger: HTMLElement | null) {
     const used = catalog.filter((m) => m.providerId === p.id).length;
@@ -90,18 +111,32 @@ export function ProvidersSection({
   }
 
   return (
-    <Section
-      id={HEADING}
+    <ListSection
+      id={PROVIDERS_HEADING}
+      className="mt-0"
       title="Providers"
+      count={providers.length}
       description="Provider API keys stay on the server and in the model gateway: sandboxes never see them, and this page never shows them again after you save one."
+      {...(configured ? { addLabel: ADD, onAdd: create, addRef: panel.addRef } : {})}
     >
+      {!configured && (
+        <Notice tone="warn">
+          <p>
+            The model gateway is not configured on this site, so providers can&apos;t be added. Set
+            the chart&apos;s <code>bifrost</code> values and upgrade.
+          </p>
+        </Notice>
+      )}
       {providers.length === 0 ? (
-        <EmptyState title="No providers yet.">
-          Add one below, then publish its models in the catalog.
-        </EmptyState>
+        <ListEmpty
+          title="No providers yet."
+          {...(configured ? { addLabel: ADD, onAdd: create } : {})}
+        >
+          Add one, then publish its models on the Models tab.
+        </ListEmpty>
       ) : (
         <div ref={focus.container}>
-          <Table caption={`Providers (${providers.length})`}>
+          <Table caption={`Providers (${providers.length})`} hideCaption>
             <TableHead>
               <TableRow>
                 <TableHeader>Provider</TableHeader>
@@ -119,17 +154,10 @@ export function ProvidersSection({
                 <ProviderRow
                   key={p.id}
                   provider={p}
-                  editing={editing === p.id}
                   mutation={mutation}
-                  onEdit={() => {
-                    mutation.clear();
-                    setEditing(editing === p.id ? null : p.id);
-                  }}
+                  onDetails={(e) => open(() => panel.details(p.id, e))}
+                  onEdit={(e) => open(() => panel.edit(p.id, e))}
                   onRemove={(trigger) => void remove(p, index, trigger)}
-                  onSaved={() => {
-                    setEditing(null);
-                    onChanged();
-                  }}
                   onLogoChanged={onChanged}
                 />
               ))}
@@ -137,36 +165,53 @@ export function ProvidersSection({
           </Table>
         </div>
       )}
-      {configured ? (
-        <AddProviderForm providers={providers} mutation={mutation} onAdded={onChanged} />
-      ) : (
-        <Notice tone="warn">
-          <p>
-            The model gateway is not configured on this site, so providers can&apos;t be added. Set
-            the chart&apos;s <code>bifrost</code> values and upgrade.
-          </p>
-        </Notice>
-      )}
+      <EntityPanel
+        open={view !== null && (view.mode === "create" || current != null)}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title={
+          view?.mode === "create" || !current
+            ? ADD
+            : view?.mode === "edit"
+              ? `Edit ${current.name}`
+              : current.name
+        }
+      >
+        {view?.mode === "create" ? (
+          <AddProviderForm providers={providers} mutation={mutation} onAdded={saved} />
+        ) : view?.mode === "edit" && current ? (
+          <EditProviderForm
+            key={current.id}
+            provider={current}
+            mutation={mutation}
+            onSaved={saved}
+          />
+        ) : view?.mode === "details" && current ? (
+          <ProviderDetails
+            provider={current}
+            catalog={catalog}
+            onEdit={(e) => open(() => panel.edit(current.id, e))}
+          />
+        ) : null}
+      </EntityPanel>
       {confirmDialog}
-    </Section>
+    </ListSection>
   );
 }
 
 function ProviderRow({
   provider: p,
-  editing,
   mutation,
+  onDetails,
   onEdit,
   onRemove,
-  onSaved,
   onLogoChanged,
 }: {
   readonly provider: ModelProvider;
-  readonly editing: boolean;
   readonly mutation: Mutation;
-  readonly onEdit: () => void;
+  readonly onDetails: (opener: HTMLElement) => void;
+  readonly onEdit: (opener: HTMLElement) => void;
   readonly onRemove: (trigger: HTMLElement | null) => void;
-  readonly onSaved: () => void;
   readonly onLogoChanged: () => void;
 }) {
   const [logoOpen, setLogoOpen] = useState(false);
@@ -174,7 +219,14 @@ function ProviderRow({
     <>
       <TableRow>
         <TableRowHeader>
-          {p.name}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className={`cursor-pointer rounded border-0 bg-transparent p-0 text-start font-semibold text-console-fg underline underline-offset-2 ${FOCUS_RING}`}
+            onClick={(e) => onDetails(e.currentTarget)}
+          >
+            {p.name}
+          </button>
           <br />
           <code className="text-sm font-normal text-console-muted">{p.id}</code>
         </TableRowHeader>
@@ -190,34 +242,31 @@ function ProviderRow({
           <LogoCell logo={p.logo} />
         </TableCell>
         <TableCell>
-          <div className="flex flex-wrap gap-1.5">
-            <Button size="sm" aria-expanded={editing} disabled={mutation.pending} onClick={onEdit}>
-              {editing ? "Cancel" : "Edit"}
-              <span className="sr-only"> {p.name}</span>
-            </Button>
-            <Button size="sm" aria-expanded={logoOpen} onClick={() => setLogoOpen(!logoOpen)}>
-              {logoOpen ? "Close logo" : "Logo"}
-              <span className="sr-only"> of {p.name}</span>
-            </Button>
-            <Button
-              size="sm"
+          <RowActions>
+            <IconButton
+              icon={PencilIcon}
+              label={`Edit ${p.name}`}
+              aria-haspopup="dialog"
+              disabled={mutation.pending}
+              onClick={(e) => onEdit(e.currentTarget)}
+            />
+            <IconButton
+              icon={ImageIcon}
+              label={`Logo of ${p.name}`}
+              aria-expanded={logoOpen}
+              onClick={() => setLogoOpen(!logoOpen)}
+            />
+            <IconButton
+              icon={Trash2Icon}
+              label={`Remove ${p.name}`}
               variant="danger"
               data-remove=""
               disabled={mutation.pending}
               onClick={(e) => onRemove(eventTrigger(e))}
-            >
-              Remove<span className="sr-only"> {p.name}</span>
-            </Button>
-          </div>
+            />
+          </RowActions>
         </TableCell>
       </TableRow>
-      {editing && (
-        <TableRow>
-          <TableCell colSpan={6}>
-            <EditProviderForm provider={p} mutation={mutation} onSaved={onSaved} />
-          </TableCell>
-        </TableRow>
-      )}
       {logoOpen && (
         <TableRow>
           <TableCell colSpan={6}>
@@ -236,269 +285,45 @@ function ProviderRow({
   );
 }
 
-function EditProviderForm({
+/** A provider's details (LP-5), opened from its name; never its key, only whether one is set. */
+function ProviderDetails({
   provider: p,
-  mutation,
-  onSaved,
+  catalog,
+  onEdit,
 }: {
   readonly provider: ModelProvider;
-  readonly mutation: Mutation;
-  readonly onSaved: () => void;
+  readonly catalog: readonly CatalogModel[];
+  readonly onEdit: (opener: HTMLElement) => void;
 }) {
-  const id = useId();
-  const info = KINDS[p.kind];
-  const [name, setName] = useState(p.name);
-  const [baseUrl, setBaseUrl] = useState(p.baseUrl ?? "");
-  const [apiKey, setApiKey] = useState("");
-  const [removeKey, setRemoveKey] = useState(false);
-  const [privateNetwork, setPrivateNetwork] = useState(p.allowPrivateNetwork);
-
-  const urlChanged = info.endpoint === "required" && baseUrl.trim() !== (p.baseUrl ?? "");
-  const newKey = apiKey.trim();
-  // KOBE-40: a stored key never follows an endpoint change; whoever moves it re-enters the key.
-  const needsKey = urlChanged && p.keySet && newKey === "" && !removeKey;
-  const keyAfter = newKey !== "" || (p.keySet && !removeKey);
-  const insecure = urlChanged && insecureForKey(baseUrl, keyAfter);
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const change: ProviderChange = {
-      ...(name.trim() !== p.name ? { name: name.trim() } : {}),
-      ...(urlChanged ? { baseUrl: baseUrl.trim() } : {}),
-      ...(newKey !== "" ? { apiKey: newKey } : removeKey ? { apiKey: null } : {}),
-      ...(privateNetwork !== p.allowPrivateNetwork ? { allowPrivateNetwork: privateNetwork } : {}),
-    };
-    if (Object.keys(change).length === 0) {
-      onSaved();
-      return;
-    }
-    const done = await mutation.run(
-      () => updateProvider(p.id, change),
-      (saved) =>
-        `Saved ${saved.name}.${change.apiKey ? " The new key replaced the old one." : ""} The gateway picks it up within seconds.`,
-    );
-    if (done) onSaved();
-  }
-
+  const models = catalog.filter((m) => m.providerId === p.id).map((m) => m.alias);
   return (
-    <form onSubmit={onSubmit} aria-label={`Edit ${p.name}`}>
-      <FormRow className="mt-1">
-        <Field label="Name">
-          <TextInput
-            required
-            maxLength={100}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        {info.endpoint === "required" && (
-          <Field label="Base URL">
-            <TextInput
-              required
-              type="url"
-              maxLength={2048}
-              value={baseUrl}
-              aria-describedby={`${id}-url-hint`}
-              onChange={(e) => setBaseUrl(e.target.value)}
-            />
-          </Field>
-        )}
-        <Field label={p.keySet ? "New API key (optional)" : "API key (optional)"}>
-          <TextInput
-            type="password"
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={4096}
-            value={apiKey}
-            required={needsKey}
-            placeholder={p.keySet ? "Leave empty to keep the stored key" : ""}
-            aria-describedby={`${id}-key-hint`}
-            onChange={(e) => setApiKey(e.target.value)}
-          />
-        </Field>
-      </FormRow>
-      <div className="mb-3 flex flex-wrap gap-x-4 gap-y-1">
-        {info.key === "optional" && p.keySet && (
-          <Checkbox
-            label="Remove the stored key"
-            checked={removeKey}
-            disabled={newKey !== ""}
-            onChange={(e) => setRemoveKey(e.target.checked)}
-          />
-        )}
-        {info.endpoint === "required" && (
-          <Checkbox
-            label="Allow private network addresses"
-            checked={privateNetwork}
-            onChange={(e) => setPrivateNetwork(e.target.checked)}
-          />
-        )}
-      </div>
-      <p id={`${id}-url-hint`} className="m-0 text-sm text-console-muted">
-        {p.keySet
-          ? "The stored key is only ever sent to this endpoint. Changing the endpoint needs the API key again."
-          : info.hint}
-      </p>
-      <p id={`${id}-key-hint`} className="m-0 mb-3 text-sm text-console-muted">
-        Keys are write-only: the current key is never shown. A new key replaces it.
-      </p>
-      {needsKey && (
-        <Notice tone="warn" role="alert">
-          <p>
-            You changed the endpoint of a provider with a stored key. Enter the API key again to
-            send it to the new endpoint: Kaiju never moves a stored key to another address.
-          </p>
-        </Notice>
-      )}
-      {insecure && (
-        <Notice tone="warn" role="alert">
-          <p>
-            The server sends API keys over https:// only (unless the operator allowed unsafe
-            endpoints for a test site). Use an https:// URL, or remove the key.
-          </p>
-        </Notice>
-      )}
-      <Button type="submit" variant="primary" disabled={mutation.pending || needsKey}>
-        Save {p.name}
-      </Button>
-    </form>
-  );
-}
-
-function AddProviderForm({
-  providers,
-  mutation,
-  onAdded,
-}: {
-  readonly providers: readonly ModelProvider[];
-  readonly mutation: Mutation;
-  readonly onAdded: () => void;
-}) {
-  const id = useId();
-  const taken = new Set(providers.map((p) => p.id));
-  const firstFree = PROVIDER_KINDS.find((k) => !KINDS[k].single || !taken.has(k)) ?? "ollama";
-  const [kind, setKind] = useState<ProviderKind>(firstFree);
-  const [providerId, setProviderId] = useState("");
-  const [name, setName] = useState(KINDS[firstFree].label);
-  const [baseUrl, setBaseUrl] = useState("");
-  const [apiKey, setApiKey] = useState("");
-  const [privateNetwork, setPrivateNetwork] = useState(false);
-  const info = KINDS[kind];
-  const insecure = info.endpoint === "required" && insecureForKey(baseUrl, apiKey.trim() !== "");
-
-  function chooseKind(next: ProviderKind) {
-    if (name === "" || name === KINDS[kind].label) setName(KINDS[next].label);
-    setKind(next);
-  }
-
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const done = await mutation.run(
-      () =>
-        addProvider({
-          kind,
-          ...(kind === "openai_compatible" ? { id: providerId.trim() } : {}),
-          name: name.trim(),
-          ...(info.endpoint === "required" ? { baseUrl: baseUrl.trim() } : {}),
-          ...(apiKey.trim() !== "" ? { apiKey: apiKey.trim() } : {}),
-          allowPrivateNetwork: info.endpoint === "required" && privateNetwork,
-        }),
-      (added) =>
-        `Added ${added.name}. Publish its models in the catalog below; the gateway picks it up within seconds.`,
-    );
-    if (done) {
-      setProviderId("");
-      setBaseUrl("");
-      setApiKey("");
-      setPrivateNetwork(false);
-      onAdded();
-    }
-  }
-
-  return (
-    <Section title="Add a provider" level={3}>
-      <form onSubmit={onSubmit} aria-label="Add a provider">
-        <FormRow className="mt-0">
-          <Field label="Kind">
-            <Select value={kind} onChange={(e) => chooseKind(e.target.value as ProviderKind)}>
-              {PROVIDER_KINDS.map((k) => (
-                <option key={k} value={k} disabled={KINDS[k].single && taken.has(k)}>
-                  {KINDS[k].label}
-                  {KINDS[k].single && taken.has(k) ? " (added)" : ""}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {kind === "openai_compatible" && (
-            <Field label="ID">
-              <TextInput
-                required
-                maxLength={32}
-                pattern={PROVIDER_ID_PATTERN}
-                placeholder="vllm"
-                title="Lowercase letters, digits and dashes"
-                value={providerId}
-                onChange={(e) => setProviderId(e.target.value)}
-              />
-            </Field>
-          )}
-          <Field label="Name">
-            <TextInput
-              required
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          {info.endpoint === "required" && (
-            <Field label="Base URL">
-              <TextInput
-                required
-                type="url"
-                maxLength={2048}
-                placeholder={info.urlPlaceholder}
-                value={baseUrl}
-                onChange={(e) => setBaseUrl(e.target.value)}
-              />
-            </Field>
-          )}
-          <Field label={info.key === "required" ? "API key" : "API key (optional)"}>
-            <TextInput
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={4096}
-              required={info.key === "required"}
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-            />
-          </Field>
-        </FormRow>
-        {info.endpoint === "required" && (
-          <Checkbox
-            className="mb-3"
-            label="Allow private network addresses"
-            checked={privateNetwork}
-            onChange={(e) => setPrivateNetwork(e.target.checked)}
-          />
-        )}
-        <p id={`${id}-hint`} className="m-0 mb-3 text-sm text-console-muted">
-          {info.hint}
-          {info.endpoint === "required" &&
-            " Private addresses (a server in your cluster or LAN) also need an egress rule for the gateway in the chart (bifrost.networkPolicy.extraEgress)."}
-        </p>
-        {insecure && (
-          <Notice tone="warn" role="alert">
-            <p>
-              The server sends API keys over https:// only (unless the operator allowed unsafe
-              endpoints for a test site). Use an https:// URL, or leave the key empty.
-            </p>
-          </Notice>
-        )}
-        <Button type="submit" variant="primary" disabled={mutation.pending}>
-          Add provider
+    <div className="flex flex-col gap-3">
+      <div>
+        <Button size="sm" onClick={(e) => onEdit(e.currentTarget)}>
+          <PencilIcon aria-hidden />
+          Edit<span className="sr-only"> {p.name}</span>
         </Button>
-      </form>
-    </Section>
+      </div>
+      <dl className={DL}>
+        <dt>ID</dt>
+        <dd>
+          <code>{p.id}</code>
+        </dd>
+        <dt>Kind</dt>
+        <dd>{kindLabel(p.kind)}</dd>
+        <dt>Endpoint</dt>
+        <dd className="break-all">{p.baseUrl ? <code>{p.baseUrl}</code> : "Vendor endpoint"}</dd>
+        <dt>Private network</dt>
+        <dd>{p.allowPrivateNetwork ? "Allowed" : "Not allowed"}</dd>
+        <dt>API key</dt>
+        <dd>{p.keySet ? `Set (revision ${p.keyRevision})` : "Not set"}</dd>
+        <dt>Logo</dt>
+        <dd>
+          <LogoCell logo={p.logo} />
+        </dd>
+        <dt>Catalog models</dt>
+        <dd>{models.length === 0 ? "None" : models.join(", ")}</dd>
+      </dl>
+    </div>
   );
 }

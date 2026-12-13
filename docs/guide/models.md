@@ -62,7 +62,7 @@ The model's reasoning appears as steps in the answer; **Show details** opens the
 ## Where models come from
 
 Site admins connect model providers and build the site's model catalog (**Models and providers**
-in the site console). Team admins enable models from that catalog for the team and pick the team
+in the site console, with the catalog on its **Models** tab and providers on **Providers**). Team admins enable models from that catalog for the team and pick the team
 default (**Models** in the team console). Model calls go through Kaiju's model gateway; the
 sandbox never holds a provider key.
 

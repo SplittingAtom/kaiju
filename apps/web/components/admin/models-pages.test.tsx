@@ -77,25 +77,56 @@ const LISTED = {
 const bodyOf = (call: RecordedCall | undefined) =>
   JSON.parse(String(must(call).body)) as Record<string, unknown>;
 
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The Providers tab (KOBE-974: Models is selected first). */
+async function providersTab(user: User) {
+  await user.click(await screen.findByRole("tab", { name: "Providers" }));
+}
+
+/** The + by the Providers heading opens the add form in the side panel (KOBE-997). */
+async function openAddProvider(user: User) {
+  await providersTab(user);
+  await user.click(must(screen.getAllByRole("button", { name: "Add a provider" })[0]));
+  return screen.findByRole("form", { name: "Add a provider" });
+}
+
+async function openAddModel(user: User) {
+  await user.click(must((await screen.findAllByRole("button", { name: "Add a model" }))[0]));
+  return screen.findByRole("form", { name: "Add a catalog model" });
+}
+
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 describe("site: models and providers", () => {
   it("shows providers with only whether a key is set, the catalog, and the gateway in sync", async () => {
     const calls = stubApi({ "GET /v1/site/models": [200, MODELS] });
     renderSite(<SiteModelsPage />);
-    const providers = await screen.findByRole("table", { name: /Providers/ });
-    const row = within(providers).getByRole("row", { name: /Ollama Cloud/ });
-    expect(row.textContent).toContain("https://ollama.com");
-    expect(row.textContent).toContain("Set (revision 1)");
+    const user = userEvent.setup();
+    // Models is the first tab, selected when the page opens (KOBE-974).
+    const models = await screen.findByRole("tab", { name: "Models" });
+    expect(models.getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("heading", { name: "Models (1)" })).toBeTruthy();
     const catalog = screen.getByRole("table", { name: /Catalog models/ });
     expect(within(catalog).getByRole("row", { name: /kimi/ }).textContent).toContain(
       "ollama/kimi-k2.7-code",
     );
+    expect(screen.queryByRole("table", { name: /Providers/ })).toBeNull();
     expect(screen.getByText("In sync: the gateway has every change.")).toBeTruthy();
+    await providersTab(user);
+    expect(window.location.search).toBe("?tab=providers");
+    expect(screen.getByRole("heading", { name: "Providers (1)" })).toBeTruthy();
+    const providers = screen.getByRole("table", { name: /Providers/ });
+    const row = within(providers).getByRole("row", { name: /Ollama Cloud/ });
+    expect(row.textContent).toContain("https://ollama.com");
+    expect(row.textContent).toContain("Set (revision 1)");
+    await user.click(screen.getByRole("tab", { name: "Models" }));
+    expect(window.location.search).toBe("");
     expect(calls.every((c) => !c.headers.has("x-kaiju-team"))).toBe(true);
   });
 
@@ -126,7 +157,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
-    const form = await screen.findByRole("form", { name: "Add a provider" });
+    const form = await openAddProvider(user);
     await user.selectOptions(within(form).getByLabelText("Kind"), "ollama");
     const name = within(form).getByLabelText("Name");
     await user.clear(name);
@@ -156,7 +187,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
-    const form = await screen.findByRole("form", { name: "Add a provider" });
+    const form = await openAddProvider(user);
     const kind = within(form).getByLabelText("Kind");
     expect(within(kind).getByRole("option", { name: "Ollama (added)" })).toHaveProperty(
       "disabled",
@@ -184,6 +215,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
+    await providersTab(user);
     await user.click(await screen.findByRole("button", { name: "Edit Ollama Cloud" }));
     const form = screen.getByRole("form", { name: "Edit Ollama Cloud" });
     const url = within(form).getByLabelText("Base URL");
@@ -215,6 +247,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
+    await providersTab(user);
     await user.click(await screen.findByRole("button", { name: "Edit Ollama Cloud" }));
     const form = screen.getByRole("form", { name: "Edit Ollama Cloud" });
     await user.click(within(form).getByLabelText(/Allow private network/));
@@ -247,7 +280,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
-    const form = await screen.findByRole("form", { name: "Add a catalog model" });
+    const form = await openAddModel(user);
     expect(await within(form).findByText(/No models listed yet/)).toBeTruthy();
     await user.click(within(form).getByRole("button", { name: "Ask the provider for its models" }));
     expect(await within(form).findByText(/2 models available/)).toBeTruthy();
@@ -274,7 +307,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
-    const form = await screen.findByRole("form", { name: "Add a catalog model" });
+    const form = await openAddModel(user);
     await within(form).findByText(/2 models available/);
     const images = within(form).getByLabelText(/Accepts images/) as HTMLInputElement;
     expect(images.checked).toBe(false);
@@ -298,7 +331,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
-    const form = await screen.findByRole("form", { name: "Add a catalog model" });
+    const form = await openAddModel(user);
     await within(form).findByText(/2 models available/);
     const images = within(form).getByLabelText(/Accepts images/) as HTMLInputElement;
     await user.click(images);
@@ -581,7 +614,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
-    const form = await screen.findByRole("form", { name: "Add a catalog model" });
+    const form = await openAddModel(user);
     await user.type(within(form).getByLabelText("Alias"), "glm");
     await user.type(within(form).getByLabelText("Model"), "glm-5.3");
     await user.click(within(form).getByLabelText(/Reasons before answering/));
@@ -606,6 +639,7 @@ describe("site: models and providers", () => {
       ],
     });
     renderSite(<SiteModelsPage />);
+    await openAddModel(userEvent.setup());
     expect(
       await screen.findByText(/The provider refused to list its models: 401 unauthorized/),
     ).toBeTruthy();
@@ -646,6 +680,7 @@ describe("site: models and providers", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
+    await providersTab(user);
     const remove = await screen.findByRole("button", { name: "Remove Ollama Cloud" });
     await user.click(remove);
     expect(await answerConfirm("Ollama Cloud still serves 1 catalog model.", "Cancel")).toMatch(
@@ -655,13 +690,92 @@ describe("site: models and providers", () => {
     await waitFor(() => expect(document.activeElement).toBe(remove));
   });
 
+  it("opens on the tab the address names; any other value is Models (KOBE-974)", async () => {
+    stubApi({ "GET /v1/site/models": [200, MODELS] });
+    window.history.replaceState(null, "", "/admin/site/models?tab=providers");
+    renderSite(<SiteModelsPage />);
+    expect(
+      (await screen.findByRole("tab", { name: "Providers" })).getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(screen.getByRole("table", { name: /Providers/ })).toBeTruthy();
+    cleanup();
+    window.history.replaceState(null, "", "/admin/site/models?tab=nonsense");
+    renderSite(<SiteModelsPage />);
+    expect((await screen.findByRole("tab", { name: "Models" })).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+  });
+
+  it("an empty Models tab says to add a provider first, and its button goes to Providers", async () => {
+    stubApi({ "GET /v1/site/models": [200, { ...MODELS, providers: [], catalog: [] }] });
+    renderSite(<SiteModelsPage />);
+    const user = userEvent.setup();
+    expect(await screen.findByText("Add a provider first.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add a model" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    await user.click(screen.getByRole("button", { name: "Go to Providers" }));
+    expect(screen.getByRole("tab", { name: "Providers" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(window.location.search).toBe("?tab=providers");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Providers (0)" })),
+    );
+    expect(screen.getByText("No providers yet.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Add a provider" })).toHaveLength(2);
+  });
+
+  it("shows an add error inside the panel and keeps it open (KOBE-997)", async () => {
+    stubApi({
+      "GET /v1/site/models": [200, { ...MODELS, providers: [], catalog: [] }],
+      "POST /v1/site/models/providers": [409, { code: "conflict", message: "Already added." }],
+    });
+    renderSite(<SiteModelsPage />);
+    const user = userEvent.setup();
+    const form = await openAddProvider(user);
+    await user.selectOptions(within(form).getByLabelText("Kind"), "ollama");
+    await user.type(within(form).getByLabelText("Base URL"), "https://ollama.com");
+    await user.click(within(form).getByRole("button", { name: "Add provider" }));
+    const dialog = screen.getByRole("dialog", { name: "Add a provider" });
+    expect(await within(dialog).findByText("Already added.")).toBeTruthy();
+    expect(screen.getAllByText("Already added.")).toHaveLength(1);
+  });
+
+  it("opens a provider's and a model's details from the name, with Edit (LP-5)", async () => {
+    stubApi({
+      "GET /v1/site/models": [200, MODELS],
+      "GET /v1/site/models/providers/ollama/models": [200, LISTED],
+    });
+    renderSite(<SiteModelsPage />);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "kimi" }));
+    const model = within(await screen.findByRole("dialog", { name: "kimi" }));
+    expect(model.getByText("ollama/kimi-k2.7-code")).toBeTruthy();
+    await user.click(model.getByRole("button", { name: "Edit kimi" }));
+    expect(await screen.findByRole("form", { name: "Edit kimi" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await providersTab(user);
+    const name = screen.getByRole("button", { name: "Ollama Cloud" });
+    await user.click(name);
+    const provider = within(await screen.findByRole("dialog", { name: "Ollama Cloud" }));
+    expect(provider.getByText("Set (revision 1)")).toBeTruthy();
+    expect(provider.getByText("kimi")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(name);
+  });
+
   it("says so when the model gateway is not configured", async () => {
     stubApi({
       "GET /v1/site/models": [200, { ...MODELS, providers: [], catalog: [], configured: false }],
     });
     renderSite(<SiteModelsPage />);
     expect(await screen.findByText(/Model gateway: not configured/)).toBeTruthy();
-    expect(screen.queryByRole("form", { name: "Add a provider" })).toBeNull();
+    await providersTab(userEvent.setup());
+    expect(screen.getByText(/providers can.t be added/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Add a provider" })).toBeNull();
   });
 });
 

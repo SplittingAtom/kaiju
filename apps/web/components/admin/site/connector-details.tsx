@@ -1,5 +1,6 @@
 "use client";
 
+import { PencilIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import {
   AUTH_LABELS,
@@ -14,7 +15,7 @@ import {
 } from "../../../lib/admin/api/site/connectors";
 import type { OauthReturn } from "../../../lib/connectors/oauth-return";
 import { EXPOSURE_LABELS } from "../../../lib/admin/api/team/connectors";
-import { Badge, Section, SidePanel } from "../../ui/console";
+import { Badge, Button, Section } from "../../ui/console";
 import { DateTime, ResourceView } from "../parts";
 import { useResource } from "../use-resource";
 import { ConnectorDetailTools } from "./connector-detail-tools";
@@ -22,11 +23,13 @@ import { OauthConnectSection } from "./connector-oauth-connect";
 import { RefreshSkipped } from "./connector-refresh-skipped";
 
 /**
- * A connector's details in the Site connector registry (KOBE-641), opened from its name: what it
- * is, which teams enabled it and how, its MCP Apps templates and every pinned tool. Read-only,
- * except for an OAuth connector's "Your account" (KOBE-835: connect the admin's own account, then
- * Re-probe); the other actions (Review, Enable/Disable, Site key) stay in the registry row. Never
- * shows a credential: for a site-wide key only whether it is set, not even its hint.
+ * A connector's details in the Site connector registry (KOBE-641), opened from its name in the
+ * list's side panel (KOBE-997, LP-5): what it is, which teams enabled it and how, its MCP Apps
+ * templates and every pinned tool, with Edit to switch the panel to the connector's form.
+ * Read-only otherwise, except for an OAuth connector's "Your account" (KOBE-835: connect the
+ * admin's own account, then Re-probe); the other actions (Review, Active, Site key) stay in the
+ * registry row. Never shows a credential: for a site-wide key only whether it is set, not even
+ * its hint.
  */
 const PLACEMENT_LABELS: Readonly<Record<string, string>> = {
   chat: "Chat card",
@@ -128,16 +131,15 @@ function Templates({ templates }: { readonly templates: readonly TemplateReview[
   );
 }
 
-export function ConnectorDetailPanel({
+export function ConnectorDetails({
   connector: c,
-  onClose,
-  returnFocus,
+  onEdit,
   returned = null,
   onReprobed = () => undefined,
 }: {
   readonly connector: Connector;
-  readonly onClose: () => void;
-  readonly returnFocus: () => HTMLElement | null;
+  /** Switches the panel to the connector's form. */
+  readonly onEdit: (trigger: HTMLElement) => void;
   /** The admin's OAuth sign-in result for this connector, when they just came back (KOBE-835). */
   readonly returned?: OauthReturn | null;
   readonly onReprobed?: (connector: Connector, outcome: ReprobeOutcome) => void;
@@ -148,12 +150,13 @@ export function ConnectorDetailPanel({
   const loadedTemplates = templates.status === "ready" ? templates.data : null;
 
   return (
-    <SidePanel
-      open
-      onOpenChange={(open) => (open ? undefined : onClose())}
-      title={`Connector ${c.name}`}
-      returnFocus={returnFocus}
-    >
+    <>
+      <div>
+        <Button size="sm" onClick={(e) => onEdit(e.currentTarget)}>
+          <PencilIcon aria-hidden />
+          Edit<span className="sr-only"> {c.name}</span>
+        </Button>
+      </div>
       <About connector={c} />
       {c.authKind === "oauth" ? (
         <OauthConnectSection
@@ -180,6 +183,6 @@ export function ConnectorDetailPanel({
           )}
         </ResourceView>
       </Section>
-    </SidePanel>
+    </>
   );
 }

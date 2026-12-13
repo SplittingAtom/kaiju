@@ -1,7 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import { getSiteModels, type GatewayStatus } from "../../../lib/admin/api/site/models";
-import { Button, Notice, PageHeader, Section } from "../../ui/console";
+import {
+  Button,
+  Notice,
+  PageHeader,
+  Section,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  useEntityPanel,
+} from "../../ui/console";
 import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
@@ -11,21 +22,53 @@ import { ProvidersSection } from "./model-providers";
 /** A definition list of label and value pairs, side by side. */
 const DL = "m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 [&_dd]:m-0 [&_dt]:font-medium";
 
+/** The page's tabs (KOBE-974): Models first; Providers is `?tab=providers` in the address. */
+export type SiteModelsTab = "models" | "providers";
+
+/** The tab an address opens on; anything but `providers` is Models. */
+export function siteModelsTabOf(search: string): SiteModelsTab {
+  return new URLSearchParams(search).get("tab") === "providers" ? "providers" : "models";
+}
+
+/** Keeps the address in step with the tab (Models, the default, needs no parameter). */
+function showTabInUrl(tab: SiteModelsTab): void {
+  const url = new URL(window.location.href);
+  if (tab === "models") url.searchParams.delete("tab");
+  else url.searchParams.set("tab", tab);
+  window.history.replaceState(window.history.state, "", url);
+}
+
 /**
  * Site console: models and providers (spec D6, D8, D30; KOBE-44 over KOBE-40's
- * `/v1/site/models`). Providers with write-only keys, the catalog, and whether the model
- * gateway (Bifrost) has caught up with the last change.
+ * `/v1/site/models`). Whether the model gateway (Bifrost) has caught up with the last change,
+ * then two tabs (KOBE-974): Models (the catalog, selected first) and Providers (with write-only
+ * keys). Each is a list with a + that opens its form in a side panel (KOBE-997).
  */
 export function SiteModelsPage() {
   const { state, reload } = useResource(getSiteModels);
   const mutation = useMutation();
+  const [tab, setTab] = useState<SiteModelsTab>(() =>
+    typeof window === "undefined" ? "models" : siteModelsTabOf(window.location.search),
+  );
+  // Set by "Go to Providers": focus moves to the Providers heading once its tab shows.
+  const [focusProviders, setFocusProviders] = useState(false);
+  const providersPanel = useEntityPanel<string>();
+  const modelsPanel = useEntityPanel<string>();
+  const panelOpen = providersPanel.open || modelsPanel.open;
+
+  function choose(next: string) {
+    const chosen: SiteModelsTab = next === "providers" ? "providers" : "models";
+    setTab(chosen);
+    setFocusProviders(false);
+    showTabInUrl(chosen);
+  }
+
   return (
     <>
       <PageHeader
         title="Models and providers"
         description="Add the model providers your site may use, then publish their models in the catalog under short aliases. Sandboxes reach models only through Kaiju's model gateway, with a session token of their own; provider keys never enter a sandbox."
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
       <ResourceView state={state} label="models">
         {(data) => (
           <>
@@ -34,20 +77,38 @@ export function SiteModelsPage() {
               configured={data.configured}
               onCheck={reload}
             />
-            <ProvidersSection
-              providers={data.providers}
-              catalog={data.catalog}
-              configured={data.configured}
-              mutation={mutation}
-              onChanged={reload}
-            />
-            <CatalogSection
-              catalog={data.catalog}
-              providers={data.providers}
-              tokenDefaults={data.tokenDefaults}
-              mutation={mutation}
-              onChanged={reload}
-            />
+            <MutationStatus error={panelOpen ? null : mutation.error} notice={mutation.notice} />
+            <Tabs value={tab} onValueChange={choose} className="mt-6">
+              <TabsList label="Models and providers">
+                <TabsTrigger value="models">Models</TabsTrigger>
+                <TabsTrigger value="providers">Providers</TabsTrigger>
+              </TabsList>
+              <TabsContent value="models">
+                <CatalogSection
+                  catalog={data.catalog}
+                  providers={data.providers}
+                  tokenDefaults={data.tokenDefaults}
+                  mutation={mutation}
+                  panel={modelsPanel}
+                  onChanged={reload}
+                  onGoToProviders={() => {
+                    choose("providers");
+                    setFocusProviders(true);
+                  }}
+                />
+              </TabsContent>
+              <TabsContent value="providers">
+                <ProvidersSection
+                  providers={data.providers}
+                  catalog={data.catalog}
+                  configured={data.configured}
+                  mutation={mutation}
+                  panel={providersPanel}
+                  onChanged={reload}
+                  focusHeading={focusProviders}
+                />
+              </TabsContent>
+            </Tabs>
           </>
         )}
       </ResourceView>

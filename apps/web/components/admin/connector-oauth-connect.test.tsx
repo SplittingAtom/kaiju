@@ -71,8 +71,9 @@ afterEach(() => {
 
 async function openPanel() {
   renderSite(<ConnectorsPage />);
+  // CR-1: an attention icon in the row opens the details.
   await userEvent.click(
-    await screen.findByRole("button", { name: "Connect your account to massive" }),
+    await screen.findByRole("button", { name: "Connect your account to massive, no tools yet" }),
   );
   const panel = await screen.findByRole("dialog", { name: "Connector massive" });
   return within(panel);
@@ -82,7 +83,6 @@ describe("Site console: connect an account to an OAuth connector (KOBE-835)", ()
   it("flags a connector with no tools in the list and explains why in its details", async () => {
     stubApi(routes() as never);
     const panel = await openPanel();
-    expect(screen.getByText("No tools yet: connect an account")).toBeTruthy();
     const mine = within(panel.getByRole("region", { name: "Your account" }));
     expect(mine.getByText(/site admin's own connected account/)).toBeTruthy();
     expect(await mine.findByText("Not connected")).toBeTruthy();

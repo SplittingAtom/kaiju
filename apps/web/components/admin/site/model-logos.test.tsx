@@ -56,6 +56,7 @@ beforeEach(forbidNativeConfirm);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 const catalogRow = async () =>
@@ -67,13 +68,14 @@ describe("site console: model and provider logos", () => {
   it("shows each logo with its source", async () => {
     stubApi({ "GET /v1/site/models": [200, MODELS()] });
     renderSite(<SiteModelsPage />);
+    const row = await catalogRow();
+    expect(row.textContent).toContain("Automatic: Claude");
+    expect(row.querySelector("img")?.getAttribute("src")).toBe("/model-logos/claude.svg");
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Providers" }));
     const providers = await screen.findByRole("table", { name: /Providers/ });
     const lab = within(providers).getByRole("row", { name: /Lab/ });
     expect(lab.textContent).toContain("Default (no match)");
     expect(lab.querySelector('[data-model-logo="default"]')).not.toBeNull();
-    const row = await catalogRow();
-    expect(row.textContent).toContain("Automatic: Claude");
-    expect(row.querySelector("img")?.getAttribute("src")).toBe("/model-logos/claude.svg");
   });
 
   it("chooses a bundled icon for a provider, then resets it", async () => {
@@ -91,6 +93,7 @@ describe("site console: model and provider logos", () => {
     });
     renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
+    await user.click(await screen.findByRole("tab", { name: "Providers" }));
     await user.click(await screen.findByRole("button", { name: "Logo of Lab" }));
     const editor = must(
       document.querySelector<HTMLElement>('[data-model-logo-editor="provider:lab"]'),
