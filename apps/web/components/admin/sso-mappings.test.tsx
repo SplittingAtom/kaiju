@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { SsoMappingsPage } from "./site/sso-mappings-page";
@@ -182,7 +183,14 @@ describe("Site console: SSO access mappings", () => {
     const table = await screen.findByRole("table", { name: "Access mappings of Contoso Entra" });
     expect(table.textContent).toContain("kaiju.fin.member");
     expect(table.textContent).toContain("Finance");
-    const roles = within(screen.getByRole("form", { name: "Add a mapping to Contoso Entra" }))
+    expect(screen.getByRole("heading", { name: "Contoso Entra (1)" })).toBeTruthy();
+    // The form is in the side panel, opened by the heading's +.
+    expect(screen.queryByRole("form")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Add a mapping to Contoso Entra" }));
+    const panel = await screen.findByRole("dialog", { name: "Add a mapping to Contoso Entra" });
+    const roles = within(
+      within(panel).getByRole("form", { name: "Add a mapping to Contoso Entra" }),
+    )
       .getByLabelText("Team role")
       .querySelectorAll("option");
     expect([...roles].map((o) => o.value)).toEqual(["team_admin", "contributor", "member"]);
@@ -196,12 +204,17 @@ describe("Site console: SSO access mappings", () => {
       [`DELETE /v1/site/sso/providers/${P}/mappings/m1`]: [204],
     });
     renderSite(<SsoMappingsPage />);
-    const form = await screen.findByRole("form", { name: "Add a mapping to Contoso Entra" });
+    const add = await screen.findByRole("button", { name: "Add a mapping to Contoso Entra" });
+    await userEvent.click(add);
+    const panel = await screen.findByRole("dialog", { name: "Add a mapping to Contoso Entra" });
+    const form = within(panel).getByRole("form", { name: "Add a mapping to Contoso Entra" });
     await userEvent.type(within(form).getByLabelText("App role or group"), "kaiju.fin.admin");
     await userEvent.selectOptions(within(form).getByLabelText("Team"), "t-fin");
     await userEvent.selectOptions(within(form).getByLabelText("Team role"), "team_admin");
     await userEvent.click(within(form).getByRole("button", { name: "Add mapping" }));
     await screen.findByText("kaiju.fin.admin now gives Team admin.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({
       claimValue: "kaiju.fin.admin",
@@ -209,9 +222,9 @@ describe("Site console: SSO access mappings", () => {
       role: "team_admin",
     });
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "Delete mapping kaiju.fin.member to Finance" }),
-    );
+    const del = screen.getByRole("button", { name: "Delete mapping kaiju.fin.member to Finance" });
+    expect(del.getAttribute("data-variant")).toBe("danger");
+    await userEvent.click(del);
     await answerConfirm("Delete the mapping kaiju.fin.member → Finance?", "Delete mapping");
     await waitFor(() =>
       expect(summary(calls)).toContain(`DELETE /v1/site/sso/providers/${P}/mappings/m1`),
@@ -225,5 +238,32 @@ describe("Site console: SSO access mappings", () => {
     });
     renderSite(<SsoMappingsPage />);
     await screen.findByText("No single sign-on provider is configured yet.");
+  });
+
+  it("offers a labelled Add a mapping button on a provider without mappings (LP-3)", async () => {
+    stubApi({
+      "GET /v1/site/sso/mappings": [200, { ...SSO, mappings: [] }],
+      "GET /v1/site/teams": [200, TEAMS],
+    });
+    renderSite(<SsoMappingsPage />);
+    await screen.findByText("No mappings: nobody gets access through it.");
+    expect(screen.getByRole("heading", { name: "Contoso Entra (0)" })).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Add a mapping to Contoso Entra" });
+    expect(buttons).toHaveLength(2);
+    await userEvent.click(must(buttons[1]));
+    expect(
+      await screen.findByRole("dialog", { name: "Add a mapping to Contoso Entra" }),
+    ).toBeTruthy();
+  });
+
+  it("has no axe violations", async () => {
+    stubApi({ "GET /v1/site/sso/mappings": [200, SSO], "GET /v1/site/teams": [200, TEAMS] });
+    const { container } = renderSite(<SsoMappingsPage />);
+    await screen.findByRole("table", { name: "Access mappings of Contoso Entra" });
+    const result = await axe.run(container, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 });

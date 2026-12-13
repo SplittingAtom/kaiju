@@ -21,12 +21,13 @@ import {
 import {
   Button,
   ChoiceGroup,
-  EmptyState,
+  EntityPanel,
   Field,
   FormRow,
+  ListEmpty,
+  ListSection,
   PageHeader,
   Radio,
-  Section,
   Select,
   Table,
   TableBody,
@@ -34,12 +35,13 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHeader,
   Textarea,
-  eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
-import { BUTTONS, DECISIONS, HoldStatus } from "./legal-hold-parts";
+import { ErrorNotice, MutationStatus } from "../error-notice";
+import { DECISIONS, HoldActions, HoldStatus } from "./legal-hold-parts";
 import { SiteMemoryHoldSection } from "./site-memory-hold-section";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
@@ -59,18 +61,41 @@ export function holdScopeLabel(hold: Pick<LegalHold, "scope" | "subject">): stri
   return hold.scope === "user" ? `Data of ${hold.subject?.name ?? "one user"}` : "Whole team";
 }
 
+/** A Workspace hold in words, for its row's icon names: "Finance (Whole team)". */
+export function holdName(hold: Pick<LegalHold, "team" | "scope" | "subject">): string {
+  return `${hold.team.name} (${holdScopeLabel(hold)})`;
+}
+
 /**
  * Legal hold (spec D18; `/v1/site/legal-hold`). A site admin asks to hold a team's data, or
  * one user's data in a team, with a reason; a second site admin places it (a single-admin
  * site self-approves, flagged). While in force, retention and Trash purges, offboarding volume
  * deletion and the audit log's IP erasure skip that data. Releasing needs a second admin too.
  * Holds are confidential: the held user never sees them, and team admins aren't told.
+ *
+ * List first (KOBE-997, LP-A): the holds with their count and a + ("Request a hold") that opens
+ * the request form in the side panel; asking to release opens its reason form there too.
  */
 export function LegalHoldPage() {
   const { state, reload } = useResource(loadPage);
   const mutation = useMutation();
-  const [releasing, setReleasing] = useState<LegalHold | null>(null);
+  const panel = useEntityPanel<LegalHold>();
   const [confirm, confirmDialog] = useConfirm();
+
+  function openRequest(trigger: EventTarget | null) {
+    mutation.clear();
+    panel.create(trigger);
+  }
+
+  function openRelease(hold: LegalHold, trigger: HTMLElement | null) {
+    mutation.clear();
+    panel.edit(hold, trigger);
+  }
+
+  function done() {
+    panel.close();
+    reload();
+  }
 
   async function decide(
     hold: LegalHold,
@@ -78,7 +103,7 @@ export function LegalHoldPage() {
     label: string,
     trigger: HTMLElement | null,
   ) {
-    const { verb, done, tone } = DECISIONS[decision];
+    const { verb, done: notice, tone } = DECISIONS[decision];
     const yes = await confirm(
       {
         title: `${verb} the legal hold on ${hold.team.name} (${holdScopeLabel(hold)})?`,
@@ -91,11 +116,14 @@ export function LegalHoldPage() {
     if (
       await mutation.run(
         () => decideHold(hold.id, decision),
-        () => done,
+        () => notice,
       )
     )
       reload();
   }
+
+  const view = panel.view;
+  const releasing = view && view.mode !== "create" ? view.item : null;
 
   return (
     <>
@@ -103,37 +131,65 @@ export function LegalHoldPage() {
         title="Legal hold"
         description="A legal hold suspends every purge of a team's data, or of one user's data in a team: retention and Trash purges, deletion of an offboarded member's workspace, and the erasure of IP addresses from the audit log. Placing and releasing a hold each need a second site admin. The person held is not told, and can't see the hold."
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
       <ResourceView state={state} label="legal holds">
         {(data) => (
           <>
-            <RequestForm
-              teams={data.teams}
-              soleAdmin={data.selfApprovalAllowed}
-              mutation={mutation}
-              onRequested={reload}
-            />
-            {releasing && (
-              <ReleaseForm
-                hold={releasing}
-                mutation={mutation}
-                onDone={() => {
-                  setReleasing(null);
-                  reload();
-                }}
-                onCancel={() => setReleasing(null)}
-              />
-            )}
-            <Section title="Holds and requests">
-              <HoldTable
-                holds={data.holds}
-                pending={mutation.pending}
-                onDecide={(hold, decision, label, trigger) =>
-                  void decide(hold, decision, label, trigger)
-                }
-                onRelease={setReleasing}
-              />
-            </Section>
+            <ListSection
+              id="legal-holds"
+              title="Holds and requests"
+              count={data.holds.length}
+              addLabel="Request a hold"
+              onAdd={() => openRequest(document.activeElement)}
+              addRef={panel.addRef}
+            >
+              {data.holds.length === 0 ? (
+                <ListEmpty
+                  title="No legal holds yet."
+                  addLabel="Request a hold"
+                  onAdd={() => openRequest(document.activeElement)}
+                />
+              ) : (
+                <HoldTable
+                  holds={data.holds}
+                  pending={mutation.pending}
+                  onDecide={(hold, decision, label, trigger) =>
+                    void decide(hold, decision, label, trigger)
+                  }
+                  onRelease={openRelease}
+                />
+              )}
+              {data.selfApprovalAllowed && (
+                <p className="text-sm text-console-muted">
+                  You are this site&apos;s only active admin, so you can place and release holds you
+                  asked for yourself. They are flagged as self-approved.
+                </p>
+              )}
+            </ListSection>
+            <EntityPanel
+              open={panel.open}
+              onOpenChange={panel.onOpenChange}
+              returnFocus={panel.returnFocus}
+              title={
+                releasing ? `Ask to release the hold on ${holdName(releasing)}` : "Request a hold"
+              }
+              description={
+                releasing
+                  ? "The hold stays in force until a second site admin approves the release."
+                  : "A second site admin places the hold. The person held is not told."
+              }
+            >
+              {releasing ? (
+                <ReleaseForm hold={releasing} mutation={mutation} onDone={done} />
+              ) : (
+                <RequestForm
+                  teams={data.teams}
+                  soleAdmin={data.selfApprovalAllowed}
+                  mutation={mutation}
+                  onRequested={done}
+                />
+              )}
+            </EntityPanel>
           </>
         )}
       </ResourceView>
@@ -183,74 +239,64 @@ function RequestForm({
           ? `Requested a hold on ${hold.team.name}. You are the only site admin: you can place it yourself (it will be flagged).`
           : `Requested a hold on ${hold.team.name}. A second site admin must place it.`,
     );
-    if (done) {
-      setReason("");
-      setScope("team");
-      setUserId("");
-      onRequested();
-    }
+    if (done) onRequested();
   }
 
   return (
-    <Section title="Request a hold">
-      <form onSubmit={onSubmit} aria-label="Request a legal hold">
-        <FormRow className="mt-0">
-          <Field label="Team">
-            <Select required value={teamId} onChange={(e) => void chooseTeam(e.target.value)}>
-              <option value="">Choose a team…</option>
-              {teams.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <ChoiceGroup legend="Scope">
-            {(["team", "user"] as const).map((s) => (
-              <Radio
-                key={s}
-                name="scope"
-                value={s}
-                label={s === "team" ? "Whole team" : "One user's data in this team"}
-                checked={scope === s}
-                onChange={() => setScope(s)}
-              />
+    <form onSubmit={onSubmit} aria-label="Request a legal hold" className="flex flex-col gap-3">
+      <FormRow className="mt-0">
+        <Field label="Team">
+          <Select required value={teamId} onChange={(e) => void chooseTeam(e.target.value)}>
+            <option value="">Choose a team…</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
             ))}
-          </ChoiceGroup>
-          {scope === "user" && (
-            <Field label="User">
-              <Select required value={userId} onChange={(e) => setUserId(e.target.value)}>
-                <option value="">Choose a member…</option>
-                {roster.map((m) => (
-                  <option key={m.userId} value={m.userId}>
-                    {m.name} ({m.email})
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-        </FormRow>
-        <Field label="Reason" className="mb-3 max-w-2xl">
-          <Textarea
-            required
-            minLength={10}
-            maxLength={2000}
-            rows={3}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
+          </Select>
         </Field>
-        <Button type="submit" variant="primary" disabled={mutation.pending}>
+      </FormRow>
+      <ChoiceGroup legend="Scope">
+        {(["team", "user"] as const).map((s) => (
+          <Radio
+            key={s}
+            name="scope"
+            value={s}
+            label={s === "team" ? "Whole team" : "One user's data in this team"}
+            checked={scope === s}
+            onChange={() => setScope(s)}
+          />
+        ))}
+      </ChoiceGroup>
+      {scope === "user" && (
+        <Field label="User">
+          <Select required value={userId} onChange={(e) => setUserId(e.target.value)}>
+            <option value="">Choose a member…</option>
+            {roster.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name} ({m.email})
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <Field label="Reason">
+        <Textarea
+          required
+          minLength={10}
+          maxLength={2000}
+          rows={3}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Field>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
           Request hold
         </Button>
-      </form>
-      {soleAdmin && (
-        <p className="text-sm text-console-muted">
-          You are this site&apos;s only active admin, so you can place and release holds you asked
-          for yourself. They are flagged as self-approved.
-        </p>
-      )}
-    </Section>
+      </div>
+    </form>
   );
 }
 
@@ -258,12 +304,10 @@ function ReleaseForm({
   hold,
   mutation,
   onDone,
-  onCancel,
 }: {
   readonly hold: LegalHold;
   readonly mutation: Mutation;
   readonly onDone: () => void;
-  readonly onCancel: () => void;
 }) {
   const [reason, setReason] = useState("");
 
@@ -277,25 +321,26 @@ function ReleaseForm({
   }
 
   return (
-    <form onSubmit={onSubmit} aria-label="Ask to release a legal hold" className="mt-6">
-      <h2 className="m-0 mb-3 text-xl font-semibold">
-        Release the hold on {hold.team.name} ({holdScopeLabel(hold)})
-      </h2>
-      <Field label="Why can it end?" className="mb-3 max-w-2xl">
+    <form
+      onSubmit={onSubmit}
+      aria-label="Ask to release a legal hold"
+      className="flex flex-col gap-3"
+    >
+      <Field label="Why can it end?">
         <Textarea
           required
           minLength={10}
           maxLength={2000}
-          rows={2}
+          rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
       </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={mutation.pending}>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
           Ask to release
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );
@@ -315,9 +360,8 @@ function HoldTable({
     label: string,
     trigger: HTMLElement | null,
   ) => void;
-  readonly onRelease: (hold: LegalHold) => void;
+  readonly onRelease: (hold: LegalHold, trigger: HTMLElement | null) => void;
 }) {
-  if (holds.length === 0) return <EmptyState title="No legal holds yet." />;
   return (
     <Table caption="Holds and requests" hideCaption>
       <TableHead>
@@ -335,7 +379,7 @@ function HoldTable({
       <TableBody>
         {holds.map((hold) => (
           <TableRow key={hold.id}>
-            <TableCell>{hold.team.name}</TableCell>
+            <TableRowHeader>{hold.team.name}</TableRowHeader>
             <TableCell>{holdScopeLabel(hold)}</TableCell>
             <TableCell>
               {hold.requestedBy.name}
@@ -349,29 +393,13 @@ function HoldTable({
               <HoldStatus hold={hold} />
             </TableCell>
             <TableCell>
-              <div className="flex flex-wrap gap-1.5">
-                {BUTTONS.filter(([allowed]) => hold.actions[allowed]).map(
-                  ([allowed, decision, label]) => (
-                    <Button
-                      key={allowed}
-                      size="sm"
-                      variant={
-                        decision === "release" || DECISIONS[decision].tone === "primary"
-                          ? "secondary"
-                          : "danger"
-                      }
-                      disabled={pending}
-                      onClick={(e) =>
-                        decision === "release"
-                          ? onRelease(hold)
-                          : onDecide(hold, decision, label, eventTrigger(e))
-                      }
-                    >
-                      {label}
-                    </Button>
-                  ),
-                )}
-              </div>
+              <HoldActions
+                hold={hold}
+                name={holdName(hold)}
+                pending={pending}
+                onDecide={onDecide}
+                onRelease={onRelease}
+              />
             </TableCell>
           </TableRow>
         ))}

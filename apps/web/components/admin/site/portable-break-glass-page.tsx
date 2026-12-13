@@ -18,8 +18,11 @@ import {
   Button,
   Checkbox,
   EmptyState,
+  EntityPanel,
   Field,
   FormRow,
+  ListEmpty,
+  ListSection,
   Notice,
   PageHeader,
   Section,
@@ -31,14 +34,14 @@ import {
   TableHeader,
   TableRow,
   Textarea,
-  eventTrigger,
   useConfirm,
+  useEntityPanel,
   type BadgeTone,
 } from "../../ui/console";
 import { ErrorNotice, MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
-import { durationLabel } from "./break-glass-page";
+import { GrantActions, durationLabel } from "./break-glass-page";
 
 interface PageData extends PortableGrantList {
   readonly people: readonly SiteUser[];
@@ -82,6 +85,7 @@ export function PortableBreakGlassPage() {
   const mutation = useMutation();
   const [reading, setReading] = useState<PortableGrant | null>(null);
   const [confirm, confirmDialog] = useConfirm();
+  const panel = useEntityPanel<never>();
 
   async function decide(
     grant: PortableGrant,
@@ -127,33 +131,59 @@ export function PortableBreakGlassPage() {
     );
   }
 
+  function openRequest(trigger: EventTarget | null) {
+    mutation.clear();
+    panel.create(trigger);
+  }
+
+  const data = state.status === "ready" ? state.data : null;
   return (
     <>
       <PageHeader
         title="Portable memory access"
         description="Portable memories are the preferences that follow a person into every Workspace. Only their owner can read them. Break-glass gives one site admin read-only access to one person's portable memories for a limited time, after a second site admin approves. The person is notified, and every read is recorded in the Site audit log and in each of their Workspaces' audit views. A person's Workspace memories stay under Workspace break-glass."
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <ResourceView state={state} label="portable memory grants">
-        {(data) => (
-          <>
-            <RequestForm
-              people={data.people}
-              soleAdmin={data.selfApprovalAllowed}
-              mutation={mutation}
-              onRequested={reload}
+      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <ListSection
+        id="portable-grants"
+        title="Requests and grants"
+        count={data ? data.grants.length : null}
+        addLabel="Request access"
+        onAdd={() => openRequest(document.activeElement)}
+        addRef={panel.addRef}
+        addDisabled={!data}
+      >
+        <ResourceView state={state} label="portable memory grants">
+          {(d) => (
+            <GrantTable
+              grants={d.grants}
+              onDecide={(g, decision, trigger) => void decide(g, decision, trigger)}
+              onRead={setReading}
+              onRequest={openRequest}
+              pending={mutation.pending}
             />
-            <Section title="Requests and grants">
-              <GrantTable
-                grants={data.grants}
-                onDecide={(g, decision, trigger) => void decide(g, decision, trigger)}
-                onRead={setReading}
-                pending={mutation.pending}
-              />
-            </Section>
-          </>
+          )}
+        </ResourceView>
+      </ListSection>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title="Request access"
+        description="Read-only access to one person's portable memories for a limited time, after a second site admin approves."
+      >
+        {data && (
+          <RequestForm
+            people={data.people}
+            soleAdmin={data.selfApprovalAllowed}
+            mutation={mutation}
+            onRequested={() => {
+              panel.close();
+              reload();
+            }}
+          />
         )}
-      </ResourceView>
+      </EntityPanel>
       {confirmDialog}
     </>
   );
@@ -201,7 +231,7 @@ function RequestForm({
   }
 
   return (
-    <Section title="Request access">
+    <>
       <form onSubmit={onSubmit} aria-label="Request access to portable memories">
         <FormRow className="mt-0">
           <Field label="Person">
@@ -224,7 +254,7 @@ function RequestForm({
             </Select>
           </Field>
         </FormRow>
-        <Field label="Reason" className="mb-3 max-w-2xl">
+        <Field label="Reason" className="mb-3">
           <Textarea
             required
             minLength={10}
@@ -240,13 +270,20 @@ function RequestForm({
           checked={legalHold}
           onChange={(e) => setLegalHold(e.target.checked)}
         />
+        {mutation.error && <ErrorNotice error={mutation.error} />}
         <div>
-          <Button type="submit" variant="primary" disabled={mutation.pending}>
+          <Button type="submit" variant="primary" loading={mutation.pending}>
             Request access
           </Button>
         </div>
       </form>
-    </Section>
+      {soleAdmin && (
+        <p className="text-sm text-console-muted">
+          You are this site&apos;s only active admin, so you can approve your own request. The grant
+          is flagged as self-approved everywhere it appears.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -254,6 +291,7 @@ function GrantTable({
   grants,
   onDecide,
   onRead,
+  onRequest,
   pending,
 }: {
   readonly grants: readonly PortableGrant[];
@@ -263,9 +301,18 @@ function GrantTable({
     trigger: HTMLElement | null,
   ) => void;
   readonly onRead: (grant: PortableGrant) => void;
+  readonly onRequest: (trigger: EventTarget | null) => void;
   readonly pending: boolean;
 }) {
-  if (grants.length === 0) return <EmptyState title="No requests for portable memories yet." />;
+  if (grants.length === 0) {
+    return (
+      <ListEmpty
+        title="No requests for portable memories yet."
+        addLabel="Request access"
+        onAdd={() => onRequest(document.activeElement)}
+      />
+    );
+  }
   return (
     <Table caption="Requests and grants" hideCaption>
       <TableHead>
@@ -323,42 +370,16 @@ function GrantTable({
               )}
             </TableCell>
             <TableCell>
-              <div className="flex flex-wrap gap-1.5">
-                {g.actions.read && (
-                  <Button size="sm" variant="primary" onClick={() => onRead(g)}>
-                    Read
-                  </Button>
-                )}
-                {g.actions.approve && (
-                  <Button
-                    size="sm"
-                    disabled={pending}
-                    onClick={(e) => onDecide(g, "approve", eventTrigger(e))}
-                  >
-                    Approve
-                  </Button>
-                )}
-                {g.actions.deny && (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={pending}
-                    onClick={(e) => onDecide(g, "deny", eventTrigger(e))}
-                  >
-                    Deny
-                  </Button>
-                )}
-                {g.actions.revoke && (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={pending}
-                    onClick={(e) => onDecide(g, "revoke", eventTrigger(e))}
-                  >
-                    {g.status === "pending" ? "Withdraw" : "Revoke"}
-                  </Button>
-                )}
-              </div>
+              <GrantActions
+                actions={g.actions}
+                pending={g.status === "pending"}
+                busy={pending}
+                read={`Read ${g.subject.name}'s portable memories`}
+                about={`${g.requestedBy.name}'s access to ${g.subject.name}'s portable memories`}
+                request={`${g.requestedBy.name}'s request for ${g.subject.name}'s portable memories`}
+                onRead={() => onRead(g)}
+                onDecide={(decision, trigger) => onDecide(g, decision, trigger)}
+              />
             </TableCell>
           </TableRow>
         ))}

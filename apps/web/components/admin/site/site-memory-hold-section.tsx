@@ -12,8 +12,10 @@ import {
 import {
   Badge,
   Button,
-  EmptyState,
+  EntityPanel,
   Field,
+  ListEmpty,
+  ListSection,
   Section,
   Table,
   TableBody,
@@ -21,14 +23,15 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableRowHeader,
   Textarea,
-  eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
-import { BUTTONS, DECISIONS, HoldStatus } from "./legal-hold-parts";
+import { DECISIONS, HoldActions, HoldStatus } from "./legal-hold-parts";
 
 /** What placing and releasing a Site-wide hold does, in the confirmation's words. */
 const SITE_DONE: Partial<Record<HoldDecision, string>> = {
@@ -36,15 +39,36 @@ const SITE_DONE: Partial<Record<HoldDecision, string>> = {
   "release/approve": "Released: Site memory purges and version pruning may resume.",
 };
 
+/** A Site-wide hold in words, for its row's icon names: "Site memory (requested by Ivy)". */
+function siteHoldName(hold: SiteLegalHold): string {
+  return `Site memory (requested by ${hold.requestedBy.name})`;
+}
+
 /**
  * Site-wide legal hold (v1.3 SM28, KOBE-647; `/v1/site/site-legal-hold`) on the legal hold page:
  * holds the Site's own memory, which belongs to no team. Same two-person rule as Workspace holds.
+ * List first (KOBE-997): "Request a Site-wide hold" and "Ask to release" open the side panel.
  */
 export function SiteMemoryHoldSection() {
   const { state, reload } = useResource(listSiteHolds);
   const mutation = useMutation();
-  const [releasing, setReleasing] = useState<SiteLegalHold | null>(null);
+  const panel = useEntityPanel<SiteLegalHold>();
   const [confirm, confirmDialog] = useConfirm();
+
+  function openRequest(trigger: EventTarget | null) {
+    mutation.clear();
+    panel.create(trigger);
+  }
+
+  function openRelease(hold: SiteLegalHold, trigger: HTMLElement | null) {
+    mutation.clear();
+    panel.edit(hold, trigger);
+  }
+
+  function done() {
+    panel.close();
+    reload();
+  }
 
   async function decide(
     hold: SiteLegalHold,
@@ -52,7 +76,7 @@ export function SiteMemoryHoldSection() {
     label: string,
     trigger: HTMLElement | null,
   ) {
-    const { verb, done, tone } = DECISIONS[decision];
+    const { verb, done: notice, tone } = DECISIONS[decision];
     const yes = await confirm(
       { title: `${verb} the Site-wide legal hold?`, confirmLabel: label, tone },
       trigger,
@@ -61,11 +85,14 @@ export function SiteMemoryHoldSection() {
     if (
       await mutation.run(
         () => decideSiteHold(hold.id, decision),
-        () => SITE_DONE[decision] ?? done,
+        () => SITE_DONE[decision] ?? notice,
       )
     )
       reload();
   }
+
+  const view = panel.view;
+  const releasing = view && view.mode !== "create" ? view.item : null;
 
   return (
     <Section title="Site memory (Site-wide hold)">
@@ -78,7 +105,7 @@ export function SiteMemoryHoldSection() {
         wrote; a whole-team hold doesn&apos;t cover Site memory. Placing and releasing need a second
         site admin.
       </p>
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
       <ResourceView state={state} label="Site-wide legal holds">
         {(data) => (
           <>
@@ -87,30 +114,54 @@ export function SiteMemoryHoldSection() {
                 {data.active ? "Site memory is held" : "Site memory is not held"}
               </Badge>
             </p>
-            <SiteRequestForm
-              soleAdmin={data.selfApprovalAllowed}
-              mutation={mutation}
-              onRequested={reload}
-            />
-            {releasing && (
-              <SiteReleaseForm
-                hold={releasing}
-                mutation={mutation}
-                onDone={() => {
-                  setReleasing(null);
-                  reload();
-                }}
-                onCancel={() => setReleasing(null)}
-              />
-            )}
-            <SiteHoldTable
-              holds={data.holds}
-              pending={mutation.pending}
-              onDecide={(hold, decision, label, trigger) =>
-                void decide(hold, decision, label, trigger)
+            <ListSection
+              id="site-wide-holds"
+              level={3}
+              className="mt-4"
+              title="Site-wide holds"
+              count={data.holds.length}
+              addLabel="Request a Site-wide hold"
+              onAdd={() => openRequest(document.activeElement)}
+              addRef={panel.addRef}
+            >
+              {data.holds.length === 0 ? (
+                <ListEmpty
+                  title="No Site-wide holds yet."
+                  addLabel="Request a Site-wide hold"
+                  onAdd={() => openRequest(document.activeElement)}
+                />
+              ) : (
+                <SiteHoldTable
+                  holds={data.holds}
+                  pending={mutation.pending}
+                  onDecide={(hold, decision, label, trigger) =>
+                    void decide(hold, decision, label, trigger)
+                  }
+                  onRelease={openRelease}
+                />
+              )}
+            </ListSection>
+            <EntityPanel
+              open={panel.open}
+              onOpenChange={panel.onOpenChange}
+              returnFocus={panel.returnFocus}
+              title={releasing ? "Ask to release the Site-wide hold" : "Request a Site-wide hold"}
+              description={
+                releasing
+                  ? "The hold stays in force until a second site admin approves the release."
+                  : "A second site admin places the hold."
               }
-              onRelease={setReleasing}
-            />
+            >
+              {releasing ? (
+                <SiteReleaseForm hold={releasing} mutation={mutation} onDone={done} />
+              ) : (
+                <SiteRequestForm
+                  soleAdmin={data.selfApprovalAllowed}
+                  mutation={mutation}
+                  onRequested={done}
+                />
+              )}
+            </EntityPanel>
           </>
         )}
       </ResourceView>
@@ -139,27 +190,31 @@ function SiteRequestForm({
           ? "Requested a Site-wide hold. You are the only site admin: you can place it yourself (it will be flagged)."
           : "Requested a Site-wide hold. A second site admin must place it.",
     );
-    if (done) {
-      setReason("");
-      onRequested();
-    }
+    if (done) onRequested();
   }
 
   return (
-    <form onSubmit={onSubmit} aria-label="Request a Site-wide legal hold" className="mb-4">
-      <Field label="Reason for the Site-wide hold" className="mb-3 max-w-2xl">
+    <form
+      onSubmit={onSubmit}
+      aria-label="Request a Site-wide legal hold"
+      className="flex flex-col gap-3"
+    >
+      <Field label="Reason for the Site-wide hold">
         <Textarea
           required
           minLength={10}
           maxLength={2000}
-          rows={2}
+          rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
       </Field>
-      <Button type="submit" variant="primary" disabled={mutation.pending}>
-        Request Site-wide hold
-      </Button>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
+          Request Site-wide hold
+        </Button>
+      </div>
     </form>
   );
 }
@@ -168,12 +223,10 @@ function SiteReleaseForm({
   hold,
   mutation,
   onDone,
-  onCancel,
 }: {
   readonly hold: SiteLegalHold;
   readonly mutation: Mutation;
   readonly onDone: () => void;
-  readonly onCancel: () => void;
 }) {
   const [reason, setReason] = useState("");
 
@@ -187,22 +240,26 @@ function SiteReleaseForm({
   }
 
   return (
-    <form onSubmit={onSubmit} aria-label="Ask to release the Site-wide hold" className="mb-4">
-      <Field label="Why can the Site-wide hold end?" className="mb-3 max-w-2xl">
+    <form
+      onSubmit={onSubmit}
+      aria-label="Ask to release the Site-wide hold"
+      className="flex flex-col gap-3"
+    >
+      <Field label="Why can the Site-wide hold end?">
         <Textarea
           required
           minLength={10}
           maxLength={2000}
-          rows={2}
+          rows={3}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
         />
       </Field>
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="primary" disabled={mutation.pending}>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
           Ask to release
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
       </div>
     </form>
   );
@@ -222,9 +279,8 @@ function SiteHoldTable({
     label: string,
     trigger: HTMLElement | null,
   ) => void;
-  readonly onRelease: (hold: SiteLegalHold) => void;
+  readonly onRelease: (hold: SiteLegalHold, trigger: HTMLElement | null) => void;
 }) {
-  if (holds.length === 0) return <EmptyState title="No Site-wide holds yet." />;
   return (
     <Table caption="Site-wide holds" hideCaption>
       <TableHead>
@@ -240,41 +296,25 @@ function SiteHoldTable({
       <TableBody>
         {holds.map((hold) => (
           <TableRow key={hold.id}>
-            <TableCell>
+            <TableRowHeader>
               {hold.requestedBy.name}
               <br />
-              <span className="text-sm text-console-muted">
+              <span className="text-sm font-normal text-console-muted">
                 <DateTime value={hold.requestedAt} />
               </span>
-            </TableCell>
+            </TableRowHeader>
             <TableCell>{hold.reason}</TableCell>
             <TableCell>
               <HoldStatus hold={hold} />
             </TableCell>
             <TableCell>
-              <div className="flex flex-wrap gap-1.5">
-                {BUTTONS.filter(([allowed]) => hold.actions[allowed]).map(
-                  ([allowed, decision, label]) => (
-                    <Button
-                      key={allowed}
-                      size="sm"
-                      variant={
-                        decision === "release" || DECISIONS[decision].tone === "primary"
-                          ? "secondary"
-                          : "danger"
-                      }
-                      disabled={pending}
-                      onClick={(e) =>
-                        decision === "release"
-                          ? onRelease(hold)
-                          : onDecide(hold, decision, label, eventTrigger(e))
-                      }
-                    >
-                      {label}
-                    </Button>
-                  ),
-                )}
-              </div>
+              <HoldActions
+                hold={hold}
+                name={siteHoldName(hold)}
+                pending={pending}
+                onDecide={onDecide}
+                onRelease={onRelease}
+              />
             </TableCell>
           </TableRow>
         ))}

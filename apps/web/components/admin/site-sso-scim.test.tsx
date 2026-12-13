@@ -1,4 +1,4 @@
-// @vitest-environment happy-dom
+// @vitest-environment jsdom
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,7 +52,7 @@ async function openPanel() {
   await userEvent.click(
     await screen.findByRole("button", { name: /SCIM provisioning for Contoso/ }),
   );
-  return screen.findByRole("region", { name: "SCIM provisioning: Contoso" });
+  return screen.findByRole("dialog", { name: "SCIM provisioning: Contoso" });
 }
 
 describe("SCIM tokens on the single sign-on page (KOBE-631)", () => {
@@ -70,14 +70,24 @@ describe("SCIM tokens on the single sign-on page (KOBE-631)", () => {
     });
     const panel = await openPanel();
     expect(await within(panel).findByText(SCIM_URL)).toBeTruthy();
-    await userEvent.click(within(panel).getByRole("button", { name: "Create token" }));
+    expect(within(panel).getByRole("heading", { name: "Tokens (0)" })).toBeTruthy();
+    expect(within(panel).getByText("No SCIM token yet.")).toBeTruthy();
+    // LP-3: the + and the empty state's own button.
+    const creates = within(panel).getAllByRole("button", { name: "Create a token" });
+    expect(creates).toHaveLength(2);
+    await userEvent.click(must(creates[0]));
+    // Shown once, inside the panel, with Copy.
     expect((await within(panel).findByTestId("scim-token")).textContent).toBe(TOKEN);
     expect(within(panel).getByText(/shows it only once/)).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Copy the token" })).toBeTruthy();
+    expect(within(panel).getByRole("heading", { name: "Tokens (1)" })).toBeTruthy();
+    // One live token: no further Create, Rotate instead.
+    expect(within(panel).queryByRole("button", { name: "Create a token" })).toBeNull();
     expect(calls.some((c) => c.method === "POST" && c.url === `${BASE}/p-1/scim/tokens`)).toBe(
       true,
     );
     // Hidden, the token is gone from the page for good.
-    await userEvent.click(within(panel).getByRole("button", { name: "Hide" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Hide the token" }));
     expect(document.body.innerHTML).not.toContain(TOKEN);
     expect(within(panel).getByText("kobe_scim_AAAA…")).toBeTruthy();
   });
@@ -103,14 +113,18 @@ describe("SCIM tokens on the single sign-on page (KOBE-631)", () => {
       ],
     });
     const panel = await openPanel();
-    await userEvent.click(await within(panel).findByRole("button", { name: /Rotate/ }));
+    await userEvent.click(
+      await within(panel).findByRole("button", { name: "Rotate token kobe_scim_AAAA…" }),
+    );
     expect(
       await within(panel).findByText(/old token keeps working until you revoke it/),
     ).toBeTruthy();
     // Two live: no further rotation offered.
     expect(within(panel).queryByRole("button", { name: /Rotate/ })).toBeNull();
     const oldRow = must(within(panel).getByText("kobe_scim_AAAA…").closest("tr"));
-    await userEvent.click(within(oldRow).getByRole("button", { name: /Revoke/ }));
+    const revoke = within(oldRow).getByRole("button", { name: "Revoke token kobe_scim_AAAA…" });
+    expect(revoke.getAttribute("data-variant")).toBe("danger");
+    await userEvent.click(revoke);
     const text = await answerConfirm(/Revoke the token kobe_scim_AAAA/, "Revoke");
     expect(text).toContain("can't be turned back on");
     expect(await within(panel).findByText("Token revoked.")).toBeTruthy();

@@ -64,7 +64,11 @@ test("a Site admin makes a Site memory Policy with the toggle and undoes it", as
   await expect(panel.getByRole("group", { name: "Policy budget" })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
-  const add = panel.getByRole("form", { name: "Add to Site memories" });
+  // List first (KOBE-997): the list's + opens the add form in a side panel.
+  await panel.getByRole("button", { name: "Add to Site memories" }).first().click();
+  const add = page
+    .getByRole("dialog", { name: "Add to Site memories" })
+    .getByRole("form", { name: "Add to Site memories" });
   await add.getByLabel("New memory").fill(text);
   await add.getByRole("button", { name: "Save memory" }).click();
   await expect(panel.getByText("Memory saved.", { exact: true })).toBeVisible({
