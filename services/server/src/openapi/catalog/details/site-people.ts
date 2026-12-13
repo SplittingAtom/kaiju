@@ -264,6 +264,8 @@ const SiteSettings = untyped(
     fileVersionKeepDays: int,
     smartStartersAllowed: bool,
     contextStartersAllowed: bool,
+    skillsSetupMode: bool,
+    skillsSetupModeUntil: nullable(dateTime),
   }),
 );
 const Branding = named("SiteBranding", siteBrandingSchema);

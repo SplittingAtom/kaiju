@@ -1,0 +1,5 @@
+title: QuickSetup for Site admins to set up skills fast
+summary: With Setup mode on in Site settings, Site admins get QuickSetup on the Skills page to copy, move and remove skills between the Catalog, a Workspace and Mine.
+guide: agents/skills.md#quicksetup-setup-mode
+audience: admin
+icon: wand

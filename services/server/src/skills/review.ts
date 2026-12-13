@@ -407,93 +407,101 @@ export function decideReview(
   at: { skillId: string; version: number },
   decision: Decision,
 ): Promise<DecideResult> {
+  return withTeam(db, teamId, (tx) => decideReviewIn(tx, teamId, at, decision));
+}
+
+/** {@link decideReview} inside a transaction already in the team (QuickSetup, KOBE-993). */
+export async function decideReviewIn(
+  tx: KaijuTx,
+  teamId: string,
+  at: { skillId: string; version: number },
+  decision: Decision,
+): Promise<DecideResult> {
   const key = and(
     eq(teamSkillReviews.teamId, teamId),
     eq(teamSkillReviews.skillId, at.skillId),
     eq(teamSkillReviews.version, at.version),
   );
-  return withTeam(db, teamId, async (tx) => {
-    const [current] = await tx.select().from(teamSkillReviews).where(key).for("update");
-    if (!current) return { ok: false, error: "not_found" };
-    if (decision.expectedStatus !== undefined && current.status !== decision.expectedStatus) {
-      return { ok: false, error: "changed_since_approval" };
-    }
-    // An approved version a rescan suspended because it could not finish may be approved again.
-    if (current.status === decision.status && current.suspendedAt === null)
-      return { ok: false, error: "unchanged" };
-    // A blocklisted bundle can still be rejected, never approved (KOBE-81).
-    const blocked = await isBlocked(tx, current.contentHash);
-    if (decision.status === "approved" && blocked) return { ok: false, error: "blocklisted" };
-    const verdict = reviewVerdict(current);
-    const digest = findingsDigest(current);
-    if (decision.status === "approved") {
-      const refused = approvalRefusal(current, verdict, digest, decision);
-      if (refused) return { ok: false, error: refused };
-    }
-    if (decision.status === "approved" && verdict === "block") {
-      await recordAudit(tx, {
-        action: "skill.scan.override",
-        teamId,
-        target: {
-          skillId: at.skillId,
-          slug: current.slug,
-          version: at.version,
-          bundleHash: current.contentHash,
-          findings: current.findings.filter((f) => f.severity === "block").length,
-          rules: [
-            ...new Set(current.findings.filter((f) => f.severity === "block").map((f) => f.rule)),
-          ].sort(),
-          // The reason is the review note, which a later decision overwrites; its hash here
-          // keeps the override's reason tamper-evident (review S6).
-          reasonSha256: sha256(decision.note ?? ""),
-        },
-      });
-    }
-    const reviewedAt = new Date();
-    await tx
-      .update(teamSkillReviews)
-      .set({
-        status: decision.status,
-        reviewedBy: decision.reviewerId,
-        reviewedAt,
-        reviewNote: decision.note,
-        // A decision answers a suspension (KOBE-313).
-        suspendedAt: null,
-        suspendedReason: null,
-        // An unfinished rescan's period starts again from the next one (review g79 M1).
-        rescanIncompleteSince: null,
-        rescanIncompleteRuleSet: null,
-      })
-      .where(key);
+  const [current] = await tx.select().from(teamSkillReviews).where(key).for("update");
+  if (!current) return { ok: false, error: "not_found" };
+  if (decision.expectedStatus !== undefined && current.status !== decision.expectedStatus) {
+    return { ok: false, error: "changed_since_approval" };
+  }
+  // An approved version a rescan suspended because it could not finish may be approved again.
+  if (current.status === decision.status && current.suspendedAt === null)
+    return { ok: false, error: "unchanged" };
+  // A blocklisted bundle can still be rejected, never approved (KOBE-81).
+  const blocked = await isBlocked(tx, current.contentHash);
+  if (decision.status === "approved" && blocked) return { ok: false, error: "blocklisted" };
+  const verdict = reviewVerdict(current);
+  const digest = findingsDigest(current);
+  if (decision.status === "approved") {
+    const refused = approvalRefusal(current, verdict, digest, decision);
+    if (refused) return { ok: false, error: refused };
+  }
+  if (decision.status === "approved" && verdict === "block") {
     await recordAudit(tx, {
-      action: "skill.reviewed",
+      action: "skill.scan.override",
       teamId,
       target: {
         skillId: at.skillId,
         slug: current.slug,
         version: at.version,
-        decision: decision.status,
-        previous: current.status,
-        flagged: current.flagged,
-        verdict,
-        ...(decision.status === "approved" && verdict !== "pass"
-          ? { acknowledged: true as const, findingsSha256: digest }
-          : {}),
+        bundleHash: current.contentHash,
+        findings: current.findings.filter((f) => f.severity === "block").length,
+        rules: [
+          ...new Set(current.findings.filter((f) => f.severity === "block").map((f) => f.rule)),
+        ].sort(),
+        // The reason is the review note, which a later decision overwrites; its hash here
+        // keeps the override's reason tamper-evident (review S6).
+        reasonSha256: sha256(decision.note ?? ""),
       },
     });
-    const semvers = await semversOf(tx, teamId, [current]);
-    const review: ReviewRecord = {
-      ...current,
-      semver: semvers.get(`${current.skillId}:${current.version}`) ?? legacySemver(current.version),
+  }
+  const reviewedAt = new Date();
+  await tx
+    .update(teamSkillReviews)
+    .set({
       status: decision.status,
       reviewedBy: decision.reviewerId,
       reviewedAt,
       reviewNote: decision.note,
-      blocked,
+      // A decision answers a suspension (KOBE-313).
       suspendedAt: null,
-    };
-    return { ok: true, review };
+      suspendedReason: null,
+      // An unfinished rescan's period starts again from the next one (review g79 M1).
+      rescanIncompleteSince: null,
+      rescanIncompleteRuleSet: null,
+    })
+    .where(key);
+  await recordAudit(tx, {
+    action: "skill.reviewed",
+    teamId,
+    target: {
+      skillId: at.skillId,
+      slug: current.slug,
+      version: at.version,
+      decision: decision.status,
+      previous: current.status,
+      flagged: current.flagged,
+      verdict,
+      ...(decision.status === "approved" && verdict !== "pass"
+        ? { acknowledged: true as const, findingsSha256: digest }
+        : {}),
+    },
   });
+  const semvers = await semversOf(tx, teamId, [current]);
+  const review: ReviewRecord = {
+    ...current,
+    semver: semvers.get(`${current.skillId}:${current.version}`) ?? legacySemver(current.version),
+    status: decision.status,
+    reviewedBy: decision.reviewerId,
+    reviewedAt,
+    reviewNote: decision.note,
+    blocked,
+    suspendedAt: null,
+  };
+  return { ok: true, review };
 }
 
 /**

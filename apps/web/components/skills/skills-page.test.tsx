@@ -149,4 +149,40 @@ describe("reaching the Skills page", () => {
     expect(skillTab("nope")).toBe("team");
     expect(skillTab(undefined)).toBe("team");
   });
+
+  describe("QuickSetup link (KOBE-993)", () => {
+    const ME_ROUTE = (siteRole: string | null) =>
+      [200, { user: { id: "u-me", name: "Ada", email: "ada@x.io" }, siteRole }] as const;
+
+    it("shows it to a Site admin while Setup mode is on", async () => {
+      stubApi({
+        ...ROUTES,
+        "GET /v1/me": ME_ROUTE("admin"),
+        "GET /v1/site/skills/quick-setup/status": [200, { on: true, until: null }],
+      });
+      renderTeam(<SkillsPage />, MEMBER);
+      const link = await screen.findByRole("link", { name: "QuickSetup" });
+      expect(link.getAttribute("href")).toBe("/me/skills/quick-setup");
+    });
+
+    it("hides it from members and while Setup mode is off", async () => {
+      stubApi({
+        ...ROUTES,
+        "GET /v1/me": ME_ROUTE(null),
+        "GET /v1/site/skills/quick-setup/status": [200, { on: true, until: null }],
+      });
+      renderTeam(<SkillsPage />, MEMBER);
+      expect(await screen.findByText("house-style")).toBeDefined();
+      expect(screen.queryByRole("link", { name: "QuickSetup" })).toBeNull();
+      cleanup();
+      stubApi({
+        ...ROUTES,
+        "GET /v1/me": ME_ROUTE("owner"),
+        "GET /v1/site/skills/quick-setup/status": [200, { on: false, until: null }],
+      });
+      renderTeam(<SkillsPage />, MEMBER);
+      expect(await screen.findByText("house-style")).toBeDefined();
+      expect(screen.queryByRole("link", { name: "QuickSetup" })).toBeNull();
+    });
+  });
 });
