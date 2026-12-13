@@ -100,6 +100,23 @@ are on each Team console home). The tiles are for site admins (the System health
 Owner and Admins who manage site settings), refresh every minute while the page is open, and a
 tile that could not be loaded says so while the others show.
 
+## Lists, panels and row actions
+
+Pages that hold a list (invitations, teams, Admins, grants, custom domains, blocked hashes, topic
+tags and more) show the list first. Its heading gives the number of items, for example
+**Custom domains (3)**, and the **+** beside it opens the form for a new item in a panel that
+slides in from the right (the button's tooltip names it, for example **Add a domain**). An empty
+list says so and has the same button, with its label, under the message. The list stays visible
+while the panel is open; **Escape** or **Close** closes it, and focus goes back to the button that
+opened it. If you typed something you haven't saved, Kaiju asks **Discard your changes?** first
+(**Keep editing** or **Discard and close**). Saving closes the panel and the page says what
+changed; an error shows inside the panel, with what you typed kept.
+
+Each row's actions are icons: hover or tab to one to see its name, which includes the item (for
+example **Remove Ada**). Red icons remove, revoke or delete something and still ask before they
+do. Where an item has more to show than its row, its name is a link that opens its details in the
+panel, with an **Edit** (or **Rename**) button; the row's pencil icon goes straight to editing.
+
 ## People
 
 - **Users**: everyone with a Kaiju account: site role, two-factor status, deactivate and reactivate.
@@ -133,9 +150,15 @@ tile that could not be loaded says so while the others show.
   create SCIM tokens so the provider provisions and deactivates accounts, and **Require single
   sign-on** (password and passkey sign-in off). See
   [Single sign-on](single-sign-on.md).
-- **Invitations**: invite people by email; resend or revoke open invitations.
-- **Site roles**: who is Owner and who are Admins, and two grants that sit beside the roles and
-  are given and taken by Site admins (audited as `identity.site_grant.granted` and `.revoked`):
+- **Invitations**: **Open invitations** lists who was invited, by whom, when and until when.
+  **Invite someone** (the **+**) asks for an **Email address**, then **Send invitation**. Each row
+  has **Resend the invitation to** _email_ and **Revoke the invitation to** _email_ (asks first).
+- **Site roles**: **Owner and Admins** lists who is Owner and who are Admins. The Owner adds an
+  Admin with **Grant Admin** (the **+**: choose a **User**, then **Make Admin**) and removes one
+  with the red **Revoke Admin from** _name_ icon; **Transfer ownership** stays at the bottom of
+  the page. Two grants sit beside the roles, each a list of its own with a **+** (**Give Skill
+  reviewer**, **Give Site memory steward**) and a red **Take** icon per person; Site admins give
+  and take them (audited as `identity.site_grant.granted` and `.revoked`):
   - **Skill reviewers** review Skill Registry submissions.
   - **Site memory stewards** curate Site memory: they add, edit, archive and pin the facts and
     conventions every workspace sees, and accept or dismiss the proposals team admins send to
@@ -145,21 +168,24 @@ tile that could not be loaded says so while the others show.
 
 ## Teams and agents
 
-- **Teams**: create teams (workspaces) with their first team admin, rename them, and delete them
-  (see [Deleting a workspace](#deleting-a-workspace) below). **Manage
-  members** opens a team's members: name, email, team role, how they joined (invitation, site
-  admin, or "Managed by _provider_" for single sign-on) and whether the account is active. From
-  there you can:
-  - **Add existing users** without an invitation: search by name or email, tick one or several,
+- **Teams**: **Create a team** (the **+**) asks for the **Name**, the **Slug** (suggested from the
+  name, fixed once created) and the **First team admin**. Each row has **Rename** (pencil icon),
+  **Manage members** (people icon) and, for those the approval rule allows, the red **Delete
+  workspace** icon (see [Deleting a workspace](#deleting-a-workspace) below). A team's name, or
+  **Manage members**, opens its details in the side panel: slug, state, created, **Rename**, and
+  its **Members** list: name, email, team role, how they joined (invitation, site admin, or
+  "Managed by _provider_" for single sign-on) and whether the account is active. From there you
+  can:
+  - **Add existing users** (the **+** beside **Members**) without an invitation: search by name or email, tick one or several,
     choose a team role (Member, Contributor or Team admin) and **Add**. They are in the team at
     once and are told in Kaiju (and by email); a pending invitation of theirs to the team is
     withdrawn. Deactivated users and accounts whose email address isn't verified (for example a
     single sign-on account whose provider didn't vouch for the address) can't be added: invite
     those people instead.
-  - **Change a team role** or **Remove** a member, with the same rules and effects as the Team
+  - **Change a team role** or **Remove** a member (red icon), with the same rules and effects as the Team
     console: a team always keeps one active team admin; a removed member's schedules there pause,
     their sandbox is cleaned up and their shared threads go private.
-  - **Take over** a membership the identity provider manages: it can't be changed or removed
+  - **Take over** (icon) a membership the identity provider manages: it can't be changed or removed
     until you do, and the identity provider stops managing it from then on.
 
   You can't add yourself or change your own membership here: site admins reach team content only
@@ -173,7 +199,9 @@ tile that could not be loaded says so while the others show.
   turn a member's assigned agent into a site-owned gallery agent (see
   [Agents](../agents/agents.md#adopt-an-agent-into-a-roster)).
 - **Skill Registry**, **Skill reviews** and **Skill tags**: the registry's rules and judge, the
-  review queue for submitted skills, and topic tags and site default skills.
+  review queue for submitted skills, and topic tags and site default skills. In **Skill tags**,
+  **Add a topic tag** (the **+** by **Topic tags**) takes the **New topic tag**; each tag has
+  **Rename** (pencil icon, then **Save name**) and **Retire** or **Restore**.
 
 ### Deleting a workspace
 
@@ -191,7 +219,7 @@ requested**, **Pending deletion until** _date_, **Deleting** (with the current s
 **Deletion requested or pending**, and **Deleted**, where deleted workspaces are listed (they offer
 nothing to change; their audit log and records are kept).
 
-1. **Delete workspace…** (in the workspace's row, shown only to the people the rule allows) opens
+1. **Delete workspace** (the red icon in the workspace's row, shown only to the people the rule allows) opens
    a dialog that shows, before anything is written:
    - what would be deleted: members (and how many are in no other workspace), conversations (Trash
      included), projects, files in storage and their size, agents, skills, schedules and enabled
@@ -211,7 +239,7 @@ nothing to change; their audit log and records are kept).
    then **Ask to delete**. Nothing changes yet; every site admin and the workspace's admins get an
    email with the reason.
 
-2. **Deletion** in the row opens the deletion's panel: who asked, when and why, and the actions you
+2. **Deletion** (the shield icon in the row, once a deletion is requested) opens the deletion's panel: who asked, when and why, and the actions you
    may take. **Approve deletion…** (for someone the rule allows; not the person who asked while
    another site admin could approve) shows the same summary again, recomputed, and asks for the
    slug once more. **Deny** clears someone else's request; **Withdraw request** clears your own.
@@ -425,14 +453,18 @@ whether one stopped (see the install guide's "Workspace deletion").
 ## Safety
 
 - **Egress ceiling**: the domains any team may enable, with presets; site-scope access requests;
-  marking a domain internal (same cluster). See [Internet access](../internet-and-approvals/internet-access.md).
+  marking a domain internal (same cluster). **Add a domain** (the **+** by **Custom domains**)
+  takes the **Domain** and an optional **Note**; the red **Delete** _domain_ icon removes it from
+  every team that enabled it, after asking. See [Internet access](../internet-and-approvals/internet-access.md).
 - **Policy floor**: site-wide deny and ask rules, the minimum approval mode every team inherits,
   and remember limits. **Agent and kernel variables** sets the default for whether an agent that
   reads the Variables tab of an open Python file sees the values of strings, bytes and containers
   (off by default: it gets names, types and sizes, and only the values of numbers, booleans and
   None). A team can choose otherwise. See
   [The agent and the file you have open](../files/notebooks.md#the-agent-and-the-file-you-have-open).
-- **Skill blocklist**: skill content that never loads anywhere on the site.
+- **Skill blocklist**: skill content that never loads anywhere on the site. **Block a hash** (the
+  **+** by **Blocked skill hashes**) takes the **Bundle hash (SHA-256)** and a **Reason**; the red
+  **Remove** icon lifts a block, after asking.
 
 ## Governance
 

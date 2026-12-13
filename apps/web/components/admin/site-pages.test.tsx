@@ -11,6 +11,13 @@ import { TeamsPage } from "./site/teams-page";
 import { UsersPage } from "./site/users-page";
 import { forbidNativeConfirm, ME, answerConfirm, renderSite, stubApi, summary } from "./testing";
 
+/** KOBE-997: the grant's form opens in a side panel from the list's +. */
+async function openForm(name: string): Promise<HTMLElement> {
+  const [add] = await screen.findAllByRole("button", { name });
+  await userEvent.click(must(add));
+  return screen.findByRole("form", { name });
+}
+
 const user = (id: string, name: string, siteRole: string, deactivatedAt: string | null = null) => ({
   id,
   name,
@@ -296,12 +303,18 @@ describe("Invitations", () => {
       "DELETE /v1/site/invites/i-1": [204],
     });
     renderSite(<SiteInvitesPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Resend the invitation to new@x.io" }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Resend the invitation to new@x.io" }),
+    );
     await screen.findByText("Invitation sent to new@x.io.");
-    await userEvent.click(screen.getByRole("button", { name: "Revoke the invitation to new@x.io" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Revoke the invitation to new@x.io" }),
+    );
     await answerConfirm("Revoke the invitation to new@x.io?", "Cancel");
     expect(summary(calls)).not.toContain("DELETE /v1/site/invites/i-1");
-    await userEvent.click(screen.getByRole("button", { name: "Revoke the invitation to new@x.io" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Revoke the invitation to new@x.io" }),
+    );
     expect(await answerConfirm("Revoke the invitation to new@x.io?", "Revoke")).toMatch(
       /link stops working/,
     );
@@ -323,7 +336,7 @@ describe("Invitations", () => {
     // LP-3: the empty state's own button opens the panel; the error shows inside it.
     const buttons = screen.getAllByRole("button", { name: "Invite someone" });
     expect(buttons).toHaveLength(2);
-    await userEvent.click(buttons[1]!);
+    await userEvent.click(must(buttons[1]));
     const panel = await screen.findByRole("dialog", { name: "Invite someone" });
     await userEvent.type(within(panel).getByLabelText("Email address"), "b@x.io");
     await userEvent.click(within(panel).getByRole("button", { name: "Send invitation" }));
@@ -350,13 +363,12 @@ describe("Site roles", () => {
     renderSite(<RolesPage />, "admin");
     await screen.findByRole("table");
     expect(screen.getByText(/Only the Owner grants or revokes Admin/)).toBeTruthy();
-    await screen.findByRole("form", { name: "Give Skill reviewer" });
-    // And Site memory stewards (KOBE-380).
-    await screen.findByRole("form", { name: "Give Site memory steward" });
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Make Skill reviewer",
-      "Make Site memory steward",
-    ]);
+    expect(screen.getByRole("heading", { name: "Owner and Admins (2)" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Grant Admin" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Revoke Admin/ })).toBeNull();
+    // Admins still give Skill reviewer and (KOBE-380) Site memory steward.
+    expect((await screen.findAllByRole("button", { name: "Give Skill reviewer" })).length).toBe(2);
+    expect(screen.getAllByRole("button", { name: "Give Site memory steward" }).length).toBe(2);
     expect(screen.queryByRole("form", { name: "Transfer ownership" })).toBeNull();
   });
 
@@ -374,7 +386,7 @@ describe("Site roles", () => {
     await userEvent.click(screen.getByRole("button", { name: "Revoke Admin from Abe" }));
     expect(await answerConfirm("Revoke Admin from Abe?", "Revoke Admin")).toMatch(/become a User/);
     await screen.findByText("Abe is now a User.");
-    const grant = await screen.findByRole("form", { name: "Grant Admin" });
+    const grant = await openForm("Grant Admin");
     // Only active plain users are offered.
     const options = within(grant)
       .getAllByRole("option")
@@ -418,6 +430,8 @@ describe("Teams", () => {
       ],
     });
     renderSite(<TeamsPage />);
+    await screen.findByRole("heading", { name: "Teams (1)" });
+    await userEvent.click(screen.getByRole("button", { name: "Create a team" }));
     const form = await screen.findByRole("form", { name: "Create a team" });
     await userEvent.type(within(form).getByLabelText("Name"), "Marketing & Sales");
     expect((within(form).getByLabelText("Slug") as HTMLInputElement).value).toBe("marketing-sales");
@@ -452,12 +466,18 @@ describe("Teams", () => {
       ],
     });
     renderSite(<TeamsPage />);
+    await screen.findByRole("heading", { name: "Teams (1)" });
+    await userEvent.click(screen.getByRole("button", { name: "Create a team" }));
     const form = await screen.findByRole("form", { name: "Create a team" });
     await userEvent.type(within(form).getByLabelText("Name"), "Finance");
     await userEvent.selectOptions(within(form).getByLabelText("First team admin"), "u-bob");
     await userEvent.click(within(form).getByRole("button", { name: "Create team" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/already uses that slug/);
+    // The error shows in the panel; close it to reach the row (a submitted form asks no more).
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.click(screen.getByRole("button", { name: "Manage members of Finance" }));
+    expect(await screen.findByRole("dialog", { name: "Finance" })).toBeTruthy();
     const roster = await screen.findByRole("table", { name: "Members of Finance" });
     expect(within(roster).getByRole("rowheader", { name: "Bob" })).toBeTruthy();
     expect(roster.textContent).toMatch(/b@x\.io/);
@@ -475,34 +495,43 @@ describe("Teams", () => {
     });
     renderSite(<TeamsPage />);
     await userEvent.click(await screen.findByRole("button", { name: "Rename Finance" }));
-    const input = screen.getByLabelText("New name for Finance");
+    const panel = await screen.findByRole("dialog", { name: "Rename Finance" });
+    const input = within(panel).getByLabelText("Name");
     await userEvent.clear(input);
     await userEvent.type(input, "Finance & Ops");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Save" }));
     await screen.findByText("Renamed to Finance & Ops.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const patch = must(calls.find((c) => c.method === "PATCH"));
     expect(JSON.parse(String(patch.body))).toEqual({ name: "Finance & Ops" });
   });
 });
 
 describe("Teams: keyboard flow of rename", () => {
-  it("moves focus into the form and back, and Cancel discards the edit", async () => {
+  it("opens details from the name, Rename switches to the form, Escape asks and focus returns", async () => {
     stubApi({
       "GET /v1/site/teams": [200, { teams: [{ id: "t-1", slug: "fin", name: "Finance" }] }],
       "GET /v1/site/users": [200, USERS],
+      "GET /v1/site/teams/t-1/members": [200, { members: [] }],
     });
     renderSite(<TeamsPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Rename Finance" }));
-    const input = screen.getByLabelText("New name for Finance");
+    const name = await screen.findByRole("button", { name: "Finance" });
+    await userEvent.click(name);
+    const details = await screen.findByRole("dialog", { name: "Finance" });
+    expect(details.textContent).toMatch(/fin/);
+    await userEvent.click(within(details).getByRole("button", { name: "Rename" }));
+    const panel = await screen.findByRole("dialog", { name: "Rename Finance" });
+    const input = within(panel).getByLabelText("Name");
     expect(document.activeElement).toBe(input);
     await userEvent.type(input, " (old)");
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    const rename = screen.getByRole("button", { name: "Rename Finance" });
-    await waitFor(() => expect(document.activeElement).toBe(rename));
-    await userEvent.click(rename);
-    expect((screen.getByLabelText("New name for Finance") as HTMLInputElement).value).toBe(
-      "Finance",
-    );
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm("Discard your changes?", "Discard and close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(name));
+    await userEvent.click(screen.getByRole("button", { name: "Rename Finance" }));
+    expect(
+      (within(await screen.findByRole("dialog")).getByLabelText("Name") as HTMLInputElement).value,
+    ).toBe("Finance");
   });
 });
 

@@ -78,7 +78,7 @@ async function requestAndApproveInConsole(page: Page, team: SiteTeam, lone?: Sit
   const panel = panelOf(page);
   await page.goto("/admin/site/teams");
   await panel
-    .getByRole("button", { name: `Delete workspace… ${team.name}` })
+    .getByRole("button", { name: `Delete workspace ${team.name}` })
     .click({ timeout: SHELL_TIMEOUT_MS });
   const ask = page.getByRole("dialog", { name: `Delete ${team.name}?` });
   await expect(ask.getByText(/People left with no workspace/)).toBeVisible({

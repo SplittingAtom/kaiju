@@ -39,7 +39,7 @@ export {
 } from "./icon-button";
 export { Checkbox, ChoiceGroup, Radio, Select, Switch, Textarea, TextInput } from "./inputs";
 export { ConsoleLayout, ConsoleMain, ConsoleWho } from "./layout";
-export { ListEmpty, ListHeading, ListSection, listTitle } from "./list-heading";
+export { ListEmpty, ListHeading, ListSection, RowName, listTitle } from "./list-heading";
 export { Notice, type NoticeTone } from "./notice";
 export { PageHeader } from "./page-header";
 export { PanelContent, useUnsavedChanges, type PanelCloseGuard } from "./panel-content";
