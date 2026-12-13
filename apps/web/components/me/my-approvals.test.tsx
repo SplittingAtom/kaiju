@@ -145,10 +145,54 @@ describe("My Approvals across Workspaces (KOBE-1005)", () => {
       "Remove all",
     );
     expect(text).toMatch(/Ops/);
-    await screen.findByText("Removed 1 remembered approval that no longer applied.");
+    await screen.findByText("Removed 1 in Ops.");
     const post = must(calls.find((c) => c.method === "POST"));
     expect(post.headers.get("x-kaiju-team")).toBe(OPS.id);
     expect(JSON.parse(String(post.body))).toEqual({ ids: ["r-stale"] });
+  });
+
+  it("goes on past a Workspace that fails, reloads, and sums up per Workspace", async () => {
+    const both = {
+      rules: [
+        rule("s-fin", { tool_glob: "bash", applies: false, ended_reason: STALE }),
+        rule("s-ops", { ...inTeam(OPS), tool_glob: "bash", applies: false, ended_reason: STALE }),
+        rule("s-ops2", { ...inTeam(OPS), tool_glob: "rm", applies: false, ended_reason: STALE }),
+      ],
+    };
+    let posts = 0;
+    const calls: { team: string | null }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init: RequestInit = {}) => {
+        const team = new Headers(init.headers).get("x-kaiju-team");
+        if (url === "/v1/me/approvals/remembered" && (init.method ?? "GET") === "GET") {
+          calls.push({ team: null });
+          return Response.json(both);
+        }
+        if (url === "/v1/me/time-zone") return Response.json({ time_zone: null });
+        posts += 1;
+        calls.push({ team });
+        // The current Workspace (listed first) is being deleted; Ops still answers.
+        return team === TEAM.id
+          ? Response.json(
+              { code: "workspace_pending_deletion", message: "This workspace is being deleted." },
+              { status: 409 },
+            )
+          : Response.json({ revoked: 2 });
+      }),
+    );
+    renderTeam(<MyApprovalsPage />, MEMBER);
+    await userEvent.click(
+      await screen.findByRole("switch", { name: "Show ones that no longer apply (3)" }),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Remove all that no longer apply" }));
+    await answerConfirm(/Remove 3 remembered approvals that no longer apply/, "Remove all");
+    await screen.findByText(
+      "Removed 2 in Ops; Finance: This workspace is being deleted. Nothing removed.",
+    );
+    expect(posts).toBe(2);
+    // Listed again after the changes, whatever failed.
+    expect(calls.filter((c) => c.team === null).length).toBeGreaterThanOrEqual(2);
   });
 
   it("revokes one in its own Workspace, not the active one", async () => {
@@ -175,7 +219,7 @@ describe("My Approvals across Workspaces (KOBE-1005)", () => {
     renderTeam(<MyApprovalsPage />, MEMBER);
     await userEvent.click(await screen.findByRole("button", { name: "Revoke all in Finance" }));
     await answerConfirm(/Revoke all 2 remembered approvals in Finance/, "Revoke all");
-    await screen.findByText("Revoked 2 remembered approvals in Finance.");
+    await screen.findByText("Revoked 2 in Finance.");
     const post = must(calls.find((c) => c.method === "POST"));
     expect(post.headers.get("x-kaiju-team")).toBe(TEAM.id);
     expect(JSON.parse(String(post.body)).ids.sort()).toEqual(["r-1", "r-2"]);

@@ -35,18 +35,31 @@ import { approvalsCount, groupMyRules, type RuleGroup } from "./my-rule-groups";
 const ALL = "all";
 const COLUMNS = 8;
 
-/** Removes each Workspace's rules in its own request, one Workspace after another. */
-async function revokeGroups(groups: readonly RuleGroup[]): Promise<ApiResult<number>> {
-  let total = 0;
+/**
+ * Revokes each Workspace's rules in its own request, one Workspace after another, going on past
+ * a Workspace that refuses (left, being deleted). Answers one line per Workspace: "Revoked 5 in
+ * Team1; Travel: <why>. Nothing revoked." A lone Workspace's refusal is the error itself.
+ */
+async function revokeGroups(
+  groups: readonly RuleGroup[],
+  done: "Revoked" | "Removed",
+): Promise<ApiResult<string>> {
+  const revoked: string[] = [];
+  const refused: string[] = [];
   for (const g of groups) {
     const res = await revokeMyRulesIn(
       g.teamId,
       g.rules.map((r) => r.id),
     );
-    if (!res.ok) return res;
-    total += res.data;
+    if (!res.ok && groups.length === 1) return res;
+    if (res.ok) revoked.push(`${done} ${res.data} in ${g.teamName}`);
+    else {
+      const why = res.error.message.replace(/\.$/, "");
+      refused.push(`${g.teamName}: ${why}. Nothing ${done.toLowerCase()}`);
+    }
   }
-  return { ok: true, status: 200, data: total };
+  const parts = [...revoked, ...refused];
+  return { ok: true, status: 200, data: `${parts.join("; ")}.` };
 }
 
 /**
@@ -112,13 +125,11 @@ export function MyRememberedApprovals({
     );
     if (!yes) return;
     const done = await mutation.run(
-      () => revokeGroups([group]),
-      (count) => `Revoked ${approvalsCount(count)} in ${group.teamName}.`,
+      () => revokeGroups([group], "Revoked"),
+      (summary) => summary,
     );
-    if (done) {
-      focus.removed(group.rules[0]?.id ?? "", index);
-      reload();
-    }
+    if (done) focus.removed(group.rules[0]?.id ?? "", index);
+    reload();
   }
 
   async function onRemoveStale(stale: readonly RuleGroup[], trigger: HTMLElement | null) {
@@ -132,14 +143,11 @@ export function MyRememberedApprovals({
       trigger,
     );
     if (!yes) return;
-    const done = await mutation.run(
-      () => revokeGroups(stale),
-      (count) => `Removed ${approvalsCount(count)} that no longer applied.`,
+    await mutation.run(
+      () => revokeGroups(stale, "Removed"),
+      (summary) => summary,
     );
-    if (done) {
-      setShowStale(false);
-      reload();
-    }
+    reload();
   }
 
   return (

@@ -7,7 +7,12 @@ import { TEAM_HEADER, teamHeaderOf } from "../authz/middleware.js";
 import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../authz/workspace-state.js";
 import type { ServerDeps } from "../deps.js";
 import { invalidRequest, parseBody } from "../http/request.js";
-import { OPERATION_LIMITS, admitOperation, rateLimited } from "../operation-limits.js";
+import {
+  OPERATION_LIMITS,
+  admitOperation,
+  rateLimited,
+  type OperationLimit,
+} from "../operation-limits.js";
 import { ruleIdParam, ruleNotFound } from "../policy/http.js";
 import { listMyRulesAcrossTeams } from "../policy/my-rules-across.js";
 import { ruleIdSchema } from "../policy/schemas.js";
@@ -33,13 +38,16 @@ export function meApprovalsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVaria
   const app = new Hono<{ Variables: AuthVariables }>();
   const db = deps.database.db;
 
-  const limited = async (c: Ctx) => {
-    const limit = OPERATION_LIMITS.myApprovals;
+  const limited = async (c: Ctx, limit: OperationLimit = OPERATION_LIMITS.myApprovals) => {
     const verdict = await admitOperation(db, limit, c.get("user").id);
     return verdict.allowed ? null : rateLimited(c, limit, verdict);
   };
 
-  /** The Workspace a change acts in, membership re-checked; else the refusal to answer. */
+  /**
+   * The Workspace a change acts in, membership re-checked; else the refusal to answer. Unlike
+   * `requireTeam()` it ignores Kaiju MCP delegations: no MCP tool calls these routes, and the
+   * named Workspace need not be the session's active one.
+   */
   const targetTeam = async (c: Ctx): Promise<{ id: string } | Response> => {
     const claimed = teamHeaderOf(c);
     if (claimed === undefined) {
@@ -66,7 +74,7 @@ export function meApprovalsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVaria
   };
 
   app.get("/remembered", async (c) => {
-    const refused = await limited(c);
+    const refused = await limited(c, OPERATION_LIMITS.myApprovalsList);
     if (refused) return refused;
     return c.json({
       rules: await listMyRulesAcrossTeams(db, c.get("user").id, deps.approvals),

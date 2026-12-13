@@ -134,17 +134,19 @@ conversation the call came from). A longer one, such as **until revoked**, keeps
 ## Revoke a remembered approval
 
 Open **Profile → My approvals** (`/me/approvals`). **Remembered approvals** lists yours from every
-workspace you belong to, with a **Workspace** column: the current workspace first, then the others
-A to Z, and by tool within each. Pick one workspace in the **Workspace** filter (default **All
+Workspace you belong to, with a **Workspace** column: the current Workspace first, then the others
+A to Z, and by tool within each. Pick one Workspace in the **Workspace** filter (default **All
 Workspaces**). Workspaces scheduled for deletion are not listed.
 
-- **Revoke** removes one, in its own workspace, without switching workspace; it takes effect from
+- **Revoke** removes one, in its own Workspace, without switching Workspace; it takes effect from
   the next call.
-- **Revoke all in _workspace_** removes every listed one in that workspace, after a confirmation
-  that gives the count. Your other workspaces keep theirs.
-- Rules that no longer apply (for example after a team tightened its limits, or the tool is gone)
+- **Revoke all in _Workspace_** removes every listed one in that Workspace, after a confirmation
+  that gives the count. Your other Workspaces keep theirs.
+- Rules that no longer apply (for example after a Workspace tightened its limits, or the tool is gone)
   are hidden. **Show ones that no longer apply (_N_)** lists them, marked "No longer applies" with
   the reason, each with **Remove**, and **Remove all that no longer apply** clears them at once.
+- A bulk action goes on past a Workspace that refuses it (for example one being deleted) and says
+  what happened in each Workspace.
 
 The page also sets your **Time zone**, used for "until end of today". Team admins can see and
 revoke members' rules on the team console's **Policy** page; they see the tool and scope, not the

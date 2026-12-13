@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
+import { OPERATION_LIMITS } from "../operation-limits.js";
+import { clearLimit, fillLimit } from "../testing/operation-limits.js";
 
 /**
  * KOBE-1005: My Approvals lists the member's own remembered approvals from every Workspace they
@@ -206,5 +208,28 @@ describe("revoking in a row's Workspace", () => {
     for (const body of [{}, { ids: [] }, { ids: ["not-a-uuid"] }]) {
       expect((await revokeMany(body, team.bravo)).status).toBe(400);
     }
+  });
+});
+
+describe("rate limits", () => {
+  it("limits the list and the changes apart, each with its own message", async () => {
+    const list = OPERATION_LIMITS.myApprovalsList;
+    const change = OPERATION_LIMITS.myApprovals;
+    expect(list.bucket).not.toBe(change.bucket);
+    expect(list.message).not.toBe(change.message);
+    await fillLimit(h.admin, list, ids.mia);
+    const refused = await mia.get(LIST);
+    expect(refused.status).toBe(429);
+    expect(refused.json).toEqual({ code: "rate_limited", message: list.message });
+    // Changes still go through while the list is refused.
+    const id = await rule(team.bravo, ids.mia, "read");
+    expect((await revokeOne(id, team.bravo)).status).toBe(204);
+    await clearLimit(h.admin, list, ids.mia);
+    await fillLimit(h.admin, change, ids.mia);
+    expect((await mia.get(LIST)).status).toBe(200);
+    const blocked = await revokeMany({ ids: [id] }, team.bravo);
+    expect(blocked.status).toBe(429);
+    expect(blocked.json.message).toBe(change.message);
+    await clearLimit(h.admin, change, ids.mia);
   });
 });
