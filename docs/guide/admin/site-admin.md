@@ -175,6 +175,25 @@ tile that could not be loaded says so while the others show.
 - **Skill Registry**, **Skill reviews** and **Skill tags**: the registry's rules and judge, the
   review queue for submitted skills, and topic tags and site default skills.
 
+### The Skill Registry and its reviews
+
+The Registry is not ready until you **Create the Registry team** on the **Skill Registry** page:
+a team Kaiju makes for it (never an existing one), where reviewers' **Re-run evals** run under its
+budget, policy and egress. You become its team admin and every Skill reviewer joins it. Kaiju also
+enables two models there: the **Site judge**, and the **Default model** you type in the create
+form, which becomes the team's default (left empty, the Site judge is the default). When you
+change the Site judge later, Kaiju enables the new one in the Registry team too; it never turns a
+model off there (its own Models page, in its team admin, does).
+
+Re-runs run as a member of the Registry team, so another reviewer needs the **Skill reviewer**
+grant (**Site roles**, under **Skill reviewers**), which adds them; a Site admin needs it too.
+
+On a review, **Re-run evals** is off with the reason beside it when you can't start one: you are
+not a member of the Registry team (Site admins get a link to **Skill reviewers**), the Registry
+team has no default model, there is no Registry team yet, or it is your own submission. When the
+server refuses **Claim**, **Acknowledge**, **Re-run evals** or a decision, the reason shows next
+to that button and takes focus.
+
 ### Deleting a workspace
 
 Deleting a workspace takes two steps and 30 days. The Site setting

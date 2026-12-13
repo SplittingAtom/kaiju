@@ -5,7 +5,7 @@ import { similarCatalogNames } from "./names-db.js";
 import { approveProblems, confirmerOf, type Problem } from "./review-approve.js";
 import { acknowledgements, findingKey, type Acknowledgement } from "./review-findings.js";
 import { externalFindings } from "./external-scan-result.js";
-import { rerunHistory, type RerunEntry } from "./rerun.js";
+import { rerunBlocked, rerunHistory, type RerunEntry } from "./rerun.js";
 import {
   approvedVersion,
   bumpOf,
@@ -92,6 +92,8 @@ export interface ReviewDetail {
   readonly events: readonly ReviewEvent[];
   /** Why the caller can't approve now (empty: Approve is open to them). */
   readonly approveProblems: readonly Problem[];
+  /** Why the caller can't re-run the evals now (null: they can; KOBE-995). */
+  readonly rerunBlocked: Problem | null;
 }
 
 function capabilitiesOf(manifest: Record<string, unknown>) {
@@ -204,5 +206,6 @@ export async function reviewDetail(
     checklist: REVIEW_CHECKLIST,
     events: await reviewEvents(db, v.id),
     approveProblems: problems,
+    rerunBlocked: await rerunBlocked(db, v, callerId),
   };
 }

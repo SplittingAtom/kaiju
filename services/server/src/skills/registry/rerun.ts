@@ -1,6 +1,7 @@
 import { getMembership, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../../audit/record.js";
 import type { BlobStore } from "../../retention/blobs.js";
+import { resolveRunModel } from "../../runs/models.js";
 import { startSkillEval, type StartRefusal } from "../evals/start.js";
 import { cancelEvalRun } from "../evals/store.js";
 import { dutiesProblem } from "./review-duties.js";
@@ -61,9 +62,53 @@ export const NOT_REGISTRY_MEMBER = {
     "Re-runs run in the Registry team as one of its members, and you aren't one: ask another Site admin for the Skill reviewer grant, which adds you.",
 } as const;
 
+export const REGISTRY_NO_MODEL = {
+  code: "registry_no_model",
+  message:
+    "The Registry team has no default model enabled, so a re-run has nothing to run on: its team admin enables one, and the Site judge, on its Models page.",
+} as const;
+
 /** The duties check for re-runs, in its own read transaction (it takes the admin-set lock). */
 async function mayWeigh(db: KaijuDb, v: VersionRow, userId: string): Promise<Problem | null> {
   return db.transaction(async (tx) => (await dutiesProblem(tx, v, userId)).problem);
+}
+
+type RerunReady =
+  | {
+      readonly ok: true;
+      readonly teamId: string;
+      readonly role: NonNullable<Awaited<ReturnType<typeof getMembership>>>;
+    }
+  | { readonly ok: false; readonly status: 403 | 409; readonly problem: Problem };
+
+/**
+ * Whether `userId` may start a re-run of `v` now, short of the eval's own gates: the duties
+ * check, the Registry team, membership of it, and a default model there to run on (KOBE-995).
+ */
+async function rerunReady(db: KaijuDb, v: VersionRow, userId: string): Promise<RerunReady> {
+  const duties = await mayWeigh(db, v, userId);
+  if (duties) return { ok: false, status: 403, problem: duties };
+  const teamId = await registryTeamFor(db);
+  if (!teamId) return { ok: false, status: 409, problem: PROBLEMS.registry_not_ready };
+  const role = await getMembership(db, teamId, userId);
+  if (!role) return { ok: false, status: 409, problem: NOT_REGISTRY_MEMBER };
+  const run = await withTeam(db, teamId, (tx) => resolveRunModel(tx, teamId, undefined));
+  if (!run.ok || !run.model) return { ok: false, status: 409, problem: REGISTRY_NO_MODEL };
+  return { ok: true, teamId, role };
+}
+
+/**
+ * Why the caller can't start a re-run of the open version `v` (null: they can), for the review
+ * screen to say before they click (KOBE-995). A decided version has none to start.
+ */
+export async function rerunBlocked(
+  db: KaijuDb,
+  v: VersionRow,
+  userId: string,
+): Promise<Problem | null> {
+  if (!DECIDABLE_STATES.has(v.state)) return null;
+  const ready = await rerunReady(db, v, userId);
+  return ready.ok ? null : { code: ready.problem.code, message: ready.problem.message };
 }
 
 export async function rerunEvals(
@@ -74,12 +119,9 @@ export async function rerunEvals(
   const v = await versionRow(deps.db, versionId);
   if (!v || v.publisher !== "maintainer") return fromProblem(PROBLEMS.not_found, 404);
   if (!DECIDABLE_STATES.has(v.state)) return fromProblem(PROBLEMS.decided, 409);
-  const duties = await mayWeigh(deps.db, v, userId);
-  if (duties) return fromProblem(duties, 403);
-  const teamId = await registryTeamFor(deps.db);
-  if (!teamId) return fromProblem(PROBLEMS.registry_not_ready, 409);
-  const role = await getMembership(deps.db, teamId, userId);
-  if (!role) return fromProblem(NOT_REGISTRY_MEMBER, 409);
+  const ready = await rerunReady(deps.db, v, userId);
+  if (!ready.ok) return fromProblem(ready.problem, ready.status);
+  const { teamId, role } = ready;
   const started = await startSkillEval(
     deps,
     { teamId, userId, role },

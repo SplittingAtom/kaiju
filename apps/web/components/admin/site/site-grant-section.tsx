@@ -50,6 +50,8 @@ export interface SiteGrantCopy {
   readonly grant: SiteGrant;
   /** Section title and table caption, plural ("Skill reviewers"). */
   readonly title: string;
+  /** The section heading's id, for links to it (`/admin/site/roles#skill-reviewers`). */
+  readonly anchor?: string;
   readonly hint: string;
   /** The grant's name in sentences and buttons ("Skill reviewer"). */
   readonly name: string;
@@ -106,7 +108,11 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
   }
 
   return (
-    <Section title={copy.title} description={copy.hint}>
+    <Section
+      {...(copy.anchor ? { id: copy.anchor } : {})}
+      title={copy.title}
+      description={copy.hint}
+    >
       <MutationStatus error={mutation.error} notice={mutation.notice} />
       <ResourceView state={state} label={copy.title}>
         {({ grants, users }) => {
