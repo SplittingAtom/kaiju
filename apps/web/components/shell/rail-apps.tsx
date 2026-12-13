@@ -13,8 +13,9 @@ import styles from "./rail.module.css";
  * The rail's Apps tab (KOBE-440, spec MA3, MA8, MA11; a tab beside Files since KOBE-448, gone in
  * KOBE-844 and back in KOBE-849, Chris 2026-11-27; Browse apps also selects it): the
  * Pickers section (KOBE-460, `rail-pickers.tsx`), which runs one picker app live, and nothing
- * else since KOBE-559 (Chris, 2026-11-07): the list of every app that stood under it is gone; apps
- * are launched from the composer's + menu (KOBE-451). No tab when the member has no app. An app
+ * else since KOBE-559 (Chris, 2026-11-07): the list of every app that stood under it is gone. Since
+ * KOBE-975 (Chris 2026-12-12) other apps have no manual launcher at all: they open when the agent
+ * calls their tool. No tab when the member has no app. An app
  * missing only the member's own key still shows "Add your key", linking to My connectors.
  */
 export const APPS_SECTION_ID = RAIL_TAB_IDS.apps.panel;

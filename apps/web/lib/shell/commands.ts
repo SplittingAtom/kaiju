@@ -269,8 +269,8 @@ const LIST = [
     slash: "files",
     readOnlySafe: true,
   },
-  // Selects the rail's Apps tab (KOBE-844, Chris 2026-11-25; the tabs are back since KOBE-849): the
-  // + menu's Browse apps, its key and the palette. Bound by the rail, which knows the apps.
+  // Selects the rail's Apps tab (KOBE-844, Chris 2026-11-25; the tabs are back since KOBE-849): its
+  // key and the palette (no longer in the + menu, KOBE-975). Bound by the rail, which knows the apps.
   {
     id: "browse-apps",
     name: "Browse apps",
@@ -636,7 +636,7 @@ const LIST = [
   },
   { id: "copy-code", name: "Copy code", icon: CopyIcon, scope: "message" },
   { id: "open-artifact", name: "Open artifact", icon: PanelRightOpenIcon, scope: "message" },
-  // Composer. The + menu (KOBE-451) holds Attach files, Connectors, Memory, Skills and Apps.
+  // Composer. The + menu (KOBE-451) holds Attach files, Connectors, Memory and Skills (KOBE-975).
   { id: "plus-menu", name: "Add to your message", icon: PlusIcon, scope: "composer" },
   { id: "attach", name: "Attach files", icon: PaperclipIcon, scope: "composer" },
   // A narrow composer folds its Agent, Model and Thinking selectors into this menu (KOBE-418).

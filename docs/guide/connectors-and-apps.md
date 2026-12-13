@@ -187,12 +187,13 @@ checks every call they make like any other tool call.
   collapsed **Show response** toggle under the card; open it to read it in its original order.
   Approval cards, problems and blocked-site cards are never hidden. **Copy** still copies the
   answer's text.
-- **Launch an app yourself** from the composer's **+** menu; the card says "You opened _app_ from
-  _connector_".
+- **Apps open when the agent calls their tool.** There is no menu to open an app card yourself:
+  ask the agent for what you need (for example "open the lakehouse explorer") and it calls the
+  tool that opens the app. Picker apps are the exception: they run in the rail's **Apps** tab.
+  Older conversations may still show cards that say "You opened _app_ from _connector_".
 - **Where it opens.** A site admin decides whether an app opens in the conversation, in the
   artifact column ("Opened in the side column", with **Show app**) or in the rail's **Apps** tab
-  as a picker (select the tab, or use **+** › **Browse apps**, **Mod+Shift+X** or the command
-  palette). A
+  as a picker (select the tab, or use **Mod+Shift+X** or **Browse apps** in the command palette). A
   picker in the rail fills in your message draft but never sends it for you.
 - **Links from an app.** When you click a link in an app (an application in a picker, say), Kaiju
   opens it in a new tab. Links to sites a site admin allowed for that connector open at once; for
