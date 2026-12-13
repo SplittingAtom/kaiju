@@ -34,6 +34,7 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanelControls,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
 import { MutationStatus } from "../error-notice";
@@ -56,6 +57,8 @@ export function TeamMembersPanel({ team }: { readonly team: SiteTeam }) {
   // Bumped after every role change so a refused change resets the row's select.
   const [generation, setGeneration] = useState(0);
   const [adding, setAdding] = useState(false);
+  // In the team's details panel: a saved role change is not an unsaved edit.
+  const { markSaved } = useEntityPanelControls();
   const addButton = useRef<HTMLButtonElement>(null);
 
   async function changeRole(m: RosterMember, role: TeamRole) {
@@ -63,6 +66,7 @@ export function TeamMembersPanel({ team }: { readonly team: SiteTeam }) {
       () => setTeamMemberRole(team.id, m.userId, role, m.role),
       () => `${m.name} is now ${roleLabel(role)} in ${team.name}.`,
     );
+    markSaved();
     setGeneration((n) => n + 1);
     reload();
   }
@@ -114,6 +118,7 @@ export function TeamMembersPanel({ team }: { readonly team: SiteTeam }) {
         count={state.status === "ready" ? state.data.length : null}
         addLabel={`Add existing users to ${team.name}`}
         addRef={addButton}
+        addExpanded={adding}
         onAdd={() => setAdding((v) => !v)}
       />
       <MutationStatus error={mutation.error} notice={mutation.notice} />

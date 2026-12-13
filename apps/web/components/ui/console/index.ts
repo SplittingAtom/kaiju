@@ -26,6 +26,8 @@ export { EmptyState } from "./empty-state";
 export {
   EntityPanel,
   useEntityPanel,
+  useEntityPanelControls,
+  usePanelNotice,
   type EntityPanelState,
   type EntityPanelView,
 } from "./entity-panel";

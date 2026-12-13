@@ -33,7 +33,7 @@ import {
   useEntityPanel,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 
@@ -80,7 +80,7 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
   const [giveTo, setGiveTo] = useState("");
   const panel = useEntityPanel<never>();
   const headingId = useId();
-  const open = (trigger: EventTarget | null) => {
+  const open = (trigger: HTMLElement | null) => {
     mutation.clear();
     panel.create(trigger);
   };
@@ -124,10 +124,10 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
       count={state.status === "ready" ? state.data.grants.length : null}
       description={copy.hint}
       addLabel={`Give ${copy.name}`}
-      onAdd={() => open(document.activeElement)}
+      onAdd={open}
       addRef={panel.addRef}
     >
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label={copy.title}>
         {({ grants, users }) => {
           const holders = new Set(grants.map((g) => g.userId));
@@ -146,7 +146,7 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
                 <ListEmpty
                   title={`No ${copy.title.toLowerCase()} yet.`}
                   addLabel={`Give ${copy.name}`}
-                  onAdd={() => open(document.activeElement)}
+                  onAdd={open}
                 />
               ) : (
                 <Table caption={copy.title} hideCaption>
