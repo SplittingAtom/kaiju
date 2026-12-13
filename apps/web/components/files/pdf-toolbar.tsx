@@ -2,27 +2,38 @@
 
 /**
  * The PDF viewer's controls (KOBE-801): page navigation with a page field and the count, zoom,
- * fit to width / fit page, and find in the document (its own row while open). Every control is
+ * fit to width / fit page, and find in the document (its own row while open). KOBE-970: they are
+ * the PDF's tools in the one-row file toolbar. Every control is
  * a labelled button or field; the keys are in the viewer (`pdf-viewer.tsx`).
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { parsePageInput } from "../../lib/files/viewer";
+import {
+  commandTool,
+  FOLD,
+  TOOL_SHORTCUTS,
+  type CustomToolStop,
+  type ToolGroup,
+} from "../../lib/files/toolbar";
 import { IconAction } from "../shell/icon-action";
+import { FileToolbar } from "./file-toolbar";
 import type { PdfFind } from "./use-pdf-find";
 
 export type ZoomMode = "fit-width" | "fit-page" | "custom";
 
 const FIELD =
-  "border-input bg-background h-7 rounded-md border px-1.5 text-center text-sm tabular-nums";
+  "border-input bg-background h-6 rounded-md border px-1.5 text-center text-xs tabular-nums";
 
 function PageField({
   page,
   count,
   onPage,
+  stop,
 }: {
   readonly page: number;
   readonly count: number;
   onPage(page: number): void;
+  readonly stop: CustomToolStop;
 }) {
   const [text, setText] = useState(String(page));
   useEffect(() => setText(String(page)), [page]);
@@ -32,14 +43,18 @@ function PageField({
     else onPage(next);
   };
   return (
-    <span className="flex items-center gap-1 text-sm">
+    <span className="flex items-center gap-1 text-xs">
       <input
+        {...stop}
+        onFocus={(e) => {
+          stop.onFocus();
+          e.target.select();
+        }}
         aria-label="Page number"
         inputMode="numeric"
         className={`${FIELD} w-12`}
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onFocus={(e) => e.target.select()}
         onBlur={commit}
         onKeyDown={(e) => {
           if (e.key === "Enter") commit();
@@ -64,55 +79,88 @@ export interface PdfToolbarProps {
   onToggleFind(): void;
 }
 
+/**
+ * The PDF viewer's row in the file toolbar (KOBE-970): page navigation and its field never fold;
+ * Fit page folds first, then the zoom, then Find.
+ */
+export function pdfTools(p: PdfToolbarProps): readonly ToolGroup[] {
+  return [
+    {
+      id: "pages",
+      label: "Pages",
+      tools: [
+        commandTool("viewer-previous-page", {
+          disabled: p.page <= 1,
+          onSelect: () => p.onPage(p.page - 1),
+        }),
+        commandTool("viewer-next-page", {
+          disabled: p.page >= p.count,
+          onSelect: () => p.onPage(p.page + 1),
+        }),
+        {
+          kind: "custom",
+          id: "page-number",
+          label: "Page number",
+          render: (stop) => (
+            <PageField page={p.page} count={p.count} onPage={p.onPage} stop={stop} />
+          ),
+        },
+      ],
+    },
+    {
+      id: "zoom",
+      label: "Zoom",
+      tools: [
+        commandTool("viewer-zoom-out", {
+          shortcut: TOOL_SHORTCUTS.zoomOut,
+          fold: FOLD.extra + 1,
+          unit: "zoom",
+          onSelect: p.onZoomOut,
+        }),
+        {
+          kind: "text",
+          id: "zoom-level",
+          label: "Zoom",
+          text: `${Math.round(p.scale * 100)}%`,
+          fold: FOLD.extra + 1,
+          unit: "zoom",
+        },
+        commandTool("viewer-zoom-in", {
+          shortcut: TOOL_SHORTCUTS.zoomIn,
+          fold: FOLD.extra + 1,
+          unit: "zoom",
+          onSelect: p.onZoomIn,
+        }),
+        commandTool("viewer-fit-width", {
+          shortcut: TOOL_SHORTCUTS.fit,
+          pressed: p.mode === "fit-width",
+          fold: FOLD.extra + 2,
+          onSelect: () => p.onMode("fit-width"),
+        }),
+        commandTool("viewer-fit-page", {
+          pressed: p.mode === "fit-page",
+          fold: FOLD.extra,
+          onSelect: () => p.onMode("fit-page"),
+        }),
+      ],
+    },
+    {
+      id: "find",
+      label: "Find",
+      tools: [
+        commandTool("viewer-find", {
+          shortcut: TOOL_SHORTCUTS.find,
+          pressed: p.findOpen,
+          fold: FOLD.run,
+          onSelect: p.onToggleFind,
+        }),
+      ],
+    },
+  ];
+}
+
 export function PdfToolbar(p: PdfToolbarProps) {
-  return (
-    <div
-      role="toolbar"
-      aria-label="PDF controls"
-      className="bg-background flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1"
-    >
-      <IconAction
-        command="viewer-previous-page"
-        size="sm"
-        disabled={p.page <= 1}
-        onClick={() => p.onPage(p.page - 1)}
-      />
-      <IconAction
-        command="viewer-next-page"
-        size="sm"
-        disabled={p.page >= p.count}
-        onClick={() => p.onPage(p.page + 1)}
-      />
-      <PageField page={p.page} count={p.count} onPage={p.onPage} />
-      <span className="bg-border mx-1 h-5 w-px" aria-hidden="true" />
-      <IconAction command="viewer-zoom-out" size="sm" shortcut="Mod+-" onClick={p.onZoomOut} />
-      <output aria-label="Zoom" className="w-12 text-center text-sm tabular-nums">
-        {`${Math.round(p.scale * 100)}%`}
-      </output>
-      <IconAction command="viewer-zoom-in" size="sm" shortcut="Mod+=" onClick={p.onZoomIn} />
-      <IconAction
-        command="viewer-fit-width"
-        size="sm"
-        shortcut="Mod+0"
-        aria-pressed={p.mode === "fit-width"}
-        onClick={() => p.onMode("fit-width")}
-      />
-      <IconAction
-        command="viewer-fit-page"
-        size="sm"
-        aria-pressed={p.mode === "fit-page"}
-        onClick={() => p.onMode("fit-page")}
-      />
-      <span className="flex-1" />
-      <IconAction
-        command="viewer-find"
-        size="sm"
-        shortcut="Mod+F"
-        aria-pressed={p.findOpen}
-        onClick={p.onToggleFind}
-      />
-    </div>
-  );
+  return <FileToolbar label="PDF controls" groups={pdfTools(p)} />;
 }
 
 function findStatus(find: PdfFind): string {

@@ -82,7 +82,7 @@ describe("History (877 ac-2, ac-3)", () => {
   it("lists versions newest first, compares two in tabs, and restores one as a new version", async () => {
     openApp(fake, threadWithFile("notes.md", "# Draft\n"));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Raw" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
     await saveAs(user, "notes.md", "# Plan\n");
     await saveAs(user, "notes.md", "# Plan\n\nShip it.\n");
 
@@ -151,7 +151,7 @@ describe("History (877 ac-2, ac-3)", () => {
   it("renders compared HTML versions only in the version frame, never srcdoc", async () => {
     openApp(fake, threadWithFile("page.html", "<h1>One</h1>\n"));
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Raw" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
     await saveAs(user, "page.html", "<h1>Two</h1>\n");
     await user.click(screen.getByRole("button", { name: "History" }));
     const history = await screen.findByRole("region", { name: "History of page.html" });

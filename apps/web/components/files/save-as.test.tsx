@@ -59,7 +59,7 @@ describe("Save As (ac-3)", () => {
     const thread = threadWithFile("docs/notes.md", "# Plan\n");
     openApp(fake, thread);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Raw" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
     const view = await editorView("Edit notes.md");
     act(() => view.dispatch({ changes: { from: view.state.doc.length, insert: "draft\n" } }));
     expect(await screen.findByText("Unsaved changes.")).toBeTruthy();
