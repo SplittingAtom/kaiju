@@ -1,12 +1,17 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./button";
-import { EntityPanel, useEntityPanel } from "./entity-panel";
+import {
+  EntityPanel,
+  useEntityPanel,
+  useEntityPanelControls,
+  usePanelNotice,
+} from "./entity-panel";
 import { IconButton, RowActions } from "./icon-button";
 import { ListEmpty, ListSection, listTitle } from "./list-heading";
 import { useUnsavedChanges } from "./panel-content";
@@ -37,30 +42,36 @@ function Demo({
   initial = [{ id: "a", name: "Ada" }],
   onRemove = vi.fn(),
   dirtyHook = false,
+  failSave = false,
 }: {
   initial?: Item[];
   onRemove?: (item: Item) => void;
   dirtyHook?: boolean;
+  /** The save fails: the panel stays open with the draft. */
+  failSave?: boolean;
 }) {
   const [items, setItems] = useState(initial);
   const panel = useEntityPanel<Item>();
   const [name, setName] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
+  const shown = usePanelNotice(panel.open, notice);
   const view = panel.view;
   return (
     <div data-kaiju-console="">
+      <div role="status">{shown}</div>
       <ListSection
         id="people"
         title="People"
         count={items.length}
         addLabel="Add a person"
-        onAdd={() => panel.create(document.activeElement)}
+        onAdd={(opener) => panel.create(opener)}
         addRef={panel.addRef}
       >
         {items.length === 0 ? (
           <ListEmpty
             title="No people yet."
             addLabel="Add a person"
-            onAdd={() => panel.create(document.activeElement)}
+            onAdd={(opener) => panel.create(opener)}
           />
         ) : (
           <ul>
@@ -89,6 +100,7 @@ function Demo({
         open={panel.open}
         onOpenChange={panel.onOpenChange}
         returnFocus={panel.returnFocus}
+        initialFocus={view?.mode === "details" ? "title" : "field"}
         title={
           view?.mode === "create"
             ? "Add a person"
@@ -98,12 +110,17 @@ function Demo({
         }
       >
         {view?.mode === "details" ? (
-          <Button onClick={() => panel.edit(view.item)}>Edit</Button>
+          <>
+            <p>About {view.item.name}</p>
+            <Button onClick={() => panel.edit(view.item, null)}>Edit</Button>
+          </>
         ) : (
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              if (failSave) return;
               setItems((all) => [...all, { id: name, name }]);
+              setNotice(`Added ${name}.`);
               setName("");
               panel.close();
             }}
@@ -233,5 +250,99 @@ describe("ListSection, EntityPanel and useEntityPanel", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // The empty state's button is gone: focus goes to the heading's +.
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add a person" }));
+  });
+});
+
+describe("KOBE-997 review fixes", () => {
+  it("keeps a draft guarded after a failed submit", async () => {
+    render(<Demo failSave />);
+    await userEvent.click(screen.getByRole("button", { name: "Add a person" }));
+    const panel = await screen.findByRole("dialog", { name: "Add a person" });
+    await userEvent.type(within(panel).getByLabelText("Name"), "Bo");
+    await userEvent.click(within(panel).getByRole("button", { name: "Save" }));
+    await userEvent.keyboard("{Escape}");
+    expect(await screen.findByRole("alertdialog", { name: "Discard your changes?" })).toBeTruthy();
+  });
+
+  it("returns focus to the + that was clicked even when focus was elsewhere", async () => {
+    render(<Demo />);
+    const add = screen.getByRole("button", { name: "Add a person" });
+    screen.getByRole("button", { name: "Ada" }).focus();
+    fireEvent.click(add);
+    await screen.findByRole("dialog", { name: "Add a person" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
+  });
+
+  it("focuses the first field of a form panel and the title of a details panel", async () => {
+    render(<Demo />);
+    await userEvent.click(screen.getByRole("button", { name: "Add a person" }));
+    const panel = await screen.findByRole("dialog", { name: "Add a person" });
+    await waitFor(() => expect(document.activeElement).toBe(within(panel).getByLabelText("Name")));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(screen.getByRole("button", { name: "Ada" }));
+    const details = await screen.findByRole("dialog", { name: "Ada" });
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(details).getByRole("heading", { name: "Ada" })),
+    );
+  });
+
+  it("announces success in the page's live region once the panel has closed", async () => {
+    render(<Demo />);
+    await userEvent.click(screen.getByRole("button", { name: "Add a person" }));
+    const panel = await screen.findByRole("dialog", { name: "Add a person" });
+    await userEvent.type(within(panel).getByLabelText("Name"), "Bo");
+    await userEvent.click(within(panel).getByRole("button", { name: "Save" }));
+    const status = await screen.findByText("Added Bo.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    // Reachable by assistive technology: no aria-hidden ancestor left by the modal.
+    expect(status.closest("[aria-hidden=true]")).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe("Added Bo.");
+  });
+
+  it("markSaved clears a saved form; requestClose goes through the guard", async () => {
+    function Inner() {
+      const { markSaved, requestClose } = useEntityPanelControls();
+      return (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            markSaved(e.currentTarget);
+          }}
+        >
+          <label>
+            Role
+            <input defaultValue="" />
+          </label>
+          <button type="submit">Save role</button>
+          <button type="button" onClick={requestClose}>
+            Cancel
+          </button>
+        </form>
+      );
+    }
+    function Host() {
+      const [open, setOpen] = useState(false);
+      return (
+        <div data-kaiju-console="">
+          <Button onClick={() => setOpen(true)}>Open</Button>
+          <EntityPanel open={open} onOpenChange={setOpen} title="Details">
+            <Inner />
+          </EntityPanel>
+        </div>
+      );
+    }
+    render(<Host />);
+    await userEvent.click(screen.getByRole("button", { name: "Open" }));
+    const panel = await screen.findByRole("dialog", { name: "Details" });
+    await userEvent.type(within(panel).getByLabelText("Role"), "x");
+    await userEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Discard your changes?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Save role" }));
+    await userEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });

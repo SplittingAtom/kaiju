@@ -101,6 +101,17 @@ success calls `panel.close()` and reloads (the page's status line announces it).
   exact labels in People, Teams, Deleting a workspace, Skill tags and Safety.
 - Release note: `docs/release-notes/2026-12-13-1154-site-console-lists.yaml` (admin).
 
+## Review fixes (Sonnet review of #937–#939)
+
+- Shared: a failed submit keeps the draft guarded (`useEntityPanelControls().markSaved` when a
+  save keeps the panel open, `requestClose` for a Cancel); `useEntityPanel` openers are required
+  and `ListHeading` / `ListEmpty` pass the pressed control; `SidePanel` `initialFocus` (first
+  field, or the title for details); `usePanelNotice` / `PageMutationStatus` set the success
+  notice after the panel has unmounted so the page's live region announces it; `ListHeading`
+  `addExpanded` and `addDescription`.
+- Screens: blocklist focus container attached, full hash in the Remove name, aria-expanded on
+  Add existing users, the invite draft cleared on reopen, team panels clear an old error.
+
 ## Evidence (acceptance criteria → test or command output)
 
 - Shared pieces: `components/ui/console/list-pattern.test.tsx` (count, + opens panel, Escape and

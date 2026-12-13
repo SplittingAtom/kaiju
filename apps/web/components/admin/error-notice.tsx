@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { errorKind, type ApiError } from "../../lib/api/client";
 import { consoleHref } from "../../lib/admin/nav/registry";
-import { Button, Notice } from "../ui/console";
+import { Button, Notice, usePanelNotice } from "../ui/console";
 
 /**
  * Renders an API error with the way out it calls for. The text is the server's own message for
@@ -59,4 +59,21 @@ export function MutationStatus({
       <div role="status">{notice && <Notice tone="success">{notice}</Notice>}</div>
     </>
   );
+}
+
+/**
+ * A list page's status line beside its `EntityPanel` (KOBE-997): errors show in the panel while
+ * it is open, and a success is announced here once the panel has closed (`usePanelNotice`).
+ */
+export function PageMutationStatus({
+  error,
+  notice,
+  panelOpen,
+}: {
+  readonly error: ApiError | null;
+  readonly notice: string | null;
+  readonly panelOpen: boolean;
+}) {
+  const shown = usePanelNotice(panelOpen, notice);
+  return <MutationStatus error={panelOpen ? null : error} notice={shown} />;
 }

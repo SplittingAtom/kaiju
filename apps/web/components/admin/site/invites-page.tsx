@@ -32,7 +32,7 @@ import {
   useConfirm,
   useEntityPanel,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource } from "../use-resource";
@@ -67,7 +67,9 @@ export function SiteInvitesPage() {
     }
   }
 
-  function openInvite(trigger: EventTarget | null) {
+  function openInvite(trigger: HTMLElement | null) {
+    // A draft discarded with Escape doesn't come back.
+    setEmail("");
     mutation.clear();
     panel.create(trigger);
   }
@@ -102,13 +104,13 @@ export function SiteInvitesPage() {
         title="Invitations"
         description="An invitation brings someone into Kaiju. Team admins then invite them into their teams."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ListSection
         id={HEADING}
         title="Open invitations"
         count={state.status === "ready" ? state.data.length : null}
         addLabel="Invite someone"
-        onAdd={() => openInvite(document.activeElement)}
+        onAdd={openInvite}
         addRef={panel.addRef}
       >
         <ResourceView state={state} label="invitations">
@@ -117,7 +119,7 @@ export function SiteInvitesPage() {
               <ListEmpty
                 title="No open invitations."
                 addLabel="Invite someone"
-                onAdd={() => openInvite(document.activeElement)}
+                onAdd={openInvite}
               />
             ) : (
               <div ref={focus.container}>

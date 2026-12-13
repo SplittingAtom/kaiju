@@ -289,6 +289,25 @@ describe("Invitations", () => {
     expect((await screen.findByText(/could not be sent/)).textContent).toMatch(/b@x\.io/);
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(document.activeElement).toBe(add);
+    // Announced in the page's live region once the panel has gone (KOBE-997 review).
+    expect(screen.getByRole("status").textContent).toMatch(/could not be sent/);
+    // A draft abandoned with Escape is not offered again.
+    await userEvent.click(add);
+    const again = await screen.findByRole("dialog", { name: "Invite someone" });
+    const field = within(again).getByLabelText("Email address");
+    expect(document.activeElement).toBe(field);
+    await userEvent.type(field, "x@y.io");
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm("Discard your changes?", "Discard and close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await userEvent.click(add);
+    expect(
+      (
+        within(await screen.findByRole("dialog")).getByLabelText(
+          "Email address",
+        ) as HTMLInputElement
+      ).value,
+    ).toBe("");
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({ email: "b@x.io" });
   });
@@ -473,7 +492,14 @@ describe("Teams", () => {
     await userEvent.selectOptions(within(form).getByLabelText("First team admin"), "u-bob");
     await userEvent.click(within(form).getByRole("button", { name: "Create team" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/already uses that slug/);
-    // The error shows in the panel; close it to reach the row (a submitted form asks no more).
+    // The error shows in the panel; closing still asks, since the draft was not saved.
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm("Discard your changes?", "Discard and close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Opening another panel starts without the old error.
+    await userEvent.click(screen.getByRole("button", { name: "Rename Finance" }));
+    const rename = await screen.findByRole("dialog", { name: "Rename Finance" });
+    expect(within(rename).queryByRole("alert")).toBeNull();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     await userEvent.click(screen.getByRole("button", { name: "Manage members of Finance" }));
