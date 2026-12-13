@@ -56,6 +56,8 @@ test("an app's resource_links become typed chips; the send carries them and the 
 
   // The agent calls the app's opening tool: card apps have no manual launcher (KOBE-975).
   await openByAgent(chat, app as App);
+  // That turn's own message is not one of the sends this spec checks.
+  posts.splice(0);
   const frame = frameOf(page, app as App);
   for (const name of PATH) {
     await frame.getByRole("button", { name, exact: true }).click({ timeout: RUN_TIMEOUT_MS });
