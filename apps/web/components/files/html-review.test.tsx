@@ -107,7 +107,7 @@ describe("HTML files: Rendered and Raw (874 ac-1)", () => {
     expect(frame.getAttribute("src")).toBe(workspaceFrameUrl("site/index.html", fake.teamId));
     expect(frame.getAttribute("sandbox")).toBe(ARTIFACT_FRAME_SANDBOX);
     expect(frame.hasAttribute("srcdoc")).toBe(false);
-    await user.click(screen.getByRole("switch", { name: "Raw" }));
+    await user.click(screen.getByRole("button", { name: "Raw" }));
     const view = await editorView("Edit index.html");
     expect(view.state.doc.toString()).toBe(page);
     expect(document.querySelector("iframe")).toBeNull();
@@ -116,7 +116,7 @@ describe("HTML files: Rendered and Raw (874 ac-1)", () => {
     );
     expect(await screen.findByText("Unsaved changes.")).toBeTruthy();
     // Rendered shows the saved file, and says so while there are unsaved changes.
-    await user.click(screen.getByRole("switch", { name: "Raw" }));
+    await user.click(screen.getByRole("button", { name: "Rendered" }));
     expect(await screen.findByText(/Rendered shows the saved file/)).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved.")).toBeTruthy();

@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import userEvent from "@testing-library/user-event";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PREVIEW_MESSAGE_TAG } from "@kaiju/protocol";
@@ -52,35 +53,32 @@ function post(data: unknown, source: unknown, origin = "null") {
 }
 
 describe("toolbar (ac-1)", () => {
-  it("sets Phone, Tablet and Desktop widths", () => {
+  it("sets Phone, Tablet and Desktop widths from one dropdown (KOBE-970, TB-3)", async () => {
     const { iframe } = show();
-    expect(screen.getByRole("button", { name: "Desktop" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Phone" }));
+    const user = userEvent.setup();
+    const choose = async (label: string) => {
+      await user.click(screen.getByRole("button", { name: /^Width: / }));
+      await user.click(await screen.findByRole("menuitemradio", { name: label }));
+    };
+    expect(screen.getByRole("button", { name: "Width: Desktop" })).toBeTruthy();
+    await choose("Phone");
     expect(iframe.style.width).toBe("390px");
-    expect(screen.getByRole("button", { name: "Phone" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Tablet" }));
+    expect(screen.getByRole("button", { name: "Width: Phone" })).toBeTruthy();
+    await choose("Tablet");
     expect(iframe.style.width).toBe("820px");
-    fireEvent.click(screen.getByRole("button", { name: "Desktop" }));
+    await choose("Desktop");
     expect(iframe.style.width).toBe("100%");
   });
 
-  it("zooms in and out within its levels", () => {
+  it("zooms from a 100% dropdown of its levels", async () => {
     const { iframe } = show();
-    const zoom = () => screen.getByRole("status", { name: "Zoom" }).textContent;
-    expect(zoom()).toBe("100%");
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    expect(zoom()).toBe("75%");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Zoom: 100%" }));
+    const levels = (await screen.findAllByRole("menuitemradio")).map((i) => i.textContent);
+    expect(levels).toEqual(["50%", "75%", "100%", "125%", "150%"]);
+    await user.click(screen.getByRole("menuitemradio", { name: "75%" }));
     expect(iframe.style.transform).toBe("scale(0.75)");
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
-    expect(zoom()).toBe("50%");
-    expect((screen.getByRole("button", { name: "Zoom out" }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
-    expect(zoom()).toBe("75%");
+    expect(screen.getByRole("button", { name: "Zoom: 75%" })).toBeTruthy();
   });
 
   it("Reload loads the page again and clears its errors", () => {
@@ -193,7 +191,7 @@ describe("pick an element (ac-3)", () => {
   it("works without a chat session as a plain preview (no pick, no send)", () => {
     show(false);
     expect(
-      (screen.getByRole("button", { name: "Pick an element" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+      screen.getByRole("button", { name: "Pick an element" }).getAttribute("aria-disabled"),
+    ).toBe("true");
   });
 });
