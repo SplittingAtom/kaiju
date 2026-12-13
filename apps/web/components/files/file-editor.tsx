@@ -119,7 +119,8 @@ export const saveAsAction = (onSelect: () => void): ToolbarAction => ({
 /** History (KOBE-877, HI6): the file's versions; folds into More before Save As. */
 export const historyAction = (open: boolean, onSelect: () => void): ToolbarAction => ({
   id: "history",
-  label: open ? "Close History" : "History",
+  // A fixed name; open shows as pressed (KOBE-970 review).
+  label: "History",
   icon: HistoryIcon,
   fold: FOLD.history,
   pressed: open,

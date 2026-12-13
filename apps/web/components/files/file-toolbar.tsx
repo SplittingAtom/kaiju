@@ -20,6 +20,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type FocusEvent,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -87,6 +88,7 @@ function useFold(
         id: t.id,
         group: g.id,
         fold: t.fold,
+        unit: t.unit,
         width: widthOf(find(t.fold === undefined ? row.current : layer.current, t.id)),
       })),
     );
@@ -145,10 +147,47 @@ const MOVES: Record<string, (at: number, n: number) => number> = {
   End: (_at, n) => n - 1,
 };
 
-/** Roving tabindex over the row's stops. */
+const focusStop = (row: HTMLElement | null, id: string) =>
+  row?.querySelector<HTMLElement>(`[data-kaiju-tool="${CSS.escape(id)}"]`)?.focus();
+
+/**
+ * Roving tabindex over the row's stops. When the focused control folds into More or goes away
+ * (the preview's tools leave with Rendered), focus moves to More, or to the first stop without
+ * one, instead of dropping to the page.
+ */
 function useRoving(row: RefObject<HTMLDivElement | null>, stops: readonly string[]) {
   const [active, setActive] = useState<string | null>(null);
   const current = active !== null && stops.includes(active) ? active : (stops[0] ?? null);
+  // Whether focus is in the row; a control removed while focused leaves it true.
+  const inside = useRef(false);
+  useLayoutEffect(() => {
+    if (!inside.current || active === null || stops.includes(active)) return;
+    const focused = document.activeElement;
+    // Focus is somewhere else (the menu, the page): leave it there.
+    if (focused && focused !== document.body) return;
+    const next = stops.includes(MORE_ID) ? MORE_ID : stops[0];
+    if (next === undefined) return;
+    setActive(next);
+    focusStop(row.current, next);
+  });
+  const focusEvents = {
+    onFocus: () => {
+      inside.current = true;
+    },
+    onBlur: (e: FocusEvent<HTMLDivElement>) => {
+      const to = e.relatedTarget as Node | null;
+      if (to !== null) {
+        inside.current = row.current?.contains(to) ?? false;
+        return;
+      }
+      // No new target: the member left for the page, or the control was removed. A removed
+      // control is no longer connected once the commit is done.
+      const from = e.target;
+      queueMicrotask(() => {
+        if (from.isConnected) inside.current = false;
+      });
+    },
+  };
   const stop = (id: string): Stop => ({
     tabIndex: id === current ? 0 : -1,
     onFocus: setActive,
@@ -164,9 +203,9 @@ function useRoving(row: RefObject<HTMLDivElement | null>, stops: readonly string
     const next = stops[move(Math.max(0, stops.indexOf(from)), stops.length)];
     if (next === undefined) return;
     setActive(next);
-    row.current?.querySelector<HTMLElement>(`[data-kaiju-tool="${CSS.escape(next)}"]`)?.focus();
+    focusStop(row.current, next);
   };
-  return { stop, onKeyDown };
+  return { stop, onKeyDown, focusEvents };
 }
 
 export interface FileToolbarProps {
@@ -188,7 +227,7 @@ export function FileToolbar({ label, groups, status }: FileToolbarProps) {
     .filter((g) => g.tools.length > 0);
   const inMore = toolsOf(shown).filter((t) => folded.has(t.id) && hasMenuEntry(t));
   const stops = [...toolsOf(inRow).flatMap(stopsOf), ...(inMore.length > 0 ? [MORE_ID] : [])];
-  const { stop, onKeyDown } = useRoving(row, stops);
+  const { stop, onKeyDown, focusEvents } = useRoving(row, stops);
   const foldable = toolsOf(shown).filter((t) => t.fold !== undefined);
   return (
     <TooltipProvider delayDuration={TOOLTIP_DELAY_MS}>
@@ -200,8 +239,9 @@ export function FileToolbar({ label, groups, status }: FileToolbarProps) {
           aria-orientation="horizontal"
           data-kaiju-file-toolbar=""
           data-kaiju-folded={folded.size}
-          className="bg-background flex h-9 min-w-0 flex-nowrap items-center gap-1 overflow-hidden border-b px-1"
+          className="bg-background flex h-9 min-w-0 flex-nowrap items-center gap-1 overflow-x-auto overflow-y-hidden border-b px-1 [scrollbar-width:thin]"
           onKeyDown={onKeyDown}
+          {...focusEvents}
         >
           {inRow.map((g, i) => (
             <Fragment key={g.id}>

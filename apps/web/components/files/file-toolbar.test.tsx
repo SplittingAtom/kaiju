@@ -308,3 +308,79 @@ describe("a viewer's tools join the host's row (TB-3)", () => {
     expect(screen.getByText("own toolbar")).toBeTruthy();
   });
 });
+
+describe("focus and the More menu (KOBE-970 review)", () => {
+  const run = vi.fn();
+  function Row({ tools }: { readonly tools: readonly ToolGroup["tools"][number][] }) {
+    return <FileToolbar label="page.html tools" groups={[{ id: "file", tools }]} />;
+  }
+  const save = { id: "save", label: "Save", icon: SaveIcon, onSelect: () => {} };
+  const history = (open: boolean) => ({
+    id: "history",
+    label: "History",
+    icon: HistoryIcon,
+    fold: FOLD.history,
+    pressed: open,
+    onSelect: () => {},
+  });
+  const runTool = {
+    id: "run",
+    label: "Run",
+    icon: SaveIcon,
+    fold: FOLD.run,
+    disabled: true,
+    reason: "Send a message first.",
+    onSelect: run,
+  };
+
+  it("a focused tool that folds hands focus to More", async () => {
+    rowWidth = 1000;
+    const { rerender } = render(<Row tools={[save, history(false)]} />);
+    const h = within(toolbar()).getByRole("button", { name: "History" });
+    act(() => h.focus());
+    rowWidth = 40;
+    rerender(<Row tools={[save, history(true)]} />);
+    const more = await within(toolbar()).findByRole("button", { name: "More file actions" });
+    await waitFor(() => expect(document.activeElement).toBe(more));
+    expect(more.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("a focused tool that goes away hands focus to the first tool", async () => {
+    rowWidth = 1000;
+    const { rerender } = render(<Row tools={[save, history(false)]} />);
+    act(() => within(toolbar()).getByRole("button", { name: "History" }).focus());
+    rerender(<Row tools={[save]} />);
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(toolbar()).getByRole("button", { name: "Save" })),
+    );
+  });
+
+  it("History keeps its name and shows open as pressed, in the row and in More", async () => {
+    rowWidth = 1000;
+    const { rerender } = render(<Row tools={[save, history(true)]} />);
+    expect(
+      within(toolbar()).getByRole("button", { name: "History" }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    rowWidth = 40;
+    rerender(<Row tools={[save, history(true), runTool]} />);
+    const user = userEvent.setup();
+    await user.click(await within(toolbar()).findByRole("button", { name: "More file actions" }));
+    const item = await screen.findByRole("menuitemcheckbox", { name: "History" });
+    expect(item.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("a disabled tool in More is focusable, says why in its text, and does nothing", async () => {
+    rowWidth = 40;
+    render(<Row tools={[save, runTool]} />);
+    const user = userEvent.setup();
+    await user.click(await within(toolbar()).findByRole("button", { name: "More file actions" }));
+    const item = await screen.findByRole("menuitem", { name: /^Run/ });
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    expect(item.hasAttribute("data-disabled")).toBe(false);
+    expect(item.textContent).toContain("Send a message first.");
+    await user.keyboard("{ArrowDown}");
+    await waitFor(() => expect(document.activeElement).toBe(item));
+    await user.keyboard("{Enter}");
+    expect(run).not.toHaveBeenCalled();
+  });
+});

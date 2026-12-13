@@ -75,4 +75,16 @@ describe("foldTools (KOBE-970)", () => {
     // a alone (28) plus More (28) and a gap (4) = 60: fits once b and its separator are gone.
     expect([...foldTools(items, layout(60))]).toEqual(["b"]);
   });
+
+  it("folds a unit together (a viewer's zoom out, level and zoom in)", () => {
+    const items: FoldItem[] = [
+      { id: "save", group: "a", width: 28 },
+      { id: "out", group: "z", width: 28, fold: 21, unit: "zoom" },
+      { id: "level", group: "z", width: 40, fold: 21, unit: "zoom" },
+      { id: "in", group: "z", width: 28, fold: 21, unit: "zoom" },
+      { id: "fit", group: "z", width: 28, fold: 30 },
+    ];
+    const folded = foldTools(items, layout(170));
+    expect([...folded].sort()).toEqual(["in", "level", "out"]);
+  });
 });

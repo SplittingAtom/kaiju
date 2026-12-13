@@ -80,7 +80,7 @@ function ActionFace({ action }: { readonly action: ToolbarAction }) {
       {action.count !== undefined && action.count > 0 && (
         <span
           aria-hidden
-          className="bg-destructive rounded-full px-1 text-[10px] leading-4 font-semibold text-white tabular-nums"
+          className="bg-console-danger-bg text-console-danger rounded-full px-1 text-[10px] leading-4 font-semibold tabular-nums"
         >
           {action.count > 99 ? "99+" : action.count}
         </span>
@@ -302,7 +302,9 @@ export function ToolFace({ tool }: { readonly tool: Tool }) {
       );
     case "text":
       return (
-        <span className="inline-flex h-7 shrink-0 items-center px-1 text-xs">{tool.text}</span>
+        <span className="inline-flex h-7 shrink-0 items-center px-1 text-xs tabular-nums">
+          {tool.text}
+        </span>
       );
     case "segmented":
     case "custom":
@@ -345,34 +347,36 @@ export function MenuEntry({ tool }: { readonly tool: Tool }) {
     tool.count !== undefined && tool.count > 0
       ? `${actionName(tool)} (${tool.count})`
       : actionName(tool);
+  const reason = tool.disabled ? tool.reason : undefined;
   const face = (
     <>
       {Icon ? (
         <Icon aria-hidden className={tool.tone === "danger" ? "text-destructive" : ""} />
       ) : null}
-      <span className="flex-1">{name}</span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span>{name}</span>
+        {reason && <span className="text-muted-foreground max-w-60 text-xs">{reason}</span>}
+      </span>
       {tool.shortcut && <kbd className="text-muted-foreground text-xs">{keyOf(tool.shortcut)}</kbd>}
     </>
   );
-  return tool.pressed === undefined ? (
-    <DropdownMenu.Item
-      className={MENU_ITEM}
-      data-kaiju-action={tool.id}
-      disabled={tool.disabled}
-      title={tool.disabled ? tool.reason : undefined}
-      onSelect={tool.onSelect}
-    >
-      {face}
-    </DropdownMenu.Item>
+  // A disabled entry stays focusable (`aria-disabled`, not Radix's `disabled`) so its reason,
+  // shown under its name, is reached by keyboard and screen readers; choosing it does nothing.
+  const common = {
+    className: cn(MENU_ITEM, tool.disabled && "cursor-not-allowed opacity-60"),
+    "data-kaiju-action": tool.id,
+    "aria-disabled": tool.disabled || undefined,
+    onSelect: (e: Event) => {
+      if (tool.disabled) e.preventDefault();
+      else tool.onSelect();
+    },
+  };
+  // A toggle (Pick) or a panel's opener (History, Page errors) keeps its state as a check.
+  const state = tool.pressed ?? tool.expanded;
+  return state === undefined ? (
+    <DropdownMenu.Item {...common}>{face}</DropdownMenu.Item>
   ) : (
-    <DropdownMenu.CheckboxItem
-      className={MENU_ITEM}
-      data-kaiju-action={tool.id}
-      checked={tool.pressed}
-      disabled={tool.disabled}
-      title={tool.disabled ? tool.reason : undefined}
-      onSelect={tool.onSelect}
-    >
+    <DropdownMenu.CheckboxItem {...common} checked={state}>
       {face}
     </DropdownMenu.CheckboxItem>
   );

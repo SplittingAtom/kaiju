@@ -114,6 +114,7 @@ export function pdfTools(p: PdfToolbarProps): readonly ToolGroup[] {
         commandTool("viewer-zoom-out", {
           shortcut: TOOL_SHORTCUTS.zoomOut,
           fold: FOLD.extra + 1,
+          unit: "zoom",
           onSelect: p.onZoomOut,
         }),
         {
@@ -122,10 +123,12 @@ export function pdfTools(p: PdfToolbarProps): readonly ToolGroup[] {
           label: "Zoom",
           text: `${Math.round(p.scale * 100)}%`,
           fold: FOLD.extra + 1,
+          unit: "zoom",
         },
         commandTool("viewer-zoom-in", {
           shortcut: TOOL_SHORTCUTS.zoomIn,
           fold: FOLD.extra + 1,
+          unit: "zoom",
           onSelect: p.onZoomIn,
         }),
         commandTool("viewer-fit-width", {

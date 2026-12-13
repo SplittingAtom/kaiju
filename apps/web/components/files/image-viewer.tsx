@@ -71,6 +71,7 @@ function imageTools(p: {
         commandTool("viewer-zoom-out", {
           shortcut: TOOL_SHORTCUTS.zoomOut,
           fold: FOLD.extra + 1,
+          unit: "zoom",
           onSelect: () => p.zoom(zoomOut(p.scale)),
         }),
         {
@@ -79,10 +80,12 @@ function imageTools(p: {
           label: "Zoom",
           text: `${Math.round(p.scale * 100)}%`,
           fold: FOLD.extra + 1,
+          unit: "zoom",
         },
         commandTool("viewer-zoom-in", {
           shortcut: TOOL_SHORTCUTS.zoomIn,
           fold: FOLD.extra + 1,
+          unit: "zoom",
           onSelect: () => p.zoom(zoomIn(p.scale)),
         }),
         commandTool("viewer-fit-width", {

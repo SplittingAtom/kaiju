@@ -45,6 +45,8 @@ interface ToolBase {
   readonly label: string;
   /** Folds into More at narrow widths, lowest first; absent never folds. */
   readonly fold?: number | undefined;
+  /** Tools with the same unit fold together (a viewer's Zoom out, level and Zoom in). */
+  readonly unit?: string | undefined;
 }
 
 /** An icon button (the default kind). */
@@ -137,6 +139,7 @@ export interface FoldItem {
   readonly group: string;
   readonly width: number;
   readonly fold?: number | undefined;
+  readonly unit?: string | undefined;
 }
 
 export interface FoldLayout {
@@ -172,7 +175,10 @@ export function foldTools(items: readonly FoldItem[], layout: FoldLayout): Reado
     .sort((a, b) => (a.item.fold ?? 0) - (b.item.fold ?? 0) || b.at - a.at);
   const room = layout.available - layout.more - layout.gap;
   for (const { item } of order) {
+    if (folded.has(item.id)) continue;
     folded.add(item.id);
+    if (item.unit !== undefined)
+      for (const other of items) if (other.unit === item.unit) folded.add(other.id);
     if (widthOf(items, folded, layout) <= room) break;
   }
   return folded;

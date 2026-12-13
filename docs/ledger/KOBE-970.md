@@ -32,3 +32,11 @@ Unit/component: `lib/files/toolbar.test.ts`, `components/files/file-toolbar.test
 tooltips, keyboard, folding, slot, axe), updated file/notebook tests. Browser spec
 `e2e/browser/tests/file-toolbar.spec.ts` for the coordinator to run on gate1 after deploy.
 No DB tests touched.
+
+## Review fixes (PR #935)
+
+Focus moves to More (or the first stop) when the focused tool folds or unmounts; disabled More
+entries are `aria-disabled`, focusable, with the reason as visible text; pressed/expanded tools
+are checkbox items in More; History keeps its name (pressed when open); PDF/image zoom out, level
+and zoom in fold as one `unit`; the row scrolls horizontally instead of clipping; count badge
+uses the danger tokens. Tests in `file-toolbar.test.tsx` and `lib/files/toolbar.test.ts`.
