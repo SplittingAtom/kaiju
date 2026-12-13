@@ -1,6 +1,6 @@
 ---
 title: Editing files
-summary: How to open, edit and save files in the editor, use Save As and the Rendered/Raw switch, preview an HTML page at phone and tablet widths and point the agent at its errors and elements, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, and how pages the agent writes and shared copies work.
+summary: How to open, edit and save files in the editor, use the one-row file toolbar (icon buttons with tooltips, the More menu on a narrow column, arrow keys), Save As and the Rendered/Raw switch, preview an HTML page at phone and tablet widths and point the agent at its errors and elements, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, and how pages the agent writes and shared copies work.
 section: Files and editing
 order: 2
 audience: member
@@ -38,7 +38,7 @@ This holds wherever the file lives: My files, a project, or a file you attached 
 ## The PDF viewer
 
 PDFs open in a viewer inside Kaiju; nothing is sent anywhere else and the file's own scripts never
-run. The toolbar above the pages has:
+run. The [file toolbar](#the-file-toolbar) above the pages has:
 
 - **Previous page** and **Next page**, a **Page number** box (type a number and press Enter) and
   the page count.
@@ -65,7 +65,7 @@ offers **Download**. Use **Download** in the tab's header any time for the file 
 
 PNG, JPEG, GIF, WebP and SVG files open in the image viewer, over a checkerboard so you can see
 transparent areas. SVG files are shown as pictures: anything scripted inside them never runs. The
-toolbar has **Zoom out**, the zoom level, **Zoom in**, **Fit to width** (the default; a small image
+[file toolbar](#the-file-toolbar) has **Zoom out**, the zoom level, **Zoom in**, **Fit to width** (the default; a small image
 stays at its actual size) and **Actual size**, followed by the image's size in pixels and the
 file's size. When the image is larger than the column, drag it to pan, or click it and use the
 arrow keys. The keys **Mod+=**, **Mod+-** and **Mod+0** (fit to width) work too.
@@ -77,25 +77,45 @@ images and SVG 10 MB, HTML 1 MB, PDF 25 MB. Over its limit the tab names the fil
 limit, for example "This file is too large to preview (12 MB). Images over 10 MB are not
 previewed.", with a **Download** button.
 
+## The file toolbar
+
+Every open file has one toolbar: a single row under the file's tab, holding the tools for that
+kind of file. Its buttons are icons; point at one (or Tab to it) for a tooltip with its name and,
+where it has one, its keyboard shortcut. A disabled button stays in place and its tooltip says why.
+The toolbar is one stop for **Tab**: the **Left** and **Right** arrow keys move between its
+buttons, **Home** and **End** go to the first and last. The kernel's state, a run's clock or an
+image's size sit at the row's right end.
+
+When the artifact column is too narrow for every button, the least-used ones move into the **More
+file actions** menu (**⋯**) one by one, instead of starting a second row: first an HTML page's
+preview tools, then smaller extras (**Run selection**, **Show run pane**, **Add code cell**, a
+viewer's **Fit page** or **Actual size**), then **History**, **Save As**, the kernel's **Start** or
+**Restart**, and **Run** last. **Save**, the **Rendered**/**Raw** switch and **Stop** or
+**Interrupt** while code runs always stay in the row. Widen the column and they come back.
+
+Panels that are not tools, such as a proposal's review, the History list, Save As's path or the
+kernel's notices, open below the toolbar.
+
 ## The editor toolbar
 
-The editor fills the artifact column, and one toolbar at the top holds its controls:
+The editor fills the artifact column, and its [file toolbar](#the-file-toolbar) holds:
 
-- **Save** saves your changes. Each save names the version it started from, so it never overwrites
+- **Save** (Mod+S) saves your changes; a small dot on it means there are unsaved changes. Each save names the version it started from, so it never overwrites
   someone else's change by accident.
 - **Save As** saves the editor's text, unsaved changes included, to a new path you type (by default
   `<name>-copy` beside the file). If a file is already there, Kaiju asks "already exists. Replace
   it?" first. The tab then moves to the copy. Read-only files (a project file you cannot commit, a
   thread upload) offer Save As but not Save; the copy goes into My files.
-- The **Rendered/Raw** switch shows Markdown and similar files rendered, or as raw text to edit.
+- The **Rendered**/**Raw** switch, an eye and a code icon side by side, shows Markdown and similar
+  files rendered, or as raw text to edit.
   An HTML file (up to 1 MB) gets it too: Rendered shows the page in the locked-down frame, Raw
   shows its code (HTML highlighting and tag completion) to edit and **Save**. Rendered shows the
-  saved file, so save to see your changes there; its toolbar has the
+  saved file, so save to see your changes there; the same row then has the
   [preview tools](#preview-tools-for-html-pages). Most files open Rendered; a `.py` file opens Raw, in the code editor with the cursor ready, and
   Rendered is one click away. Your choice for a file stays while this page is open. A read-only
   Python file (a project file you cannot commit, one over 1 MB) also opens Raw, read-only, with the
   reason shown above it.
-- For a `.py` file: **Run**, **Run selection**, **Stop** (while code runs), **Start** or
+- For a `.py` file: **Run** (Mod+Enter), **Run selection** (Shift+Enter), **Stop** (while code runs), **Start** or
   **Restart**, the run's clock and the kernel's state. See [Notebooks and Python](notebooks.md).
 - **History** shows the file's versions; see [History, Compare and Restore](#history-compare-and-restore).
 
@@ -107,14 +127,15 @@ shortcuts](../reference/keyboard-shortcuts.md).
 
 ## Preview tools for HTML pages
 
-An HTML file's **Rendered** view has its own toolbar above the page:
+An HTML file's **Rendered** view adds its tools to the same toolbar row, after the
+**Rendered**/**Raw** switch. They are the first to move into **⋯** when the column is narrow.
 
-- **Phone**, **Tablet** and **Desktop** show the page 390 pixels wide, 820 pixels wide, or as wide
-  as the tab, so you can check how it looks on a small screen.
-- **Zoom out** and **Zoom in** (between 50% and 150%) scale the page; the percentage shows between
-  them.
+- **Width** (a device icon) is a menu of **Phone**, **Tablet** and **Desktop**: the page 390
+  pixels wide, 820 pixels wide, or as wide as the tab, so you can check how it looks on a small
+  screen.
+- **Zoom** shows the current level ("100%"); choose it for a menu of 50% to 150% to scale the page.
 - **Reload** loads the page again from the saved file, starting its scripts afresh.
-- **Errors** appears with a count when the page's scripts fail (up to 50 per load). Choose it to
+- **Page errors**, a red count, appears when the page's scripts fail (up to 50 per load). Choose it to
   list the error messages, with their line in the file where the browser reports one. **Send to
   agent** puts the list in your message, marked as from the page: read it, then confirm or edit it
   before you send.
@@ -146,9 +167,8 @@ hover over a name or press **Ctrl+Shift+Space**. See [Notebooks and Python](note
 The file's header also has **Copy path**: it copies the path the agent sees in its sandbox
 (for example `/workspace/notes/plan.md`), the same one an `@` mention uses, and says "Path copied".
 
-On a narrow column Save As and History (and for a `.py` file Run selection and Show run pane) move into the
-**More file actions** menu. A disabled button says why
-in its tooltip.
+On a narrow column the toolbar's less-used buttons move into the **More file actions** menu (**⋯**);
+see [The file toolbar](#the-file-toolbar). A disabled button says why in its tooltip.
 
 ## Review the agent's proposed edit
 

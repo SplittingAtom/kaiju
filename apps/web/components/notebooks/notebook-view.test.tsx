@@ -184,7 +184,7 @@ describe("rendering cells and saved outputs (ac-1, ac-2)", () => {
   it("opens a file that is not nbformat 4 as text", async () => {
     await setup('{"cells": "no"}');
     expect(await screen.findByText(/not a Jupyter \(nbformat 4\) notebook/)).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Raw" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Raw" })).toBeTruthy();
   });
 });
 
@@ -431,7 +431,9 @@ describe("running (ac-1)", () => {
     await user.click(await screen.findByRole("button", { name: "Start" }));
     const status = () => must(document.querySelector("[data-kaiju-kernel]"));
     await waitFor(() => expect(status().textContent).toBe("Starting kernel…"));
-    expect(screen.getByRole("button", { name: "Start" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Start" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
     act(() =>
       must(answers[0])({ ok: true, status: 202, data: { status: "waking", retryAfterMs: 100 } }),
     );
@@ -458,7 +460,7 @@ describe("running (ac-1)", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: "Start" }));
     expect(await screen.findByText("Your sandbox could not be started.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Start" }).hasAttribute("disabled")).toBe(false);
+    expect(screen.getByRole("button", { name: "Start" }).hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("offers Restart, not Start, once a cell ran in the kernel", async () => {
@@ -503,9 +505,11 @@ describe("running (ac-1)", () => {
 
   it("cannot run before the conversation exists", async () => {
     await setup(undefined, null);
-    expect(await screen.findByText(NO_THREAD_NOTE)).toBeTruthy();
+    expect(await screen.findByText(NO_THREAD_NOTE, { selector: "[role=note]" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Run cell 2" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("button", { name: "Run all" }).hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Run all" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
   });
 });
 

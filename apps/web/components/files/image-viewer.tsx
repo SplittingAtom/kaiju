@@ -11,7 +11,8 @@
 import { useRef, useState, type PointerEvent } from "react";
 import { formatBytes } from "../../lib/files/format";
 import { viewerKey, zoomIn, zoomOut, type Size } from "../../lib/files/viewer";
-import { IconAction } from "../shell/icon-action";
+import { commandTool, FOLD, TOOL_SHORTCUTS, type ToolGroup } from "../../lib/files/toolbar";
+import { FileToolbar } from "./file-toolbar";
 import { useBoxSize } from "./use-box-size";
 import styles from "./viewer.module.css";
 
@@ -53,6 +54,53 @@ function useDragPan() {
     },
   };
   return { panning, handlers: { ...handlers, onPointerCancel: handlers.onPointerUp } };
+}
+
+/** The image's row in the file toolbar (KOBE-970): Actual size folds first, then the zoom. */
+function imageTools(p: {
+  readonly scale: number;
+  readonly mode: Mode;
+  zoom(next: number): void;
+  setMode(mode: Mode): void;
+}): readonly ToolGroup[] {
+  return [
+    {
+      id: "zoom",
+      label: "Zoom",
+      tools: [
+        commandTool("viewer-zoom-out", {
+          shortcut: TOOL_SHORTCUTS.zoomOut,
+          fold: FOLD.extra + 1,
+          unit: "zoom",
+          onSelect: () => p.zoom(zoomOut(p.scale)),
+        }),
+        {
+          kind: "text",
+          id: "zoom-level",
+          label: "Zoom",
+          text: `${Math.round(p.scale * 100)}%`,
+          fold: FOLD.extra + 1,
+          unit: "zoom",
+        },
+        commandTool("viewer-zoom-in", {
+          shortcut: TOOL_SHORTCUTS.zoomIn,
+          fold: FOLD.extra + 1,
+          unit: "zoom",
+          onSelect: () => p.zoom(zoomIn(p.scale)),
+        }),
+        commandTool("viewer-fit-width", {
+          shortcut: TOOL_SHORTCUTS.fit,
+          pressed: p.mode === "fit",
+          onSelect: () => p.setMode("fit"),
+        }),
+        commandTool("viewer-actual-size", {
+          pressed: p.mode === "actual",
+          fold: FOLD.extra,
+          onSelect: () => p.setMode("actual"),
+        }),
+      ],
+    },
+  ];
 }
 
 export function ImageViewer({
@@ -99,43 +147,13 @@ export function ImageViewer({
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col" onKeyDown={onKeyDown}>
-      <div
-        role="toolbar"
-        aria-label="Image controls"
-        className="bg-background flex shrink-0 flex-wrap items-center gap-1 border-b px-2 py-1"
-      >
-        <IconAction
-          command="viewer-zoom-out"
-          size="sm"
-          shortcut="Mod+-"
-          onClick={() => zoom(zoomOut(scale))}
-        />
-        <output aria-label="Zoom" className="w-12 text-center text-sm tabular-nums">
-          {`${Math.round(scale * 100)}%`}
-        </output>
-        <IconAction
-          command="viewer-zoom-in"
-          size="sm"
-          shortcut="Mod+="
-          onClick={() => zoom(zoomIn(scale))}
-        />
-        <IconAction
-          command="viewer-fit-width"
-          size="sm"
-          shortcut="Mod+0"
-          aria-pressed={mode === "fit"}
-          onClick={() => setMode("fit")}
-        />
-        <IconAction
-          command="viewer-actual-size"
-          size="sm"
-          aria-pressed={mode === "actual"}
-          onClick={() => setMode("actual")}
-        />
-        <span className="text-muted-foreground ml-auto text-xs whitespace-nowrap tabular-nums">
-          {facts.join(" · ")}
-        </span>
-      </div>
+      <FileToolbar
+        label="Image controls"
+        groups={imageTools({ scale, mode, zoom, setMode })}
+        status={
+          <span className="text-muted-foreground text-xs tabular-nums">{facts.join(" · ")}</span>
+        }
+      />
       <div
         ref={scroller}
         role="region"

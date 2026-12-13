@@ -521,7 +521,7 @@ describe("renderers (ac-2)", () => {
     expect(frame.hasAttribute("srcdoc")).toBe(false);
     // KOBE-874: read whole (up to 1 MB) for the Raw editor, once; never run in the page itself.
     expect(reads).toEqual(["index.html"]);
-    expect(within(panel).getByRole("switch", { name: "Raw" })).toBeTruthy();
+    expect(within(panel).getByRole("button", { name: "Raw" })).toBeTruthy();
     expect(panel.querySelector("script")).toBeNull();
   });
 
