@@ -26,6 +26,7 @@ export const AUDIT_CATEGORIES = [
   "platform",
   "policy",
   "project",
+  "quick_setup",
   "registry",
   "retention",
   "run",

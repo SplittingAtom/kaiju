@@ -35,6 +35,36 @@ export const siteSkillsAreas: readonly CatalogArea[] = [
         "Site role with `site.blocklist.manage`.",
       ],
       ["get", "/v1/site/skills/catalog", "List the Site catalog with tags and versions"],
+      [
+        "get",
+        "/v1/site/skills/quick-setup/status",
+        "Whether Skills Setup mode is on, and until when",
+        "Site role with `site.skills.catalog.manage`. A Setup mode whose 7 days ran out is switched off here (audited).",
+      ],
+      [
+        "get",
+        "/v1/site/skills/quick-setup/teams",
+        "List every Workspace for QuickSetup, marking the caller's",
+        "Site role with `site.skills.catalog.manage`, while Setup mode is on (409 `setup_mode_off` otherwise).",
+      ],
+      [
+        "get",
+        "/v1/site/skills/quick-setup/columns",
+        "List QuickSetup's Catalog, one Workspace's and the caller's own skills",
+        "Site role with `site.skills.catalog.manage`, while Setup mode is on (409 `setup_mode_off` otherwise).",
+      ],
+      [
+        "post",
+        "/v1/site/skills/quick-setup/preview",
+        "Preview staged QuickSetup changes: scans, generated manifests, refusals",
+        "Site role with `site.skills.catalog.manage`, while Setup mode is on (409 `setup_mode_off` otherwise).",
+      ],
+      [
+        "post",
+        "/v1/site/skills/quick-setup/apply",
+        "Apply staged QuickSetup changes one by one, with a result per change",
+        "Site role with `site.skills.catalog.manage`, while Setup mode is on (409 `setup_mode_off` otherwise). Each change is audited (`quick_setup.change`) in the Workspace it touches.",
+      ],
       ["get", "/v1/site/skills/catalog-skills/{skillId}", "Get a catalog skill for editing"],
       [
         "delete",

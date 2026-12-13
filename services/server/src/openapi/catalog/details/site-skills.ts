@@ -22,6 +22,7 @@ import { named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, dateTime, int, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
 import { siteSkillsReviewDetails } from "./site-skills-review.js";
 import { siteSkillsEditDetails } from "./site-skills-edit.js";
+import { siteSkillsQuickSetupDetails } from "./site-skills-quick-setup.js";
 import { publisher } from "./site-skills-json.js";
 
 /**
@@ -290,4 +291,5 @@ export const siteSkillsDetails: Readonly<Record<string, CatalogDetail>> = {
   ...baseDetails,
   ...siteSkillsReviewDetails,
   ...siteSkillsEditDetails,
+  ...siteSkillsQuickSetupDetails,
 };

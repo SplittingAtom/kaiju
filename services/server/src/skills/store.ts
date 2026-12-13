@@ -170,97 +170,106 @@ export function uploadSkillVersion(
   location: SkillLocation,
   input: NewSkillVersion,
 ): Promise<UploadResult> {
-  return inLocation(db, location, async (tx) => {
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey(location)}, 0))`);
-    if (await isBlocked(tx, input.contentHash)) return { ok: false, error: "blocklisted" };
-    const existing = await findBySlug(tx, location, input.slug);
-    const latest = existing
-      ? await versionOf(tx, location, existing.id, existing.latestVersion)
-      : null;
-    if (existing) {
-      // Unchanged = the same package (KOBE-310): an evals-only change is a new version with the
-      // same runtime hash. Versions stored before KOBE-310 have no package hash: their bundle was
-      // the whole upload, so its content hash stands in.
-      if (latest && (latest.packageHash ?? latest.contentHash) === input.packageHash)
-        return { ok: false, error: "unchanged" };
-      if (existing.latestVersion >= MAX_SKILL_VERSIONS)
-        return { ok: false, error: "version_limit" };
-    } else if (isKaijuSkillName(input.slug)) {
-      // Kaiju's own skills' names are reserved (KOBE-317, SK24, review S4): no new team or personal
-      // skill takes one. One made before the upgrade keeps its name and its new versions.
-      return { ok: false, error: "reserved_name" };
-    } else if ((await countSkills(tx, location)) >= MAX_LIVE_SKILLS) {
-      return { ok: false, error: "skill_limit" };
-    } else if (location.scope === "team" && (await installedAs(tx, location.teamId, input.slug))) {
-      // SK27 the other way round (review S4): a new team skill never takes the name of a catalog
-      // skill the team installed; the team uninstalls it first.
-      return { ok: false, error: "name_clash" };
-    }
-    const semver = nextSemver(latest?.semver ?? null, input.semver);
-    if (!semver.ok) {
-      const error = semver.reason === "no_default" ? "semver_required" : "semver_not_increasing";
-      return { ok: false, error, latest: semver.latest };
-    }
-    const skill = existing
-      ? await bumpSkill(tx, location, existing, input, semver.semver)
-      : await insertSkill(tx, location, input, semver.semver);
-    const number = skill.latestVersion;
-    const version = await insertVersion(tx, location, skill.id, number, {
-      ...input,
-      semver: semver.semver,
-    });
-    // The stored zip is its own runtime payload (KOBE-310), and a package zip joins its group.
-    await recordUploadHashes(tx, {
-      runtimeHash: input.contentHash,
-      packageHash: input.packageHash,
-    });
-    if (location.scope === "team") {
-      await recordPendingReview(
-        tx,
-        {
-          teamId: location.teamId,
-          skillId: skill.id,
-          version: number,
-          slug: skill.slug,
-          contentHash: input.contentHash,
-        },
-        input.scan,
-      );
-    } else {
-      await recordPersonalScan(tx, { skillId: skill.id, version: number }, input.scan);
-    }
-    await recordAudit(tx, {
-      action: "skill.uploaded",
-      teamId: location.scope === "team" ? location.teamId : null,
-      target: {
+  return inLocation(db, location, (tx) => uploadSkillVersionIn(tx, location, input));
+}
+
+/**
+ * {@link uploadSkillVersion} inside a transaction the caller opened: in the team for a team
+ * location (QuickSetup, KOBE-993), any for a personal one.
+ */
+export async function uploadSkillVersionIn(
+  tx: KaijuTx,
+  location: SkillLocation,
+  input: NewSkillVersion,
+): Promise<UploadResult> {
+  await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey(location)}, 0))`);
+  if (await isBlocked(tx, input.contentHash)) return { ok: false, error: "blocklisted" };
+  const existing = await findBySlug(tx, location, input.slug);
+  const latest = existing
+    ? await versionOf(tx, location, existing.id, existing.latestVersion)
+    : null;
+  if (existing) {
+    // Unchanged = the same package (KOBE-310): an evals-only change is a new version with the
+    // same runtime hash. Versions stored before KOBE-310 have no package hash: their bundle was
+    // the whole upload, so its content hash stands in.
+    if (latest && (latest.packageHash ?? latest.contentHash) === input.packageHash)
+      return { ok: false, error: "unchanged" };
+    if (existing.latestVersion >= MAX_SKILL_VERSIONS) return { ok: false, error: "version_limit" };
+  } else if (isKaijuSkillName(input.slug)) {
+    // Kaiju's own skills' names are reserved (KOBE-317, SK24, review S4): no new team or personal
+    // skill takes one. One made before the upgrade keeps its name and its new versions.
+    return { ok: false, error: "reserved_name" };
+  } else if ((await countSkills(tx, location)) >= MAX_LIVE_SKILLS) {
+    return { ok: false, error: "skill_limit" };
+  } else if (location.scope === "team" && (await installedAs(tx, location.teamId, input.slug))) {
+    // SK27 the other way round (review S4): a new team skill never takes the name of a catalog
+    // skill the team installed; the team uninstalls it first.
+    return { ok: false, error: "name_clash" };
+  }
+  const semver = nextSemver(latest?.semver ?? null, input.semver);
+  if (!semver.ok) {
+    const error = semver.reason === "no_default" ? "semver_required" : "semver_not_increasing";
+    return { ok: false, error, latest: semver.latest };
+  }
+  const skill = existing
+    ? await bumpSkill(tx, location, existing, input, semver.semver)
+    : await insertSkill(tx, location, input, semver.semver);
+  const number = skill.latestVersion;
+  const version = await insertVersion(tx, location, skill.id, number, {
+    ...input,
+    semver: semver.semver,
+  });
+  // The stored zip is its own runtime payload (KOBE-310), and a package zip joins its group.
+  await recordUploadHashes(tx, {
+    runtimeHash: input.contentHash,
+    packageHash: input.packageHash,
+  });
+  if (location.scope === "team") {
+    await recordPendingReview(
+      tx,
+      {
+        teamId: location.teamId,
         skillId: skill.id,
-        scope: location.scope,
-        slug: skill.slug,
         version: number,
+        slug: skill.slug,
+        contentHash: input.contentHash,
+      },
+      input.scan,
+    );
+  } else {
+    await recordPersonalScan(tx, { skillId: skill.id, version: number }, input.scan);
+  }
+  await recordAudit(tx, {
+    action: "skill.uploaded",
+    teamId: location.scope === "team" ? location.teamId : null,
+    target: {
+      skillId: skill.id,
+      scope: location.scope,
+      slug: skill.slug,
+      version: number,
+      semver: version.semver,
+      bundleHash: input.contentHash,
+      bytes: input.sizeBytes,
+      files: input.fileCount,
+      source: input.source,
+      findings: input.scan.findings.length,
+      ...(input.draft ? { draftId: input.draft.id } : {}),
+    },
+  });
+  if (input.draft?.personal)
+    await recordAudit(tx, {
+      action: "skill.draft.personalized",
+      teamId: input.draft.teamId,
+      target: {
+        draftId: input.draft.id,
+        skillId: skill.id,
+        slug: skill.slug,
         semver: version.semver,
-        bundleHash: input.contentHash,
-        bytes: input.sizeBytes,
-        files: input.fileCount,
-        source: input.source,
-        findings: input.scan.findings.length,
-        ...(input.draft ? { draftId: input.draft.id } : {}),
+        fromConversation: input.draft.personal.fromConversation,
+        coEdited: input.draft.personal.coEdited,
       },
     });
-    if (input.draft?.personal)
-      await recordAudit(tx, {
-        action: "skill.draft.personalized",
-        teamId: input.draft.teamId,
-        target: {
-          draftId: input.draft.id,
-          skillId: skill.id,
-          slug: skill.slug,
-          semver: version.semver,
-          fromConversation: input.draft.personal.fromConversation,
-          coEdited: input.draft.personal.coEdited,
-        },
-      });
-    return { ok: true, skill, version };
-  });
+  return { ok: true, skill, version };
 }
 
 async function findBySlug(

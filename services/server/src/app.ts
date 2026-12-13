@@ -97,6 +97,7 @@ import {
 } from "./routes/skill-promotions.js";
 import { siteSkillTagRoutes } from "./routes/site-skill-tags.js";
 import { siteSkillRetireRoutes } from "./routes/site-skill-retire.js";
+import { siteSkillQuickSetupRoutes } from "./routes/site-skill-quick-setup.js";
 import { siteSkillCatalogEditRoutes } from "./routes/site-skill-catalog-edit.js";
 import { siteRolesRoutes } from "./routes/site-roles.js";
 import { siteSsoMappingRoutes } from "./routes/site-sso-mappings.js";
@@ -481,6 +482,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/site/skills/registry", siteSkillRegistryRoutes(deps, options.skillMirror));
   // Before the tag routes: their Site-admin gate covers `/catalog/*`, and maintainers deprecate.
   api.route("/site/skills/catalog-skills", siteSkillCatalogEditRoutes(deps));
+  // Skills QuickSetup (KOBE-993): Site admins, while Setup mode is on.
+  api.route("/site/skills/quick-setup", siteSkillQuickSetupRoutes(deps));
   api.route("/site/skills", siteSkillRetireRoutes(deps, options.skillMirror));
   api.route("/site/skills", siteSkillTagRoutes(deps));
   if (isolation) api.route("/site/isolation", siteIsolationRoutes(isolation));

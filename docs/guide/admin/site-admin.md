@@ -503,6 +503,11 @@ whether one stopped (see the install guide's "Workspace deletion").
   workspace's default model and charged to the member; allowed by default, each workspace's own
   switch is on by default; independent of Smart Starters; see
   [Suggestions for your attachments](../chat/smart-starters.md#suggestions-for-your-attachments)),
+  **Setup mode** (a switch that lets Site admins use **QuickSetup** on the Skills page to copy,
+  move and remove skills between the Catalog, a Workspace and their own skills; off by default,
+  it turns itself off after 7 days, **Restart the 7 days** keeps it on, and while it is on the
+  Site console shows a "Setup mode is on" banner with when it ends; every change is audited; see
+  [QuickSetup (Setup mode)](../agents/skills.md#quicksetup-setup-mode)),
   **File version history** (how long the versions of members' files are kept: **Versions kept per
   file**, 1 to 1000, default 50, and **Days every version is kept**, 1 to 3650, default 30;
   whichever keeps more wins, the nightly retention pass deletes the rest, and a legal hold keeps
