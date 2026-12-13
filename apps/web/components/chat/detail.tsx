@@ -136,8 +136,8 @@ export function useDisclosure(): { readonly open: boolean; setOpen(next: boolean
 /**
  * A collapsible block: the header is a button naming what is inside; the body stays mounted
  * (`hidden` while closed) so its state and any fetched content survive closing it. `header`
- * stands in for the toggle (an MCP app's one line while it is open in the side column, KOBE-976):
- * the block is then that line alone, its body hidden but kept.
+ * stands in for the header's button (an MCP app's one line while it is open in the side column,
+ * KOBE-976): the toggle shrinks to a "Details" chevron at the line's start, same body.
  */
 export function Disclosure({
   open,
@@ -159,9 +159,32 @@ export function Disclosure({
   readonly bodyClassName?: string;
 }) {
   const id = useId();
+  const chevron = (
+    <ChevronRightIcon
+      aria-hidden
+      className={cn(
+        "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+        open && "rotate-90",
+      )}
+    />
+  );
   return (
     <div className={className}>
-      {header ?? (
+      {header !== undefined ? (
+        <div className="flex min-w-0 items-center">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            aria-label="Details"
+            onClick={() => onOpenChange(!open)}
+            className="text-muted-foreground hover:bg-muted/50 hover:text-foreground ms-2 shrink-0 rounded-md border-0 bg-transparent p-1"
+          >
+            {chevron}
+          </button>
+          {header}
+        </div>
+      ) : (
         <button
           type="button"
           aria-expanded={open}
@@ -172,17 +195,11 @@ export function Disclosure({
             headerClassName,
           )}
         >
-          <ChevronRightIcon
-            aria-hidden
-            className={cn(
-              "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
-              open && "rotate-90",
-            )}
-          />
+          {chevron}
           {summary}
         </button>
       )}
-      <div id={id} hidden={!open || header !== undefined} className={bodyClassName}>
+      <div id={id} hidden={!open} className={bodyClassName}>
         {children}
       </div>
     </div>

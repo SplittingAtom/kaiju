@@ -191,13 +191,52 @@ describe("apps in tool cards (KOBE-438)", () => {
     // The line is the tool call's header: its name and status, then the open-in-side cue.
     expect(line.textContent).toContain(TOOL);
     expect(line.querySelector("[data-kaiju-app-side-icon]")).not.toBeNull();
-    expect(within(callOf(card)).queryAllByRole("button")).toEqual([line]);
+    // On the same line: the line and its Details toggle, nothing else; no tooltip repeating it.
+    const details = within(callOf(card)).getByRole("button", { name: "Details" });
+    expect(within(callOf(card)).queryAllByRole("button")).toEqual([details, line]);
+    expect(line.hasAttribute("title")).toBe(false);
     await waitFor(() => expect(within(card).queryByTitle(/app from Catalyst/)).toBeNull(), {
       timeout: 4_000,
     });
     // One live frame: the column's.
     await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 4_000 });
     expect(must(frames()[0]).closest("[role=tabpanel]")).not.toBeNull();
+  });
+
+  it("Expand hands the focus to the line that replaces it (KOBE-976 review)", async () => {
+    const { t, prompt } = thread(["tc1"]);
+    fake.appResults.set(t, [view(prompt, "tc1")]);
+    fake.appResultBodies.set("ref-tc1", { id: "tc1" });
+    openApp(fake, t);
+    await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 4_000 });
+    await userEvent.setup().click(screen.getByRole("button", { name: "Expand" }));
+    const card = must(document.querySelector('[data-kaiju-app-card="ref-tc1"]')) as HTMLElement;
+    const line = await sideLine(card);
+    await waitFor(() => expect(document.activeElement).toBe(line));
+  });
+
+  it("Details on the line shows the tool's input and output, and hides them again (KOBE-976 review)", async () => {
+    const { t, prompt } = thread(["tc1"]);
+    fake.appResults.set(t, [view(prompt, "tc1")]);
+    fake.appResultBodies.set("ref-tc1", { id: "tc1" });
+    openApp(fake, t);
+    await waitFor(() => expect(frames()).toHaveLength(1), { timeout: 4_000 });
+    fireEvent.click(screen.getByRole("button", { name: "Expand" }));
+    const card = must(document.querySelector('[data-kaiju-app-card="ref-tc1"]')) as HTMLElement;
+    await sideLine(card);
+    const call = callOf(card);
+    const details = within(call).getByRole("button", { name: "Details" });
+    expect(details.getAttribute("aria-expanded")).toBe("false");
+    const body = must(document.getElementById(must(details.getAttribute("aria-controls"))));
+    expect(body.hidden).toBe(true);
+    fireEvent.click(details);
+    expect(details.getAttribute("aria-expanded")).toBe("true");
+    expect(body.hidden).toBe(false);
+    expect(within(body).getByLabelText("Input").textContent).toContain("tc1");
+    // Still the one line above it: the side line stays.
+    await sideLine(card);
+    fireEvent.click(details);
+    expect(body.hidden).toBe(true);
   });
 
   it("opens a tool card's app in the artifact column when a site admin placed it there (KOBE-531)", async () => {

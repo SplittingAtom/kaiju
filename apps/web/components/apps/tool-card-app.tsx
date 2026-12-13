@@ -224,8 +224,11 @@ export function LiveApp({
   }, [panel, spec, cardKey, take]);
   const expandRef = useRef(expand);
   expandRef.current = expand;
+  // Expand unmounts its button: the line that replaces it takes the focus (review).
+  const byExpand = useRef(false);
   useEffect(() => {
-    onSide?.(expanded ? { show: () => expandRef.current() } : null);
+    onSide?.(expanded ? { show: () => expandRef.current(), focus: byExpand.current } : null);
+    if (expanded) byExpand.current = false;
   }, [expanded, onSide]);
   useEffect(() => () => onSide?.(null), [onSide]);
   const composer = useAppComposer({
@@ -275,7 +278,10 @@ export function LiveApp({
           <button
             type="button"
             className="text-muted-foreground inline-flex items-center gap-1 text-xs"
-            onClick={expand}
+            onClick={() => {
+              byExpand.current = true;
+              expand();
+            }}
           >
             <Maximize2Icon aria-hidden className="size-3" />
             Expand

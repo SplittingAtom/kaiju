@@ -1,7 +1,7 @@
 "use client";
 
 import { PanelRightOpenIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 
 /**
@@ -11,6 +11,8 @@ import { cn } from "../../lib/utils";
  */
 export interface SideOpen {
   readonly show: () => void;
+  /** The member's Expand put it there: the line takes the focus the vanished button had. */
+  readonly focus: boolean;
 }
 
 /** What a host of `LiveApp` is told: the app is open in the side column, or no longer (null). */
@@ -32,11 +34,15 @@ export function SideLine({
   readonly className?: string;
   readonly children: ReactNode;
 }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (side.focus) ref.current?.focus();
+  }, [side]);
   return (
     <button
+      ref={ref}
       type="button"
       onClick={side.show}
-      title="Show in the side column"
       data-kaiju-app-side-line
       className={cn(
         "hover:bg-muted/50 hover:text-foreground flex w-full min-w-0 items-center gap-1.5 rounded-md border-0 bg-transparent text-start",

@@ -198,7 +198,8 @@ checks every call they make like any other tool call.
 - **Apps in the side column.** **Expand** on an app card moves the app into the artifact column.
   While it is open there, its tool call in the conversation is a single line, with a small
   open-in-side icon at its end (screen readers hear "open in the side column"). Click the line to
-  bring the app's tab to the front, showing the column if you hid it. Close the tab and the app
+  bring the app's tab to the front, showing the column if you hid it. The small arrow at the
+  line's start (**Details**) shows the tool call's input and output under it. Close the tab and the app
   is back in the conversation, with **Expand** again. An app a site admin placed in the artifact
   column opens there by itself, and its tool call is the same single line.
 - **Links from an app.** When you click a link in an app (an application in a picker, say), Kaiju

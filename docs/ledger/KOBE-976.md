@@ -19,9 +19,13 @@
 
 ## Decisions
 
-- The line brings the tab forward instead of toggling the tool call's input/output disclosure.
-  Close the tab (or use Detail) to read the input and output again. The coordinator asked for this
-  on 2026-12-12.
+- The line brings the tab forward. A small "Details" chevron at its start (the `Disclosure`'s
+  toggle, `aria-expanded`) still shows the tool call's input and output under it (review
+  2026-12-12). No second row unless expanded.
+- Review 2026-12-12: Expand hands the focus to the line that replaces it. The line has no `title`
+  (its name already says it).
+- Rebased onto KOBE-975 (#934), which merges first: the e2e card locator is #934's
+  `section:has([data-kaiju-app-card])` with this PR's one-line assertions.
 - Split view: each pane's tool cards use the same component, so the behaviour is the same.
 
 ## Evidence (acceptance criteria → test or command output)

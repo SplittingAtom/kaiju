@@ -376,9 +376,7 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         summary={header}
         header={
           side === null ? undefined : (
-            <SideLine side={side} className="text-muted-foreground px-3 py-2">
-              {/* Where the disclosure's chevron sits, so the line does not move. */}
-              <span aria-hidden className="size-3.5 shrink-0" />
+            <SideLine side={side} className="text-muted-foreground py-2 ps-1.5 pe-3">
               {header}
             </SideLine>
           )
