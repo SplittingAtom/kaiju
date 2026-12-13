@@ -2,7 +2,8 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** phase 1 in review (PR #922, review fixes applied); phase 2 (gate1 load rerun) waits for the coordinator's go
+- **Status:** phase 1 merged (#922); phase 2 done on gate1 2026-12-12 (results below); deletion
+  of Workspaces load-e / load-f waits for Chris
 - **Branch / worktree:** `kobe-979` in `../Kaiju-wt979`
 - **Related:** KOBE-966 (load harness, first measurement), KOBE-967 (CNPG, async replication),
   KOBE-994 (stalled runs after failover; sandbox-wire ingest, not touched here)
@@ -67,16 +68,42 @@
 `docs/install.md` (session cost table, measured section, replication note). No member, admin or
 agent-facing behaviour changes: no guide page.
 
-## Phase 2 plan (gate1, after go)
+## Phase 2 results (gate1, 2026-12-12, build 121126-3, main 6b676552e705, CNPG 3 instances async)
 
-1. Deploy this branch's images (deploy script, `local-<sha12>`), helm values unchanged.
-2. Reuse the stub provider steps of `e2e/load-chat.sh` with new Workspaces (load-a..d are pending
-   deletion; e.g. `KAIJU_LOAD_WORKSPACES="load-e load-f"`): 10 x 3 for 300 s, then 20 x 3 (60).
-3. Record send / first event / turn p95, lock waits (`log_lock_waits`, `pg_locks` sampling on
-   class 1262), tx/s, NOTIFY commits/s (`pg_stat_statements` on `pg_notify` if loaded, else hub
-   hint counts), compare with KOBE-967 run A (222 / 291 ms).
-4. Cleanup per KOBE-966: deactivate load members, remove stub alias/provider/namespace and the
-   Bifrost egress rule; request deletion of the new Workspaces (Chris approves).
+Harness `e2e/load-chat.sh`, stub model, 300 s, 40-line answers, ~3 s think, new Workspaces
+`load-e` / `load-f` (`KAIJU_LOAD_WORKSPACES`). NOTIFY counts: a psql LISTEN on the primary for 240 s
+inside each measured window. "Append txs": distinct `(run_id, created_at)` in `run_events` of the
+load Workspaces in the same window, i.e. the NOTIFYing commits the old design would have made.
+
+| Run                            | Turns | Errors | send p95 | first event p95 | turn p95 | list / thread read p95 | Peak conns | Lock waits peak | tx/s |
+| ------------------------------ | ----- | ------ | -------- | --------------- | -------- | ---------------------- | ---------- | --------------- | ---- |
+| KOBE-967 A (old hints, 10 x 3) | 858   | 0      | 222 ms   | 291 ms          | 9.7 s    | 64 / 64 ms             | 50         | 4               | 875  |
+| 30 sessions (10 x 3)           | 872   | 0      | 169 ms   | 221 ms          | 9.2 s    | 62 / 59 ms             | 53         | 0               | 899  |
+| 60 sessions, 10 x 6            | 915   | 0      | 235 ms   | 332 ms          | 25.6 s   | 92 / 98 ms             | 56         | 0               | 872  |
+| 60 sessions, 20 x 3            | 1207  | 0      | 1696 ms  | 2183 ms         | 17.7 s   | 880 / 833 ms           | 59         | 0               | 1052 |
+
+- Every answer was the stub's; all turns completed; 0 deadlocks; no `still waiting for` lock log
+  line on the primary in any run (KOBE-966 run 2: 137 waits over 1 s, nearly all on the notify lock).
+- Hints: 30 sessions 17 261 run-event payloads / 17 079 append txs in 240 s (~71/s, i.e. one hint
+  per append: a run flushes every 75 ms, so the 20 ms window rarely merges two of one run; the win
+  is that they ride in at most one NOTIFY transaction per pod per 20 ms, outside the append
+  commits). 60 (20 x 3): 21 978 / 22 060 (~92/s). Sandbox bus: ~6-8/s.
+- 10 x 6 is bound by each member's single sandbox (first text p95 23 s, turns barely up): not a
+  database result. 20 x 3 is the real 60-session run.
+- **Next limit at 60 sessions: Postgres CPU**, not locks or connections. The primary averaged
+  1.35 cores (1.45 peak per minute) against its 2-CPU limit, with CFS throttling in ~3 of 10
+  periods/s (30 sessions: 1.12 cores, 0.3-0.4/s); the server pods were at ~0.7 core each. Reads
+  (thread list, thread read) and send slowed together. Follow-up: profile the hot statements
+  (`pg_stat_statements` is not loaded on gate1) and/or raise `postgres.cnpg.resources`.
+- `synchronous_commit=off` on the hint transaction: not worth asking for now. No lock waits were
+  left at 30 or 60 sessions; the hint commits are at most ~50/s per pod and off the append path.
+  Revisit only if lock waits on class 1262 reappear at higher load.
+
+Changes on gate1 (all reverted): Helm rev 81 added the Bifrost egress rule to `kaiju-load-llm`
+(values backup `v.yaml.bak-pre-load-979`, overlay `v-load-979.yaml`), rev 82 restored the backup
+values (checked equal). Cleanup: 20 `load-*@load.test` members deactivated, stub alias and provider
+removed, namespace `kaiju-load-llm` deleted, deletion of **load-e** and **load-f** requested
+(waits for Chris; earlier load-a..d still pending too). CNPG healthy, 3/3, primary unchanged.
 
 ## Evidence (acceptance criteria -> test or command output)
 
