@@ -10,12 +10,12 @@ import {
 import {
   Button,
   EntityPanel,
-  FOCUS_RING,
   IconButton,
   ListEmpty,
   ListSection,
   Notice,
   RowActions,
+  RowName,
   Table,
   TableBody,
   TableCell,
@@ -77,7 +77,7 @@ export function ProvidersSection({
     mutation.clear();
     action();
   };
-  const create = () => open(() => panel.create(document.activeElement));
+  const create = (opener: HTMLElement) => open(() => panel.create(opener));
   const saved = () => {
     panel.close();
     onChanged();
@@ -169,6 +169,7 @@ export function ProvidersSection({
         open={view !== null && (view.mode === "create" || current != null)}
         onOpenChange={panel.onOpenChange}
         returnFocus={panel.returnFocus}
+        initialFocus={view?.mode === "details" ? "title" : "field"}
         title={
           view?.mode === "create" || !current
             ? ADD
@@ -190,7 +191,7 @@ export function ProvidersSection({
           <ProviderDetails
             provider={current}
             catalog={catalog}
-            onEdit={(e) => open(() => panel.edit(current.id, e))}
+            onEdit={() => open(() => panel.edit(current.id, null))}
           />
         ) : null}
       </EntityPanel>
@@ -219,14 +220,9 @@ function ProviderRow({
     <>
       <TableRow>
         <TableRowHeader>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className={`cursor-pointer rounded border-0 bg-transparent p-0 text-start font-semibold text-console-fg underline underline-offset-2 ${FOCUS_RING}`}
-            onClick={(e) => onDetails(e.currentTarget)}
-          >
+          <RowName aria-haspopup="dialog" onClick={(e) => onDetails(e.currentTarget)}>
             {p.name}
-          </button>
+          </RowName>
           <br />
           <code className="text-sm font-normal text-console-muted">{p.id}</code>
         </TableRowHeader>

@@ -12,11 +12,11 @@ import {
   Button,
   EmptyState,
   EntityPanel,
-  FOCUS_RING,
   IconButton,
   ListEmpty,
   ListSection,
   RowActions,
+  RowName,
   Table,
   TableBody,
   TableCell,
@@ -80,7 +80,7 @@ export function CatalogSection({
     mutation.clear();
     action();
   };
-  const create = () => open(() => panel.create(document.activeElement));
+  const create = (opener: HTMLElement) => open(() => panel.create(opener));
   const saved = () => {
     panel.close();
     onChanged();
@@ -118,6 +118,7 @@ export function CatalogSection({
       addLabel={ADD}
       onAdd={create}
       addDisabled={noProviders}
+      {...(noProviders ? { addDescription: "Add a provider first" } : {})}
       addRef={panel.addRef}
     >
       {catalog.length === 0 ? (
@@ -179,6 +180,7 @@ export function CatalogSection({
         open={view !== null && ((view.mode === "create" && !noProviders) || current != null)}
         onOpenChange={panel.onOpenChange}
         returnFocus={panel.returnFocus}
+        initialFocus={view?.mode === "details" ? "title" : "field"}
         title={
           view?.mode === "create" || !current
             ? ADD
@@ -208,7 +210,7 @@ export function CatalogSection({
             model={current}
             providerName={providerName(current.providerId)}
             tokenDefaults={tokenDefaults}
-            onEdit={(e) => open(() => panel.edit(current.alias, e))}
+            onEdit={() => open(() => panel.edit(current.alias, null))}
           />
         ) : null}
       </EntityPanel>
@@ -244,14 +246,9 @@ function CatalogRow({
     <>
       <TableRow>
         <TableRowHeader>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className={`cursor-pointer rounded border-0 bg-transparent p-0 text-start font-semibold text-console-fg underline underline-offset-2 ${FOCUS_RING}`}
-            onClick={(e) => onDetails(e.currentTarget)}
-          >
+          <RowName aria-haspopup="dialog" onClick={(e) => onDetails(e.currentTarget)}>
             <code>{m.alias}</code>
-          </button>
+          </RowName>
         </TableRowHeader>
         <TableCell>{m.label ?? "—"}</TableCell>
         <TableCell>{providerName}</TableCell>

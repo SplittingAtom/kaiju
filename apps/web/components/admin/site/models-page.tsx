@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { getSiteModels, type GatewayStatus } from "../../../lib/admin/api/site/models";
 import {
   Button,
@@ -13,7 +14,7 @@ import {
   TabsTrigger,
   useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { CatalogSection } from "./model-catalog";
@@ -55,6 +56,16 @@ export function SiteModelsPage() {
   const providersPanel = useEntityPanel<string>();
   const modelsPanel = useEntityPanel<string>();
   const panelOpen = providersPanel.open || modelsPanel.open;
+  // The tab follows the address: an in-page link (Next's router, when mounted) and Back.
+  const routed = useSearchParams()?.get("tab");
+  useEffect(() => {
+    if (routed !== undefined) setTab(routed === "providers" ? "providers" : "models");
+  }, [routed]);
+  useEffect(() => {
+    const follow = () => setTab(siteModelsTabOf(window.location.search));
+    window.addEventListener("popstate", follow);
+    return () => window.removeEventListener("popstate", follow);
+  }, []);
 
   function choose(next: string) {
     const chosen: SiteModelsTab = next === "providers" ? "providers" : "models";
@@ -77,7 +88,11 @@ export function SiteModelsPage() {
               configured={data.configured}
               onCheck={reload}
             />
-            <MutationStatus error={panelOpen ? null : mutation.error} notice={mutation.notice} />
+            <PageMutationStatus
+              error={mutation.error}
+              notice={mutation.notice}
+              panelOpen={panelOpen}
+            />
             <Tabs value={tab} onValueChange={choose} className="mt-6">
               <TabsList label="Models and providers">
                 <TabsTrigger value="models">Models</TabsTrigger>

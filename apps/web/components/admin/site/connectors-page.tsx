@@ -14,7 +14,7 @@ import {
   useConfirm,
   useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource } from "../use-resource";
@@ -63,7 +63,8 @@ export function ConnectorsPage() {
   useEffect(() => {
     if (reopened.current || !returned?.connectorId || connectors === null) return;
     reopened.current = true;
-    if (connectors.some((c) => c.id === returned.connectorId)) panel.details(returned.connectorId);
+    if (connectors.some((c) => c.id === returned.connectorId))
+      panel.details(returned.connectorId, null);
   }, [returned, connectors, panel]);
 
   function open(action: () => void) {
@@ -111,7 +112,7 @@ export function ConnectorsPage() {
         title="Connector registry"
         description="Register remote MCP servers (Streamable HTTP over https). Addresses that are private, link-local or cloud metadata are refused. Teams enable a connector themselves; removing one that teams already enabled keeps it disabled instead of deleting it."
       />
-      <MutationStatus error={panelOpen ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panelOpen} />
       {returned !== null && connectors !== null && panelConnector?.id !== returned.connectorId ? (
         <OauthReturnNotice result={returned} name={find(returned.connectorId)?.name} />
       ) : null}
@@ -120,7 +121,7 @@ export function ConnectorsPage() {
         title="Registered connectors"
         count={connectors?.length ?? null}
         addLabel={ADD}
-        onAdd={() => open(() => panel.create(document.activeElement))}
+        onAdd={(opener) => open(() => panel.create(opener))}
         addRef={panel.addRef}
       >
         <ResourceView state={state} label="connectors">
@@ -129,7 +130,7 @@ export function ConnectorsPage() {
               <ListEmpty
                 title="No connectors are registered."
                 addLabel={ADD}
-                onAdd={() => open(() => panel.create(document.activeElement))}
+                onAdd={(opener) => open(() => panel.create(opener))}
               />
             ) : (
               <div ref={focus.container}>
@@ -161,6 +162,7 @@ export function ConnectorsPage() {
         open={panelOpen}
         onOpenChange={panel.onOpenChange}
         returnFocus={panel.returnFocus}
+        initialFocus={view?.mode === "details" ? "title" : "field"}
         title={
           view?.mode === "create" || !panelConnector
             ? ADD
@@ -193,7 +195,7 @@ export function ConnectorsPage() {
           <ConnectorDetails
             key={panelConnector.id}
             connector={panelConnector}
-            onEdit={(trigger) => open(() => panel.edit(panelConnector.id, trigger))}
+            onEdit={() => open(() => panel.edit(panelConnector.id, null))}
             returned={returned?.connectorId === panelConnector.id ? returned : null}
             onReprobed={() => {
               reload();

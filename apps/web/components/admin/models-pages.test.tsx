@@ -706,6 +706,23 @@ describe("site: models and providers", () => {
     );
   });
 
+  it("follows the address on Back (KOBE-974 review)", async () => {
+    stubApi({ "GET /v1/site/models": [200, MODELS] });
+    renderSite(<SiteModelsPage />);
+    const user = userEvent.setup();
+    await providersTab(user);
+    window.history.replaceState(null, "", "/admin/site/models");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await waitFor(() =>
+      expect(screen.getByRole("tab", { name: "Models" }).getAttribute("aria-selected")).toBe(
+        "true",
+      ),
+    );
+    window.history.replaceState(null, "", "/admin/site/models?tab=providers");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(await screen.findByRole("table", { name: /Providers/ })).toBeTruthy();
+  });
+
   it("an empty Models tab says to add a provider first, and its button goes to Providers", async () => {
     stubApi({ "GET /v1/site/models": [200, { ...MODELS, providers: [], catalog: [] }] });
     renderSite(<SiteModelsPage />);
@@ -713,6 +730,11 @@ describe("site: models and providers", () => {
     expect(await screen.findByText("Add a provider first.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a model" }).getAttribute("aria-disabled")).toBe(
       "true",
+    );
+    // The disabled + says why (its accessible description).
+    const plus = screen.getByRole("button", { name: "Add a model" });
+    expect(document.getElementById(must(plus.getAttribute("aria-describedby")))?.textContent).toBe(
+      "Add a provider first",
     );
     await user.click(screen.getByRole("button", { name: "Go to Providers" }));
     expect(screen.getByRole("tab", { name: "Providers" }).getAttribute("aria-selected")).toBe(
