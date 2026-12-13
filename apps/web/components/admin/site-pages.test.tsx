@@ -273,9 +273,15 @@ describe("Invitations", () => {
     });
     renderSite(<SiteInvitesPage />);
     await screen.findByRole("table");
-    await userEvent.type(screen.getByLabelText("Email address"), "b@x.io");
-    await userEvent.click(screen.getByRole("button", { name: "Send invitation" }));
+    expect(screen.getByRole("heading", { name: "Open invitations (1)" })).toBeTruthy();
+    const add = screen.getByRole("button", { name: "Invite someone" });
+    await userEvent.click(add);
+    const panel = await screen.findByRole("dialog", { name: "Invite someone" });
+    await userEvent.type(within(panel).getByLabelText("Email address"), "b@x.io");
+    await userEvent.click(within(panel).getByRole("button", { name: "Send invitation" }));
     expect((await screen.findByText(/could not be sent/)).textContent).toMatch(/b@x\.io/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({ email: "b@x.io" });
   });
@@ -290,12 +296,12 @@ describe("Invitations", () => {
       "DELETE /v1/site/invites/i-1": [204],
     });
     renderSite(<SiteInvitesPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Resend to new@x.io" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Resend the invitation to new@x.io" }));
     await screen.findByText("Invitation sent to new@x.io.");
-    await userEvent.click(screen.getByRole("button", { name: "Revoke invitation to new@x.io" }));
+    await userEvent.click(screen.getByRole("button", { name: "Revoke the invitation to new@x.io" }));
     await answerConfirm("Revoke the invitation to new@x.io?", "Cancel");
     expect(summary(calls)).not.toContain("DELETE /v1/site/invites/i-1");
-    await userEvent.click(screen.getByRole("button", { name: "Revoke invitation to new@x.io" }));
+    await userEvent.click(screen.getByRole("button", { name: "Revoke the invitation to new@x.io" }));
     expect(await answerConfirm("Revoke the invitation to new@x.io?", "Revoke")).toMatch(
       /link stops working/,
     );
@@ -314,9 +320,16 @@ describe("Invitations", () => {
     });
     renderSite(<SiteInvitesPage />);
     await screen.findByText("No open invitations.");
-    await userEvent.type(screen.getByLabelText("Email address"), "b@x.io");
-    await userEvent.click(screen.getByRole("button", { name: "Send invitation" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/already has a Kaiju account/);
+    // LP-3: the empty state's own button opens the panel; the error shows inside it.
+    const buttons = screen.getAllByRole("button", { name: "Invite someone" });
+    expect(buttons).toHaveLength(2);
+    await userEvent.click(buttons[1]!);
+    const panel = await screen.findByRole("dialog", { name: "Invite someone" });
+    await userEvent.type(within(panel).getByLabelText("Email address"), "b@x.io");
+    await userEvent.click(within(panel).getByRole("button", { name: "Send invitation" }));
+    expect((await within(panel).findByRole("alert")).textContent).toMatch(
+      /already has a Kaiju account/,
+    );
   });
 });
 

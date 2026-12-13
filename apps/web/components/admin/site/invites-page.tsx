@@ -1,5 +1,6 @@
 "use client";
 
+import { RotateCwIcon, XIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   createSiteInvite,
@@ -12,11 +13,13 @@ import {
 import {
   Badge,
   Button,
-  EmptyState,
+  EntityPanel,
   Field,
-  FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
-  Section,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -27,8 +30,9 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource } from "../use-resource";
@@ -48,6 +52,7 @@ export function SiteInvitesPage() {
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
   const [email, setEmail] = useState("");
+  const panel = useEntityPanel<never>();
   const focus = useFocusAfterRemoval(
     state.status === "ready" ? state.data.map((i) => i.id) : null,
     HEADING,
@@ -57,8 +62,14 @@ export function SiteInvitesPage() {
     e.preventDefault();
     if (await mutation.run(() => createSiteInvite(email.trim()), sentNotice)) {
       setEmail("");
+      panel.close();
       reload();
     }
+  }
+
+  function openInvite(trigger: EventTarget | null) {
+    mutation.clear();
+    panel.create(trigger);
   }
 
   async function resend(invite: SiteInvite) {
@@ -91,30 +102,23 @@ export function SiteInvitesPage() {
         title="Invitations"
         description="An invitation brings someone into Kaiju. Team admins then invite them into their teams."
       />
-      <form onSubmit={onInvite} aria-label="Invite someone">
-        <FormRow>
-          <Field label="Email address">
-            <TextInput
-              type="email"
-              name="email"
-              required
-              maxLength={254}
-              autoComplete="off"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          <Button type="submit" variant="primary" disabled={mutation.pending}>
-            Send invitation
-          </Button>
-        </FormRow>
-      </form>
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <Section id={HEADING} title="Open invitations">
+      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <ListSection
+        id={HEADING}
+        title="Open invitations"
+        count={state.status === "ready" ? state.data.length : null}
+        addLabel="Invite someone"
+        onAdd={() => openInvite(document.activeElement)}
+        addRef={panel.addRef}
+      >
         <ResourceView state={state} label="invitations">
           {(invites) =>
             invites.length === 0 ? (
-              <EmptyState title="No open invitations." />
+              <ListEmpty
+                title="No open invitations."
+                addLabel="Invite someone"
+                onAdd={() => openInvite(document.activeElement)}
+              />
             ) : (
               <div ref={focus.container}>
                 <Table caption="Open invitations" hideCaption>
@@ -149,25 +153,22 @@ export function SiteInvitesPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <div className="flex flex-wrap gap-1.5">
-                            <Button
-                              size="sm"
+                          <RowActions>
+                            <IconButton
+                              icon={RotateCwIcon}
+                              label={`Resend the invitation to ${i.email}`}
                               disabled={mutation.pending}
                               onClick={() => void resend(i)}
-                            >
-                              Resend<span className="sr-only"> to {i.email}</span>
-                            </Button>
-                            <Button
-                              size="sm"
+                            />
+                            <IconButton
+                              icon={XIcon}
+                              label={`Revoke the invitation to ${i.email}`}
                               variant="danger"
                               data-remove=""
                               disabled={mutation.pending}
                               onClick={(e) => void revoke(i, index, eventTrigger(e))}
-                            >
-                              Revoke
-                              <span className="sr-only"> invitation to {i.email}</span>
-                            </Button>
-                          </div>
+                            />
+                          </RowActions>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -177,7 +178,34 @@ export function SiteInvitesPage() {
             )
           }
         </ResourceView>
-      </Section>
+      </ListSection>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title="Invite someone"
+        description="They get an email with a link to join Kaiju."
+      >
+        <form onSubmit={onInvite} aria-label="Invite someone" className="flex flex-col gap-3">
+          <Field label="Email address">
+            <TextInput
+              type="email"
+              name="email"
+              required
+              maxLength={254}
+              autoComplete="off"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          {mutation.error && <ErrorNotice error={mutation.error} />}
+          <div>
+            <Button type="submit" variant="primary" loading={mutation.pending}>
+              Send invitation
+            </Button>
+          </div>
+        </form>
+      </EntityPanel>
       {confirmDialog}
     </>
   );
