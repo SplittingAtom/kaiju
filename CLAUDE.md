@@ -104,6 +104,20 @@ this repository is public, so infrastructure details never go into tracked files
     its own pool, sends `BEGIN READ ONLY` and `set_config` as one simple query to save a round
     trip: the team id is interpolated only after an anchored UUID check and lowercasing, every call
     is a fresh transaction, and the setting ends with its COMMIT or ROLLBACK.
+  - (KOBE-993, user-approved 2026-12-12) Skills QuickSetup: while the Site setting Setup mode is on
+    (it turns itself off after 7 days), a Site admin may read and change skill placement in any
+    Workspace without being a member: only skill metadata and installs (team_skills,
+    team_skill_installs and their access, versions and approvals), never conversations, files,
+    memory or other team data. Each Workspace is visited in its own transaction through
+    scanTeams()-style rules (team ids only from teams, set transaction-locally, cleared before
+    return, refused when a team is already set), every change is audited per Workspace as
+    quick_setup.*, and refused when Setup mode is off. A guard test fails on any other caller.
+    Extended by Chris 2026-12-12: it may also read team_members (read-only, user ids and roles
+    only, to apply install answers) and read and change member_skill_enablements,
+    team_skill_requests, team_skill_optouts and team_skill_blocks (skill install state only).
+    (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the guards are
+    `packages/db/src/quick-setup-callers.test.ts` and the statement log in
+    `services/server/src/skills/quick-setup/quick-setup-tables.db.test.ts`.)
   - No other code may set the team outside `withTeam()`: `packages/db/src/team-setters.test.ts`
     fails on any other tracked source, script or migration that does, or that names the setting
     other than to read it (tests excluded). Its allowlist also holds the migrations of the budget

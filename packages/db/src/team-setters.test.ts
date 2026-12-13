@@ -19,6 +19,8 @@ const ALLOWED_CODE: Readonly<Record<string, string>> = {
     "Site break-glass Workspace lookup: accepted exception (KOBE-697)",
   "services/server/src/event-stream/read.ts":
     "event-stream reader, one round trip: accepted exception (KOBE-697)",
+  "packages/db/src/quick-setup.ts":
+    "withQuickSetupTeam: Skills QuickSetup, accepted exception (KOBE-993, quick-setup-callers.test.ts)",
 };
 
 /** Migrations allowed to set the team. */
