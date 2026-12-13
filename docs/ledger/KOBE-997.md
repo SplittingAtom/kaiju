@@ -52,6 +52,41 @@ success calls `panel.close()` and reloads (the page's status line announces it).
   `useFocusAfterRemoval` (the remount raced the confirm dialog's focus return).
 - Skill tags: "Topic tags (N)", + "Add a topic tag"; Rename (edit panel), Retire / Restore icons.
 
+## Screens in `kobe-997-connectors-models` (KOBE-973, KOBE-974)
+
+- Connectors: columns Name (`RowName`, opens details), Tools, Active (a `Switch`, CR-2), Last
+  updated, actions. + "Register a connector"; Edit, Re-probe, Remove icons; Review tools / Apps
+  and Site key only when relevant, with the attention dot (CR-1); "Connect your account" for an
+  OAuth connector with no tools yet. The detail SidePanel became the EntityPanel's details view
+  (`connector-details.tsx`), form and table split out (`connector-form.tsx`,
+  `connector-table.tsx`). `?connector=<id>` was not added: it clashes with the OAuth return's
+  `connector` parameter. Disabling had no confirmation before and has none now (CR-2 keeps
+  today's behaviour).
+- Models: tabs Models (default) | Providers, `?tab=providers` (a bad value falls back to
+  Models); gateway status and the status line above the tabs; empty Models tab without
+  providers says to add one first, with "Go to Providers" (focus moves to its heading). Both
+  lists use + panels and Edit / Logo / Remove icons; Logo still opens inline. Forms split into
+  `model-catalog-forms.tsx` and `model-provider-forms.tsx`.
+- Guide: `site-admin.md` (Models and connectors), `models.md`; release note
+  `site-connectors-models-lists`; browser spec `site-connectors-models-lists.spec.ts` (new, not
+  run here).
+
+## Screens in `kobe-997-sso-holds`
+
+- Single sign-on providers (name opens details with Edit, new `sso-provider-details.tsx`), SCIM
+  tokens (a new token is shown once inside the panel with Copy and Hide), SSO access mappings,
+  legal holds (Workspace and the Site-wide hold on Site memory), break-glass for teams and for
+  portable memories, and the memory curator (Site, Workspace and member memory pages share it):
+  lists first with counts and +, forms in the EntityPanel, icon row actions named after the item,
+  danger icons keep their confirmation.
+- Archive of a memory has no confirmation (Undo covers it, as before); Deny stays a
+  confirmation without a reason field. The member's My memory page has the icons but keeps
+  inline editing until LP-C (KOBE-999).
+- Known nit: two untitled threads in the break-glass reader share the name "Open thread Untitled
+  thread".
+- Guide: `single-sign-on.md`, `memory.md`, `team-admin.md` (Workspace memories), `site-admin.md`
+  (Governance, Memory); release note `site-sso-holds-lists`; `memory-consoles.spec.ts` updated.
+
 ## Decisions
 
 - Accessible names changed where the item now leads the label: "Resend the invitation to <email>",

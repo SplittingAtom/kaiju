@@ -31,12 +31,7 @@ export {
 } from "./entity-panel";
 export { Field, FieldError, FormRow, RequiredMark, useFieldControl } from "./field";
 export { FOCUS_RING } from "./focus";
-export {
-  ConsoleIconProvider,
-  IconButton,
-  RowActions,
-  type IconButtonProps,
-} from "./icon-button";
+export { ConsoleIconProvider, IconButton, RowActions, type IconButtonProps } from "./icon-button";
 export { Checkbox, ChoiceGroup, Radio, Select, Switch, Textarea, TextInput } from "./inputs";
 export { ConsoleLayout, ConsoleMain, ConsoleWho } from "./layout";
 export { ListEmpty, ListHeading, ListSection, RowName, listTitle } from "./list-heading";
