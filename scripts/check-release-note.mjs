@@ -47,6 +47,20 @@ export function ticketOf(...names) {
   return null;
 }
 
+/**
+ * The ticket a branch's commit subjects name most often as `KOBE-<N>` (one subject per line), or
+ * null: the merge queue's fallback when neither the ref nor HEAD's subject carries `kobe-<N>-`.
+ */
+export function ticketInSubjects(subjects) {
+  const counts = new Map();
+  for (const line of (subjects ?? "").split("\n")) {
+    for (const m of line.matchAll(/\bKOBE-(\d+)\b/g)) counts.set(m[1], (counts.get(m[1]) ?? 0) + 1);
+  }
+  let best = null;
+  for (const [n, c] of counts) if (best === null || c > counts.get(best)) best = n;
+  return best;
+}
+
 /** Problems with the guide/release-note pairing; empty when fine. */
 export function releaseNoteProblem(changes, readFile, ticket) {
   const guide = changes.filter(
@@ -130,7 +144,11 @@ function main() {
   } catch {
     // detached: the merge subject below
   }
-  const ticket = ticketOf(branch, git("log", "-1", "--format=%s", "HEAD"));
+  // In the merge queue the ref is gh-readonly-queue/main/pr-<n>-<sha> and HEAD may be any of the
+  // PR's commits, so fall back to a "(KOBE-<N>)" ticket named in the branch's own commit subjects.
+  const ticket =
+    ticketOf(branch, git("log", "-1", "--format=%s", "HEAD")) ??
+    ticketInSubjects(git("log", "--format=%s", `${from}..HEAD`));
   const problems = [
     releaseNoteProblem(
       changes,
