@@ -35,7 +35,7 @@ import {
   useEntityPanel,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { SkillReviewersSection } from "./skill-reviewers-section";
@@ -126,7 +126,7 @@ export function RolesPage() {
           </>
         }
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="site roles">
         {({ holders, users }) => {
           const active = users.filter((u) => u.deactivatedAt === null);
@@ -142,9 +142,9 @@ export function RolesPage() {
                   ? {
                       addLabel: "Grant Admin",
                       addRef: panel.addRef,
-                      onAdd: () => {
+                      onAdd: (opener: HTMLElement) => {
                         mutation.clear();
-                        panel.create(document.activeElement);
+                        panel.create(opener);
                       },
                     }
                   : {})}

@@ -45,7 +45,7 @@ import {
   type EntityPanelState,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { RequestDeletionDialog } from "./team-deletion-dialogs";
@@ -89,7 +89,7 @@ export function TeamsPage() {
   const access = useSiteAccess();
   const [filter, setFilter] = useState<TeamFilter>("current");
   const panel = useEntityPanel<SiteTeam>();
-  const create = (trigger: EventTarget | null) => {
+  const create = (trigger: HTMLElement | null) => {
     mutation.clear();
     panel.create(trigger);
   };
@@ -100,7 +100,7 @@ export function TeamsPage() {
         title="Teams"
         description="Teams are walls: each has its own members, agents and data. Site admins create teams, name the first team admin and can add existing users, change their team roles or remove them; the team's admins manage members too and see every change in the team's audit log. You can't add yourself: site admins reach team content only through break-glass. Deleting a workspace takes a request and an approval under the site's approval rule, then 30 days read-only before anything is deleted; any site admin can cancel until then."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="teams">
         {({ teams, users, deletionRule }) => {
           const shown = teams.filter((t) => matchesTeamFilter(t, filter));
@@ -121,7 +121,7 @@ export function TeamsPage() {
                 title="Teams"
                 count={shown.length}
                 addLabel="Create a team"
-                onAdd={() => create(document.activeElement)}
+                onAdd={create}
                 addRef={panel.addRef}
                 actions={
                   <FormRow className="mt-0">
@@ -142,11 +142,7 @@ export function TeamsPage() {
               >
                 {shown.length === 0 ? (
                   filter === "current" ? (
-                    <ListEmpty
-                      title="No teams yet."
-                      addLabel="Create a team"
-                      onAdd={() => create(document.activeElement)}
-                    />
+                    <ListEmpty title="No teams yet." addLabel="Create a team" onAdd={create} />
                   ) : (
                     <EmptyState
                       title={
@@ -176,6 +172,7 @@ export function TeamsPage() {
                           team={t}
                           panel={panel}
                           pending={mutation.pending}
+                          clearStatus={mutation.clear}
                           deletion={deletion}
                           onChanged={reload}
                         />
@@ -188,6 +185,7 @@ export function TeamsPage() {
                 open={panel.open}
                 onOpenChange={panel.onOpenChange}
                 returnFocus={panel.returnFocus}
+                initialFocus={view?.mode === "details" ? "title" : "field"}
                 title={
                   current === null
                     ? "Create a team"
@@ -218,7 +216,13 @@ export function TeamsPage() {
                   />
                 )}
                 {view?.mode === "details" && current && (
-                  <TeamDetails team={current} onRename={() => panel.edit(current)} />
+                  <TeamDetails
+                    team={current}
+                    onRename={() => {
+                      mutation.clear();
+                      panel.edit(current, null);
+                    }}
+                  />
                 )}
               </EntityPanel>
             </>
@@ -390,12 +394,15 @@ function TeamRow({
   team,
   panel,
   pending,
+  clearStatus,
   deletion,
   onChanged,
 }: {
   readonly team: SiteTeam;
   readonly panel: EntityPanelState<SiteTeam>;
   readonly pending: boolean;
+  /** Clears an earlier action's error or notice before a panel opens. */
+  readonly clearStatus: () => void;
   readonly deletion: DeletionAccess;
   readonly onChanged: () => void;
 }) {
@@ -412,7 +419,14 @@ function TeamRow({
       {/* The Site home's active sessions link here (KOBE-851). */}
       <TableRow id={`team-${team.id}`}>
         <TableRowHeader>
-          <RowName onClick={(e) => panel.details(team, e.currentTarget)}>{team.name}</RowName>
+          <RowName
+            onClick={(e) => {
+              clearStatus();
+              panel.details(team, e.currentTarget);
+            }}
+          >
+            {team.name}
+          </RowName>
         </TableRowHeader>
         <TableCell>
           <code>{team.slug}</code>
@@ -428,14 +442,20 @@ function TeamRow({
                 icon={PencilIcon}
                 label={`Rename ${team.name}`}
                 disabled={pending}
-                onClick={(e) => panel.edit(team, e.currentTarget)}
+                onClick={(e) => {
+                  clearStatus();
+                  panel.edit(team, e.currentTarget);
+                }}
               />
             )}
             {!deleted && (
               <IconButton
                 icon={UsersIcon}
                 label={`Manage members of ${team.name}`}
-                onClick={(e) => panel.details(team, e.currentTarget)}
+                onClick={(e) => {
+                  clearStatus();
+                  panel.details(team, e.currentTarget);
+                }}
               />
             )}
             {inDeletion ? (

@@ -80,7 +80,10 @@ describe("Site console team members (KOBE-638)", () => {
     renderSite(<TeamMembersPanel team={TEAM} />);
     await screen.findByRole("table");
     expect(screen.getByRole("heading", { name: /^Members \(\d+\)$/ })).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Add existing users to Finance" }));
+    const plus = screen.getByRole("button", { name: "Add existing users to Finance" });
+    expect(plus.getAttribute("aria-expanded")).toBe("false");
+    await userEvent.click(plus);
+    expect(plus.getAttribute("aria-expanded")).toBe("true");
     const form = screen.getByRole("form", { name: "Search users for Finance" });
     await userEvent.type(within(form).getByLabelText("Name or email"), "e");
     await userEvent.click(within(form).getByRole("button", { name: "Search" }));

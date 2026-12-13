@@ -30,7 +30,7 @@ import {
   useEntityPanel,
   type EntityPanelState,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 import { CatalogTagsSection, DefaultSyncsSection } from "./skill-catalog-tags";
@@ -54,7 +54,7 @@ export function SkillTagsPage() {
   const view = panel.view;
   const topicCount =
     tags.state.status === "ready" ? tags.state.data.filter((t) => t.kind === "topic").length : null;
-  const add = (trigger: EventTarget | null) => {
+  const add = (trigger: HTMLElement | null) => {
     mutation.clear();
     panel.create(trigger);
   };
@@ -64,13 +64,13 @@ export function SkillTagsPage() {
         title="Skill tags"
         description="Topic tags drive catalog browsing. The Default system tag installs a skill in every team (On by default, tracking its major) except teams that removed it; new teams get it too. Removing Default keeps the skill installed in each team, as a team install."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ListSection
         id="topic-tags"
         title="Topic tags"
         count={topicCount}
         addLabel="Add a topic tag"
-        onAdd={() => add(document.activeElement)}
+        onAdd={add}
         addRef={panel.addRef}
       >
         <ResourceView state={tags.state} label="tags">
@@ -194,18 +194,12 @@ function TopicTags({
   readonly tags: readonly CatalogTag[];
   readonly mutation: Mutation;
   readonly panel: EntityPanelState<CatalogTag>;
-  readonly onAdd: (trigger: EventTarget | null) => void;
+  readonly onAdd: (trigger: HTMLElement | null) => void;
   readonly onChanged: () => void;
 }) {
   const topic = tags.filter((t) => t.kind === "topic");
   if (topic.length === 0) {
-    return (
-      <ListEmpty
-        title="No topic tags yet."
-        addLabel="Add a topic tag"
-        onAdd={() => onAdd(document.activeElement)}
-      />
-    );
+    return <ListEmpty title="No topic tags yet." addLabel="Add a topic tag" onAdd={onAdd} />;
   }
 
   async function setStatus(tag: CatalogTag, status: "active" | "retired") {

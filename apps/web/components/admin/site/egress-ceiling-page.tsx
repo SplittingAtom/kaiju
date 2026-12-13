@@ -37,7 +37,7 @@ import {
   useEntityPanel,
   type EntityPanelState,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { SiteEgressRequests } from "./egress-site-requests";
 import { SharedHostingNote } from "../shared-hosting-note";
@@ -63,7 +63,7 @@ export function EgressCeilingPage() {
         title="Egress ceiling"
         description="Sandboxes reach the internet only through Kaiju's egress proxy, over HTTPS, and only to domains their team enabled. The ceiling is what teams may enable: a new site reaches nothing, and package registries sit in the ceiling but are off for every team until a team admin enables them. Sandboxes have no DNS of their own; the proxy resolves names and never connects to internal addresses, except for a domain marked internal (same cluster), and then only to the cluster ingress."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <SiteEgressRequests onDecided={reload} />
       <ResourceView state={state} label="egress ceiling">
         {(ceiling) => (
@@ -160,7 +160,7 @@ function CeilingTables({
     CUSTOM_HEADING,
   );
 
-  const add = (trigger: EventTarget | null) => {
+  const add = (trigger: HTMLElement | null) => {
     mutation.clear();
     panel.create(trigger);
   };
@@ -258,15 +258,11 @@ function CeilingTables({
         title="Custom domains"
         count={custom.length}
         addLabel="Add a domain"
-        onAdd={() => add(document.activeElement)}
+        onAdd={add}
         addRef={panel.addRef}
       >
         {custom.length === 0 ? (
-          <ListEmpty
-            title="No custom domains yet."
-            addLabel="Add a domain"
-            onAdd={() => add(document.activeElement)}
-          />
+          <ListEmpty title="No custom domains yet." addLabel="Add a domain" onAdd={add} />
         ) : (
           <div ref={focus.container}>
             <DomainTable

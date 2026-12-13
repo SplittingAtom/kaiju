@@ -32,7 +32,7 @@ import {
   useEntityPanel,
   type EntityPanelState,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, MutationStatus, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource, type Mutation } from "../use-resource";
@@ -56,7 +56,7 @@ export function SkillBlocklistPage() {
         title="Skill blocklist"
         description="A skill bundle is identified by the SHA-256 of its canonical bundle, shown on each skill version. Blocking a hash stops that exact bundle everywhere on the site: it can't be uploaded again or approved by a team, and versions already uploaded are left out of runs from the next run on, in every team. Removing the hash lifts the block."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <BlockedList
         generation={generation}
         mutation={mutation}
@@ -170,7 +170,7 @@ function BlockedList({
     reload();
   }, [generation, reload]);
   const [confirm, confirmDialog] = useConfirm();
-  const add = (trigger: EventTarget | null) => {
+  const add = (trigger: HTMLElement | null) => {
     mutation.clear();
     panel.create(trigger);
   };
@@ -190,7 +190,7 @@ function BlockedList({
       title="Blocked skill hashes"
       count={loaded === null ? null : hasMore ? `${loaded}+` : loaded}
       addLabel="Block a hash"
-      onAdd={() => add(document.activeElement)}
+      onAdd={add}
       addRef={panel.addRef}
     >
       <ResourceView state={state} label="blocked hashes">
@@ -234,17 +234,13 @@ function BlockedList({
           if (entries.length === 0) {
             return (
               <>
-                <ListEmpty
-                  title="No hashes are blocked."
-                  addLabel="Block a hash"
-                  onAdd={() => add(document.activeElement)}
-                />
+                <ListEmpty title="No hashes are blocked." addLabel="Block a hash" onAdd={add} />
                 {confirmDialog}
               </>
             );
           }
           return (
-            <div>
+            <div ref={focus.container}>
               <Table caption="Blocked skill hashes" hideCaption>
                 <TableHead>
                   <TableRow>
@@ -271,7 +267,7 @@ function BlockedList({
                           <IconButton
                             icon={Trash2Icon}
                             variant="danger"
-                            label={`Remove ${e.contentHash.slice(0, 12)}… from the blocklist`}
+                            label={`Remove ${e.contentHash} from the blocklist`}
                             disabled={mutation.pending}
                             data-remove=""
                             onClick={(ev) => void remove(e, index, eventTrigger(ev))}

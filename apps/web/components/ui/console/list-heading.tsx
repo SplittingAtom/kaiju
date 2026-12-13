@@ -29,8 +29,10 @@ export function ListHeading({
   level = 2,
   addLabel,
   onAdd,
+  addExpanded,
   addRef,
   addDisabled,
+  addDescription,
   description,
   actions,
   className,
@@ -43,10 +45,15 @@ export function ListHeading({
   readonly level?: Level | undefined;
   /** The + button's name and tooltip ("Add a provider"). */
   readonly addLabel?: string | undefined;
-  readonly onAdd?: (() => void) | undefined;
+  /** Gets the pressed + (`event.currentTarget`), for `useEntityPanel().create(opener)`. */
+  readonly onAdd?: ((opener: HTMLElement) => void) | undefined;
+  /** For a + that shows a form in place rather than a panel: its `aria-expanded`. */
+  readonly addExpanded?: boolean | undefined;
   /** The + button, so the panel can give focus back to it. */
   readonly addRef?: Ref<HTMLButtonElement> | undefined;
   readonly addDisabled?: boolean | undefined;
+  /** Why the + is unavailable ("Add a provider first"): its tooltip's second line. */
+  readonly addDescription?: string | undefined;
   readonly description?: ReactNode;
   /** More heading actions beside the + (a filter, a refresh). */
   readonly actions?: ReactNode;
@@ -78,7 +85,9 @@ export function ListHeading({
               size="md"
               data-list-add=""
               disabled={addDisabled}
-              onClick={onAdd}
+              description={addDescription}
+              {...(addExpanded === undefined ? {} : { "aria-expanded": addExpanded })}
+              onClick={(e) => onAdd(e.currentTarget)}
             />
           )}
         </div>
@@ -129,7 +138,8 @@ export function ListEmpty({
   readonly title: ReactNode;
   /** The button's text ("Add a provider"); leave it and `onAdd` out when the person may not create. */
   readonly addLabel?: string | undefined;
-  readonly onAdd?: (() => void) | undefined;
+  /** Gets the pressed button (`event.currentTarget`), for `useEntityPanel().create(opener)`. */
+  readonly onAdd?: ((opener: HTMLElement) => void) | undefined;
   readonly children?: ReactNode;
 }) {
   return (
@@ -137,7 +147,7 @@ export function ListEmpty({
       title={title}
       action={
         onAdd && addLabel ? (
-          <Button variant="primary" onClick={onAdd}>
+          <Button variant="primary" onClick={(e) => onAdd(e.currentTarget)}>
             <PlusIcon aria-hidden />
             {addLabel}
           </Button>

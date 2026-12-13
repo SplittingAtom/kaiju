@@ -66,13 +66,11 @@ describe("Skill blocklist (KOBE-81)", () => {
     });
     renderSite(<SkillBlocklistPage />);
     await userEvent.click(
-      await screen.findByRole("button", { name: `Remove ${H1.slice(0, 12)}… from the blocklist` }),
+      await screen.findByRole("button", { name: `Remove ${H1} from the blocklist` }),
     );
     await answerConfirm(`Remove ${H1.slice(0, 12)}… from the blocklist?`, "Cancel");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    await userEvent.click(
-      screen.getByRole("button", { name: `Remove ${H1.slice(0, 12)}… from the blocklist` }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: `Remove ${H1} from the blocklist` }));
     await answerConfirm(`Remove ${H1.slice(0, 12)}… from the blocklist?`, "Remove from blocklist");
     expect(await screen.findByText("No hashes are blocked.")).toBeTruthy();
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
