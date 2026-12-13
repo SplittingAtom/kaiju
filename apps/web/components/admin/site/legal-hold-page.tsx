@@ -40,7 +40,7 @@ import {
   useConfirm,
   useEntityPanel,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DECISIONS, HoldActions, HoldStatus } from "./legal-hold-parts";
 import { SiteMemoryHoldSection } from "./site-memory-hold-section";
 import { DateTime, ResourceView } from "../parts";
@@ -82,7 +82,7 @@ export function LegalHoldPage() {
   const panel = useEntityPanel<LegalHold>();
   const [confirm, confirmDialog] = useConfirm();
 
-  function openRequest(trigger: EventTarget | null) {
+  function openRequest(trigger: HTMLElement | null) {
     mutation.clear();
     panel.create(trigger);
   }
@@ -131,7 +131,7 @@ export function LegalHoldPage() {
         title="Legal hold"
         description="A legal hold suspends every purge of a team's data, or of one user's data in a team: retention and Trash purges, deletion of an offboarded member's workspace, and the erasure of IP addresses from the audit log. Placing and releasing a hold each need a second site admin. The person held is not told, and can't see the hold."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="legal holds">
         {(data) => (
           <>
@@ -140,14 +140,14 @@ export function LegalHoldPage() {
               title="Holds and requests"
               count={data.holds.length}
               addLabel="Request a hold"
-              onAdd={() => openRequest(document.activeElement)}
+              onAdd={(opener) => openRequest(opener)}
               addRef={panel.addRef}
             >
               {data.holds.length === 0 ? (
                 <ListEmpty
                   title="No legal holds yet."
                   addLabel="Request a hold"
-                  onAdd={() => openRequest(document.activeElement)}
+                  onAdd={(opener) => openRequest(opener)}
                 />
               ) : (
                 <HoldTable

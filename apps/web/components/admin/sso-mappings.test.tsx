@@ -198,7 +198,11 @@ describe("Site console: SSO access mappings", () => {
 
   it("adds and deletes a mapping", async () => {
     const calls = stubApi({
-      "GET /v1/site/sso/mappings": [200, SSO],
+      "GET /v1/site/sso/mappings": [
+        [200, SSO],
+        [200, SSO],
+        [200, { ...SSO, mappings: [] }],
+      ],
       "GET /v1/site/teams": [200, TEAMS],
       [`POST /v1/site/sso/providers/${P}/mappings`]: [201, { mapping: SSO.mappings[0] }],
       [`DELETE /v1/site/sso/providers/${P}/mappings/m1`]: [204],
@@ -228,6 +232,12 @@ describe("Site console: SSO access mappings", () => {
     await answerConfirm("Delete the mapping kaiju.fin.member → Finance?", "Delete mapping");
     await waitFor(() =>
       expect(summary(calls)).toContain(`DELETE /v1/site/sso/providers/${P}/mappings/m1`),
+    );
+    // The list emptied: focus moves to the provider's heading, not the page's start.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("heading", { name: "Contoso Entra (0)" }),
+      ),
     );
   });
 

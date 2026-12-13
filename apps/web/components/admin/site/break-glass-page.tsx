@@ -46,7 +46,7 @@ import {
   useEntityPanel,
   type BadgeTone,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { BreakGlassReader } from "./break-glass-reader";
@@ -152,7 +152,7 @@ export function BreakGlassPage() {
     );
   }
 
-  function openRequest(trigger: EventTarget | null) {
+  function openRequest(trigger: HTMLElement | null) {
     mutation.clear();
     panel.create(trigger);
   }
@@ -164,13 +164,13 @@ export function BreakGlassPage() {
         title="Break-glass"
         description="Site admins can't read team content. Break-glass gives one site admin read-only access to one team for a limited time, after a second site admin approves. The team's admins are notified, and every read is recorded in the team's audit log."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ListSection
         id="break-glass-grants"
         title="Requests and grants"
         count={data ? data.grants.length : null}
         addLabel="Request access"
-        onAdd={() => openRequest(document.activeElement)}
+        onAdd={(opener) => openRequest(opener)}
         addRef={panel.addRef}
         addDisabled={!data}
         description={data?.selfApprovalAllowed ? SOLE_ADMIN_NOTE : undefined}
@@ -369,7 +369,7 @@ function GrantTable({
     trigger: HTMLElement | null,
   ) => void;
   readonly onRead: (grant: BreakGlassGrant) => void;
-  readonly onRequest: (trigger: EventTarget | null) => void;
+  readonly onRequest: (trigger: HTMLElement | null) => void;
   readonly pending: boolean;
 }) {
   if (grants.length === 0) {
@@ -377,7 +377,7 @@ function GrantTable({
       <ListEmpty
         title="No break-glass requests yet."
         addLabel="Request access"
-        onAdd={() => onRequest(document.activeElement)}
+        onAdd={(opener) => onRequest(opener)}
       />
     );
   }

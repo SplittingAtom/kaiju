@@ -27,6 +27,7 @@ import {
   TableRowHeader,
   eventTrigger,
   useConfirm,
+  useUnsavedChanges,
 } from "../../ui/console";
 import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
@@ -185,6 +186,8 @@ function IssuedToken({
   readonly onHide: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  // Shown once: closing the panel before the token is copied (or hidden) asks first.
+  useUnsavedChanges(!copied);
   async function copy() {
     try {
       await navigator.clipboard.writeText(issued.token);

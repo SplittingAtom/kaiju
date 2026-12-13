@@ -34,8 +34,9 @@ import {
   useConfirm,
   useEntityPanel,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
+import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 
 /** Team roles only, most privileged first: a mapping never grants a site role (SSO6). */
@@ -64,14 +65,24 @@ export function SsoMappingsPage() {
   const [confirm, confirmDialog] = useConfirm();
   const panel = useEntityPanel<never>();
   const [addTo, setAddTo] = useState<{ id: string; name: string } | null>(null);
+  const [removedFrom, setRemovedFrom] = useState<string | null>(null);
+  const focus = useFocusAfterRemoval(
+    state.status === "ready" ? state.data.mappings.map((m) => m.id) : null,
+    `sso-mappings-${removedFrom ?? ""}`,
+  );
 
-  function openAdd(provider: { id: string; displayName: string }, trigger: EventTarget | null) {
+  function openAdd(provider: { id: string; displayName: string }, trigger: HTMLElement | null) {
     mutation.clear();
     setAddTo({ id: provider.id, name: provider.displayName });
     panel.create(trigger);
   }
 
-  async function remove(m: SsoMapping, provider: string, trigger: HTMLElement | null) {
+  async function remove(
+    m: SsoMapping,
+    provider: string,
+    index: number,
+    trigger: HTMLElement | null,
+  ) {
     const yes = await confirm(
       {
         title: `Delete the mapping ${m.claimValue} → ${m.teamName}?`,
@@ -85,7 +96,12 @@ export function SsoMappingsPage() {
       () => deleteSsoMapping(m.providerId, m.id),
       () => "Mapping deleted.",
     );
-    if (done) reload();
+    if (done) {
+      // Focus goes to the next Delete on the page, or this provider's heading.
+      setRemovedFrom(m.providerId);
+      focus.removed(m.id, index);
+      reload();
+    }
   }
 
   return (
@@ -101,13 +117,16 @@ export function SsoMappingsPage() {
           </>
         }
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="access mappings">
-        {(data) =>
-          data.providers.length === 0 ? (
+        {(data) => {
+          const order = data.providers.flatMap((p) =>
+            data.mappings.filter((m) => m.providerId === p.id).map((m) => m.id),
+          );
+          return data.providers.length === 0 ? (
             <p className="text-sm">No single sign-on provider is configured yet.</p>
           ) : (
-            <>
+            <div ref={focus.container}>
               {data.providers.map((p) => {
                 const mappings = data.mappings.filter((m) => m.providerId === p.id);
                 return (
@@ -117,7 +136,7 @@ export function SsoMappingsPage() {
                     title={p.displayName}
                     count={mappings.length}
                     addLabel={`Add a mapping to ${p.displayName}`}
-                    onAdd={() => openAdd(p, document.activeElement)}
+                    onAdd={(opener) => openAdd(p, opener)}
                     {...(addTo?.id === p.id ? { addRef: panel.addRef } : {})}
                     description={`Matches the ${p.accessClaim === "roles" ? "app roles" : "groups"} claim${p.enabled ? "" : " (provider turned off)"}.`}
                   >
@@ -132,7 +151,7 @@ export function SsoMappingsPage() {
                       <ListEmpty
                         title="No mappings: nobody gets access through it."
                         addLabel={`Add a mapping to ${p.displayName}`}
-                        onAdd={() => openAdd(p, document.activeElement)}
+                        onAdd={(opener) => openAdd(p, opener)}
                       />
                     ) : (
                       <Table caption={`Access mappings of ${p.displayName}`} hideCaption>
@@ -160,8 +179,16 @@ export function SsoMappingsPage() {
                                     icon={Trash2Icon}
                                     label={`Delete mapping ${m.claimValue} to ${m.teamName}`}
                                     variant="danger"
+                                    data-remove=""
                                     disabled={mutation.pending}
-                                    onClick={(e) => void remove(m, p.displayName, eventTrigger(e))}
+                                    onClick={(e) =>
+                                      void remove(
+                                        m,
+                                        p.displayName,
+                                        order.indexOf(m.id),
+                                        eventTrigger(e),
+                                      )
+                                    }
                                   />
                                 </RowActions>
                               </TableCell>
@@ -173,9 +200,9 @@ export function SsoMappingsPage() {
                   </ListSection>
                 );
               })}
-            </>
-          )
-        }
+            </div>
+          );
+        }}
       </ResourceView>
       <EntityPanel
         open={panel.open}

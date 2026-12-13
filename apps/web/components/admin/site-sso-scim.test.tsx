@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
@@ -90,6 +90,38 @@ describe("SCIM tokens on the single sign-on page (KOBE-631)", () => {
     await userEvent.click(within(panel).getByRole("button", { name: "Hide the token" }));
     expect(document.body.innerHTML).not.toContain(TOKEN);
     expect(within(panel).getByText("kobe_scim_AAAA…")).toBeTruthy();
+  });
+
+  it("asks before the panel closes while the new token is not copied yet", async () => {
+    stubApi({
+      [`GET ${BASE}`]: [200, { providers: [provider] }],
+      [`GET ${BASE}/p-1/scim`]: [
+        [200, { base_url: SCIM_URL, tokens: [] }],
+        [200, { base_url: SCIM_URL, tokens: [token()] }],
+      ],
+      [`POST ${BASE}/p-1/scim/tokens`]: [
+        201,
+        { token: TOKEN, credential: token(), base_url: SCIM_URL },
+      ],
+    });
+    const writeText = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const panel = await openPanel();
+    await within(panel).findByText(SCIM_URL);
+    await userEvent.click(
+      must(within(panel).getAllByRole("button", { name: "Create a token" })[0]),
+    );
+    await within(panel).findByTestId("scim-token");
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm(/Discard your changes/, "Keep editing");
+    expect(screen.getByRole("dialog", { name: "SCIM provisioning: Contoso" })).toBeTruthy();
+    await userEvent.click(within(panel).getByRole("button", { name: "Copy the token" }));
+    expect(writeText).toHaveBeenCalledWith(TOKEN);
+    await within(panel).findByRole("button", { name: "Copied" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog", { name: "SCIM provisioning: Contoso" })).toBeNull(),
+    );
   });
 
   it("rotates a live token and revokes after asking", async () => {

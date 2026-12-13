@@ -28,7 +28,7 @@ import {
   useConfirm,
   useEntityPanel,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 import { DECISIONS, HoldActions, HoldStatus } from "./legal-hold-parts";
@@ -55,7 +55,7 @@ export function SiteMemoryHoldSection() {
   const panel = useEntityPanel<SiteLegalHold>();
   const [confirm, confirmDialog] = useConfirm();
 
-  function openRequest(trigger: EventTarget | null) {
+  function openRequest(trigger: HTMLElement | null) {
     mutation.clear();
     panel.create(trigger);
   }
@@ -105,7 +105,7 @@ export function SiteMemoryHoldSection() {
         wrote; a whole-team hold doesn&apos;t cover Site memory. Placing and releasing need a second
         site admin.
       </p>
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="Site-wide legal holds">
         {(data) => (
           <>
@@ -121,14 +121,14 @@ export function SiteMemoryHoldSection() {
               title="Site-wide holds"
               count={data.holds.length}
               addLabel="Request a Site-wide hold"
-              onAdd={() => openRequest(document.activeElement)}
+              onAdd={(opener) => openRequest(opener)}
               addRef={panel.addRef}
             >
               {data.holds.length === 0 ? (
                 <ListEmpty
                   title="No Site-wide holds yet."
                   addLabel="Request a Site-wide hold"
-                  onAdd={() => openRequest(document.activeElement)}
+                  onAdd={(opener) => openRequest(opener)}
                 />
               ) : (
                 <SiteHoldTable

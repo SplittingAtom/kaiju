@@ -38,7 +38,7 @@ import {
   useEntityPanel,
   type BadgeTone,
 } from "../../ui/console";
-import { ErrorNotice, MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { GrantActions, durationLabel } from "./break-glass-page";
@@ -131,7 +131,7 @@ export function PortableBreakGlassPage() {
     );
   }
 
-  function openRequest(trigger: EventTarget | null) {
+  function openRequest(trigger: HTMLElement | null) {
     mutation.clear();
     panel.create(trigger);
   }
@@ -143,13 +143,13 @@ export function PortableBreakGlassPage() {
         title="Portable memory access"
         description="Portable memories are the preferences that follow a person into every Workspace. Only their owner can read them. Break-glass gives one site admin read-only access to one person's portable memories for a limited time, after a second site admin approves. The person is notified, and every read is recorded in the Site audit log and in each of their Workspaces' audit views. A person's Workspace memories stay under Workspace break-glass."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ListSection
         id="portable-grants"
         title="Requests and grants"
         count={data ? data.grants.length : null}
         addLabel="Request access"
-        onAdd={() => openRequest(document.activeElement)}
+        onAdd={(opener) => openRequest(opener)}
         addRef={panel.addRef}
         addDisabled={!data}
       >
@@ -301,7 +301,7 @@ function GrantTable({
     trigger: HTMLElement | null,
   ) => void;
   readonly onRead: (grant: PortableGrant) => void;
-  readonly onRequest: (trigger: EventTarget | null) => void;
+  readonly onRequest: (trigger: HTMLElement | null) => void;
   readonly pending: boolean;
 }) {
   if (grants.length === 0) {
@@ -309,7 +309,7 @@ function GrantTable({
       <ListEmpty
         title="No requests for portable memories yet."
         addLabel="Request access"
-        onAdd={() => onRequest(document.activeElement)}
+        onAdd={(opener) => onRequest(opener)}
       />
     );
   }

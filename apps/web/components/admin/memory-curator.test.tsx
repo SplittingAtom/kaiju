@@ -5,7 +5,7 @@ import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SiteMemoryPage } from "./site/memory-page";
 import { TeamMemoryPage } from "./team/memory-page";
-import { forbidNativeConfirm, renderSite, renderTeam, stubApi } from "./testing";
+import { answerConfirm, forbidNativeConfirm, renderSite, renderTeam, stubApi } from "./testing";
 
 /**
  * KOBE-997 (LP-A): the curators' Memories list on the Workspace and Site console Memory pages,
@@ -160,6 +160,27 @@ describe("Curators' Memories list (KOBE-997)", () => {
       expected_version: 1,
       statement: "Invoices are approved by the CFO.",
     });
+  });
+
+  it("asks before Cancel drops an edit in the panel", async () => {
+    stubApi(teamRoutes([WS]));
+    renderTeam(<TeamMemoryPage />, { permissions: CURATOR });
+    await userEvent.click(await screen.findByRole("button", { name: `Edit: ${WS.statement}` }));
+    const panel = await screen.findByRole("dialog", { name: "Edit memory" });
+    await userEvent.type(within(panel).getByLabelText("Memory text"), " Changed.");
+    await userEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    await answerConfirm(/Discard your changes/, "Keep editing");
+    expect(screen.getByRole("dialog", { name: "Edit memory" })).toBeTruthy();
+    await userEvent.click(within(panel).getByRole("button", { name: "Cancel" }));
+    await answerConfirm(/Discard your changes/, "Discard and close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("shows the count once, in the heading", async () => {
+    stubApi(teamRoutes([WS]));
+    renderTeam(<TeamMemoryPage />, { permissions: CURATOR });
+    expect(await screen.findByRole("heading", { name: "Workspace memories (1)" })).toBeTruthy();
+    expect(screen.getByText("1 memory shown.").className).toContain("sr-only");
   });
 
   it("names every row icon after the memory; Archive is a danger icon", async () => {

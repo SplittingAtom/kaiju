@@ -213,8 +213,13 @@ describe("site single sign-on page (KOBE-626, list-first KOBE-997)", () => {
   it("opens a provider's details from its name, with Edit (LP-5)", async () => {
     stubApi({ [`GET ${BASE}`]: [200, { providers: [provider(), HELM] }] });
     renderSite(<SiteSsoPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Contoso" }));
+    const name = await screen.findByRole("button", { name: "Contoso" });
+    expect(name.getAttribute("data-slot")).toBe("console-row-name");
+    await userEvent.click(name);
     const panel = await screen.findByRole("dialog", { name: "Contoso" });
+    // A details view takes focus on its title.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Contoso"));
+    expect(document.activeElement).not.toBe(name);
     expect(within(panel).getByText("app-id")).toBeTruthy();
     expect(within(panel).getByText(TENANT)).toBeTruthy();
     await userEvent.click(within(panel).getByRole("button", { name: "Edit" }));

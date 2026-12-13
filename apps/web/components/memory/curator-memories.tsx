@@ -82,7 +82,7 @@ export function CuratorMemories({
       : [];
   const title = SEMANTIC_MEMORY_SCOPE_LABELS[filters.scope];
   const set = (change: Partial<Filters>) => setFilters((f) => ({ ...f, ...change }));
-  const openAdd = () => panel.create(document.activeElement);
+  const openAdd = (opener: HTMLElement | null) => panel.create(opener);
   // The list's current copy, so a save meanwhile shows beside the draft.
   const editing =
     panel.view?.mode === "edit" ? (known.get(panel.view.item.id) ?? panel.view.item) : null;
@@ -120,7 +120,8 @@ export function CuratorMemories({
           <>
             {curate && <UsageNotice usage={state.usage} />}
             {site && <PolicyBudget usage={state.usage} />}
-            <p className="m-0 mb-2 text-sm text-console-muted" aria-live="polite">
+            {/* The heading shows the count; this announces it when a filter changes. */}
+            <p className="sr-only" aria-live="polite">
               {shown.length === 1 ? "1 memory shown" : `${shown.length} memories shown`}
               {state.nextCursor ? " (more to load)" : ""}.
             </p>

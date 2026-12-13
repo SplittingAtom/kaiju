@@ -13,12 +13,12 @@ import {
 import {
   Badge,
   EntityPanel,
-  FOCUS_RING,
   IconButton,
   ListEmpty,
   ListSection,
   PageHeader,
   RowActions,
+  RowName,
   Table,
   TableBody,
   TableCell,
@@ -30,7 +30,7 @@ import {
   useConfirm,
   useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource } from "../use-resource";
@@ -66,12 +66,12 @@ export function SiteSsoPage() {
     HEADING,
   );
 
-  function openAdd(trigger: EventTarget | null) {
+  function openAdd(trigger: HTMLElement | null) {
     mutation.clear();
     panel.create(trigger);
   }
 
-  function openEdit(p: SsoProvider, trigger?: EventTarget | null) {
+  function openEdit(p: SsoProvider, trigger: HTMLElement | null) {
     mutation.clear();
     panel.edit(p, trigger);
   }
@@ -143,13 +143,13 @@ export function SiteSsoPage() {
         title="Single sign-on"
         description="People sign in with your organization's identity provider. Local sign-in keeps working beside it unless you require single sign-on."
       />
-      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ListSection
         id={HEADING}
         title="Providers"
         count={state.status === "ready" ? state.data.length : null}
         addLabel="Add a provider"
-        onAdd={() => openAdd(document.activeElement)}
+        onAdd={(opener) => openAdd(opener)}
         addRef={panel.addRef}
       >
         <ResourceView state={state} label="providers">
@@ -158,7 +158,7 @@ export function SiteSsoPage() {
               <ListEmpty
                 title="No identity provider yet."
                 addLabel="Add a provider"
-                onAdd={() => openAdd(document.activeElement)}
+                onAdd={(opener) => openAdd(opener)}
               />
             ) : (
               <div ref={focus.container}>
@@ -202,10 +202,11 @@ export function SiteSsoPage() {
         open={panel.open}
         onOpenChange={panel.onOpenChange}
         returnFocus={panel.returnFocus}
+        initialFocus={view?.mode === "details" ? "title" : "field"}
         title={title}
       >
         {view === null ? null : view.mode === "details" ? (
-          <SsoProviderDetails provider={view.item} onEdit={() => openEdit(view.item)} />
+          <SsoProviderDetails provider={view.item} onEdit={() => openEdit(view.item, null)} />
         ) : (
           <SsoProviderForm
             key={view.mode === "edit" ? view.item.id : "new"}
@@ -223,6 +224,7 @@ export function SiteSsoPage() {
         open={scim.open}
         onOpenChange={scim.onOpenChange}
         returnFocus={scim.returnFocus}
+        initialFocus="title"
         title={
           scim.view && scim.view.mode !== "create"
             ? `SCIM provisioning: ${scim.view.item.displayName}`
@@ -264,13 +266,7 @@ function ProviderRow({
   return (
     <TableRow>
       <TableRowHeader>
-        <button
-          type="button"
-          className={`m-0 cursor-pointer rounded-sm border-0 bg-transparent p-0 text-left font-[inherit] font-semibold text-inherit underline-offset-2 hover:underline ${FOCUS_RING}`}
-          onClick={(e) => onDetails(e.currentTarget)}
-        >
-          {p.displayName}
-        </button>
+        <RowName onClick={(e) => onDetails(e.currentTarget)}>{p.displayName}</RowName>
         <div className="text-sm text-console-muted">
           {p.kind === "entra" ? "Microsoft Entra ID" : "OpenID Connect"} · {p.slug}
           {helm ? (
