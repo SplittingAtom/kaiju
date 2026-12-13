@@ -25,8 +25,8 @@
 
 ## Open questions (for Chris or the coordinator)
 
-- Default preset: the focused pane's ring turns from grey to the brand blue (contrast, above).
-  Revert to `var(--ring)` if the grey is preferred despite the contrast.
+- Default's ring turning brand blue: approved by Chris 2026-12-12 (review of #932).
+
 - Visual check on gate1 after the next deploy (split view ring, running composer).
 
 ## Evidence (acceptance criteria → test or command output)
@@ -34,5 +34,6 @@
 - `apps/web/app/pane-focus-ring.test.ts` (new): 1px inset in the brand focus colour, no layout
   space, forced colours 2px `Highlight`.
 - `apps/web/components/chat/composer-outline.test.tsx`: 1px running line focused or not, halo
-  unchanged.
+  unchanged; review: the base 2px focus outline cannot come back while running (specificity,
+  order, no later width).
 - `apps/web/app/__snapshots__/chat-global.own.css.snap` updated for the ring rule.
