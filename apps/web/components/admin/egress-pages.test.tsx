@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
@@ -113,16 +113,23 @@ describe("Site egress ceiling", () => {
       ],
     });
     renderSite(<EgressCeilingPage />);
-    const form = await screen.findByRole("form", { name: "Add a domain" });
+    const add = await screen.findByRole("button", { name: "Add a domain" });
+    await userEvent.click(add);
+    let form = await screen.findByRole("form", { name: "Add a domain" });
     await userEvent.type(within(form).getByLabelText("Domain"), "api.vendor.io");
     await userEvent.type(within(form).getByLabelText("Note (optional)"), "Vendor");
     await userEvent.click(within(form).getByRole("button", { name: "Add domain" }));
     await screen.findByText("Added api.vendor.io to the ceiling.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({ domain: "api.vendor.io", note: "Vendor" });
+    await userEvent.click(add);
+    form = await screen.findByRole("form", { name: "Add a domain" });
     await userEvent.type(within(form).getByLabelText("Domain"), "10.0.0.1");
     await userEvent.click(within(form).getByRole("button", { name: "Add domain" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/no IP addresses/);
+    const panel = screen.getByRole("dialog", { name: "Add a domain" });
+    expect((await within(panel).findByRole("alert")).textContent).toMatch(/no IP addresses/);
   });
 });
 
@@ -147,7 +154,8 @@ describe("Domain fronting warnings", () => {
     expect(screen.getByRole("table", { name: "Package registries" }).textContent).not.toMatch(
       /fronting/,
     );
-    const form = screen.getByRole("form", { name: "Add a domain" });
+    await userEvent.click(screen.getByRole("button", { name: "Add a domain" }));
+    const form = await screen.findByRole("form", { name: "Add a domain" });
     await userEvent.type(within(form).getByLabelText("Domain"), "d222.cloudfront.net");
     await userEvent.click(within(form).getByRole("button", { name: "Add domain" }));
     await screen.findByText(

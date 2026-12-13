@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { UserMinusIcon } from "lucide-react";
+import { useId, useState, type FormEvent } from "react";
 import type { ApiResult } from "../../../lib/api/client";
 import {
   giveSiteGrant,
@@ -13,9 +14,12 @@ import { listUsers, type SiteUser } from "../../../lib/admin/api/site/users";
 import {
   Badge,
   Button,
+  EntityPanel,
   Field,
-  FormRow,
-  Section,
+  IconButton,
+  ListEmpty,
+  ListSection,
+  RowActions,
   Select,
   Table,
   TableBody,
@@ -26,9 +30,10 @@ import {
   TableRowHeader,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 
@@ -73,6 +78,12 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
   const [giveTo, setGiveTo] = useState("");
+  const panel = useEntityPanel<never>();
+  const headingId = useId();
+  const open = (trigger: EventTarget | null) => {
+    mutation.clear();
+    panel.create(trigger);
+  };
 
   async function give(e: FormEvent<HTMLFormElement>, users: readonly SiteUser[]) {
     e.preventDefault();
@@ -84,6 +95,7 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
     );
     if (done) {
       setGiveTo("");
+      panel.close();
       reload();
     }
   }
@@ -106,8 +118,16 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
   }
 
   return (
-    <Section title={copy.title} description={copy.hint}>
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+    <ListSection
+      id={headingId}
+      title={copy.title}
+      count={state.status === "ready" ? state.data.grants.length : null}
+      description={copy.hint}
+      addLabel={`Give ${copy.name}`}
+      onAdd={() => open(document.activeElement)}
+      addRef={panel.addRef}
+    >
+      <MutationStatus error={panel.open ? null : mutation.error} notice={mutation.notice} />
       <ResourceView state={state} label={copy.title}>
         {({ grants, users }) => {
           const holders = new Set(grants.map((g) => g.userId));
@@ -122,8 +142,14 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
           );
           return (
             <>
-              {grants.length > 0 && (
-                <Table caption={copy.title}>
+              {grants.length === 0 ? (
+                <ListEmpty
+                  title={`No ${copy.title.toLowerCase()} yet.`}
+                  addLabel={`Give ${copy.name}`}
+                  onAdd={() => open(document.activeElement)}
+                />
+              ) : (
+                <Table caption={copy.title} hideCaption>
                   <TableHead>
                     <TableRow>
                       <TableHeader>Name</TableHeader>
@@ -146,23 +172,33 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
                         </TableRowHeader>
                         <TableCell>{g.email}</TableCell>
                         <TableCell>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            disabled={mutation.pending}
-                            onClick={(e) => void take(g, eventTrigger(e))}
-                          >
-                            Take {copy.name}
-                            <span className="sr-only"> from {g.name}</span>
-                          </Button>
+                          <RowActions>
+                            <IconButton
+                              icon={UserMinusIcon}
+                              variant="danger"
+                              label={`Take ${copy.name} from ${g.name}`}
+                              disabled={mutation.pending}
+                              onClick={(e) => void take(g, eventTrigger(e))}
+                            />
+                          </RowActions>
                         </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
                 </Table>
               )}
-              <form onSubmit={(e) => void give(e, users)} aria-label={`Give ${copy.name}`}>
-                <FormRow>
+              <EntityPanel
+                open={panel.open}
+                onOpenChange={panel.onOpenChange}
+                returnFocus={panel.returnFocus}
+                title={`Give ${copy.name}`}
+                description={copy.hint}
+              >
+                <form
+                  onSubmit={(e) => void give(e, users)}
+                  aria-label={`Give ${copy.name}`}
+                  className="flex flex-col gap-3"
+                >
                   <Field label={copy.pickerLabel}>
                     <Select required value={giveTo} onChange={(e) => setGiveTo(e.target.value)}>
                       <option value="">Choose a user…</option>
@@ -173,16 +209,19 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
                       ))}
                     </Select>
                   </Field>
-                  <Button type="submit" variant="primary" disabled={mutation.pending}>
-                    Make {copy.name}
-                  </Button>
-                </FormRow>
-              </form>
+                  {mutation.error && <ErrorNotice error={mutation.error} />}
+                  <div>
+                    <Button type="submit" variant="primary" loading={mutation.pending}>
+                      Make {copy.name}
+                    </Button>
+                  </div>
+                </form>
+              </EntityPanel>
             </>
           );
         }}
       </ResourceView>
       {confirmDialog}
-    </Section>
+    </ListSection>
   );
 }

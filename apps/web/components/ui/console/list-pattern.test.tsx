@@ -10,6 +10,7 @@ import { EntityPanel, useEntityPanel } from "./entity-panel";
 import { IconButton, RowActions } from "./icon-button";
 import { ListEmpty, ListSection, listTitle } from "./list-heading";
 import { useUnsavedChanges } from "./panel-content";
+import { must } from "../../../lib/testing/must";
 
 /** KOBE-997 (LP-A): the list-first pattern's shared pieces. */
 afterEach(cleanup);
@@ -223,7 +224,7 @@ describe("ListSection, EntityPanel and useEntityPanel", () => {
     expect(screen.getByText("No people yet.")).toBeTruthy();
     const buttons = screen.getAllByRole("button", { name: "Add a person" });
     expect(buttons).toHaveLength(2);
-    await userEvent.click(buttons[1]!);
+    await userEvent.click(must(buttons[1]));
     const panel = await screen.findByRole("dialog", { name: "Add a person" });
     await userEvent.type(within(panel).getByLabelText("Name"), "Cy");
     await act(async () => {
