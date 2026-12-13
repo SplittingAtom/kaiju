@@ -15,6 +15,8 @@ export interface SkillSummary {
   /** MAJOR.MINOR.PATCH of the latest version (KOBE-308): what the UI shows. */
   readonly latestSemver: string;
   readonly ownerUserId: string | null;
+  /** Archived team skills (KOBE-996): hidden from new use. Absent from older servers. */
+  readonly archivedAt?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -168,4 +170,67 @@ export interface SkillUsage {
 /** How often runs in this team used the skill (owners and team admins). */
 export function getSkillUsage(teamId: string, id: string): Promise<ApiResult<SkillUsage>> {
   return apiRequest(`/v1/skills/${enc(id)}/usage`, { teamId });
+}
+
+/** A Catalog skill installed where a team skill's name was freed (KOBE-996). */
+export interface DefaultSkillInstalled {
+  readonly name: string;
+  readonly semver: string;
+}
+
+export interface SkillLifecycleChange {
+  readonly skill: SkillSummary;
+  readonly defaultSkillInstalled?: DefaultSkillInstalled | null;
+}
+
+/** Archive a team skill (Workspace admins, KOBE-996). */
+export function archiveSkill(teamId: string, id: string): Promise<ApiResult<SkillLifecycleChange>> {
+  return apiRequest(`/v1/skills/${enc(id)}/archive`, { method: "POST", json: {}, teamId });
+}
+
+export function unarchiveSkill(
+  teamId: string,
+  id: string,
+): Promise<ApiResult<SkillLifecycleChange>> {
+  return apiRequest(`/v1/skills/${enc(id)}/unarchive`, { method: "POST", json: {}, teamId });
+}
+
+export function renameSkill(
+  teamId: string,
+  id: string,
+  name: string,
+): Promise<ApiResult<SkillLifecycleChange>> {
+  return apiRequest(`/v1/skills/${enc(id)}/name`, { method: "PUT", json: { name }, teamId });
+}
+
+/** The Catalog skill an approved promotion of a team skill became, with its newest version. */
+export interface CatalogCopy {
+  readonly skillId: string;
+  readonly name: string;
+  readonly semver: string;
+}
+
+export async function getCatalogCopy(
+  teamId: string,
+  id: string,
+): Promise<ApiResult<CatalogCopy | null>> {
+  const res = await apiRequest<{ catalogCopy: CatalogCopy | null }>(
+    `/v1/skills/${enc(id)}/catalog-copy`,
+    { teamId },
+  );
+  return res.ok ? { ...res, data: res.data.catalogCopy } : res;
+}
+
+export interface SkillReplaced {
+  readonly skill: SkillSummary;
+  readonly install: CatalogCopy & { readonly pinMode: "latest"; readonly access: SkillAccess };
+}
+
+/** Archive the team copy and install its Catalog version with the same access, tracking latest. */
+export function replaceWithCatalog(teamId: string, id: string): Promise<ApiResult<SkillReplaced>> {
+  return apiRequest(`/v1/skills/${enc(id)}/replace-with-catalog`, {
+    method: "POST",
+    json: {},
+    teamId,
+  });
 }

@@ -337,6 +337,31 @@ to your team admins ("they confirm before it leaves the team"). After they confi
 to the Site Registry, where site admins review it. Once approved it appears in every team's
 Catalog.
 
+Once the promotion is approved, the skill's page in Workspace admin (**Skills**, then the skill)
+offers **Replace the team copy with the Catalog version** to the workspace's admins: Kaiju archives
+the team skill and installs the Catalog skill with the same access, tracking its latest version.
+If the Catalog skill is tagged Default, it is then installed like in every other workspace.
+
+## Archive or rename a team skill
+
+Workspace admins archive, unarchive and rename a team skill under **Archive or rename** on its page
+in Workspace admin (**Skills**, then the skill). Each change is recorded in the audit log
+(`skill.team.archived`, `skill.team.unarchived`, `skill.team.renamed`, `skill.team.replaced`).
+
+- **Archive** takes the skill out of use: members and agents can't add it, and runs that don't pin
+  one of its versions stop loading it. Its access goes back to Available. The skills list marks it
+  **Archived**, and **Unarchive** brings it back.
+- **Rename** changes the name members and agents use. Agents that named the old name stop getting
+  the skill until they name the new one. The skill's own SKILL.md keeps its old `name:` until you
+  save a new version with the new name: save it from a draft that uses the new name, or the save
+  starts a new skill with the old one.
+- Both free the old name. A Catalog skill with that name can then be installed, and a Default one
+  is installed at once. While the workspace has a Catalog skill installed with a name, a team skill
+  can't be unarchived or renamed to it: remove that Catalog skill from the workspace first.
+
+When one of the workspace's own skills uses a Catalog skill's name, adding that Catalog skill to
+the workspace is refused with "Archive or Rename it first".
+
 ## Related
 
 - [Agents](agents.md)
