@@ -14,9 +14,9 @@ import {
   type ReprobeOutcome,
 } from "../../../lib/admin/api/site/connectors";
 import {
-  FOCUS_RING,
   IconButton,
   RowActions,
+  RowName,
   Switch,
   Table,
   TableBody,
@@ -129,14 +129,9 @@ function ConnectorRow({
           {c.iconUrl ? (
             <img src={c.iconUrl} alt="" width={20} height={20} referrerPolicy="no-referrer" />
           ) : null}
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className={`cursor-pointer rounded border-0 bg-transparent p-0 font-semibold text-console-fg underline underline-offset-2 ${FOCUS_RING}`}
-            onClick={(e) => h.onDetails(c, e.currentTarget)}
-          >
+          <RowName aria-haspopup="dialog" onClick={(e) => h.onDetails(c, e.currentTarget)}>
             {c.name}
-          </button>
+          </RowName>
         </span>
       </TableRowHeader>
       <TableCell>
