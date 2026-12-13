@@ -5,6 +5,7 @@ import {
   parseNameStatus,
   releaseNoteProblem,
   ticketOf,
+  ticketInSubjects,
 } from "./check-release-note.mjs";
 
 // KOBE-1000: a guide change needs a release note or a `release-note: none` line in the ticket's
@@ -96,4 +97,14 @@ test("a new note sorts after the newest note on main", () => {
     noteOrderProblems([ch("A", "docs/release-notes/2000-01-01-x.yaml")], new Set()),
     [],
   );
+});
+
+test("the merge queue falls back to the ticket the branch's commit subjects name", () => {
+  assert.equal(
+    ticketInSubjects(
+      "docs: release-note marker in the KOBE-1003 ledger\ndocs: starters guide (KOBE-1003)\nMerge origin/main",
+    ),
+    "1003",
+  );
+  assert.equal(ticketInSubjects("chore: tidy\nMerge origin/main"), null);
 });

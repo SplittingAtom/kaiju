@@ -102,11 +102,11 @@ test("file editor: raw edit and save, conflict notice, viewing chip, proposal co
     await tree.getByRole("treeitem", { name: "notes.md", exact: true }).click();
     const tab = page
       .getByRole("tabpanel")
-      .filter({ has: page.getByRole("switch", { name: "Raw" }) });
+      .filter({ has: page.getByRole("button", { name: "Raw", exact: true }) });
     await expect(tab.getByText("beta")).toBeVisible();
 
     // Raw: edit and save at the loaded version.
-    await tab.getByRole("switch", { name: "Raw" }).click();
+    await tab.getByRole("button", { name: "Raw", exact: true }).click();
     const editor = page.getByLabel("Edit notes.md");
     await expect(editor).toBeVisible();
     await expectGutterBeside(tab);
@@ -218,12 +218,15 @@ test("file editor: a Python file opens in Raw with the cursor in the editor", as
     await tree.getByRole("treeitem", { name: "job.py", exact: true }).click();
     const tab = page
       .getByRole("tabpanel")
-      .filter({ has: page.getByRole("switch", { name: "Raw" }) });
-    await expect(tab.getByRole("switch", { name: "Raw" })).toHaveAttribute("aria-checked", "true");
+      .filter({ has: page.getByRole("button", { name: "Raw", exact: true }) });
+    await expect(tab.getByRole("button", { name: "Raw", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
     const editor = page.getByLabel("Edit job.py");
     await expect(editor).toBeVisible();
     await expect(editor).toBeFocused();
-    await tab.getByRole("switch", { name: "Raw" }).click();
+    await tab.getByRole("button", { name: "Rendered", exact: true }).click();
     await expect(editor).toBeHidden();
     await expect(tab.getByText("print(1)")).toBeVisible();
   } finally {

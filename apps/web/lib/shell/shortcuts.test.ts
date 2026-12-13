@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TOOL_SHORTCUTS } from "../files/toolbar";
 import { command, COMMANDS, type CommandId } from "./commands";
 import {
   CE23_SHORTCUTS,
@@ -201,6 +202,18 @@ describe("collapsing the columns (KOBE-913)", () => {
     expect(new Set(keys).size).toBe(keys.length);
     const editor = new Set(EDITOR_KEYS.map((k) => k.keys));
     expect(keys.filter((k) => editor.has(k))).toEqual([]);
+  });
+});
+
+describe("the file toolbar's tooltips (KOBE-970)", () => {
+  it("name only keys of the editor or a viewer, never an app command's", () => {
+    const app = new Set(COMMANDS.flatMap((c) => shortcutsOf(c)));
+    const tools = Object.values(TOOL_SHORTCUTS);
+    expect(tools.filter((k) => app.has(k))).toEqual([]);
+    // The editor's keys are listed on the ? sheet; the viewers' zoom keys are their own.
+    const editor = new Set(EDITOR_KEYS.map((k) => k.keys));
+    const viewer = new Set(["Mod+=", "Mod+-", "Mod+0"]);
+    expect(tools.filter((k) => !editor.has(k) && !viewer.has(k))).toEqual([]);
   });
 });
 

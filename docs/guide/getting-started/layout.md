@@ -162,8 +162,10 @@ artifact column** or Ctrl+Shift+A (Cmd+Shift+A), and drag its right edge to make
 narrower. **Collapse the artifact column** (at the right end of its tabs) folds it to a slim strip on
 its left edge, beside the rail; see [Collapsing the columns](#collapsing-the-columns). Below 820
 pixels wide it opens as a full-screen sheet over the conversation, with **Back
-to the conversation**. Files open in the editor or a viewer there; see
-[Editing files](../files/file-editor.md).
+to the conversation**. Files open in the editor or a viewer there, with the tabs in one row on
+top and, under them, one row of tools for the open file (icon buttons; the less-used ones move into
+a **⋯** menu when the column is narrow); see [Editing files](../files/file-editor.md) and
+[The file toolbar](../files/file-editor.md#the-file-toolbar).
 
 A skill draft opens as the
 [skill builder](../agents/skills.md#the-skill-builder-beside-the-chat): a tab named after the

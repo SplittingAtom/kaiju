@@ -27,8 +27,11 @@ access to the package index, which your team admins decide (see
 
 ## The kernel
 
-The toolbar shows the kernel's state: "Kernel not started", "Waking sandbox…", "Starting kernel…",
-"Kernel idle", "Kernel busy" or "Restarting kernel…".
+The [file toolbar](file-editor.md#the-file-toolbar) shows the kernel's state at its right end:
+"Kernel not started", "Waking sandbox…", "Starting kernel…", "Kernel idle", "Kernel busy" or
+"Restarting kernel…". Its buttons are icons with tooltips; on a narrow column **Start** or
+**Restart** moves into the **⋯** menu, while **Interrupt** or **Stop** stays in the row whenever
+code is running.
 
 - **Start** starts a kernel (and wakes a sleeping sandbox). Running code starts one too.
 - **Interrupt** (in a notebook) or **Stop** (in a `.py` file, shown while code runs) stops the code
