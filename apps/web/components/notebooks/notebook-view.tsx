@@ -35,7 +35,8 @@ import {
   type Notebook,
 } from "../../lib/notebooks/ipynb";
 import { SaveNotices, useDraft, useReview, useSave } from "../files/editor-save";
-import { EditorToolbar, type ToolbarAction } from "../files/editor-toolbar";
+import { FileToolbar } from "../files/file-toolbar";
+import { FOLD, type ToolbarAction, type ToolGroup } from "../../lib/files/toolbar";
 import { FileEditor, saveAction, saveAsAction } from "../files/file-editor";
 import { SaveAsForm } from "../files/save-as";
 import { ExecutionNote } from "./execution-status";
@@ -60,6 +61,15 @@ export interface NotebookViewProps {
 }
 
 const newCellId = () => crypto.randomUUID();
+
+/** The notebook's row (KOBE-970): Save and Save As, then Run all, the kernel and Add code cell. */
+const toolGroups = (actions: readonly ToolbarAction[]): ToolGroup[] => {
+  const file = new Set(["save", "save-as"]);
+  return [
+    { id: "file", label: "File", tools: actions.filter((a) => file.has(a.id)) },
+    { id: "run", label: "Run", tools: actions.filter((a) => !file.has(a.id)) },
+  ];
+};
 const lastCellId = (notebook: Notebook): string | null => {
   const last = notebook.cells.at(-1);
   return last === undefined ? null : cellId(last);
@@ -226,6 +236,7 @@ function NotebookBody(
       id: "run-all",
       label: "Run all",
       icon: PlayIcon,
+      fold: FOLD.run,
       disabled: !canRun,
       reason: why ?? (canRun ? undefined : "This notebook cannot be run here."),
       onSelect: () => void runAll(),
@@ -254,7 +265,7 @@ function NotebookBody(
         id: "add-code-cell",
         label: "Add code cell",
         icon: ListPlusIcon,
-        overflow: true,
+        fold: FOLD.extra,
         disabled: !editable,
         reason: blocked,
         onSelect: () => edit(addCell(notebook, lastCellId(notebook), "code", newCellId())),
@@ -263,9 +274,9 @@ function NotebookBody(
   };
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2" data-kaiju-notebook={path}>
-      <EditorToolbar
+      <FileToolbar
         label="Notebook"
-        actions={notebookActions()}
+        groups={toolGroups(notebookActions())}
         status={<KernelState wiring={props.kernel} busy={k.busy} live={k.live} phase={k.phase} />}
       />
       {savingAs && (

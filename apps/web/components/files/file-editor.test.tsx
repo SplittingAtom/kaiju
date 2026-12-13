@@ -69,16 +69,16 @@ describe("Rendered and Raw (ac-1)", () => {
     openApp(fake, thread);
     const user = userEvent.setup();
     expect(await screen.findByRole("heading", { name: "Plan" })).toBeTruthy();
-    await user.click(screen.getByRole("switch", { name: "Raw" }));
+    await user.click(screen.getByRole("button", { name: "Raw" }));
     const view = await editorView("Edit notes.md");
     expect(view.state.doc.toString()).toBe("# Plan\n");
     const save = screen.getByRole("button", { name: "Save" });
-    expect(save.hasAttribute("disabled")).toBe(true);
+    expect(save.getAttribute("aria-disabled")).toBe("true");
 
     replaceText(view, "# Plan\n\nShip it.\n");
     expect(await screen.findByText("Unsaved changes.")).toBeTruthy();
     // Rendered shows the draft too.
-    await user.click(screen.getByRole("switch", { name: "Raw" }));
+    await user.click(screen.getByRole("button", { name: "Raw" }));
     expect(await screen.findByText("Ship it.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved.")).toBeTruthy();
@@ -87,7 +87,7 @@ describe("Rendered and Raw (ac-1)", () => {
     ]);
 
     // The next save is based on the saved version.
-    await user.click(screen.getByRole("switch", { name: "Raw" }));
+    await user.click(screen.getByRole("button", { name: "Raw" }));
     replaceText(await editorView("Edit notes.md"), "# Plan v2\n");
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(fake.workspaceSaves).toHaveLength(2));
@@ -98,7 +98,7 @@ describe("Rendered and Raw (ac-1)", () => {
     const thread = threadWithFile("notes.md", "one\n");
     openApp(fake, thread);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Raw" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
     const view = await editorView("Edit notes.md");
     replaceText(view, "two\n");
     let release = () => {};
@@ -125,7 +125,7 @@ describe("Rendered and Raw (ac-1)", () => {
     const thread = threadWithFile("data.json", '{"a":1}');
     openApp(fake, thread);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Raw" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
     replaceText(await editorView("Edit data.json"), '{"a":2}');
     fake.workspaceFiles.set("data.json", enc('{"a":3}')); // the agent pushed meanwhile
     await user.click(screen.getByRole("button", { name: "Save" }));
@@ -146,7 +146,7 @@ describe("Rendered and Raw (ac-1)", () => {
     const thread = threadWithFile("todo.txt", "one\n");
     openApp(fake, thread);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Raw" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
     replaceText(await editorView("Edit todo.txt"), "two\n");
     const confirm = answerConfirm(false);
     await user.click(screen.getByRole("button", { name: /^Close todo\.txt/ }));
@@ -161,7 +161,7 @@ describe("Rendered and Raw (ac-1)", () => {
     const thread = threadWithFile("projects/p1/readme.md", "# Readme\n");
     openApp(fake, thread);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Raw" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
     const view = await editorView("Edit readme.md");
     expect(view.state.readOnly).toBe(true);
     expect(screen.getByText("Project files are read-only here.")).toBeTruthy();
@@ -178,11 +178,11 @@ describe("a Python file opens in Raw (KOBE-802)", () => {
     expect(view.state.doc.toString()).toBe("print(1)\n");
     expect(view.state.readOnly).toBe(false);
     expect(view.hasFocus).toBe(true);
-    const mode = screen.getByRole("switch", { name: "Raw" });
-    expect(mode.getAttribute("aria-checked")).toBe("true");
+    const mode = screen.getByRole("button", { name: "Raw" });
+    expect(mode.getAttribute("aria-pressed")).toBe("true");
 
-    await user.click(mode);
-    expect(screen.getByRole("switch", { name: "Raw" }).getAttribute("aria-checked")).toBe("false");
+    await user.click(screen.getByRole("button", { name: "Rendered" }));
+    expect(screen.getByRole("button", { name: "Raw" }).getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByLabelText("Edit run.py")).toBeNull();
   });
 

@@ -57,7 +57,7 @@ describe("the file tab (ac-1, ac-3)", () => {
     openApp(fake, thread);
     const toolbar = await screen.findByRole("toolbar", { name: "job.py view" });
     expect(within(toolbar).getByRole("button", { name: "Run" })).toBeTruthy();
-    expect(within(toolbar).getByRole("switch", { name: "Raw" })).toBeTruthy();
+    expect(within(toolbar).getByRole("button", { name: "Raw" })).toBeTruthy();
     // The output splits the editor only once something ran.
     expect(screen.queryByRole("region", { name: "Run output" })).toBeNull();
   });
