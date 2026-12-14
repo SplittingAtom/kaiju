@@ -36,6 +36,17 @@ shared piece changed.
   3/3) converts for Site, Workspace and member memory pages alike; nothing to add on top.
 - No name-click details panel on these lists: every row already shows all the item holds.
 
+## Screens in `kobe-998-git`
+
+- Git: "Connections (N)", + "Connect a git organization" (unavailable with the reason in its
+  tooltip: Site switch off, no credential key, or at the cap); the three-step connect form,
+  Settings and Replace credential moved from dialogs to EntityPanels (files renamed
+  `*-panel.tsx`; Cancel = `requestClose`, so typed secrets ask "Discard your changes?"). Card
+  actions are icons: "Settings for <name>", "Replace the credential of <name>", "Check <name>
+  now", red "Disconnect <name>". Cards stay (they are the details); success announced after close
+  (`usePanelNotice`). Guide `admin/git-organizations.md`, release note `team-git-panels`,
+  `git-section.spec.ts` updated, `team-git-axe.test.tsx`.
+
 ## Decisions
 
 - Accessible names changed as listed above; `sso.spec.ts` follows the Take over name.
