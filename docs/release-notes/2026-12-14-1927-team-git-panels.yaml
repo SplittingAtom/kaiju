@@ -1,0 +1,6 @@
+title: Git connections open in side panels, with icon actions
+summary: Connect a git organization is the + by Connections (N) and opens in a side panel, as do a connection's Settings and Replace credential; Check now and Disconnect are named icons beside its name.
+guide: admin/git-organizations.md#connect-a-git-organization
+audience: admin
+area: Team admin
+icon: plug

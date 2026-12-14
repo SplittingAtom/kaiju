@@ -9,7 +9,7 @@ import { panelOf } from "./support/panel.js";
  *
  * Self-contained: no git host is needed. The first two tests answer `/v1/team/git/connections*`
  * in the browser with a fake (Playwright `page.route`), so they check the page, the three-step
- * Connect dialog, focus, the live test result and that the credential is sent once in a request
+ * Connect side panel, focus, the live test result and that the credential is sent once in a request
  * body and never shown, in the deployment's real shell and theme. Nothing is stored. The third
  * test runs "Test" (test without saving) against a real host only when `KAIJU_GIT_PROVIDER`
  * (github, gitea or forgejo), `KAIJU_GIT_ORG`, `KAIJU_GIT_TOKEN` and, for Gitea/Forgejo or GitHub
@@ -105,7 +105,8 @@ test("Git section: connect a GitHub organization with a token (fake host)", asyn
     timeout: SHELL_TIMEOUT_MS,
   });
   await expect(panel.getByText("No git organization is connected")).toBeVisible();
-  await panel.getByRole("button", { name: "Connect a git organization" }).click();
+  // The + by "Connections (0)" (KOBE-998); the empty state has a second, labelled one.
+  await panel.getByRole("button", { name: "Connect a git organization" }).first().click();
 
   const dialog = page.getByRole("dialog", { name: "Connect a git organization" });
   await expect(dialog.getByRole("heading", { name: "Step 1 of 3: Host" })).toBeFocused();
@@ -197,9 +198,12 @@ test("Git section: Test against a real host, without saving", async ({ page }) =
         : "Forgejo";
   await page.goto("/admin/team/git");
   const panel = panelOf(page);
-  const connect = panel.getByRole("button", { name: "Connect a git organization" });
+  const connect = panel.getByRole("button", { name: "Connect a git organization" }).first();
   await expect(connect).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
-  test.skip(await connect.isDisabled(), "Connect is not offered here (Site switch, key or cap)");
+  test.skip(
+    (await connect.getAttribute("aria-disabled")) === "true",
+    "Connect is not offered here (Site switch, key or cap)",
+  );
   await connect.click();
   const dialog = page.getByRole("dialog", { name: "Connect a git organization" });
   await dialog.getByRole("radio", { name: label, exact: true }).check();
@@ -219,5 +223,11 @@ test("Git section: Test against a real host, without saving", async ({ page }) =
   await expect(dialog.getByRole("status")).not.toBeEmpty();
   expect(await res.text()).not.toContain(LIVE.token ?? "");
   expect(await page.content()).not.toContain(LIVE.token ?? "");
+  // A side panel (KOBE-998): Cancel asks before it drops the typed token.
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page
+    .getByRole("alertdialog", { name: "Discard your changes?" })
+    .getByRole("button", { name: "Discard and close" })
+    .click();
+  await expect(dialog).toBeHidden();
 });
