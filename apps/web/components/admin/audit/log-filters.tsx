@@ -49,7 +49,7 @@ type Errors = Partial<Record<"q" | "action" | "until", string>>;
 function validate(draft: Draft): Errors {
   const errors: Errors = {};
   if (draft.q.trim() !== "" && cleanSearch(draft.q) === undefined) {
-    errors.q = `Search for at most ${AUDIT_SEARCH_MAX} characters, on one line.`;
+    errors.q = `Search for 3 to ${AUDIT_SEARCH_MAX} characters, on one line.`;
   }
   const action = draft.action.trim();
   if (action !== "" && !AUDIT_ACTION_PATTERN.test(action)) {

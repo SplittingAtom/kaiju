@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  defaultRangeExtractor,
   observeElementRect,
   useVirtualizer,
   type Rect,
@@ -116,6 +117,14 @@ export function LogList({
     overscan: OVERSCAN,
     initialRect: { width: 1024, height: FALLBACK_HEIGHT },
     observeElementRect: observeWithFallback,
+    // The active row is always drawn, so `aria-activedescendant` never names a missing row,
+    // even before the scroll to it has landed.
+    rangeExtractor: (range) => {
+      const indexes = defaultRangeExtractor(range);
+      return active >= 0 && active < range.count && !indexes.includes(active)
+        ? [...indexes, active].sort((a, b) => a - b)
+        : indexes;
+    },
   });
   const items = virtualizer.getVirtualItems();
   const last = items.at(-1)?.index ?? -1;

@@ -16,7 +16,7 @@ import { ErrorNotice } from "../error-notice";
 import { EventDetailPanel, type FilterPatch } from "./event-detail";
 import { LogFilters, type FilterOption } from "./log-filters";
 import { LogList } from "./log-list";
-import { useAuditFeed } from "./use-audit-feed";
+import { MAX_ROWS, useAuditFeed } from "./use-audit-feed";
 import {
   filterChips,
   filtersOf,
@@ -83,7 +83,8 @@ export function LogViewer({
   const searchRef = useRef<HTMLInputElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(null);
-  const viewKey = writeViewState(view);
+  // Identifies the view for reloads: the URL form plus the search, which the URL leaves out.
+  const viewKey = `${writeViewState(view)} ${JSON.stringify(view.q ?? "")}`;
 
   const feed = useAuditFeed({
     scope,
@@ -95,7 +96,8 @@ export function LogViewer({
   });
   const events = feed.state.status === "ready" ? feed.state.events : [];
 
-  // The URL follows the view and the open event (replace: filtering is not navigation).
+  // The URL follows the view and the open event (replace: filtering is not navigation), never the
+  // search (it may name people).
   useEffect(() => {
     if (typeof window === "undefined") return;
     const query = writeViewState(view, openId);
@@ -295,13 +297,21 @@ export function LogViewer({
             {feed.state.cursor === null
               ? `${events.length.toLocaleString("en-US")} ${events.length === 1 ? "event" : "events"}: the whole log for these filters.`
               : `${events.length.toLocaleString("en-US")} events loaded; older ones load as you scroll.`}
-            {feed.state.cursor !== null && (
+            {feed.state.cursor !== null && !feed.full && (
               <Button size="sm" loading={feed.loadingMore} onClick={() => void feed.loadMore()}>
                 Load older events
               </Button>
             )}
           </p>
           {feed.moreError && <ErrorNotice error={feed.moreError} />}
+          {feed.full && (
+            <Notice tone="warn" role="status">
+              <p>
+                The list holds the newest {MAX_ROWS.toLocaleString("en-US")} events; older ones are
+                left out. Narrow the filters or export the view for more.
+              </p>
+            </Notice>
+          )}
         </>
       )}
       <EventDetailPanel

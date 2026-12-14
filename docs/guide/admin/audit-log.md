@@ -24,7 +24,8 @@ Each event is one line, newest first: when (to the second; hover for the exact t
 workspace (Site log only), the action with an icon for its kind, and its details in short
 (`key=value`). The list keeps loading older events as you scroll; **Load older events** under it
 does the same. The line under the list says how many events are loaded and when the whole log for
-your filters is there.
+your filters is there. The list holds at most the newest 5,000 events; past that a note says older
+ones are left out (narrow the filters, or export the view).
 
 ## An event's details
 
@@ -36,7 +37,7 @@ Click a line, or press **Enter** on it, to open its details beside the list:
 - **Event as JSON**: the whole event as a tree you can fold and unfold. Tool and setting names
   recorded before the rename to Kaiju are explained with today's name.
 - **Copy JSON** copies the event. **Copy link** copies a link that opens this event in this view
-  (a permalink), with your current filters; anyone who opens it needs the same access to the log.
+  (a permalink), with your current filters (not the search); anyone who opens it needs the same access to the log.
 - **Filter** next to the actor, the action and (Site log) the workspace, and **Search** next to
   each detail value, narrow the log to it and close the panel.
 
@@ -47,21 +48,23 @@ Click a line, or press **Enter** on it, to open its details beside the list:
 The bar above the list holds:
 
 - **Search**: words or part of a value, matched against the action name and the event's detail
-  values, ignoring case (for example a repository, a host, an id). Up to 200 characters.
+  values, ignoring case (for example a repository, a host, an id). From 3 to 200 characters. Each
+  admin can run 60 searches a minute.
 - **Time**: Any time, Last 15 minutes, Last hour, Last 24 hours, Last 7 days, or **Custom range**
   with **From** and **To** in your time zone (**To** includes its whole minute).
 - **Category**, **Action** (the exact name, such as `sandbox.runtime_tampered`), **Actor** and, on the Site log, **Workspace**.
 
 Press **Apply** (or Enter) to use them; **Clear** goes back to the whole log. Each filter in use
-shows as a chip under the bar: press it to remove that filter. The filters, the search and the
-open event are kept in the page's address, so you can bookmark a view or send the link to another
-admin.
+shows as a chip under the bar: press it to remove that filter. The filters and the open event are
+kept in the page's address, so you can bookmark a view or send the link to another admin. The
+search is not: it can hold a person's name, so it stays on your page only.
 
 ## Follow
 
 **Follow** shows new events as they are recorded: every few seconds they appear at the top, and a
 screen reader hears how many arrived. Follow pauses while you have scrolled down the list or have
-an event open, and picks up again when you are back at the top. Press **Follow** again to stop.
+an event open, and picks up again when you are back at the top. On a view with no events yet, it
+waits for events newer than the newest one in the log. Press **Follow** again to stop.
 
 ## Export
 

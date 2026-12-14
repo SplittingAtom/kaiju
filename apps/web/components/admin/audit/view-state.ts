@@ -1,6 +1,6 @@
 /**
- * The audit log viewer's state as it lives in the page URL (KOBE-972): filters, search, time range
- * and the open event, so a view can be shared and bookmarked. Everything read from the URL is
+ * The audit log viewer's state as it lives in the page URL (KOBE-972): filters, time range and the
+ * open event, so a view can be shared and bookmarked. The search stays in the page only. Everything read from the URL is
  * checked here; a value that does not fit is dropped, never sent to the server as it was.
  */
 import {
@@ -48,10 +48,13 @@ export const EMPTY_VIEW: ViewState = { range: "all" };
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORIES: ReadonlySet<string> = new Set(AUDIT_CATEGORIES);
 
-/** A search as the server takes it: trimmed, 1-200 characters, no control characters. */
+/** The shortest search the server takes (its trigram index needs three characters). */
+export const AUDIT_SEARCH_MIN = 3;
+
+/** A search as the server takes it: trimmed, 3-200 characters, no control characters. */
 export function cleanSearch(text: string): string | undefined {
   const trimmed = text.trim();
-  if (trimmed === "" || trimmed.length > AUDIT_SEARCH_MAX) return undefined;
+  if (trimmed.length < AUDIT_SEARCH_MIN || trimmed.length > AUDIT_SEARCH_MAX) return undefined;
   for (const ch of trimmed) if (ch.charCodeAt(0) < 0x20 || ch === "\u007f") return undefined;
   return trimmed;
 }
@@ -62,14 +65,16 @@ const isoOrUndefined = (value: string | null): string | undefined => {
   return Number.isNaN(time) ? undefined : new Date(time).toISOString();
 };
 
-/** The view a URL's query names (`?q=repo&range=24h&event=…`); unknown or bad values are dropped. */
+/**
+ * The view a URL's query names (`?category=git&range=24h&event=…`); unknown or bad values are
+ * dropped. The search is never read from (or written to) the URL: it may name people.
+ */
 export function readViewState(
   search: string,
   { teamFilter }: { readonly teamFilter: boolean },
 ): { readonly view: ViewState; readonly eventId: string | undefined } {
   const params = new URLSearchParams(search);
   const get = (key: string) => params.get(key);
-  const q = cleanSearch(get("q") ?? "");
   const action = get("action") ?? "";
   const category = get("category") ?? "";
   const actorId = get("actorId") ?? "";
@@ -87,7 +92,6 @@ export function readViewState(
   return {
     view: {
       range,
-      ...(q ? { q } : {}),
       ...(AUDIT_ACTION_PATTERN.test(action) ? { action } : {}),
       ...(CATEGORIES.has(category) ? { category: category as AuditCategory } : {}),
       ...(ID.test(actorId) ? { actorId: actorId.toLowerCase() } : {}),
@@ -99,10 +103,12 @@ export function readViewState(
   };
 }
 
-/** The URL query for a view and its open event (`""` for the plain log), in a fixed order. */
+/**
+ * The URL query for a view and its open event (`""` for the plain log), in a fixed order. Leaves
+ * the search out (coordinator decision, KOBE-972 review): search text may hold names.
+ */
 export function writeViewState(view: ViewState, eventId?: string): string {
   const params = new URLSearchParams();
-  if (view.q) params.set("q", view.q);
   if (view.action) params.set("action", view.action);
   if (view.category) params.set("category", view.category);
   if (view.actorId) params.set("actorId", view.actorId);

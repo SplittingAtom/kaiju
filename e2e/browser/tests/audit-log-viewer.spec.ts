@@ -35,7 +35,7 @@ for (const pane of PANES) {
       pane.site ? 1 : 0,
     );
 
-    // `/` finds the search; the server searches and the view goes into the URL as a chip.
+    // `/` finds the search; the server searches and the search shows as a chip.
     await panel.getByRole("heading", { level: 1 }).click();
     await page.keyboard.press("/");
     const search = panel.getByRole("searchbox", { name: "Search" });
@@ -46,11 +46,12 @@ for (const pane of PANES) {
     await search.fill("sign");
     await search.press("Enter");
     expect((await searched).status()).toBe(200);
-    await expect(page).toHaveURL(/[?&]q=sign/);
+    // The search stays out of the URL (it may name people); the chip shows it.
+    await expect(page).not.toHaveURL(/[?&]q=/);
     const chip = panel.getByRole("button", { name: "Remove filter Search: sign" });
     await expect(chip).toBeVisible();
     await chip.click();
-    await expect(page).not.toHaveURL(/q=sign/);
+    await expect(chip).toHaveCount(0);
 
     // A time preset becomes a start time on the server.
     await panel.getByLabel("Time").selectOption("24h");

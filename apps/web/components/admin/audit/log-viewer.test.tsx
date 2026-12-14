@@ -67,14 +67,16 @@ describe("search, filters and the URL", () => {
       expect(within(screen.getByRole("grid")).getAllByRole("row")).toHaveLength(2),
     );
     expect(urls(calls)).toContain("/v1/team/audit?limit=50&q=repo-9");
-    expect(window.location.search).toBe("?q=repo-9");
+    // Search text may name people: it never goes into the URL (coordinator decision).
+    expect(window.location.search).toBe("");
     const chip = screen.getByRole("button", { name: "Remove filter Search: repo-9" });
     await userEvent.click(chip);
-    await waitFor(() => expect(window.location.search).toBe(""));
-    expect(urls(calls).filter((u) => u === "/v1/team/audit?limit=50")).toHaveLength(2);
+    await waitFor(() =>
+      expect(urls(calls).filter((u) => u === "/v1/team/audit?limit=50")).toHaveLength(2),
+    );
   });
 
-  it("opens a shared view from the URL: search, category, actor and a time preset", async () => {
+  it("opens a shared view from the URL: category, actor and a time preset, never a search", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-14T12:00:00Z"));
     window.history.replaceState(
@@ -84,7 +86,7 @@ describe("search, filters and the URL", () => {
     );
     const since = encodeURIComponent("2026-12-14T11:00:00.000Z");
     const calls = stubTeam({
-      [`GET /v1/team/audit?limit=50&category=identity&actorId=${BOB}&since=${since}&q=repo`]: [
+      [`GET /v1/team/audit?limit=50&category=identity&actorId=${BOB}&since=${since}`]: [
         200,
         { events: [event(10)], next_cursor: null },
       ],
@@ -93,12 +95,8 @@ describe("search, filters and the URL", () => {
     await grid();
     // The Workspace view has no Workspace filter: a teamId in the link is dropped.
     expect(urls(calls).some((u) => u.includes("teamId"))).toBe(false);
-    for (const label of [
-      "Search: repo",
-      "Category: identity",
-      "Actor: Bob (bob@x.io)",
-      "Time: last hour",
-    ]) {
+    expect(urls(calls).some((u) => u.includes("q="))).toBe(false);
+    for (const label of ["Category: identity", "Actor: Bob (bob@x.io)", "Time: last hour"]) {
       expect(screen.getByRole("button", { name: `Remove filter ${label}` })).toBeTruthy();
     }
     expect(screen.queryByLabelText("Workspace")).toBeNull();
@@ -109,12 +107,15 @@ describe("search, filters and the URL", () => {
     const calls = stubTeam();
     renderTeam(<TeamAuditPage />);
     await grid();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "ab{Enter}");
+    expect(await screen.findByText(/3 to 200 characters/)).toBeTruthy();
+    await userEvent.clear(screen.getByRole("searchbox", { name: "Search" }));
     await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "x".repeat(200));
     fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
       target: { value: "x".repeat(201) },
     });
     await userEvent.click(screen.getByRole("button", { name: "Apply" }));
-    expect(await screen.findByText(/at most 200 characters/)).toBeTruthy();
+    expect(await screen.findByText(/3 to 200 characters/)).toBeTruthy();
     expect(urls(calls).some((u) => u.includes("q="))).toBe(false);
   });
 
@@ -173,6 +174,20 @@ describe("the list", () => {
     expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "Search" }));
   });
 
+  it("keeps the active row rendered however far the keys move it", async () => {
+    const many = Array.from({ length: 120 }, (_, i) => event(200 - i));
+    stubTeam({ [LIST]: [200, { events: many, next_cursor: null }] });
+    renderTeam(<TeamAuditPage />);
+    const g = await grid();
+    g.focus();
+    await userEvent.keyboard("{End}");
+    const id = must(g.getAttribute("aria-activedescendant"));
+    expect(document.getElementById(id)?.getAttribute("data-seq")).toBe("81");
+    await userEvent.keyboard("{Home}{PageDown}{PageDown}{PageDown}{PageDown}{PageDown}{PageDown}");
+    const next = must(g.getAttribute("aria-activedescendant"));
+    expect(document.getElementById(next)?.getAttribute("data-seq")).toBe("140");
+  });
+
   it("loads older pages as the end comes near, with the same filters", async () => {
     const calls = stubTeam({
       [LIST]: [200, { events: [event(10), event(9)], next_cursor: "9" }],
@@ -221,9 +236,28 @@ describe("Follow", () => {
   });
 });
 
+describe("Follow on an empty view", () => {
+  it("starts after the newest event of the log, not from the beginning", async () => {
+    const calls = stubTeam({
+      "GET /v1/team/audit?limit=50&category=git": [200, { events: [], next_cursor: null }],
+      "GET /v1/team/audit?limit=1": [200, { events: [event(40)], next_cursor: "40" }],
+      "GET /v1/team/audit?limit=200&category=git&after=40": [
+        200,
+        { events: [event(41, { action: "git.push.allowed" })], next_cursor: null },
+      ],
+    });
+    window.history.replaceState(null, "", "/admin/team/audit?category=git");
+    renderTeam(<TeamAuditPage />);
+    expect(await screen.findAllByText("No events match these filters.")).not.toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Follow" }));
+    expect(await screen.findByRole("grid")).toBeTruthy();
+    expect(urls(calls)).toContain("/v1/team/audit?limit=1");
+    expect(urls(calls).some((u) => u.includes("after=0"))).toBe(false);
+  });
+});
+
 describe("export and permalinks", () => {
   it("exports the filtered view as CSV or NDJSON through the export endpoint", async () => {
-    window.history.replaceState(null, "", "/admin/team/audit?q=repo");
     const created: Blob[] = [];
     vi.spyOn(URL, "createObjectURL").mockImplementation((b) => {
       created.push(b as Blob);
@@ -242,6 +276,8 @@ describe("export and permalinks", () => {
     });
     renderTeam(<TeamAuditPage />);
     await grid();
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search" }), "repo{Enter}");
+    await waitFor(() => expect(urls(calls)).toContain("/v1/team/audit?limit=50&q=repo"));
     const group = screen.getByRole("group", { name: "Export the filtered view" });
     await userEvent.click(within(group).getByRole("button", { name: "CSV" }));
     await waitFor(() => expect(created).toHaveLength(1));

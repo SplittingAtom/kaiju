@@ -11,6 +11,19 @@ import {
 import type { AuditFilters } from "../../../lib/admin/api/site/audit";
 import { CLIENT_ERROR } from "../use-resource";
 
+/** Rows the viewer keeps (KOBE-972 review): past it Follow drops the oldest, scrolling stops. */
+export const MAX_ROWS = 5_000;
+
+/** The newest `max` rows (newest first) and how many older ones did not fit. */
+export function capRows<T>(
+  rows: readonly T[],
+  max: number,
+): { rows: readonly T[]; dropped: number } {
+  return rows.length <= max
+    ? { rows, dropped: 0 }
+    : { rows: rows.slice(0, max), dropped: rows.length - max };
+}
+
 /** How often Follow asks for newer events. */
 export const FOLLOW_POLL_MS = 5_000;
 /** Newer events read per request while following, and requests per poll at most. */
@@ -33,6 +46,8 @@ export interface AuditFeed {
   readonly state: FeedState;
   readonly loadingMore: boolean;
   readonly moreError: ApiError | null;
+  /** The list holds {@link MAX_ROWS} rows: Follow dropped older ones, or scrolling stopped. */
+  readonly full: boolean;
   /** Reads the next older page (infinite scroll, or the Load older button). */
   readonly loadMore: () => Promise<void>;
 }
@@ -68,12 +83,16 @@ export function useAuditFeed({
   latest.current = { filtersAt, announce };
   const stateRef = useRef(state);
   stateRef.current = state;
+  const polling = useRef(false);
+  const tailFrom = useRef<{ readonly generation: number; readonly seq: number } | null>(null);
+  const [trimmed, setTrimmed] = useState(false);
 
   useEffect(() => {
     const id = ++generation.current;
     filters.current = latest.current.filtersAt(Date.now());
     setState({ status: "loading" });
     setMoreError(null);
+    setTrimmed(false);
     listAuditLog(scope, filters.current).then(
       (res) => {
         if (id !== generation.current) return;
@@ -93,6 +112,7 @@ export function useAuditFeed({
   const loadMore = useCallback(async () => {
     const current = stateRef.current;
     if (current.status !== "ready" || current.cursor === null || loadingMore) return;
+    if (current.events.length >= MAX_ROWS) return;
     const id = generation.current;
     setLoadingMore(true);
     const res = await listAuditLog(scope, filters.current, { before: current.cursor }).catch(
@@ -118,32 +138,64 @@ export function useAuditFeed({
     );
   }, [scope, loadingMore]);
 
-  // Follow: newer events on top, while not paused (scrolled down or an event open).
+  // Follow: newer events on top, while not paused (scrolled down or an event open). One poll at a
+  // time (a slow answer is never overtaken by the next tick); an empty view starts after the
+  // newest event of the whole log, read once, so it never replays the log from the start.
   useEffect(() => {
     if (!follow || paused) return;
     let stopped = false;
     const id = generation.current;
+    const current = () => (id === generation.current && !stopped ? stateRef.current : null);
+    const startAfter = async (now: FeedState & { status: "ready" }): Promise<number | null> => {
+      const top = now.events[0]?.seq;
+      if (top !== undefined) return top;
+      if (tailFrom.current?.generation === id) return tailFrom.current.seq;
+      const head = await listAuditLog(scope, {}, null, 1).catch(() => null);
+      if (head === null || !head.ok) return null;
+      const seq = head.data.events[0]?.seq ?? 0;
+      tailFrom.current = { generation: id, seq };
+      return seq;
+    };
     const poll = async () => {
-      for (let i = 0; i < TAIL_PAGES_PER_POLL && !stopped; i++) {
-        const current = stateRef.current;
-        if (current.status !== "ready" || id !== generation.current) return;
-        const after = current.events[0]?.seq ?? 0;
-        const res = await listAuditLog(scope, filters.current, { after }, TAIL_PAGE).catch(
-          () => null,
-        );
-        if (stopped || id !== generation.current || res === null || !res.ok) return;
-        if (res.data.events.length === 0) return;
-        const newer = [...res.data.events].reverse();
-        setState((now) => {
-          if (now.status !== "ready") return now;
-          const top = now.events[0]?.seq ?? 0;
-          const fresh = newer.filter((e) => e.seq > top);
-          return fresh.length === 0 ? now : { ...now, events: [...fresh, ...now.events] };
-        });
-        latest.current.announce(
-          `${eventCount(res.data.events.length)} new ${res.data.events.length === 1 ? "is" : "are"} at the top.`,
-        );
-        if (res.data.nextCursor === null) return;
+      if (polling.current) return;
+      polling.current = true;
+      try {
+        const now = current();
+        if (now?.status !== "ready") return;
+        let after = await startAfter(now);
+        for (let i = 0; i < TAIL_PAGES_PER_POLL && after !== null; i++) {
+          const res = await listAuditLog(scope, filters.current, { after }, TAIL_PAGE).catch(
+            () => null,
+          );
+          if (current() === null || res === null || !res.ok || res.data.events.length === 0) return;
+          const newer = [...res.data.events].reverse();
+          after = newer[0]?.seq ?? after;
+          if (tailFrom.current?.generation === id)
+            tailFrom.current = { generation: id, seq: after };
+          let dropped = 0;
+          setState((was) => {
+            if (was.status !== "ready") return was;
+            const top = was.events[0]?.seq ?? 0;
+            const fresh = newer.filter((e) => e.seq > top);
+            if (fresh.length === 0) return was;
+            const capped = capRows([...fresh, ...was.events], MAX_ROWS);
+            dropped = capped.dropped;
+            const last = capped.rows.at(-1);
+            return {
+              ...was,
+              events: capped.rows,
+              // Dropped rows are older ones: scrolling down reads them again.
+              cursor: capped.dropped > 0 && last ? String(last.seq) : was.cursor,
+            };
+          });
+          if (dropped > 0) setTrimmed(true);
+          latest.current.announce(
+            `${eventCount(res.data.events.length)} new ${res.data.events.length === 1 ? "is" : "are"} at the top.`,
+          );
+          if (res.data.nextCursor === null) return;
+        }
+      } finally {
+        polling.current = false;
       }
     };
     void poll();
@@ -154,7 +206,8 @@ export function useAuditFeed({
     };
   }, [follow, paused, scope, viewKey]);
 
-  return { state, loadingMore, moreError, loadMore };
+  const full = trimmed || (state.status === "ready" && state.events.length >= MAX_ROWS);
+  return { state, loadingMore, moreError, loadMore, full };
 }
 
 function readyOf(page: AuditLogPage, events: readonly AuditLogEvent[]): FeedState {

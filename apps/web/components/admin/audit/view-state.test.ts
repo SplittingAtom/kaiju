@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { capRows } from "./use-audit-feed";
 import {
   cleanSearch,
   filterChips,
@@ -14,9 +15,8 @@ const EVENT = "00000000-0000-4000-8000-0000000000e1";
 const NOW = Date.parse("2026-12-14T12:00:00Z");
 
 describe("audit viewer URL state (KOBE-972)", () => {
-  it("round-trips a view and its open event", () => {
+  it("round-trips a view and its open event, leaving the search out", () => {
     const view: ViewState = {
-      q: "repo name",
       action: "git.push.allowed",
       category: "git",
       actorId: ACTOR,
@@ -27,12 +27,15 @@ describe("audit viewer URL state (KOBE-972)", () => {
     };
     const query = writeViewState(view, EVENT);
     expect(query).toBe(
-      `?q=repo+name&action=git.push.allowed&category=git&actorId=${ACTOR}&teamId=${TEAM}` +
+      `?action=git.push.allowed&category=git&actorId=${ACTOR}&teamId=${TEAM}` +
         "&range=custom&since=2026-12-01T00%3A00%3A00.000Z&until=2026-12-02T00%3A00%3A00.000Z" +
         `&event=${EVENT}`,
     );
     expect(readViewState(query, { teamFilter: true })).toEqual({ view, eventId: EVENT });
     expect(writeViewState({ range: "all" })).toBe("");
+    // Search text may name people: never written to, nor read from, the URL.
+    expect(writeViewState({ range: "all", q: "Ada Lovelace" })).toBe("");
+    expect(readViewState("?q=Ada", { teamFilter: true }).view).toEqual({ range: "all" });
   });
 
   it("drops values that don't fit, and the Workspace filter where there is none", () => {
@@ -70,8 +73,9 @@ describe("audit viewer URL state (KOBE-972)", () => {
     });
   });
 
-  it("cleans a search like the server: trimmed, 1-200 characters, one line", () => {
+  it("cleans a search like the server: trimmed, 3-200 characters, one line", () => {
     expect(cleanSearch("  repo ")).toBe("repo");
+    expect(cleanSearch(" ab ")).toBeUndefined();
     expect(cleanSearch("   ")).toBeUndefined();
     expect(cleanSearch("a\nb")).toBeUndefined();
     expect(cleanSearch("x".repeat(200))).toHaveLength(200);
@@ -88,5 +92,13 @@ describe("audit viewer URL state (KOBE-972)", () => {
     expect(chips.map((c) => c.label)).toEqual(["Search: repo", "Actor: Bob", "Time: last hour"]);
     expect(chips[0]?.without).toEqual({ actorId: ACTOR, range: "1h" });
     expect(chips[2]?.without).toEqual({ q: "repo", actorId: ACTOR, range: "all" });
+  });
+});
+
+describe("the client list cap", () => {
+  it("keeps the newest rows and says how many older ones it dropped", () => {
+    const rows = Array.from({ length: 7 }, (_, i) => ({ seq: 7 - i }));
+    expect(capRows(rows, 5)).toEqual({ rows: rows.slice(0, 5), dropped: 2 });
+    expect(capRows(rows, 10)).toEqual({ rows, dropped: 0 });
   });
 });
