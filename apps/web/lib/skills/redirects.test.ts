@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
-// Next.js matches redirect sources with its bundled path-to-regexp.
-import { pathToRegexp } from "next/dist/compiled/path-to-regexp";
+// Next.js matches redirect sources with its bundled path-to-regexp (untyped compiled copy).
+// @ts-expect-error -- next/dist/compiled/path-to-regexp ships no type declarations.
+import { pathToRegexp as compile } from "next/dist/compiled/path-to-regexp";
+
+const pathToRegexp = compile as (source: string) => RegExp;
 import { skillEditorRedirects } from "./redirects";
 
 const matches = (path: string) =>

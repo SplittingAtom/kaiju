@@ -77,5 +77,6 @@
 - Not done here: browser spec on gate1 (needs a deploy).
 
 ## QuickSetup gate1 spec (2026-12-13)
+
 - Added e2e/browser/tests/skills-quick-setup.spec.ts; it found that /me/skills/:id redirected /me/skills/quick-setup to the Mine tab. Fixed in lib/skills/redirects.ts with a test.
 - release-note: none (bug fix in an unreleased link and a test).
