@@ -109,6 +109,7 @@ import { siteUsersRoutes } from "./routes/site-users.js";
 import { meRoutes } from "./routes/me.js";
 import { meConnectorNoticesRoutes } from "./routes/me-connector-notices.js";
 import { myInvitesRoutes } from "./routes/my-invites.js";
+import { meApprovalsRoutes } from "./routes/me-approvals.js";
 import { myTeamsRoutes } from "./routes/my-teams.js";
 import { workspaceFileRoutes, type WorkspaceFilesOptions } from "./routes/workspace-files.js";
 import { workspaceProposalFrameRoutes } from "./routes/workspace-proposal-frame.js";
@@ -329,6 +330,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/me/skills", meSkillEnablementRoutes(deps));
   api.route("/me/checkouts", myCheckoutRoutes(deps));
   api.route("/me/sso", meSsoLinkRoutes(deps));
+  api.route("/me/approvals", meApprovalsRoutes(deps));
   api.route("/me", meRoutes(deps));
   api.route("/team/policy", teamPolicyRoutes(deps));
   api.route("/team/invites", teamInvitesRoutes(deps));

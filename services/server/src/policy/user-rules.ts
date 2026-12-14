@@ -225,6 +225,31 @@ export function deleteUserRule(
   return withTeam(db, teamId, (tx) => deleteOne(tx, teamId, id, userId));
 }
 
+/**
+ * Revokes several of the caller's own remember-rules in one team at once (KOBE-1005: My
+ * Approvals' "Revoke all in <Workspace>" and "Remove all that no longer apply"). Only `userId`'s
+ * rules among `ids` go; each is audited as one revoke is. Answers how many were deleted.
+ */
+export function deleteUserRules(
+  db: KaijuDb,
+  teamId: string,
+  userId: string,
+  ids: readonly string[],
+): Promise<number> {
+  if (ids.length === 0) return Promise.resolve(0);
+  return withTeam(db, teamId, async (tx) => {
+    const res = await tx.execute(sql`
+      DELETE FROM tool_rules
+       WHERE team_id = ${teamId} AND scope = 'user' AND user_id = ${userId}::uuid
+         AND id = ANY(${`{${ids.join(",")}}`}::uuid[])
+       RETURNING *`);
+    for (const row of res.rows as unknown as RawRule[]) {
+      await auditRule(tx, "policy.rule.deleted", storedFromRaw(row), teamId);
+    }
+    return res.rows.length;
+  });
+}
+
 /** A team admin revokes any member's remember-rule in their own team (RLS keeps it there). */
 export function deleteMemberRule(db: KaijuDb, teamId: string, id: string): Promise<boolean> {
   return withTeam(db, teamId, (tx) => deleteOne(tx, teamId, id, undefined));
