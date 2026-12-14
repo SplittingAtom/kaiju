@@ -422,7 +422,8 @@ whether one stopped (see the install guide's "Workspace deletion").
   audit log (Team console › **Audit view**) keeps them. The same holds for the export and for
   audit forwarding. A short note above the events says so. Events recorded before the rename to
   Kaiju keep the tool and setting names of that time (`mcp__kobe__docs_index`, `kobe_mcp_mode`);
-  the log shows today's name next to each.
+  the log shows today's name next to each. Search, time presets, Follow, export of the filtered
+  view and event links are in [Reading the audit log](audit-log.md).
 - **Usage and spend**: spend by team, user, agent and model, and the site budget every team's
   spend counts against. Smart Starters refreshes, paid by each workspace rather than a member,
   appear as one **Smart Starters (Workspace)** line under users (summed over the workspaces; the

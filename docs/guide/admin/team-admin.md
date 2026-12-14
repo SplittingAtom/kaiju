@@ -299,7 +299,9 @@ after saving.
 
 ## Governance
 
-- **Audit view**: the team's audit events. Events recorded before the rename to Kaiju keep the
+- **Audit view**: the team's audit events, in the log viewer: search, time presets, filters kept
+  in the link, Follow for new events, export of the filtered view and a link to each event (see
+  [Reading the audit log](audit-log.md)). Events recorded before the rename to Kaiju keep the
   tool and setting names of that time (`mcp__kobe__docs_index`); the view shows today's name next
   to each.
 - **Usage**: spend by user, agent and model. Smart Starters refreshes are paid by the workspace,

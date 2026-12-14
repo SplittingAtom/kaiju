@@ -2,7 +2,6 @@ import type { Locator, Page } from "@playwright/test";
 import { Chat, expect, test } from "./support/chat.js";
 import { RUN_TIMEOUT_MS, SHELL_TIMEOUT_MS } from "./support/constants.js";
 import { pageApi, secondBrowser } from "./support/gate5.js";
-import { panelOf } from "./support/panel.js";
 
 /**
  * KOBE-624 (KA-7; spec docs/specs/kobe-admin-mcp.md): admin and docs from the conversation through
@@ -214,13 +213,15 @@ test("the owner changes member2's role from the conversation: Admin change card,
 
       // The team audit: the console's own event, the owner "via agent", linked to this thread.
       const audit = await pageApi<{
-        events?: { action: string; viaAgent?: { threadId: string; runId: string } }[];
+        events?: { id: string; action: string; viaAgent?: { threadId: string; runId: string } }[];
       }>(page, "GET", "/v1/team/audit?action=identity.member.role_changed&limit=20");
       expect(audit.status, JSON.stringify(audit.json)).toBe(200);
       const event = (audit.json.events ?? []).find((e) => e.viaAgent?.threadId === threadId);
       expect(event, "a role_changed event via agent for this thread").toBeDefined();
-      await page.goto("/admin/team/audit");
-      const via = panelOf(page)
+      // The log viewer (KOBE-972) shows "via agent" in the event's details: open its permalink.
+      await page.goto(`/admin/team/audit?event=${event?.id ?? ""}`);
+      const via = page
+        .getByRole("dialog")
         .locator("[data-kaiju-via-agent]")
         .filter({ hasText: event?.viaAgent?.runId ?? "" });
       await expect(via.first()).toBeVisible({ timeout: SHELL_TIMEOUT_MS });

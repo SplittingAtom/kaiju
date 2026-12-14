@@ -1,0 +1,6 @@
+title: A log viewer for the Site and workspace audit logs
+summary: Search the audit log, pick a time range, follow new events live, open any event as JSON with a link to share, and export just the filtered view as CSV or NDJSON.
+guide: admin/audit-log.md
+audience: admin
+area: Site admin
+icon: shield

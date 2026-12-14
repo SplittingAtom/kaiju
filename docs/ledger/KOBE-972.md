@@ -1,6 +1,7 @@
 # KOBE-972: Audit log viewer for the Site and Workspace audit panes
 
 - **Status:** in review (three stacked PRs: index → server → web)
+- release-note: none for the index and server PRs (no guide change); the web PR adds the note.
 - **Branch / worktree:** `kobe-972-index`, `kobe-972`, `kobe-972-web` in `../Kaiju-wt972`
 - **Depends on:** KOBE-970/971 (queue order only, AL-4). KOBE-997 (shared console panel) was not
   merged at start, so the detail panel is built on the existing `SidePanel`.
@@ -34,6 +35,18 @@
   them narrowed it, never which (search text could be anything a person typed).
 - Admin MCP audit tool unchanged (its pinned schema stays as it is; not part of this ticket).
 
+- **Web:** one `LogViewer` (`apps/web/components/admin/audit/`) for both panes: grid semantics
+  with `aria-activedescendant` (one tab stop; j/k, arrows, Home/End, PageUp/Down, Enter), fixed
+  32 px rows virtualised with `@tanstack/react-virtual` (MIT; a measured-height fallback keeps it
+  testable without layout), detail panel on the existing `SidePanel` (KOBE-997's panel was not on
+  main), JSON tree on native `<details>`. Follow polls `after` every 5 s and pauses while the list
+  is scrolled or an event is open. View state in the URL (`q`, `action`, `category`, `actorId`,
+  `teamId`, `range`, `since`, `until`, `event`); the console home's `?category=` links still work.
+  Export downloads through `apiDownload` (team header) and `saveBytes`.
+- **Docs:** new guide page `docs/guide/admin/audit-log.md`; links from `site-admin.md` and
+  `team-admin.md`; release note `2026-12-14-0905-audit-log-viewer.yaml` (admin). No For-agents
+  change: the admin MCP audit tool is unchanged and sandboxes never see the console.
+
 ## Open questions (for Chris or the coordinator)
 
 - None blocking.
@@ -44,3 +57,9 @@
 - Server: `services/server/src/audit/audit-viewer.db.test.ts` (routes: search per view and wall,
   tail, permalink visibility Site vs Workspace, client details on the Site permalink, filtered
   exports) 7/7; `site-view.test.ts` 7/7; OpenAPI and route inventory updated.
+- Web: `components/admin/audit/log-viewer.test.tsx` (search, URL state, click-to-filter, keyboard,
+  infinite scroll, Follow and pause, export, permalinks, Site Workspace filter, axe list + open
+  panel) 12/12; `view-state.test.ts` 5/5; ported `site-audit-page.test.tsx` (PII hours, rename
+  notes, plain text, integrity) 14/14; `via-agent`, `break-glass-pages`, `summary-tiles` updated.
+- Browser (gate1, after deploy): `e2e/browser/tests/audit-log-viewer.spec.ts` (both panes);
+  `console-sections` and `kaiju-admin-mcp` specs moved to the grid and the detail panel.

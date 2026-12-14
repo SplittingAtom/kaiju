@@ -392,7 +392,7 @@ describe("team audit view", () => {
     renderTeam(<TeamAuditPage />);
     const banner = await screen.findByRole("note", { name: "Active break-glass access" });
     expect(banner.textContent).toContain("Incident 42");
-    expect(screen.getByText("governance.break_glass.read")).toBeTruthy();
+    expect(await screen.findByText("governance.break_glass.read")).toBeTruthy();
     expect(calls.every((c) => c.headers.get("x-kaiju-team") === TEAM.id)).toBe(true);
   });
 });
