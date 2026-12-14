@@ -1,9 +1,14 @@
 # Builds, tests and scans the optional external skill scanner image (KOBE-341). Path-filtered so
-# unrelated PRs skip it; also nightly (new CVEs) and on demand. Mirrors orbit-eval-image.yml.
+# unrelated changes skip it; runs on main, in the merge queue, nightly (new CVEs) and on demand.
+# Mirrors orbit-eval-image.yml.
 name: skill-scan-image
 
 on:
+  # Branch pushes no longer build images (pull requests stay fast): main, the merge queue (filtered
+  # by these paths in the `changes` job, since GitHub ignores `paths` on merge_group), nightly and
+  # on demand.
   push:
+    branches: [main]
     paths:
       - images/skill-scan/**
       - images/sandbox/collect-licenses.sh
@@ -12,6 +17,7 @@ on:
       - .dockerignore
       - .github/workflows/skill-scan-image.yml
       - .github/actions/setup-kaiju/**
+  merge_group:
   schedule:
     - cron: "47 6 * * *"
   workflow_dispatch:
@@ -24,7 +30,30 @@ permissions:
   contents: read
 
 jobs:
+  # In the merge queue: whether the entry changes any of the push paths above; otherwise always.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.paths.outputs.run || 'true' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'merge_group'
+        with:
+          persist-credentials: false
+      - id: paths
+        if: github.event_name == 'merge_group'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.merge_group.base_sha }}
+          HEAD: ${{ github.event.merge_group.head_sha }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/compare/${BASE}...${HEAD}" --jq '.files[].filename' >"${RUNNER_TEMP}/changed"
+          scripts/ci-image-paths.sh .github/workflows/skill-scan-image.yml "${RUNNER_TEMP}/changed" >>"$GITHUB_OUTPUT"
+
   build-test-scan:
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_BUILD_RUNNER || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 25
     steps:

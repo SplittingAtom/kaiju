@@ -1,6 +1,7 @@
 # Unit-level CI on every push; its checks also report on the PR for that branch. Private-repo
-# minutes are metered (spec D3), so there is no duplicate pull_request trigger here; the k3d
-# end-to-end suite runs only on PRs to main and nightly (added in KOBE-7).
+# minutes are metered (spec D3), so there is no duplicate pull_request trigger here. The image
+# builds, Trivy scans and the k3d end-to-end suite (e2e.yml, *-image.yml) run in the merge queue,
+# on main, nightly and on demand, not on branch pushes or pull requests.
 name: ci
 
 on:
