@@ -167,16 +167,6 @@ export class FakeStore {
   /** `POST /v1/team/apps/{id}/calls` result when not refused. */
   appCallResult: Record<string, unknown> = { content: [{ type: "text", text: "rows" }] };
 
-  /** Like the server's re-check at insertion (review LOW-2): waiting cards are dropped. */
-  dropWaitingCards = false;
-
-  /**
-   * Like the real server, where the run's end commits first and the promotion that inserts its
-   * waiting cards follows in a transaction of its own (KOBE-415): the cards stay waiting at the
-   * end until `insertWaitingCards` is called.
-   */
-  deferCardInsertion = false;
-
   /** `GET /v1/threads/{id}/markers` (KOBE-209), wire casing, by thread id. */
   readonly threadMarkers = new Map<
     string,

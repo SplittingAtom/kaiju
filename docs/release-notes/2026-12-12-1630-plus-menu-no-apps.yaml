@@ -1,0 +1,5 @@
+title: Apps leave the + menu
+summary: The message box's + menu no longer has Apps or Browse apps. An app card opens when the agent calls its tool; picker apps stay in the rail's Apps tab (Mod+Shift+X).
+guide: connectors-and-apps.md#apps-in-answers
+audience: member
+icon: plug

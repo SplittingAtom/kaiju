@@ -54,12 +54,12 @@ The script prints one section per part; the verdict line is `Kobe Explorer Gate 
 | 8   | Expand moves the app into the artifact column ("Opened in the side column"); closing the tab brings it back.                                                                                                                                                                                                                                                                                                          | browser test 1                             |
 | —   | **Frame isolation (KOBE-437 ac-1)**: from the frame, fetch, XHR, WebSocket, a remote image, a form post, `window.open`, top navigation, cookies, storage and the parent DOM all fail; the header CSP alone isolates it. `KOBE_REQUIRE_APP=1`: no app is a failure.                                                                                                                                                    | `app-frame.spec.ts`                        |
 
-### From the rail (spec §11 a, 9–10)
+### Launched through the API (spec §11 a, 9–10; no web launcher since KOBE-975)
 
-| §11 | Check                                                                                                                                                                                               | Where                       |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| 9   | A launch from the new-thread view starts a thread with the app card and **no run**; the next run's model was given the card fenced, untrusted, opened by the member, without the structured result. | API `rail`; browser test 3  |
-| 10  | A launch during a run is queued (a chip, "App: … (waits for the run)") and goes in when the run ends, once, before the next message.                                                                | API `queue`; browser test 4 |
+| §11 | Check                                                                                                                                                                                                                    | Where       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| 9   | A launch with no thread (`POST /v1/threads/app-cards`) starts a thread with the app card and **no run**; the next run's model was given the card fenced, untrusted, opened by the member, without the structured result. | API `rail`  |
+| 10  | A launch during a run is queued and goes in when the run ends, once, before the next message (the web shows no chip for it since KOBE-975).                                                                              | API `queue` |
 
 ### Negative checks (spec §11)
 
@@ -69,7 +69,7 @@ The script prints one section per part; the verdict line is `Kobe Explorer Gate 
 | A forged result report is refused at the server's internal listener (no internal key: 401; a forged sandbox token: 401).  | API `forged`                    |
 | A changed template drifts: the refresh reports it, the rail drops the app, the earlier card is text (`template_changed`). | API `drift` (after the browser) |
 | A member without a key has no rail app, sees "Add your key", and sees a shared thread's card as text (`no_access`).       | API `nokey`                     |
-| No credential (the member's key) is in any Kobe answer the browser received, frame documents included.                    | browser test 5                  |
+| No credential (the member's key) is in any Kobe answer the browser received, frame documents included.                    | browser test 3                  |
 | An export of the thread carries the card's text, never the structured result or the template.                             | API `export`                    |
 
 ## Evidence
