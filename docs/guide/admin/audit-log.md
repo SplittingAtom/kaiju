@@ -91,7 +91,7 @@ The list is one stop for **Tab**; the keys move within it.
 
 The Site log shows a workspace's events without anything that points into its conversations
 (thread, message, run, learning pass, candidate, tool call or approval ids, thread folder names,
-and the "via agent" line). Search on the Site log only matches what the Site log shows, so it
+skill draft names, the reason recorded for a connector tool call, and the "via agent" line). Search on the Site log only matches what the Site log shows, so it
 cannot find a workspace event by one of those values; the export and permalinks follow the same
 rule. The workspace's own **Audit view** keeps the full record.
 

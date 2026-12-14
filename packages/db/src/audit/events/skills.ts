@@ -107,6 +107,40 @@ export const SKILLS_EVENTS = {
    * A team skill's access mode changed (KOBE-316, SK25): Available, On by default, Required (Team
    * admins only) or Hidden.
    */
+  /**
+   * A Workspace admin archived one of the team's own skills (KOBE-996, SK33): hidden from new use,
+   * its versions still resolvable for frozen agents; `defaultSkillInstalled` names the Default-tagged
+   * Catalog skill of the same name that installed there once the name was free.
+   */
+  "skill.team.archived": event("team", {
+    skillId: id,
+    slug,
+    defaultSkillInstalled: catalogName.optional(),
+  }),
+  /** A Workspace admin unarchived one of the team's own skills (KOBE-996). */
+  "skill.team.unarchived": event("team", { skillId: id, slug }),
+  /**
+   * A Workspace admin renamed one of the team's own skills (KOBE-996); `defaultSkillInstalled` as for
+   * `skill.team.archived` (the old name was freed).
+   */
+  "skill.team.renamed": event("team", {
+    skillId: id,
+    from: slug,
+    to: slug,
+    defaultSkillInstalled: catalogName.optional(),
+  }),
+  /**
+   * A Workspace admin replaced the team's own copy of a promoted skill with the Catalog version
+   * (KOBE-996): the team skill archived, the Catalog skill installed with its access, tracking the
+   * latest version.
+   */
+  "skill.team.replaced": event("team", {
+    skillId: id,
+    slug,
+    catalogSkillId: id,
+    semver: z.string().max(32),
+    access: z.enum(["available", "default_on", "required", "hidden"]),
+  }),
   "skill.access.changed": event("team", {
     skillId: id,
     slug,

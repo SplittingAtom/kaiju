@@ -23,10 +23,20 @@ export {
 export { Dialog, DialogClose } from "./dialog";
 export { EmbeddedPage, InPanel, useInPanel } from "./embedded-context";
 export { EmptyState } from "./empty-state";
+export {
+  EntityPanel,
+  useEntityPanel,
+  useEntityPanelControls,
+  usePanelNotice,
+  type EntityPanelState,
+  type EntityPanelView,
+} from "./entity-panel";
 export { Field, FieldError, FormRow, RequiredMark, useFieldControl } from "./field";
 export { FOCUS_RING } from "./focus";
+export { ConsoleIconProvider, IconButton, RowActions, type IconButtonProps } from "./icon-button";
 export { Checkbox, ChoiceGroup, Radio, Select, Switch, Textarea, TextInput } from "./inputs";
 export { ConsoleLayout, ConsoleMain, ConsoleWho } from "./layout";
+export { ListEmpty, ListHeading, ListSection, RowName, listTitle } from "./list-heading";
 export { Notice, type NoticeTone } from "./notice";
 export { PageHeader } from "./page-header";
 export { PanelContent, useUnsavedChanges, type PanelCloseGuard } from "./panel-content";

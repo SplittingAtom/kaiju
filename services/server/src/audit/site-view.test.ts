@@ -105,6 +105,26 @@ describe("Site audit view (KOBE-666)", () => {
     ).toEqual({ from: "a", to: "b" });
   });
 
+  it("hides a skill draft's name and a tool call's reason text (Chris, 2026-12-14)", () => {
+    const draft = {
+      action: "skill.draft.created",
+      teamId: team,
+      target: { draftId: "d1", name: "quarterly-report-for-ada", startedFrom: "thread" },
+    };
+    expect(siteViewEvent(draft).target).toEqual({ draftId: "d1", startedFrom: "thread" });
+    const call = {
+      action: "mcp.tool_call",
+      teamId: team,
+      target: { tool: "mcp__jira__search", reason: "Ada asked about her leave", decision: "deny" },
+    };
+    expect(siteViewEvent(call).target).not.toHaveProperty("reason");
+    expect(siteViewEvent(call).target).toMatchObject({ tool: "mcp__jira__search" });
+    // The Workspace's own view keeps both.
+    expect(draft.target.name).toBe("quarterly-report-for-ada");
+    expect(SITE_SHOWN_CONTENT_BY_ACTION).not.toHaveProperty("skill.draft.created");
+    expect(SITE_SHOWN_CONTENT_BY_ACTION).not.toHaveProperty("mcp.tool_call");
+  });
+
   it("searches with the same allow-list (KOBE-972)", () => {
     expect(SITE_SEARCH_WALL.visibleKeys).toBe(SITE_VIEW_TARGET_KEYS);
     expect(SITE_SEARCH_WALL.hiddenByAction).toBe(SITE_HIDDEN_BY_ACTION);

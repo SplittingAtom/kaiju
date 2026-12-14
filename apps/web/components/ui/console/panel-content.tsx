@@ -32,6 +32,20 @@ export function useUnsavedChanges(dirty: boolean): void {
   }, [report, id, dirty]);
 }
 
+/**
+ * Collects `useUnsavedChanges` reports from the pages inside (KOBE-997: an `EntityPanel` asks
+ * before it closes while one of them is dirty).
+ */
+export function UnsavedChangesScope({
+  report,
+  children,
+}: {
+  readonly report: (id: string, dirty: boolean) => void;
+  readonly children: ReactNode;
+}) {
+  return <UnsavedContext.Provider value={report}>{children}</UnsavedContext.Provider>;
+}
+
 /** A field edit counts unless it is a search or filter box (those lose nothing). */
 function editedForm(target: EventTarget): HTMLFormElement | null {
   if (!(target instanceof HTMLElement)) return null;

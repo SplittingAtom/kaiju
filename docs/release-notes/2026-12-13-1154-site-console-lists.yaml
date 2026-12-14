@@ -1,0 +1,6 @@
+title: Site console lists come first, with a + to add
+summary: Invitations, teams, Site roles, grants, custom domains, the skill blocklist and topic tags show the list with its count first; + opens the form in a side panel and row actions are named icons.
+guide: admin/site-admin.md#lists-panels-and-row-actions
+audience: admin
+area: Site admin
+icon: settings

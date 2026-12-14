@@ -1,7 +1,7 @@
 # KOBE-972: Audit log viewer for the Site and Workspace audit panes
 
 - **Status:** in review (three stacked PRs: index → server → web)
-- release-note: none for the index and server PRs (no guide change); the web PR adds the note.
+- release-note: none for the index and server PRs: the server PR only adds two items to the Site guide's list of hidden fields; the web PR adds the viewer's note.
 - **Branch / worktree:** `kobe-972-index`, `kobe-972`, `kobe-972-web` in `../Kaiju-wt972`
 - **Depends on:** KOBE-970/971 (queue order only, AL-4). KOBE-997 (shared console panel) was not
   merged at start, so the detail panel is built on the existing `SidePanel`.
@@ -23,6 +23,10 @@
   (`SITE_SEARCH_WALL` = the view's allow-list and per-action hides), so a search can never confirm a
   hidden thread id or folder name. `listAuditEvents` throws when given `q` without the wall (fail
   closed). The Workspace view searches its full record.
+- **Hidden by decision (Chris, 2026-12-14):** the Site view and Site search drop
+  `skill.draft.created`'s `name` and `mcp.tool_call`'s `reason` (per-action hides, out of the
+  reviewed map); the Workspace's own view keeps both. Tests: `site-view.test.ts`,
+  `audit-viewer.db.test.ts`. Values already forwarded or exported earlier can't be recalled.
 - **Wall fix found on the way:** `thread_folder.renamed` showed the old and new folder names to the
   Site (`from`/`to` are allowed keys because they are ids elsewhere); now hidden per action like
   `thread_folder.created`'s `name`.
@@ -67,8 +71,7 @@
 ## Open questions (for Chris or the coordinator)
 
 - None blocking. For a later look (listed in the reviewed map, unchanged here): free-text strings
-  the Site still sees: `mcp.tool_call` / `mcp.list_refused` `reason`, `skill.draft.created` `name`
-  (a draft can be named from a conversation), `egress.connection` `from`/`to` (hosts).
+  the Site still sees: `mcp.list_refused` `reason`, `egress.connection` `from`/`to` (hosts).
 
 ## Evidence (acceptance criteria → test or command output)
 

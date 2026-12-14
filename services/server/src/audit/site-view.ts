@@ -143,6 +143,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   // KOBE-790 (review L4): the reasons site admins wrote for a request and a cancel.
   "requestReason",
   "cancelReason",
+  // Team skill lifecycle (KOBE-996): the Catalog skill concerned, by id and name.
+  "catalogSkillId",
+  "defaultSkillInstalled",
   "deleted",
   // Context-aware starters (KOBE-1001): a count of cached answers deleted with the switch.
   "deletedCached",
@@ -422,6 +425,10 @@ export const SITE_HIDDEN_BY_ACTION: Readonly<Record<string, readonly string[]>> 
   "thread_folder.deleted": ["name"],
   // KOBE-972: a rename's old and new names are folder names too (`from`/`to` mean ids elsewhere).
   "thread_folder.renamed": ["from", "to"],
+  // Chris, 2026-12-14 (KOBE-972 review): a skill draft can be named from a conversation, and a
+  // tool call's reason is free text about one; the Workspace's own log keeps both.
+  "skill.draft.created": ["name"],
+  "mcp.tool_call": ["reason"],
 };
 
 interface AuditEventLike {
@@ -478,7 +485,6 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "mcp.grant.replaced": ["name"],
   "mcp.kobe.team_level_changed": ["from", "to"],
   "mcp.list_refused": ["reason"],
-  "mcp.tool_call": ["reason"],
   "memory.pass.failed": ["reason"],
   "project.checkout_discarded": ["reason"],
   "project.member_role_changed": ["from", "to"],
@@ -512,7 +518,6 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "skill.catalog.unblocked": ["name"],
   "skill.default.applied": ["name"],
   "skill.default.restored": ["name"],
-  "skill.draft.created": ["name"],
   "skill.enablement.changed": ["name"],
   "skill.exported": ["name"],
   "skill.manifest.generated": ["from"],

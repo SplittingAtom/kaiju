@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Trash2Icon } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   HASH_PATTERN,
   REASON_MAX,
@@ -11,11 +12,13 @@ import {
 } from "../../../lib/admin/api/site/skill-blocklist";
 import {
   Button,
-  EmptyState,
+  EntityPanel,
   Field,
-  FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
-  Section,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -26,9 +29,12 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
+  type EntityPanelState,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, MutationStatus, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
+import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 import { SkillRescansSection } from "./skill-rescans-section";
 
@@ -40,24 +46,38 @@ const HEADING = "blocked-hashes";
  * that can't be uploaded, approved or run in any team. Takes effect at once for existing versions.
  */
 export function SkillBlocklistPage() {
-  // Bumping `generation` remounts the list, which reloads it from the first page.
+  // Bumping `generation` reloads the list from its first page.
   const [generation, setGeneration] = useState(0);
   const mutation = useMutation();
+  const panel = useEntityPanel<never>();
   return (
     <>
       <PageHeader
         title="Skill blocklist"
         description="A skill bundle is identified by the SHA-256 of its canonical bundle, shown on each skill version. Blocking a hash stops that exact bundle everywhere on the site: it can't be uploaded again or approved by a team, and versions already uploaded are left out of runs from the next run on, in every team. Removing the hash lifts the block."
       />
-      <BlockForm mutation={mutation} onAdded={() => setGeneration((g) => g + 1)} />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <Section id={HEADING} title="Blocked skill hashes">
-        <BlockedList
-          key={generation}
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
+      <BlockedList
+        generation={generation}
+        mutation={mutation}
+        panel={panel}
+        onRemoved={() => setGeneration((g) => g + 1)}
+      />
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title="Block a hash"
+        description="The bundle can't be uploaded or approved again, and existing versions leave runs."
+      >
+        <BlockForm
           mutation={mutation}
-          onRemoved={() => setGeneration((g) => g + 1)}
+          onAdded={() => {
+            panel.close();
+            setGeneration((g) => g + 1);
+          }}
         />
-      </Section>
+      </EntityPanel>
       <SkillRescansSection />
     </>
   );
@@ -94,144 +114,181 @@ function BlockForm({
   }
 
   return (
-    <form onSubmit={onSubmit} aria-label="Block a hash">
-      <FormRow>
-        <Field label="Bundle hash (SHA-256)" error={hashError}>
-          <TextInput
-            required
-            maxLength={80}
-            spellCheck={false}
-            autoComplete="off"
-            className="w-[36rem] max-w-full font-mono"
-            value={hash}
-            onChange={(e) => setHash(e.target.value)}
-          />
-        </Field>
-        <Field label="Reason">
-          <TextInput
-            required
-            maxLength={REASON_MAX}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-        </Field>
-        <Button type="submit" variant="primary" disabled={mutation.pending}>
+    <form onSubmit={onSubmit} aria-label="Block a hash" className="flex flex-col gap-3">
+      <Field label="Bundle hash (SHA-256)" error={hashError}>
+        <TextInput
+          required
+          maxLength={80}
+          spellCheck={false}
+          autoComplete="off"
+          className="w-full font-mono"
+          value={hash}
+          onChange={(e) => setHash(e.target.value)}
+        />
+      </Field>
+      <Field label="Reason">
+        <TextInput
+          required
+          maxLength={REASON_MAX}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+        />
+      </Field>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
           Block hash
         </Button>
-      </FormRow>
+      </div>
     </form>
   );
 }
 
 function BlockedList({
+  generation,
   mutation,
+  panel,
   onRemoved,
 }: {
+  /** Bumped after a change: the list reloads from its first page. */
+  readonly generation: number;
   readonly mutation: Mutation;
+  readonly panel: EntityPanelState<never>;
   readonly onRemoved: () => void;
 }) {
-  const { state } = useResource(() => listBlockedSkills());
+  const { state, reload } = useResource(() => listBlockedSkills());
   const [more, setMore] = useState<{
     readonly entries: readonly BlockedSkill[];
     readonly cursor: string | null;
   } | null>(null);
   const paging = useMutation();
+  const shown = useRef(generation);
+  useEffect(() => {
+    if (shown.current === generation) return;
+    shown.current = generation;
+    setMore(null);
+    reload();
+  }, [generation, reload]);
   const [confirm, confirmDialog] = useConfirm();
+  const add = (trigger: HTMLElement | null) => {
+    mutation.clear();
+    panel.create(trigger);
+  };
+  const loaded =
+    state.status === "ready" ? state.data.entries.length + (more?.entries.length ?? 0) : null;
+  const focus = useFocusAfterRemoval(
+    state.status === "ready"
+      ? [...state.data.entries, ...(more?.entries ?? [])].map((e) => e.contentHash)
+      : null,
+    HEADING,
+  );
+  const hasMore = state.status === "ready" && (more ? more.cursor : state.data.nextCursor) !== null;
 
   return (
-    <ResourceView state={state} label="blocked hashes">
-      {(first) => {
-        const entries = [...first.entries, ...(more?.entries ?? [])];
-        const cursor = more ? more.cursor : first.nextCursor;
+    <ListSection
+      id={HEADING}
+      title="Blocked skill hashes"
+      count={loaded === null ? null : hasMore ? `${loaded}+` : loaded}
+      addLabel="Block a hash"
+      onAdd={add}
+      addRef={panel.addRef}
+    >
+      <ResourceView state={state} label="blocked hashes">
+        {(first) => {
+          const entries = [...first.entries, ...(more?.entries ?? [])];
+          const cursor = more ? more.cursor : first.nextCursor;
 
-        async function remove(entry: BlockedSkill, trigger: HTMLElement | null) {
-          const yes = await confirm(
-            {
-              title: `Remove ${entry.contentHash.slice(0, 12)}… from the blocklist?`,
-              confirmLabel: "Remove from blocklist",
-            },
-            trigger,
-          );
-          if (!yes) return;
-          const done = await mutation.run(
-            () => unblockSkillHash(entry.contentHash),
-            () => "Removed from the blocklist.",
-          );
-          if (done) {
-            document.getElementById(HEADING)?.focus();
-            onRemoved();
-          }
-        }
-
-        async function loadMore() {
-          if (!cursor) return;
-          await paging.run(async () => {
-            const res = await listBlockedSkills(cursor);
-            if (res.ok) {
-              setMore({
-                entries: [...(more?.entries ?? []), ...res.data.entries],
-                cursor: res.data.nextCursor,
-              });
+          async function remove(entry: BlockedSkill, index: number, trigger: HTMLElement | null) {
+            const yes = await confirm(
+              {
+                title: `Remove ${entry.contentHash.slice(0, 12)}… from the blocklist?`,
+                confirmLabel: "Remove from blocklist",
+              },
+              trigger,
+            );
+            if (!yes) return;
+            const done = await mutation.run(
+              () => unblockSkillHash(entry.contentHash),
+              () => "Removed from the blocklist.",
+            );
+            if (done) {
+              focus.removed(entry.contentHash, index);
+              onRemoved();
             }
-            return res;
-          });
-        }
+          }
 
-        if (entries.length === 0) {
+          async function loadMore() {
+            if (!cursor) return;
+            await paging.run(async () => {
+              const res = await listBlockedSkills(cursor);
+              if (res.ok) {
+                setMore({
+                  entries: [...(more?.entries ?? []), ...res.data.entries],
+                  cursor: res.data.nextCursor,
+                });
+              }
+              return res;
+            });
+          }
+
+          if (entries.length === 0) {
+            return (
+              <>
+                <ListEmpty title="No hashes are blocked." addLabel="Block a hash" onAdd={add} />
+                {confirmDialog}
+              </>
+            );
+          }
           return (
-            <>
-              <EmptyState title="No hashes are blocked." />
-              {confirmDialog}
-            </>
-          );
-        }
-        return (
-          <div>
-            <Table caption="Blocked skill hashes" hideCaption>
-              <TableHead>
-                <TableRow>
-                  <TableHeader>Hash</TableHeader>
-                  <TableHeader>Reason</TableHeader>
-                  <TableHeader>Added</TableHeader>
-                  <TableHeader>
-                    <span className="sr-only">Actions</span>
-                  </TableHeader>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {entries.map((e) => (
-                  <TableRow key={e.contentHash}>
-                    <TableRowHeader>
-                      <code className="break-all font-normal">{e.contentHash}</code>
-                    </TableRowHeader>
-                    <TableCell>{e.reason}</TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <DateTime value={e.addedAt} />
-                    </TableCell>
-                    <TableCell>
-                      <Button
-                        size="sm"
-                        variant="danger"
-                        disabled={mutation.pending}
-                        onClick={(ev) => void remove(e, eventTrigger(ev))}
-                      >
-                        Remove<span className="sr-only"> {e.contentHash}</span>
-                      </Button>
-                    </TableCell>
+            <div ref={focus.container}>
+              <Table caption="Blocked skill hashes" hideCaption>
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Hash</TableHeader>
+                    <TableHeader>Reason</TableHeader>
+                    <TableHeader>Added</TableHeader>
+                    <TableHeader>
+                      <span className="sr-only">Actions</span>
+                    </TableHeader>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <MutationStatus error={paging.error} notice={null} />
-            {cursor ? (
-              <Button disabled={paging.pending} onClick={() => void loadMore()}>
-                Load more
-              </Button>
-            ) : null}
-            {confirmDialog}
-          </div>
-        );
-      }}
-    </ResourceView>
+                </TableHead>
+                <TableBody>
+                  {entries.map((e, index) => (
+                    <TableRow key={e.contentHash}>
+                      <TableRowHeader>
+                        <code className="break-all font-normal">{e.contentHash}</code>
+                      </TableRowHeader>
+                      <TableCell>{e.reason}</TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        <DateTime value={e.addedAt} />
+                      </TableCell>
+                      <TableCell>
+                        <RowActions>
+                          <IconButton
+                            icon={Trash2Icon}
+                            variant="danger"
+                            label={`Remove ${e.contentHash} from the blocklist`}
+                            disabled={mutation.pending}
+                            data-remove=""
+                            onClick={(ev) => void remove(e, index, eventTrigger(ev))}
+                          />
+                        </RowActions>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              <MutationStatus error={paging.error} notice={null} />
+              {cursor ? (
+                <Button disabled={paging.pending} onClick={() => void loadMore()}>
+                  Load more
+                </Button>
+              ) : null}
+              {confirmDialog}
+            </div>
+          );
+        }}
+      </ResourceView>
+    </ListSection>
   );
 }

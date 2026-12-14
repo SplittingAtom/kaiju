@@ -1,0 +1,5 @@
+title: Archive, rename or replace a Workspace skill with its Catalog version
+summary: Workspace admins can archive, unarchive and rename their own skills. Once a promotion is approved, they can replace the team copy with the Catalog version, keeping the same access.
+guide: agents/skills.md#archive-or-rename-a-team-skill
+audience: admin
+icon: wrench
