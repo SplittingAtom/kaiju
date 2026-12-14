@@ -5,7 +5,7 @@ import {
   SEMANTIC_MEMORY_PINS_MAX,
   SEMANTIC_MEMORY_SCOPE_LABELS,
 } from "@kaiju/protocol";
-import { useCallback, useEffect, useMemo, useState, type RefObject } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ApiError } from "../../lib/api/client";
 import { appendPage, listedItems, placeItem, type ScopeLists } from "../../lib/memory/item-lists";
 import {
@@ -134,6 +134,12 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
   /** The last item an Undo brought back (the opened memory shows it too, KOBE-399). */
   const [undone, setUndone] = useState<MemoryItem | null>(null);
   const panel = useAddPanel();
+  const [savedDone, setSavedDone] = useState<Done | null>(null);
+  useEffect(() => {
+    if (panel.open || savedDone === null) return;
+    setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: savedDone }));
+    setSavedDone(null);
+  }, [panel.open, savedDone]);
 
   useEffect(() => {
     if (focus === null) return;
@@ -210,13 +216,13 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
           known={known}
           onChanged={changed}
           onAdd={(opener) => panel.create(opener, g.scope === "portable")}
-          addRef={g.scope === "user" ? panel.addRef : undefined}
+          addRef={g.scope === "user" ? panel.addRef : panel.portableAddRef}
         />
       ))}
       <EntityPanel
         open={panel.open}
         onOpenChange={panel.onOpenChange}
-        returnFocus={panel.returnFocus}
+        returnFocus={panel.focusBack}
         title="Add a memory"
         description="A short statement for your agents. Kaiju checks it before saving."
       >
@@ -226,7 +232,8 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
           everywhere={panel.everywhere}
           onSaved={(item, d) => {
             listsOf(item.scope).place(item);
-            setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d }));
+            // Announced once the panel has closed and the page is no longer aria-hidden.
+            setSavedDone(d);
             panel.close();
           }}
           onReload={reloadAll}
@@ -243,10 +250,17 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
 function useAddPanel() {
   const panel = useEntityPanel<never>();
   const [everywhere, setEverywhere] = useState(false);
-  const { create } = panel;
+  const portableAddRef = useRef<HTMLButtonElement | null>(null);
+  const { create, returnFocus, addRef } = panel;
   return {
     ...panel,
     everywhere,
+    portableAddRef,
+    /** As `returnFocus`, falling back to the + of the list the panel was opened from. */
+    focusBack: () => {
+      const target = returnFocus();
+      return everywhere && target === addRef.current ? (portableAddRef.current ?? target) : target;
+    },
     create: (opener: HTMLElement | null, portable: boolean) => {
       setEverywhere(portable);
       create(opener);

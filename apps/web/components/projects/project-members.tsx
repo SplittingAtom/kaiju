@@ -150,7 +150,7 @@ export function ProjectMembers({
                     {data.members.map((m, index) => {
                       const name = roster.nameOf(m.userId);
                       return (
-                        <TableRow key={`${m.userId}:${m.role}`}>
+                        <TableRow key={m.userId}>
                           <TableRowHeader>
                             {name}
                             {m.userId === me && " (you)"}

@@ -80,6 +80,7 @@ describe("Schedules page (KOBE-175)", () => {
     expect(within(details).getByText("Every day at 08:30 (Europe/Paris)")).toBeTruthy();
     await user.click(within(details).getByRole("button", { name: "Edit" }));
     expect(await screen.findByRole("dialog", { name: "Edit schedule" })).toBeTruthy();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("Agent")));
     expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
       "Summarise <b>sales</b>",
     );

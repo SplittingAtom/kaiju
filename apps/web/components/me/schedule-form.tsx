@@ -1,7 +1,7 @@
 "use client";
 
 import { SCHEDULE_PROMPT_MAX, SCHEDULE_WEEKDAYS, type ScheduleRecurrence } from "@kaiju/protocol";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { ApiError } from "../../lib/api/client";
 import type { Schedule, ScheduleAgent, ScheduleDraft } from "../../lib/schedules/api";
 import {
@@ -65,6 +65,11 @@ export function ScheduleForm({
   readonly onSubmit: (draft: ScheduleDraft) => void;
 }) {
   const { requestClose } = useEntityPanelControls();
+  // Details → Edit swaps the panel's content: focus the first field, as opening the panel does.
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.querySelector<HTMLElement>("select, input, textarea")?.focus();
+  }, []);
   const r = editing?.recurrence;
   const [agentId, setAgentId] = useState(editing?.agentId ?? "");
   const [prompt, setPrompt] = useState(editing?.prompt ?? "");
@@ -89,7 +94,7 @@ export function ScheduleForm({
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
 
   return (
-    <form onSubmit={submit} aria-label={editing ? "Edit schedule" : "New schedule"}>
+    <form ref={form} onSubmit={submit} aria-label={editing ? "Edit schedule" : "New schedule"}>
       <FormRow className="mt-0">
         <Field label="Agent">
           <Select value={agentId} required onChange={(e) => setAgentId(e.target.value)}>

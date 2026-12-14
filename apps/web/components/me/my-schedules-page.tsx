@@ -49,7 +49,7 @@ function statusOf(s: Schedule): string {
 }
 
 /** Names a schedule in its buttons and its panel: the prompt's start. */
-const labelOf = (s: Schedule) => s.prompt.slice(0, 80);
+const labelOf = (s: Schedule) => s.prompt.replace(/\s+/g, " ").trim().slice(0, 80);
 
 function StatusBadge({ schedule: s }: { readonly schedule: Schedule }) {
   return (
