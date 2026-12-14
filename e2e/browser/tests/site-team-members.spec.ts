@@ -72,21 +72,26 @@ test("a site admin adds member2 to a team without an invitation, changes the rol
   if (!team) return;
 
   try {
+    // KOBE-997: the team's details and members open in a side panel from the row's icon.
     await panel.getByRole("button", { name: `Manage members of ${team.name}` }).click();
-    const roster = panel.getByRole("table", { name: `Members of ${team.name}` });
+    const details = page.getByRole("dialog", { name: team.name });
+    const roster = details.getByRole("table", { name: `Members of ${team.name}` });
     await expect(roster).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
 
-    // Add: search, tick, choose the role, Add. No invitation.
-    const search = panel.getByRole("form", { name: `Search users for ${team.name}` });
+    // Add: the list's +, search, tick, choose the role, Add. No invitation.
+    await details.getByRole("button", { name: `Add existing users to ${team.name}` }).click();
+    const search = details.getByRole("form", { name: `Search users for ${team.name}` });
     await search.getByLabel("Name or email").fill(member2.email);
     await search.getByRole("button", { name: "Search" }).click();
-    const adder = panel.getByRole("region", { name: `Add members to ${team.name}` });
+    const adder = details.getByRole("region", { name: `Add members to ${team.name}` });
     await adder.getByLabel(`${member2.name} (${member2.email})`).check();
     await adder.getByLabel("Team role").selectOption("member");
     await adder.getByRole("button", { name: "Add 1 user" }).click();
-    await expect(panel.getByText(`Added ${member2.name} to ${team.name} as Member.`)).toBeVisible({
-      timeout: SHELL_TIMEOUT_MS,
-    });
+    await expect(details.getByText(`Added ${member2.name} to ${team.name} as Member.`)).toBeVisible(
+      {
+        timeout: SHELL_TIMEOUT_MS,
+      },
+    );
     const row = roster.getByRole("row").filter({ hasText: member2.email });
     await expect(row).toContainText("Added by a site admin");
     await expect(row).toContainText("Active");
@@ -103,7 +108,7 @@ test("a site admin adds member2 to a team without an invitation, changes the rol
     await row.getByLabel(`Role of ${member2.name}`, { exact: true }).selectOption("contributor");
     await row.getByRole("button", { name: `Save role of ${member2.name}` }).click();
     await expect(
-      panel.getByText(`${member2.name} is now Contributor in ${team.name}.`),
+      details.getByText(`${member2.name} is now Contributor in ${team.name}.`),
     ).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
 
     // Remove.
@@ -112,7 +117,7 @@ test("a site admin adds member2 to a team without an invitation, changes the rol
       name: `Remove ${member2.name} from ${team.name}?`,
     });
     await dialog.getByRole("button", { name: `Remove ${member2.name}` }).click();
-    await expect(panel.getByText(`${member2.name} was removed from ${team.name}.`)).toBeVisible({
+    await expect(details.getByText(`${member2.name} was removed from ${team.name}.`)).toBeVisible({
       timeout: SHELL_TIMEOUT_MS,
     });
     await expect(roster.getByRole("row").filter({ hasText: member2.email })).toHaveCount(0);

@@ -55,3 +55,16 @@ if (typeof window !== "undefined") {
     pending.clear();
   });
 }
+
+// jsdom has no ResizeObserver, which Radix's Tooltip (via Popper) uses once a tooltip opens: the
+// console's icon buttons (KOBE-997) open one on hover and focus. A no-op stand-in, only where the
+// environment lacks one (happy-dom has its own).
+if (typeof window !== "undefined" && typeof window.ResizeObserver === "undefined") {
+  class NoResizeObserver {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  }
+  window.ResizeObserver = NoResizeObserver as unknown as typeof ResizeObserver;
+  globalThis.ResizeObserver = window.ResizeObserver;
+}

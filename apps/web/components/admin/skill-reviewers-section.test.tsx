@@ -4,6 +4,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { REVIEWER_HINT, SkillReviewersSection } from "./site/skill-reviewers-section";
 import { answerConfirm, forbidNativeConfirm, renderSite, stubApi } from "./testing";
+import { must } from "../../lib/testing/must";
+
+/** KOBE-997: the grant's form opens in a side panel from the list's +. */
+async function openForm(name: string): Promise<HTMLElement> {
+  const [add] = await screen.findAllByRole("button", { name });
+  await userEvent.click(must(add));
+  return screen.findByRole("form", { name });
+}
 
 const user = (
   id: string,
@@ -53,7 +61,7 @@ describe("Skill reviewers (KOBE-331)", () => {
     });
     renderSite(<SkillReviewersSection />, "admin");
     expect(screen.getByText(REVIEWER_HINT)).toBeTruthy();
-    const form = await screen.findByRole("form", { name: "Give Skill reviewer" });
+    const form = await openForm("Give Skill reviewer");
     expect(
       within(form)
         .getAllByRole("option")
@@ -99,7 +107,7 @@ describe("Skill reviewers (KOBE-331)", () => {
     renderSite(<SkillReviewersSection />, "admin");
     expect(await screen.findByText("self-granted")).toBeTruthy();
     // Already holding it: only Bob is offered.
-    const form = screen.getByRole("form", { name: "Give Skill reviewer" });
+    const form = await openForm("Give Skill reviewer");
     expect(
       within(form)
         .getAllByRole("option")
@@ -114,7 +122,7 @@ describe("Skill reviewers (KOBE-331)", () => {
       ],
     });
     renderSite(<SkillReviewersSection />, "admin");
-    const other = await screen.findByRole("form", { name: "Give Skill reviewer" });
+    const other = await openForm("Give Skill reviewer");
     expect(
       within(other)
         .getAllByRole("option")

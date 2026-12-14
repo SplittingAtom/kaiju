@@ -91,11 +91,40 @@ describe("Skill tags in the Site console (KOBE-314)", () => {
     );
     renderSite(<SkillTagsPage />);
     await screen.findByRole("table", { name: "Topic tags" });
+    expect(screen.getByRole("heading", { name: "Topic tags (2)" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add a topic tag" }));
+    await screen.findByRole("dialog", { name: "Add a topic tag" });
     fireEvent.change(screen.getByLabelText("New topic tag"), { target: { value: "documents" } });
     fireEvent.click(screen.getByRole("button", { name: "Add tag" }));
     await waitFor(() => expect(summary(calls)).toContain("POST /v1/site/skills/tags"));
     const post = calls.find((c) => c.method === "POST");
     expect(JSON.parse(String(post?.body))).toEqual({ name: "documents" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("renames a topic tag in the panel and retires one from its icon", async () => {
+    const calls = stubApi(
+      routes({
+        "PATCH /v1/site/skills/tags/t-fin": [
+          200,
+          { tag: { id: "t-fin", name: "money", kind: "topic", status: "active" } },
+        ],
+      }) as never,
+    );
+    renderSite(<SkillTagsPage />);
+    const table = await screen.findByRole("table", { name: "Topic tags" });
+    fireEvent.click(within(table).getByRole("button", { name: "Rename finance" }));
+    const panel = await screen.findByRole("dialog", { name: "Rename finance" });
+    fireEvent.change(within(panel).getByLabelText("Name"), { target: { value: "money" } });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save name" }));
+    await screen.findByText("Saved the topic tag money.");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(within(table).getByRole("button", { name: "Retire finance" }));
+    await waitFor(() =>
+      expect(
+        calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(String(c.body))),
+      ).toEqual([{ name: "money" }, { status: "retired" }]),
+    );
   });
 
   it("removes Default from a skill and moves Default installs to a new major", async () => {
