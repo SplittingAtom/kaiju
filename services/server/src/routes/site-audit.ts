@@ -8,6 +8,7 @@ import {
   auditPageBodyFor,
   parseAuditQuery,
   parseEventId,
+  searchRateLimited,
 } from "../audit/http.js";
 import { SITE_SEARCH_WALL, siteViewEvent } from "../audit/site-view.js";
 import type { AuthVariables } from "../auth/session.js";
@@ -20,6 +21,8 @@ export const AUDIT_EXPORTS_PER_MINUTE = 6;
 
 /** Full-chain checks one admin may start per minute (each reads the whole table). */
 export const INTEGRITY_CHECKS_PER_MINUTE = 3;
+
+export { AUDIT_SEARCHES_PER_MINUTE } from "../audit/http.js";
 
 /**
  * The site-wide audit log (spec D6, D8; §6.1 `/v1/site/audit`), site Owner/Admin only:
@@ -40,6 +43,8 @@ export function siteAuditRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariabl
   app.get("/", async (c) => {
     const query = parseAuditQuery(c);
     if (!query.ok) return query.response;
+    const limited = await searchRateLimited(c, db, query.value, c.get("user").id);
+    if (limited) return limited;
     const page = await listAuditEvents(db, query.value, { searchWall: SITE_SEARCH_WALL });
     const shown = { ...page, events: page.events.map(siteViewEvent) };
     return c.json(await auditPageBodyFor(db, c.get("user").id, shown));

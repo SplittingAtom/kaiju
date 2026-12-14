@@ -41,7 +41,7 @@ export function parseExportQuery(c: Context, { allowTeamFilter = true } = {}): P
             "Check the parameters: format csv or jsonl; since and until as ISO date-times " +
             "(since not after until); a known action or category; actorId" +
             (allowTeamFilter ? " and teamId as ids" : " as an id") +
-            "; q of 1-200 characters.",
+            "; q of 3-200 characters.",
         },
         400,
       ),

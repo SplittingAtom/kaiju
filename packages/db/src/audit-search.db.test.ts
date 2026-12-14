@@ -90,7 +90,7 @@ describe("audit search (q)", () => {
     expect((await team(teamA, { q: '"quoted"' })).events).toHaveLength(1);
     expect((await team(teamA, { q: `${name.slice(0, 15)}x` })).events).toEqual([]);
     // `_` and `%` are not wildcards: no other folder of this team matches "_1%".
-    expect((await team(teamA, { q: "%" })).events.map((e) => e.target.name)).toEqual([name]);
+    expect((await team(teamA, { q: "00%" })).events.map((e) => e.target.name)).toEqual([name]);
   });
 
   it("keeps the Workspace view to its own team", async () => {
@@ -149,8 +149,9 @@ describe("audit search (q)", () => {
     expect((await team(teamA, { q: host, category: "thread" })).events).toEqual([]);
   });
 
-  it("validates q: trimmed, 1-200 characters, no control characters", () => {
+  it("validates q: trimmed, 3-200 characters, no control characters", () => {
     expect(auditQuerySchema.safeParse({ q: "  repo  " }).data?.q).toBe("repo");
+    expect(auditQuerySchema.safeParse({ q: " ab " }).success).toBe(false);
     expect(auditQuerySchema.safeParse({ q: "   " }).success).toBe(false);
     expect(auditQuerySchema.safeParse({ q: "x".repeat(201) }).success).toBe(false);
     expect(auditQuerySchema.safeParse({ q: "a\nb" }).success).toBe(false);

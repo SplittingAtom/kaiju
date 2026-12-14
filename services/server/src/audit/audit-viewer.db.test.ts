@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SYSTEM_ACTOR, auditStandalone, type AuditEvent } from "@kaiju/db";
+import { appendBackdatedAuditRow } from "@kaiju/db/testing";
+import { AUDIT_SEARCHES_PER_MINUTE } from "../routes/site-audit.js";
+import { sweepAuditPii } from "./pii-sweeper.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 
@@ -128,8 +131,28 @@ describe("search (q)", () => {
 
   it("refuses a bad q, and q's on views the caller may not read", async () => {
     expect((await admin.get(`/v1/site/audit?q=${"x".repeat(201)}`)).status).toBe(400);
+    // Under 3 characters the trigram index can't help: refused with a hint (review M).
+    const short = await alice.get("/v1/team/audit?q=ab");
+    expect(short.status).toBe(400);
+    expect(short.json.message).toMatch(/3-200 characters/);
+    expect((await owner.get("/v1/site/audit/export?format=csv&q=ab")).status).toBe(400);
     expect((await alice.get("/v1/team/audit?q=a%0Ab")).status).toBe(400);
     expect((await member.get("/v1/site/audit?q=x")).status).toBe(403);
+  });
+});
+
+describe("search rate limit", () => {
+  it("allows each admin a number of searches a minute, apart from other reads", async () => {
+    // bob: no search of his own yet in this file.
+    for (let i = 0; i < AUDIT_SEARCHES_PER_MINUTE; i++) {
+      expect((await bob.get(`/v1/team/audit?q=limit-${i}`)).status, `search ${i}`).toBe(200);
+    }
+    const refused = await bob.get("/v1/team/audit?q=one-more");
+    expect(refused.status).toBe(429);
+    expect(refused.json.code).toBe("rate_limited");
+    // Reads without a search, and the export's own limit, are not counted against it.
+    expect((await bob.get("/v1/team/audit?limit=1")).status).toBe(200);
+    expect((await bob.get("/v1/team/audit/export?format=csv")).status).toBe(200);
   });
 });
 
@@ -188,6 +211,20 @@ describe("event permalinks", () => {
     const [listed] = events(await admin.get(`/v1/site/audit?after=${seq - 1}&limit=1`));
     const site = await admin.get(`/v1/site/audit/events/${listed?.id}`);
     expect(site.json.event).toMatchObject({ ip: "203.0.113.7", userAgent: "viewer-test" });
+  });
+});
+
+describe("client details past the retention period", () => {
+  it("are erased on the server, so a permalink no longer has them", async () => {
+    const oldSeq = await appendBackdatedAuditRow(h.admin, { hours: 30 });
+    const newSeq = await appendBackdatedAuditRow(h.admin, { hours: 1 });
+    await sweepAuditPii(h.deps.database.db);
+    const byseq = async (seq: number) => {
+      const [listed] = events(await admin.get(`/v1/site/audit?after=${seq - 1}&limit=1`));
+      return (await admin.get(`/v1/site/audit/events/${listed?.id}`)).json.event;
+    };
+    expect(await byseq(oldSeq)).toMatchObject({ seq: oldSeq, ip: null, userAgent: null });
+    expect(await byseq(newSeq)).toMatchObject({ seq: newSeq, ip: "203.0.113.7" });
   });
 });
 

@@ -3,7 +3,9 @@ import { AUDIT_EVENTS, AUDIT_VIA_AGENT_KEY } from "@kaiju/db";
 import { describe, expect, it } from "vitest";
 import { FORBIDDEN_FIELDS } from "../testing/site-wall-probe.js";
 import {
+  SITE_CONTENT_KEYS,
   SITE_HIDDEN_BY_ACTION,
+  SITE_SHOWN_CONTENT_BY_ACTION,
   SITE_HIDDEN_TARGET_KEYS,
   SITE_SEARCH_WALL,
   SITE_VIEW_TARGET_KEYS,
@@ -32,6 +34,21 @@ describe("Site audit view (KOBE-666)", () => {
     expect([...SITE_VIEW_TARGET_KEYS].filter((k) => !workspaceKeys.has(k))).toEqual([]);
     for (const action of Object.keys(SITE_HIDDEN_BY_ACTION))
       expect(Object.keys(AUDIT_EVENTS)).toContain(action);
+  });
+
+  it("shows a content-like key of a Workspace event only where it was reviewed (KOBE-972)", () => {
+    const shown: Record<string, string[]> = {};
+    for (const [action, e] of Object.entries(AUDIT_EVENTS)) {
+      if (e.scope === "site") continue;
+      const hidden = SITE_HIDDEN_BY_ACTION[action] ?? [];
+      const keys = Object.keys(e.target.shape)
+        .filter((k) => SITE_CONTENT_KEYS.has(k) && SITE_VIEW_TARGET_KEYS.has(k))
+        .filter((k) => !hidden.includes(k))
+        .sort();
+      if (keys.length > 0) shown[action] = keys;
+    }
+    // A new name/from/to/value/reason on a Workspace event needs a review entry (or a hide).
+    expect(shown).toEqual(SITE_SHOWN_CONTENT_BY_ACTION);
   });
 
   it("never allows a wall probe field or the via-agent record", () => {

@@ -8,6 +8,7 @@ import {
   auditPageBodyFor,
   parseAuditQuery,
   parseEventId,
+  searchRateLimited,
 } from "../audit/http.js";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
@@ -58,6 +59,8 @@ export function teamAuditRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
   app.get("/", async (c) => {
     const query = parseAuditQuery(c, { allowTeamFilter: false });
     if (!query.ok) return query.response;
+    const limited = await searchRateLimited(c, db, query.value, c.get("user").id);
+    if (limited) return limited;
     // The team comes from the withTeam transaction (kobe.team_id), not from a parameter.
     const teamId = c.get("team").id;
     const page = await withTeam(db, teamId, (tx) => listTeamAuditEvents(tx, query.value));

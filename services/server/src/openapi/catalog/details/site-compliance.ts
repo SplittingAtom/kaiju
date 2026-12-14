@@ -249,6 +249,7 @@ export const siteComplianceDetails: Readonly<Record<string, CatalogDetail>> = {
         renamedToolSegments: RENAMED_TOOL_SEGMENTS,
       }),
     ),
+    errors: ["400", "429"],
   },
   "get /v1/site/audit/events/{id}": {
     response: untyped(
