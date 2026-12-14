@@ -26,6 +26,15 @@
 - **Wall fix found on the way:** `thread_folder.renamed` showed the old and new folder names to the
   Site (`from`/`to` are allowed keys because they are ids elsewhere); now hidden per action like
   `thread_folder.created`'s `name`.
+- **Review fixes (#944):** `q` needs 3-200 characters (the trigram index can't serve fewer; 400
+  with a hint); searches on the list endpoints are rate limited to 60 a minute per admin
+  (`audit-search:<user>`), apart from the six exports a minute. Guard: `SITE_SHOWN_CONTENT_BY_ACTION`
+  in `site-view.ts` lists, per Workspace action, every content-like key (`name`, `from`, `to`,
+  `value`, `reason`, `requestReason`, `cancelReason`) the Site view shows; `site-view.test.ts` fails
+  on any other until it is reviewed (or hidden per action). The server erases IP and user agent past
+  retention, so permalinks lose them too (`audit-viewer.db.test.ts`).
+- **Not recallable:** folder names from `thread_folder.renamed` already sent to SIEM forwarding or
+  downloaded in Site exports before the folder-rename fix stay wherever they went.
 - **Live tail:** reuses the existing `after` cursor (events newer than the newest shown, oldest
   first, same filters), polled every 5 s while Follow is on; no LISTEN/NOTIFY channel needed.
 - **Permalinks:** `/v1/site/audit/events/{id}` (Site view, trimmed by the wall) and
@@ -49,7 +58,9 @@
 
 ## Open questions (for Chris or the coordinator)
 
-- None blocking.
+- None blocking. For a later look (listed in the reviewed map, unchanged here): free-text strings
+  the Site still sees: `mcp.tool_call` / `mcp.list_refused` `reason`, `skill.draft.created` `name`
+  (a draft can be named from a conversation), `egress.connection` `from`/`to` (hosts).
 
 ## Evidence (acceptance criteria → test or command output)
 

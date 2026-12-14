@@ -37,11 +37,14 @@ const categoryFilter = z.string().transform((value, ctx): string => {
 /** Longest free-text search (KOBE-972). */
 export const AUDIT_SEARCH_MAX = 200;
 
-/** Free text for `q`: trimmed, 1-200 characters, no control characters. */
+/** Shortest search: the trigram index (`audit_log_search_trgm_idx`) needs three characters. */
+export const AUDIT_SEARCH_MIN = 3;
+
+/** Free text for `q`: trimmed, 3-200 characters, no control characters. */
 export const auditSearchText = z
   .string()
   .trim()
-  .min(1)
+  .min(AUDIT_SEARCH_MIN)
   .max(AUDIT_SEARCH_MAX)
   .refine((text) => ![...text].some((ch) => ch.charCodeAt(0) < 0x20 || ch === "\u007f"), {
     message: "no control characters",

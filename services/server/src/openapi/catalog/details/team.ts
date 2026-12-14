@@ -125,9 +125,11 @@ const auditQuery = {
   until: { type: "string", format: "date-time" },
   q: {
     type: "string",
-    minLength: 1,
+    minLength: 3,
     maxLength: 200,
-    description: "Free text matched against the action and the target's values (KOBE-972).",
+    description:
+      "Free text matched against the action and the target's values (KOBE-972). Searches are " +
+      "rate limited per admin (60 a minute).",
   },
 };
 
@@ -365,6 +367,7 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
         renamedToolSegments: RENAMED_TOOL_SEGMENTS,
       }),
     ),
+    errors: ["400", "429"],
   },
   "get /v1/team/audit/events/{id}": {
     response: untyped(

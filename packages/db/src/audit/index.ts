@@ -27,6 +27,7 @@ export {
   AUDIT_PAGE_DEFAULT,
   AUDIT_PAGE_MAX,
   AUDIT_SEARCH_MAX,
+  AUDIT_SEARCH_MIN,
   auditQuerySchema,
   auditSearchText,
   getAuditEvent,
