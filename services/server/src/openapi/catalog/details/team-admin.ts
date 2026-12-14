@@ -62,7 +62,7 @@ const teamRule = obj({
 const TeamRuleEnvelope = untyped("TeamPolicyRuleEnvelope", obj({ rule: teamRule }));
 
 /** A remembered approval as `listUserRules` / `listMemberRules` show it (`MemberRuleView`). */
-const rememberedRule = obj({
+export const rememberedRuleFields = {
   id: uuid,
   user_id: uuid,
   user_name: str,
@@ -79,7 +79,8 @@ const rememberedRule = obj({
   masked: bool,
   applies: bool,
   ended_reason: nullable(str),
-});
+};
+const rememberedRule = obj(rememberedRuleFields);
 const RememberedRules = untyped("RememberedRuleList", obj({ rules: arr(rememberedRule) }));
 
 const TeamRememberLimits = named(

@@ -78,6 +78,24 @@ export const meAreas: readonly CatalogArea[] = [
         "Confirm and complete a pending sign-in link",
         "Answers 409 when the sign-in can no longer be linked.",
       ],
+      [
+        "get",
+        "/v1/me/approvals/remembered",
+        "List the caller's remembered approvals in every Workspace they belong to",
+        "Each rule carries its Workspace's `team_id` and `team_name`; Workspaces pending deletion are left out.",
+      ],
+      [
+        "post",
+        "/v1/me/approvals/remembered/revoke",
+        "Revoke several of the caller's remembered approvals in one Workspace",
+        "Send X-Kaiju-Team with the rules' Workspace (not necessarily the active one).",
+      ],
+      [
+        "delete",
+        "/v1/me/approvals/remembered/{id}",
+        "Revoke one of the caller's remembered approvals in any of their Workspaces",
+        "Send X-Kaiju-Team with the rule's Workspace (not necessarily the active one).",
+      ],
       ["get", "/v1/me/teams", "List the caller's teams with role, and the active team"],
       [
         "put",
