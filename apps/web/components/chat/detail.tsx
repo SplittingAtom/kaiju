@@ -135,17 +135,21 @@ export function useDisclosure(): { readonly open: boolean; setOpen(next: boolean
 
 /**
  * A collapsible block: the header is a button naming what is inside; the body stays mounted
- * (`hidden` while closed) so its state and any fetched content survive closing it.
+ * (`hidden` while closed) so its state and any fetched content survive closing it. `header`
+ * stands in for the header's button (an MCP app's one line while it is open in the side column,
+ * KOBE-976): the toggle shrinks to a "Details" chevron at the line's start, same body.
  */
 export function Disclosure({
   open,
   onOpenChange,
   summary,
+  header,
   children,
   className,
   headerClassName,
   bodyClassName,
 }: {
+  readonly header?: ReactNode;
   readonly open: boolean;
   onOpenChange(next: boolean): void;
   readonly summary: ReactNode;
@@ -155,27 +159,46 @@ export function Disclosure({
   readonly bodyClassName?: string;
 }) {
   const id = useId();
+  const chevron = (
+    <ChevronRightIcon
+      aria-hidden
+      className={cn(
+        "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
+        open && "rotate-90",
+      )}
+    />
+  );
   return (
     <div className={className}>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => onOpenChange(!open)}
-        className={cn(
-          "hover:bg-muted/50 hover:text-foreground flex w-full min-w-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 py-1 text-start",
-          headerClassName,
-        )}
-      >
-        <ChevronRightIcon
-          aria-hidden
+      {header !== undefined ? (
+        <div className="flex min-w-0 items-center">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={id}
+            aria-label="Details"
+            onClick={() => onOpenChange(!open)}
+            className="text-muted-foreground hover:bg-muted/50 hover:text-foreground ms-2 shrink-0 rounded-md border-0 bg-transparent p-1"
+          >
+            {chevron}
+          </button>
+          {header}
+        </div>
+      ) : (
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => onOpenChange(!open)}
           className={cn(
-            "size-3.5 shrink-0 transition-transform motion-reduce:transition-none",
-            open && "rotate-90",
+            "hover:bg-muted/50 hover:text-foreground flex w-full min-w-0 items-center gap-1.5 rounded-md border-0 bg-transparent px-2 py-1 text-start",
+            headerClassName,
           )}
-        />
-        {summary}
-      </button>
+        >
+          {chevron}
+          {summary}
+        </button>
+      )}
       <div id={id} hidden={!open} className={bodyClassName}>
         {children}
       </div>
