@@ -129,6 +129,41 @@ describe("search (q)", () => {
     expect(events(await alice.get(`/v1/team/audit?q=${folder}`))).toHaveLength(1);
   });
 
+  it("Site wall: a skill draft's name and a tool call's reason are hidden (Chris, 2026-12-14)", async () => {
+    const draft = token();
+    const reason = `${token()}_policy`;
+    await record({
+      action: "skill.draft.created",
+      teamId: finance,
+      actor: SYSTEM_ACTOR,
+      target: { draftId: randomUUID(), name: draft, startedFrom: "blank" },
+    });
+    await record({
+      action: "mcp.tool_call",
+      teamId: finance,
+      actor: SYSTEM_ACTOR,
+      target: {
+        sandboxId: randomUUID(),
+        userId: randomUUID(),
+        connectorId: randomUUID(),
+        tool: "mcp__jira__search",
+        decision: "denied",
+        reason,
+      },
+    });
+    for (const q of [draft, reason]) {
+      expect(events(await admin.get(`/v1/site/audit?q=${q}`)), q).toEqual([]);
+      expect(events(await alice.get(`/v1/team/audit?q=${q}`)), q).toHaveLength(1);
+    }
+    const site = events(await admin.get("/v1/site/audit?category=skill&limit=50")).find(
+      (e) => e.action === "skill.draft.created" && e.teamId === finance,
+    );
+    expect(site?.target).not.toHaveProperty("name");
+    const call = events(await admin.get("/v1/site/audit?action=mcp.tool_call&limit=5"))[0];
+    expect(call?.target).toMatchObject({ tool: "mcp__jira__search", decision: "denied" });
+    expect(call?.target).not.toHaveProperty("reason");
+  });
+
   it("refuses a bad q, and q's on views the caller may not read", async () => {
     expect((await admin.get(`/v1/site/audit?q=${"x".repeat(201)}`)).status).toBe(400);
     // Under 3 characters the trigram index can't help: refused with a hint (review M).
