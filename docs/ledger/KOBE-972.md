@@ -37,6 +37,8 @@
   `value`, `reason`, `requestReason`, `cancelReason`) the Site view shows; `site-view.test.ts` fails
   on any other until it is reviewed (or hidden per action). The server erases IP and user agent past
   retention, so permalinks lose them too (`audit-viewer.db.test.ts`).
+- **Guard caught on main:** KOBE-996's `skill.team.renamed` `from`/`to` (team skill slugs, set
+  by a Workspace admin) reviewed and listed as shown, like the other skill names.
 - **Not recallable:** folder names from `thread_folder.renamed` already sent to SIEM forwarding or
   downloaded in Site exports before the folder-rename fix stay wherever they went.
 - **Live tail:** reuses the existing `after` cursor (events newer than the newest shown, oldest

@@ -525,6 +525,8 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "skill.member_add.changed": ["name"],
   "skill.member_add.removed": ["name"],
   "skill.rescan.suspended": ["reason"],
+  // KOBE-996: a team skill's old and new slugs, labels like the other skill names shown here.
+  "skill.team.renamed": ["from", "to"],
   "thread.filed": ["from", "to"],
   "thread.model_changed": ["from", "to"],
   "thread.moved": ["from", "to"],
