@@ -24,7 +24,7 @@
   types in the create form (catalog alias, validated, 422 `unknown_alias`); left empty, the Site
   judge becomes the team default. Nothing is ever disabled in the Registry team by Kaiju.
 - Docs: `docs/guide/admin/site-admin.md#the-skill-registry-and-its-reviews` (new section);
-  release note `2026-12-13-1305-registry-rerun-reasons.yaml` (admin).
+  release note `2026-12-14-1910-registry-rerun-reasons.yaml` (admin).
 
 - Review (coordinator, 2026-12-14): the up-front check mirrors the start: the suite's own model
   when enabled, else the default (`runModelFor`); a judged suite needs the Site judge enabled in
