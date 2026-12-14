@@ -185,7 +185,7 @@ body:has([data-kaiju-chat]) {
   z-index: 4;
   pointer-events: none;
   border-radius: var(--kaiju-radius-lg);
-  box-shadow: inset 0 0 0 2px var(--ring);
+  box-shadow: inset 0 0 0 1px var(--kaiju-brand-focus);
 }
 @media (forced-colors: active) {
   [data-kaiju-chat] [data-kaiju-pane-focused]::after {
