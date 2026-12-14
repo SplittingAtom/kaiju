@@ -203,6 +203,27 @@ panel, with an **Edit** (or **Rename**) button; the row's pencil icon goes strai
   **Add a topic tag** (the **+** by **Topic tags**) takes the **New topic tag**; each tag has
   **Rename** (pencil icon, then **Save name**) and **Retire** or **Restore**.
 
+### The Skill Registry and its reviews
+
+The Registry is not ready until you **Create the Registry team** on the **Skill Registry** page:
+a team Kaiju makes for it (never an existing one), where reviewers' **Re-run evals** run under its
+budget, policy and egress. You become its team admin and every Skill reviewer joins it. Kaiju also
+enables two models there: the **Site judge**, and the **Default model** you type in the create
+form, which becomes the team's default (left empty, the Site judge is the default). When you
+change the Site judge later, Kaiju enables the new one in the Registry team too; it never turns a
+model off there (its own Models page, in its team admin, does).
+
+Re-runs run as a member of the Registry team, so another reviewer needs the **Skill reviewer**
+grant (**Site roles**, under **Skill reviewers**), which adds them; a Site admin needs it too.
+
+On a review, **Re-run evals** is off with the reason beside it when you can't start one: you are
+not a member of the Registry team (Site admins get a link to **Skill reviewers**), the Registry
+team has neither the suite's own model nor a default model enabled, the suite has judged cases
+and the Site judge is not enabled there, there is no Registry team yet, or it is your own
+submission. When the
+server refuses **Claim**, **Acknowledge**, **Re-run evals** or a decision, the reason shows next
+to that button and takes focus.
+
 ### Deleting a workspace
 
 Deleting a workspace takes two steps and 30 days. The Site setting

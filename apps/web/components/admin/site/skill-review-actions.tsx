@@ -18,7 +18,7 @@ import {
   eventTrigger,
   useConfirm,
 } from "../../ui/console";
-import type { Mutation } from "../use-resource";
+import { PlacedStatus, type PlacedMutation } from "../placed-mutation";
 
 const DONE: Readonly<Record<DecisionAction, string>> = {
   approve: "Approved: the version is in the Site catalog.",
@@ -40,7 +40,7 @@ export function ReviewActions({
 }: {
   readonly detail: ReviewDetail;
   readonly mayBlock: boolean;
-  readonly mutation: Mutation;
+  readonly mutation: PlacedMutation;
   readonly onChanged: () => void;
 }) {
   const [note, setNote] = useState("");
@@ -48,7 +48,8 @@ export function ReviewActions({
   const [needNote, setNeedNote] = useState(false);
   const [confirm, confirmDialog] = useConfirm();
   const open = detail.state === "submitted" || detail.state === "in_review";
-  if (!open) return null;
+  // A decision closes the review: its notice stays where it was made.
+  if (!open) return <PlacedStatus mutation={mutation} place="decision" />;
 
   async function decide(action: DecisionAction, trigger: HTMLElement | null) {
     if (action === "request_changes" && note.trim() === "") {
@@ -69,7 +70,8 @@ export function ReviewActions({
     const checklist = Object.fromEntries(
       detail.checklist.map((c) => [c.id, ticked[c.id] === true]),
     );
-    const done = await mutation.run(
+    const done = await mutation.runAt(
+      "decision",
       () =>
         decideVersion(detail.id, {
           action,
@@ -86,7 +88,8 @@ export function ReviewActions({
       setNeedNote(true);
       return;
     }
-    const done = await mutation.run(
+    const done = await mutation.runAt(
+      "decision",
       () => commentOn(detail.id, note.trim()),
       () => "Comment added.",
     );
@@ -156,6 +159,7 @@ export function ReviewActions({
           Comment
         </Button>
       </div>
+      <PlacedStatus mutation={mutation} place="decision" />
       {confirmDialog}
     </Section>
   );

@@ -55,6 +55,8 @@ export interface SiteGrantCopy {
   readonly grant: SiteGrant;
   /** Section title and table caption, plural ("Skill reviewers"). */
   readonly title: string;
+  /** The section heading's id, for links to it (`/admin/site/roles#skill-reviewers`). */
+  readonly anchor?: string;
   readonly hint: string;
   /** The grant's name in sentences and buttons ("Skill reviewer"). */
   readonly name: string;
@@ -119,7 +121,7 @@ export function SiteGrantSection({ copy }: { readonly copy: SiteGrantCopy }) {
 
   return (
     <ListSection
-      id={headingId}
+      id={copy.anchor ?? headingId}
       title={copy.title}
       count={state.status === "ready" ? state.data.grants.length : null}
       description={copy.hint}

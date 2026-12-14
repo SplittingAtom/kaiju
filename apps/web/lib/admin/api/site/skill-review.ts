@@ -186,6 +186,8 @@ export interface ReviewDetail {
   readonly checklist: readonly ChecklistItem[];
   readonly events: readonly ReviewEvent[];
   readonly approveProblems: readonly Problem[];
+  /** Why the caller can't re-run the evals now (null: they can; KOBE-995). Older servers: absent. */
+  readonly rerunBlocked?: Problem | null;
 }
 
 export type DecisionAction = "approve" | "request_changes" | "reject" | "reject_and_block";
