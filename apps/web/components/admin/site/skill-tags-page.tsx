@@ -1,5 +1,6 @@
 "use client";
 
+import { ArchiveIcon, ArchiveRestoreIcon, PencilIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   TAG_PATTERN,
@@ -11,11 +12,13 @@ import {
 import {
   Badge,
   Button,
-  EmptyState,
+  EntityPanel,
   Field,
-  FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
-  Section,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -24,8 +27,10 @@ import {
   TableRow,
   TableRowHeader,
   TextInput,
+  useEntityPanel,
+  type EntityPanelState,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 import { CatalogTagsSection, DefaultSyncsSection } from "./skill-catalog-tags";
@@ -45,19 +50,68 @@ export function SkillTagsPage() {
     tags.reload();
     setGeneration((g) => g + 1);
   };
+  const panel = useEntityPanel<CatalogTag>();
+  const view = panel.view;
+  const topicCount =
+    tags.state.status === "ready" ? tags.state.data.filter((t) => t.kind === "topic").length : null;
+  const add = (trigger: HTMLElement | null) => {
+    mutation.clear();
+    panel.create(trigger);
+  };
   return (
     <>
       <PageHeader
         title="Skill tags"
         description="Topic tags drive catalog browsing. The Default system tag installs a skill in every team (On by default, tracking its major) except teams that removed it; new teams get it too. Removing Default keeps the skill installed in each team, as a team install."
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <Section id="topic-tags" title="Topic tags">
-        <AddTag mutation={mutation} onAdded={changed} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
+      <ListSection
+        id="topic-tags"
+        title="Topic tags"
+        count={topicCount}
+        addLabel="Add a topic tag"
+        onAdd={add}
+        addRef={panel.addRef}
+      >
         <ResourceView state={tags.state} label="tags">
-          {(all) => <TopicTags tags={all} mutation={mutation} onChanged={changed} />}
+          {(all) => (
+            <TopicTags
+              tags={all}
+              mutation={mutation}
+              panel={panel}
+              onAdd={add}
+              onChanged={changed}
+            />
+          )}
         </ResourceView>
-      </Section>
+      </ListSection>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title={view?.mode === "edit" ? `Rename ${view.item.name}` : "Add a topic tag"}
+        description={TAG_HINT}
+      >
+        {view?.mode === "edit" ? (
+          <TagForm
+            key={view.item.id}
+            tag={view.item}
+            mutation={mutation}
+            onSaved={() => {
+              panel.close();
+              changed();
+            }}
+          />
+        ) : (
+          <TagForm
+            mutation={mutation}
+            onSaved={() => {
+              panel.close();
+              changed();
+            }}
+          />
+        )}
+      </EntityPanel>
       <ResourceView state={tags.state} label="tags">
         {(all) => (
           <CatalogTagsSection
@@ -73,14 +127,17 @@ export function SkillTagsPage() {
   );
 }
 
-function AddTag({
+/** A new topic tag's name, or a tag's new name (`tag`). */
+function TagForm({
+  tag,
   mutation,
-  onAdded,
+  onSaved,
 }: {
+  readonly tag?: CatalogTag;
   readonly mutation: Mutation;
-  readonly onAdded: () => void;
+  readonly onSaved: () => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(tag?.name ?? "");
   const [error, setError] = useState<string | null>(null);
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -90,32 +147,39 @@ function AddTag({
       return;
     }
     setError(null);
-    const done = await mutation.run(
-      () => createTopicTag(clean),
-      () => `Added the topic tag ${clean}.`,
-    );
-    if (done) {
-      setName("");
-      onAdded();
-    }
+    const done = tag
+      ? await mutation.run(
+          () => updateTopicTag(tag.id, { name: clean }),
+          (r) => `Saved the topic tag ${r.tag.name}.`,
+        )
+      : await mutation.run(
+          () => createTopicTag(clean),
+          () => `Added the topic tag ${clean}.`,
+        );
+    if (done) onSaved();
   }
   return (
-    <form onSubmit={onSubmit} aria-label="Add a topic tag">
-      <FormRow>
-        <Field label="New topic tag" error={error}>
-          <TextInput
-            required
-            maxLength={32}
-            spellCheck={false}
-            autoComplete="off"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        </Field>
-        <Button type="submit" variant="primary" disabled={mutation.pending}>
-          Add tag
+    <form
+      onSubmit={onSubmit}
+      aria-label={tag ? `Rename ${tag.name}` : "Add a topic tag"}
+      className="flex flex-col gap-3"
+    >
+      <Field label={tag ? "Name" : "New topic tag"} error={error}>
+        <TextInput
+          required
+          maxLength={32}
+          spellCheck={false}
+          autoComplete="off"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
+          {tag ? "Save name" : "Add tag"}
         </Button>
-      </FormRow>
+      </div>
     </form>
   );
 }
@@ -123,27 +187,27 @@ function AddTag({
 function TopicTags({
   tags,
   mutation,
+  panel,
+  onAdd,
   onChanged,
 }: {
   readonly tags: readonly CatalogTag[];
   readonly mutation: Mutation;
+  readonly panel: EntityPanelState<CatalogTag>;
+  readonly onAdd: (trigger: HTMLElement | null) => void;
   readonly onChanged: () => void;
 }) {
   const topic = tags.filter((t) => t.kind === "topic");
-  const [renaming, setRenaming] = useState<{ readonly id: string; readonly name: string } | null>(
-    null,
-  );
-  if (topic.length === 0) return <EmptyState title="No topic tags yet." />;
+  if (topic.length === 0) {
+    return <ListEmpty title="No topic tags yet." addLabel="Add a topic tag" onAdd={onAdd} />;
+  }
 
-  async function change(tag: CatalogTag, body: { name?: string; status?: "active" | "retired" }) {
+  async function setStatus(tag: CatalogTag, status: "active" | "retired") {
     const done = await mutation.run(
-      () => updateTopicTag(tag.id, body),
+      () => updateTopicTag(tag.id, { status }),
       (r) => `Saved the topic tag ${r.tag.name}.`,
     );
-    if (done) {
-      setRenaming(null);
-      onChanged();
-    }
+    if (done) onChanged();
   }
 
   return (
@@ -161,55 +225,37 @@ function TopicTags({
         {topic.map((tag) => (
           <TableRow key={tag.id}>
             <TableRowHeader>
-              {renaming?.id === tag.id ? (
-                <Field label={`New name for ${tag.name}`}>
-                  <TextInput
-                    maxLength={32}
-                    value={renaming.name}
-                    onChange={(e) => setRenaming({ id: tag.id, name: e.target.value })}
-                  />
-                </Field>
-              ) : (
-                <code className="font-normal">{tag.name}</code>
-              )}
+              <code className="font-normal">{tag.name}</code>
             </TableRowHeader>
             <TableCell>
               {tag.status === "active" ? "Active" : <Badge tone="attention">Retired</Badge>}
             </TableCell>
-            <TableCell className="whitespace-nowrap">
-              {renaming?.id === tag.id ? (
-                <>
-                  <Button
-                    disabled={mutation.pending || !TAG_PATTERN.test(renaming.name.trim())}
-                    onClick={() => void change(tag, { name: renaming.name.trim() })}
-                  >
-                    Save name
-                  </Button>{" "}
-                  <Button variant="ghost" onClick={() => setRenaming(null)}>
-                    Cancel
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button
-                    variant="ghost"
-                    aria-label={`Rename ${tag.name}`}
-                    onClick={() => setRenaming({ id: tag.id, name: tag.name })}
-                  >
-                    Rename
-                  </Button>{" "}
-                  <Button
-                    variant="ghost"
+            <TableCell>
+              <RowActions>
+                <IconButton
+                  icon={PencilIcon}
+                  label={`Rename ${tag.name}`}
+                  onClick={(e) => {
+                    mutation.clear();
+                    panel.edit(tag, e.currentTarget);
+                  }}
+                />
+                {tag.status === "active" ? (
+                  <IconButton
+                    icon={ArchiveIcon}
+                    label={`Retire ${tag.name}`}
                     disabled={mutation.pending}
-                    aria-label={`${tag.status === "active" ? "Retire" : "Restore"} ${tag.name}`}
-                    onClick={() =>
-                      void change(tag, { status: tag.status === "active" ? "retired" : "active" })
-                    }
-                  >
-                    {tag.status === "active" ? "Retire" : "Restore"}
-                  </Button>
-                </>
-              )}
+                    onClick={() => void setStatus(tag, "retired")}
+                  />
+                ) : (
+                  <IconButton
+                    icon={ArchiveRestoreIcon}
+                    label={`Restore ${tag.name}`}
+                    disabled={mutation.pending}
+                    onClick={() => void setStatus(tag, "active")}
+                  />
+                )}
+              </RowActions>
             </TableCell>
           </TableRow>
         ))}

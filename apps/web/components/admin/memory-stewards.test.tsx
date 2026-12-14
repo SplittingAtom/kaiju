@@ -2,6 +2,7 @@
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { must } from "../../lib/testing/must";
 import { SITE_STEWARD_HINT, SiteMemoryStewardsSection } from "./site/memory-stewards-section";
 import { SkillReviewersSection } from "./site/skill-reviewers-section";
 import { WORKSPACE_STEWARD_HINT } from "./team/memory-stewards-section";
@@ -15,6 +16,13 @@ import {
   renderTeam,
   stubApi,
 } from "./testing";
+
+/** KOBE-997: the grant's form opens in a side panel from the list's +. */
+async function openForm(name: string): Promise<HTMLElement> {
+  const [add] = await screen.findAllByRole("button", { name });
+  await userEvent.click(must(add));
+  return screen.findByRole("form", { name });
+}
 
 /** KOBE-380 (SM19): memory stewards on the Workspace Members page and in Site roles. */
 const member = (userId: string, name: string, role: string, deactivated = false) => ({
@@ -132,7 +140,7 @@ describe("Site memory stewards in Site roles", () => {
     const table = await screen.findByRole("table", { name: "Site memory stewards" });
     expect(within(table).queryByText("Bob")).toBeNull();
     expect(within(table).getByText("Cy")).toBeTruthy();
-    const form = screen.getByRole("form", { name: "Give Site memory steward" });
+    const form = await openForm("Give Site memory steward");
     // Site admins already curate Site memory: not offered.
     expect(
       within(form)

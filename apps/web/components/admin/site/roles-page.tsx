@@ -1,5 +1,6 @@
 "use client";
 
+import { ShieldMinusIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { ApiResult } from "../../../lib/api/client";
 import {
@@ -13,9 +14,13 @@ import { canManageSiteRoles } from "../../../lib/admin/rules";
 import {
   Badge,
   Button,
+  EntityPanel,
   Field,
   FormRow,
+  IconButton,
+  ListSection,
   PageHeader,
+  RowActions,
   Section,
   Select,
   Table,
@@ -27,9 +32,10 @@ import {
   TableRowHeader,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { SkillReviewersSection } from "./skill-reviewers-section";
@@ -56,6 +62,7 @@ export function RolesPage() {
   const [confirm, confirmDialog] = useConfirm();
   const [grantTo, setGrantTo] = useState("");
   const [transferTo, setTransferTo] = useState("");
+  const panel = useEntityPanel<never>();
 
   async function revoke(holder: SiteRoleHolder, trigger: HTMLElement | null) {
     const yes = await confirm(
@@ -84,6 +91,7 @@ export function RolesPage() {
     );
     if (done) {
       setGrantTo("");
+      panel.close();
       reload();
     }
   }
@@ -118,7 +126,7 @@ export function RolesPage() {
           </>
         }
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="site roles">
         {({ holders, users }) => {
           const active = users.filter((u) => u.deactivatedAt === null);
@@ -126,71 +134,94 @@ export function RolesPage() {
           const successors = active.filter((u) => u.id !== access.user.id);
           return (
             <>
-              <Table caption="Owner and Admins">
-                <TableHead>
-                  <TableRow>
-                    <TableHeader>Name</TableHeader>
-                    <TableHeader>Email</TableHeader>
-                    <TableHeader>Role</TableHeader>
-                    {isOwner && (
-                      <TableHeader>
-                        <span className="sr-only">Actions</span>
-                      </TableHeader>
-                    )}
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {holders.map((h) => (
-                    <TableRow key={h.userId}>
-                      <TableRowHeader>{h.name}</TableRowHeader>
-                      <TableCell>{h.email}</TableCell>
-                      <TableCell>
-                        {h.role === "owner" ? <Badge tone="accent">Owner</Badge> : "Admin"}
-                      </TableCell>
+              <ListSection
+                id="site-role-holders"
+                title="Owner and Admins"
+                count={holders.length}
+                {...(isOwner
+                  ? {
+                      addLabel: "Grant Admin",
+                      addRef: panel.addRef,
+                      onAdd: (opener: HTMLElement) => {
+                        mutation.clear();
+                        panel.create(opener);
+                      },
+                    }
+                  : {})}
+              >
+                <Table caption="Owner and Admins" hideCaption>
+                  <TableHead>
+                    <TableRow>
+                      <TableHeader>Name</TableHeader>
+                      <TableHeader>Email</TableHeader>
+                      <TableHeader>Role</TableHeader>
                       {isOwner && (
-                        <TableCell>
-                          {h.role === "admin" && (
-                            <Button
-                              size="sm"
-                              variant="danger"
-                              disabled={mutation.pending}
-                              onClick={(e) => void revoke(h, eventTrigger(e))}
-                            >
-                              Revoke Admin
-                              <span className="sr-only"> from {h.name}</span>
-                            </Button>
-                          )}
-                        </TableCell>
+                        <TableHeader>
+                          <span className="sr-only">Actions</span>
+                        </TableHeader>
                       )}
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                  </TableHead>
+                  <TableBody>
+                    {holders.map((h) => (
+                      <TableRow key={h.userId}>
+                        <TableRowHeader>{h.name}</TableRowHeader>
+                        <TableCell>{h.email}</TableCell>
+                        <TableCell>
+                          {h.role === "owner" ? <Badge tone="accent">Owner</Badge> : "Admin"}
+                        </TableCell>
+                        {isOwner && (
+                          <TableCell>
+                            {h.role === "admin" && (
+                              <RowActions>
+                                <IconButton
+                                  icon={ShieldMinusIcon}
+                                  variant="danger"
+                                  label={`Revoke Admin from ${h.name}`}
+                                  disabled={mutation.pending}
+                                  onClick={(e) => void revoke(h, eventTrigger(e))}
+                                />
+                              </RowActions>
+                            )}
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </ListSection>
+              <EntityPanel
+                open={panel.open}
+                onOpenChange={panel.onOpenChange}
+                returnFocus={panel.returnFocus}
+                title="Grant Admin"
+                description="Admins run the Site console. Site roles give no access to team content."
+              >
+                <form
+                  onSubmit={(e) => void grant(e, users)}
+                  aria-label="Grant Admin"
+                  className="flex flex-col gap-3"
+                >
+                  <Field label="User">
+                    <Select required value={grantTo} onChange={(e) => setGrantTo(e.target.value)}>
+                      <option value="">Choose a user…</option>
+                      {candidates.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name} ({u.email})
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  {mutation.error && <ErrorNotice error={mutation.error} />}
+                  <div>
+                    <Button type="submit" variant="primary" loading={mutation.pending}>
+                      Make Admin
+                    </Button>
+                  </div>
+                </form>
+              </EntityPanel>
               {isOwner && (
                 <>
-                  <Section title="Grant Admin">
-                    <form onSubmit={(e) => void grant(e, users)} aria-label="Grant Admin">
-                      <FormRow className="mt-0">
-                        <Field label="User">
-                          <Select
-                            required
-                            value={grantTo}
-                            onChange={(e) => setGrantTo(e.target.value)}
-                          >
-                            <option value="">Choose a user…</option>
-                            {candidates.map((u) => (
-                              <option key={u.id} value={u.id}>
-                                {u.name} ({u.email})
-                              </option>
-                            ))}
-                          </Select>
-                        </Field>
-                        <Button type="submit" variant="primary" disabled={mutation.pending}>
-                          Make Admin
-                        </Button>
-                      </FormRow>
-                    </form>
-                  </Section>
                   <Section title="Transfer ownership">
                     <form onSubmit={(e) => void transfer(e, users)} aria-label="Transfer ownership">
                       <FormRow className="mt-0">
