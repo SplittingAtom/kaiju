@@ -604,6 +604,8 @@ const BudgetLimits = untyped(
     daily_tokens: nullable(int),
     user_requests_per_minute: int,
     updated_at: dateTime,
+    /** KOBE-977: catalog models without prices (dollar budgets don't cap them); GET only. */
+    "unpriced_models?": arr(str),
   }),
 );
 

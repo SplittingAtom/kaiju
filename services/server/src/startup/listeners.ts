@@ -102,7 +102,11 @@ function modelPriceFetcher(sandbox: SandboxRuntime): NonNullable<AppOptions["mod
       },
       maxResponseBytes: PRICE_LIST_MAX_BYTES,
     });
-    const res = await client.request({ url, method: "GET", headers: { accept: "application/json" } });
+    const res = await client.request({
+      url,
+      method: "GET",
+      headers: { accept: "application/json" },
+    });
     const chunks: Buffer[] = [];
     for await (const c of res.body ?? []) chunks.push(Buffer.from(c));
     if (res.statusCode !== 200) throw new Error(`models.dev answered ${res.statusCode}`);

@@ -5,7 +5,12 @@
 //   node services/server/scripts/update-model-prices.mjs [path/to/api.json]
 // Without a path it downloads https://models.dev/api.json. Commit model-prices/models-dev.json.
 import { readFile, writeFile } from "node:fs/promises";
-import { BUNDLED_PROVIDERS, MODELS_DEV_URL, countPriced, reducePriceList } from "../dist/models/price-list.js";
+import {
+  BUNDLED_PROVIDERS,
+  MODELS_DEV_URL,
+  countPriced,
+  reducePriceList,
+} from "../dist/models/price-list.js";
 
 const from = process.argv[2];
 const raw = from

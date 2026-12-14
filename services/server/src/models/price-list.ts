@@ -238,9 +238,10 @@ export function candidateProviders(list: PriceList, provider: ProviderRef): stri
   };
   add(KIND_PROVIDER[provider.kind]);
   if (provider.kind === "openai_compatible") add(provider.id);
-  const host = provider.baseUrl && URL.canParse(provider.baseUrl)
-    ? normalizeHost(new URL(provider.baseUrl).hostname)
-    : null;
+  const host =
+    provider.baseUrl && URL.canParse(provider.baseUrl)
+      ? normalizeHost(new URL(provider.baseUrl).hostname)
+      : null;
   if (host) {
     for (const [id, p] of Object.entries(list)) {
       if (p.api && normalizeHost(new URL(p.api).hostname) === host) add(id);

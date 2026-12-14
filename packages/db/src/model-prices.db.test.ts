@@ -115,7 +115,10 @@ describe("model_prices history", () => {
   });
 
   it("is append-only for the app role", async () => {
-    for (const statement of [sql`UPDATE model_prices SET retired = true`, sql`DELETE FROM model_prices`]) {
+    for (const statement of [
+      sql`UPDATE model_prices SET retired = true`,
+      sql`DELETE FROM model_prices`,
+    ]) {
       const err = await app.db.execute(statement).then(
         () => null,
         (e: unknown) => e,

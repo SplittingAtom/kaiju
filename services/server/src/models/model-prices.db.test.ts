@@ -153,7 +153,9 @@ describe("Refresh prices (MP-3)", () => {
   });
 
   it("stores the reduced list and suggests from it once allowed", async () => {
-    await h.admin.query(`INSERT INTO egress_domains (domain, in_ceiling) VALUES ('models.dev', true)`);
+    await h.admin.query(
+      `INSERT INTO egress_domains (domain, in_ceiling) VALUES ('models.dev', true)`,
+    );
     answer = async () =>
       Buffer.from(
         JSON.stringify({

@@ -154,7 +154,11 @@ describe("suggestPrices", () => {
   });
 
   it("suggests limits without prices when models.dev has no price", () => {
-    const s = suggestPrices(list, { id: "anthropic", kind: "anthropic", baseUrl: null }, "no-price");
+    const s = suggestPrices(
+      list,
+      { id: "anthropic", kind: "anthropic", baseUrl: null },
+      "no-price",
+    );
     expect(s).toMatchObject({ input_usd_per_mtok: null, context_window: 8_192 });
   });
 });
