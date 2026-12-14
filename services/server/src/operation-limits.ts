@@ -97,6 +97,20 @@ export const OPERATION_LIMITS = {
     max: 20,
     message: "Too many memory previews. Wait a minute and try again.",
   },
+  /** My Approvals (KOBE-1005): revoking remembered approvals, one by one or in bulk. */
+  myApprovals: {
+    bucket: "my-approvals",
+    windowMs: MINUTE,
+    max: 120,
+    message: "Too many changes to your approvals. Wait a minute and try again.",
+  },
+  /** My Approvals' list across Workspaces (KOBE-1005): one read per Workspace of the member's. */
+  myApprovalsList: {
+    bucket: "my-approvals-list",
+    windowMs: MINUTE,
+    max: 30,
+    message: "Your approvals were loaded too often. Wait a minute and try again.",
+  },
   /** Creating and rotating a provider's SCIM tokens, per Site admin. */
   scimTokenCreate: {
     bucket: "scim-token-create",
