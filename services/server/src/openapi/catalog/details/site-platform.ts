@@ -30,6 +30,7 @@ import {
   addCatalogSchema,
   addProviderSchema,
   updateCatalogSchema,
+  priceSuggestionQuerySchema,
   updateProviderSchema,
 } from "../../../models/schemas.js";
 import { policySettingsBodySchema, siteRuleBodySchema } from "../../../policy/schemas.js";
@@ -362,8 +363,46 @@ const catalogView = obj({
   output_usd_per_mtok: price,
   cache_read_usd_per_mtok: price,
   cache_write_usd_per_mtok: price,
+  long_prompt: nullable(
+    obj({
+      threshold_tokens: int,
+      input_usd_per_mtok: num,
+      output_usd_per_mtok: num,
+      cache_read_usd_per_mtok: price,
+      cache_write_usd_per_mtok: price,
+    }),
+  ),
   created_at: dateTime,
   updated_at: dateTime,
+});
+/** KOBE-977: where price suggestions come from and whether "Refresh prices" can run. */
+const priceListStatus = obj({
+  kind: oneOfStrings("bundled", "refreshed"),
+  fetched_at: dateTime,
+  source: str,
+  refresh: obj({
+    available: bool,
+    "reason?": oneOfStrings("no_egress_proxy", "host_not_allowed"),
+  }),
+});
+const priceSuggestion = obj({
+  provider: str,
+  model: str,
+  input_usd_per_mtok: price,
+  output_usd_per_mtok: price,
+  cache_read_usd_per_mtok: price,
+  cache_write_usd_per_mtok: price,
+  long_prompt: nullable(
+    obj({
+      threshold_tokens: int,
+      input_usd_per_mtok: num,
+      output_usd_per_mtok: num,
+      cache_read_usd_per_mtok: price,
+      cache_write_usd_per_mtok: price,
+    }),
+  ),
+  context_window: nullable(int),
+  max_output_tokens: nullable(int),
 });
 /** KOBE-892: the logo in effect and where it comes from (a bundled icon, an upload, or neither). */
 const modelLogo = obj({
@@ -407,8 +446,35 @@ const modelsDetails: Readonly<Record<string, CatalogDetail>> = {
           reasoning_max_output_tokens: int,
           context_window: int,
         }),
+        price_list: priceListStatus,
       }),
     ),
+  },
+  "get /v1/site/models/price-suggestion": {
+    query: priceSuggestionQuerySchema,
+    response: untyped(
+      "SiteModelPriceSuggestion",
+      obj({
+        suggestion: nullable(priceSuggestion),
+        list: obj({ kind: oneOfStrings("bundled", "refreshed"), fetched_at: dateTime }),
+      }),
+    ),
+    responseDescription:
+      "Prices and limits models.dev lists for the model (null: none), to prefill the catalog " +
+      "editor; nothing changes until the catalog entry is saved.",
+    errors: ["400", "404"],
+  },
+  "post /v1/site/models/price-list/refresh": {
+    body: null,
+    response: untyped(
+      "SiteModelPriceListRefreshed",
+      obj({ providers: int, models: int, price_list: priceListStatus }),
+    ),
+    responseDescription:
+      "Fetches models.dev through the egress proxy (audited `models.prices.refreshed`). " +
+      "`price_host_not_allowed` (409) unless the Site egress ceiling allows models.dev; " +
+      "`price_refresh_failed` or `price_refresh_unavailable` (503).",
+    errors: ["409", "503"],
   },
   "put /v1/site/models/logos/{target}/{id}": {
     body: named("ChooseModelLogoBody", chooseLogoSchema),

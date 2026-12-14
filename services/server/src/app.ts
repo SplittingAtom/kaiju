@@ -69,6 +69,7 @@ import type { TracingSync } from "./tracing/runtime.js";
 import type { TracingHelm } from "./tracing/settings.js";
 import type { Resolve } from "@kaiju/telemetry";
 import { siteModelsRoutes } from "./routes/site-models.js";
+import type { PriceListFetcher } from "./models/price-list-store.js";
 import { modelLogoFileRoutes, siteModelLogoRoutes } from "./routes/site-model-logos.js";
 import { siteLegalHoldRoutes } from "./routes/site-legal-hold.js";
 import { siteWideLegalHoldRoutes } from "./routes/site-wide-legal-hold.js";
@@ -198,6 +199,8 @@ export interface AppOptions {
   readonly skillMirror?: SkillMirrorHandle;
   /** Governed skill import's fetcher (KOBE-344): through the egress proxy. */
   readonly skillImport?: ImportDeps;
+  /** The models.dev price list's fetcher (KOBE-977): through the egress proxy. */
+  readonly modelPriceFetcher?: PriceListFetcher;
   /** HSTS `includeSubDomains` (KOBE-695); HSTS itself follows the public URL's scheme. */
   readonly hstsIncludeSubDomains?: boolean;
   /** Who limits requests at the ingress (KOBE-811), for the Site health view; unset: unknown. */
@@ -470,7 +473,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/site/audit", siteAuditRoutes(deps));
   api.route("/site/egress-ceiling", siteEgressRoutes(deps));
   api.route("/site/models/logos", siteModelLogoRoutes(deps));
-  api.route("/site/models", siteModelsRoutes(deps));
+  api.route("/site/models", siteModelsRoutes(deps, options.modelPriceFetcher));
   api.route("/site/usage", siteUsageRoutes(deps));
   api.route("/site/budget", siteBudgetRoutes(deps));
   api.route("/site/break-glass", siteBreakGlassRoutes(deps));

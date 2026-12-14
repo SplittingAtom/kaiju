@@ -10,6 +10,7 @@ import {
   providerKeyContext,
   sql,
   type KaijuDb,
+  type KaijuTx,
   type ModelProviderKind,
   type SecretBox,
 } from "@kaiju/db";
@@ -20,6 +21,7 @@ import {
   type AddCatalogInput,
   type AddProviderInput,
   type CatalogExpected,
+  type LongPromptInput,
   type UpdateCatalogInput,
   type UpdateProviderInput,
 } from "./schemas.js";
@@ -77,8 +79,21 @@ export interface CatalogView {
   readonly output_usd_per_mtok: number | null;
   readonly cache_read_usd_per_mtok: number | null;
   readonly cache_write_usd_per_mtok: number | null;
+  /**
+   * KOBE-977 (MP-6): prices for a prompt (input + cache tokens) above `threshold_tokens`; null:
+   * one price for every prompt. Cache prices null: the tier's input price.
+   */
+  readonly long_prompt: LongPromptView | null;
   readonly created_at: string;
   readonly updated_at: string;
+}
+
+export interface LongPromptView {
+  readonly threshold_tokens: number;
+  readonly input_usd_per_mtok: number;
+  readonly output_usd_per_mtok: number;
+  readonly cache_read_usd_per_mtok: number | null;
+  readonly cache_write_usd_per_mtok: number | null;
 }
 
 export interface GatewayStatusView {
@@ -122,6 +137,16 @@ export const catalogView = (r: CatalogRow, kind: ModelProviderKind): CatalogView
   output_usd_per_mtok: r.outputUsdPerMtok,
   cache_read_usd_per_mtok: r.cacheReadUsdPerMtok,
   cache_write_usd_per_mtok: r.cacheWriteUsdPerMtok,
+  long_prompt:
+    r.longPromptTokens === null || r.longInputUsdPerMtok === null || r.longOutputUsdPerMtok === null
+      ? null
+      : {
+          threshold_tokens: r.longPromptTokens,
+          input_usd_per_mtok: r.longInputUsdPerMtok,
+          output_usd_per_mtok: r.longOutputUsdPerMtok,
+          cache_read_usd_per_mtok: r.longCacheReadUsdPerMtok,
+          cache_write_usd_per_mtok: r.longCacheWriteUsdPerMtok,
+        },
   created_at: r.createdAt.toISOString(),
   updated_at: r.updatedAt.toISOString(),
 });
@@ -364,17 +389,88 @@ interface Prices {
   readonly outputUsdPerMtok: number | null;
   readonly cacheReadUsdPerMtok: number | null;
   readonly cacheWriteUsdPerMtok: number | null;
+  /** The long-prompt tier (KOBE-977); absent or null: none. */
+  readonly longPromptTokens?: number | null;
 }
+
+/** The long-prompt tier's columns (KOBE-977, MP-6). */
+interface LongPriceColumns {
+  readonly longPromptTokens: number | null;
+  readonly longInputUsdPerMtok: number | null;
+  readonly longOutputUsdPerMtok: number | null;
+  readonly longCacheReadUsdPerMtok: number | null;
+  readonly longCacheWriteUsdPerMtok: number | null;
+}
+const NO_LONG_PROMPT: LongPriceColumns = {
+  longPromptTokens: null,
+  longInputUsdPerMtok: null,
+  longOutputUsdPerMtok: null,
+  longCacheReadUsdPerMtok: null,
+  longCacheWriteUsdPerMtok: null,
+};
+
+/** The tier's columns from a request: undefined keeps `before`, null removes it. */
+function longPromptColumns(
+  input: LongPromptInput | undefined,
+  before: LongPriceColumns,
+): LongPriceColumns {
+  if (input === undefined) {
+    return {
+      longPromptTokens: before.longPromptTokens,
+      longInputUsdPerMtok: before.longInputUsdPerMtok,
+      longOutputUsdPerMtok: before.longOutputUsdPerMtok,
+      longCacheReadUsdPerMtok: before.longCacheReadUsdPerMtok,
+      longCacheWriteUsdPerMtok: before.longCacheWriteUsdPerMtok,
+    };
+  }
+  if (input === null) return NO_LONG_PROMPT;
+  return {
+    longPromptTokens: input.threshold_tokens,
+    longInputUsdPerMtok: input.input_usd_per_mtok,
+    longOutputUsdPerMtok: input.output_usd_per_mtok,
+    longCacheReadUsdPerMtok: input.cache_read_usd_per_mtok ?? null,
+    longCacheWriteUsdPerMtok: input.cache_write_usd_per_mtok ?? null,
+  };
+}
+
+type AllPrices = Prices & LongPriceColumns;
+
+/**
+ * The price-history row the catalog trigger just wrote for `alias` (KOBE-977), for the audit
+ * event: the history holds the amounts.
+ */
+async function latestPriceId(tx: KaijuTx, alias: string): Promise<{ priceId?: string }> {
+  const res = await tx.execute<{ id: string }>(
+    sql`SELECT id FROM model_prices WHERE alias = ${alias}
+         ORDER BY effective_from DESC, id DESC LIMIT 1`,
+  );
+  const id = res.rows[0]?.id;
+  return id === undefined ? {} : { priceId: id };
+}
+
+const PRICE_COLUMNS = [
+  "inputUsdPerMtok",
+  "outputUsdPerMtok",
+  "cacheReadUsdPerMtok",
+  "cacheWriteUsdPerMtok",
+  "longPromptTokens",
+  "longInputUsdPerMtok",
+  "longOutputUsdPerMtok",
+  "longCacheReadUsdPerMtok",
+  "longCacheWriteUsdPerMtok",
+] as const;
+const pricesDiffer = (a: AllPrices, b: AllPrices) => PRICE_COLUMNS.some((k) => a[k] !== b[k]);
 
 /**
  * KOBE-43 review: prices come as a set: input and output together (one without the other would
- * leave every call unpriced), cache prices only on top of them. A model without prices is capped
- * by token budgets instead (KOBE-42).
+ * leave every call unpriced), cache prices only on top of them, and a long-prompt tier (KOBE-977)
+ * only on top of them too. A model without prices is capped by token budgets instead (KOBE-42).
  */
 export function partialPrices(p: Prices): boolean {
   const base = [p.inputUsdPerMtok, p.outputUsdPerMtok].filter((v) => v !== null).length;
   const cache = p.cacheReadUsdPerMtok !== null || p.cacheWriteUsdPerMtok !== null;
-  return base === 1 || (base === 0 && cache);
+  const long = p.longPromptTokens !== undefined && p.longPromptTokens !== null;
+  return base === 1 || (base === 0 && (cache || long));
 }
 
 export async function addCatalogEntry(
@@ -406,16 +502,14 @@ export async function addCatalogEntry(
     if (existing) return { ok: false, error: "exists" };
     const [{ n } = { n: 0 }] = await tx.select({ n: count() }).from(modelCatalog);
     if (n >= MAX_CATALOG_ENTRIES) return { ok: false, error: "too_many" };
-    if (
-      partialPrices({
-        inputUsdPerMtok: input.input_usd_per_mtok ?? null,
-        outputUsdPerMtok: input.output_usd_per_mtok ?? null,
-        cacheReadUsdPerMtok: input.cache_read_usd_per_mtok ?? null,
-        cacheWriteUsdPerMtok: input.cache_write_usd_per_mtok ?? null,
-      })
-    ) {
-      return { ok: false, error: "partial_prices" };
-    }
+    const prices: AllPrices = {
+      inputUsdPerMtok: input.input_usd_per_mtok ?? null,
+      outputUsdPerMtok: input.output_usd_per_mtok ?? null,
+      cacheReadUsdPerMtok: input.cache_read_usd_per_mtok ?? null,
+      cacheWriteUsdPerMtok: input.cache_write_usd_per_mtok ?? null,
+      ...longPromptColumns(input.long_prompt, NO_LONG_PROMPT),
+    };
+    if (partialPrices(prices)) return { ok: false, error: "partial_prices" };
     const thinking = checkCatalogThinking(
       input.thinking === undefined ? undefined : policyOf(input.thinking, input.model),
       NO_THINKING,
@@ -434,10 +528,7 @@ export async function addCatalogEntry(
         ...(input.input_modalities === undefined
           ? {}
           : { inputModalities: input.input_modalities }),
-        inputUsdPerMtok: input.input_usd_per_mtok ?? null,
-        outputUsdPerMtok: input.output_usd_per_mtok ?? null,
-        cacheReadUsdPerMtok: input.cache_read_usd_per_mtok ?? null,
-        cacheWriteUsdPerMtok: input.cache_write_usd_per_mtok ?? null,
+        ...prices,
         ...limits,
         reasoning: input.reasoning ?? false,
         ...thinkingColumns(thinking.policy),
@@ -452,7 +543,8 @@ export async function addCatalogEntry(
         change: "added",
         providerId: input.provider_id,
         model: input.model,
-        pricesChanged: PRICE_KEYS.some((k) => input[k] !== undefined && input[k] !== null),
+        pricesChanged: prices.inputUsdPerMtok !== null,
+        ...(await latestPriceId(tx, input.alias)),
         thinking: thinking.policy,
       },
     });
@@ -507,11 +599,12 @@ export async function updateCatalogEntry(
       .where(eq(modelProviders.id, providerId))
       .for("share");
     if (!provider) return { ok: false, error: "provider_not_found" };
-    const prices = {
+    const prices: AllPrices = {
       inputUsdPerMtok: keep(input.input_usd_per_mtok, before.inputUsdPerMtok),
       outputUsdPerMtok: keep(input.output_usd_per_mtok, before.outputUsdPerMtok),
       cacheReadUsdPerMtok: keep(input.cache_read_usd_per_mtok, before.cacheReadUsdPerMtok),
       cacheWriteUsdPerMtok: keep(input.cache_write_usd_per_mtok, before.cacheWriteUsdPerMtok),
+      ...longPromptColumns(input.long_prompt, before),
     };
     if (partialPrices(prices)) return { ok: false, error: "partial_prices" };
     const limits = {
@@ -566,11 +659,8 @@ export async function updateCatalogEntry(
         ...(JSON.stringify(catalogThinking(entry)) === JSON.stringify(catalogThinking(before))
           ? {}
           : { thinking: catalogThinking(entry) }),
-        pricesChanged:
-          entry.inputUsdPerMtok !== before.inputUsdPerMtok ||
-          entry.outputUsdPerMtok !== before.outputUsdPerMtok ||
-          entry.cacheReadUsdPerMtok !== before.cacheReadUsdPerMtok ||
-          entry.cacheWriteUsdPerMtok !== before.cacheWriteUsdPerMtok,
+        pricesChanged: pricesDiffer(entry, before),
+        ...(pricesDiffer(entry, before) ? await latestPriceId(tx, alias) : {}),
       },
     });
     return { ok: true, entry: catalogView(entry, provider.kind) };
@@ -598,13 +688,6 @@ export async function deleteCatalogEntry(db: KaijuDb, alias: string): Promise<bo
     return true;
   });
 }
-
-const PRICE_KEYS = [
-  "input_usd_per_mtok",
-  "output_usd_per_mtok",
-  "cache_read_usd_per_mtok",
-  "cache_write_usd_per_mtok",
-] as const;
 
 /** An optional update field: undefined keeps the old value, null clears it. */
 const keep = <T>(next: T | null | undefined, before: T | null): T | null =>

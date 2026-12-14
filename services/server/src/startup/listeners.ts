@@ -12,6 +12,7 @@ import type { SandboxRuntime } from "../sandbox/runtime.js";
 import { providerLiveness, sandboxWireVerifier } from "../sandbox-wire/provider-auth.js";
 import { skillEvalFixtureRoutes } from "../skills/evals/fixture-routes.js";
 import { egressProxyUrl } from "../skills/mirror/config.js";
+import { PRICE_LIST_MAX_BYTES } from "../models/price-list-store.js";
 import { mirrorHttpClient } from "../skills/mirror/http-client.js";
 import { IMPORT_FETCH_MAX_BYTES } from "../skills/import/service.js";
 import { skillSandboxRoutes } from "../skills/sandbox-routes.js";
@@ -82,6 +83,30 @@ function skillImport(sandbox: SandboxRuntime): NonNullable<AppOptions["skillImpo
         },
         maxResponseBytes: IMPORT_FETCH_MAX_BYTES,
       }),
+  };
+}
+
+/**
+ * The models.dev price list's fetcher (KOBE-977, MP-3): one GET through the egress proxy with a
+ * site token (the proxy allows only hosts in the site egress ceiling), no redirects, bounded.
+ */
+function modelPriceFetcher(sandbox: SandboxRuntime): NonNullable<AppOptions["modelPriceFetcher"]> {
+  return async (url: string) => {
+    const client = mirrorHttpClient({
+      deadlineAt: Date.now() + 60_000,
+      remote: url,
+      credentials: null,
+      proxy: {
+        url: egressProxyUrl(sandbox.settings),
+        token: () => signSiteEgressToken("model-prices", sandbox.sessionKeys["kobe.egress-proxy"]),
+      },
+      maxResponseBytes: PRICE_LIST_MAX_BYTES,
+    });
+    const res = await client.request({ url, method: "GET", headers: { accept: "application/json" } });
+    const chunks: Buffer[] = [];
+    for await (const c of res.body ?? []) chunks.push(Buffer.from(c));
+    if (res.statusCode !== 200) throw new Error(`models.dev answered ${res.statusCode}`);
+    return Buffer.concat(chunks);
   };
 }
 
@@ -229,6 +254,7 @@ export async function startListeners(i: ListenersInput): Promise<Listeners> {
         ...(sandbox
           ? {
               skillImport: skillImport(sandbox),
+              modelPriceFetcher: modelPriceFetcher(sandbox),
               sessionUsage: sessionUsage(sandbox),
             }
           : {}),

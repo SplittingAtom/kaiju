@@ -110,7 +110,7 @@ export const EGRESS_EVENTS = {
    * mirror; actor: system), aggregated like `egress.connection`: the job, never a token.
    */
   "egress.site_connection": event("site", {
-    job: z.enum(["skill-mirror", "skill-import"]),
+    job: z.enum(["skill-mirror", "skill-import", "model-prices"]),
     domain: egressDomain.optional(),
     port: z.number().int().min(1).max(65535).optional(),
     outcome: z.enum(["allowed", "blocked", "failed"]),

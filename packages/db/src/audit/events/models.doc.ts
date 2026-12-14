@@ -18,8 +18,12 @@ export const MODELS_EVENT_DOCS = {
   },
   "models.catalog.changed": {
     fields:
-      "`alias`, `change` (added, updated, removed), `providerId?`, `model?`, `pricesChanged?` (KOBE-43)",
-    when: "A catalog alias was added, re-pointed, re-priced or removed (removal also disables it for every team)",
+      "`alias`, `change` (added, updated, removed), `providerId?`, `model?`, `pricesChanged?` (KOBE-43), `priceId?` (the price-history row the change started, KOBE-977; the amounts are there, not in the event)",
+    when: "A catalog alias was added, re-pointed, re-priced or removed (removal also disables it for every team); a price change starts a new row of the price history, so past spend keeps its price",
+  },
+  "models.prices.refreshed": {
+    fields: "`outcome` (ok, failed, not_allowed), `providers`, `models` (counts)",
+    when: "A Site admin refreshed the models.dev price list through the egress proxy (KOBE-977); `not_allowed` when the site egress ceiling does not allow its host",
   },
   "models.followups.changed": {
     fields: "`enabled`",
