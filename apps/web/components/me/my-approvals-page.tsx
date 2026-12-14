@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { getTimeZone, listMyRules, putTimeZone, revokeMyRule } from "../../lib/admin/api/remember";
+import { getTimeZone, putTimeZone } from "../../lib/admin/api/remember";
 import { useTeamAccess } from "../admin/console-context";
 import { MutationStatus } from "../admin/error-notice";
 import { ResourceView } from "../admin/parts";
-import { RememberedRules } from "../admin/remembered-rules";
 import { useMutation, useResource } from "../admin/use-resource";
 import { Button, Field, PageHeader, Section, TextInput } from "../ui/console";
+import { MyRememberedApprovals } from "./my-remembered-approvals";
 
 const HEADING = "your-approvals";
 
@@ -21,9 +21,10 @@ function browserTimeZone(): string | undefined {
 }
 
 /**
- * My area, Approvals (KOBE-289 ac-4): the member's remembered approvals in the active team (tool,
- * how long, exact action, expiry, last use) with Revoke, and the time zone "until end of today"
- * uses. Revoking takes effect at the next tool call; the server enforces every scope.
+ * My area, Approvals (KOBE-289 ac-4): the member's remembered approvals (tool, how long, exact
+ * action, expiry, last use) with Revoke, from every Workspace they belong to (KOBE-1005), and the
+ * time zone "until end of today" uses. Revoking takes effect at the next tool call; the server
+ * enforces every scope.
  */
 export function MyApprovalsPage() {
   const teamId = useTeamAccess().team.id;
@@ -31,14 +32,12 @@ export function MyApprovalsPage() {
     <>
       <PageHeader
         title="Approvals"
-        description="Approvals you asked Kaiju to remember in this team. A remembered approval lets that tool run without asking, only in your own interactive conversations: never in scheduled or auto runs, and never past your team's deny or ask rules."
+        description="Approvals you asked Kaiju to remember, across your Workspaces. A remembered approval lets that tool run without asking in the Workspace it was remembered in, only in your own interactive conversations: never in scheduled or auto runs, and never past that Workspace's deny or ask rules."
       />
       <Section id={HEADING} title="Remembered approvals">
-        <RememberedRules
-          caption="Your remembered approvals"
+        <MyRememberedApprovals
+          currentTeamId={teamId}
           headingId={HEADING}
-          load={() => listMyRules(teamId)}
-          revoke={(id) => revokeMyRule(teamId, id)}
           empty="Nothing remembered. Approval cards let you remember an approval for this conversation, today, this run or longer."
         />
       </Section>

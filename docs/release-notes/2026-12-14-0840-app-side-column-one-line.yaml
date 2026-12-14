@@ -1,0 +1,5 @@
+title: An app open in the side column is one line in the conversation
+summary: While an app is open in the artifact column, its tool call is a single line with no "Opened in the side column" below it. Click the line to bring the app's tab to the front.
+guide: connectors-and-apps.md#apps-in-answers
+audience: member
+icon: plug

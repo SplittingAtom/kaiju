@@ -13,7 +13,6 @@ import {
 import { listAppResults, type AppResultView } from "../../lib/apps/app-results";
 import { MAX_LIVE_FRAMES, releaseSlot, takeSlot } from "../../lib/apps/live-slots";
 import { approvalKey, runToolKey } from "../../lib/chat/markers";
-import { isThreadRunning } from "../../lib/chat/thread-state";
 import { useChatSession, useKaijuExtras } from "../chat/kaiju-runtime";
 
 /**
@@ -32,20 +31,12 @@ export interface ThreadApps {
    * not place still finds its result.
    */
   readonly byTool: ReadonlyMap<string, AppResultView>;
-  /** Rail-launched app cards in the thread, by entry id (KOBE-440). */
-  readonly byEntry: ReadonlyMap<string, AppResultView>;
-  /** Cards launched during the run, waiting for it to end (KOBE-440), in launch order. */
-  readonly queued: readonly AppResultView[];
-  /** Reads the list again (a launch or a removal). */
-  reload(): void;
   /**
-   * Waiting cards that went away without being inserted or removed by the member: the server
-   * dropped them at the run's end (KOBE-440 review LOW-2). Titles, for the notice.
+   * Launched app cards in the thread, by entry id (KOBE-440). The web launches none since
+   * KOBE-975; older cards, and ones launched through the API, still render. A card still waiting
+   * for a run is left out until the server inserts it.
    */
-  readonly dropped: readonly string[];
-  /** The member removes a waiting card: its disappearance is no drop. */
-  forget(resultRef: string): void;
-  dismissDropped(): void;
+  readonly byEntry: ReadonlyMap<string, AppResultView>;
   /** Cards holding a live frame, least recently in view first. */
   readonly live: readonly string[];
   /** A slot for `key`; `force` (the member asked) retires the least recent frame. */
@@ -69,12 +60,6 @@ export interface ThreadApps {
 
 const NONE: ReadonlyMap<string, AppResultView> = new Map();
 
-/**
- * Re-reads of the list while cards wait on an idle thread (KOBE-415): the server inserts them in
- * the promotion that follows a run's end, a transaction after the one the end's reads may see.
- * Backs off from the first delay; a later run's end or a launch reads again anyway.
- */
-export const WAITING_RECHECK_MS = [500, 1_000, 2_000, 4_000, 8_000] as const;
 const ThreadAppsContext = createContext<ThreadApps | null>(null);
 
 export function useThreadApps(): ThreadApps | null {
@@ -113,7 +98,6 @@ export function ThreadAppsProvider({ children }: { readonly children: ReactNode 
   const { teamId } = useChatSession();
   const threadId = extras?.state.threadId ?? null;
   const ended = extras?.state.live?.terminal ? extras.state.live.runId : null;
-  const running = extras ? isThreadRunning(extras.state) : false;
   const markers = useLiveMarkers();
   const [read, setRead] = useState<{
     threadId: string;
@@ -136,16 +120,6 @@ export function ThreadAppsProvider({ children }: { readonly children: ReactNode 
   useEffect(() => {
     if (ended !== null || markers !== "") load();
   }, [ended, markers, load]);
-  // A rail launch or a removed chip (KOBE-440): the cards and the thread's entries changed.
-  const session = useChatSession();
-  const controller = extras?.controller ?? null;
-  useEffect(() => {
-    if (threadId === null) return undefined;
-    return session.appCards.listen(threadId, () => {
-      load();
-      void controller?.refresh();
-    });
-  }, [session, threadId, load, controller]);
   // Another thread: no frame of the last one stays live.
   useEffect(() => setLive([]), [threadId]);
 
@@ -186,32 +160,6 @@ export function ThreadAppsProvider({ children }: { readonly children: ReactNode 
           ),
     [results],
   );
-  const queued = useMemo(
-    () => (results === null ? [] : results.filter((r) => r.queued === true)),
-    [results],
-  );
-  // Waiting cards seen before, and the ones the member removed (KOBE-440 review LOW-2).
-  const waiting = useRef(new Map<string, string>());
-  const removed = useRef(new Set<string>());
-  const [dropped, setDropped] = useState<readonly string[]>([]);
-  useEffect(() => {
-    if (results === null) return;
-    const present = new Set(results.map((r) => r.resultRef));
-    const gone = [...waiting.current].filter(
-      ([ref]) => !present.has(ref) && !removed.current.has(ref),
-    );
-    if (gone.length > 0) setDropped((prev) => [...prev, ...gone.map(([, title]) => title)]);
-    // A waiting card now has its entry (KOBE-415): the thread read after the run's end may have
-    // come before the insertion, so read the entries again.
-    const inserted = results.some((r) => waiting.current.has(r.resultRef) && r.queued !== true);
-    if (inserted) void controller?.refresh();
-    waiting.current = new Map(queued.map((r) => [r.resultRef, r.app?.title ?? r.tool]));
-  }, [results, queued, controller]);
-  useWaitingRecheck(queued.length > 0 && !running, load);
-  useEffect(() => {
-    waiting.current = new Map();
-    setDropped([]);
-  }, [threadId]);
   const placed = useMemo(() => placedCards(results), [results]);
   const opened = useRef(new Set<string>());
   useEffect(() => {
@@ -227,8 +175,6 @@ export function ThreadAppsProvider({ children }: { readonly children: ReactNode 
     (key: string) => setFailed((prev) => (prev.has(key) ? prev : new Set([...prev, key]))),
     [],
   );
-  const forget = useCallback((ref: string) => removed.current.add(ref), []);
-  const dismissDropped = useCallback(() => setDropped([]), []);
   const take = useCallback((key: string, force: boolean) => {
     setLive((prev) => takeSlot(prev, key, force));
   }, []);
@@ -241,14 +187,9 @@ export function ThreadAppsProvider({ children }: { readonly children: ReactNode 
       byRun,
       byTool,
       byEntry,
-      queued,
       live,
       take,
       release,
-      reload: load,
-      dropped,
-      forget,
-      dismissDropped,
       placed,
       autoOpened,
       markAutoOpened,
@@ -267,14 +208,9 @@ export function ThreadAppsProvider({ children }: { readonly children: ReactNode 
       byRun,
       byTool,
       byEntry,
-      queued,
       live,
       take,
       release,
-      load,
-      dropped,
-      forget,
-      dismissDropped,
     ],
   );
   return <ThreadAppsContext.Provider value={value}>{children}</ThreadAppsContext.Provider>;
@@ -287,22 +223,4 @@ function placedCards(results: readonly AppResultView[] | null): readonly string[
     (r) => r.view === "app" && r.queued !== true && r.app?.placement === "artifacts",
   );
   return placed.slice(-MAX_LIVE_FRAMES).map((r) => r.resultRef);
-}
-
-/** While `waiting` (cards wait on an idle thread), reads the list again with backoff. */
-function useWaitingRecheck(waiting: boolean, load: () => void): void {
-  useEffect(() => {
-    if (!waiting) return undefined;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const next = (attempt: number) => {
-      const delay = WAITING_RECHECK_MS[attempt];
-      if (delay === undefined) return;
-      timer = setTimeout(() => {
-        load();
-        next(attempt + 1);
-      }, delay);
-    };
-    next(0);
-    return () => clearTimeout(timer);
-  }, [waiting, load]);
 }

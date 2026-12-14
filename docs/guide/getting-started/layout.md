@@ -56,8 +56,8 @@ Below the top line are two tabs. **Files** shows the workspace tree: your projec
 files**. The gear icon beside the **Projects** heading (**Manage projects**) opens the projects
 page. **Apps** appears only when a site admin has placed an app in the rail for you; it runs one
 picker app you choose from its list. With the keyboard, Left and Right (or Home and End) move
-between the tabs. The message box's **+** menu (**Browse apps**), **Mod+Shift+X** and the command
-palette also select the Apps tab; **Mod+Shift+F** selects Files. The rail opens on whichever tab
+between the tabs. **Mod+Shift+X** and the command palette's **Browse apps** also select the Apps
+tab; **Mod+Shift+F** selects Files. The rail opens on whichever tab
 you used last. See [Connectors and apps](../connectors-and-apps.md).
 
 Drag the rail's right edge to make it wider or narrower. As it narrows, the Files rows keep their

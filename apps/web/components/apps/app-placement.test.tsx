@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options {"settings":{"disableIframePageLoading":true,"handleDisabledFileLoadingAsSuccess":true},"width":1280,"height":800}
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
@@ -12,7 +11,7 @@ import { BRIDGE_ATTACHED_ATTR } from "./app-frame";
 /**
  * KOBE-531 (spec MA3 as amended 2026-10-31): a site admin places an app. `chat` is the card as
  * before; `artifacts` opens the card's app in the artifact column by itself (the card shows the
- * stub), live and on a reopened thread, one tab per card with the newest active, within the
+ * one line that brings its tab forward, KOBE-976), live and on a reopened thread, one tab per card with the newest active, within the
  * thread's 3 live frames; closing the tab returns the frame to the card; under 820 px nothing
  * opens by itself. An app's `ui/request-display-mode` never moves a frame (ac-7).
  */
@@ -75,6 +74,18 @@ const tabNames = () =>
     : [];
 const cards = () => [...document.querySelectorAll<HTMLElement>("[data-kaiju-app-card-entry]")];
 const inColumn = (f: Element) => f.closest("[role=tabpanel]") !== null;
+const SIDE = /open in the side column/i;
+/** The card's one line while its app is open in the side column (KOBE-976). */
+const sideLine = (card: HTMLElement) =>
+  within(card).findByRole("button", { name: SIDE }, { timeout: 4_000 });
+const hasSideLine = (card: HTMLElement) =>
+  within(card).queryByRole("button", { name: SIDE }) !== null;
+/** No placeholder line under the header ("Opened in the side column" is gone, KOBE-976). */
+function expectOneLine(card: HTMLElement) {
+  expect(within(card).queryByText("Opened in the side column")).toBeNull();
+  expect(card.querySelector("[data-kaiju-app-placeholder]")).toBeNull();
+  expect(must(card.querySelector("[data-kaiju-app-card]")).textContent).toBe("");
+}
 
 describe("app placement in the conversation (KOBE-531 ac-5)", () => {
   it("chat: the card renders its app as before, nothing opens in the column", async () => {
@@ -89,7 +100,7 @@ describe("app placement in the conversation (KOBE-531 ac-5)", () => {
     expect(screen.getByRole("button", { name: "Expand" })).toBeTruthy();
   });
 
-  it("artifacts on a reopened thread: one tab per card, newest active, the cards show the stub", async () => {
+  it("artifacts on a reopened thread: one tab per card, newest active, each card one line", async () => {
     const t = answered();
     fake.addAppCard(t, QUERY);
     fake.addAppCard(t, { ...QUERY, title: "Lake Query 2" });
@@ -99,8 +110,10 @@ describe("app placement in the conversation (KOBE-531 ac-5)", () => {
       timeout: 4_000,
     });
     const [first, second, third] = cards();
-    await within(must(first)).findByText("Opened in the side column");
-    await within(must(second)).findByText("Opened in the side column");
+    await sideLine(must(first));
+    await sideLine(must(second));
+    expectOneLine(must(first));
+    expectOneLine(must(second));
     // The chat card renders inline beside them: three live frames in all.
     await waitFor(() =>
       expect(within(must(third)).getByTitle(frameTitle(EXPLORER.title))).toBeTruthy(),
@@ -124,29 +137,8 @@ describe("app placement in the conversation (KOBE-531 ac-5)", () => {
     });
     await new Promise((r) => setTimeout(r, 200));
     expect(tabNames()).toEqual([]);
-    expect(within(card).queryByText("Opened in the side column")).toBeNull();
+    expect(hasSideLine(card)).toBe(false);
     expect(within(card).getByRole("button", { name: "Expand" })).toBeTruthy();
-  });
-
-  it("a + menu launch of an artifacts app opens its tab at once (the card is the stub)", async () => {
-    fake.teamApps = [QUERY];
-    const t = answered();
-    openApp(fake, t);
-    // The rail lists no apps since KOBE-559: launches go through the composer's + menu.
-    const user = userEvent.setup();
-    (await screen.findByRole("button", { name: "Add to your message" })).focus();
-    await user.keyboard("{Enter}");
-    const menu = await screen.findByRole("menu", {}, { timeout: 4_000 });
-    within(menu).getByRole("menuitem", { name: /^Apps/ }).focus();
-    await user.keyboard("{ArrowRight}");
-    const sub = await screen.findByRole("menu", { name: "Apps" }, { timeout: 4_000 });
-    await user.click(
-      await within(sub).findByRole("menuitem", { name: /Lake Query/ }, { timeout: 4_000 }),
-    );
-    await waitFor(() => expect(tabNames()).toEqual(["Lake Query*"]), { timeout: 4_000 });
-    const card = await waitFor(() => must(cards()[0]));
-    await within(card).findByText("Opened in the side column");
-    expect(screen.queryAllByTitle(frameTitle(QUERY.title)).filter(inColumn)).toHaveLength(1);
   });
 
   it("keeps the thread's 3 live frames: only the newest 3 placed cards open", async () => {
@@ -161,7 +153,7 @@ describe("app placement in the conversation (KOBE-531 ac-5)", () => {
       timeout: 4_000,
     });
     const oldest = must(cards()[0]);
-    expect(within(oldest).queryByText("Opened in the side column")).toBeNull();
+    expect(hasSideLine(oldest)).toBe(false);
   });
 
   it("under 820 px nothing opens by itself: the card keeps Expand", async () => {
@@ -174,7 +166,7 @@ describe("app placement in the conversation (KOBE-531 ac-5)", () => {
       timeout: 4_000,
     });
     expect(within(card).getByRole("button", { name: "Expand" })).toBeTruthy();
-    expect(within(card).queryByText("Opened in the side column")).toBeNull();
+    expect(hasSideLine(card)).toBe(false);
     expect(tabNames()).toEqual([]);
   });
 });
@@ -222,7 +214,8 @@ describe("an app's display-mode request never moves it (KOBE-531 ac-7)", () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(tabNames()).toEqual(["Lake Query*"]);
     const card = must(cards()[0]);
-    expect(within(card).getByText("Opened in the side column")).toBeTruthy();
+    expect(hasSideLine(card)).toBe(true);
+    expectOneLine(card);
     expect(within(card).queryByTitle(frameTitle(QUERY.title))).toBeNull();
   });
 });
