@@ -1,8 +1,11 @@
 import { getMembership, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../../audit/record.js";
 import type { BlobStore } from "../../retention/blobs.js";
-import { resolveRunModel } from "../../runs/models.js";
-import { startSkillEval, type StartRefusal } from "../evals/start.js";
+import { EVAL_CASES_PATH } from "@kaiju/protocol";
+import { parseSkillEvalSuite } from "@kaiju/protocol/skill-evals";
+import { unzipSync } from "fflate";
+import { runModelFor, siteJudgeFor, startSkillEval, type StartRefusal } from "../evals/start.js";
+import { readPackage } from "./review-diff.js";
 import { cancelEvalRun } from "../evals/store.js";
 import { dutiesProblem } from "./review-duties.js";
 import { DECIDABLE_STATES, PROBLEMS, type Problem } from "./review-problems.js";
@@ -68,6 +71,41 @@ export const REGISTRY_NO_MODEL = {
     "The Registry team has no default model enabled, so a re-run has nothing to run on: its team admin enables one, and the Site judge, on its Models page.",
 } as const;
 
+export const REGISTRY_JUDGE_UNAVAILABLE = {
+  code: "site_judge_unavailable",
+  message:
+    "The suite has judged cases, and the Site judge is not set or not enabled in the Registry team: set it in the Skill Registry settings (Kaiju enables it there), or enable it on the team's Models page.",
+} as const;
+
+/** What a re-run's suite asks of the Registry team: its own model, and whether it is judged. */
+interface SuiteNeeds {
+  readonly model: string | undefined;
+  readonly judged: boolean;
+}
+
+const UNKNOWN_SUITE: SuiteNeeds = { model: undefined, judged: false };
+
+/**
+ * The version's suite, read from its package for the up-front check (KOBE-995 review). Anything
+ * unreadable asks nothing here: the start itself reads the package again and says what is wrong.
+ */
+async function suiteNeeds(blobs: BlobStore | undefined, v: VersionRow): Promise<SuiteNeeds> {
+  if (!blobs) return UNKNOWN_SUITE;
+  try {
+    const zip = await readPackage(blobs, v);
+    const bytes = zip ? unzipSync(zip)[EVAL_CASES_PATH] : undefined;
+    if (!bytes) return UNKNOWN_SUITE;
+    const parsed = parseSkillEvalSuite(new TextDecoder().decode(bytes));
+    if (!parsed.ok) return UNKNOWN_SUITE;
+    return {
+      model: parsed.suite.model,
+      judged: parsed.suite.cases.some((c) => c.expect.judge !== undefined),
+    };
+  } catch {
+    return UNKNOWN_SUITE;
+  }
+}
+
 /** The duties check for re-runs, in its own read transaction (it takes the admin-set lock). */
 async function mayWeigh(db: KaijuDb, v: VersionRow, userId: string): Promise<Problem | null> {
   return db.transaction(async (tx) => (await dutiesProblem(tx, v, userId)).problem);
@@ -85,15 +123,27 @@ type RerunReady =
  * Whether `userId` may start a re-run of `v` now, short of the eval's own gates: the duties
  * check, the Registry team, membership of it, and a default model there to run on (KOBE-995).
  */
-async function rerunReady(db: KaijuDb, v: VersionRow, userId: string): Promise<RerunReady> {
+async function rerunReady(
+  db: KaijuDb,
+  v: VersionRow,
+  userId: string,
+  blobs: BlobStore | undefined,
+): Promise<RerunReady> {
   const duties = await mayWeigh(db, v, userId);
   if (duties) return { ok: false, status: 403, problem: duties };
   const teamId = await registryTeamFor(db);
   if (!teamId) return { ok: false, status: 409, problem: PROBLEMS.registry_not_ready };
   const role = await getMembership(db, teamId, userId);
   if (!role) return { ok: false, status: 409, problem: NOT_REGISTRY_MEMBER };
-  const run = await withTeam(db, teamId, (tx) => resolveRunModel(tx, teamId, undefined));
-  if (!run.ok || !run.model) return { ok: false, status: 409, problem: REGISTRY_NO_MODEL };
+  // As the start chooses (start.ts runModelFor, siteJudgeFor): the suite's model when enabled,
+  // else the team default; a judged suite also needs the Site judge enabled there.
+  const suite = await suiteNeeds(blobs, v);
+  const missing = await withTeam(db, teamId, async (tx) => {
+    if (!(await runModelFor(tx, teamId, suite.model))) return REGISTRY_NO_MODEL;
+    if (suite.judged && !(await siteJudgeFor(tx, teamId))) return REGISTRY_JUDGE_UNAVAILABLE;
+    return null;
+  });
+  if (missing) return { ok: false, status: 409, problem: missing };
   return { ok: true, teamId, role };
 }
 
@@ -105,9 +155,10 @@ export async function rerunBlocked(
   db: KaijuDb,
   v: VersionRow,
   userId: string,
+  blobs: BlobStore | undefined,
 ): Promise<Problem | null> {
   if (!DECIDABLE_STATES.has(v.state)) return null;
-  const ready = await rerunReady(db, v, userId);
+  const ready = await rerunReady(db, v, userId, blobs);
   return ready.ok ? null : { code: ready.problem.code, message: ready.problem.message };
 }
 
@@ -119,7 +170,7 @@ export async function rerunEvals(
   const v = await versionRow(deps.db, versionId);
   if (!v || v.publisher !== "maintainer") return fromProblem(PROBLEMS.not_found, 404);
   if (!DECIDABLE_STATES.has(v.state)) return fromProblem(PROBLEMS.decided, 409);
-  const ready = await rerunReady(deps.db, v, userId);
+  const ready = await rerunReady(deps.db, v, userId, deps.blobs);
   if (!ready.ok) return fromProblem(ready.problem, ready.status);
   const { teamId, role } = ready;
   const started = await startSkillEval(

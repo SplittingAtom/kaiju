@@ -1,6 +1,6 @@
 # KOBE-995: Skill review refusals show at the button; Re-run evals explained up front
 
-- **Status:** in review
+- **Status:** in review (PR #941)
 - **Branch / worktree:** `kobe-995` in `../Kaiju-wt995`
 - **Depends on:** none
 
@@ -26,10 +26,16 @@
 - Docs: `docs/guide/admin/site-admin.md#the-skill-registry-and-its-reviews` (new section);
   release note `2026-12-13-1305-registry-rerun-reasons.yaml` (admin).
 
+- Review (coordinator, 2026-12-14): the up-front check mirrors the start: the suite's own model
+  when enabled, else the default (`runModelFor`); a judged suite needs the Site judge enabled in
+  the Registry team (`site_judge_unavailable`, read from the package). The default model alias is
+  checked inside the create transaction (FOR SHARE); gone: 422, nothing created. Chris approved
+  the optional Default model field (empty means the judge). `setTeamModel` is not reused: it opens
+  its own `withTeam`, which can't nest in the creating transaction.
+
 ## Open questions (for Chris or the coordinator)
 
-- Is a typed default model the "Site default chat model" you meant, or do you want a real
-  Site-level default (a new setting)?
+- None (Default model field approved by Chris 2026-12-14).
 
 ## Evidence (acceptance criteria → test or command output)
 

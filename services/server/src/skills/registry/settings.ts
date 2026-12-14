@@ -203,6 +203,9 @@ export async function updateRegistrySettings(
   });
 }
 
+/** The default model named for a new Registry team left the catalog: nothing is created. */
+class UnknownDefaultModel extends Error {}
+
 export type RegistryTeamResult =
   | { readonly ok: true; readonly settings: RegistrySettings }
   | {
@@ -226,18 +229,6 @@ export async function createRegistryTeam(
   if ((await registryTeamFor(db)) !== null)
     return { ok: false, code: "registry_exists", message: "The Registry team already exists." };
   const defaultAlias = input.defaultModelAlias;
-  if (defaultAlias !== undefined) {
-    const [model] = await db
-      .select({ alias: modelCatalog.alias })
-      .from(modelCatalog)
-      .where(eq(modelCatalog.alias, defaultAlias));
-    if (!model)
-      return {
-        ok: false,
-        code: "unknown_alias",
-        message: "No model in the catalog has that alias.",
-      };
-  }
   try {
     await createTeamWithAdmin(
       db,
@@ -248,6 +239,16 @@ export async function createRegistryTeam(
           .update(siteSkillSettings)
           .set({ registryTeamId: team.id, updatedBy: adminId, updatedAt: new Date() })
           .where(eq(siteSkillSettings.id, 1));
+        // The default model must still be in the catalog: checked under the lock that keeps it
+        // there until commit; gone, nothing is created (KOBE-995 review).
+        if (defaultAlias !== undefined) {
+          const [model] = await tx
+            .select({ alias: modelCatalog.alias })
+            .from(modelCatalog)
+            .where(eq(modelCatalog.alias, defaultAlias))
+            .for("share");
+          if (!model) throw new UnknownDefaultModel();
+        }
         await joinRegistryTeamInTx(tx, team.id, await reviewerIds(tx));
         // Re-runs need a model to run on and the Site judge (KOBE-995): both enabled here.
         const [site] = await tx
@@ -270,6 +271,12 @@ export async function createRegistryTeam(
       },
     );
   } catch (err) {
+    if (err instanceof UnknownDefaultModel)
+      return {
+        ok: false,
+        code: "unknown_alias",
+        message: "No model in the catalog has that alias.",
+      };
     if (pgCodeOf(err) !== "23505") throw err;
     const exists = (await registryTeamFor(db)) !== null;
     return exists

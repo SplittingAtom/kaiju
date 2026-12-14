@@ -190,7 +190,9 @@ grant (**Site roles**, under **Skill reviewers**), which adds them; a Site admin
 
 On a review, **Re-run evals** is off with the reason beside it when you can't start one: you are
 not a member of the Registry team (Site admins get a link to **Skill reviewers**), the Registry
-team has no default model, there is no Registry team yet, or it is your own submission. When the
+team has neither the suite's own model nor a default model enabled, the suite has judged cases
+and the Site judge is not enabled there, there is no Registry team yet, or it is your own
+submission. When the
 server refuses **Claim**, **Acknowledge**, **Re-run evals** or a decision, the reason shows next
 to that button and takes focus.
 

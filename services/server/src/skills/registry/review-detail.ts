@@ -1,4 +1,5 @@
 import { sql, type KaijuDb } from "@kaiju/db";
+import type { BlobStore } from "../../retention/blobs.js";
 import { hostStandings } from "../../egress/host-standing.js";
 import { listMaintainers, type Maintainer } from "./maintainers.js";
 import { similarCatalogNames } from "./names-db.js";
@@ -161,6 +162,8 @@ export async function reviewDetail(
   db: KaijuDb,
   versionId: string,
   callerId: string,
+  /** The catalog store, to read the suite for the re-run check (KOBE-995); none: not read. */
+  blobs?: BlobStore,
 ): Promise<ReviewDetail | null> {
   const v = await versionRow(db, versionId);
   if (!v || v.publisher !== "maintainer") return null;
@@ -206,6 +209,6 @@ export async function reviewDetail(
     checklist: REVIEW_CHECKLIST,
     events: await reviewEvents(db, v.id),
     approveProblems: problems,
-    rerunBlocked: await rerunBlocked(db, v, callerId),
+    rerunBlocked: await rerunBlocked(db, v, callerId, blobs),
   };
 }

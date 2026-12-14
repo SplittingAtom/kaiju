@@ -1,5 +1,11 @@
+import { strToU8, zipSync } from "fflate";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { BlobStore } from "../../retention/blobs.js";
+import { MemoryObjects } from "../../testing/memory-objects.js";
+import { skillMd } from "../../testing/skill-eval-bench.js";
+import { validateZipBundle } from "../bundle.js";
+import { ensureObject } from "../kaiju-seed.js";
+import { sha256Hex } from "../storage.js";
 import type { TestBrowser } from "../../testing/browser.js";
 import { openHarness, type Harness } from "../../testing/harness.js";
 import { rerunEvals } from "./rerun.js";
@@ -12,6 +18,7 @@ import { rerunEvals } from "./rerun.js";
  * Registry Workspace, or no default model enabled there; a re-run is refused the same way.
  */
 let h: Harness;
+const blobs: BlobStore = { objects: new MemoryObjects(), prefix: "kaiju/" };
 const ids = { admin: "", other: "", author: "" };
 const as = {} as Record<"admin" | "other", TestBrowser>;
 const SETTINGS = "/v1/site/skills/registry/settings";
@@ -20,7 +27,7 @@ let registryTeam = "";
 let versionId = "";
 
 beforeAll(async () => {
-  h = await openHarness();
+  h = await openHarness({ blobs });
   ids.admin = await h.createUser("admin@rerun-ready.test", "admin");
   ids.other = await h.createUser("other@rerun-ready.test", "admin");
   ids.author = await h.createUser("author@rerun-ready.test");
@@ -131,8 +138,74 @@ describe("Re-run evals readiness (KOBE-995)", () => {
     const noModel = await as.admin.get(`/v1/site/skills/registry/${versionId}`);
     expect(noModel.json.rerunBlocked).toMatchObject({ code: "registry_no_model" });
     expect(noModel.json.rerunBlocked.message).toMatch(/no default model/);
-    const blobs = {} as BlobStore;
     const refused = await rerunEvals({ db: h.deps.database.db, blobs }, versionId, ids.admin);
     expect(refused).toMatchObject({ ok: false, status: 409, code: "registry_no_model" });
   });
+
+  it("runs on the suite's own model when enabled there, and needs the Site judge for judged cases", async () => {
+    const id = await packaged(
+      [
+        "model: judge-2",
+        "cases:",
+        "  - id: judged",
+        "    prompt: Summarize",
+        "    expect: {judge: A totals row.}",
+        "",
+      ].join("\n"),
+    );
+    // No default model, but the suite's model is enabled: it runs on that (SK17).
+    await h.admin.query(`DELETE FROM team_models WHERE team_id = $1`, [registryTeam]);
+    await h.admin.query(
+      `INSERT INTO team_models (team_id, alias, is_default, enabled_by) VALUES ($1, 'judge-2', false, $2)`,
+      [registryTeam, ids.admin],
+    );
+    const noJudge = await as.admin.get(`/v1/site/skills/registry/${id}`);
+    expect(noJudge.json.rerunBlocked).toMatchObject({ code: "site_judge_unavailable" });
+    expect(noJudge.json.rerunBlocked.message).toMatch(/Site judge/);
+    const refused = await rerunEvals({ db: h.deps.database.db, blobs }, id, ids.admin);
+    expect(refused).toMatchObject({ ok: false, status: 409, code: "site_judge_unavailable" });
+    // The Site judge (judge) enabled there: nothing stands in the way.
+    await h.admin.query(
+      `INSERT INTO team_models (team_id, alias, is_default, enabled_by) VALUES ($1, 'judge', false, $2)`,
+      [registryTeam, ids.admin],
+    );
+    expect((await as.admin.get(`/v1/site/skills/registry/${id}`)).json.rerunBlocked).toBeNull();
+  });
 });
+
+/** A submitted version with a real package holding `cases` as its eval suite. */
+async function packaged(cases: string): Promise<string> {
+  const manifest =
+    "apiVersion: kobe.dev/skill/v1\nname: judged-report\nversion: 0.1.0\nsummary: Reports.\nlicense: Apache-2.0\n";
+  const valid = validateZipBundle(
+    zipSync({
+      "SKILL.md": strToU8(skillMd("judged-report")),
+      "kaiju.skill.yaml": strToU8(manifest),
+      "evals/cases.yaml": strToU8(cases),
+    }),
+  );
+  if (!valid.ok) throw new Error(valid.error.message);
+  const b = valid.value;
+  const runtimeKey = await ensureObject(blobs, b.zip, sha256Hex(b.zip));
+  const packageKey = b.packageZip ? await ensureObject(blobs, b.packageZip, b.packageHash) : null;
+  const skill = await h.admin.query<{ id: string }>(
+    `INSERT INTO registry_skills (name, summary) VALUES ('judged-report', 'Reports.') RETURNING id`,
+  );
+  const v = await h.admin.query<{ id: string }>(
+    `INSERT INTO registry_versions (skill_id, semver, seq, runtime_hash, package_hash,
+       runtime_storage_key, runtime_size_bytes, package_storage_key, manifest, provenance, source,
+       scan, verdict, submitted_by)
+     VALUES ($1, '0.1.0', 1, $2, $3, $4, $5, $6, '{}', '{}', '{}', '{"findings": []}', 'pass', $7)
+     RETURNING id`,
+    [
+      skill.rows[0]?.id,
+      sha256Hex(b.zip),
+      b.packageHash,
+      runtimeKey,
+      b.zip.length,
+      packageKey,
+      ids.author,
+    ],
+  );
+  return v.rows[0]?.id as string;
+}
