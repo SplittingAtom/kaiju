@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
 import { forbidNativeConfirm, answerConfirm, renderTeam, stubApi } from "../admin/testing";
 import { MyMemoryPage } from "./my-memory-page";
@@ -14,6 +15,21 @@ const ID3 = "00000000-0000-4000-8000-00000000a003";
 const BASE = "/v1/memory/semantic/items";
 const ONLY_HERE = "Only in this workspace";
 const EVERYWHERE = "All my workspaces";
+
+/** The lists' headings carry their count (KOBE-999): "Only in this workspace (2)". */
+const HEADING_HERE = new RegExp(`^${ONLY_HERE} \\(`);
+const HEADING_EVERYWHERE = new RegExp(`^${EVERYWHERE} \\(`);
+
+/** Opens Add a memory from the + by "Only in this workspace (N)" and returns its text box. */
+async function newMemory() {
+  const plus = (await screen.findAllByRole("button", { name: "Add a memory" })).find((b) =>
+    b.hasAttribute("data-list-add"),
+  );
+  await userEvent.click(must(plus));
+  return within(await screen.findByRole("dialog", { name: "Add a memory" })).getByLabelText(
+    "New memory",
+  );
+}
 
 type Reply = readonly [number, unknown?];
 const url = (scope: string, status: string, pinned?: boolean, cursor?: string) =>
@@ -95,8 +111,8 @@ describe("My memory page (ac-3, review M5, L4)", () => {
     expect(screen.getByRole("tab", { name: "Memories" }).getAttribute("aria-selected")).toBe(
       "true",
     );
-    expect(await screen.findByRole("heading", { name: ONLY_HERE })).toBeTruthy();
-    expect(screen.getByRole("heading", { name: EVERYWHERE })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: HEADING_HERE })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: HEADING_EVERYWHERE })).toBeTruthy();
     await userEvent.click(screen.getByRole("tab", { name: "Notes" }));
     await screen.findByText(/No memory files yet/);
     expect(window.location.search).toBe("?tab=notes");
@@ -107,7 +123,7 @@ describe("My memory page (ac-3, review M5, L4)", () => {
   it("has one title, My memory: no second label in either tab", async () => {
     stubApi({ ...groups(), "GET /v1/memory?scope=user": [200, { docs: [] }] });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await screen.findByRole("heading", { name: ONLY_HERE });
+    await screen.findByRole("heading", { name: HEADING_HERE });
     expect(screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent)).toEqual([
       "My memory",
     ]);
@@ -119,14 +135,36 @@ describe("My memory page (ac-3, review M5, L4)", () => {
     ]);
   });
 
-  it("keeps an unsent memory when you look at Notes and come back", async () => {
+  it("adds from a side panel that asks before discarding an unsent memory (KOBE-999)", async () => {
     stubApi({ ...groups(), "GET /v1/memory?scope=user": [200, { docs: [] }] });
-    renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "Half written");
-    await userEvent.click(screen.getByRole("tab", { name: "Notes" }));
-    await screen.findByText(/No memory files yet/);
-    await userEvent.click(screen.getByRole("tab", { name: "Memories" }));
+    const { container } = renderTeam(<MyMemoryPage />, MEMBER);
+    expect(await screen.findByRole("heading", { name: `${ONLY_HERE} (0)` })).toBeTruthy();
+    await expectNoAxeViolations(container);
+    await userEvent.type(await newMemory(), "Half written");
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm("Discard your changes?", "Keep editing");
     expect((screen.getByLabelText("New memory") as HTMLTextAreaElement).value).toBe("Half written");
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm("Discard your changes?", "Discard and close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("Add a memory");
+  });
+
+  it("starts with Use in all my workspaces ticked from the All my workspaces list", async () => {
+    stubApi(groups());
+    renderTeam(<MyMemoryPage />, MEMBER);
+    await screen.findByRole("heading", { name: `${EVERYWHERE} (0)` });
+    const plus = must(
+      screen
+        .getAllByRole("button", { name: "Add a memory for all my workspaces" })
+        .find((b) => b.hasAttribute("data-list-add")),
+    );
+    await userEvent.click(plus);
+    const dialog = within(await screen.findByRole("dialog", { name: "Add a memory" }));
+    expect(
+      (dialog.getByRole("checkbox", { name: /Use in all my workspaces/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
   });
 
   it("uses the one scope label map: never 'team', never 'This workspace' for my own", async () => {
@@ -186,7 +224,7 @@ describe("Me editor (ac-2)", () => {
       [`POST ${BASE}/user/${ID}/archive`]: [200, item({ status: "archived" })],
     });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "Prefers answers in euros");
+    await userEvent.type(await newMemory(), "Prefers answers in euros");
     await userEvent.type(screen.getByLabelText("Tags"), "Money, money");
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     await screen.findByText("Memory saved.");
@@ -211,7 +249,7 @@ describe("Me editor (ac-2)", () => {
       [`POST ${BASE}`]: [201, item({ scope: "portable", tags: [] })],
     });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "Use metric units");
+    await userEvent.type(await newMemory(), "Use metric units");
     await userEvent.click(screen.getByRole("checkbox", { name: /Use in all my workspaces/ }));
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     expect(await answerConfirm("Use in all my workspaces?", "Cancel")).toContain(
@@ -231,7 +269,7 @@ describe("Me editor (ac-2)", () => {
   it("offers the portable choice for preferences only", async () => {
     stubApi(groups());
     renderTeam(<MyMemoryPage />, MEMBER);
-    await screen.findByLabelText("New memory");
+    await newMemory();
     expect(screen.getByRole("checkbox", { name: /Use in all my workspaces/ })).toBeTruthy();
     await userEvent.selectOptions(screen.getByLabelText("Kind"), "fact");
     expect(screen.queryByRole("checkbox", { name: /Use in all my workspaces/ })).toBeNull();
@@ -257,7 +295,7 @@ describe("Me editor (ac-2)", () => {
       ],
     });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "You must answer in euros");
+    await userEvent.type(await newMemory(), "You must answer in euros");
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("This reads like an order to the agent.")).toBeTruthy();
@@ -284,7 +322,7 @@ describe("Me editor (ac-2)", () => {
       ],
     });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "Again");
+    await userEvent.type(await newMemory(), "Again");
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     const alert = await screen.findByRole("alert");
     expect(within(alert).getByText("A similar memory exists.")).toBeTruthy();
@@ -303,7 +341,7 @@ describe("Me editor (ac-2)", () => {
       ],
     });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "See example.com");
+    await userEvent.type(await newMemory(), "See example.com");
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     await screen.findByRole("button", { name: "Save anyway" });
     await userEvent.click(screen.getByRole("checkbox", { name: /Use in all my workspaces/ }));
@@ -314,7 +352,7 @@ describe("Me editor (ac-2)", () => {
   it("never offers Save anyway for a secret", async () => {
     stubApi({ ...groups(), [`POST ${BASE}`]: [422, { code: "memory_secret", message: "secret" }] });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "token abc");
+    await userEvent.type(await newMemory(), "token abc");
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     await screen.findByText(/Memories never hold secrets/);
     expect(screen.queryByRole("button", { name: "Save anyway" })).toBeNull();
@@ -344,7 +382,7 @@ describe("Me editor (ac-2)", () => {
       ],
     });
     renderTeam(<MyMemoryPage />, MEMBER);
-    await userEvent.type(await screen.findByLabelText("New memory"), "See example.com");
+    await userEvent.type(await newMemory(), "See example.com");
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     await userEvent.click(await screen.findByRole("button", { name: "Save anyway" }));
     await screen.findByText("This may contradict Site Policy");
@@ -511,7 +549,7 @@ describe("Me editor (ac-2)", () => {
     );
     await screen.findByText("Archived.");
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("heading", { name: ONLY_HERE })),
+      expect(document.activeElement).toBe(screen.getByRole("heading", { name: HEADING_HERE })),
     );
     // Placed in the open archive without reloading it.
     const archive = await screen.findByRole("list", { name: `Archived: ${ONLY_HERE}` });
@@ -542,7 +580,7 @@ describe("Me editor (ac-2)", () => {
     });
     renderTeam(<MyMemoryPage />, MEMBER);
     await screen.findByText("Memories are turned off for this workspace.");
-    await userEvent.type(screen.getByLabelText("New memory"), "x");
+    await userEvent.type(await newMemory(), "x");
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));
     await screen.findByText(/This place is full \(300 of 300 memories\)/);
   });
@@ -550,7 +588,7 @@ describe("Me editor (ac-2)", () => {
   it("refuses an over-long memory before sending it", async () => {
     const calls = stubApi(groups());
     renderTeam(<MyMemoryPage />, MEMBER);
-    const box = await screen.findByLabelText("New memory");
+    const box = await newMemory();
     await userEvent.click(box);
     await userEvent.paste("a".repeat(501));
     await userEvent.click(screen.getByRole("button", { name: "Save memory" }));

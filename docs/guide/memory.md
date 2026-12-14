@@ -322,8 +322,12 @@ The **Memories** tab of **My memory** is where you keep your own memories. It ha
 - **All my workspaces**: preferences that follow you into every workspace you belong to (how you
   like answers, units, tone).
 
-**Add a memory** with its text (at most 500 characters), its kind (preference, fact, convention,
-definition or decision) and up to five tags, separated by commas. For a preference you can tick
+Each group's heading shows how many memories it lists ("Only in this workspace (12)"). The **+**
+beside it (**Add a memory**, or **Add a memory for all my workspaces**, which starts with **Use in
+all my workspaces** ticked) opens a side panel from the right. Add the memory's text (at most 500
+characters), its kind (preference, fact, convention, definition or decision) and up to five tags,
+separated by commas, and press **Save memory**; the panel closes once it is saved, and **Escape**
+asks before it drops text you typed. For a preference you can tick
 **Use in all my workspaces**; Kaiju then asks **Use in all my workspaces?** and shows the text, so
 nothing about your work leaves the workspace by accident. Other kinds can't be moved there.
 

@@ -37,8 +37,21 @@ Your files are kept while your sandbox sleeps and come back when it wakes.
 
 A project gathers instructions, a versioned file tree, project memory and shared conversations for
 people working on something together. Find them under **Profile → Projects** (`/me/projects`) or
-with the gear icon (**Manage projects**) beside the **Projects** heading in the Files panel. **New project** creates one; team admins and contributors
-can create projects, and the creator becomes the owner.
+with the gear icon (**Manage projects**) beside the **Projects** heading in the Files panel. The
+page lists your projects first, with their number in the heading ("Projects (3)"); **Show archived
+projects** beside it adds archived ones. The **+** beside the heading (**New project**) opens the
+form in a side panel from the right; team admins and contributors can create projects, and the
+creator becomes the owner.
+
+On a project's page, **Members** and **Files** are lists in the same way. Owners (and team admins)
+add someone with the **+** beside **Members** (**Add a member**: a person and a role), change a
+role with the pencil icon (**Change the role of** the person, then **Save role**) and remove
+someone with the red icon (**Remove** the person, after a confirmation); **Transfer ownership**
+stays below the list. Editors and owners upload with the **+** beside **Files** (**Add a file**:
+the file and an optional folder, then **Upload file**) and delete a file with the red bin icon
+(**Delete** the file, after a confirmation). Every icon names what it does in a tooltip, on hover
+and on keyboard focus; **Escape** closes a side panel and asks first if you typed something not yet
+saved.
 
 Every member of the workspace can read every project. Keep confidential work in My files or in a
 separate workspace.

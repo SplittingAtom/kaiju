@@ -2,6 +2,8 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../lib/testing/axe";
+import { must } from "../../lib/testing/must";
 import { forbidNativeConfirm, answerConfirm, renderTeam, stubApi } from "../admin/testing";
 import { MyConnectorsPage } from "./my-connectors-page";
 
@@ -45,7 +47,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const card = (name: string) => within(screen.getByRole("article", { name }));
+const card = (name: string) => within(screen.getByRole("dialog", { name }));
+
+/** KOBE-999 (LP-6): a connector's forms open in a side panel from its name in the list. */
+async function openConnector(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  return within(await screen.findByRole("dialog", { name }));
+}
 
 describe("My connectors: API keys (KOBE-105)", () => {
   it("lists only enabled, active api_key and oauth connectors", async () => {
@@ -65,13 +73,23 @@ describe("My connectors: API keys (KOBE-105)", () => {
       ],
       [`GET ${GRANTS}`]: [200, { grants: [] }],
     });
-    renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
-    expect(screen.queryByRole("article", { name: "off" })).toBeNull();
-    expect(screen.getByRole("article", { name: "oauthy" })).toBeTruthy();
-    expect(screen.queryByRole("article", { name: "gone" })).toBeNull();
-    expect(screen.queryByRole("article", { name: "open" })).toBeNull();
-    expect(card("jira").getByText("No key added")).toBeTruthy();
+    const { container } = renderTeam(<MyConnectorsPage />, MEMBER);
+    expect(await screen.findByRole("heading", { name: "Connectors (2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "jira" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "oauthy" })).toBeTruthy();
+    for (const hidden of ["off", "gone", "open"])
+      expect(screen.queryByRole("button", { name: hidden })).toBeNull();
+    // LP-6: each scope's status in the list.
+    const row = within(must(screen.getByRole("rowheader", { name: "jira" }).closest("tr")));
+    expect(row.getAllByText("Not set")).toHaveLength(2);
+    await expectNoAxeViolations(container);
+    const name = screen.getByRole("button", { name: "jira" });
+    await userEvent.click(name);
+    const panel = within(await screen.findByRole("dialog", { name: "jira" }));
+    expect(panel.getByText("No key added")).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(name);
   });
 
   it("adds a key, clears the field and shows only the hint", async () => {
@@ -85,7 +103,7 @@ describe("My connectors: API keys (KOBE-105)", () => {
       [`PUT ${GRANTS}/c-1`]: [201, { grant }],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     const input = card("jira").getByLabelText("API key") as HTMLInputElement;
     expect(input.type).toBe("password");
     await userEvent.type(input, KEY);
@@ -110,6 +128,7 @@ describe("My connectors: API keys (KOBE-105)", () => {
       [`DELETE ${GRANTS}/c-1`]: [204],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
+    await openConnector("jira");
     await screen.findByText(/Key ending …cdef/);
     await userEvent.type(card("jira").getByLabelText("API key"), KEY);
     await userEvent.click(card("jira").getByRole("button", { name: "Replace key" }));
@@ -139,7 +158,7 @@ describe("My connectors: API keys (KOBE-105)", () => {
       ],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     await userEvent.type(card("jira").getByLabelText("API key"), "short");
     await userEvent.click(card("jira").getByRole("button", { name: "Add key" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
@@ -184,7 +203,7 @@ describe("site-wide keys (KOBE-303)", () => {
       [`GET ${GRANTS}`]: [200, { grants: [] }],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "catalyst" });
+    await openConnector("catalyst");
     expect(card("catalyst").getByText(/Provided by your organization/)).toBeTruthy();
     expect(card("catalyst").queryByLabelText("API key")).toBeNull();
   });
@@ -199,7 +218,7 @@ describe("site-wide keys (KOBE-303)", () => {
       [`GET ${GRANTS}`]: [200, { grants: [] }],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "catalyst" });
+    await openConnector("catalyst");
     expect(card("catalyst").queryByText(/Provided by your organization/)).toBeNull();
     expect(card("catalyst").getByText(/has not set it yet/)).toBeTruthy();
     expect(card("catalyst").queryByLabelText("API key")).toBeNull();

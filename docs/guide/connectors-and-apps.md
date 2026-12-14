@@ -36,12 +36,19 @@ See [Admin from a conversation](admin/admin-from-a-conversation.md).
 ## Connect your account or add your own key
 
 Some connectors act as you, with your own account. Open **Profile → My connectors**
-(`/me/connectors`). It lists every connector your workspace enabled that needs something from
-you, even one that has no tools yet.
+(`/me/connectors`). **Connectors (N)** lists every connector your workspace enabled that needs
+something from you, even one that has no tools yet, with the state of your credential in two
+columns, **For all Workspaces** and **This Workspace**: **Key set**, **Signed in**, **Sign-in
+needed** (a sign-in that expired) or **Not set**. Under **This Workspace** a short line says when
+your credential for all Workspaces is what runs here use. A connector whose key your organization
+provides says **Provided by your organization** (or **Not set by your organization yet**) instead.
+
+Press a connector's name to open its key and sign-in forms in a side panel from the right. The
+panel says what each change did; **Escape** or **Close** closes it and puts you back on the name.
 
 ### For all Workspaces or for this Workspace
 
-Each connector that needs your own key or sign-in has two rows:
+In its panel, each connector that needs your own key or sign-in has two parts:
 
 - **For all Workspaces**: your Site credential. Set it once and it is used in every Workspace
   that enables the connector, unless that Workspace has its own credential for you.
@@ -70,7 +77,7 @@ Only you can see or use your Site credentials: not other members, not Workspace 
 admins. Setting, replacing and removing one is recorded in the site's audit log
 (`mcp.site_credential.added`, `mcp.site_credential.replaced`, `mcp.site_credential.removed`),
 never with the key; each use is recorded in the using Workspace's **Audit** with which credential
-it used. A connector whose key your organization provides has no **For all Workspaces** row.
+it used. A connector whose key your organization provides has no **For all Workspaces** part.
 
 ### Connectors that use OAuth
 

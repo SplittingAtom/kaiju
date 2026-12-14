@@ -25,18 +25,23 @@ test("Memories: add, edit, pin, archive and restore one memory", async ({ page }
   const group = panel.getByRole("region", { name: ONLY_HERE });
   await expect(group.getByText(/^Loading/)).toHaveCount(0, { timeout: SHELL_TIMEOUT_MS });
 
+  // KOBE-999: Add a memory opens in a side panel from the + beside the list's heading.
+  await group.getByRole("button", { name: "Add a memory", exact: true }).first().click();
+  const add = page.getByRole("dialog", { name: "Add a memory" });
+
   // The portable confirmation shows the text; declining sends nothing.
-  await panel.getByLabel("New memory").fill(text);
-  await panel.getByRole("checkbox", { name: /Use in all my workspaces/ }).check();
-  await panel.getByRole("button", { name: "Save memory" }).click();
+  await add.getByLabel("New memory").fill(text);
+  await add.getByRole("checkbox", { name: /Use in all my workspaces/ }).check();
+  await add.getByRole("button", { name: "Save memory" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Use in all my workspaces?" });
   await expect(confirm).toContainText(text);
   await confirm.getByRole("button", { name: "Cancel" }).click();
   await expect(confirm).toHaveCount(0);
 
-  // Add to this workspace only.
-  await panel.getByRole("checkbox", { name: /Use in all my workspaces/ }).uncheck();
-  await panel.getByRole("button", { name: "Save memory" }).click();
+  // Add to this workspace only; the panel closes once it is saved.
+  await add.getByRole("checkbox", { name: /Use in all my workspaces/ }).uncheck();
+  await add.getByRole("button", { name: "Save memory" }).click();
+  await expect(add).toHaveCount(0, { timeout: SHELL_TIMEOUT_MS });
   await expect(panel.getByText("Memory saved.", { exact: true })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });

@@ -161,7 +161,8 @@ test("a reader converses and cannot upload; as editor they check out, edit, comm
   await expect(readerPage.getByRole("tab", { name: "History", exact: true })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
-  await expect(readerPage.getByRole("form", { name: "Add a file" })).toHaveCount(0);
+  // KOBE-999: Add a file is the + beside "Files (N)", shown only to those who may change files.
+  await expect(readerPage.getByRole("button", { name: "Add a file" })).toHaveCount(0);
 
   // The owner promotes member2 to editor.
   const promoted = await pageApi(page, "PATCH", `/v1/projects/${project.id}/members/${userId}`, {
@@ -169,11 +170,16 @@ test("a reader converses and cannot upload; as editor they check out, edit, comm
   });
   expect(promoted.status, JSON.stringify(promoted.json)).toBe(200);
 
-  // The editor now has the project page's Add a file form.
+  // The editor now has the project page's Add a file button, which opens the upload form.
   await other.goto(`/me/projects/${project.id}`);
-  await expect(panelOf(other).getByRole("form", { name: "Add a file" })).toBeVisible({
-    timeout: SHELL_TIMEOUT_MS,
-  });
+  await panelOf(other)
+    .getByRole("button", { name: "Add a file" })
+    .first()
+    .click({ timeout: SHELL_TIMEOUT_MS });
+  const addFile = other.getByRole("dialog", { name: "Add a file" });
+  await expect(addFile.getByRole("form", { name: "Add a file" })).toBeVisible();
+  await other.keyboard.press("Escape");
+  await expect(addFile).toHaveCount(0);
 
   // member2 checks the project out, edits the file in the editor, saves and commits.
   await other.goto(`/?project=${project.id}`);

@@ -142,13 +142,21 @@ describe("roles (PR3, RV1; ac-1, ac-2)", () => {
     stubApi(base({ my_role: "owner" }, [member("u-me", "owner"), member("u-bob", "editor")]));
     renderTeam(<ProjectDetailPage projectId={P} />, { role: "contributor" });
     expect(await screen.findByText(/Everyone else in the workspace is a reader/)).toBeTruthy();
-    const select = screen.getByLabelText("Project role of Bob") as HTMLSelectElement;
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Change the role of Bob" }));
+    const edit = within(await screen.findByRole("dialog", { name: "Change the role of Bob" }));
+    const select = edit.getByLabelText("Project role") as HTMLSelectElement;
     expect([...select.options].map((o) => o.value)).toEqual(["owner", "editor"]);
     expect(select.value).toBe("editor");
-    const add = within(screen.getByRole("form", { name: "Add a member" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Add a member" }));
+    const add = within(await screen.findByRole("form", { name: "Add a member" }));
     const addRole = add.getByLabelText("Role") as HTMLSelectElement;
     expect(addRole.value).toBe("editor");
     expect([...addRole.options].map((o) => o.value)).toEqual(["owner", "editor"]);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(screen.queryByLabelText("Visibility")).toBeNull();
     expect(screen.queryByText(/Restricted/)).toBeNull();
     // Storage: live figures, "—" for those not counted yet.
@@ -163,8 +171,9 @@ describe("roles (PR3, RV1; ac-1, ac-2)", () => {
     });
     renderTeam(<ProjectDetailPage projectId={P} />, { role: "contributor" });
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText("Project role of Bob"), "owner");
-    await user.click(screen.getByRole("button", { name: "Save role of Bob" }));
+    await user.click(await screen.findByRole("button", { name: "Change the role of Bob" }));
+    await user.selectOptions(await screen.findByLabelText("Project role"), "owner");
+    await user.click(screen.getByRole("button", { name: "Save role" }));
     await screen.findByText("Bob is now owner.");
     const patch = must(calls.find((c) => c.method === "PATCH"));
     expect(JSON.parse(String(patch.body))).toEqual({ role: "owner" });
