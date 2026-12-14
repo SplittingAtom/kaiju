@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
 import { forbidNativeConfirm, answerConfirm, renderTeam, stubApi } from "../admin/testing";
 import { MySchedulesPage } from "./my-schedules-page";
@@ -38,6 +39,14 @@ const agents = [
   { agents: [{ id: AGENT, scope: "team", name: "Analyst", model: null }] },
 ] as const;
 
+/** The + beside "Your schedules (N)" (KOBE-999); an empty list also has a labelled button. */
+const newSchedule = async () =>
+  must(
+    (await screen.findAllByRole("button", { name: "New schedule" })).find((b) =>
+      b.hasAttribute("data-list-add"),
+    ),
+  );
+
 // The console asks in its own dialog (useConfirm); the native one must never be used.
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
@@ -54,6 +63,29 @@ describe("Schedules page (KOBE-175)", () => {
     expect(screen.getByText("Every day at 08:30")).toBeTruthy();
     expect(screen.getByText("Analyst")).toBeTruthy();
     expect(screen.getAllByText(/Europe\/Paris/).length).toBeGreaterThan(0);
+  });
+
+  it("opens a schedule's details from its prompt, then Edit; Escape returns focus (KOBE-999)", async () => {
+    stubApi({ [`GET ${LIST}`]: [200, list([schedule()])], [`GET ${AGENTS}`]: agents });
+    const { container } = renderTeam(<MySchedulesPage />, MEMBER);
+    expect(await screen.findByRole("heading", { name: "Your schedules (1)" })).toBeTruthy();
+    await screen.findByText("Analyst");
+    await expectNoAxeViolations(container);
+    const user = userEvent.setup();
+    const name = screen.getByRole("button", { name: "Summarise <b>sales</b>" });
+    await user.click(name);
+    const details = await screen.findByRole("dialog", {
+      name: "Schedule: Summarise <b>sales</b>",
+    });
+    expect(within(details).getByText("Every day at 08:30 (Europe/Paris)")).toBeTruthy();
+    await user.click(within(details).getByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("dialog", { name: "Edit schedule" })).toBeTruthy();
+    expect((screen.getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe(
+      "Summarise <b>sales</b>",
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(name);
   });
 
   it("empty state links to agents (ac-2)", async () => {
@@ -75,7 +107,7 @@ describe("Schedules page (KOBE-175)", () => {
     });
     renderTeam(<MySchedulesPage />, MEMBER);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New schedule" }));
+    await user.click(await newSchedule());
     expect((screen.getByLabelText("Time zone") as HTMLSelectElement).value).toBe("Asia/Tokyo");
     await user.selectOptions(await screen.findByLabelText("Agent"), "Analyst");
     await user.type(screen.getByLabelText("Prompt"), "Weekly report");
@@ -103,7 +135,7 @@ describe("Schedules page (KOBE-175)", () => {
     });
     renderTeam(<MySchedulesPage />, MEMBER);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New schedule" }));
+    await user.click(await newSchedule());
     const toggle = screen.getByRole("checkbox", { name: /Email me when a run ends/ });
     expect((toggle as HTMLInputElement).checked).toBe(false);
     await user.selectOptions(await screen.findByLabelText("Agent"), "Analyst");
@@ -119,7 +151,7 @@ describe("Schedules page (KOBE-175)", () => {
     stubApi({ [`GET ${LIST}`]: [200, list([])], [`GET ${AGENTS}`]: agents });
     renderTeam(<MySchedulesPage />, MEMBER);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New schedule" }));
+    await user.click(await newSchedule());
     const repeats = screen.getByLabelText("Repeats");
     expect(
       within(repeats)
@@ -208,7 +240,9 @@ describe("Schedules page (KOBE-175)", () => {
     renderTeam(<MySchedulesPage />, MEMBER);
     await screen.findByText(/Paused by a team admin/);
     const resume = screen.getByRole("button", { name: "Resume schedule Summarise <b>sales</b>" });
-    expect((resume as HTMLButtonElement).disabled).toBe(true);
+    expect(resume.getAttribute("aria-disabled")).toBe("true");
+    expect(resume.getAttribute("aria-describedby")).toBeTruthy();
+    expect(screen.getByText("Only a team admin can resume this schedule.")).toBeTruthy();
   });
 
   it("shows the server's cap-reached message (ac-2)", async () => {
@@ -246,7 +280,7 @@ describe("Schedules page (KOBE-175)", () => {
     });
     renderTeam(<MySchedulesPage />, MEMBER);
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New schedule" }));
+    await user.click(await newSchedule());
     await user.selectOptions(await screen.findByLabelText("Agent"), "Analyst");
     await user.type(screen.getByLabelText("Prompt"), "Go");
     await user.selectOptions(screen.getByLabelText("Repeats"), "cron");

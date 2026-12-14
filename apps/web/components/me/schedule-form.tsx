@@ -14,7 +14,6 @@ import {
 import { ErrorNotice } from "../admin/error-notice";
 import {
   Button,
-  Card,
   Checkbox,
   ChoiceGroup,
   Field,
@@ -22,6 +21,7 @@ import {
   Select,
   TextInput,
   Textarea,
+  useEntityPanelControls,
 } from "../ui/console";
 
 const DEFAULT_TIME = "09:00";
@@ -50,22 +50,21 @@ function buildRecurrence(
   return { kind, at };
 }
 
-/** Create or edit one schedule. Prompt and agent names render as plain text (React escapes). */
+/** Create or edit one schedule, in the page's side panel (KOBE-999: Cancel closes it). Prompt and agent names render as plain text (React escapes). */
 export function ScheduleForm({
   editing,
   agents,
   error,
   pending,
   onSubmit,
-  onCancel,
 }: {
   readonly editing: Schedule | null;
   readonly agents: readonly ScheduleAgent[];
   readonly error: ApiError | null;
   readonly pending: boolean;
   readonly onSubmit: (draft: ScheduleDraft) => void;
-  readonly onCancel: () => void;
 }) {
+  const { requestClose } = useEntityPanelControls();
   const r = editing?.recurrence;
   const [agentId, setAgentId] = useState(editing?.agentId ?? "");
   const [prompt, setPrompt] = useState(editing?.prompt ?? "");
@@ -90,89 +89,87 @@ export function ScheduleForm({
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
 
   return (
-    <Card className="my-4">
-      <form onSubmit={submit} aria-label={editing ? "Edit schedule" : "New schedule"}>
-        <FormRow className="mt-0">
-          <Field label="Agent">
-            <Select value={agentId} required onChange={(e) => setAgentId(e.target.value)}>
-              <option value="" disabled>
-                Choose an agent
+    <form onSubmit={submit} aria-label={editing ? "Edit schedule" : "New schedule"}>
+      <FormRow className="mt-0">
+        <Field label="Agent">
+          <Select value={agentId} required onChange={(e) => setAgentId(e.target.value)}>
+            <option value="" disabled>
+              Choose an agent
+            </option>
+            {agents.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name}
               </option>
-              {agents.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </FormRow>
-        <Field label="Prompt" className="mb-4 max-w-2xl">
-          <Textarea
-            value={prompt}
-            required
-            rows={4}
-            maxLength={SCHEDULE_PROMPT_MAX}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-        </Field>
-        <FormRow>
-          <Field label="Repeats">
-            <Select value={kind} onChange={(e) => setKind(e.target.value as PresetKind)}>
-              {PRESETS.map((p) => (
-                <option key={p} value={p}>
-                  {PRESET_LABELS[p]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {kind === "cron" ? (
-            <Field
-              label="Cron expression"
-              hint="Five fields: minute hour day month weekday, in the time zone below."
-            >
-              <TextInput value={expr} required onChange={(e) => setExpr(e.target.value)} />
-            </Field>
-          ) : (
-            <Field label="At">
-              <TextInput type="time" value={at} required onChange={(e) => setAt(e.target.value)} />
-            </Field>
-          )}
-          <Field label="Time zone">
-            <Select value={tz} onChange={(e) => setTz(e.target.value)}>
-              {timeZoneOptions(tz).map((z) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </FormRow>
-        {kind === "weekly" && (
-          <ChoiceGroup legend="On" className="mb-4">
-            {SCHEDULE_WEEKDAYS.map((d) => (
-              <Checkbox
-                key={d}
-                label={WEEKDAY_LABELS[d]}
-                checked={days.includes(d)}
-                onChange={() => toggleDay(d)}
-              />
             ))}
-          </ChoiceGroup>
-        )}
-        <Checkbox
-          label="Email me when a run ends"
-          hint="Every run also shows up under the bell in the chat. The email says how the run ended and links to its conversation; it never includes the prompt or the answer."
-          checked={notifyEmail}
-          onChange={(e) => setNotifyEmail(e.target.checked)}
+          </Select>
+        </Field>
+      </FormRow>
+      <Field label="Prompt" className="mb-4 max-w-2xl">
+        <Textarea
+          value={prompt}
+          required
+          rows={4}
+          maxLength={SCHEDULE_PROMPT_MAX}
+          onChange={(e) => setPrompt(e.target.value)}
         />
-        {error && <ErrorNotice error={error} />}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Button type="submit" variant="primary" disabled={pending}>
-            Save schedule
-          </Button>
-          <Button onClick={onCancel}>Cancel</Button>
-        </div>
-      </form>
-    </Card>
+      </Field>
+      <FormRow>
+        <Field label="Repeats">
+          <Select value={kind} onChange={(e) => setKind(e.target.value as PresetKind)}>
+            {PRESETS.map((p) => (
+              <option key={p} value={p}>
+                {PRESET_LABELS[p]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        {kind === "cron" ? (
+          <Field
+            label="Cron expression"
+            hint="Five fields: minute hour day month weekday, in the time zone below."
+          >
+            <TextInput value={expr} required onChange={(e) => setExpr(e.target.value)} />
+          </Field>
+        ) : (
+          <Field label="At">
+            <TextInput type="time" value={at} required onChange={(e) => setAt(e.target.value)} />
+          </Field>
+        )}
+        <Field label="Time zone">
+          <Select value={tz} onChange={(e) => setTz(e.target.value)}>
+            {timeZoneOptions(tz).map((z) => (
+              <option key={z} value={z}>
+                {z}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </FormRow>
+      {kind === "weekly" && (
+        <ChoiceGroup legend="On" className="mb-4">
+          {SCHEDULE_WEEKDAYS.map((d) => (
+            <Checkbox
+              key={d}
+              label={WEEKDAY_LABELS[d]}
+              checked={days.includes(d)}
+              onChange={() => toggleDay(d)}
+            />
+          ))}
+        </ChoiceGroup>
+      )}
+      <Checkbox
+        label="Email me when a run ends"
+        hint="Every run also shows up under the bell in the chat. The email says how the run ended and links to its conversation; it never includes the prompt or the answer."
+        checked={notifyEmail}
+        onChange={(e) => setNotifyEmail(e.target.checked)}
+      />
+      {error && <ErrorNotice error={error} />}
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button type="submit" variant="primary" disabled={pending}>
+          Save schedule
+        </Button>
+        <Button onClick={requestClose}>Cancel</Button>
+      </div>
+    </form>
   );
 }
