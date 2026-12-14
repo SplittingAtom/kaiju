@@ -2059,13 +2059,6 @@
       "when": 1797049597809,
       "tag": "0293_run_usage_context_starters",
       "breakpoints": true
-    },
-    {
-      "idx": 294,
-      "version": "7",
-      "when": 1797237775260,
-      "tag": "0294_audit_log_search_index",
-      "breakpoints": true
     }
   ]
 }
