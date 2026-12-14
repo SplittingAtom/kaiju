@@ -559,6 +559,10 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `skill.scan.override` | team | `skillId`, `slug`, `version`, `bundleHash`, `findings` (blocking count) | A Site admin approved a version the scan blocks (KOBE-312, SK32); the reason is the review note |
 | `skill.tag.created` | site | `tagId`, `name` | A Site admin added a topic tag to the catalog vocabulary (KOBE-314, SK5) |
 | `skill.tag.updated` | site | `tagId`, `name`, `status` (active, retired), `previousName?` | A Site admin renamed, retired or restored a topic tag (KOBE-314) |
+| `skill.team.archived` | team | `skillId`, `slug`, `defaultSkillInstalled?` | A Workspace admin archived a team skill; a Default-tagged Catalog skill of the same name then installed there (`defaultSkillInstalled`) (KOBE-996) |
+| `skill.team.renamed` | team | `skillId`, `from`, `to`, `defaultSkillInstalled?` | A Workspace admin renamed a team skill; a Default-tagged Catalog skill with the old name then installed there (`defaultSkillInstalled`) (KOBE-996) |
+| `skill.team.replaced` | team | `skillId`, `slug`, `catalogSkillId`, `semver`, `access` | A Workspace admin replaced the team copy of a promoted skill with its Catalog version: the team skill archived, the Catalog skill installed with the same access, tracking the latest (KOBE-996) |
+| `skill.team.unarchived` | team | `skillId`, `slug` | A Workspace admin unarchived a team skill (KOBE-996) |
 | `skill.uploaded` | any | `skillId`, `scope` (team, personal), `slug`, `version`, `semver?` (KOBE-308), `bundleHash`, `bytes`, `files`, `source` (zip, skill_md), `findings?` (scanner finding count), `draftId?` (KOBE-320) | Skill bundle uploaded as a new immutable version (never its contents) |
 | `team.context_starters_changed` | team | `enabled`, `deletedCached?` | A Workspace admin turned suggestions for attachments (context-aware starters) on or off (KOBE-1001, CS-4); turning them off deletes the Workspace's cached suggestions (count given) |
 | `team.context_starters_hide_changed` | team | `hidden` | A member hid the suggestions for their attachments in this Workspace, or showed them again (KOBE-1001, CS-4) |
