@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options {"settings":{"disableIframePageLoading":true,"handleDisabledFileLoadingAsSuccess":true},"width":1280,"height":800}
 import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
@@ -126,27 +125,6 @@ describe("app placement in the conversation (KOBE-531 ac-5)", () => {
     expect(tabNames()).toEqual([]);
     expect(within(card).queryByText("Opened in the side column")).toBeNull();
     expect(within(card).getByRole("button", { name: "Expand" })).toBeTruthy();
-  });
-
-  it("a + menu launch of an artifacts app opens its tab at once (the card is the stub)", async () => {
-    fake.teamApps = [QUERY];
-    const t = answered();
-    openApp(fake, t);
-    // The rail lists no apps since KOBE-559: launches go through the composer's + menu.
-    const user = userEvent.setup();
-    (await screen.findByRole("button", { name: "Add to your message" })).focus();
-    await user.keyboard("{Enter}");
-    const menu = await screen.findByRole("menu", {}, { timeout: 4_000 });
-    within(menu).getByRole("menuitem", { name: /^Apps/ }).focus();
-    await user.keyboard("{ArrowRight}");
-    const sub = await screen.findByRole("menu", { name: "Apps" }, { timeout: 4_000 });
-    await user.click(
-      await within(sub).findByRole("menuitem", { name: /Lake Query/ }, { timeout: 4_000 }),
-    );
-    await waitFor(() => expect(tabNames()).toEqual(["Lake Query*"]), { timeout: 4_000 });
-    const card = await waitFor(() => must(cards()[0]));
-    await within(card).findByText("Opened in the side column");
-    expect(screen.queryAllByTitle(frameTitle(QUERY.title)).filter(inColumn)).toHaveLength(1);
   });
 
   it("keeps the thread's 3 live frames: only the newest 3 placed cards open", async () => {

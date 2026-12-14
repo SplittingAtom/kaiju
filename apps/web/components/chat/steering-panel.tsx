@@ -25,7 +25,6 @@ import { AgentIconBadge } from "../agents/agent-icon";
 import { useDraftAgentIcon, useDraftAgentName } from "./agent-picker";
 import type { KaijuThreadExtras } from "./kaiju-runtime";
 import { SteeringQueue } from "./steering-queue";
-import { QueuedAppCards } from "../apps/queued-app-cards";
 
 /** Phase changes reach screen readers at most this often (polite, latest wins). */
 export const PHASE_ANNOUNCE_MS = 2_000;
@@ -264,7 +263,6 @@ export function SteeringPanel({ extras }: { readonly extras: KaijuThreadExtras }
               {!reader && <ControlsRow extras={extras} controller={controller} mode={mode} />}
             </div>
             {!reader && <SteeringQueue state={state} controller={controller} />}
-            {!reader && <QueuedAppCards />}
           </div>
         )}
       </div>
