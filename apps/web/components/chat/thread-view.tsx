@@ -32,7 +32,6 @@ import { AssistantMessage, EditComposer, UserMessage } from "./messages";
 import { RunNotices } from "./run-notices";
 import { SteeringPanel } from "./steering-panel";
 import { SyncConflictNotices } from "../files/sync-conflict-notice";
-import { DroppedAppNotice } from "../apps/queued-app-cards";
 import { ThreadCommands } from "./thread-commands";
 import { SmartStarterChips } from "./smart-starter-chips";
 import { ContextStarterChips, useContextStarters } from "./context-starter-chips";
@@ -275,7 +274,6 @@ function MessagesAndComposer({
           {/* Long notices scroll on their own, so they never push the composer away. */}
           <div className="max-h-[30dvh] overflow-y-auto overscroll-contain empty:hidden">
             <RunNotices extras={extras} />
-            <DroppedAppNotice />
             <SyncConflictNotices />
           </div>
           <FollowupChips extras={extras} />

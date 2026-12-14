@@ -7,18 +7,23 @@ import { useTeamAccess } from "../../console-context";
 import { ResourceView } from "../../parts";
 import { useResource } from "../../use-resource";
 import { SkillEvalHistory } from "../../../skills/skill-eval-history";
+import { SkillLifecycle } from "./skill-lifecycle";
 import { SkillReachPanel } from "./skill-reach";
 
 const WORKBENCH = "/me/skills?tab=workbench";
 
 /**
  * A team skill in the Team console (KOBE-321): its admin view only (access mode, the agents it
- * reaches, usage) and its eval scorecards per saved version (KOBE-328). Skills are written in
+ * reaches, usage, and for Workspace admins Archive, Rename and Replace with the Catalog version,
+ * KOBE-996) and its eval scorecards per saved version (KOBE-328). Skills are written in
  * the member's Workbench (spec SK9), not here.
  */
 export function SkillAdminPage({ skillId }: { readonly skillId: string }) {
-  const teamId = useTeamAccess().team.id;
-  const { state } = useResource(() => getSkill(teamId, skillId));
+  const access = useTeamAccess();
+  const teamId = access.team.id;
+  // Archive, Rename and Replace are Workspace admins' (KOBE-996).
+  const isAdmin = access.permissions.includes("team.skills.review");
+  const { state, reload } = useResource(() => getSkill(teamId, skillId));
   return (
     <ResourceView state={state} label="skill">
       {(skill) => (
@@ -35,6 +40,7 @@ export function SkillAdminPage({ skillId }: { readonly skillId: string }) {
           />
           {/* Keyed by the version: a new version may change the review state the panel shows. */}
           <SkillReachPanel key={skill.latestVersion} skill={skill} />
+          {isAdmin && <SkillLifecycle skill={skill} onChanged={reload} />}
           <SkillEvalHistory
             teamId={teamId}
             scope="team"

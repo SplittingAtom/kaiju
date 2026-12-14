@@ -109,6 +109,7 @@ import { siteUsersRoutes } from "./routes/site-users.js";
 import { meRoutes } from "./routes/me.js";
 import { meConnectorNoticesRoutes } from "./routes/me-connector-notices.js";
 import { myInvitesRoutes } from "./routes/my-invites.js";
+import { meApprovalsRoutes } from "./routes/me-approvals.js";
 import { myTeamsRoutes } from "./routes/my-teams.js";
 import { workspaceFileRoutes, type WorkspaceFilesOptions } from "./routes/workspace-files.js";
 import { workspaceProposalFrameRoutes } from "./routes/workspace-proposal-frame.js";
@@ -126,6 +127,7 @@ import {
 import { threadNotebookRoutes } from "./routes/thread-notebooks.js";
 import { skillEvalRoutes, type SkillEvalRouteOptions } from "./routes/skill-evals.js";
 import { skillReachRoutes } from "./routes/skill-reach.js";
+import { teamSkillLifecycleRoutes } from "./routes/team-skill-lifecycle.js";
 import { meSkillEnablementRoutes } from "./routes/me-skill-enablements.js";
 import { teamAuditRoutes } from "./routes/team-audit.js";
 import { teamEgressRoutes } from "./routes/team-egress.js";
@@ -329,6 +331,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/me/skills", meSkillEnablementRoutes(deps));
   api.route("/me/checkouts", myCheckoutRoutes(deps));
   api.route("/me/sso", meSsoLinkRoutes(deps));
+  api.route("/me/approvals", meApprovalsRoutes(deps));
   api.route("/me", meRoutes(deps));
   api.route("/team/policy", teamPolicyRoutes(deps));
   api.route("/team/invites", teamInvitesRoutes(deps));
@@ -440,6 +443,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/skill-promotions", teamSkillPromotionRoutes(deps, options.externalScan));
   api.route("/skills", skillRoutes(deps));
   api.route("/skills", skillReachRoutes(deps));
+  api.route("/skills", teamSkillLifecycleRoutes(deps));
   api.route("/approvals", approvalRoutes(deps));
   api.route("/egress/requests", egressRequestRoutes(deps));
   api.route("/site/agent-roster", siteAgentRosterRoutes(deps));

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { listSkills } from "../../../../lib/admin/api/team/skills";
 import {
+  Badge,
   Button,
   EmptyState,
   PageHeader,
@@ -62,6 +63,11 @@ export function SkillsPage() {
                   <TableRow key={s.id}>
                     <TableRowHeader>
                       <Link href={`/admin/team/skills/${encodeURIComponent(s.id)}`}>{s.slug}</Link>
+                      {s.archivedAt && (
+                        <Badge tone="neutral" className="ms-2">
+                          Archived
+                        </Badge>
+                      )}
                       <div className="text-sm font-normal text-console-muted">{s.description}</div>
                     </TableRowHeader>
                     <TableCell>v{s.latestSemver}</TableCell>

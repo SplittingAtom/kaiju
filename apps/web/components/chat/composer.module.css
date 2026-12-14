@@ -32,7 +32,9 @@
 
 /* While a run holds the thread (queue and steer mode) the panel's edge is the running colour and a
    soft halo pulses around it (KOBE-374, the KOBE-301 running token). Only the shadow moves; the
-   border and outline stay solid, so focus stays visible at every frame. */
+   border and outline stay solid, so focus stays visible at every frame. The running line is 1px
+   (KOBE-971): the panel's own border, and when focused an outline laid exactly over it, so the
+   line keeps its width and nothing moves as a run starts or ends. */
 .panel[data-running] {
   border-color: var(--kaiju-status-running);
   animation: kaiju-composer-pulse 2s ease-in-out infinite;
@@ -40,6 +42,8 @@
 
 .panel[data-running]:focus-within {
   outline-color: var(--kaiju-status-running);
+  outline-width: 1px;
+  outline-offset: -1px;
 }
 
 @keyframes kaiju-composer-pulse {
