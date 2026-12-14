@@ -250,6 +250,13 @@ export const siteComplianceDetails: Readonly<Record<string, CatalogDetail>> = {
       }),
     ),
   },
+  "get /v1/site/audit/events/{id}": {
+    response: untyped(
+      "SiteAuditEventPermalink",
+      obj({ event: auditEvent, renamedToolSegments: RENAMED_TOOL_SEGMENTS }),
+    ),
+    errors: ["400", "404"],
+  },
   "get /v1/site/audit/export": {
     query: exportQuerySchema,
     produces: "text/csv",

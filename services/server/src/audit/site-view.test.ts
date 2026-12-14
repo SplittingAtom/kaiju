@@ -5,6 +5,7 @@ import { FORBIDDEN_FIELDS } from "../testing/site-wall-probe.js";
 import {
   SITE_HIDDEN_BY_ACTION,
   SITE_HIDDEN_TARGET_KEYS,
+  SITE_SEARCH_WALL,
   SITE_VIEW_TARGET_KEYS,
   siteViewEvent,
 } from "./site-view.js";
@@ -68,6 +69,28 @@ describe("Site audit view (KOBE-666)", () => {
       siteViewEvent({ action: "identity.team.renamed", teamId: team, target: { name: "Ops" } })
         .target,
     ).toEqual({ name: "Ops" });
+  });
+
+  it("hides a folder's old and new names on a rename (KOBE-972), not a move's folder ids", () => {
+    expect(
+      siteViewEvent({
+        action: "thread_folder.renamed",
+        teamId: team,
+        target: { folderId: "f1", from: "Old", to: "New" },
+      }).target,
+    ).toEqual({});
+    expect(
+      siteViewEvent({
+        action: "thread_folder.moved",
+        teamId: team,
+        target: { folderId: "f1", from: "a", to: "b" },
+      }).target,
+    ).toEqual({ from: "a", to: "b" });
+  });
+
+  it("searches with the same allow-list (KOBE-972)", () => {
+    expect(SITE_SEARCH_WALL.visibleKeys).toBe(SITE_VIEW_TARGET_KEYS);
+    expect(SITE_SEARCH_WALL.hiddenByAction).toBe(SITE_HIDDEN_BY_ACTION);
   });
 
   it("shows Site-level events as stored", () => {

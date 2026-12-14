@@ -1,3 +1,5 @@
+import type { AuditSearchWall } from "@kaiju/db";
+
 /**
  * The Site audit view of Workspace events (KOBE-666, Gate C decision 3; SM20): `/v1/site/audit`
  * and its export are inside the Site wall. An event that belongs to a Workspace (`teamId` set)
@@ -179,6 +181,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "fileCount",
   "fileId",
   "files",
+  // KOBE-972 audit.exported: whether the download was narrowed by filters (never which ones).
+  "filtered",
   "findings",
   "findingsSha256",
   "fixtures",
@@ -416,6 +420,8 @@ export const SITE_HIDDEN_BY_ACTION: Readonly<Record<string, readonly string[]>> 
   // A thread folder's name is the member's own label for their conversations.
   "thread_folder.created": ["name"],
   "thread_folder.deleted": ["name"],
+  // KOBE-972: a rename's old and new names are folder names too (`from`/`to` mean ids elsewhere).
+  "thread_folder.renamed": ["from", "to"],
 };
 
 interface AuditEventLike {
@@ -423,6 +429,15 @@ interface AuditEventLike {
   readonly teamId: string | null;
   readonly target: Record<string, unknown>;
 }
+
+/**
+ * What a Site audit search (`q`, KOBE-972) may match in a Workspace event: the same allow-list,
+ * so a search can never find an event by a value the view hides.
+ */
+export const SITE_SEARCH_WALL: AuditSearchWall = {
+  visibleKeys: SITE_VIEW_TARGET_KEYS,
+  hiddenByAction: SITE_HIDDEN_BY_ACTION,
+};
 
 /** The target as the Site audit view shows it (as stored for Site-level events). */
 export function siteViewTarget(e: AuditEventLike): Record<string, unknown> {

@@ -1,16 +1,22 @@
 import { Hono } from "hono";
-import { listTeamAuditEvents, withTeam } from "@kaiju/db";
-import { exportResponse, parseExportQuery } from "../audit/export/http.js";
+import { getTeamAuditEvent, listTeamAuditEvents, withTeam } from "@kaiju/db";
+import { exportFilters, exportResponse, parseExportQuery } from "../audit/export/http.js";
 import { EXPORT_PAGE_SIZE } from "../audit/export/stream.js";
 import { hitRateLimit } from "../rate-limit.js";
-import { auditPageBodyFor, parseAuditQuery } from "../audit/http.js";
+import {
+  auditEventBodyFor,
+  auditPageBodyFor,
+  parseAuditQuery,
+  parseEventId,
+} from "../audit/http.js";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 
 /**
  * The active team's audit view (spec D6; §6.1 `/v1/team/audit`), team admins only: the events
  * recorded for this team (membership, invitations, team agents, and site-level actions on the
- * team such as break-glass), with the same paging and filters as the site log except `teamId`.
+ * team such as break-glass), with the same paging, filters, search (`q`, over the full record) and
+ * live-tail cursor (`after`) as the site log except `teamId` (KOBE-972).
  */
 export function teamAuditRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
@@ -19,8 +25,9 @@ export function teamAuditRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
   app.use(requireTeamPermission("team.audit.read"));
 
   /**
-   * CSV or JSONL download of the team view for a date range (KOBE-19). Every page is read inside
-   * `withTeam`, so RLS and the team match apply; the download holds no transaction open.
+   * CSV or JSONL download of the team view for a date range (KOBE-19), narrowed by the list's
+   * filters and search when given (KOBE-972). Every page is read inside `withTeam`, so RLS and
+   * the team match apply; the download holds no transaction open.
    */
   app.get("/export", async (c) => {
     const parsed = parseExportQuery(c, { allowTeamFilter: false });
@@ -34,7 +41,7 @@ export function teamAuditRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
     if (!allowed) {
       return c.json({ code: "rate_limited", message: "Try the export again in a minute." }, 429);
     }
-    const { since, until } = parsed.value;
+    const filters = exportFilters(parsed.value);
     return exportResponse(c, {
       db,
       query: parsed.value,
@@ -43,12 +50,7 @@ export function teamAuditRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
       teamId,
       fetchPage: (after) =>
         withTeam(db, teamId, (tx) =>
-          listTeamAuditEvents(tx, {
-            after,
-            limit: EXPORT_PAGE_SIZE,
-            ...(since ? { since } : {}),
-            ...(until ? { until } : {}),
-          }),
+          listTeamAuditEvents(tx, { ...filters, after, limit: EXPORT_PAGE_SIZE }),
         ),
     });
   });
@@ -60,6 +62,16 @@ export function teamAuditRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariabl
     const teamId = c.get("team").id;
     const page = await withTeam(db, teamId, (tx) => listTeamAuditEvents(tx, query.value));
     return c.json(await auditPageBodyFor(db, c.get("user").id, page));
+  });
+
+  /** One of this team's events by its id (a viewer permalink, KOBE-972); 404 for any other. */
+  app.get("/events/:id", async (c) => {
+    const id = parseEventId(c);
+    if (!id.ok) return id.response;
+    const teamId = c.get("team").id;
+    const event = await withTeam(db, teamId, (tx) => getTeamAuditEvent(tx, id.value));
+    if (event === null) return c.json({ code: "not_found", message: "No such event." }, 404);
+    return c.json(await auditEventBodyFor(db, c.get("user").id, event));
   });
 
   return app;

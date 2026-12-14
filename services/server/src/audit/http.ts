@@ -1,10 +1,13 @@
 import type { Context } from "hono";
+import { z } from "zod";
 import {
   auditQuerySchema,
+  type AuditEntry,
   type AuditPage,
   type AuditQuery,
   readBuiltinRenames,
   type KaijuDb,
+  type TeamAuditEntry,
   type TeamAuditPage,
 } from "@kaiju/db";
 import { withViaAgent } from "./via-agent.js";
@@ -23,13 +26,26 @@ export function parseAuditQuery(c: Context, { allowTeamFilter = true } = {}): Pa
           code: "invalid_request",
           message:
             "Check the filters: limit 1-200, before/after (not both), a known action or category, " +
-            "actorId (and teamId on the site log) as ids, since/until as ISO date-times.",
+            "actorId (and teamId on the site log) as ids, since/until as ISO date-times, " +
+            "q of 1-200 characters without control characters.",
         },
         400,
       ),
     };
   }
   return { ok: true, value: parsed.data };
+}
+
+/** The `:id` of an event permalink (KOBE-972): a uuid, else a 400. */
+export function parseEventId(
+  c: Context,
+): { ok: true; value: string } | { ok: false; response: Response } {
+  const id = z.uuid().safeParse(c.req.param("id"));
+  if (id.success) return { ok: true, value: id.data.toLowerCase() };
+  return {
+    ok: false,
+    response: c.json({ code: "invalid_request", message: "An event id is a uuid." }, 400),
+  };
 }
 
 /** JSON body of one page; `nextCursor` is a string so clients treat it as opaque. */
@@ -59,4 +75,18 @@ export async function auditPageBodyFor(
     events: await withViaAgent(db, userId, body.events),
     renamedToolSegments: segments,
   };
+}
+
+/**
+ * One event (a permalink, KOBE-972) as {@link auditPageBodyFor} shows it in a page:
+ * `{ event, renamedToolSegments }`.
+ */
+export async function auditEventBodyFor(
+  db: KaijuDb,
+  userId: string,
+  event: AuditEntry | TeamAuditEntry,
+) {
+  const one = { events: [event], nextCursor: null } as AuditPage | TeamAuditPage;
+  const { events, renamedToolSegments } = await auditPageBodyFor(db, userId, one);
+  return { event: events[0], renamedToolSegments };
 }
