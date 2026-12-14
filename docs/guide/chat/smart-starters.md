@@ -92,14 +92,15 @@ previous suggestions. Opt-outs and threads moved to Trash drop out at the next r
 
 The Smart Starters page lists everything members can be shown:
 
-- **Your pinned starters**: starters in your own words, shown first in everyone's chips. Type the
-  **Chip text** (up to 80 characters) and, if the message box should get something longer, the
-  **Message box text** (up to 500), then **Pin starter**. A workspace keeps up to 4; **Delete**
-  removes one after you confirm. They are never counted or reworded.
+- **Your pinned starters**: starters in your own words, shown first in everyone's chips. The **+**
+  beside the heading (**Pin a starter**) opens a panel: type the **Chip text** (up to 80
+  characters) and, if the message box should get something longer, the **Message box text** (up
+  to 500), then **Pin starter**. A workspace keeps up to 4 (at 4 the **+** is unavailable); the
+  red **Delete** _starter_ icon removes one after you confirm. They are never counted or reworded.
 - **Suggestions**: the generated suggestions with how many members asked, each **Shown** or
   **Hidden** (a generated suggestion cannot be pinned; write your own starter to put something
-  first). **Hide** keeps a suggestion out of everyone's chips, and it stays
-  hidden while members keep asking about it; **Show** brings it back.
+  first). The **Hide** _suggestion_ icon keeps a suggestion out of everyone's chips, and it stays
+  hidden while members keep asking about it; the **Show** _suggestion_ icon brings it back.
 - **Popular resources**: the projects, project files and connectors with how many members used
   them, in how many conversations, and when last. This list is not filtered; each member's chips
   are.

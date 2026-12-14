@@ -57,7 +57,9 @@ describe("Team console: managed memberships", () => {
     expect(row.textContent).toContain("Contributor");
     expect(within(row).queryByLabelText("Role of Bob")).toBeNull();
     expect(within(row).queryByRole("button", { name: /Remove/ })).toBeNull();
-    expect(within(row).getByRole("button", { name: "Take over membership of Bob" })).toBeTruthy();
+    expect(
+      within(row).getByRole("button", { name: "Take over the membership of Bob" }),
+    ).toBeTruthy();
     // The team's own rows keep their controls.
     expect(screen.getByLabelText(`Role of ${ME.name}`)).toBeTruthy();
   });
@@ -71,8 +73,10 @@ describe("Team console: managed memberships", () => {
     stubApi({ "GET /v1/team/members": [200, { members: [mine, MEMBERS.members[1]] }] });
     renderTeam(<MembersPage />);
     await screen.findByText("Bob");
-    expect(screen.queryByRole("button", { name: `Take over membership of ${ME.name}` })).toBeNull();
-    expect(screen.getByRole("button", { name: "Take over membership of Bob" })).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: `Take over the membership of ${ME.name}` }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Take over the membership of Bob" })).toBeTruthy();
   });
 
   it("takes a membership over after confirmation", async () => {
@@ -93,7 +97,7 @@ describe("Team console: managed memberships", () => {
     });
     renderTeam(<MembersPage />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Take over membership of Bob" }),
+      await screen.findByRole("button", { name: "Take over the membership of Bob" }),
     );
     expect(summary(calls)).not.toContain("POST /v1/team/members/u-bob/take-over");
     await answerConfirm("Take over Bob's membership?", "Take over");
