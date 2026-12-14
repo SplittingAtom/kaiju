@@ -455,8 +455,12 @@ const skillDetails: Readonly<Record<string, CatalogDetail>> = {
   "get /v1/skills/{id}/catalog-copy": {
     response: untyped(
       "TeamSkillCatalogCopy",
-      obj({ catalogCopy: nullable(obj({ skillId: uuid, name: str, semver: str })) }),
+      obj({
+        catalogCopy: nullable(obj({ skillId: uuid, name: str, semver: str })),
+        freedNameDefault: nullable(obj({ name: str, semver: str })),
+      }),
     ),
+    errors: ["404"],
   },
   "post /v1/skills/{id}/archive": {
     body: null,

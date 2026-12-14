@@ -8,7 +8,7 @@ import { invalidRequest, param, parseBody } from "../http/request.js";
 import { findSkill } from "../skills/store.js";
 import {
   archiveTeamSkill,
-  catalogCopyOf,
+  lifecycleView,
   renameTeamSkill,
   replaceWithCatalog,
   unarchiveTeamSkill,
@@ -73,7 +73,8 @@ export function teamSkillLifecycleRoutes(deps: ServerDeps): Hono<{ Variables: Te
   app.get("/:id/catalog-copy", async (c) => {
     const id = target(c);
     if (typeof id !== "string") return id;
-    return c.json({ catalogCopy: await catalogCopyOf(db, c.get("team").id, id) });
+    const view = await lifecycleView(db, c.get("team").id, id);
+    return view ? c.json(view) : refuse(c, "not_found");
   });
 
   app.post("/:id/archive", async (c) => {

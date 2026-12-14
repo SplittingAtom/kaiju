@@ -1,6 +1,6 @@
 # KOBE-996: Archive, Unarchive, Rename a team skill; Replace with the Catalog version
 
-- **Status:** in review
+- **Status:** in review (PR #942)
 - **Branch / worktree:** `kobe-996` in `../Kaiju-wt996`
 - **Depends on:** none
 
@@ -22,7 +22,12 @@
 
 ## Decisions
 
-- Archive resets access to Available (as QuickSetup's archive does); Unarchive keeps that.
+- Review (coordinator, 2026-12-14): Archive keeps the access mode (every reader skips archived
+  skills; reach shows no offer for them), so Unarchive restores it, as Available if the On by
+  default/Required cap filled meanwhile. The confirm dialogs of Archive and Rename name the Default
+  Catalog skill that would take the name (`freedNameDefault` from `GET /:id/catalog-copy`), and
+  the guide says agents naming the old name get it. Replace is offered for an archived skill too;
+  it is hidden once the Catalog skill is installed.
 - Unarchive and Rename refuse `name_clash` while a Catalog install holds the name (SK27 both ways);
   renaming to any other team skill's name (archived ones too, the unique index) is `name_taken`;
   Kaiju's reserved names are `reserved_name`.

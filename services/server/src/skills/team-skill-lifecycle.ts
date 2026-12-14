@@ -1,7 +1,7 @@
 import { isKaijuSkillName } from "@kaiju/protocol";
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
-import type { SkillAccess } from "./access.js";
+import { MAX_OFFERED_SKILLS, type SkillAccess } from "./access.js";
 import { addInTeam } from "./default-sync-team.js";
 import {
   defaultTargets,
@@ -110,8 +110,8 @@ async function addFreedDefault(
   return r.installed > 0 ? { name: target.name, semver: version.semver } : null;
 }
 
-const ARCHIVE = sql`archived_at = now(), access = 'available', offer_to_all = false,
-  updated_at = now()`;
+// The access mode stays as it was (every reader skips archived skills), so Unarchive restores it.
+const ARCHIVE = sql`archived_at = now(), updated_at = now()`;
 
 export function archiveTeamSkill(db: KaijuDb, who: Who): Promise<LifecycleResult> {
   const { teamId, skillId } = who;
@@ -146,8 +146,25 @@ export function unarchiveTeamSkill(db: KaijuDb, who: Who): Promise<LifecycleResu
     const row = await teamSkill(tx, teamId, skillId);
     if (!row?.archived) return { ok: false, code: "not_found" };
     if (await installedNamed(tx, teamId, row.slug)) return { ok: false, code: "name_clash" };
+    // The access it had comes back, unless the team's On by default and Required skills filled
+    // the cap meanwhile: then it comes back Available (the same lock as access.ts).
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtextextended(${`kobe.skill_offer:${teamId}`}, 0))`,
+    );
+    const loadsForAll = row.access === "default_on" || row.access === "required";
+    const full =
+      loadsForAll &&
+      Number(
+        (
+          await tx.execute<{ n: number }>(sql`
+            SELECT count(*)::integer AS n FROM team_skills
+            WHERE team_id = ${teamId} AND archived_at IS NULL
+              AND (access IN ('default_on', 'required') OR offer_to_all)`)
+        ).rows[0]?.n ?? 0,
+      ) >= MAX_OFFERED_SKILLS;
     await tx.execute(sql`
       UPDATE team_skills SET archived_at = NULL, updated_at = now()
+        ${full ? sql`, access = 'available', offer_to_all = false` : sql``}
       WHERE team_id = ${teamId} AND id = ${skillId}`);
     await recordAudit(tx, {
       action: "skill.team.unarchived",
@@ -202,7 +219,7 @@ export function renameTeamSkill(
 }
 
 /**
- * The Catalog skill an approved promotion of this (unarchived) team skill became, with its newest
+ * The Catalog skill an approved promotion of this team skill (archived or not) became, with its newest
  * installable version: what "Replace the team copy with the Catalog version" installs.
  */
 export async function catalogCopyIn(
@@ -219,19 +236,55 @@ export async function catalogCopyIn(
      ORDER BY v.approved_at DESC NULLS LAST LIMIT 1`);
   const skill = rows[0];
   if (!skill) return null;
+  // Installed already (replaced, or the Default took the freed name): nothing left to replace.
+  const installed = await tx.execute(sql`
+    SELECT 1 FROM team_skill_installs WHERE team_id = ${teamId} AND skill_id = ${skill.id}`);
+  if (installed.rows.length > 0) return null;
   const newest = await newestApproved(tx, skill.id);
   return newest ? { skillId: skill.id, name: skill.name, semver: newest.semver } : null;
 }
 
-export function catalogCopyOf(
+export interface SkillLifecycleView {
+  readonly catalogCopy: CatalogCopy | null;
+  /**
+   * The Default-tagged Catalog skill that would install here if this skill's name were freed by
+   * Archive or Rename (agents naming the name then get it): the confirmation says so first.
+   */
+  readonly freedNameDefault: DefaultSkillInstalled | null;
+}
+
+export function lifecycleView(
   db: KaijuDb,
   teamId: string,
   skillId: string,
-): Promise<CatalogCopy | null> {
+): Promise<SkillLifecycleView | null> {
   return withTeam(db, teamId, async (tx) => {
     const row = await teamSkill(tx, teamId, skillId);
-    return row && !row.archived ? catalogCopyIn(tx, teamId, skillId) : null;
+    if (!row) return null;
+    return {
+      catalogCopy: await catalogCopyIn(tx, teamId, skillId),
+      freedNameDefault: row.archived ? null : await freedNameDefault(tx, teamId, row.slug),
+    };
   });
+}
+
+/** What `addFreedDefault` would install for `name` now (opt-outs, blocks and installs skip). */
+async function freedNameDefault(
+  tx: KaijuTx,
+  teamId: string,
+  name: string,
+): Promise<DefaultSkillInstalled | null> {
+  const target = await defaultNamed(tx, name);
+  if (!target) return null;
+  const skipped = await tx.execute(sql`
+    SELECT 1 FROM team_skill_optouts WHERE team_id = ${teamId} AND skill_id = ${target.skillId}
+    UNION ALL
+    SELECT 1 FROM team_skill_blocks WHERE team_id = ${teamId} AND skill_id = ${target.skillId}
+    UNION ALL
+    SELECT 1 FROM team_skill_installs WHERE team_id = ${teamId} AND skill_id = ${target.skillId}`);
+  if (skipped.rows.length > 0) return null;
+  const version = await defaultVersion(tx, target);
+  return version ? { name: target.name, semver: version.semver } : null;
 }
 
 /** A refused install inside the replace: rolls back the archive with it. */
@@ -256,16 +309,17 @@ export async function replaceWithCatalog(
   try {
     return await withTeam(db, teamId, async (tx) => {
       const row = await teamSkill(tx, teamId, skillId);
-      if (!row || row.archived) return { ok: false as const, code: "not_found" as const };
+      if (!row) return { ok: false as const, code: "not_found" as const };
       const copy = await catalogCopyIn(tx, teamId, skillId);
       if (!copy) return { ok: false as const, code: "no_catalog_copy" as const };
       await lockDefaultSet(tx, "shared");
       await lockSkillInstall(tx, teamId, copy.skillId);
       await lockTeamSkillNames(tx, teamId);
+      // An archived copy (KOBE-996 review) stays as it is; a live one is archived now.
       const done = await tx.execute(sql`
-        UPDATE team_skills SET ${ARCHIVE}
-        WHERE team_id = ${teamId} AND id = ${skillId} AND archived_at IS NULL
-          AND slug = ${row.slug}
+        UPDATE team_skills SET ${row.archived ? sql`updated_at = now()` : ARCHIVE}
+        WHERE team_id = ${teamId} AND id = ${skillId}
+          AND (archived_at IS NOT NULL) = ${row.archived} AND slug = ${row.slug}
         RETURNING 1`);
       if (done.rows.length === 0) return { ok: false as const, code: "not_found" as const };
       const installed = await catalogSkillInstallIn(tx, {

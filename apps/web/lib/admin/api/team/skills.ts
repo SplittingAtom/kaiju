@@ -210,15 +210,17 @@ export interface CatalogCopy {
   readonly semver: string;
 }
 
-export async function getCatalogCopy(
+export interface SkillLifecycleView {
+  readonly catalogCopy: CatalogCopy | null;
+  /** The Default Catalog skill that takes this name if Archive or Rename frees it. */
+  readonly freedNameDefault: DefaultSkillInstalled | null;
+}
+
+export function getSkillLifecycle(
   teamId: string,
   id: string,
-): Promise<ApiResult<CatalogCopy | null>> {
-  const res = await apiRequest<{ catalogCopy: CatalogCopy | null }>(
-    `/v1/skills/${enc(id)}/catalog-copy`,
-    { teamId },
-  );
-  return res.ok ? { ...res, data: res.data.catalogCopy } : res;
+): Promise<ApiResult<SkillLifecycleView>> {
+  return apiRequest(`/v1/skills/${enc(id)}/catalog-copy`, { teamId });
 }
 
 export interface SkillReplaced {

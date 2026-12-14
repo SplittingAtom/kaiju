@@ -11,10 +11,10 @@ import { openHarness, type Harness } from "../testing/harness.js";
  * would have. A name_clash refusal points at Archive and Rename. Team admins only.
  */
 let h: Harness;
-const team = { a: randomUUID(), b: randomUUID(), c: randomUUID() };
+const team = { a: randomUUID(), b: randomUUID(), c: randomUUID(), d: randomUUID() };
 const ids = { site: "", admin: "", member: "" };
 const as = {} as Record<"admin" | "member", TestBrowser>;
-const own = { a: "", b: "", c: "", other: "" };
+const own = { a: "", b: "", c: "", d: "", other: "" };
 let catalog = "";
 let v110 = "";
 
@@ -81,7 +81,7 @@ beforeAll(async () => {
     );
   }
   own.a = await teamSkill(team.a, "lake-sql", "default_on");
-  own.b = await teamSkill(team.b, "lake-sql");
+  own.b = await teamSkill(team.b, "lake-sql", "required");
   own.c = await teamSkill(team.c, "lake-sql");
   own.other = await teamSkill(team.c, "taken-name");
   // Team A's skill was promoted and approved: the Catalog's lake-sql, tagged Default.
@@ -156,9 +156,10 @@ describe("team skill lifecycle (KOBE-996)", () => {
     expect(copy.json.catalogCopy).toEqual({ skillId: catalog, name: "lake-sql", semver: "1.1.0" });
     const res = await as.admin.post(`/v1/skills/${own.a}/replace-with-catalog`, {});
     expect(res.status, JSON.stringify(res.json)).toBe(200);
+    // The archived copy keeps its access, for an Unarchive to restore.
     expect(await skillRow(team.a, own.a)).toEqual({
       slug: "lake-sql",
-      access: "available",
+      access: "default_on",
       archived: true,
     });
     // Same access as the team copy had, tracking the latest.
@@ -171,7 +172,8 @@ describe("team skill lifecycle (KOBE-996)", () => {
     expect(await audits("skill.team.replaced", team.a)).toEqual([
       expect.objectContaining({ skillId: own.a, slug: "lake-sql", catalogSkillId: catalog }),
     ]);
-    // Done: an archived copy has nothing left to replace, and can't come back over the install.
+    // Done: the Catalog skill is installed, so nothing is left to replace; the copy can't come
+    // back over the install.
     expect((await as.admin.get(`/v1/skills/${own.a}/catalog-copy`)).json.catalogCopy).toBeNull();
     const back = await as.admin.post(`/v1/skills/${own.a}/unarchive`, {});
     expect([back.status, back.json.code]).toEqual([409, "name_clash"]);
@@ -179,7 +181,10 @@ describe("team skill lifecycle (KOBE-996)", () => {
 
   it("archives and unarchives; archiving installs the Default of that name", async () => {
     await actIn(team.b);
-    expect((await as.admin.get(`/v1/skills/${own.b}/catalog-copy`)).json.catalogCopy).toBeNull();
+    const before = await as.admin.get(`/v1/skills/${own.b}/catalog-copy`);
+    expect(before.json.catalogCopy).toBeNull();
+    // What the confirmation tells the admin first: the Default that takes the name.
+    expect(before.json.freedNameDefault).toEqual({ name: "lake-sql", semver: "1.1.0" });
     const res = await as.admin.post(`/v1/skills/${own.b}/archive`, {});
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect(res.json.defaultSkillInstalled).toEqual({ name: "lake-sql", semver: "1.1.0" });
@@ -200,9 +205,10 @@ describe("team skill lifecycle (KOBE-996)", () => {
     expect(renamed.status, JSON.stringify(renamed.json)).toBe(200);
     const back = await as.admin.post(`/v1/skills/${own.b}/unarchive`, {});
     expect(back.status, JSON.stringify(back.json)).toBe(200);
+    // Back with the access it had before it was archived.
     expect(await skillRow(team.b, own.b)).toEqual({
       slug: "lake-sql-old",
-      access: "available",
+      access: "required",
       archived: false,
     });
     expect(await audits("skill.team.unarchived", team.b)).toHaveLength(1);
@@ -227,5 +233,28 @@ describe("team skill lifecycle (KOBE-996)", () => {
     // Back onto an installed Catalog skill's name: refused.
     const installed = await as.admin.put(`/v1/skills/${own.c}/name`, { name: "lake-sql" });
     expect([installed.status, installed.json.code]).toEqual([409, "name_clash"]);
+  });
+
+  it("still offers Replace for an archived team skill whose promotion was approved", async () => {
+    await actIn(team.d);
+    own.d = await teamSkill(team.d, "lake-sql", "default_on");
+    await h.admin.query(`UPDATE team_skills SET archived_at = now() WHERE team_id = $1`, [team.d]);
+    const source = JSON.stringify({ scope: "team", teamId: team.d, skillId: own.d, version: 1 });
+    await h.admin.query(
+      `INSERT INTO registry_versions (skill_id, semver, seq, runtime_hash, package_hash, manifest,
+         provenance, source, scan, verdict, state, submitted_by, reviewed_by, approved_at)
+       VALUES ($1, '1.2.0', 3, repeat('3', 64), repeat('3', 64), '{}', '{}', $2::jsonb, '{}',
+         'pass', 'approved', $3, $4, now())`,
+      [catalog, source, ids.admin, ids.site],
+    );
+    const copy = await as.admin.get(`/v1/skills/${own.d}/catalog-copy`);
+    expect(copy.json.catalogCopy).toEqual({ skillId: catalog, name: "lake-sql", semver: "1.2.0" });
+    const res = await as.admin.post(`/v1/skills/${own.d}/replace-with-catalog`, {});
+    expect(res.status, JSON.stringify(res.json)).toBe(200);
+    expect(await skillInstallOf(team.d)).toMatchObject({
+      semver: "1.2.0",
+      pin_mode: "latest",
+      access: "default_on",
+    });
   });
 });

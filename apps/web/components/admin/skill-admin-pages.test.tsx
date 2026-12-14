@@ -80,7 +80,10 @@ describe("a team skill's lifecycle", () => {
     const archived = { ...SKILL, archived_at: "2026-12-13T10:00:00Z" };
     const calls = stubApi({
       ...pageRoutes([SKILL, archived]),
-      "GET /v1/skills/s-1/catalog-copy": [200, { catalog_copy: null }],
+      "GET /v1/skills/s-1/catalog-copy": [
+        200,
+        { catalog_copy: null, freed_name_default: { name: "report-writer", semver: "1.1.0" } },
+      ],
       "POST /v1/skills/s-1/archive": [
         200,
         { skill: archived, default_skill_installed: { name: "report-writer", semver: "1.1.0" } },
@@ -88,7 +91,11 @@ describe("a team skill's lifecycle", () => {
     } as never);
     renderTeam(<SkillAdminPage skillId="s-1" />, ADMIN);
     await userEvent.click(await screen.findByRole("button", { name: "Archive" }));
-    await answerConfirm(/Archive report-writer/, "Archive");
+    const asked = await answerConfirm(/Archive report-writer/, "Archive");
+    // Agents that name it get the Catalog skill instead: said before, not after (review M).
+    expect(asked).toContain(
+      "A Catalog skill named report-writer (1.1.0) will be installed in its place for agents that name report-writer.",
+    );
     expect(
       await screen.findByText(
         /Archived\. The Default Catalog skill report-writer 1\.1\.0 is installed in its place\./,
@@ -168,5 +175,23 @@ describe("a team skill's lifecycle", () => {
     } as never);
     renderTeam(<SkillsPage />);
     expect(await screen.findByText("Archived")).toBeTruthy();
+  });
+
+  it("asks before a rename that lets a Default Catalog skill take the old name", async () => {
+    const calls = stubApi({
+      ...pageRoutes(SKILL),
+      "GET /v1/skills/s-1/catalog-copy": [
+        200,
+        { catalog_copy: null, freed_name_default: { name: "report-writer", semver: "1.1.0" } },
+      ],
+    } as never);
+    renderTeam(<SkillAdminPage skillId="s-1" />, ADMIN);
+    const field = await screen.findByLabelText("New name");
+    await userEvent.clear(field);
+    await userEvent.type(field, "report-writer-old");
+    await userEvent.click(screen.getByRole("button", { name: "Rename" }));
+    const asked = await answerConfirm(/Rename report-writer/, "Cancel");
+    expect(asked).toContain("for agents that name report-writer");
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 });
