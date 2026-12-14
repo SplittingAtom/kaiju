@@ -327,6 +327,22 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`tagId`, `name`, `status` (active, retired), `previousName?`",
     when: "A Site admin renamed, retired or restored a topic tag (KOBE-314)",
   },
+  "skill.team.archived": {
+    fields: "`skillId`, `slug`, `defaultSkillInstalled?`",
+    when: "A Workspace admin archived a team skill; a Default-tagged Catalog skill of the same name then installed there (`defaultSkillInstalled`) (KOBE-996)",
+  },
+  "skill.team.renamed": {
+    fields: "`skillId`, `from`, `to`, `defaultSkillInstalled?`",
+    when: "A Workspace admin renamed a team skill; a Default-tagged Catalog skill with the old name then installed there (`defaultSkillInstalled`) (KOBE-996)",
+  },
+  "skill.team.replaced": {
+    fields: "`skillId`, `slug`, `catalogSkillId`, `semver`, `access`",
+    when: "A Workspace admin replaced the team copy of a promoted skill with its Catalog version: the team skill archived, the Catalog skill installed with the same access, tracking the latest (KOBE-996)",
+  },
+  "skill.team.unarchived": {
+    fields: "`skillId`, `slug`",
+    when: "A Workspace admin unarchived a team skill (KOBE-996)",
+  },
   "skill.uploaded": {
     fields:
       "`skillId`, `scope` (team, personal), `slug`, `version`, `semver?` (KOBE-308), `bundleHash`, `bytes`, `files`, `source` (zip, skill_md), `findings?` (scanner finding count), `draftId?` (KOBE-320)",

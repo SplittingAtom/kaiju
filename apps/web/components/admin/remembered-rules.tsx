@@ -73,10 +73,50 @@ function Pattern({ rule }: { readonly rule: MemberRule }) {
 }
 
 /**
- * Remembered approvals (KOBE-289): tool, scope, pattern, expiry and last use, with Revoke. The
- * member's own (My area, Approvals) or, with `showMember`, every member's in the team (team
- * Policy page). The server lists only live rules under the team's RLS and enforces the revoke;
- * it takes effect at the next tool call.
+ * The cells every remembered-approval table shows after the tool: scope, exact action, expiry,
+ * last use and status (KOBE-289; shared with My Approvals across Workspaces, KOBE-1005).
+ */
+export function RuleCells({ rule: r }: { readonly rule: MemberRule }) {
+  return (
+    <>
+      <TableCell>
+        <Scope rule={r} />
+      </TableCell>
+      <TableCell className="break-words">
+        <Pattern rule={r} />
+      </TableCell>
+      <TableCell>
+        {r.expiresAt ? (
+          <DateTime value={r.expiresAt} compact />
+        ) : r.rememberScope === "thread" ? (
+          "With the conversation"
+        ) : r.rememberScope === "run" ? (
+          "With the run"
+        ) : (
+          "Never"
+        )}
+      </TableCell>
+      <TableCell>{r.lastUsedAt ? <DateTime value={r.lastUsedAt} compact /> : "Not yet"}</TableCell>
+      <TableCell>
+        {r.applies ? (
+          <Badge tone="running">Applies</Badge>
+        ) : (
+          <>
+            <Badge tone="neutral">No longer applies</Badge>
+            <div className="text-sm text-console-muted">{r.endedReason}</div>
+          </>
+        )}
+      </TableCell>
+    </>
+  );
+}
+
+/**
+ * Remembered approvals in one team (KOBE-289): tool, scope, pattern, expiry and last use, with
+ * Revoke; with `showMember`, every member's (team Policy page). My Approvals lists the member's
+ * own across Workspaces with its own table (`MyRememberedApprovals`, KOBE-1005). The server
+ * lists only live rules under the team's RLS and enforces the revoke; it takes effect at the next
+ * tool call.
  */
 export function RememberedRules({
   caption,
@@ -158,36 +198,7 @@ export function RememberedRules({
                       <TableRowHeader>
                         <code>{r.toolGlob}</code>
                       </TableRowHeader>
-                      <TableCell>
-                        <Scope rule={r} />
-                      </TableCell>
-                      <TableCell className="break-words">
-                        <Pattern rule={r} />
-                      </TableCell>
-                      <TableCell>
-                        {r.expiresAt ? (
-                          <DateTime value={r.expiresAt} compact />
-                        ) : r.rememberScope === "thread" ? (
-                          "With the conversation"
-                        ) : r.rememberScope === "run" ? (
-                          "With the run"
-                        ) : (
-                          "Never"
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        {r.lastUsedAt ? <DateTime value={r.lastUsedAt} compact /> : "Not yet"}
-                      </TableCell>
-                      <TableCell>
-                        {r.applies ? (
-                          <Badge tone="running">Applies</Badge>
-                        ) : (
-                          <>
-                            <Badge tone="neutral">No longer applies</Badge>
-                            <div className="text-sm text-console-muted">{r.endedReason}</div>
-                          </>
-                        )}
-                      </TableCell>
+                      <RuleCells rule={r} />
                       <TableCell>
                         <Button
                           size="sm"

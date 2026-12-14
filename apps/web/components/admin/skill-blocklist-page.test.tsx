@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { SkillBlocklistPage } from "./site/skill-blocklist-page";
 import { forbidNativeConfirm, answerConfirm, renderSite, stubApi } from "./testing";
+import { must } from "../../lib/testing/must";
 
 const BASE = "/v1/site/skill-blocklist";
 const H1 = "a".repeat(64);
@@ -45,6 +46,8 @@ describe("Skill blocklist (KOBE-81)", () => {
     });
     renderSite(<SkillBlocklistPage />);
     expect(await screen.findByText("No hashes are blocked.")).toBeTruthy();
+    await userEvent.click(must(screen.getAllByRole("button", { name: "Block a hash" })[0]));
+    await screen.findByRole("dialog", { name: "Block a hash" });
     await userEvent.type(screen.getByLabelText("Bundle hash (SHA-256)"), `  ${H1.toUpperCase()} `);
     await userEvent.type(screen.getByLabelText("Reason"), "bad bundle");
     await userEvent.click(screen.getByRole("button", { name: "Block hash" }));
@@ -62,16 +65,18 @@ describe("Skill blocklist (KOBE-81)", () => {
       [`DELETE ${BASE}/${H1}`]: [204],
     });
     renderSite(<SkillBlocklistPage />);
-    await userEvent.click(await screen.findByRole("button", { name: `Remove ${H1}` }));
+    await userEvent.click(
+      await screen.findByRole("button", { name: `Remove ${H1} from the blocklist` }),
+    );
     await answerConfirm(`Remove ${H1.slice(0, 12)}… from the blocklist?`, "Cancel");
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
-    await userEvent.click(screen.getByRole("button", { name: `Remove ${H1}` }));
+    await userEvent.click(screen.getByRole("button", { name: `Remove ${H1} from the blocklist` }));
     await answerConfirm(`Remove ${H1.slice(0, 12)}… from the blocklist?`, "Remove from blocklist");
     expect(await screen.findByText("No hashes are blocked.")).toBeTruthy();
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("heading", { name: "Blocked skill hashes" }),
+        screen.getByRole("heading", { name: /^Blocked skill hashes/ }),
       ),
     );
   });
@@ -86,6 +91,8 @@ describe("Skill blocklist (KOBE-81)", () => {
     });
     renderSite(<SkillBlocklistPage />);
     await screen.findByText("No hashes are blocked.");
+    await userEvent.click(must(screen.getAllByRole("button", { name: "Block a hash" })[1]));
+    await screen.findByRole("dialog", { name: "Block a hash" });
     await userEvent.type(screen.getByLabelText("Bundle hash (SHA-256)"), H1);
     await userEvent.type(screen.getByLabelText("Reason"), "x");
     await userEvent.click(screen.getByRole("button", { name: "Block hash" }));

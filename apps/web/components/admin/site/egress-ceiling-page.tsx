@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2Icon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   addCeilingDomain,
@@ -15,10 +16,13 @@ import {
 import {
   Button,
   Checkbox,
-  EmptyState,
+  EntityPanel,
   Field,
-  FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
+  RowActions,
   Section,
   Table,
   TableBody,
@@ -30,8 +34,10 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
+  type EntityPanelState,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { SiteEgressRequests } from "./egress-site-requests";
 import { SharedHostingNote } from "../shared-hosting-note";
@@ -50,18 +56,35 @@ export const PRESET_LABEL: Readonly<Record<EgressPreset, string>> = {
 export function EgressCeilingPage() {
   const { state, reload } = useResource(getEgressCeiling);
   const mutation = useMutation();
+  const panel = useEntityPanel<never>();
   return (
     <>
       <PageHeader
         title="Egress ceiling"
         description="Sandboxes reach the internet only through Kaiju's egress proxy, over HTTPS, and only to domains their team enabled. The ceiling is what teams may enable: a new site reaches nothing, and package registries sit in the ceiling but are off for every team until a team admin enables them. Sandboxes have no DNS of their own; the proxy resolves names and never connects to internal addresses, except for a domain marked internal (same cluster), and then only to the cluster ingress."
       />
-      <AddDomainForm mutation={mutation} onAdded={reload} />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <SiteEgressRequests onDecided={reload} />
       <ResourceView state={state} label="egress ceiling">
-        {(ceiling) => <CeilingTables ceiling={ceiling} mutation={mutation} onChanged={reload} />}
+        {(ceiling) => (
+          <CeilingTables ceiling={ceiling} mutation={mutation} panel={panel} onChanged={reload} />
+        )}
       </ResourceView>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title="Add a domain"
+        description="Teams may enable a domain once it is in the ceiling."
+      >
+        <AddDomainForm
+          mutation={mutation}
+          onAdded={() => {
+            panel.close();
+            reload();
+          }}
+        />
+      </EntityPanel>
     </>
   );
 }
@@ -90,42 +113,43 @@ function AddDomainForm({
   }
 
   return (
-    <>
-      <form onSubmit={onSubmit} aria-label="Add a domain">
-        <FormRow className="mb-1">
-          <Field label="Domain">
-            <TextInput
-              required
-              maxLength={253}
-              placeholder="api.example.com"
-              aria-describedby="egress-domain-hint"
-              value={domain}
-              onChange={(e) => setDomain(e.target.value)}
-            />
-          </Field>
-          <Field label="Note (optional)">
-            <TextInput maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          <Button type="submit" variant="primary" disabled={mutation.pending}>
-            Add domain
-          </Button>
-        </FormRow>
-      </form>
+    <form onSubmit={onSubmit} aria-label="Add a domain" className="flex flex-col gap-3">
+      <Field label="Domain">
+        <TextInput
+          required
+          maxLength={253}
+          placeholder="api.example.com"
+          aria-describedby="egress-domain-hint"
+          value={domain}
+          onChange={(e) => setDomain(e.target.value)}
+        />
+      </Field>
       <p id="egress-domain-hint" className="m-0 text-sm text-console-muted">
         A host name such as <code>api.example.com</code>, or <code>*.example.com</code> for every
         subdomain (not <code>example.com</code> itself). No IP addresses, schemes or paths.
       </p>
-    </>
+      <Field label="Note (optional)">
+        <TextInput maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />
+      </Field>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
+          Add domain
+        </Button>
+      </div>
+    </form>
   );
 }
 
 function CeilingTables({
   ceiling,
   mutation,
+  panel,
   onChanged,
 }: {
   readonly ceiling: EgressCeiling;
   readonly mutation: Mutation;
+  readonly panel: EntityPanelState<never>;
   readonly onChanged: () => void;
 }) {
   const custom = ceiling.domains.filter((d) => d.preset === null);
@@ -135,6 +159,11 @@ function CeilingTables({
     custom.map((d) => d.domain),
     CUSTOM_HEADING,
   );
+
+  const add = (trigger: HTMLElement | null) => {
+    mutation.clear();
+    panel.create(trigger);
+  };
 
   async function toggle(d: CeilingDomain) {
     const done = await mutation.run(
@@ -224,9 +253,16 @@ function CeilingTables({
           </Section>
         );
       })}
-      <Section id={CUSTOM_HEADING} title="Custom domains">
+      <ListSection
+        id={CUSTOM_HEADING}
+        title="Custom domains"
+        count={custom.length}
+        addLabel="Add a domain"
+        onAdd={add}
+        addRef={panel.addRef}
+      >
         {custom.length === 0 ? (
-          <EmptyState title="No custom domains yet." />
+          <ListEmpty title="No custom domains yet." addLabel="Add a domain" onAdd={add} />
         ) : (
           <div ref={focus.container}>
             <DomainTable
@@ -239,7 +275,7 @@ function CeilingTables({
             />
           </div>
         )}
-      </Section>
+      </ListSection>
       {confirmDialog}
     </>
   );
@@ -305,15 +341,16 @@ function DomainTable({
             <TableCell>{d.note ?? ""}</TableCell>
             {onDelete ? (
               <TableCell>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  data-remove=""
-                  disabled={pending}
-                  onClick={(e) => void onDelete(d, index, eventTrigger(e))}
-                >
-                  Delete<span className="sr-only"> {d.domain}</span>
-                </Button>
+                <RowActions>
+                  <IconButton
+                    icon={Trash2Icon}
+                    variant="danger"
+                    label={`Delete ${d.domain}`}
+                    data-remove=""
+                    disabled={pending}
+                    onClick={(e) => void onDelete(d, index, eventTrigger(e))}
+                  />
+                </RowActions>
               </TableCell>
             ) : null}
           </TableRow>

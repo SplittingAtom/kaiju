@@ -58,7 +58,7 @@ function skillInstallAnswer(c: Ctx, r: SkillInstallResult) {
     ],
     name_clash: [
       409,
-      "One of this team's own skills has the same name: rename or archive it first.",
+      "One of this Workspace's own skills has the same name: Archive or Rename it first (Workspace admin, Skills, open the skill).",
     ],
   } as const;
   const [status, message] = errors[r.code];
@@ -200,7 +200,8 @@ export function teamSkillInstallRoutes(deps: ServerDeps): Hono<{ Variables: Team
         );
       const messages = {
         blocked: "The team blocked this skill: unblock it first.",
-        name_clash: "One of this team's own skills has the same name: rename or archive it first.",
+        name_clash:
+          "One of this Workspace's own skills has the same name: Archive or Rename it first (Workspace admin, Skills, open the skill).",
         no_version: "The default has no approved version right now.",
       } as const;
       return c.json({ code: r.code, message: messages[r.code] }, 409);

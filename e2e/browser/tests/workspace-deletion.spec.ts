@@ -137,7 +137,7 @@ test("request, approval, the members' banner and cancel of a workspace deletion"
 
     // Request: the dialog's summary, a reason and the slug; no deactivation option.
     await panel
-      .getByRole("button", { name: `Delete workspace… ${teamName}` })
+      .getByRole("button", { name: `Delete workspace ${teamName}` })
       .click({ timeout: SHELL_TIMEOUT_MS });
     const ask = page.getByRole("dialog", { name: `Delete ${teamName}?` });
     await expect(ask.getByText(/What is deleted/)).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
