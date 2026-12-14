@@ -88,9 +88,9 @@ red that flashes briefly and then stays after a failure, each with its word on t
 ## The composer toolbar
 
 - **+** opens **Attach files**, your **Connectors** for this conversation, **Memory** (**Learn
-  from this chat**, see [Memory](../memory.md#learn-from-this-chat)), **Skills**, **Apps** (adds an
-  app card to this conversation) and, if a site admin placed a picker app in the rail for you,
-  **Browse apps** (selects the rail's **Apps** tab, where that picker runs). A
+  from this chat**, see [Memory](../memory.md#learn-from-this-chat)) and **Skills**. Apps are not
+  in it: an app card opens when the agent calls its tool, and picker apps run in the rail's
+  **Apps** tab (**Mod+Shift+X**). See [Connectors and apps](../connectors-and-apps.md#apps-in-answers). A
   dot, spinner or number on **+** shows where Learn is for this conversation; the red dot appears
   only once the conversation uses more than 30% of its context window.
 - The agent picker chooses which agent answers. Once the conversation has started, the agent is

@@ -164,11 +164,6 @@ export class FakeCore extends FakeStore {
     };
   }
 
-  /** The promotion after a run's end (with `deferCardInsertion`). */
-  insertWaitingCards(threadId: string): void {
-    this.insertQueuedCards(threadId);
-  }
-
   /** The run ended: its waiting cards go in at the leaf, in launch order. */
   insertQueuedCards(threadId: string): void {
     const waiting = this.queuedCards.get(threadId) ?? [];
@@ -178,7 +173,7 @@ export class FakeCore extends FakeStore {
         threadId,
         (this.appResults.get(threadId) ?? []).filter((v) => v.result_ref !== card.ref),
       );
-      if (!this.dropWaitingCards) this.addAppCard(threadId, card.app, { ref: card.ref });
+      this.addAppCard(threadId, card.app, { ref: card.ref });
     }
   }
 
@@ -255,7 +250,7 @@ export class FakeCore extends FakeStore {
     run.status = status;
     if (wasActive) thread.status = status === "interrupted" ? "interrupted" : "idle";
     // Like the server's promote: app cards launched during the run go in when it ends (KOBE-440).
-    if (wasActive && !this.deferCardInsertion) this.insertQueuedCards(run.thread_id);
+    if (wasActive) this.insertQueuedCards(run.thread_id);
     // Like the server: a run's undecided approvals expire with it.
     for (const approval of this.approvals.values()) {
       if (approval.runId === run.run_id && approval.status === "pending")

@@ -74,9 +74,8 @@ The spec asserts, in this order: the model's `open_lakehouse_explorer` call rend
 its tool card and the card has the app (Pi's arguments matched); one click makes an app call; the
 table gives the chip; "Use in chat" inserts the text, marked, without sending; Confirm and Enter
 send it with the fenced `<app-context source="connector:catalyst" untrusted="true">` block in the
-run's input; a reload rebuilds the tree with no app call; Expand and back. Then from the rail: a
-new thread with the app card and no run, and a question about it that runs; a launch during a
-long run waits as a chip and goes in after it. Last: the member's key is in no answer the browser
+run's input; a reload rebuilds the tree with no app call; Expand and back. (The rail launches, no
+run and queued during a run, left the browser spec with KOBE-975; the API steps cover them.) Last: the member's key is in no answer the browser
 received. `app-frame.spec.ts` runs in Chromium, Firefox and WebKit: record the `webrtc` annotation
 per browser (the spec's §3 residual risk).
 
@@ -87,11 +86,10 @@ per browser (the spec's §3 residual risk).
    "Use in chat" puts `` Use table `c.n.t` `` in the composer with "From Lakehouse Explorer"; Enter
    does nothing until you edit or Confirm. Send: the answer uses the table.
 2. **Reload:** the tree is rebuilt.
-3. **From the rail:** Lakehouse Explorer from the new-thread view → a new thread with the card, no
-   run. Ask "Which tables did the explorer list?": the answer refers to the card.
-4. **During a run:** start a long answer, click the app in the rail → the chip "App: Lakehouse
-   Explorer (waits for the run)"; the card appears after the answer.
-5. **Negative:** sign in as a member without a Catalyst key: no rail app, "Add your key", and a
+3. **Launches** (no run, queued during a run) have no web launcher since KOBE-975: card apps open
+   when the agent calls their tool. The gate script's API steps (`rail`, `queue`) check the
+   server's launch.
+4. **Negative:** sign in as a member without a Catalyst key: no rail app, "Add your key", and a
    shared thread's card is text ("Connect catalyst to use this app.").
 
 ## 5. Evidence queries (as the database owner, in the gate install's database)
