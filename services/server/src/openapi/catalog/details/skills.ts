@@ -19,6 +19,7 @@ import {
 import { z } from "zod";
 import { addSchema, reassignSchema } from "../../../routes/catalog-maintainers.js";
 import { enablementSchema } from "../../../routes/me-skill-enablements.js";
+import { renameSchema } from "../../../routes/team-skill-lifecycle.js";
 import { querySchema as catalogQuerySchema } from "../../../routes/skill-catalog.js";
 import {
   createSchema,
@@ -448,6 +449,54 @@ const skillDetails: Readonly<Record<string, CatalogDetail>> = {
     response: untyped(
       "SkillAccessSet",
       obj({ access, requiredCount: int, "warning?": oneOfStrings("many_required") }),
+    ),
+    errors: ["404", "409"],
+  },
+  "get /v1/skills/{id}/catalog-copy": {
+    response: untyped(
+      "TeamSkillCatalogCopy",
+      obj({
+        catalogCopy: nullable(obj({ skillId: uuid, name: str, semver: str })),
+        freedNameDefault: nullable(obj({ name: str, semver: str })),
+      }),
+    ),
+    errors: ["404"],
+  },
+  "post /v1/skills/{id}/archive": {
+    body: null,
+    response: untyped(
+      "TeamSkillArchived",
+      obj({ skill, defaultSkillInstalled: nullable(obj({ name: str, semver: str })) }),
+    ),
+    errors: ["404"],
+  },
+  "post /v1/skills/{id}/unarchive": {
+    body: null,
+    response: untyped("TeamSkillUnarchived", obj({ skill })),
+    errors: ["404", "409"],
+  },
+  "put /v1/skills/{id}/name": {
+    body: named("RenameTeamSkillBody", renameSchema),
+    response: untyped(
+      "TeamSkillRenamed",
+      obj({ skill, defaultSkillInstalled: nullable(obj({ name: str, semver: str })) }),
+    ),
+    errors: ["404", "409"],
+  },
+  "post /v1/skills/{id}/replace-with-catalog": {
+    body: null,
+    response: untyped(
+      "TeamSkillReplaced",
+      obj({
+        skill,
+        install: obj({
+          skillId: uuid,
+          name: str,
+          semver: str,
+          pinMode: oneOfStrings("latest"),
+          access,
+        }),
+      }),
     ),
     errors: ["404", "409"],
   },

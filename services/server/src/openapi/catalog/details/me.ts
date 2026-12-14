@@ -15,9 +15,11 @@ import {
 import { putGrantSchema } from "../../../connectors/grants.js";
 import { oauthStartBodySchema } from "../../../routes/connector-oauth.js";
 import { timeZoneBodySchema } from "../../../routes/me.js";
+import { myRulesRevokeBodySchema } from "../../../routes/me-approvals.js";
 import { setupSchema } from "../../../routes/setup.js";
 import { activeTeamSchema } from "../../../teams/schemas.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
+import { rememberedRuleFields } from "./team-admin.js";
 import { arr, bool, dateTime, int, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
 
 /**
@@ -128,6 +130,22 @@ export const meDetails: Readonly<Record<string, CatalogDetail>> = {
     body: null,
     response: untyped("SsoPendingLinkConfirmed", obj({ linked: alwaysTrue, providerId: uuid })),
     errors: [SSO_OFF, "409"],
+  },
+  "get /v1/me/approvals/remembered": {
+    response: untyped(
+      "MyRememberedRuleList",
+      obj({ rules: arr(obj({ ...rememberedRuleFields, team_id: uuid, team_name: str })) }),
+    ),
+    errors: ["429"],
+  },
+  "post /v1/me/approvals/remembered/revoke": {
+    body: named("MyRememberedRulesRevokeBody", myRulesRevokeBodySchema),
+    response: untyped("MyRememberedRulesRevoked", obj({ revoked: int })),
+    errors: ["403", "409", "429"],
+  },
+  "delete /v1/me/approvals/remembered/{id}": {
+    status: 204,
+    errors: ["403", "404", "409", "429"],
   },
   "get /v1/me/teams": {
     response: untyped(

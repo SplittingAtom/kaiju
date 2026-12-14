@@ -61,13 +61,37 @@ async function rules(path: string, teamId: string): Promise<ApiResult<readonly M
   return res.ok ? { ...res, data: res.data.rules } : res;
 }
 
-/** The caller's own live remembered approvals in the team. */
-export function listMyRules(teamId: string): Promise<ApiResult<readonly MemberRule[]>> {
-  return rules("/v1/team/policy/my-rules", teamId);
+/** A remembered approval on My Approvals, with the Workspace it applies in (KOBE-1005). */
+export interface MyRule extends MemberRule {
+  readonly teamId: string;
+  readonly teamName: string;
 }
 
-export function revokeMyRule(teamId: string, id: string): Promise<ApiResult<void>> {
-  return apiRequest(`/v1/team/policy/my-rules/${enc(id)}`, { method: "DELETE", teamId });
+/**
+ * The caller's own live remembered approvals in every Workspace they belong to (Workspaces
+ * pending deletion are left out), each with its Workspace (KOBE-1005).
+ */
+export async function listMyRulesEverywhere(): Promise<ApiResult<readonly MyRule[]>> {
+  const res = await apiRequest<{ rules: MyRule[] }>("/v1/me/approvals/remembered");
+  return res.ok ? { ...res, data: res.data.rules } : res;
+}
+
+/** Revokes one of the caller's rules in its own Workspace, whichever Workspace is active. */
+export function revokeMyRuleIn(teamId: string, id: string): Promise<ApiResult<void>> {
+  return apiRequest(`/v1/me/approvals/remembered/${enc(id)}`, { method: "DELETE", teamId });
+}
+
+/** Revokes several of the caller's rules in one Workspace; answers how many went. */
+export async function revokeMyRulesIn(
+  teamId: string,
+  ids: readonly string[],
+): Promise<ApiResult<number>> {
+  const res = await apiRequest<{ revoked: number }>("/v1/me/approvals/remembered/revoke", {
+    method: "POST",
+    json: { ids: [...ids] },
+    teamId,
+  });
+  return res.ok ? { ...res, data: res.data.revoked } : res;
 }
 
 /** Every member's live remembered approvals in the team (team admins). */

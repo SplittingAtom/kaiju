@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readAppResult, textReason, type AppResultView } from "../../lib/apps/app-results";
 import { appTabId } from "../../lib/apps/app-tabs";
 import { useArtifactPanel } from "../chat/artifact-state";
+import type { OnSide } from "./app-side-line";
 import { AppFrame, INLINE_HEIGHT, TEARDOWN_MS, type AppFrameHandle } from "./app-frame";
 import { useThreadApps, type ThreadApps } from "./thread-apps";
 import { useAppComposer } from "./use-app-composer";
@@ -20,9 +21,10 @@ import { lookupAppResult, useAppWhere } from "./use-app-answer";
  *   `ui/resource-teardown`) beyond three; a torn-down card keeps its last height.
  * - At most 3 live per thread; further cards say "Show app", and a click retires the frame least
  *   recently in view.
- * - Expand moves the app into the artifact column (one live frame per card): the card says
- *   "Opened in the side column" until the tab closes. An app a site admin placed there opens so
- *   by itself (KOBE-531, `use-app-placement.ts`). An expanded app keeps its card's slot
+ * - Expand moves the app into the artifact column (one live frame per card): until the tab
+ *   closes the card shows nothing and its host's header is one line that brings the tab forward
+ *   (KOBE-976, `onSide`, `app-side-line.tsx`). An app a site admin placed there opens so by
+ *   itself (KOBE-531, `use-app-placement.ts`). An expanded app keeps its card's slot
  *   (review LOW-4): retiring it closes the tab.
  * - The app's tool-input is the stored input the upstream ran (review LOW-2), not Pi's entry.
  * - A reload rebuilds the app from the stored result; nothing calls the upstream.
@@ -54,10 +56,13 @@ function useWithin(ref: React.RefObject<HTMLElement | null>, margin: string): bo
 export function ToolCardApp({
   toolCallId,
   hasMarker,
+  onSide,
 }: {
   readonly toolCallId: string;
   /** The live tool result carried an `app` marker (the list may not have it yet). */
   readonly hasMarker: boolean;
+  /** Told when the app opens in the side column and when it leaves it (KOBE-976). */
+  readonly onSide?: OnSide;
 }) {
   const apps = useThreadApps();
   const where = useAppWhere();
@@ -75,7 +80,7 @@ export function ToolCardApp({
       </p>
     );
   }
-  return <LiveApp apps={apps} view={view} />;
+  return <LiveApp apps={apps} view={view} onSide={onSide} />;
 }
 
 export function AppPlaceholder({
@@ -107,9 +112,12 @@ export function AppPlaceholder({
 export function LiveApp({
   apps,
   view,
+  onSide,
 }: {
   readonly apps: ThreadApps;
   readonly view: AppResultView;
+  /** Told when the app opens in the side column and when it leaves it (KOBE-976). */
+  readonly onSide?: OnSide | undefined;
 }) {
   const panel = useArtifactPanel();
   const box = useRef<HTMLDivElement>(null);
@@ -206,11 +214,23 @@ export function LiveApp({
     return undefined;
   }, [live, mounted]);
 
+  // Expand, and the one line's click while open in the side column: the tab opens (again, if it
+  // closed meanwhile) and comes forward, the column shown.
   const expand = useCallback(() => {
-    if (!panel || spec === null) return;
+    const open = spec ?? panel?.appTabs.get(appTabId(cardKey));
+    if (!panel || !open) return;
     take(cardKey, true);
-    panel.openApp(spec);
+    panel.openApp(open);
   }, [panel, spec, cardKey, take]);
+  const expandRef = useRef(expand);
+  expandRef.current = expand;
+  // Expand unmounts its button: the line that replaces it takes the focus (review).
+  const byExpand = useRef(false);
+  useEffect(() => {
+    onSide?.(expanded ? { show: () => expandRef.current(), focus: byExpand.current } : null);
+    if (expanded) byExpand.current = false;
+  }, [expanded, onSide]);
+  useEffect(() => () => onSide?.(null), [onSide]);
   const composer = useAppComposer({
     appId: view.appId,
     connectorId: view.connectorId,
@@ -218,10 +238,10 @@ export function LiveApp({
     title: app.title,
   });
 
+  // Open in the side column: nothing here; the host's header is the card's one line.
+  if (expanded) return <div ref={box} data-kaiju-app-card={cardKey} data-kaiju-app-side />;
   let body;
-  if (expanded) {
-    body = <AppPlaceholder height={48} label="Opened in the side column" />;
-  } else if (result === "failed") {
+  if (result === "failed") {
     body = (
       <p className="text-muted-foreground border-t px-3 py-2 text-xs">
         This app could not be loaded. The text result is above.
@@ -253,12 +273,15 @@ export function LiveApp({
 
   return (
     <div ref={box} className="border-t" data-kaiju-app-card={cardKey}>
-      {!expanded && result !== null && result !== "failed" && panel && (
+      {result !== null && result !== "failed" && panel && (
         <div className="flex justify-end px-2 py-1">
           <button
             type="button"
             className="text-muted-foreground inline-flex items-center gap-1 text-xs"
-            onClick={expand}
+            onClick={() => {
+              byExpand.current = true;
+              expand();
+            }}
           >
             <Maximize2Icon aria-hidden className="size-3" />
             Expand

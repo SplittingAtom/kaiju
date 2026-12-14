@@ -152,6 +152,42 @@ describe("pulse while running (ac-3)", () => {
     expect(new Set(animated)).toEqual(new Set(["box-shadow"]));
   });
 
+  it("draws a 1px running line, focused or not, over the panel's own border (KOBE-971)", async () => {
+    await running();
+    // The panel's border is Tailwind's 1px `border`, recoloured while running.
+    expect(panel().className.split(/\s+/)).toContain("border");
+    expect(panel().className).not.toMatch(/\bborder-[248]\b/);
+    expect(rule(CSS, ".panel[data-running]")).not.toMatch(/border-width|outline/);
+    // Focused, the outline sits exactly on that border at 1px, so the line stays 1px and
+    // nothing moves when a run starts or ends (outlines take no layout space).
+    const focused = rule(CSS, ".panel[data-running]:focus-within");
+    expect(focused).toMatch(/outline-width:\s*1px/);
+    expect(focused).toMatch(/outline-offset:\s*-1px/);
+    // The halo is unchanged: 2px at rest, 7px at the peak.
+    const frames = CSS.slice(CSS.indexOf("@keyframes kaiju-composer-pulse"));
+    expect(frames).toMatch(/0 0 0 2px color-mix/);
+    expect(frames).toMatch(/0 0 0 7px color-mix/);
+  });
+
+  it("the base 2px focus outline never comes back while running (KOBE-971 review)", () => {
+    // Outside the forced-colours block: the cascade of the normal themes.
+    const main = CSS.slice(0, CSS.indexOf("@media (forced-colors: active)"));
+    const running = ".panel[data-running]:focus-within";
+    // It outranks both rules that give the 2px width, and comes after them.
+    expect(beats(specificity(running), specificity(".panel:focus-within"))).toBe(true);
+    expect(beats(specificity(running), specificity(".panel"))).toBe(true);
+    expect(main.indexOf(`${running} {`)).toBeGreaterThan(main.indexOf(".panel:focus-within {"));
+    // No later rule that can match a running, focused panel sets a width again: only the drop
+    // cues (their own state) touch the outline after it, and they set style and colour alone.
+    const after = main.slice(main.indexOf("}", main.indexOf(`${running} {`)) + 1);
+    for (const m of after.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      const body = m[2] ?? "";
+      if (!/outline/.test(body)) continue;
+      expect(m[1], "a later outline rule").toMatch(/data-mention-drop/);
+      expect(body).not.toMatch(/outline(-width)?:\s*\d/);
+    }
+  });
+
   it("has no motion under prefers-reduced-motion", () => {
     const at = CSS.indexOf("@media (prefers-reduced-motion: reduce)");
     expect(at).toBeGreaterThan(CSS.indexOf("@keyframes kaiju-composer-pulse"));

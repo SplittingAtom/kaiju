@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { PencilIcon, ShieldAlertIcon, Trash2Icon, UsersIcon } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import type { ApiResult } from "../../../lib/api/client";
 import {
   TEAM_SLUG_PATTERN,
@@ -22,10 +23,15 @@ import {
 import {
   Button,
   EmptyState,
+  EntityPanel,
   Field,
   FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
-  Section,
+  RowActions,
+  RowName,
   Select,
   Table,
   TableBody,
@@ -35,9 +41,11 @@ import {
   TableRow,
   TableRowHeader,
   TextInput,
+  useEntityPanel,
+  type EntityPanelState,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { RequestDeletionDialog } from "./team-deletion-dialogs";
@@ -80,6 +88,11 @@ export function TeamsPage() {
   const mutation = useMutation();
   const access = useSiteAccess();
   const [filter, setFilter] = useState<TeamFilter>("current");
+  const panel = useEntityPanel<SiteTeam>();
+  const create = (trigger: HTMLElement | null) => {
+    mutation.clear();
+    panel.create(trigger);
+  };
 
   return (
     <>
@@ -87,7 +100,7 @@ export function TeamsPage() {
         title="Teams"
         description="Teams are walls: each has its own members, agents and data. Site admins create teams, name the first team admin and can add existing users, change their team roles or remove them; the team's admins manage members too and see every change in the team's audit log. You can't add yourself: site admins reach team content only through break-glass. Deleting a workspace takes a request and an approval under the site's approval rule, then 30 days read-only before anything is deleted; any site admin can cancel until then."
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="teams">
         {({ teams, users, deletionRule }) => {
           const shown = teams.filter((t) => matchesTeamFilter(t, filter));
@@ -95,60 +108,123 @@ export function TeamsPage() {
             viewerId: access.user.id,
             mayAsk: canAskToDeleteWorkspace(access.siteRole, deletionRule),
           };
+          // The open item, as last loaded (a rename shows at once).
+          const view = panel.view;
+          const current =
+            view && view.mode !== "create"
+              ? (teams.find((t) => t.id === view.item.id) ?? view.item)
+              : null;
           return (
             <>
-              <CreateTeam users={users} mutation={mutation} onCreated={reload} />
-              <FormRow className="mt-6">
-                <Field label="Show">
-                  <Select value={filter} onChange={(e) => setFilter(e.target.value as TeamFilter)}>
-                    {(Object.keys(TEAM_FILTER_LABELS) as TeamFilter[]).map((f) => (
-                      <option key={f} value={f}>
-                        {TEAM_FILTER_LABELS[f]}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              </FormRow>
-              {shown.length === 0 ? (
-                <EmptyState
-                  title={
-                    filter === "current"
-                      ? "No teams yet."
-                      : filter === "deleted"
-                        ? "No deleted workspaces."
-                        : "No deletion is requested or pending."
-                  }
-                  className="mt-6"
-                />
-              ) : (
-                <Table
-                  className="mt-6"
-                  caption={shown.length === 1 ? "1 team" : `${shown.length} teams`}
-                >
-                  <TableHead>
-                    <TableRow>
-                      <TableHeader>Name</TableHeader>
-                      <TableHeader>Slug</TableHeader>
-                      <TableHeader>State</TableHeader>
-                      <TableHeader>Created</TableHeader>
-                      <TableHeader>
-                        <span className="sr-only">Actions</span>
-                      </TableHeader>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {shown.map((t) => (
-                      <TeamRow
-                        key={t.id}
-                        team={t}
-                        mutation={mutation}
-                        deletion={deletion}
-                        onChanged={reload}
-                      />
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+              <ListSection
+                id="teams-list"
+                title="Teams"
+                count={shown.length}
+                addLabel="Create a team"
+                onAdd={create}
+                addRef={panel.addRef}
+                actions={
+                  <FormRow className="mt-0">
+                    <Field label="Show">
+                      <Select
+                        value={filter}
+                        onChange={(e) => setFilter(e.target.value as TeamFilter)}
+                      >
+                        {(Object.keys(TEAM_FILTER_LABELS) as TeamFilter[]).map((f) => (
+                          <option key={f} value={f}>
+                            {TEAM_FILTER_LABELS[f]}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </FormRow>
+                }
+              >
+                {shown.length === 0 ? (
+                  filter === "current" ? (
+                    <ListEmpty title="No teams yet." addLabel="Create a team" onAdd={create} />
+                  ) : (
+                    <EmptyState
+                      title={
+                        filter === "deleted"
+                          ? "No deleted workspaces."
+                          : "No deletion is requested or pending."
+                      }
+                    />
+                  )
+                ) : (
+                  <Table caption={shown.length === 1 ? "1 team" : `${shown.length} teams`}>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeader>Name</TableHeader>
+                        <TableHeader>Slug</TableHeader>
+                        <TableHeader>State</TableHeader>
+                        <TableHeader>Created</TableHeader>
+                        <TableHeader>
+                          <span className="sr-only">Actions</span>
+                        </TableHeader>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {shown.map((t) => (
+                        <TeamRow
+                          key={t.id}
+                          team={t}
+                          panel={panel}
+                          pending={mutation.pending}
+                          clearStatus={mutation.clear}
+                          deletion={deletion}
+                          onChanged={reload}
+                        />
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </ListSection>
+              <EntityPanel
+                open={panel.open}
+                onOpenChange={panel.onOpenChange}
+                returnFocus={panel.returnFocus}
+                initialFocus={view?.mode === "details" ? "title" : "field"}
+                title={
+                  current === null
+                    ? "Create a team"
+                    : view?.mode === "edit"
+                      ? `Rename ${current.name}`
+                      : current.name
+                }
+              >
+                {view?.mode === "create" && (
+                  <CreateTeam
+                    users={users}
+                    mutation={mutation}
+                    onCreated={() => {
+                      panel.close();
+                      reload();
+                    }}
+                  />
+                )}
+                {view?.mode === "edit" && current && (
+                  <RenameTeam
+                    key={current.id}
+                    team={current}
+                    mutation={mutation}
+                    onRenamed={() => {
+                      panel.close();
+                      reload();
+                    }}
+                  />
+                )}
+                {view?.mode === "details" && current && (
+                  <TeamDetails
+                    team={current}
+                    onRename={() => {
+                      mutation.clear();
+                      panel.edit(current, null);
+                    }}
+                  />
+                )}
+              </EntityPanel>
             </>
           );
         }}
@@ -192,133 +268,165 @@ function CreateTeam({
   }
 
   return (
-    <Section title="Create a team">
-      <form onSubmit={onSubmit} aria-label="Create a team">
-        <FormRow className="mt-0">
-          <Field label="Name">
-            <TextInput
-              required
-              maxLength={100}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Field label="Slug">
-            <TextInput
-              required
-              maxLength={32}
-              pattern={TEAM_SLUG_PATTERN}
-              aria-describedby="team-slug-hint"
-              value={effectiveSlug}
-              onChange={(e) => {
-                setSlugEdited(true);
-                setSlug(e.target.value);
-              }}
-            />
-          </Field>
-          <Field label="First team admin">
-            <Select required value={adminUserId} onChange={(e) => setAdminUserId(e.target.value)}>
-              <option value="">Choose a user…</option>
-              {active.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.name} ({u.email})
-                </option>
-              ))}
-            </Select>
-          </Field>
-          {/* The slug's pattern is checked by the browser on submit, with its own message. */}
-          <Button type="submit" variant="primary" disabled={mutation.pending}>
-            Create team
-          </Button>
-        </FormRow>
-      </form>
+    <form onSubmit={onSubmit} aria-label="Create a team" className="flex flex-col gap-3">
+      <Field label="Name">
+        <TextInput
+          required
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
+      <Field label="Slug">
+        <TextInput
+          required
+          maxLength={32}
+          pattern={TEAM_SLUG_PATTERN}
+          aria-describedby="team-slug-hint"
+          value={effectiveSlug}
+          onChange={(e) => {
+            setSlugEdited(true);
+            setSlug(e.target.value);
+          }}
+        />
+      </Field>
       <p id="team-slug-hint" className="m-0 text-sm text-console-muted">
         Lowercase letters, digits and hyphens. The slug becomes part of the team&apos;s sandbox
         namespace name and can&apos;t be changed later.
       </p>
-    </Section>
+      <Field label="First team admin">
+        <Select required value={adminUserId} onChange={(e) => setAdminUserId(e.target.value)}>
+          <option value="">Choose a user…</option>
+          {active.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name} ({u.email})
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      {/* The slug's pattern is checked by the browser on submit, with its own message. */}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
+          Create team
+        </Button>
+      </div>
+    </form>
   );
 }
 
-function TeamRow({
+function RenameTeam({
   team,
   mutation,
-  deletion,
-  onChanged: onRenamed,
+  onRenamed,
 }: {
   readonly team: SiteTeam;
   readonly mutation: Mutation;
-  readonly deletion: DeletionAccess;
-  readonly onChanged: () => void;
+  readonly onRenamed: () => void;
 }) {
-  const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(team.name);
-  const [showRoster, setShowRoster] = useState(false);
-  const [showDeletion, setShowDeletion] = useState(false);
-  const [asking, setAsking] = useState(false);
-  const renameButton = useRef<HTMLButtonElement>(null);
-  const deleteButton = useRef<HTMLButtonElement>(null);
-  const state = team.state ?? "active";
-  const deleted = state === "deleted";
-  // A request, an approval or a deletion under way: the row offers its deletion panel.
-  const inDeletion = state !== "active" || team.deletionRequested === true;
-  const wasRenaming = useRef(false);
-
-  // Focus follows the inline form: into it on open, back to Rename on close.
-  useEffect(() => {
-    if (wasRenaming.current && !renaming) renameButton.current?.focus();
-    wasRenaming.current = renaming;
-  }, [renaming]);
-
-  function stopRenaming() {
-    setName(team.name);
-    setRenaming(false);
-  }
-
-  async function onRename(e: FormEvent<HTMLFormElement>) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const done = await mutation.run(
       () => renameTeam(team.id, name.trim()),
       (renamed) => `Renamed to ${renamed.name}.`,
     );
-    if (done) {
-      setRenaming(false);
-      onRenamed();
-    }
+    if (done) onRenamed();
   }
+  return (
+    <form onSubmit={onSubmit} aria-label={`Rename ${team.name}`} className="flex flex-col gap-3">
+      <Field label="Name">
+        <TextInput
+          required
+          maxLength={100}
+          autoFocus
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </Field>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={mutation.pending}>
+          Save
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** A team's details (LP-5): what it is, Rename, and its members (KOBE-638). */
+function TeamDetails({
+  team,
+  onRename,
+}: {
+  readonly team: SiteTeam;
+  readonly onRename: () => void;
+}) {
+  const deleted = (team.state ?? "active") === "deleted";
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="m-0 grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt className="text-console-muted">Slug</dt>
+        <dd className="m-0">
+          <code>{team.slug}</code>
+        </dd>
+        <dt className="text-console-muted">State</dt>
+        <dd className="m-0">{teamStateLabel(team)}</dd>
+        <dt className="text-console-muted">Created</dt>
+        <dd className="m-0">
+          <DateTime value={team.createdAt} />
+        </dd>
+      </dl>
+      {!deleted && (
+        <div>
+          <Button onClick={onRename}>
+            <PencilIcon aria-hidden />
+            Rename
+          </Button>
+        </div>
+      )}
+      {!deleted && <TeamMembersPanel team={team} />}
+    </div>
+  );
+}
+
+function TeamRow({
+  team,
+  panel,
+  pending,
+  clearStatus,
+  deletion,
+  onChanged,
+}: {
+  readonly team: SiteTeam;
+  readonly panel: EntityPanelState<SiteTeam>;
+  readonly pending: boolean;
+  /** Clears an earlier action's error or notice before a panel opens. */
+  readonly clearStatus: () => void;
+  readonly deletion: DeletionAccess;
+  readonly onChanged: () => void;
+}) {
+  const [showDeletion, setShowDeletion] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const state = team.state ?? "active";
+  const deleted = state === "deleted";
+  // A request, an approval or a deletion under way: the row offers its deletion panel.
+  const inDeletion = state !== "active" || team.deletionRequested === true;
 
   return (
     <>
       {/* The Site home's active sessions link here (KOBE-851). */}
       <TableRow id={`team-${team.id}`}>
         <TableRowHeader>
-          {renaming ? (
-            <form
-              onSubmit={onRename}
-              className="flex flex-wrap items-center gap-1.5"
-              aria-label={`Rename ${team.name}`}
-            >
-              <label>
-                <span className="sr-only">New name for {team.name}</span>
-                <TextInput
-                  required
-                  maxLength={100}
-                  className="font-normal"
-                  autoFocus
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                />
-              </label>
-              <Button type="submit" size="sm" variant="primary" disabled={mutation.pending}>
-                Save
-              </Button>
-              <Button size="sm" onClick={stopRenaming}>
-                Cancel
-              </Button>
-            </form>
-          ) : (
-            team.name
-          )}
+          <RowName
+            onClick={(e) => {
+              clearStatus();
+              panel.details(team, e.currentTarget);
+            }}
+          >
+            {team.name}
+          </RowName>
         </TableRowHeader>
         <TableCell>
           <code>{team.slug}</code>
@@ -328,46 +436,48 @@ function TeamRow({
           <DateTime value={team.createdAt} />
         </TableCell>
         <TableCell>
-          <div className="flex flex-wrap gap-1.5">
-            {!renaming && !deleted && (
-              <Button size="sm" ref={renameButton} onClick={() => setRenaming(true)}>
-                Rename<span className="sr-only"> {team.name}</span>
-              </Button>
+          <RowActions>
+            {!deleted && (
+              <IconButton
+                icon={PencilIcon}
+                label={`Rename ${team.name}`}
+                disabled={pending}
+                onClick={(e) => {
+                  clearStatus();
+                  panel.edit(team, e.currentTarget);
+                }}
+              />
             )}
             {!deleted && (
-              <Button
-                size="sm"
-                aria-expanded={showRoster}
-                aria-controls={`roster-${team.id}`}
-                onClick={() => setShowRoster((v) => !v)}
-              >
-                {showRoster ? "Hide members" : "Manage members"}
-                <span className="sr-only"> of {team.name}</span>
-              </Button>
+              <IconButton
+                icon={UsersIcon}
+                label={`Manage members of ${team.name}`}
+                onClick={(e) => {
+                  clearStatus();
+                  panel.details(team, e.currentTarget);
+                }}
+              />
             )}
             {inDeletion ? (
-              <Button
-                size="sm"
+              <IconButton
+                icon={ShieldAlertIcon}
+                label={`Deletion of ${team.name}`}
                 aria-expanded={showDeletion}
                 aria-controls={`deletion-${team.id}`}
                 onClick={() => setShowDeletion((v) => !v)}
-              >
-                {showDeletion ? "Hide deletion" : "Deletion"}
-                <span className="sr-only"> of {team.name}</span>
-              </Button>
+              />
             ) : (
               deletion.mayAsk && (
-                <Button
-                  size="sm"
-                  variant="danger"
+                <IconButton
                   ref={deleteButton}
+                  icon={Trash2Icon}
+                  variant="danger"
+                  label={`Delete workspace ${team.name}`}
                   onClick={() => setAsking(true)}
-                >
-                  Delete workspace…<span className="sr-only"> {team.name}</span>
-                </Button>
+                />
               )
             )}
-          </div>
+          </RowActions>
           <RequestDeletionDialog
             open={asking}
             onOpenChange={setAsking}
@@ -376,22 +486,15 @@ function TeamRow({
             onDone={() => {
               // The row now shows its deletion panel, with what comes next.
               setShowDeletion(true);
-              onRenamed();
+              onChanged();
             }}
           />
         </TableCell>
       </TableRow>
-      {showRoster && !deleted && (
-        <TableRow id={`roster-${team.id}`}>
-          <TableCell colSpan={5}>
-            <TeamMembersPanel team={team} />
-          </TableCell>
-        </TableRow>
-      )}
       {showDeletion && inDeletion && (
         <TableRow id={`deletion-${team.id}`}>
           <TableCell colSpan={5}>
-            <TeamDeletionPanel team={team} viewerId={deletion.viewerId} onChanged={onRenamed} />
+            <TeamDeletionPanel team={team} viewerId={deletion.viewerId} onChanged={onChanged} />
           </TableCell>
         </TableRow>
       )}
