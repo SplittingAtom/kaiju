@@ -7,8 +7,8 @@ import { openByAgent } from "./support/agent-apps.js";
 /**
  * KOBE-531 ac-9 (spec MA3 as amended 2026-10-31): with an app placed in the artifact column by a
  * site admin, the agent's call of its opening tool opens the app's tab in the artifact column at
- * once and its tool card in the conversation shows "Opened in the side column". (Card apps have no
- * manual launcher since KOBE-975: the + menu's Apps is gone.)
+ * once and its tool card in the conversation is one line (its header, KOBE-976) that brings the
+ * tab forward. (Card apps have no manual launcher since KOBE-975: the + menu's Apps is gone.)
  *
  * Signed in as the owner (site admin), it sets the app's placement through the admin API
  * (`PUT /v1/site/connectors/{id}/templates/placement`) and puts the previous one back in
@@ -70,7 +70,10 @@ test("an app placed in the artifact column opens there when the agent calls its 
     );
     // The tool call's card (a section holding the app's card), not a launched card.
     const card = page.locator("section", { has: page.locator("[data-kaiju-app-card]") }).last();
-    await expect(card.getByText("Opened in the side column")).toBeVisible();
+    // One line (KOBE-976): the header, a button that says it is open in the side column.
+    await expect(card.getByRole("button", { name: /open in the side column/i })).toBeVisible();
+    await expect(card.getByText("Opened in the side column")).toHaveCount(0);
+    await expect(card.locator("[data-kaiju-app-placeholder]")).toHaveCount(0);
     // One live frame for the card: the column's, none in the conversation.
     await expect(chat.list.locator(`iframe[title="${frameTitle}"]`)).toHaveCount(0);
   } finally {

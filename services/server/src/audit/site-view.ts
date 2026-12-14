@@ -143,6 +143,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   // KOBE-790 (review L4): the reasons site admins wrote for a request and a cancel.
   "requestReason",
   "cancelReason",
+  // Team skill lifecycle (KOBE-996): the Catalog skill concerned, by id and name.
+  "catalogSkillId",
+  "defaultSkillInstalled",
   "deleted",
   // Context-aware starters (KOBE-1001): a count of cached answers deleted with the switch.
   "deletedCached",

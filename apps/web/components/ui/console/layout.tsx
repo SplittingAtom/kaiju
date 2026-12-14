@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "../../../lib/utils";
 import { FOCUS_RING } from "./focus";
+import { ConsoleIconProvider } from "./icon-button";
 
 /**
  * The sidebar and the page are floating cards with a 16 px gap and gutter (KOBE-554, after
@@ -77,7 +78,7 @@ export function ConsoleLayout({
           </div>
         )}
         <div data-console-region="content" className={CARD}>
-          {children}
+          <ConsoleIconProvider>{children}</ConsoleIconProvider>
         </div>
       </div>
     </div>

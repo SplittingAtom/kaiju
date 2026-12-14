@@ -175,24 +175,28 @@ export function skillReach(
         slug: teamSkills.slug,
         offerToAll: teamSkills.offerToAll,
         access: teamSkills.access,
+        archivedAt: teamSkills.archivedAt,
       })
       .from(teamSkills)
       .where(and(eq(teamSkills.teamId, viewer.teamId), eq(teamSkills.id, skillId)));
     if (!skill) return null;
     // "Offer to all agents" written alone (a rollback across KOBE-308) reads as On by default.
     const mode = skill.offerToAll && skill.access === "available" ? "default_on" : skill.access;
+    // An archived skill keeps its access for Unarchive (KOBE-996) but reaches no agent by it.
+    const loads = skill.archivedAt === null;
     const approved = (await approvedTeamSkills(tx, viewer.teamId, [skill.slug])).length > 0;
     const rows = [
       ...(await teamAgentRows(tx, viewer.teamId)),
       ...(await siteAgentRows(tx, viewer.userId)),
     ];
-    const offer: Offer = !approved
-      ? "none"
-      : mode === "required"
-        ? "required"
-        : mode === "default_on"
-          ? "default"
-          : "none";
+    const offer: Offer =
+      !approved || !loads
+        ? "none"
+        : mode === "required"
+          ? "required"
+          : mode === "default_on"
+            ? "default"
+            : "none";
     const agents = rows
       .flatMap((r) => reachOf(r, skill.slug, offer, viewer) ?? [])
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));

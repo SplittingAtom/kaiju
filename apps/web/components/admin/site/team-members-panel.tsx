@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { UserCheckIcon, UserMinusIcon } from "lucide-react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   addTeamMembers,
   removeTeamMember,
@@ -19,6 +20,9 @@ import {
   ChoiceGroup,
   Field,
   FormRow,
+  IconButton,
+  ListHeading,
+  RowActions,
   Select,
   Table,
   TableBody,
@@ -30,6 +34,7 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanelControls,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
 import { MutationStatus } from "../error-notice";
@@ -51,12 +56,17 @@ export function TeamMembersPanel({ team }: { readonly team: SiteTeam }) {
   const [confirm, confirmDialog] = useConfirm();
   // Bumped after every role change so a refused change resets the row's select.
   const [generation, setGeneration] = useState(0);
+  const [adding, setAdding] = useState(false);
+  // In the team's details panel: a saved role change is not an unsaved edit.
+  const { markSaved } = useEntityPanelControls();
+  const addButton = useRef<HTMLButtonElement>(null);
 
   async function changeRole(m: RosterMember, role: TeamRole) {
     await mutation.run(
       () => setTeamMemberRole(team.id, m.userId, role, m.role),
       () => `${m.name} is now ${roleLabel(role)} in ${team.name}.`,
     );
+    markSaved();
     setGeneration((n) => n + 1);
     reload();
   }
@@ -99,11 +109,32 @@ export function TeamMembersPanel({ team }: { readonly team: SiteTeam }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <section aria-labelledby={`members-${team.id}`} className="flex flex-col gap-3">
+      <ListHeading
+        id={`members-${team.id}`}
+        level={3}
+        className="mb-0"
+        title="Members"
+        count={state.status === "ready" ? state.data.length : null}
+        addLabel={`Add existing users to ${team.name}`}
+        addRef={addButton}
+        addExpanded={adding}
+        onAdd={() => setAdding((v) => !v)}
+      />
       <MutationStatus error={mutation.error} notice={mutation.notice} />
+      {adding && (
+        <AddMembers
+          team={team}
+          onAdded={reload}
+          onDone={() => {
+            setAdding(false);
+            addButton.current?.focus();
+          }}
+        />
+      )}
       <ResourceView state={state} label={`members of ${team.name}`}>
         {(members) => (
-          <Table caption={`Members of ${team.name}`}>
+          <Table caption={`Members of ${team.name}`} hideCaption>
             <TableHead>
               <TableRow>
                 <TableHeader>Name</TableHeader>
@@ -142,24 +173,24 @@ export function TeamMembersPanel({ team }: { readonly team: SiteTeam }) {
                     <TableCell>{joinedVia(m)}</TableCell>
                     <TableCell>{m.deactivated ? "Deactivated" : "Active"}</TableCell>
                     <TableCell>
-                      {self ? null : m.managedBy ? (
-                        <Button
-                          size="sm"
-                          disabled={mutation.pending}
-                          onClick={(e) => void takeOver(m, eventTrigger(e))}
-                        >
-                          Take over<span className="sr-only"> membership of {m.name}</span>
-                        </Button>
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={mutation.pending}
-                          onClick={(e) => void remove(m, eventTrigger(e))}
-                        >
-                          Remove<span className="sr-only"> {m.name}</span>
-                        </Button>
-                      )}
+                      <RowActions>
+                        {self ? null : m.managedBy ? (
+                          <IconButton
+                            icon={UserCheckIcon}
+                            label={`Take over the membership of ${m.name}`}
+                            disabled={mutation.pending}
+                            onClick={(e) => void takeOver(m, eventTrigger(e))}
+                          />
+                        ) : (
+                          <IconButton
+                            icon={UserMinusIcon}
+                            variant="danger"
+                            label={`Remove ${m.name}`}
+                            disabled={mutation.pending}
+                            onClick={(e) => void remove(m, eventTrigger(e))}
+                          />
+                        )}
+                      </RowActions>
                     </TableCell>
                   </TableRow>
                 );
@@ -168,14 +199,22 @@ export function TeamMembersPanel({ team }: { readonly team: SiteTeam }) {
           </Table>
         )}
       </ResourceView>
-      <AddMembers team={team} onAdded={reload} />
       {confirmDialog}
-    </div>
+    </section>
   );
 }
 
 /** Search existing users, pick one or several, choose a team role, Add: no invitation. */
-function AddMembers({ team, onAdded }: { readonly team: SiteTeam; readonly onAdded: () => void }) {
+function AddMembers({
+  team,
+  onAdded,
+  onDone,
+}: {
+  readonly team: SiteTeam;
+  readonly onAdded: () => void;
+  /** Closes the add form (Cancel), focus back on its +. */
+  readonly onDone: () => void;
+}) {
   const mutation = useMutation();
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<readonly MemberCandidate[] | null>(null);
@@ -215,8 +254,11 @@ function AddMembers({ team, onAdded }: { readonly team: SiteTeam; readonly onAdd
   }
 
   return (
-    <section aria-label={`Add members to ${team.name}`} className="flex flex-col gap-2">
-      <h3 className="m-0 text-sm font-semibold">Add existing users</h3>
+    <section
+      aria-label={`Add members to ${team.name}`}
+      className="flex flex-col gap-2 rounded-lg border border-console-border p-3"
+    >
+      <h4 className="m-0 text-sm font-semibold">Add existing users</h4>
       <p className="m-0 text-sm text-console-muted">
         They join at once, without an invitation, and are told in Kaiju (and by email). Deactivated
         users and you yourself can&apos;t be added.
@@ -226,6 +268,7 @@ function AddMembers({ team, onAdded }: { readonly team: SiteTeam; readonly onAdd
           <Field label="Name or email">
             <TextInput
               type="search"
+              autoFocus
               maxLength={200}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -234,6 +277,7 @@ function AddMembers({ team, onAdded }: { readonly team: SiteTeam; readonly onAdd
           <Button type="submit" disabled={mutation.pending}>
             Search
           </Button>
+          <Button onClick={onDone}>Cancel</Button>
         </FormRow>
       </form>
       <MutationStatus error={mutation.error} notice={mutation.notice} />

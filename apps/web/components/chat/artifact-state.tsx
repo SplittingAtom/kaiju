@@ -130,7 +130,8 @@ export interface ArtifactPanelApi {
   toggleColumn(): boolean;
   /**
    * MCP Apps (KOBE-438, spec MA3): expands a card's app into a transient `app` tab (or the sheet
-   * under 820 px). Its card shows "Opened in the side column" until the tab closes.
+   * under 820 px). Until the tab closes, its card is one line that brings the tab forward
+   * (KOBE-976); also that line's click (the tab reopens if it closed meanwhile).
    */
   openApp(spec: AppTabSpec): void;
   /**
