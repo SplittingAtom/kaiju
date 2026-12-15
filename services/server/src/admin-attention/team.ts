@@ -1,4 +1,5 @@
 import { periodStarts, sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { reviewOfLiveSkill } from "../skills/deleted.js";
 import type { TeamPermission } from "../authz/permissions.js";
 import {
   settle,
@@ -32,7 +33,7 @@ export const TEAM_QUEUES: readonly TeamQueueDef[] = [
       tally(
         tx,
         sql`SELECT count(*)::int AS n, min(scanned_at) AS oldest FROM team_skill_reviews
-             WHERE team_id = ${teamId} AND status = 'pending'`,
+             WHERE team_id = ${teamId} AND status = 'pending' AND ${reviewOfLiveSkill}`,
       ),
   },
   {

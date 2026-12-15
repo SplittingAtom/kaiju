@@ -367,6 +367,37 @@ in Workspace admin (**Skills**, then the skill). Each change is recorded in the 
 When one of the workspace's own skills uses a Catalog skill's name, adding that Catalog skill to
 the workspace is refused with "Archive or Rename it first".
 
+## Delete and restore a team skill
+
+Workspace admins delete a team skill they no longer want, from the trash icon on its row in
+Workspace admin → **Skills**, or with **Delete skill** on its page. Delete is not Archive:
+Archive keeps the skill, its name and the members' choices for an Unarchive, and agents that pin
+one of its versions keep it; Delete retires it.
+
+The confirmation names the skill, its saved versions, its access, how many members turned it on
+or off, and the agents that use it (named in their current version or draft, or given it by its
+access). **Delete skill** then:
+
+- takes it out of every list and every run, agents that pinned one of its versions included;
+- drops the members' choices for it and its access (Required, On by default);
+- frees its name at once: a new skill may take it, and, if the skill was in use (not archived), a
+  Default Catalog skill of that name is installed, as after Archive;
+- keeps every saved version, for history and the audit log.
+
+While a promotion of the skill to the Site Catalog is open (waiting for a Workspace admin, or in
+the Site Registry's review), Delete is refused: wait for the decision, or withdraw it first.
+Skill drafts made from the skill stay with the members who made them; saving one after the delete
+starts a new skill.
+
+**Recently deleted**, below the list, shows the skills deleted in the last 30 days. **Restore**
+brings one back archived: open it and **Unarchive** it to use it again (its access comes back as
+Available, and members turn it on again). Restore is unavailable, and the row says why, while
+another skill has its name (a team skill or an installed Catalog skill): rename or remove that one
+first. After 30 days a deleted skill is retired for good and leaves the list; its versions stay in
+the history.
+
+Both are recorded in the audit log (`skill.team.deleted`, `skill.team.restored`).
+
 ## Related
 
 - [Agents](agents.md)

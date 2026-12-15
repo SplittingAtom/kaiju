@@ -12,6 +12,7 @@ import {
   type KaijuTx,
 } from "@kaiju/db";
 import { blockedAmong } from "./blocklist.js";
+import { reviewOfLiveSkill } from "./deleted.js";
 import { legacySemver } from "./semver.js";
 
 /**
@@ -92,6 +93,8 @@ export async function frozenStates(
             and(eq(teamSkillReviews.skillId, e.skill_id), eq(teamSkillReviews.version, e.version)),
           ),
         ),
+        // A deleted skill's frozen versions no longer load (KOBE-992): `not_approved`.
+        reviewOfLiveSkill,
       ),
     );
   const byKey = new Map(rows.map((r) => [`${r.skillId}:${r.version}`, r]));
@@ -148,6 +151,7 @@ export async function freezePicks(
         eq(teamSkillReviews.scope, "team"),
         or(eq(teamSkillReviews.status, "approved"), isNotNull(teamSkillReviews.suspendedAt)),
         inArray(teamSkillReviews.slug, [...names]),
+        reviewOfLiveSkill,
       ),
     )
     .orderBy(desc(teamSkillReviews.version));

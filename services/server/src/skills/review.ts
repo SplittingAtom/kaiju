@@ -25,6 +25,7 @@ import {
 } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { blockedAmong, isBlocked } from "./blocklist.js";
+import { reviewOfLiveSkill } from "./deleted.js";
 import { scanIncomplete, scanPool, type ScanOptions } from "./scan-pool.js";
 import { legacySemver } from "./semver.js";
 
@@ -209,6 +210,8 @@ export function listReviews(
         and(
           eq(teamSkillReviews.teamId, teamId),
           inArray(teamSkillReviews.status, [...statuses]),
+          // A deleted skill's versions wait for no decision (KOBE-992).
+          reviewOfLiveSkill,
           after,
         ),
       )
@@ -539,6 +542,7 @@ export async function teamSkillStates(
         eq(teamSkillReviews.scope, "team"),
         or(eq(teamSkillReviews.status, "approved"), isNotNull(teamSkillReviews.suspendedAt)),
         inArray(teamSkillReviews.slug, [...names]),
+        reviewOfLiveSkill,
       ),
     )
     .orderBy(desc(teamSkillReviews.version));

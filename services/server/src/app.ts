@@ -127,7 +127,7 @@ import {
 import { threadNotebookRoutes } from "./routes/thread-notebooks.js";
 import { skillEvalRoutes, type SkillEvalRouteOptions } from "./routes/skill-evals.js";
 import { skillReachRoutes } from "./routes/skill-reach.js";
-import { teamSkillLifecycleRoutes } from "./routes/team-skill-lifecycle.js";
+import { deletedTeamSkillRoutes, teamSkillLifecycleRoutes } from "./routes/team-skill-lifecycle.js";
 import { meSkillEnablementRoutes } from "./routes/me-skill-enablements.js";
 import { teamAuditRoutes } from "./routes/team-audit.js";
 import { teamEgressRoutes } from "./routes/team-egress.js";
@@ -440,6 +440,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/skills/catalog", skillUsageRoutes(deps));
   api.route("/skills/catalog", skillCatalogRoutes(deps));
   api.route("/skills/promotions", skillPromotionRoutes(deps, options.externalScan));
+  api.route("/skills/deleted", deletedTeamSkillRoutes(deps));
   api.route("/team/skill-promotions", teamSkillPromotionRoutes(deps, options.externalScan));
   api.route("/skills", skillRoutes(deps));
   api.route("/skills", skillReachRoutes(deps));
