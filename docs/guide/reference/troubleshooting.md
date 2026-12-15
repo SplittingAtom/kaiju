@@ -145,6 +145,17 @@ access**. See [Internet access](../internet-and-approvals/internet-access.md).
 **A connector shows a red cross.** Open **+** → **Connectors** to read the reason. Often you need to
 add your own key in **Profile → My connectors**.
 
+**A connector's tool fails with a protocol message.** These come from the connector's server, not
+from your setup:
+
+- "did not arrive intact": a gateway in front of the server removed the MCP request headers. Ask
+  the connector's owner to let them through.
+- "does not speak an MCP protocol version Kaiju supports": the server is newer or older than the
+  versions Kaiju speaks (2026-07-28 and the 2025 revisions).
+- "needs an MCP client feature Kaiju does not support yet" or "asked for more input or started a
+  background task": the tool asks for something during the call (for example a confirmation) or
+  runs as a background task, which Kaiju does not offer yet. Use another tool.
+
 **The agent says it has no admin tools.** Kaiju's admin tools need all of these: a site admin chose
 **Docs and admin tools** (Site console → Settings → Kaiju connector), your team admin set the Kaiju
 card on the team console's **Connectors** page to **Read** or **Read and write** (changes need Read

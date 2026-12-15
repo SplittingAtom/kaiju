@@ -380,7 +380,13 @@ whether one stopped (see the install guide's "Workspace deletion").
   on, a **Filter tools** field narrows the list by name or description ("12 of 140 tools") and
   each column scrolls on its own. The details are read-only, apart from **Your account** for an
   OAuth connector (below); **Review**, **Re-probe**, **Enable**/**Disable** and **Site key** stay
-  in the row. Escape or **Close** returns to the list. The names `kaiju` and `kaiju-git` (and
+  in the row. Escape or **Close** returns to the list. Kaiju speaks both MCP protocol eras with
+  a connector's server: the 2026-07-28 revision, which it tries first, and the 2025 revisions
+  (2025-11-25, 2025-06-18, 2025-03-26), which it falls back to when the server shows no sign of
+  the newer one. A server that only answers "unauthorized" is not taken for either until Kaiju
+  can sign in with a key or account. Tools that need a member's input during a call or run as
+  background tasks are not supported yet: such calls fail with a message saying so. The names
+  `kaiju` and `kaiju-git` (and
   their earlier names `kobe` and `kobe-git`, with `-builtin` versions of all four) belong to
   Kaiju's built-in connectors and cannot be used for a registered connector. The upgrade to these
   names renamed a registered connector that already had one to `<name>-registered`, with its
