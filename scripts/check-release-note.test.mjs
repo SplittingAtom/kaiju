@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import * as check from "./check-release-note.mjs";
 import {
-  noteOrderProblems,
   parseNameStatus,
   releaseNoteProblem,
   ticketOf,
@@ -9,7 +9,7 @@ import {
 } from "./check-release-note.mjs";
 
 // KOBE-1000: a guide change needs a release note or a `release-note: none` line in the ticket's
-// own ledger; a new note sorts after every note on main.
+// own ledger. KOBE-1010 (WN-4): a new note need not sort after the notes on main.
 const files = {
   "docs/ledger/KOBE-1.md": "# KOBE-1\n\nrelease-note: none (typo fix)\n",
   "docs/ledger/KOBE-2.md": "# KOBE-2\n\nrelease-note: none\n",
@@ -79,24 +79,17 @@ test("a guide change alone, an edited rename, or only the notes README: fails", 
   );
 });
 
-test("a new note sorts after the newest note on main", () => {
-  const main = new Set(["2026-12-11-2100-ha-postgres", "2026-12-11-2100-whats-new-dialog"]);
-  assert.deepEqual(
-    noteOrderProblems([ch("A", "docs/release-notes/2026-12-12-0900-later.yaml")], main),
-    [],
+test("a new note dated before the notes on main is fine (no order rule)", () => {
+  const guide = ch("M", "docs/guide/start.md");
+  assert.equal(
+    releaseNoteProblem(
+      [guide, ch("A", "docs/release-notes/2026-12-01-0900-late.yaml")],
+      read,
+      null,
+    ),
+    null,
   );
-  const late = noteOrderProblems([ch("A", "docs/release-notes/2026-12-11-1800-late.yaml")], main);
-  assert.equal(late.length, 1);
-  assert.match(late[0], /sorts before 2026-12-11-2100-whats-new-dialog\.yaml/);
-  // Editing a note already on main, or main without notes: fine.
-  assert.deepEqual(
-    noteOrderProblems([ch("M", "docs/release-notes/2026-12-11-2100-ha-postgres.yaml")], main),
-    [],
-  );
-  assert.deepEqual(
-    noteOrderProblems([ch("A", "docs/release-notes/2000-01-01-x.yaml")], new Set()),
-    [],
-  );
+  assert.equal("noteOrderProblems" in check, false);
 });
 
 test("the merge queue falls back to the ticket the branch's commit subjects name", () => {
