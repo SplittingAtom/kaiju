@@ -1,5 +1,6 @@
 "use client";
 
+import { BookOpenIcon, CheckIcon, Undo2Icon, XIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { ApiResult } from "../../../lib/api/client";
 import {
@@ -22,12 +23,15 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
-  EmptyState,
+  EntityPanel,
   Field,
   FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
   Radio,
-  Section,
+  RowActions,
   Select,
   Table,
   TableBody,
@@ -39,9 +43,10 @@ import {
   Textarea,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
   type BadgeTone,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { BreakGlassReader } from "./break-glass-reader";
@@ -98,6 +103,7 @@ export function BreakGlassPage() {
   const mutation = useMutation();
   const [reading, setReading] = useState<BreakGlassGrant | null>(null);
   const [confirm, confirmDialog] = useConfirm();
+  const panel = useEntityPanel<never>();
 
   async function decide(
     grant: BreakGlassGrant,
@@ -146,37 +152,67 @@ export function BreakGlassPage() {
     );
   }
 
+  function openRequest(trigger: HTMLElement | null) {
+    mutation.clear();
+    panel.create(trigger);
+  }
+
+  const data = state.status === "ready" ? state.data : null;
   return (
     <>
       <PageHeader
         title="Break-glass"
         description="Site admins can't read team content. Break-glass gives one site admin read-only access to one team for a limited time, after a second site admin approves. The team's admins are notified, and every read is recorded in the team's audit log."
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <ResourceView state={state} label="break-glass grants">
-        {(data) => (
-          <>
-            <RequestForm
-              teams={data.teams}
-              soleAdmin={data.selfApprovalAllowed}
-              mutation={mutation}
-              onRequested={reload}
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
+      <ListSection
+        id="break-glass-grants"
+        title="Requests and grants"
+        count={data ? data.grants.length : null}
+        addLabel="Request access"
+        onAdd={(opener) => openRequest(opener)}
+        addRef={panel.addRef}
+        addDisabled={!data}
+        description={data?.selfApprovalAllowed ? SOLE_ADMIN_NOTE : undefined}
+      >
+        <ResourceView state={state} label="break-glass grants">
+          {(d) => (
+            <GrantTable
+              grants={d.grants}
+              onDecide={(g, decision, trigger) => void decide(g, decision, trigger)}
+              onRead={setReading}
+              onRequest={openRequest}
+              pending={mutation.pending}
             />
-            <Section title="Requests and grants">
-              <GrantTable
-                grants={data.grants}
-                onDecide={(g, decision, trigger) => void decide(g, decision, trigger)}
-                onRead={setReading}
-                pending={mutation.pending}
-              />
-            </Section>
-          </>
+          )}
+        </ResourceView>
+      </ListSection>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title="Request access"
+        description="Read-only access to one team for a limited time, after a second site admin approves."
+      >
+        {data && (
+          <RequestForm
+            teams={data.teams}
+            soleAdmin={data.selfApprovalAllowed}
+            mutation={mutation}
+            onRequested={() => {
+              panel.close();
+              reload();
+            }}
+          />
         )}
-      </ResourceView>
+      </EntityPanel>
       {confirmDialog}
     </>
   );
 }
+
+const SOLE_ADMIN_NOTE =
+  "You are this site's only active admin, so you can approve your own request. The grant is flagged as self-approved everywhere it appears.";
 
 type Mutation = ReturnType<typeof useMutation>;
 
@@ -237,7 +273,7 @@ function RequestForm({
   }
 
   return (
-    <Section title="Request access">
+    <>
       <form onSubmit={onSubmit} aria-label="Request break-glass access">
         <FormRow className="mt-0">
           <Field label="Team">
@@ -291,7 +327,7 @@ function RequestForm({
             </Select>
           </Field>
         </FormRow>
-        <Field label="Reason" className="mb-3 max-w-2xl">
+        <Field label="Reason" className="mb-3">
           <Textarea
             required
             minLength={10}
@@ -307,19 +343,15 @@ function RequestForm({
           checked={legalHold}
           onChange={(e) => setLegalHold(e.target.checked)}
         />
+        {mutation.error && <ErrorNotice error={mutation.error} />}
         <div>
-          <Button type="submit" variant="primary" disabled={mutation.pending}>
+          <Button type="submit" variant="primary" loading={mutation.pending}>
             Request access
           </Button>
         </div>
       </form>
-      {soleAdmin && (
-        <p className="text-sm text-console-muted">
-          You are this site&apos;s only active admin, so you can approve your own request. The grant
-          is flagged as self-approved everywhere it appears.
-        </p>
-      )}
-    </Section>
+      {soleAdmin && <p className="text-sm text-console-muted">{SOLE_ADMIN_NOTE}</p>}
+    </>
   );
 }
 
@@ -327,6 +359,7 @@ function GrantTable({
   grants,
   onDecide,
   onRead,
+  onRequest,
   pending,
 }: {
   readonly grants: readonly BreakGlassGrant[];
@@ -336,9 +369,18 @@ function GrantTable({
     trigger: HTMLElement | null,
   ) => void;
   readonly onRead: (grant: BreakGlassGrant) => void;
+  readonly onRequest: (trigger: HTMLElement | null) => void;
   readonly pending: boolean;
 }) {
-  if (grants.length === 0) return <EmptyState title="No break-glass requests yet." />;
+  if (grants.length === 0) {
+    return (
+      <ListEmpty
+        title="No break-glass requests yet."
+        addLabel="Request access"
+        onAdd={(opener) => onRequest(opener)}
+      />
+    );
+  }
   return (
     <Table caption="Requests and grants" hideCaption>
       <TableHead>
@@ -398,46 +440,81 @@ function GrantTable({
               )}
             </TableCell>
             <TableCell>
-              <div className="flex flex-wrap gap-1.5">
-                {g.actions.read && (
-                  <Button size="sm" variant="primary" onClick={() => onRead(g)}>
-                    Read
-                  </Button>
-                )}
-                {g.actions.approve && (
-                  <Button
-                    size="sm"
-                    disabled={pending}
-                    onClick={(e) => onDecide(g, "approve", eventTrigger(e))}
-                  >
-                    Approve
-                  </Button>
-                )}
-                {g.actions.deny && (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={pending}
-                    onClick={(e) => onDecide(g, "deny", eventTrigger(e))}
-                  >
-                    Deny
-                  </Button>
-                )}
-                {g.actions.revoke && (
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    disabled={pending}
-                    onClick={(e) => onDecide(g, "revoke", eventTrigger(e))}
-                  >
-                    {g.status === "pending" ? "Withdraw" : "Revoke"}
-                  </Button>
-                )}
-              </div>
+              <GrantActions
+                actions={g.actions}
+                pending={g.status === "pending"}
+                busy={pending}
+                read={`Read ${g.team.name}`}
+                about={`${g.requestedBy.name}'s access to ${g.team.name}`}
+                request={`${g.requestedBy.name}'s request for ${g.team.name}`}
+                onRead={() => onRead(g)}
+                onDecide={(decision, trigger) => onDecide(g, decision, trigger)}
+              />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
     </Table>
+  );
+}
+
+/**
+ * A request's row actions as icons (KOBE-997, LP-2), each named after the request ("Deny Ivy's
+ * access to Finance"); Deny, Withdraw and Revoke in the danger colour, all confirmed by the page.
+ * Shared with the portable memory page.
+ */
+export function GrantActions({
+  actions,
+  pending,
+  busy,
+  read,
+  about,
+  request,
+  onRead,
+  onDecide,
+}: {
+  readonly actions: BreakGlassGrant["actions"];
+  /** Still waiting for approval: revoking it withdraws the request. */
+  readonly pending: boolean;
+  readonly busy: boolean;
+  /** The Read button's name ("Read Finance"). */
+  readonly read: string;
+  /** What is approved, denied or revoked ("Ivy's access to Finance"). */
+  readonly about: string;
+  /** What is withdrawn ("Ivy's request for Finance"). */
+  readonly request: string;
+  readonly onRead: () => void;
+  readonly onDecide: (decision: GrantDecision, trigger: HTMLElement | null) => void;
+}) {
+  return (
+    <RowActions>
+      {actions.read && <IconButton icon={BookOpenIcon} label={read} onClick={onRead} />}
+      {actions.approve && (
+        <IconButton
+          icon={CheckIcon}
+          label={`Approve ${about}`}
+          disabled={busy}
+          onClick={(e) => onDecide("approve", eventTrigger(e))}
+        />
+      )}
+      {actions.deny && (
+        <IconButton
+          icon={XIcon}
+          label={`Deny ${about}`}
+          variant="danger"
+          disabled={busy}
+          onClick={(e) => onDecide("deny", eventTrigger(e))}
+        />
+      )}
+      {actions.revoke && (
+        <IconButton
+          icon={Undo2Icon}
+          label={pending ? `Withdraw ${request}` : `Revoke ${about}`}
+          variant="danger"
+          disabled={busy}
+          onClick={(e) => onDecide("revoke", eventTrigger(e))}
+        />
+      )}
+    </RowActions>
   );
 }

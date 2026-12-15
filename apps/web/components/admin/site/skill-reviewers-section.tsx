@@ -8,6 +8,7 @@ export const REVIEWER_HINT =
 const REVIEWER_COPY: SiteGrantCopy = {
   grant: "skill_reviewer",
   title: "Skill reviewers",
+  anchor: "skill-reviewers",
   hint: REVIEWER_HINT,
   name: "Skill reviewer",
   pickerLabel: "Reviewer",

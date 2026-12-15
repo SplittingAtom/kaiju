@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import {
   createRegistryTeam,
@@ -22,6 +23,7 @@ import { MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource, type Mutation } from "../use-resource";
 import { SkillMirrorStatusPanel } from "./skill-mirror-status";
+import { SKILL_REVIEWERS_HREF } from "./skill-review-evidence";
 
 /**
  * Registry settings (KOBE-330, SK20, SK21): the Registry team that runs all site-side work (until
@@ -45,6 +47,11 @@ export function SkillRegistryPage() {
             {settings.ready && settings.registryTeam ? (
               <Notice tone="info">
                 <p>Ready. Site-side runs use the team {settings.registryTeam.name}.</p>
+                <p>
+                  Re-runs run in it as one of its members: give other reviewers the Skill reviewer
+                  grant on <Link href={SKILL_REVIEWERS_HREF}>Site roles</Link>, which adds them. Its
+                  own Models page (in its team admin) lists the models it may run on.
+                </p>
               </Notice>
             ) : (
               <>
@@ -183,7 +190,7 @@ function RegistryForm({
       <ChoiceGroup legend="Site judge" stacked className="my-4">
         <Field
           label="Site judge (model alias)"
-          hint="Used for eval judging where a team has enabled it."
+          hint="Used for eval judging where a team has enabled it. Kaiju enables it in the Registry team."
         >
           <TextInput value={draft.judgeAlias} onChange={set("judgeAlias")} maxLength={64} />
         </Field>
@@ -256,11 +263,18 @@ function CreateRegistryTeam({ onCreated }: { readonly onCreated: () => void }) {
   const mutation = useMutation();
   const [name, setName] = useState("Skill Registry");
   const [slug, setSlug] = useState("skill-registry");
+  const [model, setModel] = useState("");
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const alias = model.trim();
     const done = await mutation.run(
-      () => createRegistryTeam({ name: name.trim(), slug }),
+      () =>
+        createRegistryTeam({
+          name: name.trim(),
+          slug,
+          ...(alias ? { defaultModelAlias: alias } : {}),
+        }),
       () => "The Registry team is ready.",
     );
     if (done) onCreated();
@@ -285,6 +299,12 @@ function CreateRegistryTeam({ onCreated }: { readonly onCreated: () => void }) {
             pattern="[a-z0-9]([a-z0-9\-]{0,30}[a-z0-9])?"
             onChange={(e) => setSlug(e.target.value)}
           />
+        </Field>
+        <Field
+          label="Default model (model alias)"
+          hint="Re-runs run on it: Kaiju enables it there as the team's default, with the Site judge. Empty: the Site judge is the default."
+        >
+          <TextInput value={model} maxLength={64} onChange={(e) => setModel(e.target.value)} />
         </Field>
       </ChoiceGroup>
       <Button type="submit" variant="primary" disabled={mutation.pending}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Trash2Icon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { ApiResult } from "../../../lib/api/client";
 import {
@@ -13,10 +14,13 @@ import { listSiteTeams, type SiteTeam } from "../../../lib/admin/api/site/teams"
 import { roleLabel, type TeamRole } from "../../../lib/teams";
 import {
   Button,
+  EntityPanel,
   Field,
-  FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
-  Section,
+  RowActions,
   Select,
   Table,
   TableBody,
@@ -28,10 +32,12 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
-import { useMutation, useResource } from "../use-resource";
+import { useFocusAfterRemoval } from "../use-focus-after-removal";
+import { useMutation, useResource, type Mutation } from "../use-resource";
 
 /** Team roles only, most privileged first: a mapping never grants a site role (SSO6). */
 export const MAPPABLE_ROLES: readonly TeamRole[] = ["team_admin", "contributor", "member"];
@@ -50,14 +56,33 @@ async function loadPage(): Promise<ApiResult<PageData>> {
 /**
  * Access mappings of the single sign-on providers (KOBE-627, spec sso-oidc-scim §7). Each maps an
  * app role or group the identity provider sends to a team and a team role; the highest role wins
- * per team, and memberships people were invited to are never changed by a mapping.
+ * per team, and memberships people were invited to are never changed by a mapping. Each provider's
+ * mappings come first (KOBE-997); the + by its heading opens Add a mapping in the side panel.
  */
 export function SsoMappingsPage() {
   const { state, reload } = useResource(loadPage);
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
+  const panel = useEntityPanel<never>();
+  const [addTo, setAddTo] = useState<{ id: string; name: string } | null>(null);
+  const [removedFrom, setRemovedFrom] = useState<string | null>(null);
+  const focus = useFocusAfterRemoval(
+    state.status === "ready" ? state.data.mappings.map((m) => m.id) : null,
+    `sso-mappings-${removedFrom ?? ""}`,
+  );
 
-  async function remove(m: SsoMapping, provider: string, trigger: HTMLElement | null) {
+  function openAdd(provider: { id: string; displayName: string }, trigger: HTMLElement | null) {
+    mutation.clear();
+    setAddTo({ id: provider.id, name: provider.displayName });
+    panel.create(trigger);
+  }
+
+  async function remove(
+    m: SsoMapping,
+    provider: string,
+    index: number,
+    trigger: HTMLElement | null,
+  ) {
     const yes = await confirm(
       {
         title: `Delete the mapping ${m.claimValue} → ${m.teamName}?`,
@@ -71,7 +96,12 @@ export function SsoMappingsPage() {
       () => deleteSsoMapping(m.providerId, m.id),
       () => "Mapping deleted.",
     );
-    if (done) reload();
+    if (done) {
+      // Focus goes to the next Delete on the page, or this provider's heading.
+      setRemovedFrom(m.providerId);
+      focus.removed(m.id, index);
+      reload();
+    }
   }
 
   return (
@@ -87,19 +117,27 @@ export function SsoMappingsPage() {
           </>
         }
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="access mappings">
-        {(data) =>
-          data.providers.length === 0 ? (
+        {(data) => {
+          const order = data.providers.flatMap((p) =>
+            data.mappings.filter((m) => m.providerId === p.id).map((m) => m.id),
+          );
+          return data.providers.length === 0 ? (
             <p className="text-sm">No single sign-on provider is configured yet.</p>
           ) : (
-            <>
+            <div ref={focus.container}>
               {data.providers.map((p) => {
                 const mappings = data.mappings.filter((m) => m.providerId === p.id);
                 return (
-                  <Section
+                  <ListSection
                     key={p.id}
+                    id={`sso-mappings-${p.id}`}
                     title={p.displayName}
+                    count={mappings.length}
+                    addLabel={`Add a mapping to ${p.displayName}`}
+                    onAdd={(opener) => openAdd(p, opener)}
+                    {...(addTo?.id === p.id ? { addRef: panel.addRef } : {})}
                     description={`Matches the ${p.accessClaim === "roles" ? "app roles" : "groups"} claim${p.enabled ? "" : " (provider turned off)"}.`}
                   >
                     {p.accessClaim === "groups" && (
@@ -110,9 +148,13 @@ export function SsoMappingsPage() {
                       </p>
                     )}
                     {mappings.length === 0 ? (
-                      <p className="text-sm">No mappings: nobody gets access through it.</p>
+                      <ListEmpty
+                        title="No mappings: nobody gets access through it."
+                        addLabel={`Add a mapping to ${p.displayName}`}
+                        onAdd={(opener) => openAdd(p, opener)}
+                      />
                     ) : (
-                      <Table caption={`Access mappings of ${p.displayName}`}>
+                      <Table caption={`Access mappings of ${p.displayName}`} hideCaption>
                         <TableHead>
                           <TableRow>
                             <TableHeader>App role or group</TableHeader>
@@ -132,45 +174,65 @@ export function SsoMappingsPage() {
                               <TableCell>{m.teamName}</TableCell>
                               <TableCell>{roleLabel(m.role)}</TableCell>
                               <TableCell>
-                                <Button
-                                  size="sm"
-                                  variant="danger"
-                                  disabled={mutation.pending}
-                                  onClick={(e) => void remove(m, p.displayName, eventTrigger(e))}
-                                >
-                                  Delete
-                                  <span className="sr-only">
-                                    {" "}
-                                    mapping {m.claimValue} to {m.teamName}
-                                  </span>
-                                </Button>
+                                <RowActions>
+                                  <IconButton
+                                    icon={Trash2Icon}
+                                    label={`Delete mapping ${m.claimValue} to ${m.teamName}`}
+                                    variant="danger"
+                                    data-remove=""
+                                    disabled={mutation.pending}
+                                    onClick={(e) =>
+                                      void remove(
+                                        m,
+                                        p.displayName,
+                                        order.indexOf(m.id),
+                                        eventTrigger(e),
+                                      )
+                                    }
+                                  />
+                                </RowActions>
                               </TableCell>
                             </TableRow>
                           ))}
                         </TableBody>
                       </Table>
                     )}
-                    <AddMapping
-                      providerId={p.id}
-                      providerName={p.displayName}
-                      teams={data.teams}
-                      pending={mutation.pending}
-                      onAdd={async (input) => {
-                        const done = await mutation.run(
-                          () => createSsoMapping(p.id, input),
-                          () => `${input.claimValue} now gives ${roleLabel(input.role)}.`,
-                        );
-                        if (done) reload();
-                        return done;
-                      }}
-                    />
-                  </Section>
+                  </ListSection>
                 );
               })}
-            </>
-          )
-        }
+            </div>
+          );
+        }}
       </ResourceView>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title={addTo ? `Add a mapping to ${addTo.name}` : "Add a mapping"}
+        description="People the provider sends this app role or group get the team role in that team at their next sign-in."
+      >
+        {addTo && state.status === "ready" ? (
+          <AddMapping
+            key={addTo.id}
+            providerId={addTo.id}
+            providerName={addTo.name}
+            teams={state.data.teams}
+            pending={mutation.pending}
+            error={mutation.error}
+            onAdd={async (input) => {
+              const done = await mutation.run(
+                () => createSsoMapping(addTo.id, input),
+                () => `${input.claimValue} now gives ${roleLabel(input.role)}.`,
+              );
+              if (done) {
+                panel.close();
+                reload();
+              }
+              return done;
+            }}
+          />
+        ) : null}
+      </EntityPanel>
       {confirmDialog}
     </>
   );
@@ -181,12 +243,14 @@ function AddMapping({
   providerName,
   teams,
   pending,
+  error,
   onAdd,
 }: {
   readonly providerId: string;
   readonly providerName: string;
   readonly teams: readonly SiteTeam[];
   readonly pending: boolean;
+  readonly error: Mutation["error"];
   readonly onAdd: (input: {
     claimValue: string;
     teamId: string;
@@ -208,44 +272,45 @@ function AddMapping({
 
   return (
     <form
-      className="mt-3"
+      className="flex flex-col gap-3"
       onSubmit={(e) => void submit(e)}
       aria-label={`Add a mapping to ${providerName}`}
     >
-      <FormRow className="mt-0">
-        <Field label="App role or group">
-          <TextInput
-            required
-            maxLength={256}
-            name={`claim-${providerId}`}
-            value={claimValue}
-            onChange={(e) => setClaimValue(e.target.value)}
-            placeholder="kaiju.research.member"
-          />
-        </Field>
-        <Field label="Team">
-          <Select required value={teamId} onChange={(e) => setTeamId(e.target.value)}>
-            <option value="">Choose a team…</option>
-            {teams.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Team role">
-          <Select value={role} onChange={(e) => setRole(e.target.value as TeamRole)}>
-            {MAPPABLE_ROLES.map((r) => (
-              <option key={r} value={r}>
-                {roleLabel(r)}
-              </option>
-            ))}
-          </Select>
-        </Field>
+      <Field label="App role or group">
+        <TextInput
+          required
+          maxLength={256}
+          name={`claim-${providerId}`}
+          value={claimValue}
+          onChange={(e) => setClaimValue(e.target.value)}
+          placeholder="kaiju.research.member"
+        />
+      </Field>
+      <Field label="Team">
+        <Select required value={teamId} onChange={(e) => setTeamId(e.target.value)}>
+          <option value="">Choose a team…</option>
+          {teams.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Team role">
+        <Select value={role} onChange={(e) => setRole(e.target.value as TeamRole)}>
+          {MAPPABLE_ROLES.map((r) => (
+            <option key={r} value={r}>
+              {roleLabel(r)}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {error ? <ErrorNotice error={error} /> : null}
+      <div>
         <Button type="submit" variant="primary" disabled={pending}>
           Add mapping
         </Button>
-      </FormRow>
+      </div>
     </form>
   );
 }

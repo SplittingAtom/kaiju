@@ -10,9 +10,9 @@ import {
 } from "../../../lib/admin/api/site/skill-review";
 import { Button, PageHeader, Section } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
-import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
-import { useMutation, useResource, type Mutation } from "../use-resource";
+import { PlacedStatus, usePlacedMutation, type PlacedMutation } from "../placed-mutation";
+import { useResource } from "../use-resource";
 import { ReviewActions } from "./skill-review-actions";
 import { ReviewDiff } from "./skill-review-diff";
 import { ReviewEvidence } from "./skill-review-evidence";
@@ -42,7 +42,8 @@ export function SkillReviewPage({ versionId }: { readonly versionId: string }) {
   const mayBlock = access.siteRole === "admin" || access.siteRole === "owner";
   const detail = useResource(() => getReview(versionId));
   const diff = useResource(() => getReviewDiff(versionId));
-  const mutation = useMutation();
+  // Each refusal shows beside the button that failed, with focus moved to it (KOBE-995).
+  const mutation = usePlacedMutation();
   return (
     <>
       <p>
@@ -68,7 +69,6 @@ export function SkillReviewPage({ versionId }: { readonly versionId: string }) {
               mutation={mutation}
               onChanged={detail.reload}
             />
-            <MutationStatus error={mutation.error} notice={mutation.notice} />
             <Section title="Diff">
               <ResourceView state={diff.state} label="the diff">
                 {(x) => <ReviewDiff diff={x} versionId={versionId} />}
@@ -101,40 +101,43 @@ function ClaimBar({
   readonly detail: ReviewDetail;
   readonly userId: string;
   readonly mayTakeOver: boolean;
-  readonly mutation: Mutation;
+  readonly mutation: PlacedMutation;
   readonly onChanged: () => void;
 }) {
   const open = detail.state === "submitted" || detail.state === "in_review";
   const mine = detail.claimedBy?.id === userId;
   const run = async (fn: () => ReturnType<typeof claimVersion>, notice: string) => {
-    if (await mutation.run(fn, () => notice)) onChanged();
+    if (await mutation.runAt("claim", fn, () => notice)) onChanged();
   };
   return (
-    <p className="flex flex-wrap items-center gap-2">
-      <StateBadge state={detail.state} />
-      <span>
-        Submitted by {detail.submittedBy?.name ?? "—"}, <DateTime value={detail.submittedAt} />
-        {detail.claimedBy && `; claimed by ${mine ? "you" : detail.claimedBy.name}`}.
-      </span>
-      {open && !detail.claimedBy && (
-        <Button
-          disabled={mutation.pending}
-          onClick={() => void run(() => claimVersion(detail.id), "Claimed: it is In review.")}
-        >
-          Claim
-        </Button>
-      )}
-      {open && detail.claimedBy && (mine || mayTakeOver) && (
-        <Button
-          disabled={mutation.pending}
-          onClick={() =>
-            void run(() => releaseVersion(detail.id), "Released: it waits in the queue.")
-          }
-        >
-          {mine ? "Let go" : "Release the claim"}
-        </Button>
-      )}
-    </p>
+    <div>
+      <p className="flex flex-wrap items-center gap-2">
+        <StateBadge state={detail.state} />
+        <span>
+          Submitted by {detail.submittedBy?.name ?? "—"}, <DateTime value={detail.submittedAt} />
+          {detail.claimedBy && `; claimed by ${mine ? "you" : detail.claimedBy.name}`}.
+        </span>
+        {open && !detail.claimedBy && (
+          <Button
+            disabled={mutation.pending}
+            onClick={() => void run(() => claimVersion(detail.id), "Claimed: it is In review.")}
+          >
+            Claim
+          </Button>
+        )}
+        {open && detail.claimedBy && (mine || mayTakeOver) && (
+          <Button
+            disabled={mutation.pending}
+            onClick={() =>
+              void run(() => releaseVersion(detail.id), "Released: it waits in the queue.")
+            }
+          >
+            {mine ? "Let go" : "Release the claim"}
+          </Button>
+        )}
+      </p>
+      <PlacedStatus mutation={mutation} place="claim" />
+    </div>
   );
 }
 

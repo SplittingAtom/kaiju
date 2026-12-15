@@ -1,7 +1,7 @@
 "use client";
 
 import { SKILL_NAME_PATTERN as SKILL_NAME } from "@kaiju/protocol";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import type { ApiResult } from "../../lib/api/client";
 import {
   createDraft,
@@ -11,7 +11,7 @@ import {
 } from "../../lib/skills/drafts-api";
 import { useTeamAccess } from "../admin/console-context";
 import { ImportForm } from "./import-draft";
-import { Button, Field, Section, Select, TextInput } from "../ui/console";
+import { Button, Field, Select, TextInput } from "../ui/console";
 import { MutationStatus } from "../admin/error-notice";
 import { useMutation, useResource } from "../admin/use-resource";
 import { draftHref } from "./draft-href";
@@ -22,25 +22,39 @@ const BLANK = "";
 /** Opens the draft a start made (client-side: the panel stays, KOBE-452). */
 export function useOpenDraft(): (res: ApiResult<DraftSummary>) => ApiResult<DraftSummary> {
   const navigate = useNavigate();
+  const onOpened = useContext(OpenedContext);
   return (res) => {
-    if (res.ok) navigate(draftHref(res.data.id));
+    if (res.ok) {
+      onOpened?.();
+      navigate(draftHref(res.data.id));
+    }
     return res;
   };
 }
+
+/** Called once a start made its draft (the Workbench's New draft panel closes, KOBE-999). */
+const OpenedContext = createContext<(() => void) | null>(null);
 
 /**
  * Starting a draft in the Workbench (KOBE-322, SK10): blank, from one of the templates, or from
  * an uploaded zip or SKILL.md (checked as an upload is). Forks start from the Team and Mine tabs,
  * and a conversation's skill from the thread's menu.
  */
-export function NewDraft({ teamId }: { readonly teamId: string }) {
+export function NewDraft({
+  teamId,
+  onOpened,
+}: {
+  readonly teamId: string;
+  /** A start made its draft and opens it (the panel holding these forms closes). */
+  readonly onOpened?: (() => void) | undefined;
+}) {
   const access = useTeamAccess();
   return (
-    <Section title="New draft" level={2}>
+    <OpenedContext.Provider value={onOpened ?? null}>
       <StartForm teamId={teamId} />
       <UploadForm teamId={teamId} />
       {access.permissions.includes("team.skills.publish") && <ImportForm teamId={teamId} />}
-    </Section>
+    </OpenedContext.Provider>
   );
 }
 
@@ -57,6 +71,7 @@ function StartForm({ teamId }: { readonly teamId: string }) {
   return (
     <form
       noValidate
+      aria-label="Start a draft"
       className="flex flex-wrap items-end gap-2"
       onSubmit={async (e) => {
         e.preventDefault();
@@ -100,6 +115,7 @@ function UploadForm({ teamId }: { readonly teamId: string }) {
   return (
     <form
       noValidate
+      aria-label="Upload a draft"
       className="mt-4 flex flex-wrap items-end gap-2"
       onSubmit={async (e) => {
         e.preventDefault();

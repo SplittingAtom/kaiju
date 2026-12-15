@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { SHELL_TIMEOUT_MS } from "./support/constants.js";
 import { panelOf } from "./support/panel.js";
+import { startBlankDraft } from "./support/workbench.js";
 
 /**
  * KOBE-321: the Skills page and the Workbench editor against a real deployment. The page renders
@@ -36,9 +37,7 @@ test("the retired editor URLs land on the Skills page", async ({ page }) => {
 test("a draft autosaves, lints and scans, and keeps an edit made just before leaving", async ({
   page,
 }) => {
-  await page.goto("/me/skills?tab=workbench");
-  await panelOf(page).getByLabel("Skill name").fill(NAME);
-  await panelOf(page).getByRole("button", { name: "Start a draft" }).click();
+  await startBlankDraft(page, NAME);
   await expect(panelOf(page).getByRole("heading", { level: 1, name: NAME })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
@@ -79,9 +78,7 @@ test("Create file and New folder save a draft file that stays after a reload (KO
   page,
 }) => {
   const name = `${NAME}-files`;
-  await page.goto("/me/skills?tab=workbench");
-  await panelOf(page).getByLabel("Skill name").fill(name);
-  await panelOf(page).getByRole("button", { name: "Start a draft" }).click();
+  await startBlankDraft(page, name);
   await expect(panelOf(page).getByRole("heading", { level: 1, name })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
