@@ -1,7 +1,8 @@
 # k3d end-to-end suite (KOBE-7): k3s clusters with gVisor and agent-sandbox, the chart installed
 # from images built for this commit, then e2e/run.sh and the Gate 1 and 2 suites (e2e/gate1.sh,
-# e2e/gate2.sh, e2e/gate3.sh). Runs on pull requests to main, in the merge queue, nightly, and on demand — not on
-# every push.
+# e2e/gate2.sh, e2e/gate3.sh). Runs in the merge queue, nightly, and on demand — not on every
+# push. Pull requests to main trigger the workflow only so the required `images` and `k3d` checks
+# report: on a PR the image builds and shards are skipped and those two pass (the queue runs them).
 #
 # The images are built once (one job per image, Docker layers from the GitHub Actions cache that
 # publish.yml fills on main) and shared as artifacts. The suite then runs as parallel shards, each
@@ -84,6 +85,10 @@ jobs:
       # from the event: an agent that pushes and then marks the PR ready seconds later gets one run,
       # from the push, whose payload still says draft (the required checks were then skipped).
       ready: ${{ steps.filter.outputs.ready }}
+      # "true" unless this is a pull request: images, Trivy and the k3d shards run in the merge
+      # queue, nightly, on demand and on main, not on every PR push; `images` and `k3d` still
+      # report on the PR (they pass when the plan is sound and the suite was left for the queue).
+      heavy: ${{ steps.filter.outputs.heavy }}
     steps:
       - id: filter
         env:
@@ -92,8 +97,10 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: |
           if [ "${EVENT}" != pull_request ]; then
-            { echo "code=true"; echo "ready=true"; } >> "$GITHUB_OUTPUT"; exit 0
+            { echo "code=true"; echo "ready=true"; echo "heavy=true"; } >> "$GITHUB_OUTPUT"; exit 0
           fi
+          echo "heavy=false" >> "$GITHUB_OUTPUT"
+          echo "pull request: images and the k3d suite run in the merge queue" >> "$GITHUB_STEP_SUMMARY"
           draft="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR}" --jq '.draft')"
           if [ "${draft}" = true ]; then ready=false; else ready=true; fi
           echo "ready=${ready} (draft now: ${draft})" | tee -a "$GITHUB_STEP_SUMMARY"
@@ -105,7 +112,7 @@ jobs:
   image:
     name: image (${{ matrix.name }})
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ready == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ready == 'true' && needs.changes.outputs.heavy == 'true'
     permissions:
       contents: read
       actions: read # scripts/apt-refresh-date.sh reads this run's creation time
@@ -205,27 +212,36 @@ jobs:
           if-no-files-found: error
 
   # A required check (the main ruleset names it; it used to be a ci.yml job): passes when every
-  # image built and is non-root. Docs-only changes skip the builds, and it still reports.
+  # image built and is non-root. Docs-only changes and pull requests (the builds run in the merge
+  # queue) skip the builds, and it still reports; it fails when `changes` did not succeed, so a
+  # broken plan never passes as a skip.
   images:
     needs: [changes, image]
-    if: ${{ !cancelled() && needs.changes.outputs.ready == 'true' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ready == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - name: Every image built and is non-root
         env:
+          CHANGES: ${{ needs.changes.result }}
           IMAGES: ${{ needs.image.result }}
           CODE: ${{ needs.changes.outputs.code }}
+          HEAVY: ${{ needs.changes.outputs.heavy }}
         run: |
-          echo "code changed: ${CODE}, images: ${IMAGES}"
+          echo "changes: ${CHANGES}, code changed: ${CODE}, heavy: ${HEAVY}, images: ${IMAGES}"
+          [ "${CHANGES}" = success ] || { echo "::error::the changes job did not succeed"; exit 1; }
           if [ "${CODE}" = false ]; then echo "docs-only change: nothing to build"; exit 0; fi
-          [ "${IMAGES}" = success ]
+          if [ "${HEAVY}" = false ]; then
+            [ "${IMAGES}" = skipped ] || exit 1
+            echo "pull request: the images are built in the merge queue"; exit 0
+          fi
+          [ "${HEAVY}" = true ] && [ "${IMAGES}" = success ]
 
   # KOBE-839: the embeddings model in the Actions cache once per run (a hit costs seconds), so the
   # shards never wait on its public host. The key is the model's sha256: a new pin is a new entry.
   model:
     needs: changes
-    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ready == 'true'
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.ready == 'true' && needs.changes.outputs.heavy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     outputs:
@@ -550,10 +566,11 @@ jobs:
 
   # The required check (branch protection and the merge-queue ruleset name it): passes only when
   # every image built, every shard passed and every story is proven. Skipped for draft PRs, as the
-  # suite is.
+  # suite is. On a pull request the suite is left for the merge queue: it passes then when
+  # `changes` succeeded and nothing ran, and fails when `changes` did not succeed.
   k3d:
     needs: [changes, image, e2e, stories]
-    if: ${{ !cancelled() && needs.changes.outputs.ready == 'true' }}
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.ready == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -562,8 +579,15 @@ jobs:
           IMAGES: ${{ needs.image.result }}
           SHARDS: ${{ needs.e2e.result }}
           STORIES: ${{ needs.stories.result }}
+          CHANGES: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
+          HEAVY: ${{ needs.changes.outputs.heavy }}
         run: |
-          echo "code changed: ${CODE}, images: ${IMAGES}, shards: ${SHARDS}, stories: ${STORIES}"
+          echo "changes: ${CHANGES}, code changed: ${CODE}, heavy: ${HEAVY}, images: ${IMAGES}, shards: ${SHARDS}, stories: ${STORIES}"
+          [ "${CHANGES}" = success ] || { echo "::error::the changes job did not succeed"; exit 1; }
           if [ "${CODE}" = false ]; then echo "docs-only change: nothing to test"; exit 0; fi
-          [ "${IMAGES}" = success ] && [ "${SHARDS}" = success ] && [ "${STORIES}" = success ]
+          if [ "${HEAVY}" = false ]; then
+            [ "${IMAGES}" = skipped ] && [ "${SHARDS}" = skipped ] && [ "${STORIES}" = skipped ] || exit 1
+            echo "pull request: the k3d suite runs in the merge queue"; exit 0
+          fi
+          [ "${HEAVY}" = true ] && [ "${IMAGES}" = success ] && [ "${SHARDS}" = success ] && [ "${STORIES}" = success ]

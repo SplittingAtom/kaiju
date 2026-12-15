@@ -1,6 +1,8 @@
 # Unit-level CI on every push; its checks also report on the PR for that branch. Private-repo
-# minutes are metered (spec D3), so there is no duplicate pull_request trigger here; the k3d
-# end-to-end suite runs only on PRs to main and nightly (added in KOBE-7).
+# minutes are metered (spec D3), so there is no duplicate pull_request trigger here. The image
+# builds and the k3d end-to-end suite (e2e.yml) run in the merge queue, on main, nightly and on
+# demand, not on pull requests; the image workflows (*-image.yml, with Trivy) run on a pull
+# request or queue entry only when it changes their paths.
 name: ci
 
 on:
@@ -174,6 +176,9 @@ jobs:
       # connection-error retry of the gate harness clients.
       - name: CI retry helpers
         run: scripts/lib/retry.test.sh && node --test e2e/lib/connection-retry.test.mjs
+      # The image workflows' path check (run=true when the file list fails or may be truncated).
+      - name: Image workflow path check
+        run: scripts/ci-image-paths.test.sh
 
   # KOBE-927: apps/web's unit tests were the longest task (~11.5 min of unit's ~15, measured
   # 2026-12-06), so they run split by file across shards, only when the plan affects the web.

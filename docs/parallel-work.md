@@ -60,6 +60,14 @@ everything, so nothing reaches `main` less checked.
   jobs only when a package with Postgres suites is affected. The required checks `checks` and
   `db` still report, passing when the plan skipped a job. **Merge queue and `main`**: always the
   full suite.
+- **The k3d end-to-end suite and its image builds run in the merge queue** (and on `main`,
+  nightly, on demand), not on branch pushes or pull requests: `e2e.yml` skips its image builds and shards on a PR, and the
+  required `images` and `k3d` checks pass there only when its `changes` job succeeded. The image
+  workflows (`sandbox-image.yml` and its siblings: build, image tests, Trivy) still run on a pull
+  request, and in the queue, when it changes their paths (`scripts/ci-image-paths.sh`, which runs
+  them whenever the file list cannot be read or may be truncated). A failing shard therefore
+  shows up when the PR is enqueued; run the shard by hand (`e2e.yml`, `workflow_dispatch` with
+  `shards`) to try a risky change before that.
 - The plan's rules and their tests: `scripts/affected/lib.mjs`, `scripts/affected/plan.test.mjs`
   (run by `static` and by both verifies). When in doubt they run more, never less.
 
@@ -244,4 +252,5 @@ hand-written migration too; how to write one is in
 
 The coordinator merges one PR at a time. Before each merge: bring the branch up to date with
 `main` (`scripts/onto-main.sh`), wait for CI green
-(`checks`, `db`, `images`, and `e2e` on PRs), and act on the review.
+(`checks`, `db`, `images` and `k3d`; on a PR the last two pass without building, and the
+merge queue runs the image builds and the e2e shards), and act on the review.
