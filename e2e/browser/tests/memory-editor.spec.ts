@@ -6,7 +6,7 @@ import { uniqueWords } from "./support/unique.js";
 /**
  * KOBE-384: the Me editor on the Memories tab of My memory, in the panel over the workspace. One
  * memory goes through add (with the 'Use in all my workspaces?' confirmation shown and declined
- * first) → edit → pin → archive → restore, with Undo once, and focus checked where the editor
+ * first) → edit (in the side panel) → pin → archive → restore, with Undo once, and focus checked where the editor
  * promises it. The memory's text is unique per run (support/unique.ts) and status messages are
  * matched exactly (each group's "n of 10 pinned." line contains "pinned."). It is left archived
  * at the end (memories are never deleted). Needs the Memories switches on for KAIJU_USER's active
@@ -48,12 +48,19 @@ test("Memories: add, edit, pin, archive and restore one memory", async ({ page }
   const row = group.getByRole("listitem", { name: text });
   await expect(row).toBeVisible();
 
-  // Edit: focus lands in the text, and back on Edit after Save; Undo brings the text back.
+  // KOBE-1006: Edit opens the memory in the side panel; focus lands in the text. Save closes
+  // the panel, announces the save and puts focus back on the row's Edit; Undo brings the text back.
   await row.getByRole("button", { name: `Edit: ${text}` }).click();
-  const box = panel.getByLabel("Memory text");
+  const editPanel = page.getByRole("dialog", { name: "Edit memory" });
+  const box = editPanel.getByLabel("Memory text");
   await expect(box).toBeFocused();
+  await expect(row.getByLabel("Memory text")).toHaveCount(0);
   await box.fill(edited);
-  await panel.getByRole("button", { name: "Save", exact: true }).click();
+  await editPanel.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(editPanel).toHaveCount(0, { timeout: SHELL_TIMEOUT_MS });
+  await expect(panel.getByText("Memory saved.", { exact: true })).toBeVisible({
+    timeout: SHELL_TIMEOUT_MS,
+  });
   const editedRow = group.getByRole("listitem", { name: edited });
   await expect(editedRow).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
   await expect(editedRow.getByRole("button", { name: `Edit: ${edited}` })).toBeFocused();
