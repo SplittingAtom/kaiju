@@ -328,10 +328,19 @@ export class CommandRouter implements SandboxRouter {
    * hinted now; one that registers later drains the committed row itself.
    */
   async #hintLateConnection(target: SandboxTarget, threadId: string): Promise<void> {
-    const live = await this.#liveFor(target, threadId).catch(() => undefined);
-    if (!live) return;
-    if (live.replicaId === this.#replicaId) this.#registry.get(live.connectionId)?.pokeCommands();
-    else await this.#bus.notify(this.#db, { kind: "cmd", id: live.connectionId });
+    // Best effort and never awaited by the caller: it must not delay registering the command's
+    // waiter (a wake failure needs it) or change the command's result.
+    try {
+      const live = await this.#liveFor(target, threadId);
+      if (!live) return;
+      if (live.replicaId === this.#replicaId) {
+        this.#registry.get(live.connectionId)?.pokeCommands();
+      } else {
+        await this.#bus.notify(this.#db, { kind: "cmd", id: live.connectionId });
+      }
+    } catch (err) {
+      this.#log.warn({ err }, "could not hint a late-connecting sandbox");
+    }
   }
 
   async #send(
@@ -434,11 +443,11 @@ export class CommandRouter implements SandboxRouter {
     } else if (!queued.live && queued.evalThread) {
       // An eval thread's sandbox (KOBE-325) is started by the eval runner, never woken here: the
       // command waits for it to connect (or times out). The member's sandbox is never woken for it.
-      await this.#hintLateConnection(target, threadId);
+      void this.#hintLateConnection(target, threadId);
     } else if (!queued.live) {
       const starts = startsRun(kind);
       void this.#wakeFor(target, queued.id, timeoutMs, starts ? runId : undefined);
-      await this.#hintLateConnection(target, threadId);
+      void this.#hintLateConnection(target, threadId);
     } else if (queued.live.replicaId === this.#replicaId) {
       this.#registry.get(queued.live.connectionId)?.pokeCommands();
     }
