@@ -3,9 +3,9 @@
 name: sandbox-image
 
 on:
-  # Branch pushes no longer build images (pull requests stay fast): main, the merge queue (filtered
-  # by these paths in the `changes` job, since GitHub ignores `paths` on merge_group), nightly and
-  # on demand.
+  # Main when these paths change; pull requests to main and the merge queue when they change too
+  # (the `changes` job matches the files against this list: one list, and GitHub ignores `paths`
+  # on merge_group); nightly and on demand. Not on other branch pushes.
   push:
     branches: [main]
     paths:
@@ -25,6 +25,8 @@ on:
       - .dockerignore
       - .github/workflows/sandbox-image.yml
       - .github/actions/setup-kaiju/**
+  pull_request:
+    branches: [main]
   merge_group:
   schedule:
     - cron: "17 6 * * *"
@@ -38,26 +40,36 @@ permissions:
   contents: read
 
 jobs:
-  # In the merge queue: whether the entry changes any of the push paths above; otherwise always.
+  # On a pull request or in the merge queue: whether it changes any of the push paths above
+  # (run=true when the file list cannot be fetched or may be truncated); otherwise always.
   changes:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       run: ${{ steps.paths.outputs.run || 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'merge_group'
+        if: github.event_name == 'merge_group' || github.event_name == 'pull_request'
         with:
           persist-credentials: false
       - id: paths
-        if: github.event_name == 'merge_group'
+        if: github.event_name == 'merge_group' || github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
           BASE: ${{ github.event.merge_group.base_sha }}
           HEAD: ${{ github.event.merge_group.head_sha }}
         run: |
-          gh api --paginate "repos/${GITHUB_REPOSITORY}/compare/${BASE}...${HEAD}" --jq '.files[].filename' >"${RUNNER_TEMP}/changed"
-          scripts/ci-image-paths.sh .github/workflows/sandbox-image.yml "${RUNNER_TEMP}/changed" >>"$GITHUB_OUTPUT"
+          wf=.github/workflows/sandbox-image.yml
+          if [ "${EVENT}" = pull_request ]; then
+            scripts/ci-image-paths.sh "$wf" --pr "${PR}" >>"$GITHUB_OUTPUT"
+          else
+            scripts/ci-image-paths.sh "$wf" --compare "${BASE}" "${HEAD}" >>"$GITHUB_OUTPUT"
+          fi
 
   build-test-scan:
     needs: changes

@@ -60,11 +60,12 @@ everything, so nothing reaches `main` less checked.
   jobs only when a package with Postgres suites is affected. The required checks `checks` and
   `db` still report, passing when the plan skipped a job. **Merge queue and `main`**: always the
   full suite.
-- **Images and k3d end-to-end run in the merge queue** (and on `main`, nightly, on demand), not on
+- **The k3d end-to-end suite and its image builds run in the merge queue** (and on `main`, nightly, on demand), not on
   branch pushes or pull requests: `e2e.yml` skips its image builds and shards on a PR, and the
   required `images` and `k3d` checks pass there only when its `changes` job succeeded. The image
-  workflows (`sandbox-image.yml` and its siblings, with Trivy) build on `main` and in the queue
-  when an entry touches their paths (`scripts/ci-image-paths.sh`). A failing shard therefore
+  workflows (`sandbox-image.yml` and its siblings: build, image tests, Trivy) still run on a pull
+  request, and in the queue, when it changes their paths (`scripts/ci-image-paths.sh`, which runs
+  them whenever the file list cannot be read or may be truncated). A failing shard therefore
   shows up when the PR is enqueued; run the shard by hand (`e2e.yml`, `workflow_dispatch` with
   `shards`) to try a risky change before that.
 - The plan's rules and their tests: `scripts/affected/lib.mjs`, `scripts/affected/plan.test.mjs`
