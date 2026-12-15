@@ -7,7 +7,8 @@
   "type": "module",
   "files": [
     "dist",
-    "builtin-skills"
+    "builtin-skills",
+    "model-prices"
   ],
   "exports": {
     ".": {
@@ -17,6 +18,7 @@
   },
   "scripts": {
     "build": "NODE_OPTIONS=--max-old-space-size=4096 tsc -p tsconfig.build.json",
+    "model-prices:update": "node scripts/update-model-prices.mjs",
     "test": "vitest run",
     "lint": "NODE_OPTIONS=--max-old-space-size=6144 eslint .",
     "typecheck": "NODE_OPTIONS=--max-old-space-size=4096 tsc --noEmit",

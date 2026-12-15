@@ -21,6 +21,7 @@ import {
 } from "../budgets/store.js";
 import { TEAM_EVAL_CAP_USD_MESSAGE, teamEvalCapSchema } from "@kaiju/protocol";
 import { setEvalCap } from "../skills/settings.js";
+import { unpricedModels } from "../models/unpriced.js";
 import { uuidSchema } from "../threads/schemas.js";
 import { invalidRequest, notFound, param, parseBody, readJson } from "../http/request.js";
 
@@ -126,9 +127,15 @@ export function teamBudgetsRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
     c.json(await memberBudgetStatus(db, c.get("team").id, c.get("user").id)),
   );
 
-  app.get("/", requireTeamPermission("team.budgets.manage"), async (c) =>
-    c.json(await teamBudgetsView(db, c.get("team").id)),
-  );
+  app.get("/", requireTeamPermission("team.budgets.manage"), async (c) => {
+    const teamId = c.get("team").id;
+    const [view, unpriced] = await Promise.all([
+      teamBudgetsView(db, teamId),
+      unpricedModels(db, teamId),
+    ]);
+    // KOBE-977 (MP-4): the enabled models dollar budgets don't cap.
+    return c.json({ ...view, unpriced_models: unpriced });
+  });
 
   app.put("/team", requireTeamPermission("team.budgets.manage"), async (c) => {
     const input = await parseBody(c, teamSchema);
@@ -234,7 +241,11 @@ export function siteBudgetRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariab
   const db = deps.database.db;
   app.use(requireSitePermission("site.budgets.manage"));
 
-  app.get("/", async (c) => c.json(await getSiteLimits(db)));
+  app.get("/", async (c) => {
+    const [limits, unpriced] = await Promise.all([getSiteLimits(db), unpricedModels(db)]);
+    // KOBE-977 (MP-4): the catalog models dollar budgets don't cap.
+    return c.json({ ...limits, unpriced_models: unpriced });
+  });
 
   app.put("/", async (c) => {
     const input = await parseBody(c, siteSchema);

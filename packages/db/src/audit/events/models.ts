@@ -58,6 +58,11 @@ export const MODELS_EVENTS = {
     model: providerModel.optional(),
     /** Its prices were set or changed (KOBE-43; the amounts are in the catalog). */
     pricesChanged: z.boolean().optional(),
+    /**
+     * KOBE-977: the `model_prices` row the change started (the price history holds the amounts,
+     * so past spend keeps its price).
+     */
+    priceId: id.optional(),
     /** Its input modalities (image input, KOBE-191) changed. */
     imageSupportChanged: z.boolean().optional(),
     /** Its output limit, context window or reasoning flag changed (KOBE-259). */
@@ -72,6 +77,15 @@ export const MODELS_EVENTS = {
         lowest: z.enum(THINKING_LOWEST),
       })
       .optional(),
+  }),
+  /**
+   * A Site admin refreshed the models.dev price list through the egress proxy (KOBE-977, MP-3):
+   * `not_allowed` when the site egress ceiling does not allow its host. Counts only.
+   */
+  "models.prices.refreshed": event("site", {
+    outcome: z.enum(["ok", "failed", "not_allowed"]),
+    providers: count,
+    models: count,
   }),
   /**
    * A site admin set or reset a provider's or a catalog model's logo (KOBE-892): another bundled

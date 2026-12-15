@@ -28,6 +28,9 @@ export const models = defineDomain({
     "budget_email_daily_counts",
     // Logo overrides per provider or catalog model (KOBE-892)
     "model_logos",
+    // Price history per catalog alias, and the refreshed models.dev price list (KOBE-977)
+    "model_prices",
+    "model_price_list",
   ],
   grants: {
     // Providers and their sealed keys (KOBE-40): no team data; catalog entries RESTRICT deletes.
@@ -39,6 +42,11 @@ export const models = defineDomain({
     // KOBE-892: one logo override per provider or catalog model, replaced on change and deleted
     // on reset; it goes with its provider or model (cascade). No team data.
     model_logos: ALL_PRIVILEGES,
+    // KOBE-977: effective-dated prices per alias, written by the model_catalog trigger only and
+    // read when a call is charged: append-only (no UPDATE or DELETE), no team data.
+    model_prices: ["SELECT", "INSERT"],
+    // KOBE-977: the one refreshed price list (public models.dev data), replaced on refresh.
+    model_price_list: ["SELECT", "INSERT", "UPDATE"],
     // Gateway sync progress (one row, seeded by the migration): read and advanced, never added.
     model_gateway_state: ["SELECT", "UPDATE"],
     // KOBE-42: the site budget and default rate (one row, seeded): read and changed, never added.
