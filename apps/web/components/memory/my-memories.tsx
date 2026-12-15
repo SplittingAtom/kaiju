@@ -5,7 +5,7 @@ import {
   SEMANTIC_MEMORY_PINS_MAX,
   SEMANTIC_MEMORY_SCOPE_LABELS,
 } from "@kaiju/protocol";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { ApiError } from "../../lib/api/client";
 import { appendPage, listedItems, placeItem, type ScopeLists } from "../../lib/memory/item-lists";
 import {
@@ -16,7 +16,7 @@ import {
   type MemoryItemsApi,
 } from "../../lib/memory/items-api";
 import { ErrorNotice } from "../admin/error-notice";
-import { Button, EmptyState, Notice, Section } from "../ui/console";
+import { Button, EntityPanel, ListEmpty, ListSection, Notice, useEntityPanel } from "../ui/console";
 import { AddMemory } from "./add-memory";
 import { CheckProblem, itemAnchor, useCheckedSave } from "./item-checks";
 import { ItemRow, type Done, type FocusAfter } from "./item-row";
@@ -133,6 +133,13 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
   const [focus, setFocus] = useState<{ scope: MyScope; target: FocusAfter } | null>(null);
   /** The last item an Undo brought back (the opened memory shows it too, KOBE-399). */
   const [undone, setUndone] = useState<MemoryItem | null>(null);
+  const panel = useAddPanel();
+  const [savedDone, setSavedDone] = useState<Done | null>(null);
+  useEffect(() => {
+    if (panel.open || savedDone === null) return;
+    setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: savedDone }));
+    setSavedDone(null);
+  }, [panel.open, savedDone]);
 
   useEffect(() => {
     if (focus === null) return;
@@ -200,15 +207,6 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
           setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d }));
         }}
       />
-      <AddMemory
-        api={api}
-        known={known}
-        onSaved={(item, d) => {
-          listsOf(item.scope).place(item);
-          setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d }));
-        }}
-        onReload={reloadAll}
-      />
       {GROUPS.map((g) => (
         <ScopeGroup
           key={g.scope}
@@ -217,10 +215,57 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
           lists={listsOf(g.scope)}
           known={known}
           onChanged={changed}
+          onAdd={(opener) => panel.create(opener, g.scope === "portable")}
+          addRef={g.scope === "user" ? panel.addRef : panel.portableAddRef}
         />
       ))}
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.focusBack}
+        title="Add a memory"
+        description="A short statement for your agents. Kaiju checks it before saving."
+      >
+        <AddMemory
+          api={api}
+          known={known}
+          everywhere={panel.everywhere}
+          onSaved={(item, d) => {
+            listsOf(item.scope).place(item);
+            // Announced once the panel has closed and the page is no longer aria-hidden.
+            setSavedDone(d);
+            panel.close();
+          }}
+          onReload={reloadAll}
+        />
+      </EntityPanel>
     </>
   );
+}
+
+/**
+ * Add a memory's side panel (KOBE-999): one panel for both lists; the All my workspaces list's +
+ * starts with Use in all my workspaces ticked.
+ */
+function useAddPanel() {
+  const panel = useEntityPanel<never>();
+  const [everywhere, setEverywhere] = useState(false);
+  const portableAddRef = useRef<HTMLButtonElement | null>(null);
+  const { create, returnFocus, addRef } = panel;
+  return {
+    ...panel,
+    everywhere,
+    portableAddRef,
+    /** As `returnFocus`, falling back to the + of the list the panel was opened from. */
+    focusBack: () => {
+      const target = returnFocus();
+      return everywhere && target === addRef.current ? (portableAddRef.current ?? target) : target;
+    },
+    create: (opener: HTMLElement | null, portable: boolean) => {
+      setEverywhere(portable);
+      create(opener);
+    },
+  };
 }
 
 /**
@@ -307,6 +352,8 @@ function ScopeGroup({
   lists,
   known,
   onChanged,
+  onAdd,
+  addRef,
 }: {
   readonly scope: MyScope;
   readonly description: string;
@@ -314,9 +361,13 @@ function ScopeGroup({
   readonly lists: Lists;
   readonly known: ReadonlyMap<string, MemoryItem>;
   readonly onChanged: (item: MemoryItem, done: Done, focus: FocusAfter) => void;
+  /** Opens Add a memory (KOBE-999), for this list. */
+  readonly onAdd: (opener: HTMLElement) => void;
+  readonly addRef?: RefObject<HTMLButtonElement | null> | undefined;
 }) {
   const [showArchived, setShowArchived] = useState(false);
   const title = SEMANTIC_MEMORY_SCOPE_LABELS[scope];
+  const addLabel = scope === "portable" ? "Add a memory for all my workspaces" : "Add a memory";
   const archiveId = `${archiveHeadingOf(scope)}-region`;
   const { state } = lists;
   const row = (item: MemoryItem) => (
@@ -330,18 +381,30 @@ function ScopeGroup({
     />
   );
   return (
-    <Section id={headingOf(scope)} title={title} description={description}>
+    <ListSection
+      id={headingOf(scope)}
+      title={title}
+      count={
+        state.status === "ready"
+          ? `${state.lists.pinned.length + state.lists.others.items.length}${state.lists.others.nextCursor ? "+" : ""}`
+          : null
+      }
+      addLabel={addLabel}
+      onAdd={onAdd}
+      addRef={addRef}
+      description={description}
+    >
       {state.status === "loading" && <p role="status">Loading memories…</p>}
       {state.status === "error" && <ErrorNotice error={state.error} />}
       {state.status === "ready" && (
         <>
           <UsageNotice usage={state.lists.usage} />
           {state.lists.pinned.length + state.lists.others.items.length === 0 ? (
-            <EmptyState title="No memories here yet.">
+            <ListEmpty title="No memories here yet." addLabel={addLabel} onAdd={onAdd}>
               {scope === "portable"
-                ? "Add a preference and choose Use in all my workspaces."
-                : "Add one above, or ask your agent to remember something."}
-            </EmptyState>
+                ? "Add a preference to use in every workspace you belong to."
+                : "Add one, or ask your agent to remember something."}
+            </ListEmpty>
           ) : (
             <>
               <p className="m-0 mb-2 text-sm text-console-muted">
@@ -408,6 +471,6 @@ function ScopeGroup({
           </div>
         </>
       )}
-    </Section>
+    </ListSection>
   );
 }

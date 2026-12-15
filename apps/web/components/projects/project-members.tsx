@@ -1,5 +1,6 @@
 "use client";
 
+import { PencilIcon, UserMinusIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { ApiResult } from "../../lib/api/client";
 import {
@@ -10,17 +11,21 @@ import {
   type ProjectMemberRole,
 } from "../../lib/projects/api";
 import { useTeamAccess } from "../admin/console-context";
-import { MutationStatus } from "../admin/error-notice";
+import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useFocusAfterRemoval } from "../admin/use-focus-after-removal";
 import { useResource } from "../admin/use-resource";
 import { useProjectMutation } from "./use-project-mutation";
 import {
   Button,
+  EntityPanel,
   Field,
-  Notice,
   FormRow,
-  Section,
+  IconButton,
+  ListEmpty,
+  ListHeading,
+  Notice,
+  RowActions,
   Select,
   Table,
   TableBody,
@@ -31,6 +36,7 @@ import {
   TableRowHeader,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../ui/console";
 import { useProjectsApi, useRoster } from "./use-projects";
 
@@ -68,6 +74,13 @@ export function ProjectMembers({
     HEADING,
   );
 
+  const panel = useEntityPanel<ProjectMember>();
+  const view = panel.view;
+  const ready = state.status === "ready" ? state.data : null;
+  const listed = new Set(ready?.members.map((m) => m.userId) ?? []);
+  const candidates =
+    roster.state.status === "ready" ? roster.state.data.filter((p) => !listed.has(p.userId)) : [];
+
   const act = async <T,>(change: () => Promise<ApiResult<T>>, notice: string) => {
     const done = await mutation.run(
       async () => worded(await change()),
@@ -77,15 +90,48 @@ export function ProjectMembers({
     return done;
   };
 
+  function openAdd(opener: HTMLElement | null) {
+    mutation.clear();
+    panel.create(opener);
+  }
+
+  function openRole(member: ProjectMember, opener: HTMLElement | null) {
+    mutation.clear();
+    panel.edit(member, opener);
+  }
+
+  async function remove(m: ProjectMember, index: number, trigger: HTMLElement | null) {
+    const name = roster.nameOf(m.userId);
+    const yes = await confirm(
+      { title: `Remove ${name} from this project?`, confirmLabel: "Remove" },
+      trigger,
+    );
+    if (!yes) return;
+    const done = await act(() => api.removeMember(project.id, m.userId), `Removed ${name}.`);
+    // Once the reloaded list drops the row: the next Remove, or the heading.
+    if (done) focus.removed(m.userId, index);
+  }
+
   return (
-    <Section id={HEADING} title="Members">
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+    <section aria-labelledby={HEADING} className="mt-6">
+      <ListHeading
+        id={HEADING}
+        title="Members"
+        count={ready ? ready.members.length : null}
+        {...(editable ? { addLabel: "Add a member", onAdd: openAdd } : {})}
+        addRef={panel.addRef}
+        description={ROLES_NOTE}
+      />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="members">
-        {(data) => {
-          const listed = new Set(data.members.map((m) => m.userId));
-          return (
-            <>
-              <p className="m-0 mb-2 text-sm text-console-muted">{ROLES_NOTE}</p>
+        {(data) => (
+          <>
+            {data.members.length === 0 ? (
+              <ListEmpty
+                title="Nobody is listed yet."
+                {...(editable ? { addLabel: "Add a member", onAdd: openAdd } : {})}
+              />
+            ) : (
               <div ref={focus.container}>
                 <Table caption="Project members" hideCaption>
                   <TableHead>
@@ -93,165 +139,159 @@ export function ProjectMembers({
                       <TableHeader>Person</TableHeader>
                       <TableHeader>Role</TableHeader>
                       <TableHeader>Added</TableHeader>
-                      <TableHeader>
-                        <span className="sr-only">Actions</span>
-                      </TableHeader>
+                      {editable && (
+                        <TableHeader>
+                          <span className="sr-only">Actions</span>
+                        </TableHeader>
+                      )}
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {data.members.map((m, index) => (
-                      <MemberRow
-                        key={`${m.userId}:${m.role}`}
-                        member={m}
-                        name={roster.nameOf(m.userId)}
-                        isMe={m.userId === me}
-                        editable={editable}
-                        pending={mutation.pending}
-                        onRole={(role) =>
-                          act(
-                            () => api.setMemberRole(project.id, m.userId, role),
-                            `${roster.nameOf(m.userId)} is now ${role}.`,
-                          )
-                        }
-                        onRemove={async (trigger) => {
-                          const yes = await confirm(
-                            {
-                              title: `Remove ${roster.nameOf(m.userId)} from this project?`,
-                              confirmLabel: "Remove",
-                            },
-                            trigger,
-                          );
-                          if (!yes) return;
-                          const done = await act(
-                            () => api.removeMember(project.id, m.userId),
-                            `Removed ${roster.nameOf(m.userId)}.`,
-                          );
-                          // Once the reloaded list drops the row: the next Remove, or the heading.
-                          if (done) focus.removed(m.userId, index);
-                        }}
-                      />
-                    ))}
+                    {data.members.map((m, index) => {
+                      const name = roster.nameOf(m.userId);
+                      return (
+                        <TableRow key={m.userId}>
+                          <TableRowHeader>
+                            {name}
+                            {m.userId === me && " (you)"}
+                          </TableRowHeader>
+                          <TableCell>{m.role}</TableCell>
+                          <TableCell>
+                            <DateTime value={m.addedAt} />
+                          </TableCell>
+                          {editable && (
+                            <TableCell>
+                              <RowActions>
+                                <IconButton
+                                  icon={PencilIcon}
+                                  label={`Change the role of ${name}`}
+                                  disabled={mutation.pending}
+                                  onClick={(e) => openRole(m, e.currentTarget)}
+                                />
+                                <IconButton
+                                  icon={UserMinusIcon}
+                                  label={`Remove ${name}`}
+                                  variant="danger"
+                                  data-remove=""
+                                  disabled={mutation.pending}
+                                  onClick={(e) => void remove(m, index, eventTrigger(e))}
+                                />
+                              </RowActions>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })}
                   </TableBody>
                 </Table>
               </div>
-              {!data.members.some((m) => m.role === "owner") && (
-                <Notice tone="warn" role="note">
-                  <p>
-                    {editable
-                      ? "No owner: assign one below. Team admins manage the project meanwhile."
-                      : "No owner. Team admins manage the project meanwhile."}
-                  </p>
-                </Notice>
-              )}
-              {editable && (
-                <AddMember
-                  candidates={
-                    roster.state.status === "ready"
-                      ? roster.state.data.filter((p) => !listed.has(p.userId))
-                      : []
-                  }
-                  pending={mutation.pending}
-                  onAdd={(userId, role) =>
-                    act(
-                      () => api.addMember(project.id, userId, role),
-                      `Added ${roster.nameOf(userId)}.`,
-                    )
-                  }
-                />
-              )}
-              {editable && (
-                <TransferOwner
-                  people={roster.state.status === "ready" ? roster.state.data : []}
-                  owners={data.members.filter((m) => m.role === "owner").map((m) => m.userId)}
-                  pending={mutation.pending}
-                  onTransfer={(userId) =>
-                    act(
-                      () => api.transferOwner(project.id, userId),
-                      `${roster.nameOf(userId)} owns ${project.name} now.`,
-                    )
-                  }
-                />
-              )}
-            </>
-          );
-        }}
+            )}
+            {!data.members.some((m) => m.role === "owner") && (
+              <Notice tone="warn" role="note">
+                <p>
+                  {editable
+                    ? "No owner: assign one below. Team admins manage the project meanwhile."
+                    : "No owner. Team admins manage the project meanwhile."}
+                </p>
+              </Notice>
+            )}
+            {editable && (
+              <TransferOwner
+                people={roster.state.status === "ready" ? roster.state.data : []}
+                owners={data.members.filter((m) => m.role === "owner").map((m) => m.userId)}
+                pending={mutation.pending}
+                onTransfer={(userId) =>
+                  act(
+                    () => api.transferOwner(project.id, userId),
+                    `${roster.nameOf(userId)} owns ${project.name} now.`,
+                  )
+                }
+              />
+            )}
+          </>
+        )}
       </ResourceView>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title={
+          view?.mode === "create" || !view
+            ? "Add a member"
+            : `Change the role of ${roster.nameOf(view.item.userId)}`
+        }
+        description={view?.mode === "create" ? "Everyone not listed reads the project." : undefined}
+      >
+        {view?.mode === "create" && (
+          <AddMember
+            candidates={candidates}
+            pending={mutation.pending}
+            onAdd={async (userId, role) => {
+              const done = await act(
+                () => api.addMember(project.id, userId, role),
+                `Added ${roster.nameOf(userId)}.`,
+              );
+              if (done) panel.close();
+            }}
+          />
+        )}
+        {view && view.mode !== "create" && (
+          <RoleForm
+            key={view.item.userId}
+            member={view.item}
+            name={roster.nameOf(view.item.userId)}
+            pending={mutation.pending}
+            onSave={async (role) => {
+              const done = await act(
+                () => api.setMemberRole(project.id, view.item.userId, role),
+                `${roster.nameOf(view.item.userId)} is now ${role}.`,
+              );
+              if (done) panel.close();
+            }}
+          />
+        )}
+        {mutation.error && <ErrorNotice error={mutation.error} />}
+      </EntityPanel>
       {confirmDialog}
-    </Section>
+    </section>
   );
 }
 
-function MemberRow({
+/** A listed person's role (the row's edit icon, KOBE-999). */
+function RoleForm({
   member,
   name,
-  isMe,
-  editable,
   pending,
-  onRole,
-  onRemove,
+  onSave,
 }: {
   readonly member: ProjectMember;
   readonly name: string;
-  readonly isMe: boolean;
-  readonly editable: boolean;
   readonly pending: boolean;
-  readonly onRole: (role: ProjectMemberRole) => Promise<unknown>;
-  readonly onRemove: (trigger: HTMLElement | null) => Promise<void>;
+  readonly onSave: (role: ProjectMemberRole) => Promise<void>;
 }) {
   const [role, setRole] = useState(member.role);
   return (
-    <TableRow>
-      <TableRowHeader>
-        {name}
-        {isMe && " (you)"}
-      </TableRowHeader>
-      <TableCell>
-        {editable ? (
-          <form
-            className="flex flex-wrap items-center gap-1.5"
-            aria-label={`Change the role of ${name}`}
-            onSubmit={(e) => {
-              e.preventDefault();
-              void onRole(role);
-            }}
-          >
-            <label className="sr-only" htmlFor={`pm-${member.userId}`}>
-              Project role of {name}
-            </label>
-            <Select
-              id={`pm-${member.userId}`}
-              value={role}
-              onChange={(e) => setRole(e.target.value as ProjectMemberRole)}
-            >
-              {ROLES.map((r) => (
-                <option key={r}>{r}</option>
-              ))}
-            </Select>
-            <Button type="submit" size="sm" disabled={pending || role === member.role}>
-              Save<span className="sr-only"> role of {name}</span>
-            </Button>
-          </form>
-        ) : (
-          member.role
-        )}
-      </TableCell>
-      <TableCell>
-        <DateTime value={member.addedAt} />
-      </TableCell>
-      <TableCell>
-        {editable && (
-          <Button
-            size="sm"
-            variant="danger"
-            data-remove=""
-            disabled={pending}
-            onClick={(e) => void onRemove(eventTrigger(e))}
-          >
-            Remove<span className="sr-only"> {name}</span>
-          </Button>
-        )}
-      </TableCell>
-    </TableRow>
+    <form
+      aria-label={`Change the role of ${name}`}
+      className="flex flex-col gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void onSave(role);
+      }}
+    >
+      <Field label="Project role">
+        <Select value={role} onChange={(e) => setRole(e.target.value as ProjectMemberRole)}>
+          {ROLES.map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </Select>
+      </Field>
+      <div>
+        <Button type="submit" variant="primary" loading={pending} disabled={role === member.role}>
+          Save role
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -274,11 +314,14 @@ function AddMember({
     e.preventDefault();
     if (userId === "") return;
     await onAdd(userId, role);
-    setUserId("");
   }
   return (
-    <form aria-label="Add a member" onSubmit={(e) => void submit(e)}>
-      <FormRow>
+    <form
+      aria-label="Add a member"
+      onSubmit={(e) => void submit(e)}
+      className="flex flex-col gap-3"
+    >
+      <div className="flex flex-col gap-3">
         <Field label="Person">
           <Select value={userId} onChange={(e) => setUserId(e.target.value)}>
             <option value="">Choose a person</option>
@@ -296,10 +339,12 @@ function AddMember({
             ))}
           </Select>
         </Field>
-        <Button type="submit" variant="primary" disabled={pending || userId === ""}>
-          Add member
-        </Button>
-      </FormRow>
+        <div>
+          <Button type="submit" variant="primary" loading={pending} disabled={userId === ""}>
+            Add member
+          </Button>
+        </div>
+      </div>
     </form>
   );
 }

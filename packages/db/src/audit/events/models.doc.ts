@@ -53,7 +53,7 @@ export const MODELS_EVENT_DOCS = {
   },
   "models.team.changed": {
     fields: "`alias`, `enabled`, `isDefault`",
-    when: "A team admin enabled or disabled a catalog model for the team, or changed its default",
+    when: "A team admin enabled or disabled a catalog model for the team, or changed its default; also Kaiju enabling the Site judge and the default model in the Registry team when it is created or the Site judge changes (KOBE-995)",
   },
   "team.context_starters_changed": {
     fields: "`enabled`, `deletedCached?`",

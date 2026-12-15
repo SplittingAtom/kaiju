@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { BreakGlassPage } from "./site/break-glass-page";
@@ -58,6 +59,15 @@ const ACTIVE_OWN = grant({
   actions: { approve: false, deny: false, revoke: true, read: true },
 });
 
+async function noAxeViolations(container: HTMLElement) {
+  const result = await axe.run(container, {
+    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    // No layout in the test DOM: contrast is checked by the theme tests and the browser spec.
+    rules: { "color-contrast": { enabled: false } },
+  });
+  expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
 // The console asks in its own dialog (useConfirm); the native one must never be used.
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
@@ -77,7 +87,14 @@ describe("site break-glass page", () => {
       ],
     });
     renderSite(<BreakGlassPage />);
-    const form = await screen.findByRole("form", { name: "Request break-glass access" });
+    // LP-1/LP-3: the list comes first; its + and the empty state's button open the panel.
+    await screen.findByText("No break-glass requests yet.");
+    expect(screen.getByRole("heading", { name: "Requests and grants (0)" })).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Request access" });
+    expect(buttons).toHaveLength(2);
+    await userEvent.click(must(buttons[0]));
+    const panel = await screen.findByRole("dialog", { name: "Request access" });
+    const form = within(panel).getByRole("form", { name: "Request break-glass access" });
     await userEvent.selectOptions(within(form).getByLabelText("Team"), "t-1");
     await userEvent.click(within(form).getByLabelText("One user's threads"));
     await screen.findByRole("option", { name: /Bob/ });
@@ -87,6 +104,8 @@ describe("site break-glass page", () => {
     await userEvent.click(within(form).getByLabelText(/Legal hold/));
     await userEvent.click(within(form).getByRole("button", { name: "Request access" }));
     await screen.findByText(/A second site admin must approve it/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(buttons[0]);
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({
       teamId: "t-1",
@@ -96,6 +115,42 @@ describe("site break-glass page", () => {
       userId: "u-bob",
     });
     expect(post.headers.get("x-kaiju-team")).toBeNull();
+  });
+
+  it("shows the server's refusal of a request inside the panel", async () => {
+    stubApi({
+      "GET /v1/site/break-glass": [200, { grants: [grant()], selfApprovalAllowed: false }],
+      "GET /v1/site/teams": [200, TEAMS],
+      "POST /v1/site/break-glass": [
+        409,
+        { code: "grant_exists", message: "You already have an open request for this team." },
+      ],
+    });
+    renderSite(<BreakGlassPage />);
+    await screen.findByRole("heading", { name: "Requests and grants (1)" });
+    await userEvent.click(screen.getByRole("button", { name: "Request access" }));
+    const panel = await screen.findByRole("dialog", { name: "Request access" });
+    await userEvent.selectOptions(within(panel).getByLabelText("Team"), "t-1");
+    await userEvent.type(within(panel).getByLabelText("Reason"), "Incident 43: follow-up");
+    await userEvent.click(within(panel).getByRole("button", { name: "Request access" }));
+    expect((await within(panel).findByRole("alert")).textContent).toContain(
+      "already have an open request",
+    );
+  });
+
+  it("has no axe violations with the list and with the panel open", async () => {
+    stubApi({
+      "GET /v1/site/break-glass": [
+        200,
+        { grants: [grant(), ACTIVE_OWN], selfApprovalAllowed: false },
+      ],
+      "GET /v1/site/teams": [200, TEAMS],
+    });
+    const { container } = renderSite(<BreakGlassPage />);
+    await screen.findByRole("heading", { name: "Requests and grants (2)" });
+    await noAxeViolations(container);
+    await userEvent.click(screen.getByRole("button", { name: "Request access" }));
+    await noAxeViolations(await screen.findByRole("dialog", { name: "Request access" }));
   });
 
   it("offers approve and deny on others' requests, and shows the server's refusal", async () => {
@@ -113,13 +168,25 @@ describe("site break-glass page", () => {
     renderSite(<BreakGlassPage />);
     const row = (await screen.findByText("Incident 42")).closest("tr") as HTMLElement;
     expect(within(row).getByText("Waiting for approval")).toBeTruthy();
-    await userEvent.click(within(row).getByRole("button", { name: "Deny" }));
+    // LP-2: icon buttons named after the request; the destructive ones in the danger colour.
+    const deny = within(row).getByRole("button", { name: "Deny Ivy's access to Finance" });
+    expect(deny.getAttribute("data-variant")).toBe("danger");
+    expect(
+      within(row)
+        .getByRole("button", { name: "Withdraw Ivy's request for Finance" })
+        .getAttribute("data-variant"),
+    ).toBe("danger");
+    await userEvent.click(deny);
     await answerConfirm(/^Deny break-glass access to /, "Cancel");
     expect(summary(calls)).not.toContain("POST /v1/site/break-glass/g-1/deny");
-    await userEvent.click(within(row).getByRole("button", { name: "Approve" }));
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Approve Ivy's access to Finance" }),
+    );
     await answerConfirm(/^Approve break-glass access to /, "Cancel");
     expect(summary(calls)).not.toContain("POST /v1/site/break-glass/g-1/approve");
-    await userEvent.click(within(row).getByRole("button", { name: "Approve" }));
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Approve Ivy's access to Finance" }),
+    );
     await answerConfirm(/^Approve break-glass access to /, "Approve");
     expect((await screen.findByRole("alert")).textContent).toContain(
       "A second site admin must approve",
@@ -153,7 +220,9 @@ describe("site break-glass page", () => {
     renderSite(<BreakGlassPage />);
     const row = (await screen.findByText("Incident 42")).closest("tr") as HTMLElement;
     expect(row.textContent).toContain("Legal hold: the subject is not notified");
-    await userEvent.click(within(row).getByRole("button", { name: "Approve" }));
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Approve Ivy's access to Finance" }),
+    );
     expect(await answerConfirm(/^Approve break-glass access to /, "Approve")).toContain(
       "legal hold",
     );
@@ -182,6 +251,11 @@ describe("site break-glass page", () => {
     });
     renderSite(<BreakGlassPage />);
     await screen.findByText(/only active admin/);
+    expect(
+      screen
+        .getByRole("button", { name: "Revoke Ivy's access to Finance" })
+        .getAttribute("data-variant"),
+    ).toBe("danger");
     expect(screen.getByText(/Self-approved by Ivy \(flagged\)/)).toBeTruthy();
   });
 
@@ -234,9 +308,9 @@ describe("site break-glass page", () => {
       ],
     });
     renderSite(<BreakGlassPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Read" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Read Finance" }));
     expect(await screen.findByRole("note")).toBeTruthy();
-    await userEvent.click(await screen.findByRole("button", { name: "Open" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Open thread Plans" }));
     await screen.findByText("the secret");
     expect(
       summary(calls).filter(
@@ -259,7 +333,7 @@ describe("site break-glass page", () => {
       ],
     });
     renderSite(<BreakGlassPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Read" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Read Finance" }));
     expect((await screen.findByRole("alert")).textContent).toContain("doesn't give access now");
   });
 });

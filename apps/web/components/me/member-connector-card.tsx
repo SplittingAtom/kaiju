@@ -15,7 +15,7 @@ import {
   type SiteCredential,
 } from "../../lib/admin/api/team/site-credentials";
 import type { Mutation } from "../admin/use-resource";
-import { Card } from "../ui/console";
+import type { BadgeTone } from "../ui/console";
 import { KeyForm, OauthRow } from "./credential-rows";
 import { oauthStateOf } from "./oauth-sign-in";
 import { PromoteButton } from "./promote-button";
@@ -33,12 +33,37 @@ export function appliesHere(hasWorkspace: boolean, hasSite: boolean, switchOn: b
   return hasSite ? "Using your Site credential." : null;
 }
 
+/** A scope's credential as the My connectors list says it (KOBE-999, LP-6). */
+export interface ScopeStatus {
+  readonly text: string;
+  readonly tone: BadgeTone;
+}
+
+export function scopeStatus(
+  authKind: TeamConnector["authKind"],
+  credential: ConnectorGrant | SiteCredential | null,
+): ScopeStatus {
+  if (authKind === "oauth") {
+    const state = oauthStateOf(credential);
+    if (state === "connected") return { text: "Signed in", tone: "done" };
+    if (state === "expired") return { text: "Sign-in needed", tone: "attention" };
+    return { text: "Not set", tone: "neutral" };
+  }
+  return credential ? { text: "Key set", tone: "done" } : { text: "Not set", tone: "neutral" };
+}
+
+/** Whether this Workspace has the member's own credential for `c` (an OAuth grant must work). */
+export function hasWorkspaceCredential(c: TeamConnector, grant: ConnectorGrant | null): boolean {
+  return c.authKind === "oauth" ? oauthStateOf(grant) !== "not_connected" : grant !== null;
+}
+
 /**
- * A `member`-mode connector on My connectors (KOBE-934): the member's Site credential ("For all
- * Workspaces") above their credential for this Workspace, with a line saying which one applies
- * here, and "Use this for all Workspaces" next to a Workspace credential while there is no Site one.
+ * A connector's credentials in My connectors' side panel (KOBE-934; KOBE-999 moved them from a
+ * card into the panel): the member's Site credential ("For all Workspaces", `member` mode only)
+ * above their credential for this Workspace, with a line saying which one applies here, and "Use
+ * this for all Workspaces" next to a Workspace credential while there is no Site one.
  */
-export function MemberConnectorCard({
+export function MemberConnectorCredentials({
   teamId,
   connector: c,
   grant,
@@ -57,12 +82,12 @@ export function MemberConnectorCard({
   const oauth = c.authKind === "oauth";
   // Site credentials exist only for connectors in `member` mode (spec §2.1).
   const siteMode = c.credentialSource === "member";
-  const hasWorkspace = oauth ? oauthStateOf(grant) !== "not_connected" : grant !== null;
+  const hasWorkspace = hasWorkspaceCredential(c, grant);
   const applies = appliesHere(hasWorkspace, site !== null, allowsSiteCredentials(c));
   const common = { mutation, onChanged };
 
   return (
-    <Card role="article" aria-label={c.name} title={c.name} level={2}>
+    <div data-slot="member-connector-credentials">
       {siteMode ? (
         <Row title="For all Workspaces" name={c.name}>
           <p className="m-0 mb-2 text-sm text-console-muted">
@@ -180,7 +205,7 @@ export function MemberConnectorCard({
           <PromoteButton teamId={teamId} connector={c} {...common} />
         ) : null}
       </Row>
-    </Card>
+    </div>
   );
 }
 
@@ -194,8 +219,8 @@ function Row({
   readonly children: ReactNode;
 }) {
   return (
-    <section aria-label={`${title}: ${name}`} className="mt-3 first-of-type:mt-0">
-      <h3 className="m-0 mb-1 text-sm font-semibold">{title}</h3>
+    <section aria-label={`${title}: ${name}`} className="mt-5 first-of-type:mt-0">
+      <h3 className="m-0 mb-1 text-base font-semibold">{title}</h3>
       {children}
     </section>
   );

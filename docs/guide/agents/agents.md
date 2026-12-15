@@ -156,10 +156,13 @@ is. An agent bound to a team (a fork of that team's content) can only be adopted
 
 A schedule sends a prompt to one of your agents at set times; its runs appear as conversations.
 Open **My schedules** from the profile menu at the right end of the top bar (or `/schedules`;
-`/me/schedules`) and press **New schedule**: pick the **Agent**, write the
+`/me/schedules`): **Your schedules (N)** lists them first. The **+** beside the heading (**New
+schedule**) opens the form in a side panel from the right: pick the **Agent**, write the
 **Prompt**, choose how it **Repeats** (or a cron expression) and the time zone, and optionally
-**Email me when a run ends**. Each schedule can be edited, paused, resumed or deleted; one a team
-admin paused can only be resumed by a team admin. Scheduled runs cannot stop to ask you, so
+**Email me when a run ends**, then **Save schedule**. Press a schedule's prompt to see its details
+(agent, repeats, status, next and last run) with **Edit**; the row's icons edit, pause or resume,
+and delete it (red, after a confirmation), each named in a tooltip on hover and on keyboard focus.
+One a team admin paused can only be resumed by a team admin (its resume icon says so). Scheduled runs cannot stop to ask you, so
 a tool call that would need approval is skipped instead and listed under **Skipped actions** at
 the end of the run's conversation; remembered approvals do not apply there. While a scheduled run
 overlaps a chat turn of yours, the most restrictive of the two decides: anything Kaiju runs for the

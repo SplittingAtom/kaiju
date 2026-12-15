@@ -178,9 +178,11 @@ The Workbench is the full-width page for the same drafts, for wide editing or wh
 skill by hand rather than from a conversation. **Open in Workbench** in the builder (or on the
 agent's cards) opens the draft there.
 
-1. On the **Workbench** tab, create a **New draft**: give a **Skill name** and **Start from**
-   **Blank** or a template, or **Upload a zip or SKILL.md**. You can also **Import a skill** from a
-   Git repository or a zip URL (https).
+1. On the **Workbench** tab, **Drafts (N)** lists your drafts and those shared with you. The **+**
+   beside the heading (**New draft**) opens a side panel from the right: give a **Skill name** and
+   **Start from** **Blank** or a template (**Start a draft**), or **Upload a zip or SKILL.md**. You
+   can also **Import a skill** from a Git repository or a zip URL (https). Over the chat, a draft's
+   row has an **Open beside chat** icon.
 2. The draft opens with three tabs:
    - **Define**: the file tree and the editor for `SKILL.md` and its files.
    - **Test**: a chat that runs with the draft loaded, to see it in use.
@@ -336,6 +338,34 @@ recorded in the audit log (`quick_setup.change`), in the Workspace it touched.
 to your team admins ("they confirm before it leaves the team"). After they confirm, it is submitted
 to the Site Registry, where site admins review it. Once approved it appears in every team's
 Catalog.
+
+Once the promotion is approved, the skill's page in Workspace admin (**Skills**, then the skill)
+offers **Replace the team copy with the Catalog version** to the workspace's admins, also once the
+team skill is archived: Kaiju archives the team skill (if it isn't yet) and installs the Catalog
+skill with the same access, tracking its latest version.
+If the Catalog skill is tagged Default, it is then installed like in every other workspace.
+
+## Archive or rename a team skill
+
+Workspace admins archive, unarchive and rename a team skill under **Archive or rename** on its page
+in Workspace admin (**Skills**, then the skill). Each change is recorded in the audit log
+(`skill.team.archived`, `skill.team.unarchived`, `skill.team.renamed`, `skill.team.replaced`).
+
+- **Archive** takes the skill out of use: members and agents can't add it, and runs that don't pin
+  one of its versions stop loading it. The skills list marks it **Archived**, and **Unarchive**
+  brings it back with the access it had (Available instead, if the workspace's On by default and
+  Required skills reached their limit meanwhile).
+- **Rename** changes the name members and agents use. Agents that named the old name no longer get
+  this skill: they get nothing by that name, or the Catalog skill that takes the name (see below). The skill's own SKILL.md keeps its old `name:` until you
+  save a new version with the new name: save it from a draft that uses the new name, or the save
+  starts a new skill with the old one.
+- Both free the old name. A Catalog skill with that name can then be installed, and a Default one
+  is installed at once: agents that name the old name then get that Catalog skill. The
+  confirmation says so before you archive or rename. While the workspace has a Catalog skill installed with a name, a team skill
+  can't be unarchived or renamed to it: remove that Catalog skill from the workspace first.
+
+When one of the workspace's own skills uses a Catalog skill's name, adding that Catalog skill to
+the workspace is refused with "Archive or Rename it first".
 
 ## Related
 

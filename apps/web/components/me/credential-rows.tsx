@@ -13,6 +13,7 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanelControls,
   type ConfirmOptions,
 } from "../ui/console";
 import { oauthStateOf, startSignIn, type OauthState } from "./oauth-sign-in";
@@ -71,6 +72,8 @@ export function KeyForm({
 }) {
   const [key, setKey] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
+  // In My connectors' side panel: a sent key is gone from the field, so it is nothing to discard.
+  const { markSaved } = useEntityPanelControls();
   const [confirm, confirmDialog] = useConfirm();
   const input = useRef<HTMLInputElement>(null);
   // The Remove button goes with the key: once the list shows it gone, focus moves to the field.
@@ -84,6 +87,7 @@ export function KeyForm({
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    const form = e.currentTarget;
     if (!KEY_PATTERN.test(key)) {
       setProblem(KEY_HINT);
       return;
@@ -96,6 +100,7 @@ export function KeyForm({
     );
     // The field is emptied whatever the outcome: the key is never kept on the page.
     setKey("");
+    markSaved(form);
     if (done) onChanged();
   }
 

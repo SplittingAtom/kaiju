@@ -20,8 +20,12 @@ test("My connectors: Connect signs in at the service, comes back connected, and 
   const name = NAME ?? "";
   await page.goto("/me/connectors");
   const panel = panelOf(page);
-  const card = panel.getByRole("article", { name });
-  await expect(card).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+  // KOBE-999 (LP-6): the list shows each scope's status; the name opens the connector's forms in
+  // a side panel.
+  const row = panel.getByRole("row").filter({ has: page.getByRole("rowheader", { name }) });
+  await expect(row).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+  await row.getByRole("button", { name, exact: true }).click();
+  const card = page.getByRole("dialog", { name });
 
   const connect = card.getByRole("button", { name: new RegExp(`^(Re)?[Cc]onnect ${name}$`) });
   const started = page.waitForResponse(
@@ -40,6 +44,8 @@ test("My connectors: Connect signs in at the service, comes back connected, and 
     timeout: SHELL_TIMEOUT_MS,
   });
   await expect.poll(() => new URL(page.url()).search).toBe("");
+  await expect(row.getByText("Signed in", { exact: true }).first()).toBeVisible();
+  await row.getByRole("button", { name, exact: true }).click();
   await expect(card.getByText("Connected", { exact: true })).toBeVisible();
 
   await card.getByRole("button", { name: `Disconnect ${name}` }).click();

@@ -1,0 +1,5 @@
+title: Skill reviews say why Re-run evals is off, and errors show at the button
+summary: Re-run evals explains up front when you can't start one, with a link to the Skill reviewer grant. A refused Claim, Acknowledge, re-run or decision shows next to its button. The Registry team gets the Site judge and a default model.
+guide: admin/site-admin.md#the-skill-registry-and-its-reviews
+audience: admin
+icon: wrench

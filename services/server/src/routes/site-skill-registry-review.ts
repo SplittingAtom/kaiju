@@ -120,7 +120,7 @@ export function registryReviewRoutes(
 
   app.get("/:id", requireSkillReview(deps, "queue.read"), async (c) => {
     const id = versionId(c);
-    const detail = id ? await reviewDetail(db, id, c.get("user").id) : null;
+    const detail = id ? await reviewDetail(db, id, c.get("user").id, deps.blobs) : null;
     return detail ? c.json(detail) : c.json(NOT_FOUND, 404);
   });
 

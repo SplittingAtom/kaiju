@@ -163,8 +163,13 @@ stewards. Anyone else who opens it reads only.
 
 - **List and filters**: one scope at a time (**Workspace memories**, or **Site memories**, which
   you read but don't change here), filtered by kind, status (active, archived, superseded) and
-  tag. The tag filter matches the memories loaded so far; **Show more** loads more.
-- **Add, edit, archive, restore, pin and tags**: every save runs the same checks as everywhere
+  tag. The list's heading shows how many are listed, e.g. **Workspace memories (12)**. The tag
+  filter matches the memories loaded so far; **Show more** loads more.
+- **Add, edit, archive, restore, pin and tags**: the **+** beside the heading (**Add to Workspace
+  memories**, also a button when the list is empty) opens the add form in a panel on the right;
+  each memory's icons are **Edit** (opens the memory in that panel), **Pin**, **Archive** and,
+  when archived, **Restore**, each named after the memory ("Archive: Invoices are approved…").
+  Every save runs the same checks as everywhere
   else (secrets are refused, instruction-like text, personal data, unreachable links and
   near-duplicates are warnings you can save over, a contradiction of Site Policy needs **Save
   anyway**, which is recorded). Every change has **Undo**. A notice appears when the workspace

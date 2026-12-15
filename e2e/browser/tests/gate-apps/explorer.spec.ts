@@ -173,7 +173,17 @@ test("in the conversation: the app renders, calls once, gives a chip, inserts wi
 
   // Expand moves the frame into the artifact column, and closing the tab brings it back.
   await page.getByRole("button", { name: "Expand", exact: true }).first().click();
-  await expect(page.getByText("Opened in the side column").first()).toBeVisible();
+  // The tool call is then one line (KOBE-976): no placeholder under it, and a click on it brings
+  // the tab forward.
+  const line = page.getByRole("button", { name: /open in the side column/i }).first();
+  await expect(line).toBeVisible();
+  await expect(page.getByText("Opened in the side column")).toHaveCount(0);
+  await line.click();
+  await expect(
+    page
+      .getByRole("tablist", { name: "Open artifacts" })
+      .getByRole("tab", { name: app.title, selected: true }),
+  ).toBeVisible();
   await page
     .getByRole("button", { name: `Close ${app.title}` })
     .first()

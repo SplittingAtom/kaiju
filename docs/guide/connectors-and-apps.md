@@ -36,12 +36,19 @@ See [Admin from a conversation](admin/admin-from-a-conversation.md).
 ## Connect your account or add your own key
 
 Some connectors act as you, with your own account. Open **Profile → My connectors**
-(`/me/connectors`). It lists every connector your workspace enabled that needs something from
-you, even one that has no tools yet.
+(`/me/connectors`). **Connectors (N)** lists every connector your workspace enabled that needs
+something from you, even one that has no tools yet, with the state of your credential in two
+columns, **For all Workspaces** and **This Workspace**: **Key set**, **Signed in**, **Sign-in
+needed** (a sign-in that expired) or **Not set**. Under **This Workspace** a short line says when
+your credential for all Workspaces is what runs here use. A connector whose key your organization
+provides says **Provided by your organization** (or **Not set by your organization yet**) instead.
+
+Press a connector's name to open its key and sign-in forms in a side panel from the right. The
+panel says what each change did; **Escape** or **Close** closes it and puts you back on the name.
 
 ### For all Workspaces or for this Workspace
 
-Each connector that needs your own key or sign-in has two rows:
+In its panel, each connector that needs your own key or sign-in has two parts:
 
 - **For all Workspaces**: your Site credential. Set it once and it is used in every Workspace
   that enables the connector, unless that Workspace has its own credential for you.
@@ -70,7 +77,7 @@ Only you can see or use your Site credentials: not other members, not Workspace 
 admins. Setting, replacing and removing one is recorded in the site's audit log
 (`mcp.site_credential.added`, `mcp.site_credential.replaced`, `mcp.site_credential.removed`),
 never with the key; each use is recorded in the using Workspace's **Audit** with which credential
-it used. A connector whose key your organization provides has no **For all Workspaces** row.
+it used. A connector whose key your organization provides has no **For all Workspaces** part.
 
 ### Connectors that use OAuth
 
@@ -192,9 +199,16 @@ checks every call they make like any other tool call.
   tool that opens the app. Picker apps are the exception: they run in the rail's **Apps** tab.
   Older conversations may still show cards that say "You opened _app_ from _connector_".
 - **Where it opens.** A site admin decides whether an app opens in the conversation, in the
-  artifact column ("Opened in the side column", with **Show app**) or in the rail's **Apps** tab
-  as a picker (select the tab, or use **Mod+Shift+X** or **Browse apps** in the command palette). A
+  artifact column or in the rail's **Apps** tab as a picker (select the tab, or use **Mod+Shift+X**
+  or **Browse apps** in the command palette). A
   picker in the rail fills in your message draft but never sends it for you.
+- **Apps in the side column.** **Expand** on an app card moves the app into the artifact column.
+  While it is open there, its tool call in the conversation is a single line, with a small
+  open-in-side icon at its end (screen readers hear "open in the side column"). Click the line to
+  bring the app's tab to the front, showing the column if you hid it. The small arrow at the
+  line's start (**Details**) shows the tool call's input and output under it. Close the tab and the app
+  is back in the conversation, with **Expand** again. An app a site admin placed in the artifact
+  column opens there by itself, and its tool call is the same single line.
 - **Links from an app.** When you click a link in an app (an application in a picker, say), Kaiju
   opens it in a new tab. Links to sites a site admin allowed for that connector open at once; for
   any other site Kaiju asks first: "This app wants to open _host_. Open?". Choose **Open** to go
