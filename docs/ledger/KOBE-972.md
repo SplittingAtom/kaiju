@@ -65,7 +65,7 @@
   and re-opens the older cursor, scrolling stops at the cap, a notice says so); the active row is
   always rendered (range extractor), so `aria-activedescendant` never names a missing row.
 - **Docs:** new guide page `docs/guide/admin/audit-log.md`; links from `site-admin.md` and
-  `team-admin.md`; release note `2026-12-14-0905-audit-log-viewer.yaml` (admin). No For-agents
+  `team-admin.md`; release note `2026-12-15-0626-audit-log-viewer.yaml` (admin). No For-agents
   change: the admin MCP audit tool is unchanged and sandboxes never see the console.
 
 - **Pending (#943, after the gate1 deploy):** measure audit insert latency and the
