@@ -224,7 +224,11 @@ describe("the v2 migration takes a constant lock window (review H1)", () => {
     const ms = Date.now() - started;
     const after = await physical(big.ownerUrl);
     expect(after.relfilenode).toBe(before.relfilenode);
-    expect(after.indexes).toEqual(before.indexes);
+    // Later migrations may add an index built CONCURRENTLY (no lock window); the existing
+    // indexes are never rebuilt. KOBE-972: the search index.
+    const LATER_CONCURRENT = ["audit_log_search_trgm_idx"];
+    const later = (name: string) => LATER_CONCURRENT.includes(name.split(":")[0] ?? "");
+    expect(after.indexes.filter((i) => !later(i))).toEqual(before.indexes);
     expect(after.xmins).toEqual(before.xmins);
     const constraints = await withClient(big.ownerUrl, (c) =>
       c.query<{ name: string; validated: boolean }>(
