@@ -11,7 +11,8 @@ import {
   type SsoProviderPatch,
   type SsoTarget,
 } from "../../../lib/admin/api/site/sso";
-import { Button, Field, FormRow, Section, Select, TextInput } from "../../ui/console";
+import { Button, Field, FormRow, Select, TextInput } from "../../ui/console";
+import { ErrorNotice } from "../error-notice";
 import type { Mutation } from "../use-resource";
 import { DiscoveryResult } from "./sso-discovery";
 
@@ -20,14 +21,14 @@ const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 /**
  * Add or edit a console provider (KOBE-626). The client secret is write-only: empty on edit
  * means "unchanged", and the field is cleared after every save whatever the outcome. Test runs
- * discovery on what is typed without saving; saving runs it again and refuses on failure.
+ * discovery on what is typed without saving; saving runs it again and refuses on failure. It sits
+ * in the page's side panel (KOBE-997, LP-1), which names it, and shows the mutation's error.
  */
 export function SsoProviderForm({
   provider,
   callbackBase,
   mutation,
   onSaved,
-  onCancel,
 }: {
   /** Absent: a new provider. */
   readonly provider?: SsoProvider;
@@ -35,7 +36,6 @@ export function SsoProviderForm({
   readonly callbackBase: string;
   readonly mutation: Mutation;
   readonly onSaved: () => void;
-  readonly onCancel: () => void;
 }) {
   const editing = provider !== undefined;
   const [kind, setKind] = useState<SsoKind>(provider?.kind ?? "entra");
@@ -105,10 +105,7 @@ export function SsoProviderForm({
   }
 
   return (
-    <Section
-      title={editing ? `Edit ${provider.displayName}` : "Add a provider"}
-      actions={<Button onClick={onCancel}>Cancel</Button>}
-    >
+    <>
       <form onSubmit={save} aria-label={editing ? "Edit provider" : "Add a provider"}>
         <FormRow>
           <Field label="Kind">
@@ -208,6 +205,7 @@ export function SsoProviderForm({
             </Select>
           </Field>
         </FormRow>
+        {mutation.error ? <ErrorNotice error={mutation.error} /> : null}
         <FormRow className="mb-0">
           <Button disabled={mutation.pending} onClick={() => void test()}>
             Test discovery
@@ -218,6 +216,6 @@ export function SsoProviderForm({
         </FormRow>
       </form>
       {report ? <DiscoveryResult report={report} /> : null}
-    </Section>
+    </>
   );
 }

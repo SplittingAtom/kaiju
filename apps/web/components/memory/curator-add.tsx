@@ -3,16 +3,20 @@
 import { SEMANTIC_MEMORY_SCOPE_LABELS } from "@kaiju/protocol";
 import { useState } from "react";
 import type { MemoryItem, MemoryItemsApi } from "../../lib/memory/items-api";
-import { Button, Card, Checkbox } from "../ui/console";
+import { Button, Checkbox } from "../ui/console";
 import { CheckProblem, useCheckedSave } from "./item-checks";
 import { DraftFields, draftError, parseTags, type Draft } from "./item-fields";
 import type { Done } from "./item-row";
 
 const EMPTY: Draft = { statement: "", kind: "fact", tags: "" };
 
+/** The add panel's title and the list's + ("Add to Site memories"). */
+export const addLabel = (scope: "team" | "site") => `Add to ${SEMANTIC_MEMORY_SCOPE_LABELS[scope]}`;
+
 /**
  * Adds a Workspace or Site memory (KOBE-385) through the KOBE-379 save checks, with Save anyway
- * for warnings. Site admins may save it as Policy (always given to every agent).
+ * for warnings; shown in the Memories list's side panel (KOBE-997), which `onSaved` closes. Site
+ * admins may save it as Policy (always given to every agent).
  */
 export function CuratorAdd({
   api,
@@ -33,7 +37,7 @@ export function CuratorAdd({
   const [policy, setPolicy] = useState(false);
   const [invalid, setInvalid] = useState<string | null>(null);
   const { busy, problem, save, clear } = useCheckedSave();
-  const label = SEMANTIC_MEMORY_SCOPE_LABELS[scope];
+  const label = addLabel(scope);
   const asPolicy = scope === "site" && canSetPolicy && policy;
 
   const submit = () => {
@@ -61,9 +65,9 @@ export function CuratorAdd({
   };
 
   return (
-    <Card title={`Add to ${label}`} level={2}>
+    <>
       <form
-        aria-label={`Add to ${label}`}
+        aria-label={label}
         onSubmit={(e) => {
           e.preventDefault();
           submit();
@@ -101,6 +105,6 @@ export function CuratorAdd({
         </div>
       </form>
       {problem && <CheckProblem problem={problem} known={known} busy={busy} onReload={onReload} />}
-    </Card>
+    </>
   );
 }

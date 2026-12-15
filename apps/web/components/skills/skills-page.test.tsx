@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
 import { COMMANDS } from "../../lib/shell/commands";
 import { forbidNativeConfirm, renderTeam, stubApi, summary } from "../admin/testing";
@@ -115,13 +116,33 @@ describe("Skills page", () => {
       "POST /v1/skills/drafts": [201, { draft: DRAFT("d-9", "new-skill") }],
     });
     renderTeam(<SkillsPage initialTab="workbench" />, MEMBER);
+    expect(await screen.findByRole("heading", { name: "Drafts (2+)" })).toBeDefined();
+    await userEvent.click(screen.getByRole("button", { name: "New draft" }));
+    expect(await screen.findByRole("dialog", { name: "New draft" })).toBeDefined();
     await userEvent.click(await screen.findByRole("button", { name: "Start a draft" }));
     expect(screen.getByText("Use lowercase letters, digits and hyphens.")).toBeDefined();
     await userEvent.type(screen.getByLabelText("Skill name"), "new-skill");
     await userEvent.click(screen.getByRole("button", { name: "Start a draft" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/me/skills/drafts/d-9"));
+    expect(screen.queryByRole("dialog")).toBeNull();
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(post.body as string)).toEqual({ name: "new-skill" });
+  });
+
+  it("offers New draft on an empty Workbench, and Escape gives focus back (KOBE-999)", async () => {
+    stubApi({ ...ROUTES, "GET /v1/skills/drafts": [200, { drafts: [], next: null }] });
+    const { container } = renderTeam(<SkillsPage initialTab="workbench" />, MEMBER);
+    expect(await screen.findByRole("heading", { name: "Drafts (0)" })).toBeDefined();
+    expect(screen.getByText("No drafts yet.")).toBeDefined();
+    await expectNoAxeViolations(container);
+    const buttons = screen.getAllByRole("button", { name: "New draft" });
+    expect(buttons).toHaveLength(2);
+    const labelled = must(buttons.find((b) => !b.hasAttribute("data-list-add")));
+    await userEvent.click(labelled);
+    expect(await screen.findByRole("form", { name: "Upload a draft" })).toBeDefined();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(labelled);
   });
 
   it("offers no new draft to a role that can't write skills", async () => {
@@ -129,6 +150,7 @@ describe("Skills page", () => {
     renderTeam(<SkillsPage initialTab="workbench" />, { role: "member", permissions: [] });
     expect(await screen.findByText(/doesn't allow writing skills/)).toBeDefined();
     expect(screen.queryByRole("button", { name: "Start a draft" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New draft" })).toBeNull();
   });
 });
 

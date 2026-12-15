@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { SHELL_TIMEOUT_MS } from "./support/constants.js";
 import { panelOf } from "./support/panel.js";
+import { startBlankDraft } from "./support/workbench.js";
 
 /**
  * KOBE-459: the Workbench draft page's Define, Test and Eval tabs against a real deployment. The
@@ -20,9 +21,7 @@ const width = async (page: Page) => Number(await handle(page).getAttribute("aria
 test("a draft's Define, Test and Eval tabs, the resizable editor rail and phone width", async ({
   page,
 }) => {
-  await page.goto("/me/skills?tab=workbench");
-  await panelOf(page).getByLabel("Skill name").fill(NAME);
-  await panelOf(page).getByRole("button", { name: "Start a draft" }).click();
+  await startBlankDraft(page, NAME);
   await expect(panelOf(page).getByRole("heading", { level: 1, name: NAME })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });

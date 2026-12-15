@@ -1,0 +1,5 @@
+title: Single sign-on, legal holds, break-glass and Site memory show their lists first
+summary: Providers, SCIM tokens, access mappings, legal holds, break-glass requests and Site memory now list first with a count; the + beside each list opens its form in a side panel, and row actions are named icons.
+guide: admin/single-sign-on.md#providers
+audience: admin
+icon: settings

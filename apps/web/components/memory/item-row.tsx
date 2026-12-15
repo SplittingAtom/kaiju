@@ -1,20 +1,15 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import type { ApiResult } from "../../lib/api/client";
-import type { MemoryItem, MemoryItemsApi, Overrides } from "../../lib/memory/items-api";
+import type { MemoryItem, MemoryItemsApi } from "../../lib/memory/items-api";
 import { visible } from "../../lib/security/visible";
 import { Notice } from "../ui/console";
 import { CheckProblem, itemAnchor, useCheckedSave } from "./item-checks";
-import { draftError, parseTags, type Draft } from "./item-fields";
+import { useItemEdit, type Done, type FocusAfter } from "./item-edit";
 import { editButtonId, pinButtonId, policyButtonId } from "./item-row-ids";
 import { ItemActions, ItemEditForm, ItemSummary } from "./item-row-parts";
 
-/** A change that was made, as the Undo bar shows it. */
-export interface Done {
-  readonly message: string;
-  readonly undo?: (overrides: Overrides) => Promise<ApiResult<MemoryItem>>;
-}
+export type { Done, FocusAfter } from "./item-edit";
 
 /** Names a row's buttons: the statement's start, as plain text. */
 export const shortName = (statement: string) => {
@@ -24,47 +19,13 @@ export const shortName = (statement: string) => {
 
 export { editButtonId, pinButtonId, policyButtonId } from "./item-row-ids";
 
-const sameTags = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((t, i) => t === b[i]);
-
-/**
- * How an edit is undone: a statement-only edit by copying the version before it (revert);
- * anything else by setting the fields back.
- */
-function editUndo(
-  api: MemoryItemsApi,
-  before: MemoryItem,
-  after: MemoryItem,
-  changed: {
-    readonly statementChanged: boolean;
-    readonly kindChanged: boolean;
-    readonly tagsChanged: boolean;
-  },
-): NonNullable<Done["undo"]> {
-  const { statementChanged, kindChanged, tagsChanged } = changed;
-  return statementChanged && !kindChanged && !tagsChanged
-    ? (o) => api.revert(after, before.version, after.version, o)
-    : (o) =>
-        api.patch(
-          after,
-          {
-            expectedVersion: after.version,
-            ...(statementChanged ? { statement: before.statement } : {}),
-            ...(kindChanged ? { kind: before.kind } : {}),
-            ...(tagsChanged ? { tags: before.tags } : {}),
-          },
-          o,
-        );
-}
-
-/** Where focus goes once the lists show a change: an element id, or the row's group heading. */
-export type FocusAfter = string | "group" | "archive";
-
 /**
  * One memory: its statement (plain text, hidden characters escaped), kind, tags and pin, with
- * Edit, Pin and Archive (Restore when archived). Every change goes through the save checks; the
- * server's answer goes to `onChanged` with a way back for the Undo bar and where focus goes next.
- * A version conflict keeps the draft: Reload shows the saved text beside it and saves over it.
+ * Edit, Pin and Archive (Restore when archived) as icons named after it. Every change goes through
+ * the save checks; the server's answer goes to `onChanged` with a way back for the Undo bar and
+ * where focus goes next. Edit opens the form in the row, or calls `onEdit` (the console's side
+ * panel, KOBE-997). A version conflict keeps the draft: Reload shows the saved text beside it and
+ * saves over it.
  */
 export function ItemRow({
   item,
@@ -72,6 +33,7 @@ export function ItemRow({
   known,
   onChanged,
   onRefreshed,
+  onEdit,
   readOnly = false,
   canSetPolicy = false,
   extra,
@@ -82,6 +44,8 @@ export function ItemRow({
   readonly onChanged: (item: MemoryItem, done: Done, focus: FocusAfter) => void;
   /** The item as saved now (Reload after a conflict); no Undo. */
   readonly onRefreshed: (item: MemoryItem) => void;
+  /** Edits elsewhere (the console's side panel) instead of in the row; gets the Edit icon. */
+  readonly onEdit?: ((item: MemoryItem, trigger: HTMLElement) => void) | undefined;
   /** Shown without actions (a member, or a scope the caller doesn't curate; KOBE-385). */
   readonly readOnly?: boolean;
   /**
@@ -92,23 +56,22 @@ export function ItemRow({
   /** More for an active row the caller acts on (Propose to Site on Workspace memories, KOBE-404). */
   readonly extra?: ReactNode;
 }) {
-  const [draft, setDraft] = useState<Draft | null>(null);
-  /** The version the draft started from; a newer `item.version` means someone saved meanwhile. */
-  const [base, setBase] = useState(item.version);
-  const [invalid, setInvalid] = useState<string | null>(null);
-  const [reloadError, setReloadError] = useState<string | null>(null);
-  const { busy, problem, save, clear } = useCheckedSave();
+  /** Cancel: back to Edit once the form is gone. */
+  const [refocus, setRefocus] = useState(false);
+  const edit = useItemEdit({ item, api, onChanged, onRefreshed });
+  const actions = useCheckedSave();
+  const { save } = actions;
+  const busy = edit.busy || actions.busy;
+  const problem = edit.problem ?? actions.problem;
   const name = shortName(item.statement);
   const archived = item.status !== "active";
-  const moved = draft !== null && item.version !== base;
   // No actions: read-only callers, superseded history, and Policy for anyone who can't set it.
   const locked = readOnly || item.status === "superseded" || (item.policy && !canSetPolicy);
   // A Site memory shown to someone who doesn't curate it here (My memory, the Workspace console)
   // says who set it, and never where it came from (KOBE-670; KOBE-403 provenance rules).
   const setBySite = item.scope === "site" && readOnly;
+  const draft = edit.draft;
 
-  /** Cancel: back to Edit once the form is gone. */
-  const [refocus, setRefocus] = useState(false);
   useEffect(() => {
     if (!refocus || draft !== null) return;
     document.getElementById(editButtonId(item.id))?.focus();
@@ -116,61 +79,20 @@ export function ItemRow({
   }, [refocus, draft, item.id]);
 
   const close = () => {
-    clear();
-    setDraft(null);
+    edit.close();
     setRefocus(true);
   };
 
-  const startEdit = () => {
-    clear();
-    setInvalid(null);
-    setBase(item.version);
-    setDraft({ statement: item.statement, kind: item.kind, tags: item.tags.join(", ") });
+  const startEdit = (trigger: HTMLElement) => {
+    actions.clear();
+    if (onEdit) onEdit(item, trigger);
+    else edit.start();
   };
 
+  /** Reload after a conflict (an edit's or an action's): the item as saved now. */
   const reload = async () => {
-    setReloadError(null);
-    const res = await api.get(item.scope, item.id);
-    if (!res.ok) return setReloadError(res.error.message);
-    clear();
-    onRefreshed(res.data);
-  };
-
-  const submitEdit = () => {
-    if (draft === null) return;
-    const bad = draftError(draft);
-    setInvalid(bad);
-    if (bad) return;
-    const tags = parseTags(draft.tags);
-    const statementChanged = draft.statement !== item.statement;
-    const kindChanged = draft.kind !== item.kind;
-    const tagsChanged = !sameTags(tags, item.tags);
-    if (!statementChanged && !kindChanged && !tagsChanged) return close();
-    const before = item;
-    void save(
-      (o) =>
-        api.patch(
-          before,
-          {
-            expectedVersion: before.version,
-            ...(statementChanged ? { statement: draft.statement } : {}),
-            ...(kindChanged ? { kind: draft.kind } : {}),
-            ...(tagsChanged ? { tags } : {}),
-          },
-          o,
-        ),
-      (after) => {
-        setDraft(null);
-        onChanged(
-          after,
-          {
-            message: "Memory saved.",
-            undo: editUndo(api, before, after, { statementChanged, kindChanged, tagsChanged }),
-          },
-          editButtonId(after.id),
-        );
-      },
-    );
+    await edit.reload();
+    actions.clear();
   };
 
   const togglePin = () =>
@@ -245,20 +167,20 @@ export function ItemRow({
           item={item}
           name={name}
           draft={draft}
-          moved={moved}
-          invalid={invalid}
+          moved={edit.moved}
+          invalid={edit.invalid}
           busy={busy}
-          setDraft={setDraft}
-          submitEdit={submitEdit}
+          setDraft={edit.setDraft}
+          submitEdit={edit.submit}
           close={close}
         />
       )}
       {problem && (
         <CheckProblem problem={problem} known={known} busy={busy} onReload={() => void reload()} />
       )}
-      {reloadError && (
+      {edit.reloadError && (
         <Notice tone="error">
-          <p>{reloadError}</p>
+          <p>{edit.reloadError}</p>
         </Notice>
       )}
     </li>

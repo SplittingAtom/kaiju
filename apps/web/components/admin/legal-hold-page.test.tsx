@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { LegalHoldPage } from "./site/legal-hold-page";
@@ -83,7 +84,15 @@ describe("site legal hold page", () => {
       "POST /v1/site/legal-hold": [201, { hold: hold({ scope: "user" }) }],
     });
     renderSite(<LegalHoldPage />);
-    const form = await screen.findByRole("form", { name: "Request a legal hold" });
+    // LP-3: the empty list offers its own labelled button beside the heading's +.
+    await screen.findByText("No legal holds yet.");
+    expect(screen.getByRole("heading", { name: "Holds and requests (0)" })).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Request a hold" });
+    expect(buttons).toHaveLength(2);
+    const add = must(buttons[0]);
+    await userEvent.click(add);
+    const panel = await screen.findByRole("dialog", { name: "Request a hold" });
+    const form = within(panel).getByRole("form", { name: "Request a legal hold" });
     await userEvent.selectOptions(within(form).getByLabelText("Team"), "t-1");
     await userEvent.click(within(form).getByLabelText("One user's data in this team"));
     await screen.findByRole("option", { name: /Bob/ });
@@ -91,6 +100,8 @@ describe("site legal hold page", () => {
     await userEvent.type(within(form).getByLabelText("Reason"), "Litigation matter 7");
     await userEvent.click(within(form).getByRole("button", { name: "Request hold" }));
     await screen.findByText(/A second site admin must place it/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({
       teamId: "t-1",
@@ -109,7 +120,10 @@ describe("site legal hold page", () => {
     const table = await screen.findByRole("table", { name: "Holds and requests" });
     expect(within(table).getByText(/Placed by Ada alone \(self-approved, flagged\)/)).toBeTruthy();
     expect(within(table).getByText("Data of Bob")).toBeTruthy();
-    await userEvent.click(within(table).getByRole("button", { name: "Place" }));
+    expect(screen.getByRole("heading", { name: "Holds and requests (2)" })).toBeTruthy();
+    await userEvent.click(
+      within(table).getByRole("button", { name: "Place the hold on Finance (Whole team)" }),
+    );
     expect(calls.some((c) => c.method === "POST")).toBe(false);
     await answerConfirm(/^Place the legal hold on /, "Place");
     await screen.findByText(/purges of this data are suspended/);
@@ -129,17 +143,25 @@ describe("site legal hold page", () => {
     renderSite(<LegalHoldPage />);
     const table = await screen.findByRole("table", { name: "Holds and requests" });
     expect(within(table).getByText(/Matter settled/)).toBeTruthy();
-    await userEvent.click(within(table).getByRole("button", { name: "Ask to release" }));
-    const form = await screen.findByRole("form", { name: "Ask to release a legal hold" });
+    await userEvent.click(
+      within(table).getByRole("button", {
+        name: "Ask to release the hold on Finance (Data of Bob)",
+      }),
+    );
+    const panel = await screen.findByRole("dialog", {
+      name: "Ask to release the hold on Finance (Data of Bob)",
+    });
+    const form = within(panel).getByRole("form", { name: "Ask to release a legal hold" });
     await userEvent.type(within(form).getByLabelText("Why can it end?"), "The case was closed");
     await userEvent.click(within(form).getByRole("button", { name: "Ask to release" }));
     await screen.findByText(/stays in force until a second site admin approves/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const ask = must(calls.find((c) => c.url.endsWith("/h-2/release")));
     expect(JSON.parse(String(ask.body))).toEqual({ reason: "The case was closed" });
 
     await userEvent.click(
       within(await screen.findByRole("table", { name: "Holds and requests" })).getByRole("button", {
-        name: "Approve release",
+        name: "Approve the release of the hold on Finance (Whole team)",
       }),
     );
     await answerConfirm(/^Release the legal hold on /, "Approve release");
@@ -167,7 +189,10 @@ describe("Site-wide legal hold (KOBE-647)", () => {
     });
     renderSite(<LegalHoldPage />);
     await screen.findByText("Site memory is not held");
-    const form = await screen.findByRole("form", { name: "Request a Site-wide legal hold" });
+    expect(screen.getByRole("heading", { name: "Site-wide holds (1)" })).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Request a Site-wide hold" }));
+    const panel = await screen.findByRole("dialog", { name: "Request a Site-wide hold" });
+    const form = within(panel).getByRole("form", { name: "Request a Site-wide legal hold" });
     await userEvent.type(
       within(form).getByLabelText("Reason for the Site-wide hold"),
       "Litigation matter 9",
@@ -178,8 +203,13 @@ describe("Site-wide legal hold (KOBE-647)", () => {
     expect(post.url).toBe("/v1/site/site-legal-hold");
     expect(JSON.parse(String(post.body))).toEqual({ reason: "Litigation matter 9" });
 
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const table = await screen.findByRole("table", { name: "Site-wide holds" });
-    await userEvent.click(within(table).getByRole("button", { name: "Place" }));
+    await userEvent.click(
+      within(table).getByRole("button", {
+        name: "Place the hold on Site memory (requested by Ivy)",
+      }),
+    );
     await answerConfirm(/^Place the Site-wide legal hold\?/, "Place");
     await screen.findByText(/Site memories and their versions are kept/);
     expect(calls.some((c) => c.method === "POST" && c.url.endsWith("/s-1/approve"))).toBe(true);
@@ -194,9 +224,56 @@ describe("site legal hold confirmation", () => {
     });
     renderSite(<LegalHoldPage />);
     const table = await screen.findByRole("table", { name: "Holds and requests" });
-    await userEvent.click(within(table).getByRole("button", { name: "Deny" }));
+    const deny = within(table).getByRole("button", {
+      name: "Deny the hold on Finance (Whole team)",
+    });
+    expect(deny.getAttribute("data-variant")).toBe("danger");
+    await userEvent.click(deny);
     await answerConfirm(/^Deny the legal hold on /, "Cancel");
     expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+});
+
+describe("legal hold lists (KOBE-997)", () => {
+  it("shows a request error inside the panel and keeps it open", async () => {
+    stubApi({
+      "GET /v1/site/legal-hold": [200, { holds: [hold()], selfApprovalAllowed: false }],
+      "GET /v1/site/teams": [200, TEAMS],
+      "GET /v1/site/teams/t-1/members": [200, ROSTER],
+      "POST /v1/site/legal-hold": [409, { code: "conflict", message: "Already held" }],
+    });
+    renderSite(<LegalHoldPage />);
+    await screen.findByRole("table", { name: "Holds and requests" });
+    await userEvent.click(screen.getByRole("button", { name: "Request a hold" }));
+    const panel = await screen.findByRole("dialog", { name: "Request a hold" });
+    await userEvent.selectOptions(within(panel).getByLabelText("Team"), "t-1");
+    await userEvent.type(within(panel).getByLabelText("Reason"), "Litigation matter 7");
+    await userEvent.click(within(panel).getByRole("button", { name: "Request hold" }));
+    expect((await within(panel).findByRole("alert")).textContent).toMatch(/Already held/);
+    expect(screen.getByRole("dialog", { name: "Request a hold" })).toBeTruthy();
+  });
+
+  it("has no axe violations with holds and the Site-wide list", async () => {
+    stubApi({
+      "GET /v1/site/legal-hold": [
+        200,
+        { holds: [hold(), ACTIVE, RELEASING], selfApprovalAllowed: false },
+      ],
+      "GET /v1/site/teams": [200, TEAMS],
+      "GET /v1/site/site-legal-hold": [
+        200,
+        { holds: [], active: false, selfApprovalAllowed: false },
+      ],
+    });
+    const { container } = renderSite(<LegalHoldPage />);
+    await screen.findByRole("table", { name: "Holds and requests" });
+    await screen.findByText("No Site-wide holds yet.");
+    expect(screen.getAllByRole("button", { name: "Request a Site-wide hold" })).toHaveLength(2);
+    const result = await axe.run(container, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 });
 

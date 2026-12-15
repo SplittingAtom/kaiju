@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
 import { forbidNativeConfirm, answerConfirm, renderTeam, stubApi } from "../admin/testing";
 import { ProjectDetailPage } from "./project-detail-page";
@@ -85,6 +86,14 @@ const base = (over: Record<string, unknown> = {}) => ({
   "GET /v1/agents/runnable?limit=200": [200, AGENTS] as const,
 });
 
+/** The + beside "Projects (N)" (KOBE-999): the empty state has a labelled button of the same name. */
+const newProject = async () =>
+  must(
+    (await screen.findAllByRole("button", { name: "New project" })).find((b) =>
+      b.hasAttribute("data-list-add"),
+    ),
+  );
+
 const memberRow = async (name: string) =>
   (await screen.findByRole("rowheader", { name })).closest("tr") as HTMLElement;
 
@@ -119,7 +128,7 @@ describe("projects list and create (KOBE-164, ac-1)", () => {
     });
     renderTeam(<ProjectsPage />, { role: "contributor" });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New project" }));
+    await user.click(await newProject());
     // RV4: no visibility choice; the help text says where confidential work goes.
     expect(screen.queryByLabelText("Visibility")).toBeNull();
     expect(
@@ -151,7 +160,7 @@ describe("projects list and create (KOBE-164, ac-1)", () => {
     });
     renderTeam(<ProjectsPage />, { role: "team_admin" });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New project" }));
+    await user.click(await newProject());
     // RV4: no visibility choice; the help text says where confidential work goes.
     expect(screen.queryByLabelText("Visibility")).toBeNull();
     expect(
@@ -169,7 +178,7 @@ describe("projects list and create (KOBE-164, ac-1)", () => {
     });
     renderTeam(<ProjectsPage />, { role: "contributor" });
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "New project" }));
+    await user.click(await newProject());
     await user.type(screen.getByLabelText("Name"), "Big");
     await user.click(screen.getByLabelText("Instructions"));
     await user.paste("x".repeat(8 * 1024 + 1));
@@ -178,6 +187,37 @@ describe("projects list and create (KOBE-164, ac-1)", () => {
       (screen.getByRole("button", { name: "Create project" }) as HTMLButtonElement).disabled,
     ).toBe(true);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("lists first with the count; New project opens in a side panel and Escape returns focus (KOBE-999)", async () => {
+    stubApi({
+      "GET /v1/projects": [200, { projects: [project()] }],
+      "GET /v1/agents/runnable?limit=200": [200, AGENTS],
+    });
+    const { container } = renderTeam(<ProjectsPage />, { role: "contributor" });
+    expect(await screen.findByRole("heading", { name: "Projects (1)" })).toBeTruthy();
+    await expectNoAxeViolations(container);
+    const user = userEvent.setup();
+    const plus = await newProject();
+    await user.click(plus);
+    const dialog = await screen.findByRole("dialog", { name: "New project" });
+    expect(within(dialog).getByLabelText("Name")).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(plus);
+  });
+
+  it("offers a labelled New project button on an empty list (LP-3)", async () => {
+    stubApi({
+      "GET /v1/projects": [200, { projects: [] }],
+      "GET /v1/agents/runnable?limit=200": [200, AGENTS],
+    });
+    renderTeam(<ProjectsPage />, { role: "contributor" });
+    await screen.findByText("No projects yet.");
+    const buttons = screen.getAllByRole("button", { name: "New project" });
+    expect(buttons).toHaveLength(2);
+    await userEvent.setup().click(must(buttons.find((b) => !b.hasAttribute("data-list-add"))));
+    expect(await screen.findByRole("dialog", { name: "New project" })).toBeTruthy();
   });
 
   it("shows archived projects only when asked", async () => {
@@ -348,14 +388,20 @@ describe("project members (KOBE-164, ac-1)", () => {
       [`POST /v1/projects/${P}/members`]: [201, member("u-cy", "owner")],
     });
     renderTeam(<ProjectDetailPage projectId={P} />, { role: "contributor" });
-    const form = within(await screen.findByRole("form", { name: "Add a member" }));
+    expect(await screen.findByRole("heading", { name: "Members (2)" })).toBeTruthy();
     const user = userEvent.setup();
+    const plus = screen.getByRole("button", { name: "Add a member" });
+    await user.click(plus);
+    const dialog = await screen.findByRole("dialog", { name: "Add a member" });
+    const form = within(within(dialog).getByRole("form", { name: "Add a member" }));
     // Bob is already in: only Cy is offered (and Ada, who owns it, is listed already).
     expect(form.queryByRole("option", { name: /Bob/ })).toBeNull();
     await user.selectOptions(form.getByLabelText("Person"), "Cy (cy@x.io)");
     await user.selectOptions(form.getByLabelText("Role"), "owner");
     await user.click(form.getByRole("button", { name: "Add member" }));
     await screen.findByText("Added Cy.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(plus));
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({ user_id: "u-cy", role: "owner" });
   });
@@ -369,13 +415,17 @@ describe("project members (KOBE-164, ac-1)", () => {
     renderTeam(<ProjectDetailPage projectId={P} />, { role: "contributor" });
     const user = userEvent.setup();
     const row = within(await memberRow("Bob"));
-    await user.selectOptions(row.getByLabelText("Project role of Bob"), "owner");
-    await user.click(row.getByRole("button", { name: /Save/ }));
+    await user.click(row.getByRole("button", { name: "Change the role of Bob" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Change the role of Bob" }));
+    await user.selectOptions(dialog.getByLabelText("Project role"), "owner");
+    await user.click(dialog.getByRole("button", { name: "Save role" }));
     await screen.findByText("Bob is now owner.");
     expect(JSON.parse(String(calls.find((c) => c.method === "PATCH")?.body))).toEqual({
       role: "owner",
     });
-    await user.click(within(await memberRow("Bob")).getByRole("button", { name: /Remove/ }));
+    const remove = within(await memberRow("Bob")).getByRole("button", { name: "Remove Bob" });
+    expect(remove.getAttribute("data-variant")).toBe("danger");
+    await user.click(remove);
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
     await answerConfirm("Remove Bob from this project?", "Remove");
     await screen.findByText("Removed Bob.");
@@ -477,9 +527,16 @@ describe("project files (KOBE-164, ac-1)", () => {
       ...base(),
       [`POST /v1/projects/${P}/files`]: [201, file({ path: "docs/a.txt" })],
     });
-    renderTeam(<ProjectDetailPage projectId={P} />, { role: "contributor" });
-    const form = within(await screen.findByRole("form", { name: "Add a file" }));
+    const { container } = renderTeam(<ProjectDetailPage projectId={P} />, { role: "contributor" });
+    expect(await screen.findByRole("heading", { name: "Files (1)" })).toBeTruthy();
+    await expectNoAxeViolations(container);
     const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Add a file" }));
+    const form = within(
+      within(await screen.findByRole("dialog", { name: "Add a file" })).getByRole("form", {
+        name: "Add a file",
+      }),
+    );
     await user.type(form.getByLabelText("Folder (optional)"), "docs");
     await user.upload(
       form.getByLabelText("File"),
