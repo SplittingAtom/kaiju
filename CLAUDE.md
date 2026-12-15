@@ -32,7 +32,7 @@ its README): the **What's new** dialog shows each member the notes since they la
 (KOBE-1000). Notes are public product text (every member's bundle carries them, admin notes
 too): no install details, no secrets. CI (`scripts/check-release-note.mjs`) fails a branch that
 changes `docs/guide/**` without a release note, unless its ticket's ledger says
-`release-note: none` and why, and fails a new note that does not sort after every note on main.
+`release-note: none` and why.
 
 ## Commands
 
