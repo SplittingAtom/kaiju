@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (two PRs, see below)
+- **Status:** in review (#947; #948 folded in)
 - **Branch / worktree:** `kobe-998` in `../Kaiju-wt998` (invitations, members, memory stewards,
   budgets, Smart Starters); `kobe-998-git` (Git connections), both from `origin/main`
 - **Depends on:** KOBE-997 shared pieces (#937, merged). Each PR is mergeable on its own.
@@ -55,7 +55,8 @@ shared piece changed.
 
 - Guide: `admin/team-admin.md` (Team section: list pattern, exact labels; Budgets row),
   `chat/smart-starters.md` (Preview, hide and pin).
-- Release note: `docs/release-notes/2026-12-14-1918-team-console-lists.yaml` (admin).
+- Release notes: `docs/release-notes/2026-12-15-0728-team-console-lists.yaml` and
+  `2026-12-15-0728-team-git-panels.yaml` (admin).
 
 ## Evidence (acceptance criteria → test or command output)
 
