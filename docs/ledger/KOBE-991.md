@@ -1,6 +1,6 @@
 # KOBE-991: Promotion can never pass no_scorecard from the UI
 
-- **Status:** in review (PR pending)
+- **Status:** in review
 - **Branch / worktree:** `kobe-991` in `../Kobe-wt991`
 - **Depends on:** none
 

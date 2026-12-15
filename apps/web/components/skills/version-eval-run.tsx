@@ -56,6 +56,8 @@ export function VersionEvalRun({
   // A second click while a start is on its way does nothing (state may not have landed yet).
   const starting = useRef(false);
   const finishedRef = useRef(onFinished);
+  /** The eval whose end was already reported. */
+  const finished = useRef<string | null>(null);
   finishedRef.current = onFinished;
 
   const openIds =
@@ -64,8 +66,11 @@ export function VersionEvalRun({
   async function read(id: string): Promise<boolean> {
     const res = await getEvalRun(teamId, id);
     if (!res.ok) return false;
+    // The first read and a stream or poll read may both see the end: report it once.
+    if (finished.current === id) return true;
     if (isOpen(res.data.status)) setStep({ kind: "running", id, run: res.data });
     else {
+      finished.current = id;
       setStep({ kind: "idle" });
       setEnded(res.data);
       finishedRef.current?.(res.data);

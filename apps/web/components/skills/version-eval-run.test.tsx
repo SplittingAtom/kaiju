@@ -69,6 +69,7 @@ describe("Run evals of this version in the Promote panel (KOBE-991)", () => {
       ["GET /v1/skill-evals/e-9"]: [
         [200, run("running", 3)],
         [200, run("completed", 8)],
+        [200, run("completed", 8)],
       ],
     });
     renderTeam(
@@ -100,6 +101,8 @@ describe("Run evals of this version in the Promote panel (KOBE-991)", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Promote" }).hasAttribute("disabled")).toBe(false),
     );
+    // The end is reported once, though both the first read and the stream saw it.
+    await new Promise((r) => setTimeout(r, 50));
     expect(calls.filter((c) => c.url.startsWith("/v1/skills/promotions/preview"))).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Run evals of this version" })).toBeNull();
   });
