@@ -332,7 +332,10 @@ asks before it drops text you typed. For a preference you can tick
 nothing about your work leaves the workspace by accident. Other kinds can't be moved there.
 
 Each memory has icons for **Edit**, **Pin** and **Archive** (hover over or focus an icon for its
-name, such as "Archive: Prefers answers in euros"). Pinned memories (up to 10 in each group) are
+name, such as "Archive: Prefers answers in euros"). **Edit** opens the memory in the same side
+panel (**Edit memory**): change its text, kind or tags and press **Save**. The panel closes once it
+is saved, the page says **Memory saved**, and focus goes back to the memory's **Edit** icon;
+**Cancel** or **Escape** closes it without saving (asking first if you changed anything). Pinned memories (up to 10 in each group) are
 listed first and always given to your agents; **Show more** lists older ones. Archiving never
 deletes: **Show archived** lists archived memories with **Restore**. After every change the page says what happened (**Memory saved**, **Archived**,
 ...) with **Undo**; an undone edit brings back the version before it.

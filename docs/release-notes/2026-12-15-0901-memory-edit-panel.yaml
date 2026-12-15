@@ -1,0 +1,6 @@
+title: Edit a memory in the side panel
+summary: On My memory, a memory's Edit icon now opens it in the side panel, like Add a memory. Save closes the panel, says Memory saved with Undo, and puts you back on the memory.
+guide: memory.md#your-memories
+audience: member
+area: Memory
+icon: brain

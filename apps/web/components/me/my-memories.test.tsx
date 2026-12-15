@@ -391,22 +391,32 @@ describe("Me editor (ac-2)", () => {
     expect(bodyOf(calls, "POST", BASE).overrides).toEqual({ lint: true, policy_conflict: true });
   });
 
-  it("edits with the version it saw, focus follows, and Undo copies the version before", async () => {
+  it("edits in the side panel with the version it saw; focus returns to Edit; Undo copies the version before (KOBE-1006)", async () => {
     const calls = stubApi({
       ...groups([item({ version: 3 })]),
       [`PATCH ${BASE}/user/${ID}`]: [200, item({ version: 4, statement: "Prefers euros" })],
       [`POST ${BASE}/user/${ID}/revert`]: [200, item({ version: 5 })],
     });
-    renderTeam(<MyMemoryPage />, MEMBER);
+    const { container } = renderTeam(<MyMemoryPage />, MEMBER);
     await userEvent.click(
       await screen.findByRole("button", { name: "Edit: Prefers answers in euros" }),
     );
-    const box = screen.getByLabelText("Memory text");
+    const panel = within(await screen.findByRole("dialog", { name: "Edit memory" }));
+    const box = panel.getByLabelText("Memory text");
     await waitFor(() => expect(document.activeElement).toBe(box));
+    // The row keeps no form of its own: the draft lives only in the panel.
+    expect(
+      within(screen.getByRole("list", { name: ONLY_HERE, hidden: true })).queryByLabelText(
+        "Memory text",
+      ),
+    ).toBeNull();
     await userEvent.clear(box);
     await userEvent.type(box, "Prefers euros");
-    await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await screen.findByText("Memory saved.");
+    await userEvent.click(panel.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // Announced by the page's status region once the panel has closed.
+    expect((await screen.findByText("Memory saved.")).closest("[role=status]")).toBeTruthy();
+    await expectNoAxeViolations(container);
     await waitFor(() =>
       expect(document.activeElement).toBe(
         screen.getByRole("button", { name: "Edit: Prefers euros" }),
@@ -425,16 +435,27 @@ describe("Me editor (ac-2)", () => {
     expect(await screen.findByRole("listitem", { name: "Prefers answers in euros" })).toBeTruthy();
   });
 
-  it("Cancel returns focus to Edit", async () => {
+  it("Cancel closes the panel and returns focus to Edit; an edited draft asks first", async () => {
     stubApi(groups([item()]));
     renderTeam(<MyMemoryPage />, MEMBER);
     await userEvent.click(
       await screen.findByRole("button", { name: "Edit: Prefers answers in euros" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
-    expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Edit: Prefers answers in euros" }),
+    const panel = within(await screen.findByRole("dialog", { name: "Edit memory" }));
+    await userEvent.click(panel.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Edit: Prefers answers in euros" }),
+      ),
     );
+    await userEvent.click(screen.getByRole("button", { name: "Edit: Prefers answers in euros" }));
+    const again = within(await screen.findByRole("dialog", { name: "Edit memory" }));
+    await userEvent.type(again.getByLabelText("Memory text"), " please");
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm("Discard your changes?", "Discard and close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByText("Memory saved.")).toBeNull();
   });
 
   it("a conflict keeps the draft; Reload shows the saved text and saves over that version", async () => {
