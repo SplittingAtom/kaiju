@@ -11,8 +11,8 @@ export const GOVERNANCE_EVENT_DOCS = {
     when: "Written once by the server after the chain v2 upgrade, on a site that had audit rows: the seal over every v1 row (system)",
   },
   "audit.exported": {
-    fields: "`format` (csv, jsonl), `from?`, `to?`, `rows`, `complete`",
-    when: "An admin downloaded the log (KOBE-19). Site admins: site scope; team admins: recorded in their team. `complete` false when the download broke off",
+    fields: "`format` (csv, jsonl), `from?`, `to?`, `rows`, `complete`, `filtered?`",
+    when: "An admin downloaded the log (KOBE-19). Site admins: site scope; team admins: recorded in their team. `complete` false when the download broke off; `filtered` true when the view's filters or search narrowed it (KOBE-972; which ones is not recorded)",
   },
   "audit.pii_erased": {
     fields: "`rows`, `olderThanHours`",

@@ -551,8 +551,25 @@ describe("review fixes (KOBE-1001 review)", () => {
     gateway.status = 500;
     const first = ask(alice, [{ kind: "upload", fileId: id }], "model");
     while (gateway.calls.length === 0) await new Promise((r) => setTimeout(r, 10));
-    const second = ask(alice, [{ kind: "upload", fileId: id }], "model");
-    await new Promise((r) => setTimeout(r, 50));
+    // Block the cache table so the waiter parks on its cache read, which comes after it has
+    // found the first call in flight; release the first call only once it is parked there.
+    await h.admin.query("BEGIN");
+    let second: ReturnType<typeof ask>;
+    try {
+      await h.admin.query("LOCK TABLE context_starter_cache IN ACCESS EXCLUSIVE MODE");
+      second = ask(alice, [{ kind: "upload", fileId: id }], "model");
+      for (;;) {
+        const { rows } = await h.admin.query(
+          `SELECT 1 FROM pg_stat_activity
+            WHERE wait_event_type = 'Lock' AND datname = current_database()
+              AND pid <> pg_backend_pid()`,
+        );
+        if (rows.length > 0) break;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    } finally {
+      await h.admin.query("COMMIT");
+    }
     release();
     gateway.hold = undefined;
     const [a, b] = await Promise.all([first, second]);
