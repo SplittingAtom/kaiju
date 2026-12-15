@@ -46,7 +46,7 @@ optional long-prompt tier per model.
 ## Docs
 
 Guide: `admin/site-admin.md` (Model prices), `models.md` (dollars and tokens),
-`admin/team-admin.md` (Budgets row). Release note `2026-12-14-1049-model-token-prices.yaml`
+`admin/team-admin.md` (Budgets row). Release note `2026-12-15-0631-model-token-prices.yaml`
 (admin). Licence: inventory row `models-dev-prices` (MIT), THIRD_PARTY_LICENSES.md regenerated.
 
 ## Evidence
