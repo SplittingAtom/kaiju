@@ -37,7 +37,11 @@ describe("retired skill editor URLs", () => {
       // KOBE-452: the Skills panel's short address.
       { source: "/skills", destination: "/me/skills", permanent: false },
       { source: "/skills/:path*", destination: "/me/skills/:path*", permanent: false },
-      { source: "/me/skills/:id", destination: "/me/skills?tab=mine", permanent: false },
+      {
+        source: "/me/skills/:id((?!quick-setup$)[^/]+)",
+        destination: "/me/skills?tab=mine",
+        permanent: false,
+      },
     ]);
     // `:id` is one segment: /me/skills/drafts/<id> is the editor, not a redirect.
     expect(
