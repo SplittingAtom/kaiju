@@ -104,6 +104,7 @@ const reviewDetail = obj({
     }),
   ),
   approveProblems: arr(problem),
+  rerunBlocked: nullable(problem),
 });
 
 const ReviewState = untyped("RegistryReviewState", obj({ id: uuid, state: versionState }));

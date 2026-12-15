@@ -63,7 +63,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const card = (name = "jira") => within(screen.getByRole("article", { name }));
+const card = (name = "jira") => within(screen.getByRole("dialog", { name }));
 const siteRow = (name = "jira") =>
   within(card(name).getByRole("region", { name: `For all Workspaces: ${name}` }));
 const workspaceRow = (name = "jira") =>
@@ -82,11 +82,17 @@ function routes(
   });
 }
 
+/** KOBE-999 (LP-6): a connector's forms open in a side panel from its name in the list. */
+async function openConnector(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  return within(await screen.findByRole("dialog", { name }));
+}
+
 describe("API keys for all Workspaces", () => {
   it("shows a Site row and a Workspace row, each with its own key field", async () => {
     routes();
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     expect(siteRow().getByText("No key set")).toBeTruthy();
     expect(siteRow().getByLabelText("API key for all Workspaces")).toBeTruthy();
     expect(workspaceRow().getByText("No key added")).toBeTruthy();
@@ -104,7 +110,7 @@ describe("API keys for all Workspaces", () => {
       { [`PUT ${SITE}/c-1`]: [201, { credential: siteCred() }] },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     const input = siteRow().getByLabelText("API key for all Workspaces") as HTMLInputElement;
     expect(input.type).toBe("password");
     await userEvent.type(input, KEY);
@@ -134,6 +140,7 @@ describe("API keys for all Workspaces", () => {
       },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
+    await openConnector("jira");
     await screen.findByText(/Key ending …9xyz/);
     await userEvent.type(siteRow().getByLabelText("API key for all Workspaces"), KEY);
     await userEvent.click(
@@ -160,7 +167,7 @@ describe("API keys for all Workspaces", () => {
       },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     await userEvent.type(siteRow().getByLabelText("API key for all Workspaces"), KEY);
     await userEvent.click(siteRow().getByRole("button", { name: "Set key for all Workspaces" }));
     expect(await screen.findByText("Your organization provides this key.")).toBeTruthy();
@@ -171,7 +178,7 @@ describe("which credential applies here", () => {
   it("says the Workspace key overrides the Site key", async () => {
     routes({ grants: [200, { grants: [grant] }], site: [200, { credentials: [siteCred()] }] });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     expect(
       workspaceRow().getByText(
         "Your Workspace credential is used here (it overrides your Site credential).",
@@ -186,7 +193,7 @@ describe("which credential applies here", () => {
       site: [200, { credentials: [siteCred()] }],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     expect(workspaceRow().getByText("This Workspace needs its own credential.")).toBeTruthy();
     expect(workspaceRow().queryByText("Using your Site credential.")).toBeNull();
   });
@@ -194,7 +201,7 @@ describe("which credential applies here", () => {
   it("has no Site row for a connector whose key the organization provides", async () => {
     routes({ connectors: [connector({ credential_source: "site", site_key_ready: true })] });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     expect(card().queryByRole("region", { name: /For all Workspaces/ })).toBeNull();
   });
 });
@@ -218,7 +225,7 @@ describe("Use this for all Workspaces (promote)", () => {
       },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     await userEvent.click(
       workspaceRow().getByRole("button", { name: "Use this for all Workspaces" }),
     );
@@ -244,7 +251,7 @@ describe("Use this for all Workspaces (promote)", () => {
       { [`POST ${SITE}/c-1/promote`]: [201, { credential: siteCred({ hint: "…cdef" }) }] },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     await userEvent.click(
       workspaceRow().getByRole("button", { name: "Use this for all Workspaces" }),
     );
@@ -269,7 +276,7 @@ describe("Use this for all Workspaces (promote)", () => {
       },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "jira" });
+    await openConnector("jira");
     await userEvent.click(
       workspaceRow().getByRole("button", { name: "Use this for all Workspaces" }),
     );
@@ -299,7 +306,7 @@ describe("Use this for all Workspaces with an OAuth sign-in (moves it)", () => {
       { [`POST ${SITE}/c-2/promote`]: [201, { credential: moved, moved: true }] },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     await userEvent.click(
       workspaceRow("massive").getByRole("button", { name: "Use this for all Workspaces" }),
     );
@@ -315,7 +322,7 @@ describe("Use this for all Workspaces with an OAuth sign-in (moves it)", () => {
   it("does nothing when the member cancels", async () => {
     const calls = routes({ connectors: [massive], grants: [200, { grants: [oauthGrant] }] });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     await userEvent.click(
       workspaceRow("massive").getByRole("button", { name: "Use this for all Workspaces" }),
     );
@@ -335,7 +342,7 @@ describe("OAuth for all Workspaces", () => {
       { [`POST ${SITE}/c-2/oauth/start`]: [200, { authorization_url: AUTHORIZE }] },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     expect(siteRow("massive").getByText("Not signed in")).toBeTruthy();
     await userEvent.click(
       siteRow("massive").getByRole("button", { name: "Sign in to massive for all Workspaces" }),
@@ -358,7 +365,7 @@ describe("OAuth for all Workspaces", () => {
       { [`DELETE ${SITE}/c-2`]: [204] },
     );
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     expect(siteRow("massive").getByText("Signed in")).toBeTruthy();
     expect(
       siteRow("massive").getByRole("button", {
@@ -392,7 +399,7 @@ describe("OAuth for all Workspaces", () => {
       ],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     expect(siteRow("massive").getByText("Sign-in expired, sign in again")).toBeTruthy();
   });
 });

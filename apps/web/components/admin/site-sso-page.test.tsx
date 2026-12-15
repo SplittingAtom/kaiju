@@ -1,6 +1,7 @@
-// @vitest-environment happy-dom
-import { cleanup, screen, within } from "@testing-library/react";
+// @vitest-environment jsdom
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { SiteSsoPage } from "./site/sso-page";
@@ -59,25 +60,40 @@ afterEach(() => {
 const body = (calls: ReturnType<typeof stubApi>, method: string) =>
   JSON.parse(String(must(calls.find((c) => c.method === method)).body)) as Record<string, unknown>;
 
-describe("site single sign-on page (KOBE-626)", () => {
-  it("lists providers; a Helm provider is read-only (ac-4)", async () => {
+async function noAxeViolations(container: HTMLElement) {
+  const result = await axe.run(container, {
+    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    // No layout in jsdom: contrast is checked by the theme tests and the browser spec.
+    rules: { "color-contrast": { enabled: false } },
+  });
+  expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
+describe("site single sign-on page (KOBE-626, list-first KOBE-997)", () => {
+  it("lists providers with a count; a Helm provider is read-only (ac-4)", async () => {
     stubApi({ [`GET ${BASE}`]: [200, { providers: [provider(), HELM] }] });
     renderSite(<SiteSsoPage />);
     const helmRow = must((await screen.findByRole("rowheader", { name: /^Corp/ })).closest("tr"));
+    expect(screen.getByRole("heading", { name: "Providers (2)" })).toBeTruthy();
     expect(within(helmRow).getByText("Set in Helm values")).toBeTruthy();
     expect(within(helmRow).getByText("Missing")).toBeTruthy();
-    expect(within(helmRow).getByRole("button", { name: /Test/ })).toBeTruthy();
+    expect(within(helmRow).getByRole("button", { name: "Test discovery for Corp" })).toBeTruthy();
+    expect(
+      within(helmRow).getByRole("button", { name: "SCIM provisioning for Corp" }),
+    ).toBeTruthy();
     for (const name of [/Edit/, /Turn (on|off)/, /Delete/]) {
       expect(within(helmRow).queryByRole("button", { name })).toBeNull();
     }
     const consoleRow = must(screen.getByRole("rowheader", { name: /^Contoso/ }).closest("tr"));
-    for (const name of [/Edit/, /Turn on/, /Delete/]) {
+    for (const name of ["Edit Contoso", "Turn on Contoso", "Delete Contoso"]) {
       expect(within(consoleRow).getByRole("button", { name })).toBeTruthy();
     }
+    const del = within(consoleRow).getByRole("button", { name: "Delete Contoso" });
+    expect(del.getAttribute("data-variant")).toBe("danger");
     expect(consoleRow.textContent).toContain("/api/auth/sso/callback/contoso");
   });
 
-  it("adds an Entra provider and clears the secret field after saving", async () => {
+  it("adds an Entra provider in the panel and clears the secret field after saving", async () => {
     const calls = stubApi({
       [`GET ${BASE}`]: [
         [200, { providers: [] }],
@@ -86,8 +102,13 @@ describe("site single sign-on page (KOBE-626)", () => {
       [`POST ${BASE}`]: [201, { provider: provider(), discovery: PASSED }],
     });
     renderSite(<SiteSsoPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Add provider" }));
-    const form = screen.getByRole("form", { name: "Add a provider" });
+    await screen.findByText("No identity provider yet.");
+    // LP-3: the + and the empty state's own button.
+    const adds = screen.getAllByRole("button", { name: "Add a provider" });
+    expect(adds).toHaveLength(2);
+    await userEvent.click(must(adds[0]));
+    const panel = await screen.findByRole("dialog", { name: "Add a provider" });
+    const form = within(panel).getByRole("form", { name: "Add a provider" });
     await userEvent.type(within(form).getByLabelText(/Display name/), "Contoso");
     await userEvent.type(within(form).getByLabelText(/Slug/), "contoso");
     await userEvent.type(within(form).getByLabelText(/Directory \(tenant\) ID/), TENANT);
@@ -97,6 +118,8 @@ describe("site single sign-on page (KOBE-626)", () => {
     await userEvent.type(secret, SECRET);
     await userEvent.click(within(form).getByRole("button", { name: "Add provider" }));
     expect(await screen.findByText(/Added Contoso/)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByRole("heading", { name: "Providers (1)" })).toBeTruthy();
     expect(body(calls, "POST")).toEqual({
       kind: "entra",
       tenantId: TENANT,
@@ -107,6 +130,26 @@ describe("site single sign-on page (KOBE-626)", () => {
       accessClaim: "roles",
     });
     expect(document.body.innerHTML).not.toContain(SECRET);
+  });
+
+  it("shows a save error inside the panel and keeps it open", async () => {
+    stubApi({
+      [`GET ${BASE}`]: [200, { providers: [] }],
+      [`POST ${BASE}`]: [409, { error: "slug_taken", message: "That slug is in use." }],
+    });
+    renderSite(<SiteSsoPage />);
+    await userEvent.click(
+      must((await screen.findAllByRole("button", { name: "Add a provider" }))[0]),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Add a provider" });
+    await userEvent.type(within(panel).getByLabelText(/Display name/), "Contoso");
+    await userEvent.type(within(panel).getByLabelText(/Slug/), "contoso");
+    await userEvent.type(within(panel).getByLabelText(/Directory \(tenant\) ID/), TENANT);
+    await userEvent.type(within(panel).getByLabelText(/Client ID/), "app-id");
+    await userEvent.type(within(panel).getByLabelText(/Client secret/), SECRET);
+    await userEvent.click(within(panel).getByRole("button", { name: "Add provider" }));
+    expect(await within(panel).findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Add a provider" })).toBeTruthy();
   });
 
   it("tests discovery on the form and shows each check", async () => {
@@ -132,32 +175,61 @@ describe("site single sign-on page (KOBE-626)", () => {
       ],
     });
     renderSite(<SiteSsoPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Add provider" }));
-    await userEvent.type(screen.getByLabelText(/Directory \(tenant\) ID/), "common");
-    await userEvent.click(screen.getByRole("button", { name: "Test discovery" }));
-    expect(await screen.findByText("Discovery failed")).toBeTruthy();
-    const checks = screen.getByRole("list", { name: "Discovery checks" });
+    await userEvent.click(
+      must((await screen.findAllByRole("button", { name: "Add a provider" }))[0]),
+    );
+    const panel = await screen.findByRole("dialog", { name: "Add a provider" });
+    await userEvent.type(within(panel).getByLabelText(/Directory \(tenant\) ID/), "common");
+    await userEvent.click(within(panel).getByRole("button", { name: "Test discovery" }));
+    expect(await within(panel).findByText("Discovery failed")).toBeTruthy();
+    const checks = within(panel).getByRole("list", { name: "Discovery checks" });
     expect(checks.textContent).toContain("Failed: Kaiju accepts only a tenant-specific issuer.");
     expect(body(calls, "POST")).toEqual({ kind: "entra", tenantId: "common" });
   });
 
-  it("edits without sending a secret unless one is typed", async () => {
+  it("edits from the row's icon without sending a secret unless one is typed", async () => {
     const calls = stubApi({
       [`GET ${BASE}`]: [200, { providers: [provider()] }],
       [`PATCH ${BASE}/p-1`]: [200, { provider: provider({ display_name: "Contoso Ltd" }) }],
     });
     renderSite(<SiteSsoPage />);
-    await userEvent.click(await screen.findByRole("button", { name: /Edit/ }));
-    const form = screen.getByRole("form", { name: "Edit provider" });
+    const edit = await screen.findByRole("button", { name: "Edit Contoso" });
+    await userEvent.click(edit);
+    const panel = await screen.findByRole("dialog", { name: "Edit Contoso" });
+    const form = within(panel).getByRole("form", { name: "Edit provider" });
     expect((within(form).getByLabelText(/Client secret/) as HTMLInputElement).value).toBe("");
     const name = within(form).getByLabelText(/Display name/);
     await userEvent.clear(name);
     await userEvent.type(name, "Contoso Ltd");
     await userEvent.click(within(form).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved Contoso Ltd.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(edit);
     const sent = body(calls, "PATCH");
     expect(sent).not.toHaveProperty("clientSecret");
     expect(sent).toMatchObject({ displayName: "Contoso Ltd", tenantId: TENANT });
+  });
+
+  it("opens a provider's details from its name, with Edit (LP-5)", async () => {
+    stubApi({ [`GET ${BASE}`]: [200, { providers: [provider(), HELM] }] });
+    renderSite(<SiteSsoPage />);
+    const name = await screen.findByRole("button", { name: "Contoso" });
+    expect(name.getAttribute("data-slot")).toBe("console-row-name");
+    await userEvent.click(name);
+    const panel = await screen.findByRole("dialog", { name: "Contoso" });
+    // A details view takes focus on its title.
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Contoso"));
+    expect(document.activeElement).not.toBe(name);
+    expect(within(panel).getByText("app-id")).toBeTruthy();
+    expect(within(panel).getByText(TENANT)).toBeTruthy();
+    await userEvent.click(within(panel).getByRole("button", { name: "Edit" }));
+    expect(await screen.findByRole("dialog", { name: "Edit Contoso" })).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // A Helm provider's details offer no Edit.
+    await userEvent.click(screen.getByRole("button", { name: "Corp" }));
+    const helm = await screen.findByRole("dialog", { name: "Corp" });
+    expect(within(helm).queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
   it("asks before turning a provider off", async () => {
@@ -166,11 +238,37 @@ describe("site single sign-on page (KOBE-626)", () => {
       [`PATCH ${BASE}/p-1`]: [200, { provider: provider() }],
     });
     renderSite(<SiteSsoPage />);
-    await userEvent.click(await screen.findByRole("button", { name: /Turn off/ }));
+    const off = await screen.findByRole("button", { name: "Turn off Contoso" });
+    expect(off.getAttribute("data-variant")).toBe("danger");
+    await userEvent.click(off);
     const text = await answerConfirm(/Turn off Contoso/, "Turn off");
     expect(text).toContain("sessions end now");
     expect(await screen.findByText("Contoso is off.")).toBeTruthy();
     expect(body(calls, "PATCH")).toEqual({ enabled: false });
+  });
+
+  it("deletes a provider after asking", async () => {
+    const calls = stubApi({
+      [`GET ${BASE}`]: [
+        [200, { providers: [provider()] }],
+        [200, { providers: [] }],
+      ],
+      [`DELETE ${BASE}/p-1`]: [204],
+    });
+    renderSite(<SiteSsoPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Delete Contoso" }));
+    await answerConfirm(/Delete Contoso/, "Delete");
+    expect(await screen.findByText("Deleted Contoso.")).toBeTruthy();
+    expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+  });
+
+  it("has no axe violations, list and panel", async () => {
+    stubApi({ [`GET ${BASE}`]: [200, { providers: [provider(), HELM] }] });
+    const { container } = renderSite(<SiteSsoPage />);
+    await screen.findByRole("button", { name: "Edit Contoso" });
+    await noAxeViolations(container);
+    await userEvent.click(screen.getByRole("button", { name: "Edit Contoso" }));
+    await noAxeViolations(await screen.findByRole("dialog", { name: "Edit Contoso" }));
   });
 });
 

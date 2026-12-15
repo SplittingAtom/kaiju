@@ -3,6 +3,7 @@ import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserNavigation } from "../../lib/admin/api/team/connector-grants";
+import { must } from "../../lib/testing/must";
 import { answerConfirm, forbidNativeConfirm, renderTeam, stubApi } from "../admin/testing";
 import { MyConnectorsPage } from "./my-connectors-page";
 
@@ -60,7 +61,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/me/connectors");
 });
 
-const card = () => within(screen.getByRole("article", { name: "massive" }));
+const card = () => within(screen.getByRole("dialog", { name: "massive" }));
 function routes(grants: unknown[], extra: Record<string, unknown> = {}) {
   return stubApi({
     ...GIT,
@@ -68,6 +69,12 @@ function routes(grants: unknown[], extra: Record<string, unknown> = {}) {
     [`GET ${GRANTS}`]: [200, { grants }],
     ...(extra as Record<string, never>),
   });
+}
+
+/** KOBE-999 (LP-6): a connector's forms open in a side panel from its name in the list. */
+async function openConnector(name: string) {
+  await userEvent.click(await screen.findByRole("button", { name }));
+  return within(await screen.findByRole("dialog", { name }));
 }
 
 describe("My connectors: OAuth (KOBE-835)", () => {
@@ -83,7 +90,7 @@ describe("My connectors: OAuth (KOBE-835)", () => {
   it("connects: starts the flow and sends the browser to the authorization server", async () => {
     const calls = routes([], { [START]: [200, { authorization_url: AUTHORIZE }] });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     expect(card().getByText("Not connected")).toBeTruthy();
     expect(card().queryByRole("button", { name: /Disconnect/ })).toBeNull();
     await userEvent.click(card().getByRole("button", { name: "Connect massive" }));
@@ -96,7 +103,7 @@ describe("My connectors: OAuth (KOBE-835)", () => {
   it("never follows an authorization URL that is not http(s)", async () => {
     routes([], { [START]: [200, { authorization_url: "javascript:alert(1)" }] });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     await userEvent.click(card().getByRole("button", { name: "Connect massive" }));
     expect(await screen.findByText(/sign-in page could not be opened/)).toBeTruthy();
     expect(assign).not.toHaveBeenCalled();
@@ -114,7 +121,7 @@ describe("My connectors: OAuth (KOBE-835)", () => {
   ])("shows the server's sentence for a %i on start", async (status, code, message) => {
     routes([], { [START]: [status, { code, message }] });
     renderTeam(<MyConnectorsPage />, MEMBER);
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     await userEvent.click(card().getByRole("button", { name: "Connect massive" }));
     expect(await screen.findByText(message)).toBeTruthy();
     expect(assign).not.toHaveBeenCalled();
@@ -132,6 +139,7 @@ describe("My connectors: OAuth (KOBE-835)", () => {
       [START]: [200, { authorization_url: AUTHORIZE }],
     });
     renderTeam(<MyConnectorsPage />, MEMBER);
+    await openConnector("massive");
     await screen.findByText("Connected");
     expect(card().getByRole("button", { name: "Reconnect massive" })).toBeTruthy();
     await userEvent.click(card().getByRole("button", { name: "Disconnect massive" }));
@@ -149,6 +157,7 @@ describe("My connectors: OAuth (KOBE-835)", () => {
   it("stays Connected after the access token ran out while Kaiju can renew it, showing when it connected", async () => {
     routes([grant(PAST, true)]);
     renderTeam(<MyConnectorsPage />, MEMBER);
+    await openConnector("massive");
     expect(await screen.findByText("Connected")).toBeTruthy();
     expect(card().queryByText(/Sign-in expired/)).toBeNull();
     const since = card().getByText(/First connected/);
@@ -158,6 +167,12 @@ describe("My connectors: OAuth (KOBE-835)", () => {
   it("says the sign-in expired only when Kaiju cannot renew it, and offers Reconnect", async () => {
     routes([grant(PAST, false)], { [START]: [200, { authorization_url: AUTHORIZE }] });
     renderTeam(<MyConnectorsPage />, MEMBER);
+    expect(
+      within(
+        must((await screen.findByRole("rowheader", { name: "massive" })).closest("tr")),
+      ).getByText("Sign-in needed"),
+    ).toBeTruthy();
+    await openConnector("massive");
     expect(await screen.findByText("Sign-in expired, reconnect")).toBeTruthy();
     expect(card().getByText(/cannot renew this sign-in by itself/)).toBeTruthy();
     await userEvent.click(card().getByRole("button", { name: "Reconnect massive" }));
@@ -177,7 +192,7 @@ describe("the sign-in result (KOBE-835)", () => {
     expect(await screen.findByText("Connected your account to massive.")).toBeTruthy();
     expect(window.location.search).toBe("?keep=1");
     // Announced once: a single notice, never replaced by a second one.
-    await screen.findByRole("article", { name: "massive" });
+    await openConnector("massive");
     expect(screen.getAllByText(/Connected your account/)).toHaveLength(1);
   });
 

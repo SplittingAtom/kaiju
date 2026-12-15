@@ -63,8 +63,30 @@ describe("Skill Registry settings (KOBE-330)", () => {
     });
     renderSite(<SkillRegistryPage />);
     await screen.findByText(NOT_READY);
+    await userEvent.type(screen.getByLabelText("Default model (model alias)"), "chat");
     await userEvent.click(screen.getByRole("button", { name: "Create the Registry team" }));
     expect(await screen.findByText(/Ready\. Site-side runs use the team Registry\./)).toBeTruthy();
+    const post = calls.find((c) => c.method === "POST");
+    expect(JSON.parse(String(post?.body))).toEqual({
+      name: "Skill Registry",
+      slug: "skill-registry",
+      defaultModelAlias: "chat",
+    });
+    // Other reviewers re-run only once the grant adds them to the team (KOBE-995).
+    expect(screen.getByText(/give other reviewers the Skill reviewer grant/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Site roles" }).getAttribute("href")).toBe(
+      "/admin/site/roles#skill-reviewers",
+    );
+  });
+
+  it("sends no default model when none is typed (KOBE-995)", async () => {
+    const calls = stubApi({
+      [`GET ${PATH}`]: [200, settings()],
+      [`POST ${TEAM_PATH}`]: [201, settings({ ready: true, registryTeam: TEAM })],
+    });
+    renderSite(<SkillRegistryPage />);
+    await screen.findByText(NOT_READY);
+    await userEvent.click(screen.getByRole("button", { name: "Create the Registry team" }));
     const post = calls.find((c) => c.method === "POST");
     expect(JSON.parse(String(post?.body))).toEqual({
       name: "Skill Registry",

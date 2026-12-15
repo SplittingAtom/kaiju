@@ -204,7 +204,7 @@ async function scanPackage(
 }
 
 /** The suite's model if the team enabled it, else the team's default (SK17: never silent). */
-async function runModelFor(
+export async function runModelFor(
   tx: KaijuTx,
   teamId: string,
   requested: string | undefined,

@@ -37,7 +37,7 @@ export function siteSkillRegistryRoutes(
     if (!body) return invalidRequest(c, "Send the team's name and slug.");
     const r = await createRegistryTeam(db, body, c.get("user").id);
     if (r.ok) return c.json(r.settings, 201);
-    return c.json({ code: r.code, message: r.message }, 409);
+    return c.json({ code: r.code, message: r.message }, r.code === "unknown_alias" ? 422 : 409);
   });
 
   app.get("/settings", async (c) => c.json(await readRegistrySettings(db)));

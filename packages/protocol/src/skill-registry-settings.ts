@@ -114,6 +114,11 @@ export type RegistrySettingsUpdate = z.infer<typeof registrySettingsUpdateSchema
 export const registryTeamCreateSchema = z.strictObject({
   name: z.string().trim().min(1).max(100),
   slug: z.string().regex(/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/),
+  /**
+   * A catalog alias enabled in the new team as its default model (KOBE-995), beside the Site
+   * judge; without one the Site judge is the default.
+   */
+  defaultModelAlias: registryJudgeAliasSchema.optional(),
 });
 export type RegistryTeamCreate = z.infer<typeof registryTeamCreateSchema>;
 

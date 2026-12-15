@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { useId } from "react";
+import { useSiteAccess } from "../console-context";
 import {
   acknowledgeFinding,
   cancelRerun,
@@ -23,7 +26,7 @@ import {
   TableRow,
 } from "../../ui/console";
 import { DateTime } from "../parts";
-import type { Mutation } from "../use-resource";
+import { PlacedStatus, type PlacedMutation } from "../placed-mutation";
 import { VERDICT_TONES } from "./skill-review-queue";
 
 const percent = (v: unknown) => (typeof v === "number" ? `${Math.round(v * 100)}%` : "—");
@@ -86,13 +89,15 @@ function RerunControl({
 }: {
   readonly detail: ReviewDetail;
   readonly open: boolean;
-  readonly mutation: Mutation;
+  readonly mutation: PlacedMutation;
   readonly onChanged: () => void;
 }) {
   const runs = detail.reruns;
   const running = runs.some((r) => r.status === "queued" || r.status === "running");
+  const blocked = detail.rerunBlocked ?? null;
+  const reasonId = useId();
   const run = async (fn: () => ReturnType<typeof rerunEvals>, notice: string) => {
-    if (await mutation.run(fn, () => notice)) onChanged();
+    if (await mutation.runAt("rerun", fn, () => notice)) onChanged();
   };
   return (
     <div className="mt-2">
@@ -155,10 +160,12 @@ function RerunControl({
           </TableBody>
         </Table>
       )}
+      {open && blocked && <RerunBlocked id={reasonId} problem={blocked} />}
       <div className="mt-2 flex flex-wrap gap-2">
         {open && (
           <Button
-            disabled={mutation.pending || running}
+            disabled={mutation.pending || running || blocked !== null}
+            aria-describedby={blocked ? reasonId : undefined}
             onClick={() =>
               void run(
                 () => rerunEvals(detail.id),
@@ -175,7 +182,38 @@ function RerunControl({
           </Button>
         )}
       </div>
+      <PlacedStatus mutation={mutation} place="rerun" />
     </div>
+  );
+}
+
+/** The Site roles section that gives the Skill reviewer grant, which joins the Registry team. */
+export const SKILL_REVIEWERS_HREF = "/admin/site/roles#skill-reviewers";
+
+/**
+ * Why Re-run evals is off for the caller (KOBE-995), said before they click: not a member of
+ * the Registry team (a Site admin gets the way to the grant), no model there, no Registry team,
+ * or their own submission.
+ */
+function RerunBlocked({
+  id,
+  problem,
+}: {
+  readonly id: string;
+  readonly problem: { readonly code: string; readonly message: string };
+}) {
+  const access = useSiteAccess();
+  const siteAdmin = access.siteRole === "admin" || access.siteRole === "owner";
+  return (
+    <Notice tone="info" role="status" id={id}>
+      <p>{problem.message}</p>
+      {problem.code === "not_registry_member" && siteAdmin && (
+        <p>
+          Give the grant on Site roles, under{" "}
+          <Link href={SKILL_REVIEWERS_HREF}>Skill reviewers</Link>.
+        </p>
+      )}
+    </Notice>
   );
 }
 
@@ -192,7 +230,7 @@ function Finding({
 }: {
   readonly f: ReviewFinding;
   readonly open: boolean;
-  readonly mutation: Mutation;
+  readonly mutation: PlacedMutation;
   readonly onAcknowledge: (key: string) => void;
 }) {
   return (
@@ -227,6 +265,7 @@ function Finding({
             Acknowledge
           </Button>
         ) : null)}
+      <PlacedStatus mutation={mutation} place={`ack:${f.key}`} />
     </li>
   );
 }
@@ -256,7 +295,7 @@ function ExternalScan({
   readonly state: ExternalScanState | undefined;
   readonly findings: readonly ReviewFinding[];
   readonly open: boolean;
-  readonly mutation: Mutation;
+  readonly mutation: PlacedMutation;
   readonly onAcknowledge: (key: string) => void;
 }) {
   if (!state) return null;
@@ -320,7 +359,7 @@ export function ReviewEvidence({
   onChanged,
 }: {
   readonly detail: ReviewDetail;
-  readonly mutation: Mutation;
+  readonly mutation: PlacedMutation;
   readonly onChanged: () => void;
 }) {
   const findings = detail.findings.filter((f) => f.source !== "external");
@@ -329,7 +368,8 @@ export function ReviewEvidence({
   const p = detail.provenance as { fromConversation?: boolean };
   const acknowledge = async (key: string) => {
     if (
-      await mutation.run(
+      await mutation.runAt(
+        `ack:${key}`,
         () => acknowledgeFinding(detail.id, key),
         () => "Acknowledged.",
       )
