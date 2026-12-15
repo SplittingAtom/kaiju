@@ -339,7 +339,9 @@ export function PricesFields({
       <p id={help} className="m-0 mb-2 text-sm text-console-muted">
         Set input and output together, or neither. An unpriced model&apos;s calls cost $0: tokens
         are still counted, but dollar budgets don&apos;t cap it. Empty cache prices use the input
-        price. A price change applies from the moment you save; past spend keeps its price.
+        price; empty long-prompt cache prices use the cache price raised in the same proportion as
+        the input price. A price change applies from the moment you save; past spend keeps its
+        price.
       </p>
       <p role="status" className="m-0 mb-2 text-sm">
         {prefilled && usable ? "Prefilled from models.dev: check the prices, then save. " : ""}
@@ -391,14 +393,14 @@ export function PricesFields({
             value={choice.tier.cacheRead}
             onChange={(v) => choice.setTier("cacheRead", v)}
             describedBy={help}
-            placeholder="Long input price"
+            placeholder="Scaled cache price"
           />
           <PriceInput
             label="Long cache write"
             value={choice.tier.cacheWrite}
             onChange={(v) => choice.setTier("cacheWrite", v)}
             describedBy={help}
-            placeholder="Long input price"
+            placeholder="Scaled cache price"
           />
         </FormRow>
       )}

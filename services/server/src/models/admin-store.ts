@@ -81,7 +81,7 @@ export interface CatalogView {
   readonly cache_write_usd_per_mtok: number | null;
   /**
    * KOBE-977 (MP-6): prices for a prompt (input + cache tokens) above `threshold_tokens`; null:
-   * one price for every prompt. Cache prices null: the tier's input price.
+   * one price for every prompt. Cache prices null: the normal cache price scaled by long input / input.
    */
   readonly long_prompt: LongPromptView | null;
   readonly created_at: string;

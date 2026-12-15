@@ -49,11 +49,23 @@ const tokens = (n: number) => Math.min(MAX_TOKENS, Math.max(0, Math.round(n)));
 const millis = (n: number) => Math.min(MAX_TOKENS, Math.max(0, Math.round(n)));
 
 /**
- * The price of call `v` (KOBE-977): for each catalog alias, its `model_prices` row in effect at
- * the call's time (`v.at`); of those naming the call's model and priced, the one giving the
+ * A long-prompt cache price left blank (KOBE-977 review): the normal cache price (itself
+ * defaulting to the input price) scaled by long input / normal input, so a blank stays in the
+ * provider's usual cache ratio instead of jumping to the long input price.
+ */
+const scaledCache = (column: string) =>
+  sql.raw(
+    `COALESCE(${column}, c.input_usd_per_mtok) * c.long_input_usd_per_mtok / NULLIF(c.input_usd_per_mtok, 0), c.long_input_usd_per_mtok`,
+  );
+
+/**
+ * The price of call `v` (KOBE-977): for each catalog alias, its `model_prices` row in effect when
+ * the call is recorded (the database's clock, `now()`: the caller's clock may differ, and a
+ * price must never miss a call made just after it was saved); of those naming the call's model and priced, the one giving the
  * highest cost (several aliases may name one model: a budget never under-counts). A prompt (input
  * + cache read + cache write tokens) above the row's long-prompt threshold is charged at the
- * long-prompt prices. Cache prices default to the input price of the same tier. Yields `id`
+ * long-prompt prices. Blank cache prices default to the input price; in the tier, to the normal
+ * cache price scaled like the input price. Yields `id`
  * and `cost` (dollars), no row when the model has no price.
  */
 const PRICE_AT_CALL_SQL = sql`
@@ -61,8 +73,10 @@ const PRICE_AT_CALL_SQL = sql`
                    (CASE WHEN tier.long THEN
                       v.input_tokens * c.long_input_usd_per_mtok
                       + v.output_tokens * c.long_output_usd_per_mtok
-                      + v.cache_read_tokens * COALESCE(c.long_cache_read_usd_per_mtok, c.long_input_usd_per_mtok)
-                      + v.cache_write_tokens * COALESCE(c.long_cache_write_usd_per_mtok, c.long_input_usd_per_mtok)
+                      + v.cache_read_tokens * COALESCE(c.long_cache_read_usd_per_mtok,
+                          ${scaledCache("c.cache_read_usd_per_mtok")})
+                      + v.cache_write_tokens * COALESCE(c.long_cache_write_usd_per_mtok,
+                          ${scaledCache("c.cache_write_usd_per_mtok")})
                     ELSE
                       v.input_tokens * c.input_usd_per_mtok + v.output_tokens * c.output_usd_per_mtok
                       + v.cache_read_tokens * COALESCE(c.cache_read_usd_per_mtok, c.input_usd_per_mtok)
@@ -70,7 +84,7 @@ const PRICE_AT_CALL_SQL = sql`
                     END) / 1000000 AS cost
               FROM (SELECT DISTINCT ON (m.alias) m.*
                       FROM model_prices m
-                     WHERE m.effective_from <= v.at
+                     WHERE m.effective_from <= now()
                      ORDER BY m.alias, m.effective_from DESC, m.id) c
               JOIN model_providers p ON p.id = c.provider_id
              CROSS JOIN LATERAL (

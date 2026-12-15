@@ -68,13 +68,6 @@ async function usageOf(id: string) {
   return row;
 }
 
-/** The database's clock (prices are dated by it; the test host's clock may differ). */
-async function dbNow(): Promise<Date> {
-  const res = await app.db.execute<{ now: string }>(sql`SELECT clock_timestamp()::text AS now`);
-  return new Date(String(res.rows[0]?.now));
-}
-const later = async () => new Date((await dbNow()).getTime() + 1000);
-
 const history = (alias: string) =>
   app.db
     .select()
@@ -152,7 +145,7 @@ describe("model_prices history", () => {
 });
 
 describe("cost at the price in effect", () => {
-  it("charges a call at the price of its time and records the price row it used", async () => {
+  it("charges a call at the price in effect when it is recorded (database clock) and records the row", async () => {
     const alias = `${tag}-eff`;
     await app.db.insert(modelCatalog).values({
       alias,
@@ -164,20 +157,18 @@ describe("cost at the price in effect", () => {
     });
     const before = record({ model: gateway("eff") });
     await recordModelUsage(app.db, [before]);
-    const startedBeforeChange = await dbNow();
     await app.db
       .update(modelCatalog)
       .set({ inputUsdPerMtok: 5, outputUsdPerMtok: 5 })
       .where(eq(modelCatalog.alias, alias));
-    const after = record({ model: gateway("eff"), at: await later() });
-    // Started before the change, recorded after it: the old price.
-    const late = record({ model: gateway("eff"), at: startedBeforeChange });
-    await recordModelUsage(app.db, [after, late]);
+    // The caller's clock may lag the database's: a call stamped a minute before the change, and
+    // recorded after it, is still priced (at the new price), never left unpriced.
+    const skewed = record({ model: gateway("eff"), at: new Date(Date.now() - 60_000) });
+    await recordModelUsage(app.db, [skewed]);
 
     const [first, second] = await history(alias);
     expect(await usageOf(before.id)).toMatchObject({ costUsd: 1, priceId: first?.id });
-    expect(await usageOf(after.id)).toMatchObject({ costUsd: 5, priceId: second?.id });
-    expect(await usageOf(late.id)).toMatchObject({ costUsd: 1, priceId: first?.id });
+    expect(await usageOf(skewed.id)).toMatchObject({ costUsd: 5, priceId: second?.id });
     // The change never rewrote the earlier row.
     expect((await usageOf(before.id))?.costUsd).toBe(1);
   });
@@ -193,7 +184,7 @@ describe("cost at the price in effect", () => {
       createdBy: userId,
     });
     await app.db.delete(modelCatalog).where(eq(modelCatalog.alias, alias));
-    const call = record({ model: gateway("gone"), at: await later() });
+    const call = record({ model: gateway("gone") });
     await recordModelUsage(app.db, [call]);
     expect(await usageOf(call.id)).toMatchObject({ costUsd: null, priceId: null });
   });
@@ -238,6 +229,32 @@ describe("long-prompt tier (MP-6)", () => {
     expect((await usageOf(atThreshold.id))?.costUsd).toBeCloseTo(0.345, 9);
     // 100000 × 6 + 100000 × 0.6 + 1 × 6 + 1000 × 22.5 = 682506 µ$
     expect((await usageOf(above.id))?.costUsd).toBeCloseTo(0.682506, 9);
+  });
+
+  it("scales the normal cache price for a blank long-prompt cache price", async () => {
+    const scaled = `${tag}-scaled`;
+    await app.db.insert(modelCatalog).values({
+      alias: scaled,
+      providerId,
+      model: "scaled",
+      inputUsdPerMtok: 3,
+      outputUsdPerMtok: 15,
+      cacheReadUsdPerMtok: 0.3,
+      longPromptTokens: 200_000,
+      longInputUsdPerMtok: 6,
+      longOutputUsdPerMtok: 22.5,
+      createdBy: userId,
+    });
+    const call = record({
+      model: gateway("scaled"),
+      inputTokens: 1_000,
+      cacheReadTokens: 300_000,
+      outputTokens: 0,
+    });
+    await recordModelUsage(app.db, [call]);
+    // Cache reads at 0.3 × 6 / 3 = 0.6 (not the long input price, 6): 1000 × 6 + 300000 × 0.6
+    // = 186000 µ$.
+    expect((await usageOf(call.id))?.costUsd).toBeCloseTo(0.186, 9);
   });
 
   it("reserves budgets at the higher of the base and tier prices", async () => {

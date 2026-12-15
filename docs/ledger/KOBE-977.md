@@ -21,11 +21,13 @@ optional long-prompt tier per model.
   change, removal or rename (`retired`). An alias's first row is effective from `-infinity` (a
   late-recorded call that started before the alias existed is charged as before); later rows from
   `clock_timestamp()`. Migration 0294 (schema) + 0295 (custom: trigger, backfill).
-- **Cost at call time:** `recordModelUsage` charges each call at every alias's row in effect at
-  `v.at`, picks the alias giving the highest cost (was: highest price per kind; `usage.db.test`
+- **Cost when recorded:** `recordModelUsage` charges each call at every alias's row in effect at
+  `now()`, picks the alias giving the highest cost (was: highest price per kind; `usage.db.test`
   expectation updated, 0.046 → 0.073) and stores it in `run_usage.price_id` (no FK: the history is
   never deleted). Long prompt = input + cache read + cache write tokens > threshold; then every
-  token at the tier's prices, cache prices defaulting to the tier's input price.
+  token at the tier's prices; blank tier cache prices = normal cache price × long input / input
+  (review M2). Calls are priced at the row in effect at `now()` (DB clock) when recorded, not at
+  the caller's `v.at` (review M1: clock skew left calls just after a change unpriced).
 - **Reservations** (`loadGatewayPrices`) use the higher of base and tier prices (never
   under-count). Eval/trigger-test estimates are unchanged (base prices).
 - **Audit:** `models.catalog.changed` keeps "prices changed, not the amounts" (KOBE-43 test) and

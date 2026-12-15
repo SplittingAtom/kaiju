@@ -122,7 +122,7 @@ const priceColumns = () => ({
   /**
    * One optional long-prompt tier (KOBE-977, MP-6): a call whose prompt (input + cache read +
    * cache write tokens) is above `longPromptTokens` is charged at these prices instead; cache
-   * prices default to the long input price. Set only on top of the base prices.
+   * prices default to the normal cache price scaled by long input / input. Set only on top of the base prices.
    */
   longPromptTokens: integer(),
   longInputUsdPerMtok: price(),

@@ -135,7 +135,7 @@ describe("suggestPrices", () => {
     const local = {
       id: "ollama",
       kind: "ollama",
-      baseUrl: "http://192.168.1.10:11434",
+      baseUrl: "http://192.0.2.10:11434",
     } as const;
     expect(candidateProviders(list, local)).toEqual([]);
     expect(suggestPrices(list, local, "gpt-oss:120b")).toBeNull();

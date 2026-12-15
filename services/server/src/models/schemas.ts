@@ -112,7 +112,7 @@ const priceSchema = z
 
 /**
  * One optional long-prompt tier (KOBE-977, MP-6): a call whose prompt (input + cache tokens) is
- * above `threshold_tokens` is charged at these prices; cache prices default to its input price.
+ * above `threshold_tokens` is charged at these prices; blank cache prices default to the normal cache price scaled by long input / input.
  * Null removes it. Needs the base input and output prices.
  */
 const longPromptSchema = z

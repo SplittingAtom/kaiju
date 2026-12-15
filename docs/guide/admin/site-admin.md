@@ -353,7 +353,8 @@ whether one stopped (see the install guide's "Workspace deletion").
   input and output together or neither; empty cache prices use the input price. **Charge more
   for long prompts** adds one long-prompt tier: from **Above (prompt tokens)** (input plus cached
   tokens of one call, for example 200,000) every token of that call is charged at the **Long
-  input**, **Long output** and long cache prices. The catalog's **Prices per million tokens**
+  input**, **Long output** and long cache prices (empty long cache prices are the normal cache
+  price raised in the same proportion as the input price). The catalog's **Prices per million tokens**
   column shows them; a model without input and output prices shows **Unpriced**: its calls cost
   $0 (tokens are still counted) and dollar budgets don't cap it, so the **Model prices** section
   lists the unpriced models and the budget pages warn about them. Kaiju suggests the prices
