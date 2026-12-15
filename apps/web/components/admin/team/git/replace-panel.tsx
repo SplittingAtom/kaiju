@@ -11,7 +11,8 @@ import {
 import { gitErrorMessage, insufficientReport } from "../../../../lib/admin/git/errors";
 import { checkBaseUrl } from "../../../../lib/admin/git/address";
 import { providerName } from "../../../../lib/admin/git/labels";
-import { Button, Dialog, DialogClose, Notice } from "../../../ui/console";
+import { Button, EntityPanel, Notice } from "../../../ui/console";
+import { CancelButton } from "./cancel-button";
 import { CredentialFields, type CredentialHandle } from "./credential-fields";
 import { PermissionsHelp } from "./permissions-help";
 import { TestReportView } from "./test-report";
@@ -19,9 +20,9 @@ import { TestReportView } from "./test-report";
 /**
  * Replace credential (G8): the new token or key is tested on the host before it is stored; the
  * old one is overwritten. The secret is read from its field at submit and wiped on success; the
- * fields unmount (and drop it) when the dialog closes.
+ * fields unmount (and drop it) when the side panel closes.
  */
-export function ReplaceCredentialDialog({
+export function ReplaceCredentialPanel({
   open,
   onOpenChange,
   teamId,
@@ -37,7 +38,7 @@ export function ReplaceCredentialDialog({
   readonly onReplaced: (saved: GitSaved) => void;
 }) {
   return (
-    <Dialog
+    <EntityPanel
       open={open}
       onOpenChange={onOpenChange}
       title={`Replace the credential of ${connection.displayName}`}
@@ -54,7 +55,7 @@ export function ReplaceCredentialDialog({
           }}
         />
       ) : null}
-    </Dialog>
+    </EntityPanel>
   );
 }
 
@@ -130,9 +131,7 @@ function ReplaceForm({
         </div>
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <DialogClose asChild>
-          <Button>Cancel</Button>
-        </DialogClose>
+        <CancelButton />
         <Button type="submit" variant="primary" disabled={pending} aria-busy={pending}>
           Test and replace
         </Button>
