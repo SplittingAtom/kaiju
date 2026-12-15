@@ -123,6 +123,14 @@ const auditQuery = {
   actorId: { type: "string", format: "uuid" },
   since: { type: "string", format: "date-time" },
   until: { type: "string", format: "date-time" },
+  q: {
+    type: "string",
+    minLength: 3,
+    maxLength: 200,
+    description:
+      "Free text matched against the action and the target's values (KOBE-972). Searches are " +
+      "rate limited per admin (60 a minute).",
+  },
 };
 
 const teamAuditEvent = obj({
@@ -359,12 +367,24 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
         renamedToolSegments: RENAMED_TOOL_SEGMENTS,
       }),
     ),
+    errors: ["400", "429"],
+  },
+  "get /v1/team/audit/events/{id}": {
+    response: untyped(
+      "TeamAuditEventPermalink",
+      obj({ event: teamAuditEvent, renamedToolSegments: RENAMED_TOOL_SEGMENTS }),
+    ),
+    errors: ["400", "404"],
   },
   "get /v1/team/audit/export": {
     query: {
       format: { type: "string", enum: ["csv", "jsonl"] },
       since: { type: "string", format: "date-time" },
       until: { type: "string", format: "date-time" },
+      action: auditQuery.action,
+      category: auditQuery.category,
+      actorId: auditQuery.actorId,
+      q: auditQuery.q,
     },
     requiredQuery: ["format"],
     produces: "text/csv",

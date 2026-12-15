@@ -389,6 +389,8 @@ export const GOVERNANCE_EVENTS = {
     to: z.iso.datetime({ offset: true }).optional(),
     rows: count,
     complete: z.boolean(),
+    /** KOBE-972: the download was narrowed by action, category, actor, Workspace or search. */
+    filtered: z.boolean().optional(),
   }),
   /** Written once after the chain v2 upgrade (server): the seal over every v1 row (hex SHA-256). */
   "audit.chain.upgraded": event("site", {

@@ -314,6 +314,7 @@ export const sitePeopleAreas: readonly CatalogArea[] = [
     details: siteComplianceDetails,
     entries: [
       ["get", "/v1/site/audit", "List audit events across the site", AUDIT],
+      ["get", "/v1/site/audit/events/{id}", "Show one audit event (a permalink)", AUDIT],
       [
         "get",
         "/v1/site/audit/export",

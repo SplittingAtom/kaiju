@@ -1,3 +1,5 @@
+import type { AuditSearchWall } from "@kaiju/db";
+
 /**
  * The Site audit view of Workspace events (KOBE-666, Gate C decision 3; SM20): `/v1/site/audit`
  * and its export are inside the Site wall. An event that belongs to a Workspace (`teamId` set)
@@ -182,6 +184,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "fileCount",
   "fileId",
   "files",
+  // KOBE-972 audit.exported: whether the download was narrowed by filters (never which ones).
+  "filtered",
   "findings",
   "findingsSha256",
   "fixtures",
@@ -419,6 +423,14 @@ export const SITE_HIDDEN_BY_ACTION: Readonly<Record<string, readonly string[]>> 
   // A thread folder's name is the member's own label for their conversations.
   "thread_folder.created": ["name"],
   "thread_folder.deleted": ["name"],
+  // KOBE-972: a rename's old and new names are folder names too (`from`/`to` mean ids elsewhere).
+  "thread_folder.renamed": ["from", "to"],
+  // Chris, 2026-12-14 (KOBE-972 review): a skill draft can be named from a conversation, and a
+  // tool call's reason is free text about one; the Workspace's own log keeps both.
+  "skill.draft.created": ["name"],
+  "mcp.tool_call": ["reason"],
+  // Chris, 2026-12-15: a team skill's old and new names on a rename, like draft names.
+  "skill.team.renamed": ["from", "to"],
 };
 
 interface AuditEventLike {
@@ -426,6 +438,112 @@ interface AuditEventLike {
   readonly teamId: string | null;
   readonly target: Record<string, unknown>;
 }
+
+/**
+ * Keys that can carry what a member wrote or named (KOBE-972 review): a Workspace event shows one
+ * of them to the Site only when this review list names the action and the key. A new event, or a
+ * new such key on an event, fails `site-view.test.ts` until someone checks that the value is an
+ * enum, an id or a label the Site may see, and adds it here (or hides it per action above).
+ */
+export const SITE_CONTENT_KEYS: ReadonlySet<string> = new Set([
+  "name",
+  "from",
+  "to",
+  "value",
+  "reason",
+  "requestReason",
+  "cancelReason",
+]);
+
+/** Reviewed: the content-like keys each Workspace action shows the Site (enums, ids, labels). */
+export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly string[]>> = {
+  "approval.rejected": ["reason"],
+  "audit.exported": ["from", "to"],
+  "egress.connection": ["from", "reason", "to"],
+  "egress.git_push": ["reason"],
+  "git.connection.test_failed": ["reason"],
+  "git.repo.host_state_changed": ["from", "to"],
+  "git.settings.updated": ["value"],
+  "governance.break_glass.revoked": ["reason"],
+  "governance.workspace_deletion.cancelled": ["cancelReason", "requestReason"],
+  "governance.workspace_deletion.denied": ["requestReason"],
+  "governance.workspace_deletion.halted": ["reason"],
+  "governance.workspace_deletion.requested": ["requestReason"],
+  "governance.workspace_deletion.withdrawn": ["requestReason"],
+  "identity.member.role_changed": ["from", "to"],
+  "identity.team.created": ["name"],
+  "identity.team.renamed": ["name"],
+  "mcp.app_call": ["reason"],
+  "mcp.app_card_dropped": ["reason"],
+  "mcp.app_grant.cleared": ["reason"],
+  "mcp.app_grant.granted": ["name"],
+  "mcp.app_grant.revoked": ["name"],
+  "mcp.connector.team_changed": ["name"],
+  "mcp.context_starters_sample": ["reason"],
+  "mcp.grant.added": ["name"],
+  "mcp.grant.refresh_failed": ["name", "reason"],
+  "mcp.grant.refused": ["name", "reason"],
+  "mcp.grant.removed": ["name", "reason"],
+  "mcp.grant.replaced": ["name"],
+  "mcp.kobe.team_level_changed": ["from", "to"],
+  "mcp.list_refused": ["reason"],
+  "memory.pass.failed": ["reason"],
+  "project.checkout_discarded": ["reason"],
+  "project.member_role_changed": ["from", "to"],
+  "project.visibility_changed": ["from", "to"],
+  "quick_setup.change": ["from", "name", "to"],
+  "retention.eval_cases_purged": ["reason"],
+  "retention.memory_learning_purged": ["reason"],
+  "retention.memory_purged": ["reason"],
+  "retention.purged": ["reason"],
+  "retention.semantic_memory_purged": ["reason"],
+  "retention.skill_drafts_purged": ["reason"],
+  "run.cancelled": ["reason"],
+  "sandbox.artifact_refused": ["reason"],
+  "sandbox.destroyed": ["reason"],
+  "sandbox.file_share_refused": ["reason"],
+  "sandbox.memory_refused": ["reason"],
+  "sandbox.project_file_refused": ["reason"],
+  "sandbox.skill_draft_refused": ["reason"],
+  "sandbox.token_rejected": ["reason"],
+  "sandbox.volume_proof": ["reason"],
+  "sandbox.volume_rebuild_refused": ["reason"],
+  "sandbox.volume_rebuilt": ["reason"],
+  "sandbox.web_search_refused": ["reason"],
+  "skill.catalog.blocked": ["name"],
+  "skill.catalog.configured": ["name"],
+  "skill.catalog.pin_moved": ["from", "name", "to"],
+  "skill.catalog.removed": ["name"],
+  "skill.catalog.rolled_back": ["from", "name", "to"],
+  "skill.catalog.team_request_dismissed": ["name"],
+  "skill.catalog.team_requested": ["name"],
+  "skill.catalog.unblocked": ["name"],
+  "skill.default.applied": ["name"],
+  "skill.default.restored": ["name"],
+  "skill.enablement.changed": ["name"],
+  "skill.exported": ["name"],
+  "skill.manifest.generated": ["from"],
+  "skill.member_add.added": ["name"],
+  "skill.member_add.changed": ["name"],
+  "skill.member_add.removed": ["name"],
+  "skill.rescan.suspended": ["reason"],
+  "thread.filed": ["from", "to"],
+  "thread.model_changed": ["from", "to"],
+  "thread.moved": ["from", "to"],
+  "thread.sharing_changed": ["from"],
+  "thread_folder.moved": ["from", "to"],
+  "workspace.upload_refused": ["reason"],
+  "workspace.upload_scan_refused": ["reason"],
+};
+
+/**
+ * What a Site audit search (`q`, KOBE-972) may match in a Workspace event: the same allow-list,
+ * so a search can never find an event by a value the view hides.
+ */
+export const SITE_SEARCH_WALL: AuditSearchWall = {
+  visibleKeys: SITE_VIEW_TARGET_KEYS,
+  hiddenByAction: SITE_HIDDEN_BY_ACTION,
+};
 
 /** The target as the Site audit view shows it (as stored for Site-level events). */
 export function siteViewTarget(e: AuditEventLike): Record<string, unknown> {
