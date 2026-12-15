@@ -100,6 +100,23 @@ page with more.
 | **Model provider errors**  | Model calls the provider (or the model gateway in front of it) answered with a server error or "too many requests", as a share of all calls, and which providers | **Usage**                                   |
 | **Most used skills**       | The team and catalog skills its members' agents read most. Members' personal skills are never named here: they are theirs                                        | **Skills**                                  |
 
+### Trends
+
+Five tiles also lead with a trend: **Conversations and runs** (runs), **Failures** (failed runs),
+**Tokens and spend** (spend), **Approvals** (approvals asked) and **Model provider errors**. Each
+shows its total over the range, the change against the same number of days before it, and a
+sparkline with one point per day (days without activity count as 0; the last point is today so
+far). Days are calendar days in your browser's time zone.
+
+- **Range**: the **7d | 30d** switch above the tiles changes every sparkline at once. 7 days is
+  the default; your choice is remembered for you on every device.
+- **Change**: an arrow and a percentage, for example **▲ 39%**. Fewer failures or provider errors
+  is shown in green and more in red; runs, spend and approvals are neither good nor bad, so their
+  change stays grey. **new** means there were none in the period before, **0%** no change.
+- **Each day's value**: point at the sparkline, or tab to it and use the arrow keys (Home and End
+  jump to the first and last day, Escape hides the value). A screen reader reads the whole series
+  and the change as text instead of the drawing.
+
 Each tile shows only to the team admins whose role opens its detail page. The figures come from
 what Kaiju already records (runs, their tool results, model usage, approvals and budgets) and are
 refreshed every minute while the page is open (they pause in a background tab). A tile that could

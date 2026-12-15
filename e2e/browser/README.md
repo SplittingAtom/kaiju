@@ -320,6 +320,14 @@ show the summed runs, the top Workspaces and a status per system health check. T
 the tiles for 60 s, so the spec waits up to 150 s. One model call:
 `npx playwright test admin-summary`.
 
+## Console homes: sparklines (KOBE-978)
+
+`console-sparklines.spec.ts`: `KAIJU_USER` (a Team admin and site Owner or Admin) sees each
+numeric Health and usage tile on the Workspace console home lead with its total "in 7 days", the
+change and a sparkline whose days show on focus (arrow keys, Escape); **30d** changes every tile,
+is still chosen after a reload and on the Site console home; the spec puts **7d** back at the end.
+No model call: `npx playwright test console-sparklines`.
+
 ## System health (KOBE-931)
 
 `system-health.spec.ts`: `KAIJU_USER` (the Owner or a site Admin) opens Site console → System →

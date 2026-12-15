@@ -95,6 +95,11 @@ workspace for the last 24 hours and the last 7 days. Two more tiles:
   features can still be OK; Unknown ranks below Warning. The tile's **Details** link
   opens the [System health](system-health.md) page, with every check, its thresholds and what to do.
 
+The tiles with a number lead with the same trends as on a Team console home (see
+[Trends](team-admin.md#trends)): the total over 7 or 30 days, summed over every workspace, its
+change against the period before, and a sparkline of the days. The **7d | 30d** switch above the
+tiles is remembered for you and shared with the Team console homes.
+
 Tool-call failures, median answer times and the most used skills are per workspace only (they
 are on each Team console home). The tiles are for site admins (the System health tile for the
 Owner and Admins who manage site settings), refresh every minute while the page is open, and a

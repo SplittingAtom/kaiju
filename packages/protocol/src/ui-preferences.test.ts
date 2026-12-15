@@ -95,6 +95,18 @@ describe("uiPreferencesSchema", () => {
     expect(readUiPreferences({ split_panes: { wide: { side: "half" } } })).toEqual({});
   });
 
+  it("keeps the console sparklines' range, 7 or 30 days (KOBE-978)", () => {
+    expect(uiPreferencesSchema.parse({ console_trend_days: 30 })).toEqual({
+      console_trend_days: 30,
+    });
+    for (const bad of [14, "7", 0, null]) {
+      expect(uiPreferencesSchema.safeParse({ console_trend_days: bad }).success).toBe(false);
+    }
+    expect(readUiPreferences({ console_trend_days: 90, rail_collapsed: true })).toEqual({
+      rail_collapsed: true,
+    });
+  });
+
   it("keeps the last seen release note's id (KOBE-1000)", () => {
     const id = "2026-12-11-2100-whats-new-dialog";
     const both = { last_seen_release_member: id, last_seen_release_admin: id };

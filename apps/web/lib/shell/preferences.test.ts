@@ -129,6 +129,14 @@ describe("wire", () => {
     });
   });
 
+  it("reads and writes the console sparklines' range (KOBE-978)", () => {
+    expect(readPreferences({ preferences: { consoleTrendDays: 30 } })).toEqual({
+      consoleTrendDays: 30,
+    });
+    expect(readPreferences({ preferences: { consoleTrendDays: 14 } })).toEqual({});
+    expect(toWire({ consoleTrendDays: 7 })).toEqual({ console_trend_days: 7 });
+  });
+
   it("writes only the keys that changed, in wire casing", () => {
     expect(toWire({ railCollapsed: false })).toEqual({ rail_collapsed: false });
     expect(toWire({ railWidth: 360, artifactWidth: null })).toEqual({

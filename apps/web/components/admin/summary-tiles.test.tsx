@@ -1,15 +1,30 @@
 // @vitest-environment happy-dom
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import axe from "axe-core";
+import type { ReactElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConsoleOverview } from "./overview";
 import { durationText, formatTokens, formatUsd, rateText, SummaryTiles } from "./summary-tiles";
 import { TeamAuditPage } from "./team/audit-page";
 import { forbidNativeConfirm, renderSite, renderTeam, stubApi } from "./testing";
+import { summaryQuery } from "../../lib/admin/api/summary";
+import {
+  LayoutPreferencesContext,
+  type LayoutPreferences,
+  type LayoutPreferencesApi,
+} from "../../lib/shell/preferences";
 
 // KOBE-852 (AO-3): health and usage tiles on the Workspace and Site console homes.
 
-const TEAM_URL = "GET /v1/team/summary";
-const SITE_URL = "GET /v1/site/summary";
+const TEAM_URL = `GET /v1/team/summary${summaryQuery(7)}`;
+const TEAM_URL_30 = `GET /v1/team/summary${summaryQuery(30)}`;
+const SITE_URL = `GET /v1/site/summary${summaryQuery(7)}`;
+const DAYS = ["09", "10", "11", "12", "13", "14", "15"].map((d) => `2026-12-${d}`);
+/** KOBE-978: a tile's daily series. */
+const trend = (values: number[], previous: number) => ({
+  points: values.map((value, i) => ({ day: DAYS[i] ?? `2026-11-${10 + i}`, value })),
+  previous,
+});
 const WINDOWS = { day: "2026-11-27T12:00:00.000Z", week: "2026-11-21T12:00:00.000Z" };
 const w = <T,>(day: T, week: T) => ({ day, week });
 
@@ -20,18 +35,24 @@ const teamBody = {
     {
       kind: "runs",
       href: "/admin/team/usage",
-      data: w(
-        { runs: 3, conversations: 2, failedRuns: 1 },
-        { runs: 25, conversations: 9, failedRuns: 3 },
-      ),
+      data: {
+        ...w(
+          { runs: 3, conversations: 2, failedRuns: 1 },
+          { runs: 25, conversations: 9, failedRuns: 3 },
+        ),
+        trend: trend([12, 9, 15, 20, 18, 22, 25], 87),
+      },
     },
     {
       kind: "failures",
       href: "/admin/team/audit?category=run",
-      data: w(
-        { runs: 3, conversations: 2, failedRuns: 1, toolCalls: 10, failedToolCalls: 1 },
-        { runs: 25, conversations: 9, failedRuns: 3, toolCalls: 80, failedToolCalls: 4 },
-      ),
+      data: {
+        ...w(
+          { runs: 3, conversations: 2, failedRuns: 1, toolCalls: 10, failedToolCalls: 1 },
+          { runs: 25, conversations: 9, failedRuns: 3, toolCalls: 80, failedToolCalls: 4 },
+        ),
+        trend: trend([0, 0, 1, 0, 1, 0, 1], 6),
+      },
     },
     {
       kind: "usage",
@@ -42,6 +63,7 @@ const teamBody = {
           { calls: 40, tokens: 2_500_000, costUsd: 12.5 },
         ),
         budget: { monthlyUsd: 50, monthlyTokens: null, monthUsd: 20, monthTokens: 0 },
+        trend: trend([1, 2, 1.5, 2, 2, 2, 2], 12.5),
       },
     },
     { kind: "approvals", href: "/admin/team/audit?category=approval", error: true },
@@ -51,6 +73,7 @@ const teamBody = {
       data: {
         ...w({ calls: 3, errors: 1 }, { calls: 40, errors: 2 }),
         providers: [{ provider: "anthropic", day: 1, week: 2 }],
+        trend: trend([0, 0, 0, 0, 0, 1, 1], 0),
       },
     },
     {
@@ -193,7 +216,7 @@ describe("Workspace home tiles", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    const count = () => calls.filter((c) => c.url === "/v1/team/summary").length;
+    const count = () => calls.filter((c) => c.url.startsWith("/v1/team/summary")).length;
     expect(count()).toBe(1);
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
     document.dispatchEvent(new Event("visibilitychange"));
@@ -207,6 +230,134 @@ describe("Workspace home tiles", () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     expect(count()).toBe(2);
+  });
+});
+
+/** The shell's layout preferences, with the saves recorded. */
+function withPreferences(ui: ReactElement, stored: LayoutPreferences | null = {}) {
+  const saved: LayoutPreferences[] = [];
+  const api: LayoutPreferencesApi = { preferences: stored, save: (c) => saved.push(c) };
+  return {
+    ui: <LayoutPreferencesContext.Provider value={api}>{ui}</LayoutPreferencesContext.Provider>,
+    saved,
+  };
+}
+
+describe("Trends in the tiles (KOBE-978)", () => {
+  it("leads each numeric tile with its range total, change and sparkline", async () => {
+    stubApi({ [TEAM_URL]: [200, teamBody] });
+    renderTeam(<SummaryTiles kind="team" />, {
+      permissions: ["team.members.manage", "team.audit.read", "team.budgets.manage"],
+    });
+    const area = await screen.findByRole("region", { name: "Health and usage" });
+    const runs = await within(area).findByRole("listitem", { name: "Conversations and runs" });
+    const head = within(runs).getByTestId("trend-headline");
+    expect(head.textContent).toMatch(/^121runs in 7 days/);
+    // Runs are neutral: up 39% in muted text, the words for screen readers.
+    const runsChange = within(runs).getByTestId("trend-change");
+    expect(runsChange.dataset.tone).toBe("neutral");
+    expect(runsChange.textContent).toBe("▲ 39%up 39% on the previous 7 days");
+    expect(
+      within(runs).getByText(
+        "7-day trend: 12, 9, 15, 20, 18, 22, 25 runs; up 39% on the previous 7 days.",
+      ),
+    ).toBeTruthy();
+    // Fewer failures is good; provider errors after none before read "new" (bad).
+    const failures = within(area).getByRole("listitem", { name: "Failures" });
+    expect(within(failures).getByTestId("trend-change").dataset.tone).toBe("good");
+    expect(within(failures).getByTestId("trend-change").textContent).toMatch(/^▼ 50%down 50%/);
+    const errors = within(area).getByRole("listitem", { name: "Model provider errors" });
+    expect(within(errors).getByTestId("trend-change").textContent).toBe(
+      "newnew: none in the previous 7 days",
+    );
+    expect(within(errors).getByTestId("trend-change").dataset.tone).toBe("bad");
+    const usage = within(area).getByRole("listitem", { name: "Tokens and spend" });
+    expect(within(usage).getByTestId("trend-headline").textContent).toMatch(
+      /^\$12\.50spent in 7 days0%/,
+    );
+    // Per-day values on focus.
+    const line = within(runs).getByRole("group", { name: "Runs by day" });
+    fireEvent.focus(line);
+    expect(screen.getByRole("tooltip").textContent).toBe("Tue, Dec 15: 25 runs");
+    // A failed tile and a tile without a number have no trend.
+    expect(within(area).getByRole("listitem", { name: /Approvals/ }).textContent).not.toMatch(
+      /in 7 days/,
+    );
+    expect(
+      within(within(area).getByRole("listitem", { name: "Most used skills" })).queryByTestId(
+        "trend-headline",
+      ),
+    ).toBeNull();
+  });
+
+  it("switches every sparkline to 30 days at once and remembers the choice", async () => {
+    const calls = stubApi({
+      [TEAM_URL]: [200, teamBody],
+      [TEAM_URL_30]: [200, { ...teamBody, range: { days: 30, timeZone: "UTC" } }],
+    });
+    const { ui, saved } = withPreferences(<SummaryTiles kind="team" />);
+    renderTeam(ui);
+    const area = await screen.findByRole("region", { name: "Health and usage" });
+    await within(area).findByRole("listitem", { name: "Conversations and runs" });
+    const range = within(area).getByRole("group", { name: "Trend range" });
+    const seven = within(range).getByRole("button", { name: "7 days" });
+    const thirty = within(range).getByRole("button", { name: "30 days" });
+    expect(seven.getAttribute("aria-pressed")).toBe("true");
+    expect(thirty.getAttribute("aria-pressed")).toBe("false");
+    await act(async () => {
+      fireEvent.click(thirty);
+    });
+    expect(thirty.getAttribute("aria-pressed")).toBe("true");
+    expect(saved).toEqual([{ consoleTrendDays: 30 }]);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toContain(TEAM_URL_30);
+  });
+
+  it("starts on the admin's stored range", async () => {
+    const calls = stubApi({ [TEAM_URL_30]: [200, teamBody] });
+    const { ui } = withPreferences(<SummaryTiles kind="team" />, { consoleTrendDays: 30 });
+    renderTeam(ui);
+    const area = await screen.findByRole("region", { name: "Health and usage" });
+    await within(area).findByRole("listitem", { name: "Conversations and runs" });
+    expect(within(area).getByRole("button", { name: "30 days" }).getAttribute("aria-pressed")).toBe(
+      "true",
+    );
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([TEAM_URL_30]);
+  });
+
+  it("waits for the stored range before asking", async () => {
+    const calls = stubApi({ [TEAM_URL]: [200, teamBody] });
+    const { ui } = withPreferences(<SummaryTiles kind="team" />, null);
+    renderTeam(ui);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("region", { name: "Health and usage" }).textContent).toMatch(/Loading/);
+    expect(calls).toEqual([]);
+  });
+
+  it("still shows the figures from a server without series", async () => {
+    const { trend: _t, ...runsData } = teamBody.tiles[0]?.data as Record<string, unknown>;
+    stubApi({
+      [TEAM_URL]: [200, { ...teamBody, tiles: [{ ...teamBody.tiles[0], data: runsData }] }],
+    });
+    renderTeam(<SummaryTiles kind="team" />);
+    const runs = await screen.findByRole("listitem", { name: "Conversations and runs" });
+    expect(within(runs).queryByTestId("trend-headline")).toBeNull();
+    expect(runs.textContent).toMatch(/Runs325/);
+  });
+
+  it("has no axe violations (WCAG 2.1 A and AA)", async () => {
+    stubApi({ [TEAM_URL]: [200, teamBody] });
+    const { container } = renderTeam(<SummaryTiles kind="team" />, {
+      permissions: ["team.members.manage", "team.audit.read", "team.budgets.manage"],
+    });
+    await screen.findByRole("listitem", { name: "Conversations and runs" });
+    fireEvent.focus(screen.getByRole("group", { name: "Runs by day" }));
+    const result = await axe.run(container, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
   });
 });
 
