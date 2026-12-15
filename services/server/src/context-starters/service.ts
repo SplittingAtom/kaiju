@@ -226,10 +226,12 @@ export function createContextStarters(options: ContextStartersOptions): ContextS
     });
     const cached = () =>
       withTeam(db, viewer.teamId, (tx) => readCached(tx, viewer.teamId, viewer.userId, key));
-    const hit = await cached();
-    if (hit) return { ok: true, response: { chips: hit, source: "cache" } };
+    // Look for a call in flight before any await, so a request that saw one always waits for it
+    // (a first call finishing during the cache read can no longer send it to a second call).
     const member = `${viewer.teamId}:${viewer.userId}`;
     const running = inFlight.get(member);
+    const hit = await cached();
+    if (hit) return { ok: true, response: { chips: hit, source: "cache" } };
     if (running) {
       // A second request waits behind the first's result, then hits the cache; otherwise it gets
       // its own template chips (CSD-2), unless the first was refused by the rate limit.
