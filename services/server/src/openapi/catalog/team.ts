@@ -75,6 +75,12 @@ export const teamAreas: readonly CatalogArea[] = [
       ["get", "/v1/team/audit", "List the team's audit events", "Team admins (`team.audit.read`)."],
       [
         "get",
+        "/v1/team/audit/events/{id}",
+        "Show one of the team's audit events (a permalink)",
+        "Team admins (`team.audit.read`).",
+      ],
+      [
+        "get",
         "/v1/team/audit/export",
         "Download the team's audit events for a date range",
         "Team admins (`team.audit.read`). CSV or JSONL download.",
