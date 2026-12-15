@@ -8,6 +8,7 @@ import { RUN_STATUS_TEXT, isOpen, liftText, pct, usd } from "../../lib/skills/ev
 import { STALLED_MESSAGE, useLiveEval } from "../../lib/skills/use-live-eval";
 import type { EventSourceFactory } from "../../lib/chat/stream";
 import { ResourceView } from "../admin/parts";
+import { VersionEvalRun } from "./version-eval-run";
 import { useResource } from "../admin/use-resource";
 import {
   EmptyState,
@@ -25,7 +26,8 @@ import {
 /**
  * Eval scorecards per saved version of a skill (KOBE-328 ac-3, SK16): every eval of each version,
  * newest version first, with its headline numbers and a link to the full scorecard. The evals of
- * a version are started from the API (or, for its draft, the Workbench) and stay in the team.
+ * a version are started here (Run evals of the latest version, KOBE-991), from the Promote panel or
+ * the API, and stay in the team.
  */
 /** The runs of saved versions, by version seq, newest version first. */
 export function byVersion(runs: readonly SkillEvalRun[]): [number, SkillEvalRun[]][] {
@@ -42,6 +44,7 @@ export function SkillEvalHistory({
   scope,
   skillId,
   semverOf,
+  runSeq,
   eventSource,
 }: {
   readonly teamId: string;
@@ -49,6 +52,8 @@ export function SkillEvalHistory({
   readonly skillId: string;
   /** Version seq → its semver, when the page knows them ("v1.2.0"; else "version 3"). */
   readonly semverOf?: (seq: number) => string | undefined;
+  /** The version "Run evals of this version" runs (the latest); absent: no Run (KOBE-991). */
+  readonly runSeq?: number;
   /** Tests inject the event stream. */
   readonly eventSource?: EventSourceFactory;
 }) {
@@ -57,21 +62,28 @@ export function SkillEvalHistory({
   const [live, setLive] = useState<readonly SkillEvalRun[] | null>(null);
   const current = live ?? (state.status === "ready" ? state.data : []);
   const openIds = current.filter((r) => isOpen(r.status)).map((r) => r.id);
-  const { stalled } = useLiveEval(
-    openIds,
-    async () => {
-      const res = await listSkillEvals(teamId, scope, skillId);
-      if (res.ok) setLive(res.data);
-      return res.ok;
-    },
-    eventSource,
-  );
+  const readAgain = async () => {
+    const res = await listSkillEvals(teamId, scope, skillId);
+    if (res.ok) setLive(res.data);
+    return res.ok;
+  };
+  const { stalled } = useLiveEval(openIds, readAgain, eventSource);
   return (
     <Section
       id="skill-evals"
       title="Evals by version"
       description="Each saved version's eval scorecards, newest first. Open one for every metric and each case's runs."
     >
+      {runSeq !== undefined && (
+        <VersionEvalRun
+          teamId={teamId}
+          version={{ scope, skillId, seq: runSeq }}
+          label={`Run evals of ${semverOf?.(runSeq) ? `v${semverOf(runSeq)}` : `version ${runSeq}`}`}
+          onStarted={() => void readAgain()}
+          onFinished={() => void readAgain()}
+          eventSource={eventSource}
+        />
+      )}
       {stalled && (
         <Notice tone="warn">
           <p>{STALLED_MESSAGE}</p>

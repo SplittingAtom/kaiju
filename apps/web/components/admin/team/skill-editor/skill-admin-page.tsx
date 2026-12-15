@@ -46,6 +46,7 @@ export function SkillAdminPage({ skillId }: { readonly skillId: string }) {
             scope="team"
             skillId={skill.id}
             semverOf={(seq) => (seq === skill.latestVersion ? skill.latestSemver : undefined)}
+            runSeq={skill.latestVersion}
           />
         </>
       )}

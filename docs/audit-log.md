@@ -548,7 +548,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `skill.member_add.removed` | team | `skillId`, `name` | A member removed their own add (KOBE-338); adds a block removes are counted on `skill.catalog.blocked` |
 | `skill.offer.changed` | team | `skillId`, `slug`, `offerToAll` | A team admin turned a team skill's "Offer to all agents" on or off (KOBE-297) |
 | `skill.personal_switch.changed` | team | `disabled` | A team admin turned the team's personal skills off or on (KOBE-80) |
-| `skill.promoted` | team | `skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?` | A version left the team for the Site Registry (KOBE-333, SK19) |
+| `skill.promoted` | team | `skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?`, `evalRunId?`, `evalFrom?` (`version` or `draft`: the scorecard's run, KOBE-991) | A version left the team for the Site Registry (KOBE-333, SK19) |
 | `skill.promotion.confirmed` | team | `requestId`, `registryVersionId` | A Team admin confirmed a Builder's promotion; Kaiju submitted it (KOBE-333) |
 | `skill.promotion.declined` | team | `requestId` | A Team admin declined a Builder's promotion (KOBE-333) |
 | `skill.promotion.requested` | team | `requestId`, `skillId`, `version`, `semver` | A Builder asked to promote a team version; it waits for a Team admin (KOBE-333, SK19) |
