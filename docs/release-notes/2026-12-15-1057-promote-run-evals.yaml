@@ -1,0 +1,6 @@
+title: Run a skill version's evals from Promote to Site
+summary: A full eval of an identical draft now counts for promotion. When a version still has no scorecard, Promote to Site and Evals by version offer Run evals of this version, with the estimate first and progress after.
+guide: agents/skills.md#promote-to-the-site
+audience: member
+area: Agents and skills
+icon: zap
