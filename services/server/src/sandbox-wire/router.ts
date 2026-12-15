@@ -303,7 +303,11 @@ export class CommandRouter implements SandboxRouter {
    * (KOBE-325: an eval thread's own sandbox, else the member's).
    */
   async isConnected(target: SandboxTarget, threadId?: string): Promise<boolean> {
-    const live = await withTeam(this.#db, target.teamId, async (tx) => {
+    return (await this.#liveFor(target, threadId)) !== undefined;
+  }
+
+  async #liveFor(target: SandboxTarget, threadId?: string) {
+    return withTeam(this.#db, target.teamId, async (tx) => {
       if (threadId === undefined) return liveConnection(tx, target, this.#tuning.staleConnectionMs);
       const res = await tx.execute<{ skill_eval: boolean }>(sql`
         SELECT skill_eval FROM threads WHERE team_id = ${target.teamId} AND id = ${threadId}`);
@@ -315,7 +319,19 @@ export class CommandRouter implements SandboxRouter {
       );
       return liveConnection(tx, forThread, this.#tuning.staleConnectionMs);
     });
-    return live !== undefined;
+  }
+
+  /**
+   * A command stored while no connection was live (seen inside its own transaction) is invisible
+   * to a connection that registered and drained before that transaction committed, and nobody
+   * hints it. Looking again once it is committed closes the gap: a connection already there is
+   * hinted now; one that registers later drains the committed row itself.
+   */
+  async #hintLateConnection(target: SandboxTarget, threadId: string): Promise<void> {
+    const live = await this.#liveFor(target, threadId).catch(() => undefined);
+    if (!live) return;
+    if (live.replicaId === this.#replicaId) this.#registry.get(live.connectionId)?.pokeCommands();
+    else await this.#bus.notify(this.#db, { kind: "cmd", id: live.connectionId });
   }
 
   async #send(
@@ -418,9 +434,11 @@ export class CommandRouter implements SandboxRouter {
     } else if (!queued.live && queued.evalThread) {
       // An eval thread's sandbox (KOBE-325) is started by the eval runner, never woken here: the
       // command waits for it to connect (or times out). The member's sandbox is never woken for it.
+      await this.#hintLateConnection(target, threadId);
     } else if (!queued.live) {
       const starts = startsRun(kind);
       void this.#wakeFor(target, queued.id, timeoutMs, starts ? runId : undefined);
+      await this.#hintLateConnection(target, threadId);
     } else if (queued.live.replicaId === this.#replicaId) {
       this.#registry.get(queued.live.connectionId)?.pokeCommands();
     }
