@@ -60,8 +60,8 @@ everything, so nothing reaches `main` less checked.
   jobs only when a package with Postgres suites is affected. The required checks `checks` and
   `db` still report, passing when the plan skipped a job. **Merge queue and `main`**: always the
   full suite.
-- **The k3d end-to-end suite and its image builds run in the merge queue** (and on `main`, nightly, on demand), not on
-  branch pushes or pull requests: `e2e.yml` skips its image builds and shards on a PR, and the
+- **The k3d end-to-end suite and its image builds run in the merge queue** (and on `main`,
+  nightly, on demand), not on branch pushes or pull requests: `e2e.yml` skips its image builds and shards on a PR, and the
   required `images` and `k3d` checks pass there only when its `changes` job succeeded. The image
   workflows (`sandbox-image.yml` and its siblings: build, image tests, Trivy) still run on a pull
   request, and in the queue, when it changes their paths (`scripts/ci-image-paths.sh`, which runs
