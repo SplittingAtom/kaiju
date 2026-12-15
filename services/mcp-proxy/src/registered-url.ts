@@ -1,5 +1,6 @@
 import { injectTraceHeaders } from "@kaiju/telemetry";
 import { z } from "zod";
+import { readStoredProtocol, type StoredProtocol } from "./stored-protocol.js";
 
 /**
  * The connector registry's URL for a connector (KOBE-693). The server's probe and app-call routes
@@ -8,7 +9,15 @@ import { z } from "zod";
  * arbitrary address. Resolves undefined for an unknown or removed connector; rejects when the
  * server cannot be asked.
  */
-export type RegisteredUrlLookup = (connectorId: string) => Promise<string | undefined>;
+export type RegisteredUrlLookup = (
+  connectorId: string,
+) => Promise<string | RegisteredEndpoint | undefined>;
+
+/** The registered URL and, from a server with KOBE-1012, the protocol it stored for it. */
+export interface RegisteredEndpoint {
+  readonly url: string;
+  readonly protocol?: StoredProtocol;
+}
 
 export interface RegisteredUrlLookupOptions {
   /** The server's internal listener, e.g. http://kaiju-server:8082. */
@@ -19,7 +28,10 @@ export interface RegisteredUrlLookupOptions {
   readonly fetch?: typeof fetch;
 }
 
-const answerSchema = z.object({ url: z.string().min(1).max(2048) });
+const answerSchema = z.object({
+  url: z.string().min(1).max(2048),
+  protocol: z.unknown().optional(),
+});
 
 export function createRegisteredUrlLookup(
   options: RegisteredUrlLookupOptions,
@@ -43,7 +55,9 @@ export function createRegisteredUrlLookup(
       await res.body?.cancel();
       throw new Error(`server answered ${res.status}`);
     }
-    return answerSchema.parse(await res.json()).url;
+    const answer = answerSchema.parse(await res.json());
+    const protocol = readStoredProtocol(answer.protocol);
+    return protocol === undefined ? { url: answer.url } : { url: answer.url, protocol };
   };
 }
 
@@ -58,13 +72,26 @@ export async function checkRegisteredUrl(
   connectorId: string,
   url: string,
 ): Promise<RegisteredUrlCheck> {
-  let registered: string | undefined;
+  return (await checkRegisteredEndpoint(lookup, connectorId, url)).check;
+}
+
+/** {@link checkRegisteredUrl}, plus the stored protocol of a registered one (KOBE-1012). */
+export async function checkRegisteredEndpoint(
+  lookup: RegisteredUrlLookup,
+  connectorId: string,
+  url: string,
+): Promise<{ readonly check: RegisteredUrlCheck; readonly protocol?: StoredProtocol }> {
+  let found: string | RegisteredEndpoint | undefined;
   try {
-    registered = await lookup(connectorId);
+    found = await lookup(connectorId);
   } catch {
-    return "unavailable";
+    return { check: "unavailable" };
   }
+  const registered = typeof found === "string" ? { url: found } : found;
   const wanted = normalized(url);
-  if (registered === undefined || wanted === undefined) return "not_registered";
-  return normalized(registered) === wanted ? "registered" : "not_registered";
+  if (registered === undefined || wanted === undefined) return { check: "not_registered" };
+  if (normalized(registered.url) !== wanted) return { check: "not_registered" };
+  return registered.protocol === undefined
+    ? { check: "registered" }
+    : { check: "registered", protocol: registered.protocol };
 }

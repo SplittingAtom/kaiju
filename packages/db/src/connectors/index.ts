@@ -37,3 +37,15 @@ export {
   type BuiltinRenames,
   type KaijuBuiltinSeed,
 } from "./builtin.js";
+export {
+  PROTOCOL_DISCOVER_MAX_BYTES,
+  PROTOCOL_ERAS,
+  PROTOCOL_VERSION_PATTERN,
+  connectorProtocolOf,
+  parseConnectorProtocol,
+  protocolChanged,
+  protocolColumns,
+  type ConnectorProtocol,
+  type ProtocolColumns,
+  type ProtocolEra,
+} from "./protocol.js";

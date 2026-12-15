@@ -48,6 +48,14 @@ function siteKeyState(c: Connector): string {
   return c.siteKeyStale ? "re-enter it (the server URL changed)" : "set";
 }
 
+/** The MCP protocol its server was last seen speaking (KOBE-1012). */
+function protocolText(c: Connector): string {
+  if (!c.protocolVersion) return "Not recorded yet";
+  return c.protocolEra === "legacy"
+    ? `MCP ${c.protocolVersion} (2025 era)`
+    : `MCP ${c.protocolVersion}`;
+}
+
 function About({ connector: c }: { readonly connector: Connector }) {
   return (
     <Section level={3} title={`About ${c.name}`} className="mt-3">
@@ -71,6 +79,7 @@ function About({ connector: c }: { readonly connector: Connector }) {
           {c.refreshedAt ? <DateTime value={c.refreshedAt} /> : "Never"}
           <RefreshSkipped connector={c} />
         </Row>
+        <Row label="Protocol">{protocolText(c)}</Row>
         <Row label="Tools">
           {c.toolCount}
           {c.driftedCount > 0 ? `, ${c.driftedCount} awaiting approval` : ""}

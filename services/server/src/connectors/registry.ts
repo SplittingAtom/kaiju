@@ -11,6 +11,7 @@ import {
   eq,
   isNull,
   isReservedConnectorName,
+  protocolColumns,
   sql,
   type KaijuDb,
   type KaijuTx,
@@ -117,6 +118,12 @@ export interface ConnectorView {
   readonly refreshedAt: Date | null;
   /** Why the last refresh did not check its MCP Apps templates (KOBE-433); site admins only. */
   readonly templatesSkipped: string | null;
+  /**
+   * The MCP protocol era (`modern`, `legacy`) and version its server was last seen speaking
+   * (KOBE-1012); null before its first probe since then.
+   */
+  readonly protocolEra: string | null;
+  readonly protocolVersion: string | null;
   /** Origins its MCP Apps may open without asking (KOBE-656). */
   readonly linkOrigins: readonly string[];
   readonly createdAt: Date;
@@ -152,6 +159,8 @@ const columns = {
   refreshSkipped: connectors.refreshSkipped,
   refreshedAt: connectors.refreshedAt,
   templatesSkipped: connectors.templatesSkipped,
+  protocolEra: connectors.protocolEra,
+  protocolVersion: connectors.protocolVersion,
   linkOrigins: connectors.linkOrigins,
   createdAt: connectors.createdAt,
   updatedAt: connectors.updatedAt,
@@ -262,6 +271,8 @@ export async function updateConnector(
       set.toolsHash = null;
       set.refreshSkipped = null;
       set.templatesSkipped = null;
+      // A different server may speak another protocol: the new pin records it (KOBE-1012).
+      Object.assign(set, protocolColumns(undefined), { protocolRecheckAt: null });
       // The OAuth client was registered for the old server's authorization server (KOBE-784).
       set.oauthClient = null;
       changed.push("url");

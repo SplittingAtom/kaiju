@@ -6,6 +6,7 @@ import { loadConfig } from "./config.js";
 import { createServerCredentials } from "./credentials.js";
 import { createLimiter } from "./limits.js";
 import { logger } from "./logger.js";
+import { createProtocolMismatchReporter } from "./protocol-mismatch.js";
 import { createRegisteredUrlLookup } from "./registered-url.js";
 import { createPolicyServer } from "./server-client.js";
 import { createUpstreamClient } from "./upstream.js";
@@ -29,6 +30,13 @@ const upstream = createUpstreamClient({
   policy: config.upstream,
   maxResponseBytes: config.limits.maxResponseBytes,
 });
+// KOBE-1012: a call that found a connector's stored protocol stale asks the server to re-probe.
+const reportProtocolMismatch = createProtocolMismatchReporter({
+  baseUrl: config.serverUrl,
+  internalKey: config.internalKey,
+  timeoutMs: config.limits.serverTimeoutMs,
+  onError: (err) => logger.warn({ err }, "protocol mismatch report failed"),
+});
 const policyServer = createPolicyServer({
   baseUrl: config.serverUrl,
   internalKey: config.internalKey,
@@ -50,6 +58,7 @@ const app = createApp({
   }),
   limits: config.limits,
   log: logger,
+  reportProtocolMismatch,
 });
 // The server's routes (KOBE-693): their own port, admitted from server pods only, keyed with the
 // routes key, and held to each connector's registered URL.
@@ -72,6 +81,7 @@ const internalApp = createInternalApp(
     upstream,
     timeoutMs: config.limits.upstreamTimeoutMs,
     registeredUrl,
+    reportProtocolMismatch,
   },
 );
 if (config.routesKeyShared) {

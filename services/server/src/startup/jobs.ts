@@ -21,6 +21,7 @@ import { forwardingSecrets } from "../audit/forward/redact.js";
 import { AUDIT_PII_SWEEP_INTERVAL_MS, AuditPiiSweeper } from "../audit/pii-sweeper.js";
 import { BreakGlassSweeper, sweepBreakGlass } from "../break-glass/sweeper.js";
 import { notifyDrift } from "../connectors/drift-notify.js";
+import { recheckProtocols, startProtocolRecheck } from "../connectors/protocol-recheck.js";
 import {
   CONNECTOR_REFRESH_LOCK,
   refreshAllConnectors,
@@ -550,6 +551,26 @@ function siteJobs(o: ServerJobsOptions): ServerJob[] {
         });
         await afterPass();
       },
+    ),
+  );
+  // Connectors a call found speaking another MCP protocol (KOBE-1012): re-probed soon, each
+  // under its own refresh lock (any replica; claiming clears the flag).
+  const recheckDeps = {
+    db,
+    prober: deps.connectorProbe,
+    logger: o.logger,
+    refresh: {
+      envelope: deps.envelope,
+      oauthRefresh: deps.mcp.oauthRefresh,
+      connectorLock: connectorRefreshLocks(deps.database.pool),
+    },
+    afterTick: afterPass,
+  };
+  jobs.push(
+    job(
+      "connector-protocol-recheck",
+      () => startProtocolRecheck(recheckDeps),
+      () => recheckProtocols(db, deps.connectorProbe, o.logger, recheckDeps.refresh),
     ),
   );
   // Workspace git connections (KOBE-760): health re-probes and token-expiry notices, one replica.

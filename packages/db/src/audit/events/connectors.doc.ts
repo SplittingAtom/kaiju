@@ -29,6 +29,11 @@ export const CONNECTORS_EVENT_DOCS = {
       "`connectorId`, `name`, `purpose` (pin, refresh), `credential` (site_key, admin_key, admin_oauth, none), `adminId?`",
     when: "Which credential probed a connector's `tools/list` (KOBE-431): its site-wide key, the own key of site admin `adminId`, that admin's own OAuth access token (`admin_oauth`, KOBE-784), or none; never a member's key, never the value. Every pin by an admin; the periodic refresh only when its choice changes",
   },
+  "mcp.connector.protocol_changed": {
+    fields:
+      "`connectorId`, `name`, `era`, `version`, `previousEra`, `previousVersion` (era modern or legacy; version a date), `toolsChanged`",
+    when: "A probe found a connector's server speaking another MCP protocol era or version than recorded (KOBE-1012): recorded only, no re-approval; tool changes found by the same probe follow the drift rules. System actor",
+  },
   "mcp.connector.reapproved": {
     fields: "`connectorId`, `name`, `tools`, `templates` (URI and SHA-256, KOBE-434)",
     when: "A site admin re-approved drifted tools (KOBE-102)",

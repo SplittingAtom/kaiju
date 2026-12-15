@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { checkRegisteredUrl, createRegisteredUrlLookup } from "./registered-url.js";
+import {
+  checkRegisteredEndpoint,
+  checkRegisteredUrl,
+  createRegisteredUrlLookup,
+} from "./registered-url.js";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 const KEY = "k".repeat(40);
@@ -28,6 +32,30 @@ describe("checkRegisteredUrl (KOBE-693)", () => {
 });
 
 describe("createRegisteredUrlLookup", () => {
+  it("passes on the protocol the server stored, and ignores one it cannot read (KOBE-1012)", async () => {
+    let protocol: unknown = { era: "legacy", version: "2025-11-25" };
+    const lookup = createRegisteredUrlLookup({
+      baseUrl: "http://kaiju-server:8082",
+      internalKey: KEY,
+      timeoutMs: 1000,
+      fetch: (async () =>
+        Response.json({ url: "https://m.example/mcp", protocol })) as typeof fetch,
+    });
+    expect(await lookup(ID)).toEqual({
+      url: "https://m.example/mcp",
+      protocol: { era: "legacy", version: "2025-11-25" },
+    });
+    expect(await checkRegisteredEndpoint(lookup, ID, "https://m.example/mcp")).toEqual({
+      check: "registered",
+      protocol: { era: "legacy", version: "2025-11-25" },
+    });
+    expect(await checkRegisteredEndpoint(lookup, ID, "https://other.example/mcp")).toEqual({
+      check: "not_registered",
+    });
+    protocol = { era: "legacy", version: "soon" };
+    expect(await lookup(ID)).toEqual({ url: "https://m.example/mcp" });
+  });
+
   it("asks the server's internal listener with the proxy's key", async () => {
     const seen: { url: string; auth: string | null }[] = [];
     const fetchFn = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -42,7 +70,7 @@ describe("createRegisteredUrlLookup", () => {
       timeoutMs: 1000,
       fetch: fetchFn,
     });
-    expect(await lookup(ID)).toBe("https://mcp.example.com/mcp");
+    expect(await lookup(ID)).toEqual({ url: "https://mcp.example.com/mcp" });
     expect(seen[0]).toEqual({
       url: `http://kaiju-server:8082/internal/v1/mcp/connectors/${ID}/endpoint`,
       auth: `Bearer ${KEY}`,

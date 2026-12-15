@@ -18,7 +18,9 @@ import {
   sql,
   teamConnectors,
   withTeam,
+  connectorProtocolOf,
   type ConnectorAuthKind,
+  type ConnectorProtocol,
   type ConnectorCredentialSource,
   type ConnectorExposureKind,
   type KaijuDb,
@@ -47,6 +49,8 @@ export interface TeamConnector {
   readonly enabledTools: readonly string[];
   /** Pinned and drifted tools of the snapshot (drifted ones are never offered or callable). */
   readonly tools: readonly PinnedTool[];
+  /** The MCP protocol its server was last seen speaking (KOBE-1012); calls start from it. */
+  readonly protocol?: ConnectorProtocol;
 }
 
 /** An enabled connector with whose key members call it: their own, or the site's (KOBE-303). */
@@ -108,6 +112,9 @@ export async function loadTeamConnector(
         credentialSource: connectors.credentialSource,
         status: connectors.status,
         snapshot: connectors.toolsSnapshot,
+        protocolEra: connectors.protocolEra,
+        protocolVersion: connectors.protocolVersion,
+        protocolDiscover: connectors.protocolDiscover,
         exposure: teamConnectors.exposure,
         enabledTools: teamConnectors.enabledTools,
         memberSiteCredentials: teamConnectors.memberSiteCredentials,
@@ -124,6 +131,7 @@ export async function loadTeamConnector(
       .where(and(eq(teamConnectors.teamId, teamId), eq(teamConnectors.connectorId, connectorId))),
   );
   if (!row || row.status !== "active") return undefined;
+  const protocol = connectorProtocolOf(row);
   return {
     id: row.id,
     name: row.name,
@@ -134,6 +142,7 @@ export async function loadTeamConnector(
     enabledTools: row.enabledTools,
     tools: parseToolsSnapshot(row.snapshot),
     memberSiteCredentials: row.memberSiteCredentials,
+    ...(protocol === undefined ? {} : { protocol }),
     ...(row.memberHasGrant === null ? {} : { memberHasGrant: row.memberHasGrant }),
   };
 }

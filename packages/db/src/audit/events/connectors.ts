@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { PROTOCOL_ERAS, PROTOCOL_VERSION_PATTERN } from "../../connectors/protocol.js";
 import { UI_RESOURCE_FAILURES } from "../../connectors/ui-resources.js";
 import { UI_RESOURCE_PLACEMENTS } from "../../schema/connector-ui-resources.js";
 import { event, id, uiUri, type AuditEventDef } from "./fragments.js";
@@ -143,6 +144,21 @@ export const CONNECTORS_EVENTS = {
     purpose: z.enum(["pin", "refresh"]),
     credential: z.enum(["site_key", "admin_key", "admin_oauth", "none"]),
     adminId: id.optional(),
+  }),
+  /**
+   * A probe found a connector's server speaking another MCP protocol era or version than the one
+   * recorded (KOBE-1012, Chris D-2): recorded only, never held for re-approval. `toolsChanged`:
+   * the same probe also found tool or template drift, which the usual drift rules handle.
+   * System actor (the refresh: periodic, a Re-probe, or a re-probe a call asked for).
+   */
+  "mcp.connector.protocol_changed": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    era: z.enum(PROTOCOL_ERAS),
+    version: z.string().regex(PROTOCOL_VERSION_PATTERN),
+    previousEra: z.enum(PROTOCOL_ERAS),
+    previousVersion: z.string().regex(PROTOCOL_VERSION_PATTERN),
+    toolsChanged: z.boolean(),
   }),
   /**
    * The periodic refresh started skipping a connector because it asked for credentials and no

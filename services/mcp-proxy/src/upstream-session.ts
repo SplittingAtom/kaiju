@@ -209,7 +209,7 @@ async function sessionResult(
   const url = checkUpstreamUrl(call.url, t.options.policy, t.addresses);
   if (!url) return { ok: false, failure: "url_not_allowed" };
   const hint: UpstreamEraHint | undefined =
-    call.era ?? (t.legacy.has(url.href) ? { kind: "legacy" } : undefined);
+    call.era ?? (call.fresh !== true && t.legacy.has(url.href) ? { kind: "legacy" } : undefined);
   const first = await attempt(t, url, call, run, counted, hint);
   if (hint === undefined || !first.staleHint) return first.result;
   t.legacy.forget(url.href);

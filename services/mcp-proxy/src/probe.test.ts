@@ -10,6 +10,8 @@ import { createUpstreamClient, type UpstreamClient } from "./upstream.js";
 
 const KEY = "k".repeat(40);
 const CONNECTOR = "11111111-1111-4111-8111-111111111111";
+/** What the fake upstream (2025-11-25, no server/discover) negotiates (KOBE-1012). */
+const LEGACY = { era: "legacy", version: "2025-11-25" };
 const fake = new FakeUpstream();
 let upstream: UpstreamClient;
 
@@ -61,7 +63,19 @@ describe("POST /internal/v1/probe", () => {
     fake.options = { tools };
     const res = await post({ connector_id: CONNECTOR, url: fake.url });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ ok: true, tools });
+    expect(await res.json()).toEqual({ ok: true, tools, protocol: LEGACY });
+  });
+
+  it("reports the protocol the session negotiated, found afresh every time (KOBE-1012)", async () => {
+    fake.options = { tools: [], protocolVersion: "2025-06-18" };
+    const res = await post({ connector_id: CONNECTOR, url: fake.url });
+    expect(await res.json()).toEqual({
+      ok: true,
+      tools: [],
+      protocol: { era: "legacy", version: "2025-06-18" },
+    });
+    // The modern probe comes first: a stored or remembered era never decides a pin.
+    expect(fake.received[0]?.method).toBe("server/discover");
   });
 
   it("lists with the user's API key as a bearer token when the server sends one (KOBE-108)", async () => {
@@ -139,11 +153,13 @@ describe("POST /internal/v1/probe", () => {
       ui_resources: [
         { uri: "ui://c/app", mimeType: "text/html;profile=mcp-app", text: "<p/>", meta: {} },
       ],
+      protocol: LEGACY,
     });
     fake.received.length = 0;
     expect(await (await post({ connector_id: CONNECTOR, url: fake.url })).json()).toEqual({
       ok: true,
       tools,
+      protocol: LEGACY,
     });
     expect(fake.received.map((r) => r.method)).not.toContain("resources/read");
     expect(
@@ -157,6 +173,7 @@ describe("POST /internal/v1/probe", () => {
       ok: true,
       tools,
       ui_resources_skipped: "rpc_error",
+      protocol: LEGACY,
     });
   });
 

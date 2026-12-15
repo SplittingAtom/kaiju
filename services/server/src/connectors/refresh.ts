@@ -2,12 +2,16 @@ import { untracked, type PassTracker } from "../system-health/job-runs.js";
 import {
   SYSTEM_ACTOR,
   and,
+  connectorProtocolOf,
   connectors,
   eq,
   isNotNull,
   isNull,
   parseToolsSnapshot,
+  protocolChanged,
+  protocolColumns,
   sql,
+  type ConnectorProtocol,
   type Envelope,
   type KaijuDb,
   type KaijuTx,
@@ -54,6 +58,10 @@ import {
  * failure) leaves the templates exactly as they were, like the tools. Template trouble never
  * stops the tools' refresh: when the proxy skipped the template part, or writing the templates
  * fails (a savepoint), the tools still refresh and the outcome says `templatesSkipped`.
+ *
+ * The probe also reports the MCP protocol it negotiated (KOBE-1012), which replaces the stored
+ * one. A changed era or version is audited (`mcp.connector.protocol_changed`) and never held for
+ * re-approval (Chris D-2); tool changes found by the same probe follow the drift rules as ever.
  */
 export const CONNECTOR_REFRESH_LOCK = "kobe.connector-refresh";
 
@@ -155,16 +163,58 @@ async function recordSkip(
   return skipped(reason);
 }
 
-/** A checked pass: no tool skip, the snapshot is post-433 now, and the template skip (if any). */
-const passState = (templatesSkipped: string | undefined) => ({
+/**
+ * A checked pass: no tool skip, the snapshot is post-433 now, the template skip (if any), and the
+ * protocol the probe negotiated (KOBE-1012; a prober that reports none leaves it as it is).
+ */
+const passState = (
+  templatesSkipped: string | undefined,
+  protocol: ConnectorProtocol | undefined,
+) => ({
   refreshSkipped: null,
   refreshedAt: sql`now()`,
   pinVersion: 2,
   templatesSkipped: templatesSkipped ?? null,
+  ...(protocol === undefined ? {} : protocolColumns(protocol)),
 });
 
-const markRefreshed = (tx: KaijuTx, connectorId: string, templatesSkipped: string | undefined) =>
-  tx.update(connectors).set(passState(templatesSkipped)).where(eq(connectors.id, connectorId));
+const markRefreshed = (
+  tx: KaijuTx,
+  connectorId: string,
+  templatesSkipped: string | undefined,
+  protocol: ConnectorProtocol | undefined,
+) =>
+  tx
+    .update(connectors)
+    .set(passState(templatesSkipped, protocol))
+    .where(eq(connectors.id, connectorId));
+
+/**
+ * A changed protocol era or version (KOBE-1012, Chris D-2): recorded, never re-approval;
+ * `toolsChanged` says the same pass also found drift. A first record is no event.
+ */
+async function noteProtocol(
+  tx: KaijuTx,
+  connector: { readonly id: string; readonly name: string },
+  before: ConnectorProtocol | undefined,
+  after: ConnectorProtocol | undefined,
+  toolsChanged: boolean,
+): Promise<void> {
+  if (before === undefined || after === undefined || !protocolChanged(before, after)) return;
+  await recordAudit(tx, {
+    action: "mcp.connector.protocol_changed",
+    actor: SYSTEM_ACTOR,
+    target: {
+      connectorId: connector.id,
+      name: connector.name,
+      era: after.era,
+      version: after.version,
+      previousEra: before.era,
+      previousVersion: before.version,
+      toolsChanged,
+    },
+  });
+}
 
 /**
  * The start of a template skip (or a new reason) is audited and warned about, so site admins are
@@ -217,11 +267,15 @@ export async function refreshConnector(
         snapshot: connectors.toolsSnapshot,
         pinVersion: connectors.pinVersion,
         templatesSkipped: connectors.templatesSkipped,
+        protocolEra: connectors.protocolEra,
+        protocolVersion: connectors.protocolVersion,
+        protocolDiscover: connectors.protocolDiscover,
       })
       .from(connectors)
       .where(refreshable(connectorId))
       .for("update");
     if (!locked || locked.url !== row.url) return skipped("changed");
+    const protocol = probed.protocol;
 
     const before = parseToolsSnapshot(locked.snapshot);
     const drift = applyDrift(before, live.tools, { adoptLegacyUi: locked.pinVersion === 1 });
@@ -238,9 +292,16 @@ export async function refreshConnector(
     const templateEvents =
       ui.changed.length + ui.added.length + ui.removed.length + ui.invalid.length;
     const toolsSame = canonicalJson(drift.tools) === canonicalJson(before);
+    await noteProtocol(
+      tx,
+      { id: connectorId, name: locked.name },
+      connectorProtocolOf(locked),
+      protocol,
+      toolEvents + templateEvents > 0,
+    );
     // A drifted tool returning to its approval rewrites the rows without being an event.
     if (toolEvents + templateEvents === 0 && toolsSame) {
-      await markRefreshed(tx, connectorId, notes.templatesSkipped);
+      await markRefreshed(tx, connectorId, notes.templatesSkipped, protocol);
       return { status: "unchanged", ...notes };
     }
     await tx
@@ -248,7 +309,7 @@ export async function refreshConnector(
       .set({
         toolsSnapshot: drift.tools,
         toolsHash: approvedHash(drift.tools),
-        ...passState(notes.templatesSkipped),
+        ...passState(notes.templatesSkipped, protocol),
         updatedAt: sql`now()`,
       })
       .where(eq(connectors.id, connectorId));
@@ -335,7 +396,7 @@ async function driftTemplates(
 }
 
 /** One connector under its own lock, if the pass has one: held elsewhere, it is skipped. */
-async function refreshLocked(
+export async function refreshLocked(
   db: KaijuDb,
   prober: ConnectorProbe,
   connectorId: string,

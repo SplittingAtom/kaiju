@@ -373,7 +373,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
   artifact column or the rail). Select a connector's name to open its details at the side: server
   URL, authentication and whose key it uses (never the key itself), status and when Kaiju last
-  checked it for changes, which teams enabled it and with what exposure, its app templates
+  checked it for changes, its **Protocol** (the MCP version its server was last seen speaking,
+  such as "MCP 2026-07-28" or "MCP 2025-11-25 (2025 era)"; "Not recorded yet" until its next
+  check), which teams enabled it and with what exposure, its app templates
   (`ui://`) with their approval and where each opens, its **App links**, and every tool under **Read only** or
   **Write** with its description, risk hints (destructive, idempotent, open world), inputs, whether
   it is pinned or awaiting approval, and an **MCP-UI** badge when it opens an app. From 12 tools
@@ -384,7 +386,13 @@ whether one stopped (see the install guide's "Workspace deletion").
   a connector's server: the 2026-07-28 revision, which it tries first, and the 2025 revisions
   (2025-11-25, 2025-06-18, 2025-03-26), which it falls back to when the server shows no sign of
   the newer one. A server that only answers "unauthorized" is not taken for either until Kaiju
-  can sign in with a key or account. Tools that need a member's input during a call or run as
+  can sign in with a key or account. Kaiju records the protocol a server speaks when it pins the
+  connector and at every check, and starts each call (an agent's or an app's) from it, which saves
+  a round trip. When a server has moved to another protocol, the call works it out again and still
+  runs, and Kaiju re-checks that connector within a few minutes. A change of protocol on its own
+  never disables tools or needs your approval: it is only recorded in the **Audit**
+  (`mcp.connector.protocol_changed`, with the old and new version). Tools that changed at the same
+  time are held for **Review** as usual. Tools that need a member's input during a call or run as
   background tasks are not supported yet: such calls fail with a message saying so. The names
   `kaiju` and `kaiju-git` (and
   their earlier names `kobe` and `kobe-git`, with `-builtin` versions of all four) belong to

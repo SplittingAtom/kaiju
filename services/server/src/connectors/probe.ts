@@ -1,3 +1,4 @@
+import { parseConnectorProtocol, type ConnectorProtocol } from "@kaiju/db";
 import { z } from "zod";
 import { readCapped } from "../http/read-capped.js";
 
@@ -29,6 +30,11 @@ export type ProbeResult =
       readonly uiResources?: readonly unknown[];
       /** The proxy skipped the template part (e.g. `resources/list` failed): templates stay. */
       readonly uiSkipped?: string;
+      /**
+       * The MCP protocol the probe's session negotiated (KOBE-1012); absent from a proxy older
+       * than that (the stored record then stays as it is).
+       */
+      readonly protocol?: ConnectorProtocol;
     }
   | { readonly ok: false; readonly failure: ProbeFailure };
 
@@ -71,6 +77,8 @@ const answerSchema = z.discriminatedUnion("ok", [
       .string()
       .regex(/^[a-z_]{1,32}$/)
       .optional(),
+    // Checked by parseConnectorProtocol: one it cannot read is ignored, not a failed probe.
+    protocol: z.unknown().optional(),
   }),
   z.object({ ok: z.literal(false), failure: z.enum(FAILURES) }),
 ]);
@@ -139,9 +147,11 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
         if (!parsed.success) return { ok: false, failure: "proxy_unavailable" };
         if (!parsed.data.ok) return parsed.data;
         const { tools, ui_resources: uiResources, ui_resources_skipped: uiSkipped } = parsed.data;
+        const protocol = parseConnectorProtocol(parsed.data.protocol);
         return {
           ok: true,
           tools,
+          ...(protocol === undefined ? {} : { protocol }),
           ...(uiResources === undefined ? {} : { uiResources }),
           ...(outdated
             ? { uiSkipped: "proxy_outdated" }

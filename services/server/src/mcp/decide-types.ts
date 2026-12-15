@@ -4,7 +4,7 @@ import type {
   PolicyReasonCode,
   ToolDescriptor,
 } from "@kaiju/protocol";
-import type { ConnectorAuthKind, KaijuDb, PinnedTool } from "@kaiju/db";
+import type { ConnectorAuthKind, ConnectorProtocol, KaijuDb, PinnedTool } from "@kaiju/db";
 import type { RunPolicyContextSource } from "../sandbox-wire/types.js";
 import type { McpApprovalFailure, McpApprovalVerifier } from "./approvals.js";
 import type { EnabledConnector } from "./catalog.js";
@@ -35,6 +35,11 @@ export interface McpUpstreamTarget {
   readonly name: string;
   readonly url: string;
   readonly auth_kind: ConnectorAuthKind;
+  /**
+   * The MCP protocol the connector's server was last seen speaking (KOBE-1012): the proxy starts
+   * the upstream session from it instead of discovering the era. Absent before its first probe.
+   */
+  readonly protocol?: ConnectorProtocol;
 }
 
 export type McpCallDecision =

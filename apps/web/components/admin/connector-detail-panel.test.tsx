@@ -80,8 +80,8 @@ const teams = [
   { id: "t-1", name: "Team1", slug: "team1", exposure: "read_only", enabledTools: 0 },
   { id: "t-2", name: "Ops", slug: "ops", exposure: "custom", enabledTools: 2 },
 ];
-const routes = () => ({
-  [`GET ${BASE}`]: [200, { connectors: [connector()] }] as const,
+const routes = (over: Record<string, unknown> = {}) => ({
+  [`GET ${BASE}`]: [200, { connectors: [connector(over)] }] as const,
   [`GET ${BASE}/c-1/tools`]: [200, { tools }] as const,
   [`GET ${BASE}/c-1/templates`]: [200, { templates }] as const,
   [`GET ${BASE}/c-1/teams`]: [200, { teams }] as const,
@@ -139,6 +139,21 @@ describe("connector detail panel (KOBE-641)", () => {
     const picker = within(apps.getByRole("listitem", { name: "ui://catalyst/picker" }));
     expect(picker.getByText("Awaiting review")).toBeTruthy();
     expect(el.textContent).not.toContain("wxyz");
+  });
+
+  it("shows the MCP protocol version the server was last seen speaking (KOBE-1012)", async () => {
+    stubApi(routes({ protocolEra: "legacy", protocolVersion: "2025-11-25" }));
+    const { panel } = await openPanel();
+    const info = within(panel.getByRole("region", { name: "About catalyst" }));
+    expect(info.getByText("Protocol")).toBeTruthy();
+    expect(info.getByText("MCP 2025-11-25 (2025 era)")).toBeTruthy();
+  });
+
+  it("says when the protocol is not recorded yet (KOBE-1012)", async () => {
+    stubApi(routes());
+    const { panel } = await openPanel();
+    const info = within(panel.getByRole("region", { name: "About catalyst" }));
+    expect(info.getByText("Not recorded yet")).toBeTruthy();
   });
 
   it("lists every tool by Read only and Write with annotations, inputs and the MCP-UI badge", async () => {

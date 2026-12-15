@@ -48,6 +48,20 @@ describe("createProxyProbe", () => {
     expect(seen[0]?.url).not.toContain("sk-live");
   });
 
+  it("returns the negotiated protocol and ignores one it cannot read (KOBE-1012)", async () => {
+    const protocol = { era: "modern", version: "2026-07-28", discover: { ttlMs: 1 } };
+    const { probe } = make(() => Response.json({ ok: true, tools: [], protocol }));
+    expect(await probe.probe("https://x", undefined, ID)).toEqual({
+      ok: true,
+      tools: [],
+      protocol,
+    });
+    const odd = make(() =>
+      Response.json({ ok: true, tools: [], protocol: { era: "2030", version: "x" } }),
+    );
+    expect(await odd.probe.probe("https://x", undefined, ID)).toEqual({ ok: true, tools: [] });
+  });
+
   it("asks for the ui:// templates and returns them as reported (KOBE-433)", async () => {
     const ui = [
       { uri: "ui://c/app", mimeType: "text/html;profile=mcp-app", text: "<p/>", meta: {} },
