@@ -252,7 +252,7 @@ describe("Trends in the tiles (KOBE-978)", () => {
     const area = await screen.findByRole("region", { name: "Health and usage" });
     const runs = await within(area).findByRole("listitem", { name: "Conversations and runs" });
     const head = within(runs).getByTestId("trend-headline");
-    expect(head.textContent).toMatch(/^121runs in 7 days/);
+    expect(head.textContent).toMatch(/^121runs over 7 calendar days/);
     // Runs are neutral: up 39% in muted text, the words for screen readers.
     const runsChange = within(runs).getByTestId("trend-change");
     expect(runsChange.dataset.tone).toBe("neutral");
@@ -273,7 +273,7 @@ describe("Trends in the tiles (KOBE-978)", () => {
     expect(within(errors).getByTestId("trend-change").dataset.tone).toBe("bad");
     const usage = within(area).getByRole("listitem", { name: "Tokens and spend" });
     expect(within(usage).getByTestId("trend-headline").textContent).toMatch(
-      /^\$12\.50spent in 7 days0%/,
+      /^\$12\.50spent over 7 calendar days0%/,
     );
     // Per-day values on focus.
     const line = within(runs).getByRole("group", { name: "Runs by day" });
@@ -281,7 +281,7 @@ describe("Trends in the tiles (KOBE-978)", () => {
     expect(screen.getByRole("tooltip").textContent).toBe("Tue, Dec 15: 25 runs");
     // A failed tile and a tile without a number have no trend.
     expect(within(area).getByRole("listitem", { name: /Approvals/ }).textContent).not.toMatch(
-      /in 7 days/,
+      /calendar days/,
     );
     expect(
       within(within(area).getByRole("listitem", { name: "Most used skills" })).queryByTestId(
@@ -300,8 +300,8 @@ describe("Trends in the tiles (KOBE-978)", () => {
     const area = await screen.findByRole("region", { name: "Health and usage" });
     await within(area).findByRole("listitem", { name: "Conversations and runs" });
     const range = within(area).getByRole("group", { name: "Trend range" });
-    const seven = within(range).getByRole("button", { name: "7 days" });
-    const thirty = within(range).getByRole("button", { name: "30 days" });
+    const seven = within(range).getByRole("button", { name: "7d" });
+    const thirty = within(range).getByRole("button", { name: "30d" });
     expect(seven.getAttribute("aria-pressed")).toBe("true");
     expect(thirty.getAttribute("aria-pressed")).toBe("false");
     await act(async () => {
@@ -318,7 +318,7 @@ describe("Trends in the tiles (KOBE-978)", () => {
     renderTeam(ui);
     const area = await screen.findByRole("region", { name: "Health and usage" });
     await within(area).findByRole("listitem", { name: "Conversations and runs" });
-    expect(within(area).getByRole("button", { name: "30 days" }).getAttribute("aria-pressed")).toBe(
+    expect(within(area).getByRole("button", { name: "30d" }).getAttribute("aria-pressed")).toBe(
       "true",
     );
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([TEAM_URL_30]);

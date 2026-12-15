@@ -114,7 +114,7 @@ export function TrendHeadline({ kind, trend }: { kind: TileKind; trend: Trend | 
       <p className="m-0 flex flex-wrap items-baseline gap-x-2">
         <span className="text-xl font-semibold tabular-nums">{meta.format(total)}</span>
         <span className="text-sm text-console-muted">
-          {unitOf(meta, total)} in {days} days
+          {unitOf(meta, total)} over {days} calendar days
         </span>
         <ChangeBadge trend={trend} polarity={meta.polarity} />
       </p>
@@ -181,8 +181,7 @@ export function TrendRangeSwitch({
               : "bg-console-bg text-console-fg hover:bg-console-panel",
           )}
         >
-          <span aria-hidden="true">{r}d</span>
-          <span className="sr-only">{r} days</span>
+          {r}d
         </button>
       ))}
     </div>

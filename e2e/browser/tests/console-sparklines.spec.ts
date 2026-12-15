@@ -36,8 +36,8 @@ test("console tiles show sparklines and a remembered 7d | 30d switch", async ({ 
 
   const area = await tilesOf(page, "/admin/team");
   const range = area.getByRole("group", { name: "Trend range" });
-  const seven = range.getByRole("button", { name: "7 days" });
-  const thirty = range.getByRole("button", { name: "30 days" });
+  const seven = range.getByRole("button", { name: "7d" });
+  const thirty = range.getByRole("button", { name: "30d" });
   if ((await thirty.getAttribute("aria-pressed")) === "true") {
     await seven.click();
     await page.waitForTimeout(SAVE_SETTLE_MS);
@@ -46,7 +46,7 @@ test("console tiles show sparklines and a remembered 7d | 30d switch", async ({ 
 
   for (const [tile, line] of NUMERIC_TILES) {
     const card = area.getByRole("listitem", { name: tile });
-    await expect(card).toContainText("in 7 days");
+    await expect(card).toContainText("over 7 calendar days");
     await expect(card.getByRole("group", { name: line })).toBeVisible();
   }
   // No sparkline where the tile has no single number.
@@ -69,35 +69,32 @@ test("console tiles show sparklines and a remembered 7d | 30d switch", async ({ 
   await thirty.click();
   await expect(thirty).toHaveAttribute("aria-pressed", "true");
   for (const [tile] of NUMERIC_TILES) {
-    await expect(area.getByRole("listitem", { name: tile })).toContainText("in 30 days", {
-      timeout: SHELL_TIMEOUT_MS,
-    });
+    await expect(area.getByRole("listitem", { name: tile })).toContainText(
+      "over 30 calendar days",
+      {
+        timeout: SHELL_TIMEOUT_MS,
+      },
+    );
   }
   await page.waitForTimeout(SAVE_SETTLE_MS);
   const again = await tilesOf(page, "/admin/team");
-  await expect(again.getByRole("button", { name: "30 days" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(again.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
   await expect(again.getByRole("listitem", { name: "Conversations and runs" })).toContainText(
-    "in 30 days",
+    "over 30 calendar days",
   );
 
   // The Site home uses the same choice and shows the summed sparklines.
   const site = await tilesOf(page, "/admin/site");
-  await expect(site.getByRole("button", { name: "30 days" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(site.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
   await expect(site.getByRole("group", { name: "Runs by day" })).toBeVisible();
   await expect(site.getByRole("listitem", { name: "Conversations and runs" })).toContainText(
-    "in 30 days",
+    "over 30 calendar days",
   );
 
   // Back to the default.
-  await site.getByRole("button", { name: "7 days" }).click();
+  await site.getByRole("button", { name: "7d" }).click();
   await expect(site.getByRole("listitem", { name: "Conversations and runs" })).toContainText(
-    "in 7 days",
+    "over 7 calendar days",
     { timeout: SHELL_TIMEOUT_MS },
   );
   await page.waitForTimeout(SAVE_SETTLE_MS);

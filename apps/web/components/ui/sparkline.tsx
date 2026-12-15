@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useId, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { cn } from "../../lib/utils";
 
 /**
@@ -49,6 +49,16 @@ const clamp = (i: number, n: number) => Math.max(0, Math.min(n - 1, i));
 export function Sparkline({ points, summary, name, className }: SparklineProps) {
   const [active, setActive] = useState<number | null>(null);
   const tipId = useId();
+  // Escape hides a tooltip shown by hover too, wherever focus is (WCAG 1.4.13).
+  const open = active !== null;
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === "Escape") setActive(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open]);
   const coords = sparklineCoords(points.map((p) => p.value));
   const last = coords.at(-1);
   const n = points.length;

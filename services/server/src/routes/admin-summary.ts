@@ -36,6 +36,12 @@ const log = logger.child({ component: "admin-summary" });
 export const SUMMARY_CACHE_MS = 60_000;
 /** Three open console homes polling every minute fit, with focus reloads. */
 export const SUMMARY_RATE_LIMIT = { windowMs: 60_000, max: 20 };
+/**
+ * Answers computed for a user rather than read from the cache (KOBE-978): each range and time
+ * zone is its own answer, and on the Site one is a scan of every Workspace, so trying many zones
+ * must not turn the cache off. A console home needs one a minute, plus a range switch or two.
+ */
+export const SUMMARY_MISS_LIMIT = { windowMs: 60_000, max: 6 };
 
 const FORBIDDEN = { code: "forbidden", message: "You don't have permission to do that." } as const;
 const RATE_LIMITED = {
@@ -64,11 +70,17 @@ export function trendParams(c: Context): { days: TrendRange; timeZone: string } 
 
 const logFailure = (kind: string, err: unknown) => log.warn({ err, kind }, "summary tile failed");
 
-async function overLimit(deps: ServerDeps, c: Context): Promise<Response | undefined> {
+async function overLimit(
+  deps: ServerDeps,
+  c: Context,
+  cached: boolean,
+): Promise<Response | undefined> {
   const userId = (c.get("user") as { id: string }).id;
-  if (await hitRateLimit(deps.database.db, `admin-summary:${userId}`, SUMMARY_RATE_LIMIT)) {
-    return undefined;
-  }
+  const db = deps.database.db;
+  const allowed =
+    (await hitRateLimit(db, `admin-summary:${userId}`, SUMMARY_RATE_LIMIT)) &&
+    (cached || (await hitRateLimit(db, `admin-summary-miss:${userId}`, SUMMARY_MISS_LIMIT)));
+  if (allowed) return undefined;
   c.header("Retry-After", "30");
   return c.json(RATE_LIMITED, 429);
 }
@@ -98,11 +110,11 @@ export function teamSummaryRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
     if (!anyTeamTile(permissions)) return c.json(FORBIDDEN, 403);
     const range = trendParams(c);
     if (range === null) return c.json(INVALID_RANGE, 400);
-    const refused = await overLimit(deps, c);
+    // Per team, range, zone and permission set: callers with the same tiles share the answer.
+    const key = `team:${teamId}:${range.days}:${range.timeZone}:${[...permissions].sort().join(",")}`;
+    const refused = await overLimit(deps, c, cache.has(key));
     if (refused) return refused;
     c.header("cache-control", "private, no-store");
-    // Per team and permission set: callers with the same tiles share the answer.
-    const key = `team:${teamId}:${range.days}:${range.timeZone}:${[...permissions].sort().join(",")}`;
     return c.json(
       await cache.get(key, async () => {
         const now = new Date();
@@ -123,11 +135,12 @@ export function siteSummaryRoutes(deps: ServerDeps): Hono<{ Variables: AuthVaria
     if (kinds.length === 0) return c.json(FORBIDDEN, 403);
     const range = trendParams(c);
     if (range === null) return c.json(INVALID_RANGE, 400);
-    const refused = await overLimit(deps, c);
+    const key = `site:${range.days}:${range.timeZone}:${kinds.join(",")}`;
+    const refused = await overLimit(deps, c, cache.has(key));
     if (refused) return refused;
     c.header("cache-control", "private, no-store");
     return c.json(
-      await cache.get(`site:${range.days}:${range.timeZone}:${kinds.join(",")}`, async () => {
+      await cache.get(key, async () => {
         const now = new Date();
         const trend = trendWindow(now, range.days, range.timeZone);
         const tiles = await siteSummary(db, kinds, { onError: logFailure, trend, now });

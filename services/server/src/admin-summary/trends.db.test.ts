@@ -208,6 +208,22 @@ describe("Workspace sparkline series", () => {
   });
 });
 
+describe("answers computed per user (KOBE-978 review)", () => {
+  it("limits cache misses, so many time zones cannot turn the cache off; cached answers still come", async () => {
+    const carol = await h.signIn("carol@trend.test");
+    expect((await carol.put("/v1/me/teams/active", { teamId: south })).status).toBe(200);
+    carol.team = south;
+    const zones = ["Europe/Paris", "Europe/Berlin", "Asia/Tokyo", "Asia/Dubai", "America/Chicago"];
+    const statuses: number[] = [];
+    for (const tz of [...zones, "America/Denver", "America/Phoenix"]) {
+      statuses.push((await carol.get(`${TEAM_URL}?tz=${encodeURIComponent(tz)}`)).status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 200, 429]);
+    // Paris is cached: no computation, so it still answers.
+    expect((await carol.get(`${TEAM_URL}?tz=Europe%2FParis`)).status).toBe(200);
+  });
+});
+
 describe("Site sparkline series", () => {
   it("adds the Workspaces' series day by day", async () => {
     const res = await owner.get(`${SITE_URL}?days=7&tz=${encodeURIComponent(AKL)}`);

@@ -106,7 +106,8 @@ Five tiles also lead with a trend: **Conversations and runs** (runs), **Failures
 **Tokens and spend** (spend), **Approvals** (approvals asked) and **Model provider errors**. Each
 shows its total over the range, the change against the same number of days before it, and a
 sparkline with one point per day (days without activity count as 0; the last point is today so
-far). Days are calendar days in your browser's time zone.
+far). Days are calendar days in your browser's time zone, so the trend's 7-day total can differ
+from the table's **7 d** figure, which counts the last 7 × 24 hours.
 
 - **Range**: the **7d | 30d** switch above the tiles changes every sparkline at once. 7 days is
   the default; your choice is remembered for you on every device.

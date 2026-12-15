@@ -38,6 +38,21 @@ Chris's decisions SP-1..SP-4 (2026-12-11, in the ticket) are final.
   so the test seeds it.) The index test's timeout went 120 s → 180 s.
 - The protocol key ships in this PR (additive optional key), not a separate contract PR.
 
+## Review (one round, Sonnet)
+
+- MEDIUM fixed: any `tz` is its own cache entry, so trying many zones could force a scan of every
+  Workspace each time. Answers computed for a user rather than read from the cache are now limited
+  to 6 a minute per user (`SUMMARY_MISS_LIMIT`, `ttlCache.has`); tested in `trends.db.test.ts`.
+- MEDIUM fixed: the headline said "in 7 days" beside the table's rolling 7 d. It now reads "over 7
+  calendar days", and the guide explains the difference.
+- MEDIUM dismissed: indexes on runs/approvals exist (`runs_team_created_idx`,
+  `approvals_team_created_idx`); EXPLAIN-checked over 60 days.
+- LOWs fixed: the switch's accessible name is its visible "7d"/"30d" (label in name); Escape hides
+  a hover tooltip from anywhere.
+- LOWs left as follow-ups (PR body): no "updating" state while a new range loads; Node vs Postgres
+  tzdata mismatch fails the tiles rather than falling back to UTC; status-colour contrast at
+  text-sm not checked across every preset.
+
 ## Docs
 
 - Guide: `docs/guide/admin/team-admin.md` (new "Trends" section), `docs/guide/admin/site-admin.md`

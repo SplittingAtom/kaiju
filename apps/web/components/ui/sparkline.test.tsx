@@ -66,6 +66,9 @@ describe("Sparkline", () => {
       ({ left: 0, width: 300, top: 0, height: 28, right: 300, bottom: 28 }) as DOMRect;
     fireEvent.pointerMove(area, { clientX: 110 });
     expect(screen.getByRole("tooltip").textContent).toBe("Day 2: 0 runs");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.pointerMove(area, { clientX: 110 });
     fireEvent.pointerLeave(area);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });
