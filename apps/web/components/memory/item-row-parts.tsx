@@ -2,7 +2,15 @@
 
 import { SET_BY_SITE, type MemoryItem } from "../../lib/memory/items-api";
 import { visible } from "../../lib/security/visible";
-import { Badge, Button, Notice } from "../ui/console";
+import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
+  LandmarkIcon,
+  PencilIcon,
+  PinIcon,
+  PinOffIcon,
+} from "lucide-react";
+import { Badge, Button, IconButton, Notice, RowActions } from "../ui/console";
 import { DraftFields, KIND_LABELS, type Draft } from "./item-fields";
 import { editButtonId, pinButtonId, policyButtonId } from "./item-row-ids";
 
@@ -32,7 +40,11 @@ export function ItemSummary({
   );
 }
 
-/** Edit, Pin, Policy (Site items, for those who set it) and Archive; Restore when archived. */
+/**
+ * Edit, Pin, Policy (Site items, for those who set it) and Archive; Restore when archived. Icons
+ * with tooltips, each named after the memory ("Archive: The wiki lives…", KOBE-997 LP-2); Archive
+ * is the danger icon (no confirmation: the Undo bar takes it back).
+ */
 export function ItemActions({
   item,
   name,
@@ -48,7 +60,7 @@ export function ItemActions({
   readonly name: string;
   readonly busy: boolean;
   readonly canSetPolicy: boolean;
-  startEdit(): void;
+  startEdit(trigger: HTMLElement): void;
   togglePin(): void;
   togglePolicy(): void;
   archive(): void;
@@ -56,52 +68,53 @@ export function ItemActions({
 }) {
   const archived = item.status !== "active";
   return (
-    <div className="mt-2 flex flex-wrap gap-2">
+    <RowActions className="mt-2 flex-wrap">
       {archived ? (
-        <Button size="sm" disabled={busy} aria-label={`Restore: ${name}`} onClick={restore}>
-          Restore
-        </Button>
+        <IconButton
+          icon={ArchiveRestoreIcon}
+          label={`Restore: ${name}`}
+          disabled={busy}
+          onClick={restore}
+        />
       ) : (
         <>
-          <Button
+          <IconButton
             id={editButtonId(item.id)}
-            size="sm"
+            icon={PencilIcon}
+            label={`Edit: ${name}`}
             disabled={busy}
-            aria-label={`Edit: ${name}`}
-            onClick={startEdit}
-          >
-            Edit
-          </Button>
+            onClick={(e) => startEdit(e.currentTarget)}
+          />
           {!item.policy && (
-            <Button
+            <IconButton
               id={pinButtonId(item.id)}
-              size="sm"
+              icon={item.pinned ? PinOffIcon : PinIcon}
+              label={`Pin: ${name}`}
               disabled={busy}
-              aria-label={`Pin: ${name}`}
               aria-pressed={item.pinned}
               onClick={togglePin}
-            >
-              Pin
-            </Button>
+            />
           )}
           {item.scope === "site" && canSetPolicy && !item.pinned && (
-            <Button
+            <IconButton
               id={policyButtonId(item.id)}
-              size="sm"
+              icon={LandmarkIcon}
+              label={`Policy: ${name}`}
               disabled={busy}
-              aria-label={`Policy: ${name}`}
               aria-pressed={item.policy}
               onClick={togglePolicy}
-            >
-              Policy
-            </Button>
+            />
           )}
-          <Button size="sm" disabled={busy} aria-label={`Archive: ${name}`} onClick={archive}>
-            Archive
-          </Button>
+          <IconButton
+            icon={ArchiveIcon}
+            label={`Archive: ${name}`}
+            variant="danger"
+            disabled={busy}
+            onClick={archive}
+          />
         </>
       )}
-    </div>
+    </RowActions>
   );
 }
 

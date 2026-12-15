@@ -322,12 +322,17 @@ The **Memories** tab of **My memory** is where you keep your own memories. It ha
 - **All my workspaces**: preferences that follow you into every workspace you belong to (how you
   like answers, units, tone).
 
-**Add a memory** with its text (at most 500 characters), its kind (preference, fact, convention,
-definition or decision) and up to five tags, separated by commas. For a preference you can tick
+Each group's heading shows how many memories it lists ("Only in this workspace (12)"). The **+**
+beside it (**Add a memory**, or **Add a memory for all my workspaces**, which starts with **Use in
+all my workspaces** ticked) opens a side panel from the right. Add the memory's text (at most 500
+characters), its kind (preference, fact, convention, definition or decision) and up to five tags,
+separated by commas, and press **Save memory**; the panel closes once it is saved, and **Escape**
+asks before it drops text you typed. For a preference you can tick
 **Use in all my workspaces**; Kaiju then asks **Use in all my workspaces?** and shows the text, so
 nothing about your work leaves the workspace by accident. Other kinds can't be moved there.
 
-Each memory has **Edit**, **Pin** and **Archive**. Pinned memories (up to 10 in each group) are
+Each memory has icons for **Edit**, **Pin** and **Archive** (hover over or focus an icon for its
+name, such as "Archive: Prefers answers in euros"). Pinned memories (up to 10 in each group) are
 listed first and always given to your agents; **Show more** lists older ones. Archiving never
 deletes: **Show archived** lists archived memories with **Restore**. After every change the page says what happened (**Memory saved**, **Archived**,
 ...) with **Undo**; an undone edit brings back the version before it.
@@ -805,7 +810,10 @@ answer), search uses word matching alone and nothing else changes.
 ### Legal hold on Site memory
 
 A site admin can place a **Site-wide legal hold** under **Site console › Legal hold** (a second
-site admin approves, as for any legal hold). While it is in force, no Site memory and no earlier
+site admin approves, as for any legal hold): under **Site-wide holds**, **Request a Site-wide
+hold** (the + beside the heading) opens a panel for the reason (**Request Site-wide hold**); the
+second admin uses the row's **Place the hold on Site memory (requested by …)** icon, and
+releasing starts from **Ask to release the hold on Site memory (requested by …)**. While it is in force, no Site memory and no earlier
 version of one is deleted: editing a Site memory past the versions-kept limit keeps every version,
 and Site memory cleanup skips it. Site memory proposals stay as they are: none expires and their
 reminders pause until the hold is released. Changes to a Site memory's kind, tags, Policy flag or as-of date

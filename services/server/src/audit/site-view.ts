@@ -429,6 +429,8 @@ export const SITE_HIDDEN_BY_ACTION: Readonly<Record<string, readonly string[]>> 
   // tool call's reason is free text about one; the Workspace's own log keeps both.
   "skill.draft.created": ["name"],
   "mcp.tool_call": ["reason"],
+  // Chris, 2026-12-15: a team skill's old and new names on a rename, like draft names.
+  "skill.team.renamed": ["from", "to"],
 };
 
 interface AuditEventLike {
@@ -525,8 +527,6 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "skill.member_add.changed": ["name"],
   "skill.member_add.removed": ["name"],
   "skill.rescan.suspended": ["reason"],
-  // KOBE-996: a team skill's old and new slugs, labels like the other skill names shown here.
-  "skill.team.renamed": ["from", "to"],
   "thread.filed": ["from", "to"],
   "thread.model_changed": ["from", "to"],
   "thread.moved": ["from", "to"],

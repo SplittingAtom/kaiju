@@ -203,6 +203,27 @@ panel, with an **Edit** (or **Rename**) button; the row's pencil icon goes strai
   **Add a topic tag** (the **+** by **Topic tags**) takes the **New topic tag**; each tag has
   **Rename** (pencil icon, then **Save name**) and **Retire** or **Restore**.
 
+### The Skill Registry and its reviews
+
+The Registry is not ready until you **Create the Registry team** on the **Skill Registry** page:
+a team Kaiju makes for it (never an existing one), where reviewers' **Re-run evals** run under its
+budget, policy and egress. You become its team admin and every Skill reviewer joins it. Kaiju also
+enables two models there: the **Site judge**, and the **Default model** you type in the create
+form, which becomes the team's default (left empty, the Site judge is the default). When you
+change the Site judge later, Kaiju enables the new one in the Registry team too; it never turns a
+model off there (its own Models page, in its team admin, does).
+
+Re-runs run as a member of the Registry team, so another reviewer needs the **Skill reviewer**
+grant (**Site roles**, under **Skill reviewers**), which adds them; a Site admin needs it too.
+
+On a review, **Re-run evals** is off with the reason beside it when you can't start one: you are
+not a member of the Registry team (Site admins get a link to **Skill reviewers**), the Registry
+team has neither the suite's own model nor a default model enabled, the suite has judged cases
+and the Site judge is not enabled there, there is no Registry team yet, or it is your own
+submission. When the
+server refuses **Claim**, **Acknowledge**, **Re-run evals** or a decision, the reason shows next
+to that button and takes focus.
+
 ### Deleting a workspace
 
 Deleting a workspace takes two steps and 30 days. The Site setting
@@ -450,7 +471,7 @@ whether one stopped (see the install guide's "Workspace deletion").
 
 - **Audit log**: the site-wide, append-only audit log. A workspace's events show here without
   anything that points into its conversations (thread, message, run, learning pass, candidate,
-  tool call or approval ids, thread folder names, skill draft names, the reason recorded for a
+  tool call or approval ids, thread folder names, skill draft names, a team skill's old and new names when it is renamed, the reason recorded for a
   connector tool call, and the "via agent" line); the workspace's own
   audit log (Team console › **Audit view**) keeps them. The same holds for the export and for
   audit forwarding. A short note above the events says so. Events recorded before the rename to
@@ -464,16 +485,32 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Retention maximum**: the longest retention any team may choose. What else Kaiju deletes on its
   own is in [Retention and deletion](../reference/retention-and-deletion.md).
 - **Legal hold**: suspend purges for a team or user, or hold the Site's own memory with a
-  **Site-wide hold** (each needs two people). See
-  [Memory](../memory.md#legal-hold-on-site-memory). A hold that covers a workspace being deleted
+  **Site-wide hold** (each needs two people). The page lists **Holds and requests** with their
+  number; **Request a hold** (the + beside the heading, or the button on an empty list) opens the
+  request form (team, scope, reason; **Request hold**) in a panel on the right. Each row's
+  decisions are icons named after the hold, for example **Place the hold on Finance (Whole
+  team)**, **Deny the hold on …**, **Withdraw the hold request on …**, **Approve the release of
+  the hold on …**, **Deny the release of the hold on …** and **Withdraw the release request on
+  …**; each asks you to confirm. **Ask to release the hold on …** opens the panel for the reason
+  (**Ask to release**). Below, **Site-wide holds** works the same way with **Request a Site-wide
+  hold**. See [Memory](../memory.md#legal-hold-on-site-memory). A hold that covers a workspace being deleted
   (on it, on one of its members, or Site-wide; requested or in force) keeps what is left of it:
   the deletion waits, or stops between two batches, until the hold is released and the deletion
   confirmed again (see [Deleting a workspace](#deleting-a-workspace)).
-- **Break-glass**: request and approve time-boxed, read-only, audited access to one team.
+- **Break-glass**: request and approve time-boxed, read-only, audited access to one team. The
+  page lists **Requests and grants** with their number; **Request access** (the + beside the
+  heading, or the button on an empty list) opens the request form in a panel on the right: the
+  team, the scope (**Whole team**, **One user's threads** or **One thread**), the duration, the
+  reason and **Legal hold**. Each row's actions are icons named after the request: **Read**
+  _team_ (yours, while active), **Approve**, **Deny**, **Withdraw** (your own request still
+  waiting) or **Revoke** (an active grant), e.g. "Deny Ivy's access to Finance"; each asks you to
+  confirm. While reading, **Open thread** _title_ opens one thread in scope.
 - **Memory**: the Site's memories and Policy, for Site admins and Site memory stewards. The
-  **Memories** tab lists them with filters (kind, status, tag, and Policy only or not Policy) and
-  adds, edits, archives, restores, pins and tags them through the save checks, with **Undo**.
-  Only Site admins see the **Policy** button on a memory (make it Policy, or ordinary again) and
+  **Memories** tab lists them with filters (kind, status, tag, and Policy only or not Policy),
+  with the count in the heading (**Site memories (12)**); its **+** (**Add to Site memories**)
+  opens the add form in a panel on the right, and each memory's icons (**Edit**, which opens it in
+  that panel, **Pin**, **Archive**, **Restore**) change it through the save checks, with **Undo**.
+  Only Site admins see the **Policy** icon on a memory (make it Policy, or ordinary again) and
   change a Policy item; stewards read Policy. Policy is given to every agent in every workspace
   in every run, so it is small: the **Policy budget** meters show items of 25 and text of 2,048
   bytes and warn from 80%. **Quality** shows the Site proposal queue's health (waiting now,
@@ -509,7 +546,10 @@ whether one stopped (see the install guide's "Workspace deletion").
   them into every workspace and so are outside any team's break-glass. A site admin picks the
   person, gives a reason and a window (up to 24 hours, 1 hour by default); a second site admin
   approves (on a site whose only other admin is that person, the requester approves alone and the
-  grant is flagged). The person can never approve, deny or end a request about themselves. While
+  grant is flagged). As on **Break-glass**, the page lists **Requests and grants** first;
+  **Request access** opens the form in a panel, and each row's icons read "Read Bob's portable
+  memories", "Approve", "Deny", "Withdraw" or "Revoke" with the requester and the person in
+  their names. The person can never approve, deny or end a request about themselves. While
   the grant is active only the requester can open the person's portable memories, read-only.
   The person (not for a **legal hold**) and the site admins are emailed when it is approved and
   when it ends. Every page opened is recorded in the

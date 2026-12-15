@@ -256,7 +256,7 @@ const baseDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("RegistryTeamCreateBody", registryTeamCreateSchema),
     status: 201,
     response: RegistrySettings,
-    errors: ["409"],
+    errors: ["409", "422"],
   },
   "get /v1/site/skills/registry/versions/{id}/export": {
     query: {

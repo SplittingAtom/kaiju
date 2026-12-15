@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { MemoryItem, MemoryItemsApi } from "../../lib/memory/items-api";
 import { visible } from "../../lib/security/visible";
-import { Button, Card, Checkbox, useConfirm } from "../ui/console";
+import { Button, Checkbox, useConfirm } from "../ui/console";
 import { CheckProblem, useCheckedSave } from "./item-checks";
 import { DraftFields, draftError, parseTags, type Draft } from "./item-fields";
 import type { Done } from "./item-row";
@@ -11,22 +11,25 @@ import type { Done } from "./item-row";
 const EMPTY: Draft = { statement: "", kind: "preference", tags: "" };
 
 /**
- * Adds a memory to **This workspace**, or, for a preference only, to **All my workspaces** after
+ * The form in My memory's Add a memory side panel (KOBE-999). Adds a memory to **This workspace**, or, for a preference only, to **All my workspaces** after
  * the 'Use in all my workspaces?' confirmation that shows the text (`confirm_portable`, SM6).
  */
 export function AddMemory({
   api,
   known,
+  everywhere: initialEverywhere = false,
   onSaved,
   onReload,
 }: {
   readonly api: MemoryItemsApi;
   readonly known: ReadonlyMap<string, MemoryItem>;
+  /** Starts with Use in all my workspaces ticked (the All my workspaces list's +, KOBE-999). */
+  readonly everywhere?: boolean;
   readonly onSaved: (item: MemoryItem, done: Done) => void;
   readonly onReload: () => void;
 }) {
   const [draft, setDraft] = useState<Draft>(EMPTY);
-  const [everywhere, setEverywhere] = useState(false);
+  const [everywhere, setEverywhere] = useState(initialEverywhere);
   const [invalid, setInvalid] = useState<string | null>(null);
   const [confirm, confirmDialog] = useConfirm();
   const { busy, problem, save, clear } = useCheckedSave();
@@ -82,7 +85,7 @@ export function AddMemory({
   }
 
   return (
-    <Card title="Add a memory" level={2}>
+    <>
       <form
         aria-label="Add a memory"
         onSubmit={(e) => {
@@ -118,6 +121,6 @@ export function AddMemory({
       </form>
       {problem && <CheckProblem problem={problem} known={known} busy={busy} onReload={onReload} />}
       {confirmDialog}
-    </Card>
+    </>
   );
 }

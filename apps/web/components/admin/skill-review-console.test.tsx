@@ -3,6 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SiteAccess } from "../../lib/admin/nav/types";
+import { must } from "../../lib/testing/must";
 import { ConsoleAccessContext } from "./console-context";
 import { NOT_READY_NOTICE, SkillReviewQueuePage } from "./site/skill-review-queue";
 import { SkillReviewPage } from "./site/skill-review-page";
@@ -417,6 +418,105 @@ describe("the review screen (ac-1, ac-2)", () => {
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual([
       `${BASE}/${ID}/rerun-evals`,
     ]);
+  });
+
+  it("explains up front why Re-run evals is off, with the way to the grant (KOBE-995)", async () => {
+    const blocked = detail({
+      rerun_blocked: {
+        code: "not_registry_member",
+        message: "Re-runs run in the Registry team as one of its members, and you aren't one.",
+      },
+    });
+    stubApi({
+      [`GET ${BASE}/${ID}`]: [200, blocked],
+      [`GET ${BASE}/${ID}/diff`]: [200, diff],
+    });
+    renderSite(<SkillReviewPage versionId={ID} />, "admin");
+    const button = await screen.findByRole("button", { name: "Re-run evals" });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    expect(screen.getByText(/you aren't one/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Skill reviewers" }).getAttribute("href")).toBe(
+      "/admin/site/roles#skill-reviewers",
+    );
+    // The reason names the button it explains.
+    const reason = must(button.getAttribute("aria-describedby"));
+    expect(document.getElementById(reason)?.textContent).toMatch(/you aren't one/);
+  });
+
+  it("says when the Registry team has no model to re-run on (KOBE-995)", async () => {
+    stubApi({
+      [`GET ${BASE}/${ID}`]: [
+        200,
+        detail({
+          rerun_blocked: { code: "registry_no_model", message: "No default model there." },
+        }),
+      ],
+      [`GET ${BASE}/${ID}/diff`]: [200, diff],
+    });
+    renderReviewer(<SkillReviewPage versionId={ID} />);
+    expect(await screen.findByText("No default model there.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Re-run evals" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    // A Skill reviewer can't open Site roles: no link they can't follow.
+    expect(screen.queryByRole("link", { name: "Skill reviewers" })).toBeNull();
+  });
+
+  it("shows a refused re-run next to its button and moves focus there (KOBE-995)", async () => {
+    stubApi({
+      [`GET ${BASE}/${ID}`]: [200, detail()],
+      [`GET ${BASE}/${ID}/diff`]: [200, diff],
+      [`POST ${BASE}/${ID}/rerun-evals`]: [
+        409,
+        { code: "too_many_evals", message: "The Registry team runs too many evals now." },
+      ],
+    });
+    renderReviewer(<SkillReviewPage versionId={ID} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Re-run evals" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toMatch(/too many evals/);
+    const scorecards = screen.getByRole("region", { name: "Scorecards" });
+    expect(scorecards.contains(alert)).toBe(true);
+    await waitFor(() =>
+      expect(must(alert.closest("[tabindex]")).contains(document.activeElement)).toBe(true),
+    );
+  });
+
+  it("shows refused Claim, Acknowledge and decisions beside their buttons (KOBE-995)", async () => {
+    stubApi({
+      [`GET ${BASE}/${ID}`]: [200, detail()],
+      [`GET ${BASE}/${ID}/diff`]: [200, diff],
+      [`POST ${BASE}/${ID}/claim`]: [409, { code: "claimed", message: "Rae claimed it first." }],
+      [`POST ${BASE}/${ID}/acknowledgements`]: [
+        409,
+        { code: "decided", message: "It was decided meanwhile." },
+      ],
+      [`POST ${BASE}/${ID}/decision`]: [403, { code: "own_submission", message: "Not yours." }],
+    });
+    renderReviewer(<SkillReviewPage versionId={ID} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Claim" }));
+    const claimed = await screen.findByText("Rae claimed it first.");
+    const claimBar = must(screen.getByRole("button", { name: "Claim" }).parentElement);
+    expect(claimBar.parentElement?.contains(claimed)).toBe(true);
+    await waitFor(() =>
+      expect(must(claimed.closest("[tabindex]")).contains(document.activeElement)).toBe(true),
+    );
+
+    const ack = screen.getByRole("button", {
+      name: "Acknowledge prerequisite-step in SKILL.md line 3",
+    });
+    await userEvent.click(ack);
+    const ackError = await screen.findByText("It was decided meanwhile.");
+    expect(must(ack.closest("li")).contains(ackError)).toBe(true);
+    // One refusal at a time: the Claim one is gone.
+    expect(screen.queryByText("Rae claimed it first.")).toBeNull();
+
+    await userEvent.click(screen.getByRole("button", { name: "Reject" }));
+    const decided = await screen.findByText("Not yours.");
+    expect(screen.getByRole("region", { name: "Decision" }).contains(decided)).toBe(true);
+    await waitFor(() =>
+      expect(must(decided.closest("[tabindex]")).contains(document.activeElement)).toBe(true),
+    );
   });
 
   it("loads a skipped file's diff and shows a too-large file whole (review-335 M2)", async () => {

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { RUN_TIMEOUT_MS, SHELL_TIMEOUT_MS } from "./support/constants.js";
 import { panelOf } from "./support/panel.js";
+import { startBlankDraft } from "./support/workbench.js";
 
 /**
  * KOBE-564: Create kaiju.skill.yaml with a model, against a real deployment, both ways in. From
@@ -109,9 +110,7 @@ test("Promote to Site: a version without a manifest gets one from the team model
 });
 
 test("the Workbench editor writes kaiju.skill.yaml into an open draft", async ({ page }) => {
-  await page.goto("/me/skills?tab=workbench");
-  await panelOf(page).getByLabel("Skill name").fill(DRAFTED);
-  await panelOf(page).getByRole("button", { name: "Start a draft" }).click();
+  await startBlankDraft(page, DRAFTED);
   await expect(panelOf(page).getByRole("heading", { level: 1, name: DRAFTED })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });

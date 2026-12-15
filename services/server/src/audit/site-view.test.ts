@@ -125,6 +125,17 @@ describe("Site audit view (KOBE-666)", () => {
     expect(SITE_SHOWN_CONTENT_BY_ACTION).not.toHaveProperty("mcp.tool_call");
   });
 
+  it("hides a team skill's old and new names on a rename (Chris, 2026-12-15)", () => {
+    const renamed = {
+      action: "skill.team.renamed",
+      teamId: team,
+      target: { skillId: "s1", from: "ada-weekly", to: "ada-monthly" },
+    };
+    expect(siteViewEvent(renamed).target).toEqual({ skillId: "s1" });
+    expect(renamed.target.from).toBe("ada-weekly");
+    expect(SITE_SHOWN_CONTENT_BY_ACTION).not.toHaveProperty("skill.team.renamed");
+  });
+
   it("searches with the same allow-list (KOBE-972)", () => {
     expect(SITE_SEARCH_WALL.visibleKeys).toBe(SITE_VIEW_TARGET_KEYS);
     expect(SITE_SEARCH_WALL.hiddenByAction).toBe(SITE_HIDDEN_BY_ACTION);

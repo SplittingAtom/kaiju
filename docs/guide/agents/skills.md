@@ -178,9 +178,11 @@ The Workbench is the full-width page for the same drafts, for wide editing or wh
 skill by hand rather than from a conversation. **Open in Workbench** in the builder (or on the
 agent's cards) opens the draft there.
 
-1. On the **Workbench** tab, create a **New draft**: give a **Skill name** and **Start from**
-   **Blank** or a template, or **Upload a zip or SKILL.md**. You can also **Import a skill** from a
-   Git repository or a zip URL (https).
+1. On the **Workbench** tab, **Drafts (N)** lists your drafts and those shared with you. The **+**
+   beside the heading (**New draft**) opens a side panel from the right: give a **Skill name** and
+   **Start from** **Blank** or a template (**Start a draft**), or **Upload a zip or SKILL.md**. You
+   can also **Import a skill** from a Git repository or a zip URL (https). Over the chat, a draft's
+   row has an **Open beside chat** icon.
 2. The draft opens with three tabs:
    - **Define**: the file tree and the editor for `SKILL.md` and its files.
    - **Test**: a chat that runs with the draft loaded, to see it in use.
