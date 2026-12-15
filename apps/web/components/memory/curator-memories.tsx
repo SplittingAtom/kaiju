@@ -4,10 +4,11 @@ import { SEMANTIC_MEMORY_SCOPE_LABELS } from "@kaiju/protocol";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { createMemoryItemsApi, type MemoryItem } from "../../lib/memory/items-api";
 import { ErrorNotice } from "../admin/error-notice";
-import { Button, EmptyState, Section } from "../ui/console";
-import { CuratorAdd } from "./curator-add";
+import { Button, EntityPanel, ListEmpty, ListSection, useEntityPanel } from "../ui/console";
+import { CuratorAdd, addLabel } from "./curator-add";
 import { CuratorFilters, type Filters, type ListedScope } from "./curator-filters";
 import { itemAnchor } from "./item-checks";
+import { ItemEditPanel } from "./item-edit-panel";
 import { ItemRow, type Done, type FocusAfter } from "./item-row";
 import { UndoBar, UsageNotice } from "./my-memories";
 import { PolicyBudget } from "./policy-budget";
@@ -21,7 +22,9 @@ const LIST_HEADING = "curated-memories";
  * The curators' Memories tab (KOBE-385; SM8, SM21) on the Workspace and Site console Memory
  * pages: one scope at a time with filters (scope, kind, tag, status; Policy on the Site), and
  * edit, archive, restore, pin and tags on every row through the KOBE-379 save checks with Undo
- * (KOBE-384's rows). A scope the caller doesn't curate is read-only. `canSetPolicy` (Site admins)
+ * (KOBE-384's rows). List first (KOBE-997): the heading counts the memories shown and its +
+ * ("Add to Workspace memories") opens the add form in a side panel; a row's Edit icon opens its
+ * edit form there. A scope the caller doesn't curate is read-only. `canSetPolicy` (Site admins)
  * adds the Policy toggle and the Policy budget meter's actions.
  */
 export function CuratorMemories({
@@ -50,6 +53,7 @@ export function CuratorMemories({
   const curate = scopes.find((s) => s.scope === filters.scope)?.curate === true;
   const site = filters.scope === "site";
   const { state, pageError, load, more, place, refreshUsage } = useCuratedList(api, filters, site);
+  const panel = useEntityPanel<MemoryItem>();
 
   useEffect(() => {
     if (focus === null) return;
@@ -78,6 +82,10 @@ export function CuratorMemories({
       : [];
   const title = SEMANTIC_MEMORY_SCOPE_LABELS[filters.scope];
   const set = (change: Partial<Filters>) => setFilters((f) => ({ ...f, ...change }));
+  const openAdd = (opener: HTMLElement | null) => panel.create(opener);
+  // The list's current copy, so a save meanwhile shows beside the draft.
+  const editing =
+    panel.view?.mode === "edit" ? (known.get(panel.view.item.id) ?? panel.view.item) : null;
 
   return (
     <>
@@ -94,23 +102,14 @@ export function CuratorMemories({
           />
         )}
       </div>
-      {curate && (
-        <CuratorAdd
-          api={api}
-          scope={filters.scope}
-          canSetPolicy={canSetPolicy}
-          known={known}
-          onSaved={(item, d) => {
-            setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d }));
-            place(item);
-          }}
-          onReload={() => void load()}
-        />
-      )}
       <CuratorFilters scopes={scopes} filters={filters} site={site} set={set} />
-      <Section
+      <ListSection
         id={LIST_HEADING}
         title={title}
+        count={state.status === "ready" ? shown.length : null}
+        {...(curate
+          ? { addLabel: addLabel(filters.scope), onAdd: openAdd, addRef: panel.addRef }
+          : {})}
         description={
           curate ? undefined : "You can read these memories. Only their curators change them."
         }
@@ -121,16 +120,18 @@ export function CuratorMemories({
           <>
             {curate && <UsageNotice usage={state.usage} />}
             {site && <PolicyBudget usage={state.usage} />}
-            <p className="m-0 mb-2 text-sm text-console-muted" aria-live="polite">
+            {/* The heading shows the count; this announces it when a filter changes. */}
+            <p className="sr-only" aria-live="polite">
               {shown.length === 1 ? "1 memory shown" : `${shown.length} memories shown`}
               {state.nextCursor ? " (more to load)" : ""}.
             </p>
             {shown.length === 0 ? (
-              <EmptyState title="No memories match.">
-                {curate
-                  ? "Add one above, or import a file under Import and export."
-                  : "Nothing to show here yet."}
-              </EmptyState>
+              <ListEmpty
+                title="No memories match."
+                {...(curate ? { addLabel: addLabel(filters.scope), onAdd: openAdd } : {})}
+              >
+                {curate ? "Or import a file under Import and export." : "Nothing to show here yet."}
+              </ListEmpty>
             ) : (
               <ul aria-label={title} className="m-0 flex list-none flex-col gap-2 p-0">
                 {shown.map((item) => (
@@ -141,6 +142,7 @@ export function CuratorMemories({
                     known={known}
                     onChanged={changed}
                     onRefreshed={place}
+                    onEdit={(i, trigger) => panel.edit(i, trigger)}
                     readOnly={!curate}
                     canSetPolicy={canSetPolicy}
                     extra={rowExtra?.(item)}
@@ -156,7 +158,40 @@ export function CuratorMemories({
             {pageError && <ErrorNotice error={pageError} />}
           </>
         )}
-      </Section>
+      </ListSection>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title={editing ? "Edit memory" : addLabel(filters.scope)}
+        description={editing ? undefined : "Saved through the same checks as every memory."}
+      >
+        {panel.view?.mode === "create" && curate && (
+          <CuratorAdd
+            api={api}
+            scope={filters.scope}
+            canSetPolicy={canSetPolicy}
+            known={known}
+            onSaved={(item, d) => {
+              setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d }));
+              place(item);
+              panel.close();
+            }}
+            onReload={() => void load()}
+          />
+        )}
+        {editing && (
+          <ItemEditPanel
+            key={editing.id}
+            item={editing}
+            api={api}
+            known={known}
+            onChanged={changed}
+            onRefreshed={place}
+            onClose={panel.close}
+          />
+        )}
+      </EntityPanel>
     </>
   );
 }

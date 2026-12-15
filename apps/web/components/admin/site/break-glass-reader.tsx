@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageSquareTextIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ApiError } from "../../../lib/api/client";
 import {
@@ -14,6 +15,7 @@ import { DateTime } from "../parts";
 import {
   Button,
   EmptyState,
+  IconButton,
   Notice,
   Section,
   Table,
@@ -178,9 +180,11 @@ export function BreakGlassReader({
                     <DateTime value={t.lastActivityAt} />
                   </TableCell>
                   <TableCell>
-                    <Button size="sm" onClick={() => void loadEntries(t, 0)}>
-                      Open
-                    </Button>
+                    <IconButton
+                      icon={MessageSquareTextIcon}
+                      label={`Open thread ${t.title ?? "Untitled thread"}`}
+                      onClick={() => void loadEntries(t, 0)}
+                    />
                   </TableCell>
                 </TableRow>
               ))}

@@ -2,6 +2,10 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import nextConfig from "../../next.config";
 import { agentPageHref, agentsRedirects } from "./redirects";
+// @ts-expect-error -- next/dist/compiled/path-to-regexp ships no type declarations.
+import { pathToRegexp as compile } from "next/dist/compiled/path-to-regexp";
+
+const pathToRegexp = compile as (source: string) => RegExp;
 
 describe("Agents redirects (KOBE-569, AR1/AR15)", () => {
   it("lands /me/agents on the Personal tab and keeps deeper links at the same path", () => {
@@ -45,13 +49,7 @@ describe("Agents redirects (KOBE-569, AR1/AR15)", () => {
   });
 });
 
-/** Whether a Next.js redirect source (`:param`, `:param+`, `:param*`) matches `path`. */
+/** Whether a Next.js redirect source matches `path`, with Next's own bundled path-to-regexp. */
 function matches(source: string, path: string): boolean {
-  const pattern = source
-    .split("/")
-    .map((part) =>
-      part.endsWith("+") ? ".+" : part.endsWith("*") ? ".*" : part.startsWith(":") ? "[^/]+" : part,
-    )
-    .join("/");
-  return new RegExp(`^${pattern}$`).test(path);
+  return pathToRegexp(source).test(path);
 }

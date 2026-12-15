@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon, CopyIcon, EyeOffIcon, RefreshCwIcon, XCircleIcon } from "lucide-react";
 import { useState } from "react";
 import {
   createScimToken,
@@ -12,10 +13,11 @@ import {
 } from "../../../lib/admin/api/site/sso";
 import {
   Badge,
-  Button,
-  EmptyState,
+  IconButton,
+  ListEmpty,
+  ListSection,
   Notice,
-  Section,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -25,6 +27,7 @@ import {
   TableRowHeader,
   eventTrigger,
   useConfirm,
+  useUnsavedChanges,
 } from "../../ui/console";
 import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
@@ -36,15 +39,10 @@ const MAX_LIVE = 2;
 /**
  * SCIM provisioning for one provider (KOBE-631, spec sso-oidc-scim §10): the Tenant URL and the
  * provider's tokens. A new token is shown once, here, and never again; rotating adds a second token
- * while the first keeps working until it is revoked. Revoking is final.
+ * while the first keeps working until it is revoked. Revoking is final. It fills the SSO page's
+ * side panel (KOBE-997), which names it; the new token shows here, inside the panel.
  */
-export function ScimPanel({
-  provider,
-  onClose,
-}: {
-  readonly provider: SsoProvider;
-  readonly onClose: () => void;
-}) {
+export function ScimPanel({ provider }: { readonly provider: SsoProvider }) {
   const { state, reload } = useResource(() => getScimSetup(provider.id));
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
@@ -85,11 +83,7 @@ export function ScimPanel({
   }
 
   return (
-    <Section
-      title={`SCIM provisioning: ${provider.displayName}`}
-      description="Your identity provider creates, updates and deactivates Kaiju accounts. Kaiju never deactivates the Owner or a site Admin this way."
-      actions={<Button onClick={onClose}>Close</Button>}
-    >
+    <>
       <MutationStatus error={mutation.error} notice={mutation.notice} />
       {provider.enabled ? null : (
         <Notice tone="warn">Provisioning works only while this provider is turned on.</Notice>
@@ -103,81 +97,84 @@ export function ScimPanel({
                 Tenant URL: <code className="break-all">{setup.baseUrl}</code>
               </p>
               {issued ? <IssuedToken issued={issued} onHide={() => setIssued(null)} /> : null}
-              <div className="mt-3">
-                {live.length === 0 ? (
-                  <Button
-                    variant="primary"
-                    disabled={mutation.pending}
-                    onClick={() => void issue(null)}
-                  >
-                    Create token
-                  </Button>
-                ) : null}
-              </div>
-              {setup.tokens.length === 0 ? (
-                <EmptyState title="No SCIM token yet." />
-              ) : (
-                <Table caption={`SCIM tokens of ${provider.displayName}`} hideCaption>
-                  <TableHead>
-                    <TableRow>
-                      <TableHeader>Token</TableHeader>
-                      <TableHeader>Created</TableHeader>
-                      <TableHeader>Last used</TableHeader>
-                      <TableHeader>Status</TableHeader>
-                      <TableHeader>
-                        <span className="sr-only">Actions</span>
-                      </TableHeader>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {setup.tokens.map((t) => (
-                      <TableRow key={t.id}>
-                        <TableRowHeader>
-                          <code>{t.prefix}…</code>
-                        </TableRowHeader>
-                        <TableCell>
-                          <DateTime value={t.createdAt} compact />
-                        </TableCell>
-                        <TableCell>
-                          {t.lastUsedAt ? <DateTime value={t.lastUsedAt} compact /> : "Never"}
-                        </TableCell>
-                        <TableCell>
-                          {t.revokedAt ? <Badge>Revoked</Badge> : <Badge tone="done">Live</Badge>}
-                        </TableCell>
-                        <TableCell>
-                          {t.revokedAt ? null : (
-                            <div className="flex flex-wrap gap-1.5">
-                              {live.length < MAX_LIVE ? (
-                                <Button
-                                  size="sm"
-                                  disabled={mutation.pending}
-                                  onClick={() => void issue(t)}
-                                >
-                                  Rotate<span className="sr-only"> {t.prefix}</span>
-                                </Button>
-                              ) : null}
-                              <Button
-                                size="sm"
-                                variant="danger"
-                                disabled={mutation.pending}
-                                onClick={(e) => void revoke(t, eventTrigger(e))}
-                              >
-                                Revoke<span className="sr-only"> {t.prefix}</span>
-                              </Button>
-                            </div>
-                          )}
-                        </TableCell>
+              <ListSection
+                id={`scim-tokens-${provider.id}`}
+                title="Tokens"
+                level={3}
+                count={setup.tokens.length}
+                className="mt-4"
+                {...(live.length === 0
+                  ? { addLabel: "Create a token", onAdd: () => void issue(null) }
+                  : {})}
+                addDisabled={mutation.pending}
+              >
+                {setup.tokens.length === 0 ? (
+                  <ListEmpty
+                    title="No SCIM token yet."
+                    addLabel="Create a token"
+                    onAdd={() => void issue(null)}
+                  />
+                ) : (
+                  <Table caption={`SCIM tokens of ${provider.displayName}`} hideCaption>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeader>Token</TableHeader>
+                        <TableHeader>Created</TableHeader>
+                        <TableHeader>Last used</TableHeader>
+                        <TableHeader>Status</TableHeader>
+                        <TableHeader>
+                          <span className="sr-only">Actions</span>
+                        </TableHeader>
                       </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              )}
+                    </TableHead>
+                    <TableBody>
+                      {setup.tokens.map((t) => (
+                        <TableRow key={t.id}>
+                          <TableRowHeader>
+                            <code>{t.prefix}…</code>
+                          </TableRowHeader>
+                          <TableCell>
+                            <DateTime value={t.createdAt} compact />
+                          </TableCell>
+                          <TableCell>
+                            {t.lastUsedAt ? <DateTime value={t.lastUsedAt} compact /> : "Never"}
+                          </TableCell>
+                          <TableCell>
+                            {t.revokedAt ? <Badge>Revoked</Badge> : <Badge tone="done">Live</Badge>}
+                          </TableCell>
+                          <TableCell>
+                            {t.revokedAt ? null : (
+                              <RowActions>
+                                {live.length < MAX_LIVE ? (
+                                  <IconButton
+                                    icon={RefreshCwIcon}
+                                    label={`Rotate token ${t.prefix}…`}
+                                    disabled={mutation.pending}
+                                    onClick={() => void issue(t)}
+                                  />
+                                ) : null}
+                                <IconButton
+                                  icon={XCircleIcon}
+                                  label={`Revoke token ${t.prefix}…`}
+                                  variant="danger"
+                                  disabled={mutation.pending}
+                                  onClick={(e) => void revoke(t, eventTrigger(e))}
+                                />
+                              </RowActions>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </ListSection>
             </>
           );
         }}
       </ResourceView>
       {confirmDialog}
-    </Section>
+    </>
   );
 }
 
@@ -189,6 +186,8 @@ function IssuedToken({
   readonly onHide: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  // Shown once: closing the panel before the token is copied (or hidden) asks first.
+  useUnsavedChanges(!copied);
   async function copy() {
     try {
       await navigator.clipboard.writeText(issued.token);
@@ -204,12 +203,12 @@ function IssuedToken({
       title="Copy the token now: Kaiju shows it only once."
       actions={
         <>
-          <Button size="sm" onClick={() => void copy()}>
-            {copied ? "Copied" : "Copy token"}
-          </Button>
-          <Button size="sm" onClick={onHide}>
-            Hide
-          </Button>
+          <IconButton
+            icon={copied ? CheckIcon : CopyIcon}
+            label={copied ? "Copied" : "Copy the token"}
+            onClick={() => void copy()}
+          />
+          <IconButton icon={EyeOffIcon} label="Hide the token" onClick={onHide} />
         </>
       }
     >

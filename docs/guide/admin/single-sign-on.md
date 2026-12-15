@@ -18,7 +18,9 @@ whole site (see [Switching it off](#switching-it-off)).
 
 ## Providers
 
-**Add provider** asks for:
+The page lists the providers first, under **Providers (_n_)**. The **+** beside the heading
+(**Add a provider**; on an empty list also a labelled button) opens the form in a panel on the
+right, over the list. **Add a provider** asks for:
 
 - **Kind**: **Microsoft Entra ID** or **Other OpenID Connect provider**.
 - **Display name**: what the sign-in button says ("Sign in with Contoso"). On the sign-in page
@@ -38,16 +40,24 @@ The form shows the **redirect URI** to paste into the app registration:
 provider before you save, and saving runs the same checks. Each check is listed as passed or
 failed: the issuer belongs to one tenant, its address is allowed, the discovery document was
 fetched and names the same issuer, the authorization code flow and PKCE are supported, and the
-endpoints are allowed. **Test** on a saved provider runs them again.
+endpoints are allowed. **Add provider** saves; a problem shows inside the panel, which stays open.
+
+Each row ends in icon buttons, each named after the provider (hover or focus one for its name):
+**Test discovery for _provider_** runs the checks on the saved provider again, **SCIM provisioning
+for _provider_** opens [SCIM](#scim-provisioning), **Edit _provider_** opens the form in the
+panel, **Turn on _provider_** / **Turn off _provider_**, and **Delete _provider_**. Selecting a
+provider's name opens its details in the panel (kind, tenant, issuer, client ID, redirect URI,
+access claim, MFA rule, email domains, session limit, linked sign-ins) with **Edit**.
+Closing the panel with changes not saved asks **Discard your changes?** first.
 
 A new provider is **Off**. Add its access mappings first, then **Turn on**: the sign-in page then
-shows its button. **Turn off** hides the button and ends every session signed in with it at once;
-local sessions are unaffected. **Delete** works only while nobody has signed in with the provider;
-afterwards turn it off instead. Once someone is linked, its tenant, issuer and subject can't change
+shows its button. **Turn off** (after a confirmation) hides the button and ends every session
+signed in with it at once; local sessions are unaffected. **Delete** (after a confirmation) works
+only while nobody has signed in with the provider; afterwards turn it off instead. Once someone is linked, its tenant, issuer and subject can't change
 either; add a new provider for a new tenant.
 
-A provider marked **Set in Helm values** is declared in the chart. It is read-only here except for
-its access mappings; change it in the values. A few settings have no field in the form yet and
+A provider marked **Set in Helm values** is declared in the chart. It is read-only here (no **Edit**,
+**Turn off** or **Delete** icons) except for its access mappings and SCIM; change it in the values. A few settings have no field in the form yet and
 are set in the values (or by the API): the tenant's **verified email domains**, the MFA rule, a
 **maximum session length** for SSO sessions, and whether accounts are created at first sign-in.
 
@@ -56,6 +66,12 @@ are set in the values (or by the API): the tenant's **verified email domains**, 
 Nobody gets a Kaiju account through single sign-on unless an access mapping lets them in. A mapping
 says: people whose token carries this **app role or group** are in this **team** with this **team
 role** (Member, Contributor or Team admin).
+
+**SSO access mappings** lists each provider's mappings under its name with their number
+("Contoso (3)"). The **+** beside a provider's name (**Add a mapping to _provider_**; on a provider
+without mappings also a labelled button) opens a panel with **App role or group**, **Team** and
+**Team role**; **Add mapping** saves it. **Delete mapping _app role_ to _team_**, the icon at the end
+of a row, removes one after a confirmation.
 
 - **App roles are recommended.** Define them in the app registration (for example
   `Kaiju.Member.Research`) and assign people or groups to them. A token then carries only the
@@ -212,13 +228,15 @@ It never leaves the site without a way in:
 
 With SCIM, the provider creates Kaiju accounts before people first sign in, keeps their names (and,
 for SSO-only accounts, addresses) current, and deactivates them when they are unassigned or
-blocked. **SCIM** on a provider's row shows:
+blocked. **SCIM provisioning for _provider_**, an icon on the provider's row, opens a panel with:
 
 - the **Tenant URL** to paste into the provider (`https://<your Kaiju address>/v1/scim/v2/<slug>`);
-- **Create token**: the token is shown once; copy it into the provider's Secret Token field;
-- the tokens with when they were created and **Last used**. **Rotate** adds a second token while
-  the old one keeps working (at most two), so you can switch the provider over, then **Revoke** the
-  old one. Revoking stops it at once and can't be undone. Each site admin can create or rotate
+- **Tokens (_n_)** with a **+** (**Create a token**, also a labelled button while there is none):
+  the new token is shown once, in the panel, with **Copy the token** and **Hide the token**; copy
+  it into the provider's Secret Token field. Kaiju never shows it again;
+- the tokens with when they were created and **Last used**. **Rotate token _prefix_** adds a second
+  token while the old one keeps working (at most two), so you can switch the provider over, then
+  **Revoke token _prefix_** (after a confirmation) the old one. Revoking stops it at once and can't be undone. Each site admin can create or rotate
   at most 10 tokens an hour; past that Kaiju says "Too many SCIM tokens created" until the hour is
   over.
 

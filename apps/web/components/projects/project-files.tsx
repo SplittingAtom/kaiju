@@ -1,17 +1,20 @@
 "use client";
 
+import { Trash2Icon } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { worded, type Project, type ProjectFile } from "../../lib/projects/api";
-import { MutationStatus } from "../admin/error-notice";
+import { ErrorNotice, PageMutationStatus } from "../admin/error-notice";
 import { DateTime, ResourceView } from "../admin/parts";
 import { useFocusAfterRemoval } from "../admin/use-focus-after-removal";
 import { useMutation, useResource } from "../admin/use-resource";
 import {
   Button,
-  EmptyState,
+  EntityPanel,
   Field,
-  FormRow,
-  Section,
+  IconButton,
+  ListEmpty,
+  ListHeading,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -22,6 +25,7 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../ui/console";
 
 import { useProjectsApi, useRoster } from "./use-projects";
@@ -59,6 +63,14 @@ export function ProjectFiles({
     HEADING,
   );
 
+  const panel = useEntityPanel<never>();
+
+  function openAdd(opener: HTMLElement | null) {
+    mutation.clear();
+    setFolder("");
+    panel.create(opener);
+  }
+
   async function upload(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const file = picker.current?.files?.[0];
@@ -68,7 +80,7 @@ export function ProjectFiles({
       () => `Added ${file.name}.`,
     );
     if (done) {
-      if (picker.current) picker.current.value = "";
+      panel.close();
       reload();
     }
   }
@@ -94,16 +106,23 @@ export function ProjectFiles({
   }
 
   return (
-    <Section
-      id={HEADING}
-      title="Files"
-      description={`The project's files at its latest commit. They appear read-only in your files under projects/${project.slug} while a conversation of yours is in the project; editors check the project out to change them and commit. Files an agent proposed and a person approved are marked below.`}
-    >
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+    <section aria-labelledby={HEADING} className="mt-6">
+      <ListHeading
+        id={HEADING}
+        title="Files"
+        count={state.status === "ready" ? state.data.length : null}
+        {...(editable ? { addLabel: "Add a file", onAdd: openAdd } : {})}
+        addRef={panel.addRef}
+        description={`The project's files at its latest commit. They appear read-only in your files under projects/${project.slug} while a conversation of yours is in the project; editors check the project out to change them and commit. Files an agent proposed and a person approved are marked below.`}
+      />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="files">
         {(files) =>
           files.length === 0 ? (
-            <EmptyState title="No files yet." />
+            <ListEmpty
+              title="No files yet."
+              {...(editable ? { addLabel: "Add a file", onAdd: openAdd } : {})}
+            />
           ) : (
             <div ref={focus.container}>
               <Table caption="Project files" hideCaption>
@@ -113,9 +132,11 @@ export function ProjectFiles({
                     <TableHeader numeric>Size</TableHeader>
                     <TableHeader>Added by</TableHeader>
                     <TableHeader>Added</TableHeader>
-                    <TableHeader>
-                      <span className="sr-only">Actions</span>
-                    </TableHeader>
+                    {editable && (
+                      <TableHeader>
+                        <span className="sr-only">Actions</span>
+                      </TableHeader>
+                    )}
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -140,19 +161,20 @@ export function ProjectFiles({
                       <TableCell>
                         <DateTime value={f.addedAt} />
                       </TableCell>
-                      <TableCell>
-                        {editable && (
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            data-remove=""
-                            disabled={mutation.pending}
-                            onClick={(e) => void remove(f, index, eventTrigger(e))}
-                          >
-                            Delete<span className="sr-only"> {f.path}</span>
-                          </Button>
-                        )}
-                      </TableCell>
+                      {editable && (
+                        <TableCell>
+                          <RowActions>
+                            <IconButton
+                              icon={Trash2Icon}
+                              label={`Delete ${f.path}`}
+                              variant="danger"
+                              data-remove=""
+                              disabled={mutation.pending}
+                              onClick={(e) => void remove(f, index, eventTrigger(e))}
+                            />
+                          </RowActions>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -161,26 +183,33 @@ export function ProjectFiles({
           )
         }
       </ResourceView>
-      {editable && (
-        <form aria-label="Add a file" onSubmit={(e) => void upload(e)}>
-          <FormRow>
-            <Field label="File">
-              <TextInput ref={picker} type="file" required className="py-0.5" />
-            </Field>
-            <Field label="Folder (optional)">
-              <TextInput
-                value={folder}
-                maxLength={200}
-                onChange={(e) => setFolder(e.target.value)}
-              />
-            </Field>
-            <Button type="submit" variant="primary" disabled={mutation.pending}>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title="Add a file"
+        description="The upload is committed to the project; members get it at their next sync."
+      >
+        <form
+          aria-label="Add a file"
+          onSubmit={(e) => void upload(e)}
+          className="flex flex-col gap-3"
+        >
+          <Field label="File">
+            <TextInput ref={picker} type="file" required className="py-0.5" />
+          </Field>
+          <Field label="Folder (optional)">
+            <TextInput value={folder} maxLength={200} onChange={(e) => setFolder(e.target.value)} />
+          </Field>
+          {mutation.error && <ErrorNotice error={mutation.error} />}
+          <div>
+            <Button type="submit" variant="primary" loading={mutation.pending}>
               Upload file
             </Button>
-          </FormRow>
+          </div>
         </form>
-      )}
+      </EntityPanel>
       {confirmDialog}
-    </Section>
+    </section>
   );
 }

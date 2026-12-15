@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { PortableBreakGlassPage } from "./site/portable-break-glass-page";
@@ -41,6 +42,15 @@ const grant = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+async function noAxeViolations(container: HTMLElement) {
+  const result = await axe.run(container, {
+    runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+    // No layout in the test DOM: contrast is checked by the theme tests and the browser spec.
+    rules: { "color-contrast": { enabled: false } },
+  });
+  expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
+}
+
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
   cleanup();
@@ -55,13 +65,20 @@ describe("site portable memory break-glass page (KOBE-648)", () => {
       "POST /v1/site/portable-break-glass": [201, { grant: grant(), notified: { recipients: 1 } }],
     });
     renderSite(<PortableBreakGlassPage />);
-    const form = await screen.findByRole("form", { name: "Request access to portable memories" });
+    await screen.findByText("No requests for portable memories yet.");
+    expect(screen.getByRole("heading", { name: "Requests and grants (0)" })).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Request access" });
+    expect(buttons).toHaveLength(2);
+    await userEvent.click(must(buttons[1]));
+    const panel = await screen.findByRole("dialog", { name: "Request access" });
+    const form = within(panel).getByRole("form", { name: "Request access to portable memories" });
     await userEvent.selectOptions(within(form).getByLabelText("Person"), "u-bob");
     await userEvent.selectOptions(within(form).getByLabelText("Duration"), "120");
     await userEvent.type(within(form).getByLabelText("Reason"), "HR case 12: complaint");
     await userEvent.click(within(form).getByLabelText(/Legal hold/));
     await userEvent.click(within(form).getByRole("button", { name: "Request access" }));
     await screen.findByText(/A second site admin must approve it/);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({
       subjectUserId: "u-bob",
@@ -82,7 +99,14 @@ describe("site portable memory break-glass page (KOBE-648)", () => {
     });
     renderSite(<PortableBreakGlassPage />);
     const row = (await screen.findByText("HR case 12")).closest("tr") as HTMLElement;
-    await userEvent.click(within(row).getByRole("button", { name: "Approve" }));
+    expect(
+      within(row)
+        .getByRole("button", { name: "Deny Ivy's access to Bob's portable memories" })
+        .getAttribute("data-variant"),
+    ).toBe("danger");
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Approve Ivy's access to Bob's portable memories" }),
+    );
     await answerConfirm(/^Approve access to Bob's portable memories/, "Approve");
     await screen.findByText(/Active: Bob/);
     expect(summary(calls)).toContain("POST /v1/site/portable-break-glass/g-1/approve");
@@ -123,8 +147,22 @@ describe("site portable memory break-glass page (KOBE-648)", () => {
     });
     renderSite(<PortableBreakGlassPage />);
     const row = (await screen.findByText("HR case 12")).closest("tr") as HTMLElement;
-    await userEvent.click(within(row).getByRole("button", { name: "Read" }));
+    await userEvent.click(
+      within(row).getByRole("button", { name: "Read Bob's portable memories" }),
+    );
     await screen.findByText("Bob prefers short answers");
     expect(screen.getByText(/Recorded in 2 Workspace audit view/)).toBeTruthy();
+  });
+
+  it("has no axe violations with the list and with the panel open", async () => {
+    stubApi({
+      "GET /v1/site/portable-break-glass": [200, { grants: [grant()], selfApprovalAllowed: false }],
+      "GET /v1/site/users": [200, USERS],
+    });
+    const { container } = renderSite(<PortableBreakGlassPage />);
+    await screen.findByRole("heading", { name: "Requests and grants (1)" });
+    await noAxeViolations(container);
+    await userEvent.click(screen.getByRole("button", { name: "Request access" }));
+    await noAxeViolations(await screen.findByRole("dialog", { name: "Request access" }));
   });
 });
