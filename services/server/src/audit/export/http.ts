@@ -1,15 +1,22 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import { recordAuditAfter } from "../record.js";
-import type { KaijuDb } from "@kaiju/db";
+import { auditQuerySchema, type AuditQuery, type KaijuDb } from "@kaiju/db";
 import { EXPORT_CONTENT_TYPE, type ExportFormat, type ExportScope } from "./format.js";
 import { exportStream, type ExportPage } from "./stream.js";
+
+/** The list's filters (KOBE-972: the viewer exports what it shows), less paging. */
+const { action, category, actorId, q } = auditQuerySchema.shape;
 
 export const exportQuerySchema = z.strictObject({
   format: z.enum(["csv", "jsonl"]),
   since: z.iso.datetime({ offset: true }).optional(),
   until: z.iso.datetime({ offset: true }).optional(),
   teamId: z.uuid().optional(),
+  action,
+  category,
+  actorId,
+  q,
 });
 
 export type ExportQuery = z.output<typeof exportQuerySchema>;
@@ -32,8 +39,9 @@ export function parseExportQuery(c: Context, { allowTeamFilter = true } = {}): P
           code: "invalid_request",
           message:
             "Check the parameters: format csv or jsonl; since and until as ISO date-times " +
-            "(since not after until)" +
-            (allowTeamFilter ? "; teamId as an id." : "."),
+            "(since not after until); a known action or category; actorId" +
+            (allowTeamFilter ? " and teamId as ids" : " as an id") +
+            "; q of 3-200 characters.",
         },
         400,
       ),
@@ -41,6 +49,18 @@ export function parseExportQuery(c: Context, { allowTeamFilter = true } = {}): P
   }
   return { ok: true, value: parsed.data };
 }
+
+/** The list filters of an export, for each page's `listAuditEvents` / `listTeamAuditEvents`. */
+export function exportFilters(query: ExportQuery): AuditQuery {
+  const { format: _format, ...filters } = query;
+  return Object.fromEntries(
+    Object.entries(filters).filter(([, value]) => value !== undefined),
+  ) as AuditQuery;
+}
+
+/** Whether filters other than the date range narrowed an export (`audit.exported.filtered`). */
+const narrowed = (q: ExportQuery) =>
+  [q.teamId, q.action, q.category, q.actorId, q.q].some((v) => v !== undefined);
 
 export interface ExportResponseOptions {
   readonly db: KaijuDb;
@@ -72,6 +92,7 @@ export function exportResponse(c: Context, o: ExportResponseOptions): Response {
           ...(o.query.until ? { to: new Date(o.query.until).toISOString() } : {}),
           rows,
           complete,
+          ...(narrowed(o.query) ? { filtered: true } : {}),
         },
       }),
   });

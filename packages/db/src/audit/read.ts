@@ -34,6 +34,22 @@ const categoryFilter = z.string().transform((value, ctx): string => {
   return category;
 });
 
+/** Longest free-text search (KOBE-972). */
+export const AUDIT_SEARCH_MAX = 200;
+
+/** Shortest search: the trigram index (`audit_log_search_trgm_idx`) needs three characters. */
+export const AUDIT_SEARCH_MIN = 3;
+
+/** Free text for `q`: trimmed, 3-200 characters, no control characters. */
+export const auditSearchText = z
+  .string()
+  .trim()
+  .min(AUDIT_SEARCH_MIN)
+  .max(AUDIT_SEARCH_MAX)
+  .refine((text) => ![...text].some((ch) => ch.charCodeAt(0) < 0x20 || ch === "\u007f"), {
+    message: "no control characters",
+  });
+
 /**
  * Filters and keyset cursor for reading the audit log. Newest first by default (`before` pages
  * backwards); with `after`, oldest first (export-style, pages forwards). Cursors are `seq` values.
@@ -50,6 +66,8 @@ export const auditQuerySchema = z
     teamId: z.uuid().optional(),
     since: z.iso.datetime({ offset: true }).optional(),
     until: z.iso.datetime({ offset: true }).optional(),
+    /** Free text matched (case-insensitively) against the action and the target's values. */
+    q: auditSearchText.optional(),
   })
   .refine((q) => q.before === undefined || q.after === undefined, {
     message: "use either before or after",
@@ -83,7 +101,47 @@ export interface AuditPage {
   readonly nextCursor: number | null;
 }
 
-function conditions(query: AuditQuery): SQL[] {
+/**
+ * What a Site search may match in a Workspace event (KOBE-972): the Site audit view's allow-list
+ * (`services/server/src/audit/site-view.ts`), so a search never finds an event by a value the
+ * Site view hides (a thread id, a folder name). Site-level events (`team_id` null) match on every
+ * key, as they are shown whole.
+ */
+export interface AuditSearchWall {
+  readonly visibleKeys: Iterable<string>;
+  /** Keys still hidden for one action although allowed elsewhere. */
+  readonly hiddenByAction: Readonly<Record<string, readonly string[]>>;
+}
+
+/** `q` as an ILIKE operand: `%`, `_` and the escape character match themselves. */
+const likeEscape = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
+/**
+ * Free-text search over the action and the target's top-level values (KOBE-972). The first
+ * clause is the trigram index's condition (`audit_log_search_trgm_idx`, migration 0294): the
+ * text as it appears in `target::text` (JSON-escaped: `q` holds no control characters, so only
+ * `"` and `\` differ). It finds a superset; the second clause keeps the events whose action or one
+ * of whose values (on a key the wall shows, when there is one) contains the text.
+ */
+function searchCondition(q: string, wall: AuditSearchWall | undefined): SQL {
+  const pattern = `%${likeEscape(q)}%`;
+  const encoded = `%${likeEscape(JSON.stringify(q).slice(1, -1))}%`;
+  const keyShown =
+    wall === undefined
+      ? sql`true`
+      : sql`(${auditLog.teamId} IS NULL OR (kv.key = ANY(${sql.param([...wall.visibleKeys])}::text[])
+          AND (${auditLog.action} || ':' || kv.key) <> ALL(${sql.param(
+            Object.entries(wall.hiddenByAction).flatMap(([action, keys]) =>
+              keys.map((key) => `${action}:${key}`),
+            ),
+          )}::text[])))`;
+  return sql`((${auditLog.action} || ' ') || (${auditLog.target})::text) ILIKE ${encoded}
+    AND (${auditLog.action} ILIKE ${pattern}
+      OR EXISTS (SELECT 1 FROM jsonb_each_text(${auditLog.target}) AS kv
+                 WHERE kv.value ILIKE ${pattern} AND ${keyShown}))`;
+}
+
+function conditions(query: AuditQuery, wall?: AuditSearchWall): SQL[] {
   const where: (SQL | undefined)[] = [
     query.before === undefined ? undefined : lt(auditLog.seq, query.before),
     query.after === undefined ? undefined : gt(auditLog.seq, query.after),
@@ -98,6 +156,7 @@ function conditions(query: AuditQuery): SQL[] {
     query.teamId === undefined ? undefined : eq(auditLog.teamId, query.teamId),
     query.since === undefined ? undefined : gte(auditLog.at, new Date(query.since)),
     query.until === undefined ? undefined : lte(auditLog.at, new Date(query.until)),
+    query.q === undefined ? undefined : searchCondition(query.q, wall),
   ];
   return where.filter((c): c is SQL => c !== undefined);
 }
@@ -158,9 +217,23 @@ async function select(
  * Reads the site-wide audit log (site Owner/Admin, spec D6). Validate untrusted input with
  * `auditQuerySchema` first. Keyset pagination over `seq`: stable under concurrent appends.
  */
-export async function listAuditEvents(db: KaijuDb, query: AuditQuery): Promise<AuditPage> {
-  const { rows, nextCursor } = await select(db, query, conditions(query));
+export async function listAuditEvents(
+  db: KaijuDb,
+  query: AuditQuery,
+  options: { readonly searchWall?: AuditSearchWall } = {},
+): Promise<AuditPage> {
+  // A search of the Site log must say what the Site may match (fail closed, KOBE-972).
+  if (query.q !== undefined && options.searchWall === undefined) {
+    throw new Error("listAuditEvents: a search (q) needs the Site view's searchWall");
+  }
+  const { rows, nextCursor } = await select(db, query, conditions(query, options.searchWall));
   return { events: rows, nextCursor };
+}
+
+/** One event of the site-wide log by its id (a permalink, KOBE-972); null when there is none. */
+export async function getAuditEvent(db: KaijuDb, id: string): Promise<AuditEntry | null> {
+  const { rows } = await select(db, { limit: 1 }, [eq(auditLog.id, id)]);
+  return rows[0] ?? null;
 }
 
 /** An event as the team view shows it: no client address, user agent or chain fields. */
@@ -184,7 +257,22 @@ export async function listTeamAuditEvents(tx: KaijuTx, query: AuditQuery): Promi
     ...conditions(rest),
   ]);
   return {
-    events: rows.map(({ ip: _ip, userAgent: _ua, prevHash: _p, hash: _h, ...event }) => event),
+    events: rows.map(teamEntry),
     nextCursor,
   };
+}
+
+const teamEntry = ({ ip: _ip, userAgent: _ua, prevHash: _p, hash: _h, ...event }: AuditEntry) =>
+  event;
+
+/**
+ * One event of the team view by its id (a permalink, KOBE-972), inside `withTeam()` like
+ * {@link listTeamAuditEvents}: null when it does not exist or belongs to another team (or none).
+ */
+export async function getTeamAuditEvent(tx: KaijuTx, id: string): Promise<TeamAuditEntry | null> {
+  const { rows } = await select(tx, { limit: 1 }, [
+    sql`${auditLog.teamId} = ${ACTIVE_TEAM}`,
+    eq(auditLog.id, id),
+  ]);
+  return rows[0] ? teamEntry(rows[0]) : null;
 }

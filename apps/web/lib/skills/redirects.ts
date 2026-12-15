@@ -23,6 +23,11 @@ export function skillEditorRedirects(): SkillRedirect[] {
     { source: "/skills", destination: SKILLS_PAGE, permanent: false },
     { source: "/skills/:path*", destination: `${SKILLS_PAGE}/:path*`, permanent: false },
     // Not permanent (no cached 308): a later /me/skills/<slug> page (C7) must stay possible.
-    { source: "/me/skills/:id", destination: `${SKILLS_PAGE}?tab=mine`, permanent: false },
+    // QuickSetup (KOBE-993) is a real page under /me/skills, so it is excluded.
+    {
+      source: "/me/skills/:id((?!quick-setup$)[^/]+)",
+      destination: `${SKILLS_PAGE}?tab=mine`,
+      permanent: false,
+    },
   ];
 }
