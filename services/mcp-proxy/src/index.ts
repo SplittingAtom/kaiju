@@ -83,6 +83,14 @@ const internalApp = createInternalApp(
     registeredUrl,
     reportProtocolMismatch,
   },
+  // Connector skills' files (KOBE-1016), read when a Site admin opens a skill's review.
+  {
+    internalKey: config.routesKey,
+    upstream,
+    timeoutMs: config.limits.upstreamTimeoutMs,
+    registeredUrl,
+    reportProtocolMismatch,
+  },
 );
 if (config.routesKeyShared) {
   logger.warn(
