@@ -26,7 +26,6 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "accessLevel",
   "previousAccessLevel",
   "excessPermissions",
-  "excluded", // KOBE-1013 mcp.connector.pinned: tools left out (name and reason)
   "repositories",
   "stage",
   "failure",
