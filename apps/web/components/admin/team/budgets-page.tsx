@@ -14,7 +14,12 @@ import {
 } from "../../../lib/admin/api/budgets";
 import { listTeamMembers, type TeamMember } from "../../../lib/admin/api/team/members";
 import { formatTokens, formatUsd } from "../../../lib/admin/usage-format";
-import { AmountFields, parseAmounts, useAmountTexts } from "../budgets/amount-fields";
+import {
+  AmountFields,
+  UnpricedModelsNotice,
+  parseAmounts,
+  useAmountTexts,
+} from "../budgets/amount-fields";
 import { EvalCapForm } from "./eval-cap-form";
 import {
   Button,
@@ -265,6 +270,7 @@ function Body({
         </Notice>
       )}
       <Section id="team-budget" title="Team">
+        <UnpricedModelsNotice models={budgets.unpricedModels} />
         <dl className={DL}>
           <dt>This month ({budgets.period.month.slice(0, 7)}, UTC)</dt>
           <dd>

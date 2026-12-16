@@ -18,6 +18,7 @@ import {
   addCatalogSchema,
   addProviderSchema,
   aliasSchema,
+  priceSuggestionQuerySchema,
   providerIdSchema,
   updateCatalogSchema,
   updateProviderSchema,
@@ -28,6 +29,14 @@ import {
   type DiscoveryResult,
 } from "../models/discovery.js";
 import { modelLogo, providerLogo, readLogoContext } from "../models/logos.js";
+import { suggestPrices } from "../models/price-list.js";
+import {
+  activePriceList,
+  priceListStatus,
+  refreshPriceList,
+  type PriceListFetcher,
+} from "../models/price-list-store.js";
+import { logger } from "../logger.js";
 import { invalidRequest, param, readJson } from "../http/request.js";
 
 /** Parses a JSON body; the 400 names the first problem without echoing input (API keys). */
@@ -93,7 +102,7 @@ const partialPrices = (c: Context) =>
     {
       code: "partial_prices",
       message:
-        "Set the input and output prices together (cache prices only with them), or none: a model without prices is limited by token budgets.",
+        "Set the input and output prices together (cache prices and a long-prompt tier only with them), or none: a model without prices is limited by token budgets.",
     },
     400,
   );
@@ -116,17 +125,22 @@ const aliasNotFound = (c: Context) =>
  * keys (write-only), and the model catalog. Owner/Admins only (`site.models.manage`). Changes
  * reach Bifrost through the gateway sync; `gateway` reports whether it has caught up.
  */
-export function siteModelsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables }> {
+export function siteModelsRoutes(
+  deps: ServerDeps,
+  /** Fetches models.dev through the egress proxy (KOBE-977); unset: no "Refresh prices". */
+  priceFetcher?: PriceListFetcher,
+): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
   const db = deps.database.db;
   app.use(requireSitePermission("site.models.manage"));
 
   app.get("/", async (c) => {
-    const [providers, catalog, gateway, logos] = await Promise.all([
+    const [providers, catalog, gateway, logos, priceList] = await Promise.all([
       listProviders(db),
       listCatalog(db),
       gatewayStatus(db),
       readLogoContext(db),
+      priceListStatus(db, priceFetcher),
     ]);
     const d = deps.modelTokenDefaults;
     return c.json({
@@ -141,7 +155,64 @@ export function siteModelsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariab
         reasoning_max_output_tokens: d.reasoningMaxOutputTokens,
         context_window: d.contextWindow,
       },
+      // KOBE-977: where price suggestions come from and whether "Refresh prices" can run.
+      price_list: priceList,
     });
+  });
+
+  /**
+   * The suggested prices and limits of a provider's model from the models.dev list (KOBE-977,
+   * MP-1, MP-2): the editor prefills them and nothing changes until the admin saves.
+   */
+  app.get("/price-suggestion", async (c) => {
+    const query = priceSuggestionQuerySchema.safeParse(c.req.query());
+    if (!query.success) return invalidRequest(c, "Name a provider_id and a model.");
+    const providers = await listProviders(db);
+    const provider = providers.find((p) => p.id === query.data.provider_id);
+    if (!provider) return providerNotFound(c);
+    const active = await activePriceList(db);
+    const suggestion = suggestPrices(
+      active.document.providers,
+      { id: provider.id, kind: provider.kind, baseUrl: provider.base_url },
+      query.data.model,
+    );
+    return c.json({
+      suggestion,
+      list: { kind: active.kind, fetched_at: active.document.fetched_at },
+    });
+  });
+
+  /** Refreshes the price list from models.dev through the egress proxy (MP-3; audited). */
+  app.post("/price-list/refresh", async (c) => {
+    if (!priceFetcher) {
+      return err(
+        c,
+        503,
+        "price_refresh_unavailable",
+        "Prices can't be refreshed here: the server has no egress proxy.",
+      );
+    }
+    const result = await refreshPriceList(db, priceFetcher, c.get("user").id, logger);
+    if (result.ok) {
+      return c.json({
+        providers: result.providers,
+        models: result.models,
+        price_list: await priceListStatus(db, priceFetcher),
+      });
+    }
+    return result.error === "not_allowed"
+      ? err(
+          c,
+          409,
+          "price_host_not_allowed",
+          "Add models.dev to the Site egress ceiling to refresh prices.",
+        )
+      : err(
+          c,
+          503,
+          "price_refresh_failed",
+          "models.dev could not be reached or sent no prices. The current list is kept.",
+        );
   });
 
   app.post("/providers", async (c) => {

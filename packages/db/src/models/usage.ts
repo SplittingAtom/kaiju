@@ -49,9 +49,58 @@ const tokens = (n: number) => Math.min(MAX_TOKENS, Math.max(0, Math.round(n)));
 const millis = (n: number) => Math.min(MAX_TOKENS, Math.max(0, Math.round(n)));
 
 /**
- * Writes usage rows (idempotent per record id), one transaction per team (RLS), with each call's cost at the catalog's
- * current prices. Several aliases may name one model: the highest price of each kind counts (a
- * budget never under-counts). A model without both an input and an output price has no cost.
+ * A long-prompt cache price left blank (KOBE-977 review): the normal cache price (itself
+ * defaulting to the input price) scaled by long input / normal input, so a blank stays in the
+ * provider's usual cache ratio instead of jumping to the long input price.
+ */
+const scaledCache = (column: string) =>
+  sql.raw(
+    `COALESCE(${column}, c.input_usd_per_mtok) * c.long_input_usd_per_mtok / NULLIF(c.input_usd_per_mtok, 0), c.long_input_usd_per_mtok`,
+  );
+
+/**
+ * The price of call `v` (KOBE-977): for each catalog alias, its `model_prices` row in effect when
+ * the call is recorded (the database's clock, `now()`: the caller's clock may differ, and a
+ * price must never miss a call made just after it was saved); of those naming the call's model and priced, the one giving the
+ * highest cost (several aliases may name one model: a budget never under-counts). A prompt (input
+ * + cache read + cache write tokens) above the row's long-prompt threshold is charged at the
+ * long-prompt prices. Blank cache prices default to the input price; in the tier, to the normal
+ * cache price scaled like the input price. Yields `id`
+ * and `cost` (dollars), no row when the model has no price.
+ */
+const PRICE_AT_CALL_SQL = sql`
+            SELECT c.id,
+                   (CASE WHEN tier.long THEN
+                      v.input_tokens * c.long_input_usd_per_mtok
+                      + v.output_tokens * c.long_output_usd_per_mtok
+                      + v.cache_read_tokens * COALESCE(c.long_cache_read_usd_per_mtok,
+                          ${scaledCache("c.cache_read_usd_per_mtok")})
+                      + v.cache_write_tokens * COALESCE(c.long_cache_write_usd_per_mtok,
+                          ${scaledCache("c.cache_write_usd_per_mtok")})
+                    ELSE
+                      v.input_tokens * c.input_usd_per_mtok + v.output_tokens * c.output_usd_per_mtok
+                      + v.cache_read_tokens * COALESCE(c.cache_read_usd_per_mtok, c.input_usd_per_mtok)
+                      + v.cache_write_tokens * COALESCE(c.cache_write_usd_per_mtok, c.input_usd_per_mtok)
+                    END) / 1000000 AS cost
+              FROM (SELECT DISTINCT ON (m.alias) m.*
+                      FROM model_prices m
+                     WHERE m.effective_from <= now()
+                     ORDER BY m.alias, m.effective_from DESC, m.id) c
+              JOIN model_providers p ON p.id = c.provider_id
+             CROSS JOIN LATERAL (
+               SELECT c.long_prompt_tokens IS NOT NULL
+                  AND v.input_tokens::bigint + v.cache_read_tokens + v.cache_write_tokens
+                      > c.long_prompt_tokens AS long
+             ) tier
+             WHERE NOT c.retired AND c.input_usd_per_mtok IS NOT NULL
+               AND ${GATEWAY_MODEL_SQL} = ${currentModelSql("v.model")}
+             ORDER BY cost DESC, c.id
+             LIMIT 1`;
+
+/**
+ * Writes usage rows (idempotent per record id), one transaction per team (RLS), with each call's
+ * cost at the prices in effect when it was made, and the price row used ({@link PRICE_AT_CALL_SQL}).
+ * A model without both an input and an output price has no cost.
  */
 export async function recordModelUsage(
   db: KaijuDb,
@@ -89,16 +138,12 @@ export async function recordModelUsage(
       const res = await tx.execute(sql`
         INSERT INTO run_usage (team_id, id, at, user_id, sandbox_id, kind, run_id, thread_id, agent_id,
           route, model, status, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens,
-          usage_source, reasoning_tokens, reasoning_estimated, cost_usd, duration_ms, ttfb_ms, aborted)
+          usage_source, reasoning_tokens, reasoning_estimated, cost_usd, price_id, duration_ms, ttfb_ms, aborted)
         SELECT ${teamId}::uuid, v.id, v.at, v.user_id, v.sandbox_id, v.kind, v.run_id, r.thread_id,
                t.agent_id,
                v.route, v.model, v.status, v.input_tokens, v.output_tokens, v.cache_read_tokens,
                v.cache_write_tokens, v.usage_source, v.reasoning_tokens, v.reasoning_estimated,
-               CASE WHEN price.input IS NULL OR price.output IS NULL THEN NULL ELSE
-                 (v.input_tokens * price.input + v.output_tokens * price.output
-                  + v.cache_read_tokens * COALESCE(price.cache_read, price.input)
-                  + v.cache_write_tokens * COALESCE(price.cache_write, price.input)) / 1000000
-               END,
+               price.cost, price.id,
                v.duration_ms, v.ttfb_ms, v.aborted
           FROM jsonb_to_recordset(${JSON.stringify(payload)}::jsonb) AS v(
                  id uuid, user_id uuid, sandbox_id uuid, kind text, run_id uuid, at timestamptz, route text,
@@ -107,12 +152,7 @@ export async function recordModelUsage(
                  reasoning_tokens integer, reasoning_estimated boolean, duration_ms integer, ttfb_ms integer, aborted boolean)
           LEFT JOIN runs r ON r.team_id = ${teamId}::uuid AND r.id = v.run_id
           LEFT JOIN threads t ON t.team_id = ${teamId}::uuid AND t.id = r.thread_id
-          LEFT JOIN LATERAL (
-            SELECT max(c.input_usd_per_mtok) AS input, max(c.output_usd_per_mtok) AS output,
-                   max(c.cache_read_usd_per_mtok) AS cache_read,
-                   max(c.cache_write_usd_per_mtok) AS cache_write
-              FROM model_catalog c JOIN model_providers p ON p.id = c.provider_id
-             WHERE ${GATEWAY_MODEL_SQL} = ${currentModelSql("v.model")}
+          LEFT JOIN LATERAL (${PRICE_AT_CALL_SQL}
           ) price ON true
         ON CONFLICT (team_id, id) DO NOTHING`);
       return res.rowCount ?? 0;

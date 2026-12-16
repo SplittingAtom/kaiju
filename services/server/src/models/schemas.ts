@@ -1,5 +1,6 @@
 import {
   INPUT_MODALITIES,
+  LONG_PROMPT_TOKENS_RANGE,
   MAX_USD_PER_MTOK,
   MODEL_ALIAS_PATTERN,
   MODEL_CONTEXT_WINDOW_RANGE,
@@ -109,12 +110,39 @@ const priceSchema = z
   .max(MAX_USD_PER_MTOK, `prices are at most ${MAX_USD_PER_MTOK} dollars per million tokens`)
   .nullable();
 
+/**
+ * One optional long-prompt tier (KOBE-977, MP-6): a call whose prompt (input + cache tokens) is
+ * above `threshold_tokens` is charged at these prices; blank cache prices default to the normal cache price scaled by long input / input.
+ * Null removes it. Needs the base input and output prices.
+ */
+const longPromptSchema = z
+  .strictObject({
+    threshold_tokens: z
+      .number({ error: "the long-prompt threshold is a number of tokens" })
+      .int("the long-prompt threshold is a whole number of tokens")
+      .min(
+        LONG_PROMPT_TOKENS_RANGE[0],
+        `the long-prompt threshold is between ${LONG_PROMPT_TOKENS_RANGE[0]} and ${LONG_PROMPT_TOKENS_RANGE[1]} tokens`,
+      )
+      .max(
+        LONG_PROMPT_TOKENS_RANGE[1],
+        `the long-prompt threshold is between ${LONG_PROMPT_TOKENS_RANGE[0]} and ${LONG_PROMPT_TOKENS_RANGE[1]} tokens`,
+      ),
+    input_usd_per_mtok: priceSchema.unwrap(),
+    output_usd_per_mtok: priceSchema.unwrap(),
+    cache_read_usd_per_mtok: priceSchema.optional(),
+    cache_write_usd_per_mtok: priceSchema.optional(),
+  })
+  .nullable();
+export type LongPromptInput = z.infer<typeof longPromptSchema>;
+
 /** Optional catalog prices; without input and output prices calls have no cost (D30 budgets). */
 const priceFields = {
   input_usd_per_mtok: priceSchema.optional(),
   output_usd_per_mtok: priceSchema.optional(),
   cache_read_usd_per_mtok: priceSchema.optional(),
   cache_write_usd_per_mtok: priceSchema.optional(),
+  long_prompt: longPromptSchema.optional(),
 };
 
 /**
@@ -207,6 +235,12 @@ export const teamModelSchema = z.strictObject({
     .optional(),
 });
 export type TeamModelInput = z.infer<typeof teamModelSchema>;
+
+/** The price suggestion's query (KOBE-977): a configured provider and its model id. */
+export const priceSuggestionQuerySchema = z.strictObject({
+  provider_id: providerIdSchema,
+  model: modelSchema,
+});
 
 /** Catalog size bound (site-wide table; keeps the gateway sync and team pages small). */
 export const MAX_CATALOG_ENTRIES = 200;

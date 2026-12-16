@@ -1,0 +1,5 @@
+title: Set model token prices in the catalog, with suggestions
+summary: Site models now has price fields and an optional long-prompt price, prefilled from the public models.dev list for you to check and save. Unpriced models are marked, and price changes never rewrite past spend.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+icon: database

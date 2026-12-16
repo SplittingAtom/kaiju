@@ -33,6 +33,8 @@ export interface BudgetAmountsInput {
 export interface SiteLimits extends BudgetAmounts {
   readonly userRequestsPerMinute: number;
   readonly updatedAt: string;
+  /** KOBE-977: catalog models without prices (dollar budgets don't cap them); older servers omit it. */
+  readonly unpricedModels?: readonly string[];
 }
 
 export interface MemberBudget extends BudgetAmounts {
@@ -67,6 +69,8 @@ export interface TeamBudgets {
     readonly usd: number;
     readonly tokens: number;
   }[];
+  /** KOBE-977: enabled models without prices (dollar budgets don't cap them). */
+  readonly unpricedModels?: readonly string[];
   /** The team eval cap (KOBE-327, set in the skill settings) and this month's eval spend. */
   readonly evalCap?: {
     readonly usd: number | null;

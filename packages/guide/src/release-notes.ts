@@ -258,64 +258,163 @@ export function newestNoteId(notes: readonly ReleaseNote[]): string | null {
   return notes.reduce<string | null>((max, n) => (max === null || n.id > max ? n.id : max), null);
 }
 
+/**
+ * The most note ids a member's seen list holds (KOBE-1010); the protocol's
+ * `SEEN_RELEASE_NOTES_MAX` is the same number (it bounds the stored preference).
+ */
+export const SEEN_NOTES_MAX = 24;
+
+/**
+ * Notes dated this many days or more before the newest note may fold into an audience's mark once
+ * they and every older note were seen (KOBE-1010): it keeps the seen list short, and a note that
+ * waits this long to merge after being written is not expected.
+ */
+export const SEEN_NOTES_COMPACT_DAYS = 14;
+
 export interface WhatsNewState {
-  /** `last_seen_release_member`: the newest member note seen, or absent (never stored). */
+  /**
+   * `last_seen_release_member`: every member note at or before it counts as seen (since KOBE-1010
+   * a mark, no longer the newest shown); absent: never stored.
+   */
   readonly lastSeenMember: string | undefined;
-  /** `last_seen_release_admin`: the newest admin note seen, or absent (never stored). */
+  /** `last_seen_release_admin`: the same for admin notes. */
   readonly lastSeenAdmin: string | undefined;
+  /** `seen_release_notes` (KOBE-1010, WN-4): the ids of notes after the marks already seen. */
+  readonly seen?: readonly string[] | undefined;
   /** When the account was created (ISO 8601), if known. */
   readonly accountCreatedAt?: string | undefined;
   readonly admin: boolean;
 }
 
 const byIdDesc = (a: ReleaseNote, b: ReleaseNote) => (a.id < b.id ? 1 : a.id > b.id ? -1 : 0);
+const AUDIENCES = ["member", "admin"] as const satisfies readonly ReleaseNoteAudience[];
 
-/** One audience's new notes: after `lastSeen`, or (never stored) the latest batch only. */
+/** One audience's new notes: after `mark` and not seen, or (no mark) the latest batch only. */
 function newOf(
   notes: readonly ReleaseNote[],
-  lastSeen: string | undefined,
+  mark: string | undefined,
+  seen: ReadonlySet<string>,
   created: string | undefined,
 ): ReleaseNote[] {
-  if (lastSeen !== undefined) return notes.filter((n) => n.id > lastSeen);
+  const unseen = notes.filter((n) => !seen.has(n.id));
+  if (mark !== undefined) return unseen.filter((n) => n.id > mark);
   if (created === undefined || !/^\d{4}-\d{2}-\d{2}$/.test(created)) return [];
   const latest = notes.reduce((max, n) => (n.date > max ? n.date : max), "");
-  return notes.filter((n) => n.date === latest && n.date > created);
+  return unseen.filter((n) => n.date === latest && n.date > created);
 }
 
 /**
- * The notes new to a member, newest first (WN-2), per audience (admins also get admin notes):
- * those whose id sorts after the newest id of that audience they saw. Never stored for an
- * audience (an account from before the dialog, a member just made admin): only the latest
- * batch (the notes of the newest date), and only if it is dated after the account's creation
- * day, so a brand-new account sees nothing until the next build; without a creation date, none.
+ * The notes new to a member, newest first (WN-2, WN-4), per audience (admins also get admin
+ * notes): every note of that audience after its mark that is not in the seen list, whatever its
+ * date. No mark for an audience (an account from before the dialog, a member just made admin):
+ * only the latest batch (the notes of the newest date), and only if it is dated after the
+ * account's creation day, so a brand-new account sees nothing until the next build; without a
+ * creation date, none.
  */
 export function notesSince(notes: readonly ReleaseNote[], state: WhatsNewState): ReleaseNote[] {
   const created = state.accountCreatedAt?.slice(0, 10);
+  const seen = new Set(state.seen ?? []);
   const member = notes.filter((n) => n.audience === "member");
   const admin = state.admin ? notes.filter((n) => n.audience === "admin") : [];
   return [
-    ...newOf(member, state.lastSeenMember, created),
-    ...newOf(admin, state.lastSeenAdmin, created),
+    ...newOf(member, state.lastSeenMember, seen, created),
+    ...newOf(admin, state.lastSeenAdmin, seen, created),
   ].sort(byIdDesc);
 }
 
+export interface SeenState {
+  readonly member: string | undefined;
+  readonly admin: string | undefined;
+  readonly seen: readonly string[];
+}
+
+export interface SeenChange {
+  member?: string;
+  admin?: string;
+  /** The whole new seen list (sorted), when it changed. */
+  seen?: string[];
+}
+
+/** `date` (YYYY-MM-DD) less `days`, as YYYY-MM-DD. */
+function daysBefore(date: string, days: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** The first mark of an audience shown notes for the first time: what it was not shown before. */
+function firstMark(audienceNotes: readonly ReleaseNote[], shown: ReadonlySet<string>) {
+  const shownIds = audienceNotes.filter((n) => shown.has(n.id)).map((n) => n.id);
+  if (shownIds.length === 0) return undefined;
+  const oldestShown = shownIds.reduce((min, id) => (id < min ? id : min));
+  const older = audienceNotes.filter((n) => !shown.has(n.id) && n.id < oldestShown);
+  return newestNoteId(older) ?? oldestShown;
+}
+
 /**
- * What to store after the member saw `shown` (WN-2): per audience, the newest id shown when it
- * sorts after the stored one; nothing for an audience none of whose notes were shown.
+ * What to store after the member saw `shown` (WN-4, KOBE-1010), given the notes in the bundle:
+ * the ids shown join the seen list. An audience shown notes for the first time (no mark) gets a
+ * mark covering the older notes it was not shown (the new-member cap). The list is bounded: only
+ * ids of notes still in the bundle and after their audience's mark; a run of seen notes from the
+ * oldest after a mark, dated {@link SEEN_NOTES_COMPACT_DAYS} or more before the newest note, folds
+ * into the mark; past {@link SEEN_NOTES_MAX} ids the oldest seen run after a mark folds into it
+ * whatever its date (never past an unseen note), then the oldest ids are forgotten. `fresh`
+ * false (the dialog opened by hand with nothing new) never sets a first mark. Returns only what
+ * changed (nothing when the shown notes were all seen already).
  */
 export function seenAfter(
   shown: readonly ReleaseNote[],
-  stored: { readonly member: string | undefined; readonly admin: string | undefined },
-): { member?: string; admin?: string } {
-  const newest = (audience: ReleaseNoteAudience, current: string | undefined) => {
-    const id = newestNoteId(shown.filter((n) => n.audience === audience));
-    return id !== null && (current === undefined || id > current) ? id : undefined;
+  stored: SeenState,
+  notes: readonly ReleaseNote[],
+  fresh = true,
+): SeenChange {
+  const shownIds = new Set(shown.map((n) => n.id));
+  const audienceOf = new Map(notes.map((n) => [n.id, n.audience]));
+  const marks: Record<ReleaseNoteAudience, string | undefined> = {
+    member: stored.member,
+    admin: stored.admin,
   };
-  const member = newest("member", stored.member);
-  const admin = newest("admin", stored.admin);
+  const ofAudience = (a: ReleaseNoteAudience) =>
+    notes.filter((n) => n.audience === a).sort((x, y) => (x.id < y.id ? -1 : 1));
+  for (const a of AUDIENCES) {
+    if (fresh && marks[a] === undefined) marks[a] = firstMark(ofAudience(a), shownIds);
+  }
+  const afterMark = (id: string) => {
+    const a = audienceOf.get(id);
+    const mark = a === undefined ? undefined : marks[a];
+    return a !== undefined && (mark === undefined || id > mark);
+  };
+  const seen = new Set([...stored.seen, ...shownIds].filter(afterMark));
+  const cutoff = daysBefore(
+    notes.reduce((max, n) => (n.date > max ? n.date : max), "0000-01-01"),
+    SEEN_NOTES_COMPACT_DAYS,
+  );
+  for (const a of AUDIENCES) {
+    for (const n of ofAudience(a)) {
+      if (marks[a] === undefined || n.id <= marks[a]) continue;
+      if (!seen.has(n.id) || n.date > cutoff) break;
+      marks[a] = n.id;
+      seen.delete(n.id);
+    }
+  }
+  // Over the bound: fold the oldest seen notes after each mark into it, never past an unseen one;
+  // if still over, forget the oldest ids (a note shown again beats a note never shown).
+  for (const a of AUDIENCES) {
+    for (const n of ofAudience(a)) {
+      if (seen.size <= SEEN_NOTES_MAX) break;
+      if (marks[a] === undefined || n.id <= marks[a]) continue;
+      if (!seen.has(n.id)) break;
+      marks[a] = n.id;
+      seen.delete(n.id);
+    }
+  }
+  const list = [...seen].sort().slice(-SEEN_NOTES_MAX);
+  const before = [...stored.seen].sort();
+  const sameList = before.length === list.length && before.every((id, i) => id === list[i]);
   return {
-    ...(member === undefined ? {} : { member }),
-    ...(admin === undefined ? {} : { admin }),
+    ...(marks.member !== stored.member && marks.member !== undefined
+      ? { member: marks.member }
+      : {}),
+    ...(marks.admin !== stored.admin && marks.admin !== undefined ? { admin: marks.admin } : {}),
+    ...(sameList ? {} : { seen: list }),
   };
 }
 

@@ -91,14 +91,16 @@ const record = (over: Partial<ModelUsageRecord> = {}): ModelUsageRecord => ({
 });
 
 describe("recordModelUsage", () => {
-  it("prices a call at the catalog's highest price per kind; cache reads at their own price", async () => {
+  it("prices a call at the alias giving the highest cost; cache reads at their own price", async () => {
     await recordModelUsage(app.db, [record({ sandboxId: randomUUID() })]);
     const rows = await withTeam(app.db, teamA, (tx) =>
       tx.select().from(runUsage).where(eq(runUsage.teamId, teamA)),
     );
     const row = rows.at(-1);
-    // 1000 × 3 + 2000 × 20 + 10000 × 0.3 = 46000 µ$ = $0.046
-    expect(row?.costUsd).toBeCloseTo(0.046, 9);
+    // KOBE-977: each alias's prices as a set, the costlier counts. Alias a: 1000 × 3 + 2000 × 15
+    // + 10000 × 0.3 = 36000 µ$; alias b (cache reads at its input price): 1000 × 3 + 2000 × 20
+    // + 10000 × 3 = 73000 µ$ = $0.073.
+    expect(row?.costUsd).toBeCloseTo(0.073, 9);
     expect(row).toMatchObject({ inputTokens: 1000, outputTokens: 2000, usageSource: "reported" });
   });
 

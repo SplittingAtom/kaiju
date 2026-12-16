@@ -17,6 +17,7 @@ import { ErrorNotice } from "../error-notice";
 import type { Mutation } from "../use-resource";
 import { ALIAS_PATTERN } from "./model-kinds";
 import { LimitsFields, limitsChange, useLimitsChoice } from "./model-limits";
+import { PricesFields, pricesChange, usePricesChoice } from "./model-prices";
 import { ThinkingFields, thinkingChange, useThinkingChoice } from "./model-thinking";
 
 /**
@@ -42,6 +43,7 @@ export function EditCatalogForm({
   const images = useImageChoice(m.inputModalities.includes("image"));
   const limits = useLimitsChoice(m);
   const thinking = useThinkingChoice(m);
+  const prices = usePricesChoice(m);
   const kind = providers.find((p) => p.id === providerId)?.kind;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -56,6 +58,7 @@ export function EditCatalogForm({
         : {}),
       ...limitsChange(limits, m),
       ...thinkingChange(thinking, limits.reasoning, kind, m, model.trim()),
+      ...pricesChange(prices, m),
     };
     if (Object.keys(change).length === 0) {
       onSaved();
@@ -82,6 +85,13 @@ export function EditCatalogForm({
       </FormRow>
       <ImagesField choice={images} />
       <LimitsFields choice={limits} defaults={tokenDefaults} />
+      <PricesFields
+        choice={prices}
+        providerId={providerId}
+        model={model}
+        limits={limits}
+        prefill={false}
+      />
       <ThinkingFields
         choice={thinking}
         reasoning={limits.reasoning}
@@ -115,6 +125,7 @@ export function AddCatalogForm({
   const images = useImageChoice(false);
   const limits = useLimitsChoice();
   const thinking = useThinkingChoice();
+  const prices = usePricesChoice();
   const kind = providers.find((p) => p.id === providerId)?.kind;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -129,6 +140,7 @@ export function AddCatalogForm({
           ...(images.checked ? { inputModalities: modalitiesOf(true) } : {}),
           ...limitsChange(limits),
           ...thinkingChange(thinking, limits.reasoning, kind, undefined, model.trim()),
+          ...pricesChange(prices),
         }),
       (added) => `Published ${added.alias} (${added.gatewayModel}). Team admins can enable it now.`,
     );
@@ -139,6 +151,7 @@ export function AddCatalogForm({
       images.reset();
       limits.reset();
       thinking.reset();
+      prices.reset();
       onAdded();
     }
   }
@@ -172,6 +185,7 @@ export function AddCatalogForm({
       </p>
       <ImagesField choice={images} />
       <LimitsFields choice={limits} defaults={tokenDefaults} />
+      <PricesFields choice={prices} providerId={providerId} model={model} limits={limits} prefill />
       <ThinkingFields
         choice={thinking}
         reasoning={limits.reasoning}

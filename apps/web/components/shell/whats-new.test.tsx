@@ -29,8 +29,8 @@ vi.mock("next/link", () => ({
 
 /**
  * KOBE-1000 (WN-2, WN-3): the What's new dialog opens once with the notes newer than the member's
- * last seen, for their audience, grouped by area; Got it, Esc and Learn more store the newest as
- * seen; it reopens from the palette's command and the profile menu's request.
+ * last seen, for their audience, grouped by area; Got it, Esc and Learn more record the ids shown as
+ * seen (KOBE-1010, WN-4); it reopens from the palette's command and the profile menu's request.
  */
 const note = (id: string, audience: "member" | "admin", area: string, title = id): ReleaseNote => ({
   id,
@@ -50,6 +50,8 @@ const NOTES: readonly ReleaseNote[] = [
   note("2026-12-11-whats-new", "member", "Getting started", "What's new dialog"),
 ];
 const NEWEST = "2026-12-11-whats-new";
+/** KOBE-1010 (WN-4): the ids recorded once the member notes after 2026-12-01-old were shown. */
+const SHOWN = { seenReleaseNotes: ["2026-12-11-test-tab", NEWEST] };
 
 let siteRole: "admin" | null = null;
 let meFails = false;
@@ -174,7 +176,7 @@ describe("WhatsNew", () => {
     const d = await dialog();
     await userEvent.click(within(d).getByRole("button", { name: "Got it" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(save).toHaveBeenCalledWith({ lastSeenReleaseMember: NEWEST });
+    expect(save).toHaveBeenCalledWith(SHOWN);
     rerender(<div />);
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -184,7 +186,7 @@ describe("WhatsNew", () => {
     await dialog();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(save).toHaveBeenCalledWith({ lastSeenReleaseMember: NEWEST });
+    expect(save).toHaveBeenCalledWith(SHOWN);
   });
 
   it("Learn more closes it and counts as seen", async () => {
@@ -193,18 +195,31 @@ describe("WhatsNew", () => {
       within(await dialog()).getByRole("link", { name: /^Learn more\s*: Test tab fixed$/ }),
     );
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(save).toHaveBeenCalledWith({ lastSeenReleaseMember: NEWEST });
+    expect(save).toHaveBeenCalledWith(SHOWN);
   });
 
   it("stays closed with nothing new, for a brand-new account, and when loading failed", async () => {
     const seen = renderDialog({ lastSeenReleaseMember: NEWEST });
+    const seenIds = renderDialog({ lastSeenReleaseMember: "2026-12-01-old", ...SHOWN });
     const fresh = renderDialog({ accountCreatedAt: "2026-12-11T08:00:00.000Z" });
     const failed = renderDialog({}, { loadFailed: true });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 50));
     });
     expect(screen.queryByRole("dialog")).toBeNull();
-    for (const v of [seen, fresh, failed]) expect(v.save).not.toHaveBeenCalled();
+    for (const v of [seen, seenIds, fresh, failed]) expect(v.save).not.toHaveBeenCalled();
+  });
+
+  it("an unseen note shows though a newer one was seen, and is recorded beside it", async () => {
+    const { save } = renderDialog({
+      lastSeenReleaseMember: "2026-12-01-old",
+      seenReleaseNotes: [NEWEST],
+    });
+    const d = await dialog();
+    expect(within(d).getByText("Test tab fixed")).toBeTruthy();
+    expect(within(d).queryByText("What's new dialog")).toBeNull();
+    await userEvent.click(within(d).getByRole("button", { name: "Got it" }));
+    expect(save).toHaveBeenCalledWith(SHOWN);
   });
 
   it("an account made before the notes sees this build's notes once (nothing stored yet)", async () => {
@@ -213,7 +228,7 @@ describe("WhatsNew", () => {
     expect(within(d).getByText("Test tab fixed")).toBeTruthy();
     expect(within(d).queryByText("Old change")).toBeNull();
     await userEvent.click(within(d).getByRole("button", { name: "Got it" }));
-    expect(save).toHaveBeenCalledWith({ lastSeenReleaseMember: NEWEST });
+    expect(save).toHaveBeenCalledWith({ lastSeenReleaseMember: "2026-12-01-old", ...SHOWN });
   });
 
   it("an admin stores the admin notes seen apart from the member notes", async () => {
@@ -226,8 +241,7 @@ describe("WhatsNew", () => {
     await waitFor(() => expect(within(d).getByText("HA Postgres")).toBeTruthy());
     await userEvent.click(within(d).getByRole("button", { name: "Got it" }));
     expect(save).toHaveBeenCalledWith({
-      lastSeenReleaseMember: NEWEST,
-      lastSeenReleaseAdmin: "2026-12-11-ha",
+      seenReleaseNotes: ["2026-12-11-ha", "2026-12-11-test-tab", NEWEST],
     });
   });
 
@@ -237,7 +251,7 @@ describe("WhatsNew", () => {
     const d = await dialog();
     expect(within(d).queryByText("HA Postgres")).toBeNull();
     await userEvent.click(within(d).getByRole("button", { name: "Got it" }));
-    expect(save).toHaveBeenCalledWith({ lastSeenReleaseMember: NEWEST });
+    expect(save).toHaveBeenCalledWith(SHOWN);
   });
 
   it("starts the focus on Got it", async () => {

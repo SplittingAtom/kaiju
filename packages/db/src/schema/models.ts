@@ -3,7 +3,9 @@ import {
   bigint,
   boolean,
   check,
+  index,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -106,6 +108,70 @@ export const MAX_USD_PER_MTOK = 10_000;
 const price = () => numeric({ precision: 14, scale: 6, mode: "number" });
 
 /**
+ * Bounds of a model's long-prompt threshold in prompt tokens (KOBE-977, MP-6): a prompt larger
+ * than it is charged at the long-prompt prices. The same range as a context window.
+ */
+export const LONG_PROMPT_TOKENS_RANGE = MODEL_CONTEXT_WINDOW_RANGE;
+
+/** The price columns a catalog entry and a price-history row share (KOBE-43, KOBE-977). */
+const priceColumns = () => ({
+  inputUsdPerMtok: price(),
+  outputUsdPerMtok: price(),
+  cacheReadUsdPerMtok: price(),
+  cacheWriteUsdPerMtok: price(),
+  /**
+   * One optional long-prompt tier (KOBE-977, MP-6): a call whose prompt (input + cache read +
+   * cache write tokens) is above `longPromptTokens` is charged at these prices instead; cache
+   * prices default to the normal cache price scaled by long input / input. Set only on top of the base prices.
+   */
+  longPromptTokens: integer(),
+  longInputUsdPerMtok: price(),
+  longOutputUsdPerMtok: price(),
+  longCacheReadUsdPerMtok: price(),
+  longCacheWriteUsdPerMtok: price(),
+});
+
+type PriceTable = {
+  [K in keyof ReturnType<typeof priceColumns>]: unknown;
+};
+
+/** The price CHECKs of both tables: bounds, and prices that come as sets. */
+const priceChecks = (name: string, t: PriceTable) => [
+  check(
+    `${name}_prices`,
+    sql`${sql.join(
+      [
+        t.inputUsdPerMtok,
+        t.outputUsdPerMtok,
+        t.cacheReadUsdPerMtok,
+        t.cacheWriteUsdPerMtok,
+        t.longInputUsdPerMtok,
+        t.longOutputUsdPerMtok,
+        t.longCacheReadUsdPerMtok,
+        t.longCacheWriteUsdPerMtok,
+      ].map((c) => sql`(${c} IS NULL OR ${c} BETWEEN 0 AND ${sql.raw(String(MAX_USD_PER_MTOK))})`),
+      sql` AND `,
+    )}`,
+  ),
+  // KOBE-43 review: prices come as a set (input and output together; cache only with them).
+  check(
+    `${name}_price_set`,
+    sql`(${t.inputUsdPerMtok} IS NULL) = (${t.outputUsdPerMtok} IS NULL)
+        AND (${t.inputUsdPerMtok} IS NOT NULL OR (${t.cacheReadUsdPerMtok} IS NULL AND ${t.cacheWriteUsdPerMtok} IS NULL))`,
+  ),
+  // KOBE-977: the long-prompt tier is a threshold with input and output prices, only on top of
+  // the base prices; its cache prices only with it.
+  check(
+    `${name}_long_prompt`,
+    sql`(${t.longPromptTokens} IS NULL) = (${t.longInputUsdPerMtok} IS NULL)
+        AND (${t.longPromptTokens} IS NULL) = (${t.longOutputUsdPerMtok} IS NULL)
+        AND (${t.longPromptTokens} IS NULL OR (${t.inputUsdPerMtok} IS NOT NULL
+          AND ${t.longPromptTokens} BETWEEN ${sql.raw(String(LONG_PROMPT_TOKENS_RANGE[0]))} AND ${sql.raw(String(LONG_PROMPT_TOKENS_RANGE[1]))}))
+        AND (${t.longPromptTokens} IS NOT NULL OR (${t.longCacheReadUsdPerMtok} IS NULL AND ${t.longCacheWriteUsdPerMtok} IS NULL))`,
+  ),
+];
+
+/**
  * Site-wide (†): model providers and their API keys. The key is sealed with the server's
  * provider-key secret (`secret-box.ts`, AAD bound to the provider id) and never returned by any
  * API; `key_revision` counts key changes (the gateway's copy carries it, so a change is pushed).
@@ -169,10 +235,7 @@ export const modelCatalog = pgTable(
      * as Ollama publish none, so an admin sets them; without input and output prices a call has
      * no cost (tokens are still counted). Cache reads and writes default to the input price.
      */
-    inputUsdPerMtok: price(),
-    outputUsdPerMtok: price(),
-    cacheReadUsdPerMtok: price(),
-    cacheWriteUsdPerMtok: price(),
+    ...priceColumns(),
     /**
      * What the model accepts as input (KOBE-191): `text` always, `image` when it can see images.
      * The server sends an image attachment inline only when `image` is listed. Default text-only.
@@ -217,21 +280,7 @@ export const modelCatalog = pgTable(
     updatedAt: ts(),
   },
   (t) => [
-    check(
-      "model_catalog_prices",
-      sql`${sql.join(
-        [t.inputUsdPerMtok, t.outputUsdPerMtok, t.cacheReadUsdPerMtok, t.cacheWriteUsdPerMtok].map(
-          (c) => sql`(${c} IS NULL OR ${c} BETWEEN 0 AND ${sql.raw(String(MAX_USD_PER_MTOK))})`,
-        ),
-        sql` AND `,
-      )}`,
-    ),
-    // KOBE-43 review: prices come as a set (input and output together; cache only with them).
-    check(
-      "model_catalog_price_set",
-      sql`(${t.inputUsdPerMtok} IS NULL) = (${t.outputUsdPerMtok} IS NULL)
-        AND (${t.inputUsdPerMtok} IS NOT NULL OR (${t.cacheReadUsdPerMtok} IS NULL AND ${t.cacheWriteUsdPerMtok} IS NULL))`,
-    ),
+    ...priceChecks("model_catalog", t),
     check(
       "model_catalog_input_modalities",
       sql`${t.inputModalities} <@ ${sql.raw(`ARRAY[${INPUT_MODALITIES.map((m) => `'${m}'`).join(",")}]::text[]`)}
@@ -282,6 +331,61 @@ export const modelCatalog = pgTable(
       "model_catalog_label",
       sql`${t.label} IS NULL OR char_length(${t.label}) BETWEEN 1 AND 200`,
     ),
+  ],
+);
+
+/**
+ * Site-wide (KOBE-977): the price history of every catalog alias, effective-dated, so a price
+ * change never rewrites past spend and a call's cost can be explained. Append-only: a trigger on
+ * `model_catalog` adds a row whenever an alias is added, its prices or the model it names change,
+ * or it is removed (`retired`, no prices); the app role may only read and insert. A call is
+ * charged at each matching alias's row in effect at the call's time (`run_usage.price_id`). No FK
+ * to the catalog: the history outlives the alias.
+ */
+export const modelPrices = pgTable(
+  "model_prices",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    alias: text().notNull(),
+    providerId: text().notNull(),
+    model: text().notNull(),
+    /** From when these prices apply (until the alias's next row). */
+    effectiveFrom: timestamp({ withTimezone: true })
+      .notNull()
+      .default(sql`clock_timestamp()`),
+    ...priceColumns(),
+    /** The alias left the catalog: from then on its calls have no price from it. */
+    retired: boolean().notNull().default(false),
+  },
+  (t) => [
+    index("model_prices_alias_idx").on(t.alias, t.effectiveFrom),
+    ...priceChecks("model_prices", t),
+    check(
+      "model_prices_retired",
+      sql`NOT ${t.retired} OR (${t.inputUsdPerMtok} IS NULL AND ${t.longPromptTokens} IS NULL)`,
+    ),
+  ],
+);
+
+/**
+ * Site-wide (KOBE-977, MP-3): the price list a Site admin refreshed from models.dev through the
+ * egress proxy, replacing the bundled snapshot for suggestions. One row at most (`id` = 1); the
+ * list is reduced to prices and limits before it is stored.
+ */
+export const modelPriceList = pgTable(
+  "model_price_list",
+  {
+    id: smallint().primaryKey().default(1),
+    /** `{ "<models.dev provider>": { "<model id>": { cost, limit } } }` (`price-list.ts`). */
+    data: jsonb().notNull(),
+    fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    fetchedBy: uuid()
+      .notNull()
+      .references(() => users.id),
+  },
+  (t) => [
+    check("model_price_list_one", sql`${t.id} = 1`),
+    check("model_price_list_size", sql`octet_length(${t.data}::text) <= 8388608`),
   ],
 );
 

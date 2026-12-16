@@ -33,6 +33,7 @@ import type { Mutation } from "../use-resource";
 import { AddCatalogForm, EditCatalogForm } from "./model-catalog-forms";
 import { LogoCell, ModelLogoEditor } from "./model-logo-editor";
 import { limitsText } from "./model-limits";
+import { PricesCell } from "./model-prices";
 import { thinkingText } from "./model-thinking";
 
 export const MODELS_HEADING = "catalog-heading";
@@ -152,6 +153,7 @@ export function CatalogSection({
                 <TableHeader>Model</TableHeader>
                 <TableHeader>Input</TableHeader>
                 <TableHeader>Limits</TableHeader>
+                <TableHeader>Prices per million tokens</TableHeader>
                 <TableHeader>Logo</TableHeader>
                 <TableHeader>
                   <span className="sr-only">Actions</span>
@@ -270,6 +272,9 @@ function CatalogRow({
           )}
         </TableCell>
         <TableCell>
+          <PricesCell model={m} />
+        </TableCell>
+        <TableCell>
           <LogoCell logo={m.logo} />
         </TableCell>
         <TableCell>
@@ -300,7 +305,7 @@ function CatalogRow({
       </TableRow>
       {logoOpen && (
         <TableRow>
-          <TableCell colSpan={8}>
+          <TableCell colSpan={9}>
             <ModelLogoEditor
               target="model"
               id={m.alias}
@@ -354,6 +359,10 @@ function CatalogDetails({
         <dd>{inputText(m)}</dd>
         <dt>Limits</dt>
         <dd>{limitsText(m, tokenDefaults)}</dd>
+        <dt>Prices per million tokens</dt>
+        <dd>
+          <PricesCell model={m} />
+        </dd>
         {thinking !== "" && (
           <>
             <dt>Thinking</dt>
