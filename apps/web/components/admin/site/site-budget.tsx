@@ -7,7 +7,12 @@ import {
   type BudgetAmountsInput,
   type SiteLimits,
 } from "../../../lib/admin/api/budgets";
-import { AmountFields, parseAmounts, useAmountTexts } from "../budgets/amount-fields";
+import {
+  AmountFields,
+  UnpricedModelsNotice,
+  parseAmounts,
+  useAmountTexts,
+} from "../budgets/amount-fields";
 import { Button, Field, FieldError, FormRow, Section, TextInput } from "../../ui/console";
 import { MutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
@@ -78,6 +83,7 @@ function Form({
       aria-describedby={invalid ? errorId : undefined}
     >
       {invalid && <FieldError id={errorId}>{invalid}</FieldError>}
+      <UnpricedModelsNotice models={limits.unpricedModels} />
       <FormRow>
         <AmountFields value={amounts} onChange={setAmounts} prefix="Site " />
         <Field label="Requests per minute per user">

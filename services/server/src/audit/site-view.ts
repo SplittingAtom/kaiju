@@ -172,7 +172,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "effectiveAt",
   "enabled",
   "enforcementPoint",
+  "evalFrom", // KOBE-991 skill.promoted: whether the scorecard's eval ran the version or a draft
   "evalId",
+  "evalRunId", // KOBE-991 skill.promoted: the eval run (not a thread or run) whose scorecard left
   "event",
   "events",
   "exactOnly",

@@ -16,3 +16,5 @@ packages/guide/src/generated/
 packages/guide/test/fixtures/
 # Copied from pdfjs-dist before each web build (KOBE-801); gitignored.
 apps/web/public/pdfjs/
+# The bundled models.dev price list (KOBE-977), written minified by its update script.
+services/server/model-prices/models-dev.json

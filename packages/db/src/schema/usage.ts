@@ -125,6 +125,11 @@ export const runUsage = pgTable(
     usageSource: text().$type<UsageSource>().notNull(),
     /** Dollars at the catalog's prices when the call was made; null when the model has none. */
     costUsd: numeric({ precision: 20, scale: 10, mode: "number" }),
+    /**
+     * The `model_prices` row the cost was computed from (KOBE-977), so a report can explain it;
+     * null when the model had no price. No FK: the history is append-only and never deleted.
+     */
+    priceId: uuid(),
     durationMs: integer().notNull(),
     /** Time to the upstream's response headers (first byte of a stream). */
     ttfbMs: integer(),

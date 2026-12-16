@@ -218,7 +218,8 @@ be the same range.
 You do not have to write it by hand. When a draft or version has none, **Create kaiju.skill.yaml**
 asks a model your team enables (**Model for the manifest**) to fill in the summary, tags and
 capabilities from your files, with the license you choose (Proprietary, Apache-2.0, MIT or
-BSD-3-Clause). Review the file, then save a new version: the evals run again before promotion.
+BSD-3-Clause). Review the file, then save a new version and run its evals before you promote it
+(see [Promote to the Site](#promote-to-the-site)).
 Listing hosts or packages in the file does not allow them; your team's internet settings still
 decide.
 
@@ -338,6 +339,18 @@ recorded in the audit log (`quick_setup.change`), in the Workspace it touched.
 to your team admins ("they confirm before it leaves the team"). After they confirm, it is submitted
 to the Site Registry, where site admins review it. Once approved it appears in every team's
 Catalog.
+
+The Site's rules need a full eval scorecard (with and without the skill) of exactly the package
+you promote. A full eval you ran on the draft counts when the saved version's package is identical
+to the draft's (you saved it without changing anything after the eval): the promotion records which
+eval run its scorecard came from. A draft eval of a different package does not count, and neither
+does an eval run in another Workspace. When the panel says the version has no scorecard, or that
+its scorecard is from another package, click **Run evals of this version**: it shows the estimate
+("≈ $X, ≈ N min") first, runs the full evals after you click **Run**, shows their progress, and
+checks the version again when they end. The same **Run evals of v...** button sits above **Evals by
+version** on the skill's page in Workspace admin (**Skills**, then the skill), for its latest
+version. A budget or the Workspace's eval limit that would refuse the run says so instead of
+**Run**.
 
 Once the promotion is approved, the skill's page in Workspace admin (**Skills**, then the skill)
 offers **Replace the team copy with the Catalog version** to the workspace's admins, also once the

@@ -163,7 +163,10 @@ describe("catalog prices (site admin)", () => {
       `SELECT target FROM audit_log WHERE action = 'models.catalog.changed' ORDER BY seq`,
     );
     expect(rows.map((r) => r.target.pricesChanged)).toEqual([true, true]);
-    expect(JSON.stringify(rows)).not.toContain("15");
+    // No price field or amount in the audit (match JSON values, not ids or timestamps that may hold "15").
+    const audit = JSON.stringify(rows);
+    expect(audit).not.toMatch(/usd_per_mtok/);
+    expect(audit).not.toMatch(/:(15|3|0\.3)[,}\]]/);
   });
 });
 

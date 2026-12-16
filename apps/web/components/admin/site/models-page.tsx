@@ -6,6 +6,7 @@ import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 import { CatalogSection } from "./model-catalog";
+import { PriceListSection } from "./model-price-list";
 import { ProvidersSection } from "./model-providers";
 
 /** A definition list of label and value pairs, side by side. */
@@ -41,6 +42,14 @@ export function SiteModelsPage() {
               mutation={mutation}
               onChanged={reload}
             />
+            {data.priceList && (
+              <PriceListSection
+                status={data.priceList}
+                catalog={data.catalog}
+                mutation={mutation}
+                onChanged={reload}
+              />
+            )}
             <CatalogSection
               catalog={data.catalog}
               providers={data.providers}

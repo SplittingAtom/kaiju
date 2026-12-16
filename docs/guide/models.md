@@ -1,6 +1,6 @@
 ---
 title: Models and thinking levels
-summary: How to choose the model (each shown with its logo) and thinking level for a conversation, how the team default model shows as selected, and what budgets and context limits mean for you.
+summary: How to choose the model (each shown with its logo) and thinking level for a conversation, how the team default model shows as selected, and what budgets (in dollars or tokens, unpriced models) and context limits mean for you.
 section: Models
 order: 1
 audience: member
@@ -58,6 +58,11 @@ The model's reasoning appears as steps in the answer; **Show details** opens the
   team admins get an email (and a member too, for their own budget), and site admins for the site
   budget. **Each person gets at most 20 budget alert emails a day** (UTC day), counted together
   over the Site and every workspace they belong to; alerts past that are not emailed that day.
+- **Dollars and tokens.** A budget can be in dollars, in tokens, or both. Dollars come from the
+  prices a site admin sets for each model in the catalog, at the price in effect when the call
+  was made; some models cost more per token once a call's prompt passes a size (a long-prompt
+  price). A model without prices is **unpriced**: its calls count as $0, so only token budgets
+  cap it, and the budget pages say which models those are.
 
 ## Where models come from
 

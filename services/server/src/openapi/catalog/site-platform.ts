@@ -140,6 +140,18 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
         "Refresh a provider's model list",
         MODELS,
       ],
+      [
+        "get",
+        "/v1/site/models/price-suggestion",
+        "Suggest a model's prices from the models.dev list",
+        `${MODELS} Prefill only: nothing is saved (KOBE-977).`,
+      ],
+      [
+        "post",
+        "/v1/site/models/price-list/refresh",
+        "Refresh the models.dev price list",
+        `${MODELS} Through the egress proxy, only when the Site egress ceiling allows models.dev. Audited.`,
+      ],
       ["get", "/v1/site/policy/remember-limits", "Read the site's memory remember limits", POLICY],
       ["put", "/v1/site/policy/remember-limits", "Set the site's memory remember limits", POLICY],
       [
