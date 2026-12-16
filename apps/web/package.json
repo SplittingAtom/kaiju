@@ -33,6 +33,7 @@
     "@kaiju/guide": "workspace:*",
     "@kaiju/protocol": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
+    "@tanstack/react-virtual": "^3.14.34",
     "better-auth": "1.7.14",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

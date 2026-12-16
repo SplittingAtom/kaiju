@@ -247,7 +247,10 @@ describe("Team audit view filtered from a tile", () => {
       "GET /v1/team/break-glass": [200, { active: [], history: [] }],
     });
     renderTeam(<TeamAuditPage />);
-    expect(await screen.findByText(/events only/)).toBeTruthy();
+    // KOBE-972: the filter is a removable chip of the shared viewer.
+    expect(
+      await screen.findByRole("button", { name: "Remove filter Category: approval" }),
+    ).toBeTruthy();
     expect(calls.some((c) => c.url === "/v1/team/audit?limit=50&category=approval")).toBe(true);
     window.history.pushState({}, "", "/");
   });

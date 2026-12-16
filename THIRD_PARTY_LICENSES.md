@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-954 packages, 676 of them shipped in an image.
+956 packages, 678 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -392,6 +392,8 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @tailwindcss/oxide-win32-x64-msvc | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
 | @tailwindcss/oxide | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/oxide@4.3.5/LICENSE) |
 | @tailwindcss/postcss | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/postcss@4.3.5/LICENSE) |
+| @tanstack/react-virtual | 3.14.34 | MIT | linked, bundled | web | [license](https://unpkg.com/@tanstack/react-virtual@3.14.34/LICENSE) |
+| @tanstack/virtual-core | 3.20.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@tanstack/virtual-core@3.20.0/LICENSE) |
 | @testing-library/dom | 10.4.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/dom@10.4.2/LICENSE) |
 | @testing-library/react | 16.3.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/react@16.3.3/LICENSE) |
 | @testing-library/user-event | 14.6.13 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/user-event@14.6.13/LICENSE) |
