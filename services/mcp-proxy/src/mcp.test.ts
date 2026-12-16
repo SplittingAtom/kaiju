@@ -503,6 +503,20 @@ describe("initialize, ping, tools/list", () => {
     }
     expect(fake.received).toEqual([]);
   });
+
+  it("refuses skills and their files to Pi: the server alone reads them (KOBE-1016, MS-9)", async () => {
+    for (const [method, params] of [
+      ["skills/list", {}],
+      ["skills/get", { uri: "skill://pdf/SKILL.md" }],
+      ["resources/read", { uri: "skill://pdf/SKILL.md" }],
+      ["resources/directory/read", { uri: "skill://pdf/" }],
+    ] as const) {
+      const res = await rpc(method, params);
+      expect(res.json?.error.code, method).toBe(-32601);
+      expect(res.json?.result, method).toBeUndefined();
+    }
+    expect(fake.received).toEqual([]);
+  });
 });
 
 describe("an allow from a server older than KOBE-435 (review M3)", () => {

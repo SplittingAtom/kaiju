@@ -6,6 +6,7 @@ import {
   legacyStatelessFallback,
   McpServer,
 } from "@modelcontextprotocol/server";
+import type { SkillsExtension } from "@modelcontextprotocol/server/ext/skills";
 import { z } from "zod";
 
 /**
@@ -15,7 +16,8 @@ import { z } from "zod";
  * - `legacy`: 2025-era only (the SDK's stateless legacy serving, no `server/discover`);
  * - `dual`: both eras from one endpoint (`createMcpHandler`'s default).
  * Tools: `echo` (answers `echo:<arguments JSON>`), `regional` (declares `x-mcp-header` Region,
- * KOBE-1013) and `confirm` (asks for input on the modern era).
+ * KOBE-1013) and `confirm` (asks for input on the modern era). With `skills` set (KOBE-1016)
+ * it also serves that skills catalog (the SDK's SEP-2640 extension).
  */
 export type SdkUpstreamMode = "modern" | "legacy" | "dual";
 
@@ -27,8 +29,9 @@ export interface SdkReceived {
   readonly body: Record<string, unknown> | undefined;
 }
 
-function mcpServer(): McpServer {
+function mcpServer(skills: SkillsExtension | undefined): McpServer {
   const server = new McpServer({ name: "sdk-upstream", version: "1.0.0" });
+  skills?.attach(server);
   server.registerTool(
     "echo",
     { description: "Echoes its arguments.", inputSchema: z.object({ id: z.number().optional() }) },
@@ -61,6 +64,8 @@ function mcpServer(): McpServer {
 
 export class SdkUpstream {
   readonly received: SdkReceived[] = [];
+  /** A skills catalog to serve (KOBE-1016); set before the first request. */
+  skills?: SkillsExtension;
   /** Answer every POST with this HTTP status instead (e.g. 401), before the SDK sees it. */
   status?: number;
   private server?: Server;
@@ -68,7 +73,7 @@ export class SdkUpstream {
   private readonly close: () => Promise<void>;
 
   constructor(readonly mode: SdkUpstreamMode) {
-    const factory = () => mcpServer();
+    const factory = () => mcpServer(this.skills);
     const silent = {};
     if (mode === "legacy") {
       const legacy = legacyStatelessFallback(factory, () => undefined);

@@ -8,6 +8,7 @@ import {
   type PriorDiscovery,
   type StandardSchemaV1,
 } from "@modelcontextprotocol/client";
+import { SKILLS_EXTENSION_ID } from "@modelcontextprotocol/client/ext/skills";
 import { SpanKind, SpanStatusCode, withSpan } from "@kaiju/telemetry";
 import { fetch as undiciFetch, type Dispatcher } from "undici";
 import type { AddressChecker } from "./address-policy.js";
@@ -33,6 +34,9 @@ export const UPSTREAM_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-
  * caller's `signal` (the proxy's upstream timeout), which is what decides `timeout`.
  */
 const SDK_TIMEOUT_MS = 10 * 60_000;
+
+/** Client capabilities of a skills session (KOBE-1016): the extension, with no settings. */
+const SKILLS_CAPABILITIES = { extensions: { [SKILLS_EXTENSION_ID]: {} } };
 
 /** One upstream client's connection state, shared by its sessions. */
 export interface UpstreamTransport {
@@ -177,7 +181,7 @@ function answeredByUpstream(err: unknown, leg: Leg): boolean {
 export function inSession(
   t: UpstreamTransport,
   call: UpstreamBase,
-  method: "tools/call" | "tools/list",
+  method: "tools/call" | "tools/list" | "resources/read",
   run: (next: Next) => Promise<UpstreamResult>,
 ): Promise<UpstreamResult> {
   const kind = call.kind ?? (method === "tools/call" ? "mcp" : "probe");
@@ -244,7 +248,8 @@ async function attempt(
 ): Promise<{ result: UpstreamResult; staleHint: boolean }> {
   const state: SessionState = { requests: 0, leg: newLeg() };
   const client = new Client(CLIENT_INFO, {
-    capabilities: {},
+    // KOBE-1016: the skills extension only where the server's internal routes asked for skills.
+    capabilities: call.declareSkills === true ? SKILLS_CAPABILITIES : {},
     versionNegotiation: { mode: "auto" },
     supportedProtocolVersions: [MODERN_PROTOCOL_VERSION, ...UPSTREAM_PROTOCOL_VERSIONS],
     // Nothing is fulfilled for the upstream: an input_required answer is refused (KOBE-1011).
