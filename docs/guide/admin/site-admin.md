@@ -1,6 +1,6 @@
 ---
 title: Site admin overview
-summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export, the Site proposals queue and the Workbench preview, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, backups, and where Prometheus monitoring is set up).
+summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models and their token prices, connectors, egress ceiling, policy floor, Site memory and Policy with import and export, the Site proposals queue and the Workbench preview, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, backups, and where Prometheus monitoring is set up).
 section: Site admin
 order: 1
 audience: admin
@@ -368,6 +368,26 @@ whether one stopped (see the install guide's "Workspace deletion").
   (`models.logo.changed`). Removing a provider or model removes its logo. The bundled icons come
   from the LobeHub icon set (MIT); the logos are trademarks of their owners, shown only to
   identify each provider or model.
+- **Model prices.** Prices turn token counts into dollars for **Usage and spend** and dollar
+  budgets. In a catalog model's editor (**Edit**, or when you add one), **Prices** takes
+  **Input**, **Output**, **Cache read** and **Cache write** in US dollars per million tokens:
+  input and output together or neither; empty cache prices use the input price. **Charge more
+  for long prompts** adds one long-prompt tier: from **Above (prompt tokens)** (input plus cached
+  tokens of one call, for example 200,000) every token of that call is charged at the **Long
+  input**, **Long output** and long cache prices (empty long cache prices are the normal cache
+  price raised in the same proportion as the input price). The catalog's **Prices per million tokens**
+  column shows them; a model without input and output prices shows **Unpriced**: its calls cost
+  $0 (tokens are still counted) and dollar budgets don't cap it, so the **Model prices** section
+  lists the unpriced models and the budget pages warn about them. Kaiju suggests the prices
+  [models.dev](https://models.dev) publishes for the provider and model id (MIT-licensed data):
+  on a new model they fill the empty price fields (and empty limits), on an edit **Use suggested
+  prices** fills them; nothing changes until you save, and a local model gets no suggestion.
+  Suggestions come from the list bundled with each Kaiju release; **Refresh prices** in **Model
+  prices** fetches the current list through the egress proxy, and is offered only once
+  `models.dev` is in the Site egress ceiling. A price change applies from the moment it is saved:
+  calls already recorded keep the price they were charged, and each call records the price it
+  used. Changes are in the audit log (`models.catalog.changed` with `pricesChanged`;
+  `models.prices.refreshed` for a refresh).
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the

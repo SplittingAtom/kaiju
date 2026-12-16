@@ -319,6 +319,9 @@ async function submitInTeam(
         fixtures: plan.fixtures.length,
         fromConversation: plan.fromConversation,
         ...(confirmed ? { requestId: confirmed.requestId } : {}),
+        ...(plan.scorecardRun
+          ? { evalRunId: plan.scorecardRun.id, evalFrom: plan.scorecardRun.from }
+          : {}),
       },
     });
     await recordAudit(tx, {
