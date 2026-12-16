@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { PinnedTool } from "../connectors/snapshot.js";
+import type { ExcludedTool } from "../connectors/param-headers.js";
 import { PROTOCOL_DISCOVER_MAX_BYTES, type ProtocolEra } from "../connectors/protocol.js";
 import { users } from "./auth.js";
 import { teams } from "./teams.js";
@@ -188,6 +189,11 @@ export const connectors = pgTable(
       .default(sql`'{}'::text[]`),
     /** Pinned `tools/list` snapshot: an array of {@link PinnedTool} (validated on read). */
     toolsSnapshot: jsonb().$type<PinnedTool[]>().notNull().default([]),
+    /**
+     * Tools the last pin or refresh left out of the snapshot, each with why (KOBE-1013: invalid
+     * `x-mcp-header` declarations): an array of {@link ExcludedTool}, shown to site admins.
+     */
+    toolsExcluded: jsonb().$type<ExcludedTool[]>().notNull().default([]),
     /** SHA-256 over the whole snapshot (KOBE-59 drift detection), when pinned. */
     toolsHash: text(),
     /**
@@ -259,6 +265,7 @@ export const connectors = pgTable(
       sql`${t.iconUrl} IS NULL OR (char_length(${t.iconUrl}) <= 2048 AND ${t.iconUrl} ~ '^https://[^[:space:]]+$')`,
     ),
     check("connectors_tools_snapshot", sql`jsonb_typeof(${t.toolsSnapshot}) = 'array'`),
+    check("connectors_tools_excluded", sql`jsonb_typeof(${t.toolsExcluded}) = 'array'`),
     check(
       "connectors_tools_hash",
       sql`${t.toolsHash} IS NULL OR ${t.toolsHash} ~ '^[0-9a-f]{64}$'`,

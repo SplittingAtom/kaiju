@@ -1,0 +1,6 @@
+title: Connector tools can send arguments as HTTP headers
+summary: Tools on the 2026-07-28 MCP protocol may send some arguments again as Mcp-Param headers. Kaiju shows which ones, holds a tool that starts doing so for approval, and leaves out tools whose header declarations are invalid.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+area: Site admin
+icon: plug

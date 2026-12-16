@@ -1,4 +1,5 @@
 import { appInputDigest } from "../apps/input-canonical.js";
+import { paramHeadersOf } from "../connectors/param-headers.js";
 import { modelVisible } from "../connectors/visibility.js";
 import { randomUUID } from "node:crypto";
 import {
@@ -526,7 +527,12 @@ async function allowCall(
       auth_kind: connector.authKind,
       ...(connector.protocol === undefined ? {} : { protocol: connector.protocol }),
     },
-    tool: { name: pinned.name, pi_name: pinned.pi_name, model_visible: true },
+    tool: {
+      name: pinned.name,
+      pi_name: pinned.pi_name,
+      model_visible: true,
+      ...paramHeadersOf(pinned.input_schema),
+    },
     input_sha256: inputDigest(k.input),
     reason,
     ...(approvalId === undefined ? {} : { approval_id: approvalId }),

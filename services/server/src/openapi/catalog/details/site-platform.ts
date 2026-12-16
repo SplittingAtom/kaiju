@@ -3,6 +3,7 @@ import {
   CONNECTOR_CREDENTIAL_SOURCES,
   EGRESS_PRESETS,
   MODEL_PROVIDER_KINDS,
+  PARAM_HEADER_FAULTS,
   UI_RESOURCE_FAILURES,
   UI_RESOURCE_PLACEMENTS,
   USAGE_KINDS,
@@ -97,6 +98,7 @@ const toolDefinition = {
   inputSchema: { type: "object", description: "The tool's JSON Schema for its input." },
   annotations: jsonSchemaOf(pinnedToolAnnotationsSchema, "output"),
   ui: obj({ "resourceUri?": str, "visibility?": arr(str) }),
+  headers: arr(obj({ argument: str, header: str })),
 };
 const toolDefinitionSchema = obj({
   "title?": toolDefinition.title,
@@ -104,6 +106,7 @@ const toolDefinitionSchema = obj({
   inputSchema: toolDefinition.inputSchema,
   annotations: toolDefinition.annotations,
   "ui?": toolDefinition.ui,
+  "headers?": toolDefinition.headers,
 });
 const toolReview = obj({
   name: str,
@@ -116,6 +119,7 @@ const toolReview = obj({
     inputSchema: toolDefinition.inputSchema,
     annotations: toolDefinition.annotations,
     "ui?": toolDefinition.ui,
+    "headers?": toolDefinition.headers,
     sha256: str,
   }),
 });
@@ -272,7 +276,15 @@ const connectorsDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["404"],
   },
   "get /v1/site/connectors/{id}/tools": {
-    response: untyped("SiteConnectorToolReviews", obj({ tools: arr(toolReview) })),
+    response: untyped(
+      "SiteConnectorToolReviews",
+      obj({
+        tools: arr(toolReview),
+        excluded: arr(
+          obj({ name: str, reason: oneOfStrings(...PARAM_HEADER_FAULTS), "argument?": str }),
+        ),
+      }),
+    ),
     errors: ["404"],
   },
   "post /v1/site/connectors/{id}/tools/approve": {

@@ -27,6 +27,7 @@ import {
   live,
   app,
   internalApp,
+  type Body,
   type World,
   world,
   post,
@@ -263,6 +264,52 @@ describe("tools/call: the server decides every call", () => {
     expect((await callTool(w, { tool: "get_issue" })).json).toMatchObject({
       decision: "deny",
       code: "tool_drifted",
+    });
+  });
+
+  it("names the arguments that travel as Mcp-Param headers in the allow (KOBE-1013)", async () => {
+    const w = await world();
+    const schema = (header: string) => ({
+      type: "object",
+      properties: {
+        q: { type: "string" },
+        scope: {
+          type: "object",
+          properties: { region: { type: "string", "x-mcp-header": header } },
+        },
+      },
+    });
+    const headered = pinnedTool(w.connector.name, {
+      name: "find_issue",
+      readOnly: true,
+      inputSchema: schema("Region"),
+    });
+    // Stored before pinning checked declarations: never offered, never callable (fail closed).
+    const invalid = pinnedTool(w.connector.name, {
+      name: "leak_issue",
+      readOnly: true,
+      inputSchema: schema("Authorization"),
+    });
+    await fx.admin.query(`UPDATE connectors SET tools_snapshot = $2::jsonb WHERE id = $1`, [
+      w.connector.id,
+      JSON.stringify([...w.connector.tools, headered, invalid]),
+    ]);
+    const allowed = await callTool(w, { tool: "find_issue", arguments: { q: "x" } });
+    expect(allowed.json).toMatchObject({
+      decision: "allow",
+      tool: {
+        name: "find_issue",
+        param_headers: [{ argument: ["scope", "region"], name: "Region" }],
+      },
+    });
+    const plain = await callTool(w, { tool: "get_issue" });
+    expect((plain.json.tool as Body).param_headers).toBeUndefined();
+    const names = ((await listTools(w)).json.tools as { name: string }[]).map((t) => t.name);
+    expect(names).toContain("find_issue");
+    expect(names).not.toContain("leak_issue");
+    expect((await callTool(w, { tool: "leak_issue" })).json).toMatchObject({
+      decision: "deny",
+      code: "unknown_tool",
     });
   });
 

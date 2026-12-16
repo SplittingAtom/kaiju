@@ -156,8 +156,14 @@ describe("modern era (2026-07-28)", () => {
       signal: AbortSignal.timeout(5_000),
     });
     expect(res.ok).toBe(true);
-    const tools = (res.ok ? res.result.tools : []) as { name: string }[];
-    expect(tools.map((t) => t.name).sort()).toEqual(["confirm", "echo"]);
+    const tools = (res.ok ? res.result.tools : []) as {
+      name: string;
+      inputSchema: { properties?: Record<string, Record<string, unknown>> };
+    }[];
+    expect(tools.map((t) => t.name).sort()).toEqual(["confirm", "echo", "regional"]);
+    // The live x-mcp-header declaration reaches the server's pin check as listed (KOBE-1013).
+    const regional = tools.find((t) => t.name === "regional");
+    expect(regional?.inputSchema.properties?.region?.["x-mcp-header"]).toBe("Region");
     expect(s.methods()).toEqual(["server/discover", "tools/list"]);
     expect(s.received[1]?.headers["mcp-method"]).toBe("tools/list");
   });
@@ -295,6 +301,40 @@ describe("modern era (2026-07-28)", () => {
       },
     });
     expect(await call(scriptedUrl)).toEqual({ ok: false, failure: "too_large" });
+  });
+});
+
+describe("Mcp-Param headers (KOBE-1013)", () => {
+  const regional = (url: string, paramHeaders?: Record<string, string>) =>
+    call(url, {
+      tool: "regional",
+      arguments: { region: "eu-west-1" },
+      ...(paramHeaders === undefined ? {} : { paramHeaders }),
+    });
+
+  it("sends them on a modern tools/call, and the SDK server checks them against the body", async () => {
+    const s = servers.modern;
+    const res = await regional(s.url, { "Mcp-Param-Region": "eu-west-1" });
+    expect(res).toMatchObject({
+      ok: true,
+      result: { content: [{ type: "text", text: "region:eu-west-1" }] },
+    });
+    const toolCall = s.received.at(-1);
+    expect(toolCall?.headers["mcp-param-region"]).toBe("eu-west-1");
+    // Only on the tools/call, never on server/discover.
+    expect(s.received[0]?.headers["mcp-param-region"]).toBeUndefined();
+  });
+
+  it("a server finding a header that disagrees with the body answers header_mismatch", async () => {
+    const res = await regional(servers.modern.url, { "Mcp-Param-Region": "us-east-1" });
+    expect(res).toEqual({ ok: false, failure: "header_mismatch" });
+  });
+
+  it("never sends them to a legacy (2025-era) server", async () => {
+    const s = servers.legacy;
+    const res = await regional(s.url, { "Mcp-Param-Region": "eu-west-1" });
+    expect(res).toMatchObject({ ok: true });
+    expect(s.received.some((r) => r.headers["mcp-param-region"] !== undefined)).toBe(false);
   });
 });
 

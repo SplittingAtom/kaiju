@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changedParts, changedPartsText, type ToolReview } from "./connectors";
+import { changedParts, changedPartsText, excludedReasonText, type ToolReview } from "./connectors";
 
 const def = (over: Record<string, unknown> = {}) => ({
   description: "stops it",
@@ -45,6 +45,22 @@ describe("why a changed tool waits for approval (KOBE-936 ac-4)", () => {
     );
     expect(changedPartsText(["description", "input schema", "risk hints"])).toBe(
       "Changed: description, input schema and risk hints",
+    );
+  });
+});
+
+describe("x-mcp-header adoption (KOBE-1013)", () => {
+  it("names arguments newly sent as headers among the changes", () => {
+    const headers = [{ argument: "region", header: "Mcp-Param-Region" }];
+    expect(changedParts(review({ headers }))).toContain("arguments sent as headers");
+  });
+
+  it("describes why a tool was left out", () => {
+    expect(excludedReasonText({ name: "t", reason: "reserved_name", argument: "auth" })).toBe(
+      "Its argument auth would be sent in a header Kaiju reserves for credentials, sessions or routing.",
+    );
+    expect(excludedReasonText({ name: "t", reason: "too_many" })).toBe(
+      "It sends more than 16 arguments as headers.",
     );
   });
 });

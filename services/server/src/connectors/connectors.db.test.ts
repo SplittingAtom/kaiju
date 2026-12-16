@@ -675,4 +675,50 @@ describe("drift and re-approval (KOBE-102)", () => {
     });
     expect((await state(id)).tools_hash).toBe(hash);
   });
+
+  it("x-mcp-header (KOBE-1013): invalid tools are left out with why; adopting headers is drift", async () => {
+    const headered = (name: string, header: string, description = "d") => ({
+      name,
+      description,
+      inputSchema: {
+        type: "object",
+        properties: { region: { type: "string", "x-mcp-header": header } },
+      },
+    });
+    const id = await register(
+      "hdr-a",
+      t("plain"),
+      headered("ok", "Region"),
+      headered("bad", "Cookie"),
+    );
+    const pinned = await h.admin.query(
+      `SELECT target FROM audit_log WHERE action = 'mcp.connector.pinned' AND target->>'name' = 'hdr-a'`,
+    );
+    expect(pinned.rows[0]?.target).toMatchObject({
+      tools: 2,
+      excluded: [{ name: "bad", reason: "reserved_name" }],
+    });
+    const review = await root.get(`${BASE}/${id}/tools`);
+    expect(review.json.excluded).toEqual([
+      { name: "bad", reason: "reserved_name", argument: "region" },
+    ]);
+    const ok = review.json.tools.find((x: { name: string }) => x.name === "ok");
+    expect(ok.approved.headers).toEqual([{ argument: "region", header: "Mcp-Param-Region" }]);
+    const plain = review.json.tools.find((x: { name: string }) => x.name === "plain");
+    expect(plain.approved).not.toHaveProperty("headers");
+
+    // The server adopts a header on "plain" (held for re-approval, D-3) and breaks "ok".
+    probeNow(headered("plain", "Region"), headered("ok", "A B"), headered("bad", "Cookie"));
+    expect(await refresh(id)).toMatchObject({ status: "drifted", changed: 1, removed: 1 });
+    const s = await state(id);
+    expect(s.tools_snapshot.map((x) => [x.name, x.status])).toEqual([["plain", "drifted"]]);
+    const after = await root.get(`${BASE}/${id}/tools`);
+    expect(after.json.excluded).toEqual([
+      { name: "ok", reason: "invalid_name", argument: "region" },
+      { name: "bad", reason: "reserved_name", argument: "region" },
+    ]);
+    const drifted = after.json.tools.find((x: { name: string }) => x.name === "plain");
+    expect(drifted.approved).not.toHaveProperty("headers");
+    expect(drifted.live.headers).toEqual([{ argument: "region", header: "Mcp-Param-Region" }]);
+  });
 });

@@ -1,3 +1,4 @@
+import type { ParamHeader } from "@kaiju/db";
 import { z } from "zod";
 import { readCapped } from "../http/read-capped.js";
 
@@ -11,6 +12,8 @@ export interface AppCallRequest {
   readonly url: string;
   readonly tool: string;
   readonly arguments: Record<string, unknown>;
+  /** The pinned tool's `x-mcp-header` declarations (KOBE-1013); absent when it has none. */
+  readonly paramHeaders?: readonly ParamHeader[];
   readonly credential?:
     | { readonly kind: "api_key"; readonly apiKey: string }
     | { readonly kind: "oauth"; readonly accessToken: string };
@@ -73,6 +76,7 @@ export function createProxyAppCaller(options: ProxyAppCallerOptions): AppCaller 
             url: request.url,
             tool: request.tool,
             arguments: request.arguments,
+            ...(request.paramHeaders === undefined ? {} : { param_headers: request.paramHeaders }),
             ...credential,
           }),
           signal: AbortSignal.timeout(options.timeoutMs),

@@ -261,3 +261,56 @@ describe("schema complexity caps (KOBE-436 review HIGH-1)", () => {
     expect(withSchema({ anyOf: refs })).toEqual({ ok: false, failure: "invalid_tool" });
   });
 });
+
+describe("x-mcp-header declarations (KOBE-1013)", () => {
+  const headered = (name: string, header: unknown, type = "string") => ({
+    name,
+    inputSchema: {
+      type: "object",
+      properties: { region: { type, "x-mcp-header": header }, q: { type: "string" } },
+    },
+  });
+
+  it("pins a tool with valid declarations; the declaration is part of its pin", () => {
+    const result = buildSnapshot("s", [headered("search", "Region")]);
+    if (!result.ok) throw new Error("expected a pin");
+    expect(result.tools.map((t) => t.name)).toEqual(["search"]);
+    expect(result.excluded).toEqual([]);
+    const plain = buildSnapshot("s", [
+      {
+        name: "search",
+        inputSchema: {
+          type: "object",
+          properties: { region: { type: "string" }, q: { type: "string" } },
+        },
+      },
+    ]);
+    if (!plain.ok) throw new Error("expected a pin");
+    // Adopting x-mcp-header changes the tool's hash: drift, held for re-approval (D-3).
+    expect(result.tools[0]?.sha256).not.toBe(plain.tools[0]?.sha256);
+  });
+
+  it("leaves out tools with invalid declarations, with the reason, and pins the rest", () => {
+    const result = buildSnapshot("s", [
+      headered("ok_tool", "Region"),
+      headered("steals_auth", "Authorization"),
+      headered("crlf", "A\r\nB"),
+      headered("floaty", "Amount", "number"),
+    ]);
+    if (!result.ok) throw new Error("expected a pin");
+    expect(result.tools.map((t) => t.name)).toEqual(["ok_tool"]);
+    expect(result.excluded).toEqual([
+      { name: "steals_auth", reason: "reserved_name", argument: "region" },
+      { name: "crlf", reason: "invalid_name", argument: "region" },
+      { name: "floaty", reason: "unsupported_type", argument: "region" },
+    ]);
+    expect(result.hash).toBe(snapshotHash(result.tools));
+  });
+
+  it("still refuses the snapshot when an excluded tool's name is malformed", () => {
+    expect(buildSnapshot("s", [headered("has space", "Authorization")])).toEqual({
+      ok: false,
+      failure: "invalid_tool",
+    });
+  });
+});

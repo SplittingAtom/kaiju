@@ -64,12 +64,14 @@ export function connectorAccessRoutes(kit: ConnectorKit): Hono<{ Variables: Auth
   // What each tool is now: approved vs live definition, for the re-approval review (KOBE-102).
   app.get("/:id/tools", async (c) => {
     const id = param(c, "id", idSchema);
-    const tools = id.success ? await reviewConnectorTools(db, id.data) : undefined;
-    if (!tools || !id.success) return notFound(c);
+    const review = id.success ? await reviewConnectorTools(db, id.data) : undefined;
+    if (!review || !id.success) return notFound(c);
     // KOBE-642: app write grants on each tool, which a changed schema or annotations clears.
     const counts = await appGrantCounts(db, id.data);
     return c.json({
-      tools: tools.map((t) => ({ ...t, appGrants: counts.tools.get(t.name) ?? 0 })),
+      tools: review.tools.map((t) => ({ ...t, appGrants: counts.tools.get(t.name) ?? 0 })),
+      // KOBE-1013: tools left out of the snapshot (invalid x-mcp-header), with why.
+      excluded: review.excluded,
     });
   });
 

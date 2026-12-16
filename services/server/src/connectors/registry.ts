@@ -268,6 +268,7 @@ export async function updateConnector(
       set.url = input.url;
       // A different server: its tools were never reviewed, so the old pins must not carry over.
       set.toolsSnapshot = [];
+      set.toolsExcluded = [];
       set.toolsHash = null;
       set.refreshSkipped = null;
       set.templatesSkipped = null;

@@ -22,6 +22,7 @@ import type { UpstreamClient, UpstreamFailure, UpstreamResult } from "./upstream
 import type { ProtocolMismatchReporter } from "./protocol-mismatch.js";
 import { readStoredProtocol, watchProtocol } from "./stored-protocol.js";
 import { recordMcpCall } from "./mcp-metrics.js";
+import { buildParamHeaders } from "./param-headers.js";
 
 /**
  * The sandbox-facing MCP endpoint (D27): `POST /v1/mcp/{connector_id}`, MCP Streamable HTTP,
@@ -97,6 +98,10 @@ const UPSTREAM_MESSAGES: Readonly<Record<UpstreamFailure, string>> = {
   unsupported_result:
     "The connector's server asked for more input or started a background task, which Kaiju does not support yet.",
 };
+
+/** KOBE-1013: the arguments that travel as Mcp-Param headers are too long for headers. */
+const PARAM_HEADERS_TOO_LARGE =
+  "This call was not run: an argument this tool sends as an HTTP header is too long to send. Shorten it and try again.";
 
 function toMcpTool(tool: ExposedTool): Record<string, unknown> {
   return {
@@ -454,6 +459,27 @@ async function decideAndForward(
     }
     // The server's own record of the tool: now the name is metadata, not model text.
     annotate({}, { "kaiju.tool.name": decision.tool.name });
+    // Mcp-Param-* headers (KOBE-1013): the pinned declarations the server named, with values
+    // from the canonical arguments the digest above covers (the session sends them only to a
+    // modern-era server).
+    const built = buildParamHeaders(decision.tool.param_headers ?? [], args);
+    if (!built.ok) {
+      log({
+        outcome: "refused",
+        reason: "param_headers_too_large",
+        approvalId: decision.approval_id,
+      });
+      return [
+        toolError(
+          id,
+          decision.approval_id === undefined
+            ? PARAM_HEADERS_TOO_LARGE
+            : `${PARAM_HEADERS_TOO_LARGE} The approval for it has been used: ask for approval again.`,
+        ),
+      ];
+    }
+    const paramHeaders =
+      Object.keys(built.headers).length === 0 ? {} : { paramHeaders: built.headers };
     const credentials = await deps.credentials.headersFor(
       {
         token: ctx.token,
@@ -493,6 +519,7 @@ async function decideAndForward(
         // An allow from a server older than KOBE-435 did not check MCP Apps visibility: the proxy
         // checks the upstream's own tools/list in the same session (review M3).
         ...(decision.tool.model_visible === true ? {} : { checkModelVisible: true }),
+        ...paramHeaders,
         signal,
         ...watch.session,
       });
