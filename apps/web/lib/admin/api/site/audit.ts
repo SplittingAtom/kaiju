@@ -85,11 +85,25 @@ export interface AuditFilters {
   readonly teamId?: string;
   readonly since?: string;
   readonly until?: string;
+  /** Free text the server matches against the action and the target's values (KOBE-972). */
+  readonly q?: string;
 }
 
 export const AUDIT_PAGE_SIZE = 50;
 
-const FILTER_KEYS = ["action", "category", "actorId", "teamId", "since", "until"] as const;
+/** The longest search the server takes (`q`). */
+export const AUDIT_SEARCH_MAX = 200;
+
+export const AUDIT_FILTER_KEYS = [
+  "action",
+  "category",
+  "actorId",
+  "teamId",
+  "since",
+  "until",
+  "q",
+] as const;
+const FILTER_KEYS = AUDIT_FILTER_KEYS;
 
 /** `?limit=50&action=…&before=…`: only the filters that are set, in a fixed order. */
 export function auditQuery(filters: AuditFilters, before?: string | null, limit = AUDIT_PAGE_SIZE) {
@@ -103,7 +117,7 @@ export function auditQuery(filters: AuditFilters, before?: string | null, limit 
 }
 
 /** Keeps only the fields the page shows, so nothing else the server might add is rendered. */
-function pick(e: SiteAuditEvent): SiteAuditEvent {
+export function pickAuditEvent(e: SiteAuditEvent): SiteAuditEvent {
   return {
     id: e.id,
     seq: e.seq,
@@ -145,7 +159,7 @@ export async function listSiteAudit(
   return {
     ...res,
     data: {
-      events: res.data.events.map(pick),
+      events: res.data.events.map(pickAuditEvent),
       nextCursor: res.data.nextCursor,
       ...(renamed === undefined ? {} : { renamedToolSegments: renamed }),
     },

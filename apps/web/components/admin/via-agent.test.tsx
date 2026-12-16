@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { SiteAuditPage } from "./site/audit-page";
@@ -36,6 +37,13 @@ const changed = (threadOpen: boolean, id = "ev-1") => ({
 });
 
 describe("audit views: via agent", () => {
+  /** Opens row `n` (1 = the newest) of the viewer and returns its detail panel (KOBE-972). */
+  async function openRow(n: number) {
+    const grid = await screen.findByRole("grid", { name: "Audit events, newest first" });
+    await userEvent.click(must(within(grid).getAllByRole("row")[n]));
+    return screen.findByRole("dialog");
+  }
+
   it("team view: the person via agent, with the thread link when the server allows it", async () => {
     stubApi({
       "GET /v1/team/break-glass": [200, { active: [], recent: [] }],
@@ -52,17 +60,18 @@ describe("audit views: via agent", () => {
       ],
     });
     renderTeam(<TeamAuditPage />);
-    const rows = within(await screen.findByRole("table")).getAllByRole("row");
-    const first = within(must(rows[1]));
+    const first = within(await openRow(1));
     expect(first.getByText(/via agent/)).toBeTruthy();
     expect(first.getByRole("link", { name: "open the thread" }).getAttribute("href")).toBe(
       `/?thread=${THREAD}`,
     );
-    expect(must(rows[1]).textContent).toContain(`run ${RUN}, tool call tc-1`);
-    const second = within(must(rows[2]));
+    expect(first.getByText(`run ${RUN}, tool call tc-1`)).toBeTruthy();
+    await userEvent.keyboard("{Escape}");
+    const second = within(await openRow(2));
     expect(second.getByText(/via agent/)).toBeTruthy();
-    expect(second.queryByRole("link")).toBeNull();
-    expect(within(must(rows[3])).queryByText(/via agent/)).toBeNull();
+    expect(second.queryByRole("link", { name: "open the thread" })).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(within(await openRow(3)).queryByText(/via agent/)).toBeNull();
   });
 
   it("team view: explains tool names recorded before the rename (KOBE-826)", async () => {
@@ -85,8 +94,7 @@ describe("audit views: via agent", () => {
       ],
     });
     renderTeam(<TeamAuditPage />);
-    const rows = within(await screen.findByRole("table")).getAllByRole("row");
-    expect(must(rows[1]).textContent).toContain(
+    expect((await openRow(1)).textContent).toContain(
       "mcp__kobe_git__git_comment (before the rename; now mcp__kaiju_git__git_comment)",
     );
   });
@@ -99,9 +107,8 @@ describe("audit views: via agent", () => {
       "GET /v1/site/audit?limit=50": [200, { events: [changed(false)], next_cursor: null }],
     });
     renderSite(<SiteAuditPage />);
-    const table = await screen.findByRole("table", { name: "Audit events, newest first" });
-    const row = must(within(table).getAllByRole("row")[1]);
-    expect(row.textContent).toMatch(/Ana Lee.*via agent.*run .*tool call tc-1/);
-    expect(within(row).queryByRole("link")).toBeNull();
+    const panel = await openRow(1);
+    expect(panel.textContent).toMatch(/Ana Lee.*via agent.*run .*tool call tc-1/);
+    expect(within(panel).queryByRole("link", { name: "open the thread" })).toBeNull();
   });
 });
