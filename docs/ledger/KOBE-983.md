@@ -1,6 +1,6 @@
 # KOBE-983: MCP-2 research + spec: Skills over MCP (SEP-2640, `io.modelcontextprotocol/skills`)
 
-- **Status:** in review (spec only; no product code)
+- **Status:** in review, PR #966 (spec only; no product code; decisions answered 2026-12-16)
 - **Branch / worktree:** `kobe-983-mcp-skills-spec` in `../Kobe-wt983`
 - **Depends on:** KOBE-990 (spike), KOBE-1011 (dual-era upstream client), KOBE-1012 (stored
   protocol per connector); all merged.
@@ -33,23 +33,27 @@ Taken in the spec (not open):
 - Sandbox path unchanged: approved bytes become a Kaiju bundle served by hash through the
   existing skill route; `/v1/mcp` keeps refusing `resources/*` and `skills/*`.
 
-## Open questions (for Chris)
+## Decisions by Chris (2026-12-16)
 
-Spec §13, MS-1..MS-9, one per line:
+All nine answered; folded into spec §13 and the sections they touch.
 
-- MS-1 bound Catalog skill vs plain import (recommend bound, plus Copy to Workbench).
-- MS-2 Workspace admins install from the Catalog where the connector is enabled; Default tag
-  follows enablement (recommended) vs auto-install on approval.
-- MS-3 keep serving the approved version while a change waits (recommended) vs take it out.
-- MS-4 fetch once at the Site admin's review to scan (recommended, a documented deviation from
-  "no fetch at approval") vs lazy run-time fetch without a scan.
-- MS-5 evals optional (recommended) vs required scorecard.
-- MS-6 Kaiju name `<connector>-<skill>` (recommended) vs server name with collision refusal.
-- MS-7 accept up to 512 files / 16 MiB with a 1 MiB SKILL.md cap (recommended) vs today's
-  upload limits.
-- MS-8 probe credential only, load only where the connector is usable (recommended); no
-  per-member skill content.
-- MS-9 D27 amendment wording as written in the spec.
+- MS-1 bound Catalog skill with Copy to Workbench (as recommended).
+- MS-2 **automatic with connector** (not the recommendation): approved skills are installed in
+  every Workspace that has the connector on, removed when it is turned off; Workspace admins can
+  only turn a skill off (sticky opt-out, audited). The spec keeps the opt-out across connector
+  off/on: it is keyed by the Catalog skill and is a decision about the skill (spec §5.2).
+  Reworked §4 D22 row, §5.2, §6, §9, §10, §11, build plan MS-D and the test plan.
+- MS-3 last approved version keeps serving while a change waits.
+- MS-4 fetch once when the Site admin opens the review (documented reading of the extension).
+- MS-5 evals optional.
+- MS-6 `<connector>-<skill>` naming.
+- MS-7 extension limits: 512 files, 16 MiB, `SKILL.md` 1 MiB.
+- MS-8 connector's admin credential; loads only where the member can use the connector.
+- MS-9 D27 amendment approved as written.
+
+## Open questions
+
+None.
 
 ## Findings worth keeping
 

@@ -1,7 +1,7 @@
 # Skills over MCP: use the skills that connectors ship (KOBE-983, MCP-2)
 
-Status: draft for Chris (research and spec only; nothing is built before approval). Decisions
-MS-1..MS-9 in §13 are open. Lane: MCP-2 of the MCP lane (after MCP-1a/1b, KOBE-1011/1012, both
+Status: decisions answered by Chris 2026-12-16 (MS-1..MS-9, §13); spec only, nothing is built
+before approval. Lane: MCP-2 of the MCP lane (after MCP-1a/1b, KOBE-1011/1012, both
 merged), before MCP-3..6.
 
 ## 1. Problem
@@ -99,15 +99,15 @@ and to put it in a plugin when it is the same for everyone.
 
 ## 4. Where this sits among the decisions
 
-| Decision                   | Relation                                                                                                                                                                                                            |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **D27** MCP                | Amended a second time (the first was `ui://` templates, mcp-apps-host Q1). Proposed wording in MS-9. Resources stay unavailable to Pi; no data is read through `resources/read`.                                    |
-| **D22** Skills             | Connector skills become Catalog skills with a new publisher, reach the sandbox through the existing bundle route (`run.start` refs, `locateBundle`), and obey the blocklist, the resolver and per-Workspace access. |
-| **D29** Policy             | Unchanged. A skill grants nothing: its `allowed-tools` is ignored (as for every Kaiju skill), and tool calls it prompts are decided like any other.                                                                 |
-| **D31** Audit              | Pins, drift, reviews, approvals, rejections and copies of connector skills are audited (§10).                                                                                                                       |
-| **D32** Skill evals        | Evals are optional for connector skills (MS-5).                                                                                                                                                                     |
-| Tenancy                    | The new table is site-wide (no team data), listed under `siteWide` in `tenancy/connectors.ts`; Workspace installs use the existing team tables.                                                                     |
-| MCP-1 (KOBE-990/1011/1012) | Required: the extension exists only in the modern era. The stored protocol (`connectors.protocol_era`, `protocol_discover`) tells the server whether a connector declares the extension, with no extra round trip.  |
+| Decision                   | Relation                                                                                                                                                                                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **D27** MCP                | Amended a second time (the first was `ui://` templates, mcp-apps-host Q1), with the wording of MS-9 (approved by Chris 2026-12-16). Resources stay unavailable to Pi; no data is read through `resources/read`.                                                                                          |
+| **D22** Skills             | Connector skills become Catalog skills with a new publisher, installed automatically in every Workspace that has the connector on (MS-2), with a Workspace opt-out. They reach the sandbox through the existing bundle route (`run.start` refs, `locateBundle`) and obey the blocklist and the resolver. |
+| **D29** Policy             | Unchanged. A skill grants nothing: its `allowed-tools` is ignored (as for every Kaiju skill), and tool calls it prompts are decided like any other.                                                                                                                                                      |
+| **D31** Audit              | Pins, drift, reviews, approvals, rejections and copies of connector skills are audited (§10).                                                                                                                                                                                                            |
+| **D32** Skill evals        | Evals are optional for connector skills (MS-5).                                                                                                                                                                                                                                                          |
+| Tenancy                    | The new table is site-wide (no team data), listed under `siteWide` in `tenancy/connectors.ts`; Workspace installs use the existing team tables.                                                                                                                                                          |
+| MCP-1 (KOBE-990/1011/1012) | Required: the extension exists only in the modern era. The stored protocol (`connectors.protocol_era`, `protocol_discover`) tells the server whether a connector declares the extension, with no extra round trip.                                                                                       |
 
 ## 5. Mapping connector skills onto Kaiju's skill model
 
@@ -117,44 +117,61 @@ Today Kaiju has three homes for a skill: **team skills** (versions reviewed by a
 everywhere). Imports from Git or a zip URL (KOBE-344) become a private Workbench draft and never
 update.
 
-### 5.1 Where they live (MS-1)
+### 5.1 Where they live (MS-1, Chris 2026-12-16)
 
-Recommended: a connector skill is a **Catalog skill bound to its connector**:
+A connector skill is a **Catalog skill bound to its connector**:
 
 - a `registry_skills` row with a new publisher `connector` and a `connector_id`; its versions are
   `registry_skill_versions` rows whose `source` records `{connector_id, uri, manifest_hash}`;
 - it updates only through the connector's refresh and a Site admin's re-approval (§6); there are no
   maintainers and no Registry submissions for it;
-- the Site console's Catalog shows it with a **From connector _X_** badge; Workspace admins see it
-  in the Catalog like any other skill, but **Install** is offered only in a Workspace that enables
-  that connector (MS-2);
+- the Catalog shows it with a **From connector _X_** badge; nobody installs it by hand: it is
+  installed automatically wherever its connector is on (§5.2, MS-2);
 - **Copy to Workbench** makes an ordinary private draft from an approved version (through the
   governed-import code path, `origin: {kind: "connector", connector_id, uri, manifest_hash}`), for
   admins who want to own and edit a copy. The copy is detached: it never updates.
 
-The alternative (every approved skill becomes a plain imported draft, then a team or Catalog
-skill) needs no new publisher but loses updates and the link to the connector's state.
+### 5.2 Who sees them (MS-2, MS-8, Chris 2026-12-16)
 
-### 5.2 Who sees them
+"Automatic with connector": a connector's approved skills follow the connector into every
+Workspace that has it on.
 
-1. **Site admin** sees every skill the connector lists, its state and its review (§6, §9).
-2. **Workspace admin** installs an approved connector skill from the Catalog into a Workspace that
-   enables the connector, with the usual access (Required, On by default, Available, Hidden) and
-   "track latest". A Site admin's Default tag installs it in every Workspace that enables the
-   connector, and in a Workspace that enables it later (MS-2).
-3. **Members and agents** get it like any installed Catalog skill, but only in a run where the
-   connector is usable (MS-8): the Workspace enables the connector, the conversation has not turned
-   it off, and the member has the credential the connector needs. Otherwise the resolver leaves it
-   out, as it leaves out an unapproved version, and **+ → Skills** shows it greyed with the reason
-   ("needs the HubSpot connector").
+1. **Site admin** sees every skill the connector lists, its state and its review (§6, §9), and is
+   the only one who approves, rejects or re-approves.
+2. **Install is automatic.** A connector sync, modelled on the Default sync (KOBE-314:
+   idempotent per-team steps inside `withTeam`, resumable), keeps `team_skill_installs` in step:
+   - a skill's **first approval** installs it in every Workspace that has the connector on;
+   - **turning the connector on** in a Workspace (and a new Workspace that turns it on) installs
+     all its approved skills there;
+   - **turning the connector off**, the connector's soft-delete or removal, and a skill going
+     `gone` or being rejected after approval remove those installs (the rows, not just the runs);
+   - installs use a new origin `connector` (next to `team` and `default_tag`), access **On by
+     default (members may turn it off)**, pin mode `latest` (every re-approval reaches every
+     Workspace at its next run, MS-3), and `installed_by` null with the system actor in the audit.
+   - A Workspace's own unarchived skill with the same Kaiju name is never replaced: the sync skips
+     that Workspace (as the Default sync does) and the Workspace admin sees the conflict.
+3. **Workspace admins can only switch a skill off** for their Workspace: **Turn off in this
+   Workspace** writes the existing sticky opt-out (`team_skill_optouts`, with an optional reason)
+   and removes the install; **Turn on again** clears it and installs. They cannot change its
+   access or version, and cannot install a connector skill anywhere the connector is off. The
+   opt-out is **kept when the connector is turned off and on again**: it is keyed by the Catalog
+   skill, which is never deleted, and an admin's "we don't want this skill" is about the skill,
+   not the connector. It is also kept across re-approvals and a skill that goes `gone` and comes
+   back at the same URI (same Catalog skill). It is dropped only with the Workspace.
+4. **Members** see it in **+ → Skills** and **Mine → Skills in your runs** like any On-by-default
+   skill and may turn it off for themselves (`member_skill_enablements`).
+5. **At run time** the resolver also requires the connector to be usable by the member in that
+   run (MS-8): on in the Workspace, not turned off in the conversation, and the member has the
+   credential it needs (Site key, Workspace key or their own). Otherwise the skill is left out,
+   as an unapproved version is, and **+ → Skills** shows it greyed with the reason ("needs the
+   HubSpot connector"). Agents that name the skill get it under the same rules.
 
-Disabling, soft-deleting or removing the connector takes its skills out of every run at once
-(resolver check); removal archives the Catalog rows (versions stay for history and audit).
+Removing the connector also archives its Catalog rows (versions stay for history and audit).
 
-### 5.3 Naming (MS-6)
+### 5.3 Naming (MS-6, Chris 2026-12-16)
 
 Kaiju's skill names are one flat namespace per Workspace (`SKILL_NAME_PATTERN`, no `:`), and the
-Catalog's names are unique Site-wide. Recommended: the Kaiju name is
+Catalog's names are unique Site-wide. The Kaiju name is
 `<connector-segment>-<skill name>` (the same connector segment `mcpServerSegment` gives tool
 names), truncated and de-duplicated with a suffix if needed, shown in the UI as
 **HubSpot · crm-report**. The skill's own name and URI stay in the record. Two skills of one
@@ -184,13 +201,13 @@ The periodic connector refresh (and **Re-probe**) also runs `skills/list` with t
 (`chooseProbeCredential`, KOBE-431), when the stored `server/discover` result declares the
 extension. Per skill, against the pin:
 
-| Live listing                          | State                                                                                                                                       |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| same `manifest_hash`                  | unchanged                                                                                                                                   |
-| changed (same `uri`)                  | `drifted`: carries the live entry as `proposed`; the approved version keeps serving (MS-3); a "newer version waits for review" mark         |
-| new `uri`                             | `proposed` (never approved yet): not in the Catalog                                                                                         |
-| gone from the listing                 | checked with `skills/get`; if `-32602`, `gone`: the Catalog skill is deprecated and stops loading; otherwise kept (listings may be partial) |
-| changed back to the approved manifest | unchanged again                                                                                                                             |
+| Live listing                          | State                                                                                                                                                         |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| same `manifest_hash`                  | unchanged                                                                                                                                                     |
+| changed (same `uri`)                  | `drifted`: carries the live entry as `proposed`; the last approved version keeps serving (MS-3, Chris 2026-12-16); a "newer version waits for review" mark    |
+| new `uri`                             | `proposed` (never approved yet): not in the Catalog                                                                                                           |
+| gone from the listing                 | checked with `skills/get`; if `-32602`, `gone`: the Catalog skill is deprecated and its installs are removed (§5.2); otherwise kept (listings may be partial) |
+| changed back to the approved manifest | unchanged again                                                                                                                                               |
 
 Drift joins the existing `connector.drift` event, email and Needs-your-attention card (a new
 `skills: {changed, added, removed}` field, names only). A refresh that cannot list skills (auth
@@ -199,7 +216,7 @@ templates do.
 
 ### 5.6 Scanning
 
-On review, the server fetches the files (MS-4), builds the canonical zip and runs the existing
+When the Site admin opens the review, the server fetches the files (MS-4, §6), builds the canonical zip and runs the existing
 `@kaiju/skill-scanner` in the scan pool, exactly as for a save:
 
 - **Pass**: approvable.
@@ -210,19 +227,21 @@ On review, the server fetches the files (MS-4), builds the canonical zip and run
 Rescans after rule changes (`rescan.ts`) cover connector versions like other Catalog versions, with
 the same suspension rules. The Site **Skill blocklist** applies by package hash.
 
-Extra checks before the scan: the manifest is complete and within limits (MS-7), every path is a
+Extra checks before the scan: the manifest is complete and within the extension's limits (MS-7:
+at most 512 files and 16 MiB per skill, `SKILL.md` at most 1 MiB; the manifest is checked before
+any fetch and a larger skill is declined with the reason), every path is a
 valid package path (no `..`, no absolute, no reserved names), every URI is under the skill's root
 and on the same server, `SKILL.md`'s directory name equals `name`, no `.zip` or other archive,
 and the files are UTF-8 text or a `blob` of an allowed kind. `"dynamic"` skills are declined
 ("generated content can't be pinned"), shown to the admin with that reason.
 
-### 5.7 Evals (MS-5)
+### 5.7 Evals (MS-5, Chris 2026-12-16)
 
-Recommended: not required. A connector skill reaches members after scan and Site approval, like a
+Optional, not required. A connector skill reaches members after scan and Site approval, like a
 team skill after a team admin's review. A Site admin (or a Workspace admin, in their Workspace)
 can still run the skill's own `evals/cases.yaml` if it ships one, and the Catalog card shows the
-latest scorecard. Requiring a full scorecard (as Registry promotion does) would mean the Registry
-team pays an eval for every vendor update, and an update would wait for it.
+latest scorecard. A required scorecard (as Registry promotion has) would make the Registry team
+pay an eval for every vendor update, and an update would wait for it.
 
 ### 5.8 How they reach the sandbox
 
@@ -240,16 +259,17 @@ approved skill is in the bundle.
    count (as tools and templates do).
 2. The Site admin opens a skill: name, description, origin URI, file list with sizes and digests,
    frontmatter (with `allowed-tools` and other ignored fields marked "ignored in Kaiju").
-   **Fetch and scan** fetches every file once through mcp-proxy, verifies size, digest and
-   frontmatter, stores the bytes by digest and starts the scan.
+   Opening the review fetches every file of that manifest once through mcp-proxy (MS-4),
+   verifies size, digest and frontmatter, stores the bytes by digest and starts the scan. Nothing
+   is fetched on listing, refresh or approval, and runs never fetch: they use Kaiju's copy.
 3. The review shows each file (escaped text; binaries by type and size) and, for a changed skill,
    a per-file diff against the approved version (the Registry review diff component), plus the
    scan verdict.
 4. **Approve** names the reviewed `manifest_hash`; a stale hash is refused (as tools). Approve
    creates the Catalog skill (first time) or a new version. **Reject** records the hash: the same
    manifest is not offered again; a later change is.
-5. Workspaces that track latest move to the new version at their next run, as for any Catalog
-   update.
+5. The first approval installs the skill in every Workspace that has the connector on and has
+   not opted out (§5.2); a re-approval reaches them all at their next run (pin mode `latest`).
 
 Approval is per skill and per manifest (rule 3.2). A nested `SKILL.md` inside an approved skill is
 a file like any other: it is never registered as a skill (rule 3.6).
@@ -279,8 +299,9 @@ Server-mediated only, on the internal API the server already calls (`/internal/v
 - **Skill reads only.** `resources/read` is allowed only for a URI in the manifest of the skill
   being fetched, from the same connector. No other resource (data, `file://`, other schemes) is
   ever read. `resources/directory/read` and `resources/list` are not used for skills.
-- **Credentials.** Lists and fetches use the probe credential (site key, else the pinning admin's
-  key). No member credential is ever used for skills (MS-8). Credentials never appear in skill
+- **Credentials.** Lists and fetches use the connector's admin credential, the probe credential
+  (site key, else the pinning admin's key). No member credential is ever used for skills (MS-8,
+  Chris 2026-12-16). Credentials never appear in skill
   rows, logs or spans.
 - **No secrets in skills.** The scanner's secret rules apply; a skill whose files contain a
   credential-like string is Caution or Block as usual. Skills are site-wide data: they must not be
@@ -305,17 +326,21 @@ Server-mediated only, on the internal API the server already calls (`/internal/v
 - **Site console → Needs your attention**: "Connector skills to review" card (with templates and
   tools, or merged into the existing card).
 - **Skills → Catalog**: **From connector _X_** badge and filter; the skill page shows the connector,
-  the upstream URI and the version history (each approval). **Copy to Workbench** for Site and
+  the upstream URI, the version history (each approval) and the Workspaces that turned it off. No
+  **Install** button (installs follow the connector). **Copy to Workbench** for Site and
   Workspace admins.
-- **Workspace admin → Skills**: install from the Catalog only where the connector is enabled;
-  otherwise "Enable the _X_ connector first".
-- **+ → Skills** and **Mine → Skills in your runs**: a connector skill whose connector is unusable
-  in this run is greyed with the reason.
+- **Workspace admin → Skills**: connector skills are listed with the badge, **On by default**
+  access (not editable) and **Turn off in this Workspace** / **Turn on again** (with an optional
+  reason); a name conflict with one of the Workspace's own skills is shown on the row.
+- **Workspace admin → Connectors**: turning a connector on or off says how many of its skills it
+  adds or removes ("Also adds 3 skills from this connector").
+- **+ → Skills** and **Mine → Skills in your runs**: connector skills show like other On-by-default
+  skills; one whose connector is unusable in this run is greyed with the reason.
 - **Used skill** line in answers: shows the connector label.
 
 ## 10. Audit events
 
-New, all site-wide except installs (which reuse `skill.*` team events):
+New site-wide events, and team events for the installs and opt-outs:
 
 - `connector.skills_pinned` (first listing at pin), `connector.skill_fetched` (review fetch:
   skill URI, manifest hash, file count, bytes; never content),
@@ -323,19 +348,25 @@ New, all site-wide except installs (which reuse `skill.*` team events):
   too large, by Kaiju),
 - `connector.skills_skipped` (refresh could not list), and the `skills` field on
   `connector.drift`,
-- `skill.catalog.copied_to_workbench` (Copy to Workbench, with the origin).
+- `skill.catalog.copied_to_workbench` (Copy to Workbench, with the origin),
+- team events, in the Workspace concerned: `skill.connector.installed` and
+  `skill.connector.removed` (by the connector sync, system actor, with the reason: approval,
+  connector on/off, skill gone or rejected), `skill.connector.opted_out` and
+  `skill.connector.opted_in` (the Workspace admin, with the reason they gave),
+  `skill.connector.name_conflict` (sync skipped the Workspace).
 
 `docs/audit-log.md` is regenerated as usual.
 
 ## 11. Docs/guide impact
 
 - `docs/guide/connectors-and-apps.md`: new section **Skills from connectors** (what they are,
-  who approves them, why one can be greyed).
+  who approves them, that they come with the connector, why one can be greyed).
 - `docs/guide/agents/skills.md`: **Where skills come from** adds connector skills; "Why isn't my
   skill showing up?" adds "its connector is not usable here".
 - `docs/guide/admin/site-admin.md`: Connectors (Skills section, review flow, states) and the new
   attention card.
-- `docs/guide/admin/team-admin.md`: installing connector skills.
+- `docs/guide/admin/team-admin.md`: connector skills arrive with the connector; turning one off
+  (and on again) for the Workspace; the opt-out survives turning the connector off and on.
 - `docs/guide/for-agents/concepts.md` (**Skill**): connector skills carry their origin in the
   description, are third-party instructions, and grant nothing; the agent cannot read connector
   resources itself.
@@ -361,61 +392,54 @@ Each ticket carries its own tests, docs and release note where it is user-visibl
    approve/reject by hash, Catalog publisher `connector`, version creation, runtime bundle
    derivation (name and origin prefix), Needs-your-attention card. Guide: site-admin, connectors.
    Release note.
-4. **MS-D: Workspace install and run-time gating** (server + web). Install only where the
-   connector is enabled; Default installs follow connector enablement; resolver leaves the skill
-   out when the connector is unusable in the run; greyed rows with reasons; Used-skill label;
-   connector removal archives. Guide: skills, team-admin, for-agents. Release note.
+4. **MS-D: connector sync, opt-out and run-time gating** (server, db, web). Install origin
+   `connector`; the connector sync (install on first approval and on connector enable, new
+   Workspaces included; remove on connector disable, soft-delete, removal, skill gone or
+   rejected; skip on name conflict); Workspace **Turn off / Turn on again** on the sticky
+   opt-out; audit events of §10; resolver leaves the skill out when the connector is unusable for
+   the member; greyed rows with reasons; Used-skill label; connector removal archives the Catalog
+   rows. Guide: skills, team-admin, connectors, for-agents. Release note.
 5. **MS-E: Copy to Workbench, rescans and polish.** Copy with origin; rescan coverage; Catalog
    filter; e2e browser spec on gate1 against a fixture MCP server that serves two skills (one
    changes between refreshes). Guide and release note for the copy action.
 
 Order: MS-A → MS-B → MS-C → MS-D → MS-E (MS-E can run beside MS-D).
 
-## 13. Decisions (open, for Chris)
+## 13. Decisions (decided, Chris 2026-12-16)
 
-- **MS-1: Bound or imported.** (a) An approved connector skill is a Catalog skill bound to its
-  connector: updates with the connector after re-approval, off when the connector is unusable,
-  plus **Copy to Workbench** for a detached copy. (b) Approval makes a normal imported draft that
-  never updates. **Recommend (a).**
-- **MS-2: How it reaches Workspaces.** (a) Workspace admins install it from the Catalog, only in
-  Workspaces that enable the connector; a Site admin's Default tag installs it wherever the
-  connector is enabled. (b) Approving it installs it as Available in every Workspace that enables
-  the connector. **Recommend (a)**: same model as every Catalog skill.
-- **MS-3: While a change waits for review.** (a) Keep serving the last approved version (Kaiju
-  holds its verified bytes) and mark it "newer version waits". (b) Take the skill out of runs until
-  re-approved, as drifted tools are. **Recommend (a)**: unlike a tool call, nothing runs on the
-  changed server; the approved bytes are what was approved.
-- **MS-4: When files are fetched.** The extension says hosts must not fetch files "on connection,
-  listing, or approval" (to keep server load proportional to use). Kaiju needs the bytes to scan
-  and show them before a Site admin approves. (a) Fetch once per skill version when the Site admin
-  opens its review (explicit inspection, which the spec recommends; never on listing or
-  refresh); runs then use Kaiju's copy. (b) Fetch lazily at run time per member, without a scan
-  before use. **Recommend (a)**, documented as a deliberate deviation.
-- **MS-5: Evals before members get them.** (a) Not required: scan plus Site approval; evals
-  optional when the skill ships cases. (b) Required full scorecard per version, like Registry
-  promotion. **Recommend (a).**
-- **MS-6: Names.** (a) Kaiju name `<connector>-<skill>`, shown as "Connector · skill", the
-  original name kept in the record and the runtime `SKILL.md` rewritten to it. (b) Keep the
-  server's name and refuse approval when it collides. **Recommend (a)**: no silent shadowing and no
-  refusals for a vendor's common names ("reports").
-- **MS-7: Size limits.** (a) Accept connector skills up to the extension's 512 files and 16 MiB
-  (Kaiju uploads stop at 200 files, 25 MiB unpacked, 100 KiB `SKILL.md`), at most 200 skills listed
-  per connector. (b) Apply today's upload limits and decline bigger skills with the reason.
-  **Recommend (a)** for files and total size, keeping a 1 MiB `SKILL.md` cap (declined with the
-  reason above it).
-- **MS-8: Credentials and availability.** (a) Skills are listed and fetched with the probe
-  credential only (site key, else the pinning admin's key), one Site-wide copy, and load only in
-  runs where the connector itself is usable (enabled, not turned off, member credential present).
-  Per-member skill content (Anthropic's suggested use of MCP skills) is not supported. (b) Load
-  whenever installed, whatever the connector's state. **Recommend (a).**
-- **MS-9: D27 amendment.** Proposed wording to add to D27: "Connector skills
+- **MS-1: Bound, with Copy to Workbench.** An approved connector skill is a Catalog skill bound to
+  its connector: it updates with the connector after re-approval and is off where the connector is
+  unusable. **Copy to Workbench** makes a detached, editable copy. (Chris 2026-12-16, as
+  recommended.)
+- **MS-2: Automatic with connector.** Every Workspace that has the connector on gets its approved
+  skills automatically (also Workspaces that turn it on later); turning the connector off removes
+  them. Workspace admins can only switch a skill off for their Workspace (opt-out, audited). The
+  opt-out is kept when the connector is turned off and on again (§5.2 says why). (Chris
+  2026-12-16, not the recommendation, which was Catalog installs by Workspace admins.)
+- **MS-3: Last approved version keeps serving** while a change waits for review, with a "newer
+  version waits" mark. (Chris 2026-12-16.)
+- **MS-4: Fetch once when the Site admin opens the review.** A deliberate, documented reading of
+  the extension's "no fetch on connection, listing or approval": the fetch is the admin's explicit
+  inspection, once per skill version, never on listing or refresh; runs use Kaiju's copy.
+  (Chris 2026-12-16.)
+- **MS-5: Evals optional.** Scan plus Site approval suffice; a skill's own cases can be run.
+  (Chris 2026-12-16.)
+- **MS-6: Kaiju name `<connector>-<skill>`**, shown as "Connector · skill"; the original name and
+  URI kept in the record; the runtime `SKILL.md` carries the Kaiju name. (Chris 2026-12-16.)
+- **MS-7: The extension's limits.** At most 512 files and 16 MiB per skill, `SKILL.md` at most
+  1 MiB; larger skills are declined with the reason before any fetch; at most 200 skills listed
+  per connector. (Chris 2026-12-16.)
+- **MS-8: The connector's admin credential** (the probe credential: site key, else the pinning
+  admin's key) for listing and fetching, one Site-wide copy; a skill loads only in runs where the
+  member can use the connector. No per-member skill content. (Chris 2026-12-16.)
+- **MS-9: D27 amendment approved as written:** "Connector skills
   (`io.modelcontextprotocol/skills`) are read by the server only, through mcp-proxy: `skills/list`,
   `skills/get`, and `resources/read` of files in a listed skill's manifest. They are pinned by a
   hash over each file's digest, drift like tools, are scanned and approved per skill by a Site
   admin, and reach sandboxes only as Kaiju skill bundles. Pi still has no access to MCP resources."
-  **Recommend approving it as written.**
+  (Chris 2026-12-16.)
 
-Decided by this spec (not open): modern era only (the extension has no legacy form); `"dynamic"`
+Also decided by this spec: modern era only (the extension has no legacy form); `"dynamic"`
 skills declined; `resources/directory/read` unused; `allowed-tools` and other permission fields
 ignored; nested skills are never registered; no data `resources/read`.
 
@@ -432,14 +456,27 @@ ignored; nested skills are never registered; no data `resources/read`.
 - **Review (db):** fetch verifies digests and frontmatter; Block not approvable without override;
   Caution needs acknowledgements; stale hash refused; reject suppresses the same manifest; dynamic
   and oversize declined with reasons.
+- **Connector sync (db):** first approval installs in every Workspace with the connector on and
+  none other; turning the connector on installs its approved skills (a new Workspace too);
+  turning it off, soft-delete, removal, a `gone` or rejected skill remove the installs; reruns are
+  idempotent and resumable; a Workspace skill of the same name is never replaced (skip + audit);
+  installs have origin `connector`, access On by default, pin mode `latest`, and refuse access or
+  version changes by Workspace admins.
+- **Opt-out (db):** **Turn off** writes the sticky opt-out, removes the install and is audited
+  with the reason; the sync never reinstalls it, also after the connector is turned off and on
+  and after a re-approval; **Turn on again** clears it, installs and is audited; a member's own
+  switch-off still works.
 - **Runtime (db):** resolver leaves the skill out when the connector is disabled, soft-deleted,
-  turned off in the thread or missing the member's credential; tracks latest after approval;
+  turned off in the thread or missing the member's credential; new versions reach runs after
+  re-approval;
   blocklist by hash; `run.start` refs only approved bundles; the runtime bundle carries the Kaiju
   name and origin prefix; MS-3 behaviour during drift.
 - **Sandbox:** no MCP request from the sandbox for skills (proxy metrics/log assertion in the
   run test).
-- **E2E (gate1):** fixture MCP server with two skills: Site admin reviews and approves one,
-  Workspace admin installs it, a member's run shows **Used skill** with the connector label; the
-  fixture changes a file, refresh shows drift, the old version keeps serving, re-approval moves the
-  Workspace to the new version.
+- **E2E (gate1):** fixture MCP server with two skills: Site admin reviews and approves one, it
+  appears in the Workspace that has the connector on (and not in one without it), a member's run
+  shows **Used skill** with the connector label; a Workspace admin turns it off and it is gone
+  from that Workspace's runs, also after the connector is turned off and on; the fixture changes
+  a file, refresh shows drift, the old version keeps serving, re-approval moves the Workspaces to
+  the new version.
 - **Docs:** guide pages and release notes per ticket, checked as usual in CI.
