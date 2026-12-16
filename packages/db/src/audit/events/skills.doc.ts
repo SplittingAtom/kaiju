@@ -282,7 +282,7 @@ export const SKILLS_EVENT_DOCS = {
   },
   "skill.promoted": {
     fields:
-      "`skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?`",
+      "`skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?`, `evalRunId?`, `evalFrom?` (`version` or `draft`: the scorecard's run, KOBE-991)",
     when: "A version left the team for the Site Registry (KOBE-333, SK19)",
   },
   "skill.promotion.confirmed": {

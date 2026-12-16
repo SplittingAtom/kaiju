@@ -77,6 +77,8 @@ export interface LayoutPreferences {
   readonly lastSeenReleaseAdmin?: string;
   /** The console homes' sparkline range in days (KOBE-978); absent is 7. */
   readonly consoleTrendDays?: ConsoleTrendDays;
+  /** The ids of release notes after those marks seen in What's new (KOBE-1010, WN-4). */
+  readonly seenReleaseNotes?: readonly string[];
   /** When the account was made (KOBE-1000), as the server answers it; read-only, never saved. */
   readonly accountCreatedAt?: string;
 }
@@ -109,6 +111,7 @@ const fromWire = (p: UiPreferences): LayoutPreferences => ({
     ? { lastSeenReleaseAdmin: p.last_seen_release_admin }
     : {}),
   ...(p.console_trend_days !== undefined ? { consoleTrendDays: p.console_trend_days } : {}),
+  ...(p.seen_release_notes !== undefined ? { seenReleaseNotes: p.seen_release_notes } : {}),
 });
 
 /** The wire body (snake_case) for a change. */
@@ -142,6 +145,9 @@ export function toWire(change: LayoutPreferences): UiPreferences {
     ...(change.consoleTrendDays !== undefined
       ? { console_trend_days: change.consoleTrendDays }
       : {}),
+    ...(change.seenReleaseNotes !== undefined
+      ? { seen_release_notes: [...change.seenReleaseNotes] }
+      : {}),
   };
 }
 
@@ -170,6 +176,7 @@ export function readPreferences(data: unknown): LayoutPreferences {
       last_seen_release_member: raw.lastSeenReleaseMember,
       last_seen_release_admin: raw.lastSeenReleaseAdmin,
       console_trend_days: raw.consoleTrendDays,
+      seen_release_notes: raw.seenReleaseNotes,
     }),
   );
   return typeof created === "string" && Number.isFinite(Date.parse(created))

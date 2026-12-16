@@ -2,9 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   ARTIFACT_WIDTH_BOUNDS,
   RAIL_WIDTH_BOUNDS,
+  SEEN_RELEASE_NOTES_MAX,
   SPLIT_SHARE_BOUNDS,
   readUiPreferences,
   THREADS_SHARE_BOUNDS,
+  UI_PREFERENCES_MAX_BODY,
   uiPreferencesResponseSchema,
   uiPreferencesSchema,
   WORKBENCH_EDITOR_WIDTH_BOUNDS,
@@ -105,6 +107,34 @@ describe("uiPreferencesSchema", () => {
     expect(readUiPreferences({ console_trend_days: 90, rail_collapsed: true })).toEqual({
       rail_collapsed: true,
     });
+  });
+
+  it("keeps the seen release notes' ids, at most SEEN_RELEASE_NOTES_MAX (KOBE-1010)", () => {
+    const ids = ["2026-12-11-2100-whats-new-dialog", "2026-12-12-0438-attachment-suggestions"];
+    expect(uiPreferencesSchema.parse({ seen_release_notes: ids })).toEqual({
+      seen_release_notes: ids,
+    });
+    expect(uiPreferencesSchema.parse({ seen_release_notes: [] })).toEqual({
+      seen_release_notes: [],
+    });
+    const many = Array.from(
+      { length: SEEN_RELEASE_NOTES_MAX + 1 },
+      (_, i) => `2026-12-11-n${String(i).padStart(3, "0")}`,
+    );
+    expect(uiPreferencesSchema.safeParse({ seen_release_notes: many.slice(1) }).success).toBe(true);
+    expect(uiPreferencesSchema.safeParse({ seen_release_notes: many }).success).toBe(false);
+    for (const bad of [["nope"], "2026-12-11-a", [ids[0], ids[0]], null]) {
+      expect(uiPreferencesSchema.safeParse({ seen_release_notes: bad }).success).toBe(false);
+    }
+    expect(readUiPreferences({ seen_release_notes: ["nope"] })).toEqual({});
+    // The longest list of the longest ids still fits the PUT body bound.
+    const longest = many
+      .slice(1)
+      .map((_, i) => `2026-12-11-${String(i).padStart(3, "0")}${"x".repeat(77)}`);
+    expect(uiPreferencesSchema.safeParse({ seen_release_notes: longest }).success).toBe(true);
+    expect(JSON.stringify({ seen_release_notes: longest }).length).toBeLessThan(
+      UI_PREFERENCES_MAX_BODY,
+    );
   });
 
   it("keeps the last seen release note's id (KOBE-1000)", () => {

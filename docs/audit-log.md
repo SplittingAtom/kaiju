@@ -162,7 +162,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `approval.rejected` | team | `runId`, `toolCallId`, `tool`, `reason`, `enforcementPoint` (mcp_proxy, server), `approvalId?`, `suppressed?` | A call needing approval was refused: at the MCP proxy (no/tampered/replayed/expired/used approval) or at the server (replayed tool call id, per-run approval or event cap) (system; throttled per tool call and reason, `suppressed` counts repeats) |
 | `approval.requested` | team | `approvalId`, `runId`, `threadId`, `toolCallId`, `tool`, `risk`, `userId` | A tool call waits for its user's approval (D29; system) |
 | `audit.chain.upgraded` | site | `throughSeq`, `rows`, `seal` | Written once by the server after the chain v2 upgrade, on a site that had audit rows: the seal over every v1 row (system) |
-| `audit.exported` | any | `format` (csv, jsonl), `from?`, `to?`, `rows`, `complete` | An admin downloaded the log (KOBE-19). Site admins: site scope; team admins: recorded in their team. `complete` false when the download broke off |
+| `audit.exported` | any | `format` (csv, jsonl), `from?`, `to?`, `rows`, `complete`, `filtered?` | An admin downloaded the log (KOBE-19). Site admins: site scope; team admins: recorded in their team. `complete` false when the download broke off; `filtered` true when the view's filters or search narrowed it (KOBE-972; which ones is not recorded) |
 | `audit.pii_erased` | site | `rows`, `olderThanHours` | The sweep erased the IP and user agent of rows past the retention period (system; counts only, nothing about holds) |
 | `auth.attempts.summarized` | site | `of`, `method?`, `userId?`, `suppressed`, `distinctIps`, `from`, `to` | The other attempts of one key in a 5-minute window, summarized (system) |
 | `auth.passkey.added` | site | — | Passkey registered |
@@ -549,7 +549,7 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `skill.member_add.removed` | team | `skillId`, `name` | A member removed their own add (KOBE-338); adds a block removes are counted on `skill.catalog.blocked` |
 | `skill.offer.changed` | team | `skillId`, `slug`, `offerToAll` | A team admin turned a team skill's "Offer to all agents" on or off (KOBE-297) |
 | `skill.personal_switch.changed` | team | `disabled` | A team admin turned the team's personal skills off or on (KOBE-80) |
-| `skill.promoted` | team | `skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?` | A version left the team for the Site Registry (KOBE-333, SK19) |
+| `skill.promoted` | team | `skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?`, `evalRunId?`, `evalFrom?` (`version` or `draft`: the scorecard's run, KOBE-991) | A version left the team for the Site Registry (KOBE-333, SK19) |
 | `skill.promotion.confirmed` | team | `requestId`, `registryVersionId` | A Team admin confirmed a Builder's promotion; Kaiju submitted it (KOBE-333) |
 | `skill.promotion.declined` | team | `requestId` | A Team admin declined a Builder's promotion (KOBE-333) |
 | `skill.promotion.requested` | team | `requestId`, `skillId`, `version`, `semver` | A Builder asked to promote a team version; it waits for a Team admin (KOBE-333, SK19) |

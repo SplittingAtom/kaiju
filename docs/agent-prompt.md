@@ -55,7 +55,7 @@ update the pages in the same change, or note in the ledger why none is needed; a
 change also adds a release note (docs/release-notes/<YYYY-MM-DD>-<HHMM>-<slug>.yaml, UTC, see
 its README; public text, no install details or secrets) for the What's new dialog, else
 `release-note: none` and the reason in the ticket's ledger (CI checks a guide change has one or
-the other, and that a new note sorts after every note on main);
+the other);
 notes in docs/ledger/KOBE-<N>.md (template; stay under ~150 lines, link
 evidence instead of pasting logs). An audit event's docs/audit-log.md row goes in its area's
 packages/db/src/audit/events/<area>.doc.ts, then `pnpm --filter @kaiju/db audit:doc`; never edit

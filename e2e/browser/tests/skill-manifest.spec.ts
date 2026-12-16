@@ -92,6 +92,8 @@ test("Promote to Site: a version without a manifest gets one from the team model
     timeout: SHELL_TIMEOUT_MS,
   });
   await expect(promote.getByRole("button", { name: "Promote" })).toBeDisabled();
+  // No scorecard either: the panel offers to run this version's evals (KOBE-991).
+  await expect(promote.getByRole("button", { name: "Run evals of this version" })).toBeVisible();
   const create = promote.getByRole("group", { name: "Create kaiju.skill.yaml" });
   const model = create.getByRole("combobox", { name: "Model for the manifest" });
   await expect(model).toBeEnabled({ timeout: SHELL_TIMEOUT_MS });

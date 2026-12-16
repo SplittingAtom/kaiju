@@ -2,8 +2,8 @@
 
 One YAML file per user-visible change, named `<YYYY-MM-DD>-<HHMM>-<slug>.yaml`: the UTC date and
 time you write it, then a lowercase slug (e.g. `2026-12-11-2100-whats-new-dialog.yaml`). The
-web's **What's new** dialog (KOBE-1000) shows each member the notes added since they last closed
-it, newest first; the guide's build checks every file and fails on a malformed one, a missing
+web's **What's new** dialog (KOBE-1000) shows each member every note they have not seen yet, newest
+first, whatever its date (KOBE-1010); the guide's build checks every file and fails on a malformed one, a missing
 guide page or an `#anchor` that is not one of the page's headings
 (`packages/guide/src/release-notes.ts`).
 
@@ -28,8 +28,12 @@ edited; pure renames and deletions do not count) without adding or changing a fi
 the branch's own ticket ledger (`docs/ledger/KOBE-<N>.md`, from the branch name `kobe-<N>-...`)
 says `release-note: none` with the reason on the same line.
 
-Notes sort by file name. Each member's last seen member note and admin note are the newest names
-they were shown, so a note is new to them when its name sorts after that. A note that sorted
-before one already on main would never be shown to those who saw that one, so CI also fails a
-branch whose new note does not sort after every note on `origin/main` (checked again in the merge
-queue): rename it to the current UTC date and time.
+Notes sort by file name, and a note may sort before notes already on `main` (KOBE-1010, WN-4):
+each member's preferences remember the ids of the notes they were shown (`seen_release_notes`)
+and, per audience, a mark at or before which every note counts as seen (`last_seen_release_member`
+and `_admin`; a mark from before KOBE-1010 was the newest note shown). So a note shows once to
+everyone who has not seen it, even when it merges after newer ones. The list stays short: only
+notes still in the bundle, at most 24, and notes dated 14 days or more before the newest note
+fold into the mark once they and every older note were seen. A brand-new account, or an audience
+without a mark, gets only the latest batch (the notes of the newest date), and only if dated after
+the account's creation day.

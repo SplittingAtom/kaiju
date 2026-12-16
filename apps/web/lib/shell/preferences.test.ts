@@ -10,6 +10,8 @@ import {
   spaceRightOfRail,
   toWire,
 } from "./preferences";
+import { SEEN_RELEASE_NOTES_MAX } from "@kaiju/protocol";
+import { SEEN_NOTES_MAX } from "@kaiju/guide/whats-new";
 
 /** KOBE-202 (CE8): layout preferences, applied when they still fit and saved debounced. */
 describe("apply (ac-3)", () => {
@@ -135,6 +137,17 @@ describe("wire", () => {
     });
     expect(readPreferences({ preferences: { consoleTrendDays: 14 } })).toEqual({});
     expect(toWire({ consoleTrendDays: 7 })).toEqual({ console_trend_days: 7 });
+  });
+
+  it("reads and writes the seen release notes' ids (KOBE-1010)", () => {
+    const ids = ["2026-12-11-2100-a", "2026-12-12-0900-b"];
+    expect(readPreferences({ preferences: { seenReleaseNotes: ids } })).toEqual({
+      seenReleaseNotes: ids,
+    });
+    expect(readPreferences({ preferences: { seenReleaseNotes: ["nope"] } })).toEqual({});
+    expect(toWire({ seenReleaseNotes: ids })).toEqual({ seen_release_notes: ids });
+    // The guide bounds the list as the protocol does.
+    expect(SEEN_NOTES_MAX).toBe(SEEN_RELEASE_NOTES_MAX);
   });
 
   it("writes only the keys that changed, in wire casing", () => {

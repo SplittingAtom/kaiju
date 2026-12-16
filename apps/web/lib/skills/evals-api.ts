@@ -56,6 +56,38 @@ export function startDraftEval(
   });
 }
 
+/** A saved version of a team or personal skill (KOBE-991): what "Run evals of this version" runs. */
+export interface VersionSubject {
+  readonly scope: "team" | "personal";
+  readonly skillId: string;
+  readonly seq: number;
+}
+
+const versionPath = (v: VersionSubject) =>
+  `/v1/skills/${v.scope}/${enc(v.skillId)}/versions/${v.seq}/evals`;
+
+export function estimateVersionEval(
+  teamId: string,
+  version: VersionSubject,
+  mode: EvalMode,
+): Promise<ApiResult<EvalEstimateView>> {
+  return apiRequest(`${versionPath(version)}/estimate?mode=${mode}`, { teamId });
+}
+
+export function startVersionEval(
+  teamId: string,
+  version: VersionSubject,
+  mode: EvalMode,
+  /** The estimate the member confirmed: the server refuses when the suite no longer matches it. */
+  estimated?: { readonly rev: number; readonly executions: number },
+): Promise<ApiResult<{ readonly evalRunId: string; readonly estimate: EvalEstimate }>> {
+  return apiRequest(versionPath(version), {
+    method: "POST",
+    json: estimated ? { mode, estimated } : { mode },
+    teamId,
+  });
+}
+
 /** "≈ $0.42, ≈ 6 min · 8 runs", or what is not known yet. */
 export function estimateText(e: EvalEstimate): string {
   const runs = `${e.executions} ${e.executions === 1 ? "run" : "runs"}`;

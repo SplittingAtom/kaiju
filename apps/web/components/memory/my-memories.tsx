@@ -19,6 +19,7 @@ import { ErrorNotice } from "../admin/error-notice";
 import { Button, EntityPanel, ListEmpty, ListSection, Notice, useEntityPanel } from "../ui/console";
 import { AddMemory } from "./add-memory";
 import { CheckProblem, itemAnchor, useCheckedSave } from "./item-checks";
+import { ItemEditPanel } from "./item-edit-panel";
 import { ItemRow, type Done, type FocusAfter } from "./item-row";
 import { OpenedMemory } from "./opened-memory";
 
@@ -122,7 +123,9 @@ type Lists = ReturnType<typeof useScopeLists>;
  * **All my workspaces**, with add, edit, archive, restore, pin and tags. Every save runs the
  * KOBE-379 checks and shows their warnings inline (Save anyway), every change can be undone,
  * each group says when it is 80% full or full, and focus stays on what you were working on. A
- * memory linked from a conversation (`?item=`, KOBE-399) is shown first (`OpenedMemory`).
+ * memory linked from a conversation (`?item=`, KOBE-399) is shown first (`OpenedMemory`). Add a
+ * memory (KOBE-999) and a row's Edit (KOBE-1006) open in one side panel; a save there is
+ * announced once the panel has closed, and focus goes back to what opened it.
  */
 export function MyMemories({ teamId }: { readonly teamId: string }) {
   const api = useMemo(() => createMemoryItemsApi(teamId), [teamId]);
@@ -161,6 +164,15 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
       if (s.status === "ready") for (const i of listedItems(s.lists)) map.set(i.id, i);
     return map;
   }, [user.state, portable.state]);
+
+  /** Saved in the panel: announced once it has closed and the page is no longer aria-hidden. */
+  const savedInPanel = (item: MemoryItem, d: Done) => {
+    listsOf(item.scope).place(item);
+    setSavedDone(d);
+  };
+  // The list's current copy, so a save meanwhile shows beside the draft.
+  const editing =
+    panel.view?.mode === "edit" ? (known.get(panel.view.item.id) ?? panel.view.item) : null;
 
   const reloadAll = () => {
     void user.load();
@@ -215,6 +227,7 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
           lists={listsOf(g.scope)}
           known={known}
           onChanged={changed}
+          onEdit={panel.edit}
           onAdd={(opener) => panel.create(opener, g.scope === "portable")}
           addRef={g.scope === "user" ? panel.addRef : panel.portableAddRef}
         />
@@ -223,32 +236,45 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
         open={panel.open}
         onOpenChange={panel.onOpenChange}
         returnFocus={panel.focusBack}
-        title="Add a memory"
-        description="A short statement for your agents. Kaiju checks it before saving."
+        title={editing ? "Edit memory" : "Add a memory"}
+        description={
+          editing ? undefined : "A short statement for your agents. Kaiju checks it before saving."
+        }
       >
-        <AddMemory
-          api={api}
-          known={known}
-          everywhere={panel.everywhere}
-          onSaved={(item, d) => {
-            listsOf(item.scope).place(item);
-            // Announced once the panel has closed and the page is no longer aria-hidden.
-            setSavedDone(d);
-            panel.close();
-          }}
-          onReload={reloadAll}
-        />
+        {panel.view?.mode === "create" && (
+          <AddMemory
+            api={api}
+            known={known}
+            everywhere={panel.everywhere}
+            onSaved={(item, d) => {
+              savedInPanel(item, d);
+              panel.close();
+            }}
+            onReload={reloadAll}
+          />
+        )}
+        {editing && (
+          <ItemEditPanel
+            key={editing.id}
+            item={editing}
+            api={api}
+            known={known}
+            onChanged={(item, d) => savedInPanel(item, d)}
+            onRefreshed={(item) => listsOf(item.scope).place(item)}
+            onClose={panel.close}
+          />
+        )}
       </EntityPanel>
     </>
   );
 }
 
 /**
- * Add a memory's side panel (KOBE-999): one panel for both lists; the All my workspaces list's +
- * starts with Use in all my workspaces ticked.
+ * The side panel (KOBE-999): Add a memory for both lists, the All my workspaces list's + starting
+ * with Use in all my workspaces ticked; and a row's Edit (KOBE-1006), which returns focus to it.
  */
 function useAddPanel() {
-  const panel = useEntityPanel<never>();
+  const panel = useEntityPanel<MemoryItem>();
   const [everywhere, setEverywhere] = useState(false);
   const portableAddRef = useRef<HTMLButtonElement | null>(null);
   const { create, returnFocus, addRef } = panel;
@@ -352,6 +378,7 @@ function ScopeGroup({
   lists,
   known,
   onChanged,
+  onEdit,
   onAdd,
   addRef,
 }: {
@@ -361,6 +388,8 @@ function ScopeGroup({
   readonly lists: Lists;
   readonly known: ReadonlyMap<string, MemoryItem>;
   readonly onChanged: (item: MemoryItem, done: Done, focus: FocusAfter) => void;
+  /** Opens a row's memory in the side panel to edit it (KOBE-1006). */
+  readonly onEdit: (item: MemoryItem, trigger: HTMLElement) => void;
   /** Opens Add a memory (KOBE-999), for this list. */
   readonly onAdd: (opener: HTMLElement) => void;
   readonly addRef?: RefObject<HTMLButtonElement | null> | undefined;
@@ -378,6 +407,7 @@ function ScopeGroup({
       known={known}
       onChanged={onChanged}
       onRefreshed={lists.place}
+      onEdit={onEdit}
     />
   );
   return (
