@@ -54,6 +54,11 @@ export type UpstreamResult =
       readonly failure: UpstreamFailure;
       /** `auth_required` only: 401 (token refused) or 403 (insufficient permission), review F3. */
       readonly authStatus?: 401 | 403;
+      /**
+       * A 403 `insufficient_scope` challenge's scope (KOBE-1014, "" when it named none): the
+       * member's sign-in needs these permissions; undefined for any other refusal.
+       */
+      readonly stepUpScope?: string;
     };
 
 /**

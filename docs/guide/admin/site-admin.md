@@ -503,6 +503,17 @@ whether one stopped (see the install guide's "Workspace deletion").
      Members then connect their own accounts at **Profile → My connectors**. A team admin who picks
      **Chosen tools** for a long list can filter it and use **Choose all shown** and **Clear all
      shown**.
+- **How Kaiju signs in to an OAuth server.** Kaiju follows the MCP authorization rules of
+  2026-07-28: it finds the sign-in server from the connector's own server (asking it the modern
+  way first and the older way if it does not answer that), then identifies itself with its Client
+  ID Metadata Document (served at `/v1/oauth/client-metadata.json` on Kaiju's own address; it holds
+  only Kaiju's name, address and sign-in return address) when the server supports that and Kaiju is
+  served over https; otherwise it registers itself with the server (Dynamic Client Registration, as
+  a web application). Nothing to configure. A sign-in asks for the permissions the server names,
+  and a reconnect after a tool was refused for a missing permission adds that permission to the
+  ones already granted. Sign-ins are bound to the sign-in server that issued them: when a
+  connector's server names a different one, members' sign-ins for it are deleted at their next
+  renewal (`issuer_changed`) instead of being sent there, and members connect again.
 - **How Kaiju checks a connector's tools.** Pinning, **Re-probe** and the periodic check for
   changed tools ask the server for its tool list with a credential when the server wants one:
   the site-wide key if the connector has one, else your own key (when you pin or re-probe) or the

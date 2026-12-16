@@ -28,6 +28,16 @@ export type TrendPolarity = "neutral" | "lower_is_better";
 
 export type ChangeTone = "good" | "bad" | "neutral";
 
+/**
+ * The theme token each tone's text uses (KOBE-1009). Fixed per scheme, so every preset must keep
+ * them readable on the console surfaces (4.5:1): `lib/theme/presets.test.ts` pins that.
+ */
+export const TONE_TOKEN: Readonly<Record<ChangeTone, string>> = {
+  good: "--kaiju-status-running",
+  bad: "--kaiju-status-failed",
+  neutral: "--kaiju-console-muted",
+};
+
 export interface TrendChange {
   readonly direction: "up" | "down" | "flat" | "new";
   /** Whole percent, never negative; null for "new" and "flat". */

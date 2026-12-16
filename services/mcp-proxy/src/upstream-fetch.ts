@@ -2,7 +2,7 @@ import type { FetchLike } from "@modelcontextprotocol/client";
 import { fetch as undiciFetch, type Dispatcher } from "undici";
 import { RESOURCE_READ_MAX_RESPONSE_BYTES } from "./ui-resources.js";
 import type { UpstreamBase, UpstreamFailure } from "./upstream-types.js";
-import { answers, isObject, sseEvents, UpstreamError } from "./upstream-wire.js";
+import { answers, insufficientScope, isObject, sseEvents, UpstreamError } from "./upstream-wire.js";
 
 /**
  * What one request's HTTP exchange found out (KOBE-1011): the SDK transport turns failures into
@@ -14,6 +14,8 @@ import { answers, isObject, sseEvents, UpstreamError } from "./upstream-wire.js"
 export interface Leg {
   /** The first 401/403 the upstream answered. */
   authStatus?: 401 | 403;
+  /** That 403's `insufficient_scope` challenge scope (KOBE-1014), when it was one. */
+  stepUpScope?: string;
   /** The first failure the exchange found. */
   failure?: UpstreamFailure;
   readonly abort: AbortController;
@@ -198,6 +200,10 @@ export function upstreamFetch(
     }
     if (res.status === 401 || res.status === 403) {
       await res.body?.cancel().catch(() => undefined);
+      if (leg.authStatus === undefined && res.status === 403) {
+        const scope = insufficientScope(res.headers.get("www-authenticate"));
+        if (scope !== undefined) leg.stepUpScope = scope;
+      }
       leg.authStatus ??= res.status;
       return new Response(null, { status: res.status });
     }

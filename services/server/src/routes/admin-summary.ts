@@ -7,6 +7,8 @@ import {
   canonicalTimeZone,
   DEFAULT_TREND_RANGE,
   DEFAULT_TREND_TIME_ZONE,
+  pgKnowsTimeZone,
+  resolveTrendTimeZone,
   TREND_RANGES,
   trendWindow,
   type TrendRange,
@@ -56,7 +58,8 @@ const INVALID_RANGE = {
 
 /**
  * The sparklines' range (`days`, 7 or 30; default 7) and the viewer's time zone (`tz`, an IANA
- * name; default UTC), KOBE-978. Null when either is not valid.
+ * name; default UTC), KOBE-978. Null when either is not valid. A zone the database lacks is
+ * answered in UTC, with `range.timeZoneFallback` true (KOBE-1009).
  */
 export function trendParams(c: Context): { days: TrendRange; timeZone: string } | null {
   const rawDays = c.req.query("days");
@@ -85,9 +88,21 @@ async function overLimit(
   return c.json(RATE_LIMITED, 429);
 }
 
-const body = (tiles: readonly Tile[], now: Date, trend: TrendWindow) => ({
+/** The range's zone as the database accepts it, UTC when it does not (KOBE-1009). */
+async function resolveRange(deps: ServerDeps, range: { days: TrendRange; timeZone: string }) {
+  const zone = await resolveTrendTimeZone(range.timeZone, (tz) =>
+    pgKnowsTimeZone(deps.database.db, tz),
+  );
+  return { days: range.days, ...zone };
+}
+
+const body = (tiles: readonly Tile[], now: Date, trend: TrendWindow, fellBack: boolean) => ({
   tiles,
-  range: { days: trend.days, timeZone: trend.timeZone },
+  range: {
+    days: trend.days,
+    timeZone: trend.timeZone,
+    ...(fellBack ? { timeZoneFallback: true } : {}),
+  },
   windows: {
     day: new Date(now.getTime() - 86_400_000).toISOString(),
     week: new Date(now.getTime() - 7 * 86_400_000).toISOString(),
@@ -108,8 +123,9 @@ export function teamSummaryRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
     const memorySteward = await isWorkspaceSteward(db, teamId, userId);
     const permissions = new Set<TeamPermission>(teamPermissionsFor(role, { memorySteward }));
     if (!anyTeamTile(permissions)) return c.json(FORBIDDEN, 403);
-    const range = trendParams(c);
-    if (range === null) return c.json(INVALID_RANGE, 400);
+    const asked = trendParams(c);
+    if (asked === null) return c.json(INVALID_RANGE, 400);
+    const range = await resolveRange(deps, asked);
     // Per team, range, zone and permission set: callers with the same tiles share the answer.
     const key = `team:${teamId}:${range.days}:${range.timeZone}:${[...permissions].sort().join(",")}`;
     const refused = await overLimit(deps, c, cache.has(key));
@@ -119,7 +135,8 @@ export function teamSummaryRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
       await cache.get(key, async () => {
         const now = new Date();
         const trend = trendWindow(now, range.days, range.timeZone);
-        return body(await teamSummary(db, teamId, permissions, logFailure, trend, now), now, trend);
+        const tiles = await teamSummary(db, teamId, permissions, logFailure, trend, now);
+        return body(tiles, now, trend, range.fellBack);
       }),
     );
   });
@@ -133,8 +150,9 @@ export function siteSummaryRoutes(deps: ServerDeps): Hono<{ Variables: AuthVaria
   app.get("/", async (c) => {
     const kinds = siteTilesFor(c.get("siteRole"));
     if (kinds.length === 0) return c.json(FORBIDDEN, 403);
-    const range = trendParams(c);
-    if (range === null) return c.json(INVALID_RANGE, 400);
+    const asked = trendParams(c);
+    if (asked === null) return c.json(INVALID_RANGE, 400);
+    const range = await resolveRange(deps, asked);
     const key = `site:${range.days}:${range.timeZone}:${kinds.join(",")}`;
     const refused = await overLimit(deps, c, cache.has(key));
     if (refused) return refused;
@@ -144,7 +162,7 @@ export function siteSummaryRoutes(deps: ServerDeps): Hono<{ Variables: AuthVaria
         const now = new Date();
         const trend = trendWindow(now, range.days, range.timeZone);
         const tiles = await siteSummary(db, kinds, { onError: logFailure, trend, now });
-        return body(tiles, now, trend);
+        return body(tiles, now, trend, range.fellBack);
       }),
     );
   });

@@ -4,6 +4,7 @@ import { logger } from "../logger.js";
 import { parseOauthBundle, serializeOauthBundle, type OauthBundle } from "./oauth/bundle.js";
 import { sameUrl } from "./oauth/discovery.js";
 import { OauthError, type OauthIo } from "./oauth/http.js";
+import type { IssuerLookup } from "./oauth/issuer-cache.js";
 import type { RefreshGate } from "./oauth/refresh-gate.js";
 import { refreshAccessToken } from "./oauth/refresh.js";
 import {
@@ -47,6 +48,11 @@ export interface RefreshSupport {
   readonly leaseMs?: number;
   /** How long a replica waits for another's lease (default: the lease). */
   readonly leaseWaitMs?: number;
+  /**
+   * Which issuer the connector names now (KOBE-1014): a grant is refreshed only at the issuer
+   * that issued it while the connector still uses it; unset: no check.
+   */
+  readonly issuers?: IssuerLookup;
 }
 
 /**
@@ -108,6 +114,14 @@ async function refreshOnce(
     return isExpired(stale, now)
       ? dropIfUnchanged(envelope, store, now, stale, "no_refresh_token")
       : openRow(envelope, store, stale);
+  }
+  // Grants are bound to their issuer (KOBE-1014): when the connector's server now names another
+  // authorization server, the refresh token is never spent and the member signs in again there.
+  if (support.issuers) {
+    const current = await support.issuers.issuerOf(support.io, stale.connectorUrl);
+    if (current !== undefined && current !== bundle.issuer) {
+      return dropIfUnchanged(envelope, store, now, stale, "issuer_changed");
+    }
   }
   const owner = randomUUID();
   const leaseMs = leaseMsOf(support);

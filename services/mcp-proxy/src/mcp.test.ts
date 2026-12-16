@@ -100,6 +100,12 @@ class FakePolicyServer implements PolicyServer {
   /** Decision per call; default: allow exactly what was asked. */
   next: ((query: CallQuery) => ServerAnswer<CallDecision>) | undefined;
   upstreamUrl = "";
+  /** Step-up reports (KOBE-1014). */
+  readonly stepUps: { connectorId: string; source: string; scope: string }[] = [];
+  reportStepUp(_token: string, connectorId: string, source: string, scope: string) {
+    this.stepUps.push({ connectorId, source, scope });
+    return Promise.resolve(true);
+  }
 
   listTools() {
     return Promise.resolve(this.tools);
@@ -1064,6 +1070,46 @@ describe("tools/call", () => {
       expect(grantsAsked).toEqual([null]);
       expect(res.json?.result.content[0].text).toMatch(/permission/);
       expect(res.json?.result.content[0].text).not.toMatch(/Reconnect/);
+    });
+
+    it("reports a 403 insufficient_scope for step-up and asks for a reconnect (KOBE-1014)", async () => {
+      allowOauth();
+      serve("at-narrow-scope", "at-other");
+      server.stepUps.length = 0;
+      fake.options = {
+        acceptBearer: "nobody",
+        refuseStatus: 403,
+        refuseChallenge: 'Bearer error="insufficient_scope", scope="issues:write issues:read"',
+      };
+      const res = await rpc("tools/call", { name: "get_issue", arguments: {} });
+      expect(grantsAsked).toEqual([null]);
+      expect(res.json?.result.isError).toBe(true);
+      expect(res.json?.result.content[0].text).toMatch(/more permissions.*reconnect/i);
+      expect(server.stepUps).toEqual([
+        { connectorId: CONNECTOR, source: "member", scope: "issues:write issues:read" },
+      ]);
+    });
+
+    it("reports no step-up for an API key or a plain 403", async () => {
+      server.stepUps.length = 0;
+      allowOauth("api_key");
+      serve("sk-key-0123456789", "sk-key-0123456789", "api_key");
+      fake.options = {
+        acceptBearer: "nobody",
+        refuseStatus: 403,
+        refuseChallenge: 'Bearer error="insufficient_scope", scope="x"',
+      };
+      await rpc("tools/call", { name: "get_issue", arguments: {} });
+      allowOauth();
+      serve("at-1", "at-2");
+      fake.options = {
+        acceptBearer: "nobody",
+        refuseStatus: 403,
+        refuseChallenge: 'Bearer realm="x"',
+      };
+      const res = await rpc("tools/call", { name: "get_issue", arguments: {} });
+      expect(res.json?.result.content[0].text).toMatch(/permission/);
+      expect(server.stepUps).toEqual([]);
     });
 
     it("one deadline covers the grant fetch and the upstream call (review F1)", async () => {

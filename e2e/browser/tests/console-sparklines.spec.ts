@@ -55,7 +55,7 @@ test("console tiles show sparklines and a remembered 7d | 30d switch", async ({ 
   ).toHaveCount(0);
 
   // Each day's value on focus; the arrow keys move along the days, Escape hides it.
-  const runsLine = area.getByRole("group", { name: "Runs by day" });
+  const runsLine = area.getByRole("group", { name: "Runs by day", exact: true });
   await runsLine.focus();
   const tip = page.getByRole("tooltip");
   await expect(tip).toHaveText(/^\w{3}, \w{3} \d{1,2}: [\d,]+ runs?$/);
@@ -86,7 +86,7 @@ test("console tiles show sparklines and a remembered 7d | 30d switch", async ({ 
   // The Site home uses the same choice and shows the summed sparklines.
   const site = await tilesOf(page, "/admin/site");
   await expect(site.getByRole("button", { name: "30d" })).toHaveAttribute("aria-pressed", "true");
-  await expect(site.getByRole("group", { name: "Runs by day" })).toBeVisible();
+  await expect(site.getByRole("group", { name: "Runs by day", exact: true })).toBeVisible();
   await expect(site.getByRole("listitem", { name: "Conversations and runs" })).toContainText(
     "over 30 calendar days",
   );

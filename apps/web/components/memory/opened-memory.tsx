@@ -43,7 +43,7 @@ async function find(
 
 /**
  * The memory an "Open in Memory" chip linked to (KOBE-399, SM26), shown first on the Memories tab:
- * your own (this workspace or all of them) with Edit, Pin and Archive, every change announced with
+ * your own (this workspace or all of them) with Edit (in the side panel, as a row's, KOBE-1009), Pin and Archive, every change announced with
  * Undo by the page; a Workspace or Site memory read-only (curators change those). The person's
  * "forget it" ends here: an archived memory is never given to an agent again.
  */
@@ -52,6 +52,7 @@ export function OpenedMemory({
   known,
   undone,
   onChanged,
+  onEdit,
 }: {
   readonly api: MemoryItemsApi;
   readonly known: ReadonlyMap<string, MemoryItem>;
@@ -59,6 +60,8 @@ export function OpenedMemory({
   readonly undone: MemoryItem | null;
   /** A change made here (the page places it in its lists and shows Undo). */
   readonly onChanged: (item: MemoryItem, done: Done) => void;
+  /** Opens the memory in the page's side panel to edit it (KOBE-1009), as a row's Edit does. */
+  readonly onEdit: (item: MemoryItem, trigger: HTMLElement) => void;
 }) {
   const [target] = useState(() => openedFromLocation(window.location.search));
   const [opened, setOpened] = useState<Opened>({ status: "loading" });
@@ -79,6 +82,16 @@ export function OpenedMemory({
   useEffect(() => {
     if (undone !== null && undone.id === target?.id) setOpened({ status: "ready", item: undone });
   }, [undone, target]);
+
+  // A save in the side panel lands in the page's lists: show that copy here too.
+  const listed = opened.status === "ready" ? known.get(opened.item.id) : undefined;
+  useEffect(() => {
+    if (
+      listed !== undefined &&
+      listed.version > (opened.status === "ready" ? opened.item.version : 0)
+    )
+      setOpened({ status: "ready", item: listed });
+  }, [listed, opened]);
 
   if (target === null) return null;
   const own = opened.status === "ready" && ["user", "portable"].includes(opened.item.scope);
@@ -103,6 +116,7 @@ export function OpenedMemory({
               api={api}
               known={known}
               readOnly={!own}
+              onEdit={onEdit}
               onChanged={(item, done) => {
                 setOpened({ status: "ready", item });
                 onChanged(item, done);
