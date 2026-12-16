@@ -462,6 +462,60 @@ const skillDetails: Readonly<Record<string, CatalogDetail>> = {
     ),
     errors: ["404"],
   },
+  "get /v1/skills/{id}/delete-preview": {
+    response: untyped(
+      "TeamSkillDeletePreview",
+      obj({
+        slug: str,
+        archived: bool,
+        access,
+        versions: arr(str),
+        membersOn: int,
+        membersOff: int,
+        promotionOpen: bool,
+        agents: arr(
+          obj({
+            id: uuid,
+            scope: str,
+            name: str,
+            via: nullable(oneOfStrings("named", "offer")),
+            inDraft: bool,
+          }),
+        ),
+      }),
+    ),
+    errors: ["404"],
+  },
+  "delete /v1/skills/{id}": {
+    response: untyped(
+      "TeamSkillDeleted",
+      obj({ deleted: bool, defaultSkillInstalled: nullable(obj({ name: str, semver: str })) }),
+    ),
+    errors: ["404", "409"],
+  },
+  "get /v1/skills/deleted": {
+    response: untyped(
+      "DeletedTeamSkills",
+      obj({
+        skills: arr(
+          obj({
+            id: uuid,
+            slug: str,
+            description: str,
+            latestSemver: nullable(str),
+            deletedAt: dateTime,
+            restoreUntil: dateTime,
+            nameTaken: bool,
+          }),
+        ),
+      }),
+    ),
+  },
+  "post /v1/skills/deleted/{id}/restore": {
+    body: null,
+    response: untyped("TeamSkillRestored", obj({ skill: nullable(skill) })),
+    errors: ["404", "409"],
+  },
   "post /v1/skills/{id}/archive": {
     body: null,
     response: untyped(

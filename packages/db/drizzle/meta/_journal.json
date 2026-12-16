@@ -2080,6 +2080,13 @@
       "when": 1797363269618,
       "tag": "0296_model_prices_history",
       "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1797380583607,
+      "tag": "0297_team_skills_deleted",
+      "breakpoints": true
     }
   ]
 }

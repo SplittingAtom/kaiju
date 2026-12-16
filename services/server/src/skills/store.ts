@@ -4,6 +4,7 @@ import {
   and,
   desc,
   eq,
+  isNull,
   sql,
   personalSkills,
   personalSkillVersions,
@@ -278,7 +279,9 @@ async function findBySlug(
   slug: string,
 ): Promise<SkillRecord | null> {
   if (location.scope === "team") {
-    const [row] = await selectTeamSkills(tx).where(eq(teamSkills.slug, slug));
+    const [row] = await selectTeamSkills(tx).where(
+      and(eq(teamSkills.slug, slug), isNull(teamSkills.deletedAt)),
+    );
     return row ? toRecord("team", row.skill, row.semver) : null;
   }
   const [row] = await selectPersonalSkills(tx).where(
@@ -295,7 +298,10 @@ async function installedAs(tx: KaijuTx, teamId: string, slug: string): Promise<b
   return rows.length > 0;
 }
 
-/** Team skills with their latest version's semver (RLS: inside `withTeam`). */
+/**
+ * Team skills with their latest version's semver (RLS: inside `withTeam`). Callers leave out
+ * deleted ones (KOBE-992): a deleted skill is in no list, and its name is free for a new one.
+ */
 const selectTeamSkills = (tx: KaijuTx) =>
   tx
     .select({ skill: teamSkills, semver: teamSkillVersions.semver })
@@ -325,7 +331,7 @@ const selectPersonalSkills = (tx: KaijuTx) =>
 async function countSkills(tx: KaijuTx, location: SkillLocation): Promise<number> {
   const rows =
     location.scope === "team"
-      ? await tx.select({ id: teamSkills.id }).from(teamSkills)
+      ? await tx.select({ id: teamSkills.id }).from(teamSkills).where(isNull(teamSkills.deletedAt))
       : await tx
           .select({ id: personalSkills.id })
           .from(personalSkills)
@@ -445,7 +451,7 @@ export function listSkills(db: KaijuDb, location: SkillLocation): Promise<SkillR
   return inLocation(db, location, async (tx) => {
     const rows =
       location.scope === "team"
-        ? await selectTeamSkills(tx).orderBy(teamSkills.slug)
+        ? await selectTeamSkills(tx).where(isNull(teamSkills.deletedAt)).orderBy(teamSkills.slug)
         : await selectPersonalSkills(tx)
             .where(eq(personalSkills.ownerUserId, location.ownerUserId))
             .orderBy(personalSkills.slug);
@@ -463,7 +469,9 @@ export function findSkill(
 
 async function findById(tx: KaijuTx, location: SkillLocation, id: string) {
   if (location.scope === "team") {
-    const [row] = await selectTeamSkills(tx).where(eq(teamSkills.id, id));
+    const [row] = await selectTeamSkills(tx).where(
+      and(eq(teamSkills.id, id), isNull(teamSkills.deletedAt)),
+    );
     return row ? toRecord("team", row.skill, row.semver) : null;
   }
   const [row] = await selectPersonalSkills(tx).where(

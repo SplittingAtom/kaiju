@@ -309,7 +309,9 @@ after saving.
 - **Inventory**: the team's skills and connectors.
 - **Schedules**: every member's scheduled runs; pause one, or resume one a team admin paused.
 - **Skills**: access modes (required, on by default, available, hidden), the agents they reach and
-  catalog installs.
+  catalog installs. Workspace admins archive, rename or delete a team skill (the trash icon on its
+  row, or **Delete skill** on its page) and restore a deleted one for 30 days under **Recently
+  deleted** (see [Skills](../agents/skills.md#delete-and-restore-a-team-skill)).
 - **Skill review**: approve or reject scanned skill versions; switch personal skills off for the
   team. No run uses a new team skill version until you approve it, and the same goes for a
   member's personal skill whose scan is not Pass. Pending versions are left out without a warning,

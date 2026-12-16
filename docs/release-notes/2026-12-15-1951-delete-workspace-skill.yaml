@@ -1,0 +1,6 @@
+title: Delete a Workspace skill, and restore it for 30 days
+summary: Workspace admins can delete a team skill from the Skills list or its page. Its name is free at once and its versions are kept; Recently deleted restores it for 30 days.
+guide: agents/skills.md#delete-and-restore-a-team-skill
+audience: admin
+area: Agents and skills
+icon: wrench

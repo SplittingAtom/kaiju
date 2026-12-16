@@ -54,7 +54,31 @@ export const skillsAreas: readonly CatalogArea[] = [
       ["get", "/v1/skill-evals/{id}/events", "Stream a skill eval run's progress events"],
       ["get", "/v1/skills", "List the team's skills and my personal skills"],
       ["post", "/v1/skills", "Create a skill from a bundle"],
+      [
+        "get",
+        "/v1/skills/deleted",
+        "List the team skills deleted in the last 30 days",
+        "Workspace admins; each can be restored.",
+      ],
+      [
+        "post",
+        "/v1/skills/deleted/{id}/restore",
+        "Restore a deleted team skill",
+        "Workspace admins, within 30 days; it comes back archived. Refused while another skill has its name. Audited.",
+      ],
       ["get", "/v1/skills/{id}", "Get one skill"],
+      [
+        "delete",
+        "/v1/skills/{id}",
+        "Delete (retire) a team skill",
+        "Workspace admins. Out of every list and run, its name free; versions kept; restorable for 30 days. Refused while a promotion is open. Audited.",
+      ],
+      [
+        "get",
+        "/v1/skills/{id}/delete-preview",
+        "Show what deleting a team skill affects",
+        "Workspace admins: its versions, members' choices, agents that use it and any open promotion.",
+      ],
       [
         "put",
         "/v1/skills/{id}/access",

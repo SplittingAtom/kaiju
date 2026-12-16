@@ -224,9 +224,14 @@ beforeAll(async () => {
   await adminClient.connect();
   app = createDb(tdb.appUrl, { max: 2 });
   await seedWorld();
+  // Today's resolver reads team_skills.deleted_at (KOBE-992), which the old schema lacks: stand
+  // in an empty column while reading the pre-upgrade resolution, then drop it so the upgrade
+  // adds it as on a real site.
+  await adminClient.query(`ALTER TABLE team_skills ADD COLUMN deleted_at timestamptz`);
   for (const a of AGENTS)
     for (const [i, skills] of a.versions.entries())
       before.set(`${a.id}:${i + 1}`, await resolution(a.team, skills, undefined));
+  await adminClient.query(`ALTER TABLE team_skills DROP COLUMN deleted_at`);
   // As the chart's migration Job: the non-superuser owner, on a site with rows.
   await runMigrations({ databaseUrl: tdb.ownerUrl, appRole: tdb.appRole });
 }, 240_000);
