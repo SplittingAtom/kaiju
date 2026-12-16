@@ -7,7 +7,7 @@ import {
   type BudgetAmounts,
   type BudgetAmountsInput,
 } from "../../../lib/admin/api/budgets";
-import { Field, TextInput } from "../../ui/console";
+import { Field, Notice, TextInput } from "../../ui/console";
 
 /** The four budget inputs as typed text. */
 export interface AmountTexts {
@@ -82,5 +82,27 @@ export function AmountFields({
       {field("monthlyTokens", "Monthly (tokens)", "numeric")}
       {field("dailyTokens", "Daily (tokens)", "numeric")}
     </>
+  );
+}
+
+/**
+ * KOBE-977 (MP-4): models without prices cost $0 per call, so dollar budgets don't cap them;
+ * token budgets do. Shown beside the budget fields when there are any.
+ */
+export function UnpricedModelsNotice({
+  models,
+}: {
+  readonly models: readonly string[] | undefined;
+}) {
+  if (!models || models.length === 0) return null;
+  return (
+    <Notice tone="warn" className="mb-3">
+      <p>
+        Dollar budgets don&apos;t cap{" "}
+        {models.length === 1 ? "an unpriced model" : "unpriced models"} ({models.join(", ")}):{" "}
+        {models.length === 1 ? "its" : "their"} calls cost $0. Set a token budget too, or ask a Site
+        admin to price {models.length === 1 ? "it" : "them"} in Site models.
+      </p>
+    </Notice>
   );
 }

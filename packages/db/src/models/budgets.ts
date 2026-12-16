@@ -319,15 +319,17 @@ export interface ModelPrice {
 
 /**
  * Catalog prices by gateway model (`<gateway provider>/<model>`; the highest of several aliases),
- * for the model gateway's in-flight budget reservations (KOBE-42 review). Unpriced models are
- * absent (their calls reserve tokens only).
+ * for the model gateway's in-flight budget reservations (KOBE-42 review). A long-prompt tier
+ * (KOBE-977) counts when it is higher: a reservation is made before the prompt is known, so it
+ * never under-counts. Unpriced models are absent (their calls reserve tokens only).
  */
 export async function loadGatewayPrices(
   db: KaijuDb | KaijuTx,
 ): Promise<ReadonlyMap<string, ModelPrice>> {
   const res = await db.execute<Row>(sql`
     SELECT ${GATEWAY_MODEL_SQL} AS model,
-           max(c.input_usd_per_mtok) AS input, max(c.output_usd_per_mtok) AS output
+           max(GREATEST(c.input_usd_per_mtok, c.long_input_usd_per_mtok)) AS input,
+           max(GREATEST(c.output_usd_per_mtok, c.long_output_usd_per_mtok)) AS output
       FROM model_catalog c JOIN model_providers p ON p.id = c.provider_id
      WHERE c.input_usd_per_mtok IS NOT NULL AND c.output_usd_per_mtok IS NOT NULL
      GROUP BY 1`);

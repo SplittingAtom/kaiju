@@ -22,7 +22,7 @@ import { readRegistrySettings } from "./settings.js";
  * so the Workbench shows it before anything leaves the team (the Team admin's confirmation shows
  * the same). The package is the version's own stored package (verified by hash, through the
  * SkillStore); the scan is run again on it; the scorecard is the team's newest full eval of this
- * exact package (numbers only, `scorecardForProvenance`). Every refusal carries its reason.
+ * exact package, the version's own or a draft's (KOBE-991) (numbers only, `scorecardForProvenance`). Every refusal carries its reason.
  */
 
 export interface PromoteSource {
@@ -51,6 +51,8 @@ export interface PromotionPlan {
   readonly runtimeHash: string;
   readonly scan: ScanResult;
   readonly scorecard: CatalogSkillEvalScorecard | null;
+  /** The eval run the scorecard came from (KOBE-991); null without a scorecard. */
+  readonly scorecardRun: ScorecardRun | null;
   /** The payload (what agents load) and kaiju.skill.yaml, which leaves too (review C4-L3). */
   readonly files: readonly PackageFile[];
   /** `evals/`: cases and fixtures, which leave the team too. */
@@ -90,27 +92,47 @@ function filesOf(bundle: ValidBundle) {
   return { files: files.sort(byPath), fixtures: fixtures.sort(byPath) };
 }
 
-/** The team's newest full eval of this skill version's package (fresh), or of the skill. */
+/** The eval run a plan's scorecard came from (KOBE-991): the version's own, or a draft's. */
+export interface ScorecardRun {
+  readonly id: string;
+  readonly from: "version" | "draft";
+}
+
+/**
+ * The team's newest full eval of this skill version's package (fresh), or of the skill; or a full
+ * eval of a draft in the same team whose package is byte-identical (KOBE-991: the Workbench evals
+ * drafts, and saving a draft keeps its package hash, so its scorecard is this version's). A draft
+ * run of any other package never counts, whatever `requireFreshScorecard` says.
+ */
 async function scorecardOf(
   db: KaijuDb,
   source: PromoteSource,
   packageHash: string,
   fresh: boolean,
-): Promise<CatalogSkillEvalScorecard | null> {
+): Promise<{ card: CatalogSkillEvalScorecard; run: ScorecardRun } | null> {
   const row = await withTeam(db, source.teamId, async (tx) => {
-    const res = await tx.execute<{ scorecard: unknown; finished_at: Date }>(sql`
-      SELECT scorecard, finished_at FROM skill_eval_runs
-       WHERE team_id = ${source.teamId} AND subject_kind = ${source.scope}
-         AND subject_id = ${source.skillId} AND mode = 'full' AND status = 'completed'
+    const res = await tx.execute<{
+      id: string;
+      subject_kind: string;
+      scorecard: unknown;
+      finished_at: Date;
+    }>(sql`
+      SELECT id, subject_kind, scorecard, finished_at FROM skill_eval_runs
+       WHERE team_id = ${source.teamId} AND mode = 'full' AND status = 'completed'
          AND scorecard IS NOT NULL
-         AND (${!fresh} OR package_hash = ${packageHash})
+         AND ((subject_kind = ${source.scope} AND subject_id = ${source.skillId}
+               AND (${!fresh} OR package_hash = ${packageHash}))
+           OR (subject_kind = 'draft' AND package_hash = ${packageHash}))
        ORDER BY finished_at DESC NULLS LAST LIMIT 1`);
     return res.rows[0];
   });
   if (!row) return null;
   const card = skillEvalScorecardSchema.safeParse(row.scorecard);
   if (!card.success) return null;
-  return scorecardForProvenance(card.data, new Date(row.finished_at).toISOString());
+  return {
+    card: scorecardForProvenance(card.data, new Date(row.finished_at).toISOString()),
+    run: { id: row.id, from: row.subject_kind === "draft" ? "draft" : "version" },
+  };
 }
 
 /** A team version's review row, as `teamReviewRefusal` reads it. */
@@ -195,7 +217,7 @@ async function versionFacts(db: KaijuDb, source: PromoteSource) {
 async function refusalsOf(
   db: KaijuDb,
   rules: RegistrySubmissionRules,
-  plan: Omit<PromotionPlan, "refusals" | "catalogSkillId">,
+  plan: Omit<PromotionPlan, "refusals" | "catalogSkillId" | "scorecardRun">,
   submitterId: string,
 ): Promise<{ refusals: Refusal[]; catalogSkillId: string | null }> {
   const out: Refusal[] = [];
@@ -276,6 +298,12 @@ export async function preparePromotion(
   const bundle = checked.value;
   const settings = await readRegistrySettings(db);
   const facts = await versionFacts(db, source);
+  const scored = await scorecardOf(
+    db,
+    source,
+    bundle.packageHash,
+    settings.submissionRules.requireFreshScorecard,
+  );
   const base = {
     name: bundle.name,
     semver: version.semver,
@@ -283,12 +311,7 @@ export async function preparePromotion(
     bundle,
     runtimeHash: exported.runtimeHash,
     scan: await scanCanonicalZip(bundle.packageZip ?? bundle.zip),
-    scorecard: await scorecardOf(
-      db,
-      source,
-      bundle.packageHash,
-      settings.submissionRules.requireFreshScorecard,
-    ),
+    scorecard: scored?.card ?? null,
     ...filesOf(bundle),
     fromConversation: facts.fromConversation,
     origin: facts.origin,
@@ -305,6 +328,7 @@ export async function preparePromotion(
       ...base,
       refusals: facts.review ? [facts.review, ...refusals] : refusals,
       catalogSkillId,
+      scorecardRun: scored?.run ?? null,
     },
   };
 }

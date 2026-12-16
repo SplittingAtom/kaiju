@@ -1,5 +1,6 @@
 import { SYSTEM_ACTOR, audit, type AuditEvent, type KaijuDb } from "@kaiju/db";
 import type { Logger } from "pino";
+import type { SiteEgressPurpose } from "@kaiju/session-token";
 import { RateBuckets } from "./rate-buckets.js";
 
 /**
@@ -67,7 +68,7 @@ export interface ConnectionRecord {
   /** A plain-HTTP request the proxy upgraded to HTTPS with injected headers (KOBE-39). */
   readonly upgraded?: boolean;
   /** A server site job's connection (KOBE-343): audited site-wide, with no team or user. */
-  readonly site?: "skill-mirror" | "skill-import";
+  readonly site?: SiteEgressPurpose;
   /** Git smart-HTTP for a connected organization (KOBE-763): aggregated per repository. */
   readonly git?: GitTraffic;
 }
@@ -251,7 +252,7 @@ export class ConnectionAudit {
   }
 }
 
-function siteEvent(agg: Aggregate, job: "skill-mirror" | "skill-import"): AuditEvent {
+function siteEvent(agg: Aggregate, job: SiteEgressPurpose): AuditEvent {
   const r = agg.record;
   return {
     action: "egress.site_connection",

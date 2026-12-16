@@ -6,6 +6,7 @@ import {
   notesSince,
   RELEASE_NOTES,
   seenAfter,
+  type SeenChange,
   type ReleaseNote,
   type ReleaseNoteIcon,
 } from "@kaiju/guide/whats-new";
@@ -122,13 +123,14 @@ interface Display {
 /**
  * The What's new dialog (KOBE-1000, WN-1..4): the release notes built into the bundle
  * (`docs/release-notes`, `@kaiju/guide/whats-new`) that are new to the member, newest first and
- * grouped by area: member notes after `last_seen_release_member`, and for admins admin notes
- * after `last_seen_release_admin` (`notesSince`). It opens by itself once after a build brings
+ * grouped by area: every member note, and for admins every admin note, the member has not seen
+ * (KOBE-1010, WN-4: after that audience's mark, `last_seen_release_member` or `_admin`, and not in
+ * `seen_release_notes`; `notesSince`), whatever its date. It opens by itself once after a build brings
  * such notes (waiting while another dialog is open or the member is typing), and from the
  * profile menu and the palette ("What's new"), where with nothing new it lists the latest notes.
- * Got it, Esc, the overlay and Learn more close it and store, per audience, the newest note it
- * showed (`seenAfter`). Nothing is stored while the preferences failed to load; an audience
- * never stored gets only the latest batch, and only if dated after the account's creation day.
+ * Got it, Esc, the overlay and Learn more close it and record the ids it showed (`seenAfter`, which
+ * keeps the list short). Nothing is stored while the preferences failed to load; an audience
+ * without a mark gets only the latest batch, and only if dated after the account's creation day.
  * Rendered in the workspace only (never on sign-in or public pages).
  */
 export function WhatsNew({
@@ -145,7 +147,7 @@ export function WhatsNew({
   /** What the dialog shows; kept after closing, so the closing dialog does not change. */
   const [display, setDisplay] = useState<Display | null>(null);
   /** Seen on this page (a save does not reload the preferences). */
-  const [seenNow, setSeenNow] = useState<{ member?: string; admin?: string }>({});
+  const [seenNow, setSeenNow] = useState<SeenChange>({});
   const [retry, setRetry] = useState(0);
   const autoOpened = useRef(false);
   const before = useRef<Element | null>(null);
@@ -154,7 +156,13 @@ export function WhatsNew({
   const ready = preferences !== null && loadFailed !== true;
   const lastSeenMember = seenNow.member ?? preferences?.lastSeenReleaseMember;
   const lastSeenAdmin = seenNow.admin ?? preferences?.lastSeenReleaseAdmin;
-  const state = { lastSeenMember, lastSeenAdmin, accountCreatedAt: preferences?.accountCreatedAt };
+  const seenIds = seenNow.seen ?? preferences?.seenReleaseNotes ?? [];
+  const state = {
+    lastSeenMember,
+    lastSeenAdmin,
+    seen: seenIds,
+    accountCreatedAt: preferences?.accountCreatedAt,
+  };
   // The admin question is asked only when an admin note could be new, or the dialog was asked for.
   const adminNoteNew =
     ready && notesSince(notes, { ...state, admin: true }).some((n) => n.audience === "admin");
@@ -196,12 +204,20 @@ export function WhatsNew({
 
   const markSeen = () => {
     if (!ready || display === null) return;
-    const change = seenAfter(display.notes, { member: lastSeenMember, admin: lastSeenAdmin });
-    if (change.member === undefined && change.admin === undefined) return;
+    const change = seenAfter(
+      display.notes,
+      { member: lastSeenMember, admin: lastSeenAdmin, seen: seenIds },
+      notes,
+      display.fresh,
+    );
+    if (change.member === undefined && change.admin === undefined && change.seen === undefined) {
+      return;
+    }
     setSeenNow((now) => ({ ...now, ...change }));
     save({
       ...(change.member === undefined ? {} : { lastSeenReleaseMember: change.member }),
       ...(change.admin === undefined ? {} : { lastSeenReleaseAdmin: change.admin }),
+      ...(change.seen === undefined ? {} : { seenReleaseNotes: change.seen }),
     });
   };
   const onOpenChange = (next: boolean) => {

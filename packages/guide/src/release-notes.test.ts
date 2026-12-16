@@ -7,6 +7,8 @@ import {
   notesSince,
   headingAnchors,
   ReleaseNotesBuildError,
+  SEEN_NOTES_COMPACT_DAYS,
+  SEEN_NOTES_MAX,
   seenAfter,
   type ReleaseNote,
 } from "./release-notes.js";
@@ -130,9 +132,14 @@ const ADMIN_05 = note("2026-12-05-admin", "admin", "B");
 const NEW = note("2026-12-11-new", "member");
 const NOTES = [OLD, ADMIN_05, NEW, note("2026-12-11-zz-admin", "admin", "B")];
 
-const seen = (member: string | undefined, admin: string | undefined = member) => ({
+const seen = (
+  member: string | undefined,
+  admin: string | undefined = member,
+  ids?: readonly string[],
+) => ({
   lastSeenMember: member,
   lastSeenAdmin: admin,
+  ...(ids === undefined ? {} : { seen: ids }),
 });
 
 describe("notesSince", () => {
@@ -191,22 +198,142 @@ describe("notesSince", () => {
       }).map((n) => n.id),
     ).toEqual(["2026-12-11-zz-admin"]);
   });
+
+  // KOBE-1010 (WN-4): the notes seen are remembered by id.
+  it("an unseen note dated before one already seen still shows", () => {
+    const late = note("2026-12-05-late", "member");
+    expect(
+      notesSince([...NOTES, late], {
+        ...seen("2026-12-01-old", "2026-12-11-zz-admin", ["2026-12-11-new"]),
+        admin: true,
+      }).map((n) => n.id),
+    ).toEqual(["2026-12-05-late"]);
+  });
+
+  it("seen notes never show again", () => {
+    expect(
+      notesSince(NOTES, {
+        ...seen("2026-12-01-old", "2026-12-01-old", ["2026-12-11-new", "2026-12-05-admin"]),
+        admin: true,
+      }).map((n) => n.id),
+    ).toEqual(["2026-12-11-zz-admin"]);
+  });
+
+  it("migration: every note at or before the old mark counts as seen, newer ones show", () => {
+    const late = note("2026-12-05-late", "member");
+    expect(
+      notesSince([...NOTES, late], { ...seen("2026-12-05-late"), admin: false }).map((n) => n.id),
+    ).toEqual(["2026-12-11-new"]);
+  });
+
+  it("new-member cap: never stored, the latest batch only, less what was seen", () => {
+    expect(
+      notesSince(NOTES, {
+        ...seen(undefined, undefined, ["2026-12-11-new"]),
+        accountCreatedAt: "2026-11-04T09:00:00.000Z",
+        admin: false,
+      }),
+    ).toEqual([]);
+  });
 });
 
 describe("seenAfter", () => {
-  it("stores per audience the newest shown, never going back", () => {
-    expect(seenAfter([NEW, ADMIN_05], { member: undefined, admin: undefined })).toEqual({
-      member: "2026-12-11-new",
+  const none = { member: undefined, admin: undefined, seen: [] };
+
+  it("records the ids shown, keeping the marks", () => {
+    const late = note("2026-12-05-late", "member");
+    expect(
+      seenAfter([late], { member: "2026-12-01-old", admin: undefined, seen: ["2026-12-11-new"] }, [
+        ...NOTES,
+        late,
+      ]),
+    ).toEqual({ seen: ["2026-12-05-late", "2026-12-11-new"] });
+  });
+
+  it("nothing to store when everything shown was already seen", () => {
+    expect(seenAfter([NEW], { ...none, member: "2026-12-01-old", seen: [NEW.id] }, NOTES)).toEqual(
+      {},
+    );
+    expect(seenAfter([OLD], { ...none, member: "2026-12-01-old" }, NOTES)).toEqual({});
+  });
+
+  it("first time for an audience: the mark covers the older notes it was not shown", () => {
+    // The member was shown the latest batch (new-member cap): OLD becomes the member mark, and the
+    // admin, shown only ADMIN_05, gets it as the mark (no older admin note).
+    expect(seenAfter([NEW, ADMIN_05], none, NOTES)).toEqual({
+      member: "2026-12-01-old",
       admin: "2026-12-05-admin",
+      seen: ["2026-12-11-new"],
     });
-    expect(seenAfter([NEW], { member: "2026-12-11-new", admin: undefined })).toEqual({});
-    expect(seenAfter([OLD], { member: "2026-12-11-new", admin: undefined })).toEqual({});
   });
 
   it("stores nothing for an audience none of whose notes were shown", () => {
-    expect(seenAfter([NEW], { member: undefined, admin: undefined })).toEqual({
-      member: "2026-12-11-new",
+    expect(seenAfter([NEW], none, NOTES)).toEqual({
+      member: "2026-12-01-old",
+      seen: ["2026-12-11-new"],
     });
+  });
+
+  it("keeps only ids of notes still in the bundle and after the marks", () => {
+    expect(
+      seenAfter(
+        [NEW],
+        { ...none, member: "2026-12-01-old", seen: ["2026-11-01-gone", "2026-12-01-old"] },
+        NOTES,
+      ),
+    ).toEqual({ seen: ["2026-12-11-new"] });
+  });
+
+  it("moves the mark over old notes all seen, so the list stays short", () => {
+    const day = (d: number) => `2026-10-${String(d).padStart(2, "0")}`;
+    const old = [1, 2, 3].map((d) => note(`${day(d)}-a`, "member"));
+    const recent = note("2026-12-11-r", "member");
+    const unseen = note(`${day(5)}-unseen`, "member");
+    const notes = [...old, unseen, recent];
+    // 2026-10-01..03 are more than SEEN_NOTES_COMPACT_DAYS before the newest note and all seen.
+    expect(SEEN_NOTES_COMPACT_DAYS).toBeLessThan(60);
+    expect(
+      seenAfter([recent], { ...none, member: "2026-09-01-x", seen: old.map((n) => n.id) }, notes),
+    ).toEqual({ member: "2026-10-03-a", seen: ["2026-12-11-r"] });
+    // An old unseen note stops the mark: it still shows.
+    expect(
+      notesSince(notes, {
+        ...seen("2026-10-03-a", undefined, ["2026-12-11-r"]),
+        admin: false,
+      }).map((n) => n.id),
+    ).toEqual(["2026-10-05-unseen"]);
+  });
+
+  it("past the bound, never moves a mark over an unseen note", () => {
+    const gap = note("2026-12-02-gap", "member");
+    const many = Array.from({ length: SEEN_NOTES_MAX + 3 }, (_, i) =>
+      note(`2026-12-11-n${String(i).padStart(3, "0")}`, "member"),
+    );
+    const out = seenAfter(many, { ...none, member: "2026-12-01-x" }, [gap, ...many]);
+    expect(out.member).toBeUndefined();
+    expect(out.seen).toHaveLength(SEEN_NOTES_MAX);
+    expect(out.seen?.[0]).toBe("2026-12-11-n003");
+  });
+
+  it("opened by hand with nothing new: no first mark, the ids still count", () => {
+    expect(seenAfter([NEW], none, NOTES, false)).toEqual({ seen: ["2026-12-11-new"] });
+    expect(
+      notesSince(NOTES, {
+        ...seen(undefined, undefined, ["2026-12-11-new"]),
+        accountCreatedAt: "2026-11-04T09:00:00.000Z",
+        admin: false,
+      }),
+    ).toEqual([]);
+  });
+
+  it(`never stores more than SEEN_NOTES_MAX ids`, () => {
+    const many = Array.from({ length: SEEN_NOTES_MAX + 3 }, (_, i) =>
+      note(`2026-12-11-n${String(i).padStart(3, "0")}`, "member"),
+    );
+    const out = seenAfter(many, { ...none, member: "2026-12-01-x" }, many);
+    expect(out.seen).toHaveLength(SEEN_NOTES_MAX);
+    expect(out.seen?.[0]).toBe("2026-12-11-n003");
+    expect(out.member).toBe("2026-12-11-n002");
   });
 });
 

@@ -39,6 +39,7 @@ import { ALIAS_PATTERN } from "./model-kinds";
 import { LogoCell, ModelLogoEditor } from "./model-logo-editor";
 import { LimitsFields, limitsChange, limitsText, useLimitsChoice } from "./model-limits";
 import { ThinkingFields, thinkingChange, thinkingText, useThinkingChoice } from "./model-thinking";
+import { PricesCell, PricesFields, pricesChange, usePricesChoice } from "./model-prices";
 
 const HEADING = "catalog-heading";
 
@@ -108,6 +109,7 @@ export function CatalogSection({
                 <TableHeader>Model</TableHeader>
                 <TableHeader>Input</TableHeader>
                 <TableHeader>Limits</TableHeader>
+                <TableHeader>Prices per million tokens</TableHeader>
                 <TableHeader>Logo</TableHeader>
                 <TableHeader>
                   <span className="sr-only">Actions</span>
@@ -207,6 +209,9 @@ function CatalogRow({
           )}
         </TableCell>
         <TableCell>
+          <PricesCell model={m} />
+        </TableCell>
+        <TableCell>
           <LogoCell logo={m.logo} />
         </TableCell>
         <TableCell>
@@ -233,7 +238,7 @@ function CatalogRow({
       </TableRow>
       {logoOpen && (
         <TableRow>
-          <TableCell colSpan={8}>
+          <TableCell colSpan={9}>
             <ModelLogoEditor
               target="model"
               id={m.alias}
@@ -247,7 +252,7 @@ function CatalogRow({
       )}
       {editing && (
         <TableRow>
-          <TableCell colSpan={8}>
+          <TableCell colSpan={9}>
             <EditCatalogForm
               model={m}
               providers={providers}
@@ -281,6 +286,7 @@ function EditCatalogForm({
   const images = useImageChoice(m.inputModalities.includes("image"));
   const limits = useLimitsChoice(m);
   const thinking = useThinkingChoice(m);
+  const prices = usePricesChoice(m);
   const kind = providers.find((p) => p.id === providerId)?.kind;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -295,6 +301,7 @@ function EditCatalogForm({
         : {}),
       ...limitsChange(limits, m),
       ...thinkingChange(thinking, limits.reasoning, kind, m, model.trim()),
+      ...pricesChange(prices, m),
     };
     if (Object.keys(change).length === 0) {
       onSaved();
@@ -321,6 +328,13 @@ function EditCatalogForm({
       </FormRow>
       <ImagesField choice={images} />
       <LimitsFields choice={limits} defaults={tokenDefaults} />
+      <PricesFields
+        choice={prices}
+        providerId={providerId}
+        model={model}
+        limits={limits}
+        prefill={false}
+      />
       <ThinkingFields
         choice={thinking}
         reasoning={limits.reasoning}
@@ -353,6 +367,7 @@ function AddCatalogForm({
   const images = useImageChoice(false);
   const limits = useLimitsChoice();
   const thinking = useThinkingChoice();
+  const prices = usePricesChoice();
   const kind = providers.find((p) => p.id === providerId)?.kind;
 
   async function onSubmit(e: FormEvent<HTMLFormElement>) {
@@ -367,6 +382,7 @@ function AddCatalogForm({
           ...(images.checked ? { inputModalities: modalitiesOf(true) } : {}),
           ...limitsChange(limits),
           ...thinkingChange(thinking, limits.reasoning, kind, undefined, model.trim()),
+          ...pricesChange(prices),
         }),
       (added) => `Published ${added.alias} (${added.gatewayModel}). Team admins can enable it now.`,
     );
@@ -377,6 +393,7 @@ function AddCatalogForm({
       images.reset();
       limits.reset();
       thinking.reset();
+      prices.reset();
       onAdded();
     }
   }
@@ -411,6 +428,13 @@ function AddCatalogForm({
         </p>
         <ImagesField choice={images} />
         <LimitsFields choice={limits} defaults={tokenDefaults} />
+        <PricesFields
+          choice={prices}
+          providerId={providerId}
+          model={model}
+          limits={limits}
+          prefill
+        />
         <ThinkingFields
           choice={thinking}
           reasoning={limits.reasoning}
