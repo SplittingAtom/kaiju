@@ -312,6 +312,63 @@ describe("Trends in the tiles (KOBE-978)", () => {
     expect(calls.map((c) => `${c.method} ${c.url}`)).toContain(TEAM_URL_30);
   });
 
+  it("says it is loading while a new range is on its way, then clears (KOBE-1009)", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    stubApi({
+      [TEAM_URL]: [200, teamBody],
+      [TEAM_URL_30]: [200, { ...teamBody, range: { days: 30, timeZone: "UTC" } }],
+    });
+    // The 30-day answer waits for the gate.
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      if (url === TEAM_URL_30.slice(4)) await gate;
+      return answer(url, init);
+    });
+    renderTeam(<SummaryTiles kind="team" />);
+    const area = await screen.findByRole("region", { name: "Health and usage" });
+    await within(area).findByRole("listitem", { name: "Conversations and runs" });
+    expect(within(area).getByRole("status").textContent).toBe("");
+    await act(async () => {
+      fireEvent.click(within(area).getByRole("button", { name: "30d" }));
+    });
+    expect(within(area).getByRole("status").textContent).toBe("Loading 30 days…");
+    expect(
+      within(area)
+        .getByRole("listitem", { name: "Conversations and runs" })
+        .parentElement?.getAttribute("aria-busy"),
+    ).toBe("true");
+    await act(async () => {
+      release();
+    });
+    await vi.waitFor(() => expect(within(area).getByRole("status").textContent).toBe(""));
+    expect(
+      within(area)
+        .getByRole("listitem", { name: "Conversations and runs" })
+        .parentElement?.getAttribute("aria-busy"),
+    ).toBe("false");
+  });
+
+  it("says the days are UTC days when the server fell back to UTC (KOBE-1009)", async () => {
+    stubApi({
+      [TEAM_URL]: [
+        200,
+        { ...teamBody, range: { days: 7, timeZone: "UTC", timeZoneFallback: true } },
+      ],
+    });
+    renderTeam(<SummaryTiles kind="team" />);
+    const area = await screen.findByRole("region", { name: "Health and usage" });
+    expect((await within(area).findByTestId("trend-utc-note")).textContent).toMatch(/UTC days/);
+  });
+
+  it("does not mention UTC when the server used the browser's zone", async () => {
+    stubApi({ [TEAM_URL]: [200, { ...teamBody, range: { days: 7, timeZone: "Europe/London" } }] });
+    renderTeam(<SummaryTiles kind="team" />);
+    const area = await screen.findByRole("region", { name: "Health and usage" });
+    await within(area).findByRole("listitem", { name: "Conversations and runs" });
+    expect(within(area).queryByTestId("trend-utc-note")).toBeNull();
+  });
+
   it("starts on the admin's stored range", async () => {
     const calls = stubApi({ [TEAM_URL_30]: [200, teamBody] });
     const { ui } = withPreferences(<SummaryTiles kind="team" />, { consoleTrendDays: 30 });

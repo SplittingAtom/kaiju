@@ -214,6 +214,7 @@ export function MyMemories({ teamId }: { readonly teamId: string }) {
         api={api}
         known={known}
         undone={undone}
+        onEdit={panel.edit}
         onChanged={(item, d) => {
           if (item.scope === "user" || item.scope === "portable") listsOf(item.scope).place(item);
           setDone((prev) => ({ n: (prev?.n ?? 0) + 1, done: d }));

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { canonicalTimeZone, localDay, sumTrends, toTrend, trendWindow } from "./trends.js";
+import {
+  canonicalTimeZone,
+  localDay,
+  resolveTrendTimeZone,
+  sumTrends,
+  toTrend,
+  trendWindow,
+} from "./trends.js";
 
 describe("trend windows (KOBE-978)", () => {
   it("lists two periods of local days, today last, in the viewer's time zone", () => {
@@ -59,5 +66,36 @@ describe("trend windows (KOBE-978)", () => {
     expect(canonicalTimeZone("UTC'; DROP TABLE runs; --")).toBeNull();
     expect(canonicalTimeZone("")).toBeNull();
     expect(localDay(new Date("2026-12-15T23:30:00Z"), "Asia/Tokyo")).toBe("2026-12-16");
+  });
+});
+
+describe("a time zone the database lacks (KOBE-1009)", () => {
+  it("falls back to UTC and says so", async () => {
+    const asked: string[] = [];
+    const knows = async (tz: string) => {
+      asked.push(tz);
+      return tz !== "Etc/Unknown";
+    };
+    expect(await resolveTrendTimeZone("Etc/Unknown", knows)).toEqual({
+      timeZone: "UTC",
+      fellBack: true,
+    });
+    expect(await resolveTrendTimeZone("Europe/London", knows)).toEqual({
+      timeZone: "Europe/London",
+      fellBack: false,
+    });
+    // UTC needs no question.
+    expect(await resolveTrendTimeZone("UTC", knows)).toEqual({ timeZone: "UTC", fellBack: false });
+    expect(asked).toEqual(["Etc/Unknown", "Europe/London"]);
+  });
+
+  it("keeps the zone when the database cannot answer (the tiles then fail on their own)", async () => {
+    const down = async (): Promise<boolean> => {
+      throw new Error("connection refused");
+    };
+    expect(await resolveTrendTimeZone("Asia/Tokyo", down)).toEqual({
+      timeZone: "Asia/Tokyo",
+      fellBack: false,
+    });
   });
 });
