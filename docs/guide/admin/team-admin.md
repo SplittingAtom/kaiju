@@ -117,6 +117,10 @@ from the table's **7 d** figure, which counts the last 7 × 24 hours.
 - **Each day's value**: point at the sparkline, or tab to it and use the arrow keys (Home and End
   jump to the first and last day, Escape hides the value). A screen reader reads the whole series
   and the change as text instead of the drawing.
+- **Changing the range**: while the other range loads, the tiles stay on screen, dimmed, with
+  **Loading 30 days…** (or 7) above them.
+- **Time zone**: if the server cannot use your browser's time zone, the days are counted in UTC
+  and a line above the tiles says so.
 
 Each tile shows only to the team admins whose role opens its detail page. The figures come from
 what Kaiju already records (runs, their tool results, model usage, approvals and budgets) and are

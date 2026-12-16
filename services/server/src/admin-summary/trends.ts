@@ -45,6 +45,49 @@ export function canonicalTimeZone(raw: string): string | null {
   }
 }
 
+export interface ResolvedTimeZone {
+  /** The zone the series are counted in: the requested one, or UTC when the database lacks it. */
+  readonly timeZone: string;
+  /** True when the requested zone was replaced by UTC (the tiles say so, KOBE-1009). */
+  readonly fellBack: boolean;
+}
+
+/**
+ * The browser's zone as the series use it. Node's ICU can know a zone Postgres' tz database
+ * does not (older or newer tzdata); `AT TIME ZONE` would then fail every tile, so such a zone
+ * falls back to UTC and says so. `knows` asks the database.
+ */
+export async function resolveTrendTimeZone(
+  requested: string,
+  knows: (timeZone: string) => Promise<boolean>,
+): Promise<ResolvedTimeZone> {
+  if (requested === DEFAULT_TREND_TIME_ZONE) return { timeZone: requested, fellBack: false };
+  try {
+    return (await knows(requested))
+      ? { timeZone: requested, fellBack: false }
+      : { timeZone: DEFAULT_TREND_TIME_ZONE, fellBack: true };
+  } catch {
+    // A database that cannot answer fails the tiles on their own; do not hide that as UTC.
+    return { timeZone: requested, fellBack: false };
+  }
+}
+
+/** Whether Postgres' tz database has `timeZone` (answers kept: the zone list barely changes). */
+const pgZones = new Map<string, boolean>();
+export async function pgKnowsTimeZone(
+  db: { execute: KaijuTx["execute"] },
+  timeZone: string,
+): Promise<boolean> {
+  const cached = pgZones.get(timeZone);
+  if (cached !== undefined) return cached;
+  const res = await db.execute<{ ok: boolean }>(
+    sql`SELECT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = ${timeZone}) AS ok`,
+  );
+  const ok = res.rows[0]?.ok === true;
+  pgZones.set(timeZone, ok);
+  return ok;
+}
+
 /** The local calendar date of `at` in `timeZone`, YYYY-MM-DD. */
 export function localDay(at: Date, timeZone: string): string {
   // en-CA formats dates as YYYY-MM-DD.

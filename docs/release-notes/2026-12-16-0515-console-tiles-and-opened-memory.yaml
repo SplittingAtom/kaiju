@@ -1,0 +1,6 @@
+title: Clearer console trends, and Edit in the opened memory
+summary: Switching 7d or 30d on the console health tiles now says it is loading, and says when the days are UTC days. A memory opened from a conversation edits in the side panel, like the rows.
+guide: admin/team-admin.md#trends
+audience: admin
+area: Team admin
+icon: activity

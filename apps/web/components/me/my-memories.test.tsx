@@ -645,6 +645,36 @@ describe("an item opened from a conversation (KOBE-399, ac-3)", () => {
     );
   });
 
+  it("edits in the side panel, not in the card; the card shows the saved text; focus returns to its Edit (KOBE-1009)", async () => {
+    window.history.replaceState(null, "", `/me/memory?item=${ID3}`);
+    const opened = item({ id: ID3, statement: "Forget the euros", tags: [] });
+    const calls = stubApi({
+      ...groups([opened]),
+      [`GET ${ITEM}`]: [200, { ...opened, versions: [] }],
+      [`PATCH ${ITEM}`]: [200, { ...opened, version: 2, statement: "Forget the dollars" }],
+    });
+    renderTeam(<MyMemoryPage />, MEMBER);
+    const region = await screen.findByRole("region", { name: "Opened from a conversation" });
+    await userEvent.click(await within(region).findByRole("button", { name: /^Edit: / }));
+    const panel = within(await screen.findByRole("dialog", { name: "Edit memory" }));
+    expect(within(region).queryByLabelText("Memory text")).toBeNull();
+    const box = panel.getByLabelText("Memory text");
+    await userEvent.clear(box);
+    await userEvent.type(box, "Forget the dollars");
+    await userEvent.click(panel.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(bodyOf(calls, "PATCH", ITEM)).toEqual({
+      expected_version: 1,
+      statement: "Forget the dollars",
+    });
+    await waitFor(() => expect(within(region).getByText("Forget the dollars")).toBeTruthy());
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(region).getByRole("button", { name: /^Edit: Forget the dollars/ }),
+      ),
+    );
+  });
+
   it("finds a Workspace memory's scope, shown read-only, and says when it is gone", async () => {
     window.history.replaceState(null, "", `/me/memory?item=${ID3}`);
     const team = item({

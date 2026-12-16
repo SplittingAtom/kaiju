@@ -13,6 +13,7 @@ import {
 import type { ConsoleAccess, ConsoleKind } from "../../lib/admin/nav/types";
 import type { TrendRange } from "../../lib/admin/trend";
 import { useVisiblePoll } from "../../lib/admin/use-visible-poll";
+import { cn } from "../../lib/utils";
 import { Section } from "../ui/console";
 import { ConsoleAccessContext } from "./console-context";
 import { TrendHeadline, TrendRangeSwitch, useTrendRange } from "./summary-trend";
@@ -284,7 +285,9 @@ const KNOWN = new Set<string>(Object.keys(TITLES));
  * at once, and an answer for a range no longer chosen is dropped.
  */
 function useSummary(access: ConsoleAccess, days: TrendRange, ready: boolean) {
-  const [data, setData] = useState<Summary | null>(null);
+  const [data, setData] = useState<{ readonly summary: Summary; readonly days: TrendRange } | null>(
+    null,
+  );
   const [failed, setFailed] = useState(false);
   const pending = useRef<string | null>(null);
   const wanted = useRef("");
@@ -300,7 +303,7 @@ function useSummary(access: ConsoleAccess, days: TrendRange, ready: boolean) {
         (res) => {
           if (wanted.current !== key) return;
           if (res.ok) {
-            setData(res.data);
+            setData({ summary: res.data, days });
             setFailed(false);
           } else setFailed(true);
         },
@@ -326,11 +329,20 @@ function useSummary(access: ConsoleAccess, days: TrendRange, ready: boolean) {
 
 function SummaryArea({ access }: { readonly access: ConsoleAccess }) {
   const [days, setDays, ready] = useTrendRange();
-  const { data, failed } = useSummary(access, days, ready);
+  const { data: answer, failed } = useSummary(access, days, ready);
+  const data = answer?.summary ?? null;
   let body: ReactNode = <p className="m-0 text-console-muted">Loading…</p>;
+  // A new range is asked for at once; until its answer arrives the last one stays, dimmed.
+  const switching = answer !== null && answer.days !== days;
   if (data) {
     body = (
-      <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3 p-0">
+      <ul
+        aria-busy={switching}
+        className={cn(
+          "m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3 p-0",
+          switching && "opacity-60",
+        )}
+      >
         {data.tiles
           .filter((t) => KNOWN.has(t.kind))
           .map((t) => (
@@ -351,6 +363,16 @@ function SummaryArea({ access }: { readonly access: ConsoleAccess }) {
       description="Trends by day over the range you choose, then the last 24 hours and 7 days. Refreshes every minute while this page is open."
     >
       <TrendRangeSwitch value={days} onChange={setDays} />
+      {/* On the page from the start, so a change is announced when it appears. */}
+      <p role="status" className="m-0 mb-2 text-sm text-console-muted">
+        {switching ? `Loading ${days} days…` : ""}
+      </p>
+      {data?.range?.timeZoneFallback === true && (
+        <p className="m-0 mb-2 text-sm text-console-muted" data-testid="trend-utc-note">
+          Your browser&apos;s time zone isn&apos;t known to the server, so the days in these figures
+          are UTC days.
+        </p>
+      )}
       {body}
     </Section>
   );

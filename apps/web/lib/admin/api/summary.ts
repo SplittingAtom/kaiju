@@ -109,7 +109,12 @@ export interface Summary {
   /** Unknown kinds (a newer server) are skipped by the page. */
   readonly tiles: readonly Tile[];
   /** The series' range and time zone; absent from an older server. */
-  readonly range?: { readonly days: number; readonly timeZone: string };
+  readonly range?: {
+    readonly days: number;
+    readonly timeZone: string;
+    /** True when the browser's zone was not known to the database and the days are UTC days. */
+    readonly timeZoneFallback?: boolean;
+  };
   readonly windows: { readonly day: string; readonly week: string };
   readonly generatedAt: string;
 }
