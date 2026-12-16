@@ -1,14 +1,38 @@
+import {
+  Client,
+  ProtocolError,
+  SdkError,
+  SdkErrorCode,
+  SdkHttpError,
+  StreamableHTTPClientTransport,
+  type PriorDiscovery,
+  type StandardSchemaV1,
+} from "@modelcontextprotocol/client";
 import { SpanKind, SpanStatusCode, withSpan } from "@kaiju/telemetry";
 import { fetch as undiciFetch, type Dispatcher } from "undici";
 import type { AddressChecker } from "./address-policy.js";
-import { RESOURCE_READ_MAX_RESPONSE_BYTES } from "./ui-resources.js";
 import { checkUpstreamUrl } from "./upstream-connect.js";
-import type { UpstreamBase, UpstreamOptions, UpstreamResult } from "./upstream-types.js";
-import { isObject, readLimited, readSse, responseFor, UpstreamError } from "./upstream-wire.js";
+import type { LegacyVerdicts } from "./upstream-era.js";
+import { newLeg, upstreamFetch, type Leg, type SessionState } from "./upstream-fetch.js";
+import type {
+  UpstreamBase,
+  UpstreamEraHint,
+  UpstreamFailure,
+  UpstreamOptions,
+  UpstreamResult,
+} from "./upstream-types.js";
+import { isObject, UpstreamError } from "./upstream-wire.js";
 
 export const CLIENT_INFO = { name: "kaiju-mcp-proxy", version: "1.0.0" } as const;
-/** Upstream protocol versions the proxy speaks (newest first). */
+/** The modern (2026-07-28) revision the proxy speaks, probed first (KOBE-1011, D-1). */
+export const MODERN_PROTOCOL_VERSION = "2026-07-28";
+/** Legacy (2025-era) upstream protocol versions the proxy speaks (newest first). */
 export const UPSTREAM_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
+/**
+ * The SDK's own per-request timeout, set out of the way: every session is bounded by the
+ * caller's `signal` (the proxy's upstream timeout), which is what decides `timeout`.
+ */
+const SDK_TIMEOUT_MS = 10 * 60_000;
 
 /** One upstream client's connection state, shared by its sessions. */
 export interface UpstreamTransport {
@@ -20,100 +44,116 @@ export interface UpstreamTransport {
   readonly maxPendingDeletes: number;
   /** Session DELETEs still in flight. */
   pendingDeletes: number;
+  /** Upstream URLs this pod found speaking only the legacy era. */
+  readonly legacy: LegacyVerdicts;
 }
 
-export interface Session {
-  id?: string;
-  version?: string;
-  /** HTTP requests sent in this session (its span's `kaiju.upstream.requests`). */
-  requests: number;
+/** One JSON-RPC request in a session: its `result` object, or the failure. */
+export type Next = (method: string, params: Record<string, unknown>) => Promise<UpstreamResult>;
+
+/** Results are taken as the upstream sent them (any JSON object); callers check what they use. */
+const ANY_RESULT: StandardSchemaV1<unknown, Record<string, unknown>> = {
+  "~standard": {
+    version: 1,
+    vendor: "kaiju",
+    validate: (value) =>
+      isObject(value) ? { value } : { issues: [{ message: "The result is not an object." }] },
+  },
+};
+
+const RPC_FAILURES: Readonly<Record<number, UpstreamFailure>> = {
+  [-32020]: "header_mismatch",
+  [-32021]: "missing_capability",
+  [-32022]: "unsupported_version",
+};
+
+function fromRpc(code: unknown, message: unknown): UpstreamResult {
+  const safeCode = typeof code === "number" && Number.isSafeInteger(code) ? code : -32603;
+  const named = RPC_FAILURES[safeCode];
+  if (named) return { ok: false, failure: named };
+  return {
+    ok: false,
+    failure: "rpc_error",
+    code: safeCode,
+    message: typeof message === "string" ? message.slice(0, 1000) : "Upstream error.",
+  };
 }
 
-/** A probe's `resources/read` may carry a 3 MiB template (KOBE-884); everything else the general cap. */
-const responseCap = (general: number, method: unknown): number =>
-  method === "resources/read" ? Math.max(general, RESOURCE_READ_MAX_RESPONSE_BYTES) : general;
-
-async function post(
-  t: UpstreamTransport,
-  url: URL,
-  call: UpstreamBase,
-  session: Session,
-  message: Record<string, unknown>,
-): Promise<Record<string, unknown> | undefined> {
-  session.requests += 1;
-  const res = await undiciFetch(url, {
-    method: "POST",
-    dispatcher: t.dispatcher,
-    redirect: "error",
-    signal: call.signal,
-    headers: {
-      ...call.headers,
-      accept: "application/json, text/event-stream",
-      "content-type": "application/json",
-      ...(session.id === undefined ? {} : { "mcp-session-id": session.id }),
-      ...(session.version === undefined ? {} : { "mcp-protocol-version": session.version }),
-    },
-    body: JSON.stringify(message),
-  });
-  if (res.status === 401 || res.status === 403) {
-    await res.body?.cancel();
-    throw new UpstreamError("auth_required", res.status);
-  }
-  if (!("id" in message)) {
-    await res.body?.cancel();
-    if (res.status >= 200 && res.status < 300) return undefined;
-    throw new UpstreamError("http_error");
-  }
-  if (res.status !== 200) {
-    await res.body?.cancel();
-    throw new UpstreamError("http_error");
-  }
-  const sessionId = res.headers.get("mcp-session-id");
-  if (sessionId !== null && session.id === undefined) {
-    if (!/^[\x21-\x7e]{1,256}$/.test(sessionId)) throw new UpstreamError("protocol_error");
-    session.id = sessionId;
-  }
-  const type = (res.headers.get("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
-  const id = message.id as number;
-  const cap = responseCap(t.options.maxResponseBytes, message.method);
-  if (type === "text/event-stream") return readSse(res.body, id, cap);
-  if (type !== "application/json") {
-    await res.body?.cancel();
-    throw new UpstreamError("protocol_error");
-  }
-  let parsed: unknown;
+/** The JSON-RPC error in an HTTP error body (a 400 answered to a 2025-era request), if any. */
+function rpcErrorIn(text: unknown): { code: unknown; message: unknown } | undefined {
+  if (typeof text !== "string" || text === "") return undefined;
   try {
-    parsed = JSON.parse(await readLimited(res.body, cap));
-  } catch (err) {
-    if (err instanceof UpstreamError) throw err;
-    throw new UpstreamError("protocol_error");
+    const body = JSON.parse(text) as unknown;
+    const error = isObject(body) ? body.error : undefined;
+    return isObject(error) && typeof error.code === "number"
+      ? { code: error.code, message: error.message }
+      : undefined;
+  } catch {
+    return undefined;
   }
-  const response = responseFor(parsed, id);
-  if (!response) throw new UpstreamError("protocol_error");
-  return response;
 }
 
-// Session DELETEs are best effort and fire after the call's slot is released: bounded separately
-// so a slow upstream cannot pile them up (review L5).
-function endSession(t: UpstreamTransport, url: URL, call: UpstreamBase, session: Session): void {
-  if (session.id === undefined || t.pendingDeletes >= t.maxPendingDeletes) return;
-  t.pendingDeletes += 1;
-  void undiciFetch(url, {
-    method: "DELETE",
-    dispatcher: t.dispatcher,
-    redirect: "error",
-    signal: AbortSignal.timeout(5_000),
-    headers: {
-      ...call.headers,
-      "mcp-session-id": session.id,
-      ...(session.version === undefined ? {} : { "mcp-protocol-version": session.version }),
-    },
-  })
-    .then((res) => res.body?.cancel())
-    .catch(() => undefined)
-    .finally(() => {
-      t.pendingDeletes -= 1;
-    });
+function upstreamErrorIn(err: unknown): UpstreamError | undefined {
+  for (let e = err, depth = 0; e !== undefined && e !== null && depth < 5; depth += 1) {
+    if (e instanceof UpstreamError) return e;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+/** Maps what the SDK threw (and what the exchanges recorded) to the proxy's failure kinds. */
+export function failureOf(err: unknown, leg: Leg, signal: AbortSignal): UpstreamResult {
+  if (leg.authStatus !== undefined) {
+    return { ok: false, failure: "auth_required", authStatus: leg.authStatus };
+  }
+  if (leg.failure !== undefined) return { ok: false, failure: leg.failure };
+  const known = upstreamErrorIn(err);
+  if (known) return { ok: false, failure: known.failure };
+  if (signal.aborted) return { ok: false, failure: "timeout" };
+  if (err instanceof ProtocolError) return fromRpc(err.code, err.message);
+  if (err instanceof SdkHttpError) {
+    const rpc = rpcErrorIn(err.data?.text);
+    return rpc ? fromRpc(rpc.code, rpc.message) : { ok: false, failure: "http_error" };
+  }
+  if (err instanceof SdkError) {
+    switch (err.code) {
+      case SdkErrorCode.UnsupportedResultType:
+      case SdkErrorCode.InputRequiredRoundsExceeded:
+        return { ok: false, failure: "unsupported_result" };
+      case SdkErrorCode.RequestTimeout:
+        return { ok: false, failure: "timeout" };
+      case SdkErrorCode.EraNegotiationFailed: {
+        const cause = (err as { cause?: unknown }).cause;
+        if (cause instanceof SdkHttpError) return failureOf(cause, leg, signal);
+        return cause instanceof Error && !(cause instanceof SyntaxError)
+          ? { ok: false, failure: "unreachable" }
+          : { ok: false, failure: "protocol_error" };
+      }
+      case SdkErrorCode.SendFailed:
+        return { ok: false, failure: "unreachable" };
+      default:
+        return { ok: false, failure: "protocol_error" };
+    }
+  }
+  if (err instanceof TypeError) return { ok: false, failure: "unreachable" };
+  return { ok: false, failure: "protocol_error" };
+}
+
+/**
+ * Whether the upstream answered the request itself (a JSON-RPC error, or a result the proxy
+ * cannot take): returned to the caller like a result, as before. Anything else (no answer, a
+ * refused credential, an HTTP error, an answer over the cap) ends the session.
+ */
+function answeredByUpstream(err: unknown, leg: Leg): boolean {
+  if (leg.authStatus !== undefined || leg.failure !== undefined) return false;
+  if (err instanceof ProtocolError) return true;
+  if (err instanceof SdkHttpError) return rpcErrorIn(err.data?.text) !== undefined;
+  return (
+    err instanceof SdkError &&
+    (err.code === SdkErrorCode.InvalidResult ||
+      err.code === SdkErrorCode.UnsupportedResultType ||
+      err.code === SdkErrorCode.InputRequiredRoundsExceeded)
+  );
 }
 
 /**
@@ -126,10 +166,9 @@ export function inSession(
   t: UpstreamTransport,
   call: UpstreamBase,
   method: "tools/call" | "tools/list",
-  run: (url: URL, session: Session) => Promise<UpstreamResult>,
+  run: (next: Next) => Promise<UpstreamResult>,
 ): Promise<UpstreamResult> {
   const kind = call.kind ?? (method === "tools/call" ? "mcp" : "probe");
-  const session: Session = { requests: 0 };
   return withSpan(
     "mcp.upstream",
     {
@@ -137,11 +176,12 @@ export function inSession(
       attributes: { "kaiju.upstream.kind": kind, "kaiju.upstream.method": method },
     },
     async (span) => {
-      const result = await sessionResult(t, call, session, run);
+      const counted = { requests: 0 };
+      const result = await sessionResult(t, call, run, counted);
       span.setAttributes({
         "kaiju.upstream.outcome": result.ok ? "ok" : result.failure,
         "kaiju.upstream.error": !result.ok,
-        "kaiju.upstream.requests": session.requests,
+        "kaiju.upstream.requests": counted.requests,
       });
       if (!result.ok) span.setStatus({ code: SpanStatusCode.ERROR });
       return result;
@@ -149,73 +189,160 @@ export function inSession(
   );
 }
 
-/** initialize → initialized → `run` → session DELETE; maps every failure to a result. */
+/**
+ * Failures of a session started from a stale era hint, after which it negotiates afresh once
+ * (not an HTTP error without a JSON-RPC body, e.g. a transient 5xx: review M2).
+ */
+const STALE_ERA: ReadonlySet<UpstreamFailure | "rpc_error"> = new Set([
+  "unsupported_version",
+  "header_mismatch",
+  "protocol_error",
+  "rpc_error",
+]);
+
 async function sessionResult(
   t: UpstreamTransport,
   call: UpstreamBase,
-  session: Session,
-  run: (url: URL, session: Session) => Promise<UpstreamResult>,
+  run: (next: Next) => Promise<UpstreamResult>,
+  counted: { requests: number },
 ): Promise<UpstreamResult> {
   const url = checkUpstreamUrl(call.url, t.options.policy, t.addresses);
   if (!url) return { ok: false, failure: "url_not_allowed" };
-  try {
-    const init = await post(t, url, call, session, {
-      jsonrpc: "2.0",
-      id: 1,
-      method: "initialize",
-      params: {
-        protocolVersion: UPSTREAM_PROTOCOL_VERSIONS[0],
-        capabilities: {},
-        clientInfo: CLIENT_INFO,
-      },
-    });
-    const initResult = init?.result;
-    const version = isObject(initResult) ? initResult.protocolVersion : undefined;
-    if (
-      typeof version !== "string" ||
-      !(UPSTREAM_PROTOCOL_VERSIONS as readonly string[]).includes(version)
-    ) {
-      return { ok: false, failure: "protocol_error" };
-    }
-    session.version = version;
-    await post(t, url, call, session, { jsonrpc: "2.0", method: "notifications/initialized" });
-    return await run(url, session);
-  } catch (err) {
-    const cause = (err as { cause?: unknown }).cause;
-    const known =
-      err instanceof UpstreamError ? err : cause instanceof UpstreamError ? cause : undefined;
-    if (known) {
-      return known.authStatus === undefined
-        ? { ok: false, failure: known.failure }
-        : { ok: false, failure: known.failure, authStatus: known.authStatus };
-    }
-    if (call.signal.aborted) return { ok: false, failure: "timeout" };
-    return { ok: false, failure: "unreachable" };
-  } finally {
-    endSession(t, url, call, session);
-  }
+  const hint: UpstreamEraHint | undefined =
+    call.era ?? (t.legacy.has(url.href) ? { kind: "legacy" } : undefined);
+  const first = await attempt(t, url, call, run, counted, hint);
+  if (hint === undefined || !first.staleHint) return first.result;
+  t.legacy.forget(url.href);
+  return (await attempt(t, url, call, run, counted, undefined)).result;
 }
 
-/** One request after initialize, its `result` object or the failure. */
-export async function request(
+/**
+ * One SDK client session: negotiate (modern `server/discover` first, legacy `initialize` when the
+ * upstream gives no modern evidence; or straight from the hint), run, end. `staleHint`: a
+ * hinted session failed in a way a changed era explains and before any tool could have run
+ * (connect failed, or the call was refused with -32022), so a fresh negotiation may help.
+ */
+async function attempt(
   t: UpstreamTransport,
   url: URL,
   call: UpstreamBase,
-  session: Session,
-  id: number,
-  method: string,
-  params: Record<string, unknown>,
-): Promise<UpstreamResult> {
-  const response = await post(t, url, call, session, { jsonrpc: "2.0", id, method, params });
-  if (response && isObject(response.error)) {
-    const { code, message } = response.error;
-    return {
-      ok: false,
-      failure: "rpc_error",
-      code: typeof code === "number" && Number.isSafeInteger(code) ? code : -32603,
-      message: typeof message === "string" ? message.slice(0, 1000) : "Upstream error.",
+  run: (next: Next) => Promise<UpstreamResult>,
+  counted: { requests: number },
+  hint: UpstreamEraHint | undefined,
+): Promise<{ result: UpstreamResult; staleHint: boolean }> {
+  const state: SessionState = { requests: 0, leg: newLeg() };
+  const client = new Client(CLIENT_INFO, {
+    capabilities: {},
+    versionNegotiation: { mode: "auto" },
+    supportedProtocolVersions: [MODERN_PROTOCOL_VERSION, ...UPSTREAM_PROTOCOL_VERSIONS],
+    // Nothing is fulfilled for the upstream: an input_required answer is refused (KOBE-1011).
+    inputRequired: { autoFulfill: false },
+    logger: {},
+  });
+  client.onerror = () => undefined;
+  const transport = new StreamableHTTPClientTransport(url, {
+    fetch: upstreamFetch(
+      { dispatcher: t.dispatcher, maxResponseBytes: t.options.maxResponseBytes },
+      url,
+      call,
+      state,
+    ),
+  });
+  // Each phase ends at the deadline or as soon as its exchange found a failure.
+  const options = (leg: Leg) => ({
+    signal: AbortSignal.any([call.signal, leg.abort.signal]),
+    timeout: SDK_TIMEOUT_MS,
+  });
+  let connected = false;
+  try {
+    await client.connect(transport, {
+      ...options(state.leg),
+      ...(hint === undefined ? {} : { prior: hint as PriorDiscovery }),
+    });
+    connected = true;
+    reportEra(t, url, call, client, hint);
+    const next: Next = async (method, params) => {
+      const leg = newLeg();
+      state.leg = leg;
+      try {
+        const result = await client.request({ method, params }, ANY_RESULT, options(leg));
+        return { ok: true, result };
+      } catch (err) {
+        const failed = failureOf(err, leg, call.signal);
+        if (failed.ok || failed.failure === "rpc_error" || answeredByUpstream(err, leg)) {
+          return failed;
+        }
+        throw new UpstreamError(failed.failure, failed.authStatus);
+      }
     };
+    const result = await run(next);
+    const staleHint = hint !== undefined && !result.ok && result.failure === "unsupported_version";
+    return { result, staleHint };
+  } catch (err) {
+    const result: UpstreamResult =
+      err instanceof UpstreamError
+        ? err.authStatus === undefined
+          ? { ok: false, failure: err.failure }
+          : { ok: false, failure: err.failure, authStatus: err.authStatus }
+        : failureOf(err, state.leg, call.signal);
+    const staleHint =
+      hint !== undefined && !connected && !result.ok && STALE_ERA.has(result.failure);
+    return { result, staleHint };
+  } finally {
+    counted.requests += state.requests;
+    const sessionId = transport.sessionId;
+    const version = client.getNegotiatedProtocolVersion();
+    await client.close().catch(() => undefined);
+    endSession(t, url, call, sessionId, version);
   }
-  if (!response || !isObject(response.result)) return { ok: false, failure: "protocol_error" };
-  return { ok: true, result: response.result };
+}
+
+function reportEra(
+  t: UpstreamTransport,
+  url: URL,
+  call: UpstreamBase,
+  client: Client,
+  hint: UpstreamEraHint | undefined,
+): void {
+  const version = client.getNegotiatedProtocolVersion() ?? "";
+  if (client.getProtocolEra() === "modern") {
+    t.legacy.forget(url.href);
+    const discover = client.getDiscoverResult() as Record<string, unknown> | undefined;
+    call.onEra?.({ kind: "modern", version, discover: discover ?? {} });
+    return;
+  }
+  // Only a verdict this session reached itself is remembered, not one it was handed.
+  if (hint === undefined) t.legacy.remember(url.href);
+  call.onEra?.({ kind: "legacy", version });
+}
+
+// Session DELETEs (legacy era only: modern sessions have none) are best effort and fire after
+// the call's slot is released: bounded separately so a slow upstream cannot pile them up
+// (review L5).
+function endSession(
+  t: UpstreamTransport,
+  url: URL,
+  call: UpstreamBase,
+  sessionId: string | undefined,
+  version: string | undefined,
+): void {
+  if (sessionId === undefined || t.pendingDeletes >= t.maxPendingDeletes) return;
+  if (!/^[\x21-\x7e]{1,256}$/.test(sessionId)) return;
+  t.pendingDeletes += 1;
+  void undiciFetch(url, {
+    method: "DELETE",
+    dispatcher: t.dispatcher,
+    redirect: "error",
+    signal: AbortSignal.timeout(5_000),
+    headers: {
+      ...call.headers,
+      "mcp-session-id": sessionId,
+      ...(version === undefined ? {} : { "mcp-protocol-version": version }),
+    },
+  })
+    .then((res) => res.body?.cancel())
+    .catch(() => undefined)
+    .finally(() => {
+      t.pendingDeletes -= 1;
+    });
 }

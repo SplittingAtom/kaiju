@@ -20,7 +20,13 @@ let policy: UpstreamPolicy;
 beforeAll(async () => {
   await fake.start();
   policy = { ...LOCAL_HTTP, allowedPorts: [Number(new URL(fake.url).port)] };
-  client = createUpstreamClient({ policy, maxResponseBytes: 64 * 1024, addresses: LOCAL });
+  // Every session probes afresh (KOBE-1011): the legacy verdict memory has its own tests.
+  client = createUpstreamClient({
+    policy,
+    maxResponseBytes: 64 * 1024,
+    addresses: LOCAL,
+    legacyVerdictTtlMs: 0,
+  });
 });
 afterAll(async () => {
   await client.close();
@@ -49,11 +55,12 @@ describe("upstream MCP client (Streamable HTTP)", () => {
       result: { content: [{ type: "text", text: 'get_issue:{"id":7}' }] },
     });
     expect(fake.received.map((r) => r.method)).toEqual([
+      "server/discover",
       "initialize",
       "notifications/initialized",
       "tools/call",
     ]);
-    const [init, , toolCall] = fake.received;
+    const [, init, , toolCall] = fake.received;
     expect(init?.message.params).toMatchObject({
       protocolVersion: "2025-11-25",
       clientInfo: { name: "kaiju-mcp-proxy" },
@@ -71,7 +78,8 @@ describe("upstream MCP client (Streamable HTTP)", () => {
   it("keeps the session id and ends the session afterwards", async () => {
     fake.options = { session: true };
     expect((await call()).ok).toBe(true);
-    expect(fake.received.slice(1).every((r) => r.headers["mcp-session-id"] === "sess-1")).toBe(
+    // After server/discover (KOBE-1011) and initialize, every request carries the session.
+    expect(fake.received.slice(2).every((r) => r.headers["mcp-session-id"] === "sess-1")).toBe(
       true,
     );
     await expect.poll(() => fake.deletes).toEqual(["sess-1"]);
@@ -156,6 +164,7 @@ describe("listTools (pinning probe)", () => {
     fake.options = { tools, pageSize: 2 };
     expect(await list()).toEqual({ ok: true, result: { tools } });
     expect(fake.received.map((r) => r.method)).toEqual([
+      "server/discover",
       "initialize",
       "notifications/initialized",
       "tools/list",

@@ -2,7 +2,8 @@ import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { AddressPolicy } from "./address-policy.js";
 import { readUiResources } from "./ui-resources.js";
 import { createDispatcher } from "./upstream-connect.js";
-import { inSession, request, type UpstreamTransport } from "./upstream-session.js";
+import { DEFAULT_LEGACY_VERDICT_TTL_MS, LegacyVerdicts } from "./upstream-era.js";
+import { inSession, type Next, type UpstreamTransport } from "./upstream-session.js";
 import type {
   ListToolsOptions,
   UpstreamBase,
@@ -19,19 +20,32 @@ export type {
   UpstreamBase,
   UpstreamCall,
   UpstreamClient,
+  UpstreamEra,
+  UpstreamEraHint,
   UpstreamFailure,
   UpstreamKind,
   UpstreamOptions,
   UpstreamResult,
 } from "./upstream-types.js";
 export { checkUpstreamUrl } from "./upstream-connect.js";
-export { CLIENT_INFO, UPSTREAM_PROTOCOL_VERSIONS } from "./upstream-session.js";
+export {
+  CLIENT_INFO,
+  MODERN_PROTOCOL_VERSION,
+  UPSTREAM_PROTOCOL_VERSIONS,
+} from "./upstream-session.js";
 
 /**
- * The proxy's MCP client towards remote servers (D27: Streamable HTTP only, no stdio). One short
- * session per call: `initialize` → `notifications/initialized` → `tools/call` → `DELETE` session.
- * Answers may be JSON or an SSE stream (the response with our id is taken; server notifications and
- * requests on the stream are ignored: the proxy declares no client capabilities).
+ * The proxy's MCP client towards remote servers (D27: Streamable HTTP only, no stdio), on the
+ * official MCP client SDK 2.5 (KOBE-1011, D-1). One short session per call, in either era:
+ * - modern (2026-07-28, tried first): `server/discover` → `tools/call`, each request carrying the
+ *   `_meta` envelope and the `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` headers; no
+ *   session, nothing to end;
+ * - legacy (2025-era, when the upstream gives no modern evidence): `initialize` →
+ *   `notifications/initialized` → `tools/call` → `DELETE` session.
+ * A 401/403 or a 5xx at the probe never decides the era (the call fails instead); a -32022 that
+ * names a shared version is retried with it. The proxy declares no client capabilities, so an
+ * `input_required` or `task` answer is refused (`unsupported_result`). Answers may be JSON or an
+ * SSE stream; server notifications on it are ignored.
  *
  * Where it may connect is checked here, not by the URL's say-so: the scheme (HTTPS unless
  * explicitly allowed), the port, and every address the host resolves to (the egress proxy's
@@ -66,6 +80,7 @@ export function createUpstreamClient(options: UpstreamOptions): UpstreamClient {
     dispatcher: createDispatcher(resolve, addresses, options.connectionsPerOrigin),
     maxPendingDeletes: options.maxPendingDeletes ?? 64,
     pendingDeletes: 0,
+    legacy: new LegacyVerdicts(options.legacyVerdictTtlMs ?? DEFAULT_LEGACY_VERDICT_TTL_MS),
   };
   return {
     callTool: (call) => callTool(transport, call),
@@ -76,8 +91,6 @@ export function createUpstreamClient(options: UpstreamOptions): UpstreamClient {
     close: () => transport.dispatcher.close(),
   };
 }
-
-type Next = (method: string, params: Record<string, unknown>) => Promise<UpstreamResult>;
 
 /** Every `tools/list` page, or the failure. */
 async function allTools(next: Next): Promise<UpstreamResult> {
@@ -97,9 +110,7 @@ async function allTools(next: Next): Promise<UpstreamResult> {
 }
 
 const callTool = (t: UpstreamTransport, call: UpstreamCall): Promise<UpstreamResult> =>
-  inSession(t, call, "tools/call", async (url, session) => {
-    let id = 2;
-    const next: Next = (method, params) => request(t, url, call, session, id++, method, params);
+  inSession(t, call, "tools/call", async (next) => {
     if (call.checkModelVisible === true) {
       const listed = await allTools(next);
       if (!listed.ok) return listed;
@@ -151,9 +162,7 @@ async function listTools(
   call: UpstreamBase,
   listOptions: ListToolsOptions = {},
 ): Promise<UpstreamResult> {
-  return inSession(t, call, "tools/list", async (url, session) => {
-    let id = 2;
-    const next: Next = (method, params) => request(t, url, call, session, id++, method, params);
+  return inSession(t, call, "tools/list", async (next) => {
     const listed = await allTools(next);
     if (!listed.ok || !listOptions.uiResources) return listed;
     const tools = listed.result.tools as unknown[];

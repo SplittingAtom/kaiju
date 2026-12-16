@@ -12,7 +12,34 @@ export type UpstreamFailure =
   | "protocol_error"
   | "too_large"
   /** The upstream offers this tool only to apps, or no longer lists it (KOBE-435 review M3). */
-  | "not_offered";
+  | "not_offered"
+  /** -32020 (2026-07-28): the upstream found the MCP headers and body disagree (KOBE-1011). */
+  | "header_mismatch"
+  /** -32021: the upstream needs a client capability the proxy does not declare. */
+  | "missing_capability"
+  /** -32022: no protocol version both sides speak. */
+  | "unsupported_version"
+  /** An `input_required` or `task` result the proxy did not declare support for. */
+  | "unsupported_result";
+
+/**
+ * The protocol era of an upstream (KOBE-1011): `modern` = 2026-07-28 (per-request `_meta`, no
+ * session), `legacy` = the 2025-era `initialize` handshake. As a hint (`UpstreamBase.era`) it
+ * skips the `server/discover` probe; a modern hint carries the server's `server/discover` result.
+ */
+export type UpstreamEraHint =
+  | { readonly kind: "legacy" }
+  | { readonly kind: "modern"; readonly discover: Record<string, unknown> };
+
+/** The era a session negotiated, reported through `UpstreamBase.onEra`. */
+export type UpstreamEra =
+  | { readonly kind: "legacy"; readonly version: string }
+  | {
+      readonly kind: "modern";
+      readonly version: string;
+      /** The upstream's `server/discover` result, to pass back as a modern hint. */
+      readonly discover: Record<string, unknown>;
+    };
 
 export type UpstreamResult =
   | { readonly ok: true; readonly result: Record<string, unknown> }
@@ -42,6 +69,13 @@ export interface UpstreamBase {
   /** Credential headers (KOBE-61); never logged. */
   readonly headers: Readonly<Record<string, string>>;
   readonly signal: AbortSignal;
+  /**
+   * The era this upstream was last seen speaking (KOBE-1011; MCP-1b stores it per connector).
+   * Used instead of probing; when it turns out stale the session negotiates afresh once.
+   */
+  readonly era?: UpstreamEraHint;
+  /** Told the era each successful session negotiated (MCP-1b records it at pin time). */
+  readonly onEra?: (era: UpstreamEra) => void;
 }
 
 export interface UpstreamCall extends UpstreamBase {
@@ -78,6 +112,11 @@ export interface UpstreamOptions {
   readonly connectionsPerOrigin?: number;
   /** Best-effort session DELETEs in flight at once; beyond it they are skipped (default 64). */
   readonly maxPendingDeletes?: number;
+  /**
+   * How long this pod remembers that an upstream URL speaks only the legacy era, so later calls
+   * skip the `server/discover` probe (default 10 minutes; 0 turns the memory off).
+   */
+  readonly legacyVerdictTtlMs?: number;
   /** DNS resolution (tests resolve names to loopback). */
   readonly resolve?: (host: string) => Promise<LookupAddress[]>;
   /**

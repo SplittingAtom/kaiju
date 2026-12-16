@@ -5,7 +5,7 @@ import { apiKeyHeaders, oauthHeaders } from "./credentials.js";
 import { keyMatches } from "./internal-key.js";
 import { logger } from "./logger.js";
 import { checkRegisteredUrl, type RegisteredUrlLookup } from "./registered-url.js";
-import type { UpstreamClient } from "./upstream.js";
+import type { UpstreamClient, UpstreamFailure } from "./upstream.js";
 
 /**
  * The server's pinning probe (KOBE-101): `POST /internal/v1/probe {connector_id, url}` returns the connector's
@@ -52,6 +52,26 @@ const bodySchema = z
   })
   .refine((b) => b.api_key === undefined || b.access_token === undefined);
 
+/**
+ * The failure the server's probe client knows for each upstream failure (KOBE-1011): the server
+ * reads a closed list, so the MCP 2026-07-28 refusals are passed on as the nearest kind it
+ * knows (the upstream refused the request: `rpc_error`; an answer it cannot take:
+ * `protocol_error`) until MCP-1b names them on the connectors page.
+ */
+export function probeFailure(failure: UpstreamFailure | "rpc_error"): string {
+  switch (failure) {
+    case "header_mismatch":
+    case "missing_capability":
+    case "unsupported_version":
+      return "rpc_error";
+    case "unsupported_result":
+    case "not_offered":
+      return "protocol_error";
+    default:
+      return failure;
+  }
+}
+
 export function probeRoutes(deps: ProbeDeps): Hono {
   const app = new Hono();
   app.post(
@@ -96,7 +116,7 @@ export function probeRoutes(deps: ProbeDeps): Hono {
           ...(uiSkipped === undefined ? {} : { ui_resources_skipped: uiSkipped }),
         });
       }
-      return c.json({ ok: false, failure: result.failure });
+      return c.json({ ok: false, failure: probeFailure(result.failure) });
     },
   );
   return app;

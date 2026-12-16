@@ -1,0 +1,5 @@
+title: Connectors can use MCP servers on the 2026-07-28 protocol
+summary: Kaiju now talks to MCP servers that speak the 2026-07-28 protocol, trying it first and falling back to the 2025 versions. Calls a server cannot finish without more input now fail with a clear message.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+icon: plug

@@ -26,6 +26,7 @@ beforeAll(async () => {
     },
     maxResponseBytes: 2 * 1024 * 1024,
     addresses: withTestLoopback(),
+    legacyVerdictTtlMs: 0,
   });
 });
 afterAll(async () => {
@@ -81,6 +82,7 @@ describe("listTools with ui resources", () => {
       },
     });
     expect(methods()).toEqual([
+      "server/discover",
       "initialize",
       "notifications/initialized",
       "tools/list",

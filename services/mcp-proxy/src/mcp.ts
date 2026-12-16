@@ -76,6 +76,15 @@ const UPSTREAM_MESSAGES: Readonly<Record<UpstreamFailure, string>> = {
   protocol_error: "The connector's server did not answer as an MCP server.",
   too_large: "The connector's answer was too large.",
   not_offered: "This tool is not offered to agents (the connector offers it only to apps).",
+  // KOBE-1011: MCP 2026-07-28 refusals, in plain words (never the upstream's own text).
+  header_mismatch:
+    "The connector's server refused the request because its MCP headers did not arrive intact (a gateway in front of it may strip them). Ask an admin to check the connector.",
+  missing_capability:
+    "The connector's server needs an MCP client feature Kaiju does not support yet.",
+  unsupported_version:
+    "The connector's server does not speak an MCP protocol version Kaiju supports.",
+  unsupported_result:
+    "The connector's server asked for more input or started a background task, which Kaiju does not support yet.",
 };
 
 function toMcpTool(tool: ExposedTool): Record<string, unknown> {

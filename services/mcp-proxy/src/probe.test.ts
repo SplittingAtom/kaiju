@@ -4,7 +4,7 @@ import { SpanKind, SpanStatusCode } from "@kaiju/telemetry";
 import { isChildOf, spanNamed, traced } from "./testing/traced.js";
 import { createApp, createInternalApp } from "./app.js";
 import type { UpstreamPolicy } from "./config.js";
-import { probeRoutes } from "./probe.js";
+import { probeFailure, probeRoutes } from "./probe.js";
 import { FakeUpstream } from "./testing/fake-upstream.js";
 import { createUpstreamClient, type UpstreamClient } from "./upstream.js";
 
@@ -25,6 +25,7 @@ beforeAll(async () => {
     policy,
     maxResponseBytes: 64 * 1024,
     addresses: withTestLoopback(),
+    legacyVerdictTtlMs: 0,
   });
 });
 afterAll(async () => {
@@ -213,8 +214,8 @@ describe("upstream span (KOBE-528)", () => {
         "kaiju.upstream.method": "tools/list",
         "kaiju.upstream.outcome": "ok",
         "kaiju.upstream.error": false,
-        // initialize, notifications/initialized, tools/list
-        "kaiju.upstream.requests": 3,
+        // server/discover (KOBE-1011), initialize, notifications/initialized, tools/list
+        "kaiju.upstream.requests": 4,
       });
       expect(span?.status.code).not.toBe(SpanStatusCode.ERROR);
       expect(JSON.stringify(span?.attributes)).not.toContain("127.0.0.1");
@@ -230,5 +231,16 @@ describe("upstream span (KOBE-528)", () => {
       expect(span?.attributes["kaiju.upstream.error"]).toBe(true);
       expect(span?.status.code).toBe(SpanStatusCode.ERROR);
     });
+  });
+});
+
+describe("probe failures the server knows (KOBE-1011)", () => {
+  it("passes MCP 2026-07-28 refusals on as kinds in the server's closed list", () => {
+    expect(probeFailure("header_mismatch")).toBe("rpc_error");
+    expect(probeFailure("missing_capability")).toBe("rpc_error");
+    expect(probeFailure("unsupported_version")).toBe("rpc_error");
+    expect(probeFailure("unsupported_result")).toBe("protocol_error");
+    expect(probeFailure("auth_required")).toBe("auth_required");
+    expect(probeFailure("rpc_error")).toBe("rpc_error");
   });
 });

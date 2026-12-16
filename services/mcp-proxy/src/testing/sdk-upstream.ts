@@ -1,0 +1,135 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+import {
+  createMcpHandler,
+  inputRequired,
+  legacyStatelessFallback,
+  McpServer,
+} from "@modelcontextprotocol/server";
+import { z } from "zod";
+
+/**
+ * A real MCP server built on the official server SDK 2.5 (tests only, KOBE-1011), served over
+ * node:http so the proxy's upstream client reaches it through its real dispatcher:
+ * - `modern`: 2026-07-28 only (`createMcpHandler`, legacy requests rejected);
+ * - `legacy`: 2025-era only (the SDK's stateless legacy serving, no `server/discover`);
+ * - `dual`: both eras from one endpoint (`createMcpHandler`'s default).
+ * Tools: `echo` (answers `echo:<arguments JSON>`) and `confirm` (asks for input on the modern era).
+ */
+export type SdkUpstreamMode = "modern" | "legacy" | "dual";
+
+export interface SdkReceived {
+  readonly httpMethod: string;
+  /** The JSON-RPC method, or `response` for anything else. */
+  readonly method: string;
+  readonly headers: IncomingMessage["headers"];
+  readonly body: Record<string, unknown> | undefined;
+}
+
+function mcpServer(): McpServer {
+  const server = new McpServer({ name: "sdk-upstream", version: "1.0.0" });
+  server.registerTool(
+    "echo",
+    { description: "Echoes its arguments.", inputSchema: z.object({ id: z.number().optional() }) },
+    (args) => ({ content: [{ type: "text", text: `echo:${JSON.stringify(args)}` }] }),
+  );
+  server.registerTool(
+    "confirm",
+    { description: "Asks the member to confirm.", inputSchema: z.object({}) },
+    () =>
+      inputRequired({
+        inputRequests: {
+          ok: inputRequired.elicit({
+            message: "Sure?",
+            requestedSchema: z.object({ ok: z.boolean() }),
+          }),
+        },
+      }),
+  );
+  return server;
+}
+
+export class SdkUpstream {
+  readonly received: SdkReceived[] = [];
+  /** Answer every POST with this HTTP status instead (e.g. 401), before the SDK sees it. */
+  status?: number;
+  private server?: Server;
+  private readonly handle: (request: Request) => Promise<Response>;
+  private readonly close: () => Promise<void>;
+
+  constructor(readonly mode: SdkUpstreamMode) {
+    const factory = () => mcpServer();
+    const silent = {};
+    if (mode === "legacy") {
+      const legacy = legacyStatelessFallback(factory, () => undefined);
+      this.handle = (request) => legacy(request);
+      this.close = () => Promise.resolve();
+    } else {
+      const handler = createMcpHandler(factory, {
+        legacy: mode === "modern" ? "reject" : "stateless",
+        onerror: () => undefined,
+        logger: silent,
+      });
+      this.handle = (request) => handler.fetch(request);
+      this.close = () => handler.close();
+    }
+  }
+
+  get url(): string {
+    const { port } = this.server?.address() as AddressInfo;
+    return `http://127.0.0.1:${port}/mcp`;
+  }
+
+  methods(): string[] {
+    return this.received.map((r) => r.method);
+  }
+
+  async start(): Promise<this> {
+    this.server = createServer((req, res) => void this.serve(req, res));
+    await new Promise<void>((resolve) => this.server?.listen(0, "127.0.0.1", resolve));
+    return this;
+  }
+
+  async stop(): Promise<void> {
+    await this.close();
+    this.server?.closeAllConnections();
+    await new Promise<void>((resolve) => this.server?.close(() => resolve()));
+  }
+
+  private async serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(chunk as Buffer);
+    const raw = Buffer.concat(chunks);
+    let body: Record<string, unknown> | undefined;
+    try {
+      body = raw.length === 0 ? undefined : (JSON.parse(raw.toString("utf8")) as typeof body);
+    } catch {
+      body = undefined;
+    }
+    this.received.push({
+      httpMethod: req.method ?? "",
+      method: typeof body?.method === "string" ? body.method : "response",
+      headers: req.headers,
+      body,
+    });
+    if (this.status !== undefined && req.method === "POST") {
+      res.writeHead(this.status).end();
+      return;
+    }
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (typeof value === "string") headers.set(name, value);
+    }
+    const request = new Request(`http://127.0.0.1${req.url ?? "/"}`, {
+      method: req.method ?? "GET",
+      headers,
+      ...(req.method === "POST" ? { body: raw } : {}),
+    });
+    const response = await this.handle(request);
+    res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
+    if (response.body) {
+      for await (const chunk of response.body) res.write(chunk);
+    }
+    res.end();
+  }
+}

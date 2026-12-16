@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-953 packages, 667 of them shipped in an image.
+956 packages, 678 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -218,8 +218,11 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @marijn/find-cluster-break | 1.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/@marijn/find-cluster-break@1.0.4/LICENSE) |
 | @mermaid-js/parser | 2.0.1 | MIT | linked, bundled | web | [license](https://unpkg.com/@mermaid-js/parser@2.0.1/LICENSE) |
 | @modelcontextprotocol/client | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/client@2.3.1/LICENSE) |
+| @modelcontextprotocol/client | 2.5.0 | Apache-2.0 | linked, bundled | mcp-proxy | [license](https://unpkg.com/@modelcontextprotocol/client@2.5.0/LICENSE) |
 | @modelcontextprotocol/core | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/core@2.3.1/LICENSE) |
+| @modelcontextprotocol/core | 2.5.0 | Apache-2.0 | linked, bundled | mcp-proxy | [license](https://unpkg.com/@modelcontextprotocol/core@2.5.0/LICENSE) |
 | @modelcontextprotocol/ext-apps | 2.0.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/ext-apps@2.0.4/LICENSE) |
+| @modelcontextprotocol/server | 2.5.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/server@2.5.0/LICENSE) |
 | @napi-rs/wasm-runtime | 1.2.6 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/napi-rs/napi-rs/blob/main/LICENSE) |
 | @next/env | 16.4.6 | MIT | linked, bundled | web | [license](https://www.npmjs.com/package/@next/env/v/16.4.6) |
 | @next/swc-darwin-arm64 | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
@@ -234,7 +237,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @noble/hashes | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/hashes@2.4.0/LICENSE) |
 | @opentelemetry/api-logs | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/api-logs@0.200.0/LICENSE) |
 | @opentelemetry/api | 1.10.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/api@1.10.0/LICENSE) |
-| @opentelemetry/api | 1.9.1 | Apache-2.0 | linked, bundled | egress-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/api@1.9.1/LICENSE) |
+| @opentelemetry/api | 1.9.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/api@1.9.1/LICENSE) |
 | @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/context-async-hooks@3.1.1/LICENSE) |
 | @opentelemetry/core | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/core@2.0.0/LICENSE) |
 | @opentelemetry/core | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/core@2.12.0/LICENSE) |
@@ -536,7 +539,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | cose-base | 2.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/cose-base@2.2.0/LICENSE) |
 | crc-32 | 1.2.2 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/crc-32@1.2.2/LICENSE) |
 | crelt | 1.0.7 | MIT | linked, bundled | web | [license](https://unpkg.com/crelt@1.0.7/LICENSE) |
-| cross-spawn | 7.0.6 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/cross-spawn@7.0.6/LICENSE) |
+| cross-spawn | 7.0.6 | MIT | linked, bundled | mcp-proxy | [license](https://unpkg.com/cross-spawn@7.0.6/LICENSE) |
 | csstype | 3.2.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/csstype@3.2.3/LICENSE) |
 | cytoscape-cose-bilkent | 4.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/cytoscape-cose-bilkent@4.1.0/LICENSE) |
 | cytoscape-fcose | 2.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/cytoscape-fcose@2.2.0/LICENSE) |
@@ -629,8 +632,8 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | event-target-shim | 5.0.1 | MIT | linked, bundled | server | [license](https://unpkg.com/event-target-shim@5.0.1/LICENSE) |
 | events-universal | 1.0.1 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/events-universal@1.0.1/LICENSE) |
 | events | 3.3.0 | MIT | linked, bundled | server | [license](https://unpkg.com/events@3.3.0/LICENSE) |
-| eventsource-parser | 3.1.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/eventsource-parser@3.1.1/LICENSE) |
-| eventsource | 3.0.7 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/eventsource@3.0.7/LICENSE) |
+| eventsource-parser | 3.1.1 | MIT | linked, bundled | mcp-proxy | [license](https://unpkg.com/eventsource-parser@3.1.1/LICENSE) |
+| eventsource | 3.0.7 | MIT | linked, bundled | mcp-proxy | [license](https://unpkg.com/eventsource@3.0.7/LICENSE) |
 | expect-type | 1.4.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/expect-type@1.4.0/LICENSE) |
 | extend | 3.0.2 | MIT | linked, bundled | web | [license](https://unpkg.com/extend@3.0.2/LICENSE) |
 | fast-deep-equal | 3.1.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/fast-deep-equal@3.1.3/LICENSE) |
@@ -692,11 +695,11 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | is-potential-custom-element-name | 1.0.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/is-potential-custom-element-name@1.0.1/LICENSE-MIT.txt) |
 | is-typed-array | 1.1.15 | MIT | linked, bundled | server | [license](https://unpkg.com/is-typed-array@1.1.15/LICENSE) |
 | isarray | 2.0.5 | MIT | linked, bundled | server | [license](https://unpkg.com/isarray@2.0.5/LICENSE) |
-| isexe | 2.0.0 | ISC | dev-only | build, lint and test tooling | [license](https://unpkg.com/isexe@2.0.0/LICENSE) |
+| isexe | 2.0.0 | ISC | linked, bundled | mcp-proxy | [license](https://unpkg.com/isexe@2.0.0/LICENSE) |
 | isomorphic-git | 1.44.2 | MIT | linked, bundled | server | [license](https://unpkg.com/isomorphic-git@1.44.2/LICENSE.md) |
 | isomorphic-ws | 5.0.0 | MIT | linked, bundled | server | [license](https://unpkg.com/isomorphic-ws@5.0.0/LICENSE) |
 | jiti | 2.7.0 | MIT | linked, bundled | web | [license](https://unpkg.com/jiti@2.7.0/LICENSE) |
-| jose | 6.2.18 | MIT | linked, bundled | server, web | [license](https://unpkg.com/jose@6.2.18/LICENSE.md) |
+| jose | 6.2.18 | MIT | linked, bundled | mcp-proxy, server, web | [license](https://unpkg.com/jose@6.2.18/LICENSE.md) |
 | js-tokens | 4.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/js-tokens@4.0.0/LICENSE) |
 | js-yaml | 5.4.2 | MIT | linked, bundled | server | [license](https://unpkg.com/js-yaml@5.4.2/LICENSE) |
 | jsdom | 31.0.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/jsdom@31.0.1/LICENSE.txt) |
@@ -808,7 +811,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | parse5 | 8.1.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/parse5@8.1.1/LICENSE) |
 | path-data-parser | 0.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/path-data-parser@0.1.0/LICENSE) |
 | path-exists | 4.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/path-exists@4.0.0/license) |
-| path-key | 3.1.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/path-key@3.1.1/license) |
+| path-key | 3.1.1 | MIT | linked, bundled | mcp-proxy | [license](https://unpkg.com/path-key@3.1.1/license) |
 | pdfjs-dist | 6.5.438 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/pdfjs-dist@6.5.438/LICENSE) |
 | pg-cloudflare | 1.4.1 | MIT | linked, bundled | egress-proxy, model-gateway, server | [license](https://unpkg.com/pg-cloudflare@1.4.1/LICENSE) |
 | pg-connection-string | 2.14.1 | MIT | linked, bundled | egress-proxy, model-gateway, server | [license](https://unpkg.com/pg-connection-string@2.14.1/LICENSE) |
@@ -824,7 +827,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | pino-abstract-transport | 3.0.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/pino-abstract-transport@3.0.0/LICENSE) |
 | pino-std-serializers | 7.1.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/pino-std-serializers@7.1.0/LICENSE) |
 | pino | 10.4.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/pino@10.4.0/LICENSE) |
-| pkce-challenge | 5.0.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/pkce-challenge@5.0.1/LICENSE) |
+| pkce-challenge | 5.0.1 | MIT | linked, bundled | mcp-proxy | [license](https://unpkg.com/pkce-challenge@5.0.1/LICENSE) |
 | points-on-curve | 0.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/points-on-curve@0.2.0/LICENSE) |
 | points-on-path | 0.2.1 | MIT | linked, bundled | web | [license](https://unpkg.com/points-on-path@0.2.1/LICENSE) |
 | possible-typed-array-names | 1.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/possible-typed-array-names@1.1.0/LICENSE) |
@@ -884,8 +887,8 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | set-cookie-parser | 3.1.2 | MIT | linked, bundled | server, web | [license](https://unpkg.com/set-cookie-parser@3.1.2/LICENSE) |
 | set-function-length | 1.2.2 | MIT | linked, bundled | server | [license](https://unpkg.com/set-function-length@1.2.2/LICENSE) |
 | sha.js | 2.4.12 | (MIT AND BSD-3-Clause) | linked, bundled | server | [license](https://unpkg.com/sha.js@2.4.12/LICENSE) |
-| shebang-command | 2.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/shebang-command@2.0.0/license) |
-| shebang-regex | 3.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/shebang-regex@3.0.0/license) |
+| shebang-command | 2.0.0 | MIT | linked, bundled | mcp-proxy | [license](https://unpkg.com/shebang-command@2.0.0/license) |
+| shebang-regex | 3.0.0 | MIT | linked, bundled | mcp-proxy | [license](https://unpkg.com/shebang-regex@3.0.0/license) |
 | simple-concat | 1.0.1 | MIT | linked, bundled | server | [license](https://unpkg.com/simple-concat@1.0.1/LICENSE) |
 | simple-get | 4.0.1 | MIT | linked, bundled | server | [license](https://unpkg.com/simple-get@4.0.1/LICENSE) |
 | smart-buffer | 4.2.0 | MIT | linked, bundled | server | [license](https://unpkg.com/smart-buffer@4.2.0/LICENSE) |
@@ -966,7 +969,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | whatwg-mimetype | 5.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/whatwg-mimetype@5.0.0/LICENSE.txt) |
 | whatwg-url | 17.3.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/whatwg-url@17.3.0/LICENSE.txt) |
 | which-typed-array | 1.1.24 | MIT | linked, bundled | server | [license](https://unpkg.com/which-typed-array@1.1.24/LICENSE) |
-| which | 2.0.2 | ISC | dev-only | build, lint and test tooling | [license](https://unpkg.com/which@2.0.2/LICENSE) |
+| which | 2.0.2 | ISC | linked, bundled | mcp-proxy | [license](https://unpkg.com/which@2.0.2/LICENSE) |
 | why-is-node-running | 3.2.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/why-is-node-running@3.2.1/LICENSE) |
 | word-wrap | 1.2.5 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/word-wrap@1.2.5/LICENSE) |
 | wrappy | 1.0.2 | ISC | linked, bundled | server | [license](https://unpkg.com/wrappy@1.0.2/LICENSE) |
