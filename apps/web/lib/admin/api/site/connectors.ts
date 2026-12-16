@@ -125,6 +125,46 @@ export interface ToolDefinition {
   readonly annotations?: Record<string, unknown>;
   /** MCP Apps: the template it opens and who may see it (KOBE-433/435). */
   readonly ui?: { readonly resourceUri?: string; readonly visibility?: readonly string[] };
+  /**
+   * KOBE-1013: arguments each call also sends as HTTP headers (`x-mcp-header`): the dotted
+   * argument and the full header name. Absent when none (and from an older server).
+   */
+  readonly headers?: readonly { readonly argument: string; readonly header: string }[];
+}
+
+/** Why a tool was left out of the pinned snapshot (KOBE-1013: invalid `x-mcp-header`). */
+export type ExcludedReason =
+  | "invalid_name"
+  | "reserved_name"
+  | "duplicate_name"
+  | "unsupported_type"
+  | "not_reachable"
+  | "invalid_argument"
+  | "too_many";
+
+export interface ExcludedTool {
+  readonly name: string;
+  readonly reason: ExcludedReason;
+  /** The argument the fault is on, as a dotted path. */
+  readonly argument?: string;
+}
+
+const EXCLUDED_REASONS: Readonly<Record<ExcludedReason, (argument: string) => string>> = {
+  invalid_name: (a) => `The header name declared for ${a} is not a valid HTTP header name.`,
+  reserved_name: (a) =>
+    `Its argument ${a} would be sent in a header Kaiju reserves for credentials, sessions or routing.`,
+  duplicate_name: (a) => `Its argument ${a} uses a header name another argument already uses.`,
+  unsupported_type: (a) =>
+    `Its argument ${a} is sent as a header but is not a string, integer or boolean.`,
+  not_reachable: (a) => `It declares a header at ${a}, where MCP does not allow one.`,
+  invalid_argument: (a) => `The name of its argument ${a} is too long to send as a header.`,
+  too_many: () => "It sends more than 16 arguments as headers.",
+};
+
+/** The admin-facing sentence for an excluded tool (an unknown reason gets a generic one). */
+export function excludedReasonText(t: ExcludedTool): string {
+  const text = EXCLUDED_REASONS[t.reason] as ((a: string) => string) | undefined;
+  return text ? text(t.argument ?? "an argument") : "Its MCP header declarations are not valid.";
 }
 
 /** One tool of a connector; a drifted one carries the live definition awaiting approval. */
@@ -165,6 +205,8 @@ export function changedParts(t: ToolReview): string[] {
     ["risk hints", differs(approved.annotations ?? {}, live.annotations ?? {})],
     ["app template", differs(approved.ui?.resourceUri, live.ui?.resourceUri)],
     ["visibility", differs(approved.ui?.visibility, live.ui?.visibility)],
+    // KOBE-1013: a tool that starts sending arguments as headers waits for approval (D-3).
+    ["arguments sent as headers", differs(approved.headers ?? [], live.headers ?? [])],
   ];
   return parts.filter(([, changed]) => changed).map(([part]) => part);
 }
@@ -176,10 +218,27 @@ export function changedPartsText(parts: readonly string[]): string {
   return `Changed: ${list}`;
 }
 
+export interface ConnectorTools {
+  readonly tools: readonly ToolReview[];
+  /** Tools the last check left out of the snapshot, with why (KOBE-1013). */
+  readonly excluded: readonly ExcludedTool[];
+}
+
+/** Every tool of a connector and the tools left out (absent from an older server: none). */
+export async function listConnectorToolsAndExcluded(
+  id: string,
+): Promise<ApiResult<ConnectorTools>> {
+  const res = await apiRequest<{
+    tools: readonly ToolReview[];
+    excluded?: readonly ExcludedTool[];
+  }>(`${BASE}/${encodeURIComponent(id)}/tools`);
+  return res.ok
+    ? { ...res, data: { tools: res.data.tools, excluded: res.data.excluded ?? [] } }
+    : res;
+}
+
 export async function listConnectorTools(id: string): Promise<ApiResult<readonly ToolReview[]>> {
-  const res = await apiRequest<{ tools: readonly ToolReview[] }>(
-    `${BASE}/${encodeURIComponent(id)}/tools`,
-  );
+  const res = await listConnectorToolsAndExcluded(id);
   return res.ok ? { ...res, data: res.data.tools } : res;
 }
 

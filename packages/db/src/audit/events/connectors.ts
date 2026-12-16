@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { PARAM_HEADER_FAULTS } from "../../connectors/param-headers.js";
+import { MCP_TOOL_NAME_PATTERN } from "../../connectors/snapshot.js";
 import { PROTOCOL_ERAS, PROTOCOL_VERSION_PATTERN } from "../../connectors/protocol.js";
 import { UI_RESOURCE_FAILURES } from "../../connectors/ui-resources.js";
 import { UI_RESOURCE_PLACEMENTS } from "../../schema/connector-ui-resources.js";
@@ -48,6 +50,19 @@ export const CONNECTORS_EVENTS = {
     templates: z
       .array(z.strictObject({ uri: uiUri, sha256: z.string().regex(/^[0-9a-f]{64}$/) }))
       .max(64)
+      .optional(),
+    /**
+     * KOBE-1013: tools left out for invalid `x-mcp-header` declarations (names and the reason;
+     * at most the first 100).
+     */
+    excluded: z
+      .array(
+        z.strictObject({
+          name: z.string().regex(MCP_TOOL_NAME_PATTERN),
+          reason: z.enum(PARAM_HEADER_FAULTS),
+        }),
+      )
+      .max(100)
       .optional(),
   }),
   // ── connectors: team enablement (KOBE-104); names and Pi tool names, never URLs or credentials ──

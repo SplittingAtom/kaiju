@@ -49,3 +49,19 @@ export {
   type ProtocolColumns,
   type ProtocolEra,
 } from "./protocol.js";
+export {
+  MAX_PARAM_HEADERS,
+  PARAM_HEADER_FAULTS,
+  PARAM_HEADER_PREFIX,
+  RESERVED_PARAM_NAMES,
+  excludedToolSchema,
+  paramHeaderName,
+  paramHeadersValid,
+  paramNameFault,
+  parseExcludedTools,
+  scanParamHeaders,
+  type ExcludedTool,
+  type ParamHeader,
+  type ParamHeaderFault,
+  type ParamHeaderScan,
+} from "./param-headers.js";

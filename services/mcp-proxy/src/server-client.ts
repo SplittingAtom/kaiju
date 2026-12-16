@@ -1,6 +1,7 @@
 import { PRE_RENAME_SEGMENT, withLegacyHeaderNames } from "@kaiju/protocol";
 import { injectTraceHeaders } from "@kaiju/telemetry";
 import { z } from "zod";
+import { paramHeadersSchema } from "./param-headers.js";
 import type { GrantAnswer, GrantFetchOptions } from "./credentials.js";
 
 /**
@@ -54,6 +55,9 @@ const decisionSchema = z.discriminatedUnion("decision", [
       name: z.string(),
       pi_name: z.string(),
       model_visible: z.literal(true).optional(),
+      // KOBE-1013: the pinned x-mcp-header declarations; an allow naming an invalid header is
+      // refused whole (as unavailable), never half-sent.
+      param_headers: paramHeadersSchema.optional(),
     }),
     input_sha256: z.string().regex(/^[0-9a-f]{64}$/),
     reason: z.string(),

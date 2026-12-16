@@ -92,6 +92,11 @@ export interface UpstreamCall extends UpstreamBase {
    * MCP Apps visibility (an older server pod, KOBE-435 review M3).
    */
   readonly checkModelVisible?: boolean;
+  /**
+   * `Mcp-Param-*` headers for the `tools/call` (KOBE-1013), built from the pinned tool's
+   * `x-mcp-header` declarations and the decided arguments; sent only on a modern-era session.
+   */
+  readonly paramHeaders?: Readonly<Record<string, string>>;
 }
 
 export interface UpstreamClient {

@@ -143,6 +143,9 @@ approval and the call itself all see the parsed value. A string that is not vali
 declared type is left as it is and the call fails validation. Only top-level parameters are
 converted: a JSON string for a field nested inside an object parameter is not, so the call fails.
 Parameters declared as strings are never parsed, even when their text looks like JSON.
+Some connector tools also send an argument as an HTTP header, because the server asked for that
+and an admin approved it; pass it as usual and Kaiju sends it. If such a call fails with "too
+long to send", shorten that argument and call again.
 
 You have no built-in web search or URL-reading tool. To fetch from the web, use `bash` (for example
 `curl`) or Python through the egress proxy, which is already configured.

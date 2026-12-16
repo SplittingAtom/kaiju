@@ -54,4 +54,24 @@ describe("parseToolsSnapshot", () => {
     ]);
     expect(tools.map((t) => t.name)).toEqual(["create_issue"]);
   });
+
+  it("drops a tool whose x-mcp-header declarations are invalid, approved or proposed (KOBE-1013)", () => {
+    const bad = { type: "object", properties: { a: { type: "string", "x-mcp-header": "Cookie" } } };
+    const good = {
+      type: "object",
+      properties: { a: { type: "string", "x-mcp-header": "Region" } },
+    };
+    const tools = parseToolsSnapshot([
+      { ...tool, name: "headers_ok", pi_name: "mcp__jira__headers_ok", input_schema: good },
+      { ...tool, name: "headers_bad", pi_name: "mcp__jira__headers_bad", input_schema: bad },
+      {
+        ...tool,
+        name: "proposal_bad",
+        pi_name: "mcp__jira__proposal_bad",
+        status: "drifted",
+        proposed: { input_schema: bad, sha256: "b".repeat(64) },
+      },
+    ]);
+    expect(tools.map((t) => t.name)).toEqual(["headers_ok"]);
+  });
 });

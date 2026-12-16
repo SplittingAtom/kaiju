@@ -190,3 +190,35 @@ describe("upstream span (KOBE-527)", () => {
     });
   });
 });
+
+describe("app calls with Mcp-Param headers (KOBE-1013)", () => {
+  const HEADERS = [{ argument: ["table"], name: "Table" }];
+
+  it("builds them from the call's own arguments and hands them to the upstream session", async () => {
+    const seen: Parameters<UpstreamClient["callTool"]>[0][] = [];
+    const real = upstream.callTool.bind(upstream);
+    upstream.callTool = (c) => {
+      seen.push(c);
+      return real(c);
+    };
+    try {
+      const res = await post(call({ param_headers: HEADERS }));
+      expect(res.status).toBe(200);
+      expect(seen[0]?.paramHeaders).toEqual({ "Mcp-Param-Table": "t" });
+    } finally {
+      upstream.callTool = real;
+    }
+  });
+
+  it("refuses invalid declarations and values too large for headers, calling nothing", async () => {
+    for (const name of ["Cookie", "A B", "X\nY"]) {
+      const res = await post(call({ param_headers: [{ argument: ["table"], name }] }));
+      expect(res.status, name).toBe(400);
+    }
+    const big = await post(
+      call({ param_headers: HEADERS, arguments: { table: "t".repeat(9000) } }),
+    );
+    expect(await big.json()).toEqual({ ok: false, failure: "param_headers_too_large" });
+    expect(fake.received).toHaveLength(0);
+  });
+});

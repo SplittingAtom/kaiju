@@ -4,7 +4,13 @@ import type {
   PolicyReasonCode,
   ToolDescriptor,
 } from "@kaiju/protocol";
-import type { ConnectorAuthKind, ConnectorProtocol, KaijuDb, PinnedTool } from "@kaiju/db";
+import type {
+  ConnectorAuthKind,
+  ConnectorProtocol,
+  KaijuDb,
+  ParamHeader,
+  PinnedTool,
+} from "@kaiju/db";
 import type { RunPolicyContextSource } from "../sandbox-wire/types.js";
 import type { McpApprovalFailure, McpApprovalVerifier } from "./approvals.js";
 import type { EnabledConnector } from "./catalog.js";
@@ -55,6 +61,12 @@ export type McpCallDecision =
         readonly name: string;
         readonly pi_name: string;
         readonly model_visible: true;
+        /**
+         * KOBE-1013: the arguments that travel as `Mcp-Param-{name}` headers (the pinned
+         * `x-mcp-header` declarations, validated when pinned); absent when there are none. The
+         * proxy reads the values from the canonical arguments the digest covers, nothing else.
+         */
+        readonly param_headers?: readonly ParamHeader[];
       };
       /** SHA-256 (hex) of `canonicalJson(input)`: the proxy forwards exactly these bytes. */
       readonly input_sha256: string;

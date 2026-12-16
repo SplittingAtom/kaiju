@@ -1,7 +1,8 @@
-import { withTeam, type AppCallReason, type KaijuDb } from "@kaiju/db";
+import { withTeam, type AppCallReason, type KaijuDb, type PinnedTool } from "@kaiju/db";
 import { toolInputSchema, type JsonObject } from "@kaiju/protocol";
 import { SpanKind, SpanStatusCode, withSpan, type Span } from "@kaiju/telemetry";
 import { recordAudit } from "../audit/record.js";
+import { paramHeadersOf } from "../connectors/param-headers.js";
 import { connectorsOffIn } from "../connectors/thread-connectors.js";
 import { viewerProjectIds } from "../threads/references.js";
 import { findThread } from "../threads/repository.js";
@@ -10,7 +11,7 @@ import type { McpService } from "../mcp/service.js";
 import type { PolicyRuleSource } from "../policy/engine.js";
 import type { SharedRateLimit } from "../rate-limit.js";
 import type { RateLimiter } from "../sandbox/rate-limit.js";
-import type { AppCaller } from "./app-caller.js";
+import type { AppCaller, AppCallRequest } from "./app-caller.js";
 import type { SchemaValidator } from "./validate-pool.js";
 import { appConnectorOf, memberApp, type MemberApp } from "./catalog.js";
 import {
@@ -218,7 +219,7 @@ async function decide(
   args: unknown,
   now: Date,
 ): Promise<
-  | { ok: true; args: JsonObject; grantId: string | undefined }
+  | { ok: true; args: JsonObject; grantId: string | undefined; tool: PinnedTool }
   | { ok: false; reason: AppCallReason; grantId?: string }
 > {
   const checked = checkAppTool(app.connector, toolName);
@@ -251,7 +252,7 @@ async function decide(
   if (grantId !== undefined && !(await deps.writeLimiter.allow(`${p.userId}:${app.appId}`))) {
     return { ok: false, reason: "rate_limited", grantId };
   }
-  return { ok: true, args: input.data, grantId };
+  return { ok: true, args: input.data, grantId, tool: checked.tool };
 }
 
 /**
@@ -279,6 +280,8 @@ type Decided =
       readonly app: MemberApp;
       readonly what: Audited;
       readonly args: JsonObject;
+      /** The pinned tool (its `x-mcp-header` declarations name the call's headers, KOBE-1013). */
+      readonly tool: PinnedTool;
     }
   | { readonly ok: false; readonly reason: AppCallReason; readonly what?: Audited };
 
@@ -312,7 +315,13 @@ async function decideCall(
   }
   const decided = await decide(deps, p, app, request.tool, request.arguments, now);
   return decided.ok
-    ? { ok: true, app, what: { ...what, grantId: decided.grantId }, args: decided.args }
+    ? {
+        ok: true,
+        app,
+        what: { ...what, grantId: decided.grantId },
+        args: decided.args,
+        tool: decided.tool,
+      }
     : {
         ok: false,
         reason: decided.reason,
@@ -337,6 +346,12 @@ function outcome(span: Span, value: string, error?: boolean): void {
  * `app_call.audit` (the allowed row) and `app_call.proxy` (6: mcp-proxy and the app backend; the
  * proxy starts a trace of its own, where `mcp.upstream` is the backend's share).
  */
+/** The pinned tool's `x-mcp-header` declarations for the proxy (KOBE-1013), when it has any. */
+function paramHeadersFor(tool: PinnedTool): Pick<AppCallRequest, "paramHeaders"> {
+  const { param_headers: headers } = paramHeadersOf(tool.input_schema);
+  return headers === undefined ? {} : { paramHeaders: headers };
+}
+
 export async function callApp(
   deps: AppCallDeps,
   p: BrowserPrincipal,
@@ -389,6 +404,8 @@ export async function callApp(
       url: app.connector.url,
       tool: request.tool,
       arguments: decided.args,
+      // KOBE-1013: from the pinned schema; the values come from these same arguments.
+      ...paramHeadersFor(decided.tool),
       ...(credential === undefined ? {} : { credential }),
     });
     outcome(span, a.ok ? "ok" : a.failure, !a.ok);

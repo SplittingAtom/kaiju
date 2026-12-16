@@ -614,6 +614,71 @@ describe("tools/call from the connector's stored protocol (KOBE-1012)", () => {
   });
 });
 
+describe("tools/call with Mcp-Param headers (KOBE-1013)", () => {
+  const allowHeaders = (query: CallQuery): ServerAnswer<CallDecision> => ({
+    ok: true,
+    value: {
+      decision: "allow",
+      connector: {
+        id: query.connectorId,
+        name: "jira",
+        url: server.upstreamUrl,
+        auth_kind: "none",
+      },
+      tool: {
+        name: query.tool,
+        pi_name: `mcp__jira__${query.tool}`,
+        model_visible: true,
+        param_headers: [{ argument: ["scope", "region"], name: "Region" }],
+      },
+      input_sha256: sha(query.arguments),
+      reason: "risk_read",
+    },
+  });
+  const spyCalls = () => {
+    const seen: Parameters<UpstreamClient["callTool"]>[0][] = [];
+    const real = upstream.callTool.bind(upstream);
+    upstream.callTool = (call) => {
+      seen.push(call);
+      return real(call);
+    };
+    return {
+      seen,
+      restore: () => {
+        upstream.callTool = real;
+      },
+    };
+  };
+
+  it("builds them from the decided arguments and hands them to the upstream session", async () => {
+    server.next = allowHeaders;
+    const spy = spyCalls();
+    try {
+      const res = await rpc("tools/call", {
+        name: "get_issue",
+        arguments: { q: "x", scope: { region: "eu\r\nX-Evil: 1" } },
+      });
+      expect(res.json?.result?.isError).toBeUndefined();
+      expect(spy.seen[0]?.paramHeaders).toEqual({
+        "Mcp-Param-Region": `=?base64?${Buffer.from("eu\r\nX-Evil: 1").toString("base64")}?=`,
+      });
+    } finally {
+      spy.restore();
+    }
+  });
+
+  it("refuses the call, without calling upstream, when the values are too large for headers", async () => {
+    server.next = allowHeaders;
+    const res = await rpc("tools/call", {
+      name: "get_issue",
+      arguments: { scope: { region: "r".repeat(9000) } },
+    });
+    expect(res.json?.result).toMatchObject({ isError: true });
+    expect(JSON.stringify(res.json)).toContain("too long to send");
+    expect(fake.calls()).toHaveLength(0);
+  });
+});
+
 describe("tools/call", () => {
   describe("MCP Apps result capture (KOBE-438)", () => {
     const allowWithTicket = (query: CallQuery): ServerAnswer<CallDecision> => ({

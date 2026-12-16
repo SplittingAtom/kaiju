@@ -21,8 +21,9 @@ export const CONNECTORS_EVENT_DOCS = {
     when: "A site admin set the origins a connector's MCP Apps may open in a new tab without the member confirming (KOBE-656); recorded only on a change",
   },
   "mcp.connector.pinned": {
-    fields: "`connectorId`, `name`, `tools`, `hash`, `templates` (ui:// URI and SHA-256, KOBE-433)",
-    when: "Kaiju probed a connector's `tools/list` and pinned every tool (SHA-256 over name, description, input schema and annotations; KOBE-101, KOBE-936)",
+    fields:
+      "`connectorId`, `name`, `tools`, `hash`, `templates` (ui:// URI and SHA-256, KOBE-433), `excluded?` (name and reason of each tool left out, at most 100; KOBE-1013)",
+    when: "Kaiju probed a connector's `tools/list` and pinned every tool (SHA-256 over name, description, input schema and annotations; KOBE-101, KOBE-936), except tools with invalid `x-mcp-header` declarations, which are left out (KOBE-1013)",
   },
   "mcp.connector.probe_credential": {
     fields:

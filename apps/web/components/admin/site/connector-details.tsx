@@ -7,7 +7,7 @@ import {
   CREDENTIAL_LABELS,
   listConnectorTemplates,
   listConnectorTeams,
-  listConnectorTools,
+  listConnectorToolsAndExcluded,
   type Connector,
   type ConnectorTeamUse,
   type ReprobeOutcome,
@@ -18,7 +18,7 @@ import { EXPOSURE_LABELS } from "../../../lib/admin/api/team/connectors";
 import { Badge, Button, Section } from "../../ui/console";
 import { DateTime, ResourceView } from "../parts";
 import { useResource } from "../use-resource";
-import { ConnectorDetailTools } from "./connector-detail-tools";
+import { ConnectorDetailTools, ExcludedTools } from "./connector-detail-tools";
 import { OauthConnectSection } from "./connector-oauth-connect";
 import { RefreshSkipped } from "./connector-refresh-skipped";
 
@@ -153,7 +153,8 @@ export function ConnectorDetails({
   readonly returned?: OauthReturn | null;
   readonly onReprobed?: (connector: Connector, outcome: ReprobeOutcome) => void;
 }) {
-  const tools = useResource(() => listConnectorTools(c.id)).state;
+  const tools = useResource(() => listConnectorToolsAndExcluded(c.id)).state;
+  const excluded = tools.status === "ready" ? tools.data.excluded : [];
   const templates = useResource(() => listConnectorTemplates(c.id)).state;
   const teams = useResource(() => listConnectorTeams(c.id)).state;
   const loadedTemplates = templates.status === "ready" ? templates.data : null;
@@ -188,10 +189,19 @@ export function ConnectorDetails({
       <Section level={3} title={`Tools of ${c.name}`} className="mt-4">
         <ResourceView state={tools} label="tools">
           {(list) => (
-            <ConnectorDetailTools connectorName={c.name} tools={list} templates={loadedTemplates} />
+            <ConnectorDetailTools
+              connectorName={c.name}
+              tools={list.tools}
+              templates={loadedTemplates}
+            />
           )}
         </ResourceView>
       </Section>
+      {excluded.length > 0 ? (
+        <Section level={3} title={`Tools left out of ${c.name}`} className="mt-4">
+          <ExcludedTools excluded={excluded} />
+        </Section>
+      ) : null}
     </>
   );
 }

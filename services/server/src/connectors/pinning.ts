@@ -27,7 +27,8 @@ import { liveTemplates, pinTemplates } from "./templates.js";
  * does not match) fails the whole pin with its code, like a tool that cannot be pinned.
  *
  * The MCP protocol the probe negotiated (era, version, `server/discover` result; KOBE-1012) is
- * pinned with the tools.
+ * pinned with the tools, and so are the tools left out for invalid `x-mcp-header` declarations
+ * (KOBE-1013), with why.
  */
 export type PinOutcome =
   | { readonly ok: true; readonly tools: number; readonly templates: number }
@@ -75,6 +76,8 @@ export async function pinConnector(
       .set({
         toolsSnapshot: snapshot.tools,
         toolsHash: snapshot.hash,
+        // Tools left out for invalid x-mcp-header declarations (KOBE-1013), shown to site admins.
+        toolsExcluded: snapshot.excluded,
         ...(options.pinnedBy === undefined ? {} : { pinnedBy: options.pinnedBy }),
         refreshSkipped: null,
         // Pinned with template references (KOBE-433): never a legacy snapshot.
@@ -103,6 +106,13 @@ export async function pinConnector(
         name: row.name,
         tools: snapshot.tools.length,
         hash: snapshot.hash,
+        ...(snapshot.excluded.length === 0
+          ? {}
+          : {
+              excluded: snapshot.excluded
+                .slice(0, 100)
+                .map((t) => ({ name: t.name, reason: t.reason })),
+            }),
         ...(templates.templates.length === 0
           ? {}
           : { templates: templates.templates.map((t) => ({ uri: t.uri, sha256: t.sha256 })) }),
