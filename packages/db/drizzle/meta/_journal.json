@@ -2066,13 +2066,6 @@
       "when": 1797315716109,
       "tag": "0294_audit_log_search_index",
       "breakpoints": true
-    },
-    {
-      "idx": 295,
-      "version": "7",
-      "when": 1797364640964,
-      "tag": "0295_team_skills_deleted",
-      "breakpoints": true
     }
   ]
 }
