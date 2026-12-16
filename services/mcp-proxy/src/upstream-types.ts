@@ -102,6 +102,12 @@ export interface UpstreamCall extends UpstreamBase {
    * `x-mcp-header` declarations and the decided arguments; sent only on a modern-era session.
    */
   readonly paramHeaders?: Readonly<Record<string, string>>;
+  /**
+   * KOBE-985 (MCP-3): set to send a `progressToken` with the `tools/call` and hear the upstream's
+   * `notifications/progress` for it (on the response's SSE stream, in both eras). Unchecked
+   * upstream values: the caller validates and bounds them.
+   */
+  readonly onProgress?: (progress: Readonly<Record<string, unknown>>) => void;
 }
 
 export interface UpstreamClient {

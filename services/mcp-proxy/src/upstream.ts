@@ -123,7 +123,12 @@ const callTool = (t: UpstreamTransport, call: UpstreamCall): Promise<UpstreamRes
         return { ok: false, failure: "not_offered" };
       }
     }
-    return next("tools/call", { name: call.tool, arguments: call.arguments }, call.paramHeaders);
+    return next(
+      "tools/call",
+      { name: call.tool, arguments: call.arguments },
+      call.paramHeaders,
+      call.onProgress === undefined ? undefined : { onProgress: call.onProgress },
+    );
   });
 
 /**

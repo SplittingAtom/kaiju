@@ -9,6 +9,7 @@ import { idSchema, PRE_RENAME_SEGMENT, uuidSchema } from "@kaiju/protocol";
 import { logger } from "../logger.js";
 import { reportCapturedResult, resultReportSchema, type AppResultsDeps } from "../apps/results.js";
 import { authenticateSandbox, sandboxTokenOf, type McpAuthDeps } from "../mcp/principal.js";
+import { progressReportSchema } from "../mcp/progress.js";
 import type { McpService } from "../mcp/service.js";
 import type { KaijuMcpService } from "../kaiju-mcp/service.js";
 import type { GitMcpService } from "../git-tools/mcp-service.js";
@@ -37,6 +38,9 @@ import { createInternalTelemetryRoutes, type InternalTelemetryDeps } from "./int
  * POST /internal/v1/mcp/connectors/{id}/step-up `{source: "member" | "member_site", scope}` → 204
  *      (KOBE-1014: an upstream 403 `insufficient_scope`; kept on that credential for the next
  *      reconnect) | 404 `not_connected`
+ * POST /internal/v1/mcp/connectors/{id}/progress `{ticket, progress?, total?, message?}` (KOBE-985)
+ *      → 202 `{status: "active"}` (a `tool.progress` event when it carried progress); 409
+ *      `run_not_active` (cancel the call upstream); 403 `ticket_invalid`; 429 `rate_limited`
  * POST /internal/v1/mcp/connectors/{id}/results `{ticket, input, result}` (KOBE-438) → 201
  *      `{storage}`; 403 `ticket_invalid`, 409 `run_not_active`, 429 `too_many_unclaimed` (the allow's `app_capture.ticket`, MCP Apps)
  * POST /internal/v1/mcp/git/list, /git/calls → the same for the built-in git connector (KOBE-762).
@@ -59,6 +63,12 @@ export const RESULT_REPORT_BODY_LIMIT = 4 * 1024 * 1024 + 16 * 1024;
  */
 export const DECIDE_RATE = { capacity: 120, refillPerSecond: 20 } as const;
 
+/**
+ * Progress reports and run checks per sandbox (KOBE-985): the proxy sends at most two a second
+ * per call (and a check every 5 s); this allows a handful of calls at once.
+ */
+export const PROGRESS_RATE = { capacity: 40, refillPerSecond: 10 } as const;
+
 const FORWARDED_HEADERS = ["x-forwarded-for", "x-forwarded-host", "x-real-ip", "forwarded"];
 
 export interface InternalAppDeps {
@@ -69,6 +79,8 @@ export interface InternalAppDeps {
   readonly appResults?: AppResultsDeps;
   readonly auth: McpAuthDeps;
   readonly decideLimiter?: RateLimiter;
+  /** Progress reports per sandbox (KOBE-985); default {@link PROGRESS_RATE}. */
+  readonly progressLimiter?: RateLimiter;
   /** The built-in Kaiju MCP server (KOBE-619); unset: its routes answer not available. */
   readonly kaiju?: KaijuMcpService;
   /** The built-in git connector (KOBE-762), served like the Kaiju connector. */
@@ -110,6 +122,7 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
   }
   const keyDigest = digest(`Bearer ${deps.internalKey}`);
   const decideLimiter = deps.decideLimiter ?? createRateLimiter(DECIDE_RATE);
+  const progressLimiter = deps.progressLimiter ?? createRateLimiter(PROGRESS_RATE);
   const app = new Hono();
   app.use("*", honoTracing());
   app.use("*", honoMetrics());
@@ -323,6 +336,31 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
       return answer.outcome === "unavailable" ? notAvailable(c) : c.json(answer);
     });
   }
+
+  // KOBE-985: a running call's progress (shown on its tool card) or a bare check; 409
+  // `run_not_active` tells the proxy to cancel the call upstream.
+  mcp.post("/connectors/:id/progress", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    if (!id.success) return notFound(c, "connector_not_available", "Not found.");
+    if (!deps.mcp.reportProgress) return notFound(c, "not_available", "Not relayed.");
+    const body = progressReportSchema.safeParse(await readJson(c, null));
+    if (!body.success) return invalidRequest(c, "Invalid progress report.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    const wait = progressLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      return c.json({ code: "rate_limited", message: "Too many reports." }, 429);
+    }
+    const outcome = await deps.mcp.reportProgress(auth.principal, id.data, body.data);
+    if (outcome === "ticket_invalid") {
+      return c.json({ code: "ticket_invalid", message: "Not a call of this sandbox." }, 403);
+    }
+    if (outcome === "ended") {
+      return c.json({ code: "run_not_active", message: "The run has ended." }, 409);
+    }
+    return c.json({ status: "active" }, 202);
+  });
 
   // MCP Apps (KOBE-438): the proxy reports a UI tool's full upstream result under the ticket the
   // allow carried. 201 `{storage}`; 403 `ticket_invalid`; 409 `run_not_active`.

@@ -56,7 +56,16 @@ export type Next = (
   method: string,
   params: Record<string, unknown>,
   headers?: Readonly<Record<string, string>>,
+  options?: NextOptions,
 ) => Promise<UpstreamResult>;
+
+export interface NextOptions {
+  /** KOBE-985: send a `progressToken` and hand each `notifications/progress` params here. */
+  readonly onProgress?: (progress: Readonly<Record<string, unknown>>) => void;
+}
+
+/** The reason a legacy-era `notifications/cancelled` gives (KOBE-985). */
+export const CANCEL_REASON = "The Kaiju call was stopped.";
 
 /** Results are taken as the upstream sent them (any JSON object); callers check what they use. */
 const ANY_RESULT: StandardSchemaV1<unknown, Record<string, unknown>> = {
@@ -275,17 +284,29 @@ async function attempt(
     reportEra(t, url, call, client, hint);
     // Mcp-Param-* headers exist only in the 2026-07-28 era (a 2025-era server never sees them).
     const modern = client.getProtocolEra() === "modern";
-    const next: Next = async (method, params, headers) => {
+    const next: Next = async (method, params, headers, nextOptions) => {
       const leg = newLeg();
       state.leg = leg;
       const extra = modern && headers !== undefined ? { headers } : {};
+      const onProgress = nextOptions?.onProgress;
       try {
         const result = await client.request({ method, params }, ANY_RESULT, {
           ...options(leg),
           ...extra,
+          // KOBE-985: the SDK sends `_meta.progressToken` and routes the upstream's progress
+          // notifications (on this request's SSE stream, both eras) here.
+          ...(onProgress === undefined
+            ? {}
+            : { onprogress: (p: Record<string, unknown>) => onProgress(p) }),
         });
         return { ok: true, result };
       } catch (err) {
+        // KOBE-985: stopped or timed out while the upstream still ran it. The modern era has
+        // nothing to send (the aborted HTTP request is the cancellation); a legacy session tells
+        // the upstream with `notifications/cancelled`, sent before its DELETE (endSession).
+        if (call.signal.aborted && !modern && leg.sent?.method === method) {
+          state.cancelled ??= leg.sent.id;
+        }
         const failed = failureOf(err, leg, call.signal);
         if (failed.ok || failed.failure === "rpc_error" || answeredByUpstream(err, leg)) {
           return failed;
@@ -316,7 +337,7 @@ async function attempt(
     const sessionId = transport.sessionId;
     const version = client.getNegotiatedProtocolVersion();
     await client.close().catch(() => undefined);
-    endSession(t, url, call, sessionId, version);
+    endSession(t, url, call, sessionId, version, state.cancelled);
   }
 }
 
@@ -339,33 +360,55 @@ function reportEra(
   call.onEra?.({ kind: "legacy", version });
 }
 
-// Session DELETEs (legacy era only: modern sessions have none) are best effort and fire after
-// the call's slot is released: bounded separately so a slow upstream cannot pile them up
-// (review L5).
+// Session ends (legacy era only: modern sessions have none) are best effort and fire after the
+// call's slot is released: bounded separately so a slow upstream cannot pile them up (review L5).
+// A cancelled legacy call (KOBE-985) first gets `notifications/cancelled` in its session, then
+// the DELETE, in that order.
 function endSession(
   t: UpstreamTransport,
   url: URL,
   call: UpstreamBase,
   sessionId: string | undefined,
   version: string | undefined,
+  cancelled: string | number | undefined,
 ): void {
-  if (sessionId === undefined || t.pendingDeletes >= t.maxPendingDeletes) return;
-  if (!/^[\x21-\x7e]{1,256}$/.test(sessionId)) return;
+  const session =
+    sessionId !== undefined && /^[\x21-\x7e]{1,256}$/.test(sessionId) ? sessionId : undefined;
+  if (session === undefined && cancelled === undefined) return;
+  if (t.pendingDeletes >= t.maxPendingDeletes) return;
   t.pendingDeletes += 1;
-  void undiciFetch(url, {
-    method: "DELETE",
-    dispatcher: t.dispatcher,
-    redirect: "error",
-    signal: AbortSignal.timeout(5_000),
-    headers: {
-      ...call.headers,
-      "mcp-session-id": sessionId,
-      ...(version === undefined ? {} : { "mcp-protocol-version": version }),
-    },
-  })
-    .then((res) => res.body?.cancel())
-    .catch(() => undefined)
-    .finally(() => {
-      t.pendingDeletes -= 1;
-    });
+  const headers: Record<string, string> = {
+    ...call.headers,
+    ...(session === undefined ? {} : { "mcp-session-id": session }),
+    ...(version === undefined ? {} : { "mcp-protocol-version": version }),
+  };
+  const send = (method: "POST" | "DELETE", body?: string) =>
+    undiciFetch(url, {
+      method,
+      dispatcher: t.dispatcher,
+      redirect: "error",
+      signal: AbortSignal.timeout(5_000),
+      headers:
+        body === undefined
+          ? headers
+          : {
+              ...headers,
+              "content-type": "application/json",
+              accept: "application/json, text/event-stream",
+            },
+      ...(body === undefined ? {} : { body }),
+    })
+      .then((res) => res.body?.cancel())
+      .catch(() => undefined);
+  const notice = JSON.stringify({
+    jsonrpc: "2.0",
+    method: "notifications/cancelled",
+    params: { requestId: cancelled, reason: CANCEL_REASON },
+  });
+  void (async () => {
+    if (cancelled !== undefined) await send("POST", notice);
+    if (session !== undefined) await send("DELETE");
+  })().finally(() => {
+    t.pendingDeletes -= 1;
+  });
 }
