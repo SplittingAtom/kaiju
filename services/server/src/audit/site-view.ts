@@ -226,6 +226,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "maxMountedPerMember",
   "maxObjects",
   "mcpTools",
+  "memberChoicesDropped", // KOBE-992 skill.team.deleted: how many member choices went (a count)
   "memberDefault",
   "memberSiteCredentials",
   "membersMayAddCatalog",
@@ -370,6 +371,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "volumeKept",
   "warnings",
   "wasActive",
+  "wasArchived", // KOBE-992 skill.team.deleted: whether the skill was archived (a flag)
   "wasInterrupted",
   "watermarks",
   "what", // KOBE-848: which run-pane tab the agent read (output, log, variables)
