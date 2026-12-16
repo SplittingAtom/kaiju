@@ -10,7 +10,7 @@ const KEY = "k".repeat(40);
 describe("protocol mismatch reports (KOBE-1012)", () => {
   it("posts to the server's internal listener with the proxy's key, once per interval", async () => {
     let now = 0;
-    const seen: { url: string; method?: string; auth: string | null }[] = [];
+    const seen: { url: string; method?: string | undefined; auth: string | null }[] = [];
     const report = createProtocolMismatchReporter({
       baseUrl: "http://kaiju-server:8082",
       internalKey: KEY,

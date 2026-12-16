@@ -73,7 +73,7 @@ describe("app calls from the connector's stored protocol (KOBE-1012)", () => {
   it("starts a legacy session without the discovery probe when the record matches", async () => {
     withProtocol({ era: "legacy", version: "2025-11-25" });
     const res = await post(call());
-    expect((await res.json()).ok).toBe(true);
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
     expect(fake.received.map((r) => r.method)).not.toContain("server/discover");
     expect(mismatches).toEqual([]);
   });
@@ -81,7 +81,7 @@ describe("app calls from the connector's stored protocol (KOBE-1012)", () => {
   it("asks for a re-probe when the server negotiates another version than stored", async () => {
     withProtocol({ era: "legacy", version: "2025-03-26" });
     const res = await post(call());
-    expect((await res.json()).ok).toBe(true);
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
     expect(mismatches).toEqual([CONNECTOR]);
   });
 });
