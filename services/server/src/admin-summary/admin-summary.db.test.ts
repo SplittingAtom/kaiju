@@ -625,7 +625,9 @@ describe("summary queries stay on indexes (no sequential scan of run_usage)", ()
     for (const [query, table, index] of [
       [runTrendQuery(team, tw), "runs", "runs_team_created_idx"],
       [usageTrendQuery(team, tw), "run_usage", "run_usage_team_at_idx"],
-      [approvalTrendQuery(team, tw), "approvals", "approvals_team_created_idx"],
+      // Most seeded approvals fall inside the 60 days, so the planner may take either team-led
+      // index (team_id first) here; what matters is no sequential scan.
+      [approvalTrendQuery(team, tw), "approvals", /approvals_(team_created|thread)_idx/],
     ] as const) {
       const p = await plan(query);
       expect(p, p).not.toMatch(new RegExp(`Seq Scan on ${table}`));
