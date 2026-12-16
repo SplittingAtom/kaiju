@@ -236,3 +236,64 @@ export function replaceWithCatalog(teamId: string, id: string): Promise<ApiResul
     teamId,
   });
 }
+
+/** What Delete's confirmation names (KOBE-992): the skill, its versions and who uses it. */
+export interface SkillDeletePreview {
+  readonly slug: string;
+  readonly archived: boolean;
+  readonly access: SkillAccess;
+  /** Every saved version's semver, newest first; they are kept for history. */
+  readonly versions: readonly string[];
+  readonly membersOn: number;
+  readonly membersOff: number;
+  /** A promotion to the Site Catalog is open: Delete is refused until it is decided. */
+  readonly promotionOpen: boolean;
+  readonly agents: readonly {
+    readonly id: string;
+    readonly name: string;
+    readonly via: "named" | "offer" | null;
+    readonly inDraft: boolean;
+  }[];
+}
+
+export function getSkillDeletePreview(
+  teamId: string,
+  id: string,
+): Promise<ApiResult<SkillDeletePreview>> {
+  return apiRequest(`/v1/skills/${enc(id)}/delete-preview`, { teamId });
+}
+
+/** Delete (retire) a team skill (Workspace admins, KOBE-992); restorable for 30 days. */
+export function deleteSkill(
+  teamId: string,
+  id: string,
+): Promise<ApiResult<{ readonly defaultSkillInstalled?: DefaultSkillInstalled | null }>> {
+  return apiRequest(`/v1/skills/${enc(id)}`, { method: "DELETE", teamId });
+}
+
+/** A team skill deleted in the last 30 days (KOBE-992). */
+export interface DeletedSkill {
+  readonly id: string;
+  readonly slug: string;
+  readonly description: string;
+  readonly latestSemver: string | null;
+  readonly deletedAt: string;
+  readonly restoreUntil: string;
+  /** Another skill holds the name: Restore is refused until it is renamed or removed. */
+  readonly nameTaken: boolean;
+}
+
+export async function listDeletedSkills(
+  teamId: string,
+): Promise<ApiResult<readonly DeletedSkill[]>> {
+  const res = await apiRequest<{ skills: DeletedSkill[] }>("/v1/skills/deleted", { teamId });
+  return res.ok ? { ...res, data: res.data.skills } : res;
+}
+
+/** Restore a deleted team skill: it comes back archived (KOBE-992). */
+export function restoreSkill(
+  teamId: string,
+  id: string,
+): Promise<ApiResult<{ readonly skill: SkillSummary | null }>> {
+  return apiRequest(`/v1/skills/deleted/${enc(id)}/restore`, { method: "POST", json: {}, teamId });
+}

@@ -23,6 +23,7 @@ import {
   windowsAt,
 } from "./queries.js";
 import { teamSummary } from "./team.js";
+import { approvalTrendQuery, runTrendQuery, trendWindow, usageTrendQuery } from "./trends.js";
 import { SYSTEM_CHECKS, teamReconcileCheck } from "../system-health/checks.js";
 import { SystemHealthRunner } from "../system-health/runner.js";
 import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
@@ -65,7 +66,9 @@ const data = (ts: Tile[], kind: string) => {
   const t = ts.find((x) => x.kind === kind);
   expect(t, kind).toBeDefined();
   expect(t?.error, kind).toBeUndefined();
-  return t?.data as Record<string, never>;
+  // The daily series (KOBE-978) are checked in trends.db.test.ts.
+  const { trend: _trend, ...figures } = (t?.data ?? {}) as Record<string, never>;
+  return figures as Record<string, never>;
 };
 
 async function activate(b: TestBrowser, teamId: string): Promise<void> {
@@ -298,6 +301,11 @@ describe("Workspace console home tiles", () => {
     ]);
     expect(Date.parse(body.windows.week)).toBeLessThan(Date.parse(body.windows.day));
     const ts = body.tiles;
+    for (const kind of ["runs", "failures", "usage", "approvals", "provider_errors"]) {
+      const trend = ts.find((t) => t.kind === kind)?.data?.trend as { points: unknown[] };
+      expect(trend.points, kind).toHaveLength(7);
+    }
+    expect(ts.find((t) => t.kind === "top_skills")?.data?.trend).toBeUndefined();
     expect(data(ts, "runs")).toEqual({
       day: { runs: 3, conversations: 2, failedRuns: 1 },
       week: { runs: 5, conversations: 3, failedRuns: 2 },
@@ -383,6 +391,7 @@ describe("Workspace console home tiles", () => {
         finance,
         new Set(teamPermissionsFor("team_admin", { memorySteward: false })),
         (kind) => failed.push(kind),
+        trendWindow(new Date(), 7, "UTC"),
       );
       expect(ts.find((t) => t.kind === "approvals")).toEqual({
         kind: "approvals",
@@ -561,6 +570,27 @@ describe("summary queries stay on indexes (no sequential scan of run_usage)", ()
         [team, ids.owner],
       );
     }
+    // KOBE-978: a Workspace's history outgrows the sparklines' 60 days (30 and the 30 before):
+    // three more months of runs, model calls and approvals before the seeded fortnight.
+    for (const team of big) {
+      const t = await thread(team, ids.owner);
+      await h.admin.query(
+        `INSERT INTO runs (team_id, thread_id, trigger, status, started_at, ended_at, created_at)
+         SELECT $1, $2, 'user', 'completed', a.at, a.at, a.at
+           FROM generate_series(1, 40000) g
+          CROSS JOIN LATERAL (SELECT now() - interval '61 days' - make_interval(mins => g * 3)
+                                     AS at) a`,
+        [team, t],
+      );
+      await h.admin.query(
+        `INSERT INTO run_usage (team_id, user_id, sandbox_id, at, route, model, status,
+                                input_tokens, output_tokens, usage_source, cost_usd, duration_ms)
+         SELECT $1, $2, gen_random_uuid(), now() - interval '61 days' - make_interval(mins => g),
+                'openai', 'openai/gpt', 200, 100, 50, 'reported', 0.001, 100
+           FROM generate_series(1, 120000) g`,
+        [team, ids.owner],
+      );
+    }
     await h.admin.query(`ANALYZE run_usage; ANALYZE runs; ANALYZE run_events; ANALYZE approvals`);
     const w = windowsAt(new Date());
     const plan = async (query: ReturnType<typeof sql>) =>
@@ -590,11 +620,25 @@ describe("summary queries stay on indexes (no sequential scan of run_usage)", ()
     const skillsPlan = await plan(topSkillsQuery(team, w));
     expect(skillsPlan, skillsPlan).not.toMatch(/Seq Scan on runs/);
     expect(skillsPlan, skillsPlan).toMatch(/runs_skill_uses_idx/);
+    // KOBE-978: the sparklines' daily series (30 days and the 30 before) on the same indexes.
+    const tw = trendWindow(new Date(), 30, "Europe/London");
+    for (const [query, table, index] of [
+      [runTrendQuery(team, tw), "runs", "runs_team_created_idx"],
+      [usageTrendQuery(team, tw), "run_usage", "run_usage_team_at_idx"],
+      // Most seeded approvals fall inside the 60 days, so the planner may take either team-led
+      // index (team_id first) here; what matters is no sequential scan.
+      [approvalTrendQuery(team, tw), "approvals", /approvals_(team_created|thread)_idx/],
+    ] as const) {
+      const p = await plan(query);
+      expect(p, p).not.toMatch(new RegExp(`Seq Scan on ${table}`));
+      expect(p, p).toMatch(index);
+    }
     // And the figures still come out of it.
     const figures = await withTeam(db, team, (tx) => toolCallFigures(tx, team, w));
     expect(figures.week.toolCalls).toBeGreaterThan(0);
     expect(figures.week.failedToolCalls * 2).toBe(figures.week.toolCalls);
-  }, 120_000);
+    // KOBE-978: the older history roughly doubles the seeding time.
+  }, 180_000);
 });
 
 describe("rate limit", () => {

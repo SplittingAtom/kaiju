@@ -76,7 +76,11 @@ describe("Re-probe (KOBE-430)", () => {
     expect(
       await screen.findByText("1 changed, 1 added, 0 removed. Review them to offer them again."),
     ).toBeTruthy();
-    expect(await screen.findByText(/2 awaiting approval/)).toBeTruthy();
+    expect(
+      await screen.findByRole("button", {
+        name: "Review tools of catalyst, 2 tools awaiting approval",
+      }),
+    ).toBeTruthy();
     const article = await screen.findByRole("article", { name: "query" });
     expect(within(article).getByText("reads and writes")).toBeTruthy();
     expect(calls.filter((c) => c.method === "POST").map((c) => c.url)).toEqual([

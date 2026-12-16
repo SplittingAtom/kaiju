@@ -1,6 +1,6 @@
 "use client";
 
-import Link from "next/link";
+import { LogOutIcon, UserCheckIcon, UserMinusIcon } from "lucide-react";
 import { useState } from "react";
 import {
   listTeamMembers,
@@ -13,7 +13,10 @@ import {
 import { roleLabel, type TeamRole } from "../../../lib/teams";
 import {
   Button,
+  IconButton,
+  ListSection,
   PageHeader,
+  RowActions,
   Section,
   Select,
   Table,
@@ -25,14 +28,16 @@ import {
   TableRowHeader,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
 import { useTeamAccess } from "../console-context";
-import { MutationStatus } from "../error-notice";
+import { PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
+import { INVITE_TO_TEAM, InviteToTeamPanel, TEAM_ROLES } from "./invite-form";
 import { MemoryStewardsSection } from "./memory-stewards-section";
 
-export const TEAM_ROLES: readonly TeamRole[] = ["team_admin", "contributor", "member"];
+export { TEAM_ROLES };
 
 /**
  * Team members and roles (spec D8; `/v1/team/members`). People join by accepting an invitation;
@@ -63,6 +68,12 @@ export function MembersPage() {
   const [confirm, confirmDialog] = useConfirm();
   // Bumped after every role change so a refused change resets the row's select.
   const [generationKey, setGenerationKey] = useState(0);
+  // "Invite to the team" opens beside the roster too (KOBE-998, LP-B).
+  const invitePanel = useEntityPanel<never>();
+  const openInvite = (trigger: HTMLElement | null) => {
+    mutation.clear();
+    invitePanel.create(trigger);
+  };
 
   async function changeRole(member: TeamMember, role: TeamRole, trigger: HTMLElement | null) {
     const self = member.userId === access.user.id;
@@ -143,96 +154,122 @@ export function MembersPage() {
         description={
           <>
             Team admins run the team and the workspace's settings, contributors publish agents and
-            skills and create projects, members chat. A team always keeps at least one team admin.{" "}
-            <Link href="/admin/team/invites">Invite someone</Link>.
+            skills and create projects, members chat. A team always keeps at least one team admin.
           </>
         }
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <PageMutationStatus
+        error={mutation.error}
+        notice={mutation.notice}
+        panelOpen={invitePanel.open}
+      />
       <ResourceView state={state} label="members">
         {(members) => (
           <>
-            <Table caption={`Members of ${access.team.name}`}>
-              <TableHead>
-                <TableRow>
-                  <TableHeader>Name</TableHeader>
-                  <TableHeader>Email</TableHeader>
-                  <TableHeader>Role</TableHeader>
-                  <TableHeader>Joined</TableHeader>
-                  <TableHeader>
-                    <span className="sr-only">Actions</span>
-                  </TableHeader>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {members.map((m) => (
-                  <TableRow key={m.userId}>
-                    <TableRowHeader>
-                      {m.name}
-                      {m.userId === access.user.id && " (you)"}
-                      {m.deactivated && <span className="block text-xs">Deactivated</span>}
-                    </TableRowHeader>
-                    <TableCell>{m.email}</TableCell>
-                    <TableCell>
-                      {m.managedBy ? (
-                        <>
-                          {roleLabel(m.role)}
-                          <span className="block text-xs">
-                            {managedByLabel(m.managedBy.providerName)}
-                          </span>
-                        </>
-                      ) : (
-                        <RoleCell
-                          key={`${m.userId}:${m.role}:${generationKey}`}
-                          member={m}
-                          pending={mutation.pending}
-                          onSave={(role, trigger) => changeRole(m, role, trigger)}
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <DateTime value={m.joinedAt} />
-                      {m.addedVia === "skill_reviewer_grant" && (
-                        <span className="block text-xs">{ADDED_BY_GRANT}</span>
-                      )}
-                      {m.addedVia === "site_admin" && (
-                        <span className="block text-xs">{ADDED_BY_SITE_ADMIN}</span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      {m.managedBy ? (
-                        // The identity provider decides; Take over makes the row the team's own.
-                        // Never your own row: another team admin takes it over (review finding 4).
-                        m.userId === access.user.id ? null : (
-                          <Button
-                            size="sm"
-                            disabled={mutation.pending}
-                            onClick={(e) => void takeOver(m, eventTrigger(e))}
-                          >
-                            Take over<span className="sr-only"> membership of {m.name}</span>
-                          </Button>
-                        )
-                      ) : (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          disabled={mutation.pending}
-                          onClick={(e) => void remove(m, eventTrigger(e))}
-                        >
-                          {m.userId === access.user.id ? "Leave team" : "Remove"}
-                          <span className="sr-only"> {m.name}</span>
-                        </Button>
-                      )}
-                    </TableCell>
+            <ListSection
+              id="team-members"
+              title="Members"
+              count={members.length}
+              addLabel={INVITE_TO_TEAM}
+              onAdd={openInvite}
+              addRef={invitePanel.addRef}
+            >
+              <Table caption={`Members of ${access.team.name}`} hideCaption>
+                <TableHead>
+                  <TableRow>
+                    <TableHeader>Name</TableHeader>
+                    <TableHeader>Email</TableHeader>
+                    <TableHeader>Role</TableHeader>
+                    <TableHeader>Joined</TableHeader>
+                    <TableHeader>
+                      <span className="sr-only">Actions</span>
+                    </TableHeader>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                </TableHead>
+                <TableBody>
+                  {members.map((m) => (
+                    <TableRow key={m.userId}>
+                      <TableRowHeader>
+                        {m.name}
+                        {m.userId === access.user.id && " (you)"}
+                        {m.deactivated && <span className="block text-xs">Deactivated</span>}
+                      </TableRowHeader>
+                      <TableCell>{m.email}</TableCell>
+                      <TableCell>
+                        {m.managedBy ? (
+                          <>
+                            {roleLabel(m.role)}
+                            <span className="block text-xs">
+                              {managedByLabel(m.managedBy.providerName)}
+                            </span>
+                          </>
+                        ) : (
+                          <RoleCell
+                            key={`${m.userId}:${m.role}:${generationKey}`}
+                            member={m}
+                            pending={mutation.pending}
+                            onSave={(role, trigger) => changeRole(m, role, trigger)}
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <DateTime value={m.joinedAt} />
+                        {m.addedVia === "skill_reviewer_grant" && (
+                          <span className="block text-xs">{ADDED_BY_GRANT}</span>
+                        )}
+                        {m.addedVia === "site_admin" && (
+                          <span className="block text-xs">{ADDED_BY_SITE_ADMIN}</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <RowActions>
+                          {m.managedBy ? (
+                            // The identity provider decides; Take over makes the row the team's
+                            // own. Never your own row: another team admin takes it over (review
+                            // finding 4).
+                            m.userId === access.user.id ? null : (
+                              <IconButton
+                                icon={UserCheckIcon}
+                                label={`Take over the membership of ${m.name}`}
+                                disabled={mutation.pending}
+                                onClick={(e) => void takeOver(m, eventTrigger(e))}
+                              />
+                            )
+                          ) : m.userId === access.user.id ? (
+                            <IconButton
+                              icon={LogOutIcon}
+                              variant="danger"
+                              label={`Leave ${access.team.name}`}
+                              disabled={mutation.pending}
+                              onClick={(e) => void remove(m, eventTrigger(e))}
+                            />
+                          ) : (
+                            <IconButton
+                              icon={UserMinusIcon}
+                              variant="danger"
+                              label={`Remove ${m.name}`}
+                              disabled={mutation.pending}
+                              onClick={(e) => void remove(m, eventTrigger(e))}
+                            />
+                          )}
+                        </RowActions>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </ListSection>
             <MemoryStewardsSection teamId={teamId} members={members} />
           </>
         )}
       </ResourceView>
       <TeamSsoMappings teamId={teamId} />
+      <InviteToTeamPanel
+        teamId={teamId}
+        panel={invitePanel}
+        mutation={mutation}
+        onInvited={() => undefined}
+      />
       {confirmDialog}
     </>
   );

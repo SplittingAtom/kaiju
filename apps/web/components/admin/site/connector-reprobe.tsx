@@ -1,11 +1,12 @@
 "use client";
 
+import { RefreshCwIcon } from "lucide-react";
 import {
   reprobeConnector,
   type Connector,
   type ReprobeOutcome,
 } from "../../../lib/admin/api/site/connectors";
-import { Button } from "../../ui/console";
+import { IconButton } from "../../ui/console";
 import type { Mutation } from "../use-resource";
 
 /** New or changed tools are waiting for approval after this outcome. */
@@ -39,8 +40,11 @@ export function ReprobeButton({
     if (done && result) onDone(result.connector, result.outcome);
   }
   return (
-    <Button size="sm" disabled={mutation.pending} onClick={() => void reprobe()}>
-      Re-probe<span className="sr-only"> {c.name}</span>
-    </Button>
+    <IconButton
+      icon={RefreshCwIcon}
+      label={`Re-probe ${c.name}`}
+      disabled={mutation.pending}
+      onClick={() => void reprobe()}
+    />
   );
 }

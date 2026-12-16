@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useContext, useRef, useState, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   getSiteSummary,
   getTeamSummary,
@@ -11,9 +11,11 @@ import {
   type TileKind,
 } from "../../lib/admin/api/summary";
 import type { ConsoleAccess, ConsoleKind } from "../../lib/admin/nav/types";
+import type { TrendRange } from "../../lib/admin/trend";
 import { useVisiblePoll } from "../../lib/admin/use-visible-poll";
 import { Section } from "../ui/console";
 import { ConsoleAccessContext } from "./console-context";
+import { TrendHeadline, TrendRangeSwitch, useTrendRange } from "./summary-trend";
 import { SystemHealthTile, WorkspacesTile } from "./system-health-tile";
 
 /**
@@ -21,7 +23,9 @@ import { SystemHealthTile, WorkspacesTile } from "./system-health-tile";
  * the active sessions: runs, failures, spend against budget, approvals, provider errors and top
  * skills over the last 24 hours and 7 days; on the Site home the same summed over every
  * Workspace, the top Workspaces and the system health summary. Each tile names its window and
- * links to the page with the detail. A tile that failed says so while the others show.
+ * links to the page with the detail. A tile that failed says so while the others show. The numeric
+ * tiles lead with their total over the chosen range (7 or 30 days, KOBE-978), its change against
+ * the period before and a sparkline of the days.
  */
 
 export const SUMMARY_REFRESH_MS = 60_000;
@@ -258,6 +262,9 @@ function TileCard({ tile, console }: { readonly tile: Tile; readonly console: Co
       className="box-border min-w-0 rounded-lg border border-console-border bg-console-bg p-3"
     >
       <p className="m-0 font-medium">{title}</p>
+      {!failed && "trend" in tile.data && (
+        <TrendHeadline kind={tile.kind} trend={tile.data.trend} />
+      )}
       <TileBody tile={tile} console={console} />
       {tile.href !== null && (
         <p className="m-0 mt-2 text-sm">
@@ -272,35 +279,54 @@ function TileCard({ tile, console }: { readonly tile: Tile; readonly console: Co
 
 const KNOWN = new Set<string>(Object.keys(TITLES));
 
-/** Polls every minute while visible; keeps the last answer through a failed poll. */
-function useSummary(access: ConsoleAccess) {
+/**
+ * Polls every minute while visible; keeps the last answer through a failed poll. A new range asks
+ * at once, and an answer for a range no longer chosen is dropped.
+ */
+function useSummary(access: ConsoleAccess, days: TrendRange, ready: boolean) {
   const [data, setData] = useState<Summary | null>(null);
   const [failed, setFailed] = useState(false);
-  const pending = useRef(false);
+  const pending = useRef<string | null>(null);
+  const wanted = useRef("");
   const teamId = access.console === "team" ? access.team.id : null;
+  const key = `${teamId ?? "site"}:${days}`;
   const refresh = useCallback(() => {
-    if (pending.current) return;
-    pending.current = true;
-    (teamId === null ? getSiteSummary() : getTeamSummary(teamId))
+    if (!ready) return;
+    wanted.current = key;
+    if (pending.current === key) return;
+    pending.current = key;
+    (teamId === null ? getSiteSummary(days) : getTeamSummary(teamId, days))
       .then(
         (res) => {
+          if (wanted.current !== key) return;
           if (res.ok) {
             setData(res.data);
             setFailed(false);
           } else setFailed(true);
         },
-        () => setFailed(true),
+        () => {
+          if (wanted.current === key) setFailed(true);
+        },
       )
       .finally(() => {
-        pending.current = false;
+        if (pending.current === key) pending.current = null;
       });
-  }, [teamId]);
+  }, [teamId, days, key, ready]);
   useVisiblePoll(refresh, SUMMARY_REFRESH_MS);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    refresh();
+  }, [refresh]);
   return { data, failed };
 }
 
 function SummaryArea({ access }: { readonly access: ConsoleAccess }) {
-  const { data, failed } = useSummary(access);
+  const [days, setDays, ready] = useTrendRange();
+  const { data, failed } = useSummary(access, days, ready);
   let body: ReactNode = <p className="m-0 text-console-muted">Loading…</p>;
   if (data) {
     body = (
@@ -322,8 +348,9 @@ function SummaryArea({ access }: { readonly access: ConsoleAccess }) {
   return (
     <Section
       title="Health and usage"
-      description="The last 24 hours and 7 days. Refreshes every minute while this page is open."
+      description="Trends by day over the range you choose, then the last 24 hours and 7 days. Refreshes every minute while this page is open."
     >
+      <TrendRangeSwitch value={days} onChange={setDays} />
       {body}
     </Section>
   );

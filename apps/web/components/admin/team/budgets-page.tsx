@@ -1,14 +1,16 @@
 "use client";
 
-import { TriangleAlertIcon } from "lucide-react";
+import { PencilIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import type { ApiResult } from "../../../lib/api/client";
+import type { ApiError, ApiResult } from "../../../lib/api/client";
 import {
   getTeamBudgets,
   removeMemberBudget,
   setMemberBudget,
   setTeamBudget,
   type BudgetAmounts,
+  type BudgetAmountsInput,
+  type MemberBudget,
   type Spend,
   type TeamBudgets,
 } from "../../../lib/admin/api/budgets";
@@ -23,11 +25,15 @@ import {
 import { EvalCapForm } from "./eval-cap-form";
 import {
   Button,
-  EmptyState,
+  EntityPanel,
   Field,
   FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   Notice,
   PageHeader,
+  RowActions,
   Section,
   Select,
   Table,
@@ -40,9 +46,11 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
+  type EntityPanelState,
 } from "../../ui/console";
 import { useTeamAccess } from "../console-context";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, PageMutationStatus } from "../error-notice";
 import { ResourceView } from "../parts";
 import { useMutation, useResource } from "../use-resource";
 
@@ -164,6 +172,9 @@ export function TeamBudgetsPage() {
   const teamId = access.team.id;
   const { state, reload } = useResource(() => load(teamId));
   const mutation = useMutation();
+  // Held here, not in Body: Body remounts after every save (keyed by the budgets), and the
+  // panel's focus return must survive that.
+  const panel = useEntityPanel<MemberBudget>();
 
   return (
     <>
@@ -171,7 +182,7 @@ export function TeamBudgetsPage() {
         title="Budgets"
         description="Budgets in dollars (at the catalog's prices: models without a price cost nothing in dollars) and in tokens (input, output and cached tokens, for every model). Months and days are calendar periods in UTC. At 80 % team admins are warned; at 100 % new model calls and runs are refused, and running ones stop after their current step."
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       <ResourceView state={state} label="budgets">
         {({ budgets, members }) => (
           <Body
@@ -179,8 +190,14 @@ export function TeamBudgetsPage() {
             teamId={teamId}
             budgets={budgets}
             members={members}
+            panel={panel}
+            panelError={mutation.error}
+            pending={mutation.pending}
+            onOpenPanel={mutation.clear}
             run={async (change, notice) => {
-              if (await mutation.run(change, () => notice)) reload();
+              const done = await mutation.run(change, () => notice);
+              if (done) reload();
+              return done;
             }}
           />
         )}
@@ -189,24 +206,37 @@ export function TeamBudgetsPage() {
   );
 }
 
+type Run = (change: () => Promise<ApiResult<unknown>>, notice: string) => Promise<boolean>;
+
+const SET_MEMBER_BUDGET = "Set a member budget";
+
+const memberName = (m: MemberBudget) => m.name ?? m.email ?? m.userId;
+
 function Body({
   teamId,
   budgets,
   members,
+  panel,
+  panelError,
+  pending,
+  onOpenPanel,
   run,
 }: {
   readonly teamId: string;
   readonly budgets: TeamBudgets;
   readonly members: readonly TeamMember[];
-  readonly run: (change: () => Promise<ApiResult<unknown>>, notice: string) => Promise<void>;
+  readonly panel: EntityPanelState<MemberBudget>;
+  /** The last change's refusal, shown in the member budget panel while it is open. */
+  readonly panelError: ApiError | null;
+  readonly pending: boolean;
+  readonly onOpenPanel: () => void;
+  readonly run: Run;
 }) {
   const [team, setTeam] = useAmountTexts(budgets.team);
   const [defaults, setDefaults] = useAmountTexts(budgets.team.memberDefault);
-  const [member, setMember] = useAmountTexts();
   const [rpm, setRpm] = useState(
     budgets.team.userRequestsPerMinute === null ? "" : String(budgets.team.userRequestsPerMinute),
   );
-  const [who, setWho] = useState("");
   const [invalid, setInvalid] = useState<string | null>(null);
   const siteRpm = budgets.site.userRequestsPerMinute;
   const [confirm, confirmDialog] = useConfirm();
@@ -222,7 +252,19 @@ function Body({
       },
       trigger,
     );
-    if (yes) await run(() => removeMemberBudget(teamId, m.userId), "Budget removed.");
+    if (yes) {
+      await run(() => removeMemberBudget(teamId, m.userId), `Removed ${memberName(m)}'s budget.`);
+    }
+  }
+
+  function openCreate(trigger: HTMLElement | null) {
+    onOpenPanel();
+    panel.create(trigger);
+  }
+
+  function openEdit(m: MemberBudget, trigger: HTMLElement | null) {
+    onOpenPanel();
+    panel.edit(m, trigger);
   }
 
   function saveTeam(e: FormEvent) {
@@ -249,17 +291,6 @@ function Body({
       () => setTeamBudget(teamId, { member_default: amounts }),
       "The default member budget was saved.",
     );
-  }
-
-  function saveMember(e: FormEvent) {
-    e.preventDefault();
-    const amounts = parseAmounts(member);
-    if (typeof amounts === "string") return setInvalid(amounts);
-    if (!who || Object.values(amounts).every((v) => v === null)) {
-      return setInvalid("Choose a member and give at least one budget.");
-    }
-    setInvalid(null);
-    void run(() => setMemberBudget(teamId, who, amounts), "The member's budget was saved.");
   }
 
   return (
@@ -325,7 +356,9 @@ function Body({
           key={JSON.stringify([budgets.evalCap.usd, budgets.evalCap.tokens])}
           teamId={teamId}
           cap={budgets.evalCap}
-          run={run}
+          run={async (change, notice) => {
+            await run(change, notice);
+          }}
         />
       )}
 
@@ -344,11 +377,23 @@ function Body({
         </form>
       </Section>
 
-      <Section id="member-budgets" title="Members">
+      <ListSection
+        id="member-budgets"
+        title="Member budgets"
+        count={budgets.members.length}
+        description="A member's own budget replaces the default member budget for them."
+        addLabel={SET_MEMBER_BUDGET}
+        onAdd={openCreate}
+        addRef={panel.addRef}
+      >
         {budgets.members.length === 0 ? (
-          <EmptyState title="No member has a budget of their own." />
+          <ListEmpty
+            title="No member has a budget of their own."
+            addLabel={SET_MEMBER_BUDGET}
+            onAdd={openCreate}
+          />
         ) : (
-          <Table caption="Member budgets">
+          <Table caption="Member budgets" hideCaption>
             <TableHead>
               <TableRow>
                 <TableHeader>Member</TableHeader>
@@ -362,41 +407,59 @@ function Body({
             <TableBody>
               {budgets.members.map((m) => (
                 <TableRow key={m.userId}>
-                  <TableRowHeader>{m.name ?? m.email ?? m.userId}</TableRowHeader>
+                  <TableRowHeader>{memberName(m)}</TableRowHeader>
                   <Usage amounts={m} spent={m.spent} />
                   <TableCell>
-                    <Button
-                      size="sm"
-                      variant="danger"
-                      onClick={(e) => void removeBudget(m, eventTrigger(e))}
-                    >
-                      Remove budget of {m.name ?? m.email ?? "member"}
-                    </Button>
+                    <RowActions>
+                      <IconButton
+                        icon={PencilIcon}
+                        label={`Edit the budget of ${memberName(m)}`}
+                        disabled={pending}
+                        onClick={(e) => openEdit(m, e.currentTarget)}
+                      />
+                      <IconButton
+                        icon={XIcon}
+                        variant="danger"
+                        label={`Remove the budget of ${memberName(m)}`}
+                        disabled={pending}
+                        onClick={(e) => void removeBudget(m, eventTrigger(e))}
+                      />
+                    </RowActions>
                   </TableCell>
                 </TableRow>
               ))}
             </TableBody>
           </Table>
         )}
-        <form onSubmit={saveMember} aria-label="Member budget">
-          <FormRow>
-            <Field label="Member">
-              <Select value={who} onChange={(e) => setWho(e.target.value)}>
-                <option value="">Choose…</option>
-                {members.map((m) => (
-                  <option key={m.userId} value={m.userId}>
-                    {m.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <AmountFields value={member} onChange={setMember} prefix="Member " />
-            <Button type="submit" variant="primary">
-              Set member budget
-            </Button>
-          </FormRow>
-        </form>
-      </Section>
+      </ListSection>
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title={
+          panel.view?.mode === "edit"
+            ? `Budget of ${memberName(panel.view.item)}`
+            : SET_MEMBER_BUDGET
+        }
+        description="Empty means no limit of that kind for this member; the team's budget still applies."
+      >
+        <MemberBudgetForm
+          editing={panel.view?.mode === "edit" ? panel.view.item : null}
+          members={members.filter((m) => !budgets.members.some((b) => b.userId === m.userId))}
+          error={panelError}
+          pending={pending}
+          onSave={async (userId, amounts) => {
+            if (
+              await run(
+                () => setMemberBudget(teamId, userId, amounts),
+                "The member's budget was saved.",
+              )
+            ) {
+              panel.close();
+            }
+          }}
+        />
+      </EntityPanel>
 
       <Section
         id="site-budget"
@@ -434,6 +497,72 @@ function Body({
       </Section>
       {confirmDialog}
     </>
+  );
+}
+
+/**
+ * A member's own budget, in the side panel (KOBE-998, LP-B): for a new one the member is chosen
+ * among those without one; editing keeps the member and starts from their amounts.
+ */
+function MemberBudgetForm({
+  editing,
+  members,
+  error,
+  pending,
+  onSave,
+}: {
+  readonly editing: MemberBudget | null;
+  readonly members: readonly TeamMember[];
+  readonly error: ApiError | null;
+  readonly pending: boolean;
+  readonly onSave: (userId: string, amounts: BudgetAmountsInput) => Promise<void>;
+}) {
+  const [amounts, setAmounts] = useAmountTexts(editing ?? undefined);
+  const [who, setWho] = useState(editing?.userId ?? "");
+  const [invalid, setInvalid] = useState<string | null>(null);
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const parsed = parseAmounts(amounts);
+    if (typeof parsed === "string") return setInvalid(parsed);
+    if (!who || Object.values(parsed).every((v) => v === null)) {
+      return setInvalid("Choose a member and give at least one budget.");
+    }
+    setInvalid(null);
+    void onSave(who, parsed);
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      aria-label={editing ? `Budget of ${memberName(editing)}` : SET_MEMBER_BUDGET}
+      className="flex flex-col gap-3"
+    >
+      {!editing && (
+        <Field label="Member">
+          <Select value={who} onChange={(e) => setWho(e.target.value)}>
+            <option value="">Choose…</option>
+            {members.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
+      <AmountFields value={amounts} onChange={setAmounts} prefix="Member " />
+      {invalid && (
+        <Notice tone="error">
+          <p>{invalid}</p>
+        </Notice>
+      )}
+      {error && <ErrorNotice error={error} />}
+      <div>
+        <Button type="submit" variant="primary" loading={pending}>
+          Save member budget
+        </Button>
+      </div>
+    </form>
   );
 }
 

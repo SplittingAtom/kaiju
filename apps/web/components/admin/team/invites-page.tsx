@@ -1,22 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { XIcon } from "lucide-react";
 import {
-  inviteToTeam,
   listTeamInvites,
   revokeTeamInvite,
   type TeamInvite,
 } from "../../../lib/admin/api/team/invites";
-import { roleLabel, type TeamRole } from "../../../lib/teams";
+import { roleLabel } from "../../../lib/teams";
 import {
   Badge,
-  Button,
-  EmptyState,
-  Field,
-  FormRow,
+  IconButton,
+  ListEmpty,
+  ListSection,
   PageHeader,
-  Section,
-  Select,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -24,23 +21,24 @@ import {
   TableHeader,
   TableRow,
   TableRowHeader,
-  TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
 import { useTeamAccess } from "../console-context";
-import { MutationStatus } from "../error-notice";
+import { PageMutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
+import { useFocusAfterRemoval } from "../use-focus-after-removal";
 import { useMutation, useResource } from "../use-resource";
-import { TEAM_ROLES } from "./members-page";
+import { INVITE_TO_TEAM, InviteToTeamPanel } from "./invite-form";
 
 /** The list's heading: focus lands here when a revoke empties the list. */
 const HEADING = "open-invitations";
 
 /**
  * Team invitations (KOBE-13; `/v1/team/invites`). The answer is the same whether or not the
- * address has a Kaiju account, so the page never says which. The reference page for the console
- * primitives (KOBE-294): KOBE-295 and KOBE-296 move the other pages the same way.
+ * address has a Kaiju account, so the page never says which. List first (KOBE-998, LP-B): the
+ * + by "Open invitations (N)" opens "Invite to the team" in a side panel.
  */
 export function TeamInvitesPage() {
   const access = useTeamAccess();
@@ -48,36 +46,15 @@ export function TeamInvitesPage() {
   const { state, reload } = useResource(() => listTeamInvites(teamId));
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState<TeamRole>("member");
-  const table = useRef<HTMLDivElement>(null);
-  // After a revoke, where focus goes once the list no longer holds that invitation.
-  const focusAfter = useRef<{ readonly id: string; readonly index: number } | null>(null);
+  const panel = useEntityPanel<never>();
+  const focus = useFocusAfterRemoval(
+    state.status === "ready" ? state.data.map((i) => i.id) : null,
+    HEADING,
+  );
 
-  useEffect(() => {
-    const after = focusAfter.current;
-    if (after === null || state.status === "loading") return;
-    if (state.status === "ready" && state.data.some((i) => i.id === after.id)) return;
-    focusAfter.current = null;
-    // The next row's Revoke (or the last one's), else the list's heading.
-    const buttons = [...(table.current?.querySelectorAll<HTMLElement>("[data-revoke]") ?? [])];
-    (
-      buttons[Math.min(after.index, buttons.length - 1)] ?? document.getElementById(HEADING)
-    )?.focus();
-  }, [state]);
-
-  async function onInvite(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const address = email.trim();
-    const done = await mutation.run(
-      () => inviteToTeam(teamId, address, role),
-      () =>
-        `Invited ${address} as ${roleLabel(role)}. They join when they accept while signed in to Kaiju.`,
-    );
-    if (done) {
-      setEmail("");
-      reload();
-    }
+  function openInvite(trigger: HTMLElement | null) {
+    mutation.clear();
+    panel.create(trigger);
   }
 
   async function revoke(invite: TeamInvite, index: number, trigger: HTMLElement | null) {
@@ -95,7 +72,7 @@ export function TeamInvitesPage() {
       () => `Revoked the invitation to ${invite.email}.`,
     );
     if (done) {
-      focusAfter.current = { id: invite.id, index };
+      focus.removed(invite.id, index);
       reload();
     }
   }
@@ -106,41 +83,25 @@ export function TeamInvitesPage() {
         title="Invitations"
         description="Invitations last 14 days. Someone without a Kaiju account also needs a site invitation from a site admin; they see yours after they sign up."
       />
-      <form onSubmit={onInvite} aria-label="Invite to the team">
-        <FormRow>
-          <Field label="Email address" required>
-            <TextInput
-              type="email"
-              maxLength={254}
-              autoComplete="off"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </Field>
-          <Field label="Role">
-            <Select value={role} onChange={(e) => setRole(e.target.value as TeamRole)}>
-              {TEAM_ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {roleLabel(r)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Button type="submit" variant="primary" disabled={mutation.pending}>
-            Invite
-          </Button>
-        </FormRow>
-      </form>
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <Section id={HEADING} title="Open invitations">
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
+      <ListSection
+        id={HEADING}
+        title="Open invitations"
+        count={state.status === "ready" ? state.data.length : null}
+        addLabel={INVITE_TO_TEAM}
+        onAdd={openInvite}
+        addRef={panel.addRef}
+      >
         <ResourceView state={state} label="invitations">
           {(invites) =>
             invites.length === 0 ? (
-              <EmptyState title="No open invitations.">
-                Invite someone with the form above.
-              </EmptyState>
+              <ListEmpty
+                title="No open invitations."
+                addLabel={INVITE_TO_TEAM}
+                onAdd={openInvite}
+              />
             ) : (
-              <div ref={table}>
+              <div ref={focus.container}>
                 <Table caption={`Open invitations to ${access.team.name}`} hideCaption>
                   <TableHead>
                     <TableRow>
@@ -171,16 +132,16 @@ export function TeamInvitesPage() {
                           )}
                         </TableCell>
                         <TableCell>
-                          <Button
-                            size="sm"
-                            variant="danger"
-                            data-revoke=""
-                            disabled={mutation.pending}
-                            onClick={(e) => void revoke(i, index, eventTrigger(e))}
-                          >
-                            Revoke
-                            <span className="sr-only"> invitation to {i.email}</span>
-                          </Button>
+                          <RowActions>
+                            <IconButton
+                              icon={XIcon}
+                              label={`Revoke the invitation to ${i.email}`}
+                              variant="danger"
+                              data-remove=""
+                              disabled={mutation.pending}
+                              onClick={(e) => void revoke(i, index, eventTrigger(e))}
+                            />
+                          </RowActions>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -190,7 +151,8 @@ export function TeamInvitesPage() {
             )
           }
         </ResourceView>
-      </Section>
+      </ListSection>
+      <InviteToTeamPanel teamId={teamId} panel={panel} mutation={mutation} onInvited={reload} />
       {confirmDialog}
     </>
   );

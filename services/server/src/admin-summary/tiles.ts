@@ -9,6 +9,7 @@ import type {
   Windowed,
 } from "./queries.js";
 import type { CheckStatus, SystemCheckOutcome } from "../system-health/checks.js";
+import type { Trend } from "./trends.js";
 
 /**
  * The summary tiles of the console homes (KOBE-852, AO-3): one entry per tile the caller may see,
@@ -36,17 +37,26 @@ export const SITE_TILE_KINDS = [
 export type TeamTileKind = (typeof TEAM_TILE_KINDS)[number];
 export type SiteTileKind = (typeof SITE_TILE_KINDS)[number];
 
+/**
+ * A numeric tile's daily series (KOBE-978): runs, failed runs, spend (USD), approvals asked and
+ * provider errors over the range the caller asked for, in their time zone.
+ */
+export interface Trended {
+  readonly trend: Trend;
+}
+
 export interface TileData {
-  readonly runs: Windowed<RunFigures>;
+  readonly runs: Windowed<RunFigures> & Trended;
   /** Failed runs and tool calls; the Site leaves tool calls out (null). */
-  readonly failures: Windowed<RunFigures & { [K in keyof ToolCallFigures]: number | null }>;
+  readonly failures: Windowed<RunFigures & { [K in keyof ToolCallFigures]: number | null }> &
+    Trended;
   readonly usage: Windowed<Omit<UsageFigures, "providerErrors">> & {
     readonly budget: BudgetFigures;
-  };
-  readonly approvals: Windowed<ApprovalFigures>;
+  } & Trended;
+  readonly approvals: Windowed<ApprovalFigures> & Trended;
   readonly provider_errors: Windowed<{ readonly calls: number; readonly errors: number }> & {
     readonly providers: readonly ProviderErrors[];
-  };
+  } & Trended;
   readonly top_skills: { readonly skills: readonly SkillUses[] };
   readonly workspaces: {
     /** Top five by spend over 7 days. */

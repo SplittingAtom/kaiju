@@ -1,10 +1,16 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TeamGitPage } from "./team/git/git-page";
 import { GIT_BASE, ID, adminConnection, list, report, tokenConnection } from "./git-test-data";
-import { forbidNativeConfirm, renderTeam, stubApi, type RecordedCall } from "./testing";
+import {
+  answerConfirm,
+  forbidNativeConfirm,
+  renderTeam,
+  stubApi,
+  type RecordedCall,
+} from "./testing";
 
 const ADMIN = { permissions: ["team.git.manage"] };
 const TOKEN = "github_pat_11SECRETSECRETSECRET0123456789";
@@ -20,7 +26,8 @@ afterEach(() => {
 });
 
 async function openConnect() {
-  await userEvent.click(await screen.findByRole("button", { name: "Connect a git organization" }));
+  const [add] = await screen.findAllByRole("button", { name: "Connect a git organization" });
+  await userEvent.click(add as HTMLElement);
   return within(await screen.findByRole("dialog", { name: "Connect a git organization" }));
 }
 
@@ -462,11 +469,13 @@ describe("Connect: checks and errors (KOBE-761)", () => {
     await stepOne(d, "Forgejo", "https://codeberg.org");
     await d.findByRole("heading", { name: /Step 2 of 3/ });
     await typeToken(d, GITEA_TOKEN)();
+    // A side panel since KOBE-998: Cancel asks before it drops what was typed.
     await userEvent.click(d.getByRole("button", { name: "Cancel" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await answerConfirm("Discard your changes?", "Discard and close");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expectNoSecretInPage();
     expect(document.activeElement).toBe(
-      screen.getByRole("button", { name: "Connect a git organization" }),
+      screen.getAllByRole("button", { name: "Connect a git organization" })[0],
     );
     d = await openConnect();
     expect(d.getByRole("heading", { name: /Step 1 of 3/ })).toBeTruthy();
@@ -492,7 +501,7 @@ describe("Replace credential (KOBE-761 ac-1, ac-2)", () => {
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByRole("article", { name: "infra on Forgejo" });
     await userEvent.click(
-      screen.getByRole("button", { name: "Replace credential for infra on Forgejo" }),
+      screen.getByRole("button", { name: "Replace the credential of infra on Forgejo" }),
     );
     const d = within(
       await screen.findByRole("dialog", { name: "Replace the credential of infra on Forgejo" }),
@@ -517,7 +526,7 @@ describe("Replace credential (KOBE-761 ac-1, ac-2)", () => {
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByRole("article", { name: "acme on GitHub" });
     await userEvent.click(
-      screen.getByRole("button", { name: "Replace credential for acme on GitHub" }),
+      screen.getByRole("button", { name: "Replace the credential of acme on GitHub" }),
     );
     const d = within(await screen.findByRole("dialog"));
     expect(d.getByRole("radio", { name: "GitHub App (recommended)" })).toHaveProperty(

@@ -28,6 +28,7 @@ import {
 import {
   readUiPreferences,
   type CollapsedColumns,
+  type ConsoleTrendDays,
   type RailPanels,
   type RailTab,
   type SplitPanes,
@@ -74,6 +75,8 @@ export interface LayoutPreferences {
   readonly lastSeenReleaseMember?: string;
   /** The newest admin release note seen in What's new (KOBE-1000); absent: never stored. */
   readonly lastSeenReleaseAdmin?: string;
+  /** The console homes' sparkline range in days (KOBE-978); absent is 7. */
+  readonly consoleTrendDays?: ConsoleTrendDays;
   /** The ids of release notes after those marks seen in What's new (KOBE-1010, WN-4). */
   readonly seenReleaseNotes?: readonly string[];
   /** When the account was made (KOBE-1000), as the server answers it; read-only, never saved. */
@@ -107,6 +110,7 @@ const fromWire = (p: UiPreferences): LayoutPreferences => ({
   ...(p.last_seen_release_admin !== undefined
     ? { lastSeenReleaseAdmin: p.last_seen_release_admin }
     : {}),
+  ...(p.console_trend_days !== undefined ? { consoleTrendDays: p.console_trend_days } : {}),
   ...(p.seen_release_notes !== undefined ? { seenReleaseNotes: p.seen_release_notes } : {}),
 });
 
@@ -138,6 +142,9 @@ export function toWire(change: LayoutPreferences): UiPreferences {
     ...(change.lastSeenReleaseAdmin !== undefined
       ? { last_seen_release_admin: change.lastSeenReleaseAdmin }
       : {}),
+    ...(change.consoleTrendDays !== undefined
+      ? { console_trend_days: change.consoleTrendDays }
+      : {}),
     ...(change.seenReleaseNotes !== undefined
       ? { seen_release_notes: [...change.seenReleaseNotes] }
       : {}),
@@ -168,6 +175,7 @@ export function readPreferences(data: unknown): LayoutPreferences {
       split_panes: raw.splitPanes,
       last_seen_release_member: raw.lastSeenReleaseMember,
       last_seen_release_admin: raw.lastSeenReleaseAdmin,
+      console_trend_days: raw.consoleTrendDays,
       seen_release_notes: raw.seenReleaseNotes,
     }),
   );

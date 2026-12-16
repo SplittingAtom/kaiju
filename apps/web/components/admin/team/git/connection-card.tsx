@@ -1,6 +1,13 @@
 "use client";
 
-import { GitBranchIcon } from "lucide-react";
+import {
+  GitBranchIcon,
+  KeyRoundIcon,
+  RefreshCwIcon,
+  SlidersHorizontalIcon,
+  UnplugIcon,
+  type LucideIcon,
+} from "lucide-react";
 import type { GitAdminConnection } from "../../../../lib/admin/api/team/git";
 import { hostAllowed } from "../../../../lib/admin/git/address";
 import { healthMessage } from "../../../../lib/admin/git/errors";
@@ -11,11 +18,23 @@ import {
   hostOf,
   providerName,
 } from "../../../../lib/admin/git/labels";
-import { Badge, Button, Card, Notice, eventTrigger } from "../../../ui/console";
+import { Badge, Card, IconButton, Notice, RowActions, eventTrigger } from "../../../ui/console";
 import { DateTime } from "../../parts";
 import { CapabilityList } from "./test-report";
 
 export type CardAction = "settings" | "replace" | "check" | "disconnect";
+
+/** A card's actions as icons (KOBE-998, LP-2): icon and accessible name, which names the item. */
+const ACTIONS: readonly {
+  readonly action: CardAction;
+  readonly icon: LucideIcon;
+  readonly label: (name: string) => string;
+}[] = [
+  { action: "settings", icon: SlidersHorizontalIcon, label: (n) => `Settings for ${n}` },
+  { action: "replace", icon: KeyRoundIcon, label: (n) => `Replace the credential of ${n}` },
+  { action: "check", icon: RefreshCwIcon, label: (n) => `Check ${n} now` },
+  { action: "disconnect", icon: UnplugIcon, label: (n) => `Disconnect ${n}` },
+];
 
 /** Whether the credential's expiry has passed. */
 export function expired(c: GitAdminConnection, now: number = Date.now()): boolean {
@@ -23,7 +42,10 @@ export function expired(c: GitAdminConnection, now: number = Date.now()): boolea
   return at !== null && new Date(at).getTime() <= now;
 }
 
-/** One connection as a Workspace admin sees it (spec §7): host, credential, level, health. */
+/**
+ * One connection as a Workspace admin sees it (spec §7): host, credential, level, health, with
+ * its actions as icons beside its name (Disconnect in red; the page asks first).
+ */
 export function ConnectionCard({
   connection: c,
   allowedHosts,
@@ -50,6 +72,18 @@ export function ConnectionCard({
         {c.credential.expiresSoon ? (
           <Badge tone="attention">{expired(c) ? "Credential expired" : "Expires soon"}</Badge>
         ) : null}
+        <RowActions className="ms-auto">
+          {ACTIONS.map(({ action, icon, label }) => (
+            <IconButton
+              key={action}
+              icon={icon}
+              label={label(c.displayName)}
+              variant={action === "disconnect" ? "danger" : "default"}
+              disabled={busy}
+              onClick={(e) => onAction(action, eventTrigger(e))}
+            />
+          ))}
+        </RowActions>
       </div>
       {health === "not_allowed" || blocked ? (
         <Notice tone="warn" role="none">
@@ -63,8 +97,8 @@ export function ConnectionCard({
       {health === "failing" ? (
         <Notice tone="error" role="none">
           <p className="m-0">
-            {healthMessage(c.health.lastError)} Check the credential on the host, then use Check now
-            or Replace credential.
+            {healthMessage(c.health.lastError)} Check the credential on the host, then check it
+            again or replace the credential (the icons beside its name).
           </p>
         </Notice>
       ) : null}
@@ -120,33 +154,6 @@ export function ConnectionCard({
             More than Kaiju needs: {c.excessPermissions.join(", ")}.
           </p>
         ) : null}
-      </div>
-      <div className="mt-3 flex flex-wrap gap-1.5">
-        {(
-          [
-            ["settings", "Settings"],
-            ["replace", "Replace credential"],
-            ["check", "Check now"],
-          ] as const
-        ).map(([action, label]) => (
-          <Button
-            key={action}
-            size="sm"
-            disabled={busy}
-            onClick={(e) => onAction(action, eventTrigger(e))}
-          >
-            {label}
-            <span className="sr-only"> for {c.displayName}</span>
-          </Button>
-        ))}
-        <Button
-          size="sm"
-          variant="danger"
-          disabled={busy}
-          onClick={(e) => onAction("disconnect", eventTrigger(e))}
-        >
-          Disconnect<span className="sr-only"> {c.displayName}</span>
-        </Button>
       </div>
     </Card>
   );

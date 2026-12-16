@@ -9,6 +9,8 @@ const MAX_ENTRIES = 500;
 
 export interface TtlCache<T> {
   get(key: string, load: () => Promise<T>): Promise<T>;
+  /** Whether `key` has a fresh answer (KOBE-978: misses are limited separately). */
+  has(key: string): boolean;
 }
 
 export function ttlCache<T>(
@@ -17,6 +19,10 @@ export function ttlCache<T>(
 ): TtlCache<T> {
   const entries = new Map<string, { readonly at: number; readonly value: Promise<T> }>();
   return {
+    has(key) {
+      const hit = entries.get(key);
+      return hit !== undefined && clock() - hit.at < ttlMs;
+    },
     async get(key, load) {
       const now = clock();
       const hit = entries.get(key);

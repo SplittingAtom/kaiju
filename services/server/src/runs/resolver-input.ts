@@ -81,7 +81,7 @@ async function teamSkillAccess(
     LEFT JOIN member_skill_enablements e
       ON e.team_id = s.team_id AND e.team_skill_id = s.id
         AND ${userId === null ? sql`false` : sql`e.user_id = ${userId}`}
-    WHERE s.team_id = ${teamId}`);
+    WHERE s.team_id = ${teamId} AND s.deleted_at IS NULL`);
   const live = rows.filter((r) => !r.archived);
   return {
     required: live.filter((r) => r.access === "required").map((r) => r.slug),
