@@ -15,6 +15,8 @@ import {
   type PresetSchemeToken,
   type SchemeValues,
 } from "./presets";
+import { TONE_CLASS } from "../../components/admin/summary-trend";
+import { TONE_TOKEN, type ChangeTone } from "../admin/trend";
 import { asHex, THEME_DARK, THEME_LIGHT } from "./theme-css-source.test-helpers";
 
 /** KOBE-500 (TH9, ac-2): the presets, `default` = theme.css exactly, every one meets the floor. */
@@ -326,5 +328,43 @@ describe("lane colours", () => {
         .join(" "),
     );
     expect(new Set(palettes).size).toBe(PRESET_IDS.length);
+  });
+});
+
+/** KOBE-1009: the good and bad change colours on the console tiles, in every preset and scheme. */
+describe("the console trend change colours", () => {
+  const surfaces = ["--kaiju-console-bg", "--kaiju-console-panel", "--kaiju-console-page"] as const;
+  const colour = (values: SchemeValues, fixed: ReadonlyMap<string, string>, token: string) => {
+    const read = (t: string): string | null => {
+      const v = (values as Record<string, string>)[t] ?? fixed.get(t) ?? "";
+      const ref = /^var\((--[\w-]+)\)$/.exec(v);
+      return ref ? read(ref[1] as string) : asHex(v);
+    };
+    return read(token);
+  };
+
+  it.each(PRESET_IDS)("%s: text on the tile surfaces is at least 4.5:1", (id) => {
+    for (const [scheme, values, fixed] of [
+      ["light", PRESETS[id].light, THEME_LIGHT],
+      ["dark", PRESETS[id].dark, THEME_DARK],
+    ] as const) {
+      for (const tone of Object.keys(TONE_TOKEN) as ChangeTone[]) {
+        for (const surface of surfaces) {
+          const fg = colour(values, fixed, TONE_TOKEN[tone]);
+          const bg = colour(values, fixed, surface);
+          expect(fg, `${id} ${scheme} ${tone}`).not.toBeNull();
+          expect(bg, `${id} ${scheme} ${surface}`).not.toBeNull();
+          const ratio = contrastRatio(fg as string, bg as string);
+          expect(ratio, `${id} ${scheme}: ${tone} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
+  it("good is the running colour and bad the failed colour, the classes the badge uses", () => {
+    for (const tone of Object.keys(TONE_TOKEN) as ChangeTone[]) {
+      const name = TONE_TOKEN[tone].replace(/^--kaiju-/, "").replace(/^console-/, "console-");
+      expect(TONE_CLASS[tone], tone).toBe(`text-${name}`);
+    }
   });
 });

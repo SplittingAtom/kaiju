@@ -56,7 +56,8 @@ never to store secrets or passwords in memory; do not ask it to.
 The agent cannot change or archive memories. Ask "What do you know about my old manager?" or
 "Forget that I prefer euros": the agent finds the memory and shows it with an **Open in Memory**
 link under its tool call. The link opens **My memory** with that memory first, under **Opened
-from a conversation**, where **Archive** is one click and **Undo** puts it back. An archived
+from a conversation**, where **Edit** opens the memory in the same side panel as in the lists,
+and **Archive** is one click and **Undo** puts it back. An archived
 memory is never given to a run again, and a search no longer finds it. Workspace and site
 memories open read-only there: their curators change them. A site memory carries the label
 **Set by the Site**.

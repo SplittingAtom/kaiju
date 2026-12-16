@@ -74,7 +74,8 @@ export const TREND_META: Readonly<Partial<Record<TileKind, TrendMeta>>> = {
 
 const unitOf = (m: TrendMeta, v: number) => (v === 1 ? m.unit.one : m.unit.other);
 
-const TONE_CLASS: Readonly<Record<ChangeTone, string>> = {
+/** Written out for Tailwind; `TONE_TOKEN` (lib/admin/trend.ts) names the tokens they use. */
+export const TONE_CLASS: Readonly<Record<ChangeTone, string>> = {
   good: "text-status-running",
   bad: "text-status-failed",
   neutral: "text-console-muted",
