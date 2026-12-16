@@ -131,6 +131,14 @@ describe("wire", () => {
     });
   });
 
+  it("reads and writes the console sparklines' range (KOBE-978)", () => {
+    expect(readPreferences({ preferences: { consoleTrendDays: 30 } })).toEqual({
+      consoleTrendDays: 30,
+    });
+    expect(readPreferences({ preferences: { consoleTrendDays: 14 } })).toEqual({});
+    expect(toWire({ consoleTrendDays: 7 })).toEqual({ console_trend_days: 7 });
+  });
+
   it("reads and writes the seen release notes' ids (KOBE-1010)", () => {
     const ids = ["2026-12-11-2100-a", "2026-12-12-0900-b"];
     expect(readPreferences({ preferences: { seenReleaseNotes: ids } })).toEqual({

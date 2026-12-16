@@ -1,0 +1,6 @@
+title: Sparklines and trends in the console health tiles
+summary: The Health and usage tiles on the Site and Team console homes now show a 7- or 30-day sparkline, the period's total and its change against the period before. Pick 7d or 30d above the tiles; your choice is remembered.
+guide: admin/team-admin.md#trends
+audience: admin
+area: Team admin
+icon: activity

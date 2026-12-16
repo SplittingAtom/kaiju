@@ -1,9 +1,17 @@
 /**
  * Console homes: summary tiles (`GET /v1/team/summary`, `GET /v1/site/summary`, KOBE-852). One
  * entry per tile the caller's role may open; figures for the last 24 hours (`day`) and 7 days
- * (`week`). A tile whose figures failed comes with `error: true` and no `data`.
+ * (`week`). A tile whose figures failed comes with `error: true` and no `data`. The numeric tiles
+ * also carry `trend`, a daily series over `range` in the viewer's time zone (KOBE-978).
  */
 import { apiRequest, type ApiResult } from "../../api/client";
+import type { Trend, TrendRange } from "../trend";
+
+/** The tiles with a daily series and a sparkline (KOBE-978, SP-1). */
+export interface Trended {
+  /** Absent from an older server. */
+  readonly trend?: Trend;
+}
 
 export interface Windowed<T> {
   readonly day: T;
@@ -62,17 +70,18 @@ export interface SystemCheck {
 }
 
 export interface TileData {
-  readonly runs: Windowed<RunFigures>;
-  readonly failures: Windowed<FailureFigures>;
-  readonly usage: Windowed<UsageFigures> & { readonly budget: BudgetFigures };
-  readonly approvals: Windowed<ApprovalFigures>;
-  readonly provider_errors: Windowed<{ readonly calls: number; readonly errors: number }> & {
-    readonly providers: readonly {
-      readonly provider: string;
-      readonly day: number;
-      readonly week: number;
-    }[];
-  };
+  readonly runs: Windowed<RunFigures> & Trended;
+  readonly failures: Windowed<FailureFigures> & Trended;
+  readonly usage: Windowed<UsageFigures> & { readonly budget: BudgetFigures } & Trended;
+  readonly approvals: Windowed<ApprovalFigures> & Trended;
+  readonly provider_errors: Windowed<{ readonly calls: number; readonly errors: number }> &
+    Trended & {
+      readonly providers: readonly {
+        readonly provider: string;
+        readonly day: number;
+        readonly week: number;
+      }[];
+    };
   readonly top_skills: {
     readonly skills: readonly {
       readonly name: string;
@@ -99,14 +108,30 @@ export type Tile = {
 export interface Summary {
   /** Unknown kinds (a newer server) are skipped by the page. */
   readonly tiles: readonly Tile[];
+  /** The series' range and time zone; absent from an older server. */
+  readonly range?: { readonly days: number; readonly timeZone: string };
   readonly windows: { readonly day: string; readonly week: string };
   readonly generatedAt: string;
 }
 
-export function getTeamSummary(teamId: string): Promise<ApiResult<Summary>> {
-  return apiRequest<Summary>("/v1/team/summary", { teamId });
+/** The browser's IANA time zone (the series count the viewer's calendar days); UTC if unknown. */
+export function viewerTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
 }
 
-export function getSiteSummary(): Promise<ApiResult<Summary>> {
-  return apiRequest<Summary>("/v1/site/summary");
+/** `?days=7&tz=Europe%2FLondon` */
+export function summaryQuery(days: TrendRange, timeZone: string = viewerTimeZone()): string {
+  return `?${new URLSearchParams({ days: String(days), tz: timeZone }).toString()}`;
+}
+
+export function getTeamSummary(teamId: string, days: TrendRange): Promise<ApiResult<Summary>> {
+  return apiRequest<Summary>(`/v1/team/summary${summaryQuery(days)}`, { teamId });
+}
+
+export function getSiteSummary(days: TrendRange): Promise<ApiResult<Summary>> {
+  return apiRequest<Summary>(`/v1/site/summary${summaryQuery(days)}`);
 }

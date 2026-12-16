@@ -11,6 +11,7 @@ import {
   windowsAt,
   type SummaryWindows,
 } from "./queries.js";
+import { approvalTrend, runTrends, usageTrends, type TrendWindow } from "./trends.js";
 import { settleTile, type Tile, type TileData, type TeamTileKind } from "./tiles.js";
 
 interface TeamTileDef<K extends TeamTileKind> {
@@ -30,8 +31,12 @@ interface LoadContext {
   readonly tx: KaijuTx;
   readonly teamId: string;
   readonly w: SummaryWindows;
+  readonly trend: TrendWindow;
   readonly runs: () => ReturnType<typeof runFigures>;
   readonly usage: () => ReturnType<typeof usageFigures>;
+  /** The daily series (KOBE-978), shared the same way. */
+  readonly runTrends: () => ReturnType<typeof runTrends>;
+  readonly usageTrends: () => ReturnType<typeof usageTrends>;
 }
 
 const def = <K extends TeamTileKind>(d: TeamTileDef<K>): TeamTileDef<K> => d;
@@ -45,7 +50,7 @@ export const TEAM_TILES = [
     kind: "runs",
     permission: "team.members.manage",
     href: "/admin/team/usage",
-    load: (c) => c.runs(),
+    load: async (c) => ({ ...(await c.runs()), trend: (await c.runTrends()).runs }),
   }),
   def({
     kind: "failures",
@@ -58,6 +63,7 @@ export const TEAM_TILES = [
       return {
         day: { ...runs.day, ...calls.day },
         week: { ...runs.week, ...calls.week },
+        trend: (await c.runTrends()).failedRuns,
       };
     },
   }),
@@ -72,6 +78,7 @@ export const TEAM_TILES = [
         day: strip(u.day),
         week: strip(u.week),
         budget: await teamBudgetFigures(c.tx, c.teamId, c.w.now),
+        trend: (await c.usageTrends()).costUsd,
       };
     },
   }),
@@ -79,7 +86,10 @@ export const TEAM_TILES = [
     kind: "approvals",
     permission: "team.audit.read",
     href: "/admin/team/audit?category=approval",
-    load: (c) => approvalFigures(c.tx, c.teamId, c.w),
+    load: async (c) => ({
+      ...(await approvalFigures(c.tx, c.teamId, c.w)),
+      trend: await approvalTrend(c.tx, c.teamId, c.trend),
+    }),
   }),
   def({
     kind: "provider_errors",
@@ -91,6 +101,7 @@ export const TEAM_TILES = [
         day: { calls: u.day.calls, errors: u.day.providerErrors },
         week: { calls: u.week.calls, errors: u.week.providerErrors },
         providers: await providerErrors(c.tx, c.teamId, c.w),
+        trend: (await c.usageTrends()).providerErrors,
       };
     },
   }),
@@ -116,6 +127,7 @@ export async function teamSummary(
   teamId: string,
   permissions: ReadonlySet<TeamPermission>,
   onError: (kind: string, err: unknown) => void,
+  trend: TrendWindow,
   now: Date = new Date(),
 ): Promise<Tile[]> {
   const w = windowsAt(now);
@@ -124,6 +136,8 @@ export async function teamSummary(
     // The first tile to need a shared figure queries it in its own savepoint; later ones reuse it.
     let runs: ReturnType<typeof runFigures> | undefined;
     let usage: ReturnType<typeof usageFigures> | undefined;
+    let rt: ReturnType<typeof runTrends> | undefined;
+    let ut: ReturnType<typeof usageTrends> | undefined;
     const out: Tile[] = [];
     for (const t of allowed) {
       const load = t.load as (c: LoadContext) => Promise<never>;
@@ -137,8 +151,11 @@ export async function teamSummary(
                 tx: sp,
                 teamId,
                 w,
+                trend,
                 runs: () => (runs ??= runFigures(sp, teamId, w)),
                 usage: () => (usage ??= usageFigures(sp, teamId, w)),
+                runTrends: () => (rt ??= runTrends(sp, teamId, trend)),
+                usageTrends: () => (ut ??= usageTrends(sp, teamId, trend)),
               }),
             ),
           onError,

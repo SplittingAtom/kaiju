@@ -45,6 +45,8 @@ import { z } from "zod";
  * `seen_release_notes` (KOBE-1010): the ids of the notes after the marks the member has seen, at
  * most {@link SEEN_RELEASE_NOTES_MAX} (room left under the column's 4096-byte bound); the client keeps it short (only notes still in its bundle,
  * old runs folded into the marks) and sends the whole list on each change.
+ * `console_trend_days` (KOBE-978, SP-2): the range of the console homes' sparklines, 7 or 30
+ * days; absent is 7.
  *
  * `GET` also answers `account_created_at` (KOBE-1000): when the caller's account was made, so the
  * dialog shows a brand-new account nothing until the next build. Read-only; never stored here.
@@ -84,6 +86,10 @@ export const WORKBENCH_EDITOR_WIDTH_BOUNDS = { min: 320, max: 8192 } as const;
  * folders and the threads is decided on the screen it is applied to).
  */
 export const THREADS_FILE_RAIL_WIDTH_BOUNDS = { min: 240, max: 8192 } as const;
+
+/** The console homes' sparkline ranges in days (KOBE-978). */
+export const CONSOLE_TREND_DAYS = [7, 30] as const;
+export type ConsoleTrendDays = (typeof CONSOLE_TREND_DAYS)[number];
 
 /** The rail's panels on screen (KOBE-419): one of them, or both. */
 export const RAIL_PANELS = ["both", "threads", "files"] as const;
@@ -204,6 +210,7 @@ export const uiPreferencesSchema = z.strictObject({
   split_panes: splitPanesSchema.optional(),
   last_seen_release_member: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
   last_seen_release_admin: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
+  console_trend_days: z.union(CONSOLE_TREND_DAYS.map((d) => z.literal(d))).optional(),
   seen_release_notes: z
     .array(z.string().regex(RELEASE_NOTE_ID_PATTERN))
     .max(SEEN_RELEASE_NOTES_MAX)
