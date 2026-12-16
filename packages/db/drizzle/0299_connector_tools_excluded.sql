@@ -1,2 +1,0 @@
-ALTER TABLE "connectors" ADD COLUMN "tools_excluded" jsonb DEFAULT '[]'::jsonb NOT NULL;--> statement-breakpoint
-ALTER TABLE "connectors" ADD CONSTRAINT "connectors_tools_excluded" CHECK (jsonb_typeof("connectors"."tools_excluded") = 'array');
