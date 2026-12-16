@@ -34,6 +34,9 @@ import { createInternalTelemetryRoutes, type InternalTelemetryDeps } from "./int
  * POST /internal/v1/mcp/connectors/{id}/grant `{refresh?: "force"}` → 200 `{kind: "api_key", api_key}` for
  *      the sandbox's own user only (KOBE-108); `refresh: "force"` (KOBE-778) refreshes an OAuth
  *      token the upstream refused; 404 `not_connected` | `connector_not_available`, 503 `unavailable`
+ * POST /internal/v1/mcp/connectors/{id}/step-up `{source: "member" | "member_site", scope}` → 204
+ *      (KOBE-1014: an upstream 403 `insufficient_scope`; kept on that credential for the next
+ *      reconnect) | 404 `not_connected`
  * POST /internal/v1/mcp/connectors/{id}/results `{ticket, input, result}` (KOBE-438) → 201
  *      `{storage}`; 403 `ticket_invalid`, 409 `run_not_active`, 429 `too_many_unclaimed` (the allow's `app_capture.ticket`, MCP Apps)
  * POST /internal/v1/mcp/git/list, /git/calls → the same for the built-in git connector (KOBE-762).
@@ -85,6 +88,19 @@ const callBodySchema = z.strictObject({
 
 /** The grant endpoint's optional body (KOBE-778): ask for a refresh the upstream made necessary. */
 const grantBodySchema = z.object({ refresh: z.literal("force").optional() });
+
+/**
+ * A step-up report (KOBE-1014): the scope a 403 `insufficient_scope` challenge named (RFC 6750
+ * scope-tokens, space-separated; empty when the challenge named none) and whose credential the
+ * proxy used.
+ */
+const stepUpBodySchema = z.strictObject({
+  source: z.enum(["member", "member_site"]),
+  scope: z
+    .string()
+    .max(2048)
+    .regex(/^[\x20\x21\x23-\x5b\x5d-\x7e]*$/),
+});
 
 const digest = (value: string) => createHash("sha256").update(value).digest();
 
@@ -209,6 +225,32 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
       return notFound(c, "not_connected", "No key stored.");
     }
     return c.json({ code: "unavailable", message: "Credential unavailable." }, 503);
+  });
+
+  // OAuth step-up (KOBE-1014): the upstream refused a call for a missing scope. Kept on the
+  // sandbox user's own credential, so their next reconnect asks for it; never a token.
+  mcp.post("/connectors/:id/step-up", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    if (!id.success) return notFound(c, "connector_not_available", "Not found.");
+    const body = stepUpBodySchema.safeParse(await readJson(c, null));
+    if (!body.success) return invalidRequest(c, "Invalid step-up report.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    if (auth.principal.evalThreadId !== undefined) {
+      return notFound(c, "not_connected", "No personal keys in skill evals.");
+    }
+    const wait = decideLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      return c.json({ code: "rate_limited", message: "Too many calls." }, 429);
+    }
+    const recorded = await deps.mcp.recordStepUp(
+      auth.principal,
+      id.data,
+      body.data.source,
+      body.data.scope.trim(),
+    );
+    return recorded ? c.body(null, 204) : notFound(c, "not_connected", "No OAuth sign-in stored.");
   });
 
   mcp.post("/connectors/:id/calls", async (c) => {

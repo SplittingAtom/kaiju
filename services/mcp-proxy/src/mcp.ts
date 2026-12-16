@@ -65,6 +65,13 @@ const isObject = (v: unknown): v is Record<string, unknown> =>
 const FORBIDDEN_MESSAGE =
   "The connector's server refused this call: your account does not have the permission it needs.";
 
+/**
+ * An upstream 403 `insufficient_scope` (KOBE-1014): the member's OAuth sign-in lacks a permission
+ * the tool needs; reconnecting asks the service for it (the union of old and new scopes).
+ */
+const STEP_UP_MESSAGE =
+  "The connector's server needs more permissions for this tool than your sign-in granted. Ask the person to reconnect the connector in My connectors (it asks the service for the extra permissions), then try again.";
+
 /** A tool error the model sees (MCP `isError` result): the call did not run upstream. */
 function toolError(id: JsonRpcId, text: string) {
   return rpcResult(id, { content: [{ type: "text", text }], isError: true });
@@ -543,6 +550,15 @@ async function decideAndForward(
     log({ outcome: "upstream_failed", reason: result.failure, credential: credentials.credential });
     if (result.failure === "rpc_error") return [rpcError(id, result.code, result.message)];
     if (result.failure === "auth_required" && result.authStatus === 403) {
+      const source = credentials.credential;
+      if (
+        result.stepUpScope !== undefined &&
+        decision.connector.auth_kind === "oauth" &&
+        (source === "member" || source === "member_site")
+      ) {
+        await deps.server.reportStepUp?.(ctx.token, ctx.connectorId, source, result.stepUpScope);
+        return [toolError(id, STEP_UP_MESSAGE)];
+      }
       return [toolError(id, FORBIDDEN_MESSAGE)];
     }
     return [toolError(id, UPSTREAM_MESSAGES[result.failure])];

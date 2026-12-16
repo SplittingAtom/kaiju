@@ -248,7 +248,7 @@ export function siteGrantStore(db: KaijuDb, subject: Subject): GrantStore {
             connectorId,
             name: stale.connectorName,
             userId,
-            reason: reason === "rejected" ? "refresh_rejected" : "no_refresh_token",
+            reason: reason === "rejected" ? "refresh_rejected" : reason,
           },
         });
         return true;

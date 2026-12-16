@@ -4,6 +4,7 @@ import { users } from "./auth.js";
 import {
   CONNECTOR_GRANT_HINT_MAX,
   CONNECTOR_GRANT_SEALED_MAX,
+  STEP_UP_SCOPE_MAX,
   type ConnectorGrantKind,
 } from "./connector-grants.js";
 import { connectors } from "./connectors.js";
@@ -48,9 +49,15 @@ export const memberConnectorCredentials = pgTable(
     refreshLeaseUntil: timestamp({ withTimezone: true }),
     /** Random id of the refresh holding the lease; only it may write the result or drop the row. */
     refreshLeaseOwner: uuid(),
+    /** OAuth step-up scopes still to ask for (KOBE-1014), as on `connector_grants`. Not secret. */
+    stepUpScope: text(),
   },
   (t) => [
     primaryKey({ columns: [t.userId, t.connectorId] }),
+    check(
+      "member_connector_credentials_step_up_scope",
+      sql`char_length(${t.stepUpScope}) <= ${sql.raw(String(STEP_UP_SCOPE_MAX))}`,
+    ),
     check("member_connector_credentials_kind", sql`${t.kind} IN ('api_key', 'oauth')`),
     check(
       "member_connector_credentials_sealed",

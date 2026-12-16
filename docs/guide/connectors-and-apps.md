@@ -115,6 +115,24 @@ sign-in Kaiju cannot renew (the service gave no renewal token and the sign-in ra
 connected** again. Starting a connection is limited to 30 tries in 10
 minutes per person ("Too many connection attempts. Try again in a few minutes.").
 
+#### When a tool needs more permissions
+
+A service may refuse a tool call because your sign-in did not grant a permission that tool needs
+(for example, you allowed reading but the tool writes). The agent then tells you to reconnect, and
+the connector's row shows **More permissions needed** and its card says "A tool needed permissions this sign-in does not
+have. Sign in again to grant them." Press **Reconnect** (or **Sign in again**): Kaiju asks the
+service for the permissions you already granted plus the ones the tool needed, so you keep what
+you had. Allow them at the service, then ask the agent to try again. The note goes away once you
+have signed in again.
+
+#### When the service moves its sign-in
+
+Each sign-in belongs to the sign-in server (the authorization server) that issued it. If a
+connector's service moves to another sign-in server, Kaiju does not send your old sign-in there:
+the next time it would renew it, Kaiju deletes it (audited as `mcp.grant.refresh_failed` or
+`mcp.site_credential.removed`, reason `issuer_changed`) and the card shows **Not connected**.
+Connect again; your earlier permissions are not carried over to the new server.
+
 ### Connectors that need an API key
 
 - **For all Workspaces** shows **No key set**; paste your key in **API key for all Workspaces**

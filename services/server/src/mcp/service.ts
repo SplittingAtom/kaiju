@@ -2,6 +2,8 @@ import { withTeam, type Envelope, type KaijuDb, type PinnedTool } from "@kaiju/d
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
 import { RefreshGate } from "../connectors/oauth/refresh-gate.js";
+import { issuerCache, type IssuerLookup } from "../connectors/oauth/issuer-cache.js";
+import { recordStepUp } from "../connectors/step-up.js";
 import type { OauthIo } from "../connectors/oauth/http.js";
 import { revealCredential, type RefreshSupport, type RevealOutcome } from "../connectors/grants.js";
 import { createRateLimiter } from "../sandbox/rate-limit.js";
@@ -46,6 +48,17 @@ export interface McpService {
    */
   revealForMember(teamId: string, userId: string, connectorId: string): Promise<RevealOutcome>;
   /**
+   * OAuth step-up (KOBE-1014): the upstream refused a call with 403 `insufficient_scope` naming
+   * `scope`; kept on the principal's own credential (`source`: the one the proxy used) for the
+   * next reconnect. False when there is no such OAuth credential or the connector is in no run.
+   */
+  recordStepUp(
+    principal: McpPrincipal,
+    connectorId: string,
+    source: "member" | "member_site",
+    scope: string,
+  ): Promise<boolean>;
+  /**
    * This process's OAuth refresh support (one gate shared with the reveals above), for the
    * connector probes that use a site admin's own OAuth grant (KOBE-784); unset without `oauthIo`.
    */
@@ -64,6 +77,8 @@ export interface McpServiceOptions {
   readonly now?: () => Date;
   /** Pinned-address client for OAuth token refresh (KOBE-110); unset: expired tokens are not refreshed. */
   readonly oauthIo?: OauthIo;
+  /** Which issuer a connector names now, for the refresh's issuer check (default: the process cache). */
+  readonly issuers?: IssuerLookup;
   /** MCP Apps capture tickets (KOBE-438); unset: results are never captured. */
   readonly captureKey?: Buffer;
 }
@@ -97,7 +112,11 @@ async function auditListRefused(
 }
 
 export function createMcpService(options: McpServiceOptions): McpService {
-  const refresh = options.oauthIo && { io: options.oauthIo, gate: new RefreshGate() };
+  const refresh = options.oauthIo && {
+    io: options.oauthIo,
+    gate: new RefreshGate(),
+    issuers: options.issuers ?? issuerCache,
+  };
   const deniedAudits = createRateLimiter(DENIED_AUDIT_RATE);
   const deps = {
     db: options.db,
@@ -168,6 +187,15 @@ export function createMcpService(options: McpServiceOptions): McpService {
       return reveal(principal.teamId, principal.userId, connectorId, revealOptions?.force === true);
     },
     revealForMember: (teamId, userId, connectorId) => reveal(teamId, userId, connectorId),
+    async recordStepUp(principal, connectorId, source, scope) {
+      if (!(await inSomeRun(principal, connectorId))) return false;
+      return recordStepUp(
+        options.db,
+        { teamId: principal.teamId, userId: principal.userId, connectorId },
+        source,
+        scope,
+      );
+    },
     ...(refresh ? { oauthRefresh: refresh } : {}),
   };
 }

@@ -104,7 +104,12 @@ function upstreamErrorIn(err: unknown): UpstreamError | undefined {
 /** Maps what the SDK threw (and what the exchanges recorded) to the proxy's failure kinds. */
 export function failureOf(err: unknown, leg: Leg, signal: AbortSignal): UpstreamResult {
   if (leg.authStatus !== undefined) {
-    return { ok: false, failure: "auth_required", authStatus: leg.authStatus };
+    return {
+      ok: false,
+      failure: "auth_required",
+      authStatus: leg.authStatus,
+      ...(leg.stepUpScope === undefined ? {} : { stepUpScope: leg.stepUpScope }),
+    };
   }
   if (leg.failure !== undefined) return { ok: false, failure: leg.failure };
   const known = upstreamErrorIn(err);
@@ -272,7 +277,7 @@ async function attempt(
         if (failed.ok || failed.failure === "rpc_error" || answeredByUpstream(err, leg)) {
           return failed;
         }
-        throw new UpstreamError(failed.failure, failed.authStatus);
+        throw new UpstreamError(failed.failure, failed.authStatus, failed.stepUpScope);
       }
     };
     const result = await run(next);
@@ -283,7 +288,12 @@ async function attempt(
       err instanceof UpstreamError
         ? err.authStatus === undefined
           ? { ok: false, failure: err.failure }
-          : { ok: false, failure: err.failure, authStatus: err.authStatus }
+          : {
+              ok: false,
+              failure: err.failure,
+              authStatus: err.authStatus,
+              ...(err.stepUpScope === undefined ? {} : { stepUpScope: err.stepUpScope }),
+            }
         : failureOf(err, state.leg, call.signal);
     const staleHint =
       hint !== undefined && !connected && !result.ok && STALE_ERA.has(result.failure);

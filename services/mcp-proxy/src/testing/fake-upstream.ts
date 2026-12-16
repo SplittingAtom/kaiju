@@ -18,6 +18,8 @@ export interface FakeUpstreamOptions {
   acceptBearer?: string;
   /** The status `acceptBearer` refuses with (default 401; 403 for insufficient scope). */
   refuseStatus?: number;
+  /** The `WWW-Authenticate` header of that refusal (e.g. an `insufficient_scope` challenge). */
+  refuseChallenge?: string;
   /** Delay before answering tools/call. */
   delayMs?: number;
   /** Bytes of padding in the tools/call result. */
@@ -111,7 +113,12 @@ export class FakeUpstream {
       return;
     }
     if (o.acceptBearer !== undefined && req.headers.authorization !== `Bearer ${o.acceptBearer}`) {
-      res.writeHead(o.refuseStatus ?? 401).end();
+      res
+        .writeHead(
+          o.refuseStatus ?? 401,
+          o.refuseChallenge === undefined ? {} : { "www-authenticate": o.refuseChallenge },
+        )
+        .end();
       return;
     }
     if (o.session && method !== "initialize" && req.headers["mcp-session-id"] !== "sess-1") {

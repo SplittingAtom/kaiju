@@ -230,13 +230,17 @@ const grantSummary = obj({
   created_at: dateTime,
   updated_at: dateTime,
 });
-/** The list adds whether Kaiju renews an OAuth grant by itself (KOBE-835). */
+/**
+ * The list adds whether Kaiju renews an OAuth grant by itself (KOBE-835) and whether a tool call
+ * needed permissions it lacks, so reconnecting asks for more (`more_access`, KOBE-1014).
+ */
 const listedGrant = obj({
   connector_id: uuid,
   hint: str,
   kind: oneOfStrings(...CONNECTOR_GRANT_KIND_VALUES),
   expires_at: nullable(dateTime),
   refreshable: bool,
+  more_access: bool,
   created_at: dateTime,
   updated_at: dateTime,
 });

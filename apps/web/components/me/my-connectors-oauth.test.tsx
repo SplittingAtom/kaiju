@@ -164,6 +164,22 @@ describe("My connectors: OAuth (KOBE-835)", () => {
     expect(since.querySelector("time")?.getAttribute("datetime")).toBe("2026-11-20T10:00:00Z");
   });
 
+  it("asks for a reconnect when a tool needed more permissions (KOBE-1014)", async () => {
+    routes([{ ...grant(FUTURE, true), more_access: true }], {
+      [START]: [200, { authorization_url: AUTHORIZE }],
+    });
+    renderTeam(<MyConnectorsPage />, MEMBER);
+    expect(
+      within(
+        must((await screen.findByRole("rowheader", { name: "massive" })).closest("tr")),
+      ).getByText("More permissions needed"),
+    ).toBeTruthy();
+    await openConnector("massive");
+    expect(await card().findByText(/needed permissions this sign-in does not have/)).toBeTruthy();
+    await userEvent.click(card().getByRole("button", { name: "Reconnect massive" }));
+    await vi.waitFor(() => expect(assign).toHaveBeenCalledWith(AUTHORIZE));
+  });
+
   it("says the sign-in expired only when Kaiju cannot renew it, and offers Reconnect", async () => {
     routes([grant(PAST, false)], { [START]: [200, { authorization_url: AUTHORIZE }] });
     renderTeam(<MyConnectorsPage />, MEMBER);

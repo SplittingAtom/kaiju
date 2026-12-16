@@ -20,6 +20,8 @@ export interface SiteCredential {
   readonly expiresAt: string | null;
   /** OAuth: Kaiju holds a refresh token, so a past `expiresAt` is not an expired sign-in. */
   readonly refreshable: boolean;
+  /** OAuth: a tool call needed permissions this sign-in lacks (KOBE-1014); older servers omit it. */
+  readonly moreAccess?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

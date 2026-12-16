@@ -26,3 +26,28 @@ describe("the built-in connectors' internal paths (KOBE-826)", () => {
     expect(builtinPath("git")).toBe("git");
   });
 });
+
+describe("step-up reports (KOBE-1014)", () => {
+  it("posts the source and scope with the sandbox token and says whether it was stored", async () => {
+    const sent: { url: string; init: RequestInit | undefined }[] = [];
+    let status = 204;
+    const server = createPolicyServer({
+      baseUrl: "http://server:8082",
+      internalKey: "k".repeat(40),
+      timeoutMs: 1_000,
+      fetch: (async (url: unknown, init?: RequestInit) => {
+        sent.push({ url: String(url), init });
+        return new Response(null, { status });
+      }) as typeof fetch,
+    });
+    expect(await server.reportStepUp?.("tok", "c-1", "member_site", "a b")).toBe(true);
+    status = 404;
+    expect(await server.reportStepUp?.("tok", "c-1", "member", "")).toBe(false);
+    expect(new URL(sent[0]?.url ?? "").pathname).toBe("/internal/v1/mcp/connectors/c-1/step-up");
+    expect(JSON.parse(String(sent[0]?.init?.body))).toEqual({
+      source: "member_site",
+      scope: "a b",
+    });
+    expect((sent[0]?.init?.headers as Record<string, string>)["kaiju-sandbox-token"]).toBe("tok");
+  });
+});

@@ -20,6 +20,11 @@ export interface ConnectorGrant {
    * not an expired sign-in (KOBE-835). Always false for API keys; older servers omit it.
    */
   readonly refreshable?: boolean;
+  /**
+   * OAuth: a tool call needed permissions this sign-in lacks (KOBE-1014); reconnecting asks the
+   * service for them. Older servers omit it.
+   */
+  readonly moreAccess?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }

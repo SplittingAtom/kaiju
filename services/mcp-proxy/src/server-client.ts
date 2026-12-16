@@ -155,6 +155,17 @@ export interface PolicyServer {
     input: Record<string, unknown>,
     result: Record<string, unknown>,
   ): Promise<boolean>;
+  /**
+   * OAuth step-up (KOBE-1014): the upstream refused a call with 403 `insufficient_scope`; the
+   * server keeps the scope on the credential the proxy used (`source`), so the member's next
+   * reconnect asks for it. True when stored; never throws. Optional: older test doubles omit it.
+   */
+  reportStepUp?(
+    token: string,
+    connectorId: string,
+    source: "member" | "member_site",
+    scope: string,
+  ): Promise<boolean>;
 }
 
 export interface PolicyServerOptions {
@@ -300,6 +311,37 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     }
   }
 
+  async function reportStepUp(
+    token: string,
+    connectorId: string,
+    source: "member" | "member_site",
+    scope: string,
+  ): Promise<boolean> {
+    try {
+      const res = await doFetch(
+        `${options.baseUrl}/internal/v1/mcp/connectors/${encodeURIComponent(connectorId)}/step-up`,
+        {
+          method: "POST",
+          headers: injectTraceHeaders(
+            withLegacyHeaderNames({
+              authorization: `Bearer ${options.internalKey}`,
+              "kaiju-sandbox-token": token,
+              "content-type": "application/json",
+            }),
+          ),
+          body: JSON.stringify({ source, scope }),
+          signal: AbortSignal.timeout(options.timeoutMs),
+          redirect: "error",
+        },
+      );
+      await res.body?.cancel();
+      return res.status === 204;
+    } catch (error) {
+      options.onError?.(error);
+      return false;
+    }
+  }
+
   const callBody = (query: Omit<CallQuery, "connectorId">) => ({
     tool: query.tool,
     arguments: query.arguments,
@@ -310,6 +352,7 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
   return {
     fetchGrant,
     reportResult,
+    reportStepUp,
     kaijuList: (token, builtin = "kaiju") =>
       post(`/${builtinPath(builtin)}/list`, token, undefined, toolsResponseSchema),
     kaijuCall: (token, query, builtin = "kaiju") =>
