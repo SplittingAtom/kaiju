@@ -160,8 +160,13 @@ export interface OauthCredential {
   readonly kind?: "api_key" | "oauth";
   readonly expiresAt?: string | null;
   readonly refreshable?: boolean;
+  readonly moreAccess?: boolean;
   readonly createdAt: string;
 }
+
+/** Shown under a working sign-in that a tool call found short of permissions (KOBE-1014). */
+export const MORE_ACCESS_TEXT =
+  "A tool needed permissions this sign-in does not have. Sign in again to grant them.";
 
 export function OauthRow({
   credential,
@@ -200,6 +205,7 @@ export function OauthRow({
   let detail: ReactNode = null;
   if (state === "not_connected") detail = <span>{texts.notConnected}</span>;
   else if (state === "expired") detail = <span>{texts.expired}</span>;
+  else if (credential?.moreAccess === true) detail = <span>{MORE_ACCESS_TEXT}</span>;
   else if (credential) {
     detail = (
       <span>

@@ -160,8 +160,8 @@ export async function loadGrant(tx: KaijuTx, s: Subject): Promise<GrantLookup> {
 export const readGrant = (db: KaijuDb, s: Subject): Promise<GrantLookup> =>
   withTeam(db, s.teamId, (tx) => loadGrant(tx, s));
 
-/** Why a stored OAuth credential was dropped by a refresh (KOBE-110). */
-export type DropReason = "rejected" | "no_refresh_token";
+/** Why a stored OAuth credential was dropped by a refresh (KOBE-110; `issuer_changed` KOBE-1014). */
+export type DropReason = "rejected" | "no_refresh_token" | "issuer_changed";
 
 /**
  * Where a member credential lives (KOBE-934): their grant in the team (`connector_grants`) or their

@@ -55,7 +55,16 @@ const t = (name: string, extra: Record<string, unknown> = {}) => ({
 const READ = { annotations: { readOnlyHint: true } };
 const TOOLS = [
   t("open_explorer", { ...READ, _meta: { ui: { resourceUri: "ui://cat/explorer" } } }),
-  t("preview_table", { ...READ, _meta: { ui: { visibility: ["app"] } } }),
+  // KOBE-1013: its `table` argument also travels as the Mcp-Param-Table header.
+  t("preview_table", {
+    ...READ,
+    _meta: { ui: { visibility: ["app"] } },
+    inputSchema: {
+      type: "object",
+      properties: { table: { type: "string", "x-mcp-header": "Table" } },
+      additionalProperties: false,
+    },
+  }),
   t("query_sql", { ...READ, _meta: { ui: { visibility: ["model"] } } }),
   t("drop_table", { annotations: { destructiveHint: true } }),
   {
@@ -238,6 +247,8 @@ describe("app calls (ac-1, ac-4)", () => {
         url: "https://apps4-none.example/mcp",
         tool: "preview_table",
         arguments: { table: "t" },
+        // From the pinned declaration; the proxy reads the value from these arguments.
+        paramHeaders: [{ argument: ["table"], name: "Table" }],
       },
     ]);
     const [row] = await audits(id);

@@ -48,8 +48,15 @@ export interface UpstreamTransport {
   readonly legacy: LegacyVerdicts;
 }
 
-/** One JSON-RPC request in a session: its `result` object, or the failure. */
-export type Next = (method: string, params: Record<string, unknown>) => Promise<UpstreamResult>;
+/**
+ * One JSON-RPC request in a session: its `result` object, or the failure. `headers`: extra HTTP
+ * headers for this request (`Mcp-Param-*`, KOBE-1013), sent only when the session is modern.
+ */
+export type Next = (
+  method: string,
+  params: Record<string, unknown>,
+  headers?: Readonly<Record<string, string>>,
+) => Promise<UpstreamResult>;
 
 /** Results are taken as the upstream sent them (any JSON object); callers check what they use. */
 const ANY_RESULT: StandardSchemaV1<unknown, Record<string, unknown>> = {
@@ -104,7 +111,12 @@ function upstreamErrorIn(err: unknown): UpstreamError | undefined {
 /** Maps what the SDK threw (and what the exchanges recorded) to the proxy's failure kinds. */
 export function failureOf(err: unknown, leg: Leg, signal: AbortSignal): UpstreamResult {
   if (leg.authStatus !== undefined) {
-    return { ok: false, failure: "auth_required", authStatus: leg.authStatus };
+    return {
+      ok: false,
+      failure: "auth_required",
+      authStatus: leg.authStatus,
+      ...(leg.stepUpScope === undefined ? {} : { stepUpScope: leg.stepUpScope }),
+    };
   }
   if (leg.failure !== undefined) return { ok: false, failure: leg.failure };
   const known = upstreamErrorIn(err);
@@ -261,18 +273,24 @@ async function attempt(
     });
     connected = true;
     reportEra(t, url, call, client, hint);
-    const next: Next = async (method, params) => {
+    // Mcp-Param-* headers exist only in the 2026-07-28 era (a 2025-era server never sees them).
+    const modern = client.getProtocolEra() === "modern";
+    const next: Next = async (method, params, headers) => {
       const leg = newLeg();
       state.leg = leg;
+      const extra = modern && headers !== undefined ? { headers } : {};
       try {
-        const result = await client.request({ method, params }, ANY_RESULT, options(leg));
+        const result = await client.request({ method, params }, ANY_RESULT, {
+          ...options(leg),
+          ...extra,
+        });
         return { ok: true, result };
       } catch (err) {
         const failed = failureOf(err, leg, call.signal);
         if (failed.ok || failed.failure === "rpc_error" || answeredByUpstream(err, leg)) {
           return failed;
         }
-        throw new UpstreamError(failed.failure, failed.authStatus);
+        throw new UpstreamError(failed.failure, failed.authStatus, failed.stepUpScope);
       }
     };
     const result = await run(next);
@@ -283,7 +301,12 @@ async function attempt(
       err instanceof UpstreamError
         ? err.authStatus === undefined
           ? { ok: false, failure: err.failure }
-          : { ok: false, failure: err.failure, authStatus: err.authStatus }
+          : {
+              ok: false,
+              failure: err.failure,
+              authStatus: err.authStatus,
+              ...(err.stepUpScope === undefined ? {} : { stepUpScope: err.stepUpScope }),
+            }
         : failureOf(err, state.leg, call.signal);
     const staleHint =
       hint !== undefined && !connected && !result.ok && STALE_ERA.has(result.failure);

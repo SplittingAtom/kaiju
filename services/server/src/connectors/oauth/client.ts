@@ -74,6 +74,9 @@ export async function obtainClient(
       body: JSON.stringify({
         client_name: "Kaiju",
         client_uri: kaiju.origin,
+        // MCP 2026-07-28: a DCR request names its application type; Kaiju is a web server with
+        // an https redirect URI (KOBE-1014).
+        application_type: "web",
         redirect_uris: [kaiju.redirectUri],
         grant_types: ["authorization_code", "refresh_token"],
         response_types: ["code"],
@@ -89,8 +92,56 @@ export async function obtainClient(
   return { clientId: parsed.data.client_id, clientSecret: parsed.data.client_secret };
 }
 
+/** Most scope names one request asks for (a challenge or a stored grant may list more). */
+export const MAX_SCOPES = 64;
+const SCOPE_TOKEN = /^[\x21\x23-\x5b\x5d-\x7e]{1,256}$/;
+
+/**
+ * The scope names of space-separated lists, each once, in first-seen order (RFC 6749 §3.3
+ * scope-tokens only; anything else is dropped), at most {@link MAX_SCOPES}.
+ */
+export function scopeUnion(...lists: (string | readonly string[] | undefined)[]): string[] {
+  const seen = new Set<string>();
+  for (const list of lists) {
+    if (list === undefined) continue;
+    const tokens = typeof list === "string" ? list.split(" ") : list;
+    for (const token of tokens) {
+      if (seen.size >= MAX_SCOPES) return [...seen];
+      if (SCOPE_TOKEN.test(token)) seen.add(token);
+    }
+  }
+  return [...seen];
+}
+
+/** What Kaiju knows of the member's current OAuth credential for a connector (KOBE-1014). */
+export interface PreviousGrant {
+  readonly issuer: string;
+  /** The scopes the authorization server granted (the token response's `scope`). */
+  readonly scope: string | undefined;
+  /** Scopes a tool call was refused for (403 `insufficient_scope`) and the grant lacks. */
+  readonly stepUpScope: string | undefined;
+}
+
+/**
+ * The scopes a sign-in asks for (MCP 2026-07-28 scope selection): the 401 challenge's `scope`,
+ * else the protected resource metadata's `scopes_supported`. A reconnect for the same
+ * authorization server adds the scopes the previous grant held and the ones a tool call was
+ * refused for (step-up: the union, so no permission is lost). A grant from another issuer is
+ * never mixed in: its scopes mean nothing to this server (credentials are bound to the issuer).
+ */
+export function scopesToRequest(
+  info: AuthServerInfo,
+  previous: PreviousGrant | undefined,
+): string[] {
+  const base = info.challengedScope ?? info.scopes;
+  if (previous === undefined || previous.issuer !== info.issuer) return scopeUnion(base);
+  return scopeUnion(base, previous.scope, previous.stepUpScope);
+}
+
 export function authorizationUrl(input: {
   readonly info: AuthServerInfo;
+  /** The scopes to ask for ({@link scopesToRequest}); none: the server's default. */
+  readonly scopes: readonly string[];
   readonly client: ClientRegistration;
   readonly redirectUri: string;
   readonly state: string;
@@ -116,7 +167,7 @@ export function authorizationUrl(input: {
   set("code_challenge", challengeOf(input.verifier));
   set("code_challenge_method", "S256");
   set("resource", input.info.resource);
-  if (input.info.scopes.length > 0) set("scope", input.info.scopes.join(" "));
+  if (input.scopes.length > 0) set("scope", input.scopes.join(" "));
   return url.toString();
 }
 

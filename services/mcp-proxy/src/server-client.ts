@@ -1,6 +1,7 @@
 import { PRE_RENAME_SEGMENT, withLegacyHeaderNames } from "@kaiju/protocol";
 import { injectTraceHeaders } from "@kaiju/telemetry";
 import { z } from "zod";
+import { paramHeadersSchema } from "./param-headers.js";
 import type { GrantAnswer, GrantFetchOptions } from "./credentials.js";
 
 /**
@@ -54,6 +55,9 @@ const decisionSchema = z.discriminatedUnion("decision", [
       name: z.string(),
       pi_name: z.string(),
       model_visible: z.literal(true).optional(),
+      // KOBE-1013: the pinned x-mcp-header declarations; an allow naming an invalid header is
+      // refused whole (as unavailable), never half-sent.
+      param_headers: paramHeadersSchema.optional(),
     }),
     input_sha256: z.string().regex(/^[0-9a-f]{64}$/),
     reason: z.string(),
@@ -154,6 +158,17 @@ export interface PolicyServer {
     ticket: string,
     input: Record<string, unknown>,
     result: Record<string, unknown>,
+  ): Promise<boolean>;
+  /**
+   * OAuth step-up (KOBE-1014): the upstream refused a call with 403 `insufficient_scope`; the
+   * server keeps the scope on the credential the proxy used (`source`), so the member's next
+   * reconnect asks for it. True when stored; never throws. Optional: older test doubles omit it.
+   */
+  reportStepUp?(
+    token: string,
+    connectorId: string,
+    source: "member" | "member_site",
+    scope: string,
   ): Promise<boolean>;
 }
 
@@ -300,6 +315,37 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     }
   }
 
+  async function reportStepUp(
+    token: string,
+    connectorId: string,
+    source: "member" | "member_site",
+    scope: string,
+  ): Promise<boolean> {
+    try {
+      const res = await doFetch(
+        `${options.baseUrl}/internal/v1/mcp/connectors/${encodeURIComponent(connectorId)}/step-up`,
+        {
+          method: "POST",
+          headers: injectTraceHeaders(
+            withLegacyHeaderNames({
+              authorization: `Bearer ${options.internalKey}`,
+              "kaiju-sandbox-token": token,
+              "content-type": "application/json",
+            }),
+          ),
+          body: JSON.stringify({ source, scope }),
+          signal: AbortSignal.timeout(options.timeoutMs),
+          redirect: "error",
+        },
+      );
+      await res.body?.cancel();
+      return res.status === 204;
+    } catch (error) {
+      options.onError?.(error);
+      return false;
+    }
+  }
+
   const callBody = (query: Omit<CallQuery, "connectorId">) => ({
     tool: query.tool,
     arguments: query.arguments,
@@ -310,6 +356,7 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
   return {
     fetchGrant,
     reportResult,
+    reportStepUp,
     kaijuList: (token, builtin = "kaiju") =>
       post(`/${builtinPath(builtin)}/list`, token, undefined, toolsResponseSchema),
     kaijuCall: (token, query, builtin = "kaiju") =>

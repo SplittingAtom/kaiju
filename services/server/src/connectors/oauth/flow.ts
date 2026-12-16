@@ -6,6 +6,7 @@ import {
   authorizationUrl,
   exchangeCode,
   obtainClient,
+  scopesToRequest,
   usesCimd,
   type ClientRegistration,
   type KaijuOrigin,
@@ -14,6 +15,8 @@ import { serializeOauthBundle } from "./bundle.js";
 import { saveClient, storedClient } from "./client-store.js";
 import { discoverAuthServer, type AuthServerInfo } from "./discovery.js";
 import { OauthError, type OauthIo } from "./http.js";
+import { issuerCache } from "./issuer-cache.js";
+import { previousGrant } from "../step-up.js";
 import { newVerifier } from "./pkce.js";
 import { openState, sealState } from "./state.js";
 
@@ -107,6 +110,13 @@ export async function startFlow(
       })(),
       START_DEADLINE_MS,
     );
+    issuerCache.remember(connector.url, info.issuer);
+    // Step-up (KOBE-1014): a reconnect keeps the previous grant's scopes and adds the ones a tool
+    // call was refused for, but only for the same authorization server.
+    const scopes = scopesToRequest(
+      info,
+      await previousGrant(deps.db, deps.envelope, subject, store),
+    );
     const verifier = newVerifier();
     const state = sealState(
       deps.envelope,
@@ -128,6 +138,7 @@ export async function startFlow(
       ok: true,
       authorizationUrl: authorizationUrl({
         info,
+        scopes,
         client,
         redirectUri: deps.kaiju.redirectUri,
         state,

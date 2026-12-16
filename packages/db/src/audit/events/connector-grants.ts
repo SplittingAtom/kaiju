@@ -28,11 +28,14 @@ export const CONNECTOR_GRANTS_EVENTS = {
     name: z.string().max(64),
     reason: z.enum(["resource_mismatch", "user_inactive"]),
   }),
-  /** An OAuth refresh failed for good (KOBE-110): the grant was dropped and the user must reconnect. */
+  /**
+   * An OAuth refresh failed for good (KOBE-110): the grant was dropped and the user must reconnect
+   * (`issuer_changed`, KOBE-1014: the connector now names another authorization server).
+   */
   "mcp.grant.refresh_failed": event("team", {
     connectorId: id,
     name: z.string().max(64),
-    reason: z.enum(["rejected", "no_refresh_token"]),
+    reason: z.enum(["rejected", "no_refresh_token", "issuer_changed"]),
   }),
   // ── Site credentials (KOBE-934): a member's own credential for every Workspace; Site log, ids and
   //    names only, never the key, token or hint ──
@@ -66,6 +69,7 @@ export const CONNECTOR_GRANTS_EVENTS = {
         "connector_changed",
         "refresh_rejected",
         "no_refresh_token",
+        "issuer_changed",
       ])
       .optional(),
   }),

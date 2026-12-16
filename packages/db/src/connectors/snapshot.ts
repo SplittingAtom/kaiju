@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paramHeadersValid } from "./param-headers.js";
 import { UI_RESOURCE_URI_PATTERN } from "./ui-resources.js";
 
 /**
@@ -83,6 +84,10 @@ export const pinnedToolSchema = z.object({
 });
 export type PinnedTool = z.infer<typeof pinnedToolSchema>;
 
+const headersValid = (t: PinnedTool): boolean =>
+  paramHeadersValid(t.input_schema) &&
+  (t.proposed === undefined || paramHeadersValid(t.proposed.input_schema));
+
 /**
  * The tools of a stored snapshot that parse; anything else is dropped (fail closed). Tools whose
  * `pi_name` or upstream `name` is not unique in the snapshot are dropped too, all of them: Pi maps
@@ -94,7 +99,9 @@ export function parseToolsSnapshot(value: unknown): PinnedTool[] {
   const tools: PinnedTool[] = [];
   for (const entry of value) {
     const parsed = pinnedToolSchema.safeParse(entry);
-    if (parsed.success) tools.push(parsed.data);
+    // Invalid `x-mcp-header` declarations (KOBE-1013): pinning excludes such tools; one stored
+    // before that check (or proposed) is never offered either.
+    if (parsed.success && headersValid(parsed.data)) tools.push(parsed.data);
   }
   const count = (key: (t: PinnedTool) => string) => {
     const seen = new Map<string, number>();

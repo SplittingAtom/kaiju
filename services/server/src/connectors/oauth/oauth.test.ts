@@ -1,8 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { loadEnvelope } from "@kaiju/db";
-import { authorizationUrl, clientMetadataDocument, kaijuOrigin, obtainClient } from "./client.js";
-import { sameUrl, wellKnown, type AuthServerInfo } from "./discovery.js";
+import {
+  authorizationUrl,
+  clientMetadataDocument,
+  kaijuOrigin,
+  MAX_SCOPES,
+  obtainClient,
+  scopesToRequest,
+  scopeUnion,
+} from "./client.js";
+import { bearerChallenge, sameUrl, wellKnown, type AuthServerInfo } from "./discovery.js";
 import type { OauthIo } from "./http.js";
 import { challengeOf, newVerifier } from "./pkce.js";
 import { openState, sealState, STATE_TTL_MS } from "./state.js";
@@ -13,6 +21,7 @@ const envelope = loaded;
 const info: AuthServerInfo = {
   resource: "https://mcp.example.com/mcp",
   scopes: [],
+  challengedScope: undefined,
   issuer: "https://auth.example.com",
   authorizationEndpoint: "https://auth.example.com/authorize",
   tokenEndpoint: "https://auth.example.com/token",
@@ -122,6 +131,7 @@ describe("authorization endpoint", () => {
     redirectUri: "https://kaiju.example.com/cb",
     state: "s",
     verifier: newVerifier(),
+    scopes: [] as string[],
   };
   it("requires https unless the operator allows http", () => {
     const http = { ...info, authorizationEndpoint: "http://auth.example.com/authorize" };
@@ -130,5 +140,68 @@ describe("authorization endpoint", () => {
     );
     expect(authorizationUrl({ ...base, info: http, allowHttp: true })).toContain("code_challenge=");
     expect(authorizationUrl({ ...base, info, allowHttp: false })).toContain("response_type=code");
+  });
+});
+
+describe("Bearer challenges (RFC 6750)", () => {
+  it("reads quoted and token auth-params, names lowercased", () => {
+    expect(
+      bearerChallenge(
+        'Bearer realm="x", error="insufficient_scope", SCOPE="files:read files:write", resource_metadata="https://h/.well-known/p"',
+      ),
+    ).toEqual({
+      realm: "x",
+      error: "insufficient_scope",
+      scope: "files:read files:write",
+      resource_metadata: "https://h/.well-known/p",
+    });
+    expect(bearerChallenge('Basic realm="a", Bearer error=invalid_token')).toEqual({
+      error: "invalid_token",
+    });
+  });
+  it("answers nothing for no Bearer challenge or an oversized header, and never throws", () => {
+    expect(bearerChallenge(undefined)).toEqual({});
+    expect(bearerChallenge('Basic realm="a"')).toEqual({});
+    expect(bearerChallenge(`Bearer scope="${"a".repeat(9000)}"`)).toEqual({});
+    expect(() => bearerChallenge('Bearer scope="unterminated, x=')).not.toThrow();
+  });
+});
+
+describe("scope selection and step-up (KOBE-1014)", () => {
+  it("keeps each scope-token once, in order, and drops anything else", () => {
+    expect(scopeUnion("a b", ["b", "c"], undefined, 'd"q e')).toEqual(["a", "b", "c", "e"]);
+    expect(scopeUnion(Array.from({ length: 100 }, (_, i) => `s${i}`))).toHaveLength(MAX_SCOPES);
+  });
+  it("asks for the challenge's scope first, else scopes_supported", () => {
+    expect(scopesToRequest({ ...info, scopes: ["all"] }, undefined)).toEqual(["all"]);
+    expect(
+      scopesToRequest({ ...info, scopes: ["all"], challengedScope: "read" }, undefined),
+    ).toEqual(["read"]);
+  });
+  it("adds the previous grant's and the step-up scopes for the same issuer only", () => {
+    const previous = { issuer: info.issuer, scope: "read", stepUpScope: "write admin" };
+    expect(scopesToRequest({ ...info, scopes: ["read"] }, previous)).toEqual([
+      "read",
+      "write",
+      "admin",
+    ]);
+    expect(
+      scopesToRequest({ ...info, scopes: ["read"] }, { ...previous, issuer: "https://other" }),
+    ).toEqual(["read"]);
+  });
+  it("puts the chosen scopes on the authorization URL", () => {
+    const url = new URL(
+      authorizationUrl({
+        info,
+        scopes: ["read", "write"],
+        client: { clientId: "c", clientSecret: undefined },
+        redirectUri: "https://kaiju.example.com/cb",
+        state: "s",
+        verifier: newVerifier(),
+        allowHttp: false,
+      }),
+    );
+    expect(url.searchParams.get("scope")).toBe("read write");
+    expect(url.searchParams.get("resource")).toBe(info.resource);
   });
 });

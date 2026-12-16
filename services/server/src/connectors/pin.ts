@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import { canonicalJson, mcpServerSegment } from "@kaiju/protocol";
 import {
+  MCP_TOOL_NAME_PATTERN,
   UI_RESOURCE_URI_PATTERN,
   pinnedToolAnnotationsSchema,
   pinnedToolSchema,
+  scanParamHeaders,
+  type ExcludedTool,
   type PinnedTool,
   type PinnedToolUi,
 } from "@kaiju/db";
@@ -21,6 +24,10 @@ import { schemaWithinLimits } from "./schema-limits.js";
  * output schema are stored but not part of the pin. A tool that names an MCP Apps template
  * (`_meta.ui.resourceUri`, KOBE-433) pins it too, so pointing the tool at another template is
  * drift; tools without one carry no `ui` key in the hash.
+ *
+ * A tool whose `x-mcp-header` declarations are invalid (KOBE-1013, MCP 2026-07-28: clients must
+ * drop such tools) is left out of the snapshot and listed in `excluded` with the reason; the
+ * declarations sit in the input schema, so a tool that adopts them drifts (Chris D-3).
  */
 
 /** What a server may send per tool; unknown keys are dropped, malformed ones fail the snapshot. */
@@ -132,7 +139,13 @@ export function snapshotHash(tools: readonly Pick<PinnedTool, "name" | "sha256">
 export type PinFailure = "invalid_tool" | "ambiguous_tool_names";
 
 export type SnapshotResult =
-  | { readonly ok: true; readonly tools: PinnedTool[]; readonly hash: string }
+  | {
+      readonly ok: true;
+      readonly tools: PinnedTool[];
+      readonly hash: string;
+      /** Tools left out, with why (invalid `x-mcp-header` declarations). */
+      readonly excluded: ExcludedTool[];
+    }
   | { readonly ok: false; readonly failure: PinFailure };
 
 const piToolSegment = (name: string): string => name.replace(/[^A-Za-z0-9_]/g, "_");
@@ -145,6 +158,7 @@ const piToolSegment = (name: string): string => name.replace(/[^A-Za-z0-9_]/g, "
 export function buildSnapshot(connectorName: string, listed: readonly unknown[]): SnapshotResult {
   const server = mcpServerSegment(connectorName);
   const tools: PinnedTool[] = [];
+  const excluded: ExcludedTool[] = [];
   try {
     for (const raw of listed) {
       const tool = listedToolSchema.safeParse(raw);
@@ -152,6 +166,13 @@ export function buildSnapshot(connectorName: string, listed: readonly unknown[])
       const t = tool.data;
       // Abusive schemas are refused before anyone can approve them (KOBE-436 review HIGH-1).
       if (!schemaWithinLimits(t.inputSchema)) return { ok: false, failure: "invalid_tool" };
+      if (!MCP_TOOL_NAME_PATTERN.test(t.name)) return { ok: false, failure: "invalid_tool" };
+      const headers = scanParamHeaders(t.inputSchema);
+      if (!headers.ok) {
+        const { reason, argument } = headers;
+        excluded.push({ name: t.name, reason, ...(argument === undefined ? {} : { argument }) });
+        continue;
+      }
       const ui = uiOf(t._meta);
       const candidate = {
         name: t.name,
@@ -178,5 +199,5 @@ export function buildSnapshot(connectorName: string, listed: readonly unknown[])
   if (!distinct((t) => t.name) || !distinct((t) => t.pi_name)) {
     return { ok: false, failure: "ambiguous_tool_names" };
   }
-  return { ok: true, tools, hash: snapshotHash(tools) };
+  return { ok: true, tools, hash: snapshotHash(tools), excluded };
 }

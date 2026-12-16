@@ -1,9 +1,11 @@
 "use client";
 
-import type {
-  TemplateReview,
-  ToolDefinition,
-  ToolReview,
+import {
+  excludedReasonText,
+  type ExcludedTool,
+  type TemplateReview,
+  type ToolDefinition,
+  type ToolReview,
 } from "../../../lib/admin/api/site/connectors";
 import type { ToolApp } from "../../../lib/admin/api/team/connectors";
 import { Badge } from "../../ui/console";
@@ -66,6 +68,23 @@ function Inputs({ schema }: { readonly schema: Record<string, unknown> | undefin
         </span>
       ))}
       {inputs.length > shown.length ? `, and ${inputs.length - shown.length} more` : null}
+    </p>
+  );
+}
+
+/** KOBE-1013: the arguments each call also sends as HTTP headers (`x-mcp-header`). */
+export function HeaderArguments({ def }: { readonly def: ToolDefinition | undefined }) {
+  const headers = def?.headers ?? [];
+  if (headers.length === 0) return null;
+  return (
+    <p className="m-0 text-xs text-console-muted">
+      Sent as HTTP headers:{" "}
+      {headers.map((h, n) => (
+        <span key={h.header}>
+          {n > 0 ? ", " : null}
+          <code>{`${h.argument} → ${h.header}`}</code>
+        </span>
+      ))}
     </p>
   );
 }
@@ -135,6 +154,7 @@ function ToolItem({
       ) : null}
       <Annotations def={def} />
       <Inputs schema={def?.inputSchema} />
+      <HeaderArguments def={def} />
     </div>
   );
 }
@@ -169,6 +189,30 @@ export function ConnectorDetailTools({
         toolName={(t) => t.name}
         renderTool={(t) => <ToolItem tool={t} templates={templates} />}
       />
+    </>
+  );
+}
+
+/**
+ * Tools the last check left out of the pinned snapshot, with why (KOBE-1013: invalid
+ * `x-mcp-header` declarations). Never offered to agents or apps; nothing renders when none.
+ */
+export function ExcludedTools({ excluded }: { readonly excluded: readonly ExcludedTool[] }) {
+  if (excluded.length === 0) return null;
+  return (
+    <>
+      <p className="m-0 text-sm">
+        Kaiju left these tools out: they send arguments as HTTP headers in a way MCP or Kaiju does
+        not allow. They stay unavailable until the server fixes them.
+      </p>
+      <ul className="m-0 mt-1 grid list-none gap-1 p-0 text-sm">
+        {excluded.map((t) => (
+          <li key={t.name} aria-label={t.name} className="grid gap-0.5">
+            <code className="font-semibold">{t.name}</code>
+            <span className="text-console-muted">{excludedReasonText(t)}</span>
+          </li>
+        ))}
+      </ul>
     </>
   );
 }

@@ -54,6 +54,11 @@ export type UpstreamResult =
       readonly failure: UpstreamFailure;
       /** `auth_required` only: 401 (token refused) or 403 (insufficient permission), review F3. */
       readonly authStatus?: 401 | 403;
+      /**
+       * A 403 `insufficient_scope` challenge's scope (KOBE-1014, "" when it named none): the
+       * member's sign-in needs these permissions; undefined for any other refusal.
+       */
+      readonly stepUpScope?: string;
     };
 
 /**
@@ -92,6 +97,11 @@ export interface UpstreamCall extends UpstreamBase {
    * MCP Apps visibility (an older server pod, KOBE-435 review M3).
    */
   readonly checkModelVisible?: boolean;
+  /**
+   * `Mcp-Param-*` headers for the `tools/call` (KOBE-1013), built from the pinned tool's
+   * `x-mcp-header` declarations and the decided arguments; sent only on a modern-era session.
+   */
+  readonly paramHeaders?: Readonly<Record<string, string>>;
 }
 
 export interface UpstreamClient {

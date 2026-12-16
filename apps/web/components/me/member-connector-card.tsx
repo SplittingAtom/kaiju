@@ -45,6 +45,9 @@ export function scopeStatus(
 ): ScopeStatus {
   if (authKind === "oauth") {
     const state = oauthStateOf(credential);
+    if (state === "connected" && credential?.moreAccess === true) {
+      return { text: "More permissions needed", tone: "attention" };
+    }
     if (state === "connected") return { text: "Signed in", tone: "done" };
     if (state === "expired") return { text: "Sign-in needed", tone: "attention" };
     return { text: "Not set", tone: "neutral" };

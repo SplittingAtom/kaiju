@@ -19,7 +19,9 @@ import { enabledConnector, grantContext, type Subject } from "./grant-read.js";
 import { maskHint } from "./mask.js";
 import { parseOauthBundle } from "./oauth/bundle.js";
 import { sameUrl } from "./oauth/discovery.js";
+import type { PreviousGrant } from "./oauth/client.js";
 import { siteCredentialContext } from "./site-credential-store.js";
+import { mergeStepUp, previousOf } from "./step-up-scope.js";
 import { urlSha256 } from "./site-key.js";
 
 /**
@@ -62,20 +64,28 @@ export async function listSiteCredentials(
   envelope: Envelope | undefined,
   userId: string,
   canRefresh: boolean,
-): Promise<(SiteCredentialSummary & { readonly refreshable: boolean })[]> {
+): Promise<
+  (SiteCredentialSummary & { readonly refreshable: boolean; readonly moreAccess: boolean })[]
+> {
   const rows = await withUser(db, userId, (tx) =>
     tx
-      .select({ ...summaryColumns, sealed: memberConnectorCredentials.sealed })
+      .select({
+        ...summaryColumns,
+        sealed: memberConnectorCredentials.sealed,
+        stepUpScope: memberConnectorCredentials.stepUpScope,
+      })
       .from(memberConnectorCredentials)
       .where(eq(memberConnectorCredentials.userId, userId)),
   );
-  return rows.map(({ sealed, ...summary }) => ({
+  return rows.map(({ sealed, stepUpScope, ...summary }) => ({
     ...summary,
     refreshable:
       canRefresh &&
       summary.kind === "oauth" &&
       envelope !== undefined &&
       hasRefreshToken(envelope, userId, summary.connectorId, sealed),
+    // KOBE-1014: a tool call needed permissions this sign-in lacks; signing in again asks for them.
+    moreAccess: summary.kind === "oauth" && stepUpScope !== null,
   }));
 }
 
@@ -218,6 +228,8 @@ export async function storeSiteCredential(
           hint: values.hint,
           urlSha256: values.urlSha256,
           expiresAt: values.expiresAt,
+          // A new sign-in asked for any step-up scopes (KOBE-1014).
+          stepUpScope: null,
           // A new credential voids any refresh lease on the old one (KOBE-778).
           refreshLeaseUntil: null,
           refreshLeaseOwner: null,
@@ -244,6 +256,51 @@ const ownRow = (s: SiteSubject) =>
     eq(memberConnectorCredentials.userId, s.userId),
     eq(memberConnectorCredentials.connectorId, s.connectorId),
   );
+
+/** The scopes and issuer of the member's Site OAuth sign-in, if they hold one (KOBE-1014). */
+export async function sitePreviousGrant(
+  db: KaijuDb,
+  envelope: Envelope,
+  subject: SiteSubject,
+): Promise<PreviousGrant | undefined> {
+  const [row] = await withUser(db, subject.userId, (tx) =>
+    tx
+      .select({
+        sealed: memberConnectorCredentials.sealed,
+        kind: memberConnectorCredentials.kind,
+        stepUpScope: memberConnectorCredentials.stepUpScope,
+      })
+      .from(memberConnectorCredentials)
+      .where(ownRow(subject)),
+  );
+  if (!row || row.kind !== "oauth") return undefined;
+  return previousOf(
+    () =>
+      envelope.openString(row.sealed, siteCredentialContext(subject.userId, subject.connectorId)),
+    row.stepUpScope,
+  );
+}
+
+/** Records a step-up challenge on the member's Site OAuth sign-in (KOBE-1014); false if none. */
+export function recordSiteStepUp(
+  db: KaijuDb,
+  subject: SiteSubject,
+  scope: string,
+): Promise<boolean> {
+  return withUser(db, subject.userId, async (tx) => {
+    const [row] = await tx
+      .select({ stepUpScope: memberConnectorCredentials.stepUpScope })
+      .from(memberConnectorCredentials)
+      .where(and(ownRow(subject), eq(memberConnectorCredentials.kind, "oauth")))
+      .for("update");
+    if (!row) return false;
+    await tx
+      .update(memberConnectorCredentials)
+      .set({ stepUpScope: mergeStepUp(row.stepUpScope, scope) })
+      .where(ownRow(subject));
+    return true;
+  });
+}
 
 /** Adds or replaces the member's Site API key for a connector. */
 export const putSiteCredential = (

@@ -149,6 +149,7 @@ describe("adding, replacing and removing a key", () => {
       "expires_at",
       "hint",
       "kind",
+      "more_access",
       "refreshable",
       "updated_at",
     ]);

@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
+import { buildParamHeaders, paramHeadersSchema } from "./param-headers.js";
 import { apiKeyHeaders, oauthHeaders } from "./credentials.js";
 import { keyMatches } from "./internal-key.js";
 import { logger } from "./logger.js";
@@ -41,6 +42,8 @@ const bodySchema = z
     url: z.string().min(1).max(2048),
     tool: z.string().regex(/^[A-Za-z0-9_.-]{1,128}$/),
     arguments: z.record(z.string(), z.unknown()),
+    // KOBE-1013: the pinned tool's x-mcp-header declarations, as the server decided them.
+    param_headers: paramHeadersSchema.optional(),
     api_key: z
       .string()
       .regex(/^[\x21-\x7e]{1,2048}$/)
@@ -68,6 +71,9 @@ export function appCallRoutes(deps: AppCallDeps): Hono {
       const body = bodySchema.safeParse(await c.req.json().catch(() => undefined));
       if (!body.success) return c.json({ code: "invalid_request" }, 400);
       const b = body.data;
+      // Mcp-Param-* values come from the arguments this call forwards, nothing else (KOBE-1013).
+      const params = buildParamHeaders(b.param_headers ?? [], b.arguments);
+      if (!params.ok) return c.json({ ok: false, failure: "param_headers_too_large" });
       const { check, protocol } = await checkRegisteredEndpoint(
         deps.registeredUrl,
         b.connector_id,
@@ -92,6 +98,7 @@ export function appCallRoutes(deps: AppCallDeps): Hono {
         headers,
         tool: b.tool,
         arguments: b.arguments,
+        ...(Object.keys(params.headers).length === 0 ? {} : { paramHeaders: params.headers }),
         signal: AbortSignal.timeout(deps.timeoutMs),
         ...watch.session,
       });

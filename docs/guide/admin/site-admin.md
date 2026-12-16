@@ -422,8 +422,10 @@ whether one stopped (see the install guide's "Workspace deletion").
   such as "MCP 2026-07-28" or "MCP 2025-11-25 (2025 era)"; "Not recorded yet" until its next
   check), which teams enabled it and with what exposure, its app templates
   (`ui://`) with their approval and where each opens, its **App links**, and every tool under **Read only** or
-  **Write** with its description, risk hints (destructive, idempotent, open world), inputs, whether
-  it is pinned or awaiting approval, and an **MCP-UI** badge when it opens an app. From 12 tools
+  **Write** with its description, risk hints (destructive, idempotent, open world), inputs, the
+  arguments it also sends as HTTP headers (**Sent as HTTP headers**, below), whether it is pinned
+  or awaiting approval, and an **MCP-UI** badge when it opens an app. Tools Kaiju left out are
+  listed under **Tools left out of** _connector_, each with the reason. From 12 tools
   on, a **Filter tools** field narrows the list by name or description ("12 of 140 tools") and
   each column scrolls on its own. The details are read-only, apart from **Edit** and **Your
   account** for an OAuth connector (below); **Review tools**, **Re-probe**, **Active** and
@@ -447,8 +449,8 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Tools awaiting approval.** Kaiju pins each tool as you approved it and checks the server
   for changes periodically (and on **Re-probe**). A tool counts as changed when its description,
   input schema, risk hints (the MCP annotations `readOnlyHint`, `destructiveHint`,
-  `idempotentHint`, `openWorldHint` and the annotation title), app template or visibility
-  changed. A changed tool is disabled for every team until you approve it again in **Review**,
+  `idempotentHint`, `openWorldHint` and the annotation title), app template, visibility or the
+  arguments it sends as HTTP headers changed. A changed tool is disabled for every team until you approve it again in **Review**,
   which shows the **Approved** definition next to **Now** and says what changed, such as
   "Changed: risk hints" when the server only flipped a hint (for example claims a tool is
   read-only now). Until you approve, Kaiju keeps using the approved hints, never the new ones:
@@ -456,6 +458,24 @@ whether one stopped (see the install guide's "Workspace deletion").
   write grants. Tools pinned before risk hints were part of the pin are not flagged by the
   upgrade: the next check re-pins each one whose hints still match silently, and flags only
   those whose hints changed.
+- **Arguments sent as HTTP headers.** An MCP server on the 2026-07-28 protocol can ask, in a
+  tool's input schema (`x-mcp-header`), for some arguments to be sent again as HTTP headers named
+  `Mcp-Param-<Name>`, so gateways in front of it can route on them without reading the request.
+  The tool's details show them as **Sent as HTTP headers**, for example
+  `region → Mcp-Param-Region`, and **Review** shows them under **Sent as headers**. A tool that
+  starts sending arguments as headers counts as changed ("Changed: input schema and arguments sent
+  as headers"), so it is disabled until you approve it: the argument's value leaves Kaiju in a
+  header, where proxies and server logs may record it, so approve it only when that is fine for
+  that argument. Kaiju sends exactly the values of the call that was checked and approved, encodes
+  any value that is not plain text, and sends the headers only to servers that speak the
+  2026-07-28 protocol. A call whose header values are too long (over 8 KiB together) is refused.
+  Kaiju leaves a tool out of the connector, and lists it under **Tools left out of** _connector_
+  with the reason, when its header declarations are invalid: a name that is not a valid header
+  name, a name Kaiju reserves (such as `Authorization`, `Cookie`, `Host` or `Mcp-Session-Id`), the
+  same name twice, an argument that is not a string, integer or boolean, a declaration where MCP
+  does not allow one, or more than 16 of them. Such a tool is never offered to agents or apps; when
+  the server fixes it, the next check offers it for approval as a new tool. The pin's audit entry
+  names the tools left out (`mcp.connector.pinned`, `excluded`).
 - **App write grants.** Team admins may let one app call one Write tool (see
   [Team admin](team-admin.md)). Approving a changed tool whose input schema or annotations
   changed, or a changed app template, removes those grants in every team, so the review says
@@ -483,6 +503,17 @@ whether one stopped (see the install guide's "Workspace deletion").
      Members then connect their own accounts at **Profile → My connectors**. A team admin who picks
      **Chosen tools** for a long list can filter it and use **Choose all shown** and **Clear all
      shown**.
+- **How Kaiju signs in to an OAuth server.** Kaiju follows the MCP authorization rules of
+  2026-07-28: it finds the sign-in server from the connector's own server (asking it the modern
+  way first and the older way if it does not answer that), then identifies itself with its Client
+  ID Metadata Document (served at `/v1/oauth/client-metadata.json` on Kaiju's own address; it holds
+  only Kaiju's name, address and sign-in return address) when the server supports that and Kaiju is
+  served over https; otherwise it registers itself with the server (Dynamic Client Registration, as
+  a web application). Nothing to configure. A sign-in asks for the permissions the server names,
+  and a reconnect after a tool was refused for a missing permission adds that permission to the
+  ones already granted. Sign-ins are bound to the sign-in server that issued them: when a
+  connector's server names a different one, members' sign-ins for it are deleted at their next
+  renewal (`issuer_changed`) instead of being sent there, and members connect again.
 - **How Kaiju checks a connector's tools.** Pinning, **Re-probe** and the periodic check for
   changed tools ask the server for its tool list with a credential when the server wants one:
   the site-wide key if the connector has one, else your own key (when you pin or re-probe) or the

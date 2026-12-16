@@ -12,6 +12,7 @@ import {
   protocolColumns,
   sql,
   type ConnectorProtocol,
+  type ExcludedTool,
   type Envelope,
   type KaijuDb,
   type KaijuTx,
@@ -170,8 +171,11 @@ async function recordSkip(
 const passState = (
   templatesSkipped: string | undefined,
   protocol: ConnectorProtocol | undefined,
+  excluded: readonly ExcludedTool[],
 ) => ({
   refreshSkipped: null,
+  // The live tools left out for invalid x-mcp-header declarations (KOBE-1013).
+  toolsExcluded: [...excluded],
   refreshedAt: sql`now()`,
   pinVersion: 2,
   templatesSkipped: templatesSkipped ?? null,
@@ -183,10 +187,11 @@ const markRefreshed = (
   connectorId: string,
   templatesSkipped: string | undefined,
   protocol: ConnectorProtocol | undefined,
+  excluded: readonly ExcludedTool[],
 ) =>
   tx
     .update(connectors)
-    .set(passState(templatesSkipped, protocol))
+    .set(passState(templatesSkipped, protocol, excluded))
     .where(eq(connectors.id, connectorId));
 
 /**
@@ -301,7 +306,7 @@ export async function refreshConnector(
     );
     // A drifted tool returning to its approval rewrites the rows without being an event.
     if (toolEvents + templateEvents === 0 && toolsSame) {
-      await markRefreshed(tx, connectorId, notes.templatesSkipped, protocol);
+      await markRefreshed(tx, connectorId, notes.templatesSkipped, protocol, live.excluded);
       return { status: "unchanged", ...notes };
     }
     await tx
@@ -309,7 +314,7 @@ export async function refreshConnector(
       .set({
         toolsSnapshot: drift.tools,
         toolsHash: approvedHash(drift.tools),
-        ...passState(notes.templatesSkipped, protocol),
+        ...passState(notes.templatesSkipped, protocol, live.excluded),
         updatedAt: sql`now()`,
       })
       .where(eq(connectors.id, connectorId));

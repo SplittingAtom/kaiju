@@ -14,7 +14,8 @@ import { z } from "zod";
  * - `modern`: 2026-07-28 only (`createMcpHandler`, legacy requests rejected);
  * - `legacy`: 2025-era only (the SDK's stateless legacy serving, no `server/discover`);
  * - `dual`: both eras from one endpoint (`createMcpHandler`'s default).
- * Tools: `echo` (answers `echo:<arguments JSON>`) and `confirm` (asks for input on the modern era).
+ * Tools: `echo` (answers `echo:<arguments JSON>`), `regional` (declares `x-mcp-header` Region,
+ * KOBE-1013) and `confirm` (asks for input on the modern era).
  */
 export type SdkUpstreamMode = "modern" | "legacy" | "dual";
 
@@ -32,6 +33,15 @@ function mcpServer(): McpServer {
     "echo",
     { description: "Echoes its arguments.", inputSchema: z.object({ id: z.number().optional() }) },
     (args) => ({ content: [{ type: "text", text: `echo:${JSON.stringify(args)}` }] }),
+  );
+  // KOBE-1013: `region` also travels as the Mcp-Param-Region header (x-mcp-header).
+  server.registerTool(
+    "regional",
+    {
+      description: "Answers with its region.",
+      inputSchema: z.object({ region: z.string().meta({ "x-mcp-header": "Region" }) }),
+    },
+    (args) => ({ content: [{ type: "text", text: `region:${args.region}` }] }),
   );
   server.registerTool(
     "confirm",

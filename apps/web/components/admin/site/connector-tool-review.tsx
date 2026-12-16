@@ -38,6 +38,12 @@ function Extras({ def }: { readonly def: ToolDefinition }) {
       </dd>
       <dt className="text-console-muted">Visible to</dt>
       <dd className="m-0">{visibilityText(def.ui?.visibility)}</dd>
+      <dt className="text-console-muted">Sent as headers</dt>
+      <dd className="m-0 break-all">
+        {(def.headers ?? []).length === 0
+          ? "none"
+          : (def.headers ?? []).map((h) => `${h.argument} → ${h.header}`).join(", ")}
+      </dd>
       <dt className="text-console-muted">App template</dt>
       <dd className="m-0 break-all">
         {def.ui?.resourceUri === undefined ? "none" : <code>{def.ui.resourceUri}</code>}

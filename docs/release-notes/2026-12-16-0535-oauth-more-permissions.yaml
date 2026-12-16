@@ -1,0 +1,5 @@
+title: Reconnect a connector to grant a tool more permissions
+summary: When a service refuses a tool because your sign-in lacks a permission, My connectors shows More permissions needed, and Reconnect asks for it while keeping what you granted.
+guide: connectors-and-apps.md#when-a-tool-needs-more-permissions
+audience: member
+icon: plug
