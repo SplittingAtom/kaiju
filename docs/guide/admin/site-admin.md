@@ -354,14 +354,22 @@ whether one stopped (see the install guide's "Workspace deletion").
 
 ## Models and connectors
 
-- **Models and providers**: provider keys and the model catalog with aliases. Teams choose from
-  this catalog. The **Logo** column shows the logo each provider and model has in the model picker
+- **Models and providers**: the model catalog with aliases and the provider keys, on two tabs
+  under the **Model gateway** status: **Models** (selected when the page opens) and **Providers**
+  (its address ends in `?tab=providers`, so a link or a reload opens it). Teams choose from the
+  catalog. Each tab is a list with its count in the heading (**Models (3)**, **Providers (2)**):
+  the **+** beside the heading (**Add a model**, **Add a provider**) opens the form in a panel at
+  the side, with the list still in view; **Add to catalog** or **Add provider** saves and closes
+  it, and an error shows in the panel. Select a model's alias or a provider's name for its details
+  in the same panel, with **Edit**; each row's icons (with a tooltip naming the row) are **Edit**,
+  **Logo** and **Remove** (which asks first). With no provider yet, the **Models** tab says
+  **Add a provider first.** and **Go to Providers** switches tabs. The **Logo** column shows the logo each provider and model has in the model picker
   and where it comes from: **Automatic** (a bundled icon Kaiju matched: for a model by its model
   id's family, such as `claude-…`, `gpt-…`, `gemini-…`, `qwen…`, `llama…`, `kimi…` or `glm-…`;
   for a provider by its kind, or for an OpenAI-compatible endpoint by its id, name or address,
   such as Ollama on port 11434), **From the provider** (a model with no family match shows its
-  provider's logo), **Chosen**, **Uploaded** or **Default** (a plain box). Press **Logo** in a
-  row to change it: pick another **Bundled icon** and **Use this icon**, **Upload a logo** (PNG
+  provider's logo), **Chosen**, **Uploaded** or **Default** (a plain box). Press the **Logo** icon
+  in a row to change it: pick another **Bundled icon** and **Use this icon**, **Upload a logo** (PNG
   or SVG, at most 256 KiB and 512 × 512 pixels; an SVG with scripts, event handlers or external
   references is refused with the reason, as for the site logo), or **Reset to automatic**. Each
   change applies at once, shows in every member's model picker, and is recorded in the audit log
@@ -391,16 +399,28 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
-  artifact column or the rail). Select a connector's name to open its details at the side: server
+  artifact column or the rail). The list (**Registered connectors (4)**) shows each connector's
+  **Name**, **Tools** (how many, with a note when Kaiju could not check it for changes),
+  **Active** (a switch: off disables it for every team, on enables it again) and **Last updated**.
+  The **+** beside the heading (**Register a connector**) opens the form in a panel at the side
+  (**Name**, **Server URL**, **Icon URL (optional)**, **Authentication**, and **Whose key** for an
+  API key); **Register connector** saves it. Each row's icons, with a tooltip naming the
+  connector, are **Review tools** (only when tools or app templates await approval, with a dot
+  and how many in its name) or **Apps** (approved app templates), **Site key** (for a connector
+  with a site-wide key, with a dot when it is not set or must be re-entered after the server URL
+  changed), **Connect your account** (an OAuth connector with no tools yet, with a dot),
+  **Edit**, **Re-probe** (active connectors) and **Remove** (which asks first). Select a
+  connector's name to open its details in the side panel, with **Edit** to switch to its form:
+  server
   URL, authentication and whose key it uses (never the key itself), status and when Kaiju last
   checked it for changes, which teams enabled it and with what exposure, its app templates
   (`ui://`) with their approval and where each opens, its **App links**, and every tool under **Read only** or
   **Write** with its description, risk hints (destructive, idempotent, open world), inputs, whether
   it is pinned or awaiting approval, and an **MCP-UI** badge when it opens an app. From 12 tools
   on, a **Filter tools** field narrows the list by name or description ("12 of 140 tools") and
-  each column scrolls on its own. The details are read-only, apart from **Your account** for an
-  OAuth connector (below); **Review**, **Re-probe**, **Enable**/**Disable** and **Site key** stay
-  in the row. Escape or **Close** returns to the list. The names `kaiju` and `kaiju-git` (and
+  each column scrolls on its own. The details are read-only, apart from **Edit** and **Your
+  account** for an OAuth connector (below); **Review tools**, **Re-probe**, **Active** and
+  **Site key** stay in the row. Escape or **Close** returns to the list. The names `kaiju` and `kaiju-git` (and
   their earlier names `kobe` and `kobe-git`, with `-builtin` versions of all four) belong to
   Kaiju's built-in connectors and cannot be used for a registered connector. The upgrade to these
   names renamed a registered connector that already had one to `<name>-registered`, with its
@@ -430,13 +450,13 @@ whether one stopped (see the install guide's "Workspace deletion").
   never open. Each open is recorded (`mcp.app_link_opened`, host only), and each change of the
   list (`mcp.connector.link_origins_set`).
 - **Adding a connector that uses OAuth.** Kaiju lists an OAuth server's tools with a site admin's
-  own connected account, so a new one has **No tools yet: connect an account** in the list until
-  someone connects. The server is reached through Kaiju's connector policy like any other.
+  own connected account, so until someone connects, a new one shows 0 tools and a **Connect your
+  account** icon with a dot ("no tools yet") in its row. The server is reached through Kaiju's connector policy like any other.
   1. Register it with **Authentication** set to **OAuth**.
   2. Have a team enable it (Team console → **Connectors**). Kaiju keeps your sign-in in your
      active workspace, so that workspace must be one that enabled it; otherwise **Your account**
      says so and **Connect your account** is off.
-  3. Press **Connect your account** in the row (or open its details), sign in at the service, and
+  3. Press the **Connect your account** icon in the row (or open its details), sign in at the service, and
      you come back to the registry with the connector's details open and "Connected your account
      to _connector_.".
   4. Press **Re-probe** under **Your account**: Kaiju lists the server's tools with your sign-in and

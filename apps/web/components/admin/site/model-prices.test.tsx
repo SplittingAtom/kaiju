@@ -135,8 +135,9 @@ describe("site console: model prices", () => {
       "POST /v1/site/models/catalog": [201, { model: { ...UNPRICED, alias: "small" } }],
     });
     renderSite(<SiteModelsPage />);
-    const form = await screen.findByRole("form", { name: "Add a catalog model" });
     const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: "Add a model" }));
+    const form = await screen.findByRole("form", { name: "Add a catalog model" });
     await user.type(within(form).getByLabelText("Alias"), "small");
     await user.type(within(form).getByLabelText("Model"), "claude-haiku-4-5");
     await waitFor(() =>
@@ -244,11 +245,11 @@ describe("site console: model prices", () => {
       "GET /v1/site/models": [200, MODELS()],
       [SUGGEST_URL("claude-sonnet-4-6")]: [200, SUGGESTION],
     });
-    const { container } = renderSite(<SiteModelsPage />);
+    renderSite(<SiteModelsPage />);
     const user = userEvent.setup();
     await user.click(within(await row("sonnet")).getByRole("button", { name: "Edit sonnet" }));
-    await screen.findByRole("form", { name: "Edit sonnet" });
-    const result = await axe.run(container, {
+    const form = await screen.findByRole("form", { name: "Edit sonnet" });
+    const result = await axe.run(form.closest("[role=dialog]") ?? form, {
       runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
       rules: { "color-contrast": { enabled: false } },
     });

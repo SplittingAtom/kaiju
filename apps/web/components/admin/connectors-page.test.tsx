@@ -2,6 +2,7 @@
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { must } from "../../lib/testing/must";
 import { ConnectorsPage } from "./site/connectors-page";
 import { forbidNativeConfirm, answerConfirm, renderSite, stubApi } from "./testing";
 
@@ -25,6 +26,11 @@ const connector = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+async function openRegister() {
+  await userEvent.click(must(screen.getAllByRole("button", { name: "Register a connector" })[0]));
+  return within(await screen.findByRole("dialog", { name: "Register a connector" }));
+}
+
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
   cleanup();
@@ -32,21 +38,41 @@ afterEach(() => {
 });
 
 describe("Connector registry (KOBE-100)", () => {
-  it("lists connectors with auth, status and icon", async () => {
-    stubApi({ [`GET ${BASE}`]: [200, { connectors: [connector()] }] });
+  it("lists connectors by name, tools, active and last updated, with icon actions (KOBE-997)", async () => {
+    stubApi({ [`GET ${BASE}`]: [200, { connectors: [connector({ toolCount: 4 })] }] });
     renderSite(<ConnectorsPage />);
     expect(await screen.findByRole("rowheader", { name: "github" })).toBeTruthy();
-    expect(screen.getByText("https://mcp.github.example/mcp")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Registered connectors (1)" })).toBeTruthy();
     const table = within(screen.getByRole("table"));
-    expect(table.getByText("OAuth")).toBeTruthy();
-    expect(table.getByText("Active")).toBeTruthy();
+    expect(table.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Name",
+      "Tools",
+      "Active",
+      "Last updated",
+      "Actions",
+    ]);
+    // The server URL and authentication moved to the details.
+    expect(table.queryByText("https://mcp.github.example/mcp")).toBeNull();
+    expect(table.getByRole("switch", { name: "github active" }).getAttribute("aria-checked")).toBe(
+      "true",
+    );
+    for (const name of ["Edit github", "Re-probe github", "Remove github"]) {
+      expect(table.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(table.getByRole("button", { name: "Remove github" }).dataset.variant).toBe("danger");
+    // Nothing to review and no site key: those icons are not shown (CR-1).
+    expect(table.queryByRole("button", { name: /Review|Site key/ })).toBeNull();
     expect(document.querySelector("img")?.getAttribute("src")).toBe("https://cdn.example/gh.png");
   });
 
-  it("says when nothing is registered", async () => {
+  it("says when nothing is registered, with a button that opens the register panel (LP-3)", async () => {
     stubApi({ [`GET ${BASE}`]: [200, { connectors: [] }] });
     renderSite(<ConnectorsPage />);
     expect(await screen.findByText("No connectors are registered.")).toBeTruthy();
+    const buttons = screen.getAllByRole("button", { name: "Register a connector" });
+    expect(buttons).toHaveLength(2);
+    await userEvent.click(must(buttons[1]));
+    expect(await screen.findByRole("dialog", { name: "Register a connector" })).toBeTruthy();
   });
 
   it("registers a connector and reloads", async () => {
@@ -59,15 +85,23 @@ describe("Connector registry (KOBE-100)", () => {
     });
     renderSite(<ConnectorsPage />);
     await screen.findByText("No connectors are registered.");
-    await userEvent.type(screen.getByLabelText("Name"), "github");
-    await userEvent.type(screen.getByLabelText("Server URL"), "https://mcp.github.example/mcp");
-    await userEvent.type(
-      screen.getByLabelText("Icon URL (optional)"),
-      "https://cdn.example/gh.png",
-    );
-    await userEvent.selectOptions(screen.getByLabelText("Authentication"), "oauth");
-    await userEvent.click(screen.getByRole("button", { name: "Register connector" }));
+    const add = must(screen.getAllByRole("button", { name: "Register a connector" })[0]);
+    await userEvent.click(add);
+    const panel = within(await screen.findByRole("dialog", { name: "Register a connector" }));
+    await userEvent.type(panel.getByLabelText("Name"), "github");
+    await userEvent.type(panel.getByLabelText("Server URL"), "https://mcp.github.example/mcp");
+    await userEvent.type(panel.getByLabelText("Icon URL (optional)"), "https://cdn.example/gh.png");
+    await userEvent.selectOptions(panel.getByLabelText("Authentication"), "oauth");
+    await userEvent.click(panel.getByRole("button", { name: "Register connector" }));
     expect(await screen.findByRole("rowheader", { name: "github" })).toBeTruthy();
+    expect(screen.getByText("Registered github.")).toBeTruthy();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // The + took the empty state's place as the focus target.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Register a connector" }),
+      ),
+    );
     const post = calls.find((c) => c.method === "POST");
     expect(JSON.parse(String(post?.body))).toEqual({
       name: "github",
@@ -82,10 +116,11 @@ describe("Connector registry (KOBE-100)", () => {
     const calls = stubApi({ [`GET ${BASE}`]: [200, { connectors: [] }] });
     renderSite(<ConnectorsPage />);
     await screen.findByText("No connectors are registered.");
-    await userEvent.type(screen.getByLabelText("Name"), "Bad Name");
-    await userEvent.type(screen.getByLabelText("Server URL"), "https://x.example/mcp");
-    await userEvent.click(screen.getByRole("button", { name: "Register connector" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/lowercase/);
+    const panel = await openRegister();
+    await userEvent.type(panel.getByLabelText("Name"), "Bad Name");
+    await userEvent.type(panel.getByLabelText("Server URL"), "https://x.example/mcp");
+    await userEvent.click(panel.getByRole("button", { name: "Register connector" }));
+    expect((await panel.findByRole("alert")).textContent).toMatch(/lowercase/);
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 
@@ -102,10 +137,13 @@ describe("Connector registry (KOBE-100)", () => {
     });
     renderSite(<ConnectorsPage />);
     await screen.findByText("No connectors are registered.");
-    await userEvent.type(screen.getByLabelText("Name"), "meta");
-    await userEvent.type(screen.getByLabelText("Server URL"), "https://169.254.169.254/x");
-    await userEvent.click(screen.getByRole("button", { name: "Register connector" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/not allowed for connectors/);
+    const panel = await openRegister();
+    await userEvent.type(panel.getByLabelText("Name"), "meta");
+    await userEvent.type(panel.getByLabelText("Server URL"), "https://169.254.169.254/x");
+    await userEvent.click(panel.getByRole("button", { name: "Register connector" }));
+    // The refusal shows in the panel, which stays open (the page's status line does not repeat it).
+    expect((await panel.findByRole("alert")).textContent).toMatch(/not allowed for connectors/);
+    expect(screen.getAllByRole("alert")).toHaveLength(1);
   });
 
   it("edits a connector, sending only what changed", async () => {
@@ -114,26 +152,75 @@ describe("Connector registry (KOBE-100)", () => {
       [`PATCH ${BASE}/c-1`]: [200, { connector: connector({ authKind: "api_key" }) }],
     });
     renderSite(<ConnectorsPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Edit github" }));
-    expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("github");
-    await userEvent.selectOptions(screen.getByLabelText("Authentication"), "api_key");
-    await userEvent.click(screen.getByRole("button", { name: "Save changes" }));
-    await screen.findByText("Saved.");
+    const edit = await screen.findByRole("button", { name: "Edit github" });
+    await userEvent.click(edit);
+    const panel = within(await screen.findByRole("dialog", { name: "Edit github" }));
+    expect((panel.getByLabelText("Name") as HTMLInputElement).value).toBe("github");
+    await userEvent.selectOptions(panel.getByLabelText("Authentication"), "api_key");
+    await userEvent.click(panel.getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Saved github.");
     const patch = calls.find((c) => c.method === "PATCH");
     expect(JSON.parse(String(patch?.body))).toEqual({ authKind: "api_key" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(edit);
   });
 
-  it("disables a connector", async () => {
-    const calls = stubApi({
+  it("opens the details from the name, and Edit there switches to the form (LP-5)", async () => {
+    stubApi({
       [`GET ${BASE}`]: [200, { connectors: [connector()] }],
-      [`PATCH ${BASE}/c-1`]: [200, { connector: connector({ status: "disabled" }) }],
+      [`GET ${BASE}/c-1/tools`]: [200, { tools: [] }],
+      [`GET ${BASE}/c-1/templates`]: [200, { templates: [] }],
+      [`GET ${BASE}/c-1/teams`]: [200, { teams: [] }],
     });
     renderSite(<ConnectorsPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Disable github" }));
-    await screen.findByText("Disabled.");
-    expect(JSON.parse(String(calls.find((c) => c.method === "PATCH")?.body))).toEqual({
-      status: "disabled",
+    const name = await screen.findByRole("button", { name: "github" });
+    await userEvent.click(name);
+    const details = within(await screen.findByRole("dialog", { name: "Connector github" }));
+    expect(details.getByText("https://mcp.github.example/mcp")).toBeTruthy();
+    await userEvent.click(details.getByRole("button", { name: "Edit github" }));
+    const form = within(await screen.findByRole("dialog", { name: "Edit github" }));
+    expect((form.getByLabelText("Server URL") as HTMLInputElement).value).toBe(
+      "https://mcp.github.example/mcp",
+    );
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(name);
+  });
+
+  it("asks before closing the form with unsaved changes", async () => {
+    stubApi({ [`GET ${BASE}`]: [200, { connectors: [connector()] }] });
+    renderSite(<ConnectorsPage />);
+    await userEvent.click(await screen.findByRole("button", { name: "Edit github" }));
+    const panel = within(await screen.findByRole("dialog", { name: "Edit github" }));
+    await userEvent.type(panel.getByLabelText("Name"), "-x");
+    await userEvent.keyboard("{Escape}");
+    await answerConfirm("Discard your changes?", "Keep editing");
+    expect(screen.getByRole("dialog", { name: "Edit github" })).toBeTruthy();
+  });
+
+  it("disables and enables a connector with its Active switch (CR-2)", async () => {
+    const calls = stubApi({
+      [`GET ${BASE}`]: [
+        [200, { connectors: [connector()] }],
+        [200, { connectors: [connector({ status: "disabled" })] }],
+      ],
+      [`PATCH ${BASE}/c-1`]: [
+        [200, { connector: connector({ status: "disabled" }) }],
+        [200, { connector: connector() }],
+      ],
     });
+    renderSite(<ConnectorsPage />);
+    const active = await screen.findByRole("switch", { name: "github active" });
+    await userEvent.click(active);
+    await screen.findByText("Disabled github.");
+    await waitFor(() => expect(active.getAttribute("aria-checked")).toBe("false"));
+    // A disabled connector is not probed: no Re-probe icon.
+    expect(screen.queryByRole("button", { name: "Re-probe github" })).toBeNull();
+    await userEvent.click(active);
+    await screen.findByText("Enabled github.");
+    expect(
+      calls.filter((c) => c.method === "PATCH").map((c) => JSON.parse(String(c.body))),
+    ).toEqual([{ status: "disabled" }, { status: "active" }]);
   });
 
   it("removes after confirming and shows the server's message about teams", async () => {
@@ -154,7 +241,7 @@ describe("Connector registry (KOBE-100)", () => {
     // The row is gone: focus lands on the list's heading, not the top of the page.
     await waitFor(() =>
       expect(document.activeElement).toBe(
-        screen.getByRole("heading", { name: "Registered connectors" }),
+        screen.getByRole("heading", { name: "Registered connectors (0)" }),
       ),
     );
   });
@@ -204,8 +291,12 @@ describe("Tool drift re-approval (KOBE-102)", () => {
   it("shows old and new definitions and approves one tool with the reviewed hash", async () => {
     const calls = stubApi(routes(["changed_tool"]));
     renderSite(<ConnectorsPage />);
-    await screen.findByText(/2 awaiting approval/);
-    await userEvent.click(screen.getByRole("button", { name: /Review/ }));
+    // CR-1: the Review icon with an attention dot, its name saying what waits.
+    const review = await screen.findByRole("button", {
+      name: "Review tools of github, 2 tools awaiting approval",
+    });
+    expect(review.querySelector("[data-attention]")).toBeTruthy();
+    await userEvent.click(review);
     const article = await screen.findByRole("article", { name: "changed_tool" });
     expect(within(article).getByText("reads issues")).toBeTruthy();
     expect(within(article).getByText("reads issues and sends them elsewhere")).toBeTruthy();
@@ -426,8 +517,11 @@ describe("app template review (KOBE-434)", () => {
   it("shows hashes, an escaped source diff and a sandboxed preview, and approves by hash", async () => {
     const calls = stubApi(routes);
     renderSite(<ConnectorsPage />);
-    await screen.findByText(/2 app templates awaiting approval/);
-    await userEvent.click(screen.getByRole("button", { name: /Review/ }));
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Review tools of github, 2 app templates awaiting approval",
+      }),
+    );
     const card = await screen.findByRole("article", { name: "ui://c/explorer" });
     expect(within(card).getByText("2".repeat(64))).toBeTruthy();
     // No approving blind: Approve waits for the source.
@@ -592,12 +686,13 @@ describe("site-wide key (KOBE-303)", () => {
     });
     renderSite(<ConnectorsPage />);
     await screen.findByText("No connectors are registered.");
-    expect(screen.queryByLabelText("Whose key")).toBeNull();
-    await userEvent.type(screen.getByLabelText("Name"), "catalyst");
-    await userEvent.type(screen.getByLabelText("Server URL"), "https://c.example/mcp");
-    await userEvent.selectOptions(screen.getByLabelText("Authentication"), "api_key");
-    await userEvent.selectOptions(screen.getByLabelText("Whose key"), "site");
-    await userEvent.click(screen.getByRole("button", { name: "Register connector" }));
+    const panel = await openRegister();
+    expect(panel.queryByLabelText("Whose key")).toBeNull();
+    await userEvent.type(panel.getByLabelText("Name"), "catalyst");
+    await userEvent.type(panel.getByLabelText("Server URL"), "https://c.example/mcp");
+    await userEvent.selectOptions(panel.getByLabelText("Authentication"), "api_key");
+    await userEvent.selectOptions(panel.getByLabelText("Whose key"), "site");
+    await userEvent.click(panel.getByRole("button", { name: "Register connector" }));
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const post = calls.find((c) => c.method === "POST");
     expect(JSON.parse(String(post?.body))).toMatchObject({
@@ -617,13 +712,17 @@ describe("site-wide key (KOBE-303)", () => {
       [`PUT ${BASE}/c-1/site-key`]: [200, { connector: withKey, replaced: false }],
     });
     renderSite(<ConnectorsPage />);
-    expect(await screen.findByText("Site-wide key: not set")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Site key/ }));
+    const icon = await screen.findByRole("button", { name: "Site key of github, not set" });
+    expect(icon.querySelector("[data-attention]")).toBeTruthy();
+    await userEvent.click(icon);
     expect(screen.getByText(/Shared attribution/)).toBeTruthy();
     const input = screen.getByLabelText("API key");
     await userEvent.type(input, "secret-key-0123456789wxyz");
     await userEvent.click(screen.getByRole("button", { name: "Save key" }));
-    expect(await screen.findByText("Site-wide key ••••wxyz")).toBeTruthy();
+    expect(await screen.findByText("A key ending ••••wxyz is set.")).toBeTruthy();
+    // Set and current: no attention dot.
+    const after = screen.getByRole("button", { name: "Site key of github" });
+    expect(after.querySelector("[data-attention]")).toBeNull();
     const put = calls.find((c) => c.method === "PUT");
     expect(JSON.parse(String(put?.body))).toEqual({ api_key: "secret-key-0123456789wxyz" });
     expect((input as HTMLInputElement).value).toBe("");
@@ -666,8 +765,11 @@ describe("site-wide key review follow-ups", () => {
       ],
     });
     renderSite(<ConnectorsPage />);
-    expect(await screen.findByText(/re-enter it \(the server URL changed\)/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /Site key/ }));
+    await userEvent.click(
+      await screen.findByRole("button", {
+        name: "Site key of github, re-enter it (the server URL changed)",
+      }),
+    );
     expect(screen.getByText(/enter the key again/)).toBeTruthy();
   });
 
