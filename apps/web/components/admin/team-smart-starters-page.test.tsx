@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { must } from "../../lib/testing/must";
@@ -212,19 +212,52 @@ describe("Team console › Smart Starters (KOBE-896 ac-1)", () => {
       [`DELETE ${BASE}/starters/a-1`]: [200, preview().starters[0]],
     });
     renderTeam(<TeamSmartStartersPage />);
-    const pin = await screen.findByRole("button", { name: "Pin starter" });
+    expect(await screen.findByRole("heading", { name: "Your pinned starters (1)" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Suggestions (2)" })).toBeTruthy();
+    // List first (KOBE-998): the + opens the form in a side panel.
+    const add = screen.getByRole("button", { name: "Pin a starter" });
+    await userEvent.click(add);
+    const panel = await screen.findByRole("dialog", { name: "Pin a starter" });
+    const pin = within(panel).getByRole("button", { name: "Pin starter" });
     expect((pin as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.type(screen.getByRole("textbox", { name: /Chip text/ }), "Review the roadmap");
+    await userEvent.type(
+      within(panel).getByRole("textbox", { name: /Chip text/ }),
+      "Review the roadmap",
+    );
     await userEvent.click(pin);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
     await screen.findByText(/"Review the roadmap" is pinned first/);
     expect(JSON.parse(String(must(calls.find((c) => c.method === "POST")).body))).toEqual({
       label: "Review the roadmap",
     });
 
-    await userEvent.click(screen.getByRole("button", { name: "Delete Plan the sprint" }));
+    const remove = screen.getByRole("button", { name: "Delete Plan the sprint" });
+    expect(remove.dataset["variant"]).toBe("danger");
+    await userEvent.click(remove);
     await answerConfirm(/Delete "Plan the sprint"/, "Delete");
     await screen.findByText(/"Plan the sprint" is deleted/);
     expect(calls.some((c) => c.method === "DELETE")).toBe(true);
+  });
+});
+
+describe("Team console › Smart Starters › pinned starters list (KOBE-998)", () => {
+  it("offers a labelled button when none is pinned, and no + once four are", async () => {
+    stubApi({ [`GET ${BASE}/preview`]: [200, preview({ starters: [] })] });
+    renderTeam(<TeamSmartStartersPage />);
+    await screen.findByText("No pinned starters yet.");
+    expect(screen.getAllByRole("button", { name: "Pin a starter" })).toHaveLength(2);
+    cleanup();
+    const own = (id: string) => ({ ...preview().starters[0], id, label: `Starter ${id}` });
+    stubApi({
+      [`GET ${BASE}/preview`]: [200, preview({ starters: ["1", "2", "3", "4"].map(own) })],
+    });
+    renderTeam(<TeamSmartStartersPage />);
+    const add = await screen.findByRole("button", { name: "Pin a starter" });
+    expect(add.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(add);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText(/has 4 pinned starters: delete one to add another/)).toBeTruthy();
   });
 });
 

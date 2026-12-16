@@ -1,0 +1,6 @@
+title: Team console lists come first, with a + to add
+summary: Invitations, Members and roles, memory stewards, member budgets and pinned Smart Starters show the list with its count first; + opens the form in a side panel and row actions are named icons.
+guide: admin/team-admin.md#team
+audience: admin
+area: Team admin
+icon: settings

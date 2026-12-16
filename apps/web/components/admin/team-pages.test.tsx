@@ -128,7 +128,7 @@ describe("Members and roles", () => {
       [`DELETE /v1/team/members/${ME.id}`]: [204],
     });
     renderTeam(<MembersPage />);
-    await userEvent.click(await screen.findByRole("button", { name: "Leave team Ada" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Leave Finance" }));
     await answerConfirm("Leave Finance?", "Leave team");
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/"));
   });
@@ -144,6 +144,56 @@ describe("Members and roles", () => {
     expect(calls.every((c) => c.method === "GET")).toBe(true);
     // Focus goes back to the control that asked.
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Remove Bob" }));
+  });
+
+  it("lists members first with their count, and its + opens Invite to the team (KOBE-998)", async () => {
+    const calls = stubApi({
+      "GET /v1/team/members": [200, MEMBERS],
+      "POST /v1/team/invites": [
+        202,
+        { invitation: { id: "i-1", email: "d@x.io", role: "member" } },
+      ],
+    });
+    renderTeam(<MembersPage />);
+    expect(await screen.findByRole("heading", { name: "Members (2)" })).toBeTruthy();
+    const add = screen.getByRole("button", { name: "Invite to the team" });
+    await userEvent.click(add);
+    const panel = await screen.findByRole("dialog", { name: "Invite to the team" });
+    await userEvent.type(within(panel).getByLabelText(/Email address/), "d@x.io");
+    await userEvent.click(within(panel).getByRole("button", { name: "Send invitation" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
+    await screen.findByText(/Invited d@x\.io as Member/);
+    expect(summary(calls)).toContain("POST /v1/team/invites");
+  });
+
+  it("offers Take over as an icon for a membership an identity provider manages", async () => {
+    const calls = stubApi({
+      "GET /v1/team/members": [
+        200,
+        {
+          members: [
+            ...MEMBERS.members,
+            {
+              userId: "u-sso",
+              name: "Sso",
+              email: "s@x.io",
+              role: "member",
+              joinedAt: "2026-10-01T10:00:00Z",
+              managedBy: { providerId: "p-1", providerName: "Okta" },
+            },
+          ],
+        },
+      ],
+      "POST /v1/team/members/u-sso/take-over": [200, {}],
+    });
+    renderTeam(<MembersPage />);
+    const take = await screen.findByRole("button", { name: "Take over the membership of Sso" });
+    expect(screen.queryByRole("button", { name: "Remove Sso" })).toBeNull();
+    await userEvent.click(take);
+    await answerConfirm("Take over Sso's membership?", "Cancel");
+    expect(calls.every((c) => c.method === "GET")).toBe(true);
+    expect(document.activeElement).toBe(take);
   });
 
   it("offers a reload when another tab switched teams (409 team_mismatch)", async () => {
@@ -184,11 +234,22 @@ describe("Team invitations", () => {
     });
     renderTeam(<TeamInvitesPage />);
     await screen.findByText("No open invitations.");
-    await userEvent.type(screen.getByLabelText(/Email address/), "c@x.io");
-    await userEvent.selectOptions(screen.getByLabelText("Role"), "contributor");
-    await userEvent.click(screen.getByRole("button", { name: "Invite" }));
-    const notice = await screen.findByText(/Invited c@x\.io as Contributor/);
-    expect(notice.textContent).not.toMatch(/account/);
+    expect(screen.getByRole("heading", { name: "Open invitations (0)" })).toBeTruthy();
+    // LP-3: the + by the heading and the empty state's labelled button both open the panel.
+    const [add, emptyAdd] = screen.getAllByRole("button", { name: "Invite to the team" });
+    expect(emptyAdd?.textContent).toMatch(/Invite to the team/);
+    await userEvent.click(must(add));
+    const panel = await screen.findByRole("dialog", { name: "Invite to the team" });
+    await userEvent.type(within(panel).getByLabelText(/Email address/), "c@x.io");
+    await userEvent.selectOptions(within(panel).getByLabelText("Role"), "contributor");
+    await userEvent.click(within(panel).getByRole("button", { name: "Send invitation" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(add);
+    // Announced in the page's live region once the panel has gone.
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toMatch(/Invited c@x\.io as Contributor/),
+    );
+    expect(screen.getByRole("status").textContent).not.toMatch(/account/);
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({ email: "c@x.io", role: "contributor" });
     expect(post.headers.get("x-kaiju-team")).toBe(TEAM.id);
@@ -216,7 +277,7 @@ describe("Team invitations", () => {
     });
     renderTeam(<TeamInvitesPage />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Revoke invitation to c@x.io" }),
+      await screen.findByRole("button", { name: "Revoke the invitation to c@x.io" }),
     );
     // A confirm dialog (KOBE-294): nothing is revoked until the person confirms.
     const dialog = await screen.findByRole("alertdialog", {
@@ -249,7 +310,7 @@ describe("Team invitations", () => {
     });
     renderTeam(<TeamInvitesPage />);
     await userEvent.click(
-      await screen.findByRole("button", { name: "Revoke invitation to c@x.io" }),
+      await screen.findByRole("button", { name: "Revoke the invitation to c@x.io" }),
     );
     const dialog = await screen.findByRole("alertdialog");
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -279,10 +340,15 @@ describe("Team invitations: errors, badges and focus (KOBE-294 review)", () => {
     });
     renderTeam(<TeamInvitesPage />);
     await screen.findByText("No open invitations.");
-    await userEvent.type(screen.getByLabelText(/Email address/), "c@x.io");
-    await userEvent.click(screen.getByRole("button", { name: "Invite" }));
-    expect((await screen.findByRole("alert")).textContent).toMatch(/already a member/);
-    expect((screen.getByLabelText(/Email address/) as HTMLInputElement).value).toBe("c@x.io");
+    await userEvent.click(must(screen.getAllByRole("button", { name: "Invite to the team" })[1]));
+    const panel = await screen.findByRole("dialog", { name: "Invite to the team" });
+    await userEvent.type(within(panel).getByLabelText(/Email address/), "c@x.io");
+    await userEvent.click(within(panel).getByRole("button", { name: "Send invitation" }));
+    // The refusal shows in the panel, which stays open with the address kept.
+    expect((await within(panel).findByRole("alert")).textContent).toMatch(/already a member/);
+    expect((within(panel).getByLabelText(/Email address/) as HTMLInputElement).value).toBe(
+      "c@x.io",
+    );
   });
 
   it("shows a list that fails to load as an error", async () => {
@@ -320,17 +386,19 @@ describe("Team invitations: errors, badges and focus (KOBE-294 review)", () => {
     renderTeam(<TeamInvitesPage />);
     const revoke = async (email: string) => {
       await userEvent.click(
-        await screen.findByRole("button", { name: `Revoke invitation to ${email}` }),
+        await screen.findByRole("button", { name: `Revoke the invitation to ${email}` }),
       );
       const dialog = await screen.findByRole("alertdialog");
       await userEvent.click(within(dialog).getByRole("button", { name: "Revoke" }));
     };
     await revoke("a@x.io");
     await waitFor(() =>
-      expect(document.activeElement?.textContent).toBe("Revoke invitation to b@x.io"),
+      expect(document.activeElement?.getAttribute("aria-label")).toBe(
+        "Revoke the invitation to b@x.io",
+      ),
     );
     await revoke("b@x.io");
     await screen.findByText("No open invitations.");
-    await waitFor(() => expect(document.activeElement?.textContent).toBe("Open invitations"));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe("Open invitations (0)"));
   });
 });
