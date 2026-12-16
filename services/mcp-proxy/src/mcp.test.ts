@@ -399,6 +399,24 @@ describe("authentication and transport", () => {
     ).toBe(400);
   });
 
+  it("answers a 2026-07-28 request with -32022 and the supported versions (KOBE-1015)", async () => {
+    const supported = ["2025-11-25", "2025-06-18", "2025-03-26"];
+    const viaHeader = await rpc("tools/list", undefined, {
+      headers: { "mcp-protocol-version": "2026-07-28" },
+    });
+    expect(viaHeader.status).toBe(400);
+    expect(viaHeader.json?.error.code).toBe(-32022);
+    expect(viaHeader.json?.error.data).toEqual({ supported, requested: "2026-07-28" });
+    const viaDiscover = await rpc("server/discover");
+    expect(viaDiscover.status).toBe(400);
+    expect(viaDiscover.json?.error.code).toBe(-32022);
+    expect(viaDiscover.json?.error.data).toEqual({ supported, requested: "2026-07-28" });
+    for (const v of supported) {
+      const ok = await rpc("ping", undefined, { headers: { "mcp-protocol-version": v } });
+      expect(ok.status).toBe(200);
+    }
+  });
+
   it("accepts notifications and client responses with 202", async () => {
     const res = await rpc("", undefined, {
       body: '{"jsonrpc":"2.0","method":"notifications/initialized"}',
