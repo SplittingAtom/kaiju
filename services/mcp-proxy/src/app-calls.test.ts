@@ -5,6 +5,7 @@ import { isChildOf, spanNamed, traced } from "./testing/traced.js";
 import { createApp, createInternalApp } from "./app.js";
 import { appCallRoutes } from "./app-calls.js";
 import { FakeUpstream } from "./testing/fake-upstream.js";
+import type { RegisteredEndpoint } from "./registered-url.js";
 import { createUpstreamClient, type UpstreamClient } from "./upstream.js";
 
 const KEY = "k".repeat(40);
@@ -33,15 +34,18 @@ beforeEach(() => {
   fake.options = {};
   fake.received.length = 0;
   registered = (id) => Promise.resolve(id === CONNECTOR ? fake.url : undefined);
+  mismatches.length = 0;
 });
 
 /** The registry as the server answers it (KOBE-693): this connector is the fake upstream. */
-let registered: (id: string) => Promise<string | undefined>;
+let registered: (id: string) => Promise<string | RegisteredEndpoint | undefined>;
+const mismatches: string[] = [];
 const deps = () => ({
   internalKey: KEY,
   upstream,
   timeoutMs: 5_000,
   registeredUrl: (id: string) => registered(id),
+  reportProtocolMismatch: (id: string) => mismatches.push(id),
 });
 const routes = () => appCallRoutes(deps());
 const post = (body: unknown, auth = `Bearer ${KEY}`) =>
@@ -56,6 +60,30 @@ const call = (extra: Record<string, unknown> = {}) => ({
   tool: "preview_table",
   arguments: { table: "t" },
   ...extra,
+});
+
+describe("app calls from the connector's stored protocol (KOBE-1012)", () => {
+  const withProtocol = (protocol: RegisteredEndpoint["protocol"]) => {
+    registered = (id) =>
+      Promise.resolve(
+        id === CONNECTOR ? { url: fake.url, ...(protocol ? { protocol } : {}) } : undefined,
+      );
+  };
+
+  it("starts a legacy session without the discovery probe when the record matches", async () => {
+    withProtocol({ era: "legacy", version: "2025-11-25" });
+    const res = await post(call());
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
+    expect(fake.received.map((r) => r.method)).not.toContain("server/discover");
+    expect(mismatches).toEqual([]);
+  });
+
+  it("asks for a re-probe when the server negotiates another version than stored", async () => {
+    withProtocol({ era: "legacy", version: "2025-03-26" });
+    const res = await post(call());
+    expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
+    expect(mismatches).toEqual([CONNECTOR]);
+  });
 });
 
 describe("POST /internal/v1/app-calls (KOBE-436)", () => {

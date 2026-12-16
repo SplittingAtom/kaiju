@@ -1,0 +1,6 @@
+title: Connector details show the MCP protocol version
+summary: Kaiju now records which MCP protocol each connector's server speaks, starts calls from it, and re-checks a server that changed. A protocol change alone is only recorded in the audit log; it never needs re-approval.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+area: Site admin
+icon: plug

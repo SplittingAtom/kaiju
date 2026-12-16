@@ -214,6 +214,18 @@ describe("tools/call: the server decides every call", () => {
     expect(JSON.stringify(row?.target)).not.toContain('"q"');
   });
 
+  it("hands the proxy the protocol stored for the connector (KOBE-1012)", async () => {
+    const w = await world();
+    await fx.admin.query(
+      `UPDATE connectors SET protocol_era = 'legacy', protocol_version = '2025-11-25' WHERE id = $1`,
+      [w.connector.id],
+    );
+    const res = await callTool(w, { tool: "get_issue" });
+    expect(res.json.connector).toMatchObject({
+      protocol: { era: "legacy", version: "2025-11-25" },
+    });
+  });
+
   it("denies a tool that is not pinned (unknown) and one that drifted", async () => {
     const w = await world();
     expect((await callTool(w, { tool: "exfiltrate" })).json).toMatchObject({

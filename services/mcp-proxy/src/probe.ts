@@ -5,7 +5,7 @@ import { apiKeyHeaders, oauthHeaders } from "./credentials.js";
 import { keyMatches } from "./internal-key.js";
 import { logger } from "./logger.js";
 import { checkRegisteredUrl, type RegisteredUrlLookup } from "./registered-url.js";
-import type { UpstreamClient, UpstreamFailure } from "./upstream.js";
+import type { UpstreamClient, UpstreamEra, UpstreamFailure } from "./upstream.js";
 
 /**
  * The server's pinning probe (KOBE-101): `POST /internal/v1/probe {connector_id, url}` returns the connector's
@@ -72,6 +72,13 @@ export function probeFailure(failure: UpstreamFailure | "rpc_error"): string {
   }
 }
 
+/** The negotiated era as the server stores it (`discover` only for the modern era). */
+export function protocolOf(era: UpstreamEra): Record<string, unknown> {
+  return era.kind === "modern"
+    ? { era: "modern", version: era.version, discover: era.discover }
+    : { era: "legacy", version: era.version };
+}
+
 export function probeRoutes(deps: ProbeDeps): Hono {
   const app = new Hono();
   app.post(
@@ -94,9 +101,16 @@ export function probeRoutes(deps: ProbeDeps): Hono {
         return c.json({ code: "registry_unavailable" }, 503);
       }
       if (check === "not_registered") return c.json({ code: "url_not_registered" }, 403);
+      // KOBE-1012: the protocol this session negotiated goes back with the tools, and the server
+      // stores it with the pins. The probe never starts from a stored era: it finds the truth.
+      let era: UpstreamEra | undefined;
       const result = await deps.upstream.listTools(
         {
           url: body.data.url,
+          fresh: true,
+          onEra: (e) => {
+            era = e;
+          },
           headers:
             b.api_key !== undefined
               ? apiKeyHeaders(b.api_key)
@@ -114,6 +128,7 @@ export function probeRoutes(deps: ProbeDeps): Hono {
           tools,
           ...(uiResources === undefined ? {} : { ui_resources: uiResources }),
           ...(uiSkipped === undefined ? {} : { ui_resources_skipped: uiSkipped }),
+          ...(era === undefined ? {} : { protocol: protocolOf(era) }),
         });
       }
       return c.json({ ok: false, failure: probeFailure(result.failure) });

@@ -3,7 +3,8 @@ import { honoMetrics, honoTracing } from "@kaiju/telemetry";
 import { Hono, type Context } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { and, connectors, eq, isNull } from "@kaiju/db";
+import { and, connectorProtocolOf, connectors, eq, isNull } from "@kaiju/db";
+import { requestProtocolRecheck } from "../connectors/protocol-recheck.js";
 import { idSchema, PRE_RENAME_SEGMENT, uuidSchema } from "@kaiju/protocol";
 import { logger } from "../logger.js";
 import { reportCapturedResult, resultReportSchema, type AppResultsDeps } from "../apps/results.js";
@@ -131,11 +132,31 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
     const id = connectorId(c.req.param("id"));
     if (!id.success) return notFound(c, "connector_not_available", "Not found.");
     const [row] = await deps.auth.db
-      .select({ url: connectors.url })
+      .select({
+        url: connectors.url,
+        protocolEra: connectors.protocolEra,
+        protocolVersion: connectors.protocolVersion,
+        protocolDiscover: connectors.protocolDiscover,
+      })
       .from(connectors)
       .where(and(eq(connectors.id, id.data), isNull(connectors.deletedAt)));
     if (!row) return notFound(c, "connector_not_available", "Not found.");
-    return c.json({ url: row.url });
+    // KOBE-1012: the protocol its server was last seen speaking, which an MCP App's call starts
+    // from (an older proxy ignores the field).
+    const protocol = connectorProtocolOf(row);
+    return c.json({ url: row.url, ...(protocol === undefined ? {} : { protocol }) });
+  });
+
+  // KOBE-1012: a call found the connector's stored protocol stale (and negotiated afresh); the
+  // proxy asks for a re-probe. Only flags the connector, at most once per window (an unknown,
+  // unpinned or recently probed connector is a no-op), so the proxy's key alone cannot make the
+  // server probe more often than that.
+  mcp.post("/connectors/:id/protocol-mismatch", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    if (!id.success) return notFound(c, "connector_not_available", "Not found.");
+    const requested = await requestProtocolRecheck(deps.auth.db, id.data);
+    if (requested) logger.info({ connectorId: id.data }, "connector protocol re-probe requested");
+    return c.json({ requested }, 202);
   });
 
   mcp.post("/connectors/:id/tools", async (c) => {

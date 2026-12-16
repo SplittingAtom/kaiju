@@ -372,6 +372,20 @@ describe("legacy era (2025-11-25) fallback", () => {
   });
 });
 
+describe("stored era (KOBE-1012)", () => {
+  it("calls a modern server from a stored modern era with one request, no discovery", async () => {
+    const eras: UpstreamEra[] = [];
+    const s = servers.modern;
+    await call(s.url, { onEra: (e) => eras.push(e) });
+    const first = eras[0];
+    if (first?.kind !== "modern") throw new Error("expected a modern era");
+    s.received.length = 0;
+    const res = await call(s.url, { era: { kind: "modern", discover: first.discover } });
+    expect(res).toMatchObject({ ok: true, result: ECHOED });
+    expect(s.methods()).toEqual(["tools/call"]);
+  });
+});
+
 describe("auth walls never decide the era", () => {
   it.each([401, 403] as const)("reports %i at the probe as auth_required", async (status) => {
     const s = servers.dual;
@@ -408,6 +422,25 @@ describe("legacy verdict cache (per proxy pod)", () => {
     expect((await once()).ok).toBe(true);
     expect(s.methods().filter((m) => m === "server/discover")).toHaveLength(1);
     expect(s.methods().filter((m) => m === "initialize")).toHaveLength(2);
+    await cached.close();
+  });
+
+  it("does not use the memory for a fresh negotiation (the pinning probe, KOBE-1012)", async () => {
+    const cached = createUpstreamClient({
+      policy: policyFor(servers.legacy.url),
+      maxResponseBytes: 64 * 1024,
+      addresses: LOCAL,
+    });
+    const s = servers.legacy;
+    const base = { url: s.url, headers: {}, signal: AbortSignal.timeout(5_000) };
+    expect((await cached.listTools(base)).ok).toBe(true);
+    s.received.length = 0;
+    const eras: UpstreamEra[] = [];
+    expect((await cached.listTools({ ...base, fresh: true, onEra: (e) => eras.push(e) })).ok).toBe(
+      true,
+    );
+    expect(s.methods()[0]).toBe("server/discover");
+    expect(eras).toEqual([{ kind: "legacy", version: "2025-11-25" }]);
     await cached.close();
   });
 });

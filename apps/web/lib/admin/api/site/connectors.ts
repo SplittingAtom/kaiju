@@ -34,6 +34,12 @@ export interface Connector {
   readonly refreshedAt: string | null;
   /** Why the last refresh did not check the connector's app templates (KOBE-433). */
   readonly templatesSkipped?: string | null;
+  /**
+   * The MCP protocol era (`modern` 2026-07-28, `legacy` 2025-era) and version its server was last
+   * seen speaking (KOBE-1012); null before its first check, absent from an older server.
+   */
+  readonly protocolEra?: string | null;
+  readonly protocolVersion?: string | null;
   /** Origins its MCP Apps may open without asking (KOBE-656); absent from an older server. */
   readonly linkOrigins?: readonly string[];
   readonly createdAt: string;

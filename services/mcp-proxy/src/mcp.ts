@@ -18,7 +18,9 @@ import { JSONRPC_ERRORS, parseMessage, rpcError, rpcResult, type JsonRpcId } fro
 import { annotate, contentAttributes, idAttributes, withSpan } from "@kaiju/telemetry";
 import type { Limiter } from "./limits.js";
 import type { BuiltinServer, ExposedTool, PolicyServer } from "./server-client.js";
-import type { UpstreamClient, UpstreamFailure } from "./upstream.js";
+import type { UpstreamClient, UpstreamFailure, UpstreamResult } from "./upstream.js";
+import type { ProtocolMismatchReporter } from "./protocol-mismatch.js";
+import { readStoredProtocol, watchProtocol } from "./stored-protocol.js";
 import { recordMcpCall } from "./mcp-metrics.js";
 
 /**
@@ -52,6 +54,8 @@ export interface McpRouteDeps {
   readonly limiter: Limiter;
   readonly limits: Limits;
   readonly log: Logger;
+  /** Asks the server for a re-probe when the stored protocol proved stale (KOBE-1012). */
+  readonly reportProtocolMismatch?: ProtocolMismatchReporter;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -469,8 +473,12 @@ async function decideAndForward(
         ),
       ];
     }
-    const callWith = (headers: Readonly<Record<string, string>>) =>
-      deps.upstream.callTool({
+    // The session starts from the protocol the server stored for the connector (KOBE-1012); a
+    // stale one is renegotiated by the session and reported for a re-probe.
+    const stored = readStoredProtocol(decision.connector.protocol);
+    const callWith = async (headers: Readonly<Record<string, string>>): Promise<UpstreamResult> => {
+      const watch = watchProtocol(stored, () => deps.reportProtocolMismatch?.(ctx.connectorId));
+      const done = await deps.upstream.callTool({
         url: decision.connector.url,
         headers,
         tool: decision.tool.name,
@@ -479,7 +487,11 @@ async function decideAndForward(
         // checks the upstream's own tools/list in the same session (review M3).
         ...(decision.tool.model_visible === true ? {} : { checkModelVisible: true }),
         signal,
+        ...watch.session,
       });
+      watch.settle(done);
+      return done;
+    };
     let result = await callWith(credentials.headers);
     // Reactive refresh (KOBE-778, P2-28): the upstream refused a member's OAuth token (revoked
     // early, or issued without a real expiry). A 401 means the call did not run, so ask the

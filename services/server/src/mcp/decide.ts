@@ -524,6 +524,7 @@ async function allowCall(
       name: connector.name,
       url: connector.url,
       auth_kind: connector.authKind,
+      ...(connector.protocol === undefined ? {} : { protocol: connector.protocol }),
     },
     tool: { name: pinned.name, pi_name: pinned.pi_name, model_visible: true },
     input_sha256: inputDigest(k.input),

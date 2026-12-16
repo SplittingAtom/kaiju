@@ -4,7 +4,9 @@ import { z } from "zod";
 import { apiKeyHeaders, oauthHeaders } from "./credentials.js";
 import { keyMatches } from "./internal-key.js";
 import { logger } from "./logger.js";
-import { checkRegisteredUrl, type RegisteredUrlLookup } from "./registered-url.js";
+import type { ProtocolMismatchReporter } from "./protocol-mismatch.js";
+import { checkRegisteredEndpoint, type RegisteredUrlLookup } from "./registered-url.js";
+import { watchProtocol } from "./stored-protocol.js";
 import type { UpstreamClient } from "./upstream.js";
 
 /**
@@ -26,6 +28,8 @@ export interface AppCallDeps {
    * other URL is refused before the upstream is contacted.
    */
   readonly registeredUrl: RegisteredUrlLookup;
+  /** Asks the server for a re-probe when the stored protocol proved stale (KOBE-1012). */
+  readonly reportProtocolMismatch?: ProtocolMismatchReporter;
 }
 
 /** Arguments are capped at 64 KiB by the server; the body allows a little more for the rest. */
@@ -64,7 +68,11 @@ export function appCallRoutes(deps: AppCallDeps): Hono {
       const body = bodySchema.safeParse(await c.req.json().catch(() => undefined));
       if (!body.success) return c.json({ code: "invalid_request" }, 400);
       const b = body.data;
-      const check = await checkRegisteredUrl(deps.registeredUrl, b.connector_id, b.url);
+      const { check, protocol } = await checkRegisteredEndpoint(
+        deps.registeredUrl,
+        b.connector_id,
+        b.url,
+      );
       if (check === "unavailable") {
         logger.warn("connector registry unavailable: call refused");
         return c.json({ code: "registry_unavailable" }, 503);
@@ -76,6 +84,8 @@ export function appCallRoutes(deps: AppCallDeps): Hono {
           : b.access_token !== undefined
             ? oauthHeaders(b.access_token)
             : {};
+      // The session starts from the protocol the server stored (KOBE-1012).
+      const watch = watchProtocol(protocol, () => deps.reportProtocolMismatch?.(b.connector_id));
       const result = await deps.upstream.callTool({
         url: b.url,
         kind: "app",
@@ -83,7 +93,9 @@ export function appCallRoutes(deps: AppCallDeps): Hono {
         tool: b.tool,
         arguments: b.arguments,
         signal: AbortSignal.timeout(deps.timeoutMs),
+        ...watch.session,
       });
+      watch.settle(result);
       if (result.ok) return c.json({ ok: true, result: result.result });
       if (result.failure === "rpc_error") {
         return c.json({

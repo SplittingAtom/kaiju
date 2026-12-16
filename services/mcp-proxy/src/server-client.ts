@@ -44,6 +44,9 @@ const decisionSchema = z.discriminatedUnion("decision", [
       name: z.string(),
       url: z.string(),
       auth_kind: z.enum(["oauth", "api_key", "none"]),
+      // KOBE-1012: the protocol the server stored for it (read by stored-protocol.ts; one it
+      // cannot read is ignored, never a refused call). Absent from an older server.
+      protocol: z.unknown().optional(),
     }),
     // `model_visible`: a server with KOBE-435 checked MCP Apps visibility; absent from an older
     // server, and then the proxy checks the upstream itself (review M3).

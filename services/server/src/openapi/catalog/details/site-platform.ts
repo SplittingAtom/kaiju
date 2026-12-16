@@ -66,6 +66,8 @@ const connectorView = obj({
   refreshSkipped: nullable(str),
   refreshedAt: nullable(dateTime),
   templatesSkipped: nullable(str),
+  protocolEra: nullable(str),
+  protocolVersion: nullable(str),
   linkOrigins: arr(str),
   createdAt: dateTime,
   updatedAt: dateTime,

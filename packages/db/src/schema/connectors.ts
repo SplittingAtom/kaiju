@@ -13,6 +13,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import type { PinnedTool } from "../connectors/snapshot.js";
+import { PROTOCOL_DISCOVER_MAX_BYTES, type ProtocolEra } from "../connectors/protocol.js";
 import { users } from "./auth.js";
 import { teams } from "./teams.js";
 
@@ -210,6 +211,20 @@ export const connectors = pgTable(
      */
     templatesSkipped: text(),
     /**
+     * The MCP protocol its server was last seen speaking (KOBE-1012): era (`modern` 2026-07-28 or
+     * `legacy` 2025-era), negotiated version, and the modern era's `server/discover` result
+     * (capped at 16 KiB). Written by the pinning probe and the refresh; calls start from it.
+     * Null before the first probe since KOBE-1012, and cleared when the URL changes.
+     */
+    protocolEra: text().$type<ProtocolEra>(),
+    protocolVersion: text(),
+    protocolDiscover: jsonb().$type<Record<string, unknown>>(),
+    /**
+     * A call found the stored protocol stale (KOBE-1012): when the proxy asked for a re-probe;
+     * the refresh job re-probes the connector soon and clears it.
+     */
+    protocolRecheckAt: timestamp({ withTimezone: true }),
+    /**
      * Built-in connector hosted by Kaiju (KOBE-618): `kaiju` or `git`, or NULL for a registered
      * remote server.
      * A built-in row has no credential, no pinned snapshot, and is skipped by the probe, pinning,
@@ -277,6 +292,10 @@ export const connectors = pgTable(
     check(
       "connectors_link_origins",
       sql`cardinality(${t.linkOrigins}) <= ${sql.raw(String(LINK_ORIGINS_MAX))} AND array_position(${t.linkOrigins}, NULL) IS NULL AND char_length(array_to_string(${t.linkOrigins}, '')) <= ${sql.raw(String(LINK_ORIGINS_MAX * LINK_ORIGIN_MAX_LENGTH))} AND (cardinality(${t.linkOrigins}) = 0 OR (array_ndims(${t.linkOrigins}) = 1 AND array_to_string(${t.linkOrigins}, chr(10)) ~ ('^${sql.raw(LINK_ORIGIN_BODY)}(' || chr(10) || '${sql.raw(LINK_ORIGIN_BODY)})*$')))`,
+    ),
+    check(
+      "connectors_protocol",
+      sql`(${t.protocolEra} IS NULL AND ${t.protocolVersion} IS NULL AND ${t.protocolDiscover} IS NULL) OR (${t.protocolEra} IN ('modern', 'legacy') AND ${t.protocolVersion} IS NOT NULL AND ${t.protocolVersion} ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND (${t.protocolDiscover} IS NULL OR (${t.protocolEra} = 'modern' AND jsonb_typeof(${t.protocolDiscover}) = 'object' AND octet_length(${t.protocolDiscover}::text) <= ${sql.raw(String(PROTOCOL_DISCOVER_MAX_BYTES * 2))})))`,
     ),
     check(
       "connectors_refresh_skipped",

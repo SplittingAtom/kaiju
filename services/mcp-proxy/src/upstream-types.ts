@@ -76,6 +76,11 @@ export interface UpstreamBase {
   readonly era?: UpstreamEraHint;
   /** Told the era each successful session negotiated (MCP-1b records it at pin time). */
   readonly onEra?: (era: UpstreamEra) => void;
+  /**
+   * Negotiate from scratch, ignoring this pod's memory of legacy upstreams (KOBE-1012): the
+   * pinning probe, whose verdict the server stores for the connector's calls.
+   */
+  readonly fresh?: boolean;
 }
 
 export interface UpstreamCall extends UpstreamBase {

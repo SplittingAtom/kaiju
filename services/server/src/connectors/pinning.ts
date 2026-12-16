@@ -1,4 +1,13 @@
-import { and, connectors, eq, isNull, sql, type KaijuDb, type UiResourceFailure } from "@kaiju/db";
+import {
+  and,
+  connectors,
+  eq,
+  isNull,
+  protocolColumns,
+  sql,
+  type KaijuDb,
+  type UiResourceFailure,
+} from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { buildSnapshot, type PinFailure } from "./pin.js";
 import type { ConnectorProbe, ProbeFailure } from "./probe.js";
@@ -16,6 +25,9 @@ import { liveTemplates, pinTemplates } from "./templates.js";
  * The `ui://` templates the tools name (MCP Apps, KOBE-433) are pinned in the same transaction,
  * hashed by Kaiju; a template that fails validation (size, type, encoding, a `contentHash` that
  * does not match) fails the whole pin with its code, like a tool that cannot be pinned.
+ *
+ * The MCP protocol the probe negotiated (era, version, `server/discover` result; KOBE-1012) is
+ * pinned with the tools.
  */
 export type PinOutcome =
   | { readonly ok: true; readonly tools: number; readonly templates: number }
@@ -68,6 +80,9 @@ export async function pinConnector(
         // Pinned with template references (KOBE-433): never a legacy snapshot.
         pinVersion: 2,
         templatesSkipped: probed.uiSkipped ?? null,
+        // The protocol the probe negotiated (KOBE-1012); calls start from it.
+        ...protocolColumns(probed.protocol),
+        protocolRecheckAt: null,
         updatedAt: sql`now()`,
       })
       .where(

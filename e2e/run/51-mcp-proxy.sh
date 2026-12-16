@@ -164,7 +164,8 @@ if [[ -n "${KAIJU_SANDBOX_IMAGE:-}" && -n "${sandbox_id:-}" && "${client_ready:-
   site_log=$($KUBECTL -n "$MCP_NS" logs fake-mcp 2>&1 || true)
   contains "KOBE-303: the fake server received both members' calls" '^2$' \
     "$(printf '%s\n' "$site_log" | grep -cE '^CALL get_thing \{"id":"site-[12]"\}$' || true)"
-  contains "KOBE-303: the fake server saw the site key on both calls" '^[2-9]$' \
+  # Each tool call is several requests (discovery, session start, the call; KOBE-1011/1012), each with the key.
+  contains "KOBE-303: the fake server saw the site key on both calls" '^([2-9]|[1-9][0-9]+)$' \
     "$(printf '%s\n' "$site_log" | grep -cxF "AUTH Bearer $SITE_KEY" || true)"
   contains "KOBE-303: every call is audited with the member who made it" '^2$' \
     "$(psql_kaiju "SELECT count(DISTINCT target->>'userId') FROM audit_log WHERE team_id = '$E2E_TEAM_ID'

@@ -199,6 +199,7 @@ function app(
   overrides: {
     limits?: Partial<Limits>;
     log?: NonNullable<Parameters<typeof createApp>[0]>["log"];
+    reportProtocolMismatch?: (connectorId: string) => void;
   } = {},
 ) {
   const l = { ...limits, ...overrides.limits };
@@ -215,6 +216,9 @@ function app(
     }),
     limits: l,
     log: overrides.log ?? pino({ level: "silent" }),
+    ...(overrides.reportProtocolMismatch === undefined
+      ? {}
+      : { reportProtocolMismatch: overrides.reportProtocolMismatch }),
   });
 }
 
@@ -543,6 +547,70 @@ describe("an allow from a server older than KOBE-435 (review M3)", () => {
     await rpc("tools/call", { name: "get_issue", arguments: {} });
     expect(fake.received.map((r) => r.method)).not.toContain("tools/list");
     expect(fake.calls()).toHaveLength(1);
+  });
+});
+
+describe("tools/call from the connector's stored protocol (KOBE-1012)", () => {
+  const allowWith =
+    (protocol: unknown) =>
+    (query: CallQuery): ServerAnswer<CallDecision> => ({
+      ok: true,
+      value: {
+        decision: "allow",
+        connector: {
+          id: query.connectorId,
+          name: "jira",
+          url: server.upstreamUrl,
+          auth_kind: "none",
+          protocol,
+        },
+        tool: { name: query.tool, pi_name: `mcp__jira__${query.tool}`, model_visible: true },
+        input_sha256: sha(query.arguments),
+        reason: "risk_read",
+      },
+    });
+  const callWith = async (protocol: unknown) => {
+    const reported: string[] = [];
+    server.next = allowWith(protocol);
+    const res = await rpc(
+      "tools/call",
+      { name: "get_issue", arguments: { a: 1 } },
+      { app: app({ reportProtocolMismatch: (id) => reported.push(id) }) },
+    );
+    return { res, reported, methods: fake.received.map((r) => r.method) };
+  };
+
+  it("starts a legacy session without the discovery probe and reports nothing when it matches", async () => {
+    const { res, reported, methods } = await callWith({ era: "legacy", version: "2025-11-25" });
+    expect(res.json?.result?.content).toBeDefined();
+    expect(methods[0]).toBe("initialize");
+    expect(methods).not.toContain("server/discover");
+    expect(reported).toEqual([]);
+  });
+
+  it("asks for a re-probe when the session negotiated another version than stored", async () => {
+    fake.options = { protocolVersion: "2025-06-18" };
+    const { res, reported } = await callWith({ era: "legacy", version: "2025-11-25" });
+    expect(res.json?.result?.content).toBeDefined();
+    expect(reported).toEqual([CONNECTOR]);
+  });
+
+  it("asks for a re-probe when a stored modern era meets a server that is legacy now", async () => {
+    const { reported } = await callWith({
+      era: "modern",
+      version: "2026-07-28",
+      discover: { supportedVersions: ["2026-07-28"], capabilities: { tools: {} } },
+    });
+    expect(reported).toEqual([CONNECTOR]);
+  });
+
+  it("negotiates as before (and reports nothing) without a record or with one it cannot read", async () => {
+    for (const protocol of [undefined, { era: "future", version: "x" }]) {
+      fake.received.length = 0;
+      const { res, reported } = await callWith(protocol);
+      expect(res.json?.result?.content).toBeDefined();
+      expect(reported).toEqual([]);
+    }
   });
 });
 
