@@ -33,7 +33,8 @@ const connection = {
     github_app_id: null,
     github_installation_id: null,
     updated_at: "2026-11-20T10:00:00.000Z",
-    expires_at: "2026-11-30T10:00:00.000Z",
+    // Five days from now, so the notice stays "expires soon" whenever the spec runs.
+    expires_at: new Date(Date.now() + 5 * 86_400_000).toISOString(),
     expires_soon: true,
   },
   repo_defaults: { visibility: "private", name_prefix: "", default_branch: "main" },

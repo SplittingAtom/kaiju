@@ -56,13 +56,13 @@ for (const screen of SCREENS) {
   }) => {
     await open(page, screen.path, screen.title);
     const panel = panelOf(page);
-    const heading = panel.getByRole("heading", {
-      name: new RegExp(`^${screen.list} \\(\\d+\\+?\\)$`),
-    });
+    const name = new RegExp(`^${screen.list} \\(\\d+\\+?\\)$`);
+    const heading = panel.getByRole("heading", { name });
     await expect(heading).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
     const add = panel
       .locator("section")
-      .filter({ has: heading })
+      // `has` is matched inside each section, so it must not start from the panel.
+      .filter({ has: page.getByRole("heading", { name }) })
       .getByRole("button", { name: screen.add, exact: true })
       .first();
     await add.focus();
