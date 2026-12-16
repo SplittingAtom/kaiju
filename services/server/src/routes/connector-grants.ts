@@ -34,7 +34,7 @@ const notAvailable = (c: Context) =>
  * credentials). The key goes in on PUT and never comes back: responses carry a masked hint and
  * timestamps only. Every request acts on the caller's own grants in the active team.
  *
- * GET    /                 → 200 `{grants: [{connector_id, hint, kind, expires_at, refreshable,
+ * GET    /                 → 200 `{grants: [{connector_id, hint, kind, expires_at, refreshable, more_access,
  *                          created_at, updated_at}]}`
  * PUT    /{connector_id}   `{api_key}` → 200 `{grant}` (201 when new); 404 not enabled;
  *                          422 `not_api_key`; 409 `provided_by_site` (the connector uses
@@ -62,7 +62,11 @@ export function connectorGrantRoutes(deps: ServerDeps): Hono<{ Variables: TeamVa
     // `refreshable` (KOBE-835): an OAuth grant Kaiju renews by itself, so a past `expires_at` is
     // not an expired sign-in. Always false for API keys.
     return c.json({
-      grants: grants.map((g) => ({ ...summaryBody(g), refreshable: g.refreshable })),
+      grants: grants.map((g) => ({
+        ...summaryBody(g),
+        refreshable: g.refreshable,
+        more_access: g.moreAccess,
+      })),
     });
   });
 

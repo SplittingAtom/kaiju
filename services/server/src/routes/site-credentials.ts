@@ -60,7 +60,7 @@ const unavailable = (c: Context) =>
  * OAuth start (the flow is checked against it); the rest is the same in every Workspace.
  *
  * GET    /                         → 200 `{credentials: [{connector_id, hint, kind, expires_at,
- *                                   refreshable, created_at, updated_at}]}`
+ *                                   refreshable, more_access, created_at, updated_at}]}`
  * PUT    /{connector_id}           `{api_key}` → 201 new / 200 replaced `{credential}`; 404 not
  *                                   enabled in any of the member's Workspaces; 422 `not_api_key`;
  *                                   409 `provided_by_site`; 503 no envelope key
@@ -90,7 +90,11 @@ export function siteCredentialRoutes(deps: ServerDeps): Hono<{ Variables: TeamVa
       deps.mcp.oauthRefresh !== undefined,
     );
     return c.json({
-      credentials: credentials.map((s) => ({ ...summaryBody(s), refreshable: s.refreshable })),
+      credentials: credentials.map((s) => ({
+        ...summaryBody(s),
+        refreshable: s.refreshable,
+        more_access: s.moreAccess,
+      })),
     });
   });
 

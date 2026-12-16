@@ -11,8 +11,8 @@ export const CONNECTOR_GRANTS_EVENT_DOCS = {
     when: "A user added their own API key for a connector their team enabled (KOBE-108). The key and its hint are never recorded",
   },
   "mcp.grant.refresh_failed": {
-    fields: "`connectorId`, `name`, `reason` (`rejected`, `no_refresh_token`)",
-    when: "An OAuth token refresh failed for good; the grant was dropped and the user must reconnect (KOBE-110). Never records a token",
+    fields: "`connectorId`, `name`, `reason` (`rejected`, `no_refresh_token`, `issuer_changed`)",
+    when: "An OAuth token refresh failed for good; the grant was dropped and the user must reconnect (KOBE-110). `issuer_changed`: the connector's server now names another authorization server, so the refresh token was not sent (KOBE-1014). Never records a token",
   },
   "mcp.grant.refused": {
     fields: "`connectorId`, `name`, `reason`",
@@ -37,8 +37,8 @@ export const CONNECTOR_GRANTS_EVENT_DOCS = {
   },
   "mcp.site_credential.removed": {
     fields:
-      "`connectorId`, `name`, `userId`?, `reason`? (deactivated, deprovisioned, reactivated, connector_changed, refresh_rejected, no_refresh_token)",
-    when: "A member's Site credential was deleted (KOBE-934): by the member (no reason), or by the system when the account was deactivated or deprovisioned (or reactivated after a failed step), the connector's URL, auth kind or mode changed or it was removed, or the OAuth server refused a refresh for good",
+      "`connectorId`, `name`, `userId`?, `reason`? (deactivated, deprovisioned, reactivated, connector_changed, refresh_rejected, no_refresh_token, issuer_changed)",
+    when: "A member's Site credential was deleted (KOBE-934): by the member (no reason), or by the system when the account was deactivated or deprovisioned (or reactivated after a failed step), the connector's URL, auth kind or mode changed or it was removed, the OAuth server refused a refresh for good, or the connector's server now names another authorization server (`issuer_changed`, KOBE-1014)",
   },
   "mcp.site_credential.replaced": {
     fields: "`connectorId`, `name`, `kind` (api_key, oauth)",

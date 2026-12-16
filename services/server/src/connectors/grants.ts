@@ -115,20 +115,26 @@ export async function listGrantsWithRefresh(
   teamId: string,
   userId: string,
   canRefresh: boolean,
-): Promise<(GrantSummary & { readonly refreshable: boolean })[]> {
+): Promise<(GrantSummary & { readonly refreshable: boolean; readonly moreAccess: boolean })[]> {
   const rows = await withTeam(db, teamId, (tx) =>
     tx
-      .select({ ...summaryColumns, sealed: connectorGrants.sealed })
+      .select({
+        ...summaryColumns,
+        sealed: connectorGrants.sealed,
+        stepUpScope: connectorGrants.stepUpScope,
+      })
       .from(connectorGrants)
       .where(and(eq(connectorGrants.teamId, teamId), eq(connectorGrants.userId, userId))),
   );
-  return rows.map(({ sealed, ...summary }) => ({
+  return rows.map(({ sealed, stepUpScope, ...summary }) => ({
     ...summary,
     refreshable:
       canRefresh &&
       summary.kind === "oauth" &&
       envelope !== undefined &&
       hasRefreshToken(envelope, teamId, userId, summary.connectorId, sealed),
+    // KOBE-1014: a tool call needed permissions this sign-in lacks; reconnecting asks for them.
+    moreAccess: summary.kind === "oauth" && stepUpScope !== null,
   }));
 }
 
@@ -216,6 +222,8 @@ export async function storeGrant(
           keyId: values.keyId,
           hint: values.hint,
           expiresAt: values.expiresAt,
+          // A reconnect asked for any step-up scopes (KOBE-1014).
+          stepUpScope: null,
           // A reconnect replaces the bundle: any refresh lease on the old one is void (KOBE-778).
           refreshLeaseUntil: null,
           refreshLeaseOwner: null,

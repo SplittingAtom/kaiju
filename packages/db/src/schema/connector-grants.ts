@@ -21,6 +21,8 @@ export type ConnectorGrantKind = (typeof CONNECTOR_GRANT_KIND_VALUES)[number];
 export const CONNECTOR_GRANT_HINT_MAX = 16;
 /** Longest sealed envelope text stored (a key of a few KB, wrapped, base64url). */
 export const CONNECTOR_GRANT_SEALED_MAX = 16384;
+/** Longest step-up scope list stored (KOBE-1014), space-separated scope names. */
+export const STEP_UP_SCOPE_MAX = 2048;
 
 export const connectorGrants = pgTable(
   "connector_grants",
@@ -54,10 +56,21 @@ export const connectorGrants = pgTable(
     refreshLeaseUntil: timestamp({ withTimezone: true }),
     /** Random id of the refresh holding the lease; only it may write the result or drop the grant. */
     refreshLeaseOwner: uuid(),
+    /**
+     * OAuth step-up (KOBE-1014): scopes the MCP server said a tool call needs (a 403
+     * `insufficient_scope` challenge) that this grant lacks, space-separated. The next reconnect
+     * asks for the union of these and the grant's own scopes; storing a new grant clears it. Scope
+     * names only, not secret.
+     */
+    stepUpScope: text(),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.userId, t.connectorId] }),
     index("connector_grants_connector_idx").on(t.teamId, t.connectorId),
+    check(
+      "connector_grants_step_up_scope",
+      sql`char_length(${t.stepUpScope}) <= ${sql.raw(String(STEP_UP_SCOPE_MAX))}`,
+    ),
     check("connector_grants_kind", sql`${t.kind} IN ('api_key', 'oauth')`),
     check(
       "connector_grants_sealed",

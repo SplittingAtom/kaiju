@@ -24,6 +24,16 @@ export interface FakeOauthOptions {
   readonly expiresIn?: number;
   /** Serve the PRM only at /custom-prm, announced by a 401 WWW-Authenticate on the MCP URL. */
   readonly prmHint?: boolean;
+  /**
+   * How the MCP URL treats an unauthenticated probe (KOBE-1014): `modern` answers a request
+   * without `Mcp-Method` with 400 (a strict 2026-07-28 server), `legacy` answers anything but
+   * `initialize` with 400 (a 2025-era server); default: any POST gets the challenge.
+   */
+  readonly probeEra?: "modern" | "legacy";
+  /** The `scope` the MCP URL's 401 challenge names. */
+  readonly challengeScope?: string;
+  /** `scopes_supported` of the PRM (default `["tools"]`). */
+  readonly prmScopes?: readonly string[];
   /** Answer /redirect with a redirect to this URL. */
   readonly redirectTo?: string;
   /** What the PRM lists as authorization server (default: this server). */
@@ -72,7 +82,7 @@ export class FakeOauthServer {
   readonly revokedFamilies = new Set<number>();
   private readonly codes = new Map<
     string,
-    { challenge: string; clientId: string; used: boolean }
+    { challenge: string; clientId: string; used: boolean; scope: string | null }
   >();
   private readonly clients = new Map<string, string | undefined>();
   private n = 0;
@@ -157,16 +167,44 @@ export class FakeOauthServer {
 
   /** Every path requested, for "nothing was contacted" assertions. */
   readonly hits: string[] = [];
+  /** Unauthenticated POSTs to the MCP URL: their headers and body (KOBE-1014). */
+  readonly probes: { headers: IncomingMessage["headers"]; body: string }[] = [];
 
   private async handle(req: IncomingMessage, res: ServerResponse) {
     const url = new URL(req.url ?? "/", this.base);
     this.hits.push(url.pathname);
     const o = this.options;
-    if (url.pathname === "/mcp" && req.method === "POST" && o.prmHint) {
-      res.writeHead(401, {
-        "www-authenticate": `Bearer resource_metadata="${this.base}/custom-prm"`,
-      });
-      return res.end();
+    if (url.pathname === "/mcp" && req.method === "POST") {
+      const body = await this.body(req);
+      this.probes.push({ headers: req.headers, body });
+      let method: unknown;
+      try {
+        method = (JSON.parse(body || "{}") as { method?: unknown }).method;
+      } catch {
+        method = undefined;
+      }
+      if (o.probeEra === "modern" && req.headers["mcp-method"] !== method) {
+        return this.json(
+          res,
+          { jsonrpc: "2.0", id: null, error: { code: -32001, message: "HeaderMismatch" } },
+          400,
+        );
+      }
+      if (o.probeEra === "legacy" && method !== "initialize") {
+        return this.json(
+          res,
+          { jsonrpc: "2.0", id: 1, error: { code: -32000, message: "Bad Request" } },
+          400,
+        );
+      }
+      const params = [
+        ...(o.prmHint ? [`resource_metadata="${this.base}/custom-prm"`] : []),
+        ...(o.challengeScope === undefined ? [] : [`scope="${o.challengeScope}"`]),
+      ];
+      if (params.length > 0 || o.probeEra !== undefined) {
+        res.writeHead(401, { "www-authenticate": `Bearer ${params.join(", ")}`.trim() });
+        return res.end();
+      }
     }
     if (url.pathname === "/big") {
       res.writeHead(200, { "content-type": "application/json" });
@@ -183,7 +221,7 @@ export class FakeOauthServer {
       return this.json(res, {
         resource: o.prmResource ?? this.mcpUrl,
         authorization_servers: [o.prmAuthServer ?? this.base],
-        scopes_supported: ["tools"],
+        scopes_supported: o.prmScopes ?? ["tools"],
       });
     }
     if (url.pathname === "/.well-known/oauth-authorization-server") {
@@ -225,6 +263,7 @@ export class FakeOauthServer {
         challenge: p.get("code_challenge") ?? "",
         clientId: p.get("client_id") ?? "",
         used: false,
+        scope: p.get("scope"),
       });
       const back = new URL(redirect);
       back.searchParams.set("code", code);
@@ -271,7 +310,7 @@ export class FakeOauthServer {
         token_type: "Bearer",
         ...(o.omitExpiresIn ? {} : { expires_in: o.expiresIn ?? 3600 }),
         ...(o.omitRefreshToken ? {} : { refresh_token: tokens.refreshToken }),
-        scope: "tools",
+        scope: entry.scope ?? "tools",
       });
     }
     this.json(res, { error: "not_found" }, 404);
