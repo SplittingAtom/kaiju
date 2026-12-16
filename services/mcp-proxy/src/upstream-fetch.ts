@@ -1,5 +1,6 @@
 import type { FetchLike } from "@modelcontextprotocol/client";
 import { fetch as undiciFetch, type Dispatcher } from "undici";
+import { SKILL_READ_MAX_RESPONSE_BYTES } from "./skills.js";
 import { RESOURCE_READ_MAX_RESPONSE_BYTES } from "./ui-resources.js";
 import type { UpstreamBase, UpstreamFailure } from "./upstream-types.js";
 import { answers, insufficientScope, isObject, sseEvents, UpstreamError } from "./upstream-wire.js";
@@ -39,9 +40,17 @@ export interface FetchDeps {
   readonly maxResponseBytes: number;
 }
 
-/** A probe's `resources/read` may carry a 3 MiB template (KOBE-884); everything else the general cap. */
-const responseCap = (general: number, method: string | undefined): number =>
-  method === "resources/read" ? Math.max(general, RESOURCE_READ_MAX_RESPONSE_BYTES) : general;
+/**
+ * A probe's `resources/read` may carry a 3 MiB template (KOBE-884), a skill file read up to a
+ * 16 MiB file (KOBE-1016); everything else the general cap.
+ */
+const responseCap = (general: number, method: string | undefined, call: UpstreamBase): number =>
+  method !== "resources/read"
+    ? general
+    : Math.max(
+        general,
+        call.kind === "skill" ? SKILL_READ_MAX_RESPONSE_BYTES : RESOURCE_READ_MAX_RESPONSE_BYTES,
+      );
 
 interface Sent {
   readonly method?: string;
@@ -219,7 +228,7 @@ export function upstreamFetch(
     }
     return guarded(
       res as unknown as Response,
-      responseCap(deps.maxResponseBytes, sent.method),
+      responseCap(deps.maxResponseBytes, sent.method, call),
       leg,
       call,
       sent.id,

@@ -1,14 +1,17 @@
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { AddressPolicy } from "./address-policy.js";
+import { listSkills, readSkillFiles, type SkillFilesOutcome } from "./skills.js";
 import { readUiResources } from "./ui-resources.js";
 import { createDispatcher } from "./upstream-connect.js";
 import { DEFAULT_LEGACY_VERDICT_TTL_MS, LegacyVerdicts } from "./upstream-era.js";
 import { inSession, type Next, type UpstreamTransport } from "./upstream-session.js";
 import type {
   ListToolsOptions,
+  SkillFilesRequest,
   UpstreamBase,
   UpstreamCall,
   UpstreamClient,
+  UpstreamEra,
   UpstreamOptions,
   UpstreamResult,
 } from "./upstream-types.js";
@@ -17,6 +20,7 @@ import { upstreamModelVisible } from "./visibility.js";
 
 export type {
   ListToolsOptions,
+  SkillFilesRequest,
   UpstreamBase,
   UpstreamCall,
   UpstreamClient,
@@ -85,6 +89,7 @@ export function createUpstreamClient(options: UpstreamOptions): UpstreamClient {
   return {
     callTool: (call) => callTool(transport, call),
     listTools: (call, listOptions) => listTools(transport, call, listOptions),
+    readSkillFiles: (call, request) => skillFiles(transport, call, request),
     get pendingDeletes() {
       return transport.pendingDeletes;
     },
@@ -167,10 +172,48 @@ async function listTools(
   call: UpstreamBase,
   listOptions: ListToolsOptions = {},
 ): Promise<UpstreamResult> {
-  return inSession(t, call, "tools/list", async (next) => {
+  const watched = listOptions.skills === true ? watchEra(call) : undefined;
+  return inSession(t, watched?.call ?? call, "tools/list", async (next) => {
     const listed = await allTools(next);
-    if (!listed.ok || !listOptions.uiResources) return listed;
+    if (!listed.ok || (!listOptions.uiResources && watched === undefined)) return listed;
     const tools = listed.result.tools as unknown[];
-    return { ok: true, result: { tools, ...(await uiPart(tools, next, call.signal)) } };
+    const ui = listOptions.uiResources ? await uiPart(tools, next, call.signal) : {};
+    const skills = watched ? await listSkills(next, watched.era(), call.signal) : {};
+    return { ok: true, result: { tools, ...ui, ...skills } };
   });
+}
+
+/**
+ * The call with the skills extension declared and the negotiated era recorded (still passed on
+ * to the caller's `onEra`): the session reports it before `run` starts (KOBE-1016).
+ */
+function watchEra(call: UpstreamBase): { call: UpstreamBase; era: () => UpstreamEra | undefined } {
+  let seen: UpstreamEra | undefined;
+  return {
+    call: {
+      ...call,
+      declareSkills: true,
+      onEra: (e) => {
+        seen = e;
+        call.onEra?.(e);
+      },
+    },
+    era: () => seen,
+  };
+}
+
+/** One skill's files (KOBE-1016): skills.ts `readSkillFiles` in a `skill` session. */
+async function skillFiles(
+  t: UpstreamTransport,
+  call: UpstreamBase,
+  request: SkillFilesRequest,
+): Promise<SkillFilesOutcome> {
+  const watched = watchEra({ ...call, kind: "skill" });
+  let outcome: SkillFilesOutcome | undefined;
+  const result = await inSession(t, watched.call, "resources/read", async (next) => {
+    outcome = await readSkillFiles(next, watched.era(), request.uri, request.files);
+    return outcome.ok || "refusal" in outcome ? { ok: true, result: {} } : outcome.upstream;
+  });
+  if (!result.ok) return { ok: false, upstream: result };
+  return outcome ?? { ok: false, upstream: { ok: false, failure: "protocol_error" } };
 }

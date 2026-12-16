@@ -123,6 +123,22 @@ function toMcpTool(tool: ExposedTool): Record<string, unknown> {
   };
 }
 
+const MODERN_PROTOCOL_VERSION = "2026-07-28";
+const UNSUPPORTED_VERSION_CODE = -32022;
+
+/** KOBE-1015: JSON-RPC -32022 naming the versions this endpoint speaks (never a generic failure). */
+function unsupportedVersionError(id: JsonRpcId | null, requested: string) {
+  return {
+    jsonrpc: "2.0" as const,
+    id,
+    error: {
+      code: UNSUPPORTED_VERSION_CODE,
+      message: "Unsupported protocol version.",
+      data: { supported: [...SUPPORTED_PROTOCOL_VERSIONS], requested },
+    },
+  };
+}
+
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
 /**
@@ -192,10 +208,7 @@ async function handlePost(deps: McpRouteDeps, inFlight: InFlight, c: Context): P
     version !== undefined &&
     !(SUPPORTED_PROTOCOL_VERSIONS as readonly string[]).includes(version)
   ) {
-    return c.json(
-      rpcError(null, JSONRPC_ERRORS.invalidRequest, "Unsupported protocol version."),
-      400,
-    );
+    return c.json(unsupportedVersionError(null, version), 400);
   }
   const type = (c.req.header("content-type") ?? "").split(";")[0]?.trim().toLowerCase();
   if (type !== "application/json") {
@@ -229,6 +242,9 @@ async function handlePost(deps: McpRouteDeps, inFlight: InFlight, c: Context): P
       // Stateless, but a session id lets Pi's client recover from an expired token (see auth.ts).
       c.header(SESSION_HEADER, SESSION_ID);
       return c.json(...(await initialize(ctx, message.id, message.params)));
+    case "server/discover":
+      // KOBE-1015: a 2026-07-28 client probes with server/discover; this endpoint speaks 2025 only.
+      return c.json(unsupportedVersionError(message.id, MODERN_PROTOCOL_VERSION), 400);
     case "ping":
       return c.json(rpcResult(message.id, {}));
     case "tools/list":

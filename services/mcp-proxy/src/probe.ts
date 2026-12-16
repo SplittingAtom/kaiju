@@ -18,6 +18,11 @@ import type { UpstreamClient, UpstreamEra, UpstreamFailure } from "./upstream.js
  * With `ui_resources: true` (KOBE-433) the answer also carries `ui_resources`: the `ui://`
  * templates the live tools name, read in the same upstream session (see ui-resources.ts). The
  * proxy derives the URIs from the tools it just listed, so the server needs one probe, not two.
+ *
+ * With `skills: true` (KOBE-1016, MS-A) the session declares the skills extension and the answer
+ * also carries the connector's skill entries (`skills`, maybe `skills_invalid` and
+ * `skills_truncated`), or `skills_skipped` with a reason (see skills.ts). No skill file is read
+ * on a probe: files are fetched only when a Site admin opens the review (MS-4).
  */
 export interface ProbeDeps {
   readonly internalKey: string;
@@ -49,6 +54,7 @@ const bodySchema = z
       .regex(/^[\x21-\x7e]{1,8192}$/)
       .optional(),
     ui_resources: z.literal(true).optional(),
+    skills: z.literal(true).optional(),
   })
   .refine((b) => b.api_key === undefined || b.access_token === undefined);
 
@@ -77,6 +83,17 @@ export function protocolOf(era: UpstreamEra): Record<string, unknown> {
   return era.kind === "modern"
     ? { era: "modern", version: era.version, discover: era.discover }
     : { era: "legacy", version: era.version };
+}
+
+const SKILLS_KEYS = ["skills", "skills_invalid", "skills_truncated", "skills_skipped"] as const;
+
+/** The skills part of a listing (KOBE-1016), as the upstream client built it. */
+function skillsPart(result: Record<string, unknown>): Record<string, unknown> {
+  const part: Record<string, unknown> = {};
+  for (const key of SKILLS_KEYS) {
+    if (result[key] !== undefined) part[key] = result[key];
+  }
+  return part;
 }
 
 export function probeRoutes(deps: ProbeDeps): Hono {
@@ -119,7 +136,7 @@ export function probeRoutes(deps: ProbeDeps): Hono {
                 : {},
           signal: AbortSignal.timeout(deps.timeoutMs),
         },
-        { uiResources: body.data.ui_resources === true },
+        { uiResources: b.ui_resources === true, skills: b.skills === true },
       );
       if (result.ok) {
         const { tools, ui_resources: uiResources, ui_resources_skipped: uiSkipped } = result.result;
@@ -128,6 +145,7 @@ export function probeRoutes(deps: ProbeDeps): Hono {
           tools,
           ...(uiResources === undefined ? {} : { ui_resources: uiResources }),
           ...(uiSkipped === undefined ? {} : { ui_resources_skipped: uiSkipped }),
+          ...skillsPart(result.result),
           ...(era === undefined ? {} : { protocol: protocolOf(era) }),
         });
       }

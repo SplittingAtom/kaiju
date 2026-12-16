@@ -1,3 +1,4 @@
+import type { SkillFilesOutcome } from "./skills.js";
 import type { LookupAddress } from "node:dns";
 import type { AddressChecker } from "./address-policy.js";
 import type { UpstreamPolicy } from "./config.js";
@@ -63,10 +64,10 @@ export type UpstreamResult =
 
 /**
  * Which Kaiju path an upstream session serves, for its span (KOBE-527/528): a sandbox's MCP call,
- * the server's pinning probe, or an MCP App's own call. Default: `mcp` for a call, `probe` for a
- * list.
+ * the server's pinning probe, an MCP App's own call, or the server's read of a connector skill's
+ * files (KOBE-1016). Default: `mcp` for a call, `probe` for a list.
  */
-export type UpstreamKind = "mcp" | "probe" | "app";
+export type UpstreamKind = "mcp" | "probe" | "app" | "skill";
 
 export interface UpstreamBase {
   readonly url: string;
@@ -86,6 +87,12 @@ export interface UpstreamBase {
    * pinning probe, whose verdict the server stores for the connector's calls.
    */
   readonly fresh?: boolean;
+  /**
+   * Declare the skills extension (`io.modelcontextprotocol/skills`, KOBE-1016) in the session's
+   * client capabilities: set by the client for the server's skills probe and skill-file reads
+   * only, never on tool calls.
+   */
+  readonly declareSkills?: boolean;
 }
 
 export interface UpstreamCall extends UpstreamBase {
@@ -117,6 +124,11 @@ export interface UpstreamClient {
    * with `uiResources`, also `ui_resources`: the `ui://` templates the tools name (KOBE-433).
    */
   listTools(call: UpstreamBase, options?: ListToolsOptions): Promise<UpstreamResult>;
+  /**
+   * One connector skill's files, verified against its manifest (KOBE-1016): see skills.ts.
+   * Server-mediated only (`/internal/v1/skill-files`).
+   */
+  readSkillFiles(call: UpstreamBase, request: SkillFilesRequest): Promise<SkillFilesOutcome>;
   /** Session DELETEs still in flight (bounded by `maxPendingDeletes`). */
   readonly pendingDeletes: number;
   close(): Promise<void>;
@@ -124,6 +136,18 @@ export interface UpstreamClient {
 
 export interface ListToolsOptions {
   readonly uiResources?: boolean;
+  /**
+   * Also list the upstream's skills (KOBE-1016): `skills`, or `skills_skipped` with a reason.
+   * Declares the skills extension for the session.
+   */
+  readonly skills?: boolean;
+}
+
+export interface SkillFilesRequest {
+  /** The skill's `SKILL.md` URI. */
+  readonly uri: string;
+  /** The files to read; each must be in the skill's manifest. */
+  readonly files: readonly string[];
 }
 
 export interface UpstreamOptions {

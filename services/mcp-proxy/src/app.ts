@@ -4,6 +4,7 @@ import { mcpRoutes, type McpRouteDeps } from "./mcp.js";
 import { appCallRoutes, type AppCallDeps } from "./app-calls.js";
 import { logger } from "./logger.js";
 import { probeRoutes, type ProbeDeps } from "./probe.js";
+import { skillFileRoutes, type SkillFilesDeps } from "./skill-files.js";
 
 const SERVICE = "mcp-proxy";
 
@@ -36,12 +37,18 @@ export function createApp(deps?: McpRouteDeps): Hono {
 
 /**
  * The server-facing listener (KOBE-693): the pinning probe (KOBE-101) and MCP Apps' own calls
- * (KOBE-436), each keyed with the server's routes key and held to the connector's registered URL.
+ * (KOBE-436), and connector skills' files (KOBE-1016), each keyed with the server's routes key
+ * and held to the connector's registered URL.
  */
-export function createInternalApp(probe?: ProbeDeps, appCalls?: AppCallDeps): Hono {
+export function createInternalApp(
+  probe?: ProbeDeps,
+  appCalls?: AppCallDeps,
+  skillFiles?: SkillFilesDeps,
+): Hono {
   const app = base();
   if (probe) app.route("/internal/v1/probe", probeRoutes(probe));
   if (appCalls) app.route("/internal/v1/app-calls", appCallRoutes(appCalls));
+  if (skillFiles) app.route("/internal/v1/skill-files", skillFileRoutes(skillFiles));
   app.onError((err, c) => {
     logger.error({ err }, "unhandled error (internal routes)");
     return c.json({ code: "internal_error" }, 500);
