@@ -218,7 +218,8 @@ be the same range.
 You do not have to write it by hand. When a draft or version has none, **Create kaiju.skill.yaml**
 asks a model your team enables (**Model for the manifest**) to fill in the summary, tags and
 capabilities from your files, with the license you choose (Proprietary, Apache-2.0, MIT or
-BSD-3-Clause). Review the file, then save a new version: the evals run again before promotion.
+BSD-3-Clause). Review the file, then save a new version and run its evals before you promote it
+(see [Promote to the Site](#promote-to-the-site)).
 Listing hosts or packages in the file does not allow them; your team's internet settings still
 decide.
 
@@ -339,6 +340,18 @@ to your team admins ("they confirm before it leaves the team"). After they confi
 to the Site Registry, where site admins review it. Once approved it appears in every team's
 Catalog.
 
+The Site's rules need a full eval scorecard (with and without the skill) of exactly the package
+you promote. A full eval you ran on the draft counts when the saved version's package is identical
+to the draft's (you saved it without changing anything after the eval): the promotion records which
+eval run its scorecard came from. A draft eval of a different package does not count, and neither
+does an eval run in another Workspace. When the panel says the version has no scorecard, or that
+its scorecard is from another package, click **Run evals of this version**: it shows the estimate
+("≈ $X, ≈ N min") first, runs the full evals after you click **Run**, shows their progress, and
+checks the version again when they end. The same **Run evals of v...** button sits above **Evals by
+version** on the skill's page in Workspace admin (**Skills**, then the skill), for its latest
+version. A budget or the Workspace's eval limit that would refuse the run says so instead of
+**Run**.
+
 Once the promotion is approved, the skill's page in Workspace admin (**Skills**, then the skill)
 offers **Replace the team copy with the Catalog version** to the workspace's admins, also once the
 team skill is archived: Kaiju archives the team skill (if it isn't yet) and installs the Catalog
@@ -366,6 +379,37 @@ in Workspace admin (**Skills**, then the skill). Each change is recorded in the 
 
 When one of the workspace's own skills uses a Catalog skill's name, adding that Catalog skill to
 the workspace is refused with "Archive or Rename it first".
+
+## Delete and restore a team skill
+
+Workspace admins delete a team skill they no longer want, from the trash icon on its row in
+Workspace admin → **Skills**, or with **Delete skill** on its page. Delete is not Archive:
+Archive keeps the skill, its name and the members' choices for an Unarchive, and agents that pin
+one of its versions keep it; Delete retires it.
+
+The confirmation names the skill, its saved versions, its access, how many members turned it on
+or off, and the agents that use it (named in their current version or draft, or given it by its
+access). **Delete skill** then:
+
+- takes it out of every list and every run, agents that pinned one of its versions included;
+- drops the members' choices for it and its access (Required, On by default);
+- frees its name at once: a new skill may take it, and, if the skill was in use (not archived), a
+  Default Catalog skill of that name is installed, as after Archive;
+- keeps every saved version, for history and the audit log.
+
+While a promotion of the skill to the Site Catalog is open (waiting for a Workspace admin, or in
+the Site Registry's review), Delete is refused: wait for the decision, or withdraw it first.
+Skill drafts made from the skill stay with the members who made them; saving one after the delete
+starts a new skill.
+
+**Recently deleted**, below the list, shows the skills deleted in the last 30 days. **Restore**
+brings one back archived: open it and **Unarchive** it to use it again (its access comes back as
+Available, and members turn it on again). Restore is unavailable, and the row says why, while
+another skill has its name (a team skill or an installed Catalog skill): rename or remove that one
+first. After 30 days a deleted skill is retired for good and leaves the list; its versions stay in
+the history.
+
+Both are recorded in the audit log (`skill.team.deleted`, `skill.team.restored`).
 
 ## Related
 

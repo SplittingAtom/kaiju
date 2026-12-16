@@ -21,14 +21,14 @@ import {
   Button,
   Checkbox,
   ChoiceGroup,
-  Dialog,
-  DialogClose,
+  EntityPanel,
   Field,
   Notice,
   Radio,
   TextInput,
 } from "../../../ui/console";
 import { useResource } from "../../use-resource";
+import { CancelButton } from "./cancel-button";
 import { RepoDefaultsFields, checkRepoDefaults, type RepoDefaults } from "./repo-defaults";
 
 /**
@@ -36,7 +36,7 @@ import { RepoDefaultsFields, checkRepoDefaults, type RepoDefaults } from "./repo
  * commits and which agents may use it. Host, organization and credential are fixed here
  * (Replace credential changes the credential).
  */
-export function SettingsDialog({
+export function SettingsPanel({
   open,
   onOpenChange,
   teamId,
@@ -52,7 +52,7 @@ export function SettingsDialog({
   readonly onSaved: (saved: GitAdminConnection) => void;
 }) {
   return (
-    <Dialog
+    <EntityPanel
       open={open}
       onOpenChange={onOpenChange}
       title={`Settings for ${connection.displayName}`}
@@ -68,7 +68,7 @@ export function SettingsDialog({
           }}
         />
       ) : null}
-    </Dialog>
+    </EntityPanel>
   );
 }
 
@@ -189,9 +189,7 @@ function SettingsForm({
         ) : null}
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <DialogClose asChild>
-          <Button>Cancel</Button>
-        </DialogClose>
+        <CancelButton />
         <Button type="submit" variant="primary" disabled={pending} aria-busy={pending}>
           Save settings
         </Button>

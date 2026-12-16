@@ -39,20 +39,23 @@ test("Site audit log: events, filters and the chain status", async ({ page }) =>
   });
   await expect(chain.getByText("The chain is broken")).toHaveCount(0);
 
-  const events = panelOf(page).getByRole("table", { name: "Audit events, newest first" });
+  const events = panelOf(page).getByRole("grid", { name: "Audit events, newest first" });
   await expect(events).toBeVisible();
   await panelOf(page).getByLabel("Category").selectOption("auth");
   const filtered = page.waitForResponse(
     (r) => r.url().includes("/v1/site/audit?") && r.url().includes("category=auth"),
   );
-  await panelOf(page).getByRole("button", { name: "Apply filters" }).click();
+  await panelOf(page).getByRole("button", { name: "Apply", exact: true }).click();
   expect((await filtered).status()).toBe(200);
   await expect(
     events.or(panelOf(page).getByText("No events match these filters.").first()),
   ).toBeVisible();
-  // The server filtered: every action shown is in the auth category.
+  // The server filtered: every action shown is in the auth category (KOBE-972 rows: one line).
   await expect(async () => {
-    const actions = await events.locator("tbody td code").allTextContents();
+    const actions = await events
+      .getByRole("row")
+      .locator("[role=gridcell]:nth-child(4)")
+      .allTextContents();
     expect(actions.filter((a) => !a.startsWith("auth."))).toEqual([]);
   }).toPass();
   await panelOf(page).getByRole("button", { name: "Clear" }).click();

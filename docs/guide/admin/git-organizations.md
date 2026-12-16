@@ -17,14 +17,20 @@ Two Workspaces may connect the same organization; each keeps its own credential.
 
 ## Connect a git organization
 
-Select **Connect a git organization**. The dialog has three steps:
+**Connections (N)** lists the Workspace's connections. Select the **+** beside it (**Connect a git
+organization**; an empty list also has the button under its message). The form opens in a panel
+from the right, with three steps; the list stays visible. The **+** is unavailable, with the reason
+in its tooltip, while the Site has git connections off, has no key to store credentials, or the
+Workspace already has 5. **Cancel**, **Close** or **Escape** close the panel; once you've typed
+something Kaiju asks **Discard your changes?** first, and what you typed (a token or key too) is
+dropped.
 
 1. **Host.** Choose the provider. For GitHub Enterprise Server, Gitea and Forgejo, enter the
    server's web address (https only, no user name, query or IP address; a path such as
    `https://git.example.com/forgejo` is fine). If the Site limits the hosts Workspaces may connect
-   to, the dialog lists them and refuses any other host.
+   to, the panel lists them and refuses any other host.
 2. **Organization and credential.** Enter the organization (or, for a personal namespace, the
-   user) as it appears in its address. The connection covers only that organization. Choose the [access level](#access-levels) and the credential. The dialog shows
+   user) as it appears in its address. The connection covers only that organization. Choose the [access level](#access-levels) and the credential. The panel shows
    the exact permissions to select, with a link to the host's own form.
 3. **Test and connect.** **Test** reads the organization and lists what the credential may do
    (read, push and open pull requests, create repositories, administer) without saving anything.
@@ -33,7 +39,7 @@ Select **Connect a git organization**. The dialog has three steps:
    tests again and stores the credential. You can also set the display name members see (by
    default "_organization_ on _provider_") and the [repository defaults](#settings).
 
-When a test fails, the dialog says why in plain words: the credential was not accepted, a
+When a test fails, the panel says why in plain words: the credential was not accepted, a
 permission is missing (it names the one the host asked for), the organization does not exist or
 is not visible to the credential, the GitHub App is not installed or is suspended, the host runs
 a version Kaiju does not support, or Kaiju cannot reach the host or its address is not allowed (one
@@ -163,19 +169,21 @@ token's last characters), access level, health, when it was last checked, the to
 what the credential may do. Health is **Working**, **Failing** (with what went wrong, such as the
 credential no longer accepted or the App's installation removed), **Not checked yet**, or **Not
 allowed by the Site** (the Site turned git connections off or no longer allows the host; Kaiju then
-sends nothing to the host). Its buttons:
+sends nothing to the host). Its actions are icons beside its name, each named after the
+connection (hover or tab to one to see its tooltip):
 
-- **Settings**: display name, access level, defaults for new repositories (private, or internal
+- **Settings for** _name_ (opens a side panel; **Save settings**): display name, access level, defaults for new repositories (private, or internal
   on GitHub where the organization has it; an optional name prefix; the default branch), the
   largest push from a sandbox (default 1 GiB), **Allow commits straight to the default branch**
   (see [Commits to Repos](#commits-to-repos)), and whether every agent in the Workspace may use
   it or only agents you choose. Git in sandboxes cannot use a connection limited
   to chosen agents, because one sandbox serves all of a member's agents.
-- **Replace credential**: paste a new token or key. Kaiju tests it first; the old one is then
+- **Replace the credential of** _name_ (opens a side panel; **Test and replace**): paste a new
+  token or key. Kaiju tests it first; the old one is then
   discarded. Sandboxes may keep using the old one for up to 30 seconds.
-- **Check now**: tests the stored credential and updates the health. Kaiju also checks every
+- **Check** _name_ **now**: tests the stored credential and updates the health. Kaiju also checks every
   connection every few hours.
-- **Disconnect**: deletes the stored credential. Nothing on the host changes: repositories there
+- **Disconnect** _name_ (red; asks first): deletes the stored credential. Nothing on the host changes: repositories there
   stay. Sandboxes already working with the organization may keep their access for up to 30
   seconds.
 
@@ -191,7 +199,7 @@ credential. Replacing the credential removes the old token's notifications from 
 bell, read or not, and starts again: a new token that also expires soon is noticed again. The
 email names the connection, its organization and host, and the date; the notification names the
 connection and the date; neither names the token. Create a new token on the host and use
-**Replace credential**.
+**Replace the credential of** _name_.
 
 ## Commits to Repos
 

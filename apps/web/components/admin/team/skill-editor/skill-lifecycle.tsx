@@ -20,6 +20,8 @@ import {
   useConfirm,
 } from "../../../ui/console";
 import { useTeamAccess } from "../../console-context";
+import { useNavigate } from "../../../shell/use-navigate";
+import { useDeleteSkill } from "./delete-skill";
 import { MutationStatus } from "../../error-notice";
 import { useMutation, useResource } from "../../use-resource";
 
@@ -32,7 +34,8 @@ const freed = (d: DefaultSkillInstalled | null | undefined) =>
  * A team skill's lifecycle (KOBE-996), Workspace admins only: Archive (hidden from new use; agents
  * pinned to a version keep it), Unarchive, Rename, and, once a promotion of the skill is approved,
  * Replace the team copy with the Catalog version. Archiving or renaming frees the name, so a
- * Default-tagged Catalog skill of that name installs here. Outcomes show in this section.
+ * Default-tagged Catalog skill of that name installs here. Delete skill (KOBE-992) retires it:
+ * restorable for 30 days from the skills list. Outcomes show in this section.
  */
 export function SkillLifecycle({
   skill,
@@ -44,6 +47,8 @@ export function SkillLifecycle({
   const teamId = useTeamAccess().team.id;
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
+  const [askDelete, deleteDialog] = useDeleteSkill(teamId, mutation);
+  const navigate = useNavigate();
   const [name, setName] = useState(skill.slug);
   const archived = Boolean(skill.archivedAt);
   const view = useResource(() => getSkillLifecycle(teamId, skill.id));
@@ -129,11 +134,16 @@ export function SkillLifecycle({
     if (done) changed();
   }
 
+  async function remove(trigger: HTMLElement | null) {
+    // Back to the list, where Recently deleted offers Restore.
+    if (await askDelete(skill, trigger)) navigate("/admin/team/skills");
+  }
+
   const catalog = ready?.catalogCopy ?? null;
   return (
     <Section
       title="Archive or rename"
-      description="Archive takes the skill out of use and frees its name; agents that pin a version keep it. Rename changes the name agents and members use: agents that named the old one stop getting it."
+      description="Archive takes the skill out of use and frees its name; agents that pin a version keep it. Rename changes the name agents and members use: agents that named the old one stop getting it. Delete skill retires it for every agent; you can restore it for 30 days."
     >
       {catalog && (
         <Notice tone="info" role="status">
@@ -180,10 +190,18 @@ export function SkillLifecycle({
               Archive
             </Button>
           )}
+          <Button
+            variant="danger"
+            disabled={mutation.pending}
+            onClick={(e) => void remove(eventTrigger(e))}
+          >
+            Delete skill
+          </Button>
         </div>
       </form>
       <MutationStatus error={mutation.error} notice={mutation.notice} />
       {confirmDialog}
+      {deleteDialog}
     </Section>
   );
 }

@@ -26,13 +26,13 @@ import {
 import {
   Button,
   ChoiceGroup,
-  Dialog,
-  DialogClose,
+  EntityPanel,
   Field,
   Notice,
   Radio,
   TextInput,
 } from "../../../ui/console";
+import { CancelButton } from "./cancel-button";
 import { CredentialFields, type CredentialHandle } from "./credential-fields";
 import { PermissionsHelp } from "./permissions-help";
 import { RepoDefaultsFields, checkRepoDefaults, type RepoDefaults } from "./repo-defaults";
@@ -46,15 +46,15 @@ type Outcome =
   | { readonly kind: "error"; readonly message: string; readonly report?: GitReport };
 
 /**
- * Connect a git organization (spec §7): a three-step dialog. 1. provider and address; 2. the
+ * Connect a git organization (spec §7): a three-step side panel (KOBE-998: was a dialog). 1. provider and address; 2. the
  * organization and the credential, with the exact permissions to choose and a link to the host's
  * form; 3. test without saving, then connect (the server tests again before it stores).
  *
  * The secret fields stay mounted (hidden) across steps, so the credential lives in those DOM
  * fields only; it is read when Test or Connect is pressed, sent, and wiped after connecting and
- * whenever the dialog closes (the dialog's content unmounts).
+ * whenever the panel closes (its content unmounts).
  */
-export function ConnectDialog({
+export function ConnectPanel({
   open,
   onOpenChange,
   teamId,
@@ -70,7 +70,7 @@ export function ConnectDialog({
   readonly onConnected: (saved: GitSaved) => void;
 }) {
   return (
-    <Dialog
+    <EntityPanel
       open={open}
       onOpenChange={onOpenChange}
       title="Connect a git organization"
@@ -86,7 +86,7 @@ export function ConnectDialog({
           }}
         />
       ) : null}
-    </Dialog>
+    </EntityPanel>
   );
 }
 
@@ -395,9 +395,7 @@ function ConnectSteps({
       </div>
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <DialogClose asChild>
-          <Button>Cancel</Button>
-        </DialogClose>
+        <CancelButton />
         {step > 0 ? (
           <Button disabled={pending} onClick={() => setStep(step - 1)}>
             Back

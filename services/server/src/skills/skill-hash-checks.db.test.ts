@@ -93,7 +93,7 @@ async function teamSkill(team: string, latest: number): Promise<string> {
   const { rows } = await h.admin.query<{ id: string }>(
     `INSERT INTO team_skills (team_id, owner_user_id, slug, description, latest_version)
      VALUES ($1, $2, 'shared', 'd', $3)
-     ON CONFLICT (team_id, slug) DO UPDATE SET latest_version = EXCLUDED.latest_version
+     ON CONFLICT (team_id, slug) WHERE deleted_at IS NULL DO UPDATE SET latest_version = EXCLUDED.latest_version
      RETURNING id`,
     [team, userId, latest],
   );

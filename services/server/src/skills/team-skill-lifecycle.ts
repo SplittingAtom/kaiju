@@ -67,7 +67,7 @@ async function teamSkill(tx: KaijuTx, teamId: string, skillId: string): Promise<
     SELECT slug, archived_at IS NOT NULL AS archived,
       CASE WHEN offer_to_all AND access = 'available' THEN 'default_on' ELSE access::text END
         AS access
-    FROM team_skills WHERE team_id = ${teamId} AND id = ${skillId}`);
+    FROM team_skills WHERE team_id = ${teamId} AND id = ${skillId} AND deleted_at IS NULL`);
   return rows[0] ?? null;
 }
 
@@ -77,7 +77,7 @@ async function defaultNamed(tx: KaijuTx, name: string): Promise<DefaultTarget | 
 }
 
 /** Whether the team installed a Catalog skill named `name`. */
-async function installedNamed(tx: KaijuTx, teamId: string, name: string): Promise<boolean> {
+export async function installedNamed(tx: KaijuTx, teamId: string, name: string): Promise<boolean> {
   const { rows } = await tx.execute(sql`
     SELECT 1 FROM team_skill_installs i JOIN registry_skills s ON s.id = i.skill_id
     WHERE i.team_id = ${teamId} AND s.name = ${name}`);
@@ -85,7 +85,7 @@ async function installedNamed(tx: KaijuTx, teamId: string, name: string): Promis
 }
 
 /** Takes the locks for freeing `name`'s team skill; returns the Default to install after. */
-async function lockForFreeing(
+export async function lockForFreeing(
   tx: KaijuTx,
   teamId: string,
   name: string,
@@ -98,7 +98,7 @@ async function lockForFreeing(
 }
 
 /** Installs the Default `target` now its name is free (opt-outs and blocks still skip it). */
-async function addFreedDefault(
+export async function addFreedDefault(
   tx: KaijuTx,
   teamId: string,
   target: DefaultTarget | null,
@@ -177,7 +177,7 @@ export function unarchiveTeamSkill(db: KaijuDb, who: Who): Promise<LifecycleResu
 
 /**
  * Renames (the name agents and members see; SKILL.md keeps its own until the next version).
- * Refused for a name another team skill has (archived ones too), a Catalog skill installed here
+ * Refused for a name another team skill has (archived ones too; deleted ones free theirs), a Catalog skill installed here
  * (while the skill is not archived) or one reserved for Kaiju's own skills.
  */
 export function renameTeamSkill(
@@ -194,7 +194,8 @@ export function renameTeamSkill(
       ? (await lockTeamSkillNames(tx, teamId), null)
       : await lockForFreeing(tx, teamId, row.slug);
     const taken = await tx.execute(sql`
-      SELECT 1 FROM team_skills WHERE team_id = ${teamId} AND slug = ${name}`);
+      SELECT 1 FROM team_skills
+       WHERE team_id = ${teamId} AND slug = ${name} AND deleted_at IS NULL`);
     if (taken.rows.length > 0) return { ok: false, code: "name_taken" };
     if (!row.archived && (await installedNamed(tx, teamId, name)))
       return { ok: false, code: "name_clash" };

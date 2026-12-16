@@ -1,0 +1,5 @@
+title: Connectors and models pages show the list first
+summary: The Site connector registry and Models and providers open on their lists, with a + that opens the form at the side, icon actions on each row and an Active switch for connectors. Models and Providers are now two tabs, Models first.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+icon: plug

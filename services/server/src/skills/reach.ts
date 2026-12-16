@@ -178,7 +178,13 @@ export function skillReach(
         archivedAt: teamSkills.archivedAt,
       })
       .from(teamSkills)
-      .where(and(eq(teamSkills.teamId, viewer.teamId), eq(teamSkills.id, skillId)));
+      .where(
+        and(
+          eq(teamSkills.teamId, viewer.teamId),
+          eq(teamSkills.id, skillId),
+          isNull(teamSkills.deletedAt),
+        ),
+      );
     if (!skill) return null;
     // "Offer to all agents" written alone (a rollback across KOBE-308) reads as On by default.
     const mode = skill.offerToAll && skill.access === "available" ? "default_on" : skill.access;

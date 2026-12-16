@@ -1,18 +1,19 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { canSee, findSection } from "../../lib/admin/nav/registry";
 import { must } from "../../lib/testing/must";
 import { SiteAuditPage, WORKSPACE_HINT_TEXT } from "./site/audit-page";
-import { clientDetailsVisible, plainValue } from "./site/audit-events";
-import { localToIso } from "./site/audit-filters";
+import { clientDetailsVisible, plainValue } from "./audit/event-text";
+import { localToIso } from "./audit/local-time";
 import { forbidNativeConfirm, ME, renderSite, stubApi, summary } from "./testing";
 
 beforeEach(forbidNativeConfirm);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  window.history.replaceState(null, "", "/");
 });
 
 const LIST = "GET /v1/site/audit?limit=50";
@@ -63,9 +64,15 @@ function stubPage(routes: Record<string, unknown> = {}) {
   });
 }
 
-const table = () => screen.findByRole("table", { name: "Audit events, newest first" });
+const grid = () => screen.findByRole("grid", { name: "Audit events, newest first" });
 
-describe("Site audit log (KOBE-291)", () => {
+/** Opens row `n` (1 = newest) and returns the detail panel. */
+async function openRow(n: number) {
+  await userEvent.click(must(within(await grid()).getAllByRole("row")[n]));
+  return screen.findByRole("dialog");
+}
+
+describe("Site audit log (KOBE-291, KOBE-972)", () => {
   it("is a site admin section", () => {
     const section = must(findSection("site", "audit"));
     expect(section.status.kind).toBe("ready");
@@ -76,7 +83,7 @@ describe("Site audit log (KOBE-291)", () => {
     expect(canSee(section, access("user"))).toBe(false);
   });
 
-  it("lists events with actor, team, action, details and client, and only reads", async () => {
+  it("lists one-line rows with time, actor, Workspace, action and target, and only reads", async () => {
     const calls = stubPage({
       [LIST]: [
         200,
@@ -99,42 +106,51 @@ describe("Site audit log (KOBE-291)", () => {
       ],
     });
     renderSite(<SiteAuditPage />);
-    const rows = within(await table()).getAllByRole("row");
+    const rows = within(await grid()).getAllByRole("row");
     expect(rows).toHaveLength(3);
-    expect(must(rows[1]).textContent).toMatch(
-      /10.*Bob.*bob@x\.io.*Site.*identity\.member\.removed.*userId:.*203\.0\.113\.7.*Firefox\/140/,
-    );
+    expect(must(rows[1]).textContent).toMatch(/Bob.*Site.*identity\.member\.removed.*userId=/);
     expect(must(rows[2]).textContent).toMatch(
-      /9.*Kaiju \(system\).*Finance.*sandbox\.runtime_tampered.*sandboxId: sb-1.*runKind: message/,
+      /Kaiju \(system\).*Finance.*sandbox\.runtime_tampered.*sandboxId=sb-1 runKind=message/,
     );
-    expect(within(must(rows[2])).getByText("Not shown")).toBeTruthy();
+    // Client details are never in a row, only in the detail panel.
+    expect(must(rows[1]).textContent).not.toContain("203.0.113.7");
     expect(screen.getByText(/shown for 12 hours after each event/)).toBeTruthy();
     expect(calls.every((c) => c.method === "GET")).toBe(true);
-    expect(screen.queryByRole("button", { name: /delete|edit|remove/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /delete|edit|remove event/i })).toBeNull();
   });
 
-  it("says Workspace events show only Site-safe details and where the full record is (KOBE-676)", async () => {
+  it("says Workspace events show only Site-safe details, also to search, and where the full record is", async () => {
     stubPage();
     renderSite(<SiteAuditPage />);
-    await table();
+    await grid();
     const events = screen.getByRole("region", { name: "Events" });
     const hint = within(events).getByText(WORKSPACE_HINT_TEXT);
-    expect(hint.tagName).toBe("P");
-    expect(hint.textContent).toMatch(/only Site-safe details/);
-    expect(hint.textContent).toMatch(
-      /each workspace's own audit log \(Team console › Audit view\)/,
-    );
-    // Plain text in reading order, before the table: no live region, nothing hidden.
-    expect(hint.closest("[aria-live], [aria-hidden='true'], .sr-only")).toBeNull();
+    expect(WORKSPACE_HINT_TEXT).toMatch(/search matches only those/);
     expect(
-      hint.compareDocumentPosition(await table()) & Node.DOCUMENT_POSITION_FOLLOWING,
+      hint.compareDocumentPosition(await grid()) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("opens an event's details: when, who, Workspace, client and the event as JSON", async () => {
+    stubPage();
+    renderSite(<SiteAuditPage />);
+    const panel = await openRow(1);
+    expect(
+      within(panel).getByRole("heading", { name: "Event 10: identity.member.removed" }),
+    ).toBeTruthy();
+    expect(panel.textContent).toMatch(/Bob.*bob@x\.io/);
+    expect(panel.textContent).toContain("203.0.113.7");
+    expect(panel.textContent).toContain("Firefox/140");
+    const json = within(panel).getByRole("group", { name: "Event as JSON" });
+    expect(json.textContent).toContain('"userId": ');
+    // Chain fields are not part of the viewer's event.
+    expect(panel.textContent).not.toContain("a".repeat(64));
   });
 
   it("doesn't verify the chain on open: it says so until Verify chain is pressed", async () => {
     const calls = stubPage();
     renderSite(<SiteAuditPage />);
-    await table();
+    await grid();
     const region = screen.getByRole("region", { name: "Chain integrity" });
     expect(within(region).getByText("Not verified yet.")).toBeTruthy();
     expect(summary(calls)).not.toContain(INTEGRITY);
@@ -175,7 +191,7 @@ describe("Site audit log (KOBE-291)", () => {
       ],
     });
     renderSite(<SiteAuditPage />);
-    await table();
+    await grid();
     const region = screen.getByRole("region", { name: "Chain integrity" });
     const verify = within(region).getByRole("button", { name: "Verify chain" });
     await userEvent.click(verify);
@@ -198,78 +214,26 @@ describe("Site audit log (KOBE-291)", () => {
     expect(summary(calls).filter((c) => c === INTEGRITY)).toHaveLength(2);
   });
 
-  it("filters by action, category, actor, team and time on the server, and clears", async () => {
-    const since = "2026-10-01T09:00";
-    const until = "2026-10-02T18:30";
-    const query = new URLSearchParams({
-      limit: "50",
-      action: "sandbox.runtime_tampered",
-      category: "sandbox",
-      actorId: BOB_ID,
-      teamId: TEAM_ID,
-      since: must(localToIso(since)),
-      until: must(localToIso(until, { endOfMinute: true })),
-    });
-    const filtered = `GET /v1/site/audit?${query.toString()}`;
-    const calls = stubPage({ [filtered]: [200, { events: [], nextCursor: null }] });
-    renderSite(<SiteAuditPage />);
-    await table();
-    await userEvent.type(screen.getByLabelText("Action"), "sandbox.runtime_tampered");
-    await userEvent.selectOptions(screen.getByLabelText("Category"), "sandbox");
-    await userEvent.selectOptions(screen.getByLabelText("Actor"), "Bob (bob@x.io)");
-    await userEvent.selectOptions(screen.getByLabelText("Team"), "Finance");
-    await userEvent.type(screen.getByLabelText("From"), since);
-    await userEvent.type(screen.getByLabelText("To"), until);
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    expect(
-      await screen.findByText("No events match these filters.", { selector: "p.font-medium" }),
-    ).toBeTruthy();
-    expect(summary(calls)).toContain(filtered);
-
-    await userEvent.click(screen.getByRole("button", { name: "Clear" }));
-    await table();
-    expect(summary(calls).filter((c) => c === LIST)).toHaveLength(2);
-    expect((screen.getByLabelText("Action") as HTMLInputElement).value).toBe("");
-  });
-
-  it("refuses a malformed action or a reversed time range before asking the server", async () => {
-    const calls = stubPage();
-    renderSite(<SiteAuditPage />);
-    await table();
-    await userEvent.type(screen.getByLabelText("Action"), "not an action");
-    await userEvent.type(screen.getByLabelText("From"), "2026-10-02T10:00");
-    await userEvent.type(screen.getByLabelText("To"), "2026-10-01T10:00");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    expect(screen.getByLabelText("Action").getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText(/Enter an action name such as/)).toBeTruthy();
-    expect(screen.getByText("Choose a time after the start.")).toBeTruthy();
-    expect(summary(calls).filter((c) => c.startsWith("GET /v1/site/audit?"))).toEqual([LIST]);
-  });
-
-  it("pages with the same filters and shows a failed page as an error", async () => {
-    const filtered = "GET /v1/site/audit?limit=50&category=auth";
-    const calls = stubPage({
-      [filtered]: [200, { events: [event({})], nextCursor: "10" }],
-      "GET /v1/site/audit?limit=50&category=auth&before=10": [
-        [200, { events: [event({ id: "e-0", seq: 3, action: "auth.sign_out" })], nextCursor: "3" }],
-        [500, { code: "boom", message: "relation audit_log does not exist" }],
-      ],
-      "GET /v1/site/audit?limit=50&category=auth&before=3": [
-        500,
-        { code: "boom", message: "relation audit_log does not exist" },
+  it("explains a refused action name, and shows other refusals as they come", async () => {
+    window.history.replaceState(null, "", "/admin/site/audit?action=sandbox.runtime_tamperd");
+    stubPage({
+      "GET /v1/site/audit?limit=50&action=sandbox.runtime_tamperd": [
+        400,
+        { code: "invalid_request", message: "Check the filters: limit 1-200, …" },
       ],
     });
     renderSite(<SiteAuditPage />);
-    await table();
-    await userEvent.selectOptions(screen.getByLabelText("Category"), "auth");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    await userEvent.click(await screen.findByRole("button", { name: "Load more" }));
-    expect(await screen.findByText("auth.sign_out")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/HTTP 500/);
-    expect(alert.textContent).not.toMatch(/relation/);
-    expect(summary(calls)).toContain("GET /v1/site/audit?limit=50&category=auth&before=10");
+    expect(await screen.findByText(/No action is called/, { selector: "p" })).toBeTruthy();
+    expect(screen.getByText("sandbox.runtime_tamperd", { selector: "code" })).toBeTruthy();
+    cleanup();
+    window.history.replaceState(null, "", "/");
+
+    stubPage({
+      [LIST]: [403, { code: "forbidden", message: "You don't have permission to do that." }],
+    });
+    renderSite(<SiteAuditPage />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/don't have permission/);
+    expect(screen.queryByRole("grid")).toBeNull();
   });
 });
 
@@ -288,18 +252,21 @@ describe("what the audit page never shows", () => {
       ],
     });
     renderSite(<SiteAuditPage />);
-    const rows = within(await table()).getAllByRole("row");
-    await waitFor(() => expect(must(rows[1]).textContent).toContain("198.51.100.1"));
-    expect(must(rows[2]).textContent).not.toContain("198.51.100.2");
-    expect(must(rows[2]).textContent).not.toContain("Old/1");
+    const fresh = await openRow(1);
+    expect(fresh.textContent).toContain("198.51.100.1");
+    await userEvent.keyboard("{Escape}");
+    const old = await openRow(2);
+    expect(old.textContent).not.toContain("198.51.100.2");
+    expect(old.textContent).not.toContain("Old/1");
+    expect(old.textContent).toContain("Not shown");
   });
 
   it("hides every IP and user agent when the erasure period can't be read", async () => {
     stubPage({ "GET /v1/site/settings": [403, { code: "forbidden", message: "No." }] });
     renderSite(<SiteAuditPage />);
-    await table();
     expect(await screen.findByText(/hidden: the erasure period could not be read/)).toBeTruthy();
-    expect(screen.queryByText("203.0.113.7")).toBeNull();
+    const panel = await openRow(1);
+    expect(panel.textContent).not.toContain("203.0.113.7");
   });
 
   it("explains names recorded before the rename with the name they have now (KOBE-826)", async () => {
@@ -315,7 +282,6 @@ describe("what the audit page never shows", () => {
               action: "site.settings.updated",
               target: { setting: "kobe_mcp_mode", value: "admin" },
             }),
-            event({ id: "e-4", seq: 7, action: "mcp.tool_call", target: { tool: "mcp__jira__x" } }),
           ],
           nextCursor: null,
           renamedToolSegments: { kobe: "kaiju" },
@@ -323,14 +289,13 @@ describe("what the audit page never shows", () => {
       ],
     });
     renderSite(<SiteAuditPage />);
-    const rows = within(await table()).getAllByRole("row");
-    expect(must(rows[1]).textContent).toContain(
-      "tool: mcp__kobe__docs_index (before the rename; now mcp__kaiju__docs_index)",
+    expect((await openRow(1)).textContent).toContain(
+      "mcp__kobe__docs_index (before the rename; now mcp__kaiju__docs_index)",
     );
-    expect(must(rows[2]).textContent).toContain(
-      "setting: kobe_mcp_mode (before the rename; now kaiju_mcp_mode)",
+    await userEvent.keyboard("{Escape}");
+    expect((await openRow(2)).textContent).toContain(
+      "kobe_mcp_mode (before the rename; now kaiju_mcp_mode)",
     );
-    expect(must(rows[3]).textContent).not.toContain("before the rename");
   });
 
   it("renders event fields as plain text and leaves out fields it does not show", async () => {
@@ -354,11 +319,15 @@ describe("what the audit page never shows", () => {
       ],
     });
     const { container } = renderSite(<SiteAuditPage />);
-    const t = await table();
-    expect(t.textContent).toContain('name: <img src=x onerror="alert(1)">');
-    expect(t.textContent).toContain('nested: {"b":"<b>bold</b>"}');
-    expect(container.querySelector("img, b, script")).toBeNull();
-    expect(within(t).queryByRole("link")).toBeNull();
+    const g = await grid();
+    expect(g.textContent).toContain('name=<img src=x onerror="alert(1)">');
+    expect(g.textContent).toContain('nested={"b":"<b>bold</b>"}');
+    const panel = await openRow(1);
+    expect(panel.textContent).toContain('"<b>bold</b>"');
+    for (const root of [container, panel]) {
+      expect(root.querySelector("img, b, script")).toBeNull();
+      expect(within(root).queryByRole("link", { name: /javascript/ })).toBeNull();
+    }
     for (const hidden of [
       "SALT-SHOULD-NOT-SHOW",
       "COMMIT-SHOULD-NOT-SHOW",
@@ -366,6 +335,7 @@ describe("what the audit page never shows", () => {
       "b".repeat(64),
     ]) {
       expect(container.textContent).not.toContain(hidden);
+      expect(panel.textContent).not.toContain(hidden);
     }
   });
 });
@@ -384,146 +354,6 @@ describe("audit page helpers", () => {
     expect(plainValue(3)).toBe("3");
     expect(plainValue(null)).toBe("null");
     expect(plainValue({ a: [1] })).toBe('{"a":[1]}');
-  });
-});
-
-describe("audit paging and filtering (KOBE-291 review)", () => {
-  it("drops a Load more page that answers after the filters changed", async () => {
-    let release: (r: Response) => void = () => undefined;
-    const late = new Promise<Response>((resolve) => {
-      release = resolve;
-    });
-    const calls = stubPage({
-      [LIST]: [200, { events: [event({ id: "first", seq: 50 })], nextCursor: "50" }],
-      "GET /v1/site/audit?limit=50&category=auth": [
-        200,
-        { events: [event({ id: "auth-1", seq: 7, action: "auth.sign_out" })], nextCursor: null },
-      ],
-    });
-    const api = globalThis.fetch;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string, init?: RequestInit) =>
-        url === "/v1/site/audit?limit=50&before=50" ? late : api(url, init),
-      ),
-    );
-    renderSite(<SiteAuditPage />);
-    await table();
-    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
-    await userEvent.selectOptions(screen.getByLabelText("Category"), "auth");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    expect(await screen.findByText("auth.sign_out")).toBeTruthy();
-    // The unfiltered page arrives late: it must not join the auth view.
-    release(
-      new Response(
-        JSON.stringify({
-          events: [event({ id: "stale", seq: 49, action: "models.provider.added" })],
-          nextCursor: "49",
-        }),
-        { status: 200 },
-      ),
-    );
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText("models.provider.added")).toBeNull();
-    expect(within(await table()).getAllByRole("row")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-    expect(summary(calls)).toContain("GET /v1/site/audit?limit=50&category=auth");
-  });
-
-  it("disables the filter buttons and hides the old rows while a view loads", async () => {
-    let release: (r: Response) => void = () => undefined;
-    const pending = new Promise<Response>((resolve) => {
-      release = resolve;
-    });
-    stubPage();
-    const api = globalThis.fetch;
-    vi.stubGlobal(
-      "fetch",
-      vi.fn((url: string, init?: RequestInit) =>
-        url === "/v1/site/audit?limit=50&category=auth" ? pending : api(url, init),
-      ),
-    );
-    renderSite(<SiteAuditPage />);
-    await table();
-    await userEvent.selectOptions(screen.getByLabelText("Category"), "auth");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    expect(screen.getByRole("button", { name: "Apply filters" }).hasAttribute("disabled")).toBe(
-      true,
-    );
-    expect(screen.getByRole("button", { name: "Clear" }).hasAttribute("disabled")).toBe(true);
-    expect(screen.queryByRole("table", { name: "Audit events, newest first" })).toBeNull();
-    const events = screen.getByRole("region", { name: "Events" });
-    expect(within(events).getByRole("status").textContent).toBe("Loading audit events…");
-    release(new Response(JSON.stringify({ events: [], nextCursor: null }), { status: 200 }));
-    await waitFor(() =>
-      expect(within(events).getByRole("status").textContent).toBe("No events match these filters."),
-    );
-    expect(screen.getByRole("button", { name: "Apply filters" }).hasAttribute("disabled")).toBe(
-      false,
-    );
-  });
-
-  it("announces each page and moves focus to the heading when the last page is in", async () => {
-    stubPage({
-      [LIST]: [200, { events: [event({ id: "a", seq: 3 })], nextCursor: "3" }],
-      "GET /v1/site/audit?limit=50&before=3": [
-        200,
-        { events: [event({ id: "b", seq: 2 }), event({ id: "c", seq: 1 })], nextCursor: null },
-      ],
-    });
-    renderSite(<SiteAuditPage />);
-    await table();
-    const events = screen.getByRole("region", { name: "Events" });
-    const live = within(events).getByRole("status");
-    expect(live.textContent).toBe("Showing 1 event; more can be loaded.");
-    await userEvent.click(screen.getByRole("button", { name: "Load more" }));
-    await waitFor(() =>
-      expect(live.textContent).toBe(
-        "Loaded 2 events more: 3 events shown, the whole log for these filters.",
-      ),
-    );
-    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Events" })),
-    );
-  });
-
-  it("shows times with seconds and the time zone", async () => {
-    stubPage({
-      [LIST]: [200, { events: [event({ at: "2026-10-15T10:30:45.000Z" })], nextCursor: null }],
-    });
-    renderSite(<SiteAuditPage />);
-    const time = must(
-      within(await table())
-        .getByRole("row", { name: /identity/ })
-        .querySelector("time"),
-    );
-    expect(time.getAttribute("datetime")).toBe("2026-10-15T10:30:45.000Z");
-    expect(time.textContent).toMatch(/\d{1,2}:\d{2}:45/);
-    expect(time.textContent).toMatch(/[A-Z]{2,5}|GMT|UTC/);
-  });
-
-  it("explains a refused action name, and shows other refusals as they come", async () => {
-    stubPage({
-      "GET /v1/site/audit?limit=50&action=sandbox.runtime_tamperd": [
-        400,
-        { code: "invalid_request", message: "Check the filters: limit 1-200, …" },
-      ],
-    });
-    renderSite(<SiteAuditPage />);
-    await table();
-    await userEvent.type(screen.getByLabelText("Action"), "sandbox.runtime_tamperd");
-    await userEvent.click(screen.getByRole("button", { name: "Apply filters" }));
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toMatch(/No action is called sandbox\.runtime_tamperd/);
-    cleanup();
-
-    stubPage({
-      [LIST]: [403, { code: "forbidden", message: "You don't have permission to do that." }],
-    });
-    renderSite(<SiteAuditPage />);
-    expect((await screen.findByRole("alert")).textContent).toMatch(/don't have permission/);
-    expect(screen.queryByRole("table")).toBeNull();
   });
 
   it("makes To include its whole minute, and leaves From at its start", () => {

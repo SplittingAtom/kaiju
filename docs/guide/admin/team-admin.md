@@ -100,6 +100,24 @@ page with more.
 | **Model provider errors**  | Model calls the provider (or the model gateway in front of it) answered with a server error or "too many requests", as a share of all calls, and which providers | **Usage**                                   |
 | **Most used skills**       | The team and catalog skills its members' agents read most. Members' personal skills are never named here: they are theirs                                        | **Skills**                                  |
 
+### Trends
+
+Five tiles also lead with a trend: **Conversations and runs** (runs), **Failures** (failed runs),
+**Tokens and spend** (spend), **Approvals** (approvals asked) and **Model provider errors**. Each
+shows its total over the range, the change against the same number of days before it, and a
+sparkline with one point per day (days without activity count as 0; the last point is today so
+far). Days are calendar days in your browser's time zone, so the trend's 7-day total can differ
+from the table's **7 d** figure, which counts the last 7 × 24 hours.
+
+- **Range**: the **7d | 30d** switch above the tiles changes every sparkline at once. 7 days is
+  the default; your choice is remembered for you on every device.
+- **Change**: an arrow and a percentage, for example **▲ 39%**. Fewer failures or provider errors
+  is shown in green and more in red; runs, spend and approvals are neither good nor bad, so their
+  change stays grey. **new** means there were none in the period before, **0%** no change.
+- **Each day's value**: point at the sparkline, or tab to it and use the arrow keys (Home and End
+  jump to the first and last day, Escape hides the value). A screen reader reads the whole series
+  and the change as text instead of the drawing.
+
 Each tile shows only to the team admins whose role opens its detail page. The figures come from
 what Kaiju already records (runs, their tool results, model usage, approvals and budgets) and are
 refreshed every minute while the page is open (they pause in a background tab). A tile that could
@@ -109,7 +127,15 @@ is not an audit event, so the tile is where it is counted.
 
 ## Team
 
-- **Members and roles**: who is in the team; change a role or remove a member. A removed member's
+The Team console's lists work as in the Site console (see
+[Lists, panels and row actions](site-admin.md#lists-panels-and-row-actions)): the list comes
+first, its heading gives the count (**Members (8)**), the **+** beside it opens the form in a panel
+from the right, and each row's actions are icons whose tooltip names the item; red ones ask first.
+
+- **Members and roles**: **Members** lists who is in the team; change a role (pick it, then
+  **Save**) or remove a member with the red **Remove** _name_ icon (your own row has **Leave**
+  _workspace_ instead). The **+** opens **Invite to the team**, the same form as on
+  **Invitations**. A removed member's
   checkouts are discarded, their sandbox is cleaned up and their connector keys for this workspace
   are deleted (a re-added member enters them again; their own credentials for all Workspaces stay
   theirs). Their own memories in the workspace are
@@ -124,7 +150,8 @@ is not an audit event, so the tile is where it is counted.
   your organization's app roles or groups shows **Managed by _provider_** under Role. You can't
   change its role or remove it here (the site refuses with "The identity provider manages this
   membership"): to take someone's access away, have them removed from the app role or group at
-  the provider. **Take over** makes the membership the team's own after a confirmation; from then
+  the provider. The **Take over the membership of** _name_ icon makes the membership the team's
+  own after a confirmation; from then
   on only team admins change it, even when the person's access at the provider changes. Another
   team admin takes over your own membership. **Show access mappings** lists the provider's
   mappings that target this team (read-only; site admins edit them). See
@@ -132,20 +159,24 @@ is not an audit event, so the tile is where it is counted.
 - **Memory stewards** (on **Members and roles**): members who curate the workspace's shared
   memory together with team admins: they add, edit, archive and pin **Workspace memories**, the
   facts and conventions every member's agent can use. Any member can be a steward, whatever their
-  role. Choose a member under **Make a memory steward**; **Take memory steward** ends it after a
-  confirmation (what they saved stays). Stewardship ends when the person leaves the workspace.
+  role. **Memory stewards (N)** lists them; its **+** (**Make memory steward**) opens a panel where
+  you choose the **Member**, then **Make memory steward**. The red **Take memory steward from**
+  _name_ icon ends it after a confirmation (what they saved stays). Stewardship ends when the person leaves the workspace.
   Stewards open only the console's **Memory** page (see [Workspace memories](#workspace-memories));
   they can propose Workspace memories to the Site and endorse Site proposals but can't confirm
   them, change the memory switches, or do anything else a team admin does. Every grant and every removal is in **Audit** (`memory.steward.granted`,
   `memory.steward.revoked`).
-- **Invitations**: invite people by email; they join when they accept.
+- **Invitations**: **Open invitations** lists who was invited, with their role, by whom and until
+  when (**Pending** or **Expired**). **Invite to the team** (the **+**, or the button under an
+  empty list) asks for an **Email address** and a **Role**, then **Send invitation**; they join
+  when they accept. The red **Revoke the invitation to** _email_ icon asks first.
 
 ## Workspace settings
 
 | Page                    | What you set                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Models**              | Which models from the site catalog the team may use, and the team default.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| **Budgets**             | Daily or monthly dollar budgets for the team, a default member budget, and budgets per member. Alert emails at 80% and 100% go to team admins, at most 20 a day per person across all workspaces ([Models](../models.md)).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| **Budgets**             | Daily or monthly dollar budgets for the team, a default member budget, and budgets per member: **Member budgets (N)** lists the members with a budget of their own; its **+** (**Set a member budget**) opens a panel to choose the member and the amounts (**Save member budget**), the pencil (**Edit the budget of** _name_) changes one and the red **Remove the budget of** _name_ icon removes it after asking (the default member budget then applies). A notice lists the enabled models without prices: dollar budgets don't cap them, token budgets do. Alert emails at 80% and 100% go to team admins, at most 20 a day per person across all workspaces ([Models](../models.md)).                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | **Connectors**          | Enable registered connectors and choose each one's exposure; choose whether members may use their Site credential; set the built-in **Kaiju** connector's level.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Egress**              | Enable domains within the site ceiling, answer access requests, and inject headers for a domain.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | **Git**                 | Connect git organizations on GitHub, GitHub Enterprise Server, Gitea or Forgejo, test them, set their access level and repository defaults, replace credentials, disconnect; see [Git organizations](git-organizations.md).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
@@ -296,7 +327,9 @@ after saving.
 - **Inventory**: the team's skills and connectors.
 - **Schedules**: every member's scheduled runs; pause one, or resume one a team admin paused.
 - **Skills**: access modes (required, on by default, available, hidden), the agents they reach and
-  catalog installs.
+  catalog installs. Workspace admins archive, rename or delete a team skill (the trash icon on its
+  row, or **Delete skill** on its page) and restore a deleted one for 30 days under **Recently
+  deleted** (see [Skills](../agents/skills.md#delete-and-restore-a-team-skill)).
 - **Skill review**: approve or reject scanned skill versions; switch personal skills off for the
   team. No run uses a new team skill version until you approve it, and the same goes for a
   member's personal skill whose scan is not Pass. Pending versions are left out without a warning,
@@ -304,7 +337,9 @@ after saving.
 
 ## Governance
 
-- **Audit view**: the team's audit events. Events recorded before the rename to Kaiju keep the
+- **Audit view**: the team's audit events, in the log viewer: search, time presets, filters kept
+  in the link, Follow for new events, export of the filtered view and a link to each event (see
+  [Reading the audit log](audit-log.md)). Events recorded before the rename to Kaiju keep the
   tool and setting names of that time (`mcp__kobe__docs_index`); the view shows today's name next
   to each.
 - **Usage**: spend by user, agent and model. Smart Starters refreshes are paid by the workspace,

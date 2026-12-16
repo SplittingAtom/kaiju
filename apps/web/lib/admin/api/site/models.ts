@@ -57,10 +57,68 @@ export interface CatalogModel {
    * default and the maximum level. Absent from an older server.
    */
   readonly thinking?: ThinkingPolicy;
+  /**
+   * Dollars per million tokens (KOBE-43); null: not set. Without input and output prices the
+   * model is unpriced: its calls cost $0 and dollar budgets don't cap it (KOBE-977, MP-4).
+   */
+  readonly inputUsdPerMtok?: number | null;
+  readonly outputUsdPerMtok?: number | null;
+  readonly cacheReadUsdPerMtok?: number | null;
+  readonly cacheWriteUsdPerMtok?: number | null;
+  /** KOBE-977 (MP-6): prices above a prompt size; null: one price. Absent from an older server. */
+  readonly longPrompt?: LongPromptPrices | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** KOBE-892: the logo in effect (in the lists only; absent from an older server). */
   readonly logo?: ModelLogo;
+}
+
+/** A model's long-prompt tier: prices for a prompt above `thresholdTokens` (KOBE-977). */
+export interface LongPromptPrices {
+  readonly thresholdTokens: number;
+  readonly inputUsdPerMtok: number;
+  readonly outputUsdPerMtok: number;
+  readonly cacheReadUsdPerMtok: number | null;
+  readonly cacheWriteUsdPerMtok: number | null;
+}
+
+/** A catalog model's prices as the editor sends them (null clears one). */
+export interface CatalogPrices {
+  readonly inputUsdPerMtok?: number | null | undefined;
+  readonly outputUsdPerMtok?: number | null | undefined;
+  readonly cacheReadUsdPerMtok?: number | null | undefined;
+  readonly cacheWriteUsdPerMtok?: number | null | undefined;
+  /** null removes the tier; absent: unchanged (update) or none (add). */
+  readonly longPrompt?: LongPromptPrices | null | undefined;
+}
+
+/** Where price suggestions come from (KOBE-977, MP-3) and whether "Refresh prices" can run. */
+export interface PriceListStatus {
+  readonly kind: "bundled" | "refreshed";
+  readonly fetchedAt: string;
+  readonly source: string;
+  readonly refresh: {
+    readonly available: boolean;
+    readonly reason?: "no_egress_proxy" | "host_not_allowed";
+  };
+}
+
+/** What models.dev lists for a model: the editor prefills it, the admin confirms with Save. */
+export interface PriceSuggestion {
+  readonly provider: string;
+  readonly model: string;
+  readonly inputUsdPerMtok: number | null;
+  readonly outputUsdPerMtok: number | null;
+  readonly cacheReadUsdPerMtok: number | null;
+  readonly cacheWriteUsdPerMtok: number | null;
+  readonly longPrompt: LongPromptPrices | null;
+  readonly contextWindow: number | null;
+  readonly maxOutputTokens: number | null;
+}
+
+export interface PriceSuggestionResult {
+  readonly suggestion: PriceSuggestion | null;
+  readonly list: { readonly kind: "bundled" | "refreshed"; readonly fetchedAt: string };
 }
 
 /** What a model without its own limits gets (chart values; KOBE-259). */
@@ -87,6 +145,8 @@ export interface SiteModels {
   readonly configured: boolean;
   /** Absent from an older server. */
   readonly tokenDefaults?: TokenDefaults;
+  /** KOBE-977: the price list behind suggestions; absent from an older server. */
+  readonly priceList?: PriceListStatus;
 }
 
 export interface NewProvider {
@@ -108,7 +168,7 @@ export interface ProviderChange {
   readonly allowPrivateNetwork?: boolean | undefined;
 }
 
-export interface CatalogEntryInput {
+export interface CatalogEntryInput extends CatalogPrices {
   readonly alias: string;
   readonly providerId: string;
   readonly model: string;
@@ -141,6 +201,26 @@ export interface ProviderModels {
 function defined(body: Record<string, unknown>): Record<string, unknown> {
   return Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined));
 }
+
+const longPromptBody = (t: LongPromptPrices | null | undefined) =>
+  t == null
+    ? t
+    : {
+        threshold_tokens: t.thresholdTokens,
+        input_usd_per_mtok: t.inputUsdPerMtok,
+        output_usd_per_mtok: t.outputUsdPerMtok,
+        cache_read_usd_per_mtok: t.cacheReadUsdPerMtok,
+        cache_write_usd_per_mtok: t.cacheWriteUsdPerMtok,
+      };
+
+/** The price fields of a catalog body (snake case; undefined ones are dropped). */
+const priceBody = (p: CatalogPrices) => ({
+  input_usd_per_mtok: p.inputUsdPerMtok,
+  output_usd_per_mtok: p.outputUsdPerMtok,
+  cache_read_usd_per_mtok: p.cacheReadUsdPerMtok,
+  cache_write_usd_per_mtok: p.cacheWriteUsdPerMtok,
+  long_prompt: longPromptBody(p.longPrompt),
+});
 
 export function getSiteModels(): Promise<ApiResult<SiteModels>> {
   return apiRequest(BASE);
@@ -194,6 +274,13 @@ export async function addCatalogModel(input: CatalogEntryInput): Promise<ApiResu
       thinking: input.thinking,
       max_output_tokens: input.maxOutputTokens ?? undefined,
       context_window: input.contextWindow ?? undefined,
+      ...priceBody({
+        inputUsdPerMtok: input.inputUsdPerMtok ?? undefined,
+        outputUsdPerMtok: input.outputUsdPerMtok ?? undefined,
+        cacheReadUsdPerMtok: input.cacheReadUsdPerMtok ?? undefined,
+        cacheWriteUsdPerMtok: input.cacheWriteUsdPerMtok ?? undefined,
+        longPrompt: input.longPrompt ?? undefined,
+      }),
     }),
   });
   return res.ok ? { ...res, data: res.data.model } : res;
@@ -214,6 +301,7 @@ export async function updateCatalogModel(
       thinking: change.thinking,
       max_output_tokens: change.maxOutputTokens,
       context_window: change.contextWindow,
+      ...priceBody(change),
     }),
   });
   return res.ok ? { ...res, data: res.data.model } : res;
@@ -259,4 +347,23 @@ export function resetModelLogo(
   id: string,
 ): Promise<ApiResult<{ readonly logo: ModelLogo }>> {
   return apiRequest(`${BASE}/logos/${target}/${enc(id)}`, { method: "DELETE" });
+}
+
+/** KOBE-977: what models.dev lists for a provider's model (prefill only; nothing is saved). */
+export function getPriceSuggestion(
+  providerId: string,
+  model: string,
+): Promise<ApiResult<PriceSuggestionResult>> {
+  return apiRequest(`${BASE}/price-suggestion?provider_id=${enc(providerId)}&model=${enc(model)}`);
+}
+
+/** KOBE-977 (MP-3): fetches models.dev through the egress proxy (audited). */
+export function refreshPriceList(): Promise<
+  ApiResult<{
+    readonly providers: number;
+    readonly models: number;
+    readonly priceList: PriceListStatus;
+  }>
+> {
+  return apiRequest(`${BASE}/price-list/refresh`, { method: "POST" });
 }

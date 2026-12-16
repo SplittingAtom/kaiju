@@ -172,7 +172,9 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "effectiveAt",
   "enabled",
   "enforcementPoint",
+  "evalFrom", // KOBE-991 skill.promoted: whether the scorecard's eval ran the version or a draft
   "evalId",
+  "evalRunId", // KOBE-991 skill.promoted: the eval run (not a thread or run) whose scorecard left
   "event",
   "events",
   "exactOnly",
@@ -224,6 +226,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "maxMountedPerMember",
   "maxObjects",
   "mcpTools",
+  "memberChoicesDropped", // KOBE-992 skill.team.deleted: how many member choices went (a count)
   "memberDefault",
   "memberSiteCredentials",
   "membersMayAddCatalog",
@@ -368,6 +371,7 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "volumeKept",
   "warnings",
   "wasActive",
+  "wasArchived", // KOBE-992 skill.team.deleted: whether the skill was archived (a flag)
   "wasInterrupted",
   "watermarks",
   "what", // KOBE-848: which run-pane tab the agent read (output, log, variables)

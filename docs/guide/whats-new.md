@@ -15,9 +15,10 @@ dialog lists those changes: its title names the build (for example **What's new 
 121226-0**: month, day, two-digit year, then that day's build count), with the build's date
 below it, then each change as
 one line with **Learn more** (the guide page that explains it), grouped by area, newest first. If
-you missed several updates you see all of their changes. **Got it** (or Esc, or **Learn more**)
-closes it, and it does not come back until the next update with something new. Workspace and Site
-admins also see the changes meant for admins.
+you missed several updates you see all of their changes. Kaiju remembers each change you were
+shown, so each one appears once, even one that arrives in a later update. **Got it** (or Esc, or
+**Learn more**) closes it, and it does not come back until the next update with something new.
+Workspace and Site admins also see the changes meant for admins.
 
 Open it again any time: **Profile** (the person icon at the top right) → **What's new**, or press
 Ctrl+K (Cmd+K) and choose **What's new**; with nothing new it shows the latest changes. A new

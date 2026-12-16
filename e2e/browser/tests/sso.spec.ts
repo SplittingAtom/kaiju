@@ -162,7 +162,7 @@ test("a first sign-in creates a member from the mapping; the team admin takes th
   await expect(row).toContainText("Member");
   await expect(row.getByRole("button", { name: `Remove ${person.name}` })).toHaveCount(0);
 
-  await row.getByRole("button", { name: `Take over membership of ${person.name}` }).click();
+  await row.getByRole("button", { name: `Take over the membership of ${person.name}` }).click();
   const dialog = owner.getByRole("alertdialog", { name: `Take over ${person.name}'s membership?` });
   await dialog.getByRole("button", { name: "Take over" }).click();
   await expect(

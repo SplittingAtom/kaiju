@@ -282,7 +282,7 @@ export const SKILLS_EVENT_DOCS = {
   },
   "skill.promoted": {
     fields:
-      "`skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?`",
+      "`skillId`, `scope`, `version`, `semver`, `registryVersionId`, `files`, `fixtures`, `fromConversation`, `requestId?`, `evalRunId?`, `evalFrom?` (`version` or `draft`: the scorecard's run, KOBE-991)",
     when: "A version left the team for the Site Registry (KOBE-333, SK19)",
   },
   "skill.promotion.confirmed": {
@@ -331,6 +331,11 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`skillId`, `slug`, `defaultSkillInstalled?`",
     when: "A Workspace admin archived a team skill; a Default-tagged Catalog skill of the same name then installed there (`defaultSkillInstalled`) (KOBE-996)",
   },
+  "skill.team.deleted": {
+    fields:
+      "`skillId`, `slug`, `access` (before), `wasArchived`, `memberChoicesDropped`, `defaultSkillInstalled?`",
+    when: "A Workspace admin deleted (retired) a team skill: archived, out of every list and run, its name free, members' choices dropped; versions kept. Restorable for 30 days (KOBE-992)",
+  },
   "skill.team.renamed": {
     fields: "`skillId`, `from`, `to`, `defaultSkillInstalled?`",
     when: "A Workspace admin renamed a team skill; a Default-tagged Catalog skill with the old name then installed there (`defaultSkillInstalled`) (KOBE-996)",
@@ -338,6 +343,10 @@ export const SKILLS_EVENT_DOCS = {
   "skill.team.replaced": {
     fields: "`skillId`, `slug`, `catalogSkillId`, `semver`, `access`",
     when: "A Workspace admin replaced the team copy of a promoted skill with its Catalog version: the team skill archived, the Catalog skill installed with the same access, tracking the latest (KOBE-996)",
+  },
+  "skill.team.restored": {
+    fields: "`skillId`, `slug`",
+    when: "A Workspace admin restored a deleted team skill within 30 days; it comes back archived (KOBE-992)",
   },
   "skill.team.unarchived": {
     fields: "`skillId`, `slug`",

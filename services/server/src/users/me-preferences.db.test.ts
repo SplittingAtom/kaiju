@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { SEEN_RELEASE_NOTES_MAX, UI_PREFERENCES_MAX_BODY } from "@kaiju/protocol";
 import { RawBody } from "../testing/browser.js";
 import { openHarness, type Harness } from "../testing/harness.js";
 
@@ -45,7 +46,24 @@ describe("/v1/me/preferences", () => {
       last_seen_release_admin: id,
     });
     expect((await b.put(PATH, { last_seen_release_member: "latest" })).status).toBe(400);
+    // KOBE-1010 (WN-4): the seen notes' ids, the whole list on each change.
+    const seen = Array.from(
+      { length: SEEN_RELEASE_NOTES_MAX },
+      (_, i) => `2026-12-11-${String(i).padStart(4, "0")}-${"x".repeat(60)}`,
+    );
+    expect((await b.put(PATH, { seen_release_notes: seen })).status).toBe(200);
+    expect((await b.get(PATH)).json.preferences).toMatchObject({ seen_release_notes: seen });
+    expect((await b.put(PATH, { seen_release_notes: [id] })).status).toBe(200);
+    expect((await b.get(PATH)).json.preferences).toMatchObject({ seen_release_notes: [id] });
+    expect((await b.put(PATH, { seen_release_notes: ["latest"] })).status).toBe(400);
     expect((await b.put(PATH, { account_created_at: created })).status).toBe(400);
+  });
+
+  it("stores the console sparklines' range, 7 or 30 days (KOBE-978)", async () => {
+    const b = await h.signIn("carol@prefs.test");
+    expect((await b.put(PATH, { console_trend_days: 30 })).status).toBe(200);
+    expect((await b.get(PATH)).json.preferences).toMatchObject({ console_trend_days: 30 });
+    expect((await b.put(PATH, { console_trend_days: 14 })).status).toBe(400);
   });
 
   it("follows the member to another browser (ac-1)", async () => {
@@ -139,7 +157,7 @@ describe("/v1/me/preferences", () => {
   it("refuses a body over the size bound with 413", async () => {
     const b = await h.signIn("bob@prefs.test");
     const big = new RawBody(
-      JSON.stringify({ rail_collapsed: true, pad: "x".repeat(2048) }),
+      JSON.stringify({ rail_collapsed: true, pad: "x".repeat(UI_PREFERENCES_MAX_BODY) }),
       "application/json",
     );
     expect((await b.put(PATH, big)).status).toBe(413);

@@ -14,6 +14,17 @@ import {
   type UsageWithHour,
   type Windowed,
 } from "./queries.js";
+import {
+  approvalTrend,
+  roundUsd,
+  runTrends,
+  sumTrends,
+  usageTrends,
+  type RunTrends,
+  type Trend,
+  type TrendWindow,
+  type UsageTrends,
+} from "./trends.js";
 import { settleTile, type SiteTileKind, type Tile, type WorkspaceRow } from "./tiles.js";
 
 /** Workspaces with fewer runs in 7 days are left out of the failure-rate ranking (noise). */
@@ -56,12 +67,16 @@ interface TeamFigures {
   readonly runs?: Windowed<RunFigures>;
   readonly usage?: UsageWithHour;
   readonly approvals?: Windowed<ApprovalFigures>;
+  readonly runTrends?: RunTrends;
+  readonly usageTrends?: UsageTrends;
+  readonly approvalTrend?: Trend;
 }
 
 /** Visits every team (`scanTeams()`, RLS per team), each part in its own savepoint. */
 async function scanFigures(
   db: KaijuDb,
   w: SummaryWindows,
+  trend: TrendWindow,
   onError: (kind: string, err: unknown) => void,
 ): Promise<TeamFigures[]> {
   const part = async <T>(kind: string, tx: KaijuTx, load: (sp: KaijuTx) => Promise<T>) => {
@@ -76,12 +91,18 @@ async function scanFigures(
     const runs = await part("runs", tx, (sp) => runFigures(sp, team.id, w));
     const usage = await part("usage", tx, (sp) => usageFigures(sp, team.id, w));
     const approvals = await part("approvals", tx, (sp) => approvalFigures(sp, team.id, w));
+    const rt = await part("runs_trend", tx, (sp) => runTrends(sp, team.id, trend));
+    const ut = await part("usage_trend", tx, (sp) => usageTrends(sp, team.id, trend));
+    const at = await part("approvals_trend", tx, (sp) => approvalTrend(sp, team.id, trend));
     return {
       teamId: team.id,
       name: team.name,
       ...(runs ? { runs } : {}),
       ...(usage ? { usage } : {}),
       ...(approvals ? { approvals } : {}),
+      ...(rt ? { runTrends: rt } : {}),
+      ...(ut ? { usageTrends: ut } : {}),
+      ...(at ? { approvalTrend: at } : {}),
     };
   });
 }
@@ -136,6 +157,8 @@ export function topWorkspaces(teams: readonly TeamFigures[]): {
 
 export interface SiteSummaryOptions {
   readonly onError: (kind: string, err: unknown) => void;
+  /** The sparklines' range and time zone (KOBE-978). */
+  readonly trend: TrendWindow;
   readonly now?: Date;
 }
 
@@ -151,16 +174,20 @@ export async function siteSummary(
 ): Promise<Tile[]> {
   const now = options.now ?? new Date();
   const w = windowsAt(now);
-  const { onError } = options;
+  const { onError, trend } = options;
   // Review L4: a failed scan fails the Workspace tiles only; the system health tile still runs.
   let teams: TeamFigures[] | null = null;
   try {
-    teams = await scanFigures(db, w, onError);
+    teams = await scanFigures(db, w, trend, onError);
   } catch (err) {
     onError("scan", err);
   }
   const runsAll = () => all(teams, (t) => t.runs);
   const usageAll = () => all(teams, (t) => t.usage);
+  const runTrend = (pick: (r: RunTrends) => Trend) =>
+    sumTrends(trend, all(teams, (t) => t.runTrends).map(pick));
+  const usageTrend = (pick: (u: UsageTrends) => Trend, round?: (v: number) => number) =>
+    sumTrends(trend, all(teams, (t) => t.usageTrends).map(pick), round);
 
   const loads: { readonly [K in SiteTileKind]: () => Promise<Tile<K>> } = {
     runs: () =>
@@ -169,7 +196,11 @@ export async function siteSummary(
         HREFS.runs,
         async () => {
           const r = runsAll();
-          return { day: sumRuns(r.map((x) => x.day)), week: sumRuns(r.map((x) => x.week)) };
+          return {
+            day: sumRuns(r.map((x) => x.day)),
+            week: sumRuns(r.map((x) => x.week)),
+            trend: runTrend((x) => x.runs),
+          };
         },
         onError,
       ),
@@ -183,6 +214,7 @@ export async function siteSummary(
           return {
             day: { ...sumRuns(r.map((x) => x.day)), ...nul },
             week: { ...sumRuns(r.map((x) => x.week)), ...nul },
+            trend: runTrend((x) => x.failedRuns),
           };
         },
         onError,
@@ -199,7 +231,12 @@ export async function siteSummary(
             costUsd: round6(u.reduce((a, x) => a + x[p].costUsd, 0)),
           });
           const budget = await db.transaction((tx) => siteBudgetFigures(tx, now));
-          return { day: sum("day"), week: sum("week"), budget };
+          return {
+            day: sum("day"),
+            week: sum("week"),
+            budget,
+            trend: usageTrend((x) => x.costUsd, roundUsd),
+          };
         },
         onError,
       ),
@@ -215,7 +252,14 @@ export async function siteSummary(
             answered: a.reduce((s, x) => s + x[p].answered, 0),
             medianAnswerSeconds: null,
           });
-          return { day: sum("day"), week: sum("week") };
+          return {
+            day: sum("day"),
+            week: sum("week"),
+            trend: sumTrends(
+              trend,
+              all(teams, (t) => t.approvalTrend),
+            ),
+          };
         },
         onError,
       ),
@@ -229,7 +273,12 @@ export async function siteSummary(
             calls: u.reduce((a, x) => a + x[p].calls, 0),
             errors: u.reduce((a, x) => a + x[p].providerErrors, 0),
           });
-          return { day: sum("day"), week: sum("week"), providers: [] };
+          return {
+            day: sum("day"),
+            week: sum("week"),
+            providers: [],
+            trend: usageTrend((x) => x.providerErrors),
+          };
         },
         onError,
       ),

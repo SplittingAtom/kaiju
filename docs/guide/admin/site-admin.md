@@ -1,6 +1,6 @@
 ---
 title: Site admin overview
-summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models, connectors, egress ceiling, policy floor, Site memory and Policy with import and export, the Site proposals queue and the Workbench preview, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, backups, and where Prometheus monitoring is set up).
+summary: What site admins do and where each setting lives in the Site console (the home page's Needs your attention cards, active sessions per workspace with CPU, memory and node usage, the health and usage tiles with the system health summary, people, grants such as Site memory steward, teams, models and their token prices, connectors, egress ceiling, policy floor, Site memory and Policy with import and export, the Site proposals queue and the Workbench preview, appearance, legal holds including the Site-wide hold on Site memory, audit, break-glass for teams and for one person's portable memories, backups, and where Prometheus monitoring is set up).
 section: Site admin
 order: 1
 audience: admin
@@ -94,6 +94,11 @@ workspace for the last 24 hours and the last 7 days. Two more tiles:
   status is the worst line, leaving Not configured lines out, so an install without optional
   features can still be OK; Unknown ranks below Warning. The tile's **Details** link
   opens the [System health](system-health.md) page, with every check, its thresholds and what to do.
+
+The tiles with a number lead with the same trends as on a Team console home (see
+[Trends](team-admin.md#trends)): the total over 7 or 30 days, summed over every workspace, its
+change against the period before, and a sparkline of the days. The **7d | 30d** switch above the
+tiles is remembered for you and shared with the Team console homes.
 
 Tool-call failures, median answer times and the most used skills are per workspace only (they
 are on each Team console home). The tiles are for site admins (the System health tile for the
@@ -354,24 +359,64 @@ whether one stopped (see the install guide's "Workspace deletion").
 
 ## Models and connectors
 
-- **Models and providers**: provider keys and the model catalog with aliases. Teams choose from
-  this catalog. The **Logo** column shows the logo each provider and model has in the model picker
+- **Models and providers**: the model catalog with aliases and the provider keys, on two tabs
+  under the **Model gateway** status: **Models** (selected when the page opens) and **Providers**
+  (its address ends in `?tab=providers`, so a link or a reload opens it). Teams choose from the
+  catalog. Each tab is a list with its count in the heading (**Models (3)**, **Providers (2)**):
+  the **+** beside the heading (**Add a model**, **Add a provider**) opens the form in a panel at
+  the side, with the list still in view; **Add to catalog** or **Add provider** saves and closes
+  it, and an error shows in the panel. Select a model's alias or a provider's name for its details
+  in the same panel, with **Edit**; each row's icons (with a tooltip naming the row) are **Edit**,
+  **Logo** and **Remove** (which asks first). With no provider yet, the **Models** tab says
+  **Add a provider first.** and **Go to Providers** switches tabs. The **Logo** column shows the logo each provider and model has in the model picker
   and where it comes from: **Automatic** (a bundled icon Kaiju matched: for a model by its model
   id's family, such as `claude-…`, `gpt-…`, `gemini-…`, `qwen…`, `llama…`, `kimi…` or `glm-…`;
   for a provider by its kind, or for an OpenAI-compatible endpoint by its id, name or address,
   such as Ollama on port 11434), **From the provider** (a model with no family match shows its
-  provider's logo), **Chosen**, **Uploaded** or **Default** (a plain box). Press **Logo** in a
-  row to change it: pick another **Bundled icon** and **Use this icon**, **Upload a logo** (PNG
+  provider's logo), **Chosen**, **Uploaded** or **Default** (a plain box). Press the **Logo** icon
+  in a row to change it: pick another **Bundled icon** and **Use this icon**, **Upload a logo** (PNG
   or SVG, at most 256 KiB and 512 × 512 pixels; an SVG with scripts, event handlers or external
   references is refused with the reason, as for the site logo), or **Reset to automatic**. Each
   change applies at once, shows in every member's model picker, and is recorded in the audit log
   (`models.logo.changed`). Removing a provider or model removes its logo. The bundled icons come
   from the LobeHub icon set (MIT); the logos are trademarks of their owners, shown only to
   identify each provider or model.
+- **Model prices.** Prices turn token counts into dollars for **Usage and spend** and dollar
+  budgets. In a catalog model's editor (**Edit**, or when you add one), **Prices** takes
+  **Input**, **Output**, **Cache read** and **Cache write** in US dollars per million tokens:
+  input and output together or neither; empty cache prices use the input price. **Charge more
+  for long prompts** adds one long-prompt tier: from **Above (prompt tokens)** (input plus cached
+  tokens of one call, for example 200,000) every token of that call is charged at the **Long
+  input**, **Long output** and long cache prices (empty long cache prices are the normal cache
+  price raised in the same proportion as the input price). The catalog's **Prices per million tokens**
+  column shows them; a model without input and output prices shows **Unpriced**: its calls cost
+  $0 (tokens are still counted) and dollar budgets don't cap it, so the **Model prices** section
+  lists the unpriced models and the budget pages warn about them. Kaiju suggests the prices
+  [models.dev](https://models.dev) publishes for the provider and model id (MIT-licensed data):
+  on a new model they fill the empty price fields (and empty limits), on an edit **Use suggested
+  prices** fills them; nothing changes until you save, and a local model gets no suggestion.
+  Suggestions come from the list bundled with each Kaiju release; **Refresh prices** in **Model
+  prices** fetches the current list through the egress proxy, and is offered only once
+  `models.dev` is in the Site egress ceiling. A price change applies from the moment it is saved:
+  calls already recorded keep the price they were charged, and each call records the price it
+  used. Changes are in the audit log (`models.catalog.changed` with `pricesChanged`;
+  `models.prices.refreshed` for a refresh).
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
-  artifact column or the rail). Select a connector's name to open its details at the side: server
+  artifact column or the rail). The list (**Registered connectors (4)**) shows each connector's
+  **Name**, **Tools** (how many, with a note when Kaiju could not check it for changes),
+  **Active** (a switch: off disables it for every team, on enables it again) and **Last updated**.
+  The **+** beside the heading (**Register a connector**) opens the form in a panel at the side
+  (**Name**, **Server URL**, **Icon URL (optional)**, **Authentication**, and **Whose key** for an
+  API key); **Register connector** saves it. Each row's icons, with a tooltip naming the
+  connector, are **Review tools** (only when tools or app templates await approval, with a dot
+  and how many in its name) or **Apps** (approved app templates), **Site key** (for a connector
+  with a site-wide key, with a dot when it is not set or must be re-entered after the server URL
+  changed), **Connect your account** (an OAuth connector with no tools yet, with a dot),
+  **Edit**, **Re-probe** (active connectors) and **Remove** (which asks first). Select a
+  connector's name to open its details in the side panel, with **Edit** to switch to its form:
+  server
   URL, authentication and whose key it uses (never the key itself), status and when Kaiju last
   checked it for changes, its **Protocol** (the MCP version its server was last seen speaking,
   such as "MCP 2026-07-28" or "MCP 2025-11-25 (2025 era)"; "Not recorded yet" until its next
@@ -380,21 +425,21 @@ whether one stopped (see the install guide's "Workspace deletion").
   **Write** with its description, risk hints (destructive, idempotent, open world), inputs, whether
   it is pinned or awaiting approval, and an **MCP-UI** badge when it opens an app. From 12 tools
   on, a **Filter tools** field narrows the list by name or description ("12 of 140 tools") and
-  each column scrolls on its own. The details are read-only, apart from **Your account** for an
-  OAuth connector (below); **Review**, **Re-probe**, **Enable**/**Disable** and **Site key** stay
-  in the row. Escape or **Close** returns to the list. Kaiju speaks both MCP protocol eras with
-  a connector's server: the 2026-07-28 revision, which it tries first, and the 2025 revisions
-  (2025-11-25, 2025-06-18, 2025-03-26), which it falls back to when the server shows no sign of
-  the newer one. A server that only answers "unauthorized" is not taken for either until Kaiju
-  can sign in with a key or account. Kaiju records the protocol a server speaks when it pins the
-  connector and at every check, and starts each call (an agent's or an app's) from it, which saves
-  a round trip. When a server has moved to another protocol, the call works it out again and still
-  runs, and Kaiju re-checks that connector within a few minutes. A change of protocol on its own
-  never disables tools or needs your approval: it is only recorded in the **Audit**
-  (`mcp.connector.protocol_changed`, with the old and new version). Tools that changed at the same
-  time are held for **Review** as usual. Tools that need a member's input during a call or run as
-  background tasks are not supported yet: such calls fail with a message saying so. The names
-  `kaiju` and `kaiju-git` (and
+  each column scrolls on its own. The details are read-only, apart from **Edit** and **Your
+  account** for an OAuth connector (below); **Review tools**, **Re-probe**, **Active** and
+  **Site key** stay in the row. Escape or **Close** returns to the list. Kaiju speaks both MCP
+  protocol eras with a connector's server: the 2026-07-28 revision, which it tries first, and the
+  2025 revisions (2025-11-25, 2025-06-18, 2025-03-26), which it falls back to when the server
+  shows no sign of the newer one. A server that only answers "unauthorized" is not taken for
+  either until Kaiju can sign in with a key or account. Kaiju records the protocol a server speaks
+  when it pins the connector and at every check, and starts each call (an agent's or an app's)
+  from it, which saves a round trip. When a server has moved to another protocol, the call works
+  it out again and still runs, and Kaiju re-checks that connector within a few minutes. A change
+  of protocol on its own never disables tools or needs your approval: it is only recorded in the
+  **Audit** (`mcp.connector.protocol_changed`, with the old and new version). Tools that changed
+  at the same time are held for **Review tools** as usual. Tools that need a member's input during
+  a call or run as background tasks are not supported yet: such calls fail with a message saying
+  so. The names `kaiju` and `kaiju-git` (and
   their earlier names `kobe` and `kobe-git`, with `-builtin` versions of all four) belong to
   Kaiju's built-in connectors and cannot be used for a registered connector. The upgrade to these
   names renamed a registered connector that already had one to `<name>-registered`, with its
@@ -424,13 +469,13 @@ whether one stopped (see the install guide's "Workspace deletion").
   never open. Each open is recorded (`mcp.app_link_opened`, host only), and each change of the
   list (`mcp.connector.link_origins_set`).
 - **Adding a connector that uses OAuth.** Kaiju lists an OAuth server's tools with a site admin's
-  own connected account, so a new one has **No tools yet: connect an account** in the list until
-  someone connects. The server is reached through Kaiju's connector policy like any other.
+  own connected account, so until someone connects, a new one shows 0 tools and a **Connect your
+  account** icon with a dot ("no tools yet") in its row. The server is reached through Kaiju's connector policy like any other.
   1. Register it with **Authentication** set to **OAuth**.
   2. Have a team enable it (Team console → **Connectors**). Kaiju keeps your sign-in in your
      active workspace, so that workspace must be one that enabled it; otherwise **Your account**
      says so and **Connect your account** is off.
-  3. Press **Connect your account** in the row (or open its details), sign in at the service, and
+  3. Press the **Connect your account** icon in the row (or open its details), sign in at the service, and
      you come back to the registry with the connector's details open and "Connected your account
      to _connector_.".
   4. Press **Re-probe** under **Your account**: Kaiju lists the server's tools with your sign-in and
@@ -490,7 +535,8 @@ whether one stopped (see the install guide's "Workspace deletion").
   audit log (Team console › **Audit view**) keeps them. The same holds for the export and for
   audit forwarding. A short note above the events says so. Events recorded before the rename to
   Kaiju keep the tool and setting names of that time (`mcp__kobe__docs_index`, `kobe_mcp_mode`);
-  the log shows today's name next to each.
+  the log shows today's name next to each. Search, time presets, Follow, export of the filtered
+  view and event links are in [Reading the audit log](audit-log.md).
 - **Usage and spend**: spend by team, user, agent and model, and the site budget every team's
   spend counts against. Smart Starters refreshes, paid by each workspace rather than a member,
   appear as one **Smart Starters (Workspace)** line under users (summed over the workspaces; the

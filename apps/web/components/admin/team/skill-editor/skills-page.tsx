@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { Trash2Icon } from "lucide-react";
 import { listSkills } from "../../../../lib/admin/api/team/skills";
 import {
   Badge,
   Button,
   EmptyState,
+  IconButton,
   PageHeader,
+  RowActions,
   Table,
   TableBody,
   TableCell,
@@ -22,18 +26,32 @@ import { MemberAddsSection } from "./member-adds-section";
 import { TeamUsageSection } from "./team-usage-section";
 import { PromotionRequestsSection } from "./promotion-requests-section";
 import { DateTime, ResourceView } from "../../parts";
-import { useResource } from "../../use-resource";
+import { MutationStatus } from "../../error-notice";
+import { useMutation, useResource } from "../../use-resource";
+import { useDeleteSkill } from "./delete-skill";
+import { RecentlyDeletedSection } from "./recently-deleted";
 
 /**
  * The team's skills in the Team console (KOBE-83; admin view since KOBE-321): each opens its
  * access and reach settings; catalog installs and switches follow. Skills are written in the
- * member's Workbench (spec SK9).
+ * member's Workbench (spec SK9). Workspace admins delete a skill from its row (KOBE-992) and
+ * restore it under Recently deleted for 30 days.
  */
 export function SkillsPage() {
   const access = useTeamAccess();
   const teamId = access.team.id;
   const canManage = access.permissions.includes("team.skills.installs.manage");
-  const { state } = useResource(() => listSkills(teamId, "team"));
+  // Delete and Restore are Workspace admins' (KOBE-992), as Archive (KOBE-996).
+  const isAdmin = access.permissions.includes("team.skills.review");
+  const { state, reload } = useResource(() => listSkills(teamId, "team"));
+  const mutation = useMutation();
+  const [askDelete, deleteDialog] = useDeleteSkill(teamId, mutation);
+  // Bumped after a delete: Recently deleted loads again.
+  const [deletedKey, setDeletedKey] = useState(0);
+  const changed = () => {
+    reload();
+    setDeletedKey((k) => k + 1);
+  };
   return (
     <>
       <PageHeader
@@ -56,6 +74,11 @@ export function SkillsPage() {
                   <TableHeader>Skill</TableHeader>
                   <TableHeader>Latest version</TableHeader>
                   <TableHeader>Updated</TableHeader>
+                  {isAdmin && (
+                    <TableHeader>
+                      <span className="sr-only">Actions</span>
+                    </TableHeader>
+                  )}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -74,6 +97,22 @@ export function SkillsPage() {
                     <TableCell>
                       <DateTime value={s.updatedAt} />
                     </TableCell>
+                    {isAdmin && (
+                      <TableCell>
+                        <RowActions>
+                          <IconButton
+                            icon={Trash2Icon}
+                            variant="danger"
+                            label={`Delete ${s.slug}`}
+                            disabled={mutation.pending}
+                            onClick={(e) => {
+                              const trigger = e.currentTarget;
+                              void askDelete(s, trigger).then((done) => done && changed());
+                            }}
+                          />
+                        </RowActions>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -81,6 +120,11 @@ export function SkillsPage() {
           )
         }
       </ResourceView>
+      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      {deleteDialog}
+      {isAdmin && (
+        <RecentlyDeletedSection key={deletedKey} mutation={mutation} onRestored={reload} />
+      )}
       <CatalogInstallsSection />
       {canManage && <MemberAddsSection />}
       {canManage && <TeamUsageSection />}

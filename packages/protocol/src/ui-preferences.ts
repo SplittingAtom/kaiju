@@ -40,7 +40,13 @@ import { z } from "zod";
  * `last_seen_release_member` and `last_seen_release_admin` (KOBE-1000, WN-2): the newest member
  * and admin release notes the member has seen in the What's new dialog (note ids,
  * `<YYYY-MM-DD>-<slug>`, `@kaiju/guide/whats-new`), each stored only from notes of that audience
- * actually shown; absent until then.
+ * actually shown; absent until then. Since KOBE-1010 (WN-4) each is a mark: every note of that
+ * audience at or before it counts as seen (the old newest-seen values migrate as they are).
+ * `seen_release_notes` (KOBE-1010): the ids of the notes after the marks the member has seen, at
+ * most {@link SEEN_RELEASE_NOTES_MAX} (room left under the column's 4096-byte bound); the client keeps it short (only notes still in its bundle,
+ * old runs folded into the marks) and sends the whole list on each change.
+ * `console_trend_days` (KOBE-978, SP-2): the range of the console homes' sparklines, 7 or 30
+ * days; absent is 7.
  *
  * `GET` also answers `account_created_at` (KOBE-1000): when the caller's account was made, so the
  * dialog shows a brand-new account nothing until the next build. Read-only; never stored here.
@@ -48,6 +54,9 @@ import { z } from "zod";
 
 /** A release note's id (KOBE-1000): the merge date, then a lowercase slug. */
 export const RELEASE_NOTE_ID_PATTERN = /^\d{4}-\d{2}-\d{2}-[a-z0-9][a-z0-9-]{0,79}$/;
+
+/** The most ids `seen_release_notes` holds (KOBE-1010); `@kaiju/guide`'s SEEN_NOTES_MAX. */
+export const SEEN_RELEASE_NOTES_MAX = 24;
 
 /** Threads' share of the rail's height over Files (CE5): never squeezing either section out. */
 export const THREADS_SHARE_BOUNDS = { min: 0.2, max: 0.8 } as const;
@@ -77,6 +86,10 @@ export const WORKBENCH_EDITOR_WIDTH_BOUNDS = { min: 320, max: 8192 } as const;
  * folders and the threads is decided on the screen it is applied to).
  */
 export const THREADS_FILE_RAIL_WIDTH_BOUNDS = { min: 240, max: 8192 } as const;
+
+/** The console homes' sparkline ranges in days (KOBE-978). */
+export const CONSOLE_TREND_DAYS = [7, 30] as const;
+export type ConsoleTrendDays = (typeof CONSOLE_TREND_DAYS)[number];
 
 /** The rail's panels on screen (KOBE-419): one of them, or both. */
 export const RAIL_PANELS = ["both", "threads", "files"] as const;
@@ -140,8 +153,11 @@ export type SplitPanes = z.infer<typeof splitPanesSchema>;
 /** An MCP App's id (KOBE-436): the SHA-256 of `connectorId:uri`, lowercase hex. */
 const APP_ID_PATTERN = /^[0-9a-f]{64}$/;
 
-/** Largest PUT body the server reads (bytes); the whole document is far smaller. */
-export const UI_PREFERENCES_MAX_BODY = 1024;
+/**
+ * Largest PUT body the server reads (bytes): the column's own bound (`UI_PREFERENCES_MAX_BYTES`),
+ * since KOBE-1010 a full `seen_release_notes` list fits.
+ */
+export const UI_PREFERENCES_MAX_BODY = 4096;
 
 /** A share in [0, 1], clamped to {@link THREADS_SHARE_BOUNDS}. */
 export const threadsShareSchema = z
@@ -194,6 +210,12 @@ export const uiPreferencesSchema = z.strictObject({
   split_panes: splitPanesSchema.optional(),
   last_seen_release_member: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
   last_seen_release_admin: z.string().regex(RELEASE_NOTE_ID_PATTERN).optional(),
+  console_trend_days: z.union(CONSOLE_TREND_DAYS.map((d) => z.literal(d))).optional(),
+  seen_release_notes: z
+    .array(z.string().regex(RELEASE_NOTE_ID_PATTERN))
+    .max(SEEN_RELEASE_NOTES_MAX)
+    .refine((ids) => new Set(ids).size === ids.length, "duplicate note ids")
+    .optional(),
 });
 export type UiPreferences = z.infer<typeof uiPreferencesSchema>;
 

@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-954 packages, 676 of them shipped in an image.
+956 packages, 678 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -392,6 +392,8 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @tailwindcss/oxide-win32-x64-msvc | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
 | @tailwindcss/oxide | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/oxide@4.3.5/LICENSE) |
 | @tailwindcss/postcss | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/postcss@4.3.5/LICENSE) |
+| @tanstack/react-virtual | 3.14.34 | MIT | linked, bundled | web | [license](https://unpkg.com/@tanstack/react-virtual@3.14.34/LICENSE) |
+| @tanstack/virtual-core | 3.20.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@tanstack/virtual-core@3.20.0/LICENSE) |
 | @testing-library/dom | 10.4.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/dom@10.4.2/LICENSE) |
 | @testing-library/react | 16.3.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/react@16.3.3/LICENSE) |
 | @testing-library/user-event | 14.6.13 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@testing-library/user-event@14.6.13/LICENSE) |
@@ -1626,12 +1628,13 @@ From `e2e/browser/package-lock.json`.
 
 ## Assets (icons and fonts)
 
-The web UI's icons come from lucide-react (in the npm table), plus the vendored model and provider logos below (KOBE-892); its font files are listed under Fonts. Fonts reach the sandbox image only inside Python packages, which use them to render charts and PDFs.
+The web UI's icons come from lucide-react (in the npm table), plus the vendored model and provider logos below (KOBE-892) and the server's bundled models.dev price list (KOBE-977); its font files are listed under Fonts. Fonts reach the sandbox image only inside Python packages, which use them to render charts and PDFs.
 
 | Component | Version | License (SPDX) | How used | Where | License text | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Lucide icons (`lucide-react`) | 1.55.0 | ISC | linked, bundled | web image | [license](https://github.com/lucide-icons/lucide/blob/main/LICENSE) | Lucide is ISC; icons derived from Feather are MIT, as its LICENSE states. |
 | LobeHub Icons (`@lobehub/icons-static-svg`), 45 provider and model-family SVGs | 1.107.0 | MIT | bundled (vendored, unmodified; web image, served to browsers) | web image (apps/web/public/model-logos/, with its LICENSE) | [license](https://github.com/lobehub/lobe-icons/blob/master/LICENSE) | KOBE-892: the model picker and the consoles show a provider's or model family's logo. The SVGs are copied unmodified with the MIT license beside them; the logos are trademarks of their owners, shown only to identify each provider or model (docs/licensing.md). |
+| models.dev model list, reduced to prices and limits (`model-prices/models-dev.json`) | snapshot of 2026-12-14 (refreshed each release; optional Site-admin refresh) | MIT | bundled (data file; server image), optional external (Refresh prices) | server image (services/server/model-prices/, with its LICENSE) | [license](https://github.com/sst/models.dev/blob/dev/LICENSE) | KOBE-977 (MP-1, MP-3): the catalog editor suggests each model's published token prices and limits. The snapshot keeps only prices and limits of common providers and carries the MIT license beside it; a Site admin may fetch the current list from https://models.dev/api.json through the egress proxy, only when the Site egress ceiling allows models.dev. |
 | Third-party code and data inside pdfjs-dist (Adobe CMaps, OpenJPEG and PDFium JBIG2 decoders) | as shipped in pdfjs-dist 6.5.438 | BSD-3-Clause AND BSD-2-Clause | bundled (web image, served to browsers) | web image (apps/web/public/pdfjs/<version>/, copied by apps/web/scripts/copy-pdfjs-assets.mjs) | [license](https://github.com/mozilla/pdf.js/tree/master/external) | KOBE-801: the PDF viewer serves pdfjs-dist's predefined CMaps (Adobe, BSD-3-Clause, cmaps/LICENSE) and its JavaScript JPEG 2000 and JBIG2 decoders (OpenJPEG, BSD-2-Clause; PDFium, BSD-3-Clause; pdf.js glue Apache-2.0), unmodified, with their license files copied beside them. The pdfjs-dist package itself is Apache-2.0 (npm table). |
 | Fonts and font metrics in matplotlib (DejaVu, STIX, Computer Modern, PDF core-font metrics) | matplotlib 3.11.2 | Bitstream-Vera AND OFL-1.1 AND LicenseRef-BaKoMa AND APAFML | bundled (data files of a Python package) | sandbox image (matplotlib/mpl-data/fonts) | [license](https://github.com/matplotlib/matplotlib/tree/main/LICENSE) | Font files read by matplotlib to draw charts, shipped unmodified inside its wheel with their license files (LICENSE_DEJAVU, LICENSE_STIX); font licenses cover the fonts, not the charts made with them. Approved by Chris on 2026-10-17 (KOBE-375). |
 | Fonts in reportlab (Bitstream Vera, DarkGarden, its Type 1 test font callig15) | reportlab 5.0.1 and later (5.1.1 in the sandbox image) | Bitstream-Vera AND GPL-2.0-or-later WITH Font-exception-2.0 AND BSD-3-Clause | bundled (data files of a Python package) | sandbox image (reportlab/fonts) | [license](https://github.com/MrBitBucket/reportlab-mirror/blob/master/LICENSE) | Font files shipped unmodified inside reportlab's wheel with their license files. The DarkGarden font is GPL with the font exception, so PDFs that embed it are not covered by the GPL; Kaiju neither modifies nor links it. The Type 1 substitutes and metrics with Monotype or Adobe "All Rights Reserved" notices (_a*, _e*, co*, sy*, zd*, zx*, zy*; found in KOBE-867) are deleted from the sandbox image (Chris, 2026-12-06, KOBE-903 gate): PDFs name the standard fonts without embedding them. Approved by Chris on 2026-10-17 (KOBE-375). |

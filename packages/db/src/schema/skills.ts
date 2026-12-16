@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
@@ -192,11 +193,24 @@ export const teamSkills = pgTable(
     access: skillAccess().notNull().default("available"),
     /** Archived (SK33): hidden from new use; versions stay resolvable for frozen agents. */
     archivedAt: timestamp({ withTimezone: true }),
+    /**
+     * Deleted (KOBE-992, DS-1/DS-2): retired by a Workspace admin. Always archived too; also out
+     * of every list and every run (frozen agents included), its name free for a new skill.
+     * Restorable for 30 days (back to archived); its versions stay for history and audit.
+     */
+    deletedAt: timestamp({ withTimezone: true }),
   },
   (t): PgTableExtraConfigValue[] => [
     // (team_id, id): other team tables reference a skill with team_id included (KOBE-29 rule).
     primaryKey({ columns: [t.teamId, t.id] }),
-    unique("team_skills_slug_unique").on(t.teamId, t.slug),
+    // One live skill per name; deleted skills free theirs (KOBE-992 DS-1).
+    uniqueIndex("team_skills_slug_live_unique")
+      .on(t.teamId, t.slug)
+      .where(sql`${t.deletedAt} IS NULL`),
+    check(
+      "team_skills_deleted_archived",
+      sql`${t.deletedAt} IS NULL OR ${t.archivedAt} IS NOT NULL`,
+    ),
     ...skillChecks("team_skills", t),
   ],
 );

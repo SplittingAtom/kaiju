@@ -53,6 +53,8 @@ const planJson = (plan: PromotionPlan) => ({
   fromConversation: plan.fromConversation,
   newSkill: plan.catalogSkillId === null,
   scorecard: plan.scorecard,
+  /** Whether the scorecard's eval ran this version or a draft of the same package (KOBE-991). */
+  scorecardFrom: plan.scorecardRun?.from ?? null,
   verdict: plan.scan.verdict,
   refusals: plan.refusals,
 });

@@ -200,6 +200,8 @@ const TeamBudgets = untyped(
     ),
     spent_by_kind: arr(obj({ kind: str, usd: num, tokens: num })),
     eval_cap: obj({ usd: nullable(num), tokens: nullable(num), month_usd: num, month_tokens: num }),
+    /** KOBE-977: enabled models without prices (dollar budgets don't cap them); GET only. */
+    "unpriced_models?": arr(str),
   }),
 );
 

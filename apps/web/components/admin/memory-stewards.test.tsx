@@ -69,7 +69,12 @@ describe("Workspace memory stewards on the Members page", () => {
     const table = await screen.findByRole("table", { name: "Memory stewards" });
     expect(within(table).getByText("Cy")).toBeTruthy();
     expect(within(table).getByText("Member")).toBeTruthy();
-    const form = screen.getByRole("form", { name: "Make a memory steward" });
+    expect(screen.getByRole("heading", { name: "Memory stewards (1)" })).toBeTruthy();
+    // List first (KOBE-998): the + opens the form in a side panel.
+    const add = screen.getByRole("button", { name: "Make memory steward" });
+    await userEvent.click(add);
+    const panel = await screen.findByRole("dialog", { name: "Make memory steward" });
+    const form = within(panel).getByRole("form", { name: "Make memory steward" });
     // Active members who are not stewards yet; a Contributor is offered like anyone.
     expect(
       within(form)
@@ -79,6 +84,8 @@ describe("Workspace memory stewards on the Members page", () => {
     await userEvent.selectOptions(within(form).getByLabelText("Member"), "u-bob");
     await userEvent.click(within(form).getByRole("button", { name: "Make memory steward" }));
     await screen.findByText("Bob is now a memory steward.");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(add);
     const put = calls.find((c) => c.method === "PUT");
     expect(put?.url).toBe("/v1/team/memory/stewards/u-bob");
     expect(put?.headers.get("x-kaiju-team")).toBe(TEAM.id);
@@ -102,6 +109,8 @@ describe("Workspace memory stewards on the Members page", () => {
     await answerConfirm("Take memory steward from Cy?", "Take memory steward");
     await screen.findByText("Cy is no longer a memory steward.");
     expect(await screen.findByText("No memory stewards yet.")).toBeTruthy();
+    // LP-3: the empty state offers the labelled button beside the +.
+    expect(screen.getAllByRole("button", { name: "Make memory steward" })).toHaveLength(2);
   });
 });
 

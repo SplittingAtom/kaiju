@@ -27,6 +27,13 @@ afterEach(() => {
 
 const card = (name: string) => within(screen.getByRole("article", { name }));
 
+/** The + stays focusable with its reason in the tooltip (KOBE-998); an empty list offers no button. */
+function expectConnectUnavailable() {
+  const buttons = screen.getAllByRole("button", { name: "Connect a git organization" });
+  expect(buttons).toHaveLength(1);
+  expect(buttons[0]?.getAttribute("aria-disabled")).toBe("true");
+}
+
 describe("Git section: states (KOBE-761)", () => {
   it("says it is loading, then shows an error with Try again that loads again", async () => {
     const calls = stubApi({
@@ -47,8 +54,11 @@ describe("Git section: states (KOBE-761)", () => {
     stubApi({ [`GET ${GIT_BASE}`]: [200, list([])] });
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByText("No git organization is connected");
-    const connect = screen.getByRole("button", { name: "Connect a git organization" });
-    expect((connect as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByRole("heading", { name: "Connections (0)" })).toBeTruthy();
+    // LP-3: the + by the heading and the empty state's labelled button.
+    const connect = screen.getAllByRole("button", { name: "Connect a git organization" });
+    expect(connect).toHaveLength(2);
+    expect(connect.every((b) => b.getAttribute("aria-disabled") !== "true")).toBe(true);
     expect(screen.getByText(/0 of 5/)).toBeTruthy();
   });
 
@@ -80,10 +90,7 @@ describe("Git section: states (KOBE-761)", () => {
     await screen.findByText("Git connections are turned off for this Site");
     const link = screen.getByRole("link", { name: "Open Site settings" });
     expect(link.getAttribute("href")).toBe("/admin/site/settings#git-connections");
-    expect(
-      (screen.getByRole("button", { name: "Connect a git organization" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expectConnectUnavailable();
     cleanup();
     stubApi({ [`GET ${GIT_BASE}`]: [200, list([], { site: { enabled: false } })] });
     renderTeam(<TeamGitPage />, ADMIN);
@@ -96,10 +103,7 @@ describe("Git section: states (KOBE-761)", () => {
     stubApi({ [`GET ${GIT_BASE}`]: [200, list([], { envelope_configured: false })] });
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByText("Credentials cannot be stored yet");
-    expect(
-      (screen.getByRole("button", { name: "Connect a git organization" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expectConnectUnavailable();
   });
 
   it("stops offering Connect at the cap of 5 and says why", async () => {
@@ -113,10 +117,7 @@ describe("Git section: states (KOBE-761)", () => {
     stubApi({ [`GET ${GIT_BASE}`]: [200, list(five)] });
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByText(/has 5 connections, the most it can have/);
-    expect(
-      (screen.getByRole("button", { name: "Connect a git organization" }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expectConnectUnavailable();
   });
 
   it("warns about a token expiring soon or expired, in words", async () => {
@@ -139,7 +140,7 @@ describe("Git section: states (KOBE-761)", () => {
     await screen.findByText("Credential expires soon");
     expect(screen.getAllByText("Credential expired").length).toBeGreaterThan(0);
     expect(card("infra on Forgejo").getByText("Expires soon")).toBeTruthy();
-    expect(screen.getAllByText(/use Replace credential/).length).toBe(2);
+    expect(screen.getAllByText(/use Replace the credential of/).length).toBe(2);
   });
 
   it("shows a failing connection's health as a sentence, never the host's words", async () => {
@@ -248,9 +249,9 @@ describe("Git section: per-connection actions (KOBE-761)", () => {
     });
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByRole("article", { name: "acme on GitHub" });
-    await userEvent.click(screen.getByRole("button", { name: "Check now for acme on GitHub" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check acme on GitHub now" }));
     await screen.findByText("acme on GitHub works: checked just now.");
-    await userEvent.click(screen.getByRole("button", { name: "Check now for acme on GitHub" }));
+    await userEvent.click(screen.getByRole("button", { name: "Check acme on GitHub now" }));
     const alert = await screen.findByText(/Check failed for acme on GitHub/);
     expect(alert.textContent).toMatch(/installation on this organization is suspended/);
     expect(summary(calls).filter((c) => c.startsWith("POST"))).toHaveLength(2);
@@ -266,7 +267,9 @@ describe("Git section: per-connection actions (KOBE-761)", () => {
     });
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByRole("article", { name: "acme on GitHub" });
-    await userEvent.click(screen.getByRole("button", { name: "Disconnect acme on GitHub" }));
+    const disconnect = screen.getByRole("button", { name: "Disconnect acme on GitHub" });
+    expect(disconnect.dataset["variant"]).toBe("danger");
+    await userEvent.click(disconnect);
     const text = await answerConfirm("Disconnect acme on GitHub?", "Disconnect");
     expect(text).toMatch(/repositories there stay/);
     expect(text).toMatch(/up to 30 seconds/);
@@ -300,7 +303,8 @@ describe("Git section: per-connection actions (KOBE-761)", () => {
     });
     renderTeam(<TeamGitPage />, ADMIN);
     await screen.findByRole("article", { name: "acme on GitHub" });
-    await userEvent.click(screen.getByRole("button", { name: "Settings for acme on GitHub" }));
+    const icon = screen.getByRole("button", { name: "Settings for acme on GitHub" });
+    await userEvent.click(icon);
     const dialog = within(
       await screen.findByRole("dialog", { name: "Settings for acme on GitHub" }),
     );
@@ -319,6 +323,9 @@ describe("Git section: per-connection actions (KOBE-761)", () => {
     await userEvent.click(await dialog.findByRole("checkbox", { name: "Builder" }));
     expect(dialog.queryByRole("checkbox", { name: "Old" })).toBeNull();
     await userEvent.click(dialog.getByRole("button", { name: "Save settings" }));
+    // A side panel (KOBE-998): it closes, focus goes back to the icon, then the page says so.
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(icon);
     await screen.findByText("Saved the settings of acme on GitHub.");
     const patch = calls.find((c) => c.method === "PATCH");
     expect(JSON.parse(String(patch?.body))).toEqual({

@@ -651,3 +651,67 @@ describe("from a conversation (KOBE-333 review C4-M3)", () => {
     }
   });
 });
+
+/** A completed full eval of a draft in `inTeam` whose package hash is `hash` (KOBE-991). */
+async function draftEvaluated(hash: string, by: string, inTeam = team) {
+  const res = await h.admin.query<{ id: string }>(
+    `INSERT INTO skill_eval_runs (team_id, started_by, subject_kind, subject_id, subject_rev,
+       skill_name, package_hash, runtime_hash, bundle_key, bundle_size, mode, status, suite, limits,
+       progress_total, progress_done, scorecard, finished_at)
+     VALUES ($1, $2, 'draft', $3, 4, 'x', $4, repeat('b', 64), 'k', 1, 'full', 'completed', '{}',
+       '{}', 5, 5, $5, now())
+     RETURNING id`,
+    [inTeam, by, randomUUID(), hash, JSON.stringify({ ...GOLDEN, packageHash: hash })],
+  );
+  return res.rows[0]?.id as string;
+}
+
+const previewCodes = async (skillId: string) => {
+  const res = await as.admin.get(
+    `/v1/skills/promotions/preview?scope=team&skillId=${skillId}&version=1`,
+  );
+  expect(res.status, JSON.stringify(res.json)).toBe(200);
+  return {
+    codes: (res.json.refusals as { code: string }[]).map((r) => r.code),
+    from: res.json.scorecardFrom as string | null,
+  };
+};
+
+describe("a draft's eval of the same package (KOBE-991)", () => {
+  it("counts a full draft eval of the identical package, recorded as the scorecard's run", async () => {
+    const made = await upload(as.admin, "team", pkg("draft-evaled", "1.0.1"));
+    await reviewed(made.skill.id, 1);
+    expect((await previewCodes(made.skill.id)).codes).toEqual(["no_scorecard"]);
+    const runId = await draftEvaluated(await packageHash("team", made.skill.id, 1), ids.builder);
+    expect(await previewCodes(made.skill.id)).toEqual({ codes: [], from: "draft" });
+    const res = await as.admin.post("/v1/skills/promotions", {
+      scope: "team",
+      skillId: made.skill.id,
+      version: 1,
+    });
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    expect((await audit("skill.promoted")).at(-1)).toMatchObject({
+      target: { skillId: made.skill.id, evalRunId: runId, evalFrom: "draft" },
+    });
+  });
+
+  it("refuses a draft eval of a different package", async () => {
+    const made = await upload(as.admin, "team", pkg("draft-other-pkg", "1.0.0"));
+    await reviewed(made.skill.id, 1);
+    await draftEvaluated("c".repeat(64), ids.admin);
+    expect(await previewCodes(made.skill.id)).toEqual({ codes: ["no_scorecard"], from: null });
+  });
+
+  it("refuses another team's draft eval of the identical package", async () => {
+    const made = await upload(as.admin, "team", pkg("draft-other-team", "1.0.0"));
+    await reviewed(made.skill.id, 1);
+    await draftEvaluated(await packageHash("team", made.skill.id, 1), ids.outsider, other);
+    expect(await previewCodes(made.skill.id)).toEqual({ codes: ["no_scorecard"], from: null });
+  });
+
+  it("still says version for the version's own eval", async () => {
+    const made = await upload(as.admin, "team", pkg("version-evaled", "1.0.0"));
+    await evaluated("team", made.skill.id, 1, ids.admin);
+    expect(await previewCodes(made.skill.id)).toEqual({ codes: [], from: "version" });
+  });
+});

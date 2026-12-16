@@ -1,5 +1,6 @@
 "use client";
 
+import { EyeIcon, EyeOffIcon, Trash2Icon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import {
   createSmartStarter,
@@ -12,7 +13,12 @@ import {
 import {
   Badge,
   Button,
+  EntityPanel,
   Field,
+  IconButton,
+  ListEmpty,
+  ListSection,
+  RowActions,
   Section,
   Table,
   TableBody,
@@ -25,8 +31,9 @@ import {
   TextInput,
   eventTrigger,
   useConfirm,
+  useEntityPanel,
 } from "../../ui/console";
-import { MutationStatus } from "../error-notice";
+import { ErrorNotice, MutationStatus, PageMutationStatus } from "../error-notice";
 import { DateTime } from "../parts";
 import { useMutation } from "../use-resource";
 
@@ -34,11 +41,13 @@ import { useMutation } from "../use-resource";
 export const OWN_STARTERS_MAX = 4;
 const LABEL_MAX = 80;
 const PROMPT_MAX = 500;
+/** The + and empty-state label, and the panel's title (KOBE-998). */
+const PIN_A_STARTER = "Pin a starter";
 
 /**
  * The preview half of Team console › Smart Starters (KOBE-896, SSD5): the suggestions with Hide /
- * Show, the admin's own pinned starters with Delete and the form to add one, and the popular
- * resources with their counts. Members see only what they can open; this list is not filtered.
+ * Show, the admin's own pinned starters with Delete and "Pin a starter" in a side panel (KOBE-998,
+ * LP-B), and the popular resources with their counts. Members see only what they can open; this list is not filtered.
  */
 export function SmartStartersPreviewSections({
   teamId,
@@ -71,24 +80,12 @@ function OwnStarters({
 }) {
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
-  const [label, setLabel] = useState("");
-  const [prompt, setPrompt] = useState("");
+  const panel = useEntityPanel<never>();
   const full = starters.length >= OWN_STARTERS_MAX;
 
-  async function onSubmit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const text = prompt.trim()
-      ? { label: label.trim(), prompt: prompt.trim() }
-      : { label: label.trim() };
-    const done = await mutation.run(
-      () => createSmartStarter(teamId, text),
-      (s) => `"${s.label}" is pinned first in new conversations.`,
-    );
-    if (done) {
-      setLabel("");
-      setPrompt("");
-      onChanged();
-    }
+  function open(trigger: HTMLElement | null) {
+    mutation.clear();
+    panel.create(trigger);
   }
 
   async function remove(s: PreviewStarter, trigger: HTMLElement | null) {
@@ -109,77 +106,138 @@ function OwnStarters({
   }
 
   return (
-    <Section
+    <ListSection
+      id="pinned-starters"
       title="Your pinned starters"
+      count={starters.length}
       description={`Starters in your own words, shown first, before any suggestion. Up to ${OWN_STARTERS_MAX}; they stay when Smart Starters are turned off.`}
+      addLabel={PIN_A_STARTER}
+      onAdd={open}
+      addRef={panel.addRef}
+      addDisabled={full}
+      addDescription={
+        full ? `${OWN_STARTERS_MAX} pinned already: delete one to add another` : undefined
+      }
     >
+      <PageMutationStatus error={mutation.error} notice={mutation.notice} panelOpen={panel.open} />
       {starters.length === 0 ? (
-        <p className="m-0">No pinned starters yet.</p>
+        <ListEmpty title="No pinned starters yet." addLabel={PIN_A_STARTER} onAdd={open} />
       ) : (
-        <ul className="m-0 mb-3 list-none p-0">
-          {starters.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-2 py-1">
-              <span className="font-medium">{s.label}</span>
-              {s.prompt !== s.label && (
-                <span className="text-sm text-console-muted">— {s.prompt}</span>
-              )}
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-label={`Delete ${s.label}`}
-                disabled={mutation.pending}
-                onClick={(e) => void remove(s, eventTrigger(e))}
-              >
-                Delete
-              </Button>
-            </li>
-          ))}
-        </ul>
+        <Table caption="Your pinned starters" hideCaption>
+          <TableHead>
+            <TableRow>
+              <TableHeader>Chip text</TableHeader>
+              <TableHeader>Message box text</TableHeader>
+              <TableHeader>
+                <span className="sr-only">Actions</span>
+              </TableHeader>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {starters.map((s) => (
+              <TableRow key={s.id}>
+                <TableRowHeader>{s.label}</TableRowHeader>
+                <TableCell>
+                  {s.prompt === s.label ? (
+                    <span className="text-console-muted">The chip text</span>
+                  ) : (
+                    s.prompt
+                  )}
+                </TableCell>
+                <TableCell>
+                  <RowActions>
+                    <IconButton
+                      icon={Trash2Icon}
+                      variant="danger"
+                      label={`Delete ${s.label}`}
+                      disabled={mutation.pending}
+                      onClick={(e) => void remove(s, eventTrigger(e))}
+                    />
+                  </RowActions>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
       )}
-      <form onSubmit={onSubmit} aria-label="Pin a starter">
-        <Field
-          label="Chip text"
-          hint={`What the chip says, up to ${LABEL_MAX} characters.`}
-          required
-        >
-          <TextInput
-            maxLength={LABEL_MAX}
-            value={label}
-            disabled={full}
-            onChange={(e) => setLabel(e.target.value)}
-          />
-        </Field>
-        <Field
-          label="Message box text (optional)"
-          hint={`What the chip puts in the message box, up to ${PROMPT_MAX} characters. Empty: the chip text.`}
-        >
-          <Textarea
-            maxLength={PROMPT_MAX}
-            rows={2}
-            value={prompt}
-            disabled={full}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-        </Field>
-        <div className="my-3">
-          <Button
-            type="submit"
-            variant="primary"
-            disabled={mutation.pending || full || label.trim() === ""}
-          >
-            Pin starter
-          </Button>
-        </div>
-        {full && (
-          <p className="m-0 text-sm text-console-muted">
-            This workspace has {OWN_STARTERS_MAX} pinned starters: delete one to add another.
-          </p>
-        )}
-      </form>
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      {full && (
+        <p className="m-0 mt-2 text-sm text-console-muted">
+          This workspace has {OWN_STARTERS_MAX} pinned starters: delete one to add another.
+        </p>
+      )}
+      <EntityPanel
+        open={panel.open}
+        onOpenChange={panel.onOpenChange}
+        returnFocus={panel.returnFocus}
+        title={PIN_A_STARTER}
+        description="Shown first in every member's new conversations, before any suggestion."
+      >
+        <PinStarterForm
+          teamId={teamId}
+          mutation={mutation}
+          onPinned={() => {
+            panel.close();
+            onChanged();
+          }}
+        />
+      </EntityPanel>
       {confirmDialog}
-    </Section>
+    </ListSection>
+  );
+}
+
+function PinStarterForm({
+  teamId,
+  mutation,
+  onPinned,
+}: {
+  readonly teamId: string;
+  readonly mutation: ReturnType<typeof useMutation>;
+  readonly onPinned: () => void;
+}) {
+  const [label, setLabel] = useState("");
+  const [prompt, setPrompt] = useState("");
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const text = prompt.trim()
+      ? { label: label.trim(), prompt: prompt.trim() }
+      : { label: label.trim() };
+    const done = await mutation.run(
+      () => createSmartStarter(teamId, text),
+      (s) => `"${s.label}" is pinned first in new conversations.`,
+    );
+    if (done) onPinned();
+  }
+
+  return (
+    <form onSubmit={onSubmit} aria-label={PIN_A_STARTER} className="flex flex-col gap-3">
+      <Field label="Chip text" hint={`What the chip says, up to ${LABEL_MAX} characters.`} required>
+        <TextInput maxLength={LABEL_MAX} value={label} onChange={(e) => setLabel(e.target.value)} />
+      </Field>
+      <Field
+        label="Message box text (optional)"
+        hint={`What the chip puts in the message box, up to ${PROMPT_MAX} characters. Empty: the chip text.`}
+      >
+        <Textarea
+          maxLength={PROMPT_MAX}
+          rows={3}
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+      </Field>
+      {mutation.error && <ErrorNotice error={mutation.error} />}
+      <div>
+        <Button
+          type="submit"
+          variant="primary"
+          loading={mutation.pending}
+          disabled={label.trim() === ""}
+        >
+          Pin starter
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -206,8 +264,10 @@ function Suggestions({
   }
 
   return (
-    <Section
+    <ListSection
+      id="starter-suggestions"
       title="Suggestions"
+      count={starters.length}
       description="Requests at least three members made in the last 30 days, reworded by the workspace's default model. Hide one to keep it out of everyone's chips."
     >
       {starters.length === 0 ? (
@@ -247,16 +307,14 @@ function Suggestions({
                   )}
                 </TableCell>
                 <TableCell>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    aria-label={`${s.hidden ? "Show" : "Hide"} ${s.label}`}
-                    disabled={mutation.pending}
-                    onClick={() => void toggle(s)}
-                  >
-                    {s.hidden ? "Show" : "Hide"}
-                  </Button>
+                  <RowActions>
+                    <IconButton
+                      icon={s.hidden ? EyeIcon : EyeOffIcon}
+                      label={`${s.hidden ? "Show" : "Hide"} ${s.label}`}
+                      disabled={mutation.pending}
+                      onClick={() => void toggle(s)}
+                    />
+                  </RowActions>
                 </TableCell>
               </TableRow>
             ))}
@@ -264,7 +322,7 @@ function Suggestions({
         </Table>
       )}
       <MutationStatus error={mutation.error} notice={mutation.notice} />
-    </Section>
+    </ListSection>
   );
 }
 

@@ -117,6 +117,21 @@ export const SKILLS_EVENTS = {
     slug,
     defaultSkillInstalled: catalogName.optional(),
   }),
+  /**
+   * A Workspace admin deleted (retired) one of the team's own skills (KOBE-992): archived, out of
+   * every list and run, its name free; the members' choices of it dropped (`memberChoicesDropped`)
+   * and its access reset. Restorable for 30 days. `defaultSkillInstalled` as for `skill.team.archived`.
+   */
+  "skill.team.deleted": event("team", {
+    skillId: id,
+    slug,
+    access: z.enum(["available", "default_on", "required", "hidden"]),
+    wasArchived: z.boolean(),
+    memberChoicesDropped: z.number().int().nonnegative(),
+    defaultSkillInstalled: catalogName.optional(),
+  }),
+  /** A Workspace admin restored a deleted team skill within 30 days, as archived (KOBE-992). */
+  "skill.team.restored": event("team", { skillId: id, slug }),
   /** A Workspace admin unarchived one of the team's own skills (KOBE-996). */
   "skill.team.unarchived": event("team", { skillId: id, slug }),
   /**
@@ -210,6 +225,9 @@ export const SKILLS_EVENTS = {
     fixtures: count,
     fromConversation: z.boolean(),
     requestId: id.optional(),
+    /** The eval run whose scorecard left with it, and whether it ran the version or a draft of the same package (KOBE-991). */
+    evalRunId: id.optional(),
+    evalFrom: z.enum(["version", "draft"]).optional(),
   }),
   /**
    * Kaiju drafted a kaiju.skill.yaml for a version without one, with the member's chosen model,

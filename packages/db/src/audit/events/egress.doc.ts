@@ -61,6 +61,6 @@ export const EGRESS_EVENT_DOCS = {
   "egress.site_connection": {
     fields:
       "`job`, `domain?`, `port?`, `outcome`, `reason?`, `aggregated?`, `connections`, `bytesUp`, `bytesDown`, `from`, `to`",
-    when: "The server's own site-job connections through the egress proxy (`skill-mirror`: the catalog's git mirror; `skill-import`: governed imports), aggregated like `egress.connection`; never a token (system; KOBE-343)",
+    when: "The server's own site-job connections through the egress proxy (`skill-mirror`: the catalog's git mirror; `skill-import`: governed imports; `model-prices`: the models.dev price list, KOBE-977), aggregated like `egress.connection`; never a token (system; KOBE-343)",
   },
 } satisfies Record<keyof typeof EGRESS_EVENTS, AuditEventDoc>;

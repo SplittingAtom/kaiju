@@ -55,6 +55,16 @@ export const teamModelResponseSchema = z.strictObject({
   output_usd_per_mtok: price,
   cache_read_usd_per_mtok: price,
   cache_write_usd_per_mtok: price,
+  /** KOBE-977: prices for a prompt above `threshold_tokens` (input + cache tokens); null: none. */
+  long_prompt: z
+    .strictObject({
+      threshold_tokens: z.number().int().positive(),
+      input_usd_per_mtok: z.number().nonnegative(),
+      output_usd_per_mtok: z.number().nonnegative(),
+      cache_read_usd_per_mtok: price,
+      cache_write_usd_per_mtok: price,
+    })
+    .nullable(),
   created_at: z.iso.datetime(),
   updated_at: z.iso.datetime(),
   /** The team enabled it: members' agents and threads may use it. */

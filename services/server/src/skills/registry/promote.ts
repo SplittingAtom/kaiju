@@ -31,6 +31,7 @@ import {
   type PromotionPlan,
   type Refusal,
 } from "./promote-check.js";
+import { lockLiveTeamSkill } from "../deleted.js";
 
 /**
  * Promotion (KOBE-333, SK19): the only act that moves skill content out of a team. A personal
@@ -146,6 +147,8 @@ export class RequestClosedError extends Error {
 }
 
 /** A rule the plan passed no longer holds inside the submission's transaction. */
+const DELETED_MESSAGE = "The skill was deleted from the Workspace.";
+
 export class SubmitRefusedError extends Error {
   constructor(readonly refusal: Refusal) {
     super(refusal.message);
@@ -235,6 +238,9 @@ async function submitInTeam(
     if (confirmed) await lockOpenRequest(tx, source.teamId, confirmed.requestId);
     // The team's review again, its row held until commit (re-review LOW-R2).
     if (source.scope === "team") {
+      // A Delete of the skill can't slip in before this commits (KOBE-992).
+      if (!(await lockLiveTeamSkill(tx, source.teamId, source.skillId)))
+        throw new SubmitRefusedError({ code: "not_found", message: DELETED_MESSAGE });
       const refusal = teamReviewRefusal(await lockedTeamReview(tx, source));
       if (refusal) throw new SubmitRefusedError(refusal);
     }
@@ -319,6 +325,9 @@ async function submitInTeam(
         fixtures: plan.fixtures.length,
         fromConversation: plan.fromConversation,
         ...(confirmed ? { requestId: confirmed.requestId } : {}),
+        ...(plan.scorecardRun
+          ? { evalRunId: plan.scorecardRun.id, evalFrom: plan.scorecardRun.from }
+          : {}),
       },
     });
     await recordAudit(tx, {
@@ -374,6 +383,8 @@ async function request(
 ): Promise<PromoteResult> {
   try {
     const id = await withTeam(db, source.teamId, async (tx) => {
+      // As in submitInTeam: never a request for a skill deleted meanwhile (KOBE-992).
+      if (!(await lockLiveTeamSkill(tx, source.teamId, source.skillId))) return null;
       const [row] = await tx
         .insert(skillPromotionRequests)
         .values({
@@ -398,6 +409,7 @@ async function request(
       });
       return row.id;
     });
+    if (id === null) return { ok: false, code: "not_found", message: DELETED_MESSAGE };
     return { ok: true, kind: "requested", requestId: id };
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
