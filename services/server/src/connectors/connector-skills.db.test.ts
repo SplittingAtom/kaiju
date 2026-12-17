@@ -248,12 +248,9 @@ describe("drift (§5.5)", () => {
     const up: Upstream = { declares: true, skills: [entry(host, "a")] };
     const id = await register(host, up);
     await refresh(id);
-    const { ids } = await catalogSeed(() => h.admin).catalogSkill(
-      `${host}-a`,
-      rootId,
-      rootId,
-      [["1.0.0", "approved"]],
-    );
+    const { ids } = await catalogSeed(() => h.admin).catalogSkill(`${host}-a`, rootId, rootId, [
+      ["1.0.0", "approved"],
+    ]);
     await h.admin.query(
       `UPDATE connector_skills SET state = 'approved', approved_version_id = $2, pinned_by = $3
         WHERE connector_id = $1`,

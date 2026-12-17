@@ -23,11 +23,7 @@ const pin = (name: string, digest = "a"): ConnectorSkillPin => {
   if (!checked.ok) throw new Error(checked.reason);
   return checked.pin;
 };
-const stored = (
-  name: string,
-  over: Partial<StoredSkill> = {},
-  digest = "a",
-): StoredSkill => {
+const stored = (name: string, over: Partial<StoredSkill> = {}, digest = "a"): StoredSkill => {
   const p = pin(name, digest);
   return {
     uri: p.uri,
@@ -112,7 +108,11 @@ describe("applySkillDrift (§5.5)", () => {
     ]);
     expect(drift.changed).toEqual(["a"]);
     // The same live change again is no new event.
-    const drifted = { ...approved, ...drift.writes[0], proposed: drift.writes[0]?.proposed ?? undefined } as StoredSkill;
+    const drifted = {
+      ...approved,
+      ...drift.writes[0],
+      proposed: drift.writes[0]?.proposed ?? undefined,
+    } as StoredSkill;
     expect(applySkillDrift([drifted], listing([pin("a", "b")]), NONE).writes).toEqual([]);
     // Changed back to the approved manifest: approved again, no event.
     const back = applySkillDrift([drifted], listing([pin("a")]), NONE);
@@ -144,7 +144,11 @@ describe("applySkillDrift (§5.5)", () => {
     ]);
     expect(first.declined).toEqual([d]);
     expect(first.added).toEqual([]);
-    const declined = stored("a", { state: "declined", declinedReason: "dynamic", manifestHash: null });
+    const declined = stored("a", {
+      state: "declined",
+      declinedReason: "dynamic",
+      manifestHash: null,
+    });
     expect(applySkillDrift([declined], listing([], { declined: [d] }), NONE).writes).toEqual([]);
     const larger = applySkillDrift(
       [declined],

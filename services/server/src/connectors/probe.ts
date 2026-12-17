@@ -239,7 +239,9 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
           return "unknown";
         }
         const text = await readCapped(res, PROBE_MAX_ANSWER_BYTES);
-        const parsed = skillFilesAnswer.safeParse(text === undefined ? undefined : JSON.parse(text));
+        const parsed = skillFilesAnswer.safeParse(
+          text === undefined ? undefined : JSON.parse(text),
+        );
         if (!parsed.success) return "unknown";
         if (parsed.data.ok) return "present";
         return parsed.data.failure === "skill_not_found" ? "gone" : "unknown";

@@ -49,7 +49,9 @@ describe("createProxyProbe", () => {
     let calls = 0;
     const old = make(() => {
       calls += 1;
-      return calls === 1 ? new Response("", { status: 400 }) : Response.json({ ok: true, tools: [] });
+      return calls === 1
+        ? new Response("", { status: 400 })
+        : Response.json({ ok: true, tools: [] });
     });
     expect(await old.probe.probe("https://x", undefined, ID, "api_key", { skills: true })).toEqual({
       ok: true,
@@ -71,8 +73,7 @@ describe("createProxyProbe", () => {
       new Response("", { status: 503 }),
     ];
     const { probe, seen } = make(() => answers.shift() ?? new Response("", { status: 500 }));
-    const check = (uri: string) =>
-      probe.checkSkill?.("https://x", "sk-1", ID, "access_token", uri);
+    const check = (uri: string) => probe.checkSkill?.("https://x", "sk-1", ID, "access_token", uri);
     expect(await check("skill://a/SKILL.md")).toBe("present");
     expect(await check("skill://b/SKILL.md")).toBe("gone");
     expect(await check("skill://c/SKILL.md")).toBe("unknown");

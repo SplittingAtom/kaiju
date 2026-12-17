@@ -71,7 +71,10 @@ describe("checkConnectorSkill", () => {
       [{ uri: "nope" }, "invalid"],
       [entry({ frontmatter: { description: "no name" } }), "invalid"],
       [entry({ frontmatter: { name: "other" } }), "name_mismatch"],
-      [entry({ resources: [{ uri: "skill://hub/crm-report/x.md", digest: D("a"), size: 1 }] }), "invalid"],
+      [
+        entry({ resources: [{ uri: "skill://hub/crm-report/x.md", digest: D("a"), size: 1 }] }),
+        "invalid",
+      ],
       [
         entry({
           resources: [
@@ -91,7 +94,10 @@ describe("checkConnectorSkill", () => {
         "invalid",
       ],
       [entry({ resources: [{ uri: SKILL, digest: "md5:x", size: 1 }] }), "invalid"],
-      [entry({ resources: [{ uri: SKILL, digest: D("a"), size: 2 * 1024 * 1024 }] }), "skill_md_too_large"],
+      [
+        entry({ resources: [{ uri: SKILL, digest: D("a"), size: 2 * 1024 * 1024 }] }),
+        "skill_md_too_large",
+      ],
       [
         entry({
           resources: [
@@ -112,7 +118,10 @@ describe("checkConnectorSkill", () => {
         }),
         "too_many_files",
       ],
-      [entry({ frontmatter: { name: "crm-report", big: "x".repeat(70_000) } }), "frontmatter_too_large"],
+      [
+        entry({ frontmatter: { name: "crm-report", big: "x".repeat(70_000) } }),
+        "frontmatter_too_large",
+      ],
     ];
     for (const [raw, reason] of cases) {
       expect(checkConnectorSkill(raw), reason).toMatchObject({ ok: false, reason });

@@ -285,8 +285,7 @@ async function noteSkillsSkipped(
 
 /** What the probe said about skills, with the `skills/get` checks of missing ones done. */
 type SkillsPart =
-  | { readonly live: LiveSkills; readonly gone: ReadonlySet<string> }
-  | { readonly skipped: string };
+  { readonly live: LiveSkills; readonly gone: ReadonlySet<string> } | { readonly skipped: string };
 
 /** Reasons a probe has no skills that are no failure: nothing to list, nothing stored changes. */
 const NOTHING_TO_LIST = new Set(["legacy", "not_declared"]);
