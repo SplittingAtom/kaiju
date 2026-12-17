@@ -20,6 +20,7 @@ import { recordAudit } from "../audit/record.js";
 import { dropConnectorGrants } from "./grants.js";
 import { dropSiteKey } from "./site-key.js";
 import { clearAppGrantsWith } from "./app-grants.js";
+import { dropSkills } from "./skill-store.js";
 import { dropTemplates } from "./template-store.js";
 import { teamIdsUsing } from "./team-usage.js";
 
@@ -272,6 +273,7 @@ export async function updateConnector(
       set.toolsHash = null;
       set.refreshSkipped = null;
       set.templatesSkipped = null;
+      set.skillsSkipped = null;
       // A different server may speak another protocol: the new pin records it (KOBE-1012).
       Object.assign(set, protocolColumns(undefined), { protocolRecheckAt: null });
       // The OAuth client was registered for the old server's authorization server (KOBE-784).
@@ -284,6 +286,8 @@ export async function updateConnector(
       // app write grants first, audited in this transaction (KOBE-642).
       await clearAppGrantsWith(tx, id, "all", "connector_url_changed");
       await dropTemplates(tx, id);
+      // And the skills it listed (KOBE-1017): another server's skills are new skills.
+      await dropSkills(tx, id);
       await dropSiteKey(tx, { id, name: current.name }, "url_changed");
     }
     if (input.iconUrl !== undefined && input.iconUrl !== current.iconUrl) {

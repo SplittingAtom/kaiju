@@ -10,7 +10,7 @@ export const connectors = defineDomain({
   // A member's own credential for a connector, set once for the whole Site and used in every
   // Workspace that enables it (KOBE-934; sealed like connector_grants, bound to user + connector).
   user: ["member_connector_credentials"],
-  siteWide: ["connectors", "connector_site_keys", "connector_ui_resources"],
+  siteWide: ["connectors", "connector_site_keys", "connector_ui_resources", "connector_skills"],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no
     // team data. Deleting a connector cascades into every team's `team_connectors` row for it
@@ -21,6 +21,10 @@ export const connectors = defineDomain({
     // A connector's pinned MCP Apps `ui://` templates (KOBE-433): no team data; they cascade with
     // the connector.
     connector_ui_resources: ALL_PRIVILEGES,
+    // The skills a connector lists (KOBE-1017, Skills over MCP MS-B): URIs, frontmatter and file
+    // digests as listed, the review state; no team data, no file bytes, no per-member content
+    // (MS-8). They cascade with the connector.
+    connector_skills: ALL_PRIVILEGES,
   },
   teamReferencing: {},
 });
