@@ -48,6 +48,18 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
       ["get", "/v1/site/connectors/{id}/teams", "List teams that enabled a connector", CONNECTORS],
       [
         "get",
+        "/v1/site/connectors/{id}/prompts",
+        "Review a connector's prompts and their state",
+        CONNECTORS,
+      ],
+      [
+        "post",
+        "/v1/site/connectors/{id}/prompts/review",
+        "Approve or reject one prompt definition by its hash",
+        "Site admins (`site.connectors.manage`). 409 `stale` when the definition changed since it was shown (KOBE-988).",
+      ],
+      [
+        "get",
         "/v1/site/connectors/{id}/templates",
         "Review a connector's app templates, approved and live",
         CONNECTORS,

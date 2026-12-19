@@ -11,7 +11,7 @@ import { idSchema, notFound, type ConnectorKit } from "./shared.js";
  * the refresh (and Re-probe); each definition is approved or rejected by its hash. Only approved
  * prompts can be offered, and only in Workspaces whose admins enabled them.
  */
-const reviewSchema = z.strictObject({
+export const reviewSchema = z.strictObject({
   name: z.string().regex(CONNECTOR_PROMPT_NAME_PATTERN),
   hash: z.string().regex(/^[0-9a-f]{64}$/),
   decision: z.enum(["approve", "reject"]),

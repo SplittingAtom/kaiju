@@ -32,8 +32,8 @@ const argValues = z
   .record(argName, z.string().max(CONNECTOR_PROMPT_ARG_VALUE_MAX))
   .refine((r) => Object.keys(r).length <= 32);
 
-const expandSchema = z.strictObject({ name: promptName, arguments: argValues });
-const completeSchema = z.strictObject({
+export const expandSchema = z.strictObject({ name: promptName, arguments: argValues });
+export const completeSchema = z.strictObject({
   name: promptName,
   argument: z.strictObject({
     name: argName,
@@ -41,7 +41,7 @@ const completeSchema = z.strictObject({
   }),
   context: argValues.optional(),
 });
-const enableSchema = z.strictObject({ enabled: z.array(promptName).max(200) });
+export const enableSchema = z.strictObject({ enabled: z.array(promptName).max(200) });
 const idSchema = z.uuid();
 
 /** Expansions and completions per member: a burst, then a steady rate (per server process). */
