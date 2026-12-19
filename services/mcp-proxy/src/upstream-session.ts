@@ -66,7 +66,18 @@ export type Next = (
 export interface NextOptions {
   /** KOBE-985: send a `progressToken` and hand each `notifications/progress` params here. */
   readonly onProgress?: (progress: Readonly<Record<string, unknown>>) => void;
+  /**
+   * KOBE-986: on a modern-era session, declare elicitation for this request only (its `_meta`
+   * client capabilities) and return an `input_required` answer as a result instead of refusing it.
+   * Ignored on a legacy-era session.
+   */
+  readonly inputRequired?: boolean;
 }
+
+/** The `_meta` key of a modern request's client capabilities (2026-07-28). */
+export const CLIENT_CAPABILITIES_META_KEY = "io.modelcontextprotocol/clientCapabilities";
+/** KOBE-986: elicitation, form and URL modes (EL-5), declared on a tools/call that may ask. */
+export const ELICITATION_CAPABILITY = { elicitation: { form: {}, url: {} } } as const;
 
 /** The reason a legacy-era `notifications/cancelled` gives (KOBE-985). */
 export const CANCEL_REASON = "The Kaiju call was stopped.";
@@ -256,9 +267,10 @@ async function attempt(
   hint: UpstreamEraHint | undefined,
 ): Promise<{ result: UpstreamResult; staleHint: boolean }> {
   const state: SessionState = { requests: 0, leg: newLeg() };
+  const capabilities = call.declareSkills === true ? SKILLS_CAPABILITIES : {};
   const client = new Client(CLIENT_INFO, {
     // KOBE-1016: the skills extension only where the server's internal routes asked for skills.
-    capabilities: call.declareSkills === true ? SKILLS_CAPABILITIES : {},
+    capabilities,
     versionNegotiation: { mode: "auto" },
     supportedProtocolVersions: [MODERN_PROTOCOL_VERSION, ...UPSTREAM_PROTOCOL_VERSIONS],
     // Nothing is fulfilled for the upstream: an input_required answer is refused (KOBE-1011).
@@ -294,10 +306,23 @@ async function attempt(
       state.leg = leg;
       const extra = modern && headers !== undefined ? { headers } : {};
       const onProgress = nextOptions?.onProgress;
+      // KOBE-986: only this request declares elicitation, and only to a modern-era server (a
+      // 2025-era server would get it in `initialize` and ask over SSE, which Kaiju does not do).
+      const asks = modern && nextOptions?.inputRequired === true;
+      const sent = asks
+        ? {
+            ...params,
+            _meta: {
+              ...(isObject(params._meta) ? params._meta : {}),
+              [CLIENT_CAPABILITIES_META_KEY]: { ...capabilities, ...ELICITATION_CAPABILITY },
+            },
+          }
+        : params;
       try {
-        const result = await client.request({ method, params }, ANY_RESULT, {
+        const result = await client.request({ method, params: sent }, ANY_RESULT, {
           ...options(leg),
           ...extra,
+          ...(asks ? { allowInputRequired: true } : {}),
           // KOBE-985: the SDK sends `_meta.progressToken` and routes the upstream's progress
           // notifications (on this request's SSE stream, both eras) here.
           ...(onProgress === undefined

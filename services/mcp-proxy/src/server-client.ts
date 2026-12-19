@@ -68,6 +68,9 @@ const decisionSchema = z.discriminatedUnion("decision", [
     // KOBE-985: relay the call's progress (and ask whether its run goes on) with this ticket;
     // absent from an older server: no progress is relayed.
     progress: z.object({ ticket: z.string().min(1).max(4096) }).optional(),
+    // KOBE-986 (EL-2): the connector may ask the member for input during this call (relayed
+    // under the progress ticket); absent: elicitation is not declared.
+    elicitation: z.object({ enabled: z.literal(true) }).optional(),
   }),
   z.object({
     decision: z.literal("deny"),
@@ -132,6 +135,21 @@ export type BuiltinServer = "kaiju" | "git";
 export const builtinPath = (builtin: BuiltinServer): string =>
   builtin === "kaiju" ? PRE_RENAME_SEGMENT : builtin;
 
+/** KOBE-986: how the server answered (or will answer) a connector's input request. */
+const elicitationAnswerSchema = z.discriminatedUnion("status", [
+  z.object({
+    status: z.literal("answered"),
+    action: z.enum(["accept", "decline", "cancel"]),
+    by: z.string().max(32),
+    content: z.record(z.string(), z.unknown()).optional(),
+  }),
+  z.object({ status: z.literal("pending"), id: z.uuid(), expires_at: z.string() }),
+]);
+export type ElicitationAnswer =
+  | z.infer<typeof elicitationAnswerSchema>
+  | { readonly status: "ended" }
+  | { readonly status: "unavailable" };
+
 export interface PolicyServer {
   listTools(token: string, connectorId: string): Promise<ServerAnswer<ToolsResponse>>;
   /**
@@ -185,6 +203,22 @@ export interface PolicyServer {
     ticket: string,
     update: ProgressReport | undefined,
   ): Promise<ProgressAnswer>;
+  /**
+   * KOBE-986: hands a connector's `elicitation/create` to the server under the call's progress
+   * ticket: answered at once, or pending (a card the member answers). `ended`: the run is over.
+   */
+  createElicitation?(
+    token: string,
+    connectorId: string,
+    body: { ticket: string; request: Record<string, unknown>; max_wait_ms: number },
+  ): Promise<ElicitationAnswer>;
+  /** KOBE-986: how a pending request was answered, or still pending. */
+  pollElicitation?(
+    token: string,
+    connectorId: string,
+    id: string,
+    ticket: string,
+  ): Promise<ElicitationAnswer>;
 }
 
 export interface PolicyServerOptions {
@@ -393,6 +427,41 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     }
   }
 
+  async function elicitation(
+    token: string,
+    path: string,
+    body: Record<string, unknown>,
+  ): Promise<ElicitationAnswer> {
+    try {
+      const res = await doFetch(`${options.baseUrl}/internal/v1/mcp${path}`, {
+        method: "POST",
+        headers: injectTraceHeaders(
+          withLegacyHeaderNames({
+            authorization: `Bearer ${options.internalKey}`,
+            "kaiju-sandbox-token": token,
+            "content-type": "application/json",
+          }),
+        ),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(options.timeoutMs),
+        redirect: "error",
+      });
+      if (res.status === 409) {
+        await res.body?.cancel();
+        return { status: "ended" };
+      }
+      if (res.status !== 200) {
+        await res.body?.cancel();
+        return { status: "unavailable" };
+      }
+      const parsed = elicitationAnswerSchema.safeParse(await res.json());
+      return parsed.success ? parsed.data : { status: "unavailable" };
+    } catch (error) {
+      options.onError?.(error);
+      return { status: "unavailable" };
+    }
+  }
+
   const callBody = (query: Omit<CallQuery, "connectorId">) => ({
     tool: query.tool,
     arguments: query.arguments,
@@ -405,6 +474,14 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     reportResult,
     reportStepUp,
     reportProgress,
+    createElicitation: (token, connectorId, body) =>
+      elicitation(token, `/connectors/${encodeURIComponent(connectorId)}/elicitations`, body),
+    pollElicitation: (token, connectorId, id, ticket) =>
+      elicitation(
+        token,
+        `/connectors/${encodeURIComponent(connectorId)}/elicitations/${encodeURIComponent(id)}`,
+        { ticket },
+      ),
     kaijuList: (token, builtin = "kaiju") =>
       post(`/${builtinPath(builtin)}/list`, token, undefined, toolsResponseSchema),
     kaijuCall: (token, query, builtin = "kaiju") =>

@@ -24,6 +24,8 @@ import { readStoredProtocol, watchProtocol } from "./stored-protocol.js";
 import { recordMcpCall } from "./mcp-metrics.js";
 import { buildParamHeaders } from "./param-headers.js";
 import { startProgressRelay, type ProgressRelay } from "./progress-relay.js";
+import { CallDeadline } from "./call-deadline.js";
+import { elicitationRelay } from "./elicitation-relay.js";
 
 /**
  * The sandbox-facing MCP endpoint (D27): `POST /v1/mcp/{connector_id}`, MCP Streamable HTTP,
@@ -60,7 +62,19 @@ export interface McpRouteDeps {
   readonly reportProtocolMismatch?: ProtocolMismatchReporter;
   /** KOBE-985: the progress relay's pacing (tests shorten it); defaults in progress-relay.ts. */
   readonly progress?: { readonly minIntervalMs?: number; readonly checkEveryMs?: number };
+  /**
+   * KOBE-986: a call that asks the member for input may take this long in all (default
+   * {@link INTERACTIVE_CALL_MS}, under Pi's own MCP timeout for connectors), and polls its
+   * pending requests this often (tests shorten both).
+   */
+  readonly interactive?: { readonly totalMs?: number; readonly pollMs?: number };
 }
+
+/**
+ * KOBE-986: the longest a call that waits for the member may take: the longest card (30 min, the
+ * Site setting's maximum) plus its upstream rounds, under Pi's `mcp.json` timeout (33 min).
+ */
+export const INTERACTIVE_CALL_MS = 32 * 60_000;
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
@@ -99,7 +113,7 @@ const UPSTREAM_MESSAGES: Readonly<Record<UpstreamFailure, string>> = {
   unsupported_version:
     "The connector's server does not speak an MCP protocol version Kaiju supports.",
   unsupported_result:
-    "The connector's server asked for more input or started a background task, which Kaiju does not support yet.",
+    "The connector's server asked for more input than Kaiju can relay, or started a background task, which Kaiju does not support yet.",
 };
 
 /** KOBE-985: the run was stopped (or Pi gave up) while the connector's server ran the call. */
@@ -478,11 +492,12 @@ async function decideAndForward(
   const key = inFlightKey(ctx, id);
   const registered = !ctx.inFlight.has(key);
   if (registered) ctx.inFlight.set(key, stop);
-  const signal = AbortSignal.any([
-    AbortSignal.timeout(deps.limits.upstreamTimeoutMs),
-    stop.signal,
-    ctx.inbound,
-  ]);
+  // KOBE-986: the round's clock pauses while the member is asked for input (call-deadline.ts).
+  const deadline = new CallDeadline(
+    deps.limits.upstreamTimeoutMs,
+    deps.interactive?.totalMs ?? INTERACTIVE_CALL_MS,
+  );
+  const signal = AbortSignal.any([deadline.signal, stop.signal, ctx.inbound]);
   let relay: ProgressRelay | undefined;
   try {
     const decided = await deps.server.decide(ctx.token, {
@@ -566,6 +581,23 @@ async function decideAndForward(
     // stale one is renegotiated by the session and reported for a re-probe.
     const stored = readStoredProtocol(decision.connector.protocol);
     relay = progressRelayFor(ctx, decision.progress?.ticket, () => stop.abort());
+    // KOBE-986 (EL-2): the connector may ask the member for input; the requests go to the server
+    // under the progress ticket, never to the sandbox.
+    const onInput =
+      decision.elicitation?.enabled === true && decision.progress !== undefined
+        ? elicitationRelay({
+            server: deps.server,
+            token: ctx.token,
+            connectorId: ctx.connectorId,
+            ticket: decision.progress.ticket,
+            deadline,
+            stopped: AbortSignal.any([stop.signal, ctx.inbound]),
+            upstreamTimeoutMs: deps.limits.upstreamTimeoutMs,
+            ...(deps.interactive?.pollMs === undefined ? {} : { pollMs: deps.interactive.pollMs }),
+            log: deps.log,
+            onEnded: () => stop.abort(),
+          })
+        : undefined;
     const callWith = async (headers: Readonly<Record<string, string>>): Promise<UpstreamResult> => {
       const watch = watchProtocol(stored, () => deps.reportProtocolMismatch?.(ctx.connectorId));
       const done = await deps.upstream.callTool({
@@ -579,6 +611,7 @@ async function decideAndForward(
         ...paramHeaders,
         signal,
         ...(relay === undefined ? {} : { onProgress: (p) => relay?.push(p) }),
+        ...(onInput === undefined ? {} : { onInput }),
         ...watch.session,
       });
       watch.settle(done);
@@ -652,6 +685,7 @@ async function decideAndForward(
     }
     return [toolError(id, UPSTREAM_MESSAGES[result.failure])];
   } finally {
+    deadline.dispose();
     relay?.stop();
     if (registered) ctx.inFlight.delete(key);
     release();
