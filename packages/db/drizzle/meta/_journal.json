@@ -2143,6 +2143,13 @@
       "when": 1797720702679,
       "tag": "0305_connector_task_notices",
       "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1797723816751,
+      "tag": "0306_connector_skill_syncs",
+      "breakpoints": true
     }
   ]
 }
