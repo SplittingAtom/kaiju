@@ -152,9 +152,12 @@ from your setup:
   the connector's owner to let them through.
 - "does not speak an MCP protocol version Kaiju supports": the server is newer or older than the
   versions Kaiju speaks (2026-07-28 and the 2025 revisions).
-- "needs an MCP client feature Kaiju does not support yet" or "asked for more input or started a
-  background task": the tool asks for something during the call (for example a confirmation) or
-  runs as a background task, which Kaiju does not offer yet. Use another tool.
+- "needs an MCP client feature Kaiju does not support yet" or "asked for more input than Kaiju
+  can relay, or started a background task": the tool asks for something Kaiju does not relay
+  (for example a question from a server on an older MCP version, or more than four rounds of
+  questions) or runs as a background task, which Kaiju does not offer yet. Use another tool, or
+  ask a site admin whether the connector may ask members for input
+  ([When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
 
 **The agent says it has no admin tools.** Kaiju's admin tools need all of these: a site admin chose
 **Docs and admin tools** (Site console → Settings → Kaiju connector), your team admin set the Kaiju
