@@ -25,6 +25,7 @@ import {
 import { usableSiteKeyIds } from "./site-key.js";
 import { riskAnnotations } from "../mcp/catalog.js";
 import { appVisible, modelVisible } from "./visibility.js";
+import { approvedSkillCounts, syncConnectorSkillsInTeam } from "./skill-sync/team.js";
 
 /**
  * Team connector enablement (spec D27, KOBE-104). Connectors are off by default: no
@@ -130,6 +131,11 @@ export interface TeamConnectorView {
   readonly apps: readonly ConnectorAppView[];
   /** KOBE-642: the team's app write grants on it that still match the pins. */
   readonly app_grants: readonly AppGrantView[];
+  /**
+   * KOBE-1019 (MS-2): its approved skills, which come with it into a Workspace that turns it on
+   * and leave with it ("Also adds 3 skills from this connector").
+   */
+  readonly skills: number;
 }
 
 type Row = typeof connectors.$inferSelect;
@@ -151,6 +157,7 @@ function view(
     apps: new Map(),
     grants: new Map(),
   },
+  skills: ReadonlyMap<string, number> = new Map(),
 ): TeamConnectorView {
   return {
     id: row.id,
@@ -178,6 +185,7 @@ function view(
     })),
     apps: apps.apps.get(row.id) ?? [],
     app_grants: apps.grants.get(row.id) ?? [],
+    skills: skills.get(row.id) ?? 0,
   };
 }
 
@@ -212,7 +220,11 @@ export async function listTeamConnectors(
       apps: await connectorApps(tx, withTools),
       grants: await teamAppGrants(tx, teamId, withTools),
     };
-    return rows.map((r) => view(r, byId.get(r.id), siteKeys, templates, apps));
+    const skills = await approvedSkillCounts(
+      tx,
+      rows.map((r) => r.id),
+    );
+    return rows.map((r) => view(r, byId.get(r.id), siteKeys, templates, apps, skills));
   });
 }
 
@@ -326,6 +338,8 @@ export async function setTeamConnector(
               })
               .returning({ id: teamConnectors.connectorId });
       if (written.length === 0) return { ok: false, error: "changed_since_approval" } as const;
+      // MS-2 (KOBE-1019): the connector's approved skills come with it into the Workspace.
+      if (!before) await syncConnectorSkillsInTeam(tx, teamId, connectorId, "connector_on");
       await recordAudit(tx, {
         action: "mcp.connector.team_changed",
         teamId,
@@ -341,7 +355,14 @@ export async function setTeamConnector(
     const siteKeys = row.credentialSource === "site" ? await usableSiteKeyIds(tx, [row.id]) : NONE;
     return {
       ok: true,
-      connector: view(row, next, siteKeys, await templateStates(tx, [row.id])),
+      connector: view(
+        row,
+        next,
+        siteKeys,
+        await templateStates(tx, [row.id]),
+        undefined,
+        await approvedSkillCounts(tx, [row.id]),
+      ),
     } as const;
   });
 }
@@ -414,6 +435,8 @@ export async function disableTeamConnector(
       .where(key)
       .returning({ id: teamConnectors.connectorId });
     if (gone.length === 0) return false;
+    // MS-2 (KOBE-1019): its skills leave the Workspace with it (opt-outs stay).
+    await syncConnectorSkillsInTeam(tx, teamId, connectorId, "connector_on");
     const [row] = await tx
       .select({ name: connectors.name })
       .from(connectors)

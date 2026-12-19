@@ -51,6 +51,7 @@ import { OFFBOARDING_SWEEP_LOCK } from "../offboarding/index.js";
 import { RetentionJob } from "../retention/job.js";
 import { createPgReconcileLock } from "../sandbox/reconcile-lock.js";
 import { defaultSyncOnce, startDefaultSync } from "../skills/default-sync.js";
+import { connectorSyncOnce, startConnectorSync } from "../connectors/skill-sync/run.js";
 import { recomputeOnce, startSkillHashRecompute } from "../skills/hash-checks.js";
 import { startKaijuSeed } from "../skills/kaiju-seed.js";
 import { rescanOnce, startSkillRescan } from "../skills/rescan.js";
@@ -687,6 +688,13 @@ function skillJobs(o: ServerJobsOptions): ServerJob[] {
       "skill-default-sync",
       () => startDefaultSync(sync),
       () => defaultSyncOnce(sync),
+    ),
+    // Connector syncs (KOBE-1019, MS-2): a connector's approved skills follow it into every
+    // Workspace that has it on; same lease-and-cursor shape as the Default sync.
+    job(
+      "connector-skill-sync",
+      () => startConnectorSync({ database: deps.database, log }),
+      () => connectorSyncOnce({ database: deps.database, log }),
     ),
     // Catalog usage aggregates (KOBE-339, SK26): once per closed 30-day window, one replica
     // under an advisory lock; checked at start and hourly.

@@ -23,6 +23,7 @@ export const connectors = defineDomain({
     "connector_ui_resources",
     "connector_skills",
     "connector_skill_reviews",
+    "connector_skill_syncs",
   ],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no
@@ -42,6 +43,9 @@ export const connectors = defineDomain({
     // digests and sizes as fetched and the scan; the bytes live in the object store by digest.
     // No team data; they cascade with the skill.
     connector_skill_reviews: ALL_PRIVILEGES,
+    // Connector sync jobs (KOBE-1019, MS-D): connector id, cursor and counts; no team data (the
+    // cursor is a team id used only as a position). Kept as the record.
+    connector_skill_syncs: ["SELECT", "INSERT", "UPDATE"],
   },
   teamReferencing: {},
 });

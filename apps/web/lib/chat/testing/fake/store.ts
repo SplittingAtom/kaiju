@@ -197,6 +197,12 @@ export class FakeStore {
   readonly chatConnectors: Json[] = [];
   readonly connectorsOff = new Map<string, Set<string>>();
   readonly chatSkills: string[] = [];
+  /** KOBE-1019: connector skills the composer greys (`unavailable`). */
+  readonly chatSkillsUnavailable: {
+    name: string;
+    reason: "connector_unusable";
+    connector: string;
+  }[] = [];
   /** `GET /v1/threads/{id}/export` answers this error instead of the Markdown (KOBE-450). */
   exportRefusal: { status: number; code: string; message: string } | null = null;
   /** `GET /v1/threads/{id}/usage` runs (KOBE-43/208), by thread id. */

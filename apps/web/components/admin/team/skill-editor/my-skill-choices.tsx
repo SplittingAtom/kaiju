@@ -117,7 +117,11 @@ function TeamGroup({
         <Checkbox
           key={s.skillId}
           label={s.name}
-          hint={ACCESS_HINT[s.access]}
+          hint={
+            s.connector
+              ? `${ACCESS_HINT[s.access]} From the ${s.connector} connector: loads only in runs where you can use it.`
+              : ACCESS_HINT[s.access]
+          }
           checked={s.enabled}
           disabled={pending || s.access === "required"}
           onChange={(e) => toggle(kind, s, e.target.checked)}

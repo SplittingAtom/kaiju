@@ -2,6 +2,7 @@ import type { ApprovalMode, ErrorInfo, RunTrigger } from "@kaiju/protocol";
 import type { PiThreadConfig, RunMcpContext, SkillBundleRef } from "@kaiju/protocol/sandbox-wire";
 import type { AgentScope, KaijuTx, RunSkillRef } from "@kaiju/db";
 import type { Omission, SkillRef } from "../resolver/resolve.js";
+import type { ConnectorSkillLeftOut } from "./connector-skill-gate.js";
 import type { SiteCredentialFact, SiteFactsReader } from "../connectors/site-credential-store.js";
 
 /**
@@ -71,6 +72,11 @@ export type AgentResolution =
       readonly mcp?: RunMcpContext;
       /** The skills `run.start` lists, with their source, recorded with the run (KOBE-297). */
       readonly skillRefs?: readonly RunSkillRef[];
+      /**
+       * KOBE-1019 (MS-8): connector skills left out because the member cannot use their connector
+       * in this run; the composer greys them with the reason. Never in `run.start`.
+       */
+      readonly connectorSkillsLeftOut?: readonly ConnectorSkillLeftOut[];
     }
   | { readonly ok: false; readonly error: ErrorInfo };
 

@@ -337,7 +337,7 @@ const meDetails: Readonly<Record<string, CatalogDetail>> = {
       obj({
         personal: arr(obj({ skillId: uuid, name: str, enabled: bool })),
         team: arr(obj({ skillId: uuid, name: str, access, enabled: bool })),
-        catalog: arr(obj({ skillId: uuid, name: str, access, enabled: bool })),
+        catalog: arr(obj({ skillId: uuid, name: str, access, enabled: bool, "connector?": str })),
       }),
     ),
   },

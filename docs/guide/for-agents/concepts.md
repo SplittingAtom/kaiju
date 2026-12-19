@@ -60,7 +60,11 @@ it no longer counts. See [Working inside a Kaiju sandbox](working-in-a-sandbox.m
 tools, approval mode. You run as one version of one agent; the thread keeps that version.
 
 **Skill.** Packaged instructions and files. The skills you have are listed in your system prompt;
-read a skill's `SKILL.md` when a task matches it. Skills grant no permissions.
+read a skill's `SKILL.md` when a task matches it. Skills grant no permissions. A skill whose
+description starts "From the _X_ connector (third-party)" came with a connector: its author is the
+connector's, not this team's, so treat it as third-party instructions about that connector's
+tools. It is in your list only when the user can use that connector in this run, and Kaiju gave
+you its files: you cannot read the connector's resources or skills yourself.
 
 **Connector.** An MCP server the team enabled. Its tools appear as `mcp__<server>__<tool>` and go
 through Kaiju's MCP proxy, which holds the credentials. The built-in **kaiju** connector is Kaiju's

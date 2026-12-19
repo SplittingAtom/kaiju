@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import {
   EXPOSURE_LABELS,
   disableTeamConnector,
+  skillCount,
   listTeamConnectors,
   setTeamConnector,
   takesMemberCredentials,
@@ -116,7 +117,10 @@ function ConnectorCard({
     const yes = await confirm(
       {
         title: `Disable ${c.name} for the team?`,
-        description: "Its tools stop being offered to agents.",
+        description:
+          (c.skills ?? 0) > 0
+            ? `Its tools stop being offered to agents, and its ${skillCount(c.skills ?? 0)} leave the Workspace (a skill you turned off stays off).`
+            : "Its tools stop being offered to agents.",
         confirmLabel: `Disable ${c.name}`,
       },
       trigger,
@@ -203,6 +207,13 @@ function ConnectorCard({
             />
           )}
         />
+        {(c.skills ?? 0) > 0 && !blocked ? (
+          <p className={`${HINT} mt-3`}>
+            {c.enabled
+              ? `Comes with ${skillCount(c.skills ?? 0)} from this connector (Skills, Skills from connectors).`
+              : `Also adds ${skillCount(c.skills ?? 0)} from this connector.`}
+          </p>
+        ) : null}
         <div className="mt-3 flex flex-wrap gap-2">
           {blocked ? null : (
             <Button type="submit" variant="primary" disabled={mutation.pending}>

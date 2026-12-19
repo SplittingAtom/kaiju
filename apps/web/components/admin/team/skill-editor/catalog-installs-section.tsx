@@ -28,6 +28,7 @@ import { getCatalogSwitches } from "../../../../lib/admin/api/team/skill-review"
 import { useTeamAccess } from "../../console-context";
 import { SkillInstallUpdatesPanel } from "./skill-install-updates";
 import { SkillInstallChangeForm } from "./skill-install-change";
+import { ConnectorSkillsTable } from "./connector-skills-table";
 import { MutationStatus } from "../../error-notice";
 import { DateTime, ResourceView } from "../../parts";
 import { useMutation, useResource } from "../../use-resource";
@@ -51,7 +52,8 @@ const PIN: Record<CatalogInstall["pinMode"], string> = {
 };
 
 /**
- * The team's catalog installs and its Removed defaults (KOBE-314, SK6, SK7). Team admins change
+ * The team's catalog installs, its Removed defaults (KOBE-314, SK6, SK7) and its skills from
+ * connectors (KOBE-1019: only turned off here and on again). Team admins change
  * an install (version, pin mode, access; KOBE-316), uninstall (a Site default is then kept out of
  * the team until reinstalled) and reinstall; Builders change installs while the team allows it.
  */
@@ -243,6 +245,19 @@ export function CatalogInstallsSection() {
                   ))}
                 </TableBody>
               </Table>
+            )}
+            {(data.connectorSkills ?? []).length > 0 && (
+              <ConnectorSkillsTable
+                teamId={teamId}
+                skills={data.connectorSkills ?? []}
+                canManage={canManage}
+                pending={mutation.pending}
+                run={async (action, notice) => {
+                  const done = await mutation.run(action, notice);
+                  if (done) reload();
+                  return done;
+                }}
+              />
             )}
           </>
         )}

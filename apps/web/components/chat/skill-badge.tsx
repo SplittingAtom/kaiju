@@ -2,7 +2,12 @@
 
 import { useAuiState } from "@assistant-ui/react";
 import { SparklesIcon } from "lucide-react";
-import { approvalKey, runToolKey, type SkillMarker } from "../../lib/chat/markers";
+import {
+  approvalKey,
+  runToolKey,
+  skillMarkerLabel,
+  type SkillMarker,
+} from "../../lib/chat/markers";
 import type { KaijuMessageMeta } from "../../lib/chat/tree";
 import { useKaijuExtras } from "./kaiju-runtime";
 import { useMarkerData } from "./markers";
@@ -60,7 +65,7 @@ export function useUsedSkills(): readonly string[] {
     ...new Set(
       ids.split("\u0000").flatMap((id) => {
         const skill = lookup(data, where, id);
-        return skill ? [skill.semver ? `${skill.name} ${skill.semver}` : skill.name] : [];
+        return skill ? [skillMarkerLabel(skill)] : [];
       }),
     ),
   ];

@@ -244,6 +244,7 @@ const teamConnector = obj({
   tools: arr(teamConnectorTool),
   apps: arr(obj({ uri: str, title: str })),
   app_grants: arr(appGrant),
+  skills: int,
 });
 
 const KaijuTeamConnector = untyped(

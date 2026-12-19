@@ -117,7 +117,10 @@ export function threadRoute(
   }
   if (id === "connectors" && method === "GET") return connectorsAnswer(k, null);
   if (id === "skills" && method === "GET") {
-    return json(200, { skills: k.chatSkills.map((name) => ({ name })) });
+    return json(200, {
+      skills: k.chatSkills.map((name) => ({ name })),
+      unavailable: k.chatSkillsUnavailable,
+    });
   }
   if (id === "app-cards" && method === "POST") {
     const app = k.teamApps.find((a) => a.appId === body?.app_id);
