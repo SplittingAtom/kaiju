@@ -1,6 +1,7 @@
 import {
   checkRetry,
   imitatesAppContext,
+  imitatesConnectorTaskResult,
   imitatesSkillRequest,
   nextThreadStatus,
   splitAppContext,
@@ -48,7 +49,11 @@ export async function updateQueued(
     if (run.status !== "queued") {
       throw new RunError("invalid_transition", "Only queued messages can be edited.");
     }
-    if (imitatesAppContext(body.content) || imitatesSkillRequest(body.content)) {
+    if (
+      imitatesAppContext(body.content) ||
+      imitatesSkillRequest(body.content) ||
+      imitatesConnectorTaskResult(body.content)
+    ) {
       throw new RunError("invalid_content");
     }
     const { text } = await rewriteMentions(

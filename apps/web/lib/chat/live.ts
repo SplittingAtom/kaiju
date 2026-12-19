@@ -37,6 +37,8 @@ export interface ToolActivity {
   readonly result?: Payload<"tool.result"> | undefined;
   /** The connector's latest progress report while the call runs (KOBE-985). */
   readonly progress?: Payload<"tool.progress"> | undefined;
+  /** The connector answered with a long-running task, parked by the server (KOBE-987). */
+  readonly task?: Payload<"tool.task"> | undefined;
   readonly denied?: Payload<"policy.denied"> | undefined;
   /** One of the member's remembered approvals let it run without asking (KOBE-289). */
   readonly ruleApplied?: Payload<"policy.rule_applied"> | undefined;
@@ -274,6 +276,9 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
     // KOBE-985: the newest progress wins; the card shows it until the result.
     case "tool.progress":
       return withTool(next, event.payload.tool_call_id, (t) => ({ ...t, progress: event.payload }));
+    // KOBE-987: the card shows the task's state from the thread's task list from here on.
+    case "tool.task":
+      return withTool(next, event.payload.tool_call_id, (t) => ({ ...t, task: event.payload }));
     case "tool.result":
       return withTool(next, event.payload.tool_call_id, (t) => ({ ...t, result: event.payload }));
     case "policy.denied":

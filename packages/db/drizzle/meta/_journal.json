@@ -2115,6 +2115,20 @@
       "when": 1797465107215,
       "tag": "0301_connector_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1797663326461,
+      "tag": "0302_connector_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1797663334173,
+      "tag": "0303_connector_tasks_rls",
+      "breakpoints": true
     }
   ]
 }

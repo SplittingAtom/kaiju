@@ -2,7 +2,12 @@
 
 import { usePaneDomId } from "./pane-context";
 import { splitAppContext } from "../../lib/apps/app-context";
-import { splitItemReferences, splitSkillRequest } from "@kaiju/protocol";
+import {
+  splitConnectorTaskResult,
+  splitItemReferences,
+  splitSkillRequest,
+  type ConnectorTaskResult,
+} from "@kaiju/protocol";
 import {
   ActionBarPrimitive,
   AuiIf,
@@ -74,8 +79,34 @@ function SentSkill({ name }: { readonly name: string }) {
   );
 }
 
+/**
+ * A finished connector task's result (KOBE-987): the server posted it to continue the
+ * conversation, so it shows as the task's result, not as the member's words. Untrusted data.
+ */
+export function SentTaskResult({ result }: { readonly result: ConnectorTaskResult }) {
+  return (
+    <section
+      aria-label="Connector task result"
+      data-kaiju-task-result={result.status}
+      className="rounded-md border px-2 py-1 text-xs"
+    >
+      <details>
+        <summary className="cursor-pointer">
+          {result.status === "failed"
+            ? "Connector task ended with an error"
+            : "Connector task finished"}
+          : {result.tool} ({result.connector})
+        </summary>
+        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap">{result.text}</pre>
+      </details>
+    </section>
+  );
+}
+
 /** The user's message as typed (React escapes it). */
 function PlainText({ text }: TextMessagePartProps) {
+  const task = splitConnectorTaskResult(text);
+  if (task !== undefined) return <SentTaskResult result={task} />;
   // MCP Apps context sent with the message (KOBE-439): shown as chips, the JSON one click away.
   const { contexts, rest: afterContext } = splitAppContext(text);
   // The skill it was sent with (KOBE-451): the projection takes the server's line out of the text

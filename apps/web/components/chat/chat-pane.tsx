@@ -21,6 +21,7 @@ import { createThreadListAdapter } from "../../lib/chat/thread-list-adapter";
 import { newDraftKey } from "../../lib/chat/panes";
 import { useThreadListReload } from "../../lib/chat/use-thread-list-reload";
 import { ThreadAppsProvider } from "../apps/thread-apps";
+import { ThreadTasksProvider } from "./thread-tasks";
 import { PaneCommands } from "../shell/app-commands";
 import { CommandScope } from "../shell/command-bindings";
 import { ThreadBlockedProvider } from "./answer-blocked";
@@ -126,7 +127,9 @@ export function ConversationProviders({
             <AnswerFeedbackProvider>
               <TeamModelsProvider>
                 <ThreadMarkersProvider>
-                  <ThreadAppsProvider>{children}</ThreadAppsProvider>
+                  <ThreadAppsProvider>
+                    <ThreadTasksProvider>{children}</ThreadTasksProvider>
+                  </ThreadAppsProvider>
                 </ThreadMarkersProvider>
               </TeamModelsProvider>
             </AnswerFeedbackProvider>

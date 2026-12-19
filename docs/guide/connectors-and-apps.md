@@ -214,6 +214,30 @@ conversation stopped. The same happens when a call takes longer than Kaiju waits
 the service undoes work it already did is up to the service: a tool that changes data may have
 made part of its change before it was cancelled.
 
+### Long-running tasks
+
+Some connectors answer a tool call that takes a long time (a build, a large export, a report)
+with a **task** instead of waiting: the work goes on at the service, and the conversation does
+not have to stay open for it. When that happens:
+
+- The agent ends its turn, and the tool card says the call is running as a long task, with the
+  status line the connector gives (for example "Building 2 of 3").
+- Kaiju checks on the task in the background, as often as the connector asks within Kaiju's
+  limits (every 2 to 60 seconds). Nothing in your sandbox keeps running meanwhile, and you can
+  close the conversation or send other messages.
+- When the task finishes, Kaiju posts its result into the conversation, shown as **Connector task
+  finished**, and the agent continues from it in a new turn. That turn counts towards your budget
+  like any other.
+- If the task fails, or is not finished within the time the connector keeps it (at most 24
+  hours), the card says so and nothing is posted.
+- **Stop task** on the card, **Stop** while the agent is still in that turn, or deleting the
+  conversation asks the connector to cancel the task. As with Stop above, the service may already
+  have done part of the work.
+
+A task that is waiting for input the connector asked for shows as waiting for input; Kaiju
+cannot answer such requests yet. Only connectors that speak MCP's 2026-07-28 version with its
+Tasks extension start tasks; other connectors' long calls run as before, up to Kaiju's time limit.
+
 ## Skills from connectors
 
 Some connectors also ship skills: instructions their authors wrote so the agent uses the

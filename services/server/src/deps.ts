@@ -1,6 +1,7 @@
 import { repoCommitWiring } from "./git/repo-commit/wiring.js";
 import type { GitHostNet } from "./git-hosts/http.js";
 import { NO_APP_CALLER, type AppCaller } from "./apps/app-caller.js";
+import type { TaskCaller } from "./mcp/tasks/caller.js";
 import { createNotebookFiles, type NotebookFiles } from "./notebooks/files.js";
 import { createFileEditBases, type FileEditBases } from "./sandbox-wire/file-edit-bases.js";
 import type { ForwardDestination } from "./audit/forward/types.js";
@@ -276,6 +277,8 @@ export interface ServerDeps {
   readonly connectorProbe: ConnectorProbe;
   /** Sends MCP Apps' decided calls to the MCP proxy (KOBE-436). */
   readonly appCaller: AppCaller;
+  /** Polls and cancels parked connector tasks through the MCP proxy (KOBE-987); unset: none. */
+  readonly taskCaller?: TaskCaller;
   /**
    * Approvals (KOBE-37, D29): the wire's broker, `POST /v1/approvals/{id}`, the TTL sweep, and the
    * signed-approval verifier the MCP proxy (KOBE-58) calls.
@@ -679,6 +682,8 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     ...(options.mcp?.now ? { now: options.mcp.now } : {}),
     captureKey: captureKey(options.authSecret),
     progressKey: progressKey(options.authSecret),
+    // KOBE-987: tasks are parked only where they can be polled.
+    parkTasks: options.taskCaller !== undefined,
   });
   // One git host net for the connection routes, the egress transport and the git tools (KOBE-762).
   const gitHostNet: GitHostNet = {
@@ -852,6 +857,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     gitHostNet,
     connectorProbe: options.connectorProbe ?? NO_PROBE,
     appCaller: options.appCaller ?? NO_APP_CALLER,
+    ...(options.taskCaller ? { taskCaller: options.taskCaller } : {}),
     approvals,
     approvalKeys: options.approvalKeys,
     envelope: options.envelope,

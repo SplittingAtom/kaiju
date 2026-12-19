@@ -1,5 +1,6 @@
 import {
   imitatesAppContext,
+  imitatesConnectorTaskResult,
   imitatesSkillRequest,
   isActiveRunStatus,
   isTerminalRunStatus,
@@ -130,7 +131,11 @@ export class DbRunOrchestrator implements ServerRunOrchestrator {
   async steer(actor: ActorContext, runId: string, body: SteerBody): Promise<RunSnapshot> {
     const core = this.#core;
     // As for a send (re-review LOW-M): only the server writes app context or a skill line.
-    if (imitatesAppContext(body.content) || imitatesSkillRequest(body.content)) {
+    if (
+      imitatesAppContext(body.content) ||
+      imitatesSkillRequest(body.content) ||
+      imitatesConnectorTaskResult(body.content)
+    ) {
       throw new RunError("invalid_content");
     }
     const { run, message } = await core.threadTx(actor, async (tx, viewer) => {
