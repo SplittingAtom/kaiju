@@ -70,6 +70,8 @@ export async function runCompaction(
     return compactThrown(error);
   } finally {
     if (thread.runId === frame.run_id) thread.endRun();
+    // The run id is cleared from the model file before the result goes out (KOBE-1022).
+    await thread.modelFileSettled();
   }
 }
 
@@ -126,6 +128,8 @@ export async function runBranchSummary(
     return branchSummaryThrown(error);
   } finally {
     if (thread.runId === frame.run_id) thread.endRun();
+    // The run id is cleared from the model file before the result goes out (KOBE-1022).
+    await thread.modelFileSettled();
   }
 }
 

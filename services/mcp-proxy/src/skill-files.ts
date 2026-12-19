@@ -18,7 +18,9 @@ import type { UpstreamClient } from "./upstream.js";
  * credential (MS-8). The proxy runs `skills/get` for `uri` and `resources/read` for each of
  * `files` that is in that entry's manifest, on the connector's registered URL only, and answers
  * `{ok: true, skill, files: [{uri, digest, size, mimeType?, base64}]}` with every file's size and
- * SHA-256 checked, or `{ok: false, failure, uri?}` with nothing read passed on. Like the probe
+ * SHA-256 checked, or `{ok: false, failure, uri?}` with nothing read passed on. With no `files`
+ * it reads nothing: the refresh's check whether a skill missing from a listing is gone
+ * (`skill_not_found`) or the listing was partial (KOBE-1017, MS-B). Like the probe
  * and app calls it is served on the internal listener only (KOBE-693), with the routes key;
  * sandboxes cannot reach it, and `/v1/mcp` refuses `skills/*` and `resources/*`.
  */
@@ -45,7 +47,9 @@ const bodySchema = z
     connector_id: z.uuid(),
     url: z.string().min(1).max(2048),
     uri: URI,
-    files: z.array(URI).min(1).max(SKILL_MAX_FILES),
+    // Empty: `skills/get` only, nothing read (the refresh asks whether a missing skill is gone,
+    // KOBE-1017; spec §5.5).
+    files: z.array(URI).max(SKILL_MAX_FILES),
     api_key: z
       .string()
       .regex(/^[\x21-\x7e]{1,2048}$/)
