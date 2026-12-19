@@ -23,11 +23,7 @@ import { skillInstallAnswers } from "../../skills/skill-install-answers.js";
 export type InstallCause = "approved" | "connector_on" | "skill_back" | "turned_on";
 
 export type RemovalReason =
-  | "connector_off"
-  | "connector_removed"
-  | "skill_gone"
-  | "skill_rejected"
-  | "skill_archived";
+  "connector_off" | "connector_removed" | "skill_gone" | "skill_rejected" | "skill_archived";
 
 export interface ConnectorTeamStep {
   readonly installed: number;

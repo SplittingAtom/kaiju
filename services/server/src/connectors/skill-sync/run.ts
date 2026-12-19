@@ -101,9 +101,7 @@ async function syncTeam(db: KaijuDb, job: Job, teamId: string): Promise<void> {
       .set({
         teamsDone: sql`${connectorSkillSyncs.teamsDone} + 1`,
         afterTeamId: teamId,
-        ...Object.fromEntries(
-          COUNTS.map((k) => [k, sql`${connectorSkillSyncs[k]} + ${step[k]}`]),
-        ),
+        ...Object.fromEntries(COUNTS.map((k) => [k, sql`${connectorSkillSyncs[k]} + ${step[k]}`])),
       })
       .where(
         and(
@@ -208,7 +206,10 @@ async function recordFailure(deps: ConnectorSyncDeps, job: Job, err: unknown): P
         nextAttemptAt: sql`now() + make_interval(secs => ${delay / 1000})`,
       })
       .where(eq(connectorSkillSyncs.id, job.id));
-    deps.log.warn({ err, jobId: job.id, attempts, code }, "connectors: skill sync failed; retrying");
+    deps.log.warn(
+      { err, jobId: job.id, attempts, code },
+      "connectors: skill sync failed; retrying",
+    );
     return;
   }
   await db.transaction(async (tx: KaijuTx) => {

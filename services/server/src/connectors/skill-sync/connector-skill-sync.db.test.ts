@@ -252,9 +252,9 @@ describe("installs follow the connector (MS-2)", () => {
     const on = await enable(fresh, id);
     expect(on.connector.skills).toBe(1);
     expect((await installOf(fresh, skillId))?.origin).toBe("connector");
-    expect((await teamEvents("skill.connector.added", fresh, skillId))[0]?.target).toMatchObject(
-      { reason: "connector_on" },
-    );
+    expect((await teamEvents("skill.connector.added", fresh, skillId))[0]?.target).toMatchObject({
+      reason: "connector_on",
+    });
     await disable(fresh, id);
     expect(await installOf(fresh, skillId)).toBeUndefined();
     expect((await teamEvents("skill.connector.removed", fresh, skillId))[0]?.target).toMatchObject({
@@ -345,7 +345,8 @@ describe("the sync job (resumable, idempotent)", () => {
     );
     await sync();
     expect(await installOf(cursor, skillId)).toBeUndefined();
-    for (const t of sorted.slice(1)) expect((await installOf(t, skillId))?.origin).toBe("connector");
+    for (const t of sorted.slice(1))
+      expect((await installOf(t, skillId))?.origin).toBe("connector");
     const job = await h.admin.query<{ status: string; installed: number }>(
       `SELECT status, installed FROM connector_skill_syncs WHERE connector_id = $1`,
       [id],
@@ -361,7 +362,8 @@ describe("the sync job (resumable, idempotent)", () => {
       [jobId],
     );
     expect(again.rows[0]).toEqual({ installed: 1, removed: 0 });
-    for (const t of ids) expect(await teamEvents("skill.connector.added", t, skillId)).toHaveLength(1);
+    for (const t of ids)
+      expect(await teamEvents("skill.connector.added", t, skillId)).toHaveLength(1);
     const synced = await h.admin.query<{ target: Record<string, unknown> }>(
       `SELECT target FROM audit_log WHERE action = 'mcp.connector.skills_synced'
          AND target->>'connectorId' = $1 ORDER BY seq`,
@@ -386,9 +388,11 @@ describe("Turn off in this Workspace / Turn on again (sticky opt-out)", () => {
     expect(off.status).toBe(200);
     expect(off.json).toEqual({ state: "off" });
     expect(await installOf(team, skillId)).toBeUndefined();
-    expect((await teamEvents("skill.connector.opted_out", team, skillId))[0]?.target).toMatchObject({
-      reasonGiven: true,
-    });
+    expect((await teamEvents("skill.connector.opted_out", team, skillId))[0]?.target).toMatchObject(
+      {
+        reasonGiven: true,
+      },
+    );
     const listed = (await connectorSkills(team)).connectorSkills;
     expect(listed).toEqual([
       expect.objectContaining({

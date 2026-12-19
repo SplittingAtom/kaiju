@@ -99,8 +99,7 @@ export async function workspaceConnectorSkills(
       connector: { id: r.connector_id, name: r.connector_name },
       semver: r.semver,
       state: stateOf(r),
-      optOut:
-        r.optout_at === null ? null : { reason: r.optout_reason, at: iso(r.optout_at) },
+      optOut: r.optout_at === null ? null : { reason: r.optout_reason, at: iso(r.optout_at) },
     }));
 }
 
