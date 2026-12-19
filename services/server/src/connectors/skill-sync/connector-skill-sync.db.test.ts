@@ -169,7 +169,7 @@ const disable = async (teamId: string, connectorId: string) => {
 };
 
 type Install = { origin: string; access: string; pin_mode: string; installed_by: string | null };
-async function installOf(teamId: string, skillId: string): Promise<Install | undefined> {
+async function placementOf(teamId: string, skillId: string): Promise<Install | undefined> {
   const { rows } = await h.admin.query<Install>(
     `SELECT origin::text AS origin, access::text AS access, pin_mode::text AS pin_mode,
             installed_by FROM team_skill_installs WHERE team_id = $1 AND skill_id = $2`,
@@ -206,13 +206,13 @@ describe("installs follow the connector (MS-2)", () => {
     expect(before.connector.skills).toBe(0);
     const skillId = await approve(id, "crm-report");
     expect(await sync()).toBeGreaterThan(0);
-    expect(await installOf(a, skillId)).toEqual({
+    expect(await placementOf(a, skillId)).toEqual({
       origin: "connector",
       access: "default_on",
       pin_mode: "latest",
       installed_by: null,
     });
-    expect(await installOf(b, skillId)).toBeUndefined();
+    expect(await placementOf(b, skillId)).toBeUndefined();
     const audited = await teamEvents("skill.connector.added", a, skillId);
     expect(audited).toHaveLength(1);
     expect(audited[0]?.target).toMatchObject({
@@ -251,12 +251,12 @@ describe("installs follow the connector (MS-2)", () => {
     const fresh = await addTeam("sync-new");
     const on = await enable(fresh, id);
     expect(on.connector.skills).toBe(1);
-    expect((await installOf(fresh, skillId))?.origin).toBe("connector");
+    expect((await placementOf(fresh, skillId))?.origin).toBe("connector");
     expect((await teamEvents("skill.connector.added", fresh, skillId))[0]?.target).toMatchObject({
       reason: "connector_on",
     });
     await disable(fresh, id);
-    expect(await installOf(fresh, skillId)).toBeUndefined();
+    expect(await placementOf(fresh, skillId)).toBeUndefined();
     expect((await teamEvents("skill.connector.removed", fresh, skillId))[0]?.target).toMatchObject({
       reason: "connector_off",
     });
@@ -272,7 +272,7 @@ describe("installs follow the connector (MS-2)", () => {
       [team, waId],
     );
     await enable(team, id);
-    expect(await installOf(team, skillId)).toBeUndefined();
+    expect(await placementOf(team, skillId)).toBeUndefined();
     expect(await teamEvents("skill.connector.name_conflict", team, skillId)).toHaveLength(1);
     expect((await connectorSkills(team)).connectorSkills).toEqual([
       expect.objectContaining({ skillId, state: "name_conflict" }),
@@ -285,12 +285,12 @@ describe("installs follow the connector (MS-2)", () => {
     const skillId = await approve(id, "daily");
     const team = await addTeam("sync-gone");
     await enable(team, id);
-    expect(await installOf(team, skillId)).toBeDefined();
+    expect(await placementOf(team, skillId)).toBeDefined();
     upstreams.set(host, new Map());
     gone.add(uriOf(host, "daily"));
     await refresh(id);
     await sync();
-    expect(await installOf(team, skillId)).toBeUndefined();
+    expect(await placementOf(team, skillId)).toBeUndefined();
     expect((await teamEvents("skill.connector.removed", team, skillId))[0]?.target).toMatchObject({
       reason: "skill_gone",
     });
@@ -298,7 +298,7 @@ describe("installs follow the connector (MS-2)", () => {
     gone.clear();
     await refresh(id);
     await sync();
-    expect((await installOf(team, skillId))?.origin).toBe("connector");
+    expect((await placementOf(team, skillId))?.origin).toBe("connector");
     expect((await teamEvents("skill.connector.added", team, skillId)).at(-1)?.target).toMatchObject(
       { reason: "skill_back" },
     );
@@ -316,7 +316,7 @@ describe("installs follow the connector (MS-2)", () => {
     );
     expect(rows[0]?.status).toBe("archived");
     await sync();
-    expect(await installOf(team, skillId)).toBeUndefined();
+    expect(await placementOf(team, skillId)).toBeUndefined();
     expect((await teamEvents("skill.connector.removed", team, skillId))[0]?.target).toMatchObject({
       reason: "connector_removed",
     });
@@ -344,9 +344,9 @@ describe("the sync job (resumable, idempotent)", () => {
       [id, cursor],
     );
     await sync();
-    expect(await installOf(cursor, skillId)).toBeUndefined();
+    expect(await placementOf(cursor, skillId)).toBeUndefined();
     for (const t of sorted.slice(1))
-      expect((await installOf(t, skillId))?.origin).toBe("connector");
+      expect((await placementOf(t, skillId))?.origin).toBe("connector");
     const job = await h.admin.query<{ status: string; installed: number }>(
       `SELECT status, installed FROM connector_skill_syncs WHERE connector_id = $1`,
       [id],
@@ -356,7 +356,7 @@ describe("the sync job (resumable, idempotent)", () => {
     // A second job reaches the skipped team and repeats nothing elsewhere.
     const jobId = await db().transaction((tx) => queueConnectorSkillSync(tx, id, "approved"));
     await sync();
-    expect((await installOf(cursor, skillId))?.origin).toBe("connector");
+    expect((await placementOf(cursor, skillId))?.origin).toBe("connector");
     const again = await h.admin.query<{ installed: number; removed: number }>(
       `SELECT installed, removed FROM connector_skill_syncs WHERE id = $1`,
       [jobId],
@@ -387,7 +387,7 @@ describe("Turn off in this Workspace / Turn on again (sticky opt-out)", () => {
     });
     expect(off.status).toBe(200);
     expect(off.json).toEqual({ state: "off" });
-    expect(await installOf(team, skillId)).toBeUndefined();
+    expect(await placementOf(team, skillId)).toBeUndefined();
     expect((await teamEvents("skill.connector.opted_out", team, skillId))[0]?.target).toMatchObject(
       {
         reasonGiven: true,
@@ -406,7 +406,7 @@ describe("Turn off in this Workspace / Turn on again (sticky opt-out)", () => {
 
     await disable(team, id);
     await enable(team, id);
-    expect(await installOf(team, skillId)).toBeUndefined();
+    expect(await placementOf(team, skillId)).toBeUndefined();
     expect((await connectorSkills(team)).connectorSkills[0]?.state).toBe("off");
 
     // A re-approval (a changed manifest) reaches every Workspace but this one.
@@ -414,12 +414,12 @@ describe("Turn off in this Workspace / Turn on again (sticky opt-out)", () => {
     await refresh(id);
     await approve(id, "digest");
     await sync();
-    expect(await installOf(team, skillId)).toBeUndefined();
+    expect(await placementOf(team, skillId)).toBeUndefined();
 
     const back = await b.post(`/v1/team/skills/connector-skills/${skillId}/turn-on`, {});
     expect(back.status).toBe(200);
     expect(back.json).toEqual({ state: "on" });
-    expect((await installOf(team, skillId))?.origin).toBe("connector");
+    expect((await placementOf(team, skillId))?.origin).toBe("connector");
     expect(await teamEvents("skill.connector.opted_in", team, skillId)).toHaveLength(1);
     expect((await teamEvents("skill.connector.added", team, skillId)).at(-1)?.target).toMatchObject(
       { reason: "turned_on", semver: "1.0.1" },

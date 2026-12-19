@@ -20,7 +20,7 @@ import { skillInstallAnswers } from "../../skills/skill-install-answers.js";
  */
 
 /** Why the sync installs (audited): what changed for the Workspace. */
-export type InstallCause = "approved" | "connector_on" | "skill_back" | "turned_on";
+export type AddCause = "approved" | "connector_on" | "skill_back" | "turned_on";
 
 export type RemovalReason =
   "connector_off" | "connector_removed" | "skill_gone" | "skill_rejected" | "skill_archived";
@@ -129,10 +129,10 @@ async function removeOne(ctx: Ctx, skill: SkillFacts, reason: RemovalReason): Pr
   return 1;
 }
 
-async function installOne(
+async function addOne(
   ctx: Ctx,
   skill: SkillFacts & { readonly version_id: string; readonly semver: string },
-  cause: InstallCause,
+  cause: AddCause,
 ): Promise<ConnectorTeamStep> {
   const { tx, teamId } = ctx;
   const existing = await tx.execute<{ origin: string; version_id: string }>(sql`
@@ -220,7 +220,7 @@ export async function syncConnectorSkillsInTeam(
   tx: KaijuTx,
   teamId: string,
   connectorId: string,
-  cause: InstallCause,
+  cause: AddCause,
   skillId?: string,
 ): Promise<ConnectorTeamStep> {
   const skills = await connectorSkillFacts(tx, connectorId, skillId);
@@ -247,7 +247,7 @@ export async function syncConnectorSkillsInTeam(
     }
     const { version_id, semver } = skill;
     if (version_id === null || semver === null) continue;
-    step = plus(step, await installOne(ctx, { ...skill, version_id, semver }, cause));
+    step = plus(step, await addOne(ctx, { ...skill, version_id, semver }, cause));
   }
   return step;
 }
@@ -282,7 +282,7 @@ export async function approvedSkillCounts(
  * Whether a refresh's writes move an approved skill to `gone` or back from it: then its installs
  * leave every Workspace, or return (a job is queued in the refresh's transaction).
  */
-export function driftMovesInstalls(
+export function driftMovesSkills(
   stored: readonly { readonly uri: string; readonly state: string; readonly approved: boolean }[],
   writes: readonly { readonly uri: string; readonly state: string }[],
 ): boolean {

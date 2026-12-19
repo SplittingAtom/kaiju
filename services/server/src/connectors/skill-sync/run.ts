@@ -24,7 +24,7 @@ import {
 import type { Logger } from "pino";
 import { recordAudit } from "../../audit/record.js";
 import { withLockConnection } from "../../lock-connections.js";
-import { syncConnectorSkillsInTeam, type ConnectorTeamStep, type InstallCause } from "./team.js";
+import { syncConnectorSkillsInTeam, type ConnectorTeamStep, type AddCause } from "./team.js";
 
 /**
  * The connector sync (KOBE-1019, MS-D; spec mcp-skills §5.2), modelled on the Default sync
@@ -78,7 +78,7 @@ export async function queueConnectorSkillSync(
 }
 
 /** What an install made by a job is audited with. */
-const CAUSE: Record<ConnectorSyncReason, InstallCause> = {
+const CAUSE: Record<ConnectorSyncReason, AddCause> = {
   approved: "approved",
   refreshed: "skill_back",
   connector_removed: "skill_back",
