@@ -17,6 +17,8 @@ export interface Leg {
   authStatus?: 401 | 403;
   /** That 403's `insufficient_scope` challenge scope (KOBE-1014), when it was one. */
   stepUpScope?: string;
+  /** The request this leg sent (KOBE-985: the id a legacy `notifications/cancelled` names). */
+  sent?: { readonly method: string; readonly id: string | number };
   /** The first failure the exchange found. */
   failure?: UpstreamFailure;
   readonly abort: AbortController;
@@ -29,6 +31,8 @@ export interface SessionState {
   /** HTTP POSTs sent (the span's `kaiju.upstream.requests`). */
   requests: number;
   leg: Leg;
+  /** KOBE-985: the id of a legacy-era request cancelled while the upstream still ran it. */
+  cancelled?: string | number;
 }
 
 export interface FetchDeps {
@@ -184,6 +188,12 @@ export function upstreamFetch(
     const headers = new Headers(call.headers);
     new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
     const sent = sentIn(init?.body);
+    // KOBE-985: the SDK's own `notifications/cancelled` is fire-and-forget and races the session's
+    // close; upstream-session.ts sends it itself, in order, before the DELETE.
+    if (sent.method === "notifications/cancelled") return new Response(null, { status: 202 });
+    if (sent.method !== undefined && sent.id !== undefined) {
+      leg.sent = { method: sent.method, id: sent.id };
+    }
     state.requests += 1;
     let res;
     try {

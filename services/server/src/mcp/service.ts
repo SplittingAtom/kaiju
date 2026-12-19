@@ -1,3 +1,4 @@
+import { reportProgress, type ProgressOutcome, type ProgressReportBody } from "./progress.js";
 import { withTeam, type Envelope, type KaijuDb, type PinnedTool } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
@@ -63,6 +64,15 @@ export interface McpService {
    * connector probes that use a site admin's own OAuth grant (KOBE-784); unset without `oauthIo`.
    */
   readonly oauthRefresh?: RefreshSupport;
+  /**
+   * KOBE-985: a running call's progress report or run check (progress.ts); unset without a
+   * progress key.
+   */
+  reportProgress?(
+    principal: McpPrincipal,
+    connectorId: string,
+    report: ProgressReportBody,
+  ): Promise<ProgressOutcome>;
 }
 
 export interface McpServiceOptions {
@@ -81,6 +91,8 @@ export interface McpServiceOptions {
   readonly issuers?: IssuerLookup;
   /** MCP Apps capture tickets (KOBE-438); unset: results are never captured. */
   readonly captureKey?: Buffer;
+  /** Progress tickets (KOBE-985); unset: no progress is relayed and no run check answered. */
+  readonly progressKey?: Buffer;
 }
 
 /** A `tools/list` for a connector the team has not enabled: audited, throttled like denied calls. */
@@ -126,6 +138,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     mayAuditDenied: (sandboxId: string) => deniedAudits.take(sandboxId) === 0,
     ...(options.now ? { now: options.now } : {}),
     ...(options.captureKey ? { captureKey: options.captureKey } : {}),
+    ...(options.progressKey ? { progressKey: options.progressKey } : {}),
   };
   const reveal = (
     teamId: string,
@@ -196,6 +209,21 @@ export function createMcpService(options: McpServiceOptions): McpService {
         scope,
       );
     },
+    ...(options.progressKey
+      ? {
+          reportProgress: (principal, connectorId, report) =>
+            reportProgress(
+              {
+                db: options.db,
+                key: options.progressKey as Buffer,
+                ...(options.now ? { now: options.now } : {}),
+              },
+              principal,
+              connectorId,
+              report,
+            ),
+        }
+      : {}),
     ...(refresh ? { oauthRefresh: refresh } : {}),
   };
 }

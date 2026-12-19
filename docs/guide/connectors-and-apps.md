@@ -201,6 +201,19 @@ without asking. Your team's rules can ask more often, and a tool whose definitio
 site admin approved it is turned off until it is approved again. See
 [Approvals](internet-and-approvals/approvals.md).
 
+### Progress and Stop
+
+While a connector tool runs, its card shows the progress the connector's server reports, if it
+reports any: its own message and, when it says how much there is to do, a bar such as "3 of 10".
+The card shows the newest report a few times a second at most. Servers that report nothing show
+only the running timer.
+
+**Stop** also stops a connector tool call that is still running: Kaiju tells the connector's
+server to cancel it, so a long search or export does not keep running there after the
+conversation stopped. The same happens when a call takes longer than Kaiju waits for it. Whether
+the service undoes work it already did is up to the service: a tool that changes data may have
+made part of its change before it was cancelled.
+
 ## Apps in answers
 
 Some connector tools return an app: an interactive card (a table explorer, a picker, a chart)
