@@ -427,7 +427,10 @@ describe("telling the member a task ended badly (KOBE-1024, TK-2)", () => {
       release = r;
     });
     fake.answers = [
-      { ok: true, task: { status: "failed", status_message: "Quota hit", error: { code: 1 } } },
+      {
+        ok: true,
+        task: { status: "failed", status_message: "Quota hit", error: { code: 1, message: "x" } },
+      },
     ];
     later(3);
     const ticks = [poller(0).tick(), poller(1).tick()];
