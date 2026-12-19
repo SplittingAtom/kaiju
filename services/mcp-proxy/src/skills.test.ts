@@ -307,6 +307,16 @@ describe("POST /internal/v1/skill-files", () => {
     expect(json).toEqual({ ok: false, failure: "skill_not_found" });
   });
 
+  it("with no files only checks the skill with skills/get (KOBE-1017: is a missing skill gone?)", async () => {
+    const { json } = await skillFiles(PDF_MD, []);
+    expect(json).toEqual({ ok: true, skill: PDF.entry, files: [] });
+    expect(fake.methods()).toEqual(["server/discover", "skills/get"]);
+    fake.received.length = 0;
+    const gone = await skillFiles("skill://nope/SKILL.md", []);
+    expect(gone.json).toEqual({ ok: false, failure: "skill_not_found" });
+    expect(fake.reads()).toEqual([]);
+  });
+
   it("refuses dynamic and oversized skills before any read", async () => {
     fake.options = { skills: [PDF], getEntry: { ...PDF.entry, resources: "dynamic" } };
     expect((await skillFiles(PDF_MD, [PDF_MD])).json).toEqual({
@@ -349,7 +359,6 @@ describe("POST /internal/v1/skill-files", () => {
     expect(other.status).toBe(403);
     const tooMany = Array.from({ length: SKILL_MAX_FILES + 1 }, (_, i) => `skill://a/${i}`);
     expect((await skillFiles(PDF_MD, tooMany)).status).toBe(400);
-    expect((await skillFiles(PDF_MD, [])).status).toBe(400);
     expect(fake.received).toEqual([]);
   });
 });

@@ -20,6 +20,7 @@ import { recordAudit } from "../audit/record.js";
 import { dropConnectorGrants } from "./grants.js";
 import { dropSiteKey } from "./site-key.js";
 import { clearAppGrantsWith } from "./app-grants.js";
+import { dropSkills } from "./skill-store.js";
 import { dropTemplates } from "./template-store.js";
 import { teamIdsUsing } from "./team-usage.js";
 
@@ -112,6 +113,9 @@ export interface ConnectorView {
   readonly templatesDriftedCount: number;
   /** Every MCP Apps template of it, pinned or not (KOBE-531: where each opens is set per template). */
   readonly templatesCount: number;
+  /** Skills it lists (KOBE-1018), any state, and those waiting for a Site admin's review. */
+  readonly skillsCount: number;
+  readonly skillsWaitingCount: number;
   /** Why the last periodic refresh was skipped (e.g. `auth_required`, KOBE-431); null when it ran. */
   readonly refreshSkipped: string | null;
   /** When the periodic refresh last probed it; null before the first pass. */
@@ -156,6 +160,15 @@ const columns = {
     ),
   templatesCount:
     sql<number>`(SELECT count(*) FROM ${connectorUiResources} WHERE ${connectorUiResources.connectorId} = ${connectors.id})`.mapWith(
+      Number,
+    ),
+  skillsCount:
+    sql<number>`(SELECT count(*) FROM connector_skills cs WHERE cs.connector_id = "connectors"."id" AND cs.state <> 'gone')`.mapWith(
+      Number,
+    ),
+  /** Connector skills to review (KOBE-1018): new ones and changes of approved ones. */
+  skillsWaitingCount:
+    sql<number>`(SELECT count(*) FROM connector_skills cs WHERE cs.connector_id = "connectors"."id" AND (cs.state = 'proposed' OR (cs.state = 'drifted' AND cs.proposed ? 'manifest_hash')))`.mapWith(
       Number,
     ),
   refreshSkipped: connectors.refreshSkipped,
@@ -275,6 +288,7 @@ export async function updateConnector(
       set.toolsHash = null;
       set.refreshSkipped = null;
       set.templatesSkipped = null;
+      set.skillsSkipped = null;
       // A different server may speak another protocol: the new pin records it (KOBE-1012).
       Object.assign(set, protocolColumns(undefined), { protocolRecheckAt: null });
       // The OAuth client was registered for the old server's authorization server (KOBE-784).
@@ -287,6 +301,8 @@ export async function updateConnector(
       // app write grants first, audited in this transaction (KOBE-642).
       await clearAppGrantsWith(tx, id, "all", "connector_url_changed");
       await dropTemplates(tx, id);
+      // And the skills it listed (KOBE-1017): another server's skills are new skills.
+      await dropSkills(tx, id);
       await dropSiteKey(tx, { id, name: current.name }, "url_changed");
     }
     if (input.iconUrl !== undefined && input.iconUrl !== current.iconUrl) {

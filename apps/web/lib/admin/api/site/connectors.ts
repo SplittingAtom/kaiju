@@ -29,6 +29,9 @@ export interface Connector {
   readonly templatesDriftedCount?: number;
   /** Every MCP Apps template of it (KOBE-531): the review sets where each opens. */
   readonly templatesCount?: number;
+  /** Skills it ships (KOBE-1018), and those waiting for a Site admin's review. */
+  readonly skillsCount?: number;
+  readonly skillsWaitingCount?: number;
   /** Why the last periodic refresh was skipped (`auth_required`, `unreachable`, ...; KOBE-431). */
   readonly refreshSkipped: string | null;
   readonly refreshedAt: string | null;

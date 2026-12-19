@@ -245,6 +245,8 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   // Context-aware starters (KOBE-1001): generated chip text only; the hide goes with the membership.
   context_starter_cache: batch("settings", 11),
   context_starter_member_prefs: cascade("team_members"),
+  // Parked connector tasks (KOBE-987): ids and states only; a deleted thread only clears thread_id.
+  connector_tasks: batch("settings", 12),
 
   // 12. Object storage: drain the release queue the earlier steps filled, then the prefixes.
   retention_blob_deletions: {

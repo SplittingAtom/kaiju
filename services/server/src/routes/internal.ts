@@ -15,6 +15,7 @@ import {
   elicitationPollSchema,
   type ProxyAnswer,
 } from "../mcp/elicitation/service.js";
+import { taskReportSchema } from "../mcp/tasks/report.js";
 import type { McpService } from "../mcp/service.js";
 import type { KaijuMcpService } from "../kaiju-mcp/service.js";
 import type { GitMcpService } from "../git-tools/mcp-service.js";
@@ -50,6 +51,9 @@ import { createInternalTelemetryRoutes, type InternalTelemetryDeps } from "./int
  *      → 200 `{status: "answered", action, by, content?}` | `{status: "pending", id, expires_at}`;
  *      POST .../elicitations/{eid} `{ticket}` → the same, once answered; 409 `run_not_active`
  *      (cancel the call upstream); 403 `ticket_invalid`; 429 `rate_limited`
+ * POST /internal/v1/mcp/connectors/{id}/tasks `{ticket, task}` (KOBE-987) → 201 `{status:
+ *      "stored"}` (the connector answered with a task; the server parks and polls it); 409
+ *      `run_not_active` (cancel the task upstream); 403 `ticket_invalid`; 404 when not parked
  * POST /internal/v1/mcp/connectors/{id}/results `{ticket, input, result}` (KOBE-438) → 201
  *      `{storage}`; 403 `ticket_invalid`, 409 `run_not_active`, 429 `too_many_unclaimed` (the allow's `app_capture.ticket`, MCP Apps)
  * POST /internal/v1/mcp/git/list, /git/calls → the same for the built-in git connector (KOBE-762).
@@ -424,6 +428,30 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
         body.data.cancel === true,
       ),
     );
+  });
+
+  // KOBE-987: the connector answered an allowed call with a task: parked and polled by the server.
+  mcp.post("/connectors/:id/tasks", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    if (!id.success) return notFound(c, "connector_not_available", "Not found.");
+    if (!deps.mcp.reportTask) return notFound(c, "not_available", "Tasks are not parked.");
+    const body = taskReportSchema.safeParse(await readJson(c, null));
+    if (!body.success) return invalidRequest(c, "Invalid task report.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    const wait = progressLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      return c.json({ code: "rate_limited", message: "Too many reports." }, 429);
+    }
+    const outcome = await deps.mcp.reportTask(auth.principal, id.data, body.data);
+    if (outcome === "ticket_invalid") {
+      return c.json({ code: "ticket_invalid", message: "Not a call of this sandbox." }, 403);
+    }
+    if (outcome === "ended") {
+      return c.json({ code: "run_not_active", message: "The run has ended." }, 409);
+    }
+    return c.json({ status: "stored" }, 201);
   });
 
   // MCP Apps (KOBE-438): the proxy reports a UI tool's full upstream result under the ticket the

@@ -35,8 +35,48 @@ export type ProbeResult =
        * than that (the stored record then stays as it is).
        */
       readonly protocol?: ConnectorProtocol;
+      /**
+       * The connector's skills (KOBE-1017, Skills over MCP), when the probe asked for them: the
+       * entries as the proxy passed them on (checked again by the refresh), the ones it would
+       * not pass on with why, and whether the listing was cut (partial).
+       */
+      readonly skills?: ProbedSkills;
+      /** Why the probe has no skills (`legacy`, `not_declared`, or the failure that stopped it). */
+      readonly skillsSkipped?: string;
     }
   | { readonly ok: false; readonly failure: ProbeFailure };
+
+export interface ProbedSkills {
+  readonly entries: readonly unknown[];
+  readonly invalid: readonly unknown[];
+  readonly truncated: boolean;
+}
+
+/** Whether a listed skill is still on the server (`skills/get`), or the check could not tell. */
+export type SkillPresence = "present" | "gone" | "unknown";
+
+/** One file of a skill as the proxy read it (size and digest checked by the proxy). */
+export interface FetchedSkillFile {
+  readonly uri: string;
+  readonly digest: string;
+  readonly size: number;
+  readonly mimeType?: string;
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * A skill's files (KOBE-1018, MS-4): the live entry `skills/get` answered and the files read, or
+ * why not (the proxy's refusal, e.g. `file_not_in_manifest`, `skill_digest_mismatch`, or a probe
+ * failure such as `auth_required`). The server verifies everything again.
+ */
+export type SkillFilesResult =
+  | { readonly ok: true; readonly skill: unknown; readonly files: readonly FetchedSkillFile[] }
+  | { readonly ok: false; readonly failure: string };
+
+export interface ProbeOptions {
+  /** Also list the connector's skills (KOBE-1017): only when its stored discover declares them. */
+  readonly skills?: boolean;
+}
 
 /** How a probe's secret is labelled for the proxy; both reach the upstream as a bearer token. */
 export type ProbeCredentialKind = "api_key" | "access_token";
@@ -53,7 +93,33 @@ export interface ConnectorProbe {
     secret: string | undefined,
     connectorId: string,
     kind?: ProbeCredentialKind,
+    options?: ProbeOptions,
   ): Promise<ProbeResult>;
+  /**
+   * KOBE-1017 (spec mcp-skills §5.5): `skills/get` for one skill missing from a listing, with
+   * the probe credential, reading no file. `gone` only when the server answers that it does not
+   * know the URI; anything else is `unknown` (the skill is kept). Absent: nothing is confirmed.
+   */
+  checkSkill?(
+    url: string,
+    secret: string | undefined,
+    connectorId: string,
+    kind: ProbeCredentialKind,
+    uri: string,
+  ): Promise<SkillPresence>;
+  /**
+   * KOBE-1018 (spec mcp-skills §6, MS-4): reads the files of one listed skill through the proxy's
+   * `/internal/v1/skill-files`, with the probe credential; only when a Site admin opens the
+   * skill's review. Absent: reviews cannot fetch (`proxy_unavailable`).
+   */
+  readSkillFiles?(
+    url: string,
+    secret: string | undefined,
+    connectorId: string,
+    kind: ProbeCredentialKind,
+    uri: string,
+    files: readonly string[],
+  ): Promise<SkillFilesResult>;
 }
 
 const FAILURES = [
@@ -79,6 +145,14 @@ const answerSchema = z.discriminatedUnion("ok", [
       .optional(),
     // Checked by parseConnectorProtocol: one it cannot read is ignored, not a failed probe.
     protocol: z.unknown().optional(),
+    // KOBE-1016/1017: entries are checked again by the refresh (checkConnectorSkill).
+    skills: z.array(z.unknown()).optional(),
+    skills_invalid: z.array(z.unknown()).optional(),
+    skills_truncated: z.literal(true).optional(),
+    skills_skipped: z
+      .string()
+      .regex(/^[a-z_]{1,32}$/)
+      .optional(),
   }),
   z.object({ ok: z.literal(false), failure: z.enum(FAILURES) }),
 ]);
@@ -102,11 +176,54 @@ export interface ProxyProbeOptions {
  * once: about 5x this, ~100 MiB at worst, briefly, per probe.
  */
 export const PROBE_MAX_ANSWER_BYTES = 20 * 1024 * 1024;
+/**
+ * With skills (KOBE-1017): the proxy passes on at most 16 MiB of skill entries
+ * (`SKILLS_LISTING_MAX_BYTES`) plus up to 200 refused entries, on top of the above.
+ */
+export const PROBE_MAX_ANSWER_BYTES_WITH_SKILLS = PROBE_MAX_ANSWER_BYTES + 20 * 1024 * 1024;
+
+const skillFilesAnswer = z.object({
+  ok: z.boolean(),
+  failure: z.string().optional(),
+});
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+const skillFilesFull = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    skill: z.unknown(),
+    files: z
+      .array(
+        z.object({
+          uri: z.string().max(2048),
+          digest: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+          size: z.number().int().nonnegative(),
+          mimeType: z.string().max(256).optional(),
+          base64: z.string().regex(BASE64),
+        }),
+      )
+      .max(512),
+  }),
+  z.object({
+    ok: z.literal(false),
+    failure: z
+      .string()
+      .regex(/^[a-z_]{1,40}$/)
+      .catch("proxy_unavailable"),
+  }),
+]);
+
+/**
+ * Largest skill-files answer the server reads (KOBE-1018): a skill of 16 MiB (MS-7) as base64
+ * (~21.4 MiB) plus the entry and the envelope.
+ */
+export const SKILL_FILES_MAX_ANSWER_BYTES = 24 * 1024 * 1024;
 
 export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
   const doFetch = options.fetch ?? fetch;
-  const post = (body: Record<string, unknown>) =>
-    doFetch(`${options.baseUrl}/internal/v1/probe`, {
+  const post = (path: string, body: Record<string, unknown>) =>
+    doFetch(`${options.baseUrl}${path}`, {
       method: "POST",
       headers: {
         authorization: `Bearer ${options.internalKey}`,
@@ -116,32 +233,40 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
       signal: AbortSignal.timeout(options.timeoutMs),
       redirect: "error",
     });
+  const credentialOf = (secret: string | undefined, kind: ProbeCredentialKind) =>
+    secret === undefined
+      ? {}
+      : kind === "access_token"
+        ? { access_token: secret }
+        : { api_key: secret };
   return {
-    async probe(url, secret, connectorId, kind = "api_key") {
-      const base = {
-        connector_id: connectorId,
-        url,
-        ...(secret === undefined
-          ? {}
-          : kind === "access_token"
-            ? { access_token: secret }
-            : { api_key: secret }),
-      };
+    async probe(url, secret, connectorId, kind = "api_key", probeOptions = {}) {
+      const base = { connector_id: connectorId, url, ...credentialOf(secret, kind) };
+      const wantSkills = probeOptions.skills === true;
       try {
-        let res = await post({ ...base, ui_resources: true });
-        // A proxy older than KOBE-433 refuses the field: probe the tools alone (review LOW-1);
-        // without `uiResources` the refresh leaves the templates as they are.
-        let outdated = false;
-        if (res.status === 400) {
+        // A proxy refuses fields it does not know (400): one older than KOBE-1016 the skills
+        // option (skills then stay as they are), one older than KOBE-433 the templates too
+        // (review LOW-1; without `uiResources` the refresh leaves the templates as they are).
+        const attempts = [
+          ...(wantSkills ? [{ ...base, ui_resources: true, skills: true }] : []),
+          { ...base, ui_resources: true },
+          base,
+        ];
+        let res = await post("/internal/v1/probe", attempts[0] ?? base);
+        let attempt = 0;
+        while (res.status === 400 && attempt < attempts.length - 1) {
           await res.body?.cancel();
-          res = await post(base);
-          outdated = true;
+          attempt += 1;
+          res = await post("/internal/v1/probe", attempts[attempt] ?? base);
         }
+        const skillsOutdated = wantSkills && attempt > 0;
+        const outdated = attempt === attempts.length - 1 && attempts.length > 1;
         if (res.status !== 200) {
           await res.body?.cancel();
           return { ok: false, failure: "proxy_unavailable" };
         }
-        const text = await readCapped(res, PROBE_MAX_ANSWER_BYTES);
+        const cap = wantSkills ? PROBE_MAX_ANSWER_BYTES_WITH_SKILLS : PROBE_MAX_ANSWER_BYTES;
+        const text = await readCapped(res, cap);
         if (text === undefined) return { ok: false, failure: "too_large" };
         const parsed = answerSchema.safeParse(JSON.parse(text));
         if (!parsed.success) return { ok: false, failure: "proxy_unavailable" };
@@ -158,10 +283,91 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
             : uiSkipped === undefined
               ? {}
               : { uiSkipped }),
+          ...(wantSkills ? skillsOf(parsed.data, skillsOutdated) : {}),
         };
       } catch {
         return { ok: false, failure: "proxy_unavailable" };
       }
+    },
+    async checkSkill(url, secret, connectorId, kind, uri) {
+      try {
+        const res = await post("/internal/v1/skill-files", {
+          connector_id: connectorId,
+          url,
+          uri,
+          files: [],
+          ...credentialOf(secret, kind),
+        });
+        if (res.status !== 200) {
+          await res.body?.cancel();
+          return "unknown";
+        }
+        const text = await readCapped(res, PROBE_MAX_ANSWER_BYTES);
+        const parsed = skillFilesAnswer.safeParse(
+          text === undefined ? undefined : JSON.parse(text),
+        );
+        if (!parsed.success) return "unknown";
+        if (parsed.data.ok) return "present";
+        return parsed.data.failure === "skill_not_found" ? "gone" : "unknown";
+      } catch {
+        return "unknown";
+      }
+    },
+    async readSkillFiles(url, secret, connectorId, kind, uri, files) {
+      try {
+        const res = await post("/internal/v1/skill-files", {
+          connector_id: connectorId,
+          url,
+          uri,
+          files: [...files],
+          ...credentialOf(secret, kind),
+        });
+        if (res.status !== 200) {
+          await res.body?.cancel();
+          return { ok: false, failure: "proxy_unavailable" };
+        }
+        const text = await readCapped(res, SKILL_FILES_MAX_ANSWER_BYTES);
+        if (text === undefined) return { ok: false, failure: "too_large" };
+        const parsed = skillFilesFull.safeParse(JSON.parse(text));
+        if (!parsed.success) return { ok: false, failure: "proxy_unavailable" };
+        if (!parsed.data.ok) return { ok: false, failure: parsed.data.failure };
+        return {
+          ok: true,
+          skill: parsed.data.skill,
+          files: parsed.data.files.map((f) => ({
+            uri: f.uri,
+            digest: f.digest,
+            size: f.size,
+            ...(f.mimeType === undefined ? {} : { mimeType: f.mimeType }),
+            bytes: new Uint8Array(Buffer.from(f.base64, "base64")),
+          })),
+        };
+      } catch {
+        return { ok: false, failure: "proxy_unavailable" };
+      }
+    },
+  };
+}
+
+/** The skills part of a probe answer that asked for skills. */
+function skillsOf(
+  answer: {
+    readonly skills?: unknown[] | undefined;
+    readonly skills_invalid?: unknown[] | undefined;
+    readonly skills_truncated?: true | undefined;
+    readonly skills_skipped?: string | undefined;
+  },
+  outdated: boolean,
+): Pick<Extract<ProbeResult, { ok: true }>, "skills" | "skillsSkipped"> {
+  if (outdated) return { skillsSkipped: "proxy_outdated" };
+  if (answer.skills === undefined) {
+    return { skillsSkipped: answer.skills_skipped ?? "proxy_outdated" };
+  }
+  return {
+    skills: {
+      entries: answer.skills,
+      invalid: answer.skills_invalid ?? [],
+      truncated: answer.skills_truncated === true,
     },
   };
 }

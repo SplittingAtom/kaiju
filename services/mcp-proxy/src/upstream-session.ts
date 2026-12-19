@@ -23,6 +23,7 @@ import type {
   UpstreamResult,
 } from "./upstream-types.js";
 import { isObject, UpstreamError } from "./upstream-wire.js";
+import { TASKS_EXTENSION_ID } from "./tasks.js";
 
 export const CLIENT_INFO = { name: "kaiju-mcp-proxy", version: "1.0.0" } as const;
 /** The modern (2026-07-28) revision the proxy speaks, probed first (KOBE-1011, D-1). */
@@ -35,8 +36,19 @@ export const UPSTREAM_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-
  */
 const SDK_TIMEOUT_MS = 10 * 60_000;
 
-/** Client capabilities of a skills session (KOBE-1016): the extension, with no settings. */
-const SKILLS_CAPABILITIES = { extensions: { [SKILLS_EXTENSION_ID]: {} } };
+/**
+ * Client capabilities of a session: the skills extension for a skills session (KOBE-1016), the
+ * Tasks extension where tasks were asked for (KOBE-987); each with no settings.
+ */
+function capabilitiesOf(call: UpstreamBase): {
+  extensions?: Record<string, Record<string, never>>;
+} {
+  const extensions: Record<string, Record<string, never>> = {
+    ...(call.declareSkills === true ? { [SKILLS_EXTENSION_ID]: {} } : {}),
+    ...(call.declareTasks === true ? { [TASKS_EXTENSION_ID]: {} } : {}),
+  };
+  return Object.keys(extensions).length === 0 ? {} : { extensions };
+}
 
 /** One upstream client's connection state, shared by its sessions. */
 export interface UpstreamTransport {
@@ -201,7 +213,7 @@ function answeredByUpstream(err: unknown, leg: Leg): boolean {
 export function inSession(
   t: UpstreamTransport,
   call: UpstreamBase,
-  method: "tools/call" | "tools/list" | "resources/read",
+  method: "tools/call" | "tools/list" | "resources/read" | "tasks/get" | "tasks/cancel",
   run: (next: Next) => Promise<UpstreamResult>,
 ): Promise<UpstreamResult> {
   const kind = call.kind ?? (method === "tools/call" ? "mcp" : "probe");
@@ -267,9 +279,10 @@ async function attempt(
   hint: UpstreamEraHint | undefined,
 ): Promise<{ result: UpstreamResult; staleHint: boolean }> {
   const state: SessionState = { requests: 0, leg: newLeg() };
-  const capabilities = call.declareSkills === true ? SKILLS_CAPABILITIES : {};
+  const capabilities = capabilitiesOf(call);
   const client = new Client(CLIENT_INFO, {
-    // KOBE-1016: the skills extension only where the server's internal routes asked for skills.
+    // KOBE-1016: the skills extension only where the server's internal routes asked for skills;
+    // KOBE-987: the Tasks extension only where the call may be parked.
     capabilities,
     versionNegotiation: { mode: "auto" },
     supportedProtocolVersions: [MODERN_PROTOCOL_VERSION, ...UPSTREAM_PROTOCOL_VERSIONS],
@@ -278,6 +291,9 @@ async function attempt(
     logger: {},
   });
   client.onerror = () => undefined;
+  // KOBE-987: a `task` answer to tools/call passes through (the explicit-schema request path);
+  // without the declaration the SDK refuses it (`unsupported_result`).
+  if (call.declareTasks === true) client.acceptResultType("tools/call", "task");
   const transport = new StreamableHTTPClientTransport(url, {
     fetch: upstreamFetch(
       { dispatcher: t.dispatcher, maxResponseBytes: t.options.maxResponseBytes },

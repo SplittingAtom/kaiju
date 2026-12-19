@@ -38,6 +38,12 @@ export const EVENT_PAYLOAD_EXAMPLES: { readonly [T in KaijuEventType]: KaijuEven
     total: 10,
     message: "Indexing issues",
   },
+  "tool.task": {
+    tool_call_id: "tc_9",
+    tool: "mcp__jira__create_issue",
+    task: "7d7c5b0e-1f43-4a39-9b52-2f1f3c0a9e11",
+    state: "working",
+  },
   "tool.result": {
     tool_call_id: "tc_9",
     tool: "mcp__jira__create_issue",

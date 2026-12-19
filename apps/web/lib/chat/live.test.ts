@@ -135,6 +135,19 @@ describe("connector input requests (KOBE-986)", () => {
   });
 });
 
+describe("tool.task (KOBE-987)", () => {
+  it("marks the call as parked with Kaiju's task id", () => {
+    seq = 0;
+    const tool = "mcp__ci__build";
+    const task = "7d7c5b0e-1f43-4a39-9b52-2f1f3c0a9e11";
+    const { run } = apply(newLiveRun(RUN), [
+      ev("tool.call", { tool_call_id: "tc1", tool, input: {}, risk: "read" }),
+      ev("tool.task", { tool_call_id: "tc1", tool, task, state: "working" }),
+    ]);
+    expect(run.tools.tc1?.task).toEqual({ tool_call_id: "tc1", tool, task, state: "working" });
+  });
+});
+
 describe("applyRunEvents", () => {
   it("assembles deltas per message and content index, then drops them when the entry commits", () => {
     seq = 0;

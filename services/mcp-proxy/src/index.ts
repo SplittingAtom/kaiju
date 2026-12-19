@@ -91,6 +91,14 @@ const internalApp = createInternalApp(
     registeredUrl,
     reportProtocolMismatch,
   },
+  // Parked connector tasks (KOBE-987): the server's background polls and cancels.
+  {
+    internalKey: config.routesKey,
+    upstream,
+    timeoutMs: config.limits.upstreamTimeoutMs,
+    registeredUrl,
+    reportProtocolMismatch,
+  },
 );
 if (config.routesKeyShared) {
   logger.warn(

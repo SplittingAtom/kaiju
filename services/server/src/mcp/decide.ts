@@ -580,6 +580,10 @@ async function allowCall(
     ...(capture === undefined ? {} : { app_capture: { ticket: capture } }),
     ...(progress === undefined ? {} : { progress: { ticket: progress } }),
     ...(progress !== undefined && elicitation ? { elicitation: { enabled: true as const } } : {}),
+    // KOBE-987: a task answer is parked, except for an MCP App's tool (its card needs the result).
+    ...(progress !== undefined && capture === undefined && deps.parkTasks === true
+      ? { tasks: true as const }
+      : {}),
   };
 }
 

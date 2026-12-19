@@ -20,12 +20,14 @@ import type { Limiter } from "./limits.js";
 import type { BuiltinServer, ExposedTool, PolicyServer } from "./server-client.js";
 import type { UpstreamClient, UpstreamFailure, UpstreamResult } from "./upstream.js";
 import type { ProtocolMismatchReporter } from "./protocol-mismatch.js";
-import { readStoredProtocol, watchProtocol } from "./stored-protocol.js";
+import { eraHintOf, readStoredProtocol, watchProtocol } from "./stored-protocol.js";
 import { recordMcpCall } from "./mcp-metrics.js";
 import { buildParamHeaders } from "./param-headers.js";
 import { startProgressRelay, type ProgressRelay } from "./progress-relay.js";
 import { CallDeadline } from "./call-deadline.js";
 import { elicitationRelay } from "./elicitation-relay.js";
+import { parkTask } from "./task-park.js";
+import { isTaskResult } from "./tasks.js";
 
 /**
  * The sandbox-facing MCP endpoint (D27): `POST /v1/mcp/{connector_id}`, MCP Streamable HTTP,
@@ -89,6 +91,15 @@ const FORBIDDEN_MESSAGE =
  */
 const STEP_UP_MESSAGE =
   "The connector's server needs more permissions for this tool than your sign-in granted. Ask the person to reconnect the connector in My connectors (it asks the service for the extra permissions), then try again.";
+
+/** The stored protocol's session hint, as an `UpstreamBase` part (KOBE-987's cancel). */
+function eraOf(stored: Parameters<typeof eraHintOf>[0]) {
+  const era = eraHintOf(stored);
+  return era === undefined ? {} : { era };
+}
+
+/** A plain tool result the model sees (KOBE-987: a parked task). */
+const textResult = (text: string) => ({ content: [{ type: "text", text }] });
 
 /** A tool error the model sees (MCP `isError` result): the call did not run upstream. */
 function toolError(id: JsonRpcId, text: string) {
@@ -598,6 +609,12 @@ async function decideAndForward(
             onEnded: () => stop.abort(),
           })
         : undefined;
+    // KOBE-987: the call may come back as a task only when the server can park it (its allow
+    // says so and carries the ticket the task is reported under).
+    const taskTicket =
+      decision.tasks === true && deps.server.reportTask !== undefined
+        ? decision.progress?.ticket
+        : undefined;
     const callWith = async (headers: Readonly<Record<string, string>>): Promise<UpstreamResult> => {
       const watch = watchProtocol(stored, () => deps.reportProtocolMismatch?.(ctx.connectorId));
       const done = await deps.upstream.callTool({
@@ -612,11 +629,13 @@ async function decideAndForward(
         signal,
         ...(relay === undefined ? {} : { onProgress: (p) => relay?.push(p) }),
         ...(onInput === undefined ? {} : { onInput }),
+        ...(taskTicket === undefined ? {} : { declareTasks: true }),
         ...watch.session,
       });
       watch.settle(done);
       return done;
     };
+    let usedHeaders = credentials.headers;
     let result = await callWith(credentials.headers);
     // Reactive refresh (KOBE-778, P2-28): the upstream refused a member's OAuth token (revoked
     // early, or issued without a real expiry). A 401 means the call did not run, so ask the
@@ -639,8 +658,38 @@ async function decideAndForward(
         { refresh: true, signal },
       );
       if (refreshed.ok && refreshed.headers.authorization !== credentials.headers.authorization) {
+        usedHeaders = refreshed.headers;
         result = await callWith(refreshed.headers);
       }
+    }
+    if (result.ok && taskTicket !== undefined && isTaskResult(result.result)) {
+      const taskHeaders = usedHeaders;
+      const parked = await parkTask({
+        server: deps.server,
+        token: ctx.token,
+        connectorId: ctx.connectorId,
+        ticket: taskTicket,
+        result: result.result,
+        log: deps.log,
+        cancel: async (taskId) => {
+          await deps.upstream.taskRequest(
+            {
+              url: decision.connector.url,
+              headers: taskHeaders,
+              signal: AbortSignal.timeout(deps.limits.upstreamTimeoutMs),
+              ...eraOf(stored),
+            },
+            { method: "tasks/cancel", taskId },
+          );
+        },
+      });
+      log({
+        outcome: parked.ok ? "task" : "task_refused",
+        ...(parked.ok ? { taskStatus: parked.taskStatus } : { reason: parked.reason }),
+        credential: credentials.credential,
+        approvalId: decision.approval_id,
+      });
+      return [parked.ok ? rpcResult(id, textResult(parked.text)) : toolError(id, parked.text)];
     }
     if (result.ok) {
       annotate({}, contentAttributes({ "kaiju.tool.output": JSON.stringify(result.result) }));

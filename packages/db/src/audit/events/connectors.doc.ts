@@ -8,8 +8,8 @@ import type { CONNECTORS_EVENTS } from "./connectors.js";
 export const CONNECTORS_EVENT_DOCS = {
   "mcp.connector.drift": {
     fields:
-      "`connectorId`, `name`, `changed`, `added`, `removed` (tool names only), `templates` (`changed`, `added`, `removed` URIs; `invalid` URI and reason, KOBE-433)",
-    when: "The periodic refresh found live tools differing from the pins (KOBE-102): changed and new tools are disabled until re-approved, removed ones are no longer offered. System actor",
+      "`connectorId`, `name`, `changed`, `added`, `removed` (tool names only), `templates` (`changed`, `added`, `removed` URIs; `invalid` URI and reason, KOBE-433), `skills?` (`changed`, `added`, `removed` skill names, KOBE-1017)",
+    when: "The periodic refresh found live tools differing from the pins (KOBE-102): changed and new tools are disabled until re-approved, removed ones are no longer offered. Connector skills (KOBE-1017): changed ones keep their approved version until re-approved, new ones wait for review, removed ones were confirmed gone with `skills/get`. System actor",
   },
   "mcp.connector.drift_notified": {
     fields:
@@ -68,6 +68,33 @@ export const CONNECTORS_EVENT_DOCS = {
   "mcp.connector.site_key_set": {
     fields: "`connectorId`, `name`, `replaced`",
     when: "A site admin set or replaced a connector's site-wide API key (KOBE-303); never the key or its hint",
+  },
+  "mcp.connector.skill_approved": {
+    fields:
+      "`connectorId`, `name`, `skillUri`, `skillName`, `manifestHash`, `skillId`, `registryVersionId`, `kaijuName`, `semver`, `verdict`, `scanOverride?`, `acknowledgedFindings`, `first`",
+    when: "A Site admin approved a connector skill's manifest in the connector's review (KOBE-1018, Skills over MCP): it became a Catalog version (`first`: the Catalog skill was made now) with publisher `connector`",
+  },
+  "mcp.connector.skill_declined": {
+    fields:
+      "`connectorId`, `name`, `skillUri`, `skillName?`, `reason` (invalid, name_mismatch, frontmatter_too_large, dynamic, too_many_files, too_large, skill_md_too_large)",
+    when: "Kaiju declined a skill a connector lists before fetching anything (KOBE-1017, MS-7): generated content, over the extension's limits, or malformed. System actor",
+  },
+  "mcp.connector.skill_fetched": {
+    fields:
+      "`connectorId`, `name`, `skillUri`, `skillName`, `manifestHash`, `files`, `bytes`, `verdict` (pass, caution, block, unscanned)",
+    when: "A Site admin opened a connector skill's review: Kaiju fetched and verified its files once through mcp-proxy with the connector's admin credential and scanned them (KOBE-1018, MS-4). Never the content",
+  },
+  "mcp.connector.skill_rejected": {
+    fields: "`connectorId`, `name`, `skillUri`, `skillName`, `manifestHash`, `approvedKept`",
+    when: "A Site admin rejected a connector skill's manifest (KOBE-1018): the same manifest is not offered again, a later change is; an approved skill keeps serving its approved version",
+  },
+  "mcp.connector.skills_pinned": {
+    fields: "`connectorId`, `name`, `skills`, `declined` (counts), `truncated`",
+    when: "The refresh stored a connector's first skill listing (KOBE-1017, Skills over MCP); the skills wait for a Site admin's review. Counts only. System actor",
+  },
+  "mcp.connector.skills_skipped": {
+    fields: "`connectorId`, `name`, `reason`",
+    when: "The refresh began not listing a connector's skills while its tools were checked (KOBE-1017): an auth wall, an RPC error, an outdated proxy, a failed write; the stored skills stay as they were. System actor",
   },
   "mcp.connector.team_changed": {
     fields:

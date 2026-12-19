@@ -5,6 +5,7 @@ import {
   type ElicitationCreateBody,
   type ProxyAnswer,
 } from "./elicitation/service.js";
+import { reportTask, type TaskReportBody, type TaskReportOutcome } from "./tasks/report.js";
 import { withTeam, type Envelope, type KaijuDb, type PinnedTool } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
@@ -93,6 +94,15 @@ export interface McpService {
     ticket: string,
     cancel?: boolean,
   ): Promise<ProxyAnswer>;
+  /**
+   * KOBE-987: a connector answered an allowed call with a task (tasks/report.ts); unset unless
+   * tasks are parked (`parkTasks`).
+   */
+  reportTask?(
+    principal: McpPrincipal,
+    connectorId: string,
+    report: TaskReportBody,
+  ): Promise<TaskReportOutcome>;
 }
 
 export interface McpServiceOptions {
@@ -113,6 +123,11 @@ export interface McpServiceOptions {
   readonly captureKey?: Buffer;
   /** Progress tickets (KOBE-985); unset: no progress is relayed and no run check answered. */
   readonly progressKey?: Buffer;
+  /**
+   * KOBE-987: park calls a connector answers with a task (the poller runs where the proxy's
+   * task route is configured); needs `progressKey`.
+   */
+  readonly parkTasks?: boolean;
 }
 
 /** A `tools/list` for a connector the team has not enabled: audited, throttled like denied calls. */
@@ -159,6 +174,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     ...(options.now ? { now: options.now } : {}),
     ...(options.captureKey ? { captureKey: options.captureKey } : {}),
     ...(options.progressKey ? { progressKey: options.progressKey } : {}),
+    ...(options.parkTasks === true && options.progressKey ? { parkTasks: true } : {}),
   };
   const reveal = (
     teamId: string,
@@ -265,6 +281,21 @@ export function createMcpService(options: McpServiceOptions): McpService {
               id,
               ticket,
               cancel,
+            ),
+        }
+      : {}),
+    ...(options.parkTasks === true && options.progressKey
+      ? {
+          reportTask: (principal, connectorId, report) =>
+            reportTask(
+              {
+                db: options.db,
+                key: options.progressKey as Buffer,
+                ...(options.now ? { now: options.now } : {}),
+              },
+              principal,
+              connectorId,
+              report,
             ),
         }
       : {}),

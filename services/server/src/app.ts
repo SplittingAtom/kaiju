@@ -166,6 +166,7 @@ import { threadContextRoutes } from "./routes/thread-context.js";
 import { threadStatsRoutes } from "./routes/thread-stats.js";
 import { threadMarkerRoutes } from "./routes/thread-markers.js";
 import { threadAppResultRoutes } from "./routes/thread-app-results.js";
+import { connectorTaskRoutes } from "./routes/connector-tasks.js";
 import { threadAppCardRoutes } from "./routes/thread-app-cards.js";
 import { threadRetentionRoutes } from "./routes/thread-retention.js";
 import { webVitalsRoutes } from "./routes/web-vitals.js";
@@ -394,6 +395,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/threads", threadStatsRoutes(deps));
   api.route("/threads", threadMarkerRoutes(deps));
   api.route("/threads", threadAppResultRoutes(deps));
+  // Parked connector tasks of a conversation (KOBE-987).
+  api.route("/threads", connectorTaskRoutes(deps));
   api.route("/threads", threadAppCardRoutes(deps));
   api.route("/threads", threadUsageRoutes(deps));
   api.route("/threads", threadLearnRoutes(deps));

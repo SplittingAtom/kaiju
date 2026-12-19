@@ -10,6 +10,7 @@ import {
   usageSchema,
   uuidSchema,
 } from "./common.js";
+import { connectorTaskStateSchema } from "./connector-task.js";
 import { skippedActionsSchema } from "./notifications.js";
 import {
   SEMVER_PATTERN as SKILL_SEMVER_PATTERN,
@@ -53,6 +54,8 @@ export const KAIJU_EVENT_TYPES = [
   "tool.call",
   // KOBE-985: a connector tool's progress, relayed by mcp-proxy (server-written, rate-limited).
   "tool.progress",
+  // KOBE-987: a connector answered a tool call with a long-running task, parked by the server.
+  "tool.task",
   "tool.result",
   "approval.requested",
   "approval.resolved",
@@ -267,6 +270,18 @@ export const EVENT_PAYLOAD_SCHEMAS = {
     progress: z.number().nonnegative().finite(),
     total: z.number().positive().finite().optional(),
     message: z.string().max(TOOL_PROGRESS_MESSAGE_MAX).optional(),
+  }),
+  /**
+   * KOBE-987 (MCP-5): the connector answered this call with a long-running task (MCP Tasks
+   * extension), which the server stored and polls in the background (TK-1, park and resume).
+   * Written by the server only. `task` is Kaiju's id for it (`GET /v1/threads/{id}/connector-tasks`
+   * has its state from then on, also after the run ended).
+   */
+  "tool.task": z.strictObject({
+    tool_call_id: idSchema,
+    tool: z.string().min(1).max(256),
+    task: uuidSchema,
+    state: connectorTaskStateSchema,
   }),
   "tool.result": z.strictObject({
     tool_call_id: idSchema,

@@ -2,14 +2,15 @@ import { randomUUID } from "node:crypto";
 import {
   appToolGrants,
   connectorGrants,
+  connectorTasks,
   connectorUiResources,
   connectors,
-  mcpElicitations,
-  runs,
   teamConnectors,
   threadConnectorsOff,
   threads,
   users,
+  mcpElicitations,
+  runs,
 } from "../../schema/index.js";
 import type { connectors as connectorsDomain } from "../../tenancy/connectors.js";
 import type { ProbeFixture } from "./types.js";
@@ -95,6 +96,36 @@ export const connectorsFixtures: Record<(typeof connectorsDomain.team)[number], 
       annotations: { destructiveHint: true },
       templatePinnedHash: hash,
       grantedBy: userId,
+    });
+  },
+  connector_tasks: async (tx, teamId) => {
+    // A task a connector started for a conversation's tool call (KOBE-987), still being polled.
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    const [thread] = await tx
+      .insert(threads)
+      .values({ teamId, ownerUserId: userId, title: "Probe" })
+      .returning({ id: threads.id });
+    const [connector] = await tx
+      .insert(connectors)
+      .values({ name: `probe-${randomUUID().slice(0, 8)}`, url: "https://mcp.probe.test/mcp" })
+      .returning({ id: connectors.id });
+    if (!thread || !connector) throw new Error("probe: insert returned nothing");
+    const now = new Date();
+    await tx.insert(connectorTasks).values({
+      teamId,
+      threadId: thread.id,
+      runId: randomUUID(),
+      toolCallId: "tc_probe",
+      userId,
+      connectorId: connector.id,
+      tool: "build",
+      piName: "mcp__probe__build",
+      taskId: `task-${randomUUID()}`,
+      state: "working",
+      pollIntervalMs: 5_000,
+      expiresAt: new Date(now.getTime() + 3_600_000),
+      nextPollAt: now,
     });
   },
   mcp_elicitations: async (tx, teamId) => {

@@ -25,7 +25,7 @@ import { logger } from "../logger.js";
 import { createPgReconcileLock, type ReconcileLock } from "../sandbox/reconcile-lock.js";
 import { applyDrift, approvedHash } from "./drift.js";
 import { buildSnapshot } from "./pin.js";
-import type { ConnectorProbe } from "./probe.js";
+import type { ConnectorProbe, ProbeResult } from "./probe.js";
 import type { RefreshSupport } from "./grants.js";
 import {
   auditProbeCredential,
@@ -33,6 +33,15 @@ import {
   probeSecret,
   type ProbeCredential,
 } from "./probe-credential.js";
+import { loadSkills, writeSkillDrift } from "./skill-store.js";
+import {
+  applySkillDrift,
+  declaresSkills,
+  goneCandidates,
+  liveSkills,
+  type LiveSkills,
+  type SkillDrift,
+} from "./skills.js";
 import { loadTemplates, writeTemplateDrift } from "./template-store.js";
 import {
   applyTemplateDrift,
@@ -63,6 +72,14 @@ import {
  * The probe also reports the MCP protocol it negotiated (KOBE-1012), which replaces the stored
  * one. A changed era or version is audited (`mcp.connector.protocol_changed`) and never held for
  * re-approval (Chris D-2); tool changes found by the same probe follow the drift rules as ever.
+ *
+ * Skills over MCP (KOBE-1017, MS-B; spec mcp-skills §5.5): when the stored `server/discover`
+ * result declares the skills extension, the same probe lists the connector's skills and
+ * {@link applySkillDrift} applies the listing to `connector_skills` in the same transaction (a
+ * savepoint, like templates). A skill missing from a complete listing is asked about with
+ * `skills/get` first and is `gone` only when the server does not know it; a truncated listing is
+ * partial and marks nothing gone. A pass that cannot list them (`skillsSkipped`) leaves them
+ * alone and is `mcp.connector.skills_skipped` when the skip begins.
  */
 export const CONNECTOR_REFRESH_LOCK = "kobe.connector-refresh";
 
@@ -83,9 +100,16 @@ export const connectorRefreshLocks =
       connectorRefreshLockName(connectorId),
     );
 
-/** Why the template part of a pass did not run (the tools still refreshed). */
+/** Why the template (or skills) part of a pass did not run (the tools still refreshed). */
 interface TemplatesSkipped {
   readonly templatesSkipped?: string;
+  readonly skillsSkipped?: string;
+}
+
+export interface SkillCounts {
+  readonly changed: number;
+  readonly added: number;
+  readonly removed: number;
 }
 
 export type RefreshOutcome =
@@ -101,6 +125,8 @@ export type RefreshOutcome =
         readonly removed: number;
         readonly invalid: number;
       };
+      /** Skills over MCP (KOBE-1017): present when the connector's skills drifted. */
+      readonly skills?: SkillCounts;
     } & TemplatesSkipped)
   | { readonly status: "skipped"; readonly reason: string };
 
@@ -172,6 +198,7 @@ const passState = (
   templatesSkipped: string | undefined,
   protocol: ConnectorProtocol | undefined,
   excluded: readonly ExcludedTool[],
+  skillsSkipped: string | undefined,
 ) => ({
   refreshSkipped: null,
   // The live tools left out for invalid x-mcp-header declarations (KOBE-1013).
@@ -179,6 +206,7 @@ const passState = (
   refreshedAt: sql`now()`,
   pinVersion: 2,
   templatesSkipped: templatesSkipped ?? null,
+  skillsSkipped: skillsSkipped ?? null,
   ...(protocol === undefined ? {} : protocolColumns(protocol)),
 });
 
@@ -188,10 +216,11 @@ const markRefreshed = (
   templatesSkipped: string | undefined,
   protocol: ConnectorProtocol | undefined,
   excluded: readonly ExcludedTool[],
+  skillsSkipped: string | undefined,
 ) =>
   tx
     .update(connectors)
-    .set(passState(templatesSkipped, protocol, excluded))
+    .set(passState(templatesSkipped, protocol, excluded, skillsSkipped))
     .where(eq(connectors.id, connectorId));
 
 /**
@@ -239,6 +268,120 @@ async function noteTemplatesSkipped(
   });
 }
 
+/** The start of a skills skip (or a new reason) is audited and warned about; a repeat is not. */
+async function noteSkillsSkipped(
+  tx: KaijuTx,
+  connector: { readonly id: string; readonly name: string; readonly before: string | null },
+  reason: string | undefined,
+): Promise<void> {
+  if (reason === undefined || reason === connector.before) return;
+  logger.warn({ connectorId: connector.id, reason }, "connector skills not listed");
+  await recordAudit(tx, {
+    action: "mcp.connector.skills_skipped",
+    actor: SYSTEM_ACTOR,
+    target: { connectorId: connector.id, name: connector.name, reason },
+  });
+}
+
+/** What the probe said about skills, with the `skills/get` checks of missing ones done. */
+type SkillsPart =
+  { readonly live: LiveSkills; readonly gone: ReadonlySet<string> } | { readonly skipped: string };
+
+/** Reasons a probe has no skills that are no failure: nothing to list, nothing stored changes. */
+const NOTHING_TO_LIST = new Set(["legacy", "not_declared"]);
+
+/**
+ * The skills part of a pass, outside the transaction (it may call the proxy): undefined when
+ * nothing is to be listed (the extension is not declared, or a prober that reports no skills).
+ */
+async function probeSkills(
+  db: KaijuDb,
+  prober: ConnectorProbe,
+  connector: { readonly id: string; readonly url: string },
+  secret: ReturnType<typeof probeSecret>,
+  probed: Extract<ProbeResult, { ok: true }>,
+): Promise<SkillsPart | undefined> {
+  if (probed.skills === undefined) {
+    const reason = probed.skillsSkipped;
+    return reason === undefined || NOTHING_TO_LIST.has(reason) ? undefined : { skipped: reason };
+  }
+  const live = liveSkills(probed.skills);
+  const gone = new Set<string>();
+  const check = prober.checkSkill?.bind(prober);
+  if (check === undefined) return { live, gone };
+  for (const uri of goneCandidates(await loadSkills(db, connector.id), live)) {
+    const presence = await check(
+      connector.url,
+      secret?.value,
+      connector.id,
+      secret?.kind ?? "api_key",
+      uri,
+    );
+    if (presence === "gone") gone.add(uri);
+  }
+  return { live, gone };
+}
+
+/**
+ * Skill drift under the connector's row lock, in a savepoint: if writing fails, the skills stay
+ * as they were and the tools' refresh goes on. `first`: the connector had no skills stored.
+ */
+async function driftSkills(
+  tx: KaijuTx,
+  connectorId: string,
+  part: { readonly live: LiveSkills; readonly gone: ReadonlySet<string> },
+): Promise<
+  | { readonly ok: true; readonly drift: SkillDrift; readonly first: boolean }
+  | { readonly ok: false }
+> {
+  try {
+    return await tx.transaction(async (sp) => {
+      const stored = await loadSkills(sp, connectorId, { forUpdate: true });
+      const drift = applySkillDrift(stored, part.live, part.gone);
+      await writeSkillDrift(sp, connectorId, drift);
+      return { ok: true as const, drift, first: stored.length === 0 };
+    });
+  } catch (err) {
+    logger.warn({ err, connectorId }, "connector skills refresh failed; tools still refreshed");
+    return { ok: false };
+  }
+}
+
+/** The first listing (`skills_pinned`) and every newly declined skill are audited. */
+async function noteSkillsListed(
+  tx: KaijuTx,
+  connector: { readonly id: string; readonly name: string },
+  run: { readonly drift: SkillDrift; readonly first: boolean },
+  live: LiveSkills,
+): Promise<void> {
+  if (run.first && live.pins.length + live.declined.length > 0) {
+    await recordAudit(tx, {
+      action: "mcp.connector.skills_pinned",
+      actor: SYSTEM_ACTOR,
+      target: {
+        connectorId: connector.id,
+        name: connector.name,
+        skills: live.pins.length,
+        declined: live.declined.length,
+        truncated: live.truncated,
+      },
+    });
+  }
+  for (const d of run.drift.declined) {
+    await recordAudit(tx, {
+      action: "mcp.connector.skill_declined",
+      actor: SYSTEM_ACTOR,
+      target: {
+        connectorId: connector.id,
+        name: connector.name,
+        skillUri: d.uri,
+        ...(d.name === undefined ? {} : { skillName: d.name }),
+        reason: d.reason,
+      },
+    });
+  }
+}
+
 export async function refreshConnector(
   db: KaijuDb,
   prober: ConnectorProbe,
@@ -246,19 +389,35 @@ export async function refreshConnector(
   options: RefreshOptions = {},
 ): Promise<RefreshOutcome> {
   const [row] = await db
-    .select({ name: connectors.name, url: connectors.url })
+    .select({
+      name: connectors.name,
+      url: connectors.url,
+      protocolEra: connectors.protocolEra,
+      protocolVersion: connectors.protocolVersion,
+      protocolDiscover: connectors.protocolDiscover,
+    })
     .from(connectors)
     .where(refreshable(connectorId));
   if (!row) return skipped("not_pinned");
+  const wantSkills = declaresSkills(connectorProtocolOf(row));
 
   const credential =
     options.credential ??
     (await periodicCredential(db, options.envelope, connectorId, row.name, options.oauthRefresh));
   const secret = probeSecret(credential);
-  const probed = await prober.probe(row.url, secret?.value, connectorId, secret?.kind);
+  const probed = await prober.probe(
+    row.url,
+    secret?.value,
+    connectorId,
+    secret?.kind,
+    wantSkills ? { skills: true } : undefined,
+  );
   if (!probed.ok) return recordSkip(db, connectorId, row, probed.failure);
   const live = buildSnapshot(row.name, probed.tools);
   if (!live.ok) return recordSkip(db, connectorId, row, live.failure);
+  const skillsPart = wantSkills
+    ? await probeSkills(db, prober, { id: connectorId, url: row.url }, secret, probed)
+    : undefined;
   // A prober that reports no templates, or skipped them, leaves them alone.
   const liveUi: LiveEntry[] | undefined =
     probed.uiResources === undefined ? undefined : liveTemplates(live.tools, probed.uiResources);
@@ -272,6 +431,7 @@ export async function refreshConnector(
         snapshot: connectors.toolsSnapshot,
         pinVersion: connectors.pinVersion,
         templatesSkipped: connectors.templatesSkipped,
+        skillsSkipped: connectors.skillsSkipped,
         protocolEra: connectors.protocolEra,
         protocolVersion: connectors.protocolVersion,
         protocolDiscover: connectors.protocolDiscover,
@@ -293,6 +453,31 @@ export async function refreshConnector(
       { id: connectorId, name: locked.name, before: locked.templatesSkipped },
       notes.templatesSkipped,
     );
+    const skillRun =
+      skillsPart !== undefined && "live" in skillsPart
+        ? await driftSkills(tx, connectorId, skillsPart)
+        : undefined;
+    const skillsSkipped =
+      skillsPart !== undefined && "skipped" in skillsPart
+        ? skillsPart.skipped
+        : skillRun?.ok === false
+          ? "write_failed"
+          : undefined;
+    await noteSkillsSkipped(
+      tx,
+      { id: connectorId, name: locked.name, before: locked.skillsSkipped },
+      skillsSkipped,
+    );
+    if (skillRun?.ok === true && skillsPart !== undefined && "live" in skillsPart) {
+      await noteSkillsListed(tx, { id: connectorId, name: locked.name }, skillRun, skillsPart.live);
+    }
+    // The first listing is `skills_pinned`, not drift: every skill in it waits for review.
+    const sk = skillRun?.ok === true && !skillRun.first ? skillRun.drift : undefined;
+    const skillEvents = sk ? sk.changed.length + sk.added.length + sk.removed.length : 0;
+    const skillCounts: SkillCounts = sk
+      ? { changed: sk.changed.length, added: sk.added.length, removed: sk.removed.length }
+      : { changed: 0, added: 0, removed: 0 };
+    const skillNotes = skillsSkipped === undefined ? {} : { skillsSkipped };
     const toolEvents = drift.changed.length + drift.added.length + drift.removed.length;
     const templateEvents =
       ui.changed.length + ui.added.length + ui.removed.length + ui.invalid.length;
@@ -305,20 +490,29 @@ export async function refreshConnector(
       toolEvents + templateEvents > 0,
     );
     // A drifted tool returning to its approval rewrites the rows without being an event.
-    if (toolEvents + templateEvents === 0 && toolsSame) {
-      await markRefreshed(tx, connectorId, notes.templatesSkipped, protocol, live.excluded);
-      return { status: "unchanged", ...notes };
+    if (toolEvents + templateEvents + skillEvents === 0 && toolsSame) {
+      await markRefreshed(
+        tx,
+        connectorId,
+        notes.templatesSkipped,
+        protocol,
+        live.excluded,
+        skillsSkipped,
+      );
+      return { status: "unchanged", ...notes, ...skillNotes };
     }
     await tx
       .update(connectors)
       .set({
         toolsSnapshot: drift.tools,
         toolsHash: approvedHash(drift.tools),
-        ...passState(notes.templatesSkipped, protocol, live.excluded),
+        ...passState(notes.templatesSkipped, protocol, live.excluded, skillsSkipped),
         updatedAt: sql`now()`,
       })
       .where(eq(connectors.id, connectorId));
-    if (toolEvents + templateEvents === 0) return { status: "unchanged", ...notes };
+    if (toolEvents + templateEvents + skillEvents === 0) {
+      return { status: "unchanged", ...notes, ...skillNotes };
+    }
     await recordAudit(tx, {
       action: "mcp.connector.drift",
       actor: SYSTEM_ACTOR,
@@ -334,6 +528,9 @@ export async function refreshConnector(
           removed: ui.removed,
           invalid: ui.invalid,
         },
+        ...(sk && skillEvents > 0
+          ? { skills: { changed: [...sk.changed], added: [...sk.added], removed: [...sk.removed] } }
+          : {}),
       },
     });
     return {
@@ -347,7 +544,9 @@ export async function refreshConnector(
         removed: ui.removed.length,
         invalid: ui.invalid.length,
       },
+      ...(skillEvents > 0 ? { skills: skillCounts } : {}),
       ...notes,
+      ...skillNotes,
     };
   });
   // KOBE-642: any grant the pass made void (a tool that left the connector) goes now, audited.

@@ -623,6 +623,11 @@ export class Thread {
     run.resolveEnded();
   }
 
+  /** Resolves once the model file writes asked for so far (e.g. clearing the run id) are on disk. */
+  modelFileSettled(): Promise<void> {
+    return this.#modelFile?.settled() ?? Promise.resolve();
+  }
+
   runEnded(): Promise<void> {
     return this.#run?.ended ?? Promise.resolve();
   }

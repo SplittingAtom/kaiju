@@ -3,6 +3,7 @@ import type { SessionSigningKey } from "@kaiju/session-token";
 import type { Envelope } from "@kaiju/db";
 import type { ScoreSink } from "@kaiju/telemetry";
 import type { AppCaller } from "./apps/app-caller.js";
+import type { TaskCaller } from "./mcp/tasks/caller.js";
 import type { ApprovalKeyring, ApprovalServiceOptions } from "./approvals/index.js";
 import type { ForwardDestination } from "./audit/forward/types.js";
 import type { AgentLimits } from "./deps.js";
@@ -104,6 +105,11 @@ export interface ServerDepsOptions {
   readonly connectorProbe?: ConnectorProbe;
   /** MCP Apps' own calls through the MCP proxy (KOBE-436); unset = every app call fails. */
   readonly appCaller?: AppCaller;
+  /**
+   * Parked connector tasks' polls and cancels through the MCP proxy (KOBE-987); unset: tasks are
+   * not parked (the proxy does not declare the Tasks extension) and nothing is polled.
+   */
+  readonly taskCaller?: TaskCaller;
   /** MCP proxy re-check seams (KOBE-58). */
   readonly mcp?: { readonly now?: () => Date };
   /**

@@ -34,6 +34,7 @@ describe("Kaiju Event Stream types", () => {
       "reasoning.delta",
       "tool.call",
       "tool.progress",
+      "tool.task",
       "tool.result",
       "approval.requested",
       "approval.resolved",
@@ -212,6 +213,28 @@ describe("tool.progress (KOBE-985, MCP-3)", () => {
     const long = "x".repeat(TOOL_PROGRESS_MESSAGE_MAX + 1);
     expect(schema.safeParse({ ...base, message: long }).success).toBe(false);
     expect(schema.safeParse({ ...base, input: {} }).success).toBe(false);
+  });
+});
+
+describe("tool.task (KOBE-987, MCP-5)", () => {
+  const schema = EVENT_PAYLOAD_SCHEMAS["tool.task"];
+  const base = {
+    tool_call_id: "tc_9",
+    tool: "mcp__ci__build",
+    task: "7d7c5b0e-1f43-4a39-9b52-2f1f3c0a9e11",
+    state: "working",
+  };
+
+  it("names the call, Kaiju's task id and its state", () => {
+    expect(schema.safeParse(base).success).toBe(true);
+    expect(schema.safeParse({ ...base, state: "input_required" }).success).toBe(true);
+    expect(isTerminalEventType("tool.task")).toBe(false);
+  });
+
+  it("rejects an unknown state, a non-uuid task and extra keys", () => {
+    expect(schema.safeParse({ ...base, state: "done" }).success).toBe(false);
+    expect(schema.safeParse({ ...base, task: "task-1" }).success).toBe(false);
+    expect(schema.safeParse({ ...base, task_id: "task-1" }).success).toBe(false);
   });
 });
 

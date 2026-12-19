@@ -65,9 +65,10 @@ export type UpstreamResult =
 /**
  * Which Kaiju path an upstream session serves, for its span (KOBE-527/528): a sandbox's MCP call,
  * the server's pinning probe, an MCP App's own call, or the server's read of a connector skill's
- * files (KOBE-1016). Default: `mcp` for a call, `probe` for a list.
+ * files (KOBE-1016), or the server's poll or cancel of a connector task (KOBE-987). Default:
+ * `mcp` for a call, `probe` for a list.
  */
-export type UpstreamKind = "mcp" | "probe" | "app" | "skill";
+export type UpstreamKind = "mcp" | "probe" | "app" | "skill" | "task";
 
 export interface UpstreamBase {
   readonly url: string;
@@ -93,6 +94,12 @@ export interface UpstreamBase {
    * only, never on tool calls.
    */
   readonly declareSkills?: boolean;
+  /**
+   * Declare the Tasks extension (`io.modelcontextprotocol/tasks`, KOBE-987) and accept a `task`
+   * answer to `tools/call`: set only when the server's allow says it can park the call, and on the
+   * server's own `tasks/get` / `tasks/cancel` requests.
+   */
+  readonly declareTasks?: boolean;
 }
 
 export interface UpstreamCall extends UpstreamBase {
@@ -145,6 +152,11 @@ export interface UpstreamClient {
    * Server-mediated only (`/internal/v1/skill-files`).
    */
   readSkillFiles(call: UpstreamBase, request: SkillFilesRequest): Promise<SkillFilesOutcome>;
+  /**
+   * KOBE-987: one Tasks-extension request (`tasks/get` or `tasks/cancel`) for a task the upstream
+   * created; the raw result (tasks.ts bounds it). Modern era only.
+   */
+  taskRequest(call: UpstreamBase, request: TaskRequest): Promise<UpstreamResult>;
   /** Session DELETEs still in flight (bounded by `maxPendingDeletes`). */
   readonly pendingDeletes: number;
   close(): Promise<void>;
@@ -157,6 +169,11 @@ export interface ListToolsOptions {
    * Declares the skills extension for the session.
    */
   readonly skills?: boolean;
+}
+
+export interface TaskRequest {
+  readonly method: "tasks/get" | "tasks/cancel";
+  readonly taskId: string;
 }
 
 export interface SkillFilesRequest {

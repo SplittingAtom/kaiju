@@ -18,6 +18,76 @@ const make = (respond: () => Response | Promise<Response>) => {
 };
 
 describe("createProxyProbe", () => {
+  it("asks for skills only when told, and passes the listing on (KOBE-1017)", async () => {
+    const skills = [{ uri: "skill://a/SKILL.md" }];
+    const { probe, seen } = make(() =>
+      Response.json({
+        ok: true,
+        tools: [],
+        skills,
+        skills_invalid: [{ index: 1, reason: "dynamic" }],
+        skills_truncated: true,
+      }),
+    );
+    expect(await probe.probe("https://x", undefined, ID, "api_key", { skills: true })).toEqual({
+      ok: true,
+      tools: [],
+      skills: { entries: skills, invalid: [{ index: 1, reason: "dynamic" }], truncated: true },
+    });
+    expect(JSON.parse(String(seen[0]?.init.body))).toMatchObject({ skills: true });
+    await probe.probe("https://x", undefined, ID);
+    expect(JSON.parse(String(seen[1]?.init.body))).not.toHaveProperty("skills");
+    // Without the option, a listing is not passed on.
+    expect(await probe.probe("https://x", undefined, ID)).not.toHaveProperty("skills");
+  });
+
+  it("passes the proxy's skills skip on, and retries without skills on an older proxy", async () => {
+    const skipped = make(() => Response.json({ ok: true, tools: [], skills_skipped: "rpc_error" }));
+    expect(
+      await skipped.probe.probe("https://x", undefined, ID, "api_key", { skills: true }),
+    ).toEqual({ ok: true, tools: [], skillsSkipped: "rpc_error" });
+    let calls = 0;
+    const old = make(() => {
+      calls += 1;
+      return calls === 1
+        ? new Response("", { status: 400 })
+        : Response.json({ ok: true, tools: [] });
+    });
+    expect(await old.probe.probe("https://x", undefined, ID, "api_key", { skills: true })).toEqual({
+      ok: true,
+      tools: [],
+      skillsSkipped: "proxy_outdated",
+    });
+    expect(JSON.parse(String(old.seen[1]?.init.body))).toEqual({
+      connector_id: ID,
+      url: "https://x",
+      ui_resources: true,
+    });
+  });
+
+  it("checks a missing skill with skills/get and no files (KOBE-1017)", async () => {
+    const answers = [
+      Response.json({ ok: true, skill: {}, files: [] }),
+      Response.json({ ok: false, failure: "skill_not_found" }),
+      Response.json({ ok: false, failure: "timeout" }),
+      new Response("", { status: 503 }),
+    ];
+    const { probe, seen } = make(() => answers.shift() ?? new Response("", { status: 500 }));
+    const check = (uri: string) => probe.checkSkill?.("https://x", "sk-1", ID, "access_token", uri);
+    expect(await check("skill://a/SKILL.md")).toBe("present");
+    expect(await check("skill://b/SKILL.md")).toBe("gone");
+    expect(await check("skill://c/SKILL.md")).toBe("unknown");
+    expect(await check("skill://d/SKILL.md")).toBe("unknown");
+    expect(seen[0]?.url).toBe("http://proxy/internal/v1/skill-files");
+    expect(JSON.parse(String(seen[0]?.init.body))).toEqual({
+      connector_id: ID,
+      url: "https://x",
+      uri: "skill://a/SKILL.md",
+      files: [],
+      access_token: "sk-1",
+    });
+  });
+
   it("posts the URL with the internal key and returns the tools", async () => {
     const { probe, seen } = make(() => Response.json({ ok: true, tools: [{ name: "a" }] }));
     expect(await probe.probe("https://mcp.example/x", undefined, ID)).toEqual({

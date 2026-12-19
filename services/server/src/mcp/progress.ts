@@ -39,14 +39,8 @@ export async function reportProgress(
   connectorId: string,
   report: ProgressReportBody,
 ): Promise<ProgressOutcome> {
-  const claims = verifyProgressTicket(deps.key, report.ticket, deps.now?.() ?? new Date());
-  if (
-    !claims ||
-    claims.sandboxId !== principal.sandboxId ||
-    claims.teamId !== principal.teamId ||
-    claims.userId !== principal.userId ||
-    claims.connectorId !== connectorId
-  ) {
+  const claims = ticketClaims(deps, principal, connectorId, report.ticket);
+  if (!claims) {
     logger.warn({ sandboxId: principal.sandboxId, connectorId }, "mcp progress: ticket refused");
     return "ticket_invalid";
   }
@@ -76,6 +70,29 @@ export async function reportProgress(
     if (err instanceof AppendError && err.code === "run_finished") return "ended";
     throw err;
   }
+}
+
+/**
+ * The ticket's claims when it is valid, unexpired and names the reporting sandbox, its team and
+ * user, and this connector (also KOBE-987's task reports).
+ */
+export function ticketClaims(
+  deps: Pick<ProgressDeps, "key" | "now">,
+  principal: McpPrincipal,
+  connectorId: string,
+  ticket: string,
+): ProgressClaims | undefined {
+  const claims = verifyProgressTicket(deps.key, ticket, deps.now?.() ?? new Date());
+  if (
+    !claims ||
+    claims.sandboxId !== principal.sandboxId ||
+    claims.teamId !== principal.teamId ||
+    claims.userId !== principal.userId ||
+    claims.connectorId !== connectorId
+  ) {
+    return undefined;
+  }
+  return claims;
 }
 
 /** The run is still going (a stopped, cancelled, failed or completed run is not). */

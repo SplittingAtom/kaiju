@@ -22,6 +22,7 @@ import { threadFileLinkRoutes, workspaceFileThreadRoutes } from "../routes/threa
 import { runUsageRoutes, threadUsageRoutes } from "../routes/usage.js";
 import { runEventsRoutes } from "../routes/run-events.js";
 import { threadAppResultRoutes } from "../routes/thread-app-results.js";
+import { connectorTaskRoutes } from "../routes/connector-tasks.js";
 import { threadAppCardRoutes } from "../routes/thread-app-cards.js";
 import { threadLearnRoutes } from "../routes/thread-learn.js";
 import { threadFileEditRoutes } from "../routes/thread-file-edits.js";
@@ -113,6 +114,8 @@ describe("OpenAPI document (KOBE-34 ac-1)", () => {
         ...mountedOperations("/v1/threads", threadNotebookRoutes(fakeDeps)),
         ...mountedOperations("/v1/threads", threadRetentionRoutes(fakeDeps)),
         ...mountedOperations("/v1/threads", threadConnectorRoutes(fakeDeps)),
+        // Parked connector tasks (KOBE-987).
+        ...mountedOperations("/v1/threads", connectorTaskRoutes(fakeDeps)),
         ...mountedOperations("/v1/threads", threadSkillRoutes(fakeDeps)),
       ].sort(),
     );

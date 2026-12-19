@@ -239,7 +239,8 @@ describe("the registry publisher `kaiju` (KOBE-831, ac-1)", () => {
         `SELECT e.enumlabel AS l FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid
           WHERE t.typname = 'registry_publisher' ORDER BY e.enumsortorder`,
       ),
-    ).toEqual([{ l: "kaiju" }, { l: "maintainer" }, { l: "site" }]);
+      // `connector` came later (KOBE-1018, migration 0302), after the rename.
+    ).toEqual([{ l: "kaiju" }, { l: "maintainer" }, { l: "site" }, { l: "connector" }]);
     const { ids } = site(0);
     expect(
       await rows(0, `SELECT id, publisher::text AS p FROM registry_skills ORDER BY name`),

@@ -71,6 +71,9 @@ const decisionSchema = z.discriminatedUnion("decision", [
     // KOBE-986 (EL-2): the connector may ask the member for input during this call (relayed
     // under the progress ticket); absent: elicitation is not declared.
     elicitation: z.object({ enabled: z.literal(true) }).optional(),
+    // KOBE-987: the server parks a call its connector answers with a task (reported under the
+    // progress ticket); absent or false from an older server: the Tasks extension is not declared.
+    tasks: z.boolean().optional(),
   }),
   z.object({
     decision: z.literal("deny"),
@@ -223,7 +226,30 @@ export interface PolicyServer {
     ticket: string,
     cancel?: boolean,
   ): Promise<ElicitationAnswer>;
+  /**
+   * KOBE-987: the connector answered the call with a task; the server stores it (under the
+   * allow's progress ticket) and polls it. `stored`: the server took it; `ended`: the run was
+   * stopped meanwhile (cancel the task); `unavailable`: not stored (cancel it too). Never throws.
+   * Optional: older test doubles omit it.
+   */
+  reportTask?(
+    token: string,
+    connectorId: string,
+    ticket: string,
+    task: TaskReport,
+  ): Promise<TaskReportAnswer>;
 }
+
+/** What the proxy reports of a created task (bounded by tasks.ts). */
+export interface TaskReport {
+  readonly task_id: string;
+  readonly status: string;
+  readonly status_message?: string;
+  readonly ttl_ms: number | null;
+  readonly poll_interval_ms?: number;
+}
+
+export type TaskReportAnswer = "stored" | "ended" | "unavailable";
 
 export interface PolicyServerOptions {
   readonly baseUrl: string;
@@ -466,6 +492,38 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     }
   }
 
+  async function reportTask(
+    token: string,
+    connectorId: string,
+    ticket: string,
+    task: TaskReport,
+  ): Promise<TaskReportAnswer> {
+    try {
+      const res = await doFetch(
+        `${options.baseUrl}/internal/v1/mcp/connectors/${encodeURIComponent(connectorId)}/tasks`,
+        {
+          method: "POST",
+          headers: injectTraceHeaders(
+            withLegacyHeaderNames({
+              authorization: `Bearer ${options.internalKey}`,
+              "kaiju-sandbox-token": token,
+              "content-type": "application/json",
+            }),
+          ),
+          body: JSON.stringify({ ticket, task }),
+          signal: AbortSignal.timeout(options.timeoutMs),
+          redirect: "error",
+        },
+      );
+      await res.body?.cancel();
+      if (res.status === 409) return "ended";
+      return res.status === 201 ? "stored" : "unavailable";
+    } catch (error) {
+      options.onError?.(error);
+      return "unavailable";
+    }
+  }
+
   const callBody = (query: Omit<CallQuery, "connectorId">) => ({
     tool: query.tool,
     arguments: query.arguments,
@@ -486,6 +544,7 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
         `/connectors/${encodeURIComponent(connectorId)}/elicitations/${encodeURIComponent(id)}`,
         cancel === true ? { ticket, cancel: true } : { ticket },
       ),
+    reportTask,
     kaijuList: (token, builtin = "kaiju") =>
       post(`/${builtinPath(builtin)}/list`, token, undefined, toolsResponseSchema),
     kaijuCall: (token, query, builtin = "kaiju") =>

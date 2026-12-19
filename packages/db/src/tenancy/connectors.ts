@@ -7,17 +7,25 @@ export const connectors = defineDomain({
   // A conversation's connectors turned off by its owner (KOBE-451). A team admin's grant letting one
   // MCP App call one write tool (KOBE-642).
   // A connector's requests for a member's input during a call (KOBE-986): they follow their run.
+  // Connector tasks parked for a conversation (KOBE-987, MCP Tasks extension).
   team: [
     "team_connectors",
     "connector_grants",
     "thread_connectors_off",
     "app_tool_grants",
     "mcp_elicitations",
+    "connector_tasks",
   ],
   // A member's own credential for a connector, set once for the whole Site and used in every
   // Workspace that enables it (KOBE-934; sealed like connector_grants, bound to user + connector).
   user: ["member_connector_credentials"],
-  siteWide: ["connectors", "connector_site_keys", "connector_ui_resources"],
+  siteWide: [
+    "connectors",
+    "connector_site_keys",
+    "connector_ui_resources",
+    "connector_skills",
+    "connector_skill_reviews",
+  ],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no
     // team data. Deleting a connector cascades into every team's `team_connectors` row for it
@@ -28,6 +36,14 @@ export const connectors = defineDomain({
     // A connector's pinned MCP Apps `ui://` templates (KOBE-433): no team data; they cascade with
     // the connector.
     connector_ui_resources: ALL_PRIVILEGES,
+    // The skills a connector lists (KOBE-1017, Skills over MCP MS-B): URIs, frontmatter and file
+    // digests as listed, the review state; no team data, no file bytes, no per-member content
+    // (MS-8). They cascade with the connector.
+    connector_skills: ALL_PRIVILEGES,
+    // A Site admin's review of one connector skill manifest (KOBE-1018, MS-C): file paths,
+    // digests and sizes as fetched and the scan; the bytes live in the object store by digest.
+    // No team data; they cascade with the skill.
+    connector_skill_reviews: ALL_PRIVILEGES,
   },
   teamReferencing: {},
 });
