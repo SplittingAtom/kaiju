@@ -1,0 +1,5 @@
+title: Long connector tasks continue the conversation when they finish
+summary: When a connector runs a tool call as a long background task, the agent ends its turn and the card shows the task's status. Kaiju posts the result when the task finishes and the agent continues. Stop task cancels it.
+guide: connectors-and-apps.md#long-running-tasks
+audience: member
+icon: plug

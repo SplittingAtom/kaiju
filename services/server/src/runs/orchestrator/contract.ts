@@ -26,7 +26,12 @@ export interface ServerRunOrchestrator extends RunOrchestrator {
   submitMessage(
     actor: ActorContext,
     command: SubmitMessageCommand,
-    options?: { readonly clientKey?: string; readonly scheduled?: ScheduledSubmit },
+    options?: {
+      readonly clientKey?: string;
+      readonly scheduled?: ScheduledSubmit;
+      /** KOBE-987: the server posts a finished connector task's result (submit.ts). */
+      readonly connectorTask?: boolean;
+    },
   ): Promise<SubmitMessageResult>;
   /** The run an `interrupted` thread waits on (Retry), or null. */
   latestInterruptedRun(actor: ActorContext, threadId: string): Promise<RunSnapshot | null>;

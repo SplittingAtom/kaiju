@@ -561,5 +561,9 @@ async function allowCall(
     tool_call_id: k.toolCallId,
     ...(capture === undefined ? {} : { app_capture: { ticket: capture } }),
     ...(progress === undefined ? {} : { progress: { ticket: progress } }),
+    // KOBE-987: a task answer is parked, except for an MCP App's tool (its card needs the result).
+    ...(progress !== undefined && capture === undefined && deps.parkTasks === true
+      ? { tasks: true as const }
+      : {}),
   };
 }

@@ -25,6 +25,7 @@ import { siteSsoSettingsOpenApiPaths, siteSsoSettingsOpenApiSchemas } from "./si
 import { threadsOpenApiPaths, threadsOpenApiSchemas } from "./threads.js";
 import { threadFoldersOpenApiPaths, threadFoldersOpenApiSchemas } from "./thread-folders.js";
 import { threadFileLinksOpenApiPaths, threadFileLinksOpenApiSchemas } from "./thread-file-links.js";
+import { connectorTaskOpenApiPaths, connectorTaskOpenApiSchemas } from "./connector-tasks.js";
 import { usageOpenApiPaths, usageOpenApiSchemas } from "./usage.js";
 import {
   catalogOpenApiPaths,
@@ -88,6 +89,7 @@ export function openApiDocument(): Record<string, unknown> {
         ...teamDefaultAgentOpenApiPaths(),
         ...egressAccessOpenApiPaths(),
         ...threadFileLinksOpenApiPaths(),
+        ...connectorTaskOpenApiPaths(),
         ...semanticMemoryOpenApiPaths(),
         ...siteSsoSettingsOpenApiPaths(),
       },
@@ -116,6 +118,7 @@ export function openApiDocument(): Record<string, unknown> {
           ...teamDefaultAgentOpenApiSchemas(),
           ...egressAccessOpenApiSchemas(),
           ...threadFileLinksOpenApiSchemas(),
+          ...connectorTaskOpenApiSchemas(),
           ...semanticMemoryOpenApiSchemas(),
           ...siteSsoSettingsOpenApiSchemas(),
         },

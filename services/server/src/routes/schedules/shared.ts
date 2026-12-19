@@ -1,4 +1,8 @@
-import { imitatesAppContext, imitatesSkillRequest } from "@kaiju/protocol";
+import {
+  imitatesAppContext,
+  imitatesConnectorTaskResult,
+  imitatesSkillRequest,
+} from "@kaiju/protocol";
 import { listMemberships, withTeam, type KaijuTx } from "@kaiju/db";
 import { teamRoleAllows } from "../../authz/permissions.js";
 import type { ServerDeps } from "../../deps.js";
@@ -21,7 +25,7 @@ import {
  */
 export const MARKERS_REFUSED = "A prompt can't contain Kaiju's skill or app-context markers.";
 export const serverMarkers = (prompt: string) =>
-  imitatesSkillRequest(prompt) || imitatesAppContext(prompt);
+  imitatesSkillRequest(prompt) || imitatesAppContext(prompt) || imitatesConnectorTaskResult(prompt);
 
 /** A schedule's `@file` mentions checked against the owner's workspace now (KOBE-223 S3). */
 export async function mentionsAnswer(

@@ -89,6 +89,11 @@ export type McpCallDecision =
        * this signed ticket (`progress-ticket.ts`). Absent from a server without a progress key.
        */
       readonly progress?: { readonly ticket: string };
+      /**
+       * KOBE-987: the server parks the call if its connector answers with a task (the proxy
+       * declares the Tasks extension and reports the task under the progress ticket).
+       */
+      readonly tasks?: true;
     }
   | {
       readonly decision: "deny";
@@ -110,6 +115,8 @@ export interface McpDecideDeps {
   readonly captureKey?: Buffer;
   /** Signs progress tickets (KOBE-985); unset: no progress is relayed. */
   readonly progressKey?: Buffer;
+  /** KOBE-987: calls answered with a task are parked (needs `progressKey`). */
+  readonly parkTasks?: boolean;
   /**
    * The connector as enabled in the team (default `loadTeamConnector`, catalog.ts). The built-in Kaiju
    * connector (KOBE-619) supplies its catalog here instead of a pinned snapshot.

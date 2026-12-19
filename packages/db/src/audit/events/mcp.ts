@@ -137,6 +137,61 @@ export const MCP_EVENTS = {
    * `reason` is the deciding policy reason code (`approval_granted` when a signed approval was
    * verified and consumed); `approvalFailure` says why an approval did not authorise the call.
    */
+  /**
+   * KOBE-987 (MCP-5): a connector answered an allowed tool call with a long-running task (MCP
+   * Tasks extension), which Kaiju parked and polls. `taskRef` is Kaiju's id for it (never the
+   * upstream's task id). Never the input or result. Actor: the member whose sandbox made the call.
+   */
+  "mcp.task.created": event("team", {
+    taskRef: id,
+    connectorId: id,
+    userId: id,
+    tool: z.string().max(256).regex(PI_TOOL_NAME_PATTERN),
+    threadId: id,
+    runId: id,
+  }),
+  /**
+   * The task completed and its result was posted into the conversation as a new run
+   * (`resumedRunId`). Never the result. System actor.
+   */
+  "mcp.task.completed": event("team", {
+    taskRef: id,
+    connectorId: id,
+    userId: id,
+    tool: z.string().max(256).regex(PI_TOOL_NAME_PATTERN),
+    threadId: id,
+    resumedRunId: id,
+  }),
+  /**
+   * Kaiju sent `tasks/cancel` for the task: the run was stopped (`stopped`), the member stopped
+   * the task on its card (`member`), or the conversation was deleted (`thread_deleted`).
+   */
+  "mcp.task.cancelled": event("team", {
+    taskRef: id,
+    connectorId: id,
+    userId: id,
+    tool: z.string().max(256).regex(PI_TOOL_NAME_PATTERN),
+    threadId: id.optional(),
+    cause: z.enum(["stopped", "member", "thread_deleted"]),
+  }),
+  /**
+   * The task ended without a result in the conversation: the connector said it failed, it
+   * expired, polling it kept failing, or the conversation could not continue. System actor.
+   */
+  "mcp.task.failed": event("team", {
+    taskRef: id,
+    connectorId: id,
+    userId: id,
+    tool: z.string().max(256).regex(PI_TOOL_NAME_PATTERN),
+    threadId: id.optional(),
+    failure: z.enum([
+      "task_failed",
+      "expired",
+      "upstream_failed",
+      "resume_failed",
+      "not_connected",
+    ]),
+  }),
   "mcp.tool_call": event("team", {
     sandboxId: id,
     userId: id,

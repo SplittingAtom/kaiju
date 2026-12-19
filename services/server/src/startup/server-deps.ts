@@ -1,4 +1,5 @@
 import { createProxyAppCaller } from "../apps/app-caller.js";
+import { createProxyTaskCaller } from "../mcp/tasks/caller.js";
 import {
   createSwitchingScoreSink,
   createTelemetryController,
@@ -196,6 +197,8 @@ function apiServerDeps(
       ? {
           connectorProbe: createProxyProbe({ ...proxy, timeoutMs: PROBE_TIMEOUT_MS }),
           appCaller: createProxyAppCaller({ ...proxy, timeoutMs: PROBE_TIMEOUT_MS }),
+          // KOBE-987: parked connector tasks' polls and cancels.
+          taskCaller: createProxyTaskCaller({ ...proxy, timeoutMs: PROBE_TIMEOUT_MS }),
         }
       : {}),
     agents: { maxVersions: config.agentMaxVersions },

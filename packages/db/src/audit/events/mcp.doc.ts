@@ -45,6 +45,24 @@ export const MCP_EVENT_DOCS = {
     fields: "`sandboxId`, `userId`, `connectorId`, `reason`",
     when: "The MCP proxy asked to list the tools of a connector the team has not enabled; nothing is offered (KOBE-106), throttled per sandbox",
   },
+  "mcp.task.cancelled": {
+    fields:
+      "`taskRef`, `connectorId`, `userId`, `tool`, `threadId?`, `cause` (stopped, member, thread_deleted)",
+    when: "Kaiju sent `tasks/cancel` for a parked connector task (KOBE-987): the run was stopped, the member stopped the task on its card, or the conversation was deleted",
+  },
+  "mcp.task.completed": {
+    fields: "`taskRef`, `connectorId`, `userId`, `tool`, `threadId`, `resumedRunId`",
+    when: "A parked connector task completed and its result was posted into the conversation as a new run (KOBE-987). Never the result. System actor",
+  },
+  "mcp.task.created": {
+    fields: "`taskRef`, `connectorId`, `userId`, `tool`, `threadId`, `runId`",
+    when: "A connector answered an allowed tool call with a long-running task (MCP Tasks extension), which Kaiju parked and polls in the background (KOBE-987). `taskRef` is Kaiju's id, never the connector's task id; never the input or result",
+  },
+  "mcp.task.failed": {
+    fields:
+      "`taskRef`, `connectorId`, `userId`, `tool`, `threadId?`, `failure` (task_failed, expired, upstream_failed, resume_failed, not_connected)",
+    when: "A parked connector task ended without a result in the conversation (KOBE-987): the connector said it failed, it expired, polling it kept failing, the member's connection was gone, or the conversation could not continue. System actor",
+  },
   "mcp.tool_call": {
     fields:
       "`sandboxId`, `userId`, `connectorId`, `tool`, `runId?`, `threadId?`, `toolCallId?`, `decision` (allowed, denied), `reason`, `risk?`, `approvalId?`, `approvalFailure?`, `ruleId?`, `credential?` (none, member, member_site, site; allowed calls)",

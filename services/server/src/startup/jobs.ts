@@ -70,6 +70,7 @@ import { objectStorageStep } from "../workspace-deletion/object-storage.js";
 import { settlementStep } from "../workspace-deletion/settlement.js";
 import { verifyStep } from "../workspace-deletion/verify.js";
 import { expireSetupMode } from "../skills/quick-setup/mode.js";
+import { ConnectorTaskPoller } from "../mcp/tasks/poller.js";
 
 /** How often a run-out Skills Setup mode is switched off (KOBE-993). */
 const SETUP_MODE_SWEEP_MS = 60_000;
@@ -406,6 +407,7 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
       },
       () => retention.tick(),
     ),
+    ...connectorTaskJobs(o),
     // Pending approvals past their 1 h TTL whose waiting replica is gone (D29, KOBE-37).
     job(
       "approvals",
@@ -743,6 +745,33 @@ function skillJobs(o: ServerJobsOptions): ServerJob[] {
     ),
   );
   return jobs;
+}
+
+/**
+ * Parked connector tasks (KOBE-987, TK-1): every replica polls; a lease per task keeps two from
+ * working on one. Only where the MCP proxy's task route is configured.
+ */
+function connectorTaskJobs(o: ServerJobsOptions): ServerJob[] {
+  const { deps } = o;
+  const caller = deps.taskCaller;
+  if (caller === undefined) return [];
+  const poller = new ConnectorTaskPoller({
+    db: deps.database.db,
+    caller,
+    reveal: (teamId, userId, connectorId) => deps.mcp.revealForMember(teamId, userId, connectorId),
+    runs: deps.runs,
+    log: o.logger.child({ component: "connector-tasks" }),
+  });
+  return [
+    job(
+      "connector-tasks",
+      () => {
+        poller.start();
+        return () => poller.stop();
+      },
+      () => poller.tick(),
+    ),
+  ];
 }
 
 /** Every start-up job of a server replica, in start order. */
