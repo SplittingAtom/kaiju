@@ -2115,13 +2115,6 @@
       "when": 1797465107215,
       "tag": "0301_connector_skills",
       "breakpoints": true
-    },
-    {
-      "idx": 302,
-      "version": "7",
-      "when": 1797662730521,
-      "tag": "0302_connector_skill_reviews",
-      "breakpoints": true
     }
   ]
 }
