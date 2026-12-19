@@ -12,6 +12,7 @@ import { inputSummary } from "../../lib/chat/history";
 import type { LiveRun, ToolActivity } from "../../lib/chat/live";
 import { clockOffset } from "../../lib/chat/tool-clock";
 import { ToolProgress } from "./tool-progress";
+import { ToolCardTask } from "./thread-tasks";
 import type { KaijuMessageMeta } from "../../lib/chat/tree";
 import { cn } from "../../lib/utils";
 import { toneClass, type StatusTone } from "../ui/status";
@@ -405,6 +406,11 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         failed={outcome === "error" || outcome === "denied"}
         running={outcome === "running"}
       />
+      {props.toolName.startsWith("mcp__") && (
+        <div className="px-4 empty:hidden">
+          <ToolCardTask toolCallId={props.toolCallId} liveTask={activity.task?.task} />
+        </div>
+      )}
       {props.toolName.startsWith("mcp__") && (
         <ToolCardApp
           toolCallId={props.toolCallId}

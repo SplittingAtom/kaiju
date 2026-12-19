@@ -393,6 +393,9 @@ export const SITE_HIDDEN_TARGET_KEYS: ReadonlySet<string> = new Set([
   "fromThreadId",
   "runId",
   "retryOfRunId",
+  // KOBE-987 parked connector tasks: Kaiju's id of a conversation's task, and the run it resumed.
+  "taskRef",
+  "resumedRunId",
   "passId",
   "candidateId",
   "suggestionId",

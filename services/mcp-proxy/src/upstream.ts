@@ -8,6 +8,7 @@ import { inSession, type Next, type UpstreamTransport } from "./upstream-session
 import type {
   ListToolsOptions,
   SkillFilesRequest,
+  TaskRequest,
   UpstreamBase,
   UpstreamCall,
   UpstreamClient,
@@ -21,6 +22,7 @@ import { upstreamModelVisible } from "./visibility.js";
 export type {
   ListToolsOptions,
   SkillFilesRequest,
+  TaskRequest,
   UpstreamBase,
   UpstreamCall,
   UpstreamClient,
@@ -90,6 +92,7 @@ export function createUpstreamClient(options: UpstreamOptions): UpstreamClient {
     callTool: (call) => callTool(transport, call),
     listTools: (call, listOptions) => listTools(transport, call, listOptions),
     readSkillFiles: (call, request) => skillFiles(transport, call, request),
+    taskRequest: (call, request) => taskRequest(transport, call, request),
     get pendingDeletes() {
       return transport.pendingDeletes;
     },
@@ -135,6 +138,32 @@ const callTool = (t: UpstreamTransport, call: UpstreamCall): Promise<UpstreamRes
       call.onProgress === undefined ? undefined : { onProgress: call.onProgress },
     );
   });
+
+/**
+ * KOBE-987: `tasks/get` or `tasks/cancel` in a session that declares the Tasks extension. Only a
+ * modern-era upstream has tasks (D-6): a legacy session is refused before anything is sent.
+ */
+const taskRequest = (
+  t: UpstreamTransport,
+  call: UpstreamBase,
+  request: TaskRequest,
+): Promise<UpstreamResult> => {
+  let era: UpstreamEra["kind"] | undefined;
+  const watched: UpstreamBase = {
+    ...call,
+    kind: "task",
+    declareTasks: true,
+    onEra: (e) => {
+      era = e.kind;
+      call.onEra?.(e);
+    },
+  };
+  return inSession(t, watched, request.method, async (next) =>
+    era === "modern"
+      ? next(request.method, { taskId: request.taskId })
+      : { ok: false, failure: "unsupported_result" },
+  );
+};
 
 /**
  * The template part of a probe (KOBE-433): `ui_resources`, or `ui_resources_skipped` with a

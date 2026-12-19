@@ -39,14 +39,8 @@ export async function reportProgress(
   connectorId: string,
   report: ProgressReportBody,
 ): Promise<ProgressOutcome> {
-  const claims = verifyProgressTicket(deps.key, report.ticket, deps.now?.() ?? new Date());
-  if (
-    !claims ||
-    claims.sandboxId !== principal.sandboxId ||
-    claims.teamId !== principal.teamId ||
-    claims.userId !== principal.userId ||
-    claims.connectorId !== connectorId
-  ) {
+  const claims = ticketClaims(deps, principal, connectorId, report.ticket);
+  if (!claims) {
     logger.warn({ sandboxId: principal.sandboxId, connectorId }, "mcp progress: ticket refused");
     return "ticket_invalid";
   }
@@ -78,8 +72,31 @@ export async function reportProgress(
   }
 }
 
+/**
+ * The ticket's claims when it is valid, unexpired and names the reporting sandbox, its team and
+ * user, and this connector (also KOBE-987's task reports).
+ */
+export function ticketClaims(
+  deps: Pick<ProgressDeps, "key" | "now">,
+  principal: McpPrincipal,
+  connectorId: string,
+  ticket: string,
+): ProgressClaims | undefined {
+  const claims = verifyProgressTicket(deps.key, ticket, deps.now?.() ?? new Date());
+  if (
+    !claims ||
+    claims.sandboxId !== principal.sandboxId ||
+    claims.teamId !== principal.teamId ||
+    claims.userId !== principal.userId ||
+    claims.connectorId !== connectorId
+  ) {
+    return undefined;
+  }
+  return claims;
+}
+
 /** The run is still going (a stopped, cancelled, failed or completed run is not). */
-async function runActive(tx: KaijuTx, claims: ProgressClaims): Promise<boolean> {
+export async function runActive(tx: KaijuTx, claims: ProgressClaims): Promise<boolean> {
   const res = await tx.execute<{ status: string }>(sql`
     SELECT status FROM runs
      WHERE team_id = ${claims.teamId} AND id = ${claims.runId} AND thread_id = ${claims.threadId}`);
@@ -91,7 +108,7 @@ async function runActive(tx: KaijuTx, claims: ProgressClaims): Promise<boolean> 
  * The one call of the run with the ticket's Pi tool and canonical input that has no result yet;
  * undefined when there is none (Pi's `tool.call` not in yet) or several (identical calls).
  */
-async function openCallOf(tx: KaijuTx, claims: ProgressClaims): Promise<string | undefined> {
+export async function openCallOf(tx: KaijuTx, claims: ProgressClaims): Promise<string | undefined> {
   const res = await tx.execute<{ id: string; input: unknown }>(sql`
     SELECT c.payload->>'tool_call_id' AS id, c.payload->'input' AS input
       FROM run_events c

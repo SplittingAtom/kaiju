@@ -1,5 +1,6 @@
 import {
   imitatesAppContext,
+  imitatesConnectorTaskResult,
   imitatesSkillRequest,
   withItemReferences,
   withSkillRequest,
@@ -52,6 +53,11 @@ interface StagedAttachments {
 export interface SubmitOptions {
   readonly clientKey?: string;
   readonly scheduled?: ScheduledSubmit;
+  /**
+   * KOBE-987: the server posts a finished connector task's result (its own fixed message, the
+   * only text that may carry it); the thread owner's run continues the conversation.
+   */
+  readonly connectorTask?: boolean;
 }
 
 /** The workspace a thread's runs use: its owner's, in its team (D11). */
@@ -75,6 +81,10 @@ export async function submitMessage(
     command.trigger === "user" &&
     (imitatesAppContext(command.content) || imitatesSkillRequest(command.content))
   ) {
+    throw new RunError("invalid_content");
+  }
+  // KOBE-987: only the server writes a connector task's result message.
+  if (options.connectorTask !== true && imitatesConnectorTaskResult(command.content)) {
     throw new RunError("invalid_content");
   }
   // MCP Apps context chips (KOBE-439): only apps the member can open now, same template.
