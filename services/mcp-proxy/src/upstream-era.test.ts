@@ -160,7 +160,7 @@ describe("modern era (2026-07-28)", () => {
       name: string;
       inputSchema: { properties?: Record<string, Record<string, unknown>> };
     }[];
-    expect(tools.map((t) => t.name).sort()).toEqual(["confirm", "echo", "regional"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["confirm", "echo", "regional", "slow"]);
     // The live x-mcp-header declaration reaches the server's pin check as listed (KOBE-1013).
     const regional = tools.find((t) => t.name === "regional");
     expect(regional?.inputSchema.properties?.region?.["x-mcp-header"]).toBe("Region");

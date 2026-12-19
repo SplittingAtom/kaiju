@@ -9,6 +9,7 @@ import {
   KAIJU_EVENT_TYPES,
   TERMINAL_EVENT_TYPES,
   THREAD_EGRESS_BLOCKED_MAX,
+  TOOL_PROGRESS_MESSAGE_MAX,
   threadEgressBlockedResponseSchema,
   formatSseEvent,
   isKaijuEventType,
@@ -32,6 +33,7 @@ describe("Kaiju Event Stream types", () => {
       "text.delta",
       "reasoning.delta",
       "tool.call",
+      "tool.progress",
       "tool.result",
       "approval.requested",
       "approval.resolved",
@@ -187,6 +189,27 @@ describe("thread.skill_updated (KOBE-315, CE12)", () => {
     expect(schema.safeParse({ ...ok, skills: [{ ...change, to: "latest" }] }).success).toBe(false);
     expect(schema.safeParse({ ...ok, skills: [{ ...change, hash: "x" }] }).success).toBe(false);
     expect(isTerminalEventType("thread.skill_updated")).toBe(false);
+  });
+});
+
+describe("tool.progress (KOBE-985, MCP-3)", () => {
+  const schema = EVENT_PAYLOAD_SCHEMAS["tool.progress"];
+  const base = { tool_call_id: "tc_9", tool: "mcp__jira__search", progress: 3 };
+
+  it("carries progress, and total and message when the server gave them", () => {
+    expect(schema.safeParse(base).success).toBe(true);
+    expect(schema.safeParse({ ...base, total: 10, message: "Indexing" }).success).toBe(true);
+    expect(schema.safeParse({ ...base, progress: 0.5, total: 1 }).success).toBe(true);
+    expect(isTerminalEventType("tool.progress")).toBe(false);
+  });
+
+  it("rejects negative or non-finite numbers, a zero total, long messages and extra keys", () => {
+    expect(schema.safeParse({ ...base, progress: -1 }).success).toBe(false);
+    expect(schema.safeParse({ ...base, progress: Number.POSITIVE_INFINITY }).success).toBe(false);
+    expect(schema.safeParse({ ...base, total: 0 }).success).toBe(false);
+    const long = "x".repeat(TOOL_PROGRESS_MESSAGE_MAX + 1);
+    expect(schema.safeParse({ ...base, message: long }).success).toBe(false);
+    expect(schema.safeParse({ ...base, input: {} }).success).toBe(false);
   });
 });
 

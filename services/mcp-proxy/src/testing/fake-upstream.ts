@@ -45,6 +45,18 @@ export interface FakeUpstreamOptions {
   endlessResources?: boolean;
   /** The `uri` the read's content item claims (default: the one asked for). */
   readUri?: string;
+  /**
+   * KOBE-985: answer tools/call as an SSE stream that first sends these `notifications/progress`
+   * (for the request's `progressToken`, `stepMs` apart); with `hold`, it then never answers, until
+   * the client goes away (counted in `abandoned`).
+   */
+  progress?: {
+    readonly steps: readonly { progress: number; total?: number; message?: string }[];
+    readonly stepMs?: number;
+    /** Wait this long after the last step before answering. */
+    readonly answerAfterMs?: number;
+    readonly hold?: boolean;
+  };
 }
 
 export interface FakeResource {
@@ -69,6 +81,10 @@ export interface Received {
 export class FakeUpstream {
   readonly received: Received[] = [];
   readonly deletes: string[] = [];
+  /** KOBE-985: `POST <method>` and `DELETE` in arrival order. */
+  readonly order: string[] = [];
+  /** KOBE-985: held tools/call streams the client closed. */
+  abandoned = 0;
   options: FakeUpstreamOptions = {};
   private server?: Server;
 
@@ -94,6 +110,7 @@ export class FakeUpstream {
 
   private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (req.method === "DELETE") {
+      this.order.push("DELETE");
       this.deletes.push(String(req.headers["mcp-session-id"]));
       res.writeHead(200).end();
       return;
@@ -103,6 +120,7 @@ export class FakeUpstream {
     const message = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
     const method = String(message.method ?? "response");
     this.received.push({ method, message, headers: req.headers });
+    this.order.push(`POST ${method}`);
     const o = this.options;
     if (o.redirectTo) {
       res.writeHead(307, { location: o.redirectTo }).end();
@@ -141,6 +159,9 @@ export class FakeUpstream {
           serverInfo: { name: "fake", version: "0" },
         },
       };
+    } else if (method === "tools/call" && o.progress) {
+      await this.progressThenAnswer(res, id, message, o.progress);
+      return;
     } else if (method === "tools/call") {
       if (o.delayMs) await new Promise((r) => setTimeout(r, o.delayMs));
       const params = message.params as { name: string; arguments: unknown };
@@ -228,5 +249,40 @@ export class FakeUpstream {
     }
     res.writeHead(200, { ...headers, "content-type": "application/json" });
     res.end(JSON.stringify(reply));
+  }
+
+  private async progressThenAnswer(
+    res: ServerResponse,
+    id: unknown,
+    message: Record<string, unknown>,
+    progress: NonNullable<FakeUpstreamOptions["progress"]>,
+  ): Promise<void> {
+    const params = message.params as { _meta?: { progressToken?: unknown } } | undefined;
+    const token = params?._meta?.progressToken;
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    let closed = false;
+    res.on("close", () => {
+      if (!res.writableFinished) {
+        closed = true;
+        this.abandoned += 1;
+      }
+    });
+    for (const step of progress.steps) {
+      if (closed) return;
+      if (token !== undefined) {
+        const note = {
+          jsonrpc: "2.0",
+          method: "notifications/progress",
+          params: { progressToken: token, ...step },
+        };
+        res.write(`event: message\ndata: ${JSON.stringify(note)}\n\n`);
+      }
+      await new Promise((r) => setTimeout(r, progress.stepMs ?? 0));
+    }
+    if (progress.hold || closed) return;
+    await new Promise((r) => setTimeout(r, progress.answerAfterMs ?? 0));
+    const reply = { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "done" }] } };
+    res.write(`event: message\ndata: ${JSON.stringify(reply)}\n\n`);
+    res.end();
   }
 }

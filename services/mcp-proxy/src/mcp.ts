@@ -23,6 +23,7 @@ import type { ProtocolMismatchReporter } from "./protocol-mismatch.js";
 import { readStoredProtocol, watchProtocol } from "./stored-protocol.js";
 import { recordMcpCall } from "./mcp-metrics.js";
 import { buildParamHeaders } from "./param-headers.js";
+import { startProgressRelay, type ProgressRelay } from "./progress-relay.js";
 
 /**
  * The sandbox-facing MCP endpoint (D27): `POST /v1/mcp/{connector_id}`, MCP Streamable HTTP,
@@ -57,6 +58,8 @@ export interface McpRouteDeps {
   readonly log: Logger;
   /** Asks the server for a re-probe when the stored protocol proved stale (KOBE-1012). */
   readonly reportProtocolMismatch?: ProtocolMismatchReporter;
+  /** KOBE-985: the progress relay's pacing (tests shorten it); defaults in progress-relay.ts. */
+  readonly progress?: { readonly minIntervalMs?: number; readonly checkEveryMs?: number };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> =>
@@ -99,6 +102,10 @@ const UPSTREAM_MESSAGES: Readonly<Record<UpstreamFailure, string>> = {
     "The connector's server asked for more input or started a background task, which Kaiju does not support yet.",
 };
 
+/** KOBE-985: the run was stopped (or Pi gave up) while the connector's server ran the call. */
+const STOPPED_MESSAGE =
+  "The call was stopped before the connector's server answered; Kaiju asked it to cancel the call.";
+
 /** KOBE-1013: the arguments that travel as Mcp-Param headers are too long for headers. */
 const PARAM_HEADERS_TOO_LARGE =
   "This call was not run: an argument this tool sends as an HTTP header is too long to send. Shorten it and try again.";
@@ -134,8 +141,20 @@ function unsupportedVersionError(id: JsonRpcId | null, requested: string) {
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 
+/**
+ * KOBE-985: connector calls in flight on this replica, by sandbox, connector, thread and Pi's
+ * JSON-RPC id, so Pi's `notifications/cancelled` (its MCP client sends one when the run's Stop
+ * aborts the tool) cancels the call upstream. A cancel that lands on another replica is not
+ * lost: that call's progress relay hears from the server that the run ended.
+ */
+type InFlight = Map<string, AbortController>;
+
+const inFlightKey = (ctx: CallContext, id: JsonRpcId): string =>
+  JSON.stringify([ctx.sandboxId, ctx.connectorId, ctx.threadHeader ?? "", id]);
+
 export function mcpRoutes(deps: McpRouteDeps): Hono {
   const app = new Hono();
+  const inFlight: InFlight = new Map();
 
   app.on(["GET", "DELETE", "PUT", "PATCH"], "/:connectorId", (c) => {
     c.header("Allow", "POST");
@@ -149,7 +168,7 @@ export function mcpRoutes(deps: McpRouteDeps): Hono {
       onError: (c) =>
         c.json(rpcError(null, JSONRPC_ERRORS.invalidRequest, "Request too large."), 413),
     }),
-    async (c) => handlePost(deps, c),
+    async (c) => handlePost(deps, inFlight, c),
   );
   return app;
 }
@@ -159,7 +178,7 @@ const SESSION_ID = "kaiju-stateless";
 /** The e2e (token rotation) greps the proxy log for this line. */
 const EXPIRED_SESSION_LOG = "mcp: expired token on a live session; answered 404";
 
-async function handlePost(deps: McpRouteDeps, c: Context): Promise<Response> {
+async function handlePost(deps: McpRouteDeps, inFlight: InFlight, c: Context): Promise<Response> {
   c.header("Cache-Control", "no-store");
   const token = bearerToken(c.req.header("authorization"));
   const claims = verifySandboxToken(token, deps.sessionVerifyKeys);
@@ -198,8 +217,6 @@ async function handlePost(deps: McpRouteDeps, c: Context): Promise<Response> {
   const parsed = parseMessage(await c.req.text());
   if (!parsed.ok) return c.json(rpcError(null, parsed.code, parsed.message), 400);
   const message = parsed.message;
-  if (message.kind !== "request") return c.body(null, 202);
-
   const ctx: CallContext = {
     deps,
     token,
@@ -210,7 +227,16 @@ async function handlePost(deps: McpRouteDeps, c: Context): Promise<Response> {
     // The pre-rename `Kobe-Thread-Id` from a sandbox image built before the rename counts for one
     // release (KOBE-749; removed in KOBE-754).
     threadHeader: readRenamedHeader((name) => c.req.header(name), THREAD_HEADER),
+    inbound: c.req.raw.signal,
+    inFlight,
   };
+  if (message.kind === "notification" && message.method === "notifications/cancelled") {
+    const requestId = isObject(message.params) ? message.params.requestId : undefined;
+    if (typeof requestId === "string" || typeof requestId === "number") {
+      inFlight.get(inFlightKey(ctx, requestId))?.abort();
+    }
+  }
+  if (message.kind !== "request") return c.body(null, 202);
   switch (message.method) {
     case "initialize":
       // Stateless, but a session id lets Pi's client recover from an expired token (see auth.ts).
@@ -240,6 +266,9 @@ interface CallContext {
   readonly userId: string;
   readonly sandboxId: string;
   readonly threadHeader: string | undefined;
+  /** The sandbox's request: aborted when Pi (or its sandbox) went away (KOBE-985). */
+  readonly inbound: AbortSignal;
+  readonly inFlight: InFlight;
 }
 
 type Answer = [body: unknown, status?: 200 | 401 | 403 | 429 | 503];
@@ -443,7 +472,18 @@ async function decideAndForward(
   // ONE deadline for the whole call (review F1): it starts before the server's decision and
   // covers the grant fetch, a forced refresh and the upstream call with its retry, so the call
   // ends under Pi's 60 s MCP request timeout (KAIJU_MCP_UPSTREAM_TIMEOUT_MS, 55 s by default).
-  const signal = AbortSignal.timeout(deps.limits.upstreamTimeoutMs);
+  // KOBE-985: Stop also ends it: Pi's notifications/cancelled, Pi gone, or the server saying the
+  // run ended. The upstream is then told (upstream-session.ts), per era.
+  const stop = new AbortController();
+  const key = inFlightKey(ctx, id);
+  const registered = !ctx.inFlight.has(key);
+  if (registered) ctx.inFlight.set(key, stop);
+  const signal = AbortSignal.any([
+    AbortSignal.timeout(deps.limits.upstreamTimeoutMs),
+    stop.signal,
+    ctx.inbound,
+  ]);
+  let relay: ProgressRelay | undefined;
   try {
     const decided = await deps.server.decide(ctx.token, {
       connectorId: ctx.connectorId,
@@ -525,6 +565,7 @@ async function decideAndForward(
     // The session starts from the protocol the server stored for the connector (KOBE-1012); a
     // stale one is renegotiated by the session and reported for a re-probe.
     const stored = readStoredProtocol(decision.connector.protocol);
+    relay = progressRelayFor(ctx, decision.progress?.ticket, () => stop.abort());
     const callWith = async (headers: Readonly<Record<string, string>>): Promise<UpstreamResult> => {
       const watch = watchProtocol(stored, () => deps.reportProtocolMismatch?.(ctx.connectorId));
       const done = await deps.upstream.callTool({
@@ -537,6 +578,7 @@ async function decideAndForward(
         ...(decision.tool.model_visible === true ? {} : { checkModelVisible: true }),
         ...paramHeaders,
         signal,
+        ...(relay === undefined ? {} : { onProgress: (p) => relay?.push(p) }),
         ...watch.session,
       });
       watch.settle(done);
@@ -590,6 +632,10 @@ async function decideAndForward(
       });
       return [rpcResult(id, result.result)];
     }
+    if (stop.signal.aborted || ctx.inbound.aborted) {
+      log({ outcome: "cancelled", reason: result.failure, credential: credentials.credential });
+      return [toolError(id, STOPPED_MESSAGE)];
+    }
     log({ outcome: "upstream_failed", reason: result.failure, credential: credentials.credential });
     if (result.failure === "rpc_error") return [rpcError(id, result.code, result.message)];
     if (result.failure === "auth_required" && result.authStatus === 403) {
@@ -606,6 +652,23 @@ async function decideAndForward(
     }
     return [toolError(id, UPSTREAM_MESSAGES[result.failure])];
   } finally {
+    relay?.stop();
+    if (registered) ctx.inFlight.delete(key);
     release();
   }
+}
+
+/** KOBE-985: the call's progress relay, when the server's allow carried a progress ticket. */
+function progressRelayFor(
+  ctx: CallContext,
+  ticket: string | undefined,
+  onEnded: () => void,
+): ProgressRelay | undefined {
+  const report = ctx.deps.server.reportProgress?.bind(ctx.deps.server);
+  if (ticket === undefined || report === undefined) return undefined;
+  return startProgressRelay({
+    report: (update) => report(ctx.token, ctx.connectorId, ticket, update),
+    onEnded,
+    ...ctx.deps.progress,
+  });
 }

@@ -3,6 +3,7 @@ import { injectTraceHeaders } from "@kaiju/telemetry";
 import { z } from "zod";
 import { paramHeadersSchema } from "./param-headers.js";
 import type { GrantAnswer, GrantFetchOptions } from "./credentials.js";
+import type { ProgressAnswer, ProgressReport } from "./progress-relay.js";
 
 /**
  * The proxy's client for the server's internal listener (`services/server/src/routes/internal.ts`):
@@ -64,6 +65,9 @@ const decisionSchema = z.discriminatedUnion("decision", [
     approval_id: z.string().optional(),
     // MCP Apps (KOBE-438): report the upstream's full result with this ticket before answering.
     app_capture: z.object({ ticket: z.string().min(1).max(4096) }).optional(),
+    // KOBE-985: relay the call's progress (and ask whether its run goes on) with this ticket;
+    // absent from an older server: no progress is relayed.
+    progress: z.object({ ticket: z.string().min(1).max(4096) }).optional(),
   }),
   z.object({
     decision: z.literal("deny"),
@@ -170,6 +174,17 @@ export interface PolicyServer {
     source: "member" | "member_site",
     scope: string,
   ): Promise<boolean>;
+  /**
+   * KOBE-985: a running call's progress under the allow's progress ticket, or (no `update`) only
+   * whether its run goes on. `ended`: the run was stopped or ended, cancel the call. Never
+   * throws. Optional: older test doubles omit it.
+   */
+  reportProgress?(
+    token: string,
+    connectorId: string,
+    ticket: string,
+    update: ProgressReport | undefined,
+  ): Promise<ProgressAnswer>;
 }
 
 export interface PolicyServerOptions {
@@ -346,6 +361,38 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     }
   }
 
+  async function reportProgress(
+    token: string,
+    connectorId: string,
+    ticket: string,
+    update: ProgressReport | undefined,
+  ): Promise<ProgressAnswer> {
+    try {
+      const res = await doFetch(
+        `${options.baseUrl}/internal/v1/mcp/connectors/${encodeURIComponent(connectorId)}/progress`,
+        {
+          method: "POST",
+          headers: injectTraceHeaders(
+            withLegacyHeaderNames({
+              authorization: `Bearer ${options.internalKey}`,
+              "kaiju-sandbox-token": token,
+              "content-type": "application/json",
+            }),
+          ),
+          body: JSON.stringify({ ticket, ...update }),
+          signal: AbortSignal.timeout(options.timeoutMs),
+          redirect: "error",
+        },
+      );
+      await res.body?.cancel();
+      if (res.status === 409) return "ended";
+      return res.status === 202 ? "active" : "unavailable";
+    } catch (error) {
+      options.onError?.(error);
+      return "unavailable";
+    }
+  }
+
   const callBody = (query: Omit<CallQuery, "connectorId">) => ({
     tool: query.tool,
     arguments: query.arguments,
@@ -357,6 +404,7 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     fetchGrant,
     reportResult,
     reportStepUp,
+    reportProgress,
     kaijuList: (token, builtin = "kaiju") =>
       post(`/${builtinPath(builtin)}/list`, token, undefined, toolsResponseSchema),
     kaijuCall: (token, query, builtin = "kaiju") =>

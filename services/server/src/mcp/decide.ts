@@ -1,3 +1,4 @@
+import { signProgressTicket } from "./progress-ticket.js";
 import { appInputDigest } from "../apps/input-canonical.js";
 import { paramHeadersOf } from "../connectors/param-headers.js";
 import { modelVisible } from "../connectors/visibility.js";
@@ -500,16 +501,36 @@ async function allowCall(
 ): Promise<McpCallDecision> {
   const { deps, principal } = c;
   const { connector, pinned, named } = k;
+  // The canonical input's digest (KOBE-441): the claim digests Pi's raw arguments the same way,
+  // so Pi's conversions and schema defaults do not lose the match.
+  const canonicalSha256 = appInputDigest(pinned.input_schema as Record<string, unknown>, k.input);
   const capture = await captureFor(deps, principal, {
     threadId: k.threadId,
     runId: named.runId,
     connectorId: connector.id,
     tool: pinned,
-    // The capture's digest is of the canonical input (KOBE-441): the claim digests Pi's raw
-    // arguments the same way, so Pi's conversions and schema defaults do not drop the app.
-    inputSha256: appInputDigest(pinned.input_schema as Record<string, unknown>, k.input),
+    inputSha256: canonicalSha256,
     now: c.now(),
   });
+  // KOBE-985: progress and the run's liveness for this call, under its own ticket.
+  const progress =
+    deps.progressKey === undefined
+      ? undefined
+      : signProgressTicket(
+          deps.progressKey,
+          {
+            teamId: principal.teamId,
+            userId: principal.userId,
+            sandboxId: principal.sandboxId,
+            threadId: k.threadId,
+            runId: named.runId,
+            connectorId: connector.id,
+            tool: pinned.name,
+            piName: pinned.pi_name,
+            inputSha256: canonicalSha256,
+          },
+          c.now(),
+        );
   // The record of the call comes first: no audit row, no upstream call.
   await audit(deps, principal, k.facts, {
     decision: "allowed",
@@ -539,5 +560,6 @@ async function allowCall(
     run_id: named.runId,
     tool_call_id: k.toolCallId,
     ...(capture === undefined ? {} : { app_capture: { ticket: capture } }),
+    ...(progress === undefined ? {} : { progress: { ticket: progress } }),
   };
 }
