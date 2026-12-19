@@ -23,7 +23,7 @@ export type IncomingMessage =
       readonly method: string;
       readonly params: unknown;
     }
-  | { readonly kind: "notification"; readonly method: string }
+  | { readonly kind: "notification"; readonly method: string; readonly params?: unknown }
   | { readonly kind: "response" };
 
 export type ParseResult =
@@ -61,8 +61,16 @@ export function parseMessage(text: string): ParseResult {
     if (value.method.length === 0 || value.method.length > 128) {
       return { ok: false, code: JSONRPC_ERRORS.invalidRequest, message: "Invalid method." };
     }
-    if (!("id" in value))
-      return { ok: true, message: { kind: "notification", method: value.method } };
+    if (!("id" in value)) {
+      return {
+        ok: true,
+        message: {
+          kind: "notification",
+          method: value.method,
+          ...("params" in value ? { params: value.params } : {}),
+        },
+      };
+    }
     if (!validId(value.id)) {
       return { ok: false, code: JSONRPC_ERRORS.invalidRequest, message: "Invalid id." };
     }

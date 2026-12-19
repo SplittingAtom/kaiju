@@ -84,6 +84,11 @@ export type McpCallDecision =
        * for every other tool, and from a server without a capture key.
        */
       readonly app_capture?: { readonly ticket: string };
+      /**
+       * KOBE-985: the proxy relays the call's progress, and asks whether its run goes on, with
+       * this signed ticket (`progress-ticket.ts`). Absent from a server without a progress key.
+       */
+      readonly progress?: { readonly ticket: string };
     }
   | {
       readonly decision: "deny";
@@ -103,6 +108,8 @@ export interface McpDecideDeps {
   readonly mayAuditDenied?: (sandboxId: string) => boolean;
   /** Signs MCP Apps capture tickets (KOBE-438); unset: results are never captured. */
   readonly captureKey?: Buffer;
+  /** Signs progress tickets (KOBE-985); unset: no progress is relayed. */
+  readonly progressKey?: Buffer;
   /**
    * The connector as enabled in the team (default `loadTeamConnector`, catalog.ts). The built-in Kaiju
    * connector (KOBE-619) supplies its catalog here instead of a pinned snapshot.

@@ -47,6 +47,8 @@ export const KAIJU_EVENT_TYPES = [
   "text.delta",
   "reasoning.delta",
   "tool.call",
+  // KOBE-985: a connector tool's progress, relayed by mcp-proxy (server-written, rate-limited).
+  "tool.progress",
   "tool.result",
   "approval.requested",
   "approval.resolved",
@@ -123,6 +125,8 @@ export type ToolResultApp = z.infer<typeof toolResultAppSchema>;
  * {@link EVENT_PAYLOAD_MAX_BYTES_BY_TYPE} have a larger, explicit bound of their own.
  */
 export const EVENT_PAYLOAD_MAX_BYTES = 256 * 1024;
+/** Longest `tool.progress` message (KOBE-985); mcp-proxy cuts a longer one. */
+export const TOOL_PROGRESS_MESSAGE_MAX = 500;
 export const EVENT_TOOL_INPUT_MAX_BYTES = 64 * 1024;
 export const EVENT_ENTRY_PAYLOAD_MAX_BYTES = 64 * 1024;
 
@@ -243,6 +247,19 @@ export const EVENT_PAYLOAD_SCHEMAS = {
     tool: z.string().min(1).max(256),
     input: withinBytes(toolInputSchema, EVENT_TOOL_INPUT_MAX_BYTES),
     risk: riskClassSchema,
+  }),
+  /**
+   * KOBE-985 (MCP-3): the latest `notifications/progress` a connector's server sent for a running
+   * call, as mcp-proxy relayed it (at most a few per second, latest wins). Written by the server
+   * only, never the sandbox. `total` is set when the server knows it; `message` is the server's
+   * own text (bounded). The card shows the newest one until the call's `tool.result`.
+   */
+  "tool.progress": z.strictObject({
+    tool_call_id: idSchema,
+    tool: z.string().min(1).max(256),
+    progress: z.number().nonnegative().finite(),
+    total: z.number().positive().finite().optional(),
+    message: z.string().max(TOOL_PROGRESS_MESSAGE_MAX).optional(),
   }),
   "tool.result": z.strictObject({
     tool_call_id: idSchema,

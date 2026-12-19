@@ -146,6 +146,11 @@ Parameters declared as strings are never parsed, even when their text looks like
 Some connector tools also send an argument as an HTTP header, because the server asked for that
 and an admin approved it; pass it as usual and Kaiju sends it. If such a call fails with "too
 long to send", shorten that argument and call again.
+A long connector call may show its progress to the user on its tool card; you see only its result.
+If the user stops the run, or the call runs past Kaiju's time limit, Kaiju asks the connector's
+server to cancel it, and the call ends with "The call was stopped before the connector's server
+answered". The service may have done part of the work: check before you call a tool that changes
+data again.
 
 You have no built-in web search or URL-reading tool. To fetch from the web, use `bash` (for example
 `curl`) or Python through the egress proxy, which is already configured.

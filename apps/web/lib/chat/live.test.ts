@@ -36,6 +36,35 @@ describe("context.omitted (KOBE-77)", () => {
   });
 });
 
+describe("tool.progress (KOBE-985)", () => {
+  it("keeps the newest progress on its tool call, beside the result", () => {
+    seq = 0;
+    const tool = "mcp__jira__search";
+    const { run } = apply(newLiveRun(RUN), [
+      ev("tool.call", { tool_call_id: "tc1", tool, input: {}, risk: "read" }),
+      ev("tool.progress", { tool_call_id: "tc1", tool, progress: 1, total: 4 }),
+      ev("tool.progress", { tool_call_id: "tc1", tool, progress: 3, total: 4, message: "three" }),
+    ]);
+    expect(run.tools.tc1?.progress).toEqual({
+      tool_call_id: "tc1",
+      tool,
+      progress: 3,
+      total: 4,
+      message: "three",
+    });
+    const ended = apply(run, [
+      ev("tool.result", {
+        tool_call_id: "tc1",
+        tool,
+        is_error: false,
+        preview: "",
+        truncated: false,
+      }),
+    ]).run;
+    expect(ended.tools.tc1?.result).toBeDefined();
+  });
+});
+
 describe("applyRunEvents", () => {
   it("assembles deltas per message and content index, then drops them when the entry commits", () => {
     seq = 0;
