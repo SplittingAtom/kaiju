@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { piName } from "../testing/mcp-fixtures.js";
 import { answerElicitation, ElicitationError } from "./elicitation/service.js";
 import { setElicitationEnabled } from "../connectors/elicitation-switch.js";
+import { listNotifications } from "../notifications/store.js";
+import { notificationSchema } from "@kaiju/protocol";
 import {
   auth,
   callTool,
@@ -315,6 +317,23 @@ describe("unattended runs (EL-1, EL-1b)", () => {
       [w.team],
     );
     expect(rows).toEqual([{ reason: "elicitation_declined", tool_call_id: "tc-1" }]);
+    const listed = await listNotifications(
+      fx.db,
+      { teamId: w.team, userId: w.owner.id },
+      { limit: 10, unread: false },
+      null,
+    );
+    expect(listed.notifications).toHaveLength(1);
+    const [note] = listed.notifications;
+    expect(notificationSchema.safeParse(note).success).toBe(true);
+    expect(note).toMatchObject({
+      kind: "connector.input.answered",
+      connector_name: w.connector.name,
+      tool: piName(w.connector.name, "get_issue"),
+      input_mode: "confirm",
+      input_action: "decline",
+      input_reason: "unattended",
+    });
     expect((await audits(w))[0]?.target).toMatchObject({
       answeredBy: "kaiju",
       reason: "unattended",
