@@ -2136,6 +2136,20 @@
       "when": 1797717910827,
       "tag": "0304_connector_skill_reviews",
       "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1797720952753,
+      "tag": "0305_mcp_elicitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1797720960632,
+      "tag": "0306_mcp_elicitations_rls",
+      "breakpoints": true
     }
   ]
 }
