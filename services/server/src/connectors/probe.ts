@@ -60,6 +60,43 @@ export interface ProbeOptions {
   readonly skills?: boolean;
 }
 
+/** KOBE-988: one connector prompt request through the proxy (`/internal/v1/prompts`). */
+export type PromptCall =
+  | { readonly method: "prompts/list" }
+  | {
+      readonly method: "prompts/get";
+      readonly name: string;
+      readonly arguments: Readonly<Record<string, string>>;
+    }
+  | {
+      readonly method: "completion/complete";
+      readonly name: string;
+      readonly argument: { readonly name: string; readonly value: string };
+      readonly context?: Readonly<Record<string, string>>;
+    };
+
+/**
+ * The proxy's answer to a {@link PromptCall}, checked for shape only (entries are checked again
+ * by the caller). `failure` is the proxy's failure code (`rpc_error` with the upstream's `code`,
+ * `prompt_refused` with a `reason`), or `proxy_unavailable` when the proxy could not be asked.
+ */
+export type PromptAnswer =
+  | {
+      readonly ok: true;
+      readonly prompts?: readonly unknown[];
+      readonly invalid?: number;
+      readonly truncated?: boolean;
+      readonly text?: string;
+      readonly values?: readonly string[];
+      readonly hasMore?: boolean;
+    }
+  | {
+      readonly ok: false;
+      readonly failure: string;
+      readonly code?: number;
+      readonly reason?: string;
+    };
+
 /** How a probe's secret is labelled for the proxy; both reach the upstream as a bearer token. */
 export type ProbeCredentialKind = "api_key" | "access_token";
 
@@ -89,6 +126,17 @@ export interface ConnectorProbe {
     kind: ProbeCredentialKind,
     uri: string,
   ): Promise<SkillPresence>;
+  /**
+   * KOBE-988: a prompt request (list, get, completion) with `secret` (the probe credential for a
+   * listing; the member's own credential for get and completion). Absent: prompts are not asked.
+   */
+  prompts?(
+    url: string,
+    secret: string | undefined,
+    connectorId: string,
+    kind: ProbeCredentialKind,
+    call: PromptCall,
+  ): Promise<PromptAnswer>;
 }
 
 const FAILURES = [
@@ -150,6 +198,30 @@ export const PROBE_MAX_ANSWER_BYTES = 20 * 1024 * 1024;
  * (`SKILLS_LISTING_MAX_BYTES`) plus up to 200 refused entries, on top of the above.
  */
 export const PROBE_MAX_ANSWER_BYTES_WITH_SKILLS = PROBE_MAX_ANSWER_BYTES + 20 * 1024 * 1024;
+
+/** Largest prompt answer the server reads: 200 entries of at most 64 KiB, and the envelope. */
+export const PROMPT_MAX_ANSWER_BYTES = 14 * 1024 * 1024;
+
+const promptAnswerSchema = z.union([
+  z.object({
+    ok: z.literal(true),
+    prompts: z.array(z.unknown()).max(200).optional(),
+    invalid: z.number().int().nonnegative().optional(),
+    truncated: z.boolean().optional(),
+    text: z.string().optional(),
+    values: z.array(z.string().max(1024)).max(100).optional(),
+    has_more: z.boolean().optional(),
+  }),
+  z.object({
+    ok: z.literal(false),
+    failure: z.string().regex(/^[a-z_]{1,32}$/),
+    code: z.number().int().optional(),
+    reason: z
+      .string()
+      .regex(/^[a-z_]{1,32}$/)
+      .optional(),
+  }),
+]);
 
 const skillFilesAnswer = z.object({
   ok: z.boolean(),
@@ -220,6 +292,48 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
               ? {}
               : { uiSkipped }),
           ...(wantSkills ? skillsOf(parsed.data, skillsOutdated) : {}),
+        };
+      } catch {
+        return { ok: false, failure: "proxy_unavailable" };
+      }
+    },
+    async prompts(url, secret, connectorId, kind, call) {
+      try {
+        const res = await post("/internal/v1/prompts", {
+          connector_id: connectorId,
+          url,
+          ...call,
+          ...credentialOf(secret, kind),
+        });
+        if (res.status !== 200) {
+          await res.body?.cancel();
+          // A proxy older than KOBE-988 has no such route.
+          return {
+            ok: false,
+            failure: res.status === 404 ? "proxy_outdated" : "proxy_unavailable",
+          };
+        }
+        const text = await readCapped(res, PROMPT_MAX_ANSWER_BYTES);
+        if (text === undefined) return { ok: false, failure: "too_large" };
+        const parsed = promptAnswerSchema.safeParse(JSON.parse(text));
+        if (!parsed.success) return { ok: false, failure: "proxy_unavailable" };
+        const a = parsed.data;
+        if (!a.ok) {
+          return {
+            ok: false,
+            failure: a.failure,
+            ...(a.code === undefined ? {} : { code: a.code }),
+            ...(a.reason === undefined ? {} : { reason: a.reason }),
+          };
+        }
+        return {
+          ok: true,
+          ...(a.prompts === undefined ? {} : { prompts: a.prompts }),
+          ...(a.invalid === undefined ? {} : { invalid: a.invalid }),
+          ...(a.truncated === undefined ? {} : { truncated: a.truncated }),
+          ...(a.text === undefined ? {} : { text: a.text }),
+          ...(a.values === undefined ? {} : { values: a.values }),
+          ...(a.has_more === undefined ? {} : { hasMore: a.has_more }),
         };
       } catch {
         return { ok: false, failure: "proxy_unavailable" };

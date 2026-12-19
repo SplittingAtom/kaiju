@@ -101,6 +101,9 @@ const SHOWN_5XX_CODES: ReadonlySet<string> = new Set([
   "host_rate_limited",
   // The Repo mirror's Refresh and Relink (KOBE-766/768): Kaiju's fixed sentence, never the host's.
   "credential_rejected",
+  // Connector prompts (KOBE-988): Kaiju's fixed sentences, never the connector's text.
+  "prompt_failed",
+  "credential_unavailable",
 ]);
 
 function fallback(status: number): ApiError {

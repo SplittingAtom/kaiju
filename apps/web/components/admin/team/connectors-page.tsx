@@ -33,17 +33,23 @@ import { useMutation, useResource, type Mutation } from "../use-resource";
 import { AppGrantChecks } from "./app-grants";
 import { KaijuConnectorCard } from "./kaiju-connector-card";
 import { MemberSiteSwitch } from "./member-site-switch";
+import { ConnectorPromptsSection } from "./connector-prompts-section";
+import { listConnectorPrompts, type ConnectorPrompt } from "../../../lib/chat/connector-prompts";
 
 const HINT = "text-sm text-console-muted";
 
 /**
  * Team console: connectors (spec D27; `/v1/team/connectors`, team.connectors.manage). Off by
  * default. A team admin enables a registered connector and chooses what it exposes: read-only
- * tools, all, or a chosen list. Drifted tools wait for a site admin and cannot be chosen.
+ * tools, all, or a chosen list. Drifted tools wait for a site admin and cannot be chosen. The
+ * connector's Site-approved prompts can be offered to members as `/` commands (KOBE-988).
  */
 export function TeamConnectorsPage() {
   const teamId = useTeamAccess().team.id;
   const { state, reload } = useResource(() => listTeamConnectors(teamId));
+  // KOBE-988: the Site-approved prompts of the enabled connectors (none: the section is hidden).
+  const prompts = useResource(() => listConnectorPrompts(teamId));
+  const approved = prompts.state.status === "ready" ? prompts.state.data.prompts : [];
   const mutation = useMutation();
 
   return (
@@ -67,8 +73,12 @@ export function TeamConnectorsPage() {
                   key={c.id}
                   teamId={teamId}
                   connector={c}
+                  prompts={approved.filter((p) => p.connectorId === c.id)}
                   mutation={mutation}
-                  onChanged={reload}
+                  onChanged={() => {
+                    reload();
+                    prompts.reload();
+                  }}
                 />
               ))}
             </div>
@@ -90,11 +100,13 @@ function pinnedTicks(c: TeamConnector): string[] {
 function ConnectorCard({
   teamId,
   connector: c,
+  prompts,
   mutation,
   onChanged,
 }: {
   readonly teamId: string;
   readonly connector: TeamConnector;
+  readonly prompts: readonly ConnectorPrompt[];
   readonly mutation: Mutation;
   readonly onChanged: () => void;
 }) {
@@ -166,6 +178,17 @@ function ConnectorCard({
       ) : null}
       {c.enabled && takesMemberCredentials(c) ? (
         <MemberSiteSwitch teamId={teamId} connector={c} mutation={mutation} onChanged={onChanged} />
+      ) : null}
+      {c.enabled ? (
+        <ConnectorPromptsSection
+          key={prompts.map((p) => `${p.name}:${p.enabled}`).join(",")}
+          teamId={teamId}
+          connectorId={c.id}
+          connectorName={c.name}
+          prompts={prompts}
+          mutation={mutation}
+          onChanged={onChanged}
+        />
       ) : null}
       <form onSubmit={save} aria-label={`Exposure of ${c.name}`} className="mt-3">
         {blocked ? null : (

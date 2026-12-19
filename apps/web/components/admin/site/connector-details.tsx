@@ -20,12 +20,13 @@ import { DateTime, ResourceView } from "../parts";
 import { useResource } from "../use-resource";
 import { ConnectorDetailTools, ExcludedTools } from "./connector-detail-tools";
 import { OauthConnectSection } from "./connector-oauth-connect";
+import { ConnectorPromptsSection } from "./connector-prompt-review";
 import { RefreshSkipped } from "./connector-refresh-skipped";
 
 /**
  * A connector's details in the Site connector registry (KOBE-641), opened from its name in the
  * list's side panel (KOBE-997, LP-5): what it is, which teams enabled it and how, its MCP Apps
- * templates and every pinned tool, with Edit to switch the panel to the connector's form.
+ * templates, its prompts (KOBE-988: reviewed here) and every pinned tool, with Edit to switch the panel to the connector's form.
  * Read-only otherwise, except for an OAuth connector's "Your account" (KOBE-835: connect the
  * admin's own account, then Re-probe); the other actions (Review, Active, Site key) stay in the
  * registry row. Never shows a credential: for a site-wide key only whether it is set, not even
@@ -186,6 +187,7 @@ export function ConnectorDetails({
           {(list) => <Templates templates={list} />}
         </ResourceView>
       </Section>
+      <ConnectorPromptsSection connectorId={c.id} connectorName={c.name} />
       <Section level={3} title={`Tools of ${c.name}`} className="mt-4">
         <ResourceView state={tools} label="tools">
           {(list) => (

@@ -421,7 +421,8 @@ whether one stopped (see the install guide's "Workspace deletion").
   checked it for changes, its **Protocol** (the MCP version its server was last seen speaking,
   such as "MCP 2026-07-28" or "MCP 2025-11-25 (2025 era)"; "Not recorded yet" until its next
   check), which teams enabled it and with what exposure, its app templates
-  (`ui://`) with their approval and where each opens, its **App links**, and every tool under **Read only** or
+  (`ui://`) with their approval and where each opens, its **App links**, its **Prompts** (below),
+  and every tool under **Read only** or
   **Write** with its description, risk hints (destructive, idempotent, open world), inputs, the
   arguments it also sends as HTTP headers (**Sent as HTTP headers**, below), whether it is pinned
   or awaiting approval, and an **MCP-UI** badge when it opens an app. Tools Kaiju left out are
@@ -488,6 +489,17 @@ whether one stopped (see the install guide's "Workspace deletion").
   app asks to open shows the member "This app wants to open _host_. Open?" first; other schemes
   never open. Each open is recorded (`mcp.app_link_opened`, host only), and each change of the
   list (`mcp.connector.link_origins_set`).
+- **Prompts.** **Prompts of** _connector_ in a connector's details lists the prompts its server
+  offers (MCP prompts), each with its title, description and fields. Kaiju checks them with the
+  tools and pins each prompt's definition. A new prompt shows **Awaiting review**; a prompt you
+  approved that the server then changed shows **Changed, awaiting review** with the new
+  definition, and is offered nowhere until you approve it again. **Approve** lets workspace
+  admins offer it to their members as a `/` command; **Reject** keeps it offered nowhere (a later
+  change proposes it again). A prompt the server no longer lists is removed. Members see a
+  prompt's text in their message box before they send it, and agents never call prompts. Reviews
+  are audited (`mcp.connector.prompt_reviewed`), as are the first listing, changes and checks that
+  could not run (`mcp.connector.prompts_pinned`, `mcp.connector.prompts_drift`,
+  `mcp.connector.prompts_skipped`); no prompt text is recorded.
 - **Adding a connector that uses OAuth.** Kaiju lists an OAuth server's tools with a site admin's
   own connected account, so until someone connects, a new one shows 0 tools and a **Connect your
   account** icon with a dot ("no tools yet") in its row. The server is reached through Kaiju's connector policy like any other.
