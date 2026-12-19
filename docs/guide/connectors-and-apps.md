@@ -238,6 +238,18 @@ A task that is waiting for input the connector asked for shows as waiting for in
 cannot answer such requests yet. Only connectors that speak MCP's 2026-07-28 version with its
 Tasks extension start tasks; other connectors' long calls run as before, up to Kaiju's time limit.
 
+## Skills from connectors
+
+Some connectors also ship skills: instructions their authors wrote so the agent uses the
+connector's tools well (for example "how to build a report with our API"). A site admin reviews
+each one before anybody gets it: Kaiju fetches its files once, checks them against what the
+connector listed, scans them like any skill and keeps its own copy. Approved skills appear in the
+Skill Catalog as skills from their connector, named _connector_-_skill_ (shown as _Connector_ ·
+_skill_), with a description that starts "From the _Connector_ connector (third-party)". They are
+instructions only: a connector skill grants no permissions, and its tool calls are decided like
+any other. When the connector changes a skill, the approved version keeps working until a site
+admin approves the change.
+
 ## Connector prompts
 
 A connector can also offer prompts: ready-made messages with a few fields to fill in. Kaiju

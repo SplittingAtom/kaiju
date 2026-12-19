@@ -34,7 +34,9 @@ import type { ProbedSkills } from "./probe.js";
  * | missing, `skills/get` -32602    | any but gone              | `gone`                                   |
  * | missing otherwise, or truncated | any                       | kept (listings may be partial)           |
  *
- * A rejected manifest (MS-C) is not offered again; a later change of it is.
+ * A rejected manifest (MS-C, `rejected_hash`) is not offered again: listed again, the skill stays
+ * (or returns to) `rejected`, and an approved one keeps serving its approved version; a later
+ * change of it is offered.
  */
 
 /** Most `skills/get` checks of missing skills one pass makes; the rest wait for the next. */
@@ -136,6 +138,8 @@ export interface StoredSkill {
   /** Has an approved Catalog version (MS-C). */
   readonly approved: boolean;
   readonly declinedReason?: ConnectorSkillDeclineReason;
+  /** The manifest a Site admin rejected (KOBE-1018): not offered again while listed as is. */
+  readonly rejectedHash?: string;
 }
 
 /** One row to insert or update (by connector and URI). */
@@ -212,6 +216,14 @@ function forPin(s: StoredSkill | undefined, pin: ConnectorSkillPin): [SkillWrite
       if (s.state === "approved") return [];
       return [{ ...keep(s), state: "approved", proposed: null }, back ? "added" : undefined];
     }
+    // The rejected change again (KOBE-1018): the approved version keeps serving, not offered.
+    if (pin.manifestHash === s.rejectedHash) {
+      if (s.state === "rejected") return [];
+      return [
+        { ...keep(s), state: "rejected", proposed: null, declinedReason: null },
+        back ? "added" : undefined,
+      ];
+    }
     const live = s.proposed;
     if (s.state === "drifted" && live !== undefined && "manifest_hash" in live) {
       if (live.manifest_hash === pin.manifestHash) return [];
@@ -220,6 +232,10 @@ function forPin(s: StoredSkill | undefined, pin: ConnectorSkillPin): [SkillWrite
       { ...keep(s), state: "drifted", proposed: proposedFromPin(pin), declinedReason: null },
       back ? "added" : "changed",
     ];
+  }
+  if (pin.manifestHash === s.rejectedHash) {
+    if (s.state === "rejected" && pin.manifestHash === s.manifestHash) return [];
+    return [{ ...proposedRow(pin), state: "rejected" }, back ? "added" : undefined];
   }
   if (back) return [proposedRow(pin), "added"];
   if (pin.manifestHash === s.manifestHash) return [];

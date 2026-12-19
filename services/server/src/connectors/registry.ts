@@ -114,6 +114,9 @@ export interface ConnectorView {
   readonly templatesDriftedCount: number;
   /** Every MCP Apps template of it, pinned or not (KOBE-531: where each opens is set per template). */
   readonly templatesCount: number;
+  /** Skills it lists (KOBE-1018), any state, and those waiting for a Site admin's review. */
+  readonly skillsCount: number;
+  readonly skillsWaitingCount: number;
   /** Why the last periodic refresh was skipped (e.g. `auth_required`, KOBE-431); null when it ran. */
   readonly refreshSkipped: string | null;
   /** When the periodic refresh last probed it; null before the first pass. */
@@ -156,6 +159,15 @@ const columns = {
     ),
   templatesCount:
     sql<number>`(SELECT count(*) FROM ${connectorUiResources} WHERE ${connectorUiResources.connectorId} = ${connectors.id})`.mapWith(
+      Number,
+    ),
+  skillsCount:
+    sql<number>`(SELECT count(*) FROM connector_skills cs WHERE cs.connector_id = "connectors"."id" AND cs.state <> 'gone')`.mapWith(
+      Number,
+    ),
+  /** Connector skills to review (KOBE-1018): new ones and changes of approved ones. */
+  skillsWaitingCount:
+    sql<number>`(SELECT count(*) FROM connector_skills cs WHERE cs.connector_id = "connectors"."id" AND (cs.state = 'proposed' OR (cs.state = 'drifted' AND cs.proposed ? 'manifest_hash')))`.mapWith(
       Number,
     ),
   refreshSkipped: connectors.refreshSkipped,

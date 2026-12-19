@@ -20,20 +20,21 @@ waits it says **All clear**. The counts refresh every minute and when you come b
 the section links stay below. A card that says **Couldn't load this count** will try again at the
 next refresh; the other cards are not affected.
 
-| Card                                         | Opens                                                              |
-| -------------------------------------------- | ------------------------------------------------------------------ |
-| **Skill Registry submissions to review**     | Skill review (submitted and in review)                             |
-| **Site memory proposals**                    | Memory, **Proposals** tab                                          |
-| **Internet access requests**                 | Egress (requests outside the ceiling or to internal hosts)         |
-| **Break-glass requests**                     | Break-glass (waiting for a second admin)                           |
-| **Portable memory break-glass requests**     | Portable memory access                                             |
-| **Legal holds to approve**                   | Legal hold (new holds and releases waiting for approval)           |
-| **Agents proposed for the roster**           | Agents, **Site** tab                                               |
-| **MCP App templates to approve**             | Connectors (templates changed upstream)                            |
-| **Connectors failing their check**           | Connectors (the last periodic check failed)                        |
-| **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                      |
-| **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began |
-| **System health problems**                   | System health (the checks now at Problem; the age is the oldest)   |
+| Card                                         | Opens                                                                   |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| **Skill Registry submissions to review**     | Skill review (submitted and in review)                                  |
+| **Site memory proposals**                    | Memory, **Proposals** tab                                               |
+| **Internet access requests**                 | Egress (requests outside the ceiling or to internal hosts)              |
+| **Break-glass requests**                     | Break-glass (waiting for a second admin)                                |
+| **Portable memory break-glass requests**     | Portable memory access                                                  |
+| **Legal holds to approve**                   | Legal hold (new holds and releases waiting for approval)                |
+| **Agents proposed for the roster**           | Agents, **Site** tab                                                    |
+| **MCP App templates to approve**             | Connectors (templates changed upstream)                                 |
+| **Connector skills to review**               | Connectors (new skills a connector ships, and changes of approved ones) |
+| **Connectors failing their check**           | Connectors (the last periodic check failed)                             |
+| **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                           |
+| **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began      |
+| **System health problems**                   | System health (the checks now at Problem; the age is the oldest)        |
 
 Site admins see every card. **System health problems** never sends email: the card and the
 page are the only notice. A **Skill reviewer** sees only the Skill Registry card and a **Site
@@ -477,6 +478,38 @@ whether one stopped (see the install guide's "Workspace deletion").
   does not allow one, or more than 16 of them. Such a tool is never offered to agents or apps; when
   the server fixes it, the next check offers it for approval as a new tool. The pin's audit entry
   names the tools left out (`mcp.connector.pinned`, `excluded`).
+- **Skills from connectors.** A connector's server may ship skills (instructions for using its
+  tools well) through MCP's skills extension, on the 2026-07-28 protocol. Kaiju lists them at each
+  check and on **Re-probe**, but nobody gets one until you approve it. The connector's details
+  show **Skills** (how many, and how many wait for review) and a **Skills of** _connector_ list
+  with each skill's state: **Waiting for review**, **Approved v1.0.0**, **Approved v1.0.0, a newer
+  version waits for review**, **Declined** (with the reason: generated content can't be pinned,
+  more than 512 files, larger than 16 MiB, `SKILL.md` larger than 1 MiB, or malformed),
+  **Rejected** or **Gone**. The row's **Review tools** icon counts waiting skills too ("1 skill
+  awaiting approval"), and **Review** lists them under **Skills**, shown as _connector_ · _skill_.
+  **Open review** fetches the skill's files once, through Kaiju's MCP proxy with the connector's
+  own credential (the site key, or a Site admin's own key or sign-in; never a member's), checks
+  each file's size and SHA-256 and that `SKILL.md` says what the listing said, keeps a copy and
+  scans it like any skill. Opening it again uses that copy; listing, checking and approving never
+  fetch, and runs use Kaiju's copy. The review shows the name it gets in Kaiju
+  (`<connector>-<skill>`, for example `hubspot-crm-report`), its frontmatter (fields such as
+  `allowed-tools` are marked "ignored in Kaiju": a skill never grants permissions), the scan
+  verdict and each finding, and every file with its size and SHA-256. **Show** shows a text file as
+  plain text; for a changed skill each file is marked **New**, **Changed**, **Unchanged** or
+  **Removed**, and **Show changes** compares it line by line with the approved version.
+  **Approve** follows the scan: **Pass** approves; **Caution** needs you to tick **I reviewed this
+  finding** for each finding; **Block** needs your reason for overriding it (recorded with the
+  version); **Not scanned yet** needs **Scan again** first. Skills on the Site's skill blocklist
+  never pass. Approving puts the skill in the Skill Catalog as a skill from the connector (version
+  1.0.0, or the skill's own `metadata.version`; each later approval is the next version), with the
+  connector named in its description so agents know it is third-party. It cannot be edited in the
+  Catalog, given the Default tag or installed by hand: it follows its connector. **Reject** keeps
+  that exact version out for good; if the server changes the skill later, the change waits for
+  review again. When an approved skill changes on the server, its approved version keeps serving
+  until you approve the change, and rejecting the change keeps it. If the skill changed again
+  since you opened the review, **Approve** and **Reject** say so: reload and look again. Reviews,
+  approvals and rejections are in the **Audit** (`mcp.connector.skill_fetched`,
+  `mcp.connector.skill_approved`, `mcp.connector.skill_rejected`).
 - **App write grants.** Team admins may let one app call one Write tool (see
   [Team admin](team-admin.md)). Approving a changed tool whose input schema or annotations
   changed, or a changed app template, removes those grants in every team, so the review says

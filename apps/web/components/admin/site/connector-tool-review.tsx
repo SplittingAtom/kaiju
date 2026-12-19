@@ -18,6 +18,7 @@ import { ToolFilterField, useToolFilter } from "../tool-filter";
 import { useResource, type Mutation } from "../use-resource";
 import { TemplateReviewSection } from "./connector-template-review";
 import { LinkOriginsSection } from "./connector-link-origins";
+import { SkillReviewSection } from "./connector-skill-review";
 
 /** Who may see the tool (KOBE-435): Pi ("the model"), apps, both or neither. */
 function visibilityText(v: readonly string[] | undefined): string {
@@ -110,6 +111,9 @@ export function ToolReviewPanel({
         )}
       </ResourceView>
       <TemplateReviewSection connector={connector} mutation={mutation} onChanged={onChanged} />
+      {(connector.skillsCount ?? 0) > 0 ? (
+        <SkillReviewSection connector={connector} mutation={mutation} onChanged={onChanged} />
+      ) : null}
       {(connector.templatesCount ?? 0) > 0 ? <LinkOriginsSection connector={connector} /> : null}
     </Section>
   );

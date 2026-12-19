@@ -23,6 +23,7 @@ export const connectors = defineDomain({
     "connector_ui_resources",
     "connector_skills",
     "connector_prompts",
+    "connector_skill_reviews",
   ],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no
@@ -41,6 +42,10 @@ export const connectors = defineDomain({
     // The prompts a connector lists (KOBE-988, MCP prompts as slash commands): definitions as
     // listed and their review state; no team data, no prompt text. They cascade with the connector.
     connector_prompts: ALL_PRIVILEGES,
+    // A Site admin's review of one connector skill manifest (KOBE-1018, MS-C): file paths,
+    // digests and sizes as fetched and the scan; the bytes live in the object store by digest.
+    // No team data; they cascade with the skill.
+    connector_skill_reviews: ALL_PRIVILEGES,
   },
   teamReferencing: {},
 });

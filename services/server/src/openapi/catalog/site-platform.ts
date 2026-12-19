@@ -45,6 +45,42 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
         "Set or replace a connector's site-wide key",
         "Site admins (`site.connectors.manage`). Pins tools with it if unpinned.",
       ],
+      [
+        "get",
+        "/v1/site/connectors/{id}/skills",
+        "List the skills a connector ships, with their review state",
+        CONNECTORS,
+      ],
+      [
+        "get",
+        "/v1/site/connectors/{id}/skills/{skillId}",
+        "Read a connector skill's review",
+        CONNECTORS,
+      ],
+      [
+        "post",
+        "/v1/site/connectors/{id}/skills/{skillId}/approve",
+        "Approve a connector skill's reviewed manifest",
+        "Site admins (`site.connectors.manage`). Names the reviewed manifest hash; a stale one is refused.",
+      ],
+      [
+        "get",
+        "/v1/site/connectors/{id}/skills/{skillId}/file",
+        "Read one file of a connector skill's review",
+        "Site admins (`site.connectors.manage`). JSON text only, never served as the file's own type.",
+      ],
+      [
+        "post",
+        "/v1/site/connectors/{id}/skills/{skillId}/reject",
+        "Reject a connector skill's reviewed manifest",
+        CONNECTORS,
+      ],
+      [
+        "post",
+        "/v1/site/connectors/{id}/skills/{skillId}/review",
+        "Open a connector skill's review",
+        "Site admins (`site.connectors.manage`). The first open fetches the files once through the MCP proxy and scans them.",
+      ],
       ["get", "/v1/site/connectors/{id}/teams", "List teams that enabled a connector", CONNECTORS],
       [
         "get",

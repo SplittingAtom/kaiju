@@ -90,10 +90,24 @@ export const CONNECTORS_EVENT_DOCS = {
     fields: "`connectorId`, `name`, `replaced`",
     when: "A site admin set or replaced a connector's site-wide API key (KOBE-303); never the key or its hint",
   },
+  "mcp.connector.skill_approved": {
+    fields:
+      "`connectorId`, `name`, `skillUri`, `skillName`, `manifestHash`, `skillId`, `registryVersionId`, `kaijuName`, `semver`, `verdict`, `scanOverride?`, `acknowledgedFindings`, `first`",
+    when: "A Site admin approved a connector skill's manifest in the connector's review (KOBE-1018, Skills over MCP): it became a Catalog version (`first`: the Catalog skill was made now) with publisher `connector`",
+  },
   "mcp.connector.skill_declined": {
     fields:
       "`connectorId`, `name`, `skillUri`, `skillName?`, `reason` (invalid, name_mismatch, frontmatter_too_large, dynamic, too_many_files, too_large, skill_md_too_large)",
     when: "Kaiju declined a skill a connector lists before fetching anything (KOBE-1017, MS-7): generated content, over the extension's limits, or malformed. System actor",
+  },
+  "mcp.connector.skill_fetched": {
+    fields:
+      "`connectorId`, `name`, `skillUri`, `skillName`, `manifestHash`, `files`, `bytes`, `verdict` (pass, caution, block, unscanned)",
+    when: "A Site admin opened a connector skill's review: Kaiju fetched and verified its files once through mcp-proxy with the connector's admin credential and scanned them (KOBE-1018, MS-4). Never the content",
+  },
+  "mcp.connector.skill_rejected": {
+    fields: "`connectorId`, `name`, `skillUri`, `skillName`, `manifestHash`, `approvedKept`",
+    when: "A Site admin rejected a connector skill's manifest (KOBE-1018): the same manifest is not offered again, a later change is; an approved skill keeps serving its approved version",
   },
   "mcp.connector.skills_pinned": {
     fields: "`connectorId`, `name`, `skills`, `declined` (counts), `truncated`",
