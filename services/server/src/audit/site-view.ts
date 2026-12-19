@@ -378,6 +378,11 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "workingCopies",
   "workspaceMemoriesEnabled",
   "workspaces",
+  // KOBE-986 mcp.elicitation.answered: how a connector's input request was answered (enums) and
+  // the member who answered (a user id, like userId); never the request or the answer.
+  "action",
+  "answeredBy",
+  "decidedBy",
 ]);
 
 /**
@@ -398,6 +403,8 @@ export const SITE_HIDDEN_TARGET_KEYS: ReadonlySet<string> = new Set([
   "suggestionId",
   "toolCallId",
   "approvalId",
+  // KOBE-986: a connector's input request inside a run (like an approval).
+  "elicitationId",
   "artifactId",
   "caseId",
   "entries",
@@ -484,6 +491,7 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "mcp.app_grant.revoked": ["name"],
   "mcp.connector.team_changed": ["name"],
   "mcp.context_starters_sample": ["reason"],
+  "mcp.elicitation.answered": ["reason"],
   "mcp.grant.added": ["name"],
   "mcp.grant.refresh_failed": ["name", "reason"],
   "mcp.grant.refused": ["name", "reason"],

@@ -142,6 +142,15 @@ export const CONNECTORS_EVENTS = {
    * A site admin set the origins a connector's MCP Apps may open without asking (KOBE-656): the
    * whole new list. Recorded only when it changes.
    */
+  /**
+   * KOBE-986 (EL-2): a site admin turned "Let this connector ask members for input" on or off;
+   * off, Kaiju does not declare the elicitation capability to the connector's server.
+   */
+  "mcp.connector.elicitation_set": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    enabled: z.boolean(),
+  }),
   "mcp.connector.link_origins_set": event("site", {
     connectorId: id,
     name: z.string().max(64),

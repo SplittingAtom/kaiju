@@ -1,4 +1,10 @@
 import { reportProgress, type ProgressOutcome, type ProgressReportBody } from "./progress.js";
+import {
+  createElicitation,
+  pollElicitation,
+  type ElicitationCreateBody,
+  type ProxyAnswer,
+} from "./elicitation/service.js";
 import { withTeam, type Envelope, type KaijuDb, type PinnedTool } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
 import { logger } from "../logger.js";
@@ -73,6 +79,19 @@ export interface McpService {
     connectorId: string,
     report: ProgressReportBody,
   ): Promise<ProgressOutcome>;
+  /** KOBE-986: a connector's request for the member's input during a call (elicitation/). */
+  createElicitation?(
+    principal: McpPrincipal,
+    connectorId: string,
+    body: ElicitationCreateBody,
+  ): Promise<ProxyAnswer>;
+  /** KOBE-986: how a pending request was answered. */
+  pollElicitation?(
+    principal: McpPrincipal,
+    connectorId: string,
+    id: string,
+    ticket: string,
+  ): Promise<ProxyAnswer>;
 }
 
 export interface McpServiceOptions {
@@ -221,6 +240,29 @@ export function createMcpService(options: McpServiceOptions): McpService {
               principal,
               connectorId,
               report,
+            ),
+          createElicitation: (principal, connectorId, body) =>
+            createElicitation(
+              {
+                db: options.db,
+                key: options.progressKey as Buffer,
+                ...(options.now ? { now: options.now } : {}),
+              },
+              principal,
+              connectorId,
+              body,
+            ),
+          pollElicitation: (principal, connectorId, id, ticket) =>
+            pollElicitation(
+              {
+                db: options.db,
+                key: options.progressKey as Buffer,
+                ...(options.now ? { now: options.now } : {}),
+              },
+              principal,
+              connectorId,
+              id,
+              ticket,
             ),
         }
       : {}),

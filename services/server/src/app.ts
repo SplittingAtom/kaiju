@@ -46,6 +46,7 @@ import { memoryQualityRoutes, siteMemoryQualityRoutes } from "./routes/memory-qu
 import { siteMemoryStewardRoutes, teamMemoryStewardRoutes } from "./routes/memory-stewards.js";
 import { uploadRoutes } from "./routes/uploads.js";
 import { approvalRoutes } from "./routes/approvals.js";
+import { elicitationRoutes } from "./routes/elicitations.js";
 import { egressRequestRoutes } from "./routes/egress-requests.js";
 import { siteAuditRoutes } from "./routes/site-audit.js";
 import { siteEgressRoutes } from "./routes/site-egress.js";
@@ -449,6 +450,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/skills", skillReachRoutes(deps));
   api.route("/skills", teamSkillLifecycleRoutes(deps));
   api.route("/approvals", approvalRoutes(deps));
+  api.route("/elicitations", elicitationRoutes(deps));
   api.route("/egress/requests", egressRequestRoutes(deps));
   api.route("/site/agent-roster", siteAgentRosterRoutes(deps));
   api.route("/site/attention", siteAttentionRoutes(deps));

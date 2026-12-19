@@ -132,6 +132,37 @@ export const MCP_EVENTS = {
     reason: z.enum(["no_access", "expired", "too_many_cards", "invalid"]),
   }),
   /**
+   * KOBE-986 (MCP-4): a connector's request for the member's input during a call was answered:
+   * by the member (`decidedBy`), by its timeout, by the run ending, by Kaiju (a request it refuses,
+   * or nobody watching the run) or by the member's remembered approval or a team allow rule
+   * (`reason`). Never the request's text or the answer.
+   */
+  "mcp.elicitation.answered": event("team", {
+    elicitationId: id,
+    connectorId: id,
+    userId: id,
+    runId: id,
+    threadId: id,
+    /** Pi tool name (`mcp__<server>__<tool>`). */
+    tool: z.string().max(256).regex(PI_TOOL_NAME_PATTERN),
+    /** `confirm`: a form without fields. */
+    mode: z.enum(["form", "confirm", "url"]),
+    action: z.enum(["accept", "decline", "cancel"]),
+    answeredBy: z.enum(["member", "timeout", "run_ended", "kaiju", "rule"]),
+    reason: z
+      .enum([
+        "secret_fields",
+        "url_not_allowed",
+        "unsupported_request",
+        "unattended",
+        "remembered_approval",
+        "allow_rule",
+        "not_shown",
+      ])
+      .optional(),
+    decidedBy: id.optional(),
+  }),
+  /**
    * The server decided an MCP `tools/call` the proxy asked about (actor: the sandbox's user). Every
    * allowed call is recorded before the proxy forwards it; denied calls are throttled per sandbox.
    * `reason` is the deciding policy reason code (`approval_granted` when a signed approval was

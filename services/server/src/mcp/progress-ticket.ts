@@ -8,7 +8,11 @@ import { z } from "zod";
  * on; only a valid, unexpired ticket that matches the reporting sandbox and connector is heard.
  * A sandbox has neither the internal key nor this key, so it can neither report nor forge one.
  */
-export const PROGRESS_TICKET_TTL_MS = 15 * 60_000;
+/**
+ * KOBE-986: the ticket also covers the call's input requests, so it lives as long as the longest
+ * call that waits for the member (mcp-proxy's interactive budget, 32 min) and a little more.
+ */
+export const PROGRESS_TICKET_TTL_MS = 40 * 60_000;
 const MAX_TICKET_LENGTH = 4096;
 const PURPOSE = "kaiju.mcp.progress-ticket.v1";
 
@@ -22,6 +26,18 @@ const claimsSchema = z.strictObject({
   tool: z.string().min(1).max(128),
   piName: z.string().min(1).max(256),
   inputSha256: z.string().regex(/^[0-9a-f]{64}$/),
+  /**
+   * KOBE-986 (EL-1): nobody watches the run (a scheduled, auto-mode or skill eval run), so a
+   * connector's request for input is answered without asking. Absent: an attended run.
+   */
+  unattended: z.literal(true).optional(),
+  /**
+   * KOBE-986 (EL-1b): the allow came from the member's remembered approval (`user`) or a team
+   * allow rule (`team`) for this tool; absent for any other allow.
+   */
+  allowRule: z.enum(["user", "team"]).optional(),
+  /** KOBE-986 (EL-2): the connector may ask the member for input during this call. */
+  elicitation: z.literal(true).optional(),
 });
 export type ProgressClaims = z.infer<typeof claimsSchema>;
 

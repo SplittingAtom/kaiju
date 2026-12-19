@@ -42,6 +42,11 @@ import {
 } from "../context-starters/settings.js";
 import { readJson } from "../http/request.js";
 import { currentSetupMode, storeSetupMode } from "../skills/quick-setup/mode.js";
+import {
+  elicitationTimeoutMinutesSchema,
+  readElicitationTimeoutMinutes,
+  storeElicitationTimeoutMinutes,
+} from "../mcp/elicitation/settings.js";
 
 export const settingsSchema = z
   .strictObject({
@@ -86,6 +91,11 @@ export const settingsSchema = z
      * false turns it off. Audited as `quick_setup.mode_changed`.
      */
     skillsSetupMode: z.boolean().optional(),
+    /**
+     * Minutes a connector's request for a member's input waits for an answer (KOBE-986, EL-4):
+     * 1-30, default 10. Audited as `site.settings.updated`.
+     */
+    mcpElicitationTimeoutMinutes: elicitationTimeoutMinutesSchema.optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -106,7 +116,8 @@ export const settingsSchema = z
       v.fileVersionKeepDays !== undefined ||
       v.smartStartersAllowed !== undefined ||
       v.contextStartersAllowed !== undefined ||
-      v.skillsSetupMode !== undefined,
+      v.skillsSetupMode !== undefined ||
+      v.mcpElicitationTimeoutMinutes !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -145,6 +156,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       contextStartersAllowed: await readContextStartersAllowed(db),
       skillsSetupMode: setupMode.on,
       skillsSetupModeUntil: setupMode.until,
+      mcpElicitationTimeoutMinutes: await readElicitationTimeoutMinutes(db),
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -167,7 +179,8 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "gitConnectionsEnabled (true or false) and/or gitAllowedHosts (up to 50 host names " +
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
             "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
-            "smartStartersAllowed, contextStartersAllowed and skillsSetupMode (true or false).",
+            "smartStartersAllowed, contextStartersAllowed and skillsSetupMode (true or false), and/or " +
+            "mcpElicitationTimeoutMinutes (1-30).",
         },
         400,
       );
@@ -183,6 +196,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       smartStartersAllowed,
       contextStartersAllowed,
       skillsSetupMode,
+      mcpElicitationTimeoutMinutes,
     } = parsed.data;
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
@@ -253,6 +267,9 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
           await storeContextStartersAllowed(tx, contextStartersAllowed);
         }
         if (skillsSetupMode !== undefined) await storeSetupMode(tx, skillsSetupMode);
+        if (mcpElicitationTimeoutMinutes !== undefined) {
+          await storeElicitationTimeoutMinutes(tx, mcpElicitationTimeoutMinutes);
+        }
         if (workspaceDeletionRule !== undefined) {
           const change = await setWorkspaceDeletionRule(tx, {
             actorId: c.get("user").id,

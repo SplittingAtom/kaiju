@@ -89,6 +89,12 @@ export type McpCallDecision =
        * this signed ticket (`progress-ticket.ts`). Absent from a server without a progress key.
        */
       readonly progress?: { readonly ticket: string };
+      /**
+       * KOBE-986 (EL-2): the connector may ask the member for input during this call (its Site
+       * switch is on): mcp-proxy declares the elicitation capability and relays requests under
+       * the progress ticket. Absent: it declares nothing, as before.
+       */
+      readonly elicitation?: { readonly enabled: true };
     }
   | {
       readonly decision: "deny";

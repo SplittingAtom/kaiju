@@ -10,6 +10,11 @@ import { logger } from "../logger.js";
 import { reportCapturedResult, resultReportSchema, type AppResultsDeps } from "../apps/results.js";
 import { authenticateSandbox, sandboxTokenOf, type McpAuthDeps } from "../mcp/principal.js";
 import { progressReportSchema } from "../mcp/progress.js";
+import {
+  elicitationCreateSchema,
+  elicitationPollSchema,
+  type ProxyAnswer,
+} from "../mcp/elicitation/service.js";
 import type { McpService } from "../mcp/service.js";
 import type { KaijuMcpService } from "../kaiju-mcp/service.js";
 import type { GitMcpService } from "../git-tools/mcp-service.js";
@@ -41,6 +46,10 @@ import { createInternalTelemetryRoutes, type InternalTelemetryDeps } from "./int
  * POST /internal/v1/mcp/connectors/{id}/progress `{ticket, progress?, total?, message?}` (KOBE-985)
  *      → 202 `{status: "active"}` (a `tool.progress` event when it carried progress); 409
  *      `run_not_active` (cancel the call upstream); 403 `ticket_invalid`; 429 `rate_limited`
+ * POST /internal/v1/mcp/connectors/{id}/elicitations `{ticket, request, max_wait_ms}` (KOBE-986)
+ *      → 200 `{status: "answered", action, by, content?}` | `{status: "pending", id, expires_at}`;
+ *      POST .../elicitations/{eid} `{ticket}` → the same, once answered; 409 `run_not_active`
+ *      (cancel the call upstream); 403 `ticket_invalid`; 429 `rate_limited`
  * POST /internal/v1/mcp/connectors/{id}/results `{ticket, input, result}` (KOBE-438) → 201
  *      `{storage}`; 403 `ticket_invalid`, 409 `run_not_active`, 429 `too_many_unclaimed` (the allow's `app_capture.ticket`, MCP Apps)
  * POST /internal/v1/mcp/git/list, /git/calls → the same for the built-in git connector (KOBE-762).
@@ -360,6 +369,55 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
       return c.json({ code: "run_not_active", message: "The run has ended." }, 409);
     }
     return c.json({ status: "active" }, 202);
+  });
+
+  // KOBE-986: a connector asks the member for input during a call (under the call's progress
+  // ticket); the proxy polls a pending request until it is answered.
+  const elicitationAnswer = (c: Context, answer: ProxyAnswer) => {
+    if (answer.status === "ticket_invalid") {
+      return c.json({ code: "ticket_invalid", message: "Not a call of this sandbox." }, 403);
+    }
+    if (answer.status === "ended") {
+      return c.json({ code: "run_not_active", message: "The run has ended." }, 409);
+    }
+    return c.json(answer);
+  };
+  mcp.post("/connectors/:id/elicitations", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    if (!id.success) return notFound(c, "connector_not_available", "Not found.");
+    if (!deps.mcp.createElicitation) return notFound(c, "not_available", "Not relayed.");
+    const body = elicitationCreateSchema.safeParse(await readJson(c, null));
+    if (!body.success) return invalidRequest(c, "Invalid input request.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    const wait = progressLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      return c.json({ code: "rate_limited", message: "Too many requests." }, 429);
+    }
+    return elicitationAnswer(
+      c,
+      await deps.mcp.createElicitation(auth.principal, id.data, body.data),
+    );
+  });
+  mcp.post("/connectors/:id/elicitations/:eid", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    const eid = uuidSchema.safeParse(c.req.param("eid"));
+    if (!id.success || !eid.success) return notFound(c, "connector_not_available", "Not found.");
+    if (!deps.mcp.pollElicitation) return notFound(c, "not_available", "Not relayed.");
+    const body = elicitationPollSchema.safeParse(await readJson(c, null));
+    if (!body.success) return invalidRequest(c, "Invalid poll.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    const wait = progressLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      return c.json({ code: "rate_limited", message: "Too many requests." }, 429);
+    }
+    return elicitationAnswer(
+      c,
+      await deps.mcp.pollElicitation(auth.principal, id.data, eid.data, body.data.ticket),
+    );
   });
 
   // MCP Apps (KOBE-438): the proxy reports a UI tool's full upstream result under the ticket the
