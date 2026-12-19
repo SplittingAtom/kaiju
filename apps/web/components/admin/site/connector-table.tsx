@@ -31,15 +31,20 @@ import type { Mutation } from "../use-resource";
 import { RefreshSkipped } from "./connector-refresh-skipped";
 import { ReprobeButton } from "./connector-reprobe";
 
-/** What awaits approval: "2 tools and 1 app template awaiting approval", or null. */
+/** What awaits approval: "2 tools, 1 app template and 1 skill awaiting approval", or null. */
 export function awaitingText(c: Connector): string | null {
   const tools = c.driftedCount;
   const apps = c.templatesDriftedCount ?? 0;
+  const skills = c.skillsWaitingCount ?? 0;
   const parts = [
     tools > 0 ? `${tools} tool${tools === 1 ? "" : "s"}` : null,
     apps > 0 ? `${apps} app template${apps === 1 ? "" : "s"}` : null,
+    skills > 0 ? `${skills} skill${skills === 1 ? "" : "s"}` : null,
   ].filter((p) => p !== null);
-  return parts.length === 0 ? null : `${parts.join(" and ")} awaiting approval`;
+  if (parts.length === 0) return null;
+  const joined =
+    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+  return `${joined} awaiting approval`;
 }
 
 /** Why the site-wide key needs the admin (CR-1), or null when it is set and current. */

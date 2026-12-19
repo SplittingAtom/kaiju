@@ -136,6 +136,33 @@ describe("applySkillDrift (§5.5)", () => {
     ]);
   });
 
+  it("keeps a rejected change of an approved skill rejected; its approved pin serves (KOBE-1018)", () => {
+    const rejectedHash = pin("a", "b").manifestHash;
+    const s = stored("a", { state: "rejected", approved: true, rejectedHash });
+    expect(applySkillDrift([s], listing([pin("a", "b")]), NONE).writes).toEqual([]);
+    // Back to the approved manifest: approved again.
+    expect(applySkillDrift([s], listing([pin("a")]), NONE).writes).toMatchObject([
+      { state: "approved", manifestHash: pin("a").manifestHash },
+    ]);
+    // Another change: offered (drifted), the approved pin kept.
+    expect(applySkillDrift([s], listing([pin("a", "c")]), NONE).writes).toMatchObject([
+      { state: "drifted", manifestHash: pin("a").manifestHash },
+    ]);
+    // A drifted skill whose live entry turns into the rejected one goes back to rejected.
+    const drifted = stored("a", { state: "drifted", approved: true, rejectedHash });
+    expect(applySkillDrift([drifted], listing([pin("a", "b")]), NONE).writes).toMatchObject([
+      { state: "rejected", proposed: null },
+    ]);
+  });
+
+  it("keeps a rejected new skill rejected when it comes back from gone (KOBE-1018)", () => {
+    const rejectedHash = pin("a").manifestHash;
+    const gone = stored("a", { state: "gone", rejectedHash });
+    expect(applySkillDrift([gone], listing([pin("a")]), NONE).writes).toMatchObject([
+      { state: "rejected", manifestHash: rejectedHash },
+    ]);
+  });
+
   it("declines what cannot be pinned, once per reason; an approved skill drifts instead", () => {
     const d = { uri: uriOf("a"), name: "a", reason: "dynamic" as const };
     const first = applySkillDrift([], listing([], { declined: [d] }), NONE);

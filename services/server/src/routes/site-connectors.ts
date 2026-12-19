@@ -1,5 +1,6 @@
 import { connectorAccessRoutes } from "./site-connectors/access.js";
 import { connectorCoreRoutes } from "./site-connectors/core.js";
+import { connectorSkillRoutes } from "./site-connectors/skills.js";
 import { connectorTemplateRoutes } from "./site-connectors/templates.js";
 import { connectorKit, idSchema, notFound } from "./site-connectors/shared.js";
 import { Hono } from "hono";
@@ -23,6 +24,7 @@ export function siteConnectorsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVa
   app.route("/", connectorCoreRoutes(kit));
   app.route("/", connectorAccessRoutes(kit));
   app.route("/", connectorTemplateRoutes(kit));
+  app.route("/", connectorSkillRoutes(kit));
 
   app.delete("/:id", async (c) => {
     const id = param(c, "id", idSchema);
