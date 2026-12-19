@@ -1,17 +1,28 @@
 import { sql } from "drizzle-orm";
-import { check, index, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 import {
   CONNECTOR_SKILL_FRONTMATTER_MAX_BYTES,
   CONNECTOR_SKILL_NAME_MAX,
   CONNECTOR_SKILL_URI_MAX,
   type ConnectorSkillDeclineReason,
   type ConnectorSkillFile,
+  type ConnectorSkillReviewFile,
   type ConnectorSkillState,
   type ProposedConnectorSkill,
 } from "../connectors/skills.js";
 import { users } from "./auth.js";
 import { connectors } from "./connectors.js";
-import { registryVersions } from "./registry.js";
+import { registryVersions, scanVerdict } from "./registry.js";
 
 /**
  * Site-wide (†): the skills a connector lists (Skills over MCP, KOBE-1017 MS-B; spec
@@ -47,6 +58,11 @@ export const connectorSkills = pgTable(
     approvedVersionId: uuid().references(() => registryVersions.id),
     /** Why Kaiju declines the entry (dynamic, too large, malformed); only while declined. */
     declinedReason: text().$type<ConnectorSkillDeclineReason>(),
+    /**
+     * The manifest a Site admin rejected (KOBE-1018, MS-C §6): the same manifest is not offered
+     * again, a later change is. On an approved skill the approved version keeps serving.
+     */
+    rejectedHash: text(),
     /** The Site admin who approved the pin (MS-C); null for rows the refresh listed. */
     pinnedBy: uuid().references(() => users.id, { onDelete: "set null" }),
     /** The last listing that had it. */
@@ -88,8 +104,59 @@ export const connectorSkills = pgTable(
       sql`(${t.proposed} IS NULL) = (${t.state} <> 'drifted') AND (${t.proposed} IS NULL OR jsonb_typeof(${t.proposed}) = 'object')`,
     ),
     check(
+      "connector_skills_rejected",
+      sql`(${t.rejectedHash} IS NULL OR ${t.rejectedHash} ~ '^[0-9a-f]{64}$') AND (${t.state} <> 'rejected' OR ${t.rejectedHash} IS NOT NULL)`,
+    ),
+    check(
       "connector_skills_declined",
       sql`(${t.state} = 'declined') = (${t.declinedReason} IS NOT NULL) AND (${t.declinedReason} IS NULL OR ${t.declinedReason} ~ '^[a-z_]{1,32}$')`,
+    ),
+  ],
+);
+
+/**
+ * Site-wide (†): a Site admin's review of one connector skill manifest (KOBE-1018, MS-C; spec
+ * mcp-skills §5.6, §6, MS-4). Opening the review fetches every file of that manifest once through
+ * mcp-proxy with the connector's admin credential, verifies size, digest and the `SKILL.md`
+ * frontmatter, stores each file's bytes in the catalog object store by its SHA-256 and the
+ * canonical package zip by its package hash, and scans the package. This row records what was
+ * fetched (paths, URIs, digests, sizes, whether each is text), the package and the scan; never
+ * the content. Approve and reject name `manifest_hash`. A scan that did not finish leaves `scan`
+ * null: not approvable until it is scanned again.
+ */
+export const connectorSkillReviews = pgTable(
+  "connector_skill_reviews",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    connectorSkillId: uuid()
+      .notNull()
+      .references(() => connectorSkills.id, { onDelete: "cascade" }),
+    /** The reviewed manifest (`connector_skills.manifest_hash` or a drifted row's proposal). */
+    manifestHash: text().notNull(),
+    /** `[{path, uri, digest, size, text}]`, sorted by path; bytes in the object store by digest. */
+    files: jsonb().$type<ConnectorSkillReviewFile[]>().notNull(),
+    /** SHA-256 (hex) of the canonical zip of the fetched files, as fetched. */
+    packageHash: text().notNull(),
+    packageStorageKey: text().notNull(),
+    packageSizeBytes: integer().notNull(),
+    /** The scan as a catalog version stores it; null while not scanned (busy or incomplete). */
+    scan: jsonb().$type<Record<string, unknown>>(),
+    verdict: scanVerdict(),
+    fetchedBy: uuid().references(() => users.id, { onDelete: "set null" }),
+    fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    scannedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    unique("connector_skill_reviews_manifest").on(t.connectorSkillId, t.manifestHash),
+    index("connector_skill_reviews_fetched_by_idx").on(t.fetchedBy),
+    check("connector_skill_reviews_hash", sql`${t.manifestHash} ~ '^[0-9a-f]{64}$'`),
+    check("connector_skill_reviews_package_hash", sql`${t.packageHash} ~ '^[0-9a-f]{64}$'`),
+    check("connector_skill_reviews_files", sql`jsonb_typeof(${t.files}) = 'array'`),
+    check("connector_skill_reviews_size", sql`${t.packageSizeBytes} > 0`),
+    check(
+      "connector_skill_reviews_scan",
+      sql`(${t.scan} IS NULL) = (${t.verdict} IS NULL) AND (${t.scan} IS NULL) = (${t.scannedAt} IS NULL)
+        AND (${t.scan} IS NULL OR jsonb_typeof(${t.scan}) = 'object')`,
     ),
   ],
 );

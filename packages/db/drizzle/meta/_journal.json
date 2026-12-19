@@ -2129,6 +2129,13 @@
       "when": 1797663334173,
       "tag": "0303_connector_tasks_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1797717910827,
+      "tag": "0304_connector_skill_reviews",
+      "breakpoints": true
     }
   ]
 }

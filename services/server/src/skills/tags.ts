@@ -98,7 +98,7 @@ export type SetTagsResult =
     }
   | {
       readonly ok: false;
-      readonly code: "not_found" | "unknown_tags" | "no_version";
+      readonly code: "not_found" | "unknown_tags" | "no_version" | "from_connector";
       readonly tags?: readonly string[];
     };
 
@@ -130,7 +130,11 @@ export async function setSkillTags(
   return db.transaction(async (tx): Promise<SetTagsResult> => {
     await lockDefaultSet(tx, "exclusive");
     const [skill] = await tx
-      .select({ id: registrySkills.id, name: registrySkills.name })
+      .select({
+        id: registrySkills.id,
+        name: registrySkills.name,
+        publisher: registrySkills.publisher,
+      })
       .from(registrySkills)
       .where(eq(registrySkills.id, skillId))
       .for("update");
@@ -160,6 +164,9 @@ export async function setSkillTags(
     if (unknown.length > 0) return { ok: false, code: "unknown_tags", tags: unknown };
 
     let target: TargetVersion | null = null;
+    // A connector skill goes where its connector is on (KOBE-1018, MS-2), never by Default.
+    if (system.added.includes("default") && skill.publisher === "connector")
+      return { ok: false, code: "from_connector" };
     if (system.added.includes("default")) {
       target = await newestApproved(tx, skillId);
       if (!target) return { ok: false, code: "no_version" };

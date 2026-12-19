@@ -217,3 +217,26 @@ export const proposedFromPin = (pin: ConnectorSkillPin): ProposedConnectorSkill 
   manifest: [...pin.manifest],
   manifest_hash: pin.manifestHash,
 });
+
+/**
+ * One file a review fetched (KOBE-1018, MS-C): its package path (relative to the skill's
+ * directory), the listed URI, the SHA-256 (hex) Kaiju computed over the bytes (equal to the
+ * listed digest), the size, and whether the bytes are UTF-8 text (shown escaped) or a binary.
+ */
+export interface ConnectorSkillReviewFile {
+  readonly path: string;
+  readonly uri: string;
+  readonly sha256: string;
+  readonly size: number;
+  readonly text: boolean;
+  readonly mimeType?: string | undefined;
+}
+
+export const connectorSkillReviewFileSchema = z.strictObject({
+  path: z.string().min(1).max(240),
+  uri: z.string().max(CONNECTOR_SKILL_URI_MAX),
+  sha256: hex64,
+  size: z.number().int().nonnegative().max(CONNECTOR_SKILL_MAX_BYTES),
+  text: z.boolean(),
+  mimeType: z.string().max(255).optional(),
+});

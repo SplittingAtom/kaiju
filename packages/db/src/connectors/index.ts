@@ -79,6 +79,7 @@ export {
   checkConnectorSkill,
   connectorSkillFileSchema,
   connectorSkillManifestHash,
+  connectorSkillReviewFileSchema,
   parseProposedConnectorSkill,
   proposedConnectorSkillSchema,
   proposedFromPin,
@@ -87,6 +88,7 @@ export {
   type ConnectorSkillDeclineReason,
   type ConnectorSkillFile,
   type ConnectorSkillPin,
+  type ConnectorSkillReviewFile,
   type ConnectorSkillState,
   type ProposedConnectorSkill,
 } from "./skills.js";
