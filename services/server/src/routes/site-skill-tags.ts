@@ -70,6 +70,15 @@ export function siteSkillTagRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
     const r = await setSkillTags(db, id.data, body, c.get("user").id);
     if (r.ok) return c.json({ system: r.system, topic: r.topic, syncId: r.syncId });
     if (r.code === "not_found") return notFound(c, "not_found", "No catalog skill with that id.");
+    if (r.code === "from_connector")
+      return c.json(
+        {
+          code: "from_connector",
+          message:
+            "A skill from a connector goes to every Workspace that has its connector on, not by Default.",
+        },
+        409,
+      );
     if (r.code === "no_version")
       return c.json(
         { code: "no_version", message: "Default needs an approved version of the skill." },

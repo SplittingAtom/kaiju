@@ -24,7 +24,7 @@ import {
 
 export type SiteDraftFailure =
   | { readonly error: "forbidden" | "not_found" | "too_many_files" }
-  | { readonly error: "retired" | "blocklisted" | "not_stored" }
+  | { readonly error: "retired" | "blocklisted" | "not_stored" | "from_connector" }
   | { readonly error: "draft_exists"; readonly draft: SiteDraftInfo }
   | { readonly error: "stale_revision"; readonly rev: number; readonly changedBy: string }
   | {
@@ -219,6 +219,8 @@ export async function lockedSkill(
   const skill = rows[0];
   if (!skill) return refuse({ error: "not_found" });
   if (RETIRED_STATUSES.includes(skill.status)) return refuse({ error: "retired" });
+  // A connector skill changes only through its connector's review (KOBE-1018, MS-1).
+  if ((skill.publisher as string) === "connector") return refuse({ error: "from_connector" });
   return skill;
 }
 

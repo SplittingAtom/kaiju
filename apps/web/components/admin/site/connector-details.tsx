@@ -13,6 +13,11 @@ import {
   type ReprobeOutcome,
   type TemplateReview,
 } from "../../../lib/admin/api/site/connectors";
+import {
+  listConnectorSkills,
+  skillStateText,
+  type ConnectorSkill,
+} from "../../../lib/admin/api/site/connector-skills";
 import type { OauthReturn } from "../../../lib/connectors/oauth-return";
 import { EXPOSURE_LABELS } from "../../../lib/admin/api/team/connectors";
 import { Badge, Button, Section } from "../../ui/console";
@@ -87,6 +92,10 @@ function About({ connector: c }: { readonly connector: Connector }) {
           {c.toolCount}
           {c.driftedCount > 0 ? `, ${c.driftedCount} awaiting approval` : ""}
         </Row>
+        <Row label="Skills">
+          {c.skillsCount ?? 0}
+          {(c.skillsWaitingCount ?? 0) > 0 ? `, ${c.skillsWaitingCount} waiting for review` : ""}
+        </Row>
         <Row label="App templates">
           {c.templatesCount ?? 0}
           {(c.templatesDriftedCount ?? 0) > 0
@@ -140,6 +149,28 @@ function Templates({ templates }: { readonly templates: readonly TemplateReview[
   );
 }
 
+/** A connector's skills and their states (KOBE-1018, spec §9); reviewed from the row's Review. */
+function Skills({ skills }: { readonly skills: readonly ConnectorSkill[] }) {
+  if (skills.length === 0) return <p className="m-0 text-sm">This connector ships no skills.</p>;
+  return (
+    <ul className="m-0 grid list-none gap-1 p-0 text-sm">
+      {skills.map((s) => (
+        <li key={s.id} aria-label={s.displayName} className="flex flex-wrap items-center gap-2">
+          <span className="font-medium">{s.displayName}</span>
+          <Badge tone={s.waiting ? "attention" : s.state === "approved" ? "done" : "neutral"}>
+            {skillStateText(s)}
+          </Badge>
+          {s.approved ? (
+            <span className="text-console-muted">
+              Catalog: <code>{s.approved.kaijuName}</code>
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function ConnectorDetails({
   connector: c,
   onEdit,
@@ -157,6 +188,7 @@ export function ConnectorDetails({
   const excluded = tools.status === "ready" ? tools.data.excluded : [];
   const templates = useResource(() => listConnectorTemplates(c.id)).state;
   const teams = useResource(() => listConnectorTeams(c.id)).state;
+  const skills = useResource(() => listConnectorSkills(c.id)).state;
   const loadedTemplates = templates.status === "ready" ? templates.data : null;
 
   return (
@@ -186,6 +218,13 @@ export function ConnectorDetails({
           {(list) => <Templates templates={list} />}
         </ResourceView>
       </Section>
+      {(c.skillsCount ?? 0) > 0 ? (
+        <Section level={3} title={`Skills of ${c.name}`} className="mt-4">
+          <ResourceView state={skills} label="skills">
+            {(list) => <Skills skills={list} />}
+          </ResourceView>
+        </Section>
+      ) : null}
       <Section level={3} title={`Tools of ${c.name}`} className="mt-4">
         <ResourceView state={tools} label="tools">
           {(list) => (

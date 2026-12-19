@@ -214,6 +214,18 @@ conversation stopped. The same happens when a call takes longer than Kaiju waits
 the service undoes work it already did is up to the service: a tool that changes data may have
 made part of its change before it was cancelled.
 
+## Skills from connectors
+
+Some connectors also ship skills: instructions their authors wrote so the agent uses the
+connector's tools well (for example "how to build a report with our API"). A site admin reviews
+each one before anybody gets it: Kaiju fetches its files once, checks them against what the
+connector listed, scans them like any skill and keeps its own copy. Approved skills appear in the
+Skill Catalog as skills from their connector, named _connector_-_skill_ (shown as _Connector_ ·
+_skill_), with a description that starts "From the _Connector_ connector (third-party)". They are
+instructions only: a connector skill grants no permissions, and its tool calls are decided like
+any other. When the connector changes a skill, the approved version keeps working until a site
+admin approves the change.
+
 ## Apps in answers
 
 Some connector tools return an app: an interactive card (a table explorer, a picker, a chart)

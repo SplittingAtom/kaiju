@@ -223,6 +223,22 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
       ),
   },
   {
+    kind: "connector_skills_review",
+    category: "approval",
+    allows: role("site.connectors.manage"),
+    href: "/admin/site/connectors",
+    // New connector skills and changes of approved ones (KOBE-1018): never in the Catalog (a
+    // change: the approved version keeps serving) until a Site admin approves them.
+    count: ({ db }) =>
+      tally(
+        db,
+        sql`SELECT count(*)::int AS n, min(s.updated_at) AS oldest
+              FROM connector_skills s JOIN connectors c ON c.id = s.connector_id
+             WHERE c.deleted_at IS NULL
+               AND (s.state = 'proposed' OR (s.state = 'drifted' AND s.proposed ? 'manifest_hash'))`,
+      ),
+  },
+  {
     kind: "connectors_failing",
     category: "attention",
     allows: role("site.connectors.manage"),
