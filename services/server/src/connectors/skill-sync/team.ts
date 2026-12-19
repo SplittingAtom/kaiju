@@ -26,14 +26,14 @@ export type RemovalReason =
   "connector_off" | "connector_removed" | "skill_gone" | "skill_rejected" | "skill_archived";
 
 export interface ConnectorTeamStep {
-  readonly installed: number;
+  readonly added: number;
   readonly removed: number;
   readonly optedOut: number;
   readonly nameConflicts: number;
 }
 
 export const NO_STEP: ConnectorTeamStep = {
-  installed: 0,
+  added: 0,
   removed: 0,
   optedOut: 0,
   nameConflicts: 0,
@@ -176,11 +176,11 @@ async function addOne(
     teamId,
     target: { ...base(ctx, skill), semver: skill.semver, reason: cause },
   });
-  return { ...NO_STEP, installed: 1 };
+  return { ...NO_STEP, added: 1 };
 }
 
 const plus = (a: ConnectorTeamStep, b: ConnectorTeamStep): ConnectorTeamStep => ({
-  installed: a.installed + b.installed,
+  added: a.added + b.added,
   removed: a.removed + b.removed,
   optedOut: a.optedOut + b.optedOut,
   nameConflicts: a.nameConflicts + b.nameConflicts,

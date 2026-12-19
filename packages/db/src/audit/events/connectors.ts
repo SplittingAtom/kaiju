@@ -270,7 +270,7 @@ export const CONNECTORS_EVENTS = {
     reason: z.enum(["approved", "refreshed", "connector_removed", "connector_changed"]),
     teams: count,
     masked: z.boolean(),
-    installed: count.optional(),
+    added: count.optional(),
     removed: count.optional(),
     optedOut: count.optional(),
     nameConflicts: count.optional(),

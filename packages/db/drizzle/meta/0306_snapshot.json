@@ -1,5 +1,5 @@
 {
-  "id": "d6a7defe-36a8-4aa4-894e-bf6947fdd6bb",
+  "id": "806bde3e-21e4-4842-8ed1-d8a0064dfdf1",
   "prevId": "f4124d2c-6b56-42bc-b11e-72938f340d58",
   "version": "7",
   "dialect": "postgresql",
@@ -33731,8 +33731,8 @@
           "primaryKey": false,
           "notNull": false
         },
-        "installed": {
-          "name": "installed",
+        "added": {
+          "name": "added",
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
@@ -33829,7 +33829,7 @@
         },
         "connector_skill_syncs_counts": {
           "name": "connector_skill_syncs_counts",
-          "value": "\"connector_skill_syncs\".\"teams_done\" >= 0 AND \"connector_skill_syncs\".\"installed\" >= 0 AND \"connector_skill_syncs\".\"removed\" >= 0\n        AND \"connector_skill_syncs\".\"opted_out\" >= 0 AND \"connector_skill_syncs\".\"name_conflicts\" >= 0 AND \"connector_skill_syncs\".\"attempts\" >= 0"
+          "value": "\"connector_skill_syncs\".\"teams_done\" >= 0 AND \"connector_skill_syncs\".\"added\" >= 0 AND \"connector_skill_syncs\".\"removed\" >= 0\n        AND \"connector_skill_syncs\".\"opted_out\" >= 0 AND \"connector_skill_syncs\".\"name_conflicts\" >= 0 AND \"connector_skill_syncs\".\"attempts\" >= 0"
         },
         "connector_skill_syncs_last_error": {
           "name": "connector_skill_syncs_last_error",

@@ -56,8 +56,8 @@ export const connectorSkillSyncs = pgTable(
     finishedAt: ts(),
     teamsDone: integer().notNull().default(0),
     afterTeamId: uuid(),
-    /** Installs made, installs removed, opted-out Workspaces skipped, name conflicts skipped. */
-    installed: integer().notNull().default(0),
+    /** Skills added, removed, opted-out Workspaces skipped, name conflicts skipped. */
+    added: integer().notNull().default(0),
     removed: integer().notNull().default(0),
     optedOut: integer().notNull().default(0),
     nameConflicts: integer().notNull().default(0),
@@ -77,7 +77,7 @@ export const connectorSkillSyncs = pgTable(
     ),
     check(
       "connector_skill_syncs_counts",
-      sql`${t.teamsDone} >= 0 AND ${t.installed} >= 0 AND ${t.removed} >= 0
+      sql`${t.teamsDone} >= 0 AND ${t.added} >= 0 AND ${t.removed} >= 0
         AND ${t.optedOut} >= 0 AND ${t.nameConflicts} >= 0 AND ${t.attempts} >= 0`,
     ),
     check(

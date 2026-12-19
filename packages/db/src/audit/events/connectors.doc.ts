@@ -98,7 +98,7 @@ export const CONNECTORS_EVENT_DOCS = {
   },
   "mcp.connector.skills_synced": {
     fields:
-      "`connectorId`, `reason` (approved, refreshed, connector_removed, connector_changed), `teams`, `masked`, `installed?`, `removed?`, `optedOut?`, `nameConflicts?`",
+      "`connectorId`, `reason` (approved, refreshed, connector_removed, connector_changed), `teams`, `masked`, `added?`, `removed?`, `optedOut?`, `nameConflicts?`",
     when: "A connector sync job finished across every Workspace: installs of the connector's skills follow the connector (KOBE-1019, Skills over MCP). System actor; counts left out when one is 1 or 2 (SK26)",
   },
   "mcp.connector.team_changed": {

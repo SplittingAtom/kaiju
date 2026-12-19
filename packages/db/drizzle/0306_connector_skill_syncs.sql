@@ -10,7 +10,7 @@ CREATE TABLE "connector_skill_syncs" (
 	"finished_at" timestamp with time zone,
 	"teams_done" integer DEFAULT 0 NOT NULL,
 	"after_team_id" uuid,
-	"installed" integer DEFAULT 0 NOT NULL,
+	"added" integer DEFAULT 0 NOT NULL,
 	"removed" integer DEFAULT 0 NOT NULL,
 	"opted_out" integer DEFAULT 0 NOT NULL,
 	"name_conflicts" integer DEFAULT 0 NOT NULL,
@@ -22,7 +22,7 @@ CREATE TABLE "connector_skill_syncs" (
 	CONSTRAINT "connector_skill_syncs_status" CHECK ("connector_skill_syncs"."status" IN ('queued', 'running', 'done', 'failed')),
 	CONSTRAINT "connector_skill_syncs_times" CHECK (("connector_skill_syncs"."status" = 'queued') = ("connector_skill_syncs"."started_at" IS NULL)
         AND ("connector_skill_syncs"."status" IN ('done', 'failed')) = ("connector_skill_syncs"."finished_at" IS NOT NULL)),
-	CONSTRAINT "connector_skill_syncs_counts" CHECK ("connector_skill_syncs"."teams_done" >= 0 AND "connector_skill_syncs"."installed" >= 0 AND "connector_skill_syncs"."removed" >= 0
+	CONSTRAINT "connector_skill_syncs_counts" CHECK ("connector_skill_syncs"."teams_done" >= 0 AND "connector_skill_syncs"."added" >= 0 AND "connector_skill_syncs"."removed" >= 0
         AND "connector_skill_syncs"."opted_out" >= 0 AND "connector_skill_syncs"."name_conflicts" >= 0 AND "connector_skill_syncs"."attempts" >= 0),
 	CONSTRAINT "connector_skill_syncs_last_error" CHECK ("connector_skill_syncs"."last_error" IS NULL OR "connector_skill_syncs"."last_error" ~ '^[a-z0-9_]{1,64}$')
 );

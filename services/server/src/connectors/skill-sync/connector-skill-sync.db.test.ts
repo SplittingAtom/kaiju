@@ -347,21 +347,21 @@ describe("the sync job (resumable, idempotent)", () => {
     expect(await placementOf(cursor, skillId)).toBeUndefined();
     for (const t of sorted.slice(1))
       expect((await placementOf(t, skillId))?.origin).toBe("connector");
-    const job = await h.admin.query<{ status: string; installed: number }>(
-      `SELECT status, installed FROM connector_skill_syncs WHERE connector_id = $1`,
+    const job = await h.admin.query<{ status: string; added: number }>(
+      `SELECT status, added FROM connector_skill_syncs WHERE connector_id = $1`,
       [id],
     );
-    expect(job.rows).toEqual([{ status: "done", installed: 2 }]);
+    expect(job.rows).toEqual([{ status: "done", added: 2 }]);
 
     // A second job reaches the skipped team and repeats nothing elsewhere.
     const jobId = await db().transaction((tx) => queueConnectorSkillSync(tx, id, "approved"));
     await sync();
     expect((await placementOf(cursor, skillId))?.origin).toBe("connector");
-    const again = await h.admin.query<{ installed: number; removed: number }>(
-      `SELECT installed, removed FROM connector_skill_syncs WHERE id = $1`,
+    const again = await h.admin.query<{ added: number; removed: number }>(
+      `SELECT added, removed FROM connector_skill_syncs WHERE id = $1`,
       [jobId],
     );
-    expect(again.rows[0]).toEqual({ installed: 1, removed: 0 });
+    expect(again.rows[0]).toEqual({ added: 1, removed: 0 });
     for (const t of ids)
       expect(await teamEvents("skill.connector.added", t, skillId)).toHaveLength(1);
     const synced = await h.admin.query<{ target: Record<string, unknown> }>(
@@ -370,7 +370,7 @@ describe("the sync job (resumable, idempotent)", () => {
       [id],
     );
     // One install: a Workspace count of 1 or 2 is masked (SK26) only for opt-outs and conflicts.
-    expect(synced.rows.at(-1)?.target).toMatchObject({ reason: "approved", installed: 1 });
+    expect(synced.rows.at(-1)?.target).toMatchObject({ reason: "approved", added: 1 });
   });
 });
 

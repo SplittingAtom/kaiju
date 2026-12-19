@@ -85,7 +85,7 @@ const CAUSE: Record<ConnectorSyncReason, AddCause> = {
   connector_changed: "skill_back",
 };
 
-const COUNTS = ["installed", "removed", "optedOut", "nameConflicts"] as const;
+const COUNTS = ["added", "removed", "optedOut", "nameConflicts"] as const;
 
 /** One Workspace: its step and the job's progress in one transaction (the cursor only moves on). */
 async function syncTeam(db: KaijuDb, job: Job, teamId: string): Promise<void> {

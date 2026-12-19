@@ -233,6 +233,8 @@ const SKILL_INSTALL_OBJECTS = [
   "column team_skill_installs.installed_by",
   "column team_skill_settings.builders_may_install_catalog",
   "constraint team_skill_installs.team_skill_installs_by_kobe",
+  // KOBE-1019: a connector skill's install keeps its access and pin mode (MS-2).
+  "constraint team_skill_installs.team_skill_installs_connector",
   "constraint team_skill_installs.team_skill_installs_installed_by_users_id_fk",
   "constraint team_skill_installs.team_skill_installs_skill_id_registry_skills_id_fk",
   "constraint team_skill_installs.team_skill_installs_team_id_skill_id_pk",
