@@ -14,6 +14,7 @@ import {
 import { users } from "./auth.js";
 import { gitConnections } from "./git.js";
 import { gitConversions } from "./git-conversions.js";
+import { mcpElicitations } from "./mcp-elicitations.js";
 import { projects } from "./projects.js";
 import { registrySkills } from "./registry.js";
 import { runs } from "./runs.js";
@@ -110,6 +111,8 @@ export const NOTIFICATION_KINDS = [
   "git.conversion.completed",
   "git.conversion.failed",
   "git.connection.token_expiring",
+  /** KOBE-986: Kaiju answered a connector's input request for the member (`elicitation_id`). */
+  "connector.input.answered",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -202,6 +205,11 @@ export const notifications = pgTable(
     /** `git.connection.token_expiring`: the connection (deleted with it) and the expiry noticed. */
     gitConnectionId: uuid(),
     gitExpiresAt: timestamp({ withTimezone: true }),
+    /**
+     * `connector.input.answered` (KOBE-986): the connector's request Kaiju answered (deleted with
+     * it, i.e. with its run); the notification reads the connector, tool and answer from it.
+     */
+    elicitationId: uuid(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp({ withTimezone: true }),
   },
@@ -228,6 +236,11 @@ export const notifications = pgTable(
       foreignColumns: [gitConversions.teamId, gitConversions.id],
     }).onDelete("cascade"),
     foreignKey({
+      name: "notifications_elicitation_fk",
+      columns: [t.teamId, t.elicitationId],
+      foreignColumns: [mcpElicitations.teamId, mcpElicitations.id],
+    }).onDelete("cascade"),
+    foreignKey({
       name: "notifications_git_connection_fk",
       columns: [t.teamId, t.gitConnectionId],
       foreignColumns: [gitConnections.teamId, gitConnections.id],
@@ -237,6 +250,10 @@ export const notifications = pgTable(
     // skill notification (KOBE-338, KOBE-340) names its catalog skill and no schedule, thread or
     // run, and a version one its version too; a team notification (KOBE-638) and a memory one
     // (KOBE-645) name none of them, except that candidates_ready names its thread.
+    check(
+      "notifications_elicitation",
+      sql`(${t.kind} = 'connector.input.answered') = (${t.elicitationId} IS NOT NULL)`,
+    ),
     check(
       "notifications_shape",
       sql`(${t.kind} = 'schedule.paused' AND ${t.threadId} IS NULL AND ${t.runId} IS NULL AND ${t.pausedBy} IS NOT NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)

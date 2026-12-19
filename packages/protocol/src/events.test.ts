@@ -37,6 +37,8 @@ describe("Kaiju Event Stream types", () => {
       "tool.result",
       "approval.requested",
       "approval.resolved",
+      "elicitation.requested",
+      "elicitation.resolved",
       "policy.denied",
       "policy.rule_applied",
       "egress.blocked",

@@ -2108,6 +2108,20 @@
       "when": 1797455901980,
       "tag": "0300_connector_tools_excluded",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1797658868599,
+      "tag": "0301_mcp_elicitations",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1797658881969,
+      "tag": "0302_mcp_elicitations_rls",
+      "breakpoints": true
     }
   ]
 }

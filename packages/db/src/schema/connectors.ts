@@ -245,6 +245,11 @@ export const connectors = pgTable(
      * returned by any API.
      */
     oauthClient: text(),
+    /**
+     * KOBE-986 (EL-2): "Let this connector ask members for input". Off: mcp-proxy does not declare
+     * the elicitation capability to its server, so it cannot ask. Site admins; audited.
+     */
+    elicitationEnabled: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

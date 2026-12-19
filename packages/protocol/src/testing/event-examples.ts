@@ -62,6 +62,36 @@ export const EVENT_PAYLOAD_EXAMPLES: { readonly [T in KaijuEventType]: KaijuEven
     decided_by: EXAMPLE_IDS.user,
     remembered: false,
   },
+  "elicitation.requested": {
+    elicitation_id: EXAMPLE_IDS.elicitation,
+    tool_call_id: "tc_9",
+    tool: "mcp__jira__create_issue",
+    connector: "jira",
+    mode: "form",
+    message: "Which priority should the issue have?",
+    fields: [
+      {
+        name: "priority",
+        kind: "select",
+        title: "Priority",
+        required: true,
+        options: [
+          { value: "high", label: "High" },
+          { value: "low", label: "Low" },
+        ],
+      },
+    ],
+    expires_at: "2026-10-01T21:25:00Z",
+  },
+  "elicitation.resolved": {
+    elicitation_id: EXAMPLE_IDS.elicitation,
+    tool_call_id: "tc_9",
+    tool: "mcp__jira__create_issue",
+    connector: "jira",
+    action: "accept",
+    by: "member",
+    decided_by: EXAMPLE_IDS.user,
+  },
   "policy.denied": {
     tool_call_id: "tc_10",
     tool: "bash",

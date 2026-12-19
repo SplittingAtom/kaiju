@@ -115,6 +115,14 @@ export const NOTIFICATION_KINDS = [
   "git.conversion.completed",
   "git.conversion.failed",
   "git.connection.token_expiring",
+  /**
+   * KOBE-986 (EL-1, EL-1b): a connector asked for input during a call of a run nobody was watching
+   * (scheduled, auto mode or a skill eval), and Kaiju answered for the member: declined, or
+   * accepted a confirm-only request their remembered approval or a team allow rule covers. Told to
+   * the run's member; names the thread and run (schedule only for a scheduled run), the
+   * connector, the tool, the kind of request and how it was answered. Never the request's text.
+   */
+  "connector.input.answered",
 ] as const;
 /** The git kinds (KOBE-819): see {@link gitNotificationFields} for what each names. */
 export const GIT_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) => k.startsWith("git."));
@@ -214,6 +222,25 @@ export const notificationSchema = z
     git_connection_id: uuidSchema.optional(),
     git_connection_name: z.string().min(1).max(200).optional(),
     git_expires_at: timestampSchema.optional(),
+    /**
+     * `connector.input.answered` (KOBE-986): the connector, Pi's tool name, the kind of request
+     * (`confirm` = a form without fields), how it was answered and why.
+     */
+    connector_name: z.string().min(1).max(200).optional(),
+    tool: z.string().min(1).max(256).optional(),
+    input_mode: z.enum(["form", "confirm", "url"]).optional(),
+    input_action: z.enum(["accept", "decline"]).optional(),
+    input_reason: z
+      .enum([
+        "secret_fields",
+        "url_not_allowed",
+        "unsupported_request",
+        "unattended",
+        "remembered_approval",
+        "allow_rule",
+        "not_shown",
+      ])
+      .optional(),
     /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted (its `delete_after`). */
     delete_after: timestampSchema.optional(),
     read_at: timestampSchema.nullable(),
@@ -225,6 +252,16 @@ export const notificationSchema = z
         (DELETION_NOTIFICATION_KINDS as readonly string[]).includes(n.kind) !==
         (n.delete_after !== undefined)
       ) {
+        return false;
+      }
+      const input = n.kind === "connector.input.answered";
+      if (input !== (n.connector_name !== undefined && n.input_action !== undefined)) return false;
+      if (input) {
+        return (
+          n.thread_id !== null && n.run_id !== null && n.skill_id === undefined && !hasGitFields(n)
+        );
+      }
+      if (n.tool !== undefined || n.input_mode !== undefined || n.input_reason !== undefined) {
         return false;
       }
       const git = (GIT_NOTIFICATION_KINDS as readonly string[]).includes(n.kind);

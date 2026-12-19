@@ -4,6 +4,8 @@ import {
   connectorGrants,
   connectorUiResources,
   connectors,
+  mcpElicitations,
+  runs,
   teamConnectors,
   threadConnectorsOff,
   threads,
@@ -93,6 +95,38 @@ export const connectorsFixtures: Record<(typeof connectorsDomain.team)[number], 
       annotations: { destructiveHint: true },
       templatePinnedHash: hash,
       grantedBy: userId,
+    });
+  },
+  mcp_elicitations: async (tx, teamId) => {
+    const userId = randomUUID();
+    await tx.insert(users).values({ id: userId, name: "Probe", email: `${userId}@probe.test` });
+    const [thread] = await tx
+      .insert(threads)
+      .values({ teamId, ownerUserId: userId, title: "Probe" })
+      .returning({ id: threads.id });
+    if (!thread) throw new Error("probe: thread insert returned nothing");
+    const [run] = await tx
+      .insert(runs)
+      .values({ teamId, threadId: thread.id, trigger: "user", status: "waiting_approval" })
+      .returning({ id: runs.id });
+    if (!run) throw new Error("probe: run insert returned nothing");
+    const [connector] = await tx
+      .insert(connectors)
+      .values({ name: `probe-${randomUUID().slice(0, 8)}`, url: "https://mcp.probe.test/mcp" })
+      .returning({ id: connectors.id });
+    if (!connector) throw new Error("probe: connector insert returned nothing");
+    await tx.insert(mcpElicitations).values({
+      teamId,
+      runId: run.id,
+      threadId: thread.id,
+      userId,
+      sandboxId: "probe-sandbox",
+      connectorId: connector.id,
+      toolCallId: "probe-call",
+      tool: "mcp__probe__ask",
+      mode: "form",
+      request: { message: "Probe?" },
+      expiresAt: new Date(Date.now() + 600_000),
     });
   },
 };

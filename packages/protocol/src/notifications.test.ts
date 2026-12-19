@@ -120,6 +120,7 @@ describe("notification", () => {
       "git.conversion.completed",
       "git.conversion.failed",
       "git.connection.token_expiring",
+      "connector.input.answered",
     ]);
   });
   it("a deletion notice names the day, and only a deletion notice does (KOBE-790)", () => {
