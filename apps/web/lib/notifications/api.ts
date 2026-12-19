@@ -3,7 +3,7 @@
  * Responses arrive camelized; request bodies use the route's snake_case. Every call sends
  * `X-Kaiju-Team`: notifications belong to the active team.
  */
-import type { NotificationKind, SchedulePausedBy } from "@kaiju/protocol";
+import type { ConnectorTaskFailure, NotificationKind, SchedulePausedBy } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../api/client";
 
 export interface KaijuNotification {
@@ -42,6 +42,11 @@ export interface KaijuNotification {
   readonly gitConnectionId?: string | undefined;
   readonly gitConnectionName?: string | undefined;
   readonly gitExpiresAt?: string | undefined;
+  /** `mcp.task.*` (KOBE-1024): the connector, the stored failure code and its short words. */
+  readonly connectorTaskId?: string | undefined;
+  readonly connectorName?: string | undefined;
+  readonly taskFailure?: ConnectorTaskFailure | undefined;
+  readonly taskMessage?: string | undefined;
   /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted. */
   readonly deleteAfter?: string | undefined;
   readonly readAt: string | null;

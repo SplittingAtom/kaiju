@@ -187,3 +187,32 @@ describe("notification words (KOBE-181)", () => {
     });
   });
 });
+
+describe("connector task notices (KOBE-1024)", () => {
+  const task: KaijuNotification = {
+    ...base,
+    kind: "mcp.task.failed",
+    scheduleId: null,
+    runId: null,
+    connectorTaskId: "ct",
+    connectorName: "Jira",
+  };
+
+  it("says a failed task failed, with the connector's words or a plain reason", () => {
+    expect(
+      notificationTitle({ ...task, taskFailure: "task_failed", taskMessage: "Quota hit" }),
+    ).toBe("Jira task failed: Quota hit");
+    expect(notificationTitle({ ...task, taskFailure: "not_connected" })).toBe(
+      "Jira task failed: the connection to the connector is gone",
+    );
+    expect(notificationTitle({ ...task, taskFailure: "upstream_failed" })).toBe(
+      "Jira task failed: Kaiju could not reach the connector",
+    );
+  });
+
+  it("says an expired task expired, and names the connector in the label", () => {
+    const expired = { ...task, kind: "mcp.task.expired", taskFailure: "expired" } as const;
+    expect(notificationTitle(expired)).toBe("Jira task expired");
+    expect(notificationLabel(expired, null)).toBe("Connector Jira");
+  });
+});

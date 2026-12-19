@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
 import { gitConnections } from "./git.js";
+import { connectorTasks } from "./connector-tasks.js";
 import { gitConversions } from "./git-conversions.js";
 import { projects } from "./projects.js";
 import { registrySkills } from "./registry.js";
@@ -110,6 +111,13 @@ export const NOTIFICATION_KINDS = [
   "git.conversion.completed",
   "git.conversion.failed",
   "git.connection.token_expiring",
+  /**
+   * A parked connector task failed or expired (KOBE-1024, TK-2): told to the member whose
+   * conversation it is, once per task (`connector_task_id`); names the conversation (`thread_id`).
+   * Same names and order as in @kaiju/protocol (a server test compares the lists).
+   */
+  "mcp.task.failed",
+  "mcp.task.expired",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 
@@ -202,6 +210,12 @@ export const notifications = pgTable(
     /** `git.connection.token_expiring`: the connection (deleted with it) and the expiry noticed. */
     gitConnectionId: uuid(),
     gitExpiresAt: timestamp({ withTimezone: true }),
+    /**
+     * `mcp.task.*` (KOBE-1024): the parked connector task that ended (deleted with it). The
+     * connector's name and the short stored reason are read from the task when listed; the
+     * notification itself holds no text.
+     */
+    connectorTaskId: uuid(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     readAt: timestamp({ withTimezone: true }),
   },
@@ -232,6 +246,11 @@ export const notifications = pgTable(
       columns: [t.teamId, t.gitConnectionId],
       foreignColumns: [gitConnections.teamId, gitConnections.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "notifications_connector_task_fk",
+      columns: [t.teamId, t.connectorTaskId],
+      foreignColumns: [connectorTasks.teamId, connectorTasks.id],
+    }).onDelete("cascade"),
     check("notifications_kind", sql`${t.kind} IN (${list(NOTIFICATION_KINDS)})`),
     // A run notification names its thread and run; a pause names neither and says who paused; a
     // skill notification (KOBE-338, KOBE-340) names its catalog skill and no schedule, thread or
@@ -245,7 +264,8 @@ export const notifications = pgTable(
           AND (${t.skillSemver} IS NOT NULL) = (${t.kind} LIKE 'skill.version.%'))
         OR (${t.kind} LIKE 'memory.%' AND ${t.scheduleId} IS NULL AND (${t.threadId} IS NULL OR ${t.kind} = 'memory.review.candidates_ready') AND ${t.runId} IS NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)
         OR (${t.kind} LIKE 'git.%' AND ${t.scheduleId} IS NULL AND ${t.threadId} IS NULL AND ${t.runId} IS NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)
-        OR (${t.kind} <> 'schedule.paused' AND ${t.kind} NOT LIKE 'skill.%' AND ${t.kind} NOT LIKE 'team.%' AND ${t.kind} NOT LIKE 'memory.%' AND ${t.kind} NOT LIKE 'git.%' AND ${t.threadId} IS NOT NULL AND ${t.runId} IS NOT NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)`,
+        OR (${t.kind} LIKE 'mcp.%' AND ${t.scheduleId} IS NULL AND ${t.threadId} IS NOT NULL AND ${t.runId} IS NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)
+        OR (${t.kind} <> 'schedule.paused' AND ${t.kind} NOT LIKE 'skill.%' AND ${t.kind} NOT LIKE 'team.%' AND ${t.kind} NOT LIKE 'memory.%' AND ${t.kind} NOT LIKE 'git.%' AND ${t.kind} NOT LIKE 'mcp.%' AND ${t.threadId} IS NOT NULL AND ${t.runId} IS NOT NULL AND ${t.pausedBy} IS NULL AND ${t.skillId} IS NULL AND ${t.skillSemver} IS NULL)`,
     ),
     check(
       "notifications_skill_semver",
@@ -287,6 +307,11 @@ export const notifications = pgTable(
         OR (${t.kind} = 'git.conversion.failed' AND ${t.gitConversionId} IS NOT NULL AND ${t.gitAttempt} >= 0 AND ${t.gitFailure} ~ '^[a-z0-9_]{1,64}$' AND ${t.gitConnectionId} IS NULL AND ${t.gitExpiresAt} IS NULL)
         OR (${t.kind} = 'git.connection.token_expiring' AND ${t.gitConnectionId} IS NOT NULL AND ${t.gitExpiresAt} IS NOT NULL AND ${t.gitConversionId} IS NULL AND ${t.gitAttempt} IS NULL AND ${t.gitFailure} IS NULL), false)`,
     ),
+    // `mcp.task.*` (KOBE-1024) name their task; nothing else does.
+    check(
+      "notifications_connector_task",
+      sql`(${t.kind} LIKE 'mcp.task.%') = (${t.connectorTaskId} IS NOT NULL)`,
+    ),
     check("notifications_skipped_count", sql`${t.skippedCount} >= 0`),
     // The notifier is at-least-once: one notification per run and kind.
     uniqueIndex("notifications_run_kind_uniq")
@@ -296,6 +321,10 @@ export const notifications = pgTable(
     uniqueIndex("notifications_deletion_uniq")
       .on(t.teamId, t.userId, t.kind)
       .where(sql`${t.kind} LIKE 'team.deletion.%'`),
+    // Once per parked task end (KOBE-1024): written in the transaction that records the end.
+    uniqueIndex("notifications_connector_task_uniq")
+      .on(t.teamId, t.connectorTaskId, t.kind)
+      .where(sql`${t.connectorTaskId} IS NOT NULL`),
     // A user's list, newest first, and the unread count behind the badge.
     index("notifications_user_idx").on(t.teamId, t.userId, t.createdAt.desc()),
     // The retention sweep's (KOBE-741) `notifications_read_idx` on (team_id, read_at) WHERE read_at IS

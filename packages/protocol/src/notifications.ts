@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONNECTOR_TASK_FAILURES } from "./connector-task.js";
 import { idSchema, riskClassSchema, timestampSchema, uuidSchema } from "./common.js";
 import { GIT_CONVERSION_FAILURES } from "./git-conversions.js";
 import { policyReasonCodeSchema } from "./policy.js";
@@ -115,10 +116,20 @@ export const NOTIFICATION_KINDS = [
   "git.conversion.completed",
   "git.conversion.failed",
   "git.connection.token_expiring",
+  /**
+   * A parked connector task failed or expired (KOBE-1024, TK-2): told once to the member whose
+   * conversation it is; names the conversation (`thread_id`), the connector and the short reason.
+   */
+  "mcp.task.failed",
+  "mcp.task.expired",
 ] as const;
 /** The git kinds (KOBE-819): see {@link gitNotificationFields} for what each names. */
 export const GIT_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) => k.startsWith("git."));
 /** Kinds about a catalog skill: they name it (`skill_id`, `skill_name`), not a schedule. */
+/** The parked connector task kinds (KOBE-1024): see {@link connectorTaskNotificationFields}. */
+export const CONNECTOR_TASK_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) =>
+  k.startsWith("mcp.task."),
+);
 export const SKILL_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) => k.startsWith("skill."));
 /** Skill kinds about one version: they also name it (`skill_semver`). */
 export const SKILL_VERSION_NOTIFICATION_KINDS = NOTIFICATION_KINDS.filter((k) =>
@@ -153,6 +164,8 @@ export const MEMORY_PENDING_NOTIFICATION_KINDS = [
 export const MEMORY_DIGESTIBLE_NOTIFICATION_KINDS = MEMORY_NOTIFICATION_KINDS.filter(
   (k) => k !== "memory.review.digest",
 );
+/** Longest connector message a task notice carries (the stored one may be 500). */
+export const CONNECTOR_TASK_NOTIFICATION_MESSAGE_MAX = 120;
 export const notificationKindSchema = z.enum(NOTIFICATION_KINDS);
 export type NotificationKind = z.infer<typeof notificationKindSchema>;
 
@@ -214,6 +227,14 @@ export const notificationSchema = z
     git_connection_id: uuidSchema.optional(),
     git_connection_name: z.string().min(1).max(200).optional(),
     git_expires_at: timestampSchema.optional(),
+    /**
+     * `mcp.task.*` (KOBE-1024): the task, its connector's name, why it failed (a stored code) and
+     * the connector's own short words when it gave some (cut to 120 characters). No result content.
+     */
+    connector_task_id: uuidSchema.optional(),
+    connector_name: z.string().min(1).max(256).optional(),
+    task_failure: z.enum(CONNECTOR_TASK_FAILURES).optional(),
+    task_message: z.string().min(1).max(CONNECTOR_TASK_NOTIFICATION_MESSAGE_MAX).optional(),
     /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted (its `delete_after`). */
     delete_after: timestampSchema.optional(),
     read_at: timestampSchema.nullable(),
@@ -224,6 +245,16 @@ export const notificationSchema = z
       if (
         (DELETION_NOTIFICATION_KINDS as readonly string[]).includes(n.kind) !==
         (n.delete_after !== undefined)
+      ) {
+        return false;
+      }
+      const task = (CONNECTOR_TASK_NOTIFICATION_KINDS as readonly string[]).includes(n.kind);
+      if (task !== (n.connector_task_id !== undefined)) return false;
+      if (task) return connectorTaskNotificationFields(n);
+      if (
+        n.connector_name !== undefined ||
+        n.task_failure !== undefined ||
+        n.task_message !== undefined
       ) {
         return false;
       }
@@ -266,6 +297,38 @@ export const notificationSchema = z
     },
   );
 export type Notification = z.infer<typeof notificationSchema>;
+
+interface TaskFields {
+  readonly kind: NotificationKind;
+  readonly schedule_id: string | null;
+  readonly thread_id: string | null;
+  readonly run_id: string | null;
+  readonly skill_id?: string | undefined;
+  readonly skill_semver?: string | undefined;
+  readonly memory_object_id?: string | undefined;
+  readonly project_id?: string | undefined;
+  readonly connector_name?: string | undefined;
+  readonly task_failure?: string | undefined;
+  readonly task_message?: string | undefined;
+}
+
+/**
+ * What a connector task notification names (KOBE-1024; the DB checks `notifications_shape` and
+ * `notifications_connector_task` mirror it): its conversation, no schedule, run, skill or memory
+ * object; an expiry carries no failure code or message beyond its own.
+ */
+export function connectorTaskNotificationFields(n: TaskFields): boolean {
+  return (
+    n.schedule_id === null &&
+    n.thread_id !== null &&
+    n.run_id === null &&
+    n.skill_id === undefined &&
+    n.skill_semver === undefined &&
+    n.memory_object_id === undefined &&
+    n.project_id === undefined &&
+    (n.kind !== "mcp.task.expired" || n.task_message === undefined)
+  );
+}
 
 interface GitFields {
   readonly kind: NotificationKind;

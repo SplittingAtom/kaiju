@@ -1,0 +1,5 @@
+title: Failed or expired connector tasks notify you
+summary: When a long connector task fails or expires, the bell tells you which connector and why, with a link to the conversation. The agent does not continue.
+guide: connectors-and-apps.md#long-running-tasks
+audience: member
+icon: bell
