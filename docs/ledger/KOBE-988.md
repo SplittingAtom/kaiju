@@ -15,7 +15,7 @@
   definition, state `proposed | approved | drifted | rejected`, `proposed` on drift, reviewer);
   `connectors.prompts_skipped`; Workspace enablement as `team_connectors.enabled_prompts text[]`
   (existing team table: RLS, policy and probe fixture already in place). Migration
-  `0304_connector_prompts`.
+  `0305_connector_prompts`.
 - **Server:** the refresh and Re-probe list prompts after the tools (`prompt-refresh.ts`, own
   transaction under the connector row lock); drift table in `connectors/prompts.ts`. Site review
   `GET /v1/site/connectors/:id/prompts`, `POST …/prompts/review {name, hash, decision}`.
