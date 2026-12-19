@@ -26,11 +26,13 @@ const cut = (value: string, max: number) => value.slice(0, max).replace(/-+$/, "
 /**
  * The Kaiju name of a connector skill (MS-6): `<connector>-<skill>`, from the connector's name
  * (its tool-name segment, as a slug) and the skill's own name, cut to 64 characters. Never a
- * Kaiju-reserved name (`kaiju-*`, `kobe-*`, the built-ins): those get an `mcp-` prefix.
+ * Kaiju-reserved name (`kaiju-*`, the built-ins and their names before the rename): those get an
+ * `mcp-` prefix.
  */
 export function kaijuNameBase(connectorName: string, skillName: string): string {
   const base = `${slugOf(connectorName) || "mcp"}-${slugOf(skillName) || "skill"}`;
-  const safe = /^(kaiju|kobe)-/.test(base) || isKaijuSkillName(base) ? `mcp-${base}` : base;
+  const reserved = base.startsWith("kaiju-") || isKaijuSkillName(base);
+  const safe = reserved ? `mcp-${base}` : base;
   return cut(safe, KAIJU_NAME_MAX);
 }
 
