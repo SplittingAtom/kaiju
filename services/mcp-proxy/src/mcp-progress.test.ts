@@ -221,8 +221,12 @@ describe("cancellation", () => {
 
   it("cancels upstream when the server says the run ended", async () => {
     fake.options = { session: true, progress: { steps: [{ progress: 1 }], hold: true } };
+    // The run ends once the call reached the upstream (under load the relay's first check could
+    // otherwise come before the session even sent tools/call).
+    const pending = post(app(), callBody(3));
+    await until(() => fake.calls().length === 1);
     server.answer = "ended";
-    await stopped(await post(app(), callBody(3)));
+    await stopped(await pending);
     await cancelledUpstream();
   });
 

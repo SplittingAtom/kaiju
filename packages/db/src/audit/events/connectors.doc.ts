@@ -18,7 +18,7 @@ export const CONNECTORS_EVENT_DOCS = {
   },
   "mcp.connector.elicitation_set": {
     fields: "`connectorId`, `name`, `enabled`",
-    when: "A site admin turned a connector's \"Let this connector ask members for input\" switch on or off (KOBE-986); recorded only on a change",
+    when: 'A site admin turned a connector\'s "Let this connector ask members for input" switch on or off (KOBE-986); recorded only on a change',
   },
   "mcp.connector.link_origins_set": {
     fields: "`connectorId`, `name`, `origins`",

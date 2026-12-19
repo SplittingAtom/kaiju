@@ -159,7 +159,14 @@ export async function decideMcpCall(
     if ("denied" in approval) return approval.denied;
     const applied = await recordApplied(c, k, combined, namedDecision);
     if ("denied" in applied) return applied.denied;
-    return await allowCall(c, k, approval.reason, approval.approvalId, applied.ruleId, namedDecision);
+    return await allowCall(
+      c,
+      k,
+      approval.reason,
+      approval.approvalId,
+      applied.ruleId,
+      namedDecision,
+    );
   } catch (err) {
     logger.error(
       { err, sandboxId: principal.sandboxId },
@@ -518,7 +525,8 @@ async function allowCall(
   // call (EL-1b). Carried by the progress ticket, the call's only proof towards the server.
   const elicitation = connector.elicitationEnabled !== false && deps.progressKey !== undefined;
   const allowRule = elicitation ? allowRuleOf(namedDecision, reason) : undefined;
-  const unattended = named.trigger === "schedule" || named.skillEval === true || named.mode === "auto";
+  const unattended =
+    named.trigger === "schedule" || named.skillEval === true || named.mode === "auto";
   // KOBE-985: progress and the run's liveness for this call, under its own ticket.
   const progress =
     deps.progressKey === undefined

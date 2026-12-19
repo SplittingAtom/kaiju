@@ -224,7 +224,10 @@ describe("ElicitationCard: answered", () => {
     [resolved({ action: "decline" }), "You declined."],
     [resolved({ action: "cancel" }), "You cancelled."],
     [resolved({ action: "decline", by: "timeout" }), "Declined: no answer within the time limit."],
-    [resolved({ action: "cancel", by: "run_ended" }), "Cancelled: the run or the tool call ended first."],
+    [
+      resolved({ action: "cancel", by: "run_ended" }),
+      "Cancelled: the run or the tool call ended first.",
+    ],
     [
       resolved({ action: "accept", by: "rule", reason: "remembered_approval" }),
       "Accepted by your remembered approval.",

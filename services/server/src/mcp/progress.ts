@@ -91,10 +91,7 @@ export async function runActive(tx: KaijuTx, claims: ProgressClaims): Promise<bo
  * The one call of the run with the ticket's Pi tool and canonical input that has no result yet;
  * undefined when there is none (Pi's `tool.call` not in yet) or several (identical calls).
  */
-export async function openCallOf(
-  tx: KaijuTx,
-  claims: ProgressClaims,
-): Promise<string | undefined> {
+export async function openCallOf(tx: KaijuTx, claims: ProgressClaims): Promise<string | undefined> {
   const res = await tx.execute<{ id: string; input: unknown }>(sql`
     SELECT c.payload->>'tool_call_id' AS id, c.payload->'input' AS input
       FROM run_events c
