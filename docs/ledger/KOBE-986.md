@@ -1,6 +1,6 @@
 # KOBE-986: MCP-4 a connector asks the member for input during a tool call
 
-- **Status:** in review
+- **Status:** in review (PR #976)
 - **Branch / worktree:** `kobe-986-mcp-elicitation` in `../Kobe-wt986`
 - **Depends on:** KOBE-985 (MCP-3 progress and cancellation, PR #968: its progress ticket and run
   check are reused; this branch is stacked on it until it merges); spike `KOBE-990.md` (D-5).
