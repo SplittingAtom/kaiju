@@ -2108,6 +2108,20 @@
       "when": 1797455901980,
       "tag": "0300_connector_tools_excluded",
       "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1797660831522,
+      "tag": "0301_connector_tasks",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1797660838894,
+      "tag": "0302_connector_tasks_rls",
+      "breakpoints": true
     }
   ]
 }
