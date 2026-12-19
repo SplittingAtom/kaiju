@@ -57,6 +57,34 @@ function gitTitle(n: KaijuNotification): string | null {
   }
 }
 
+/** Why a task failed, in short words (KOBE-1024): the connector's own, else from the code. */
+function taskReason(n: KaijuNotification): string {
+  if (n.taskMessage) return n.taskMessage;
+  switch (n.taskFailure) {
+    case "not_connected":
+      return "the connection to the connector is gone";
+    case "resume_failed":
+      return "its result could not be posted";
+    case "upstream_failed":
+      return "Kaiju could not reach the connector";
+    default:
+      return "the connector reported a failure";
+  }
+}
+
+/** Connector task notices (KOBE-1024, TK-2): "<Connector> task failed: <reason>" or "expired". */
+function taskTitle(n: KaijuNotification): string | null {
+  const who = n.connectorName ?? "A connector";
+  switch (n.kind) {
+    case "mcp.task.failed":
+      return `${who} task failed: ${taskReason(n)}`;
+    case "mcp.task.expired":
+      return `${who} task expired`;
+    default:
+      return null;
+  }
+}
+
 /** The Workspace console's Git section, where an admin replaces a credential (KOBE-761). */
 export const GIT_SECTION_HREF = "/admin/team/git";
 
@@ -83,6 +111,8 @@ export function notificationTitle(n: KaijuNotification): string {
   if (memory !== null) return memory;
   const git = gitTitle(n);
   if (git !== null) return git;
+  const task = taskTitle(n);
+  if (task !== null) return task;
   switch (n.kind) {
     case "schedule.run.succeeded":
       return "Scheduled run finished";
@@ -141,6 +171,7 @@ export function notificationLabel(
   if (n.kind.startsWith("team.deletion")) return "Workspace deletion";
   if (n.kind.startsWith("team.")) return "Team membership";
   if (n.kind.startsWith("memory.")) return memoryNotificationLabel(n);
+  if (n.kind.startsWith("mcp.task.")) return `Connector ${n.connectorName ?? ""}`.trim();
   if (n.kind.startsWith("git.conversion.")) return `Repo ${n.gitRepository ?? ""}`.trim();
   if (n.kind.startsWith("git.")) return `Git connection ${n.gitConnectionName ?? ""}`.trim();
   return n.scheduleId === null

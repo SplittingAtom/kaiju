@@ -5,6 +5,7 @@ import { recordAudit } from "../../audit/record.js";
 import type { ServerRunOrchestrator } from "../../runs/orchestrator/contract.js";
 import type { TaskAnswer, TaskCaller, TaskRequest } from "./caller.js";
 import { backoffOf, pollIntervalOf, TASK_MAX_POLL_ERRORS, TASK_TICK_MS } from "./limits.js";
+import { notifyTaskEnded } from "./notify.js";
 import { resumeClientKey, resumeMessage } from "./resume.js";
 import {
   claimDue,
@@ -31,6 +32,9 @@ import {
  * - **cancel** (`tasks/cancel`) when the member stopped it, its run was stopped, or its
  *   conversation was deleted (the row is then dropped);
  * - **expire** it past its time-to-live.
+ *
+ * A task that fails or expires also sends its member an in-app notice (`notify.ts`, KOBE-1024), in
+ * the transaction of the same leased state change; the agent is not woken.
  *
  * Failed polls back off and give up after {@link TASK_MAX_POLL_ERRORS}. Nothing keeps a sandbox
  * open, and a restart loses nothing: the next tick (on any replica) picks up from the table.
@@ -315,6 +319,7 @@ export class ConnectorTaskPoller {
           failure,
         },
       });
+      await notifyTaskEnded(tx, task, state);
     });
   }
 
