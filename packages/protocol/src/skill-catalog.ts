@@ -37,9 +37,11 @@ export const REGISTRY_TAG_PATTERN = /^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/;
 
 /**
  * Who publishes a catalog skill: Kaiju (built-ins, reserved names) or its maintainers (SK24); and,
- * for a version only, the Site (`site`: a Site admin's edit in the Site Console, KOBE-495).
+ * for a version only, the Site (`site`: a Site admin's edit in the Site Console, KOBE-495); or an
+ * MCP connector (`connector`: a skill the connector ships, bound to it and approved by a Site
+ * admin in the connector's review, KOBE-1018).
  */
-export const REGISTRY_PUBLISHERS = ["kaiju", "maintainer", "site"] as const;
+export const REGISTRY_PUBLISHERS = ["kaiju", "maintainer", "site", "connector"] as const;
 export type RegistryPublisher = (typeof REGISTRY_PUBLISHERS)[number];
 
 /**

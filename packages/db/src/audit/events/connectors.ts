@@ -10,10 +10,12 @@ import {
 } from "../../connectors/skills.js";
 import { UI_RESOURCE_FAILURES } from "../../connectors/ui-resources.js";
 import { UI_RESOURCE_PLACEMENTS } from "../../schema/connector-ui-resources.js";
-import { event, id, uiUri, type AuditEventDef } from "./fragments.js";
+import { catalogName, count, event, id, uiUri, type AuditEventDef } from "./fragments.js";
 
 const skillName = z.string().min(1).max(CONNECTOR_SKILL_NAME_MAX);
 const skillUri = z.string().max(2048).regex(CONNECTOR_SKILL_URI_PATTERN);
+const manifestHash = z.string().regex(/^[0-9a-f]{64}$/);
+const skillVerdict = z.enum(["pass", "caution", "block"]);
 
 export const CONNECTORS_EVENTS = {
   // ── connectors: the site registry (KOBE-100); ids, names and field names, never URLs or credentials ──
@@ -267,6 +269,54 @@ export const CONNECTORS_EVENTS = {
     skillUri: skillUri,
     skillName: skillName.optional(),
     reason: z.enum(CONNECTOR_SKILL_DECLINE_REASONS),
+  }),
+  /**
+   * A Site admin opened a connector skill's review and Kaiju fetched its files once through
+   * mcp-proxy (KOBE-1018, MS-4): the manifest, how many files and bytes, and the scan's verdict
+   * (`unscanned` when the scan did not finish). Never the content.
+   */
+  "mcp.connector.skill_fetched": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    skillUri: skillUri,
+    skillName: skillName,
+    manifestHash,
+    files: count,
+    bytes: count,
+    verdict: z.enum(["pass", "caution", "block", "unscanned"]),
+  }),
+  /**
+   * A Site admin approved a connector skill's manifest (KOBE-1018, MS-C §6): the Catalog version
+   * it became (`first`: the Catalog skill was made now), its Kaiju name and number, the scan
+   * verdict, a Block override, and how many Caution findings were acknowledged.
+   */
+  "mcp.connector.skill_approved": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    skillUri: skillUri,
+    skillName: skillName,
+    manifestHash,
+    skillId: id,
+    registryVersionId: id,
+    kaijuName: catalogName,
+    semver: z.string().max(32),
+    verdict: skillVerdict,
+    scanOverride: z.literal(true).optional(),
+    acknowledgedFindings: count,
+    first: z.boolean(),
+  }),
+  /**
+   * A Site admin rejected a connector skill's manifest (KOBE-1018, MS-C §6): the same manifest is
+   * not offered again, a later change is. `approvedKept`: a change of an approved skill, whose
+   * approved version keeps serving.
+   */
+  "mcp.connector.skill_rejected": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    skillUri: skillUri,
+    skillName: skillName,
+    manifestHash,
+    approvedKept: z.boolean(),
   }),
   /** A site admin set or replaced a connector's site-wide API key (KOBE-303); never the key or its hint. */
   "mcp.connector.site_key_set": event("site", {

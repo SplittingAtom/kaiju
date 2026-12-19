@@ -39,6 +39,7 @@ import { PIN_MESSAGES } from "../../../routes/connector-messages.js";
 import { siteSchema } from "../../../routes/budgets.js";
 import { querySchema as usageQuerySchema } from "../../../routes/usage.js";
 import { jsonSchemaOf, named, untyped, type CatalogDetail } from "../build.js";
+import { connectorSkillsDetails } from "./site-connector-skills.js";
 import { arr, bool, dateTime, int, nullable, num, obj, oneOfStrings, str, uuid } from "../json.js";
 
 /**
@@ -64,6 +65,8 @@ const connectorView = obj({
   driftedCount: int,
   templatesDriftedCount: int,
   templatesCount: int,
+  skillsCount: int,
+  skillsWaitingCount: int,
   refreshSkipped: nullable(str),
   refreshedAt: nullable(dateTime),
   templatesSkipped: nullable(str),
@@ -676,6 +679,7 @@ const budgetUsageDetails: Readonly<Record<string, CatalogDetail>> = {
 
 export const sitePlatformDetails: Readonly<Record<string, CatalogDetail>> = {
   ...connectorsDetails,
+  ...connectorSkillsDetails,
   ...egressDetails,
   ...modelsDetails,
   ...policyDetails,

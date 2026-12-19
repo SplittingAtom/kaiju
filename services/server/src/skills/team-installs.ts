@@ -347,11 +347,14 @@ export async function catalogSkillInstallIn(
   // The team's skill-name lock (store.ts uploads take it too): the name-clash checks on both
   // sides see each other's commits (review R-N1).
   await lockTeamSkillNames(tx, teamId);
-  const skill = await tx.execute<{ name: string; status: string }>(
-    sql`SELECT name, status::text AS status FROM registry_skills WHERE id = ${skillId}`,
+  const skill = await tx.execute<{ name: string; status: string; publisher: string }>(
+    sql`SELECT name, status::text AS status, publisher::text AS publisher
+          FROM registry_skills WHERE id = ${skillId}`,
   );
   const name = skill.rows[0]?.name;
   if (!name) return { ok: false, code: "not_found" };
+  // A connector skill is installed with its connector, never by hand (KOBE-1018, MS-2).
+  if (skill.rows[0]?.publisher === "connector") return { ok: false, code: "not_installable" };
   // A deprecated skill (SK31, KOBE-340): every version installs only with a Team admin's warning.
   const skillDeprecated = skill.rows[0]?.status === "deprecated";
   if (await hasOwnSkillNamed(tx, teamId, name)) return { ok: false, code: "name_clash" };

@@ -29,6 +29,7 @@ const columns = {
   proposed: connectorSkills.proposed,
   approvedVersionId: connectorSkills.approvedVersionId,
   declinedReason: connectorSkills.declinedReason,
+  rejectedHash: connectorSkills.rejectedHash,
 };
 
 type Row = Pick<typeof connectorSkills.$inferSelect, keyof typeof columns>;
@@ -54,6 +55,7 @@ function toStored(row: Row): StoredSkill {
     // A stored proposal that no longer parses reads as one Kaiju declines (never approvable).
     ...(row.proposed === null ? {} : { proposed: proposed ?? { declined: "invalid" as const } }),
     ...(row.declinedReason === null ? {} : { declinedReason: row.declinedReason }),
+    ...(row.rejectedHash === null ? {} : { rejectedHash: row.rejectedHash }),
   };
 }
 

@@ -17,6 +17,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { users } from "./auth.js";
+import { connectors } from "./connectors.js";
 import { SKILL_HASH_SQL } from "./skill-blocklist.js";
 import { teams } from "./teams.js";
 
@@ -67,8 +68,15 @@ const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`
 /**
  * `site`: a version a Site admin made in the Site Console and published without review (KOBE-495);
  * only versions carry it, never a skill (registry_skills keeps its own publisher).
+ * `connector`: a skill an MCP connector ships, bound to it (KOBE-1018, Skills over MCP MS-1):
+ * its versions are the manifests a Site admin approved in the connector's review.
  */
-export const registryPublisher = pgEnum("registry_publisher", ["kaiju", "maintainer", "site"]);
+export const registryPublisher = pgEnum("registry_publisher", [
+  "kaiju",
+  "maintainer",
+  "site",
+  "connector",
+]);
 export const registrySkillStatus = pgEnum("registry_skill_status", [
   "active",
   "deprecated",
@@ -136,6 +144,11 @@ export const registrySkills = pgTable(
     detachedBy: uuid().references(() => users.id),
     detachedFromVersion: text(),
     kobeShippedVersion: text(),
+    /**
+     * The connector a `connector` skill is bound to (KOBE-1018, MS-1); null for every other
+     * publisher. Removing the connector archives the skill (MS-D); a hard delete only clears it.
+     */
+    connectorId: uuid().references(() => connectors.id, { onDelete: "set null" }),
     createdAt: ts().notNull().defaultNow(),
     updatedAt: ts().notNull().defaultNow(),
   },
@@ -143,6 +156,7 @@ export const registrySkills = pgTable(
     unique("registry_skills_name_unique").on(t.name),
     // A version names its skill with its publisher (registry_versions_publisher_fk).
     unique("registry_skills_id_publisher_unique").on(t.id, t.publisher),
+    index("registry_skills_connector_idx").on(t.connectorId),
     foreignKey({
       name: "registry_skills_replacement_fk",
       columns: [t.replacementId],
@@ -169,6 +183,11 @@ export const registrySkills = pgTable(
           AND ${t.detachedFromVersion} IS NOT NULL AND ${t.detachedFromVersion} ~ ${sql.raw(`'${SEMVER_FORMAT}'`)}
           AND (${t.kobeShippedVersion} IS NULL OR ${t.kobeShippedVersion} ~ ${sql.raw(`'${SEMVER_FORMAT}'`)})
           AND ${t.publisher} = 'kaiju')`,
+    ),
+    // Only a connector skill names a connector (KOBE-1018). `::text`: the value is new here.
+    check(
+      "registry_skills_connector",
+      sql`${t.connectorId} IS NULL OR ${t.publisher}::text = 'connector'`,
     ),
   ],
 );
@@ -292,6 +311,13 @@ export const registryVersions = pgTable(
       sql`${t.publisher}::text <> 'site' OR (${t.submittedBy} IS NOT NULL AND ${t.reviewedBy} IS NULL
         AND ${t.claimedBy} IS NULL AND NOT ${t.selfApproved} AND ${t.runtimeStorageKey} IS NOT NULL)`,
     ),
+    // A Site admin approves a connector skill's manifest in the connector's review (KOBE-1018):
+    // the admin is its submitter, nobody else reviews or claims it, its bytes are stored.
+    check(
+      "registry_versions_connector_publisher",
+      sql`${t.publisher}::text <> 'connector' OR (${t.submittedBy} IS NOT NULL AND ${t.reviewedBy} IS NULL
+        AND ${t.claimedBy} IS NULL AND NOT ${t.selfApproved} AND ${t.runtimeStorageKey} IS NOT NULL)`,
+    ),
     check(
       "registry_versions_storage",
       sql`(${t.runtimeStorageKey} IS NULL) = (${t.runtimeSizeBytes} IS NULL)
@@ -332,7 +358,7 @@ export const registryVersions = pgTable(
     check(
       "registry_versions_approval",
       sql`(${t.state} IN ('approved', 'deprecated', 'withdrawn', 'revoked'))
-        = (${t.approvedAt} IS NOT NULL AND (${t.reviewedBy} IS NOT NULL OR ${t.publisher}::text IN ('kaiju', 'site')))`,
+        = (${t.approvedAt} IS NOT NULL AND (${t.reviewedBy} IS NOT NULL OR ${t.publisher}::text IN ('kaiju', 'site', 'connector')))`,
     ),
   ],
 );

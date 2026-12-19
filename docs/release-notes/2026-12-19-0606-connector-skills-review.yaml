@@ -1,0 +1,5 @@
+title: Review and approve the skills a connector ships
+summary: Site admins see the skills an MCP connector ships, review each one's files with a scan and a diff against the approved version, and approve or reject it; approved skills join the Skill Catalog.
+guide: connectors-and-apps.md#skills-from-connectors
+audience: admin
+icon: plug

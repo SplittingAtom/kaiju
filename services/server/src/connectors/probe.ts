@@ -55,6 +55,24 @@ export interface ProbedSkills {
 /** Whether a listed skill is still on the server (`skills/get`), or the check could not tell. */
 export type SkillPresence = "present" | "gone" | "unknown";
 
+/** One file of a skill as the proxy read it (size and digest checked by the proxy). */
+export interface FetchedSkillFile {
+  readonly uri: string;
+  readonly digest: string;
+  readonly size: number;
+  readonly mimeType?: string;
+  readonly bytes: Uint8Array;
+}
+
+/**
+ * A skill's files (KOBE-1018, MS-4): the live entry `skills/get` answered and the files read, or
+ * why not (the proxy's refusal, e.g. `file_not_in_manifest`, `skill_digest_mismatch`, or a probe
+ * failure such as `auth_required`). The server verifies everything again.
+ */
+export type SkillFilesResult =
+  | { readonly ok: true; readonly skill: unknown; readonly files: readonly FetchedSkillFile[] }
+  | { readonly ok: false; readonly failure: string };
+
 export interface ProbeOptions {
   /** Also list the connector's skills (KOBE-1017): only when its stored discover declares them. */
   readonly skills?: boolean;
@@ -89,6 +107,19 @@ export interface ConnectorProbe {
     kind: ProbeCredentialKind,
     uri: string,
   ): Promise<SkillPresence>;
+  /**
+   * KOBE-1018 (spec mcp-skills §6, MS-4): reads the files of one listed skill through the proxy's
+   * `/internal/v1/skill-files`, with the probe credential; only when a Site admin opens the
+   * skill's review. Absent: reviews cannot fetch (`proxy_unavailable`).
+   */
+  readSkillFiles?(
+    url: string,
+    secret: string | undefined,
+    connectorId: string,
+    kind: ProbeCredentialKind,
+    uri: string,
+    files: readonly string[],
+  ): Promise<SkillFilesResult>;
 }
 
 const FAILURES = [
@@ -155,6 +186,39 @@ const skillFilesAnswer = z.object({
   ok: z.boolean(),
   failure: z.string().optional(),
 });
+
+const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+
+const skillFilesFull = z.discriminatedUnion("ok", [
+  z.object({
+    ok: z.literal(true),
+    skill: z.unknown(),
+    files: z
+      .array(
+        z.object({
+          uri: z.string().max(2048),
+          digest: z.string().regex(/^sha256:[0-9a-f]{64}$/),
+          size: z.number().int().nonnegative(),
+          mimeType: z.string().max(256).optional(),
+          base64: z.string().regex(BASE64),
+        }),
+      )
+      .max(512),
+  }),
+  z.object({
+    ok: z.literal(false),
+    failure: z
+      .string()
+      .regex(/^[a-z_]{1,40}$/)
+      .catch("proxy_unavailable"),
+  }),
+]);
+
+/**
+ * Largest skill-files answer the server reads (KOBE-1018): a skill of 16 MiB (MS-7) as base64
+ * (~21.4 MiB) plus the entry and the envelope.
+ */
+export const SKILL_FILES_MAX_ANSWER_BYTES = 24 * 1024 * 1024;
 
 export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
   const doFetch = options.fetch ?? fetch;
@@ -247,6 +311,39 @@ export function createProxyProbe(options: ProxyProbeOptions): ConnectorProbe {
         return parsed.data.failure === "skill_not_found" ? "gone" : "unknown";
       } catch {
         return "unknown";
+      }
+    },
+    async readSkillFiles(url, secret, connectorId, kind, uri, files) {
+      try {
+        const res = await post("/internal/v1/skill-files", {
+          connector_id: connectorId,
+          url,
+          uri,
+          files: [...files],
+          ...credentialOf(secret, kind),
+        });
+        if (res.status !== 200) {
+          await res.body?.cancel();
+          return { ok: false, failure: "proxy_unavailable" };
+        }
+        const text = await readCapped(res, SKILL_FILES_MAX_ANSWER_BYTES);
+        if (text === undefined) return { ok: false, failure: "too_large" };
+        const parsed = skillFilesFull.safeParse(JSON.parse(text));
+        if (!parsed.success) return { ok: false, failure: "proxy_unavailable" };
+        if (!parsed.data.ok) return { ok: false, failure: parsed.data.failure };
+        return {
+          ok: true,
+          skill: parsed.data.skill,
+          files: parsed.data.files.map((f) => ({
+            uri: f.uri,
+            digest: f.digest,
+            size: f.size,
+            ...(f.mimeType === undefined ? {} : { mimeType: f.mimeType }),
+            bytes: new Uint8Array(Buffer.from(f.base64, "base64")),
+          })),
+        };
+      } catch {
+        return { ok: false, failure: "proxy_unavailable" };
       }
     },
   };

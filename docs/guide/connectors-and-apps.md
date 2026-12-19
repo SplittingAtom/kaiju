@@ -201,6 +201,18 @@ without asking. Your team's rules can ask more often, and a tool whose definitio
 site admin approved it is turned off until it is approved again. See
 [Approvals](internet-and-approvals/approvals.md).
 
+## Skills from connectors
+
+Some connectors also ship skills: instructions their authors wrote so the agent uses the
+connector's tools well (for example "how to build a report with our API"). A site admin reviews
+each one before anybody gets it: Kaiju fetches its files once, checks them against what the
+connector listed, scans them like any skill and keeps its own copy. Approved skills appear in the
+Skill Catalog as skills from their connector, named _connector_-_skill_ (shown as _Connector_ ·
+_skill_), with a description that starts "From the _Connector_ connector (third-party)". They are
+instructions only: a connector skill grants no permissions, and its tool calls are decided like
+any other. When the connector changes a skill, the approved version keeps working until a site
+admin approves the change.
+
 ## Apps in answers
 
 Some connector tools return an app: an interactive card (a table explorer, a picker, a chart)

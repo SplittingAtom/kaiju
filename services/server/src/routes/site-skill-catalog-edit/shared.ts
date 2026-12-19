@@ -79,6 +79,13 @@ export function catalogEditKit(deps: ServerDeps) {
         );
       case "not_stored":
         return error(c, 409, "not_stored", "That version's files are not in the store.");
+      case "from_connector":
+        return error(
+          c,
+          409,
+          "from_connector",
+          "This skill comes from a connector: it changes only when a Site admin approves the connector's new version.",
+        );
       case "draft_exists":
         return error(
           c,
