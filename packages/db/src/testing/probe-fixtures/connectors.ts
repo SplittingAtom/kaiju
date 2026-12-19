@@ -107,7 +107,13 @@ export const connectorsFixtures: Record<(typeof connectorsDomain.team)[number], 
     if (!thread) throw new Error("probe: thread insert returned nothing");
     const [run] = await tx
       .insert(runs)
-      .values({ teamId, threadId: thread.id, trigger: "user", status: "waiting_approval" })
+      .values({
+        teamId,
+        threadId: thread.id,
+        trigger: "user",
+        status: "waiting_approval",
+        startedAt: new Date(),
+      })
       .returning({ id: runs.id });
     if (!run) throw new Error("probe: run insert returned nothing");
     const [connector] = await tx
