@@ -29,7 +29,15 @@ export interface SdkReceived {
   readonly body: Record<string, unknown> | undefined;
 }
 
-function mcpServer(skills: SkillsExtension | undefined): McpServer {
+/** KOBE-985: what the `slow` tool saw. */
+export interface SlowLog {
+  /** `progressToken`s the calls carried. */
+  readonly tokens: unknown[];
+  /** Calls whose request signal fired before they finished. */
+  aborted: number;
+}
+
+function mcpServer(skills: SkillsExtension | undefined, slow: SlowLog): McpServer {
   const server = new McpServer({ name: "sdk-upstream", version: "1.0.0" });
   skills?.attach(server);
   server.registerTool(
@@ -45,6 +53,27 @@ function mcpServer(skills: SkillsExtension | undefined): McpServer {
       inputSchema: z.object({ region: z.string().meta({ "x-mcp-header": "Region" }) }),
     },
     (args) => ({ content: [{ type: "text", text: `region:${args.region}` }] }),
+  );
+  // KOBE-985: reports progress three times, then waits until the request is cancelled.
+  server.registerTool(
+    "slow",
+    { description: "Works for a long time.", inputSchema: z.object({}) },
+    async (_args, ctx) => {
+      const token = ctx.mcpReq._meta?.progressToken;
+      slow.tokens.push(token);
+      for (let i = 1; i <= 3 && token !== undefined; i += 1) {
+        await ctx.mcpReq.notify({
+          method: "notifications/progress",
+          params: { progressToken: token, progress: i, total: 10, message: `step ${i}` },
+        });
+      }
+      await new Promise<void>((resolve) => {
+        if (ctx.mcpReq.signal.aborted) resolve();
+        ctx.mcpReq.signal.addEventListener("abort", () => resolve(), { once: true });
+      });
+      slow.aborted += 1;
+      return { content: [{ type: "text", text: "stopped" }] };
+    },
   );
   server.registerTool(
     "confirm",
@@ -64,6 +93,8 @@ function mcpServer(skills: SkillsExtension | undefined): McpServer {
 
 export class SdkUpstream {
   readonly received: SdkReceived[] = [];
+  /** KOBE-985: the `slow` tool's calls. */
+  readonly slow: SlowLog = { tokens: [], aborted: 0 };
   /** A skills catalog to serve (KOBE-1016); set before the first request. */
   skills?: SkillsExtension;
   /** Answer every POST with this HTTP status instead (e.g. 401), before the SDK sees it. */
@@ -73,7 +104,7 @@ export class SdkUpstream {
   private readonly close: () => Promise<void>;
 
   constructor(readonly mode: SdkUpstreamMode) {
-    const factory = () => mcpServer(this.skills);
+    const factory = () => mcpServer(this.skills, this.slow);
     const silent = {};
     if (mode === "legacy") {
       const legacy = legacyStatelessFallback(factory, () => undefined);
@@ -135,15 +166,25 @@ export class SdkUpstream {
     for (const [name, value] of Object.entries(req.headers)) {
       if (typeof value === "string") headers.set(name, value);
     }
+    // The request ends when the client goes away (KOBE-985: a modern-era cancellation).
+    const gone = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) gone.abort();
+    });
     const request = new Request(`http://127.0.0.1${req.url ?? "/"}`, {
       method: req.method ?? "GET",
       headers,
+      signal: gone.signal,
       ...(req.method === "POST" ? { body: raw } : {}),
     });
     const response = await this.handle(request);
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     if (response.body) {
-      for await (const chunk of response.body) res.write(chunk);
+      try {
+        for await (const chunk of response.body) res.write(chunk);
+      } catch {
+        // The client went away mid-stream.
+      }
     }
     res.end();
   }

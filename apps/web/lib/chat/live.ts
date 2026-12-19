@@ -35,6 +35,8 @@ export type ToolEgressBlock = Payload<"egress.blocked"> & { readonly blockedAt?:
 export interface ToolActivity {
   readonly call?: Payload<"tool.call"> | undefined;
   readonly result?: Payload<"tool.result"> | undefined;
+  /** The connector's latest progress report while the call runs (KOBE-985). */
+  readonly progress?: Payload<"tool.progress"> | undefined;
   readonly denied?: Payload<"policy.denied"> | undefined;
   /** One of the member's remembered approvals let it run without asking (KOBE-289). */
   readonly ruleApplied?: Payload<"policy.rule_applied"> | undefined;
@@ -269,6 +271,9 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
       return appendDelta(next, event);
     case "tool.call":
       return addToolCall(next, event.payload);
+    // KOBE-985: the newest progress wins; the card shows it until the result.
+    case "tool.progress":
+      return withTool(next, event.payload.tool_call_id, (t) => ({ ...t, progress: event.payload }));
     case "tool.result":
       return withTool(next, event.payload.tool_call_id, (t) => ({ ...t, result: event.payload }));
     case "policy.denied":

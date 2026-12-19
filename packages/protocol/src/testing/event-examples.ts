@@ -31,6 +31,13 @@ export const EVENT_PAYLOAD_EXAMPLES: { readonly [T in KaijuEventType]: KaijuEven
     input: { project: "OPS", summary: "Disk full" },
     risk: "write",
   },
+  "tool.progress": {
+    tool_call_id: "tc_9",
+    tool: "mcp__jira__create_issue",
+    progress: 3,
+    total: 10,
+    message: "Indexing issues",
+  },
   "tool.result": {
     tool_call_id: "tc_9",
     tool: "mcp__jira__create_issue",

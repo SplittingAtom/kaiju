@@ -98,6 +98,11 @@ export class ModelFile {
     return this.#write(next);
   }
 
+  /** Resolves once every write asked for so far has finished (failed ones included). */
+  settled(): Promise<void> {
+    return this.#chain.then(() => undefined);
+  }
+
   /**
    * True when the file on disk is byte for byte what this writer last wrote. Queued with the
    * writes (KOBE-607): a write started during the read would otherwise change the expected text

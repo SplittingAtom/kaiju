@@ -60,7 +60,7 @@ afterAll(() => fx.teardown());
 async function world() {
   const owner = await fx.person(`o${randomUUID().slice(0, 4)}`);
   const member = await fx.person(`m${randomUUID().slice(0, 4)}`);
-  const team = await fx.team(`apps-${randomUUID().slice(0, 6)}`, owner, [member]);
+  const team = await fx.team(`apps-${randomUUID().slice(0, 12)}`, owner, [member]);
   const sandboxId = randomUUID();
   live.add(sandboxId);
   const runId = await fx.run(team, owner);

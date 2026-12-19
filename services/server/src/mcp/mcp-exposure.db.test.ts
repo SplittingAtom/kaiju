@@ -47,7 +47,7 @@ async function world(
   enabledTools: string[] = [],
 ) {
   const owner = await fx.person(`x${randomUUID().slice(0, 4)}`);
-  const team = await fx.team(`exp-${randomUUID().slice(0, 6)}`, owner);
+  const team = await fx.team(`exp-${randomUUID().slice(0, 12)}`, owner);
   const sandboxId = randomUUID();
   live.add(sandboxId);
   const runId = await fx.run(team, owner);

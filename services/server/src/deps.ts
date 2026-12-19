@@ -78,6 +78,7 @@ import { withSiteCredentialFacts } from "./runs/site-facts.js";
 import { NO_PROBE, type ConnectorProbe } from "./connectors/probe.js";
 import type { AppResultsDeps } from "./apps/results.js";
 import { captureKey } from "./apps/capture-ticket.js";
+import { progressKey } from "./mcp/progress-ticket.js";
 import { createMcpService, DENIED_AUDIT_RATE, type McpService } from "./mcp/service.js";
 import { createKaijuMcpService, type KaijuMcpService } from "./kaiju-mcp/service.js";
 import { createGitMcpService, type GitMcpService } from "./git-tools/mcp-service.js";
@@ -677,6 +678,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     ...(options.envelope ? { envelope: options.envelope } : {}),
     ...(options.mcp?.now ? { now: options.mcp.now } : {}),
     captureKey: captureKey(options.authSecret),
+    progressKey: progressKey(options.authSecret),
   });
   // One git host net for the connection routes, the egress transport and the git tools (KOBE-762).
   const gitHostNet: GitHostNet = {

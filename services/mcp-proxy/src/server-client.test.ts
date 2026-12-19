@@ -85,3 +85,52 @@ describe("step-up reports (KOBE-1014)", () => {
     expect((sent[0]?.init?.headers as Record<string, string>)["kaiju-sandbox-token"]).toBe("tok");
   });
 });
+
+describe("progress reports (KOBE-985)", () => {
+  it("posts the ticket and progress; 202 goes on, 409 ended, anything else unavailable", async () => {
+    const sent: { url: string; body: unknown; token: string | undefined }[] = [];
+    let status = 202;
+    const server = createPolicyServer({
+      baseUrl: "http://server:8082",
+      internalKey: "k".repeat(40),
+      timeoutMs: 1_000,
+      fetch: (async (url: unknown, init?: RequestInit) => {
+        sent.push({
+          url: String(url),
+          body: JSON.parse(String(init?.body)),
+          token: (init?.headers as Record<string, string>)["kaiju-sandbox-token"],
+        });
+        return new Response(null, { status });
+      }) as typeof fetch,
+    });
+    const update = { progress: 2, total: 5, message: "two" };
+    expect(await server.reportProgress?.("tok", "c-1", "tkt", update)).toBe("active");
+    status = 409;
+    expect(await server.reportProgress?.("tok", "c-1", "tkt", undefined)).toBe("ended");
+    status = 503;
+    expect(await server.reportProgress?.("tok", "c-1", "tkt", undefined)).toBe("unavailable");
+    expect(new URL(sent[0]?.url ?? "").pathname).toBe("/internal/v1/mcp/connectors/c-1/progress");
+    expect(sent[0]?.body).toEqual({ ticket: "tkt", progress: 2, total: 5, message: "two" });
+    expect(sent[1]?.body).toEqual({ ticket: "tkt" });
+    expect(sent[0]?.token).toBe("tok");
+  });
+
+  it("reads the allow's progress ticket", async () => {
+    const server = createPolicyServer({
+      baseUrl: "http://server:8082",
+      internalKey: "k".repeat(40),
+      timeoutMs: 1_000,
+      fetch: (async () =>
+        Response.json({
+          decision: "allow",
+          connector: { id: "c", name: "jira", url: "https://x.example/mcp", auth_kind: "none" },
+          tool: { name: "find", pi_name: "mcp__jira__find", model_visible: true },
+          input_sha256: "0".repeat(64),
+          reason: "risk_read",
+          progress: { ticket: "tkt" },
+        })) as typeof fetch,
+    });
+    const answer = await server.decide("tok", { connectorId: "c", tool: "find", arguments: {} });
+    expect(answer).toMatchObject({ ok: true, value: { progress: { ticket: "tkt" } } });
+  });
+});

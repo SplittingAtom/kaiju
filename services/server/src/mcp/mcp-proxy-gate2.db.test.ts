@@ -117,7 +117,7 @@ interface Sandbox {
 
 async function sandbox(): Promise<Sandbox> {
   const owner = await fx.person(`g${randomUUID().slice(0, 4)}`);
-  const team = await fx.team(`gate2-${randomUUID().slice(0, 6)}`, owner);
+  const team = await fx.team(`gate2-${randomUUID().slice(0, 12)}`, owner);
   const sandboxId = randomUUID();
   live.add(sandboxId);
   const runId = await fx.run(team, owner);
@@ -209,8 +209,13 @@ describe("Gate 2 through the real MCP proxy, kaiju-policy bypassed", () => {
     expect(first.result?.content[0]?.text).toBe(
       `create_issue:${JSON.stringify({ priority: "p1", title: "Disk full on db-1" })}`,
     );
+    // KOBE-985: the proxy asks for progress (`_meta.progressToken`) on every call.
     expect(writes().map((c) => c.message.params)).toEqual([
-      { name: "create_issue", arguments: { priority: "p1", title: "Disk full on db-1" } },
+      {
+        name: "create_issue",
+        arguments: { priority: "p1", title: "Disk full on db-1" },
+        _meta: { progressToken: expect.anything() },
+      },
     ]);
 
     // Replays: the same call again, and the same call naming the consumed approval's tool call.
@@ -383,7 +388,11 @@ describe("Gate 2 through the real MCP proxy, kaiju-policy bypassed", () => {
     const out = await callDirect(s, "get_issue", { id: "OPS-1" });
     expect(out.result?.isError).toBeUndefined();
     expect(upstreamServer.calls().map((c) => c.message.params)).toEqual([
-      { name: "get_issue", arguments: { id: "OPS-1" } },
+      {
+        name: "get_issue",
+        arguments: { id: "OPS-1" },
+        _meta: { progressToken: expect.anything() },
+      },
     ]);
   });
 });

@@ -11,6 +11,7 @@ import { isKnownToolName } from "../../lib/build/known-tools";
 import { inputSummary } from "../../lib/chat/history";
 import type { LiveRun, ToolActivity } from "../../lib/chat/live";
 import { clockOffset } from "../../lib/chat/tool-clock";
+import { ToolProgress } from "./tool-progress";
 import type { KaijuMessageMeta } from "../../lib/chat/tree";
 import { cn } from "../../lib/utils";
 import { toneClass, type StatusTone } from "../ui/status";
@@ -225,7 +226,10 @@ function ToolCardSlots({
   result,
   args,
   failed,
+  running,
 }: {
+  /** The call still runs (KOBE-985: its connector's progress shows). */
+  readonly running: boolean;
   readonly activity: ToolActivity;
   readonly toolName: string;
   readonly toolCallId?: string;
@@ -237,6 +241,7 @@ function ToolCardSlots({
 }) {
   return (
     <div className="px-4 pb-2 empty:hidden">
+      {running && activity.progress && <ToolProgress progress={activity.progress} />}
       {activity.denied && (
         <div className={styles.denied} role="note">
           <strong>Denied by policy.</strong> The tool did not run.
@@ -398,6 +403,7 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
         result={props.result ?? activity.result?.preview}
         args={props.args}
         failed={outcome === "error" || outcome === "denied"}
+        running={outcome === "running"}
       />
       {props.toolName.startsWith("mcp__") && (
         <ToolCardApp

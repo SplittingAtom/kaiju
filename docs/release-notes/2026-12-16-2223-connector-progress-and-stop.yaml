@@ -1,0 +1,5 @@
+title: Connector tools show progress, and Stop cancels them at the service
+summary: A long connector tool call shows the progress its server reports on the tool card. Stop, or a call that runs too long, now asks the connector's server to cancel the call instead of leaving it running there.
+guide: connectors-and-apps.md#progress-and-stop
+audience: member
+icon: plug
