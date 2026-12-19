@@ -229,7 +229,7 @@ export async function reviewConnectorPrompt(
       target: {
         connectorId,
         name: connector.name,
-        prompt: row.name,
+        command: row.name,
         decision: input.decision === "approve" ? "approved" : "rejected",
         hash: input.hash,
       },
@@ -378,7 +378,7 @@ export async function setTeamPrompts(
       await recordAudit(tx, {
         action: "mcp.connector.prompts_team_changed",
         teamId,
-        target: { connectorId, name: row.name, prompts: wanted },
+        target: { connectorId, name: row.name, commands: wanted },
       });
     }
     return { ok: true, enabled: wanted } as const;

@@ -47,8 +47,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "manifestGenerated",
   // KOBE-988 connector prompts: which Site-approved prompts (connector-defined names) a
   // Workspace offers, which one a member used and how many arguments (never values or text).
-  "prompts",
-  "prompt",
+  "commands",
+  "command",
   "arguments",
   // KOBE-642 app write grants: the app's ui:// URI and the tool's pinned risk hints.
   "templateUri",

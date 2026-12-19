@@ -246,7 +246,7 @@ export function connectorPromptsRoutes(deps: ServerDeps): Hono<{ Variables: Team
       target: {
         connectorId: ready.usable.connector.id,
         name: ready.usable.connector.name,
-        prompt: body.name,
+        command: body.name,
         arguments: Object.keys(args).length,
       },
     });

@@ -46,7 +46,8 @@
   (separate from `mcp.connector.drift`, no email: nothing the agents use changes).
 - Prompts are member-only: the expansion becomes the member's own message; Pi never sees a prompt
   call. The conversation's connector toggles (+ → Connectors) do not hide prompts.
-- New audit keys `prompts`, `prompt`, `arguments` are shown to the Site view (prompt names are
+- New audit keys `commands`, `command` (prompt names; `prompt*` is a forbidden audit field
+  name), `listed` and `arguments` (counts) are shown to the Site view (prompt names are
   connector-defined labels; counts); `name` reviewed for the two team events.
 - The SDK validates `prompts/list` results (and `cacheScope` is `public|private`): an entry that is
   no prompt at all fails the listing as `protocol_error` (the stored prompts stay).

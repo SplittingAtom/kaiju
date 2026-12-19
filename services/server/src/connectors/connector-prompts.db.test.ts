@@ -144,7 +144,7 @@ describe("pin, review and drift (KOBE-988)", () => {
     expect(outcome).toMatchObject({ status: "unchanged", prompts: { added: 0 } });
     expect((await review(id)).prompts).toMatchObject([{ name: "summarize", state: "proposed" }]);
     expect(await audits("mcp.connector.prompts_pinned", id)).toMatchObject([
-      { target: { prompts: 1, invalid: 0, truncated: false }, team_id: null },
+      { target: { listed: 1, invalid: 0, truncated: false }, team_id: null },
     ]);
     // Not approved: offered nowhere, not even after a Workspace admin tries to enable it.
     expect((await wsAdmin.put(`${BASE}/${id}`, { enabled: ["summarize"] })).status).toBe(422);
@@ -163,7 +163,7 @@ describe("pin, review and drift (KOBE-988)", () => {
     expect((await member.get(`${SITE}/${id}/prompts`)).status).toBe(403);
     expect((await approve(id)).json).toEqual({ name: "summarize", state: "approved" });
     const [event] = await audits("mcp.connector.prompt_reviewed", id);
-    expect(event?.target).toMatchObject({ prompt: "summarize", decision: "approved" });
+    expect(event?.target).toMatchObject({ command: "summarize", decision: "approved" });
     expect(JSON.stringify(event?.target)).not.toContain("Summarize a table");
   });
 
@@ -221,7 +221,7 @@ describe("Workspace enablement and use (KOBE-988)", () => {
       enabled: ["summarize"],
     });
     const [changed] = await audits("mcp.connector.prompts_team_changed", id);
-    expect(changed).toMatchObject({ team_id: teamA, target: { prompts: ["summarize"] } });
+    expect(changed).toMatchObject({ team_id: teamA, target: { commands: ["summarize"] } });
 
     // Workspace B did not enable it.
     expect(
@@ -248,7 +248,7 @@ describe("Workspace enablement and use (KOBE-988)", () => {
       arguments: { table: "sales" },
     });
     const [used] = await audits("mcp.connector.prompt_used", id);
-    expect(used).toMatchObject({ team_id: teamA, target: { prompt: "summarize", arguments: 1 } });
+    expect(used).toMatchObject({ team_id: teamA, target: { command: "summarize", arguments: 1 } });
     expect(JSON.stringify(used?.target)).not.toContain("sales");
 
     const completed = await member.post(`${BASE}/${id}/complete`, {

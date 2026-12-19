@@ -90,7 +90,7 @@ export async function refreshPrompts(
           actor: SYSTEM_ACTOR,
           target: {
             ...target,
-            prompts: live.prompts.length,
+            listed: live.prompts.length,
             invalid: live.invalid,
             truncated: live.truncated,
           },

@@ -294,7 +294,7 @@ export const CONNECTORS_EVENTS = {
   "mcp.connector.prompts_pinned": event("site", {
     connectorId: id,
     name: z.string().max(64),
-    prompts: z.number().int().nonnegative(),
+    listed: z.number().int().nonnegative(),
     invalid: z.number().int().nonnegative(),
     truncated: z.boolean(),
   }),
@@ -323,7 +323,7 @@ export const CONNECTORS_EVENTS = {
   "mcp.connector.prompt_reviewed": event("site", {
     connectorId: id,
     name: z.string().max(64),
-    prompt: promptName,
+    command: promptName,
     decision: z.enum(["approved", "rejected"]),
     hash: z.string().regex(/^[0-9a-f]{64}$/),
   }),
@@ -331,7 +331,7 @@ export const CONNECTORS_EVENTS = {
   "mcp.connector.prompts_team_changed": event("team", {
     connectorId: id,
     name: z.string().max(64),
-    prompts: promptNames,
+    commands: promptNames,
   }),
   /**
    * A member expanded a connector prompt into their composer (KOBE-988): which prompt and how many
@@ -340,7 +340,7 @@ export const CONNECTORS_EVENTS = {
   "mcp.connector.prompt_used": event("team", {
     connectorId: id,
     name: z.string().max(64),
-    prompt: promptName,
+    command: promptName,
     arguments: z.number().int().nonnegative(),
   }),
 } as const satisfies Record<string, AuditEventDef>;
