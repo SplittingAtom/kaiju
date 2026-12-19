@@ -57,7 +57,11 @@ export const elicitationCreateSchema = z.strictObject({
 });
 export type ElicitationCreateBody = z.infer<typeof elicitationCreateSchema>;
 
-export const elicitationPollSchema = z.strictObject({ ticket: z.string().min(1).max(4096) });
+export const elicitationPollSchema = z.strictObject({
+  ticket: z.string().min(1).max(4096),
+  /** The call stopped waiting (Stop, Pi gone, its time ran out): cancel a pending request. */
+  cancel: z.literal(true).optional(),
+});
 
 /** What the proxy is told: an answer to send upstream, still waiting, or the run is over. */
 export type ProxyAnswer =
@@ -268,6 +272,7 @@ export async function pollElicitation(
   connectorId: string,
   id: string,
   ticket: string,
+  cancel = false,
 ): Promise<ProxyAnswer> {
   const claims = claimsFor(deps, principal, connectorId, ticket);
   if (!claims) return { status: "ticket_invalid" };
@@ -289,7 +294,7 @@ export async function pollElicitation(
         return { status: "ticket_invalid" as const };
       }
       if (row.status === "pending") {
-        if (!isActiveRunStatus(run.status)) {
+        if (!isActiveRunStatus(run.status) || cancel) {
           await resolvePending(tx, thread, run, row, { action: "cancel", by: "run_ended" });
           return { status: "ended" as const };
         }

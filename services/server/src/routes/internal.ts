@@ -416,7 +416,13 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
     }
     return elicitationAnswer(
       c,
-      await deps.mcp.pollElicitation(auth.principal, id.data, eid.data, body.data.ticket),
+      await deps.mcp.pollElicitation(
+        auth.principal,
+        id.data,
+        eid.data,
+        body.data.ticket,
+        body.data.cancel === true,
+      ),
     );
   });
 

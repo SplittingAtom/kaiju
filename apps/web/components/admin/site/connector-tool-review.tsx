@@ -18,6 +18,7 @@ import { ToolFilterField, useToolFilter } from "../tool-filter";
 import { useResource, type Mutation } from "../use-resource";
 import { TemplateReviewSection } from "./connector-template-review";
 import { LinkOriginsSection } from "./connector-link-origins";
+import { ElicitationSection } from "./connector-elicitation";
 
 /** Who may see the tool (KOBE-435): Pi ("the model"), apps, both or neither. */
 function visibilityText(v: readonly string[] | undefined): string {
@@ -110,7 +111,9 @@ export function ToolReviewPanel({
         )}
       </ResourceView>
       <TemplateReviewSection connector={connector} mutation={mutation} onChanged={onChanged} />
-      {(connector.templatesCount ?? 0) > 0 ? <LinkOriginsSection connector={connector} /> : null}
+      <ElicitationSection connector={connector} />
+      {/* KOBE-986: the origins also count for pages the connector asks members to open. */}
+      <LinkOriginsSection connector={connector} />
     </Section>
   );
 }

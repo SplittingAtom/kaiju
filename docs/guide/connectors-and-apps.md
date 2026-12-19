@@ -228,7 +228,7 @@ tool's final result.
   cancel, usually ending the call. A question with no fields is a plain confirmation.
 - **A page to open.** The card shows the page's full domain and **Open in a new tab**. Kaiju never
   opens the page for you and never sends it anything of your Kaiju sign-in. Finish there, then
-  choose **Accept** on the card (or **Decline** or **Cancel**). Kaiju offers only https pages on
+  choose **I finished** on the card (or **Decline** or **Cancel**). Kaiju offers only https pages on
   the connector's own domain, or on sites a site admin allowed for that connector; it declines any
   other page itself.
 - **Passwords and keys are never asked for in a form.** A form with a field that looks like a

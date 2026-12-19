@@ -34,12 +34,13 @@ import { MemorySwitchesSection } from "./memory-switches";
 import { SmartStartersSiteForm } from "./smart-starters-site-form";
 import { ContextStartersSiteForm } from "./context-starters-site-form";
 import { SetupModeForm } from "./setup-mode-form";
+import { ElicitationTimeoutForm } from "./elicitation-timeout-form";
 
 /**
  * Site settings (`/v1/site/settings`): required two-factor authentication (D7), how long audit
  * events keep the client IP address and user agent (KOBE-17), the Kaiju MCP switch (KOBE-623),
  * Workspace git connections (KOBE-757, KOBE-761), file version history (KOBE-877), who may
- * delete a Workspace (KOBE-791) and whether Workspaces may turn Smart Starters on (KOBE-896).
+ * delete a Workspace (KOBE-791), how long connector input requests wait (KOBE-986) and whether Workspaces may turn Smart Starters on (KOBE-896).
  */
 export function SettingsPage() {
   const { state, reload } = useResource(getSiteSettings);
@@ -78,6 +79,12 @@ export function SettingsPage() {
                   onSaved={reload}
                 />
               )}
+            {settings.mcpElicitationTimeoutMinutes !== undefined && (
+              <ElicitationTimeoutForm
+                minutes={settings.mcpElicitationTimeoutMinutes}
+                onSaved={reload}
+              />
+            )}
             {settings.workspaceDeletionRule !== undefined && (
               <WorkspaceDeletionRuleForm rule={settings.workspaceDeletionRule} onSaved={reload} />
             )}

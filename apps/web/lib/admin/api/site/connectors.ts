@@ -42,6 +42,11 @@ export interface Connector {
   readonly protocolVersion?: string | null;
   /** Origins its MCP Apps may open without asking (KOBE-656); absent from an older server. */
   readonly linkOrigins?: readonly string[];
+  /**
+   * Its server may ask members for input during tool calls (KOBE-986, EL-2; on by default);
+   * absent from an older server.
+   */
+  readonly elicitationEnabled?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -342,6 +347,13 @@ export const setConnectorLinkOrigins = (id: string, origins: readonly string[]) 
   apiRequest<{ origins: readonly string[] }>(`${BASE}/${encodeURIComponent(id)}/link-origins`, {
     method: "PUT",
     json: { origins },
+  });
+
+/** Lets its server ask members for input during tool calls, or not (KOBE-986, EL-2). */
+export const setConnectorElicitation = (id: string, enabled: boolean) =>
+  apiRequest<{ enabled: boolean }>(`${BASE}/${encodeURIComponent(id)}/elicitation`, {
+    method: "PUT",
+    json: { enabled },
   });
 
 /** Sets or replaces the site-wide key (KOBE-303); the key never comes back, only a hint. */

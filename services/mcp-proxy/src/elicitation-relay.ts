@@ -78,7 +78,13 @@ export function elicitationRelay(
     let failed = 0;
     for (;;) {
       await sleep(deps.pollMs ?? DEFAULT_POLL_MS, waitOn);
-      if (waitOn.aborted) return "stopped";
+      if (waitOn.aborted) {
+        // Nobody waits for the answer any more: the server cancels the card (best effort).
+        void poll(deps.token, deps.connectorId, created.id, deps.ticket, true).catch(
+          () => undefined,
+        );
+        return "stopped";
+      }
       const polled = await poll(deps.token, deps.connectorId, created.id, deps.ticket);
       if (polled.status === "answered") return answerOf(polled);
       if (polled.status === "ended") return "ended";

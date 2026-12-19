@@ -212,12 +212,16 @@ export interface PolicyServer {
     connectorId: string,
     body: { ticket: string; request: Record<string, unknown>; max_wait_ms: number },
   ): Promise<ElicitationAnswer>;
-  /** KOBE-986: how a pending request was answered, or still pending. */
+  /**
+   * KOBE-986: how a pending request was answered, or still pending; with `cancel`, the call
+   * stopped waiting and the server cancels it (an answer is then never kept).
+   */
   pollElicitation?(
     token: string,
     connectorId: string,
     id: string,
     ticket: string,
+    cancel?: boolean,
   ): Promise<ElicitationAnswer>;
 }
 
@@ -476,11 +480,11 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     reportProgress,
     createElicitation: (token, connectorId, body) =>
       elicitation(token, `/connectors/${encodeURIComponent(connectorId)}/elicitations`, body),
-    pollElicitation: (token, connectorId, id, ticket) =>
+    pollElicitation: (token, connectorId, id, ticket, cancel) =>
       elicitation(
         token,
         `/connectors/${encodeURIComponent(connectorId)}/elicitations/${encodeURIComponent(id)}`,
-        { ticket },
+        cancel === true ? { ticket, cancel: true } : { ticket },
       ),
     kaijuList: (token, builtin = "kaiju") =>
       post(`/${builtinPath(builtin)}/list`, token, undefined, toolsResponseSchema),

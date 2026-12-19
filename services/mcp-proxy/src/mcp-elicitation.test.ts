@@ -92,7 +92,13 @@ class Server implements Pick<
     return Promise.resolve(this.created);
   }
 
-  pollElicitation(_t: string, _c: string, id: string, ticket: string): Promise<ElicitationAnswer> {
+  pollElicitation(
+    _t: string,
+    _c: string,
+    id: string,
+    ticket: string,
+    _cancel?: boolean,
+  ): Promise<ElicitationAnswer> {
     expect(ticket).toBe("tkt-1");
     this.polled.push(id);
     return Promise.resolve(this.polls.shift() ?? { status: "pending", id, expires_at: "x" });
@@ -224,6 +230,44 @@ describe("a connector asks the member for input", () => {
     expect(body.result?.isError).toBe(true);
     expect(text(body)).toContain("stopped");
     expect(sdk.methods().filter((m) => m === "tools/call")).toHaveLength(1);
+  });
+
+  it("cancels the card when Pi goes away while the member decides", async () => {
+    server.created = { status: "pending", id: randomUUID(), expires_at: "x" };
+    const cancels: boolean[] = [];
+    server.pollElicitation = (
+      _t: string,
+      _c: string,
+      id: string,
+      _ticket: string,
+      cancel?: boolean,
+    ) => {
+      cancels.push(cancel === true);
+      return Promise.resolve({ status: "pending", id, expires_at: "x" });
+    };
+    const gone = new AbortController();
+    const pending = app().request(
+      new Request(`http://proxy/v1/mcp/${CONNECTOR}`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token()}`,
+          "content-type": "application/json",
+          "kaiju-thread-id": THREAD,
+        },
+        body: JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "confirm", arguments: {} },
+        }),
+        signal: gone.signal,
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 150));
+    gone.abort();
+    await Promise.resolve(pending).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 50));
+    expect(cancels.at(-1)).toBe(true);
   });
 
   it("declines when the server cannot take the request", async () => {

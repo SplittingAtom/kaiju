@@ -1,6 +1,6 @@
 import type { KaijuEvent, KaijuEventPayload, KaijuEventType } from "@kaiju/protocol";
 import { describe, expect, it } from "vitest";
-import { MAX_ITEMS, applyRunEvents, newLiveRun, type LiveRun } from "./live";
+import { MAX_ELICITATIONS, MAX_ITEMS, applyRunEvents, newLiveRun, type LiveRun } from "./live";
 
 const RUN = "00000000-0000-4000-8000-000000000101";
 const THREAD = "00000000-0000-4000-8000-000000000201";
@@ -62,6 +62,76 @@ describe("tool.progress (KOBE-985)", () => {
       }),
     ]).run;
     expect(ended.tools.tc1?.result).toBeDefined();
+  });
+});
+
+describe("connector input requests (KOBE-986)", () => {
+  const tool = "mcp__jira__create_issue";
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
+  const requested = (n: number) =>
+    ev("elicitation.requested", {
+      elicitation_id: id(n),
+      tool_call_id: "tc1",
+      tool,
+      connector: "jira",
+      mode: "form",
+      message: `Round ${n}`,
+      fields: [],
+      expires_at: "2026-10-02T10:10:00Z",
+    });
+
+  it("keeps a request on its tool call, then its answer beside it", () => {
+    seq = 0;
+    const { run } = apply(newLiveRun(RUN), [
+      ev("tool.call", { tool_call_id: "tc1", tool, input: {}, risk: "write" }),
+      requested(1),
+    ]);
+    expect(run.tools.tc1?.elicitations?.map((e) => e.requested?.message)).toEqual(["Round 1"]);
+    expect(run.tools.tc1?.elicitations?.[0]?.resolved).toBeUndefined();
+    const answered = apply(run, [
+      ev("elicitation.resolved", {
+        elicitation_id: id(1),
+        tool_call_id: "tc1",
+        tool,
+        connector: "jira",
+        action: "accept",
+        by: "member",
+      }),
+      requested(2),
+    ]).run;
+    const list = answered.tools.tc1?.elicitations ?? [];
+    expect(list.map((e) => e.elicitationId)).toEqual([id(1), id(2)]);
+    expect(list[0]?.resolved?.action).toBe("accept");
+    expect(list[0]?.requested?.message).toBe("Round 1");
+    expect(run.tools.tc1?.elicitations?.[0]?.resolved).toBeUndefined();
+  });
+
+  it("keeps a refusal no card was shown for", () => {
+    seq = 0;
+    const { run } = apply(newLiveRun(RUN), [
+      ev("elicitation.resolved", {
+        elicitation_id: id(9),
+        tool_call_id: "tc1",
+        tool,
+        connector: "jira",
+        action: "decline",
+        by: "kaiju",
+        reason: "secret_fields",
+      }),
+    ]);
+    const only = run.tools.tc1?.elicitations?.[0];
+    expect(only?.requested).toBeUndefined();
+    expect(only?.resolved?.reason).toBe("secret_fields");
+  });
+
+  it("keeps only the newest rounds of one call", () => {
+    seq = 0;
+    const events = Array.from({ length: MAX_ELICITATIONS + 3 }, (_, i) => requested(i + 1));
+    const { run } = apply(newLiveRun(RUN), events);
+    const list = run.tools.tc1?.elicitations ?? [];
+    expect(list).toHaveLength(MAX_ELICITATIONS);
+    expect(list.at(-1)?.elicitationId).toBe(id(MAX_ELICITATIONS + 3));
+    expect(list[0]?.elicitationId).toBe(id(4));
   });
 });
 

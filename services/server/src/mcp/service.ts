@@ -91,6 +91,7 @@ export interface McpService {
     connectorId: string,
     id: string,
     ticket: string,
+    cancel?: boolean,
   ): Promise<ProxyAnswer>;
 }
 
@@ -252,7 +253,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
               connectorId,
               body,
             ),
-          pollElicitation: (principal, connectorId, id, ticket) =>
+          pollElicitation: (principal, connectorId, id, ticket, cancel) =>
             pollElicitation(
               {
                 db: options.db,
@@ -263,6 +264,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
               connectorId,
               id,
               ticket,
+              cancel,
             ),
         }
       : {}),

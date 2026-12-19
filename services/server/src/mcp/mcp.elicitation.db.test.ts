@@ -241,6 +241,24 @@ describe("asking the member (attended run)", () => {
     });
   });
 
+  it("cancels a pending request the call stopped waiting for", async () => {
+    const w = await world();
+    const ticket = await ticketFor(w);
+    await piCall(w);
+    const id = (await ask(w, ticket, confirm)).json.id as string;
+    const res = await post(
+      `/connectors/${w.connector.id}/elicitations/${id}`,
+      { ticket, cancel: true },
+      auth(w.token),
+    );
+    expect(res.status).toBe(409);
+    expect((await stored(w))[0]?.status).toBe("cancelled");
+    expect(await runStatus(w)).toBe("running");
+    await expect(answer(w, id, { action: "accept" })).rejects.toMatchObject({
+      code: "already_answered",
+    });
+  });
+
   it("declines secrets and foreign pages itself (EL-3, EL-5), shows URL mode with its domain", async () => {
     const w = await world();
     const ticket = await ticketFor(w);
