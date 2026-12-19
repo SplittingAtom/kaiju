@@ -2,7 +2,16 @@ import { pino } from "pino";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { splitConnectorTaskResult } from "@kaiju/protocol";
 import { piName } from "../../testing/mcp-fixtures.js";
-import { auth, callTool, fx, internalApp, KEYRING, post, world, type World } from "../mcp.test-helpers.js";
+import {
+  auth,
+  callTool,
+  fx,
+  internalApp,
+  KEYRING,
+  post,
+  world,
+  type World,
+} from "../mcp.test-helpers.js";
 import type { TaskAnswer, TaskCaller, TaskRequest } from "./caller.js";
 import { ConnectorTaskPoller } from "./poller.js";
 import { TASK_MAX_POLL_ERRORS } from "./limits.js";
@@ -27,7 +36,9 @@ class FakeTasks implements TaskCaller {
     this.requests.push(request);
     if (request.method === "tasks/cancel") return { ok: true };
     await this.gate;
-    return this.answers.length > 1 ? (this.answers.shift() as TaskAnswer) : (this.answers[0] as TaskAnswer);
+    return this.answers.length > 1
+      ? (this.answers.shift() as TaskAnswer)
+      : (this.answers[0] as TaskAnswer);
   }
 
   methods(): string[] {
@@ -83,7 +94,12 @@ async function parked(w: World, task: Record<string, unknown> = TASK) {
       }),
     ],
   );
-  const res = await post(`/connectors/${w.connector.id}/tasks`, { ticket, task }, auth(w.token), app);
+  const res = await post(
+    `/connectors/${w.connector.id}/tasks`,
+    { ticket, task },
+    auth(w.token),
+    app,
+  );
   return { res, ticket };
 }
 
@@ -123,7 +139,11 @@ describe("parking a task", () => {
     expect(again.status).toBe(201);
     const rows = await taskRow(w);
     expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ state: "working", tool_call_id: "tc-1", thread_id: w.threadId });
+    expect(rows[0]).toMatchObject({
+      state: "working",
+      tool_call_id: "tc-1",
+      thread_id: w.threadId,
+    });
     const { rows: events } = await fx.admin.query<{ payload: Record<string, unknown> }>(
       `SELECT payload FROM run_events WHERE team_id = $1 AND run_id = $2 AND type = 'tool.task'`,
       [w.team, w.runId],
@@ -202,7 +222,10 @@ describe("the poller", () => {
     fake.answers = [
       {
         ok: true,
-        task: { status: "completed", result: { content: [{ type: "text", text: "Build 42 passed" }] } },
+        task: {
+          status: "completed",
+          result: { content: [{ type: "text", text: "Build 42 passed" }] },
+        },
       },
     ];
     later(5);
@@ -240,7 +263,10 @@ describe("the poller", () => {
       release = r;
     });
     fake.answers = [
-      { ok: true, task: { status: "completed", result: { content: [{ type: "text", text: "ok" }] } } },
+      {
+        ok: true,
+        task: { status: "completed", result: { content: [{ type: "text", text: "ok" }] } },
+      },
     ];
     later(3);
     const ticks = [poller(0).tick(), poller(1).tick()];
@@ -270,7 +296,10 @@ describe("the poller", () => {
     const before = fake.requests.length;
     await poller(0).tick();
     expect(
-      fake.requests.slice(before).filter((r) => r.connectorId === w.connector.id).map((r) => r.method),
+      fake.requests
+        .slice(before)
+        .filter((r) => r.connectorId === w.connector.id)
+        .map((r) => r.method),
     ).toEqual(["tasks/cancel"]);
     expect((await taskRow(w))[0]?.state).toBe("cancelled");
     expect((await audits(w, "mcp.task.cancelled"))[0]?.target).toMatchObject({ cause: "stopped" });
@@ -300,7 +329,10 @@ describe("the poller", () => {
     const before = fake.requests.length;
     await poller(1).tick();
     expect(
-      fake.requests.slice(before).filter((r) => r.connectorId === w.connector.id).map((r) => r.method),
+      fake.requests
+        .slice(before)
+        .filter((r) => r.connectorId === w.connector.id)
+        .map((r) => r.method),
     ).toEqual(["tasks/cancel"]);
     expect((await taskRow(w))[0]?.state).toBe("cancelled");
     expect((await audits(w, "mcp.task.cancelled"))[0]?.target).toMatchObject({ cause: "member" });
@@ -309,12 +341,18 @@ describe("the poller", () => {
   it("cancels and drops the task of a deleted conversation", async () => {
     const w = await world();
     await parked(w);
-    await fx.admin.query(`DELETE FROM threads WHERE team_id = $1 AND id = $2`, [w.team, w.threadId]);
+    await fx.admin.query(`DELETE FROM threads WHERE team_id = $1 AND id = $2`, [
+      w.team,
+      w.threadId,
+    ]);
     expect((await taskRow(w))[0]?.thread_id).toBeNull();
     const before = fake.requests.length;
     await poller(0).tick();
     expect(
-      fake.requests.slice(before).filter((r) => r.connectorId === w.connector.id).map((r) => r.method),
+      fake.requests
+        .slice(before)
+        .filter((r) => r.connectorId === w.connector.id)
+        .map((r) => r.method),
     ).toEqual(["tasks/cancel"]);
     expect(await taskRow(w)).toEqual([]);
     expect((await audits(w, "mcp.task.cancelled"))[0]?.target).toMatchObject({

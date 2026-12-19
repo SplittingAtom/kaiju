@@ -1,10 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql, type KaijuTx } from "@kaiju/db";
-import type {
-  ConnectorTaskFailure,
-  ConnectorTaskState,
-  ConnectorTaskView,
-} from "@kaiju/protocol";
+import type { ConnectorTaskFailure, ConnectorTaskState, ConnectorTaskView } from "@kaiju/protocol";
 import { TASK_CLAIM_BATCH, TASK_LEASE_MS } from "./limits.js";
 
 /**

@@ -159,7 +159,12 @@ export class ConnectorTaskPoller {
       case "cancelled":
         // The connector cancelled it on its own: nothing to send.
         await this.#in(task, (tx, now) =>
-          finish(tx, task, { state: "cancelled", statusMessage: polled.status_message ?? null }, now),
+          finish(
+            tx,
+            task,
+            { state: "cancelled", statusMessage: polled.status_message ?? null },
+            now,
+          ),
         );
         return;
     }
@@ -316,7 +321,9 @@ export class ConnectorTaskPoller {
   async #cancel(task: ClaimedTask, cause: CancelCause): Promise<void> {
     // Cooperative and best effort: the connector may still finish it. A transient failure is
     // retried like a poll; a connector or credential that is gone has nothing left to tell.
-    const answer = task.connector.deleted ? "not_connected" : await this.#request(task, "tasks/cancel");
+    const answer = task.connector.deleted
+      ? "not_connected"
+      : await this.#request(task, "tasks/cancel");
     if (answer !== "not_connected" && !answer.ok && answer.failure === "proxy_unavailable") {
       const errors = task.pollErrors + 1;
       if (errors < TASK_MAX_POLL_ERRORS) {

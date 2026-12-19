@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { splitConnectorTaskResult } from "@kaiju/protocol";
-import { backoffOf, pollIntervalOf, TASK_POLL_CAP_MS, TASK_POLL_FLOOR_MS, ttlOf } from "./limits.js";
+import {
+  backoffOf,
+  pollIntervalOf,
+  TASK_POLL_CAP_MS,
+  TASK_POLL_FLOOR_MS,
+  ttlOf,
+} from "./limits.js";
 import { resultText, resumeClientKey, resumeMessage } from "./resume.js";
 
 /** KOBE-987: what a completed task posts, and Kaiju's bounds on the connector's timings. */
