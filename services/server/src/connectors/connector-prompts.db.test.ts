@@ -25,8 +25,8 @@ let member: TestBrowser;
 let other: TestBrowser;
 const up: {
   prompts: Record<string, unknown>[];
-  list?: PromptAnswer;
-  get?: PromptAnswer;
+  list?: PromptAnswer | undefined;
+  get?: PromptAnswer | undefined;
   calls: PromptCall[];
 } = { prompts: [], calls: [] };
 
