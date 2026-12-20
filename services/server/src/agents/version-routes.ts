@@ -513,7 +513,7 @@ export function mountVersionRoutes<E extends { Variables: object }>(
     const record = await getVersion(db, found.location, found.agent.id, current);
     if (!record) return undefined;
     const more = MEMORY_AMOUNT[memory] > MEMORY_AMOUNT[record.memory];
-    if (more && options.evals.runner?.available) return "orbit_required";
+    if (more) return "orbit_required";
     const minScore = await readPublishMinOrbitScore(db);
     const checks = (await versionChecks(db, found.location, found.agent.id)).get(current) ?? [];
     const kept = checks.findLast((ch) => cleared([ch], minScore));

@@ -192,7 +192,9 @@ export async function planPublish(
       ? await readEvalSettings(db, input.team.id)
       : NO_TEAM_GATE;
   const available = input.runner?.available === true;
-  let siteRequired = available && (changes.classification.widened || reachesTeamOrSite(reach));
+  // KOBE-1033 (Chris 2026-12-20): required whether or not the site can run Orbit; without an
+  // evaluator such a version is refused unless a Site admin overrides it.
+  let siteRequired = changes.classification.widened || reachesTeamOrSite(reach);
   let carried: VersionCheck | null = null;
   if (siteRequired && input.rollbackFrom !== undefined) {
     // Content that was let out before keeps its check while that still clears today's minimum.
@@ -277,7 +279,9 @@ export async function orbitView(input: GateInput, plan: PublishPlan) {
     ? plan.carried
       ? "carried"
       : "not_required"
-    : active
+    : !plan.available
+      ? "unavailable"
+      : active
       ? "running"
       : fresh && passes
         ? "fresh_pass"
@@ -387,20 +391,12 @@ export async function gatePublish(input: GateInput): Promise<GateOutcome> {
         : { ...base, status: "not_evaluated" },
     };
   }
-  // Fail closed: an enabled team gate never lets a publish through unevaluated.
-  if (!input.runner?.available) {
-    return refused(
-      503,
-      "eval_unavailable",
-      "This team requires an Orbit eval before publishing, but evals are not set up on this site. " +
-        "Ask a site admin; nothing was published.",
-    );
-  }
   const team = input.team;
   const toolManifest = await manifestFor(db, location, plan.definition);
   if (input.rollbackFrom === undefined && (await sameAsCurrent(input, plan, toolManifest))) {
     return { kind: "publish_error", error: "unchanged" };
   }
+  if (!input.runner?.available) return withoutEvaluator(input, plan, base);
   const rules = rulesOf(plan);
   const latest = team
     ? await freshEval(db, team.id, agent, toolManifest, input.rollbackFrom)
@@ -504,6 +500,46 @@ export async function gatePublish(input: GateInput): Promise<GateOutcome> {
       threshold: rules.ceiling ?? 1,
     },
   );
+}
+
+/** The site has no Orbit evaluator (no eval image): what Publish may still do (Chris 2026-12-20). */
+export const NO_EVALUATOR_MESSAGE =
+  "This site has no Orbit evaluator, so a version that widens what the agent can do or reaches " +
+  "a team or the site can't be checked. A Site admin can publish it anyway with a reason; " +
+  "nothing was published.";
+
+function withoutEvaluator(
+  input: GateInput,
+  plan: PublishPlan,
+  base: Omit<PublishCheck, "status">,
+): GateOutcome {
+  // Fail closed: an enabled team gate never lets a publish through unevaluated.
+  if (teamGateApplies(plan)) {
+    return refused(
+      503,
+      "eval_unavailable",
+      "This team requires an Orbit eval before publishing, but evals are not set up on this site. " +
+        "Ask a site admin; nothing was published.",
+    );
+  }
+  if (!input.override) {
+    return refused(409, "orbit_unavailable", NO_EVALUATOR_MESSAGE, { canOverride: true });
+  }
+  if (!input.override.siteAdmin) {
+    return refused(403, "override_forbidden", "Only a Site admin can publish without an Orbit run.");
+  }
+  return {
+    kind: "publish",
+    check: {
+      ...base,
+      status: "overridden",
+      evalId: null,
+      score: null,
+      minScore: plan.minScore,
+      overrideBy: input.userId,
+      overrideReason: input.override.reason,
+    },
+  };
 }
 
 /** Exports the content as Orbit YAML and starts the eval Job (202). */
