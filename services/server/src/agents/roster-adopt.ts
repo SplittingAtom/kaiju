@@ -11,6 +11,7 @@ import {
   type OrbitGate,
 } from "./roster-writes.js";
 import { cleared, versionChecksIn } from "./orbit-gate/checks.js";
+import { sharingRefusal } from "./orbit-gate/sharing.js";
 import { insertAgent, type AgentLocation, type AgentRecord, type CreateError } from "./store.js";
 import { publishDraftIn } from "./versions.js";
 import { scenarioInputsOf } from "./scenarios/copy.js";
@@ -32,6 +33,7 @@ export type AdoptError =
   | "agent_not_published"
   | "invalid_agent"
   | "orbit_check_required"
+  | "orbit_unavailable"
   | CreateError;
 export type AdoptResult =
   | { ok: true; value: { agent: AgentRecord; entry: RosterEntryRecord } }
@@ -104,9 +106,8 @@ async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
   if (!definition?.ok) return fail("invalid_agent");
   // KOBE-1033 (5.9): the adopted version needs a passing check; the copy carries it.
   const checks = await versionChecksIn(tx, { scope: "gallery" }, agentId, agent.currentVersion);
-  if (input.orbit && !cleared(checks, input.orbit.minScore)) {
-    return { ok: false, error: "orbit_check_required", version: agent.currentVersion };
-  }
+  const refusal = input.orbit ? sharingRefusal(checks, input.orbit) : null;
+  if (refusal) return { ok: false, error: refusal, version: agent.currentVersion };
   const source =
     checks.findLast((c) => input.orbit === undefined || cleared([c], input.orbit.minScore)) ?? null;
   const location: AgentLocation =

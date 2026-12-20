@@ -83,6 +83,7 @@ const ADOPT_ERRORS: Record<AdoptError, AgentRosterErrorCode> = {
   agent_not_published: "agent_not_published",
   invalid_agent: "invalid_request",
   orbit_check_required: "orbit_check_required",
+  orbit_unavailable: "orbit_unavailable",
   slug_taken: "slug_taken",
   limit_reached: "limit_reached",
 };

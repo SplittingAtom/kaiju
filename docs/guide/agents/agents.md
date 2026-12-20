@@ -240,7 +240,9 @@ From your agent's row menu:
 Assigning, proposing, approving a proposal, pinning and adopting need the version the roster will
 run to have passed Orbit under today's minimum (or a Site admin's override). If it has not, the
 refusal names the version to run Orbit on (API: `POST /v1/agents/{id}/versions/{n}/orbit`);
-assign again once it passes. A roster that follows your latest version
+assign again once it passes. On a site with no Orbit evaluator these are refused ("This site has
+no Orbit evaluator") unless a Site admin overrides that version with a reason (the same call with
+`override`). A roster that follows your latest version
 makes every later version need Orbit too (see [Publish an agent](#publish-an-agent)).
 
 A roster follows your latest published version unless its admins pin one. **Withdraw from _team_**

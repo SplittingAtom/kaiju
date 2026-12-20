@@ -16,6 +16,7 @@ import {
   agentMemoryBodySchema,
   publishBodySchema,
   rollbackSchema,
+  versionCheckBodySchema,
   VERSION_PAGE_DEFAULT,
   versionParamSchema,
   versionsQuerySchema,
@@ -37,7 +38,7 @@ import type { AgentLimits } from "../deps.js";
 import type { TeamRef } from "../sandbox/manifests.js";
 import { evalView } from "./eval/routes.js";
 import { gatePublish, orbitView, planPublish } from "./eval/gate.js";
-import { startVersionCheck } from "./orbit-gate/version-check.js";
+import { overrideVersion, startVersionCheck } from "./orbit-gate/version-check.js";
 import { checkView, cleared, versionChecks } from "./orbit-gate/checks.js";
 import { readPublishMinOrbitScore } from "./orbit-gate/min-score.js";
 import { delegationOf } from "../kaiju-mcp/delegation.js";
@@ -564,8 +565,31 @@ export function mountVersionRoutes<E extends { Variables: object }>(
           409,
         );
       }
+      const body = versionCheckBodySchema.safeParse(await readJson(c, {}));
+      if (!body.success) {
+        return invalidRequest(c, "Send nothing, or override with a reason of 1-500 characters.");
+      }
       if (!(await withinRate(c))) return rateLimited(c);
       return guardUnreadable(c, async () => {
+        // A Site admin's override of this version (Chris 2026-12-20): the same record as Publish
+        // anyway, so a site without an Orbit evaluator can still share a reviewed version.
+        if (body.data.override) {
+          if (!options.mayOverrideOrbit(c)) {
+            return c.json(
+              { code: "override_forbidden", message: "Only a Site admin can override a version." },
+              403,
+            );
+          }
+          const done = await overrideVersion(db, {
+            location: found.location,
+            agent: found.agent,
+            version: version.data,
+            userId: options.userId(c),
+            reason: body.data.override.reason,
+          });
+          if (done === "version_not_found") return publishError(c, done);
+          return c.json({ check: done }, 201);
+        }
         const team = await orbitTeam(c, undefined);
         if (team instanceof Response) return team;
         if (!team) return invalidRequest(c, "Run Orbit from a Workspace.");

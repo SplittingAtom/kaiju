@@ -33,6 +33,7 @@ import { param, parseBody } from "../http/request.js";
 import type { EvalRunner } from "../agents/eval/service.js";
 import { readPublishMinOrbitScore } from "../agents/orbit-gate/min-score.js";
 import type { OrbitGate } from "../agents/roster-writes.js";
+import { NO_EVALUATOR_SHARE_MESSAGE } from "../agents/orbit-gate/sharing.js";
 
 /**
  * Agent roster routes (KOBE-566, spec agents-roster AR16 without fork, transfer and adopt):
@@ -62,6 +63,7 @@ const MESSAGES: Record<AgentRosterErrorCode, string> = {
   version_rule_not_allowed: "Only the roster's admins pin a version. Assign it following latest.",
   orbit_check_required:
     "That version has no passing Orbit check under the Site minimum. Run Orbit on it first.",
+  orbit_unavailable: NO_EVALUATOR_SHARE_MESSAGE,
   rate_limited: "Too many roster changes. Try again in a few minutes.",
   transfer_not_found: "There is no pending transfer of this agent for you.",
   transfer_recipient_invalid: "Transfer the agent to another active member of this team.",
@@ -82,6 +84,17 @@ export function rosterFailure(
   result: { readonly error: AgentRosterErrorCode; readonly version?: number },
   message?: string,
 ) {
+  if (result.error === "orbit_unavailable" && result.version !== undefined) {
+    return c.json(
+      {
+        code: result.error,
+        message: NO_EVALUATOR_SHARE_MESSAGE,
+        version: result.version,
+        canOverride: true,
+      },
+      AGENT_ROSTER_ERROR_STATUS[result.error],
+    );
+  }
   if (result.error === "orbit_check_required" && result.version !== undefined) {
     return c.json(
       {
@@ -97,14 +110,15 @@ export function rosterFailure(
   return rosterError(c, result.error, message);
 }
 
-/** The Site Orbit gate on assignments, where the site can run Orbit (KOBE-1033). */
+/** The Site Orbit gate on assignments (KOBE-1033): with or without an evaluator on the site. */
 export async function orbitGateOf(
   deps: ServerDeps,
   runner: EvalRunner | undefined,
-): Promise<OrbitGate | undefined> {
-  return runner?.available
-    ? { minScore: await readPublishMinOrbitScore(deps.database.db) }
-    : undefined;
+): Promise<OrbitGate> {
+  return {
+    minScore: await readPublishMinOrbitScore(deps.database.db),
+    available: runner?.available === true,
+  };
 }
 
 const siteAdmin = (c: TeamCtx) => siteRoleAllows(c.get("siteRole"), "site.gallery.manage");

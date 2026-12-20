@@ -215,8 +215,9 @@ describe("who may set Dangerous mode (AC1)", () => {
     const rollback = await as.bob.post(`/v1/agents/${bobs}/rollback`, { version: 1 });
     expect(rollback.status, json(rollback)).toBe(403);
     expect(rollback.json.code).toBe("dangerous_mode_forbidden");
+    // v1 carries the override the direct publish recorded, so the admin's rollback goes through.
     const byAdmin = await as.alice.post(`/v1/agents/${bobs}/rollback`, { version: 1 });
-    expect(byAdmin.json.code, json(byAdmin)).toBe("orbit_unavailable");
+    expect(byAdmin.status, json(byAdmin)).toBe(201);
   });
 
   it("drops Dangerous mode from a non-admin's fork, keeps it in an admin's", async () => {

@@ -6,7 +6,9 @@ import type { EvalRunner } from "../eval/service.js";
 import type { ToolManifest } from "../manifest.js";
 import type { AgentLocation, AgentRecord } from "../store.js";
 import { getVersion } from "../versions.js";
-import { cleared, versionChecks } from "./checks.js";
+import { cleared, insertVersionCheck, versionChecks } from "./checks.js";
+import { recordAudit } from "../../audit/record.js";
+import { auditTeam, inLocation } from "../store.js";
 import { readPublishMinOrbitScore } from "./min-score.js";
 
 /**
@@ -38,4 +40,50 @@ export async function startVersionCheck(input: {
     record.toolManifest as ToolManifest,
     { requestedFor: "assign", minScore, threshold: 1, checksVersion: version },
   );
+}
+
+/**
+ * A Site admin's override of an existing version (Chris 2026-12-20): appends an `overridden`
+ * check (basis `assign`) with the reason, audited as `agent.orbit.overridden`, so the version may
+ * be assigned, proposed, approved or adopted where it could not pass Orbit.
+ */
+export async function overrideVersion(
+  db: KaijuDb,
+  input: {
+    readonly location: AgentLocation;
+    readonly agent: AgentRecord;
+    readonly version: number;
+    readonly userId: string;
+    readonly reason: string;
+  },
+): Promise<{ readonly status: "overridden"; readonly version: number } | "version_not_found"> {
+  const { location, agent, version } = input;
+  const record = await getVersion(db, location, agent.id, version);
+  if (!record) return "version_not_found";
+  const minScore = await readPublishMinOrbitScore(db);
+  await inLocation(db, location, async (tx) => {
+    await insertVersionCheck(tx, location, agent.id, version, {
+      status: "overridden",
+      basis: "assign",
+      minScore,
+      overrideBy: input.userId,
+      overrideReason: input.reason,
+      createdBy: input.userId,
+    });
+    await recordAudit(tx, {
+      action: "agent.orbit.overridden",
+      teamId: auditTeam(location),
+      target: {
+        agentId: agent.id,
+        scope: location.scope,
+        slug: agent.slug,
+        version,
+        evalId: null,
+        score: null,
+        minimum: minScore,
+        overrideReason: input.reason,
+      },
+    });
+  });
+  return { status: "overridden", version };
 }

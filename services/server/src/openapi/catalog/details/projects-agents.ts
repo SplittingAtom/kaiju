@@ -35,6 +35,7 @@ import {
   listQuerySchema,
   publishBodySchema,
   rollbackSchema,
+  versionCheckBodySchema,
   versionsQuerySchema,
 } from "../../../agents/schemas.js";
 import { bodySchema as galleryEvalBodySchema } from "../../../routes/site-gallery.js";
@@ -664,12 +665,14 @@ export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["403", "404", "409"],
   },
   "post /v1/agents/{id}/versions/{version}/orbit": {
-    body: null,
+    body: named("AgentVersionCheckBody", versionCheckBodySchema),
     status: 202,
     response: AgentEvalStarted,
     responseDescription:
       "Run Orbit on vN (KOBE-1033): a personal agent's version without a passing check, before " +
-      "assigning it to a roster. 409 `already_checked`, `not_rosterable`, `eval_in_progress`.",
+      "assigning it to a roster. 409 `already_checked`, `not_rosterable`, `eval_in_progress`. " +
+      "With `override.reason` (Site admins): 201, the version carries an override and may be " +
+      "shared on a site without an Orbit evaluator (Chris 2026-12-20).",
     errors: ["403", "404", "409", "422", "503"],
   },
   "post /v1/agents/{id}/rollback": {

@@ -76,6 +76,8 @@ const orbitChoices = {
   orbitTeamId: z.uuid().optional(),
 };
 export const publishBodySchema = z.object(orbitChoices).strict();
+/** Run Orbit on vN, or (a Site admin) override vN with a reason (KOBE-1033). */
+export const versionCheckBodySchema = z.object({ override: orbitChoices.override }).strict();
 export const rollbackSchema = z.object({ version: versionNumberSchema, ...orbitChoices }).strict();
 
 /** `POST /v1/agents/{id}/memory` (KOBE-646): the setting the new version gets (contract KOBE-377). */

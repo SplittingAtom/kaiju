@@ -20,6 +20,7 @@ import {
   type OrbitFailures,
 } from "../orbit-gate/failures.js";
 import { readPublishMinOrbitScore } from "../orbit-gate/min-score.js";
+import { NO_EVALUATOR_MESSAGE } from "../orbit-gate/sharing.js";
 import {
   changesOf,
   reachesTeamOrSite,
@@ -372,9 +373,7 @@ export async function gatePublish(input: GateInput): Promise<GateOutcome> {
   };
   const required = plan.siteRequired || teamGateApplies(plan);
   if (!required) {
-    if (input.override) {
-      return refused(409, "orbit_not_required", "This version needs no Orbit run: publish it.");
-    }
+    // An override is not needed here (e.g. a rollback that carries its check): publish as asked.
     const c = plan.carried;
     return {
       kind: "publish",
@@ -503,11 +502,6 @@ export async function gatePublish(input: GateInput): Promise<GateOutcome> {
 }
 
 /** The site has no Orbit evaluator (no eval image): what Publish may still do (Chris 2026-12-20). */
-export const NO_EVALUATOR_MESSAGE =
-  "This site has no Orbit evaluator, so a version that widens what the agent can do or reaches " +
-  "a team or the site can't be checked. A Site admin can publish it anyway with a reason; " +
-  "nothing was published.";
-
 function withoutEvaluator(
   input: GateInput,
   plan: PublishPlan,

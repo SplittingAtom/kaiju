@@ -10,7 +10,8 @@ import { publishAgent } from "../agents/versions.js";
  * gallery seed and adopt publish: through `publishAgent`, not the Publish route. Since KOBE-1033
  * (Chris 2026-12-20) the route refuses a version that widens power or reaches a team or the site
  * on a site with no Orbit evaluator, and test apps have none. Tests of the route itself (the gate,
- * Dangerous mode, rate limits) keep calling it. The answer mirrors the route's 201 body.
+ * Dangerous mode, rate limits) keep calling it. The version carries an override check, so tests
+ * may share it with rosters. The answer mirrors the route's 201 body.
  */
 export async function publishVersion(
   db: KaijuDb,
@@ -24,7 +25,14 @@ export async function publishVersion(
     publishAgent(db, location, agentId, {
       publishedBy,
       expectedRevision: undefined,
-      check: { status: "not_evaluated", createdBy: publishedBy },
+      // As a Site admin's override would leave it: test apps have no Orbit evaluator, and the
+      // version may then be assigned, proposed, approved or adopted (Chris 2026-12-20).
+      check: {
+        status: "overridden",
+        overrideBy: publishedBy,
+        overrideReason: "Test setup: no Orbit evaluator",
+        createdBy: publishedBy,
+      },
     }),
   );
   if (!result.ok) return { status: 409, json: { code: result.error } };

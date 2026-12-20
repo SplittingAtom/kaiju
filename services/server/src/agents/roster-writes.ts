@@ -29,7 +29,8 @@ import {
 } from "./access.js";
 import { logger } from "../logger.js";
 import { siteEntry, teamEntry, type RosterEntryRecord } from "./roster.js";
-import { cleared, versionChecksIn } from "./orbit-gate/checks.js";
+import { versionChecksIn } from "./orbit-gate/checks.js";
+import { sharingRefusal, type OrbitGate, type SharingRefusal } from "./orbit-gate/sharing.js";
 import { syncAgentSchedules, syncAgentSchedulesEverywhere } from "./roster-schedules.js";
 
 /**
@@ -55,33 +56,30 @@ export type RosterError = Extract<
   | "agent_not_published"
   | "version_rule_not_allowed"
   | "orbit_check_required"
+  | "orbit_unavailable"
 >;
 export type RosterResult<T> =
   { ok: true; value: T } | { ok: false; error: RosterError; readonly version?: number };
 
 const fail = (error: RosterError): { ok: false; error: RosterError } => ({ ok: false, error });
 
-/**
- * The Site Orbit gate on assignments (KOBE-1033, Agent builder 5.9 Assignment): set where the site
- * can run Orbit. Assign, Propose, approving and pinning need the version the entry will run to
- * clear `minScore` (a pass at or above it, or a Site admin's override).
- */
-export interface OrbitGate {
-  readonly minScore: number;
-}
+export type { OrbitGate } from "./orbit-gate/sharing.js";
 
-/** `orbit_check_required` naming the version, when `version` does not clear the gate. */
+/**
+ * KOBE-1033 (5.9, Chris 2026-12-20): assign, propose, approve, pin and adopt share a version with
+ * a team or the site; `sharingRefusal` (the same rule as Publish) names the version when it may
+ * not be shared: no passing check under the minimum, or no evaluator and no override.
+ */
 async function orbitRefusal(
   tx: KaijuTx,
   gate: OrbitGate | undefined,
   agentId: string,
   version: number | null,
-): Promise<{ ok: false; error: "orbit_check_required"; version: number } | null> {
+): Promise<{ ok: false; error: SharingRefusal; version: number } | null> {
   if (!gate || version === null) return null;
   const checks = await versionChecksIn(tx, { scope: "gallery" }, agentId, version);
-  return cleared(checks, gate.minScore)
-    ? null
-    : { ok: false, error: "orbit_check_required", version };
+  const refusal = sharingRefusal(checks, gate);
+  return refusal ? { ok: false, error: refusal, version } : null;
 }
 
 /** The personal agent behind an entry: what the rules and the audit need, never a definition. */
