@@ -4,7 +4,9 @@ import {
   AGENT_FILE_LIMITS,
   FORBIDDEN_CONTROL,
   agentFrontmatterSchema,
+  kaijuMetadataSchema,
   type AgentDefinition,
+  type AgentScenarioInput,
   type AgentFileIssue,
   type AgentFileResult,
 } from "./schema.js";
@@ -25,8 +27,9 @@ const fail = (path: string, message: string): AgentFileResult => ({
  * frontmatter must match the strict schema. The result's canonical export re-imports identically.
  */
 export function parseAgentFile(source: string): AgentFileResult {
-  if (utf8Length(source) > AGENT_FILE_LIMITS.fileBytes) {
-    return fail("", `file is too large (max ${AGENT_FILE_LIMITS.fileBytes} bytes)`);
+  const maxFile = AGENT_FILE_LIMITS.fileBytes + AGENT_FILE_LIMITS.scenariosBytes;
+  if (utf8Length(source) > maxFile) {
+    return fail("", `file is too large (max ${maxFile} bytes)`);
   }
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (FORBIDDEN_CONTROL.test(text)) {
@@ -39,7 +42,8 @@ export function parseAgentFile(source: string): AgentFileResult {
   if (!split) {
     return fail("frontmatter", "file must start with YAML frontmatter between two lines of `---`");
   }
-  if (utf8Length(split.yaml) > AGENT_FILE_LIMITS.frontmatterBytes) {
+  const maxYaml = AGENT_FILE_LIMITS.frontmatterBytes + AGENT_FILE_LIMITS.scenariosBytes;
+  if (utf8Length(split.yaml) > maxYaml) {
     return fail(
       "frontmatter",
       `frontmatter is too large (max ${AGENT_FILE_LIMITS.frontmatterBytes} bytes)`,
@@ -47,7 +51,58 @@ export function parseAgentFile(source: string): AgentFileResult {
   }
   const yaml = readYaml(split.yaml);
   if (!yaml.ok) return yaml;
-  return validateAgentDefinition({ frontmatter: yaml.value, prompt: split.body });
+  const { frontmatter, kaiju } = splitKaiju(yaml.value);
+  const result = validateAgentDefinition({ frontmatter, prompt: split.body });
+  if (!result.ok || kaiju === undefined) return result;
+  const metadata = readKaiju(kaiju);
+  if (!metadata.ok) return metadata;
+  return metadata.scenarios === undefined ? result : { ...result, scenarios: metadata.scenarios };
+}
+
+/** The frontmatter without its `kaiju:` block (KOBE-1032), and the block. */
+function splitKaiju(value: unknown): { frontmatter: unknown; kaiju: unknown } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return { frontmatter: value, kaiju: undefined };
+  }
+  const { kaiju, ...frontmatter } = value as Record<string, unknown>;
+  return { frontmatter, kaiju };
+}
+
+type KaijuResult =
+  | { ok: true; scenarios: readonly AgentScenarioInput[] | undefined }
+  | { ok: false; issues: AgentFileIssue[] };
+
+/** The file's Kaiju metadata: its scenarios, within their own byte limit. */
+function readKaiju(kaiju: unknown): KaijuResult {
+  const parsed = kaijuMetadataSchema.safeParse(kaiju);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      issues: parsed.error.issues.map((issue) => ({
+        path: ["frontmatter", "kaiju", ...issue.path.map(String)].join("."),
+        message:
+          issue.code === "unrecognized_keys"
+            ? `unknown key ${issue.keys.map((k) => `\`${k}\``).join(", ")}`
+            : issue.message,
+      })),
+    };
+  }
+  const scenarios = parsed.data.scenarios;
+  if (
+    scenarios !== undefined &&
+    utf8Length(JSON.stringify(scenarios)) > AGENT_FILE_LIMITS.scenariosBytes
+  ) {
+    return {
+      ok: false,
+      issues: [
+        {
+          path: "frontmatter.kaiju.scenarios",
+          message: `scenarios are too large (max ${AGENT_FILE_LIMITS.scenariosBytes} bytes)`,
+        },
+      ],
+    };
+  }
+  return { ok: true, scenarios };
 }
 
 /**

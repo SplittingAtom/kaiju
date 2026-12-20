@@ -16,7 +16,8 @@ import {
   ifMatchRevision,
 } from "../../agents/http.js";
 import { updateMetaSchema } from "../../agents/schemas.js";
-import { updateAgent } from "../../agents/store.js";
+import { inLocation, updateAgent } from "../../agents/store.js";
+import { addScenarios, scenarioInputsOf } from "../../agents/scenarios/copy.js";
 import { AgentRosteredError, refuseIfRostered } from "../../agents/roster.js";
 import { pendingTransfer } from "../../agents/roster-transfer.js";
 import { rosterError } from "../agent-roster.js";
@@ -57,7 +58,12 @@ export function agentDefinitionRoutes(kit: AgentKit): Hono<{ Variables: TeamVari
       teamId: agent.scope === "team" ? c.get("team").id : null,
       target: { agentId: agent.id, scope: agent.scope, slug: agent.slug },
     });
-    return exportResponse(c, agent);
+    // Scenarios travel with the file (KOBE-1032): readers of the definition read them too.
+    const location = locationFor(c, agent.scope);
+    const scenarios = await inLocation(db, location, (tx) =>
+      scenarioInputsOf(tx, location, agent.id),
+    );
+    return exportResponse(c, agent, scenarios);
   });
 
   app.put("/:id", agentBodyLimit, async (c) => {
@@ -74,13 +80,24 @@ export function agentDefinitionRoutes(kit: AgentKit): Hono<{ Variables: TeamVari
     }
     const dangerous = refuseDangerous(c, input.definition);
     if (dangerous) return dangerous;
+    const location = locationFor(c, agent.scope);
+    const scenarios = input.scenarios;
     const result = await updateAgent(
       db,
-      locationFor(c, agent.scope),
+      location,
       agent.id,
       input.definition,
       ifMatch.revision,
       input.source,
+      // An imported file with `kaiju.scenarios` replaces the agent's scenarios (KOBE-1032); a
+      // file without the block leaves them as they are.
+      scenarios === undefined
+        ? undefined
+        : (tx) =>
+            addScenarios(tx, location, agent, scenarios, c.get("user").id, {
+              change: "imported",
+              teamId: agent.scope === "team" ? c.get("team").id : null,
+            }),
     );
     if (!result.ok) {
       if (result.error === "archived") return archivedConflict(c);

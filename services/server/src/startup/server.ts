@@ -20,6 +20,7 @@ import { createDeferredWaker, createSandboxLifecycle } from "../sandbox-lifecycl
 import { SkillEvalHub } from "../skills/evals/events.js";
 import { SKILL_EVAL_REAPER_LOCK } from "../skills/evals/reaper.js";
 import { SkillEvalRunner } from "../skills/evals/runner.js";
+import { AgentScenarioRunner } from "../agents/scenarios/runner.js";
 import { egressProxyUrl, loadSkillMirrorConfig } from "../skills/mirror/config.js";
 import { SkillMirror } from "../skills/mirror/runner.js";
 import { ExternalScanRunner } from "../skills/registry/external-scan.js";
@@ -158,6 +159,8 @@ interface SkillServices {
   readonly skillMirror: SkillMirror | undefined;
   readonly skillEvalHub: SkillEvalHub | undefined;
   readonly skillEvalRunner: SkillEvalRunner | undefined;
+  /** Agent scenario runs (KOBE-1032): eval sandboxes like skill evals. */
+  readonly agentScenarioRunner: AgentScenarioRunner | undefined;
 }
 
 const NO_SKILL_SERVICES: SkillServices = {
@@ -166,6 +169,7 @@ const NO_SKILL_SERVICES: SkillServices = {
   skillMirror: undefined,
   skillEvalHub: undefined,
   skillEvalRunner: undefined,
+  agentScenarioRunner: undefined,
 };
 
 /**
@@ -235,6 +239,18 @@ function skillServices(
             maxConcurrentPerTeam: sandbox.settings.skillEval.maxConcurrentPerTeam,
             log,
             // KOBE-326: without server calls a `judge` check fails `judge_failed`.
+            ...(deps.skillEvalJudge ? { judge: deps.skillEvalJudge } : {}),
+          })
+        : undefined,
+    agentScenarioRunner:
+      sandbox && deps
+        ? new AgentScenarioRunner({
+            db: deps.database.db,
+            runs: deps.runs,
+            provider: sandbox.provider,
+            maxConcurrentPerTeam: sandbox.settings.skillEval.maxConcurrentPerTeam,
+            log,
+            // Without server calls an expected behaviour gets no verdict.
             ...(deps.skillEvalJudge ? { judge: deps.skillEvalJudge } : {}),
           })
         : undefined,
@@ -390,7 +406,10 @@ export async function startServer(
   const skills = isServer
     ? skillServices(deps, sandbox, isolation.gate, loadSkillMirrorConfig(env), log)
     : NO_SKILL_SERVICES;
-  const kickSkillEvals = () => fireAndLog(log, "skill eval sweep", skills.skillEvalRunner?.sweep());
+  const kickSkillEvals = () => {
+    fireAndLog(log, "skill eval sweep", skills.skillEvalRunner?.sweep());
+    fireAndLog(log, "agent scenario sweep", skills.agentScenarioRunner?.sweep());
+  };
   // Offboarding's first pass deletes volumes, so it gets the provider before the jobs start.
   if (providerRuntime && deps) deps.offboarding.setProvider(providerRuntime.provider);
   // A workspace lost with its node is rebuilt from the last sync (KOBE-739): needs workspace sync.

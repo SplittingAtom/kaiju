@@ -41,6 +41,11 @@ export const agents = defineDomain({
     "team_agent_roster",
     // Offers of a personal agent to another member of the team (KOBE-568).
     "agent_transfers",
+    // Agent builder scenarios (KOBE-1032): team agents' scenarios, and every scenario run and
+    // execution result (team data of the Workspace that paid).
+    "team_agent_scenarios",
+    "agent_scenario_runs",
+    "agent_scenario_results",
   ],
   siteWide: [
     "skill_blocklist",
@@ -71,6 +76,9 @@ export const agents = defineDomain({
     "site_skill_draft_files",
     // Personal agents assigned to the site roster (KOBE-565).
     "site_agent_roster",
+    // Agent builder scenarios (KOBE-1032): personal and gallery agents' scenarios, beside
+    // site_agents.
+    "site_agent_scenarios",
   ],
   grants: {
     // Personal and gallery agents (KOBE-45): the server confines personal rows to their owner and
@@ -117,6 +125,10 @@ export const agents = defineDomain({
     // The site roster (KOBE-565): references to personal agents with a version rule; entries
     // change state and are removed by site admins and owners (the server decides). No team data.
     site_agent_roster: ALL_PRIVILEGES,
+    // Agent builder scenarios (KOBE-1032): the server confines personal agents' rows to their
+    // owner and gallery agents' to site admins, as for site_agents; created, edited, reordered and
+    // removed; they go with their agent (cascade). No team data.
+    site_agent_scenarios: ALL_PRIVILEGES,
   },
   teamReferencing: {
     site_skill_settings:

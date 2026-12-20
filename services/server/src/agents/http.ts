@@ -9,6 +9,7 @@ import {
   validateAgentDefinition,
   type AgentDefinition,
   type AgentFileIssue,
+  type AgentScenarioInput,
 } from "@kaiju/agent-file";
 import type { AgentAccess } from "./access.js";
 import type { AgentRecord, CreateError } from "./store.js";
@@ -37,6 +38,8 @@ export type AgentInput =
       meta: Record<string, unknown>;
       /** An imported agent file or a JSON body (audit, KOBE-15). */
       source: "import" | "json";
+      /** An imported file's `kaiju.scenarios` (KOBE-1032); absent when it has none. */
+      scenarios?: readonly AgentScenarioInput[];
     }
   | { ok: false; response: Response };
 
@@ -49,7 +52,13 @@ export async function readAgentInput(c: Context): Promise<AgentInput> {
   if (MARKDOWN_TYPES.has(type)) {
     const result = parseAgentFile(await c.req.text());
     if (!result.ok) return { ok: false, response: invalidAgent(c, result.issues) };
-    return { ok: true, definition: result.definition, meta: c.req.query(), source: "import" };
+    return {
+      ok: true,
+      definition: result.definition,
+      meta: c.req.query(),
+      source: "import",
+      ...(result.scenarios === undefined ? {} : { scenarios: result.scenarios }),
+    };
   }
   if (type !== "application/json") {
     return {
@@ -176,8 +185,16 @@ export function agentResponse(
 }
 
 /** The agent as a markdown file download (§6.3), named after its slug. */
-export function exportResponse(c: Context, agent: AgentRecord) {
-  const file = serializeAgentFile({ frontmatter: agent.frontmatter, prompt: agent.prompt });
+export function exportResponse(
+  c: Context,
+  agent: AgentRecord,
+  /** The agent's test scenarios (KOBE-1032), written as `kaiju.scenarios`. */
+  scenarios: readonly AgentScenarioInput[] = [],
+) {
+  const file = serializeAgentFile(
+    { frontmatter: agent.frontmatter, prompt: agent.prompt },
+    { scenarios },
+  );
   return c.body(file, 200, {
     "content-type": "text/markdown; charset=utf-8",
     "content-disposition": `attachment; filename="${agent.slug}.md"`,

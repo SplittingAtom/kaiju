@@ -273,13 +273,34 @@ function evalIsolatedCall(tool: string, input: unknown): boolean {
   );
 }
 
-async function isEvalThread(db: KaijuDb, teamId: string, threadId: string): Promise<boolean> {
+async function evalThreadKind(
+  db: KaijuDb,
+  teamId: string,
+  threadId: string,
+): Promise<{ readonly eval: boolean; readonly scenario: boolean }> {
   const res = await withTeam(db, teamId, (tx) =>
-    tx.execute<{ skill_eval: boolean }>(sql`
-      SELECT skill_eval FROM threads WHERE team_id = ${teamId} AND id = ${threadId}`),
+    tx.execute<{ skill_eval: boolean; scenario: boolean }>(sql`
+      SELECT skill_eval, agent_scenario_run_id IS NOT NULL AS scenario
+        FROM threads WHERE team_id = ${teamId} AND id = ${threadId}`),
   );
-  return res.rows[0]?.skill_eval === true;
+  const row = res.rows[0];
+  return { eval: row?.skill_eval === true, scenario: row?.skill_eval === true && row.scenario };
 }
+
+/**
+ * KOBE-1032 (Agent builder 5.7): a scenario run never changes anything outside its sandbox, so a
+ * connector tool that writes is skipped even when allow-listed (and listed in the result).
+ */
+const SCENARIO_CONNECTOR_WRITE: PolicyReason = {
+  code: "scenario_connector_write",
+  stage: "approval_mode",
+  message:
+    "Scenario runs never change anything outside their sandbox: this connector tool writes, so it was skipped.",
+};
+
+/** A connector (MCP) tool that is not read-only, by its server-derived risk. */
+const connectorWrite = (tool: { readonly source: string; readonly risk: string }) =>
+  tool.source === "mcp" && tool.risk !== "read";
 
 /** Builds the engine input from server state (and the run's viewed file), or the reason to deny. */
 async function buildInput(
@@ -838,11 +859,20 @@ async function decideCounted(
     }
     // A skill eval's run (KOBE-325) never reads or writes the member's memory or projects: an eval
     // measures the skill alone and leaves nothing behind in the member's own state.
-    const evalRun = await isEvalThread(deps.db, target.teamId, frame.thread_id);
+    const kind = await evalThreadKind(deps.db, target.teamId, frame.thread_id);
+    const evalRun = kind.eval;
     const d: Deciding = { deps, target, frame, mayRecordDenied, evalRun };
     const decision = await guardedDecision(d, evaluated);
     if (evalRun && evalIsolatedCall(frame.tool, frame.input)) {
       return await refuse(d, decision.risk, [EVAL_ISOLATED], EVAL_ISOLATED.message);
+    }
+    if (kind.scenario && connectorWrite(evaluated.input.tool)) {
+      return await refuse(
+        d,
+        decision.risk,
+        [SCENARIO_CONNECTOR_WRITE],
+        SCENARIO_CONNECTOR_WRITE.message,
+      );
     }
     if (decision.effect === "allow") return await allowOutcome(d, evaluated.input, decision);
     if (decision.effect === "deny") {

@@ -365,6 +365,16 @@ async function decideUnderRuns(
   };
   // The sandbox's claim picks the named run, but cannot pick its policy: the call is decided
   // under every distinct policy context of its active runs (review M1), bounded (fan-out.ts).
+  // KOBE-1032: a scenario run never changes anything outside its sandbox: a connector tool that
+  // writes is skipped there whatever the policy says (the sandbox's policy check skips it first).
+  if (named.agentScenario === true && k.descriptor.risk !== "read") {
+    return await skip(
+      c,
+      k,
+      "scenario_connector_write",
+      "Scenario runs never change anything outside their sandbox; this connector tool writes, so it was skipped.",
+    );
+  }
   const namedDecision = await decide(named);
   const { combined } = await decideAcrossRuns(
     { runId: named.runId, decision: namedDecision },

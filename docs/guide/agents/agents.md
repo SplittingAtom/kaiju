@@ -119,6 +119,35 @@ changes memory). An adopted copy keeps the setting of the version it copied; a f
 for gallery agents. Team and site memory switches still apply on top: an agent set to **All
 memory** has none where memory is switched off.
 
+### Test scenarios
+
+A **scenario** is a saved test for an agent: a **title**, the **prompt** to send it (up to 8,000
+characters) and, optionally, an **expected behaviour** (up to 2,000 characters) a judge model grades
+each reply against. An agent has up to 25. Scenarios belong to the agent, not to a version: anyone
+who may edit the agent can add, change, run and remove them, they are included when you export the
+agent file (under `kaiju: scenarios:`) and read back when you import one, and a fork or an adopted
+copy gets them too. **Save as scenario** on a message of yours in the agent's test chat offers your
+message as a new scenario's prompt; replies, tool results and files are never copied.
+
+**Run** (one scenario) and **Run all** first show an estimate (for example "≈ $0.04, ≈ 2 min"),
+worked out from your own recent runs on the agent's model, or from the scenarios' sizes when you
+have none; nothing runs until you confirm it. If the agent or its scenarios change after the
+estimate, Run asks you to look at a new one. **Compare with vN** runs each scenario on the draft and
+on that published version side by side. Runs are charged to you, against your budget in the current
+Workspace (and the team's eval cap), and stop when it runs out; you can cancel a run you started.
+
+Each scenario runs unattended in its own throwaway sandbox, like a skill eval: read-only and
+allow-listed tools run; anything that would ask is skipped; and connector tools that change data are
+skipped even when allowed. **Scenarios never change anything outside their sandbox.** Your memory
+and your personal connector keys are not used. For each scenario the result shows the reply, the
+tools the agent called and what happened to each (**allowed**, **denied** or **skipped**), the
+verdict (**pass** or **fail** with the judge's reason, when it has an expected behaviour), tokens
+and cost, and which draft revision or version it tested.
+
+Today scenarios are managed and run through the API (`/v1/agents/<id>/scenarios`, with
+`…/scenarios/estimate` before `…/scenarios/runs`) and travel in agent files; the builder's **Test**
+section that shows them comes with the agent builder.
+
 **Dangerous** mode ("allowed tools run without asking") can only be set by team and site admins. It
 applies only to tools named one by one in Allowed tools, and only in interactive conversations;
 deny rules and the team's ask rules still apply.

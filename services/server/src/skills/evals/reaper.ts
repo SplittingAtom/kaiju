@@ -137,6 +137,14 @@ export async function reapSkillEvals(deps: SkillEvalReaperDeps): Promise<ReapRes
              WHERE x.team_id = ${team.id} AND x.thread_id = ${claim.threadId}
                AND x.state IN ('starting', 'running', 'collecting')
                AND x.updated_at > now() - make_interval(secs => ${timeout})
+               AND r.status IN ('queued', 'running')
+            UNION ALL
+            -- An agent scenario execution's sandbox (KOBE-1032): its own reaper's to clean up.
+            SELECT 1 FROM agent_scenario_results x
+              JOIN agent_scenario_runs r ON r.team_id = x.team_id AND r.id = x.scenario_run_id
+             WHERE x.team_id = ${team.id} AND x.thread_id = ${claim.threadId}
+               AND x.state IN ('starting', 'running', 'collecting')
+               AND x.updated_at > now() - make_interval(secs => ${timeout})
                AND r.status IN ('queued', 'running')`);
           return res.rows.length > 0;
         })

@@ -1,4 +1,4 @@
-import type { AgentDefinition, AgentFrontmatter } from "@kaiju/agent-file";
+import type { AgentDefinition, AgentFrontmatter, AgentScenarioInput } from "@kaiju/agent-file";
 import { AGENT_SLUG_MAX, isDangerousMode } from "@kaiju/agent-file";
 import {
   and,
@@ -16,6 +16,7 @@ import {
 import { z } from "zod";
 import { recordAudit } from "../audit/record.js";
 import type { AgentScope } from "./access.js";
+import { addScenarios } from "./scenarios/copy.js";
 
 /**
  * Agent definitions in Postgres (spec D19). Team agents live in the team table `team_agents` and
@@ -194,6 +195,15 @@ export interface NewAgent {
   readonly forkedFromVersion?: number | null;
   /** A personal fork of team content stays in that team (KOBE-568, agents-roster AR8). */
   readonly boundTeamId?: string | null;
+  /**
+   * Test scenarios to give the new agent in the same transaction (KOBE-1032): an imported file's,
+   * or a fork's or adopt's copy of the source's. `by` is who adds them.
+   */
+  readonly scenarios?: {
+    readonly items: readonly AgentScenarioInput[];
+    readonly by: string;
+    readonly change: "imported" | "copied";
+  };
 }
 
 export async function createAgent(
@@ -266,7 +276,14 @@ export async function insertAgent(
       ...(input.source === "fork" ? { boundTeamId } : {}),
     },
   });
-  return { ok: true, value: toRecord(location.scope, row) };
+  const record = toRecord(location.scope, row);
+  if (input.scenarios && input.scenarios.items.length > 0) {
+    await addScenarios(tx, location, record, input.scenarios.items, input.scenarios.by, {
+      change: input.scenarios.change,
+      teamId: auditTeam(location),
+    });
+  }
+  return { ok: true, value: record };
 }
 
 /** `agent.dangerous_mode.changed` (AC1) when a write turns Dangerous mode on or off. */
