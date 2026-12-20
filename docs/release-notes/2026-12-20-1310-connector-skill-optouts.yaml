@@ -1,0 +1,5 @@
+title: See which Workspaces turned a connector skill off
+summary: On a connector skill's Catalog page, Site admins see how many Workspaces turned it off and can open the list of their names.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+icon: plug

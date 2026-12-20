@@ -1,13 +1,48 @@
 "use client";
 
 import { copyConnectorSkill } from "../../lib/skills/drafts-api";
-import type { CatalogDetail } from "../../lib/skills/catalog-api";
+import { getConnectorSkillOptouts, type CatalogDetail } from "../../lib/skills/catalog-api";
 import { Button, Section } from "../ui/console";
 import { MutationStatus } from "../admin/error-notice";
-import { useMutation } from "../admin/use-resource";
+import { ResourceView } from "../admin/parts";
+import { useMutation, useResource } from "../admin/use-resource";
 import { useNavigate } from "../shell/use-navigate";
 import { visibleText } from "../../lib/admin/visible-text";
 import { draftHref } from "./draft-href";
+
+const workspaces = (n: number) => `${n} Workspace${n === 1 ? "" : "s"}`;
+
+/**
+ * "Turned off in N Workspaces" with their names (KOBE-1027, spec mcp-skills §9): shown to Site
+ * admins only; the server refuses everyone else.
+ */
+function TurnedOffIn({
+  connectorId,
+  skillId,
+}: {
+  readonly connectorId: string;
+  readonly skillId: string;
+}) {
+  const { state } = useResource(() => getConnectorSkillOptouts(connectorId, skillId));
+  return (
+    <ResourceView state={state} label="Workspaces that turned it off">
+      {(data) =>
+        data.count === 0 ? (
+          <p className="text-sm text-console-muted">No Workspace turned this skill off.</p>
+        ) : (
+          <details>
+            <summary>Turned off in {workspaces(data.count)}</summary>
+            <ul aria-label="Workspaces that turned this skill off" className="list-disc pl-5">
+              {data.workspaces.map((w) => (
+                <li key={w.id}>{visibleText(w.name)}</li>
+              ))}
+            </ul>
+          </details>
+        )
+      }
+    </ResourceView>
+  );
+}
 
 /**
  * A connector skill's part of its Catalog page (KOBE-1020, Skills over MCP MS-1): where it comes
@@ -31,6 +66,9 @@ export function ConnectorSkillSection({
         It is installed wherever that connector is on, and updates when a Site admin approves a new
         version.
       </p>
+      {detail.canSeeOptouts && (
+        <TurnedOffIn connectorId={detail.connector.id} skillId={detail.id} />
+      )}
       {detail.upstream && (
         <p className="text-sm text-console-muted">
           Upstream <code>{detail.upstream.uri}</code>

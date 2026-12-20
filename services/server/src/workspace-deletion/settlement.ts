@@ -14,6 +14,7 @@ import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
 import { enqueueNotifications, type QueuedCounts } from "../break-glass/outbox.js";
 import { activeSiteAdmins, type GrantRow } from "../break-glass/store.js";
+import { dropOptoutSummaryOf } from "../connectors/skill-sync/optout-summary.js";
 import { auditTimeout } from "../retention/locks.js";
 import { inRegistryTx } from "../skills/registry/registry-tx.js";
 import { cancelOpenReruns } from "../skills/registry/rerun.js";
@@ -47,7 +48,8 @@ import {
  *    grant nobody may revoke is left to lapse (it reads nothing; counted, logged), SSO
  *    access mappings naming the Workspace are deleted (`identity.sso.mapping.deleted`), session
  *    pointers are cleared (a session then starts in another of the person's Workspaces, or in
- *    none), the egress proxies get the team hint, and the step's `step_completed` row is written.
+ *    none), its connector skill opt-out summary rows are deleted (KOBE-1027), the egress proxies
+ *    get the team hint, and the step's `step_completed` row is written.
  *
  * Each batch runs under the deletion's lock ({@link lockDeletingTeam}: legal-hold lock shared,
  * `teams` row FOR UPDATE, hold check; a hold halts the deletion) and writes the step's record in
@@ -234,6 +236,8 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
     sql`DELETE FROM session_active_teams WHERE team_id = ${teamId}`,
   );
   const last = await tx.execute(sql`DELETE FROM user_last_teams WHERE team_id = ${teamId}`);
+  // The Workspace's line in the Site admin's connector skill opt-out summary (KOBE-1027).
+  const optouts = await dropOptoutSummaryOf(tx, teamId);
   const pointers = (sessions.rowCount ?? 0) + (last.rowCount ?? 0);
   // The egress proxies drop what they cached for the team (the mcp-proxy asks the server).
   await notifyEgressChanged(tx, teamId);
@@ -245,7 +249,7 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
     mappingsDeleted: s.mappingsDeleted + mappings.rows.length,
     pointersCleared: s.pointersCleared + pointers,
   };
-  const rows = revoked.length + mappings.rows.length + pointers;
+  const rows = revoked.length + mappings.rows.length + pointers + optouts;
   await auditTimeout(tx);
   for (const { g, wasActive, n } of revoked) {
     await recordAudit(tx, {

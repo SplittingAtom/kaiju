@@ -118,6 +118,18 @@ this repository is public, so infrastructure details never go into tracked files
     (`withQuickSetupTeam()` in `packages/db/src/quick-setup.ts`; the guards are
     `packages/db/src/quick-setup-callers.test.ts` and the statement log in
     `services/server/src/skills/quick-setup/quick-setup-tables.db.test.ts`.)
+  - (KOBE-1020/1027, user-approved 2026-12-20) Connector skill opt-out summary: the connector skill
+    sync job, visiting each Workspace in its own withTeam() transaction (team ids only from
+    teams), copies which Workspaces turned off each connector skill (team id and Workspace name
+    only: no reason, no member, no other team data) from team_skill_optouts into the site-wide
+    table connector_skill_optout_summary, refreshed on every sync and on each opt-out change. Only
+    Site admins can read it, in the connector skill's Catalog page ('Turned off in N Workspaces'
+    with their names). No other code writes or reads it; a guard test fails on any other caller.
+    (Only `services/server/src/connectors/skill-sync/optout-summary.ts` names the table, called
+    from `skill-sync/run.ts` and `skill-sync/workspace.ts` (writes), the Workspace deletion's
+    `services/server/src/workspace-deletion/settlement.ts` (drops a deleted Workspace's rows) and
+    `services/server/src/routes/site-connectors/skills.ts` (the Site admin read); the guard is
+    `packages/db/src/connector-skill-optout-summary.test.ts`.)
   - No other code may set the team outside `withTeam()`: `packages/db/src/team-setters.test.ts`
     fails on any other tracked source, script or migration that does, or that names the setting
     other than to read it (tests excluded). Its allowlist also holds the migrations of the budget

@@ -8,6 +8,7 @@ import {
   type DecisionProblem,
 } from "../../connectors/skill-review/decide.js";
 import type { FetchProblem } from "../../connectors/skill-review/files.js";
+import { optoutSummaryFor } from "../../connectors/skill-sync/optout-summary.js";
 import { openSkillReview, type OpenFailure } from "../../connectors/skill-review/open.js";
 import {
   listConnectorSkills,
@@ -105,6 +106,16 @@ export function connectorSkillRoutes(kit: ConnectorKit): Hono<{ Variables: AuthV
     const id = param(c, "id", idSchema);
     const skills = id.success ? await listConnectorSkills(db, id.data) : undefined;
     return skills ? c.json({ skills }) : notFound(c);
+  });
+
+  // The Workspaces that turned a connector Catalog skill off (KOBE-1027; `skillId` is the Catalog
+  // skill's id): count and names, for the skill's Catalog page. Site admins only.
+  app.get("/:id/catalog-skills/:skillId/optouts", async (c) => {
+    const id = param(c, "id", idSchema);
+    const skillId = param(c, "skillId", idSchema);
+    const summary =
+      id.success && skillId.success ? await optoutSummaryFor(db, id.data, skillId.data) : undefined;
+    return summary ? c.json(summary) : skillNotFound(c);
   });
 
   app.get("/:id/skills/:skillId", async (c) => {

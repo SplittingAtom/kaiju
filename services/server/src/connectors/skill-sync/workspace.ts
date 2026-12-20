@@ -1,6 +1,7 @@
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../../audit/record.js";
 import { lockSkillInstall } from "../../skills/default-target.js";
+import { refreshOptoutSummary } from "./optout-summary.js";
 import { syncConnectorSkillsInTeam } from "./team.js";
 
 /**
@@ -137,7 +138,8 @@ async function stateHere(tx: KaijuTx, teamId: string, skillId: string) {
 
 /**
  * **Turn off in this Workspace**: the sticky opt-out (with the admin's optional reason) and the
- * install removed, audited once (a repeat changes nothing).
+ * install removed, audited once (a repeat changes nothing). The Site admin's opt-out summary is
+ * refreshed in the same transaction (KOBE-1027).
  */
 export async function turnOffConnectorSkill(
   db: KaijuDb,
@@ -161,6 +163,7 @@ export async function turnOffConnectorSkill(
     await tx.execute(sql`
       DELETE FROM team_skill_installs
        WHERE team_id = ${teamId} AND skill_id = ${skillId} AND origin::text = 'connector'`);
+    await refreshOptoutSummary(tx, teamId, skill.connectorId);
     if (inserted.rows.length > 0)
       await recordAudit(tx, {
         action: "skill.connector.opted_out",
@@ -195,6 +198,7 @@ export async function turnOnConnectorSkill(
       DELETE FROM team_skill_optouts WHERE team_id = ${teamId} AND skill_id = ${skillId}
       RETURNING 1`);
     if (cleared.rows.length === 0) return { ok: false, code: "not_found" };
+    await refreshOptoutSummary(tx, teamId, skill.connectorId);
     await recordAudit(tx, {
       action: "skill.connector.opted_in",
       teamId,

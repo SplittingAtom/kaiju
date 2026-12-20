@@ -61,6 +61,14 @@ export const connectorSkillsDetails: Readonly<Record<string, CatalogDetail>> = {
     response: untyped("SiteConnectorSkills", obj({ skills: arr(skillItem) })),
     errors: ["404"],
   },
+  "get /v1/site/connectors/{id}/catalog-skills/{skillId}/optouts": {
+    response: untyped(
+      "SiteConnectorSkillOptouts",
+      obj({ count: int, workspaces: arr(obj({ id: uuid, name: str })) }),
+    ),
+    responseDescription: "Workspaces being deleted are left out.",
+    errors: ["404"],
+  },
   "get /v1/site/connectors/{id}/skills/{skillId}": {
     response: untyped("SiteConnectorSkillReview", reviewView),
     responseDescription: "`review` is null until the review is opened (its files fetched).",

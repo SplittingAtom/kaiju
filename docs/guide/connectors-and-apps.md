@@ -311,7 +311,9 @@ the _Connector_ connector". An answer that used one says so: **Used skill: _Conn
 **In the Catalog.** A connector skill shows a **From connector** _name_ badge. The Catalog's
 **From connector** filter narrows the list to the skills of one connector. A connector skill has
 no **Install** button: it belongs to its connector and comes with it. Its page shows the
-connector, the skill's address on the connector (its upstream) and its versions.
+connector, the skill's address on the connector (its upstream) and its versions. Site admins also
+see how many Workspaces turned it off, with their names (see
+[Site admin](admin/site-admin.md#models-and-connectors)).
 
 **Copy to Workbench.** Workspace admins and Site admins see **Copy to Workbench** on a connector
 skill's page. It makes a private draft from the version a site admin approved, under the skill's
