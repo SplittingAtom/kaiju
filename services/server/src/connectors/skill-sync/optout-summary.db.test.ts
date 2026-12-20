@@ -251,31 +251,31 @@ describe("Turn off / Turn on again change it in the opt-out's transaction", () =
     // The summary refuses this Workspace: the opt-out must not commit without it.
     await h.admin.query(
       `ALTER TABLE connector_skill_optout_summary
-         ADD CONSTRAINT kobe1027_refuse CHECK (team_id <> '${team}'::uuid)`,
+         ADD CONSTRAINT optsum_test_refuse CHECK (team_id <> '${team}'::uuid)`,
     );
     try {
       expect((await turnOff(team, delta)).status).toBe(500);
       expect(await optoutsOf(team)).toEqual([]);
     } finally {
       await h.admin.query(
-        `ALTER TABLE connector_skill_optout_summary DROP CONSTRAINT kobe1027_refuse`,
+        `ALTER TABLE connector_skill_optout_summary DROP CONSTRAINT optsum_test_refuse`,
       );
     }
     expect((await turnOff(team, delta)).status).toBe(200);
     expect(await summaryOf(id)).toHaveLength(1);
     // Turn on again: a failing summary delete keeps the opt-out too.
     await h.admin.query(`
-      CREATE FUNCTION kobe1027_refuse() RETURNS trigger LANGUAGE plpgsql AS
+      CREATE FUNCTION optsum_test_refuse() RETURNS trigger LANGUAGE plpgsql AS
         $$ BEGIN RAISE EXCEPTION 'refused'; END $$;
-      CREATE TRIGGER kobe1027_refuse BEFORE DELETE ON connector_skill_optout_summary
-        FOR EACH ROW EXECUTE FUNCTION kobe1027_refuse();`);
+      CREATE TRIGGER optsum_test_refuse BEFORE DELETE ON connector_skill_optout_summary
+        FOR EACH ROW EXECUTE FUNCTION optsum_test_refuse();`);
     try {
       expect((await turnOn(team, delta)).status).toBe(500);
       expect(await optoutsOf(team)).toEqual([{ skill_id: delta }]);
     } finally {
       await h.admin.query(`
-        DROP TRIGGER kobe1027_refuse ON connector_skill_optout_summary;
-        DROP FUNCTION kobe1027_refuse();`);
+        DROP TRIGGER optsum_test_refuse ON connector_skill_optout_summary;
+        DROP FUNCTION optsum_test_refuse();`);
     }
     expect((await turnOn(team, delta)).status).toBe(200);
     expect(await summaryOf(id)).toEqual([]);
