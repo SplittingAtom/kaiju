@@ -17,6 +17,7 @@ import { useOrganizeMenu } from "./use-organize-menu";
 import { useSaveToFolderMenu } from "./save-to-folder-menu";
 import { useShareMenu } from "./use-share-menu";
 import { useSkillMenu } from "./use-skill-menu";
+import { useAgentMenu } from "./use-agent-menu";
 
 const NO_ANSWER = "There is no answer to regenerate yet.";
 export const OPENING = "Opening the conversation…";
@@ -118,6 +119,7 @@ export function useThreadMenuBindings(input: ThreadMenuInput): MenuBindings {
   });
   const share = useShareMenu({ threadId: threadId ?? "", title, custom, readOnly, state, notify });
   const skills = useSkillMenu({ threadId, title, open, readOnly, notify });
+  const agents = useAgentMenu({ threadId, title, readOnly, notify });
   if (threadId === undefined) return {};
 
   /** Runs `act` on the thread's controller once read, held until `act` is done. */
@@ -209,6 +211,7 @@ export function useThreadMenuBindings(input: ThreadMenuInput): MenuBindings {
     ...folder,
     ...share,
     ...skills,
+    ...agents,
     "trash-thread": { onSelect: trash, destructive: true, blocker: readOnly ? NOT_YOURS : null },
   };
 }

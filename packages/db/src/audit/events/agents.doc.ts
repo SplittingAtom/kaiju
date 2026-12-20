@@ -17,7 +17,7 @@ export const AGENTS_EVENT_DOCS = {
   },
   "agent.created": {
     fields:
-      "`agentId`, `scope`, `slug`, `source` (json, import, fork, seed, adopt), `forkedFrom?`, `forkedFromVersion?`, `boundTeamId?` (fork: the team a fork of team content is bound to, or null; KOBE-568)",
+      "`agentId`, `scope`, `slug`, `source` (json, import, fork, seed, adopt), `forkedFrom?`, `forkedFromVersion?`, `boundTeamId?` (fork: the team a fork of team content is bound to, or null; KOBE-568), `via?` (new, interview, conversation: started from a conversation, KOBE-1034), `runId?`",
     when: "Agent created, imported from a file, forked (always a personal agent since KOBE-568), or adopted",
   },
   "agent.customized": {
@@ -56,6 +56,10 @@ export const AGENTS_EVENT_DOCS = {
   "agent.draft.widening_proposed": {
     fields: "`agentId`, `scope`, `slug`, `setting`, `added`, `runId`",
     when: "An agent's draft change widened tools, connectors, approval mode or memory: held until a member confirms it (KOBE-1030)",
+  },
+  "agent.dry_run": {
+    fields: "`agentId`, `scope`, `slug`, `allowed`, `asked`, `refused` (tool names), `runId?`",
+    when: "A dry run of an agent draft: the tools it would call for a sample request by policy outcome, none run; never the request (Agent builder, KOBE-1034)",
   },
   "agent.eval.finished": {
     fields:

@@ -132,8 +132,9 @@ describe("the seed (ac-1)", () => {
         sp: "kaiju",
         vp: "kaiju",
         // Each one's version under the new name (KOBE-833): skill-creator 1.4.0 since KOBE-962 (1.2.0 saved
-        // Workbench drafts, KOBE-442), the others 1.1.0.
-        semver: r.name === "skill-creator" ? "1.4.0" : "1.1.0",
+        // Workbench drafts, KOBE-442), agent-creator 1.0.0 (new in KOBE-1034), the others 1.1.0.
+        semver:
+          r.name === "skill-creator" ? "1.4.0" : r.name === "agent-creator" ? "1.0.0" : "1.1.0",
         state: "approved",
         submitted_by: null,
         reviewed_by: null,

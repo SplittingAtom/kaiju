@@ -71,6 +71,8 @@ describe("thread row menu (KOBE-292)", () => {
       "Archive",
       "Share",
       "Make a skill from this",
+      "Build an agent",
+      "Make an agent from this conversation",
       "Save skill to Workbench",
       "Open in split",
       "Delete",

@@ -13,11 +13,13 @@ import {
   TOOLS_PROJECTS_ENV,
   TOOLS_SKILL_DRAFTS_ENV,
   TOOLS_SKILL_DRAFT_TOOLS_ENV,
+  TOOLS_AGENT_DRAFT_TOOLS_ENV,
   TOOLS_FILE_EDITS_ENV,
   TOOLS_NOTEBOOKS_ENV,
 } from "./protocol.js";
 import { saveSkillDraftTool } from "./skill-draft-tool.js";
 import { skillDraftAgentTools } from "./skill-draft-agent-tools.js";
+import { agentDraftAgentTools } from "./agent-draft-agent-tools.js";
 import { proposeFileEditTool } from "./file-edit-tool.js";
 import { openFileTool } from "./open-file-tool.js";
 import { runPythonTool } from "./notebook-tool.js";
@@ -97,6 +99,13 @@ export function skillDraftToolsEnabled(env: Record<string, string | undefined>):
   return raw === "1";
 }
 
+/** Whether the agent announced `agent_draft_tools` (KAIJU_TOOLS_AGENT_DRAFT_TOOLS=1, KOBE-1034); read once, removed. */
+export function agentDraftToolsEnabled(env: Record<string, string | undefined>): boolean {
+  const raw = env[TOOLS_AGENT_DRAFT_TOOLS_ENV];
+  Reflect.deleteProperty(env, TOOLS_AGENT_DRAFT_TOOLS_ENV);
+  return raw === "1";
+}
+
 /** Whether the agent announced `file_edits` (KAIJU_TOOLS_FILE_EDITS=1, KOBE-462); read once, removed. */
 export function fileEditsEnabled(env: Record<string, string | undefined>): boolean {
   const raw = env[TOOLS_FILE_EDITS_ENV];
@@ -134,6 +143,8 @@ export function registerKaijuTools(
     readonly skillDrafts?: boolean;
     /** KOBE-962: the agent skill draft tools. */
     readonly skillDraftTools?: boolean;
+    /** KOBE-1034: the agent draft tools. */
+    readonly agentDraftTools?: boolean;
     readonly fileEdits?: boolean;
     readonly notebooks?: boolean;
     readonly memory?: boolean;
@@ -154,6 +165,8 @@ export function registerKaijuTools(
   if (options.skillDrafts === true) pi.registerTool(saveSkillDraftTool(transport));
   if (options.skillDraftTools === true)
     for (const tool of skillDraftAgentTools(transport)) pi.registerTool(tool);
+  if (options.agentDraftTools === true)
+    for (const tool of agentDraftAgentTools(transport)) pi.registerTool(tool);
   if (options.fileEdits === true) {
     pi.registerTool(proposeFileEditTool(transport));
     pi.registerTool(openFileTool(transport)); // KOBE-484

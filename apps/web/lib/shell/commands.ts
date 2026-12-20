@@ -462,6 +462,23 @@ const LIST = [
     slash: "skill",
     readOnlySafe: true,
   },
+  // Agents from a conversation (KOBE-1034, agent builder 5.4): agent-creator in this conversation.
+  {
+    id: "agent-in-thread",
+    name: "Build an agent",
+    icon: BotIcon,
+    scope: "thread-menu",
+    slash: "agent",
+    readOnlySafe: true,
+  },
+  {
+    id: "agent-from-thread",
+    name: "Make an agent from this conversation",
+    icon: BotIcon,
+    scope: "thread-menu",
+    slash: "agentfromthis",
+    readOnlySafe: true,
+  },
   {
     id: "save-skill-to-workbench",
     name: "Save skill to Workbench",

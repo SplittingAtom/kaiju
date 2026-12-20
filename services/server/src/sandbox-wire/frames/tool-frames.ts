@@ -9,6 +9,7 @@ import { notebookRunSpec } from "../notebook-run.js";
 import { projectCommitSpec } from "../project-commit.js";
 import { skillDraftSaveSpec } from "../skill-draft-save.js";
 import { skillDraftToolSpec } from "../skill-draft-tool.js";
+import { agentDraftToolSpec } from "../agent-draft-tool.js";
 import type { CommandOutcome } from "../types.js";
 import { artifactPutSpec, fileShareSpec } from "./artifacts-files.js";
 import { memoryPutSpec, memoryReadSpec, memoryShowSpec } from "./memory.js";
@@ -25,6 +26,8 @@ export interface ToolFrameDeps {
     readonly skillDrafts: InFlight;
     /** KOBE-962: the agent's draft tool calls (a test prompt waits for its reply). */
     readonly skillDraftTools: InFlight;
+    /** KOBE-1034: the agent draft tool calls (a test prompt waits for its reply). */
+    readonly agentDraftTools: InFlight;
     readonly fileEdits: InFlight;
   };
   readonly allowed: Pick<AllowedArtifactCalls, "ruleAllowed">;
@@ -110,6 +113,14 @@ export function toolFrameSpecs(d: ToolFrameDeps): ToolFrameSpecs {
       sandboxId: port.sandboxId,
       log: port.log,
       inFlight: d.inFlight.skillDraftTools,
+      send: (out) => port.send(out),
+    }),
+    "agent.draft_tool": agentDraftToolSpec({
+      ctx,
+      target,
+      sandboxId: port.sandboxId,
+      log: port.log,
+      inFlight: d.inFlight.agentDraftTools,
       send: (out) => port.send(out),
     }),
   };

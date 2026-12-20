@@ -6,6 +6,11 @@ import type { SANDBOX_WIRE_EVENTS } from "./sandbox-wire.js";
  * generated from these (`pnpm --filter @kaiju/db audit:doc`). Add an event's row here in name order.
  */
 export const SANDBOX_WIRE_EVENT_DOCS = {
+  "sandbox.agent_draft_refused": {
+    fields:
+      "`sandboxId`, `userId`, `reason` (capability_missing, run_not_active, not_own_run, not_interactive, not_allowed, input_mismatch, replayed), `runId?`, `toolCallId?`",
+    when: "The server refused an `agent.draft_tool` call of the agent draft tools at the gate, or for a run that is not the member's own active interactive one (scheduled, test chat, scenario run or eval) (KOBE-1034); never records names or content (system; at most one per 5 minutes per reason and user)",
+  },
   "sandbox.artifact_refused": {
     fields:
       "`sandboxId`, `userId`, `reason` (capability_missing, run_not_active, not_allowed, input_mismatch, artifact_not_found), `tool`, `runId`, `toolCallId`",

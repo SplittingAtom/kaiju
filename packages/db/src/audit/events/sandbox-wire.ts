@@ -7,6 +7,7 @@ import {
   PROJECT_FILE_REFUSALS,
   SANDBOX_LIMITS,
   SKILL_DRAFT_REFUSALS,
+  AGENT_DRAFT_REFUSALS,
   WEB_SEARCH_REFUSALS,
 } from "./vocab.js";
 
@@ -90,6 +91,20 @@ export const SANDBOX_WIRE_EVENTS = {
     sandboxId: id,
     userId: id,
     reason: z.enum(SKILL_DRAFT_REFUSALS),
+    runId: id.optional(),
+    toolCallId: toolCallId.optional(),
+  }),
+
+  /**
+   * The server refused an `agent.draft_tool` call (KOBE-1034) at the gate (no `agent_draft_tools`
+   * capability, a run not active here, a call it did not allow, a replay) or for a run that is not
+   * the member's own interactive one (scheduled, test chat, scenario run or eval). Never records
+   * names or content (system; at most one per 5 minutes per reason and user).
+   */
+  "sandbox.agent_draft_refused": event("team", {
+    sandboxId: id,
+    userId: id,
+    reason: z.enum(AGENT_DRAFT_REFUSALS),
     runId: id.optional(),
     toolCallId: toolCallId.optional(),
   }),

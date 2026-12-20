@@ -209,6 +209,9 @@ export interface NewAgent {
   readonly forkedFromVersion?: number | null;
   /** A personal fork of team content stays in that team (KOBE-568, agents-roster AR8). */
   readonly boundTeamId?: string | null;
+  /** Agent builder (KOBE-1034, spec §8): how a chat started it, and the run that did. */
+  readonly via?: "interview" | "conversation";
+  readonly runId?: string;
 }
 
 export async function createAgent(
@@ -279,6 +282,8 @@ export async function insertAgent(
       ...(input.forkedFrom ? { forkedFrom: input.forkedFrom } : {}),
       ...(input.forkedFromVersion ? { forkedFromVersion: input.forkedFromVersion } : {}),
       ...(input.source === "fork" ? { boundTeamId } : {}),
+      ...(input.via ? { via: input.via } : {}),
+      ...(input.runId ? { runId: input.runId } : {}),
     },
   });
   return { ok: true, value: toRecord(location.scope, row) };

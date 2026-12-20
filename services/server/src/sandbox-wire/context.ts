@@ -9,6 +9,7 @@ import type {
   FILE_SHARE_REFUSALS,
   MEMORY_REFUSALS,
   SKILL_DRAFT_REFUSALS,
+  AGENT_DRAFT_REFUSALS,
   KaijuDb,
 } from "@kaiju/db";
 import type { Logger } from "pino";
@@ -22,6 +23,7 @@ import type { ProjectMounts } from "../projects/mounts.js";
 import type { ProjectCommitDeps } from "./project-commit.js";
 import type { SkillDraftTool } from "../skills/drafts/tool.js";
 import type { SkillDraftAgentTools } from "../skills/drafts/agent-tools/index.js";
+import type { AgentDraftAgentTools } from "../agents/drafts/agent-tools/index.js";
 import type { PolicyCheckDeps } from "./policy-check.js";
 import type {
   RunLifecycleHooks,
@@ -124,6 +126,8 @@ export interface WireContext {
   readonly skillDrafts?: SkillDraftTool;
   /** The agent skill draft tools (KOBE-962, `skill.draft_tool`); absent: refused as unavailable. */
   readonly skillDraftAgentTools?: SkillDraftAgentTools;
+  /** The agent draft tools (KOBE-1034, `agent.draft_tool`); absent: refused as unavailable. */
+  readonly agentDraftAgentTools?: AgentDraftAgentTools;
   /** Notebook files (KOBE-464, `run_python`); absent: `notebook.run` is refused. */
   readonly notebooks?: NotebookFiles;
   /** Base versions edit-list proposals apply to (KOBE-879); absent: such proposals are refused. */
@@ -164,6 +168,16 @@ export interface WireContext {
     sandboxId: string,
     refusal: {
       reason: (typeof FILE_SHARE_REFUSALS)[number];
+      runId: string;
+      toolCallId: string;
+    },
+  ): void;
+  /** Records `sandbox.agent_draft_refused` (KOBE-1034, throttled per user and reason); no names or content. */
+  auditAgentDraftRefused(
+    target: SandboxTarget,
+    sandboxId: string,
+    refusal: {
+      reason: (typeof AGENT_DRAFT_REFUSALS)[number];
       runId: string;
       toolCallId: string;
     },

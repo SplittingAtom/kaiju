@@ -11,6 +11,7 @@ import { loadKaijuPackages } from "./kaiju-packages.js";
  */
 const PINNED: Readonly<Record<string, { verdict: string; rules: readonly string[] }>> = {
   // KOBE-833: every built-in's next version under the new name (manifest kaiju.skill.yaml, text).
+  "agent-creator@1.0.0": { verdict: "pass", rules: [] },
   "charts@1.1.0": { verdict: "pass", rules: [] },
   // The review demo's planted fake Stripe key (scripts/sample.py); Caution since KOBE-379 H-2.
   "code-review@1.1.0": { verdict: "caution", rules: ["secret:stripe-key"] },

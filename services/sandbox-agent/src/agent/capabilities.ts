@@ -10,6 +10,7 @@ import {
   CAPABILITY_REPO_COMMITS,
   CAPABILITY_SKILL_DRAFTS,
   CAPABILITY_SKILL_DRAFT_TOOLS,
+  CAPABILITY_AGENT_DRAFT_TOOLS,
   CAPABILITY_FILE_EDITS,
   CAPABILITY_NOTEBOOKS,
   CAPABILITY_NOTEBOOK_START,
@@ -45,6 +46,8 @@ export interface Capabilities {
   readonly skillDrafts: boolean;
   /** KOBE-962: the agent skill draft tools (they push nothing). */
   readonly skillDraftTools: boolean;
+  /** KOBE-1034: the agent draft tools (they push nothing). */
+  readonly agentDraftTools: boolean;
   readonly fileEdits: boolean;
   readonly notebookTools: boolean;
   readonly syncConflicts: boolean;
@@ -58,6 +61,7 @@ export function capabilitiesOf(deps: AgentDeps): Capabilities {
     projectCommits: projectCommitsEnabled(deps),
     skillDrafts: skillDraftsEnabled(deps),
     skillDraftTools: deps.toolsExtension !== undefined,
+    agentDraftTools: deps.toolsExtension !== undefined,
     fileEdits: fileEditsEnabled(deps),
     notebookTools: notebookToolsEnabled(deps),
     syncConflicts: syncConflictsEnabled(deps),
@@ -124,6 +128,8 @@ export function helloCapabilities(deps: AgentDeps): string[] {
     ...(caps.skillDrafts ? [CAPABILITY_SKILL_DRAFTS] : []),
     // KOBE-962: the draft tools and `run.start.skill_draft_changes` (only the tools channel).
     ...(caps.skillDraftTools ? [CAPABILITY_SKILL_DRAFT_TOOLS] : []),
+    // KOBE-1034: the agent draft tools (only the tools channel).
+    ...(caps.agentDraftTools ? [CAPABILITY_AGENT_DRAFT_TOOLS] : []),
     ...(caps.fileEdits ? [CAPABILITY_FILE_EDITS] : []),
     // Thread kernels (KOBE-464): the kernel commands, and `run_python` with the tools channel.
     // KOBE-803: run timing and variables snapshots (`notebook.inspect`, `with_timing`/`with_variables`).

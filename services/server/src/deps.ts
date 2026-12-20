@@ -101,6 +101,10 @@ import {
   type SkillDraftAgentTools,
 } from "./skills/drafts/agent-tools/index.js";
 import {
+  createAgentDraftAgentTools,
+  type AgentDraftAgentTools,
+} from "./agents/drafts/agent-tools/index.js";
+import {
   markMaintainedAgain,
   markUnmaintained,
   notifyUnmaintained,
@@ -320,6 +324,8 @@ export interface ServerDeps {
   readonly skillDraftTool: SkillDraftTool;
   /** The agent's skill draft tools (KOBE-962); test prompts submit through `runs`. */
   readonly skillDraftAgentTools: SkillDraftAgentTools;
+  /** The agent draft tools (KOBE-1034); test prompts submit through `runs`. */
+  readonly agentDraftAgentTools: AgentDraftAgentTools;
   /** Notebook cells and outputs in members' workspaces (KOBE-464); bound like `skillDraftTool`. */
   readonly notebookFiles: NotebookFiles;
   /** Base versions `propose_file_edit` edit lists apply to (KOBE-879); bound like `notebookFiles`. */
@@ -594,6 +600,13 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
       ? {}
       : { runMaxEvents: options.sandboxWire.tuning.runMaxEvents }),
   });
+  // The agent draft tools (KOBE-1034): the dry run decides through the same policy engine and
+  // calls the gateway (purpose agent_dry_run); test prompts submit through the orchestrator below.
+  const agentDraftAgentTools = createAgentDraftAgentTools(database.db, {
+    engine: policyEngine,
+    registry: toolRegistry,
+    serverCalls: serverCallClient,
+  });
   // Notebooks (KOBE-464): `run_python` and the member's runs read cells and save outputs here.
   const notebookFiles = createNotebookFiles(database.db, {
     teamQuotaDefaultBytes: (options.uploads ?? DEFAULT_UPLOAD_SETTINGS).defaultQuotaBytes,
@@ -614,6 +627,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     projectMounts,
     skillDrafts: skillDraftTool,
     skillDraftAgentTools,
+    agentDraftAgentTools,
     notebooks: notebookFiles,
     fileEditBases,
     gitSiteHost: new URL(options.publicUrl).hostname,
@@ -659,6 +673,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
   });
   late.runs = runs;
   skillDraftAgentTools.use({ submit: (actor, command) => runs.submitMessage(actor, command) });
+  agentDraftAgentTools.use({ submit: (actor, command) => runs.submitMessage(actor, command) });
   approvals.bind({
     router: sandboxWire.router,
     onRunEnded: (event) => runs.onRunEnded(event),
@@ -888,6 +903,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     projectMounts,
     skillDraftTool,
     skillDraftAgentTools,
+    agentDraftAgentTools,
     notebookFiles,
     fileEditBases,
     runWorkspace,
