@@ -10,7 +10,7 @@
 1. Protocol: `elicitation.requested` / `elicitation.resolved` events, the card's field shapes, the
    answer body, `connector.input.answered` notification, skipped-action code
    `elicitation_declined`.
-2. DB (migration 0306 + RLS 0307): team table `mcp_elicitations`, `connectors.elicitation_enabled`,
+2. DB (migration 0307 + RLS 0308): team table `mcp_elicitations`, `connectors.elicitation_enabled`,
    `notifications.elicitation_id`.
 3. Server: decide the request (`mcp/elicitation/plan.ts`), store/card/run state
    (`store.ts`, `service.ts`), internal routes for the proxy, `POST /v1/elicitations/{id}` for the
@@ -62,6 +62,12 @@
   (member) and `2026-12-19-0604-connector-input-requests-admin.yaml` (admin).
 
 ## Open questions (for Chris or the coordinator)
+
+- **Seams left for later (not wired):** a parked connector task in `input_required` (KOBE-987)
+  and `prompts/get` answering `input_required` (KOBE-988). Both lack what this flow needs (a live
+  run, the call's tool card, the sandbox principal and progress ticket): answering them needs a
+  card that outlives the run and `tasks/update` / a member-side retry. Parked tasks still show
+  "waiting for input"; the guide says so.
 
 - EL-1b only covers calls whose decision named the rule: a read-only tool allowed without any
   rule does not count, so its confirm-only question in an unattended run is declined (the safe
