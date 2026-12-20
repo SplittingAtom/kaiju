@@ -62,7 +62,11 @@ export const KAIJU_PRE_RENAME_SKILL_NAMES = ["kobe-guide"] as const;
  * fails), the server refuses new ones (`isKaijuSkillName`), and the Kaiju seed skips that skill
  * there (logged) instead of publishing it. Every name here is also reserved for Kaiju.
  */
-export const KAIJU_SKILL_NAMES_ADDED_LATER = ["kobe-guide", "kaiju-guide", "agent-creator"] as const;
+export const KAIJU_SKILL_NAMES_ADDED_LATER = [
+  "kobe-guide",
+  "kaiju-guide",
+  "agent-creator",
+] as const;
 const NOTE_MAX = 4000;
 const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
 
