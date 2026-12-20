@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ageText, ConsoleAttention } from "./attention";
 import { ConsoleOverview } from "./overview";
@@ -160,6 +161,7 @@ describe("Site console home", () => {
             queue("registry_reviews", 3, "/admin/site/skill-review", daysAgo(1)),
             queue("team_reconcile_failed", 1, "/admin/site/teams", daysAgo(0)),
             queue("system_health_problems", 2, "/admin/site/health", daysAgo(1)),
+            queue("connector_prompts_review", 2, "/admin/site/connectors", daysAgo(2)),
             queue("something_new", 2, "/admin/site/teams"),
           ],
         },
@@ -174,6 +176,16 @@ describe("Site console home", () => {
       within(area).getByRole("listitem", { name: /Team namespaces that failed to reconcile/ }),
     ).toBeTruthy();
     expect(within(area).getByRole("listitem", { name: /Other items: 2/ })).toBeTruthy();
+    // KOBE-1026: connector prompts waiting for review, linking to the Connectors page.
+    const prompts = within(area).getByRole("listitem", {
+      name: /Connector prompts to review: 2/,
+    });
+    expect(within(prompts).getByRole("link").getAttribute("href")).toBe("/admin/site/connectors");
+    const result = await axe.run(area, {
+      runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
     // KOBE-931: red System health rows, linking to the page (no email, D5).
     const health = within(area).getByRole("listitem", { name: /System health problems: 2/ });
     expect(within(health).getByRole("link").getAttribute("href")).toBe("/admin/site/health");
