@@ -2213,20 +2213,6 @@
       "when": 1797787798086,
       "tag": "0315_agent_scenarios_rls",
       "breakpoints": true
-    },
-    {
-      "idx": 316,
-      "version": "7",
-      "when": 1797807370641,
-      "tag": "0316_agent_version_checks",
-      "breakpoints": true
-    },
-    {
-      "idx": 317,
-      "version": "7",
-      "when": 1797807378523,
-      "tag": "0317_agent_version_checks_rls",
-      "breakpoints": true
     }
   ]
 }
