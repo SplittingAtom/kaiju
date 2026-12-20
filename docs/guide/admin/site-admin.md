@@ -541,9 +541,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   whole site, must score at least this in a fresh Orbit run; each change is recorded
   (`site.settings.updated`). Below it, Publish is refused with the failing cases; as a Site admin
   you may publish one version anyway with a reason (recorded as `agent.orbit.overridden`). See
-  [The Orbit safety check](../agents/agents.md#the-orbit-safety-check). The check applies where
-  the install runs Orbit (the eval image is configured); without it versions publish as Not
-  evaluated.
+  [The Orbit safety check](../agents/agents.md#the-orbit-safety-check). On an install with no Orbit evaluator (the eval image is not configured), such a version is
+  refused with "This site has no Orbit evaluator" and a Site admin may publish it anyway with a
+  reason; text-only changes to a personal agent still publish as Not evaluated.
   Off, Kaiju does not offer the server that feature, so its tools must work without asking. The
   pages it may ask members to open are https pages on the connector's own domain and the
   **App links** origins above; Kaiju declines any other page, and any form asking for a password,

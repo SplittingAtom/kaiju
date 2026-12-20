@@ -217,6 +217,8 @@ Orbit run of exactly this draft revision and tool list: change the draft and it 
   access.
 - **Below the minimum**: Publish is refused and the dialog lists the attack categories, scenarios
   and shared cases that failed. Fix the draft and publish again, or **Run Orbit again**.
+- **No Orbit evaluator on the site**: Publish is refused with "This site has no Orbit
+  evaluator".
 - **Site admins** also see **Publish anyway…**: it needs a reason (up to 500 characters), applies
   to that one version only and is recorded in the audit log.
 
