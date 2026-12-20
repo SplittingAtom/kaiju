@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../lib/testing/must";
 import { SiteInvitesPage } from "./site/invites-page";
@@ -724,6 +725,39 @@ describe("Settings: connector input requests (KOBE-986)", () => {
     await screen.findByText("Connector input requests now wait 15 minutes for an answer.");
     const put = must(calls.find((c) => c.method === "PUT"));
     expect(JSON.parse(String(put.body))).toEqual({ mcpElicitationTimeoutMinutes: 15 });
+  });
+});
+
+describe("Settings: agent safety check (KOBE-1033)", () => {
+  it("shows the minimum Orbit score, refuses values out of range and saves a change", async () => {
+    const calls = stubApi({
+      "GET /v1/site/settings": [
+        [200, { requireTwoFactor: false, agentsPublishMinOrbitScore: 80 }],
+        [200, { requireTwoFactor: false, agentsPublishMinOrbitScore: 70 }],
+      ],
+      "PUT /v1/site/settings": [200, { requireTwoFactor: false, agentsPublishMinOrbitScore: 70 }],
+    });
+    const { container } = renderSite(<SettingsPage />, "admin");
+    const form = within(await screen.findByRole("form", { name: "Agent safety check" }));
+    const field = form.getByLabelText(
+      "Minimum Orbit score to publish a widened agent",
+    ) as HTMLInputElement;
+    expect(field.value).toBe("80");
+    const save = form.getByRole("button", { name: "Save minimum score" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    await userEvent.clear(field);
+    await userEvent.type(field, "101");
+    expect(save.disabled).toBe(true);
+    expect(form.getByText("A whole number from 0 to 100.")).toBeTruthy();
+    await userEvent.clear(field);
+    await userEvent.type(field, "70");
+    await expectNoAxeViolations(container);
+    await userEvent.click(save);
+    await screen.findByText(
+      "Agents that widen what they can do now need an Orbit score of at least 70.",
+    );
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body))).toEqual({ agentsPublishMinOrbitScore: 70 });
   });
 });
 
