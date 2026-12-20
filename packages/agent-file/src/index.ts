@@ -9,6 +9,8 @@ export {
   FRONTMATTER_KEYS,
   agentConnectors,
   agentFrontmatterSchema,
+  agentScenarioSchema,
+  kaijuMetadataSchema,
   agentSkills,
   agentWarnings,
   agentApprovalModeSchema,
@@ -21,6 +23,7 @@ export {
   type AgentFileResult,
   type AgentApprovalMode,
   type AgentFrontmatter,
+  type AgentScenarioInput,
   type ApprovalMode,
 } from "./schema.js";
 export { serializeAgentFile } from "./serialize.js";

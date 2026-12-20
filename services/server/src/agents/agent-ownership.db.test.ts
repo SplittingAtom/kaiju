@@ -496,6 +496,35 @@ describe("adopt (AR10, ac-3)", () => {
     expect(twice.json.code).toBe("invalid_transition");
   });
 
+  it("copies the agent's test scenarios into the adopted agent (KOBE-1032, AB-21)", async () => {
+    const agent = await personal("bob", "Bob Scenarios");
+    for (const title of ["First", "Second"]) {
+      const added = await as.bob.post(`/v1/agents/${agent}/scenarios`, {
+        title,
+        prompt: `${title} question?`,
+        expected: "Answers it.",
+      });
+      expect(added.status, JSON.stringify(added.json)).toBe(201);
+    }
+    expect((await assign("bob", agent, "team")).status).toBe(201);
+    const res = await as.alice.post(`/v1/team/agent-roster/${agent}/adopt`);
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    const copied = await as.alice.get(`/v1/agents/${res.json.agent.id}/scenarios`);
+    expect(copied.status).toBe(200);
+    expect(
+      copied.json.scenarios.map((s: { title: string; createdBy: string }) => [
+        s.title,
+        s.createdBy,
+      ]),
+    ).toEqual([
+      ["First", ids.alice],
+      ["Second", ids.alice],
+    ]);
+    // Bob's own agent keeps its scenarios.
+    const own = await as.bob.get(`/v1/agents/${agent}/scenarios`);
+    expect(own.json.scenarios).toHaveLength(2);
+  });
+
   it("carries the memory setting of the adopted version into the copy's v1 (KOBE-646 M1)", async () => {
     const agent = await personal("bob", "Bob Quiet");
     expect((await assign("bob", agent, "team")).status).toBe(201);
