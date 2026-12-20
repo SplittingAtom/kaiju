@@ -2150,20 +2150,6 @@
       "when": 1797724832994,
       "tag": "0306_connector_prompts",
       "breakpoints": true
-    },
-    {
-      "idx": 307,
-      "version": "7",
-      "when": 1797729498609,
-      "tag": "0307_mcp_elicitations",
-      "breakpoints": true
-    },
-    {
-      "idx": 308,
-      "version": "7",
-      "when": 1797729506250,
-      "tag": "0308_mcp_elicitations_rls",
-      "breakpoints": true
     }
   ]
 }
