@@ -4,6 +4,7 @@ import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/
 import { createApp } from "../app.js";
 import { sweepBreakGlass } from "./sweeper.js";
 import { createServerDeps, type ServerDeps } from "../deps.js";
+import { breakGlassDeliveriesSettled } from "./outbox.js";
 import { TestBrowser } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
 import { fakeIsolation } from "../testing/isolation.js";
@@ -140,7 +141,7 @@ async function mailWithSubject(who: Person, from: number, text: string) {
 }
 
 async function settled(): Promise<void> {
-  await new Promise((r) => setTimeout(r, 300));
+  await breakGlassDeliveriesSettled();
 }
 
 function mailCounts(): Record<Person, number> {
