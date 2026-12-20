@@ -223,6 +223,12 @@ export const connectors = pgTable(
      */
     skillsSkipped: text(),
     /**
+     * Why the last refresh did not list the connector's prompts (KOBE-988: `auth_required`,
+     * `rpc_error`, an outdated proxy, a failed write), while the tools were checked; null after a
+     * pass that listed them or had none to list. The pins stay as they were.
+     */
+    promptsSkipped: text(),
+    /**
      * The MCP protocol its server was last seen speaking (KOBE-1012): era (`modern` 2026-07-28 or
      * `legacy` 2025-era), negotiated version, and the modern era's `server/discover` result
      * (capped at 16 KiB). Written by the pinning probe and the refresh; calls start from it.
@@ -290,6 +296,10 @@ export const connectors = pgTable(
       "connectors_skills_skipped",
       sql`${t.skillsSkipped} IS NULL OR ${t.skillsSkipped} ~ '^[a-z_]{1,32}$'`,
     ),
+    check(
+      "connectors_prompts_skipped",
+      sql`${t.promptsSkipped} IS NULL OR ${t.promptsSkipped} ~ '^[a-z_]{1,32}$'`,
+    ),
     uniqueIndex("connectors_builtin_key")
       .on(t.builtin)
       .where(sql`${t.builtin} IS NOT NULL`),
@@ -349,9 +359,18 @@ export const teamConnectors = pgTable(
      * fallback. A team admin's switch; on by default.
      */
     memberSiteCredentials: boolean().notNull().default(true),
+    /**
+     * KOBE-988: the connector's prompts (by name) this team offers its members as slash commands.
+     * Off by default (empty); only Site-approved prompts are ever offered, whatever is listed here.
+     */
+    enabledPrompts: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.connectorId] }),
     check("team_connectors_enabled_tools", sql`cardinality(${t.enabledTools}) <= 1000`),
+    check("team_connectors_enabled_prompts", sql`cardinality(${t.enabledPrompts}) <= 200`),
   ],
 );

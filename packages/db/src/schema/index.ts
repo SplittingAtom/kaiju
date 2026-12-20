@@ -90,3 +90,4 @@ export * from "./skill-draft-thread-told.js";
 export * from "./connector-tasks.js";
 export * from "./connector-skills.js";
 export * from "./connector-skill-syncs.js";
+export * from "./connector-prompts.js";

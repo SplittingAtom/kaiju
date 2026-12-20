@@ -267,6 +267,15 @@ you have not turned it off in the conversation, and you have the sign-in or key 
 site or Workspace provides one). Otherwise **+** → **Skills** shows the skill greyed with "needs
 the _Connector_ connector". An answer that used one says so: **Used skill: _Connector_ · _skill_**.
 
+## Connector prompts
+
+A connector can also offer prompts: ready-made messages with a few fields to fill in. Kaiju
+offers one only after a site admin approved it and your workspace admin turned it on; you then
+find it in the composer's **/** menu as `/<connector>-<prompt>`. Kaiju fetches its text with your
+own credential and puts it in your message box for you to read and send yourself; see
+[Writing messages](chat/composer.md#connector-prompts). When the server changes a prompt, it stops
+being offered until a site admin approves it again. Agents never call prompts.
+
 ## Apps in answers
 
 Some connector tools return an app: an interactive card (a table explorer, a picker, a chart)

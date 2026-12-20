@@ -30,6 +30,31 @@ export const CONNECTORS_EVENT_DOCS = {
       "`connectorId`, `name`, `purpose` (pin, refresh), `credential` (site_key, admin_key, admin_oauth, none), `adminId?`",
     when: "Which credential probed a connector's `tools/list` (KOBE-431): its site-wide key, the own key of site admin `adminId`, that admin's own OAuth access token (`admin_oauth`, KOBE-784), or none; never a member's key, never the value. Every pin by an admin; the periodic refresh only when its choice changes",
   },
+  "mcp.connector.prompt_reviewed": {
+    fields:
+      "`connectorId`, `name`, `command` (the prompt's name), `decision` (approved, rejected), `hash` (SHA-256 of the definition)",
+    when: "A Site admin approved or rejected one connector prompt definition in the connector review (KOBE-988); only approved prompts can be enabled by Workspace admins",
+  },
+  "mcp.connector.prompt_used": {
+    fields: "`connectorId`, `name`, `command` (the prompt's name), `arguments` (count)",
+    when: "A member expanded a connector prompt into their composer with a slash command (KOBE-988); never the argument values or the prompt text",
+  },
+  "mcp.connector.prompts_drift": {
+    fields: "`connectorId`, `name`, `changed`, `added`, `removed` (prompt names)",
+    when: "The refresh found a connector's prompts changed (KOBE-988): changed approved prompts are offered nowhere until a Site admin approves them again, new ones wait for review, removed ones are gone. System actor",
+  },
+  "mcp.connector.prompts_pinned": {
+    fields: "`connectorId`, `name`, `listed`, `invalid` (counts), `truncated`",
+    when: "The refresh stored a connector's first prompt listing (KOBE-988); every prompt waits for a Site admin's review. Counts only. System actor",
+  },
+  "mcp.connector.prompts_skipped": {
+    fields: "`connectorId`, `name`, `reason`",
+    when: "The refresh began not listing a connector's prompts while its tools were checked (KOBE-988): an auth wall, an RPC error, an outdated proxy, a failed write; the stored prompts stay as they were. System actor",
+  },
+  "mcp.connector.prompts_team_changed": {
+    fields: "`connectorId`, `name`, `commands` (names of the prompts now enabled)",
+    when: "A Workspace admin changed which Site-approved prompts of a connector its members may use as slash commands (KOBE-988)",
+  },
   "mcp.connector.protocol_changed": {
     fields:
       "`connectorId`, `name`, `era`, `version`, `previousEra`, `previousVersion` (era modern or legacy; version a date), `toolsChanged`",

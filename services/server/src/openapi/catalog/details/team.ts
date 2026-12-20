@@ -22,6 +22,11 @@ import {
   memberSiteCredentialsSchema,
 } from "../../../routes/team-connectors.js";
 import { grantBodySchema } from "../../../connectors/app-grants.js";
+import {
+  completeSchema as promptCompleteSchema,
+  enableSchema as promptEnableSchema,
+  expandSchema as promptExpandSchema,
+} from "../../../routes/connector-prompts.js";
 import { decisionBodySchema, headersBodySchema } from "../../../routes/team-egress.js";
 import { memberRoleSchema } from "../../../teams/schemas.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
@@ -477,6 +482,46 @@ export const teamDetails: Readonly<Record<string, CatalogDetail>> = {
   "delete /v1/team/connectors/{id}/app-grants/{grantId}": {
     status: 204,
     errors: ["404"],
+  },
+  "get /v1/connector-prompts": {
+    response: untyped(
+      "ConnectorPromptList",
+      obj({
+        prompts: arr(
+          obj({
+            connector_id: uuid,
+            connector_name: str,
+            name: str,
+            title: nullable(str),
+            description: nullable(str),
+            arguments: arr(
+              obj({
+                name: str,
+                title: nullable(str),
+                description: nullable(str),
+                required: bool,
+              }),
+            ),
+            enabled: bool,
+          }),
+        ),
+      }),
+    ),
+  },
+  "put /v1/connector-prompts/{connectorId}": {
+    body: named("SetConnectorPromptsBody", promptEnableSchema),
+    response: untyped("ConnectorPromptsEnabled", obj({ enabled: arr(str) })),
+    errors: ["404", "422"],
+  },
+  "post /v1/connector-prompts/{connectorId}/expand": {
+    body: named("ExpandConnectorPromptBody", promptExpandSchema),
+    response: untyped("ConnectorPromptText", obj({ text: str })),
+    errors: ["404", "409", "422", "429", "502"],
+  },
+  "post /v1/connector-prompts/{connectorId}/complete": {
+    body: named("CompleteConnectorPromptBody", promptCompleteSchema),
+    response: untyped("ConnectorPromptCompletion", obj({ values: arr(str), has_more: bool })),
+    errors: ["404", "409", "422", "429", "502"],
   },
   "get /v1/team/connectors/kaiju": { response: KaijuTeamConnector },
   "put /v1/team/connectors/kaiju": {

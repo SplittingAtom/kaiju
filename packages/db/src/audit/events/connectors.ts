@@ -8,11 +8,14 @@ import {
   CONNECTOR_SKILL_URI_PATTERN,
   CONNECTORS_SKILLS_MAX_EVENT,
 } from "../../connectors/skills.js";
+import { CONNECTOR_PROMPTS_MAX, CONNECTOR_PROMPT_NAME_PATTERN } from "../../connectors/prompts.js";
 import { UI_RESOURCE_FAILURES } from "../../connectors/ui-resources.js";
 import { UI_RESOURCE_PLACEMENTS } from "../../schema/connector-ui-resources.js";
 import { catalogName, count, event, id, uiUri, type AuditEventDef } from "./fragments.js";
 
 const skillName = z.string().min(1).max(CONNECTOR_SKILL_NAME_MAX);
+const promptName = z.string().regex(CONNECTOR_PROMPT_NAME_PATTERN);
+const promptNames = z.array(promptName).max(CONNECTOR_PROMPTS_MAX);
 const skillUri = z.string().max(2048).regex(CONNECTOR_SKILL_URI_PATTERN);
 const manifestHash = z.string().regex(/^[0-9a-f]{64}$/);
 const skillVerdict = z.enum(["pass", "caution", "block"]);
@@ -355,5 +358,62 @@ export const CONNECTORS_EVENTS = {
     connectorId: id,
     name: z.string().max(64),
     reason: z.enum(["removed", "url_changed", "mode_changed", "connector_removed"]),
+  }),
+  // ── connector prompts as slash commands (KOBE-988, MCP-6): names and hashes, never prompt text ──
+  /**
+   * The refresh stored a connector's first prompt listing (KOBE-988); every prompt waits for a
+   * Site admin's review. Counts only.
+   */
+  "mcp.connector.prompts_pinned": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    listed: z.number().int().nonnegative(),
+    invalid: z.number().int().nonnegative(),
+    truncated: z.boolean(),
+  }),
+  /**
+   * The refresh found a connector's prompts changed (KOBE-988): changed approved ones are held
+   * (offered nowhere) until a Site admin approves them again, new ones wait for review, removed
+   * ones are no longer offered. Prompt names only.
+   */
+  "mcp.connector.prompts_drift": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    changed: promptNames,
+    added: promptNames,
+    removed: promptNames,
+  }),
+  /**
+   * The refresh began not listing a connector's prompts while its tools were checked (KOBE-988);
+   * the stored prompts stay as they were. Written when the skip begins or its reason changes.
+   */
+  "mcp.connector.prompts_skipped": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    reason: z.string().regex(/^[a-z_]{1,32}$/),
+  }),
+  /** A Site admin approved or rejected one prompt definition (KOBE-988), with its hash. */
+  "mcp.connector.prompt_reviewed": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    command: promptName,
+    decision: z.enum(["approved", "rejected"]),
+    hash: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+  /** A Workspace admin changed which approved prompts of a connector its members may use. */
+  "mcp.connector.prompts_team_changed": event("team", {
+    connectorId: id,
+    name: z.string().max(64),
+    commands: promptNames,
+  }),
+  /**
+   * A member expanded a connector prompt into their composer (KOBE-988): which prompt and how many
+   * arguments; never the argument values or the text.
+   */
+  "mcp.connector.prompt_used": event("team", {
+    connectorId: id,
+    name: z.string().max(64),
+    command: promptName,
+    arguments: z.number().int().nonnegative(),
   }),
 } as const satisfies Record<string, AuditEventDef>;

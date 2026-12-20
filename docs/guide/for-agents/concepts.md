@@ -72,6 +72,10 @@ own: every agent has its docs tools (the Kaiju guide), and its admin tools, when
 user with exactly the user's permissions. Every admin write asks the user, in every mode; never
 retry a refused or denied one. See [Working inside a Kaiju sandbox](working-in-a-sandbox.md#the-kaiju-connector).
 
+**Connector prompt.** A ready-made message a connector offers. Only the user uses one, from the
+composer's **/** menu: its text arrives as the user's own message. You cannot list or call
+prompts; treat such a message like any other from the user.
+
 **App.** An interactive view a connector tool returns. The user sees it; you get the tool's text
 result.
 

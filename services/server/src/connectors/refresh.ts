@@ -33,6 +33,7 @@ import {
   probeSecret,
   type ProbeCredential,
 } from "./probe-credential.js";
+import { refreshPrompts, type PromptRefresh } from "./prompt-refresh.js";
 import { loadSkills, writeSkillDrift } from "./skill-store.js";
 import { queueConnectorSkillSync } from "./skill-sync/run.js";
 import { driftMovesSkills } from "./skill-sync/team.js";
@@ -82,6 +83,9 @@ import {
  * `skills/get` first and is `gone` only when the server does not know it; a truncated listing is
  * partial and marks nothing gone. A pass that cannot list them (`skillsSkipped`) leaves them
  * alone and is `mcp.connector.skills_skipped` when the skip begins.
+ *
+ * Connector prompts (KOBE-988): after a pass that checked the tools, `prompts/list` with the same
+ * credential and {@link refreshPrompts} (its own transaction under the connector's row lock).
  */
 export const CONNECTOR_REFRESH_LOCK = "kobe.connector-refresh";
 
@@ -106,6 +110,8 @@ export const connectorRefreshLocks =
 interface TemplatesSkipped {
   readonly templatesSkipped?: string;
   readonly skillsSkipped?: string;
+  /** Connector prompts (KOBE-988): what the prompts part of the pass did, when it ran. */
+  readonly prompts?: PromptRefresh;
 }
 
 export interface SkillCounts {
@@ -556,7 +562,14 @@ export async function refreshConnector(
   });
   // KOBE-642: any grant the pass made void (a tool that left the connector) goes now, audited.
   if (outcome.status === "drifted") await sweepAppGrants(db, connectorId);
-  return outcome;
+  if (outcome.status === "skipped") return outcome;
+  const prompts = await refreshPrompts(
+    db,
+    prober,
+    { id: connectorId, name: row.name, url: row.url },
+    secret,
+  );
+  return prompts === undefined ? outcome : { ...outcome, prompts };
 }
 
 /** The periodic refresh's credential (KOBE-431), audited only when the choice changes. */

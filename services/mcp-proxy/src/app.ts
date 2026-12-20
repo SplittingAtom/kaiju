@@ -4,6 +4,7 @@ import { mcpRoutes, type McpRouteDeps } from "./mcp.js";
 import { appCallRoutes, type AppCallDeps } from "./app-calls.js";
 import { logger } from "./logger.js";
 import { probeRoutes, type ProbeDeps } from "./probe.js";
+import { promptRequestRoutes, type PromptRequestDeps } from "./prompt-requests.js";
 import { skillFileRoutes, type SkillFilesDeps } from "./skill-files.js";
 import { taskRequestRoutes, type TaskRequestDeps } from "./task-requests.js";
 
@@ -38,7 +39,8 @@ export function createApp(deps?: McpRouteDeps): Hono {
 
 /**
  * The server-facing listener (KOBE-693): the pinning probe (KOBE-101), MCP Apps' own calls
- * (KOBE-436), connector skills' files (KOBE-1016) and parked tasks' polls (KOBE-987), each keyed
+ * (KOBE-436), connector skills' files (KOBE-1016), parked tasks' polls (KOBE-987) and connector
+ * prompts (KOBE-988: list, get, argument completion), each keyed
  * with the server's routes key and held to the connector's registered URL.
  */
 export function createInternalApp(
@@ -46,12 +48,14 @@ export function createInternalApp(
   appCalls?: AppCallDeps,
   skillFiles?: SkillFilesDeps,
   tasks?: TaskRequestDeps,
+  prompts?: PromptRequestDeps,
 ): Hono {
   const app = base();
   if (probe) app.route("/internal/v1/probe", probeRoutes(probe));
   if (appCalls) app.route("/internal/v1/app-calls", appCallRoutes(appCalls));
   if (skillFiles) app.route("/internal/v1/skill-files", skillFileRoutes(skillFiles));
   if (tasks) app.route("/internal/v1/tasks", taskRequestRoutes(tasks));
+  if (prompts) app.route("/internal/v1/prompts", promptRequestRoutes(prompts));
   app.onError((err, c) => {
     logger.error({ err }, "unhandled error (internal routes)");
     return c.json({ code: "internal_error" }, 500);

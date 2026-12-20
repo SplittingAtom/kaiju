@@ -522,6 +522,19 @@ describe("initialize, ping, tools/list", () => {
     expect(fake.received).toEqual([]);
   });
 
+  it("refuses prompts and completions to Pi: only the server asks for them (KOBE-988)", async () => {
+    for (const [method, params] of [
+      ["prompts/list", {}],
+      ["prompts/get", { name: "summarize", arguments: {} }],
+      ["completion/complete", { ref: { type: "ref/prompt", name: "summarize" }, argument: {} }],
+    ] as const) {
+      const res = await rpc(method, params);
+      expect(res.json?.error.code, method).toBe(-32601);
+      expect(res.json?.result, method).toBeUndefined();
+    }
+    expect(fake.received).toEqual([]);
+  });
+
   it("refuses skills and their files to Pi: the server alone reads them (KOBE-1016, MS-9)", async () => {
     for (const [method, params] of [
       ["skills/list", {}],
