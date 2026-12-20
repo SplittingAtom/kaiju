@@ -41,10 +41,12 @@ import {
 import { useSiteAccess } from "../console-context";
 import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
+import { galleryDraftTarget } from "../../../lib/agents/draft-api";
 import { AgentEditor } from "../team/agent-builder/agent-editor";
 import { BuilderSourcesContext, type BuilderSources } from "../team/agent-builder/builder-sources";
 import { DangerousBadge } from "../team/agent-builder/dangerous-badge";
 import { MEMORY_SETTING_LABELS, MemorySetting } from "../team/agent-builder/memory-setting";
+import { useDraftSync } from "../team/agent-builder/use-draft-sync";
 import { useMutation, useResource } from "../use-resource";
 import { CustomizedBadge, UpdateAvailable } from "./gallery-customization";
 
@@ -112,7 +114,9 @@ const baselineOf = (agent: GalleryAgentDetail) => ({
 });
 
 function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
+  const viewerId = useSiteAccess().user.id;
   const [agent, setAgent] = useState(initial);
+  const [notice, setNotice] = useState<string | null>(null);
   const [baseline, setBaseline] = useState(() => baselineOf(initial));
   const [form, setForm] = useState(baseline.form);
   const [prompt, setPrompt] = useState(baseline.prompt);
@@ -138,6 +142,37 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
     setAttempted(false);
   }
 
+  // The live draft (KOBE-1031): a draft change answers the plain agent, so read it again for the
+  // Customized marker.
+  const target = useMemo(
+    () => (agent.archivedAt ? null : galleryDraftTarget(agent.id)),
+    [agent.id, agent.archivedAt],
+  );
+  const read = async () => {
+    const res = await getGalleryAgent(agent.id);
+    return res.ok ? res.data.agent : null;
+  };
+  const sync = useDraftSync({
+    target,
+    agent,
+    viewerId,
+    form,
+    prompt,
+    dirty,
+    read,
+    apply: (next, text) => {
+      apply(next);
+      if (text !== undefined) setNotice(text);
+      void read().then((fresh) => {
+        if (fresh && fresh.revision === next.revision) setAgent(fresh);
+      });
+    },
+    edit: (next) => {
+      setForm(next.form);
+      setPrompt(next.prompt);
+    },
+  });
+
   async function save() {
     setAttempted(true);
     if (!validation.ok) {
@@ -149,11 +184,13 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
       frontmatter: validation.definition.frontmatter as Record<string, unknown>,
       prompt: validation.definition.prompt,
     };
+    setNotice(null);
     await mutation.run(
       async () => {
         const res = await saveGalleryAgent(agent, body);
         if (res.ok) apply(res.data.agent);
         if (!res.ok && res.error.code === "dangerous_mode_forbidden") setSection("capabilities");
+        if (!res.ok) sync.onSaveError(res.error);
         return res;
       },
       () => "Draft saved.",
@@ -220,8 +257,10 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
           setHistoryKey((k) => k + 1);
         }}
       />
-      <MutationStatus error={mutation.error} notice={mutation.notice} />
+      <MutationStatus error={mutation.error} notice={notice ?? mutation.notice} />
+      {sync.notices}
       <AgentEditor
+        announce={sync.announce}
         section={section}
         onSectionChange={setSection}
         form={form}
@@ -262,6 +301,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
             archived: Boolean(agent.archivedAt),
             dangerous: agent.dangerous === true,
           },
+          capabilitiesTop: sync.pending,
           capabilities: (
             <MemorySetting
               key={`${agent.currentVersion ?? 0}:${historyKey}`}
@@ -295,7 +335,10 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
             </p>
           ),
           history: (
-            <GalleryVersions key={historyKey} agentId={agent.id} current={agent.currentVersion} />
+            <>
+              {sync.revisions}
+              <GalleryVersions key={historyKey} agentId={agent.id} current={agent.currentVersion} />
+            </>
           ),
         }}
       />

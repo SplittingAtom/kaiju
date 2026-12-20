@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   createTeamAgent,
   getTeamAgent,
@@ -45,6 +45,9 @@ import type { EditorWidth } from "./editor-layout";
 import { MEMORY_SETTING_LABELS } from "./memory-setting";
 import type { MemoryChange } from "./version-history";
 import { useNavigate } from "../../../shell/use-navigate";
+import { teamDraftTarget } from "../../../../lib/agents/draft-api";
+import { fieldLabel } from "../../../../lib/agents/draft-diff";
+import { useDraftSync } from "./use-draft-sync";
 
 export type { BuilderScope };
 
@@ -145,6 +148,7 @@ function Builder({
   readonly width: EditorWidth;
 }) {
   const home = HOME[scope];
+  const viewerId = useTeamAccess().user.id;
   const [agent, setAgent] = useState(initial);
   const [baseline, setBaseline] = useState(() => baselineOf(initial));
   const [form, setForm] = useState(() =>
@@ -183,14 +187,40 @@ function Builder({
   // In its panel (KOBE-452), closing asks while the form has edits not saved.
   useUnsavedChanges(dirty);
 
-  function apply(next: AgentDetail) {
+  function apply(next: AgentDetail, notice?: string) {
     const fresh = baselineOf(next);
     setAgent(next);
     setBaseline(fresh);
     setForm(fresh.form);
     setPrompt(fresh.prompt);
     setAttempted(false);
+    if (notice !== undefined) setPublished(notice);
   }
+
+  // The live draft (KOBE-1031): only for an agent this member edits here (not a roster view).
+  const liveId =
+    agent && agent.canEdit && !agent.archivedAt && agent.versionInEffect === undefined
+      ? agent.id
+      : null;
+  const target = useMemo(() => (liveId ? teamDraftTarget(teamId, liveId) : null), [teamId, liveId]);
+  const sync = useDraftSync({
+    target,
+    agent,
+    viewerId,
+    form,
+    prompt,
+    dirty,
+    read: async () => {
+      if (!agent) return null;
+      const res = await getTeamAgent(teamId, agent.id);
+      return res.ok ? res.data.agent : null;
+    },
+    apply,
+    edit: (next) => {
+      setForm(next.form);
+      setPrompt(next.prompt);
+    },
+  });
 
   async function save() {
     setAttempted(true);
@@ -213,13 +243,25 @@ function Builder({
         const res = agent
           ? await saveTeamAgent(teamId, agent, body)
           : await createTeamAgent(teamId, { ...body, slug: slug || undefined }, scope);
-        if (res.ok && agent) apply(res.data.agent);
+        if (res.ok && agent && res.data.held && res.data.held.length > 0) {
+          // An agent turn holds the draft (KOBE-1030): the edits wait and apply when it ends,
+          // so the form keeps them, counted as saved.
+          setAgent(res.data.agent);
+          setBaseline({ form, prompt });
+        } else if (res.ok && agent) apply(res.data.agent);
         if (res.ok && !agent) navigate(`${home.base}/${res.data.agent.id}`);
+        // Someone saved first (AB-15): the current draft shows, the edits go in the conflict box.
+        if (!res.ok) sync.onSaveError(res.error);
         // Only an admin may use Dangerous mode (AC1): the refusal is about Capabilities.
         if (!res.ok && res.error.code === "dangerous_mode_forbidden") setSection("capabilities");
         return res;
       },
-      () => (agent ? "Draft saved." : "Agent created."),
+      (data) =>
+        !agent
+          ? "Agent created."
+          : data.held && data.held.length > 0
+            ? `Kaiju is changing this draft: your changes to ${data.held.map(fieldLabel).join(", ")} apply when its turn ends.`
+            : "Draft saved.",
     );
     return done;
   }
@@ -296,8 +338,10 @@ function Builder({
         dirty={dirty}
       />
       <MutationStatus error={mutation.error} notice={published ?? mutation.notice} />
+      {sync.notices}
       <AgentEditor
         width={width}
+        announce={sync.announce}
         section={section}
         onSectionChange={setSection}
         form={form}
@@ -334,17 +378,20 @@ function Builder({
                 dangerous: agent.dangerous === true,
               }
             : undefined,
+          capabilitiesTop: sync.pending,
           capabilities: agent && (
-            <CapabilitiesExtras
-              teamId={teamId}
-              agent={agent}
-              scope={scope}
-              historyKey={historyKey}
-              rosterView={rosterView}
-              canPublish={canPublish}
-              busy={mutation.pending || evaluating}
-              onMemoryChanged={memoryChanged}
-            />
+            <>
+              <CapabilitiesExtras
+                teamId={teamId}
+                agent={agent}
+                scope={scope}
+                historyKey={historyKey}
+                rosterView={rosterView}
+                canPublish={canPublish}
+                busy={mutation.pending || evaluating}
+                onMemoryChanged={memoryChanged}
+              />
+            </>
           ),
           test: agent ? (
             <TestSection
@@ -366,15 +413,18 @@ function Builder({
             <NotCreatedYet what="test" />
           ),
           history: agent ? (
-            <HistorySection
-              teamId={teamId}
-              agent={agent}
-              historyKey={historyKey}
-              canExport={canExport}
-              canPublish={canPublish}
-              restoring={mutation.pending}
-              onRestore={restore}
-            />
+            <>
+              {sync.revisions}
+              <HistorySection
+                teamId={teamId}
+                agent={agent}
+                historyKey={historyKey}
+                canExport={canExport}
+                canPublish={canPublish}
+                restoring={mutation.pending}
+                onRestore={restore}
+              />
+            </>
           ) : (
             <NotCreatedYet what="history" />
           ),

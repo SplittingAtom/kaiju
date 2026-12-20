@@ -23,6 +23,12 @@ export interface AgentVersionDetail extends AgentVersionSummary {
 }
 
 export interface AgentDetailSaved {
+  /**
+   * A save during an agent turn (202, KOBE-1030): the draft fields held until the turn ends;
+   * `agent` is the draft as it stands without them.
+   */
+  readonly held?: readonly string[];
+  readonly agentTurn?: boolean;
   readonly agent: AgentDetail;
   readonly warnings?: readonly unknown[];
 }
@@ -147,6 +153,8 @@ export const saveTeamAgent = (
     json: body,
     teamId,
     ifMatch: revisionTag(agent),
+    // A stale save (409 `stale_revision`) carries the current draft (KOBE-1030, AB-15).
+    errorDetails: true,
   });
 
 export const publishTeamAgent = (

@@ -27,6 +27,8 @@ export interface EditorSlots {
   readonly slugField?: ReactNode;
   /** Owner and status (Overview); absent before the agent exists. */
   readonly standing?: AgentStanding | undefined;
+  /** Above the Capabilities fields: the pending changes to confirm (spec 5.5). */
+  readonly capabilitiesTop?: ReactNode;
   /** Below the Capabilities fields: memory, skill versions and the like. */
   readonly capabilities?: ReactNode;
   readonly test: ReactNode;
@@ -107,6 +109,7 @@ export function AgentEditor({
     ),
     capabilities: (
       <>
+        {slots.capabilitiesTop}
         {fields(
           <CapabilitiesFields
             form={form}
