@@ -55,7 +55,8 @@ export type UsageSource = (typeof USAGE_SOURCES)[number];
  * row names no sandbox and no run (migration 0276). `skill_trigger_test` (KOBE-964) is the skill
  * builder's trigger test, a member's own request: no sandbox, no run (migration 0290).
  * `context_starters` (KOBE-1001) is a member's context-aware starters call: no sandbox, no run,
- * billed to the member.
+ * billed to the member. `agent_dry_run` (KOBE-1034) is the Agent builder's dry run, a member's own
+ * request (from the builder or their chat agent's tool): no sandbox, no run (migration after 0313).
  */
 export const USAGE_KINDS = [
   "run",
@@ -69,6 +70,7 @@ export const USAGE_KINDS = [
   "smart_starters",
   "skill_trigger_test",
   "context_starters",
+  "agent_dry_run",
 ] as const;
 /** Server-call kinds whose rows name no run (`run_id` NULL): no completed run triggered them. */
 export const RUNLESS_USAGE_KINDS = [
@@ -76,6 +78,7 @@ export const RUNLESS_USAGE_KINDS = [
   "smart_starters",
   "skill_trigger_test",
   "context_starters",
+  "agent_dry_run",
 ] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
 

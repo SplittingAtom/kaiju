@@ -384,6 +384,31 @@ describe("server calls: the skill builder's trigger test (KOBE-964)", () => {
   });
 });
 
+describe("server calls: the Agent builder's dry run (KOBE-1034)", () => {
+  it("forwards without a run check and records the call under the member with no run", async () => {
+    const token = serverToken({
+      purpose: "agent_dry_run",
+      thread_id: undefined,
+      run_id: undefined,
+      max_output_tokens: 1024,
+    });
+    const r = await post("/v1/chat/completions", asServer(token), {
+      model: MODEL,
+      messages: [
+        { role: "system", content: "List the tool calls the agent would make." },
+        { role: "user", content: "Tidy my notes." },
+      ],
+      max_tokens: 1024,
+      temperature: 0,
+    });
+    expect(r.status).toBe(200);
+    expect(runChecks).toEqual([]);
+    expect(admitted[0]).toMatchObject({ userId: user, runId: undefined, purpose: "agent_dry_run" });
+    await expect.poll(() => records.length).toBe(1);
+    expect(records[0]).toMatchObject({ purpose: "agent_dry_run", runId: undefined });
+  });
+});
+
 describe("server calls: the skill manifest (KOBE-564)", () => {
   /** A member's own call: the token names no thread or run by contract. */
   const manifestToken = (over: Partial<ServerCallClaims> = {}) =>

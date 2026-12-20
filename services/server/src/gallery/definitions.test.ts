@@ -24,13 +24,14 @@ describe("the one gallery agent, Kaiju (KOBE-254)", () => {
   const floor = { scope: "site", site: [], team: [], approvalFloor: "auto" } as const;
   const manifest = computeToolManifest(kaiju.frontmatter, floor, new Date());
 
-  it("ships exactly one gallery agent, Kaiju, at generation 7", () => {
+  it("ships exactly one gallery agent, Kaiju, at generation 8", () => {
     // 2: the web-search notice is scoped to requests that need the web (review of #240).
     // 3: no built-in web search any more; research goes through connectors (KOBE-606).
     // 5: renamed Kaiju (KOBE-831); installs that customized it keep their own name.
     // 6: names the guide skill kaiju-guide (KOBE-833).
     // 7: one document per page: revisable pages are workspace files, not artifacts (KOBE-875).
-    expect(parsed.map((p) => [p.key, p.generation])).toEqual([[KAIJU_GALLERY_KEY, 7]]);
+    // 8: lists the agent-creator skill (KOBE-1034).
+    expect(parsed.map((p) => [p.key, p.generation])).toEqual([[KAIJU_GALLERY_KEY, 8]]);
     expect(kaiju.frontmatter.skills).toContain("kaiju-guide");
     expect(KAIJU_GALLERY_KEY).toBe("kaiju");
     expect(kaiju.frontmatter.name).toBe("Kaiju");
@@ -100,6 +101,7 @@ describe("the one gallery agent, Kaiju (KOBE-254)", () => {
     expect(kaiju.prompt).toMatch(/xlsx/);
     expect(kaiju.prompt).toMatch(/code-review skill/);
     expect(kaiju.prompt).toMatch(/skill-creator skill/);
+    expect(kaiju.prompt).toMatch(/agent-creator skill/);
     for (const what of ["HTML", "diagram", "table", "code"]) expect(kaiju.prompt).toContain(what);
   });
 });

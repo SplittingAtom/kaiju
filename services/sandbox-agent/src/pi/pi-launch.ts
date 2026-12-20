@@ -126,6 +126,11 @@ export interface PiLaunchInput {
    */
   readonly toolsSkillDraftAgentTools?: boolean | undefined;
   /**
+   * The agent announced `agent_draft_tools` (KOBE-1034): the extension then registers the agent
+   * draft tools. Meaningful only with {@link toolsExtension}.
+   */
+  readonly toolsAgentDraftTools?: boolean | undefined;
+  /**
    * The agent announced the `file_edits` capability (KOBE-462): the extension then registers
    * `propose_file_edit`. Meaningful only with {@link toolsExtension}.
    */
@@ -221,6 +226,8 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
     env.KAIJU_TOOLS_SKILL_DRAFTS = "1";
   if (input.toolsExtension !== undefined && input.toolsSkillDraftAgentTools === true)
     env.KAIJU_TOOLS_SKILL_DRAFT_TOOLS = "1";
+  if (input.toolsExtension !== undefined && input.toolsAgentDraftTools === true)
+    env.KAIJU_TOOLS_AGENT_DRAFT_TOOLS = "1";
   if (input.toolsExtension !== undefined && input.toolsFileEdits === true)
     env.KAIJU_TOOLS_FILE_EDITS = "1";
   if (input.toolsExtension !== undefined && input.toolsNotebooks === true)

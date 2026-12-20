@@ -17,6 +17,10 @@ import {
   skillDraftAgentOkFields,
   skillDraftAgentToolsRequestSchema,
 } from "./skill-draft-agent-tools.js";
+import {
+  agentDraftAgentOkFields,
+  agentDraftAgentToolsRequestSchema,
+} from "./agent-draft-agent-tools.js";
 import { fileEditProposeOkFields, fileEditToolsRequestSchema } from "./file-editor.js";
 import { fileOpenOkFields, fileOpenToolsRequestSchema } from "./file-open.js";
 import { notebookRunOkFields, notebookToolsRequestSchema } from "./notebooks.js";
@@ -154,6 +158,7 @@ export const kaijuToolsRequestSchema = z.union([
   memoryToolsRequestSchema, // KOBE-157 (memory.ts)
   skillDraftToolsRequestSchema, // KOBE-442 (skill-draft-tool.ts)
   ...skillDraftAgentToolsRequestSchema.options, // KOBE-962 (skill-draft-agent-tools.ts)
+  ...agentDraftAgentToolsRequestSchema.options, // KOBE-1034 (agent-draft-agent-tools.ts)
   fileEditToolsRequestSchema, // KOBE-462 (file-editor.ts)
   fileOpenToolsRequestSchema, // KOBE-484 (file-open.ts)
   notebookToolsRequestSchema, // KOBE-464 (notebooks.ts)
@@ -172,6 +177,7 @@ export const kaijuToolsResponseSchema = z.union([
   z.strictObject({ id: idSchema, ...memoryShowOkFields }), // KOBE-399
   z.strictObject({ id: idSchema, ...skillDraftSaveOkFields }), // KOBE-442 (skill-draft-tool.ts)
   z.strictObject({ id: idSchema, ...skillDraftAgentOkFields }), // KOBE-962
+  z.strictObject({ id: idSchema, ...agentDraftAgentOkFields }), // KOBE-1034
   z.strictObject({ id: idSchema, ...fileEditProposeOkFields }), // KOBE-462 (file-editor.ts)
   z.strictObject({ id: idSchema, ...fileOpenOkFields }), // KOBE-484 (file-open.ts)
   z.strictObject({ id: idSchema, ...notebookRunOkFields }), // KOBE-464 (notebooks.ts)

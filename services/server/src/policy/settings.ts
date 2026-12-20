@@ -36,6 +36,9 @@ export const PROMPT_EXEMPT_KAIJU_TOOLS: ReadonlySet<string> = new Set([
   "save_skill_draft",
   "edit_skill_draft",
   "test_skill_draft",
+  "edit_agent_draft",
+  "edit_agent_scenarios",
+  "test_agent_draft",
 ]);
 
 /**
@@ -51,6 +54,10 @@ export const PROMPT_EXEMPT_KAIJU_TOOLS: ReadonlySet<string> = new Set([
  * - `edit_skill_draft` and `test_skill_draft` (KOBE-962, skill builder SB-D2 and SB-14): a draft
  *   is private until saved and every agent change is a revision with Undo; a single test prompt
  *   runs without asking. Evals are never started by the agent (the member clicks Run).
+ * - `edit_agent_draft`, `edit_agent_scenarios` and `test_agent_draft` (KOBE-1034, agent builder
+ *   AB-3, AB-20, spec 5.6): they change only an agent draft the member may edit (every agent change
+ *   is a revision with Undo, a widening waits for the member's Confirm, Dangerous mode is never
+ *   set) and a test prompt is one normal turn. Publish, scenario runs and Orbit stay the member's.
  * - `git_create_branch` of the built-in git connector (KOBE-762, spec workspace-git G9): a branch is
  *   allowed by default, unlike the other git writes.
  * Site/team ask rules and `ask-all` still prompt for them (evaluate.ts runs those first).

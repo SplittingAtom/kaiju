@@ -183,6 +183,11 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   // KOBE-961 skill.draft.restored: the revision put back and whether by Undo (numbers, a flag).
   "restoredFrom",
   "undo",
+  // KOBE-1034 agent.dry_run: the tool names a draft would call by policy outcome (names of
+  // built-in and pinned connector tools, never the request or any input).
+  "allowed",
+  "asked",
+  "refused",
   // KOBE-1030 agent.draft.owner_switched: the scope and slug a personal draft had before it
   // became team-owned (agent metadata, nothing from conversations).
   "fromScope",
@@ -539,6 +544,7 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "retention.semantic_memory_purged": ["reason"],
   "retention.skill_drafts_purged": ["reason"],
   "run.cancelled": ["reason"],
+  "sandbox.agent_draft_refused": ["reason"],
   "sandbox.artifact_refused": ["reason"],
   "sandbox.destroyed": ["reason"],
   "sandbox.file_share_refused": ["reason"],

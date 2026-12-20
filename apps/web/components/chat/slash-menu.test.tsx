@@ -100,6 +100,8 @@ describe("the / menu lists the bound actions (ac-1)", { timeout: 30_000 }, () =>
       "/unarchive, Unarchive, unavailable: It isn't archived.",
       "/share with, Share",
       "/skill, Make a skill from this",
+      "/agent, Build an agent",
+      "/agentfromthis, Make an agent from this conversation",
       "/saveskill skill, Save skill to Workbench, unavailable: No skill folder in /workspace/skills yet: ask skill-creator to build one.",
       "/rename, Rename",
       "/fork, Fork to a new thread",
@@ -481,7 +483,8 @@ describe("navigation actions (S2)", { timeout: 30_000 }, () => {
     // KOBE-452: a panel over the workspace, opened client-side like every page.
     await waitFor(() => expect(push).toHaveBeenCalledWith("/me/memory"));
     expect(screen.getByRole("list", { name: "Attached files" })).toBeTruthy();
-    await user.type(input, "/agen");
+    // "/agen" would also match /agent and /agentfromthis (KOBE-1034).
+    await user.type(input, "/agents");
     await menu();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(push).toHaveBeenCalledWith("/agents"));

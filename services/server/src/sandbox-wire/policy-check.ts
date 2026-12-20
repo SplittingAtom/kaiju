@@ -4,6 +4,7 @@ import {
   MEMORY_TOOLS,
   PROJECT_TOOLS,
   SKILL_DRAFT_AGENT_TOOLS,
+  AGENT_DRAFT_AGENT_TOOLS,
   approvalModeSchema,
   type ApprovalMode,
   type PolicyDecision,
@@ -257,6 +258,8 @@ const EVAL_ISOLATED_TOOLS: ReadonlySet<string> = new Set([
   ...EDITOR_TOOLS,
   // KOBE-962: the member's skill drafts are never an eval's business.
   ...SKILL_DRAFT_AGENT_TOOLS,
+  // KOBE-1034: nor are the member's agent drafts (scenario runs are eval threads too).
+  ...AGENT_DRAFT_AGENT_TOOLS,
 ]);
 
 /**

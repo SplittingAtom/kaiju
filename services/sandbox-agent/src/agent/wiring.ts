@@ -10,6 +10,7 @@ import { ProjectCommitBroker } from "../tools/project-commit-broker.js";
 import { FileShareBroker } from "../tools/share-broker.js";
 import { SkillDraftBroker } from "../tools/skill-draft-broker.js";
 import { SkillDraftToolBroker } from "../tools/skill-draft-tool-broker.js";
+import { AgentDraftToolBroker } from "../tools/agent-draft-tool-broker.js";
 import type { Capabilities } from "./capabilities.js";
 import type { AgentDeps } from "./deps.js";
 
@@ -21,6 +22,8 @@ export interface ToolBrokers {
   readonly skillDrafts: SkillDraftBroker;
   /** KOBE-962: the agent skill draft tools. */
   readonly draftTools: SkillDraftToolBroker;
+  /** KOBE-1034: the agent draft tools. */
+  readonly agentDraftTools: AgentDraftToolBroker;
   readonly fileEdits: FileEditBroker;
   readonly fileOpens: FileOpenBroker;
   readonly notebooks: NotebookBroker;
@@ -69,12 +72,14 @@ export function createToolBrokers(deps: AgentDeps, wiring: ToolBrokerWiring): To
     pushPath: pushPath ?? (() => Promise.reject(new Error("workspace sync is not available"))),
   });
   const draftTools = new SkillDraftToolBroker({ send: (frame) => send(frame) });
+  const agentDraftTools = new AgentDraftToolBroker({ send: (frame) => send(frame) });
   return {
     artifacts,
     shares,
     commits,
     skillDrafts,
     draftTools,
+    agentDraftTools,
     fileEdits,
     fileOpens,
     notebooks,
@@ -132,6 +137,11 @@ export function routeToolsRequest(
     else reply(toolsError(request.id, "not_allowed", "skill draft tools are not available"));
     return;
   }
+  if (request.op === "agent.draft_tool") {
+    if (caps.agentDraftTools) tools.agentDraftTools.request(threadId, runId, request, reply);
+    else reply(toolsError(request.id, "not_allowed", "agent draft tools are not available"));
+    return;
+  }
   if (request.op === "file.share") {
     if (caps.files) tools.shares.share(threadId, runId, request, reply);
     else reply(toolsError(request.id, "not_allowed", "file sharing is not available"));
@@ -157,6 +167,9 @@ export function routeToolResult(tools: ToolBrokers, frame: ServerToSandboxFrame)
       return true;
     case "skill.draft_tool_result":
       tools.draftTools.onResult(frame);
+      return true;
+    case "agent.draft_tool_result":
+      tools.agentDraftTools.onResult(frame);
       return true;
     case "file.edit_propose_result":
       tools.fileEdits.onResult(frame);

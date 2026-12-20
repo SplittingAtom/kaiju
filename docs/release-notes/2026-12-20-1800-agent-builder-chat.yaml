@@ -1,0 +1,5 @@
+title: Build an agent in the chat with /agent
+summary: Type /agent or choose Make an agent from this conversation, and Kaiju drafts the agent with you. New powers wait for your Confirm; you publish it yourself.
+guide: agents/agents.md#build-an-agent-in-the-chat
+audience: member
+icon: bot

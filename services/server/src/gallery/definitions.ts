@@ -30,9 +30,10 @@ export const KAIJU_GALLERY_KEY = "kaiju";
  * it (a customized one keeps its name and is offered the update). Generation 6 (KOBE-833) names the
  * guide skill by its new name, `kaiju-guide` (migration 0263 renamed the catalog skill).
  * Generation 7 (KOBE-875) keeps a page the member may revise as one workspace file, not an artifact.
+ * Generation 8 (KOBE-1034) lists the agent-creator skill.
  */
 export const GALLERY_DEFINITIONS: readonly GalleryDefinition[] = [
-  { key: KAIJU_GALLERY_KEY, generation: 7, file: KAIJU_FILE },
+  { key: KAIJU_GALLERY_KEY, generation: 8, file: KAIJU_FILE },
 ];
 
 export interface ParsedGalleryDefinition {

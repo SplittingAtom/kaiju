@@ -26,6 +26,13 @@ export const AGENTS_EVENTS = {
     forkedFromVersion: version.optional(),
     /** A fork's binding (KOBE-568, AR8): the team a fork of team content stays in, or null. */
     boundTeamId: id.nullable().optional(),
+    /**
+     * Agent builder (KOBE-1034, spec §8): a draft a member's chat agent started (`interview`,
+     * `edit_agent_draft` without an agent) or a proposal the member saved (`conversation`), and
+     * the run it came from.
+     */
+    via: z.enum(["new", "interview", "conversation"]).optional(),
+    runId: id.optional(),
   }),
   "agent.updated": event("any", {
     ...agentRef,
@@ -65,6 +72,17 @@ export const AGENTS_EVENTS = {
   "agent.draft.widening_dismissed": event("any", {
     ...agentRef,
     setting: z.enum(AGENT_DRAFT_WIDENING_FIELDS),
+  }),
+  /**
+   * A dry run of the draft (KOBE-1034, spec 5.8): one model call, nothing executed. The tool
+   * names the draft would call (and the member asked about) by outcome; never the request.
+   */
+  "agent.dry_run": event("any", {
+    ...agentRef,
+    allowed: z.array(z.string().max(256)).max(40),
+    asked: z.array(z.string().max(256)).max(40),
+    refused: z.array(z.string().max(256)).max(40),
+    runId: id.optional(),
   }),
   /** Make team-owned (AB-10): a never-published personal draft became a team agent (same id). */
   "agent.draft.owner_switched": event("team", {

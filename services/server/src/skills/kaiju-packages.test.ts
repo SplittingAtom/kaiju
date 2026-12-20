@@ -107,6 +107,13 @@ const PUBLISHED: Record<string, Record<string, { runtime: string; package: strin
       package: "ee3440a8e9ce7fdc7acc8346a23d6e2c7caaa9e731245bda0cb833b8601c5a88",
     },
   },
+  // KOBE-1034: the Agent builder's skill, new in this release.
+  "agent-creator": {
+    "1.0.0": {
+      runtime: "ce17a54f9f5fd300984249b8d60ec546ee8c74ce310c0fa6a6cdc7591640cc1e",
+      package: "3b0a952dec8fa0cee0526cd773cdde19fa70dfe2091f3367703a86a4c4e7116a",
+    },
+  },
   // 1.1.0, above kobe-guide's 1.0.0, so a Site whose renamed skill holds that version takes it.
   "kaiju-guide": {
     "1.1.0": {
@@ -117,7 +124,7 @@ const PUBLISHED: Record<string, Record<string, { runtime: string; package: strin
 };
 
 describe("the Kaiju package set (KOBE-317)", () => {
-  it("holds exactly the former built-ins and kaiju-guide (KOBE-620, KOBE-833), each named like its directory", async () => {
+  it("holds exactly the former built-ins, kaiju-guide and agent-creator (KOBE-620, KOBE-833, KOBE-1034), each named like its directory", async () => {
     const set = await loadKaijuPackages();
     expect(set.map((p) => p.name)).toEqual([...KAIJU_SKILL_NAMES]);
     expect([...DB_KAIJU_SKILL_NAMES]).toEqual([...KAIJU_SKILL_NAMES]);
@@ -245,5 +252,33 @@ describe("skill-creator works on the draft in Kaiju (KOBE-442 ac-4, KOBE-962 ac-
       expect(body, path).not.toMatch(/admin console/);
       expect(body, path).not.toMatch(/New skill/);
     }
+  });
+});
+
+describe("agent-creator works on the agent draft in Kaiju (KOBE-1034)", () => {
+  it("uses the agent draft tools, never publishes, and keeps widenings for the member's Confirm", async () => {
+    const creator = (await loadKaijuPackages()).find((p) => p.name === "agent-creator");
+    if (!creator) throw new Error("agent-creator missing");
+    const files = unzipSync(creator.bundle.zip);
+    const md = new TextDecoder().decode(files["SKILL.md"]);
+    for (const tool of [
+      "read_agent_draft",
+      "edit_agent_draft",
+      "edit_agent_scenarios",
+      "test_agent_draft",
+      "dry_run_agent_draft",
+      "run_agent_scenarios",
+      "run_agent_orbit",
+      "read_agent_draft_usage",
+      "compare_agent_models",
+    ])
+      expect(md, tool).toContain(tool);
+    expect(md).toMatch(/never publish, assign,\s+propose or adopt/);
+    expect(md).toMatch(/pending change/);
+    expect(md).toMatch(/dangerous_from_chat/);
+    expect(md).toMatch(/skill_not_saved/);
+    expect(md).toMatch(/quoted_data/);
+    expect(md).toContain('source: "conversation"');
+    expect(Object.keys(files)).toContain("references/writing-guide.md");
   });
 });

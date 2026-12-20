@@ -88,6 +88,7 @@ export function frameSizeOk(
   if (type === "notebook.run") return raw.length <= max.notebookRun;
   if (type === "file.edit_propose") return raw.length <= max.fileEditPropose;
   if (type === "skill.draft_tool") return raw.length <= max.skillDraftTool;
+  if (type === "agent.draft_tool") return raw.length <= max.agentDraftTool;
   return false;
 }
 
