@@ -15,6 +15,10 @@ import {
   setLinkOrigins,
   setLinkOriginsSchema,
 } from "../../connectors/link-origins.js";
+import {
+  elicitationSwitchSchema,
+  setElicitationEnabled,
+} from "../../connectors/elicitation-switch.js";
 import { invalidRequest, param, parseBody } from "../../http/request.js";
 import { idSchema, notFound, TEMPLATE_APPROVAL_MESSAGES, type ConnectorKit } from "./shared.js";
 
@@ -127,6 +131,16 @@ export function connectorTemplateRoutes(kit: ConnectorKit): Hono<{ Variables: Au
     if (!input) return invalidRequest(c, LINK_ORIGINS_INVALID);
     const origins = await setLinkOrigins(db, id.data, input);
     return origins ? c.json({ origins }) : notFound(c);
+  });
+
+  // KOBE-986 (EL-2): "Let this connector ask members for input" (on by default).
+  app.put("/:id/elicitation", async (c) => {
+    const id = param(c, "id", idSchema);
+    if (!id.success) return notFound(c);
+    const input = await parseBody(c, elicitationSwitchSchema);
+    if (!input) return invalidRequest(c, "Send enabled: true or false.");
+    const enabled = await setElicitationEnabled(db, id.data, input.enabled);
+    return enabled === undefined ? notFound(c) : c.json({ enabled });
   });
 
   return app;

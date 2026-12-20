@@ -188,6 +188,46 @@ describe("notification words (KOBE-181)", () => {
   });
 });
 
+describe("connector input requests (KOBE-986)", () => {
+  const input = (extra: Partial<KaijuNotification>): KaijuNotification => ({
+    ...base,
+    kind: "connector.input.answered",
+    scheduleId: null,
+    connectorName: "jira",
+    tool: "mcp__jira__create_issue",
+    inputMode: "form",
+    inputAction: "decline",
+    ...extra,
+  });
+
+  it.each([
+    [
+      { inputReason: "unattended" },
+      "jira asked for your input during an unattended run; Kaiju declined it.",
+    ],
+    [
+      { inputMode: "confirm", inputAction: "accept", inputReason: "remembered_approval" },
+      "jira asked you to confirm during an unattended run; your remembered approval accepted it.",
+    ],
+    [
+      { inputMode: "confirm", inputAction: "accept", inputReason: "allow_rule" },
+      "jira asked you to confirm during an unattended run; a team allow rule accepted it.",
+    ],
+    [
+      { inputReason: "secret_fields" },
+      "jira asked for a password or other secret; Kaiju declined it. Connectors should use their own sign-in, or ask on a page of their own.",
+    ],
+  ] as const)("%o → %s", (extra, words) => {
+    expect(notificationTitle(input(extra))).toBe(words);
+  });
+
+  it("names the connector and links to its conversation", () => {
+    const n = input({ inputReason: "unattended" });
+    expect(notificationLabel(n, null)).toBe("Connector jira");
+    expect(n.threadId).toBe("t");
+  });
+});
+
 describe("connector task notices (KOBE-1024)", () => {
   const task: KaijuNotification = {
     ...base,

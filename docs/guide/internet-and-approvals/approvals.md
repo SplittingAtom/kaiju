@@ -69,6 +69,11 @@ When several calls of one run wait, **Approve all waiting (N)** allows them toge
 confirmation (**Allow all N**). It is not offered when any of them could delete or overwrite,
 writes project memory or commits to a project, or when your team turned it off.
 
+A connector can also ask you a question during a tool call it is already running (a
+confirmation, a short form or a page to open). That card works like an approval card: the run
+waits for you and only you can answer. See
+[When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input).
+
 ## Admin changes
 
 When the agent changes a Kaiju setting for you through the built-in Kaiju connector (for example a

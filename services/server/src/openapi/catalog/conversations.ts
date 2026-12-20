@@ -26,6 +26,12 @@ export const conversationsAreas: readonly CatalogArea[] = [
       ],
       [
         "post",
+        "/v1/elicitations/{id}",
+        "Answer a connector's request for your input during a tool call",
+        "The run's member only (`team.chat`). `content` only to accept a form, checked against its fields. 400 `invalid_answer`, 404 `not_found`, 409 `already_answered`, `expired` or `run_not_active`.",
+      ],
+      [
+        "post",
         "/v1/threads/{id}/app-cards",
         "Launch an app card in a conversation",
         "Team members (`team.chat`). Answers 201; queued when a run is active.",

@@ -214,6 +214,45 @@ conversation stopped. The same happens when a call takes longer than Kaiju waits
 the service undoes work it already did is up to the service: a tool that changes data may have
 made part of its change before it was cancelled.
 
+### When a connector asks you for input
+
+Some connectors ask you something in the middle of a tool call: to confirm an action, to fill in
+a few details, or to finish a step on a page of their own (signing a form, paying, choosing an
+account). Kaiju shows the question on the tool call's card in the conversation, like an approval,
+and the run waits for your answer. The agent never sees the question or your answer: only the
+tool's final result.
+
+- **A form.** The card shows the connector's name, its message as the connector wrote it, and the
+  fields it asks for (required ones are marked). **Accept** sends your answers, **Decline** says no,
+  and **Cancel** dismisses the question; the connector decides what to do with a decline or
+  cancel, usually ending the call. A question with no fields is a plain confirmation.
+- **A page to open.** The card shows the page's full domain and **Open in a new tab**. Kaiju never
+  opens the page for you and never sends it anything of your Kaiju sign-in. Finish there, then
+  choose **I finished** on the card (or **Decline** or **Cancel**). Kaiju offers only https pages on
+  the connector's own domain, or on sites a site admin allowed for that connector; it declines any
+  other page itself.
+- **Passwords and keys are never asked for in a form.** A form with a field that looks like a
+  password, token, API key or other secret is declined by Kaiju without showing it, and the card
+  says so: a connector should use its own sign-in (**My connectors**) or ask on a page of its own.
+- **Time limit.** A question waits 10 minutes by default (a site admin can set 1 to 30 minutes in
+  System settings), or less when the tool call itself has less time left. When nobody answers in
+  time, Kaiju declines it and the card says "no answer within the time limit". Stopping the run
+  cancels a waiting question.
+- **Runs nobody is watching.** In scheduled runs, runs in **Auto** approval mode and skill evals,
+  Kaiju answers for you: it declines, except that a plain confirmation (no fields) is accepted when
+  one of your remembered approvals or a team allow rule already allowed that tool. Either way you
+  get a notification naming the connector, the tool and the answer, and a declined question is
+  listed with the scheduled run's skipped actions.
+- **Only you answer.** Only the person whose run it is can answer; others who can see a shared
+  conversation see the card without its buttons.
+- **What is recorded.** The audit log records that a question was answered, how (accepted,
+  declined, cancelled) and by whom or which rule, never the question's text or your answers. Kaiju
+  keeps your answers only until it has passed them to the connector.
+
+A site admin can stop a connector from asking members anything (**Let this connector ask members
+for input**, on by default). Kaiju supports this for connector servers that speak the 2026-07-28
+version of MCP; older servers cannot ask.
+
 ### Long-running tasks
 
 Some connectors answer a tool call that takes a long time (a build, a large export, a report)
@@ -238,7 +277,8 @@ not have to stay open for it. When that happens:
   have done part of the work.
 
 A task that is waiting for input the connector asked for shows as waiting for input; Kaiju
-cannot answer such requests yet. Only connectors that speak MCP's 2026-07-28 version with its
+cannot answer a background task's requests yet (it answers them while a call is still running;
+see [When a connector asks you for input](#when-a-connector-asks-you-for-input)). Only connectors that speak MCP's 2026-07-28 version with its
 Tasks extension start tasks; other connectors' long calls run as before, up to Kaiju's time limit.
 
 ## Skills from connectors

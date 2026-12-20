@@ -159,7 +159,14 @@ export async function decideMcpCall(
     if ("denied" in approval) return approval.denied;
     const applied = await recordApplied(c, k, combined, namedDecision);
     if ("denied" in applied) return applied.denied;
-    return await allowCall(c, k, approval.reason, approval.approvalId, applied.ruleId);
+    return await allowCall(
+      c,
+      k,
+      approval.reason,
+      approval.approvalId,
+      applied.ruleId,
+      namedDecision,
+    );
   } catch (err) {
     logger.error(
       { err, sandboxId: principal.sandboxId },
@@ -498,6 +505,7 @@ async function allowCall(
   reason: PolicyReasonCode,
   approvalId: string | undefined,
   ruleId: string | undefined,
+  namedDecision: PolicyDecision,
 ): Promise<McpCallDecision> {
   const { deps, principal } = c;
   const { connector, pinned, named } = k;
@@ -512,6 +520,13 @@ async function allowCall(
     inputSha256: canonicalSha256,
     now: c.now(),
   });
+  // KOBE-986 (EL-2): the connector may ask the member for input (its Site switch), with the
+  // facts the answer depends on: whether anyone watches the run (EL-1) and which rule allowed the
+  // call (EL-1b). Carried by the progress ticket, the call's only proof towards the server.
+  const elicitation = connector.elicitationEnabled !== false && deps.progressKey !== undefined;
+  const allowRule = elicitation ? allowRuleOf(namedDecision, reason) : undefined;
+  const unattended =
+    named.trigger === "schedule" || named.skillEval === true || named.mode === "auto";
   // KOBE-985: progress and the run's liveness for this call, under its own ticket.
   const progress =
     deps.progressKey === undefined
@@ -528,6 +543,9 @@ async function allowCall(
             tool: pinned.name,
             piName: pinned.pi_name,
             inputSha256: canonicalSha256,
+            ...(elicitation ? { elicitation: true as const } : {}),
+            ...(elicitation && unattended ? { unattended: true as const } : {}),
+            ...(allowRule === undefined ? {} : { allowRule }),
           },
           c.now(),
         );
@@ -561,9 +579,24 @@ async function allowCall(
     tool_call_id: k.toolCallId,
     ...(capture === undefined ? {} : { app_capture: { ticket: capture } }),
     ...(progress === undefined ? {} : { progress: { ticket: progress } }),
+    ...(progress !== undefined && elicitation ? { elicitation: { enabled: true as const } } : {}),
     // KOBE-987: a task answer is parked, except for an MCP App's tool (its card needs the result).
     ...(progress !== undefined && capture === undefined && deps.parkTasks === true
       ? { tasks: true as const }
       : {}),
   };
+}
+
+/**
+ * Which rule allowed the call without asking (KOBE-986, EL-1b): the member's remembered approval,
+ * a team allow rule, or neither (a signed approval, the mode, read-only by default, …).
+ */
+function allowRuleOf(
+  decision: PolicyDecision,
+  reason: PolicyReasonCode,
+): "user" | "team" | undefined {
+  if (reason === "approval_granted" || decision.effect !== "allow") return undefined;
+  if (decision.reasons.some((r) => r.code === "user_allow_rule")) return "user";
+  if (decision.reasons.some((r) => r.code === "team_allow_rule")) return "team";
+  return undefined;
 }

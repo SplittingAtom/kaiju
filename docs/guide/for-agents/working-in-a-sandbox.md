@@ -151,6 +151,12 @@ If the user stops the run, or the call runs past Kaiju's time limit, Kaiju asks 
 server to cancel it, and the call ends with "The call was stopped before the connector's server
 answered". The service may have done part of the work: check before you call a tool that changes
 data again.
+A connector's server may also ask the user something during a call (a confirmation, a few
+details, a page to finish). Kaiju asks the user on the tool card and the call waits, up to 30
+minutes; you never see the question or the answer, only the tool's result. If the user declines
+or does not answer in time, the connector decides what that means (usually an error saying so):
+tell the user, and do not call the tool again unless they ask. Never ask the user for passwords,
+tokens or keys for a connector yourself: connectors sign in through Kaiju.
 Some connectors run a long call as a background task: the tool then answers that the connector is
 running it as a long-running task and Kaiju will post the result later. Tell the user it is
 running and end your turn; do not call the tool again for the same request. When the task
