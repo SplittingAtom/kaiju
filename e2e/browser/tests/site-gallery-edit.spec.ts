@@ -63,7 +63,10 @@ test("a site admin edits a gallery agent, publishes it and resets it to the repo
   let forkId: string | null = null;
 
   await openGallery(page);
-  await panel.getByRole("link", { name: `Edit ${AGENT}`, exact: true }).click();
+  // Gallery agents are tiles since KOBE-891: the tile's name link opens the gallery editor.
+  await panel
+    .getByRole("link", { name: `${AGENT} (open the gallery editor)`, exact: true })
+    .click();
   await expect(panel.getByRole("heading", { level: 1, name: AGENT })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
@@ -91,10 +94,9 @@ test("a site admin edits a gallery agent, publishes it and resets it to the repo
 
     // The list shows it Customized.
     await openGallery(page);
-    const row = panel
-      .getByRole("row")
-      .filter({ has: page.getByRole("rowheader", { name: new RegExp(`^${AGENT}\\b`) }) });
-    await expect(row.getByText("Customized", { exact: true })).toBeVisible();
+    // Gallery agents are tiles (KOBE-891), named by their heading.
+    const tile = panel.getByRole("article", { name: new RegExp(`^${AGENT}\\b`) });
+    await expect(tile.getByText("Customized", { exact: true })).toBeVisible();
 
     // A team forking it now gets the new version.
     const fork = await forkAgent(page, agentId);

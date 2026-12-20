@@ -600,6 +600,7 @@ export class ThreadManager {
       toolsProjects: this.#options.projectTools,
       toolsSkillDrafts: this.#options.skillDraftTools,
       toolsSkillDraftAgentTools: this.#options.skillDraftAgentTools,
+      toolsAgentDraftTools: this.#options.agentDraftTools,
       toolsFileEdits: this.#options.fileEditTools,
       toolsNotebooks: this.#options.notebookTools,
       toolsMemory: this.#options.memoryTools,

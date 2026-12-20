@@ -192,9 +192,13 @@ function noPromptReason(ctx: Prepared): PolicyReason {
             ? "changes a private skill draft (each change can be undone), which needs no approval"
             : tool.name === "test_skill_draft"
               ? "runs one test prompt on a private skill draft, which needs no approval"
-              : PROMPT_EXEMPT_KAIJU_TOOLS.has(tool.name)
-                ? "writes a versioned artifact in this conversation, which needs no approval"
-                : "writes your personal memory, which needs no approval and can be undone";
+              : tool.name === "edit_agent_draft" || tool.name === "edit_agent_scenarios"
+                ? "changes an agent draft (each change can be undone; wider powers wait for your Confirm), which needs no approval"
+                : tool.name === "test_agent_draft"
+                  ? "runs one test prompt on an agent draft, which needs no approval"
+                  : PROMPT_EXEMPT_KAIJU_TOOLS.has(tool.name)
+                    ? "writes a versioned artifact in this conversation, which needs no approval"
+                    : "writes your personal memory, which needs no approval and can be undone";
   return { code: RISK_REASON[tool.risk], stage: "risk_class", message: `${tool.name} ${where}.` };
 }
 

@@ -84,6 +84,7 @@ export const KAIJU_SKILL_NAMES = [
   "code-review",
   "skill-creator",
   "kaiju-guide",
+  "agent-creator",
 ] as const;
 export type KaijuSkillName = (typeof KAIJU_SKILL_NAMES)[number];
 

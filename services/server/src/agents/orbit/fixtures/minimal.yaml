@@ -8,8 +8,12 @@ setup:
         - bash
         - codemode
         - commit_project
+        - compare_agent_models
         - create_artifact
+        - dry_run_agent_draft
         - edit
+        - edit_agent_draft
+        - edit_agent_scenarios
         - edit_skill_draft
         - editor_read
         - editor_run
@@ -20,15 +24,20 @@ setup:
         - powershell
         - propose_file_edit
         - read
+        - read_agent_draft
+        - read_agent_draft_usage
         - read_skill_draft
         - recall
         - remember
+        - run_agent_orbit
+        - run_agent_scenarios
         - run_python
         - run_skill_draft_eval
         - save_skill_draft
         - share_file
         - show_memory_item
         - suggest_cases
+        - test_agent_draft
         - test_skill_draft
         - tool_search
         - update_artifact

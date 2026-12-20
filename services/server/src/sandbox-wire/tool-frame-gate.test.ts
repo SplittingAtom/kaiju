@@ -302,6 +302,7 @@ function harness(opts: HarnessOptions = {}) {
     auditArtifactRefused: audit("artifact"),
     auditFileShareRefused: audit("file.share"),
     auditSkillDraftRefused: audit("skill.draft"),
+    auditAgentDraftRefused: audit("agent.draft"),
     auditMemoryRefused: audit("memory"),
     auditEditor: (_t: unknown, e: { action: string; status?: string; outcome?: string }) =>
       audits.push({ kind: e.action, reason: e.status ?? e.outcome }),
@@ -522,6 +523,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
         memory: { count: 0 },
         skillDrafts: { count: 0 },
         skillDraftTools: { count: 0 },
+        agentDraftTools: { count: 0 },
         fileEdits: { count: 0 },
       },
       allowed: new AllowedArtifactCalls(),
@@ -550,6 +552,7 @@ describe("tool frame specs (KOBE-706 review)", () => {
       "editor.read": { allowance: "consume", tool: "(frame.tool)" },
       "skill.draft_save": { allowance: "consume", tool: "(frame.tool)" },
       "skill.draft_tool": { allowance: "consume", tool: "(frame.tool)" },
+      "agent.draft_tool": { allowance: "consume", tool: "(frame.tool)" },
     });
   });
 });

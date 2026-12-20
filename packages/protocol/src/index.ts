@@ -23,6 +23,7 @@ export * from "./agent-draft-changes.js";
 export * from "./workspace-events.js";
 export * from "./skill-draft-tool.js";
 export * from "./skill-draft-agent-tools.js";
+export * from "./agent-draft-agent-tools.js";
 export * from "./skill-trigger-test.js";
 export * from "./file-editor.js";
 export * from "./file-versions.js";

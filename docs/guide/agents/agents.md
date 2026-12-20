@@ -182,6 +182,31 @@ section that shows them comes with the agent builder.
 applies only to tools named one by one in Allowed tools, and only in interactive conversations;
 deny rules and the team's ask rules still apply.
 
+## Build an agent in the chat
+
+Type **/agent** (or choose **Build an agent** in a conversation's menu) and send the request it
+puts in the composer: Kaiju's agent-creator skill interviews you in this conversation, creates
+your agent draft as soon as it has a name, a description and instructions, and opens it in the
+builder beside the chat. Every change it makes shows there with a diff and **Undo**; your own
+edits during its turn are applied when the turn ends.
+
+It sets text settings (name, description, instructions, starters, skills, model) at once, and may
+narrow what the agent can do. Anything that gives the agent more power (more tools or connectors,
+a looser approval mode, more memory) waits under **Pending changes** until you **Confirm** it; it
+never sets the Dangerous mode and never publishes, assigns or proposes the agent. You publish it
+yourself with **Publish…**.
+
+To try the draft, it can send a test prompt to a test chat of the draft (a normal turn on your
+budget) or make a dry run: one model call that lists which tools the draft would call for a
+request and whether each would be allowed, would ask, or would be refused, without running any of
+them. Dry runs show on the **Usage** page as **Agent dry runs**.
+
+**Make an agent from this conversation** (in the conversation's menu) proposes an agent from how
+you set up this conversation: your own instructions, the skills and connector tools used, and the
+model. It never carries file contents, tool results or other people's messages. You see the
+proposed agent before anything is saved. In a conversation shared with you read-only, both
+actions open a new conversation instead.
+
 ## Publish an agent
 
 **Publish…** shows, before anything goes out:

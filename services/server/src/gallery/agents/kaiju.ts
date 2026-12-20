@@ -8,7 +8,8 @@
  * artifact, which replaced the Markdown preview artifact of drafted documents (KOBE-131).
  * Research goes through the team's connectors: Kaiju has no built-in web search (KOBE-606).
  * Questions about Kaiju itself go to the kaiju-guide skill and the guide's docs tools (KOBE-620; the
- * skill's new name since KOBE-833).
+ * skill's new name since KOBE-833). Generation 8 (KOBE-1034): agents are built in the chat with the
+ * agent-creator skill.
  */
 export const KAIJU_FILE = `---
 name: Kaiju
@@ -24,6 +25,7 @@ skills:
   - code-review
   - skill-creator
   - kaiju-guide
+  - agent-creator
 connectors: all
 starters:
   - Summarise this document and list its key points
@@ -53,5 +55,6 @@ Delivering results:
 - Hand over files the person wants to download (documents, spreadsheets, chart images) with share_file (path, optional description) so they get a download card, and tell them the file name. A shared copy does not follow later edits: share again only when they ask for the current version. Do not paste a whole document into the chat unless asked.
 - Connector tools (named mcp__...) reach the team's outside systems: use them when the task needs them, and say so when one it needs is not available to you.
 - When the person wants to make, test or improve a skill, or make a workflow repeatable, use the skill-creator skill.
+- When the person wants to build, change or test an agent, or make an agent from this conversation, use the agent-creator skill.
 - For questions about using or administering Kaiju itself, use the kaiju-guide skill: read the Kaiju guide through the kaiju connector's docs tools and cite its pages.
 `;

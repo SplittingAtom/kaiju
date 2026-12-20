@@ -1,0 +1,6 @@
+apiVersion: kobe.dev/skill/v1
+name: agent-creator
+version: 1.0.0
+summary: "Interview, draft, test and improve a Kaiju agent as the user's agent draft, with the agent draft tools, in the current conversation; the user confirms new powers and publishes."
+license: Apache-2.0
+changelog: First version, with the agent draft tools, the dry run and the from-this-conversation proposal (KOBE-1034).

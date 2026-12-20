@@ -210,6 +210,9 @@ export interface NewAgent {
   readonly forkedFromVersion?: number | null;
   /** A personal fork of team content stays in that team (KOBE-568, agents-roster AR8). */
   readonly boundTeamId?: string | null;
+  /** Agent builder (KOBE-1034, spec §8): how a chat started it, and the run that did. */
+  readonly via?: "interview" | "conversation";
+  readonly runId?: string;
   /**
    * Test scenarios to give the new agent in the same transaction (KOBE-1032): an imported file's,
    * or a fork's or adopt's copy of the source's. `by` is who adds them.
@@ -289,6 +292,8 @@ export async function insertAgent(
       ...(input.forkedFrom ? { forkedFrom: input.forkedFrom } : {}),
       ...(input.forkedFromVersion ? { forkedFromVersion: input.forkedFromVersion } : {}),
       ...(input.source === "fork" ? { boundTeamId } : {}),
+      ...(input.via ? { via: input.via } : {}),
+      ...(input.runId ? { runId: input.runId } : {}),
     },
   });
   const record = toRecord(location.scope, row);

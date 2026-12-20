@@ -99,6 +99,17 @@ export const FILE_SHARE_REFUSALS = [
   "scan_rejected",
 ] as const;
 
+/** Why the server refused an `agent.draft_tool` call (audit `sandbox.agent_draft_refused`, KOBE-1034). */
+export const AGENT_DRAFT_REFUSALS = [
+  "capability_missing",
+  "run_not_active",
+  "not_own_run",
+  "not_interactive",
+  "not_allowed",
+  "input_mismatch",
+  "replayed",
+] as const;
+
 /** Why the server refused a `skill.draft_save` (audit `sandbox.skill_draft_refused`, KOBE-442). */
 export const SKILL_DRAFT_REFUSALS = [
   "capability_missing",
