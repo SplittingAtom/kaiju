@@ -56,7 +56,16 @@ export interface Tally {
    * (`rescan-incomplete.ts`), not failures; they keep the run `running`.
    */
   unfinished: number;
-  readonly suspended: SuspendedVersion[];
+  readonly suspended: (SuspendedVersion | CatalogSuspended)[];
+}
+
+/** A catalog version a rescan suspended (KOBE-1020); site-wide, so nobody is emailed by row. */
+export interface CatalogSuspended {
+  readonly scope: "catalog";
+  readonly skillId: string;
+  /** The catalog version's id. */
+  readonly version: string;
+  readonly slug: string;
 }
 
 export const emptyTally = (): Tally => ({

@@ -188,7 +188,7 @@ export function renamed(
 }
 
 /** The skill name a SKILL.md gives (its frontmatter `name`), or null. */
-function nameIn(files: ReadonlyMap<string, Uint8Array>): string | null {
+export function nameIn(files: ReadonlyMap<string, Uint8Array>): string | null {
   const md = files.get(SKILL_MD_PATH);
   const fence = md ? FENCE.exec(new TextDecoder().decode(md)) : null;
   const doc = fence ? parseDocument(fence[2] ?? "", { schema: "core" }) : null;

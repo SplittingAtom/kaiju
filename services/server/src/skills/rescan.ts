@@ -16,7 +16,7 @@ import type { Logger } from "pino";
 import type { Mailer } from "../mail/mailer.js";
 import type { BlobStore } from "../retention/blobs.js";
 import { ScanCache } from "./rescan-cache.js";
-import { sendPendingPersonal, sendPendingTeam, type SuspendedVersion } from "./rescan-notify.js";
+import { sendPendingPersonal, sendPendingTeam } from "./rescan-notify.js";
 import {
   anyStale,
   emptyTally,
@@ -25,6 +25,7 @@ import {
   type RowContext,
   type Tally,
 } from "./rescan-rows.js";
+import { anyStaleCatalog, catalogBatch } from "./rescan-catalog.js";
 import { withLockConnection } from "../lock-connections.js";
 
 /**
@@ -80,9 +81,9 @@ export interface RescanReport {
   readonly status: "running" | "done" | "failed";
 }
 
-const suspensionOf = (s: SuspendedVersion): RescanSuspension => ({
+const suspensionOf = (s: Tally["suspended"][number]): RescanSuspension => ({
   scope: s.scope,
-  ...(s.teamId ? { teamId: s.teamId } : {}),
+  ...("teamId" in s && s.teamId ? { teamId: s.teamId } : {}),
   skillId: s.skillId,
   version: s.version,
   slug: s.slug,
@@ -169,6 +170,13 @@ async function runPass(
     after = await personalBatch(ctx, tally, after);
     await batchDone(tally);
   } while (after);
+  // Connector skills' Catalog versions (KOBE-1020): site-wide, scanned from their stored package.
+  let catalogAfter: string | undefined;
+  do {
+    const tally = emptyTally();
+    catalogAfter = await catalogBatch(ctx, tally, catalogAfter);
+    await batchDone(tally);
+  } while (catalogAfter);
   const teamIds = (
     await db.select({ id: teams.id }).from(teams).where(teamStateIn(WORKING_TEAM_STATES))
   ).map((t) => t.id);
@@ -182,7 +190,7 @@ async function runPass(
   }
 
   // Rows written meanwhile (or left by failures) keep the run open; the next tick takes them.
-  const left = await anyStale(ctx, teamIds);
+  const left = (await anyStaleCatalog(ctx)) || (await anyStale(ctx, teamIds));
   const status = totals.failed > 0 ? "failed" : left ? "running" : "done";
   if (totals.scanned > 0 || totals.failed > 0 || run.status !== status) {
     await db

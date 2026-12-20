@@ -118,6 +118,8 @@ export interface DraftStartInput {
   readonly via?: "tool";
   /** The tool call that made it, for the audit event (KOBE-442 review L3). */
   readonly toolCall?: ToolCallRef;
+  /** More records written in the draft's own transaction (KOBE-1020: the copy's audit event). */
+  readonly alsoRecord?: (tx: KaijuTx, draft: DraftRecord) => Promise<void>;
 }
 
 /** The first revision's summary, by how the draft started. */
@@ -225,6 +227,7 @@ export async function createDraft(
         ...(start.toolCall ?? {}),
       },
     });
+    await start.alsoRecord?.(tx, draft);
     return { ok: true, draft };
   });
 }

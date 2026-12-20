@@ -253,6 +253,22 @@ instructions only: a connector skill grants no permissions, and its tool calls a
 any other. When the connector changes a skill, the approved version keeps working until a site
 admin approves the change.
 
+**In the Catalog.** A connector skill shows a **From connector** _name_ badge. The Catalog's
+**From connector** filter narrows the list to the skills of one connector. A connector skill has
+no **Install** button: it belongs to its connector and comes with it. Its page shows the
+connector, the skill's address on the connector (its upstream) and its versions.
+
+**Copy to Workbench.** Workspace admins and Site admins see **Copy to Workbench** on a connector
+skill's page. It makes a private draft from the version a site admin approved, under the skill's
+own name, to edit and save as a Workspace or personal skill of your own. The draft remembers where
+it came from (the connector, the skill and the approved version) and never updates from the
+connector: later changes by the connector, and a site admin's later approvals, do not reach it.
+Kaiju records each copy in the audit log.
+
+**Scanner updates.** When Kaiju's skill scanner learns new rules it scans approved connector
+skills again, like the other Catalog skills. A version that now fails the scan is suspended: runs
+leave it out until a site admin decides again.
+
 ## Apps in answers
 
 Some connector tools return an app: an interactive card (a table explorer, a picker, a chart)

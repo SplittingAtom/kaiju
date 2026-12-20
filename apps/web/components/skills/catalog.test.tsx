@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { renderTeam, stubApi } from "../admin/testing";
 import { CatalogDetailPage } from "./catalog-detail-page";
 import { CatalogTab } from "./catalog-tab";
@@ -191,5 +192,80 @@ describe("Catalog detail", () => {
       pinMode: "within_major",
       access: "default_on",
     });
+  });
+});
+
+describe("Connector skills (KOBE-1020, MS-1)", () => {
+  const connector = { id: "c-1", name: "crm" };
+  const connectorCard = card("crm-report", { publisher: "connector", connector });
+  let assign: ReturnType<typeof vi.fn>;
+  beforeEach(() => {
+    assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+  });
+
+  it("badges the card and filters by connector", async () => {
+    const calls = stubApi({
+      "GET /v1/skills/catalog": [
+        200,
+        { skills: [connectorCard, card("plain")], tags: [], connectors: [connector] },
+      ],
+      "GET /v1/skills/catalog?connector=c-1": [
+        200,
+        { skills: [connectorCard], tags: [], connectors: [connector] },
+      ],
+    });
+    const { container } = renderTeam(<CatalogTab />, MEMBER);
+    expect(await screen.findByText("From connector crm")).toBeTruthy();
+    await expectNoAxeViolations(container);
+    await userEvent.selectOptions(await screen.findByLabelText("From connector"), "crm");
+    await waitFor(() => expect(screen.queryByRole("link", { name: "plain" })).toBeNull());
+    expect(calls.map((c) => c.url)).toContain("/v1/skills/catalog?connector=c-1");
+  });
+
+  const detail = (over: Record<string, unknown>) => ({
+    ...connectorCard,
+    skill_md: null,
+    files: [],
+    versions: [],
+    authoritative_scorecard: null,
+    license: null,
+    egress: [],
+    packages: {},
+    maintainers: [],
+    agents: [],
+    can_request_egress: false,
+    upstream: { uri: "skill://crm/crm-report/SKILL.md", manifest_hash: "a".repeat(64) },
+    ...over,
+  });
+
+  it("shows no Install, and Copy to Workbench opens the draft for an admin", async () => {
+    const calls = stubApi({
+      "GET /v1/skills/catalog/id-crm-report": [200, detail({ can_copy_to_workbench: true })],
+      "POST /v1/skills/drafts/copy-connector-skill": [
+        201,
+        { draft: { id: "d-9", name: "crm-report", shared: false, mine: true, rev: 1 } },
+      ],
+    });
+    const { container } = renderTeam(<CatalogDetailPage skillId="id-crm-report" />, {
+      role: "team_admin",
+      permissions: ["team.read", "team.skills.publish"],
+    });
+    expect(await screen.findByText("skill://crm/crm-report/SKILL.md")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /install/i })).toBeNull();
+    await expectNoAxeViolations(container);
+    await userEvent.click(screen.getByRole("button", { name: "Copy to Workbench" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/me/skills/drafts/d-9"));
+    const post = calls.find((c) => c.method === "POST");
+    expect(JSON.parse(String(post?.body))).toEqual({ skillId: "id-crm-report" });
+  });
+
+  it("offers no copy to a member", async () => {
+    stubApi({
+      "GET /v1/skills/catalog/id-crm-report": [200, detail({ can_copy_to_workbench: false })],
+    });
+    renderTeam(<CatalogDetailPage skillId="id-crm-report" />, MEMBER);
+    expect(await screen.findByText(/It is installed wherever that connector is on/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy to Workbench" })).toBeNull();
   });
 });

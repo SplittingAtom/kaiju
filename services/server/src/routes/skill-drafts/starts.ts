@@ -6,9 +6,12 @@ import { createBlankDraft } from "../../skills/drafts/service.js";
 import { startFromTemplate, type StartResult } from "../../skills/drafts/starts.js";
 import { saveWorkspaceSkill } from "../../skills/drafts/from-workspace.js";
 import { startFork } from "../../skills/drafts/fork.js";
+import { copyConnectorSkill } from "../../skills/drafts/copy-connector.js";
+import { siteRoleAllows, teamRoleAllows } from "../../authz/permissions.js";
 import type { WorkspaceSync } from "../../workspace-sync/index.js";
 import {
   NO_DRAFTS,
+  copyConnectorSkillSchema,
   createSchema,
   draftJson,
   error,
@@ -71,6 +74,36 @@ export function draftStartRoutes(
     );
     if (!result.ok && result.error === "source_not_found")
       return error(c, 404, "not_found", "No such skill version to copy.");
+    if (!result.ok && result.error === "source_unavailable")
+      return error(c, 409, "source_unavailable", "That version's files can't be copied yet.");
+    if (!result.ok && result.error === "blocklisted")
+      return error(c, 422, "skill_blocklisted", "That version is on the site's blocklist.");
+    return started(c, result as StartResult);
+  });
+
+  // Copy to Workbench (KOBE-1020, MS-1): an approved connector skill as a detached draft that
+  // records its origin. Team admins and Site admins; no install needed.
+  app.post("/copy-connector-skill", async (c) => {
+    if (!mayStart(c)) return error(c, 403, "forbidden", NO_DRAFTS);
+    if (
+      !teamRoleAllows(c.get("team").role, "team.skills.installs.manage") &&
+      !siteRoleAllows(c.get("siteRole"), "site.skills.catalog.manage")
+    )
+      return error(
+        c,
+        403,
+        "forbidden",
+        "Only Workspace admins and Site admins can copy a connector skill.",
+      );
+    const body = copyConnectorSkillSchema.safeParse(await json(c));
+    if (!body.success)
+      return error(c, 400, "invalid_request", "Give skillId and, optionally, semver and a name.");
+    if (!deps.blobs) return error(c, 503, "skills_unavailable", "Skill storage is not configured.");
+    if (!(await hitRateLimit(db, `skill-upload:${c.get("user").id}`, SKILL_UPLOAD_RATE)))
+      return error(c, 429, "rate_limited", "Too many copies. Wait a few minutes and try again.");
+    const result = await copyConnectorSkill(ctxOf(c), { db, blobs: deps.blobs }, body.data);
+    if (!result.ok && result.error === "source_not_found")
+      return error(c, 404, "not_found", "No such approved connector skill to copy.");
     if (!result.ok && result.error === "source_unavailable")
       return error(c, 409, "source_unavailable", "That version's files can't be copied yet.");
     if (!result.ok && result.error === "blocklisted")

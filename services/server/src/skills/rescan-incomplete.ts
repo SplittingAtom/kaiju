@@ -32,7 +32,7 @@ interface Clock {
  * What to do with a row whose rescan didn't finish now: start its clock (first time under this
  * rule set), suspend it (the period is over), or nothing (still within the period).
  */
-function decide(ctx: RowContext, cur: Clock): "start" | "suspend" | "wait" | null {
+export function decide(ctx: RowContext, cur: Clock): "start" | "suspend" | "wait" | null {
   if (!isStale(cur.ruleSet, ctx.ruleSet)) return null;
   if (cur.rescanIncompleteSince === null || cur.rescanIncompleteRuleSet !== ctx.ruleSet)
     return "start";
@@ -41,7 +41,7 @@ function decide(ctx: RowContext, cur: Clock): "start" | "suspend" | "wait" | nul
   return elapsed >= ctx.incompleteSuspendAfterMs ? "suspend" : "wait";
 }
 
-const startClock = (ctx: RowContext) => ({
+export const startClock = (ctx: RowContext) => ({
   rescanIncompleteSince: new Date(),
   rescanIncompleteRuleSet: ctx.ruleSet,
 });

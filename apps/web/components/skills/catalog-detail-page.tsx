@@ -31,6 +31,7 @@ import { CatalogMemberActions } from "./catalog-member";
 import { SkillUsagePanel } from "./skill-usage-panel";
 import { RetirePanel } from "./retire-panel";
 import { catalogHref } from "./catalog-tab";
+import { ConnectorSkillSection } from "./catalog-connector";
 import { shownCount, shownShare, windowLabel } from "../../lib/skills/catalog-api";
 import { TeamStateBadges } from "./catalog-tab";
 import { visibleText } from "../../lib/admin/visible-text";
@@ -105,7 +106,7 @@ function RetireWithCandidates(props: {
   readonly name: string;
 }) {
   const { state } = useResource(() =>
-    listCatalog(props.teamId, { q: "", tag: null, sort: "name" }),
+    listCatalog(props.teamId, { q: "", tag: null, sort: "name", connector: null }),
   );
   const candidates =
     state.status === "ready" ? state.data.skills.map((c) => ({ id: c.id, name: c.name })) : [];
@@ -140,6 +141,7 @@ export function CatalogDetailPage({ skillId }: { readonly skillId: string }) {
             />
             <p className="flex flex-wrap gap-2">
               <TeamStateBadges card={d} />
+              {d.connector && <Badge>From connector {visibleText(d.connector.name)}</Badge>}
               {d.topics.map((t) => (
                 <Badge key={t}>{t}</Badge>
               ))}
@@ -161,8 +163,17 @@ export function CatalogDetailPage({ skillId }: { readonly skillId: string }) {
               </Notice>
             )}
             <MutationStatus error={mutation.error} notice={mutation.notice} />
-            <CatalogMemberActions detail={d} teamId={teamId} mutation={mutation} onDone={reload} />
-            {mayInstall && (
+            {d.connector ? (
+              <ConnectorSkillSection detail={d} teamId={teamId} />
+            ) : (
+              <CatalogMemberActions
+                detail={d}
+                teamId={teamId}
+                mutation={mutation}
+                onDone={reload}
+              />
+            )}
+            {mayInstall && !d.connector && (
               <CatalogInstall
                 detail={d}
                 teamId={teamId}

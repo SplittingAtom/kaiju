@@ -50,6 +50,11 @@ export const forkSchema = z.strictObject({
   ]),
   name: z.string().regex(NAME).optional(),
 });
+export const copyConnectorSkillSchema = z.strictObject({
+  skillId: z.uuid(),
+  semver: semverSchema.optional(),
+  name: z.string().regex(NAME).optional(),
+});
 export const fromWorkspaceSchema = z.strictObject({
   threadId: z.uuid(),
   folder: z.string().regex(NAME),

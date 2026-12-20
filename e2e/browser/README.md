@@ -303,6 +303,17 @@ authorization server consents without a login page (the e2e fake `e2e/lib/fake-o
 reachable from both the browser and the cluster); without it the spec skips. No tokens:
 `npx playwright test connector-oauth`.
 
+## Connector skills (`connector-skills.spec.ts`, KOBE-1020)
+
+A Site admin Re-probes a connector that ships two skills, reviews and approves the one that
+changes, sees it in the Catalog under the **From connector** filter (Copy to Workbench opens a
+draft), then the fixture changes and the next Re-probe holds the change for review while the
+approved version stays. The server is `e2e/lib/fake-skills-mcp.cjs` (node only). Set
+`KAIJU_SKILLS_URL` (its MCP URL as mcp-proxy reaches it) and `KAIJU_SKILLS_FIXTURE` (its base
+URL as the runner reaches it, for `/_drift` and `/_reset`); `KAIJU_SKILLS_CONNECTOR` names the
+connector (default `e2e-skills`, registered when missing). Without the first two it skips. No
+tokens: `npx playwright test connector-skills`.
+
 ## Console homes: Needs your attention (KOBE-850)
 
 `admin-attention.spec.ts`: `KAIJU_USER` (a Team admin and site Owner or Admin) uploads a team skill

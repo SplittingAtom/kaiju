@@ -40,11 +40,15 @@ export interface CatalogCard {
     readonly myAdd?: { readonly semver: string; readonly pinMode: string } | null;
     readonly blocked: boolean;
   };
+  /** The connector a connector skill is bound to (KOBE-1020); null for the rest. */
+  readonly connector?: { readonly id: string; readonly name: string } | null;
 }
 
 export interface CatalogPage {
   readonly skills: readonly CatalogCard[];
   readonly tags: readonly string[];
+  /** Connectors with skills in the catalog, for the From connector filter (KOBE-1020). */
+  readonly connectors?: readonly { readonly id: string; readonly name: string }[];
   /** The team switch "Members may add catalog skills for themselves" (KOBE-338). */
   readonly membersMayAdd?: boolean;
   readonly usageWindow?: UsageWindow;
@@ -82,12 +86,18 @@ export interface CatalogDetail extends CatalogCard {
   readonly replacement?: { readonly id: string; readonly name: string } | null;
   /** The caller may deprecate it (a maintainer or Site admin). */
   readonly canDeprecate?: boolean;
+  /** A connector skill's upstream URI and reviewed manifest hash (KOBE-1020). */
+  readonly upstream?: { readonly uri: string; readonly manifestHash: string } | null;
+  /** The caller may Copy to Workbench (a connector skill, for Workspace and Site admins). */
+  readonly canCopyToWorkbench?: boolean;
 }
 
 export interface CatalogFilter {
   readonly q: string;
   readonly tag: string | null;
   readonly sort: CatalogSort;
+  /** Only the skills of this connector (id); absent: all. */
+  readonly connector?: string | null;
 }
 
 export function catalogQuery(f: CatalogFilter): string {
@@ -95,6 +105,7 @@ export function catalogQuery(f: CatalogFilter): string {
   if (f.q.trim()) p.set("q", f.q.trim());
   if (f.tag) p.set("tag", f.tag);
   if (f.sort !== "name") p.set("sort", f.sort);
+  if (f.connector) p.set("connector", f.connector);
   const s = p.toString();
   return s ? `?${s}` : "";
 }

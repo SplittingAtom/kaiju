@@ -24,6 +24,7 @@ import { querySchema as catalogQuerySchema } from "../../../routes/skill-catalog
 import {
   createSchema,
   forkSchema,
+  copyConnectorSkillSchema,
   fromWorkspaceSchema,
   manifestChoiceSchema,
   patchSchema,
@@ -908,6 +909,12 @@ const draftDetails: Readonly<Record<string, CatalogDetail>> = {
     status: 201,
     response: SkillDraftEnvelope,
     errors: ["404", "409", "413", "422", "429", "503"],
+  },
+  "post /v1/skills/drafts/copy-connector-skill": {
+    body: named("CopyConnectorSkillBody", copyConnectorSkillSchema),
+    status: 201,
+    response: SkillDraftEnvelope,
+    errors: ["403", "404", "409", "422", "429", "503"],
   },
   "post /v1/skills/drafts/from-workspace": {
     body: named("SkillDraftFromWorkspaceBody", fromWorkspaceSchema),

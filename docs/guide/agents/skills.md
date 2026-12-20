@@ -17,7 +17,10 @@ Open **Skills** in the top bar (`/me/skills`). It has four tabs:
 
 - **Catalog**: the site's Skill Registry. Search, sort, and read each skill's details, evals and
   license. Team admins press **Install skill** (**Install in this team**) to add one to the team;
-  a team setting can let contributors install too.
+  a team setting can let contributors install too. The **From connector** filter shows the skills
+  that connectors ship; they come with their connector and have no **Install** button, but
+  admins can **Copy to Workbench** to make a detached draft of one (see
+  [Skills from connectors](../connectors-and-apps.md#skills-from-connectors)).
 - **Team**: the team's skills. A team admin sets each one's access: **Required (always loaded)**,
   **On by default (members may turn it off)**, **Available (members turn it on)** or **Hidden (only
   agents that name it)**, and whether it tracks the latest version.

@@ -518,6 +518,7 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "sandbox.volume_rebuilt": ["reason"],
   "sandbox.web_search_refused": ["reason"],
   "skill.catalog.blocked": ["name"],
+  "skill.catalog.copied_to_workbench": ["name"],
   "skill.catalog.configured": ["name"],
   "skill.catalog.pin_moved": ["from", "name", "to"],
   "skill.catalog.removed": ["name"],
