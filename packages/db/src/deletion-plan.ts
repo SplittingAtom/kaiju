@@ -341,6 +341,11 @@ export const SITE_REFERENCE_PLAN: Readonly<Partial<Record<SiteWideTable, SiteRef
     note: "site configuration naming a team role; audited",
   },
   budget_alerts: { disposition: "keep", step: null, note: "insert-only history" },
+  connector_skill_optout_summary: {
+    disposition: "delete",
+    step: "settlement",
+    note: "the Workspace's line in the Site admin's opt-out summary (KOBE-1027); no audit",
+  },
   site_skill_settings: {
     disposition: "keep",
     step: null,

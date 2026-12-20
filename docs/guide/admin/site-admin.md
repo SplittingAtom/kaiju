@@ -511,6 +511,14 @@ whether one stopped (see the install guide's "Workspace deletion").
   since you opened the review, **Approve** and **Reject** say so: reload and look again. Reviews,
   approvals and rejections are in the **Audit** (`mcp.connector.skill_fetched`,
   `mcp.connector.skill_approved`, `mcp.connector.skill_rejected`).
+- **Workspaces that turned a connector skill off.** On a connector skill's page in the Skill
+  Catalog, Site admins see **Turned off in _N_ Workspaces**; open it for the names of those
+  Workspaces (a Workspace admin turns a skill off with **Turn off in this Workspace**, see
+  [Team admin](team-admin.md#skills-from-connectors)). With none, the page says "No Workspace
+  turned this skill off." Kaiju keeps only each Workspace's name here, never the reason its admin
+  gave or who turned it off, and updates it when a Workspace turns the skill off or on again and
+  each time the connector's skills are synced; a Workspace being deleted leaves the list. Workspace
+  admins and members never see other Workspaces' names.
 - **App write grants.** Team admins may let one app call one Write tool (see
   [Team admin](team-admin.md)). Approving a changed tool whose input schema or annotations
   changed, or a changed app template, removes those grants in every team, so the review says

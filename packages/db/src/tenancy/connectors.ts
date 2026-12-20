@@ -27,6 +27,7 @@ export const connectors = defineDomain({
     "connector_prompts",
     "connector_skill_reviews",
     "connector_skill_syncs",
+    "connector_skill_optout_summary",
   ],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no
@@ -52,6 +53,17 @@ export const connectors = defineDomain({
     // Connector sync jobs (KOBE-1019, MS-D): connector id, cursor and counts; no team data (the
     // cursor is a team id used only as a position). Kept as the record.
     connector_skill_syncs: ["SELECT", "INSERT", "UPDATE"],
+    // Which Workspaces turned off each connector skill (KOBE-1027): team id and Workspace name
+    // only, refreshed by the sync and each opt-out change, so rows are replaced and deleted.
+    connector_skill_optout_summary: ALL_PRIVILEGES,
   },
-  teamReferencing: {},
+  teamReferencing: {
+    connector_skill_optout_summary:
+      "(KOBE-1020/1027, user-approved 2026-12-20; CLAUDE.md) Which Workspaces turned off each " +
+      "connector skill: team id and Workspace name only (no reason, no member, no other team " +
+      "data), copied from team_skill_optouts by the connector skill sync inside each " +
+      "Workspace's withTeam() and by Turn off / Turn on again; read only by Site admins on the " +
+      "skill's Catalog page. ON DELETE CASCADE with the team; the deletion's settlement drops " +
+      "the rows first. Only skill-sync/optout-summary.ts names it (guard test).",
+  },
 });

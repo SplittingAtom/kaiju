@@ -58,6 +58,12 @@ export const sitePlatformAreas: readonly CatalogArea[] = [
         CONNECTORS,
       ],
       [
+        "get",
+        "/v1/site/connectors/{id}/catalog-skills/{skillId}/optouts",
+        "List the Workspaces that turned a connector Catalog skill off",
+        "Site admins (`site.connectors.manage`). Count and Workspace names only (KOBE-1027).",
+      ],
+      [
         "post",
         "/v1/site/connectors/{id}/skills/{skillId}/approve",
         "Approve a connector skill's reviewed manifest",

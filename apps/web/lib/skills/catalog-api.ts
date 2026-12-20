@@ -90,6 +90,14 @@ export interface CatalogDetail extends CatalogCard {
   readonly upstream?: { readonly uri: string; readonly manifestHash: string } | null;
   /** The caller may Copy to Workbench (a connector skill, for Workspace and Site admins). */
   readonly canCopyToWorkbench?: boolean;
+  /** The caller may see which Workspaces turned this connector skill off (Site admins, KOBE-1027). */
+  readonly canSeeOptouts?: boolean;
+}
+
+/** The Workspaces that turned a connector skill off (KOBE-1027): Site admins only. */
+export interface ConnectorSkillOptouts {
+  readonly count: number;
+  readonly workspaces: readonly { readonly id: string; readonly name: string }[];
 }
 
 export interface CatalogFilter {
@@ -116,6 +124,16 @@ export function listCatalog(teamId: string, f: CatalogFilter): Promise<ApiResult
 
 export function getCatalogSkill(teamId: string, id: string): Promise<ApiResult<CatalogDetail>> {
   return apiRequest(`/v1/skills/catalog/${encodeURIComponent(id)}`, { teamId });
+}
+
+/** "Turned off in N Workspaces" for a connector skill's Catalog page (Site admins, KOBE-1027). */
+export function getConnectorSkillOptouts(
+  connectorId: string,
+  skillId: string,
+): Promise<ApiResult<ConnectorSkillOptouts>> {
+  return apiRequest(
+    `/v1/site/connectors/${encodeURIComponent(connectorId)}/catalog-skills/${encodeURIComponent(skillId)}/optouts`,
+  );
 }
 
 /** Asks this team's admins to enable `domain` (D28): the same request as the chat's notice. */

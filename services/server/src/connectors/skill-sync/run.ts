@@ -24,6 +24,7 @@ import {
 import type { Logger } from "pino";
 import { recordAudit } from "../../audit/record.js";
 import { withLockConnection } from "../../lock-connections.js";
+import { refreshOptoutSummary } from "./optout-summary.js";
 import { syncConnectorSkillsInTeam, type ConnectorTeamStep, type AddCause } from "./team.js";
 
 /**
@@ -96,6 +97,8 @@ async function syncTeam(db: KaijuDb, job: Job, teamId: string): Promise<void> {
       job.connectorId,
       CAUSE[job.reason],
     );
+    // The Site admin's opt-out summary (KOBE-1027): this Workspace's line, refreshed every sync.
+    await refreshOptoutSummary(tx, teamId, job.connectorId);
     const moved = await tx
       .update(connectorSkillSyncs)
       .set({

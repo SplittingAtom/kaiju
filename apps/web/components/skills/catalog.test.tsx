@@ -269,3 +269,71 @@ describe("Connector skills (KOBE-1020, MS-1)", () => {
     expect(screen.queryByRole("button", { name: "Copy to Workbench" })).toBeNull();
   });
 });
+
+describe("Workspaces that turned a connector skill off (KOBE-1027)", () => {
+  const connector = { id: "c-1", name: "crm" };
+  const detail = (over: Record<string, unknown>) => ({
+    ...card("crm-report", { publisher: "connector", connector }),
+    skill_md: null,
+    files: [],
+    versions: [],
+    authoritative_scorecard: null,
+    license: null,
+    egress: [],
+    packages: {},
+    maintainers: [],
+    agents: [],
+    can_request_egress: false,
+    upstream: null,
+    ...over,
+  });
+  const OPTOUTS = "GET /v1/site/connectors/c-1/catalog-skills/id-crm-report/optouts";
+
+  it("shows a Site admin the count and, opened, the Workspace names", async () => {
+    stubApi({
+      "GET /v1/skills/catalog/id-crm-report": [200, detail({ can_see_optouts: true })],
+      [OPTOUTS]: [
+        200,
+        {
+          count: 2,
+          workspaces: [
+            { id: "t-1", name: "Finance" },
+            { id: "t-2", name: "Sales" },
+          ],
+        },
+      ],
+    });
+    const { container } = renderTeam(<CatalogDetailPage skillId="id-crm-report" />, {
+      role: "team_admin",
+      permissions: ["team.read"],
+    });
+    const summary = await screen.findByText("Turned off in 2 Workspaces");
+    await userEvent.click(summary);
+    const list = screen.getByRole("list", { name: "Workspaces that turned this skill off" });
+    expect(list.textContent).toContain("Finance");
+    expect(list.textContent).toContain("Sales");
+    await expectNoAxeViolations(container);
+  });
+
+  it("says so when no Workspace turned it off", async () => {
+    stubApi({
+      "GET /v1/skills/catalog/id-crm-report": [200, detail({ can_see_optouts: true })],
+      [OPTOUTS]: [200, { count: 0, workspaces: [] }],
+    });
+    renderTeam(<CatalogDetailPage skillId="id-crm-report" />, MEMBER);
+    expect(await screen.findByText("No Workspace turned this skill off.")).toBeTruthy();
+  });
+
+  it("never asks for it, nor shows it, to anyone else", async () => {
+    const calls = stubApi({
+      "GET /v1/skills/catalog/id-crm-report": [200, detail({ can_see_optouts: false })],
+    });
+    renderTeam(<CatalogDetailPage skillId="id-crm-report" />, {
+      role: "team_admin",
+      permissions: ["team.read", "team.skills.installs.manage"],
+    });
+    expect(await screen.findByText(/It is installed wherever that connector is on/)).toBeTruthy();
+    expect(screen.queryByText(/Turned off in/)).toBeNull();
+    expect(calls.map((c) => c.url).filter((u) => u.includes("/optouts"))).toEqual([]);
+  });
+});
