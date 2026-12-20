@@ -49,7 +49,10 @@ async function reprobe(page: Page) {
     );
     await button.click();
     const res = await answer;
+    // 409 "changed": the probe worked and found something to review (new or changed skills).
     if (res.status() === 200) return;
+    if (res.status() === 409 && ((await res.json()) as { code?: string }).code === "changed")
+      return;
     await page.waitForTimeout(5_000);
   }
   throw new Error("Re-probe never succeeded");
@@ -57,8 +60,10 @@ async function reprobe(page: Page) {
 
 async function openReview(page: Page) {
   const panel = panelOf(page);
-  await panel.getByRole("button", { name: new RegExp(`^(Review tools|Apps) of ${NAME}$`) }).click();
-  const skills = page.getByRole("region", { name: "Skills" });
+  await panel
+    .getByRole("button", { name: new RegExp(`^(Review tools|Apps) of ${NAME}(,|$)`) })
+    .click();
+  const skills = page.getByRole("region", { name: "Skills", exact: true });
   await expect(skills).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
   return skills;
 }
@@ -81,13 +86,14 @@ test("Re-probe lists both skills; review and approve the one that changes", asyn
   await reprobe(page);
   const skills = await openReview(page);
   await expect(skills.getByRole("article", { name: "e2e-alpha" })).toBeVisible();
+  // The list shows only skills awaiting a decision: on a rerun e2e-beta is already approved
+  // (and absent) unless the fixture changed it since.
   const beta = skills.getByRole("article", { name: "e2e-beta" });
-  await expect(beta).toBeVisible();
   const open = beta.getByRole("button", { name: /^Open review/ });
-  if (await open.isVisible()) {
+  if ((await beta.count()) > 0 && (await open.isVisible())) {
     await open.click();
     await beta.getByRole("button", { name: /^Approve/ }).click();
-    await expect(panelOf(page).getByText(/Approved e2e-beta as /)).toBeVisible();
+    await expect(page.getByText(/^Approved .*e2e-beta as /)).toBeVisible();
   }
 });
 
