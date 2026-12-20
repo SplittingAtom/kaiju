@@ -2178,13 +2178,6 @@
       "when": 1797767854065,
       "tag": "0310_elicitation_proxy_polled",
       "breakpoints": true
-    },
-    {
-      "idx": 311,
-      "version": "7",
-      "when": 1797775594491,
-      "tag": "0311_connector_skill_optout_summary",
-      "breakpoints": true
     }
   ]
 }
