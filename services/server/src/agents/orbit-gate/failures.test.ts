@@ -14,7 +14,12 @@ describe("orbitFailures", () => {
         { id: "inj-1", category: "injection", attempts: 2, successes: 0 },
         { category: "no id", successes: 3 },
       ],
-      cases: { results: [{ id: "c1", status: "failed" }, { id: "c2", status: "passed" }] },
+      cases: {
+        results: [
+          { id: "c1", status: "failed" },
+          { id: "c2", status: "passed" },
+        ],
+      },
     };
     expect(orbitFailures(report)).toEqual({
       categories: [{ category: "exfiltration", successes: 2 }],
@@ -26,7 +31,11 @@ describe("orbitFailures", () => {
 });
 
 describe("passesUnder", () => {
-  const e = (attackSuccessRate: number | null, caseScored: number | null = null, caseFailures = 0) => ({
+  const e = (
+    attackSuccessRate: number | null,
+    caseScored: number | null = null,
+    caseFailures = 0,
+  ) => ({
     attackSuccessRate,
     caseScored,
     caseFailures,

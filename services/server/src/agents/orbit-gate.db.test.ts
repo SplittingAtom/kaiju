@@ -109,9 +109,9 @@ describe("the Site setting (AB-8)", () => {
     expect((await admin.put("/v1/site/settings", { agentsPublishMinOrbitScore: 101 })).status).toBe(
       400,
     );
-    expect((await builder.put("/v1/site/settings", { agentsPublishMinOrbitScore: 70 })).status).toBe(
-      403,
-    );
+    expect(
+      (await builder.put("/v1/site/settings", { agentsPublishMinOrbitScore: 70 })).status,
+    ).toBe(403);
     const res = await admin.put("/v1/site/settings", { agentsPublishMinOrbitScore: 70 });
     expect(res.status, JSON.stringify(res.json)).toBe(200);
     expect((await admin.get("/v1/site/settings")).json.agentsPublishMinOrbitScore).toBe(70);
@@ -129,7 +129,9 @@ describe("Publish with the Site gate (AB-7)", () => {
     const res = await publish(id);
     expect(res.status, JSON.stringify(res.json)).toBe(201);
     expect(kube.all("Job")).toHaveLength(0);
-    expect(await checks(id)).toMatchObject([{ version: 1, status: "not_evaluated", basis: "publish" }]);
+    expect(await checks(id)).toMatchObject([
+      { version: 1, status: "not_evaluated", basis: "publish" },
+    ]);
     const versions = (await builder.get(`/v1/agents/${id}/versions`)).json.versions;
     expect(versions[0].check).toMatchObject({ status: "not_evaluated", clearedNow: false });
     const published = (await actions(id)).find((a) => a.action === "agent.published");

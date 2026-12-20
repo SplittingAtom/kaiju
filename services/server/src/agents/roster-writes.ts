@@ -57,8 +57,7 @@ export type RosterError = Extract<
   | "orbit_check_required"
 >;
 export type RosterResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: RosterError; readonly version?: number };
+  { ok: true; value: T } | { ok: false; error: RosterError; readonly version?: number };
 
 const fail = (error: RosterError): { ok: false; error: RosterError } => ({ ok: false, error });
 

@@ -107,8 +107,7 @@ async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
     return { ok: false, error: "orbit_check_required", version: agent.currentVersion };
   }
   const source =
-    checks.findLast((c) => input.orbit === undefined || cleared([c], input.orbit.minScore)) ??
-    null;
+    checks.findLast((c) => input.orbit === undefined || cleared([c], input.orbit.minScore)) ?? null;
   const location: AgentLocation =
     target === "team" ? { scope: "team", teamId: teamId ?? "" } : { scope: "gallery" };
   const created = await insertAgent(tx, location, {

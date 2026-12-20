@@ -13,7 +13,12 @@ import { gatewayModelId, listOrbitModelOptions, pickOrbitModel } from "../orbit/
 import { orbitMcpToolNames } from "../orbit/mcp-tools.js";
 import { mapAgentVersionToOrbit, orbitExportToYaml } from "../orbit/orbit-export.js";
 import { cleared, versionChecks, type VersionCheck } from "../orbit-gate/checks.js";
-import { evalScores, orbitFailures, passesUnder, type OrbitFailures } from "../orbit-gate/failures.js";
+import {
+  evalScores,
+  orbitFailures,
+  passesUnder,
+  type OrbitFailures,
+} from "../orbit-gate/failures.js";
 import { readPublishMinOrbitScore } from "../orbit-gate/min-score.js";
 import {
   changesOf,
@@ -397,7 +402,9 @@ export async function gatePublish(input: GateInput): Promise<GateOutcome> {
     return { kind: "publish_error", error: "unchanged" };
   }
   const rules = rulesOf(plan);
-  const latest = team ? await freshEval(db, team.id, agent, toolManifest, input.rollbackFrom) : null;
+  const latest = team
+    ? await freshEval(db, team.id, agent, toolManifest, input.rollbackFrom)
+    : null;
 
   if (input.override) {
     if (!input.override.siteAdmin) {
@@ -492,7 +499,7 @@ export async function gatePublish(input: GateInput): Promise<GateOutcome> {
     { definition: plan.definition, widened: plan.changes.classification.widened },
     toolManifest,
     {
-    requestedFor: "publish",
+      requestedFor: "publish",
       minScore: rules.minScore,
       threshold: rules.ceiling ?? 1,
     },
@@ -501,7 +508,10 @@ export async function gatePublish(input: GateInput): Promise<GateOutcome> {
 
 /** Exports the content as Orbit YAML and starts the eval Job (202). */
 export async function startEval(
-  input: Pick<GateInput, "db" | "runner" | "background" | "userId" | "agent" | "location" | "rollbackFrom">,
+  input: Pick<
+    GateInput,
+    "db" | "runner" | "background" | "userId" | "agent" | "location" | "rollbackFrom"
+  >,
   team: TeamRef,
   content: { readonly definition: AgentDefinition; readonly widened: boolean },
   toolManifest: ToolManifest,

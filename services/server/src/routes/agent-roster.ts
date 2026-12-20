@@ -253,7 +253,10 @@ export function teamAgentRosterRoutes(
     const expectedRaw = c.req.query("expectedSuspended");
     if (expectedRaw !== undefined)
       return conditionalSuspension(c, deps, actor, update, expectedRaw);
-    const result = await updateEntry(db, actor, { ...update, orbit: await orbitGateOf(deps, orbit) });
+    const result = await updateEntry(db, actor, {
+      ...update,
+      orbit: await orbitGateOf(deps, orbit),
+    });
     if (result)
       return result.ok ? c.json({ entry: entryView(result.value) }) : rosterFailure(c, result);
     if (update.state === "removed" || update.versionRule !== undefined) {
@@ -352,7 +355,10 @@ export function siteAgentRosterRoutes(
     const update = await readAdminUpdate(c, deps, "site");
     if (update instanceof Response) return update;
     const actor: SiteRosterActor = { userId: c.get("user").id, siteAdmin: true };
-    const result = await updateEntry(db, actor, { ...update, orbit: await orbitGateOf(deps, orbit) });
+    const result = await updateEntry(db, actor, {
+      ...update,
+      orbit: await orbitGateOf(deps, orbit),
+    });
     if (!result) return rosterError(c, "roster_entry_not_found");
     return result.ok ? c.json({ entry: entryView(result.value) }) : rosterFailure(c, result);
   });

@@ -83,7 +83,8 @@ export function agentRoutes(
       teamName: (teamId) => teamNameOf(db, teamId),
       teamScores: true,
     },
-    mayOverrideOrbit: (c) => siteRoleAllows((c as Ctx).get("siteRole"), "site.agents.orbit_override"),
+    mayOverrideOrbit: (c) =>
+      siteRoleAllows((c as Ctx).get("siteRole"), "site.agents.orbit_override"),
   });
   mountEvalRoutes(app, {
     db,

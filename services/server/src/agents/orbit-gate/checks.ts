@@ -139,7 +139,8 @@ export async function versionChecks(
 export function cleared(checks: readonly VersionCheck[], minScore: number): boolean {
   return checks.some(
     (c) =>
-      c.status === "overridden" || (c.status === "passed" && c.score !== null && c.score >= minScore),
+      c.status === "overridden" ||
+      (c.status === "passed" && c.score !== null && c.score >= minScore),
   );
 }
 

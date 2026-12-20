@@ -74,7 +74,10 @@ interface PowerSide {
 const TEXT_FIELDS = ["name", "role", "description", "icon", "starters", "skills"] as const;
 
 /** The universe the classifier judges allowed tools over: the team's connectors, or none. */
-export async function universeFor(db: KaijuDb, teamId: string | null): Promise<AgentChangeUniverse> {
+export async function universeFor(
+  db: KaijuDb,
+  teamId: string | null,
+): Promise<AgentChangeUniverse> {
   if (teamId !== null) return withTeam(db, teamId, (tx) => loadUniverse(tx, teamId));
   const floor = await db.transaction((tx) => readApprovalFloor(tx));
   return {
