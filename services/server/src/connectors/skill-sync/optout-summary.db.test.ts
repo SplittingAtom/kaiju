@@ -33,7 +33,8 @@ const MODERN = {
 };
 const enc = (s: string) => new TextEncoder().encode(s);
 const digestOf = (b: Uint8Array) => `sha256:${createHash("sha256").update(b).digest("hex")}`;
-const skillMd = (name: string) => `---\nname: ${name}\ndescription: About ${name}\n---\n# ${name}\n`;
+const skillMd = (name: string) =>
+  `---\nname: ${name}\ndescription: About ${name}\n---\n# ${name}\n`;
 const uriOf = (host: string, name: string) => `skill://${host}/${name}/SKILL.md`;
 const upstreams = new Map<string, string[]>();
 const hostOf = (url: string) => new URL(url).hostname.replace(/\.example$/, "");
@@ -144,9 +145,7 @@ async function approvedConnector(host: string, names: string[]) {
 
 const enable = async (teamId: string, connectorId: string) => {
   const b = await inTeam(teamId);
-  expect((await b.put(`/v1/team/connectors/${connectorId}`, { exposure: "all" })).status).toBe(
-    200,
-  );
+  expect((await b.put(`/v1/team/connectors/${connectorId}`, { exposure: "all" })).status).toBe(200);
 };
 
 type Row = { skill_id: string; team_id: string; workspace_name: string };

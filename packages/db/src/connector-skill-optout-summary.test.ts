@@ -35,7 +35,8 @@ const SOURCE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs|sql|sh|bash|py)$/;
 const TEST_CODE = /(?:\.test\.[a-z]+$|(?:^|\/)(?:testing|test-support|__tests__)\/)/;
 const MIGRATION = /^packages\/db\/drizzle\//;
 const NAMES_TABLE = /connector_skill_optout_summary|connectorSkillOptoutSummary/i;
-const USES_MODULE = /\b(?:refreshOptoutSummary|dropOptoutSummaryOf|optoutSummaryFor)\b|\/optout-summary\.js/;
+const USES_MODULE =
+  /\b(?:refreshOptoutSummary|dropOptoutSummaryOf|optoutSummaryFor)\b|\/optout-summary\.js/;
 
 function withoutComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:\\])\/\/[^\n]*/g, "$1");

@@ -1,4 +1,4 @@
-import { sql, teamStateIn, WORKING_TEAM_STATES, type KaijuDb, type KaijuTx } from "@kaiju/db";
+import { sql, WORKING_TEAM_STATES, type KaijuDb, type KaijuTx } from "@kaiju/db";
 
 /**
  * The connector skill opt-out summary (KOBE-1027; CLAUDE.md tenancy exception KOBE-1020/1027,
@@ -71,7 +71,10 @@ export async function optoutSummaryFor(
       FROM connector_skill_optout_summary s
       JOIN teams ON teams.id = s.team_id
      WHERE s.connector_id = ${connectorId} AND s.skill_id = ${skillId}
-       AND ${teamStateIn(WORKING_TEAM_STATES)}
+       AND teams.state::text IN (${sql.join(
+         WORKING_TEAM_STATES.map((st) => sql`${st}`),
+         sql`, `,
+       )})
      ORDER BY lower(s.workspace_name), s.team_id`);
   return {
     count: rows.length,
