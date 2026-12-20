@@ -18,6 +18,11 @@ import { AgentDraftEventsContext } from "./use-agent-draft";
  */
 useAgentBuilderStubs();
 
+const AGENT_UUID = "0b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f";
+const ADA_UUID = "1b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f";
+const DANA_UUID = "2b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f";
+const RUN_UUID = "3b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f";
+
 const REVISIONS = {
   agent: AGENT,
   agentTurn: false,
@@ -210,14 +215,14 @@ describe("live changes (spec 5.2)", () => {
     const reads = () => calls.filter((c) => c.url === "/v1/agents/a-1" && c.method === "GET");
     const before = reads().length;
     events.emit("agent_draft.changed", {
-      agent_id: "a-1",
+      agent_id: AGENT_UUID,
       rev: 5,
       revision: {
         rev: 5,
-        author: { kind: "agent", user_id: "u-me", name: "Ada", run_id: "r-2" },
+        author: { kind: "agent", user_id: ADA_UUID, name: "Ada", run_id: RUN_UUID },
         summary: "Added starters",
         fields: ["starters"],
-        at: "2026-12-20T11:00:00Z",
+        at: "2026-12-20T11:00:00.000Z",
         restored_from: null,
       },
       agent_turn: false,
@@ -225,7 +230,7 @@ describe("live changes (spec 5.2)", () => {
       pending_widenings: 1,
       gone: false,
     });
-    const text = "Kaiju changed Starters: Added starters";
+    const text = "Kaiju (Ada's) changed Starters: Added starters";
     await waitFor(() => expect(screen.getAllByText(text).length).toBe(2));
     // Once visibly, once in the polite live region.
     const region = screen.getAllByText(text).find((n) => n.getAttribute("aria-live") === "polite");
@@ -233,19 +238,19 @@ describe("live changes (spec 5.2)", () => {
     await waitFor(() => expect(reads().length).toBe(before + 1));
   });
 
-  it("says nothing about the viewer's own edits", async () => {
+  it("names a co-editor's change", async () => {
     stubApi(DRAFT_READ);
     const { events } = render();
     await screen.findByRole("tabpanel", { name: "Overview" });
     events.emit("agent_draft.state", {
-      agent_id: "a-1",
+      agent_id: AGENT_UUID,
       rev: 3,
       revision: {
         rev: 3,
-        author: { kind: "member", user_id: "u-me", name: "Ada", run_id: null },
+        author: { kind: "member", user_id: DANA_UUID, name: "Dana", run_id: null },
         summary: "Changed Name",
         fields: ["name"],
-        at: "2026-12-20T11:00:00Z",
+        at: "2026-12-20T11:00:00.000Z",
         restored_from: null,
       },
       agent_turn: false,
@@ -253,7 +258,7 @@ describe("live changes (spec 5.2)", () => {
       pending_widenings: 0,
       gone: false,
     });
-    expect(screen.queryByText(/changed Name/)).toBeNull();
+    expect(await screen.findAllByText("Dana changed Name: Changed Name")).toHaveLength(2);
   });
 });
 

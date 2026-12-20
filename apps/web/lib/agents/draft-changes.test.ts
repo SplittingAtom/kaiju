@@ -5,7 +5,7 @@ import { followAgentDraftChanges, parseAgentDraftChange } from "./draft-changes"
 
 const change = (extra: Record<string, unknown> = {}) =>
   JSON.stringify({
-    agent_id: "a-1",
+    agent_id: "0b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f",
     rev: 2,
     revision: null,
     agent_turn: false,
@@ -35,10 +35,15 @@ describe("agent draft changes (KOBE-1031)", () => {
         change({
           revision: {
             rev: 2,
-            author: { kind: "agent", user_id: "u", name: null, run_id: null },
+            author: {
+              kind: "agent",
+              user_id: "1b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f",
+              name: null,
+              run_id: null,
+            },
             summary: "x",
             fields: [],
-            at: "2026-12-20T00:00:00Z",
+            at: "2026-12-20T00:00:00.000Z",
             restored_from: null,
           },
         }),

@@ -4,37 +4,19 @@
  * starts with `agent_draft.state` (the catch-up), then `agent_draft.changed` on each new revision,
  * held change, pending widening or agent turn. A draft `gone` for the viewer ends the stream.
  */
+import {
+  AGENT_DRAFT_CHANGE_EVENT_TYPES,
+  agentDraftChangeSchema,
+  type AgentDraftChange,
+} from "@kaiju/protocol";
+import "../security/zod-jitless";
 import { browserEventSource, type EventSourceFactory } from "../chat/stream";
 
-export const AGENT_DRAFT_EVENTS = ["agent_draft.state", "agent_draft.changed"] as const;
+export const AGENT_DRAFT_EVENTS = AGENT_DRAFT_CHANGE_EVENT_TYPES;
+export type { AgentDraftChange };
+export type AgentDraftLiveRevision = NonNullable<AgentDraftChange["revision"]>;
 
-export interface AgentDraftLiveRevision {
-  readonly rev: number;
-  readonly author: {
-    readonly kind: "member" | "agent";
-    readonly user_id: string;
-    readonly name: string | null;
-    readonly run_id: string | null;
-  };
-  readonly summary: string;
-  readonly fields: readonly string[];
-  readonly at: string;
-  readonly restored_from: number | null;
-}
-
-export interface AgentDraftChange {
-  readonly agent_id: string;
-  readonly rev: number;
-  readonly revision: AgentDraftLiveRevision | null;
-  readonly agent_turn: boolean;
-  readonly held_changes: number;
-  readonly pending_widenings: number;
-  readonly gone: boolean;
-}
-
-const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
-
-/** The message if it has the stream's shape (the server is trusted, but never blindly). */
+/** The message if it has the stream's shape (protocol `agentDraftChangeSchema`). */
 export function parseAgentDraftChange(data: string): AgentDraftChange | null {
   let v: unknown;
   try {
@@ -42,22 +24,8 @@ export function parseAgentDraftChange(data: string): AgentDraftChange | null {
   } catch {
     return null;
   }
-  if (typeof v !== "object" || v === null) return null;
-  const c = v as Record<string, unknown>;
-  if (typeof c["agent_id"] !== "string" || !isInt(c["rev"])) return null;
-  if (typeof c["agent_turn"] !== "boolean" || typeof c["gone"] !== "boolean") return null;
-  if (!isInt(c["held_changes"]) || !isInt(c["pending_widenings"])) return null;
-  const r = c["revision"];
-  if (r !== null) {
-    if (typeof r !== "object" || r === undefined) return null;
-    const rev = r as Record<string, unknown>;
-    const author = rev["author"] as Record<string, unknown> | null | undefined;
-    if (!isInt(rev["rev"]) || typeof rev["summary"] !== "string" || !Array.isArray(rev["fields"]))
-      return null;
-    if (typeof author !== "object" || author === null) return null;
-    if (author["kind"] !== "member" && author["kind"] !== "agent") return null;
-  }
-  return v as AgentDraftChange;
+  const change = agentDraftChangeSchema.safeParse(v);
+  return change.success ? change.data : null;
 }
 
 /** Opens the stream; `onChange` hears every valid message. Returns the close function. */

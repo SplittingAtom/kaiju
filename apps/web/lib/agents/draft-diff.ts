@@ -1,3 +1,4 @@
+import { AGENT_DRAFT_FIELDS, draftFieldLabel, type AgentDraftField } from "@kaiju/agent-file";
 import { lineDiff, type DiffRow } from "../files/line-diff";
 import type { AgentDraftState } from "./draft-api";
 
@@ -21,26 +22,13 @@ export type FieldDiff =
       readonly removed: readonly string[];
     };
 
-/** The builder's names for the draft's fields (as `@kaiju/agent-file`'s `draftFieldLabel`). */
-const LABELS: Readonly<Record<string, string>> = {
-  name: "Name",
-  role: "Role",
-  description: "Description",
-  icon: "Icon",
-  model: "Model",
-  skills: "Skills",
-  connectors: "Connectors",
-  "tools.allow": "Allowed tools",
-  "tools.deny": "Denied tools",
-  approval_mode: "Approval mode",
-  starters: "Starters",
-  prompt: "Instructions",
-  memory: "Memory",
-};
-
 const LIST_FIELDS = new Set(["skills", "connectors", "tools.allow", "tools.deny", "starters"]);
 
-export const fieldLabel = (field: string): string => LABELS[field] ?? field;
+/** The builder's name for a draft field (`@kaiju/agent-file`), or the name itself. */
+export const fieldLabel = (field: string): string =>
+  (AGENT_DRAFT_FIELDS as readonly string[]).includes(field)
+    ? draftFieldLabel(field as AgentDraftField)
+    : field;
 
 const strings = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];

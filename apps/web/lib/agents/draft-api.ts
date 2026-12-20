@@ -1,4 +1,5 @@
 import type { AgentMemorySetting } from "@kaiju/protocol";
+import type { SettingChange, WideningSetting } from "@kaiju/agent-file";
 import { apiRequest, type ApiResult } from "../api/client";
 import type { AgentDetail } from "../admin/api/team/agent-builder";
 import { revisionTag, type AgentSummary } from "../admin/api/agents";
@@ -30,24 +31,9 @@ export const galleryDraftTarget = (agentId: string): DraftTarget => ({
 const opts = (t: DraftTarget) => (t.teamId === undefined ? {} : { teamId: t.teamId });
 
 /** The settings an agent's chat edit may widen; each waits for a member's Confirm (5.5). */
-export const WIDENING_SETTINGS = [
-  "tools.allow",
-  "tools.deny",
-  "connectors",
-  "approval_mode",
-  "memory",
-] as const;
-export type WideningSetting = (typeof WIDENING_SETTINGS)[number];
+export { WIDENING_SETTINGS, type WideningSetting } from "@kaiju/agent-file";
 
-export interface SettingChange {
-  readonly direction: "widened" | "narrowed" | "unchanged";
-  /** Entries or connectors added, or the new level. */
-  readonly added: readonly string[];
-  /** Entries or connectors removed, or the old level. */
-  readonly removed: readonly string[];
-  /** Allowed tools only: tools the change newly permits. */
-  readonly granted?: readonly string[] | undefined;
-}
+export type { SettingChange } from "@kaiju/agent-file";
 
 export interface RevisionAuthor {
   readonly kind: "member" | "agent";
