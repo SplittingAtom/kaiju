@@ -28,6 +28,8 @@ export interface CatalogQuery {
   readonly q: string;
   readonly tag: string | null;
   readonly sort: CatalogSort;
+  /** Only the skills of this connector (KOBE-1020); null: all. */
+  readonly connector?: string | null;
 }
 
 /** A card's numbers from the version's authoritative scorecard (SK23), when it has one. */
@@ -71,6 +73,8 @@ export interface CatalogCard {
   /** Members using it and the thumbs-up share in the window, under the same rule. */
   readonly usage: { readonly members: number | "few"; readonly thumbsUp: number | "few" };
   readonly state: TeamState;
+  /** The connector a connector skill is bound to (KOBE-1020, MS-1); null for the rest. */
+  readonly connector: { readonly id: string; readonly name: string } | null;
 }
 
 const num = (v: unknown): number | null => (typeof v === "number" ? v : null);
@@ -117,6 +121,8 @@ type CardRow = Record<string, unknown> & {
   add_semver: string | null;
   add_pin_mode: string | null;
   blocked: boolean;
+  connector_id: string | null;
+  connector_name: string | null;
 };
 
 /** The newest approved, unsuspended version of each skill (what a card shows). */
@@ -157,8 +163,10 @@ async function cardRows(
       iv.semver AS install_semver, i.pin_mode::text AS pin_mode, i.access::text AS access,
       ma.semver IS NOT NULL AS added_by_me, ma.semver AS add_semver, ma.pin_mode AS add_pin_mode,
       EXISTS (SELECT 1 FROM team_skill_blocks b
-               WHERE b.team_id = ${who.teamId} AND b.skill_id = s.id) AS blocked
+               WHERE b.team_id = ${who.teamId} AND b.skill_id = s.id) AS blocked,
+      s.connector_id, cn.name AS connector_name
       FROM registry_skills s
+      LEFT JOIN connectors cn ON cn.id = s.connector_id AND s.publisher = 'connector'
       JOIN LATERAL (${LATEST}) l ON true
       LEFT JOIN team_skill_installs i ON i.team_id = ${who.teamId} AND i.skill_id = s.id
       LEFT JOIN registry_versions iv ON iv.id = i.version_id
@@ -170,6 +178,7 @@ async function cardRows(
            AND e.catalog_skill_id = s.id AND e.enabled) ma ON true
      WHERE s.status <> 'archived'
        ${skillId ? sql`AND s.id = ${skillId}` : sql``}
+       ${query.connector ? sql`AND s.publisher = 'connector' AND s.connector_id = ${query.connector}::uuid` : sql``}
        ${
          search
            ? sql`AND to_tsvector('english', replace(s.name, '-', ' ') || ' ' || s.summary)
@@ -216,6 +225,8 @@ function toCard(r: CardRow, usageOf: UsageOf): CatalogCard {
         r.add_semver && r.add_pin_mode ? { semver: r.add_semver, pinMode: r.add_pin_mode } : null,
       blocked: r.blocked,
     },
+    connector:
+      r.connector_id && r.connector_name ? { id: r.connector_id, name: r.connector_name } : null,
   };
 }
 
@@ -225,6 +236,8 @@ export interface CatalogPage {
   readonly skills: readonly CatalogCard[];
   /** Every active topic tag, for the filter. */
   readonly tags: readonly string[];
+  /** The connectors that have skills in the catalog, for the From connector filter (KOBE-1020). */
+  readonly connectors: readonly { readonly id: string; readonly name: string }[];
   /** The team switch "Members may add catalog skills for themselves" (KOBE-338, SK25). */
   readonly membersMayAdd: boolean;
   /** The fixed window the usage numbers cover (the last 30 finished UTC days, KOBE-339). */
@@ -246,9 +259,13 @@ export async function browseCatalog(
   const sorted = rows.map((r) => toCard(r, usageOf));
   const tags = await db.execute<{ name: string }>(sql`
     SELECT name FROM registry_tags WHERE kind = 'topic' AND status = 'active' ORDER BY name`);
+  const connectors = await db.execute<{ id: string; name: string }>(sql`
+    SELECT DISTINCT c.id, c.name FROM registry_skills s JOIN connectors c ON c.id = s.connector_id
+     WHERE s.publisher = 'connector' AND s.status <> 'archived' ORDER BY c.name`);
   return {
     skills: sorted,
     tags: tags.rows.map((t) => t.name),
+    connectors: connectors.rows,
     membersMayAdd,
     usageWindow: usageOf.window,
   };
@@ -295,6 +312,13 @@ export interface CatalogDetail extends CatalogCard {
   readonly canDeprecate: boolean;
   /** The fixed window the usage numbers cover (KOBE-339). */
   readonly usageWindow: { readonly from: string; readonly to: string };
+  /**
+   * A connector skill's upstream: the skill's URI on the connector and the reviewed manifest hash
+   * of the latest version (KOBE-1020); null for the rest.
+   */
+  readonly upstream: { readonly uri: string; readonly manifestHash: string } | null;
+  /** The caller may Copy to Workbench: a connector skill, for Workspace and Site admins. */
+  readonly canCopyToWorkbench: boolean;
 }
 
 const PUBLISHED = ["approved", "deprecated", "withdrawn", "revoked"];
@@ -479,5 +503,20 @@ export async function catalogDetail(
              AND u.deactivated_at IS NULL`)
       ).rows.length > 0,
     usageWindow: usageOf.window,
+    upstream: card.connector ? await upstreamOf(db, row.version_id) : null,
+    canCopyToWorkbench:
+      card.connector !== null &&
+      (teamRoleAllows(who.role, "team.skills.installs.manage") ||
+        (who.siteRole !== undefined && siteRoleAllows(who.siteRole, "site.skills.catalog.manage"))),
   };
+}
+
+async function upstreamOf(db: KaijuDb, versionId: string) {
+  const res = await db.execute<{ source: Record<string, unknown> }>(
+    sql`SELECT source FROM registry_versions WHERE id = ${versionId}`,
+  );
+  const source = res.rows[0]?.source ?? {};
+  return typeof source.uri === "string" && typeof source.manifest_hash === "string"
+    ? { uri: source.uri, manifestHash: source.manifest_hash }
+    : null;
 }

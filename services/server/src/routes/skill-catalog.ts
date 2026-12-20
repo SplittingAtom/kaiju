@@ -20,6 +20,7 @@ export const querySchema = z.object({
     .regex(/^[a-z0-9]([a-z0-9-]{0,30}[a-z0-9])?$/)
     .optional(),
   sort: z.enum(CATALOG_SORTS).optional(),
+  connector: z.uuid().optional(),
 });
 const idSchema = z.uuid();
 
@@ -35,13 +36,17 @@ export function skillCatalogRoutes(deps: ServerDeps): Hono<{ Variables: TeamVari
   app.get("/", requireTeamPermission("team.read"), async (c) => {
     const q = querySchema.safeParse(c.req.query());
     if (!q.success)
-      return invalidRequest(c, "q (text), tag (a topic tag) and sort (name, updated, teams).");
+      return invalidRequest(
+        c,
+        "q (text), tag (a topic tag), connector (a connector id) and sort (name, updated, teams).",
+      );
     const who = { teamId: c.get("team").id, userId: c.get("user").id };
     return c.json(
       await browseCatalog(db, who, {
         q: q.data.q ?? "",
         tag: q.data.tag ?? null,
         sort: q.data.sort ?? "name",
+        connector: q.data.connector ?? null,
       }),
     );
   });

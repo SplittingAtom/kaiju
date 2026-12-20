@@ -56,7 +56,11 @@ function Card({ card }: { readonly card: CatalogCard }) {
       <p className="mt-1 mb-2">{visibleText(card.summary)}</p>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-console-muted">
-          {card.publisher === "kaiju" ? "By Kaiju" : "By its maintainers"}
+          {card.publisher === "kaiju"
+            ? "By Kaiju"
+            : card.publisher === "connector"
+              ? "By its connector"
+              : "By its maintainers"}
         </span>
         <Badge tone={card.latest.verdict === "pass" ? "done" : "attention"}>
           scan: {card.latest.verdict}
@@ -71,6 +75,7 @@ function Card({ card }: { readonly card: CatalogCard }) {
             <span className="text-console-muted">{shownShare(card.usage.thumbsUp)}</span>
           </>
         )}
+        {card.connector && <Badge>From connector {visibleText(card.connector.name)}</Badge>}
         {card.topics.map((t) => (
           <Badge key={t}>{t}</Badge>
         ))}
@@ -87,7 +92,12 @@ function Card({ card }: { readonly card: CatalogCard }) {
  */
 export function CatalogTab() {
   const teamId = useTeamAccess().team.id;
-  const [filter, setFilter] = useState<CatalogFilter>({ q: "", tag: null, sort: "name" });
+  const [filter, setFilter] = useState<CatalogFilter>({
+    q: "",
+    tag: null,
+    sort: "name",
+    connector: null,
+  });
   const [text, setText] = useState("");
   const search = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -130,7 +140,7 @@ function CatalogList({
   const { state } = useResource(() => listCatalog(teamId, filter));
   return (
     <ResourceView state={state} label="the catalog">
-      {({ skills, tags }) => (
+      {({ skills, tags, connectors }) => (
         <>
           <FormRow>
             <Field label="Topic">
@@ -146,6 +156,21 @@ function CatalogList({
                 ))}
               </Select>
             </Field>
+            {connectors && connectors.length > 0 && (
+              <Field label="From connector">
+                <Select
+                  value={filter.connector ?? ""}
+                  onChange={(e) => onFilter({ ...filter, connector: e.target.value || null })}
+                >
+                  <option value="">All skills</option>
+                  {connectors.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {visibleText(c.name)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
             <Field label="Sort by">
               <Select
                 value={filter.sort}

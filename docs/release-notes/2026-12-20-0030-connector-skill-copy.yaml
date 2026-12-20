@@ -1,0 +1,5 @@
+title: Copy a connector's skill to your Workbench
+summary: Filter the Skill Catalog by connector, and admins can copy an approved connector skill into the Workbench as a draft of their own that remembers where it came from.
+guide: connectors-and-apps.md#skills-from-connectors
+audience: member
+icon: plug

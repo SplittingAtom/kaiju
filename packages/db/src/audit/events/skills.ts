@@ -95,7 +95,9 @@ export const SKILLS_EVENTS = {
     skillId: id,
     slug,
     version,
-    scope: z.enum(["team", "personal"]),
+    scope: z.enum(["team", "personal", "catalog"]),
+    /** A catalog version (scope catalog, KOBE-1020): `version` is its number, this its id. */
+    registryVersionId: id.optional(),
     ruleSetVersion: z.string().min(1).max(64),
     reason: z.enum(["rescan_incomplete"]).optional(),
   }),
@@ -693,6 +695,22 @@ export const SKILLS_EVENTS = {
   }),
   /** A Team admin lifted the team's block of a catalog skill (KOBE-338). */
   "skill.catalog.unblocked": event("team", { skillId: id, name: catalogName }),
+  /**
+   * An admin copied an approved connector skill to their Workbench (KOBE-1020, Skills over MCP
+   * MS-1): a detached draft that records where it came from and never updates.
+   */
+  "skill.catalog.copied_to_workbench": event("team", {
+    draftId: id,
+    skillId: id,
+    name: catalogName,
+    semver: z.string().max(32),
+    origin: z.strictObject({
+      kind: z.literal("connector"),
+      connectorId: id,
+      uri: z.string().max(2048),
+      manifestHash: z.string().regex(/^[0-9a-f]{64}$/),
+    }),
+  }),
   /** A member asked the Team admins to install a catalog skill: Request for team (KOBE-338). */
   "skill.catalog.team_requested": event("team", { skillId: id, name: catalogName }),
   /** A Team admin dismissed the open requests for a catalog skill (KOBE-338). */

@@ -247,6 +247,12 @@ export const skillsAreas: readonly CatalogArea[] = [
       ],
       [
         "post",
+        "/v1/skills/drafts/copy-connector-skill",
+        "Copy an approved connector skill into a detached draft that records its origin",
+        "Workspace admins and Site admins; the copy never updates from the connector.",
+      ],
+      [
+        "post",
         "/v1/skills/drafts/from-workspace",
         "Save a conversation's workspace skill folder as a draft",
       ],

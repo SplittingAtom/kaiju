@@ -173,6 +173,20 @@ export async function forkToDraft(
   );
 }
 
+/** Copy to Workbench (KOBE-1020): an approved connector skill as a detached draft with its origin. */
+export async function copyConnectorSkill(
+  teamId: string,
+  skillId: string,
+): Promise<ApiResult<DraftSummary>> {
+  return draftOf(
+    await apiRequest(`${BASE}/copy-connector-skill`, {
+      method: "POST",
+      json: { skillId },
+      teamId,
+    }),
+  );
+}
+
 /** Save to Workbench: `/workspace/skills/<folder>/` from the conversation `threadId`. */
 export async function saveWorkspaceSkill(
   teamId: string,

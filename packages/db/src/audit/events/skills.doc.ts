@@ -122,6 +122,11 @@ export const SKILLS_EVENT_DOCS = {
       "`skillId`, `name`, `semver`, `pinMode`, `access`, `deprecated`, `previous?` (`semver`, `pinMode`, `access`)",
     when: "A Team admin installed a catalog skill or changed its version, pin mode or access (KOBE-315, SK25); Required included",
   },
+  "skill.catalog.copied_to_workbench": {
+    fields:
+      "`draftId`, `skillId`, `name`, `semver`, `origin` (kind connector, connectorId, uri, manifestHash)",
+    when: "An admin copied an approved connector skill to their Workbench: a detached draft that records its origin and never updates (KOBE-1020, Skills over MCP)",
+  },
   "skill.catalog.deprecated": {
     fields: "`skillId`, `name`, `replacementId`, `from?`, `byAdmin?`",
     when: "A maintainer or Site admin deprecated a whole catalog skill, optionally naming its replacement (KOBE-340, SK31)",
@@ -325,8 +330,9 @@ export const SKILLS_EVENT_DOCS = {
     when: "A Site admin changed the Registry settings (KOBE-330, SK20, SK21); never URLs or rule values",
   },
   "skill.rescan.suspended": {
-    fields: "`skillId`, `slug`, `version`, `scope` (team, personal), `ruleSetVersion`, `reason`?",
-    when: "A rescan on a scanner rule-set change turned a version Block and suspended it pending review (KOBE-313, SK32); `reason: rescan_incomplete` when the rescan kept not finishing past the configured period (KOBE-781)",
+    fields:
+      "`skillId`, `slug`, `version`, `scope` (team, personal, catalog), `registryVersionId`?, `ruleSetVersion`, `reason`?",
+    when: "A rescan on a scanner rule-set change turned a version Block and suspended it pending review (KOBE-313, SK32; catalog versions, connector skills included, KOBE-1020); `reason: rescan_incomplete` when the rescan kept not finishing past the configured period (KOBE-781)",
   },
   "skill.reset_to_kobe": {
     fields: "`skillId`, `name`, `fromSemver`, `shippedSemver`",
