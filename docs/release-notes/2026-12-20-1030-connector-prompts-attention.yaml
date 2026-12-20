@@ -1,0 +1,5 @@
+title: Connector prompts to review on the Site home
+summary: Connector prompts waiting for a Site admin's review, new or changed, now show on the Site console's Needs your attention list.
+guide: admin/site-admin.md#needs-your-attention
+audience: admin
+icon: plug

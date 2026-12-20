@@ -37,6 +37,8 @@ export const SITE_ATTENTION_KINDS = [
   "connector_templates_drifted",
   // KOBE-1018 (Skills over MCP): connector skills waiting for a Site admin's review.
   "connector_skills_review",
+  // KOBE-1026: connector prompts (proposed or drifted) waiting for a Site admin's review.
+  "connector_prompts_review",
   "connectors_failing",
   "budget_over_warning",
   "team_reconcile_failed",
