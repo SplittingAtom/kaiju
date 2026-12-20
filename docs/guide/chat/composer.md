@@ -148,6 +148,21 @@ as a message.
 | `/search`, `/shortcuts`                       | Open search or the keyboard shortcuts           |
 | `/memory`, `/schedules`, `/agents`, `/skills` | Open My memory, My schedules, Agents or Skills  |
 
+### Connector prompts
+
+Some connectors offer ready-made prompts. When a site admin approved one and your workspace admin
+turned it on, it appears in the **/** menu after the commands above as `/<connector>-<prompt>`
+(for example `/catalyst-summarize`), with its title and the connector's name. Picking it opens a
+short form with the prompt's fields; required ones are marked **(required)**, and the connector
+may suggest values as you type. **Insert into message** asks the connector for the prompt's text
+and puts it in your message box. Nothing is sent: read the text, change it if you like, and send it
+as your own message. The agent sees only that message, never the prompt itself.
+
+Kaiju inserts text only. A prompt that includes a file, an embedded resource, an image or an
+answer written as the assistant says so ("Kaiju inserts text prompts only.") and inserts nothing;
+so does one longer than 64 KB. For a connector that needs your key or sign-in, connect your
+account first in **Profile → My connectors**.
+
 ## Working with an answer
 
 - **Copy** copies the answer's text. **Edit** changes one of your messages and runs it again;

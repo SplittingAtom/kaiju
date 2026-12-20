@@ -1,0 +1,5 @@
+title: Connector prompts as slash commands
+summary: Prompts your connectors offer can appear in the / menu once a site admin approves them and your workspace admin turns them on. Fill in the fields and Kaiju puts the text in your message box for you to read and send.
+guide: chat/composer.md#connector-prompts
+audience: member
+icon: plug

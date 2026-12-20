@@ -65,10 +65,11 @@ export type UpstreamResult =
 /**
  * Which Kaiju path an upstream session serves, for its span (KOBE-527/528): a sandbox's MCP call,
  * the server's pinning probe, an MCP App's own call, or the server's read of a connector skill's
- * files (KOBE-1016), or the server's poll or cancel of a connector task (KOBE-987). Default:
+ * files (KOBE-1016), the server's poll or cancel of a connector task (KOBE-987), or the server's
+ * prompt requests (KOBE-988). Default:
  * `mcp` for a call, `probe` for a list.
  */
-export type UpstreamKind = "mcp" | "probe" | "app" | "skill" | "task";
+export type UpstreamKind = "mcp" | "probe" | "app" | "skill" | "task" | "prompt";
 
 export interface UpstreamBase {
   readonly url: string;
@@ -157,6 +158,12 @@ export interface UpstreamClient {
    * created; the raw result (tasks.ts bounds it). Modern era only.
    */
   taskRequest(call: UpstreamBase, request: TaskRequest): Promise<UpstreamResult>;
+  /**
+   * KOBE-988: `prompts/list` (all pages, bounded: `{prompts, invalid, truncated}`), one
+   * `prompts/get`, or one `completion/complete` for a prompt argument; the raw result otherwise
+   * (prompts.ts bounds it). Server-mediated only (`/internal/v1/prompts`).
+   */
+  promptRequest(call: UpstreamBase, request: PromptRequest): Promise<UpstreamResult>;
   /** Session DELETEs still in flight (bounded by `maxPendingDeletes`). */
   readonly pendingDeletes: number;
   close(): Promise<void>;
@@ -175,6 +182,20 @@ export interface TaskRequest {
   readonly method: "tasks/get" | "tasks/cancel";
   readonly taskId: string;
 }
+
+export type PromptRequest =
+  | { readonly method: "prompts/list" }
+  | {
+      readonly method: "prompts/get";
+      readonly name: string;
+      readonly arguments: Readonly<Record<string, string>>;
+    }
+  | {
+      readonly method: "completion/complete";
+      readonly name: string;
+      readonly argument: { readonly name: string; readonly value: string };
+      readonly context?: Readonly<Record<string, string>>;
+    };
 
 export interface SkillFilesRequest {
   /** The skill's `SKILL.md` URI. */

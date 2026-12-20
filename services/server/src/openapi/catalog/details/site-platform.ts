@@ -27,6 +27,7 @@ import { setPlacementSchema } from "../../../connectors/template-placement.js";
 import { linkOriginsBodySchema } from "../../../connectors/link-origins.js";
 import { elicitationSwitchSchema } from "../../../connectors/elicitation-switch.js";
 import { approveTemplatesSchema } from "../../../connectors/template-review.js";
+import { reviewSchema as promptReviewSchema } from "../../../routes/site-connectors/prompts.js";
 import { addCeilingBodySchema, ceilingMembershipBodySchema } from "../../../egress/schemas.js";
 import {
   addCatalogSchema,
@@ -232,6 +233,34 @@ const connectorsDetails: Readonly<Record<string, CatalogDetail>> = {
       }),
     ),
     errors: ["404"],
+  },
+  "get /v1/site/connectors/{id}/prompts": {
+    response: untyped(
+      "SiteConnectorPromptReviews",
+      obj({
+        skipped: nullable(str),
+        prompts: arr(
+          obj({
+            name: str,
+            state: oneOfStrings("proposed", "approved", "drifted", "rejected"),
+            definition: nullable(obj({})),
+            hash: str,
+            proposed: nullable(obj({ definition: obj({}), hash: str })),
+            reviewed_at: nullable(dateTime),
+            listed_at: dateTime,
+          }),
+        ),
+      }),
+    ),
+    errors: ["404"],
+  },
+  "post /v1/site/connectors/{id}/prompts/review": {
+    body: named("ReviewSiteConnectorPromptBody", promptReviewSchema),
+    response: untyped(
+      "SiteConnectorPromptReviewed",
+      obj({ name: str, state: oneOfStrings("proposed", "approved", "drifted", "rejected") }),
+    ),
+    errors: ["404", "409"],
   },
   "get /v1/site/connectors/{id}/templates": {
     response: untyped("SiteConnectorTemplateReviews", obj({ templates: arr(templateReview) })),

@@ -99,6 +99,14 @@ const internalApp = createInternalApp(
     registeredUrl,
     reportProtocolMismatch,
   },
+  // Connector prompts (KOBE-988): the refresh's listing, a member's prompt and its completions.
+  {
+    internalKey: config.routesKey,
+    upstream,
+    timeoutMs: config.limits.upstreamTimeoutMs,
+    registeredUrl,
+    reportProtocolMismatch,
+  },
 );
 if (config.routesKeyShared) {
   logger.warn(

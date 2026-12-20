@@ -1,5 +1,6 @@
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { AddressPolicy } from "./address-policy.js";
+import { listPrompts } from "./prompts.js";
 import { listSkills, readSkillFiles, type SkillFilesOutcome } from "./skills.js";
 import { readUiResources } from "./ui-resources.js";
 import { createDispatcher } from "./upstream-connect.js";
@@ -8,6 +9,7 @@ import { inSession, type Next, type UpstreamTransport } from "./upstream-session
 import { MAX_INPUT_ROUNDS } from "./upstream-types.js";
 import type {
   ListToolsOptions,
+  PromptRequest,
   SkillFilesRequest,
   TaskRequest,
   UpstreamBase,
@@ -24,6 +26,7 @@ export { MAX_INPUT_ROUNDS } from "./upstream-types.js";
 export type {
   InputOutcome,
   ListToolsOptions,
+  PromptRequest,
   SkillFilesRequest,
   TaskRequest,
   UpstreamBase,
@@ -96,6 +99,7 @@ export function createUpstreamClient(options: UpstreamOptions): UpstreamClient {
     listTools: (call, listOptions) => listTools(transport, call, listOptions),
     readSkillFiles: (call, request) => skillFiles(transport, call, request),
     taskRequest: (call, request) => taskRequest(transport, call, request),
+    promptRequest: (call, request) => promptRequest(transport, call, request),
     get pendingDeletes() {
       return transport.pendingDeletes;
     },
@@ -200,6 +204,30 @@ const taskRequest = (
       : { ok: false, failure: "unsupported_result" },
   );
 };
+
+/**
+ * KOBE-988: one prompt request in a `prompt` session, in either era (prompts are core MCP).
+ * `completion/complete` names the prompt as its reference.
+ */
+const promptRequest = (
+  t: UpstreamTransport,
+  call: UpstreamBase,
+  request: PromptRequest,
+): Promise<UpstreamResult> =>
+  inSession(t, { ...call, kind: "prompt" }, request.method, async (next) => {
+    switch (request.method) {
+      case "prompts/list":
+        return listPrompts(next);
+      case "prompts/get":
+        return next("prompts/get", { name: request.name, arguments: { ...request.arguments } });
+      case "completion/complete":
+        return next("completion/complete", {
+          ref: { type: "ref/prompt", name: request.name },
+          argument: { ...request.argument },
+          ...(request.context === undefined ? {} : { context: { arguments: request.context } }),
+        });
+    }
+  });
 
 /**
  * The template part of a probe (KOBE-433): `ui_resources`, or `ui_resources_skipped` with a

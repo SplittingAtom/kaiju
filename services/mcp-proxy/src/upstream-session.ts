@@ -213,7 +213,15 @@ function answeredByUpstream(err: unknown, leg: Leg): boolean {
 export function inSession(
   t: UpstreamTransport,
   call: UpstreamBase,
-  method: "tools/call" | "tools/list" | "resources/read" | "tasks/get" | "tasks/cancel",
+  method:
+    | "tools/call"
+    | "tools/list"
+    | "resources/read"
+    | "tasks/get"
+    | "tasks/cancel"
+    | "prompts/list"
+    | "prompts/get"
+    | "completion/complete",
   run: (next: Next) => Promise<UpstreamResult>,
 ): Promise<UpstreamResult> {
   const kind = call.kind ?? (method === "tools/call" ? "mcp" : "probe");
