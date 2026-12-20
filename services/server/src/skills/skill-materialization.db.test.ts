@@ -7,6 +7,7 @@ import { RawBody } from "../testing/browser.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { RunFixture } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * KOBE-82: only effective skills (approved, not blocklisted, not team-disabled) are listed in
@@ -14,7 +15,6 @@ import type { Person } from "../testing/event-stream-fixture.js";
  */
 const objects = new MemoryObjects();
 const f = new RunFixture();
-const ANY = { "if-match": "*" };
 
 beforeAll(async () => {
   await f.setup({ blobs: { objects, prefix: "kaiju/" } });
@@ -60,7 +60,8 @@ async function pinnedThread(p: Person, skills: string[]) {
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  expect((await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY)).status).toBe(201);
+  // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+  expect((await publishAs(f, p, id)).status).toBe(201);
   const thread = await b.post("/v1/threads", { agent_id: id });
   expect(thread.status, JSON.stringify(thread.json)).toBe(201);
   return thread.json.thread_id as string;

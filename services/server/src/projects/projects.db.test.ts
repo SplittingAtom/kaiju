@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PROJECT_INSTRUCTIONS_MAX_BYTES } from "@kaiju/protocol";
+import { publishVersion } from "../testing/publish-version.js";
 import { RunFixture } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
 
@@ -219,7 +220,12 @@ describe("projects API", () => {
       });
       expect(created.status, JSON.stringify(created.json)).toBe(201);
       const id = created.json.agent.id as string;
-      const pub = await as(b).request("POST", `/v1/agents/${id}/publish`, {}, { "if-match": "*" });
+      // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator.
+      const location =
+        scope === "team"
+          ? ({ scope, teamId: w.team } as const)
+          : ({ scope, ownerUserId: b.id } as const);
+      const pub = await publishVersion(f.fx.db, location, id, b.id);
       expect(pub.status, JSON.stringify(pub.json)).toBe(201);
       return id;
     };

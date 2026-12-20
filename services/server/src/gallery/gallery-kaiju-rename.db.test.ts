@@ -143,7 +143,9 @@ describe("the gallery agent renamed where an install has not changed it (KOBE-83
     };
     const saved = await as.admin.put(`${BASE}/${agentId}`, edit, ANY);
     expect(saved.status, json(saved)).toBe(200);
-    const published = await as.admin.request("POST", `${BASE}/${agentId}/publish`, {}, ANY);
+    // KOBE-1033: a gallery version reaches the site; with no Orbit evaluator the admin overrides.
+    const override = { override: { reason: "No Orbit evaluator in tests" } };
+    const published = await as.admin.request("POST", `${BASE}/${agentId}/publish`, override, ANY);
     expect(published.status, json(published)).toBe(201);
     await h.admin.query(
       `UPDATE site_agents SET gallery_generation = 4, customized_from_generation = 4 WHERE id = $1`,

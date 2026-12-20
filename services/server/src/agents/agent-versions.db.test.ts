@@ -60,6 +60,11 @@ beforeAll(async () => {
       role,
     ]);
   }
+  // KOBE-1033: this site has no Orbit evaluator, so team agents publish only by a Site admin's
+  // override; the builders here are Site admins too (team rights still come from team roles).
+  for (const who of ["alice", "bob", "dave"] as const) {
+    await h.admin.query(`INSERT INTO site_roles (user_id, role) VALUES ($1, 'admin')`, [ids[who]]);
+  }
   for (const who of PEOPLE) as[who] = await h.signIn(`${who}@versions.test`);
   for (const who of ["alice", "bob", "carol", "dave"] as const) await activate(who, finance);
 });
@@ -76,12 +81,17 @@ async function create(who: Person, scope: "team" | "personal", name: string, ext
   return res.json.agent.id as string;
 }
 
-const publish = (
+/** KOBE-1033: a team agent's publish carries a Site admin override (no Orbit evaluator here). */
+async function publish(
   who: Person,
   id: string,
   ifMatch: Record<string, string> = ANY,
   base = "/v1/agents",
-) => as[who].request("POST", `${base}/${id}/publish`, {}, ifMatch);
+) {
+  const team = await h.admin.query(`SELECT 1 FROM team_agents WHERE id = $1`, [id]);
+  const body = team.rowCount ? { override: { reason: "No Orbit evaluator in tests" } } : {};
+  return as[who].request("POST", `${base}/${id}/publish`, body, ifMatch);
+}
 
 async function published(who: Person, id: string, base = "/v1/agents") {
   const res = await publish(who, id, ANY, base);
@@ -138,8 +148,8 @@ describe("publish (D19, D8)", () => {
           slug: "analyst",
           version: 1,
           draftRevision: 1,
-          // KOBE-1033: no Orbit on this site (no eval image), so the version is Not evaluated.
-          check: "not_evaluated",
+          // KOBE-1033: no Orbit on this site (no eval image), so a Site admin overrode the gate.
+          check: "overridden",
           widened: false,
           reach: { teams: 1, site: false, schedules: 0 },
         },

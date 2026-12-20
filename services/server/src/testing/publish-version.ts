@@ -1,5 +1,6 @@
 import type { KaijuDb } from "@kaiju/db";
 import { agentAccess } from "../agents/access.js";
+import { runWithAuditContext } from "../audit/context.js";
 import { agentDetail, versionDetail } from "../agents/http.js";
 import type { AgentLocation } from "../agents/store.js";
 import { publishAgent } from "../agents/versions.js";
@@ -17,11 +18,15 @@ export async function publishVersion(
   agentId: string,
   publishedBy: string,
 ): Promise<{ readonly status: number; readonly json: any }> {
-  const result = await publishAgent(db, location, agentId, {
-    publishedBy,
-    expectedRevision: undefined,
-    check: { status: "not_evaluated", createdBy: publishedBy },
-  });
+  // Audited as the publisher, as the route would (outside a request there is no actor).
+  const actor = { kind: "user" as const, id: publishedBy };
+  const result = await runWithAuditContext({ actor, ip: null, userAgent: null }, () =>
+    publishAgent(db, location, agentId, {
+      publishedBy,
+      expectedRevision: undefined,
+      check: { status: "not_evaluated", createdBy: publishedBy },
+    }),
+  );
   if (!result.ok) return { status: 409, json: { code: result.error } };
   const { agent, version, skillsLeftOut } = result.value;
   const access = agentAccess({ userId: publishedBy, role: "team_admin" }, agent);

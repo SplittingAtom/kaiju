@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect } from "vitest";
 import type { ScoreSink, TraceScore } from "@kaiju/telemetry";
 import type { GalleryDefinition } from "../gallery/definitions.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { RunFixture, type RunWorld } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
 
@@ -41,8 +42,8 @@ export const scores = async () => {
   return sink.calls;
 };
 
-/** A team agent published by `builder`; returns its id. */
-export async function publishedAgent(builder: Person): Promise<string> {
+/** A team agent of `team` published by `builder`; returns its id. */
+export async function publishedAgent(builder: Person, team: string): Promise<string> {
   const b = as(builder);
   const created = await b.post("/v1/agents", {
     scope: "team",
@@ -51,7 +52,8 @@ export async function publishedAgent(builder: Person): Promise<string> {
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator; publish directly.
+  const pub = await publishVersion(f.fx.db, { scope: "team", teamId: team }, id, builder.id);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return id;
 }
@@ -64,7 +66,7 @@ export async function world() {
   const w = await f.world();
   const author = await f.member(w.team);
   const reader = await f.member(w.team);
-  const agentId = await publishedAgent(w.owner);
+  const agentId = await publishedAgent(w.owner, w.team);
   const made = await as(author).post("/v1/threads", { agent_id: agentId });
   expect(made.status, JSON.stringify(made.json)).toBe(201);
   const threadId = made.json.thread_id as string;

@@ -1,6 +1,7 @@
 import { expect } from "vitest";
 import { appIdOf } from "../apps/app-id.js";
 import { enableConnector, registerConnector } from "./mcp-fixtures.js";
+import { publishVersion } from "./publish-version.js";
 import type { RunFixture, RunWorld } from "./run-fixture.js";
 
 /**
@@ -44,8 +45,13 @@ export async function pinnedApp(f: RunFixture, w: RunWorld, uri = "ui://c/picker
   return { connector, appId: appIdOf(connector.id, uri) };
 }
 
-/** A published agent of `who` (team or personal scope); its id. */
+/**
+ * A published agent of `who` (team or personal scope); its id. Published with `publishAs`, not
+ * the route: since KOBE-1033 the route refuses a version reaching a team (or using connectors) on
+ * a site with no Orbit evaluator, and test sites have none.
+ */
 export async function publishedAgent(
+  f: RunFixture,
   who: Person,
   scope: "team" | "personal",
   name: string,
@@ -59,15 +65,27 @@ export async function publishedAgent(
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
   if (publish) {
-    const pub = await who.browser.request(
-      "POST",
-      `/v1/agents/${id}/publish`,
-      {},
-      { "if-match": "*" },
-    );
+    const pub = await publishAs(f, who, id);
     expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   }
   return id;
+}
+
+/**
+ * Publishes `agentId`'s draft as `who` through `publishVersion` (KOBE-1033: the route refuses a
+ * team-reaching or power-widening version on a test site, which has no Orbit evaluator). The
+ * location is the agent's team when it has one, else `who`'s personal shelf. The route's 201 body.
+ */
+export async function publishAs(f: RunFixture, who: Person, agentId: string) {
+  const { rows } = await f.fx.admin.query<{ team_id: string }>(
+    `SELECT team_id FROM team_agents WHERE id = $1`,
+    [agentId],
+  );
+  const teamId = rows[0]?.team_id;
+  const location = teamId
+    ? { scope: "team" as const, teamId }
+    : { scope: "personal" as const, ownerUserId: who.id };
+  return publishVersion(f.fx.replica(0).deps.database.db, location, agentId, who.id);
 }
 
 export async function threadAgent(f: RunFixture, threadId: string) {

@@ -4,6 +4,7 @@ import { sql, withTeam } from "@kaiju/db";
 import { buildRunSemantic } from "./items/run-memory.js";
 import { startVectorLeg } from "./items/vector-leg.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 import { conceptVector } from "../testing/fake-embeddings.js";
 import {
@@ -218,12 +219,8 @@ async function createAgent(name: string, memory?: "notes_only" | "off"): Promise
   });
   expect(res.status, JSON.stringify(res.json)).toBe(201);
   const id = (res.json as { agent: { id: string } }).agent.id;
-  const pub = await admin.browser.request(
-    "POST",
-    `/v1/agents/${id}/publish`,
-    {},
-    { "if-match": "*" },
-  );
+  // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator; publish directly.
+  const pub = await publishVersion(fx.db, { scope: "team", teamId: team }, id, admin.id);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   if (memory) {
     const set = await admin.browser.post(`/v1/agents/${id}/memory`, { memory });

@@ -5,6 +5,7 @@ import { lockOwnedThread } from "./access.js";
 import { DbRunOrchestrator } from "./orchestrator.js";
 import { RunError } from "./errors.js";
 import { must } from "../testing/event-stream-fixture.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { RunFixture, piDelta } from "../testing/run-fixture.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
@@ -460,9 +461,9 @@ describe("pinned agent at run start (KOBE-46)", () => {
     });
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     const agentId = created.json.agent.id as string;
-    expect(
-      (await b.request("POST", `/v1/agents/${agentId}/publish`, {}, { "if-match": "*" })).status,
-    ).toBe(201);
+    // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator.
+    const location = { scope: "team" as const, teamId: w.team };
+    expect((await publishVersion(f.fx.db, location, agentId, w.owner.id)).status).toBe(201);
     const thread = await b.post("/v1/threads", { agent_id: agentId });
     expect(thread.status, JSON.stringify(thread.json)).toBe(201);
     const threadId = thread.json.thread_id as string;

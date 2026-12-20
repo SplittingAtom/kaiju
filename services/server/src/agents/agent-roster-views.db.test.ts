@@ -11,6 +11,7 @@ import { defaultNewThreadPin } from "./default-agent.js";
 import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import { TestBrowser } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
 /**
@@ -123,8 +124,19 @@ async function personal(who: Person, name: string, publish = true): Promise<stri
   return id;
 }
 
+/** KOBE-1033: setup publishes directly; the route refuses shared or widening versions without Orbit. */
+async function publishDirect(who: Person, id: string) {
+  const [row] = await sql<{ team_id: string }>(`SELECT team_id FROM team_agents WHERE id = $1`, [
+    id,
+  ]);
+  const location = row
+    ? { scope: "team" as const, teamId: row.team_id }
+    : { scope: "personal" as const, ownerUserId: ids[who] };
+  return publishVersion(deps.database.db, location, id, ids[who]);
+}
+
 async function publish_(who: Person, id: string): Promise<void> {
-  const pub = await as[who].request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  const pub = await publishDirect(who, id);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
 }
 

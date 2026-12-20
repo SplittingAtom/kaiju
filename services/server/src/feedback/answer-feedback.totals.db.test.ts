@@ -133,7 +133,7 @@ describe("totals for agent owners (ac-3)", () => {
       `UPDATE team_members SET role = 'contributor' WHERE team_id = $1 AND user_id = $2`,
       [x.w.team, x.reader.id],
     );
-    const own = await publishedAgent(x.reader);
+    const own = await publishedAgent(x.reader, x.w.team);
     const agent = { scope: "team", id: own, version: 1 };
     // One other rater: withheld.
     await seedRatings(x.w.team, agent, 1, { rating: "down", reasons: ["unsafe"] });

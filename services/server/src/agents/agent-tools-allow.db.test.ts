@@ -13,6 +13,7 @@ import {
   piName,
   registerConnector,
 } from "../testing/mcp-fixtures.js";
+import { publishVersion } from "../testing/publish-version.js";
 
 /**
  * An agent's `tools.allow` on every call (KOBE-776): the server refuses a call outside the run's
@@ -81,12 +82,12 @@ async function pin(
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const published = await w.owner.browser.request(
-    "POST",
-    `/v1/agents/${id}/publish`,
-    {},
-    { "if-match": "*" },
-  );
+  // KOBE-1033: setup publishes directly; the route refuses tool-widening versions without Orbit.
+  const location =
+    scope === "team"
+      ? { scope: "team" as const, teamId: w.team }
+      : { scope: "personal" as const, ownerUserId: w.owner.id };
+  const published = await publishVersion(fx.db, location, id, w.owner.id);
   expect(published.status, JSON.stringify(published.json)).toBe(201);
   await fx.admin.query(
     `UPDATE threads SET agent_scope = $2, agent_id = $3, agent_version = 1 WHERE id = $1`,

@@ -9,6 +9,7 @@ import { createServerDeps, type ServerDeps } from "../deps.js";
 import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import { TestBrowser } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
 /**
@@ -102,6 +103,15 @@ afterAll(async () => {
   }
 });
 
+/** KOBE-1033: setup publishes directly; the route refuses team agents without an Orbit evaluator. */
+function publishDirect(who: Person, id: string, scope: "team" | "personal" = "team") {
+  const location =
+    scope === "team"
+      ? { scope: "team" as const, teamId: who === "dave" ? marketing : finance }
+      : { scope: "personal" as const, ownerUserId: ids[who] };
+  return publishVersion(deps.database.db, location, id, ids[who]);
+}
+
 async function published(
   who: Person,
   scope: "team" | "personal",
@@ -115,7 +125,7 @@ async function published(
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await as[who].request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  const pub = await publishDirect(who, id, scope);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return id;
 }
@@ -334,7 +344,7 @@ describe("member-visible fields come from the published version (KOBE-905)", () 
       agent_name: "Draft Leak Bot",
     });
 
-    const pub = await as.bob.request("POST", `/v1/agents/${agent}/publish`, {}, ANY);
+    const pub = await publishDirect("bob", agent);
     expect(pub.status, JSON.stringify(pub.json)).toBe(201);
     expect(await listed()).toMatchObject({
       name: "Secret New Name",
@@ -386,7 +396,7 @@ describe("other member-visible names come from the published version (KOBE-909)"
     expect(options.find((o) => o.agentId === agent)).toMatchObject({ name: "Default Option Bot" });
     expect(JSON.stringify(res.json)).not.toContain("Unpublished Option Name");
 
-    const pub = await as.bob.request("POST", `/v1/agents/${agent}/publish`, {}, ANY);
+    const pub = await publishDirect("bob", agent);
     expect(pub.status, JSON.stringify(pub.json)).toBe(201);
     const after = (await as.carol.get("/v1/team/default-agent")).json.options as {
       agentId: string;

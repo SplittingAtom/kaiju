@@ -15,6 +15,7 @@ import { loadRunAgentTools } from "../policy/run-agent-tools.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
+import { publishVersion } from "../testing/publish-version.js";
 
 /**
  * KOBE-646 (v1.3 SMA14, Chris Q3): an agent version's memory setting, `all | notes_only | off`.
@@ -79,13 +80,16 @@ async function createAgent(
   return (res.json as { agent: { id: string } }).agent.id;
 }
 
+/** KOBE-1033: setup publishes directly; the route refuses team agents without an Orbit evaluator. */
 async function publish(id: string): Promise<number> {
-  const res = await owner.browser.request(
-    "POST",
-    `/v1/agents/${id}/publish`,
-    {},
-    { "if-match": "*" },
+  const { rows } = await fx.admin.query<{ team_id: string }>(
+    `SELECT team_id FROM team_agents WHERE id = $1`,
+    [id],
   );
+  const location = rows[0]
+    ? { scope: "team" as const, teamId: rows[0].team_id }
+    : { scope: "personal" as const, ownerUserId: owner.id };
+  const res = await publishVersion(fx.db, location, id, owner.id);
   expect(res.status, json(res)).toBe(201);
   return (res.json as { version: { version: number } }).version.version;
 }
@@ -249,7 +253,11 @@ describe("agent version memory setting over the API (ac-2)", () => {
     expect(await publish(id)).toBe(3);
     const v3 = await owner.browser.get(`/v1/agents/${id}/versions/3`);
     expect(v3.json).toMatchObject({ version: { memory: "off", prompt: "Changed." } });
-    const rolled = await owner.browser.post(`/v1/agents/${id}/rollback`, { version: 1 });
+    // KOBE-1033: rolling back to more memory widens; with no Orbit evaluator a Site admin overrides.
+    await fx.admin.query(`INSERT INTO site_roles (user_id, role) VALUES ($1, 'admin')`, [owner.id]);
+    const rolled = await owner.browser
+      .post(`/v1/agents/${id}/rollback`, { version: 1, override: { reason: "test" } })
+      .finally(() => fx.admin.query(`DELETE FROM site_roles WHERE user_id = $1`, [owner.id]));
     expect(rolled.status, json(rolled)).toBe(201);
     expect(rolled.json).toMatchObject({ version: { version: 4, memory: "all" } });
   });

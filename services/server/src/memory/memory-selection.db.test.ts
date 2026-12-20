@@ -11,6 +11,7 @@ import {
 } from "@kaiju/protocol";
 import { buildPolicyOnly, buildRunSemantic, readQueryContext } from "./items/run-memory.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
 import { MemoryObjects } from "../testing/memory-objects.js";
 
@@ -508,13 +509,9 @@ async function createAgent(name: string): Promise<string> {
   return (res.json as { agent: { id: string } }).agent.id;
 }
 
+/** KOBE-1033: the Publish route refuses team agents without an Orbit evaluator; publish directly. */
 async function publish(id: string) {
-  const res = await runner.browser.request(
-    "POST",
-    `/v1/agents/${id}/publish`,
-    {},
-    { "if-match": "*" },
-  );
+  const res = await publishVersion(fx.db, { scope: "team", teamId: teamA }, id, runner.id);
   expect(res.status, JSON.stringify(res.json)).toBe(201);
 }
 
