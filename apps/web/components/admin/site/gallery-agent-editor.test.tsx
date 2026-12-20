@@ -72,22 +72,38 @@ const READ = {
   [`GET ${BASE}/a-1`]: [200, { agent: AGENT }],
   [`GET ${BASE}/builder-options`]: [200, OPTIONS],
   [`GET ${BASE}/a-1/versions`]: [200, VERSIONS],
+  // The live draft (KOBE-1031 over KOBE-1030's gallery routes).
+  [`GET ${BASE}/a-1/draft/revisions`]: [
+    200,
+    { agent: AGENT, agentTurn: false, revisions: [], held: [] },
+  ],
   // The Memory section reads the current version's setting (KOBE-646).
   [`GET ${BASE}/a-1/versions/2`]: [200, { version: VERSIONS.versions[0] }],
 } as const;
 
 describe("gallery agent editor", () => {
-  it("opens the two tabs with the site's models and the repository's versions", async () => {
+  it("opens the shared editor's sections with the site's models and the repository's versions", async () => {
     stubApi(READ);
     renderSite(<GalleryAgentEditor agentId="a-1" />);
-    const identity = await screen.findByRole("tabpanel", { name: "Identity" });
-    expect((within(identity).getByLabelText("System prompt") as HTMLTextAreaElement).value).toBe(
-      "From the repository.",
-    );
+    // The same five sections as the Agents page and the team console (KOBE-1031, AB-12).
+    const list = await screen.findByRole("tablist", { name: "Agent editor" });
+    expect(
+      within(list)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["Overview", "Instructions", "Capabilities", "Test", "History"]);
+    expect(
+      within(screen.getByRole("tabpanel", { name: "Overview" })).getByText("Gallery"),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: "Instructions" }));
+    const instructions = screen.getByRole("tabpanel", { name: "Instructions" });
+    expect(
+      (within(instructions).getByLabelText("System prompt") as HTMLTextAreaElement).value,
+    ).toBe("From the repository.");
     expect(screen.queryByText("Customized")).toBeNull();
     expect(screen.getByText(/Saving a change marks it Customized/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("tab", { name: "Behaviour" }));
-    const behaviour = screen.getByRole("tabpanel", { name: "Behaviour" });
+    await userEvent.click(screen.getByRole("tab", { name: "Capabilities" }));
+    const behaviour = screen.getByRole("tabpanel", { name: "Capabilities" });
     await within(behaviour).findByRole("option", { name: "Fast" });
     // Site admins may choose Dangerous mode (the server checks it again).
     expect(within(behaviour).getByRole("option", { name: /Dangerous/ })).toBeTruthy();
@@ -206,18 +222,26 @@ describe("gallery agent editor", () => {
       ],
     });
     renderSite(<GalleryAgentEditor agentId="a-1" />);
-    const all = (await screen.findByRole("radio", { name: "All memory" })) as HTMLInputElement;
+    // The published version's setting (the draft's own is "Memory in the draft", KOBE-1031).
+    const version = await screen.findByRole("group", { name: "Memory for this agent" });
+    const all = (await within(version).findByRole("radio", {
+      name: "All memory",
+    })) as HTMLInputElement;
     await waitFor(() => expect(all.checked).toBe(true));
-    await userEvent.click(screen.getByRole("radio", { name: "Notes only" }));
+    await userEvent.click(within(version).getByRole("radio", { name: "Notes only" }));
     await userEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
     await screen.findByText("Memory set to notes only in v3.");
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({ memory: "notes_only" });
     expect(screen.getByText("Current version: v3.")).toBeTruthy();
     await waitFor(() =>
-      expect((screen.getByRole("radio", { name: "Notes only" }) as HTMLInputElement).checked).toBe(
-        true,
-      ),
+      expect(
+        (
+          within(screen.getByRole("group", { name: "Memory for this agent" })).getByRole("radio", {
+            name: "Notes only",
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
     );
   });
 

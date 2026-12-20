@@ -13,6 +13,10 @@ const AGENT_ID = process.env["KAIJU_AGENT_ID"];
 test("Shared cases: the day only, no sharer, review controls", async ({ page }) => {
   test.skip(!AGENT_ID, "set KAIJU_AGENT_ID to a team agent KAIJU_USER owns");
   await page.goto(`/admin/team/agents/${AGENT_ID}`);
+  // Ratings and shared cases sit in the editor's Test section (KOBE-1031).
+  await panelOf(page)
+    .getByRole("tab", { name: "Test", exact: true })
+    .click({ timeout: SHELL_TIMEOUT_MS });
   const summary = panelOf(page).getByRole("region", { name: "Shared cases" });
   await expect(summary).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
   await summary.getByRole("link", { name: "Review shared cases" }).click();

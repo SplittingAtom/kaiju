@@ -54,6 +54,11 @@ export const READ = {
   "GET /v1/team/models": [200, MODELS],
   "GET /v1/agents/a-1": [200, { agent: AGENT }],
   "GET /v1/agents/a-1/versions": [200, VERSIONS],
+  // The live draft's revisions and held changes (KOBE-1031 over KOBE-1030's routes).
+  "GET /v1/agents/a-1/draft/revisions": [
+    200,
+    { agent: AGENT, agentTurn: false, revisions: [], held: [] },
+  ],
   // The Memory section reads the current version's setting (KOBE-646).
   "GET /v1/agents/a-1/versions/2": [
     200,

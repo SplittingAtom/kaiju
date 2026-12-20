@@ -6,10 +6,11 @@ import {
   type FieldErrors,
   type FormState,
 } from "../../../../lib/admin/agent-builder/form-model";
-import { Checkbox, Field, Notice, Select, Textarea } from "../../../ui/console";
+import { Checkbox, Field, Notice, Select } from "../../../ui/console";
 import { useResource } from "../../use-resource";
 import { useBuilderSources } from "./builder-sources";
 import { ConnectorTools } from "./connector-tools";
+import { useFieldGrid } from "./editor-layout";
 import { fieldError } from "./field-errors";
 import { ModelField } from "./model-field";
 import { PickList } from "./pick-list";
@@ -21,9 +22,6 @@ const MODE_LABELS = {
   dangerous: "Dangerous (allowed tools run without asking)",
 } as const;
 
-/** Spans both columns of the form's grid on wide screens. */
-const WIDE = "md:col-span-2";
-
 /**
  * Who may choose Dangerous (AC1): team admins and site admins; for a gallery agent, site admins
  * where the site policy allows it (KOBE-494). The server enforces it.
@@ -33,11 +31,13 @@ export function useMayChooseDangerous(): boolean {
 }
 
 /**
- * The creator's Behaviour tab (KOBE-476 AC2): model, approval mode (Dangerous for admins only),
- * the Skills and Connectors pickers, the Allowed / Denied tool boxes, conversation starters and
- * the skills switch. Errors come from the agent-file schema, as before.
+ * The editor's Capabilities section (KOBE-1031, spec AB-11; the fields of KOBE-476's Behaviour
+ * tab but the starters): model, approval mode (Dangerous for admins only), the Skills picker and
+ * its switch, and the Connectors with their Allowed / Denied tools. Errors come from the
+ * agent-file schema, as before. The page adds what is not a draft field below (memory, skill
+ * versions).
  */
-export function BehaviourFields({
+export function CapabilitiesFields({
   form,
   errors,
   readOnly,
@@ -51,13 +51,14 @@ export function BehaviourFields({
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     onChange({ ...form, [key]: value });
   const mayDangerous = useMayChooseDangerous();
+  const { grid, wide } = useFieldGrid();
   const dangerous = form.approvalMode === DANGEROUS_APPROVAL_MODE;
   // A stored Dangerous mode stays visible to a non-admin (so opening never changes it).
   const modes = AGENT_APPROVAL_MODES.filter(
     (m) => m !== DANGEROUS_APPROVAL_MODE || mayDangerous || dangerous,
   );
   return (
-    <div className="my-4 grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+    <div className={grid}>
       <ModelField
         form={form}
         errors={errors}
@@ -84,7 +85,7 @@ export function BehaviourFields({
         </Select>
       </Field>
       {dangerous && (
-        <Notice tone="warn" className={`${WIDE} my-0`}>
+        <Notice tone="warn" className={`${wide} my-0`}>
           <p className="m-0">
             <strong>Dangerous mode:</strong> this agent runs its allowed tools without asking for
             approval. Denied tools, site and team rules, connector exposure and the sandbox still
@@ -93,33 +94,19 @@ export function BehaviourFields({
           </p>
         </Notice>
       )}
-      <div className={WIDE}>
+      <div className={wide}>
         <SkillsField form={form} errors={errors} readOnly={readOnly} onChange={onChange} />
       </div>
       <Checkbox
-        className={WIDE}
+        className={wide}
         checked={form.skillsExclusive}
         disabled={readOnly}
         onChange={(e) => set("skillsExclusive", e.target.checked)}
         label="Use only the listed skills (none of the user's own)"
       />
-      <div className={`${WIDE} flex flex-col gap-4`}>
+      <div className={`${wide} flex flex-col gap-4`}>
         <ConnectorTools form={form} errors={errors} readOnly={readOnly} onChange={onChange} />
       </div>
-      <Field
-        label="Conversation starters"
-        hint="Up to 8, one per line."
-        error={fieldError(errors.starters)}
-        className={WIDE}
-      >
-        <Textarea
-          rows={4}
-          value={form.starters}
-          readOnly={readOnly}
-          className="w-full read-only:bg-console-panel"
-          onChange={(e) => set("starters", e.target.value)}
-        />
-      </Field>
     </div>
   );
 }
