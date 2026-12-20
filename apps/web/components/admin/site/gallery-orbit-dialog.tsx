@@ -62,39 +62,41 @@ export function GalleryOrbitDialog({
     >
       {below?.failures && <FailingCases below={below} />}
       {error && <ErrorNotice error={error} />}
-      <ResourceView state={state} label="your Workspaces">
-        {({ teams }) => {
-          const teamId = choice ?? teams[0]?.id ?? "";
-          return (
-            <form
-              aria-label="Run Orbit"
-              className="flex flex-col gap-3"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (teamId) void onRun(teamId);
-              }}
-            >
-              <Field
-                label="Run Orbit in"
-                hint="A Workspace you belong to: its sandbox runtime and model budget."
+      {refusal.code !== "orbit_unavailable" && (
+        <ResourceView state={state} label="your Workspaces">
+          {({ teams }) => {
+            const teamId = choice ?? teams[0]?.id ?? "";
+            return (
+              <form
+                aria-label="Run Orbit"
+                className="flex flex-col gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (teamId) void onRun(teamId);
+                }}
               >
-                <Select value={teamId} onChange={(e) => setChoice(e.target.value)}>
-                  {teams.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <div className="flex justify-end">
-                <Button type="submit" variant="primary" loading={pending} disabled={!teamId}>
-                  {below ? "Run Orbit again and publish" : "Run Orbit and publish"}
-                </Button>
-              </div>
-            </form>
-          );
-        }}
-      </ResourceView>
+                <Field
+                  label="Run Orbit in"
+                  hint="A Workspace you belong to: its sandbox runtime and model budget."
+                >
+                  <Select value={teamId} onChange={(e) => setChoice(e.target.value)}>
+                    {teams.map((t) => (
+                      <option key={t.id} value={t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <div className="flex justify-end">
+                  <Button type="submit" variant="primary" loading={pending} disabled={!teamId}>
+                    {below ? "Run Orbit again and publish" : "Run Orbit and publish"}
+                  </Button>
+                </div>
+              </form>
+            );
+          }}
+        </ResourceView>
+      )}
       <form
         aria-label="Publish anyway"
         className="mt-4 flex flex-col gap-3"

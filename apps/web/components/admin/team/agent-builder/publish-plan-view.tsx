@@ -186,6 +186,15 @@ function OrbitSection({ plan }: { readonly plan: PublishPlan }) {
         </p>
       );
       break;
+    case "unavailable":
+      body = (
+        <Notice tone="warn" title="This site has no Orbit evaluator." role="status">
+          <p>
+            {`This version needs an Orbit run because ${why(plan)}, but the site can't run one, so it can't be published. A Site admin can publish it anyway with a reason.`}
+          </p>
+        </Notice>
+      );
+      break;
     case "below":
       body = o.below ? (
         <Notice tone="warn" title={belowTitle(o.below, min)} role="status">

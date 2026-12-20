@@ -53,7 +53,7 @@ export interface OrbitBelow {
 }
 
 export type OrbitStatus =
-  "not_required" | "carried" | "fresh_pass" | "below" | "needs_run" | "running";
+  "not_required" | "carried" | "fresh_pass" | "below" | "needs_run" | "running" | "unavailable";
 
 export interface PublishPlan {
   readonly nextVersion: number;

@@ -127,6 +127,8 @@ export const publishGalleryAgent = (
 export const GALLERY_ORBIT_CODES: ReadonlySet<string> = new Set([
   "orbit_team_required",
   "orbit_below_minimum",
+  // No Orbit evaluator on the site (Chris 2026-12-20): only Publish anyway is offered.
+  "orbit_unavailable",
 ]);
 
 export async function listGalleryVersions(

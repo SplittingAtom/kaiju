@@ -72,6 +72,9 @@ export function PublishDialog({
   const [overriding, setOverriding] = useState(false);
   const [reason, setReason] = useState("");
   const below = plan?.orbit.status === "below";
+  // No Orbit evaluator on the site (Chris 2026-12-20): refused unless a Site admin overrides.
+  const unavailable = plan?.orbit.status === "unavailable";
+  const blocked = below || unavailable;
   const running = plan?.orbit.status === "running";
 
   async function publish(choice: PublishChoice = {}) {
@@ -155,7 +158,7 @@ export function PublishDialog({
             </Notice>
           )}
           {mutation.error && <ErrorNotice error={mutation.error} />}
-          {below && overriding && (
+          {blocked && overriding && (
             <form
               className="mt-3"
               aria-label="Publish anyway"
@@ -167,7 +170,11 @@ export function PublishDialog({
               }}
             >
               <Field
-                label="Reason for publishing below the minimum"
+                label={
+                  unavailable
+                    ? "Reason for publishing without an Orbit run"
+                    : "Reason for publishing below the minimum"
+                }
                 hint="Recorded in the audit log with your name. This applies to this version only."
                 error={reason.length > 0 ? reasonProblem : undefined}
                 required
@@ -195,20 +202,22 @@ export function PublishDialog({
             <Button ref={cancel} disabled={mutation.pending} onClick={onClose}>
               Cancel
             </Button>
-            {below ? (
+            {blocked ? (
               <>
                 {plan?.canOverride && !overriding && (
                   <Button disabled={mutation.pending} onClick={() => setOverriding(true)}>
                     Publish anyway…
                   </Button>
                 )}
-                <Button
-                  variant="primary"
-                  loading={mutation.pending}
-                  onClick={() => void publish({ rerun: true })}
-                >
-                  Run Orbit again
-                </Button>
+                {below && (
+                  <Button
+                    variant="primary"
+                    loading={mutation.pending}
+                    onClick={() => void publish({ rerun: true })}
+                  >
+                    Run Orbit again
+                  </Button>
+                )}
               </>
             ) : (
               <Button

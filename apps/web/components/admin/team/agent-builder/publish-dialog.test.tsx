@@ -185,6 +185,39 @@ describe("Publish… (KOBE-1033)", () => {
     });
   });
 
+  it("refuses without an Orbit evaluator and lets a Site admin publish anyway (Chris 2026-12-20)", async () => {
+    const calls = stubApi({
+      "GET /v1/agents/a-1/publish-plan": [
+        200,
+        {
+          ...PLAN,
+          orbit: { ...PLAN.orbit, available: false, status: "unavailable" },
+          can_override: true,
+        },
+      ],
+      "POST /v1/agents/a-1/publish": [
+        201,
+        { agent: { ...AGENT, currentVersion: 3 }, version: { version: 3 } },
+      ],
+    });
+    const { onPublished } = show();
+    const dialog = await screen.findByRole("dialog");
+    await within(dialog).findByText("This site has no Orbit evaluator.");
+    expect(within(dialog).queryByRole("button", { name: /Run Orbit/ })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /^Publish v3 to/ })).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Publish anyway…" }));
+    await userEvent.type(
+      within(dialog).getByLabelText(/Reason for publishing without an Orbit run/),
+      "Checked by hand",
+    );
+    await expectNoAxeViolations(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Publish v3 anyway" }));
+    await waitFor(() => expect(onPublished).toHaveBeenCalled());
+    expect(JSON.parse(String(calls.find((c) => c.method === "POST")?.body))).toEqual({
+      override: { reason: "Checked by hand" },
+    });
+  });
+
   it("names the reach on the confirm button when no Orbit is needed", async () => {
     stubApi({
       "GET /v1/agents/a-1/publish-plan": [

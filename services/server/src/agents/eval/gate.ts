@@ -282,12 +282,12 @@ export async function orbitView(input: GateInput, plan: PublishPlan) {
     : !plan.available
       ? "unavailable"
       : active
-      ? "running"
-      : fresh && passes
-        ? "fresh_pass"
-        : fresh
-          ? "below"
-          : "needs_run";
+        ? "running"
+        : fresh && passes
+          ? "fresh_pass"
+          : fresh
+            ? "below"
+            : "needs_run";
   return {
     available: plan.available,
     required,
@@ -526,7 +526,11 @@ function withoutEvaluator(
     return refused(409, "orbit_unavailable", NO_EVALUATOR_MESSAGE, { canOverride: true });
   }
   if (!input.override.siteAdmin) {
-    return refused(403, "override_forbidden", "Only a Site admin can publish without an Orbit run.");
+    return refused(
+      403,
+      "override_forbidden",
+      "Only a Site admin can publish without an Orbit run.",
+    );
   }
   return {
     kind: "publish",
