@@ -529,4 +529,47 @@ describe("a git notification (KOBE-819)", () => {
     await userEvent.click(within(panel).getByRole("button", { name: /Open the Git section/ }));
     await waitFor(() => expect(onOpenLink).toHaveBeenCalledWith("/admin/team/git"));
   });
+
+  it("shows a failed connector task with a link to its conversation (KOBE-1024)", async () => {
+    stubApi({
+      [COUNT]: [200, page([], 1)],
+      [ALL]: [
+        200,
+        page(
+          [
+            note(N1, {
+              kind: "mcp.task.failed",
+              schedule_id: null,
+              run_id: null,
+              connector_task_id: "00000000-0000-4000-8000-00000000c001",
+              connector_name: "Jira",
+              task_failure: "task_failed",
+              task_message: "Quota hit",
+            }),
+            note(N2, {
+              kind: "mcp.task.expired",
+              schedule_id: null,
+              run_id: null,
+              thread_id: T2,
+              connector_task_id: "00000000-0000-4000-8000-00000000c002",
+              connector_name: "Jira",
+              task_failure: "expired",
+            }),
+          ],
+          2,
+        ),
+      ],
+      [MINE]: [200, schedules],
+      [READ]: [200, { updated: 1, unread_count: 1 }],
+    });
+    const onOpenThread = renderBell();
+    await userEvent.click(await bell());
+    const panel = await screen.findByRole("region", { name: "Notifications" });
+    expect(await within(panel).findByText("Jira task failed: Quota hit")).toBeTruthy();
+    expect(within(panel).getByText("Jira task expired")).toBeTruthy();
+    await userEvent.click(
+      within(panel).getByRole("button", { name: /Open conversation for Jira task expired/ }),
+    );
+    await waitFor(() => expect(onOpenThread).toHaveBeenCalledWith(T2));
+  });
 });
