@@ -25,6 +25,7 @@ import {
   insertPending,
   lockElicitation,
   markDelivered,
+  touchPolled,
   resolvePending,
   type ElicitationRow,
   type NewRequest,
@@ -299,6 +300,7 @@ export async function pollElicitation(
           return { status: "ended" as const };
         }
         if (row.expiresAt.getTime() > nowOf(deps).getTime()) {
+          await touchPolled(tx, row, nowOf(deps));
           return {
             status: "pending" as const,
             id: row.id,

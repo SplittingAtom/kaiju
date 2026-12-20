@@ -1,0 +1,5 @@
+title: A lost tool call no longer keeps asking for input
+summary: When the connection holding a tool call is lost, its waiting question is cancelled within a minute instead of staying on the card.
+guide: connectors-and-apps.md#when-a-connector-asks-you-for-input
+audience: member
+icon: plug

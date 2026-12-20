@@ -103,6 +103,9 @@ const DELETING_WRITES_ALLOWED: Readonly<Record<string, readonly string[]>> = {
 const ACTIVE_ERRORS_ALLOWED: readonly RegExp[] = [
   // The probe's conversion row has no plan (null): the resume refuses it, as it should.
   /"type":"ZodError".*expected object, received null/s,
+  // The probe's pending connector input request has no stored card (no connector name): the
+  // sweep cannot write its cancel event, as it should not (KOBE-1025).
+  /elicitation\.resolved.*connector/s,
   // The probe's skill versions name bundles nobody stored: the recompute reports them.
   /skills: stored bundle unreadable during recompute/,
 ];

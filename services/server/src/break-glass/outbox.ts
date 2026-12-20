@@ -233,10 +233,29 @@ async function settle(
  * (or a failed status update) between the send and the mark resends after the lease, so a
  * recipient may get a duplicate; never none. Never throws; returns how many were sent.
  */
-export async function deliverBreakGlassNotifications(
+export function deliverBreakGlassNotifications(
   deps: ServerDeps,
   options: { grantId?: string } = {},
 ): Promise<number> {
+  const run = deliverDue(deps, options);
+  inFlight.add(run);
+  const forget = () => void inFlight.delete(run);
+  void run.then(forget, forget);
+  return run;
+}
+
+const inFlight = new Set<Promise<number>>();
+
+/**
+ * Resolves once every delivery started so far has recorded its outcomes. The approve route
+ * starts delivery without awaiting it (the response does not wait for SMTP); tests use this
+ * instead of sleeping.
+ */
+export async function breakGlassDeliveriesSettled(): Promise<void> {
+  while (inFlight.size > 0) await Promise.allSettled([...inFlight]);
+}
+
+async function deliverDue(deps: ServerDeps, options: { grantId?: string }): Promise<number> {
   const db = deps.database.db;
   let sent = 0;
   try {
