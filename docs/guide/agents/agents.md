@@ -80,9 +80,18 @@ them, so you can save from any section.
   versions**.
 - **Test**: the **Test chat**, the latest **Safety evaluation**, **Ratings** and **Shared cases**.
   Gallery agents have no test chat in the site console.
-- **History**: **Version history** (view and restore published versions) and **Export to Orbit**.
+- **History**: **Revisions** of the draft (who changed which settings and when, each one's changes
+  on request with "added" and "removed" spelled out, **Undo last change** and **Restore**), then
+  **Version history** (view and restore published versions) and **Export to Orbit**.
 
 When a save finds a problem, the editor opens the section that holds the first field to fix.
+
+The draft is shared by everyone who may edit the agent: its creator and the Workspace's admins for
+a team agent, site admins for a gallery agent. Changes others save show at once, with who made
+them. If someone saved first, your save changes nothing: the editor shows the current draft and
+keeps each value you had changed in **Your unsaved changes**, to **Re-apply** or **Drop**. Undo and
+Restore put an earlier revision back as a new one, so nothing is lost; they wait while you have
+unsaved edits.
 
 **Allowed tools** limits the agent; Kaiju's server refuses every call the list rules out, whatever
 the approval mode:
