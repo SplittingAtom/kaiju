@@ -3,7 +3,12 @@
  * Responses arrive camelized; request bodies use the route's snake_case. Every call sends
  * `X-Kaiju-Team`: notifications belong to the active team.
  */
-import type { ElicitationReason, NotificationKind, SchedulePausedBy } from "@kaiju/protocol";
+import type {
+  ConnectorTaskFailure,
+  ElicitationReason,
+  NotificationKind,
+  SchedulePausedBy,
+} from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../api/client";
 
 export interface KaijuNotification {
@@ -43,14 +48,18 @@ export interface KaijuNotification {
   readonly gitConnectionName?: string | undefined;
   readonly gitExpiresAt?: string | undefined;
   /**
-   * `connector.input.answered` (KOBE-986): the connector, Pi's tool name, the kind of request
+   * `connector.input.answered` (KOBE-986): the connector (`connectorName`, below), Pi's tool name, the kind of request
    * (`confirm` = a form without fields), how Kaiju or a rule answered it and why.
    */
-  readonly connectorName?: string | undefined;
   readonly tool?: string | undefined;
   readonly inputMode?: "form" | "confirm" | "url" | undefined;
   readonly inputAction?: "accept" | "decline" | undefined;
   readonly inputReason?: ElicitationReason | undefined;
+  /** `mcp.task.*` (KOBE-1024): the connector, the stored failure code and its short words. */
+  readonly connectorTaskId?: string | undefined;
+  readonly connectorName?: string | undefined;
+  readonly taskFailure?: ConnectorTaskFailure | undefined;
+  readonly taskMessage?: string | undefined;
   /** `team.deletion.*` (KOBE-790): when the Workspace will be deleted. */
   readonly deleteAfter?: string | undefined;
   readonly readAt: string | null;

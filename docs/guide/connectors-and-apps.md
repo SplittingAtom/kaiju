@@ -268,7 +268,10 @@ not have to stay open for it. When that happens:
   finished**, and the agent continues from it in a new turn. That turn counts towards your budget
   like any other.
 - If the task fails, or is not finished within the time the connector keeps it (at most 24
-  hours), the card says so and nothing is posted.
+  hours), the card says so, nothing is posted, and the agent does not continue. Kaiju also sends
+  you a notification in the bell, "<Connector> task failed: <short reason>" or "<Connector> task
+  expired", once per task, with **Open conversation** to jump to the thread. It names no result
+  content.
 - **Stop task** on the card, **Stop** while the agent is still in that turn, or deleting the
   conversation asks the connector to cancel the task. As with Stop above, the service may already
   have done part of the work.

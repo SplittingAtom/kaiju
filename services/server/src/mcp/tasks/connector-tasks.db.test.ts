@@ -13,6 +13,7 @@ import {
   type World,
 } from "../mcp.test-helpers.js";
 import type { TaskAnswer, TaskCaller, TaskRequest } from "./caller.js";
+import { listNotifications } from "../../notifications/store.js";
 import { ConnectorTaskPoller } from "./poller.js";
 import { TASK_MAX_POLL_ERRORS } from "./limits.js";
 
@@ -390,5 +391,116 @@ describe("the poller", () => {
       state: "failed",
       failure: "upstream_failed",
     });
+  });
+});
+
+describe("telling the member a task ended badly (KOBE-1024, TK-2)", () => {
+  async function notices(w: World) {
+    const { rows } = await fx.admin.query<{
+      kind: string;
+      user_id: string;
+      thread_id: string;
+      run_id: string | null;
+      connector_task_id: string;
+    }>(
+      `SELECT kind, user_id, thread_id, run_id, connector_task_id FROM notifications
+        WHERE team_id = $1 AND kind LIKE 'mcp.task.%'`,
+      [w.team],
+    );
+    return rows;
+  }
+
+  it("a failed task notifies once, even with two replicas racing, and wakes no agent", async () => {
+    const w = await world();
+    await parked(w);
+    const runs = async () =>
+      Number(
+        (
+          await fx.admin.query<{ n: string }>(`SELECT count(*) AS n FROM runs WHERE team_id = $1`, [
+            w.team,
+          ])
+        ).rows[0]?.n,
+      );
+    const runsBefore = await runs();
+    let release = () => {};
+    fake.gate = new Promise<void>((r) => {
+      release = r;
+    });
+    fake.answers = [
+      {
+        ok: true,
+        task: { status: "failed", status_message: "Quota hit", error: { code: 1, message: "x" } },
+      },
+    ];
+    later(3);
+    const ticks = [poller(0).tick(), poller(1).tick()];
+    await new Promise((r) => setTimeout(r, 200));
+    release();
+    await Promise.all(ticks);
+    fake.gate = undefined;
+    // A later pass, after the end, adds nothing.
+    later(30);
+    await poller(0).tick();
+    const [row] = await taskRow(w);
+    const found = await notices(w);
+    expect(found).toEqual([
+      {
+        kind: "mcp.task.failed",
+        user_id: w.owner.id,
+        thread_id: w.threadId,
+        run_id: null,
+        connector_task_id: row?.id,
+      },
+    ]);
+    expect(await runs()).toBe(runsBefore);
+    const page = await listNotifications(
+      fx.replica(0).deps.database.db,
+      { teamId: w.team, userId: w.owner.id },
+      { unread: false, limit: 50 },
+      null,
+    );
+    expect(page.notifications.map((n) => n.kind)).toContain("mcp.task.failed");
+    const listed = page.notifications.find((n) => n.kind === "mcp.task.failed");
+    expect(listed).toMatchObject({
+      thread_id: w.threadId,
+      connector_name: w.connector.name,
+      task_failure: "task_failed",
+      task_message: "Quota hit",
+    });
+  });
+
+  it("an expired task notifies once; a completed one does not", async () => {
+    const expired = await world();
+    await parked(expired, { ...TASK, ttl_ms: 60_000 });
+    later(10);
+    await poller(0).tick();
+    await poller(1).tick();
+    expect((await notices(expired)).map((n) => n.kind)).toEqual(["mcp.task.expired"]);
+
+    const done = await world();
+    await parked(done);
+    fake.answers = [
+      {
+        ok: true,
+        task: { status: "completed", result: { content: [{ type: "text", text: "ok" }] } },
+      },
+    ];
+    later(3);
+    await poller(0).tick();
+    expect((await taskRow(done))[0]).toMatchObject({ state: "completed" });
+    expect(await notices(done)).toEqual([]);
+  });
+
+  it("a task the member cancelled does not notify", async () => {
+    const w = await world();
+    await parked(w);
+    await fx.admin.query(
+      `UPDATE runs SET status = 'cancelled', ended_at = now(), stop_mode = 'abort',
+              stop_requested_at = now() WHERE team_id = $1 AND id = $2`,
+      [w.team, w.runId],
+    );
+    clock = new Date();
+    await poller(0).tick();
+    expect(await notices(w)).toEqual([]);
   });
 });

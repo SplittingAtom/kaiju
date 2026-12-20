@@ -6,6 +6,7 @@ import {
   type ListNotificationsResponse,
   type MarkNotificationsReadBody,
   type MarkNotificationsReadResponse,
+  CONNECTOR_TASK_NOTIFICATION_MESSAGE_MAX,
   type Notification,
   type NotificationKind,
   type SchedulePausedBy,
@@ -78,6 +79,10 @@ type Row = {
   git_connection_id: string | null;
   git_connection_name: string | null;
   git_expires_at: Date | string | null;
+  connector_task_id: string | null;
+  connector_name: string | null;
+  task_failure: Notification["task_failure"] | null;
+  task_message: string | null;
   delete_after: Date | string | null;
   /** `connector.input.answered` (KOBE-986): from the request Kaiju answered. */
   input_connector: string | null;
@@ -119,6 +124,7 @@ function toNotification(row: Row): Notification {
     ...(row.project_id !== null ? { project_id: row.project_id } : {}),
     ...gitFields(row),
     ...inputFields(row),
+    ...taskFields(row),
     ...(row.delete_after !== null ? { delete_after: iso(row.delete_after) } : {}),
     read_at: row.read_at === null ? null : iso(row.read_at),
     created_at: iso(row.created_at),
@@ -184,6 +190,29 @@ function inputFields(row: Row): Partial<Notification> {
   };
 }
 
+/**
+ * What a connector task notice names (KOBE-1024): the task, its connector and why it ended (the
+ * stored failure code; for the upstream's own failure also its short words, cut). Never a result.
+ */
+function taskFields(row: Row): Partial<Notification> {
+  if (row.connector_task_id === null) return {};
+  const message =
+    row.kind === "mcp.task.failed" && row.task_failure === "task_failed"
+      ? (row.task_message ?? "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, CONNECTOR_TASK_NOTIFICATION_MESSAGE_MAX)
+      : "";
+  return {
+    connector_task_id: row.connector_task_id,
+    ...(row.connector_name !== null && row.connector_name !== ""
+      ? { connector_name: row.connector_name }
+      : {}),
+    ...(row.task_failure !== null ? { task_failure: row.task_failure } : {}),
+    ...(message !== "" ? { task_message: message } : {}),
+  };
+}
+
 const failureOf = (code: string): GitConversionFailure =>
   (GIT_CONVERSION_FAILURES as readonly string[]).includes(code)
     ? (code as GitConversionFailure)
@@ -202,7 +231,7 @@ const mine = (v: Viewer) =>
   sql`team_id = ${v.teamId} AND user_id = ${v.userId}
     AND (schedule_id IS NOT NULL
       OR kind IN ('skill.member_add.blocked', 'skill.version.site_published')
-      OR kind LIKE 'team.%' OR kind LIKE 'memory.%' OR kind LIKE 'git.%'
+      OR kind LIKE 'team.%' OR kind LIKE 'memory.%' OR kind LIKE 'git.%' OR kind LIKE 'mcp.task.%'
       OR kind = 'connector.input.answered')
     AND (kind NOT LIKE 'team.deletion.%' OR ${deleteAfter} IS NOT NULL)`;
 
@@ -259,6 +288,16 @@ export async function listNotifications(
              (SELECT e.reason FROM mcp_elicitations e
                WHERE e.team_id = notifications.team_id AND e.id = notifications.elicitation_id)
                AS input_reason,
+             connector_task_id,
+             (SELECT c.name FROM connector_tasks ct JOIN connectors c ON c.id = ct.connector_id
+               WHERE ct.team_id = notifications.team_id AND ct.id = notifications.connector_task_id)
+               AS connector_name,
+             (SELECT ct.failure FROM connector_tasks ct
+               WHERE ct.team_id = notifications.team_id AND ct.id = notifications.connector_task_id)
+               AS task_failure,
+             (SELECT ct.status_message FROM connector_tasks ct
+               WHERE ct.team_id = notifications.team_id AND ct.id = notifications.connector_task_id)
+               AS task_message,
              read_at, created_at,
              to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_key
         FROM notifications

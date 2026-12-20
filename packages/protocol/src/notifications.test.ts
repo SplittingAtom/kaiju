@@ -121,7 +121,30 @@ describe("notification", () => {
       "git.conversion.failed",
       "git.connection.token_expiring",
       "connector.input.answered",
+      "mcp.task.failed",
+      "mcp.task.expired",
     ]);
+  });
+  it("a connector task notice names its task and conversation, nothing else (KOBE-1024)", () => {
+    const ok = (n: Record<string, unknown>) => notificationSchema.safeParse(n).success;
+    const failed = {
+      ...notification,
+      kind: "mcp.task.failed",
+      schedule_id: null,
+      run_id: null,
+      skipped_count: undefined,
+      connector_task_id: EXAMPLE_IDS.agent,
+      connector_name: "Jira",
+      task_failure: "task_failed",
+      task_message: "Quota hit",
+    };
+    expect(ok(failed)).toBe(true);
+    expect(ok({ ...failed, kind: "mcp.task.expired", task_message: undefined })).toBe(true);
+    expect(ok({ ...failed, kind: "mcp.task.expired" })).toBe(false);
+    expect(ok({ ...failed, thread_id: null })).toBe(false);
+    expect(ok({ ...failed, connector_task_id: undefined })).toBe(false);
+    expect(ok({ ...failed, task_message: "x".repeat(121) })).toBe(false);
+    expect(ok({ ...notification, connector_name: "Jira" })).toBe(false);
   });
   it("a deletion notice names the day, and only a deletion notice does (KOBE-790)", () => {
     const team = {
