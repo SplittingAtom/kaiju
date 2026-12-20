@@ -45,6 +45,11 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "move",
   "targetSkillId",
   "manifestGenerated",
+  // KOBE-988 connector prompts: which Site-approved prompts (connector-defined names) a
+  // Workspace offers, which one a member used and how many arguments (never values or text).
+  "commands",
+  "command",
+  "arguments",
   // KOBE-642 app write grants: the app's ui:// URI and the tool's pinned risk hints.
   "templateUri",
   "annotations",
@@ -485,6 +490,8 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "mcp.app_grant.cleared": ["reason"],
   "mcp.app_grant.granted": ["name"],
   "mcp.app_grant.revoked": ["name"],
+  "mcp.connector.prompt_used": ["name"],
+  "mcp.connector.prompts_team_changed": ["name"],
   "mcp.connector.team_changed": ["name"],
   "mcp.context_starters_sample": ["reason"],
   "mcp.grant.added": ["name"],

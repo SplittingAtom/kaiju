@@ -88,6 +88,15 @@ export class FakeStore {
 
   /** Request-access requests (KOBE-39), newest last; `enabled`: domains already enabled. */
   readonly egressRequests: Json[] = [];
+
+  /**
+   * Connector prompts the Workspace offers (KOBE-988), wire casing; `promptTexts` what each
+   * expands to by name (default: the name and the arguments), `promptSuggestions` what completion
+   * suggests.
+   */
+  readonly connectorPrompts: Json[] = [];
+  readonly promptTexts = new Map<string, string>();
+  promptSuggestions: string[] = [];
   readonly enabledDomains = new Set<string>();
 
   /** Artifacts of `GET /v1/artifacts*` (KOBE-55 D-6), by id. */
