@@ -613,7 +613,9 @@ None: every decision applies as written.
 
 ## 13. Build tickets (proposed, in order)
 
-Lanes: AGB-1 first; then AGB-2 ∥ AGB-3; then AGB-4 ∥ AGB-5; then AGB-6 ∥ AGB-7; AGB-8 last.
+Lanes: AGB-1 first; then AGB-2 ∥ AGB-3; then AGB-4 ∥ AGB-5 (both need AGB-3; AGB-5 adds
+`run_agent_orbit` last, rebased on AGB-4's estimate); then AGB-6 (needs AGB-2, AGB-4, AGB-5) ∥
+AGB-7 (needs AGB-5); AGB-8 last.
 **M** = adds a migration.
 
 1. **AGB-1 Draft revisions, held changes, live stream, owner switch (server + db, M).** Tables
