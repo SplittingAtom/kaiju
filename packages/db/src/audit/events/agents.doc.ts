@@ -80,13 +80,13 @@ export const AGENTS_EVENT_DOCS = {
     fields: "`agentId`, `scope`, `slug`, `version`, `fromVersion`, `memory`",
     when: "The memory setting changed (KOBE-646): the current version republished as a new version with `memory` = `all`, `notes_only` or `off`",
   },
-  "agent.orbit_exported": {
-    fields: "`agentId`, `scope`, `slug`, `version`",
-    when: "Published version downloaded as Orbit YAML (KOBE-91)",
-  },
   "agent.orbit.overridden": {
     fields: "`agentId`, `scope`, `slug`, `version`, `evalId`, `score`, `minimum`, `overrideReason`",
     when: "A Site admin published one agent version below the Site minimum Orbit score, or without an Orbit run, with a reason (KOBE-1033)",
+  },
+  "agent.orbit_exported": {
+    fields: "`agentId`, `scope`, `slug`, `version`",
+    when: "Published version downloaded as Orbit YAML (KOBE-91)",
   },
   "agent.publish.refused": {
     fields: "`agentId`, `scope`, `slug`, `draftRevision`, `evalId`, `score`, `minimum`",
