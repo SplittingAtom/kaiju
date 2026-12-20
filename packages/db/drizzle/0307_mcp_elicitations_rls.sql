@@ -1,4 +1,4 @@
--- KOBE-986 (connector input requests): row security for 0305_mcp_elicitations. Custom, so
+-- KOBE-986 (connector input requests): row security for 0306_mcp_elicitations. Custom, so
 -- db:rebase keeps this SQL as written. ENABLE + FORCE RLS and the canonical team policy on
 -- kobe.team_id (set by withTeam()). No break_glass_read policy: a request's answer is never kept
 -- and the card is shown from the run's events. The table is new and empty: nothing is backfilled.

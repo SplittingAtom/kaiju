@@ -10,7 +10,7 @@
 1. Protocol: `elicitation.requested` / `elicitation.resolved` events, the card's field shapes, the
    answer body, `connector.input.answered` notification, skipped-action code
    `elicitation_declined`.
-2. DB (migration 0305 + RLS 0306): team table `mcp_elicitations`, `connectors.elicitation_enabled`,
+2. DB (migration 0306 + RLS 0307): team table `mcp_elicitations`, `connectors.elicitation_enabled`,
    `notifications.elicitation_id`.
 3. Server: decide the request (`mcp/elicitation/plan.ts`), store/card/run state
    (`store.ts`, `service.ts`), internal routes for the proxy, `POST /v1/elicitations/{id}` for the
