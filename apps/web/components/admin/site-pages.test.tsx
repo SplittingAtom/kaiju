@@ -696,6 +696,37 @@ describe("Settings: file version history (KOBE-877)", () => {
   });
 });
 
+describe("Settings: connector input requests (KOBE-986)", () => {
+  it("shows the waiting time, refuses values out of range and saves a change", async () => {
+    const calls = stubApi({
+      "GET /v1/site/settings": [
+        [200, { requireTwoFactor: false, mcpElicitationTimeoutMinutes: 10 }],
+        [200, { requireTwoFactor: false, mcpElicitationTimeoutMinutes: 15 }],
+      ],
+      "PUT /v1/site/settings": [200, { requireTwoFactor: false, mcpElicitationTimeoutMinutes: 15 }],
+    });
+    renderSite(<SettingsPage />, "admin");
+    const form = within(await screen.findByRole("form", { name: "Connector input requests" }));
+    const field = form.getByLabelText(
+      "Connector input requests: wait for an answer (minutes)",
+    ) as HTMLInputElement;
+    expect(field.value).toBe("10");
+    expect(form.getByText(/A tool call's own shorter time limit wins/)).toBeTruthy();
+    const save = form.getByRole("button", { name: "Save waiting time" }) as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    await userEvent.clear(field);
+    await userEvent.type(field, "31");
+    expect(save.disabled).toBe(true);
+    expect(form.getByText("A whole number from 1 to 30.")).toBeTruthy();
+    await userEvent.clear(field);
+    await userEvent.type(field, "15");
+    await userEvent.click(save);
+    await screen.findByText("Connector input requests now wait 15 minutes for an answer.");
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body))).toEqual({ mcpElicitationTimeoutMinutes: 15 });
+  });
+});
+
 describe("Settings", () => {
   it("doesn't let an Admin turn required 2FA off", async () => {
     stubApi({

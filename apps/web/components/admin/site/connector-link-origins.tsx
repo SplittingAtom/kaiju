@@ -7,7 +7,8 @@ import { Button, Textarea } from "../../ui/console";
 /**
  * A connector's app link allowlist (KOBE-656), next to its app templates: the origins its MCP
  * Apps may open in a new tab without asking. One per line: `https://host`, `https://*.host` (any
- * subdomain) or either with a `:port`. Any other https link asks the member first.
+ * subdomain) or either with a `:port`. Any other https link asks the member first. They also
+ * count for pages its server asks members to open during a tool call (KOBE-986, URL mode).
  */
 export function LinkOriginsSection({ connector }: { readonly connector: Connector }) {
   const [text, setText] = useState((connector.linkOrigins ?? []).join("\n"));
@@ -37,7 +38,8 @@ export function LinkOriginsSection({ connector }: { readonly connector: Connecto
       <h3 className="m-0 mb-2 text-base font-semibold">App links</h3>
       <p className="m-0 mb-2 text-sm text-console-muted">
         Sites this connector&apos;s apps may open in a new tab straight away, after a click in the
-        app. Any other https link asks the member first.
+        app. Any other https link asks the member first. These origins also count for pages the
+        connector asks members to open during a tool call.
       </p>
       <label htmlFor={id} className="text-sm">
         Allowed origins, one per line (for example https://*.app.example.com)

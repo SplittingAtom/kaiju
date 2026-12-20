@@ -60,6 +60,8 @@ export interface EnabledConnector extends TeamConnector {
   readonly memberSiteCredentials?: boolean;
   /** KOBE-934: whether the member it was loaded for has a grant in the team (when asked). */
   readonly memberHasGrant?: boolean;
+  /** KOBE-986 (EL-2): the Site switch letting its server ask members for input (default on). */
+  readonly elicitationEnabled?: boolean;
 }
 
 /**
@@ -115,6 +117,7 @@ export async function loadTeamConnector(
         protocolEra: connectors.protocolEra,
         protocolVersion: connectors.protocolVersion,
         protocolDiscover: connectors.protocolDiscover,
+        elicitationEnabled: connectors.elicitationEnabled,
         exposure: teamConnectors.exposure,
         enabledTools: teamConnectors.enabledTools,
         memberSiteCredentials: teamConnectors.memberSiteCredentials,
@@ -142,6 +145,7 @@ export async function loadTeamConnector(
     enabledTools: row.enabledTools,
     tools: parseToolsSnapshot(row.snapshot),
     memberSiteCredentials: row.memberSiteCredentials,
+    elicitationEnabled: row.elicitationEnabled,
     ...(protocol === undefined ? {} : { protocol }),
     ...(row.memberHasGrant === null ? {} : { memberHasGrant: row.memberHasGrant }),
   };

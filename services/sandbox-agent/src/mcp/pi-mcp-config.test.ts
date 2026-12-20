@@ -59,7 +59,15 @@ describe("buildPiMcpConfig (KOBE-111)", () => {
 
   it("ac-2: holds no credential at all; the header is a fixed command naming the token file", () => {
     for (const server of Object.values(config.mcpServers)) {
-      expect(Object.keys(server).sort()).toEqual(["exposure", "headers", "toolExposure", "url"]);
+      expect(Object.keys(server).sort()).toEqual([
+        "exposure",
+        "headers",
+        "timeout",
+        "toolExposure",
+        "url",
+      ]);
+      // KOBE-986: long enough for a call that waits for the member's input (seconds).
+      expect((server as { timeout?: number }).timeout).toBe(33 * 60);
       expect(server.headers).toEqual({
         Authorization: `!cat '${TOKEN_FILE}'`,
         "Kaiju-Thread-Id": THREAD,

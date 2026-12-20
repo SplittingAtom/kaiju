@@ -90,6 +90,12 @@ export type McpCallDecision =
        */
       readonly progress?: { readonly ticket: string };
       /**
+       * KOBE-986 (EL-2): the connector may ask the member for input during this call (its Site
+       * switch is on): mcp-proxy declares the elicitation capability and relays requests under
+       * the progress ticket. Absent: it declares nothing, as before.
+       */
+      readonly elicitation?: { readonly enabled: true };
+      /**
        * KOBE-987: the server parks the call if its connector answers with a task (the proxy
        * declares the Tasks extension and reports the task under the progress ticket).
        */

@@ -1,5 +1,11 @@
 import { type CallCancelRegistry, type CallRef } from "./call-cancel.js";
 import { reportProgress, type ProgressOutcome, type ProgressReportBody } from "./progress.js";
+import {
+  createElicitation,
+  pollElicitation,
+  type ElicitationCreateBody,
+  type ProxyAnswer,
+} from "./elicitation/service.js";
 import { reportTask, type TaskReportBody, type TaskReportOutcome } from "./tasks/report.js";
 import { withTeam, type Envelope, type KaijuDb, type PinnedTool } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
@@ -77,6 +83,20 @@ export interface McpService {
   ): Promise<ProgressOutcome>;
   /** KOBE-1023: Pi abandoned one call; the replica holding it hears it with its next report. */
   cancelCall?(principal: McpPrincipal, connectorId: string, call: CallRef): Promise<void>;
+  /** KOBE-986: a connector's request for the member's input during a call (elicitation/). */
+  createElicitation?(
+    principal: McpPrincipal,
+    connectorId: string,
+    body: ElicitationCreateBody,
+  ): Promise<ProxyAnswer>;
+  /** KOBE-986: how a pending request was answered. */
+  pollElicitation?(
+    principal: McpPrincipal,
+    connectorId: string,
+    id: string,
+    ticket: string,
+    cancel?: boolean,
+  ): Promise<ProxyAnswer>;
   /**
    * KOBE-987: a connector answered an allowed call with a task (tasks/report.ts); unset unless
    * tasks are parked (`parkTasks`).
@@ -244,6 +264,30 @@ export function createMcpService(options: McpServiceOptions): McpService {
               principal,
               connectorId,
               report,
+            ),
+          createElicitation: (principal, connectorId, body) =>
+            createElicitation(
+              {
+                db: options.db,
+                key: options.progressKey as Buffer,
+                ...(options.now ? { now: options.now } : {}),
+              },
+              principal,
+              connectorId,
+              body,
+            ),
+          pollElicitation: (principal, connectorId, id, ticket, cancel) =>
+            pollElicitation(
+              {
+                db: options.db,
+                key: options.progressKey as Buffer,
+                ...(options.now ? { now: options.now } : {}),
+              },
+              principal,
+              connectorId,
+              id,
+              ticket,
+              cancel,
             ),
         }
       : {}),

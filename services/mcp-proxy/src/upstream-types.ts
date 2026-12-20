@@ -123,7 +123,23 @@ export interface UpstreamCall extends UpstreamBase {
    * upstream values: the caller validates and bounds them.
    */
   readonly onProgress?: (progress: Readonly<Record<string, unknown>>) => void;
+  /**
+   * KOBE-986 (MCP-4): set to let the connector ask the member for input. On a modern-era session
+   * the `tools/call` declares the elicitation capability (form and URL modes) in its own
+   * `_meta` client capabilities, and an `input_required` answer is handed here; the call is then
+   * retried with the answers (`inputResponses`) and the echoed `requestState`, up to
+   * {@link MAX_INPUT_ROUNDS} rounds. Never on a legacy-era session (D-5: modern MRTR only).
+   */
+  readonly onInput?: (inputRequests: Readonly<Record<string, unknown>>) => Promise<InputOutcome>;
 }
+
+/** KOBE-986: rounds of input one call may ask for before it is refused (`unsupported_result`). */
+export const MAX_INPUT_ROUNDS = 4;
+
+/** What the caller made of a round's input requests: the answers by key, or the call's end. */
+export type InputOutcome =
+  | { readonly ok: true; readonly responses: Readonly<Record<string, unknown>> }
+  | { readonly ok: false; readonly result: UpstreamResult };
 
 export interface UpstreamClient {
   callTool(call: UpstreamCall): Promise<UpstreamResult>;

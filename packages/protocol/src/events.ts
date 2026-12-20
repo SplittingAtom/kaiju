@@ -17,6 +17,10 @@ import {
   SKILL_NAME_PATTERN,
 } from "./skill-package/layout.js";
 import { approvalResolutionCauseSchema, policyReasonSchema } from "./policy.js";
+import {
+  elicitationRequestedPayloadSchema,
+  elicitationResolvedPayloadSchema,
+} from "./elicitation.js";
 import { rememberScopeSchema } from "./remember.js";
 import { kaijuAdminApprovalSchema } from "./kaiju-mcp.js";
 import { gitApprovalSchema } from "./git-tools.js";
@@ -55,6 +59,9 @@ export const KAIJU_EVENT_TYPES = [
   "tool.result",
   "approval.requested",
   "approval.resolved",
+  // KOBE-986 (MCP-4): a connector asked the member for input during a tool call (server-written).
+  "elicitation.requested",
+  "elicitation.resolved",
   "policy.denied",
   "policy.rule_applied",
   "egress.blocked",
@@ -321,6 +328,14 @@ export const EVENT_PAYLOAD_SCHEMAS = {
     /** A remember-rule (`tool_rules` row) was written with this decision. */
     remembered: z.boolean(),
   }),
+  /**
+   * KOBE-986 (MCP-4): a connector's server asked the member for input during a call (a form, a
+   * confirmation or a page to open), shown on the call's tool card with Accept / Decline / Cancel
+   * until `expires_at`. Server-written only; never sent to the sandbox.
+   */
+  "elicitation.requested": elicitationRequestedPayloadSchema,
+  /** KOBE-986: how the request was answered (never the answer itself). */
+  "elicitation.resolved": elicitationResolvedPayloadSchema,
   "policy.denied": z.strictObject({
     tool_call_id: idSchema,
     tool: z.string().min(1).max(256),

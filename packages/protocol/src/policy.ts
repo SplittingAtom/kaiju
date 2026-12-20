@@ -196,6 +196,9 @@ export const POLICY_REASON_CODES = [
   // Sandbox-side deny (kaiju-policy / kaiju-sandbox-agent): no server decision could be obtained
   // (policy channel closed, timed out, extension refused). Never produced by the server.
   "sandbox_policy_unavailable",
+  // KOBE-986 (EL-1): a scheduled run's connector asked the member for input during a call, and
+  // Kaiju declined it (nobody was there to answer). A skipped action only; never an engine code.
+  "elicitation_declined",
 ] as const;
 /** A reason code as stored or sent: the current codes plus the historical ones (read only). */
 export const policyReasonCodeSchema = z.enum([...POLICY_REASON_CODES, ...HISTORICAL_REASON_CODES]);

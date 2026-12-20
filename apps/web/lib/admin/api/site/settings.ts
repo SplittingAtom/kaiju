@@ -46,6 +46,11 @@ export interface SiteSettings {
   readonly skillsSetupMode?: boolean;
   /** When Setup mode turns itself off (ISO), or null while it is off. */
   readonly skillsSetupModeUntil?: string | null;
+  /**
+   * Minutes a connector's request for a member's input waits before it is declined (KOBE-986,
+   * EL-4): 1-30, default 10. Absent on older servers.
+   */
+  readonly mcpElicitationTimeoutMinutes?: number;
 }
 
 /** Bounds and defaults of file version retention (the server validates them again). */

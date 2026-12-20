@@ -130,8 +130,10 @@ export interface ConnectorView {
    */
   readonly protocolEra: string | null;
   readonly protocolVersion: string | null;
-  /** Origins its MCP Apps may open without asking (KOBE-656). */
+  /** Origins its MCP Apps may open without asking (KOBE-656), and its input pages (KOBE-986). */
   readonly linkOrigins: readonly string[];
+  /** KOBE-986 (EL-2): whether its server may ask members for input during a call. */
+  readonly elicitationEnabled: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -177,6 +179,7 @@ const columns = {
   protocolEra: connectors.protocolEra,
   protocolVersion: connectors.protocolVersion,
   linkOrigins: connectors.linkOrigins,
+  elicitationEnabled: connectors.elicitationEnabled,
   createdAt: connectors.createdAt,
   updatedAt: connectors.updatedAt,
 } as const;

@@ -18,6 +18,7 @@ import { ToolFilterField, useToolFilter } from "../tool-filter";
 import { useResource, type Mutation } from "../use-resource";
 import { TemplateReviewSection } from "./connector-template-review";
 import { LinkOriginsSection } from "./connector-link-origins";
+import { ElicitationSection } from "./connector-elicitation";
 import { SkillReviewSection } from "./connector-skill-review";
 
 /** Who may see the tool (KOBE-435): Pi ("the model"), apps, both or neither. */
@@ -114,7 +115,9 @@ export function ToolReviewPanel({
       {(connector.skillsCount ?? 0) > 0 ? (
         <SkillReviewSection connector={connector} mutation={mutation} onChanged={onChanged} />
       ) : null}
-      {(connector.templatesCount ?? 0) > 0 ? <LinkOriginsSection connector={connector} /> : null}
+      <ElicitationSection connector={connector} />
+      {/* KOBE-986: the origins also count for pages the connector asks members to open. */}
+      <LinkOriginsSection connector={connector} />
     </Section>
   );
 }

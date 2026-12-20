@@ -23,6 +23,7 @@ import { useKaijuExtras } from "./kaiju-runtime";
 import { FullOutputStatus, Output, PRE, useFullOutput, type FullOutput } from "./tool-output";
 import { useSkillOfToolCall } from "./skill-badge";
 import { ApprovalSlot, ArtifactSlot, EgressBlocked, FileSlot } from "./slots";
+import { ElicitationSlot, waitsForInput } from "./elicitation-card";
 import { SkillDraftCard } from "./skill-draft-card";
 import { RUN_SKILL_DRAFT_EVAL_TOOL, SkillEvalCard } from "./skill-eval-card";
 import { ToolElapsed } from "./tool-elapsed";
@@ -56,6 +57,7 @@ function outcomeOf(activity: ToolActivity, props: ToolCallMessagePartProps): Out
   if (isError) return "error";
   if (props.result !== undefined || activity.result) return "done";
   if (activity.approvalRequested && !activity.approvalResolved) return "waiting";
+  if (waitsForInput(activity)) return "waiting";
   return "running";
 }
 
@@ -74,10 +76,13 @@ const OUTCOME_LABEL: Record<Outcome, string> = {
 export function outcomeLabel(
   outcome: Outcome,
   denied: { readonly reasons: readonly { readonly code: string }[] } | undefined,
+  /** A connector's input request waits (KOBE-986), not an approval. */
+  input = false,
 ): string {
   if (outcome === "denied" && denied?.reasons.some((r) => r.code === "viewed_file")) {
     return "Not written: you're viewing this file";
   }
+  if (outcome === "waiting" && input) return "Waiting for your input";
   return OUTCOME_LABEL[outcome];
 }
 
@@ -270,6 +275,7 @@ function ToolCardSlots({
         />
       ))}
       <ApprovalSlot tool={activity} />
+      <ElicitationSlot tool={activity} />
       {activity.artifacts.map((artifact) => (
         <ArtifactSlot key={`${artifact.artifact_id}:${artifact.version}`} artifact={artifact} />
       ))}
@@ -365,7 +371,13 @@ export function ToolCallCard(props: ToolCallMessagePartProps) {
       summary={inputSummary((props.args ?? {}) as Readonly<Record<string, unknown>>)}
       skill={skill}
       outcome={outcome}
-      label={outcomeLabel(outcome, activity.denied)}
+      label={outcomeLabel(
+        outcome,
+        activity.denied,
+        activity.approvalRequested === undefined || activity.approvalResolved !== undefined
+          ? waitsForInput(activity)
+          : false,
+      )}
       took={took}
     />
   );

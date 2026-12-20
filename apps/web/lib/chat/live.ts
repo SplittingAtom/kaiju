@@ -31,6 +31,20 @@ export interface LiveMessage {
 /** A tool call's blocked host, with the event's server time (KOBE-609: newer than old decisions). */
 export type ToolEgressBlock = Payload<"egress.blocked"> & { readonly blockedAt?: string };
 
+/**
+ * One connector input request on a tool call (KOBE-986): the card (`elicitation.requested`) and
+ * how it was answered (`elicitation.resolved`). A `resolved` alone is a request Kaiju or a rule
+ * answered without showing a card.
+ */
+export interface ToolElicitation {
+  readonly elicitationId: string;
+  readonly requested?: Payload<"elicitation.requested"> | undefined;
+  readonly resolved?: Payload<"elicitation.resolved"> | undefined;
+}
+
+/** At most this many input requests (rounds) are kept per tool call, the newest. */
+export const MAX_ELICITATIONS = 8;
+
 /** Everything the stream said about one tool call (the card renders it; KOBE-37/54/55 add more). */
 export interface ToolActivity {
   readonly call?: Payload<"tool.call"> | undefined;
@@ -45,6 +59,8 @@ export interface ToolActivity {
   readonly egressBlocked: readonly ToolEgressBlock[];
   readonly approvalRequested?: Payload<"approval.requested"> | undefined;
   readonly approvalResolved?: Payload<"approval.resolved"> | undefined;
+  /** The connector's requests for the member's input, in order (KOBE-986). */
+  readonly elicitations?: readonly ToolElicitation[] | undefined;
   readonly artifacts: readonly (Payload<"artifact.created"> | Payload<"artifact.updated">)[];
   readonly files: readonly Payload<"file.shared">[];
   /** A `propose_file_edit` proposal the server recorded (KOBE-463): the card's Review. */
@@ -158,6 +174,20 @@ function withTool(
     ...run,
     tools: { ...run.tools, [toolCallId]: change(run.tools[toolCallId] ?? NO_TOOL) },
   };
+}
+
+/** Adds or completes one input request of a tool call, keeping the newest MAX_ELICITATIONS. */
+function withElicitation(
+  tool: ToolActivity,
+  id: string,
+  change: Partial<Omit<ToolElicitation, "elicitationId">>,
+): ToolActivity {
+  const list = tool.elicitations ?? [];
+  const known = list.some((e) => e.elicitationId === id);
+  const next = known
+    ? list.map((e) => (e.elicitationId === id ? { ...e, ...change } : e))
+    : [...list, { elicitationId: id, ...change }];
+  return { ...tool, elicitations: next.slice(-MAX_ELICITATIONS) };
 }
 
 function upsertMessage(
@@ -298,6 +328,15 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
         ...t,
         approvalResolved: event.payload,
       }));
+    // KOBE-986: a connector asks the member for input during the call (several rounds can).
+    case "elicitation.requested":
+      return withTool(next, event.payload.tool_call_id, (t) =>
+        withElicitation(t, event.payload.elicitation_id, { requested: event.payload }),
+      );
+    case "elicitation.resolved":
+      return withTool(next, event.payload.tool_call_id, (t) =>
+        withElicitation(t, event.payload.elicitation_id, { resolved: event.payload }),
+      );
     case "egress.blocked": {
       const id = event.payload.tool_call_id;
       if (id === undefined) return notice(next, event);

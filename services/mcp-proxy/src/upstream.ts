@@ -6,6 +6,7 @@ import { readUiResources } from "./ui-resources.js";
 import { createDispatcher } from "./upstream-connect.js";
 import { DEFAULT_LEGACY_VERDICT_TTL_MS, LegacyVerdicts } from "./upstream-era.js";
 import { inSession, type Next, type UpstreamTransport } from "./upstream-session.js";
+import { MAX_INPUT_ROUNDS } from "./upstream-types.js";
 import type {
   ListToolsOptions,
   PromptRequest,
@@ -21,7 +22,9 @@ import type {
 import { UpstreamError } from "./upstream-wire.js";
 import { upstreamModelVisible } from "./visibility.js";
 
+export { MAX_INPUT_ROUNDS } from "./upstream-types.js";
 export type {
+  InputOutcome,
   ListToolsOptions,
   PromptRequest,
   SkillFilesRequest,
@@ -135,13 +138,46 @@ const callTool = (t: UpstreamTransport, call: UpstreamCall): Promise<UpstreamRes
         return { ok: false, failure: "not_offered" };
       }
     }
-    return next(
-      "tools/call",
-      { name: call.tool, arguments: call.arguments },
-      call.paramHeaders,
-      call.onProgress === undefined ? undefined : { onProgress: call.onProgress },
-    );
+    return callWithInput(next, call);
   });
+
+/**
+ * The `tools/call`, and (KOBE-986) its multi round-trip input: while the upstream answers
+ * `input_required` and the caller takes input, the caller answers each round's requests and the
+ * call is retried with `inputResponses` and the byte-exact `requestState`, on a fresh request id.
+ */
+async function callWithInput(next: Next, call: UpstreamCall): Promise<UpstreamResult> {
+  const base = { name: call.tool, arguments: call.arguments };
+  const options = {
+    ...(call.onProgress === undefined ? {} : { onProgress: call.onProgress }),
+    ...(call.onInput === undefined ? {} : { inputRequired: true }),
+  };
+  let params: Record<string, unknown> = base;
+  for (let round = 0; ; round += 1) {
+    const answer = await next("tools/call", params, call.paramHeaders, options);
+    if (!answer.ok || call.onInput === undefined) return answer;
+    if (answer.result.resultType !== "input_required") return answer;
+    if (round >= MAX_INPUT_ROUNDS) return { ok: false, failure: "unsupported_result" };
+    const requests = answer.result.inputRequests;
+    const requestState = answer.result.requestState;
+    if (
+      (requests !== undefined && !isPlainObject(requests)) ||
+      (requestState !== undefined && typeof requestState !== "string")
+    ) {
+      return { ok: false, failure: "protocol_error" };
+    }
+    const outcome = await call.onInput(requests ?? {});
+    if (!outcome.ok) return outcome.result;
+    params = {
+      ...base,
+      ...(Object.keys(outcome.responses).length === 0 ? {} : { inputResponses: outcome.responses }),
+      ...(requestState === undefined ? {} : { requestState }),
+    };
+  }
+}
+
+const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
 
 /**
  * KOBE-987: `tasks/get` or `tasks/cancel` in a session that declares the Tasks extension. Only a

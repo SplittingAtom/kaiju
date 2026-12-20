@@ -105,6 +105,33 @@ export function notificationDetail(n: KaijuNotification): string | null {
   return n.kind === "git.conversion.failed" ? (n.gitFailureMessage ?? null) : null;
 }
 
+/**
+ * A connector's input request Kaiju or a rule answered without the member (KOBE-986, EL-1/EL-1b/
+ * EL-3): who asked, why nobody was asked, and the answer.
+ */
+function connectorInputTitle(n: KaijuNotification): string {
+  const c = n.connectorName ?? "A connector";
+  const done = n.inputAction === "accept" ? "accepted" : "declined";
+  switch (n.inputReason) {
+    case "unattended":
+      return `${c} asked for your input during an unattended run; Kaiju declined it.`;
+    case "remembered_approval":
+      return `${c} asked you to confirm during an unattended run; your remembered approval accepted it.`;
+    case "allow_rule":
+      return `${c} asked you to confirm during an unattended run; a team allow rule accepted it.`;
+    case "secret_fields":
+      return `${c} asked for a password or other secret; Kaiju declined it. Connectors should use their own sign-in, or ask on a page of their own.`;
+    case "url_not_allowed":
+      return `${c} asked you to open a page Kaiju does not allow; Kaiju declined it.`;
+    case "unsupported_request":
+      return `${c} asked for input in a form Kaiju cannot show; Kaiju declined it.`;
+    case "not_shown":
+      return `${c} asked for your input, but Kaiju could not show the request; Kaiju declined it.`;
+    case undefined:
+      return `${c} asked for your input; Kaiju ${done} it.`;
+  }
+}
+
 /** The headline: what happened to the run (or the schedule), or to a catalog skill. */
 export function notificationTitle(n: KaijuNotification): string {
   const memory = memoryNotificationTitle(n);
@@ -155,6 +182,8 @@ export function notificationTitle(n: KaijuNotification): string {
       return `This workspace will be deleted tomorrow, ${deletionDay(n)}. Download your export now.`;
     case "team.deletion_cancelled":
       return `${siteAdmin(n)} cancelled the deletion of this workspace; it is active again.`;
+    case "connector.input.answered":
+      return connectorInputTitle(n);
     case "skill.member_add.blocked":
       return `A Team admin blocked ${n.skillName ?? "a catalog skill"} in this team; your Add for me was removed`;
     default:
@@ -173,6 +202,9 @@ export function notificationLabel(
   if (n.kind.startsWith("memory.")) return memoryNotificationLabel(n);
   if (n.kind.startsWith("mcp.task.")) return `Connector ${n.connectorName ?? ""}`.trim();
   if (n.kind.startsWith("git.conversion.")) return `Repo ${n.gitRepository ?? ""}`.trim();
+  if (n.kind === "connector.input.answered") {
+    return `Connector ${n.connectorName ?? ""}`.trim();
+  }
   if (n.kind.startsWith("git.")) return `Git connection ${n.gitConnectionName ?? ""}`.trim();
   return n.scheduleId === null
     ? "A schedule that no longer exists"

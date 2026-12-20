@@ -120,6 +120,7 @@ describe("notification", () => {
       "git.conversion.completed",
       "git.conversion.failed",
       "git.connection.token_expiring",
+      "connector.input.answered",
       "mcp.task.failed",
       "mcp.task.expired",
     ]);
