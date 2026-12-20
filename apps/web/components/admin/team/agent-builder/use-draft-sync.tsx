@@ -30,6 +30,7 @@ export function useDraftSync({
   viewerId,
   form,
   prompt,
+  memory,
   dirty,
   read,
   apply,
@@ -41,6 +42,7 @@ export function useDraftSync({
   readonly viewerId: string;
   readonly form: Baseline["form"];
   readonly prompt: string;
+  readonly memory: Baseline["memory"];
   readonly dirty: boolean;
   /** Reads the agent again (the current draft). */
   readonly read: () => Promise<AgentDetail | null>;
@@ -77,14 +79,14 @@ export function useDraftSync({
   function onSaveError(error: ApiError): boolean {
     const current = staleDraft(error);
     if (!current) return false;
-    const mine = { form, prompt };
+    const mine = { form, prompt, memory };
     const fields = conflictFields(mine, baselineOf(current));
     apply(current);
     setConflict(fields.length > 0 ? { mine, fields } : null);
     return true;
   }
 
-  const current = useMemo(() => ({ form, prompt }), [form, prompt]);
+  const current = useMemo(() => ({ form, prompt, memory }), [form, prompt, memory]);
   const dropField = (field: ConflictField) =>
     setConflict((c) => {
       if (!c) return null;

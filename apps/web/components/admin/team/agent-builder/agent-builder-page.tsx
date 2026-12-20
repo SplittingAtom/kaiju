@@ -156,6 +156,7 @@ function Builder({
   );
   const added = form.skills !== baseline.form.skills ? addSkill : undefined;
   const [prompt, setPrompt] = useState(baseline.prompt);
+  const [memory, setMemory] = useState(baseline.memory);
   const [slug, setSlug] = useState("");
   // A skill page's "Add to agent…" opens where the skill was added (Capabilities).
   const [section, setSection] = useState<EditorSection>(
@@ -183,7 +184,7 @@ function Builder({
     slug,
     attempted,
   );
-  const dirty = JSON.stringify({ form, prompt }) !== JSON.stringify(baseline);
+  const dirty = JSON.stringify({ form, prompt, memory }) !== JSON.stringify(baseline);
   // In its panel (KOBE-452), closing asks while the form has edits not saved.
   useUnsavedChanges(dirty);
 
@@ -193,6 +194,7 @@ function Builder({
     setBaseline(fresh);
     setForm(fresh.form);
     setPrompt(fresh.prompt);
+    setMemory(fresh.memory);
     setAttempted(false);
     if (notice !== undefined) setPublished(notice);
   }
@@ -209,6 +211,7 @@ function Builder({
     viewerId,
     form,
     prompt,
+    memory,
     dirty,
     read: async () => {
       if (!agent) return null;
@@ -219,6 +222,7 @@ function Builder({
     edit: (next) => {
       setForm(next.form);
       setPrompt(next.prompt);
+      setMemory(next.memory);
     },
   });
 
@@ -238,16 +242,18 @@ function Builder({
       frontmatter: validation.definition.frontmatter as Record<string, unknown>,
       prompt: validation.definition.prompt,
     };
+    // The draft's memory (KOBE-1030) goes only when changed; a new agent starts with none.
+    const withMemory = agent && memory !== baseline.memory ? { ...body, memory } : body;
     const done = await mutation.run(
       async () => {
         const res = agent
-          ? await saveTeamAgent(teamId, agent, body)
+          ? await saveTeamAgent(teamId, agent, withMemory)
           : await createTeamAgent(teamId, { ...body, slug: slug || undefined }, scope);
         if (res.ok && agent && res.data.held && res.data.held.length > 0) {
           // An agent turn holds the draft (KOBE-1030): the edits wait and apply when it ends,
           // so the form keeps them, counted as saved.
           setAgent(res.data.agent);
-          setBaseline({ form, prompt });
+          setBaseline({ form, prompt, memory });
         } else if (res.ok && agent) apply(res.data.agent);
         if (res.ok && !agent) navigate(`${home.base}/${res.data.agent.id}`);
         // Someone saved first (AB-15): the current draft shows, the edits go in the conflict box.
@@ -379,6 +385,7 @@ function Builder({
               }
             : undefined,
           capabilitiesTop: sync.pending,
+          draftMemory: agent && !rosterView ? { value: memory, onChange: setMemory } : undefined,
           capabilities: agent && (
             <>
               <CapabilitiesExtras

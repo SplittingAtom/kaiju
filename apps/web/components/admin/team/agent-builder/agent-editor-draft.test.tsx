@@ -312,6 +312,62 @@ describe("saving against a moved draft (AB-15)", () => {
   });
 });
 
+describe("the draft's memory (KOBE-1030 draft_memory)", () => {
+  it("saves a memory change with the draft; as-published sends nothing", async () => {
+    const calls = stubApi({
+      ...DRAFT_READ,
+      "PUT /v1/agents/a-1": [200, { agent: { ...AGENT, revision: 4, draftMemory: "off" } }],
+    });
+    render();
+    await screen.findByRole("tabpanel", { name: "Overview" });
+    await userEvent.click(tab("Capabilities"));
+    const group = within(panel("Capabilities")).getByRole("group", {
+      name: "Memory in the draft",
+    });
+    expect(
+      (within(group).getByRole("radio", { name: /As the published version/ }) as HTMLInputElement)
+        .checked,
+    ).toBe(true);
+    await userEvent.click(within(group).getByRole("radio", { name: /^Off/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    await screen.findByText("Draft saved.");
+    const put = must(calls.find((c) => c.method === "PUT"));
+    expect(JSON.parse(String(put.body)).memory).toBe("off");
+    // The published version's setting keeps its own control.
+    expect(screen.getByRole("button", { name: "Save as a new version" })).toBeTruthy();
+  });
+
+  it("shows Kaiju's widening of memory as a pending change", async () => {
+    stubApi({
+      ...DRAFT_READ,
+      "GET /v1/agents/a-1/draft/revisions": [
+        200,
+        {
+          ...REVISIONS,
+          held: [
+            {
+              ...REVISIONS.held[0],
+              field: "memory",
+              value: "all",
+              classification: { direction: "widened", added: ["all"], removed: ["off"] },
+            },
+          ],
+        },
+      ],
+    });
+    render();
+    await screen.findByRole("tabpanel", { name: "Overview" });
+    await userEvent.click(tab("Capabilities"));
+    const pending = await within(panel("Capabilities")).findByRole("region", {
+      name: "Pending changes",
+    });
+    expect(pending.textContent).toContain("From off to all.");
+    expect(
+      within(pending).getByRole("button", { name: "Confirm the change to Memory" }),
+    ).toBeTruthy();
+  });
+});
+
 describe("accessibility", () => {
   it("has no axe violations with revisions, a diff and a pending change", async () => {
     stubApi(DRAFT_READ);

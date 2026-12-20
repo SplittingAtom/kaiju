@@ -4,7 +4,7 @@ import type { FormState } from "../../../../lib/admin/agent-builder/form-model";
 import { Button, Notice } from "../../../ui/console";
 import type { Baseline } from "./builder-model";
 
-type ConflictField = keyof FormState | "prompt";
+type ConflictField = keyof FormState | "prompt" | "memory";
 
 const LABELS: Readonly<Record<ConflictField, string>> = {
   name: "Name",
@@ -21,10 +21,15 @@ const LABELS: Readonly<Record<ConflictField, string>> = {
   toolsDeny: "Denied tools",
   starters: "Conversation starters",
   prompt: "System prompt",
+  memory: "Memory in the draft",
 };
 
 const valueOf = (b: Baseline, field: ConflictField): string | boolean =>
-  field === "prompt" ? b.prompt : b.form[field];
+  field === "prompt"
+    ? b.prompt
+    : field === "memory"
+      ? (b.memory ?? "as the published version")
+      : b.form[field];
 
 /** The fields where `mine` (the unsaved edit) differs from `current` (the draft as saved now). */
 export function conflictFields(mine: Baseline, current: Baseline): ConflictField[] {
@@ -35,9 +40,9 @@ export function conflictFields(mine: Baseline, current: Baseline): ConflictField
 
 /** `base` with `field` taken from `mine`. */
 export function withField(base: Baseline, mine: Baseline, field: ConflictField): Baseline {
-  return field === "prompt"
-    ? { ...base, prompt: mine.prompt }
-    : { ...base, form: { ...base.form, [field]: mine.form[field] } };
+  if (field === "prompt") return { ...base, prompt: mine.prompt };
+  if (field === "memory") return { ...base, memory: mine.memory };
+  return { ...base, form: { ...base.form, [field]: mine.form[field] } };
 }
 
 const shown = (v: string | boolean): string =>

@@ -111,6 +111,7 @@ export function GalleryAgentEditor({ agentId }: { readonly agentId: string }) {
 const baselineOf = (agent: GalleryAgentDetail) => ({
   form: fromFrontmatter(agent.frontmatter),
   prompt: agent.prompt,
+  memory: agent.draftMemory ?? null,
 });
 
 function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
@@ -120,6 +121,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
   const [baseline, setBaseline] = useState(() => baselineOf(initial));
   const [form, setForm] = useState(baseline.form);
   const [prompt, setPrompt] = useState(baseline.prompt);
+  const [memory, setMemory] = useState(baseline.memory);
   const [section, setSection] = useState<EditorSection>("overview");
   const [attempted, setAttempted] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
@@ -130,7 +132,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
   const readOnly = Boolean(agent.archivedAt);
   const validation = useMemo(() => validateForm(form, prompt), [form, prompt]);
   const errors: FieldErrors = attempted && !validation.ok ? validation.errors : {};
-  const dirty = JSON.stringify({ form, prompt }) !== JSON.stringify(baseline);
+  const dirty = JSON.stringify({ form, prompt, memory }) !== JSON.stringify(baseline);
   useUnsavedChanges(dirty);
 
   function apply(next: GalleryAgentDetail) {
@@ -139,6 +141,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
     setBaseline(fresh);
     setForm(fresh.form);
     setPrompt(fresh.prompt);
+    setMemory(fresh.memory);
     setAttempted(false);
   }
 
@@ -158,6 +161,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
     viewerId,
     form,
     prompt,
+    memory,
     dirty,
     read,
     apply: (next, text) => {
@@ -170,6 +174,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
     edit: (next) => {
       setForm(next.form);
       setPrompt(next.prompt);
+      setMemory(next.memory);
     },
   });
 
@@ -183,6 +188,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
     const body = {
       frontmatter: validation.definition.frontmatter as Record<string, unknown>,
       prompt: validation.definition.prompt,
+      ...(memory !== baseline.memory ? { memory } : {}),
     };
     setNotice(null);
     await mutation.run(
@@ -302,6 +308,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
             dangerous: agent.dangerous === true,
           },
           capabilitiesTop: sync.pending,
+          draftMemory: { value: memory, onChange: setMemory },
           capabilities: (
             <MemorySetting
               key={`${agent.currentVersion ?? 0}:${historyKey}`}

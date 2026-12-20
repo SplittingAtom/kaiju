@@ -1,5 +1,6 @@
 "use client";
 
+import type { AgentMemorySetting } from "@kaiju/protocol";
 import type { ReactNode } from "react";
 import {
   EDITOR_SECTIONS,
@@ -9,6 +10,7 @@ import {
 } from "../../../../lib/admin/agent-builder/form-model";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../ui/console";
 import { CapabilitiesFields } from "./capabilities-section";
+import { DraftMemoryField } from "./draft-memory-field";
 import { EditorWidthContext, type EditorWidth } from "./editor-layout";
 import { InstructionsFields } from "./instructions-section";
 import { OverviewFields, type AgentStanding } from "./overview-section";
@@ -31,6 +33,13 @@ export interface EditorSlots {
   readonly capabilitiesTop?: ReactNode;
   /** Below the Capabilities fields: memory, skill versions and the like. */
   readonly capabilities?: ReactNode;
+  /** The draft's memory field (an existing agent's draft, KOBE-1030). */
+  readonly draftMemory?:
+    | {
+        readonly value: AgentMemorySetting | null;
+        readonly onChange: (memory: AgentMemorySetting | null) => void;
+      }
+    | undefined;
   readonly test: ReactNode;
   readonly history: ReactNode;
 }
@@ -111,12 +120,21 @@ export function AgentEditor({
       <>
         {slots.capabilitiesTop}
         {fields(
-          <CapabilitiesFields
-            form={form}
-            errors={errors}
-            readOnly={readOnly}
-            onChange={onFormChange}
-          />,
+          <>
+            <CapabilitiesFields
+              form={form}
+              errors={errors}
+              readOnly={readOnly}
+              onChange={onFormChange}
+            />
+            {slots.draftMemory && (
+              <DraftMemoryField
+                value={slots.draftMemory.value}
+                readOnly={readOnly}
+                onChange={slots.draftMemory.onChange}
+              />
+            )}
+          </>,
         )}
         {slots.capabilities}
       </>

@@ -14,6 +14,8 @@ export interface AgentDetail extends AgentSummary {
    * shown is this version, the roster's version in effect, read-only.
    */
   readonly versionInEffect?: number;
+  /** The draft's memory setting (KOBE-1030); null: as the current version's. */
+  readonly draftMemory?: AgentMemorySetting | null;
 }
 
 /** One published version with its definition (`GET /v1/agents/:id/versions/:n`). */
@@ -124,6 +126,8 @@ export interface EvalList {
 export interface DefinitionBody {
   readonly frontmatter: Record<string, unknown>;
   readonly prompt: string;
+  /** The draft's memory setting (KOBE-1030; saves only, null: as the published version). */
+  readonly memory?: AgentMemorySetting | null;
 }
 
 export type { AgentSaved };

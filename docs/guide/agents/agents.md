@@ -76,8 +76,9 @@ them, so you can save from any section.
 - **Capabilities**: **Model**, **Approval mode** (**Ask on write**, **Ask for every tool** or
   **Auto (allow-listed tools only)**; never looser than the team's floor), **Skills** (with "Use
   only the listed skills"), connectors (all the team enables, or chosen ones), **Allowed tools**
-  and **Denied tools**, then the agent's **Memory** setting and, for team agents, newer **Skill
-  versions**.
+  and **Denied tools**, **Memory in the draft** (saved with the draft and published with its next
+  version; **As the published version** keeps the current setting), then the published version's
+  **Memory** setting and, for team agents, newer **Skill versions**.
 - **Test**: the **Test chat**, the latest **Safety evaluation**, **Ratings** and **Shared cases**.
   Gallery agents have no test chat in the site console.
 - **History**: **Revisions** of the draft (who changed which settings and when, each one's changes

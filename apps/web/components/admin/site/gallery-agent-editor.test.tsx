@@ -222,18 +222,26 @@ describe("gallery agent editor", () => {
       ],
     });
     renderSite(<GalleryAgentEditor agentId="a-1" />);
-    const all = (await screen.findByRole("radio", { name: "All memory" })) as HTMLInputElement;
+    // The published version's setting (the draft's own is "Memory in the draft", KOBE-1031).
+    const version = await screen.findByRole("group", { name: "Memory for this agent" });
+    const all = (await within(version).findByRole("radio", {
+      name: "All memory",
+    })) as HTMLInputElement;
     await waitFor(() => expect(all.checked).toBe(true));
-    await userEvent.click(screen.getByRole("radio", { name: "Notes only" }));
+    await userEvent.click(within(version).getByRole("radio", { name: "Notes only" }));
     await userEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
     await screen.findByText("Memory set to notes only in v3.");
     const post = must(calls.find((c) => c.method === "POST"));
     expect(JSON.parse(String(post.body))).toEqual({ memory: "notes_only" });
     expect(screen.getByText("Current version: v3.")).toBeTruthy();
     await waitFor(() =>
-      expect((screen.getByRole("radio", { name: "Notes only" }) as HTMLInputElement).checked).toBe(
-        true,
-      ),
+      expect(
+        (
+          within(screen.getByRole("group", { name: "Memory for this agent" })).getByRole("radio", {
+            name: "Notes only",
+          }) as HTMLInputElement
+        ).checked,
+      ).toBe(true),
     );
   });
 
