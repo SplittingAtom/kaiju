@@ -205,7 +205,14 @@ export interface PolicyServer {
     connectorId: string,
     ticket: string,
     update: ProgressReport | undefined,
+    call?: CallRef,
   ): Promise<ProgressAnswer>;
+  /**
+   * KOBE-1023: Pi abandoned one call that this replica does not hold; the server fans the cancel
+   * out (Postgres NOTIFY) and the replica holding it hears `ended` on its next report. True when
+   * the server took it; never throws. Optional: older test doubles omit it.
+   */
+  cancelCall?(token: string, connectorId: string, call: CallRef): Promise<boolean>;
   /**
    * KOBE-986: hands a connector's `elicitation/create` to the server under the call's progress
    * ticket: answered at once, or pending (a card the member answers). `ended`: the run is over.
@@ -238,6 +245,12 @@ export interface PolicyServer {
     ticket: string,
     task: TaskReport,
   ): Promise<TaskReportAnswer>;
+}
+
+/** A call as Pi addressed it on this route: its JSON-RPC id and thread header (KOBE-1023). */
+export interface CallRef {
+  readonly request_id: string | number;
+  readonly thread_id?: string;
 }
 
 /** What the proxy reports of a created task (bounded by tasks.ts). */
@@ -425,11 +438,38 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     }
   }
 
+  async function cancelCall(token: string, connectorId: string, call: CallRef): Promise<boolean> {
+    try {
+      const res = await doFetch(
+        `${options.baseUrl}/internal/v1/mcp/connectors/${encodeURIComponent(connectorId)}/cancel`,
+        {
+          method: "POST",
+          headers: injectTraceHeaders(
+            withLegacyHeaderNames({
+              authorization: `Bearer ${options.internalKey}`,
+              "kaiju-sandbox-token": token,
+              "content-type": "application/json",
+            }),
+          ),
+          body: JSON.stringify(call),
+          signal: AbortSignal.timeout(options.timeoutMs),
+          redirect: "error",
+        },
+      );
+      await res.body?.cancel();
+      return res.status === 202;
+    } catch (error) {
+      options.onError?.(error);
+      return false;
+    }
+  }
+
   async function reportProgress(
     token: string,
     connectorId: string,
     ticket: string,
     update: ProgressReport | undefined,
+    call?: CallRef,
   ): Promise<ProgressAnswer> {
     try {
       const res = await doFetch(
@@ -443,7 +483,7 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
               "content-type": "application/json",
             }),
           ),
-          body: JSON.stringify({ ticket, ...update }),
+          body: JSON.stringify({ ticket, ...update, ...(call === undefined ? {} : { call }) }),
           signal: AbortSignal.timeout(options.timeoutMs),
           redirect: "error",
         },
@@ -536,6 +576,7 @@ export function createPolicyServer(options: PolicyServerOptions): PolicyServer {
     reportResult,
     reportStepUp,
     reportProgress,
+    cancelCall,
     createElicitation: (token, connectorId, body) =>
       elicitation(token, `/connectors/${encodeURIComponent(connectorId)}/elicitations`, body),
     pollElicitation: (token, connectorId, id, ticket, cancel) =>

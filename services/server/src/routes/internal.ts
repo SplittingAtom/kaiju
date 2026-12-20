@@ -9,6 +9,7 @@ import { idSchema, PRE_RENAME_SEGMENT, uuidSchema } from "@kaiju/protocol";
 import { logger } from "../logger.js";
 import { reportCapturedResult, resultReportSchema, type AppResultsDeps } from "../apps/results.js";
 import { authenticateSandbox, sandboxTokenOf, type McpAuthDeps } from "../mcp/principal.js";
+import { callRefSchema } from "../mcp/call-cancel.js";
 import { progressReportSchema } from "../mcp/progress.js";
 import {
   elicitationCreateSchema,
@@ -373,6 +374,24 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
       return c.json({ code: "run_not_active", message: "The run has ended." }, 409);
     }
     return c.json({ status: "active" }, 202);
+  });
+
+  // KOBE-1023: Pi abandoned one call on a replica that does not hold it; fanned out by NOTIFY.
+  mcp.post("/connectors/:id/cancel", async (c) => {
+    const id = connectorId(c.req.param("id"));
+    if (!id.success) return notFound(c, "connector_not_available", "Not found.");
+    if (!deps.mcp.cancelCall) return notFound(c, "not_available", "Not relayed.");
+    const body = callRefSchema.safeParse(await readJson(c, null));
+    if (!body.success) return invalidRequest(c, "Invalid call reference.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    const wait = progressLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
+      return c.json({ code: "rate_limited", message: "Too many reports." }, 429);
+    }
+    await deps.mcp.cancelCall(auth.principal, id.data, body.data);
+    return c.body(null, 202);
   });
 
   // KOBE-986: a connector asks the member for input during a call (under the call's progress

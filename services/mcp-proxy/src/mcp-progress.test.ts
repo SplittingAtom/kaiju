@@ -9,7 +9,13 @@ import { DEFAULT_LIMITS } from "./config.js";
 import { NO_GRANTS } from "./credentials.js";
 import { createLimiter } from "./limits.js";
 import type { ProgressAnswer, ProgressReport } from "./progress-relay.js";
-import type { CallDecision, CallQuery, PolicyServer, ServerAnswer } from "./server-client.js";
+import type {
+  CallDecision,
+  CallQuery,
+  CallRef,
+  PolicyServer,
+  ServerAnswer,
+} from "./server-client.js";
 import { FakeUpstream } from "./testing/fake-upstream.js";
 import { createUpstreamClient, type UpstreamClient } from "./upstream.js";
 
@@ -43,10 +49,12 @@ function token(): string {
 
 const sha = (args: unknown) => createHash("sha256").update(canonicalJson(args)).digest("hex");
 
-class Server implements Pick<PolicyServer, "decide" | "reportProgress"> {
+class Server implements Pick<PolicyServer, "decide" | "reportProgress" | "cancelCall"> {
   upstreamUrl = "";
   ticket: string | undefined = "tkt-1";
   answer: ProgressAnswer = "active";
+  /** The fake server's record of cancels (KOBE-1023): consumed by the next report on the call. */
+  readonly cancels: string[] = [];
   readonly reports: { connectorId: string; ticket: string; update?: ProgressReport }[] = [];
 
   decide(_t: string, query: CallQuery): Promise<ServerAnswer<CallDecision>> {
@@ -73,9 +81,20 @@ class Server implements Pick<PolicyServer, "decide" | "reportProgress"> {
     connectorId: string,
     ticket: string,
     update: ProgressReport | undefined,
+    call?: CallRef,
   ): Promise<ProgressAnswer> {
     this.reports.push({ connectorId, ticket, ...(update === undefined ? {} : { update }) });
+    const at = call === undefined ? -1 : this.cancels.indexOf(JSON.stringify(call));
+    if (at >= 0) {
+      this.cancels.splice(at, 1);
+      return Promise.resolve("ended");
+    }
     return Promise.resolve(this.answer);
+  }
+
+  cancelCall(_t: string, _c: string, call: CallRef): Promise<boolean> {
+    this.cancels.push(JSON.stringify(call));
+    return Promise.resolve(true);
   }
 }
 
@@ -255,5 +274,54 @@ describe("cancellation", () => {
     gone.abort();
     await Promise.resolve(pending).catch(() => undefined);
     await cancelledUpstream();
+  });
+});
+
+describe("cancel landing on the replica that does not hold the call (KOBE-1023)", () => {
+  const stopped = async (res: Response) => {
+    const json = (await res.json()) as { result: { isError: boolean } };
+    expect(json.result.isError).toBe(true);
+  };
+
+  it("reaches the holder through the server, which cancels upstream", async () => {
+    fake.options = { session: true, progress: { steps: [], hold: true } };
+    const holder = app();
+    const other = app();
+    const pending = post(holder, callBody(7));
+    await until(() => fake.calls().length === 1);
+    const cancel = await post(other, {
+      method: "notifications/cancelled",
+      params: { requestId: 7 },
+    });
+    expect(cancel.status).toBe(202);
+    expect(server.cancels).toHaveLength(1);
+    expect(JSON.parse(server.cancels[0] ?? "")).toEqual({ request_id: 7, thread_id: THREAD });
+    await stopped(await pending);
+    await until(() => fake.order.at(-1) === "DELETE");
+    expect(fake.order.slice(-2)).toEqual(["POST notifications/cancelled", "DELETE"]);
+    // Consumed: nothing left for a later call with the same id.
+    expect(server.cancels).toEqual([]);
+  });
+
+  it("does not tell the server when this replica holds the call", async () => {
+    fake.options = { session: true, progress: { steps: [], hold: true } };
+    const a = app();
+    const pending = post(a, callBody(8));
+    await until(() => fake.calls().length === 1);
+    await post(a, { method: "notifications/cancelled", params: { requestId: 8 } });
+    await stopped(await pending);
+    expect(server.cancels).toEqual([]);
+  });
+
+  it("leaves other calls running", async () => {
+    fake.options = { session: true, progress: { steps: [], hold: true } };
+    const holder = app();
+    const pending = post(holder, callBody(9));
+    await until(() => fake.calls().length === 1);
+    await post(app(), { method: "notifications/cancelled", params: { requestId: 10 } });
+    await new Promise((r) => setTimeout(r, 300));
+    expect(fake.order).not.toContain("POST notifications/cancelled");
+    await post(app(), { method: "notifications/cancelled", params: { requestId: 9 } });
+    await stopped(await pending);
   });
 });

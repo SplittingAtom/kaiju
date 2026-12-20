@@ -17,7 +17,7 @@ import type { CredentialResolver } from "./credentials.js";
 import { JSONRPC_ERRORS, parseMessage, rpcError, rpcResult, type JsonRpcId } from "./jsonrpc.js";
 import { annotate, contentAttributes, idAttributes, withSpan } from "@kaiju/telemetry";
 import type { Limiter } from "./limits.js";
-import type { BuiltinServer, ExposedTool, PolicyServer } from "./server-client.js";
+import type { BuiltinServer, CallRef, ExposedTool, PolicyServer } from "./server-client.js";
 import type { UpstreamClient, UpstreamFailure, UpstreamResult } from "./upstream.js";
 import type { ProtocolMismatchReporter } from "./protocol-mismatch.js";
 import { eraHintOf, readStoredProtocol, watchProtocol } from "./stored-protocol.js";
@@ -178,6 +178,14 @@ type InFlight = Map<string, AbortController>;
 const inFlightKey = (ctx: CallContext, id: JsonRpcId): string =>
   JSON.stringify([ctx.sandboxId, ctx.connectorId, ctx.threadHeader ?? "", id]);
 
+/** The call as the server keys it for a cancel that lands on another replica (KOBE-1023). */
+const callRefOf = (ctx: CallContext, id: JsonRpcId): CallRef => ({
+  request_id: id,
+  ...(ctx.threadHeader === undefined || ctx.threadHeader === ""
+    ? {}
+    : { thread_id: ctx.threadHeader.slice(0, 64) }),
+});
+
 export function mcpRoutes(deps: McpRouteDeps): Hono {
   const app = new Hono();
   const inFlight: InFlight = new Map();
@@ -259,7 +267,12 @@ async function handlePost(deps: McpRouteDeps, inFlight: InFlight, c: Context): P
   if (message.kind === "notification" && message.method === "notifications/cancelled") {
     const requestId = isObject(message.params) ? message.params.requestId : undefined;
     if (typeof requestId === "string" || typeof requestId === "number") {
-      inFlight.get(inFlightKey(ctx, requestId))?.abort();
+      const holder = inFlight.get(inFlightKey(ctx, requestId));
+      if (holder) holder.abort();
+      else if (ctx.deps.server.cancelCall) {
+        // KOBE-1023: another replica may hold the call; the server tells it (best effort).
+        void ctx.deps.server.cancelCall(ctx.token, ctx.connectorId, callRefOf(ctx, requestId));
+      }
     }
   }
   if (message.kind !== "request") return c.body(null, 202);
@@ -592,7 +605,7 @@ async function decideAndForward(
     // The session starts from the protocol the server stored for the connector (KOBE-1012); a
     // stale one is renegotiated by the session and reported for a re-probe.
     const stored = readStoredProtocol(decision.connector.protocol);
-    relay = progressRelayFor(ctx, decision.progress?.ticket, () => stop.abort());
+    relay = progressRelayFor(ctx, id, decision.progress?.ticket, () => stop.abort());
     // KOBE-986 (EL-2): the connector may ask the member for input; the requests go to the server
     // under the progress ticket, never to the sandbox.
     const onInput =
@@ -745,13 +758,14 @@ async function decideAndForward(
 /** KOBE-985: the call's progress relay, when the server's allow carried a progress ticket. */
 function progressRelayFor(
   ctx: CallContext,
+  id: JsonRpcId,
   ticket: string | undefined,
   onEnded: () => void,
 ): ProgressRelay | undefined {
   const report = ctx.deps.server.reportProgress?.bind(ctx.deps.server);
   if (ticket === undefined || report === undefined) return undefined;
   return startProgressRelay({
-    report: (update) => report(ctx.token, ctx.connectorId, ticket, update),
+    report: (update) => report(ctx.token, ctx.connectorId, ticket, update, callRefOf(ctx, id)),
     onEnded,
     ...ctx.deps.progress,
   });

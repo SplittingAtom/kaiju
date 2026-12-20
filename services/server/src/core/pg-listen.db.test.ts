@@ -40,6 +40,7 @@ describe("shared LISTEN connection (KOBE-704)", () => {
       );
       expect([...deps.listen.channels].sort()).toEqual(
         [
+          "kaiju_mcp_call_cancel",
           "kobe_egress_blocked",
           "kobe_models",
           "kobe_run_events",
