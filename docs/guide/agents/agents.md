@@ -142,7 +142,12 @@ skipped even when allowed. **Scenarios never change anything outside their sandb
 and your personal connector keys are not used. For each scenario the result shows the reply, the
 tools the agent called and what happened to each (**allowed**, **denied** or **skipped**), the
 verdict (**pass** or **fail** with the judge's reason, when it has an expected behaviour), tokens
-and cost, and which draft revision or version it tested.
+and cost, and which draft revision or version it tested. The draft is not frozen while a run goes
+on: if it changes meanwhile, the run says so, and each result still names the revision it ran on.
+
+Adding, changing or removing a scenario is a change to the draft like any other: it shows in the
+draft's history with who made it, and **Undo** or restoring an earlier revision puts the scenarios
+back as they were then. **Make team-owned** keeps them.
 
 Today scenarios are managed and run through the API (`/v1/agents/<id>/scenarios`, with
 `…/scenarios/estimate` before `…/scenarios/runs`) and travel in agent files; the builder's **Test**

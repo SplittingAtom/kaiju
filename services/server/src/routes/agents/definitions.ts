@@ -91,11 +91,11 @@ export function agentDefinitionRoutes(kit: AgentKit): Hono<{ Variables: TeamVari
       expectedRevision: ifMatch.revision,
       source: input.source,
       // An imported file with `kaiju.scenarios` replaces the agent's scenarios (KOBE-1032) on a
-      // direct save; a file without the block leaves them as they are.
+      // direct save, inside the save's revision; a file without the block leaves them as they are.
       ...(scenarios === undefined
         ? {}
         : {
-            afterWrite: (tx: Parameters<typeof addScenarios>[0]) =>
+            beforeRevision: (tx: Parameters<typeof addScenarios>[0]) =>
               addScenarios(tx, location, agent, scenarios, c.get("user").id, {
                 change: "imported",
                 teamId: agent.scope === "team" ? c.get("team").id : null,

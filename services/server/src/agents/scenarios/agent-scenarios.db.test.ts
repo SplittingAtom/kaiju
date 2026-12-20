@@ -169,14 +169,15 @@ describe("scenario runs (KOBE-1032)", () => {
     expect(estimate.status, JSON.stringify(estimate.json)).toBe(200);
     expect(estimate.json).toMatchObject({
       estimate: { executions: 1 },
-      revision: 1,
+      // Adding the scenario was a draft revision (KOBE-1032, spec 11 choice 2).
+      revision: 2,
       compareVersion: null,
       blocked: null,
     });
     // The draft moves on: the old estimate no longer starts anything.
     await addScenario(w.owner, agent, 2);
     const stale = await browser.post(`/v1/agents/${agent}/scenarios/runs`, {
-      estimated: { revision: 1, executions: 1 },
+      estimated: { revision: 2, executions: 1 },
     });
     expect([stale.status, stale.json.code]).toEqual([409, "estimate_stale"]);
     const { rows } = await f.fx.admin.query(
@@ -267,6 +268,14 @@ describe("scenario runs (KOBE-1032)", () => {
       "agent.scenarios.run_finished",
     ]);
     expect(audited.rows[0]?.target).toMatchObject({ compareVersion: 1, executions: 2 });
+    // The draft is not frozen: the run says when it changed since it started.
+    expect(read.json.draft).toEqual({
+      currentRevision: estimate.json.revision,
+      changedSince: false,
+    });
+    await addScenario(w.owner, agent, 9);
+    const later = await browser.get(`/v1/agents/${agent}/scenarios/runs/${runId}`);
+    expect(later.json.draft).toMatchObject({ changedSince: true });
   });
 
   it("lets the requester cancel a queued run, and the reaper ends a silent execution", async () => {

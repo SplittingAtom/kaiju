@@ -421,7 +421,10 @@ const agentScenario = obj({
   updatedBy: uuid,
   updatedAt: dateTime,
 });
-const AgentScenario = untyped("AgentScenarioAnswer", obj({ scenario: agentScenario }));
+const AgentScenario = untyped(
+  "AgentScenarioAnswer",
+  obj({ scenario: agentScenario, revision: int }),
+);
 const scenarioEstimate = obj({
   executions: int,
   costUsd: nullable(num),
@@ -475,6 +478,8 @@ const scenarioDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("AgentScenarioCreate", scenarioCreateSchema),
     status: 201,
     response: AgentScenario,
+    responseDescription:
+      "The new scenario and the draft's new revision (a scenario change is a draft revision). 409 `scenario_limit`, `agent_turn` or `agent_archived`.",
     errors: ["403", "404", "409"],
   },
   "put /v1/agents/{id}/scenarios/{sid}": {
@@ -522,7 +527,11 @@ const scenarioDetails: Readonly<Record<string, CatalogDetail>> = {
   "get /v1/agents/{id}/scenarios/runs/{runId}": {
     response: untyped(
       "AgentScenarioRunDetail",
-      obj({ run: scenarioRun, results: arr(scenarioResult) }),
+      obj({
+        run: scenarioRun,
+        results: arr(scenarioResult),
+        draft: obj({ currentRevision: int, changedSince: bool }),
+      }),
     ),
     errors: ["403", "404"],
   },

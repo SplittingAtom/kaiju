@@ -15,15 +15,16 @@ import { splitAppContext } from "@kaiju/protocol";
 import type { AgentAccess } from "../access.js";
 import type { TeamVariables } from "../../authz/middleware.js";
 import { inLocation, type AgentLocation, type AgentRecord } from "../store.js";
-import { recordAudit } from "../../audit/record.js";
 import { invalidRequest, parseBody } from "../../http/request.js";
 import { messageText } from "../../threads/messages.js";
 import { closeScenarioRun } from "./runs-store.js";
+import { quoted, reviseScenarios, type ScenarioChangeError } from "./revise.js";
 import { estimateScenarioRun, startScenarioRun, type ScenarioRefusal } from "./start.js";
 import {
   createScenario,
   deleteScenario,
   listScenarios,
+  scenariosById,
   scenarioView,
   updateScenario,
 } from "./store.js";
@@ -104,24 +105,31 @@ const forbidden = (c: Context) =>
 const refusal = (c: Context, r: ScenarioRefusal) =>
   c.json({ code: r.code, message: r.message }, r.status);
 
-async function auditChanged(
-  tx: Parameters<typeof recordAudit>[0],
-  agent: AgentRecord,
-  teamId: string,
-  change: "created" | "updated" | "deleted",
-  ids: readonly string[],
-) {
-  await recordAudit(tx, {
-    action: "agent.scenarios.changed",
-    teamId: agent.scope === "team" ? teamId : null,
-    target: {
-      agentId: agent.id,
-      scope: agent.scope,
-      slug: agent.slug,
-      change,
-      scenarioIds: [...ids],
-    },
-  });
+/** Why a scenario change was refused, as a response. */
+function changeRefused(c: Context, error: ScenarioChangeError) {
+  if (error === "scenario_limit")
+    return c.json(
+      {
+        code: "scenario_limit",
+        message: `An agent has at most ${AGENT_SCENARIOS_MAX} scenarios. Remove one first.`,
+      },
+      409,
+    );
+  if (error === "agent_turn")
+    return c.json(
+      {
+        code: "agent_turn",
+        message: "Kaiju is changing this agent right now. Try again when its turn ends.",
+      },
+      409,
+    );
+  if (error === "archived")
+    return c.json(
+      { code: "agent_archived", message: "This agent is archived. Unarchive it to change it." },
+      409,
+    );
+  if (error === "scenario_not_found") return scenarioNotFound(c);
+  return notFound(c);
 }
 
 export function mountScenarioRoutes(
@@ -158,20 +166,22 @@ export function mountScenarioRoutes(
     const body = await parseBody(c, scenarioCreateSchema);
     if (!body) return invalidRequest(c, "Give a title and a prompt (and optionally expected).");
     const { agent, location } = e.found;
-    const result = await inLocation(db, location, async (tx) => {
-      const created = await createScenario(tx, location, agent.id, body, deps.userId(c));
-      if (created.ok) await auditChanged(tx, agent, deps.teamId(c), "created", [created.value.id]);
-      return created;
-    });
-    if (!result.ok)
-      return c.json(
-        {
-          code: "scenario_limit",
-          message: `An agent has at most ${AGENT_SCENARIOS_MAX} scenarios. Remove one first.`,
+    const userId = deps.userId(c);
+    const result = await reviseScenarios(db, location, agent.id, userId, async (tx) => {
+      const created = await createScenario(tx, location, agent.id, body, userId);
+      if (!created.ok) return created;
+      return {
+        ok: true,
+        change: {
+          value: created.value,
+          summary: `Added scenario ${quoted(created.value.title)}`,
+          change: "created",
+          ids: [created.value.id],
         },
-        409,
-      );
-    return c.json({ scenario: scenarioView(result.value) }, 201);
+      };
+    });
+    if (!result.ok) return changeRefused(c, result.error);
+    return c.json({ scenario: scenarioView(result.value), revision: result.agent.revision }, 201);
   });
 
   app.put("/:id/scenarios/:sid", async (c) => {
@@ -182,13 +192,22 @@ export function mountScenarioRoutes(
     if (!body) return invalidRequest(c, "Send title, prompt, expected or position.");
     if (!sid.success) return scenarioNotFound(c);
     const { agent, location } = e.found;
-    const result = await inLocation(db, location, async (tx) => {
-      const updated = await updateScenario(tx, location, agent.id, sid.data, body, deps.userId(c));
-      if (updated.ok) await auditChanged(tx, agent, deps.teamId(c), "updated", [sid.data]);
-      return updated;
+    const userId = deps.userId(c);
+    const result = await reviseScenarios(db, location, agent.id, userId, async (tx) => {
+      const updated = await updateScenario(tx, location, agent.id, sid.data, body, userId);
+      if (!updated.ok) return updated;
+      return {
+        ok: true,
+        change: {
+          value: updated.value,
+          summary: `Changed scenario ${quoted(updated.value.title)}`,
+          change: "updated",
+          ids: [sid.data],
+        },
+      };
     });
-    if (!result.ok) return scenarioNotFound(c);
-    return c.json({ scenario: scenarioView(result.value) });
+    if (!result.ok) return changeRefused(c, result.error);
+    return c.json({ scenario: scenarioView(result.value), revision: result.agent.revision });
   });
 
   app.delete("/:id/scenarios/:sid", async (c) => {
@@ -197,12 +216,23 @@ export function mountScenarioRoutes(
     const sid = uuid.safeParse(c.req.param("sid"));
     if (!sid.success) return scenarioNotFound(c);
     const { agent, location } = e.found;
-    const removed = await inLocation(db, location, async (tx) => {
-      const ok = await deleteScenario(tx, location, agent.id, sid.data);
-      if (ok) await auditChanged(tx, agent, deps.teamId(c), "deleted", [sid.data]);
-      return ok;
+    const userId = deps.userId(c);
+    const result = await reviseScenarios(db, location, agent.id, userId, async (tx) => {
+      const [gone] = await scenariosById(tx, location, agent.id, [sid.data]);
+      if (!gone || !(await deleteScenario(tx, location, agent.id, sid.data)))
+        return { ok: false, error: "scenario_not_found" };
+      return {
+        ok: true,
+        change: {
+          value: null,
+          summary: `Removed scenario ${quoted(gone.title)}`,
+          change: "deleted",
+          ids: [sid.data],
+        },
+      };
     });
-    return removed ? c.body(null, 204) : scenarioNotFound(c);
+    if (!result.ok) return changeRefused(c, result.error);
+    return c.body(null, 204);
   });
 
   app.post("/:id/scenarios/from-thread", async (c) => {
@@ -301,7 +331,17 @@ export function mountScenarioRoutes(
       return { run: run.rows[0], results: results.rows };
     });
     if (!out) return runNotFound(c);
-    return c.json({ run: runView(out.run), results: out.results.map(resultView) });
+    // The draft is never frozen during a run: each result records the revision it ran on, and
+    // the run says when the draft (definition or scenarios) changed since it started.
+    const current = e.found.agent.revision;
+    return c.json({
+      run: runView(out.run),
+      results: out.results.map(resultView),
+      draft: {
+        currentRevision: current,
+        changedSince: out.run.draft_revision !== null && out.run.draft_revision !== current,
+      },
+    });
   });
 
   app.post("/:id/scenarios/runs/:runId/cancel", async (c) => {

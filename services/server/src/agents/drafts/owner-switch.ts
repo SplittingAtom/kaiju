@@ -26,7 +26,7 @@ import { turnState } from "./turn.js";
 /**
  * Make team-owned (KOBE-1030, Agent builder 5.12, AB-10): a member's never-published personal draft
  * becomes an agent of the Workspace they are in, keeping its id, with its revisions, prompt texts
- * and held changes (scenarios join in AGB-3), in one transaction: the site-wide rows are copied
+ * and held changes and its test scenarios (KOBE-1032), in one transaction: the site-wide rows are copied
  * into the team tables and the personal agent row removed (its site-wide twins go with it). One
  * way. Refused after the first publish, for a draft bound to another team, with a pending transfer
  * or roster entry, and while an agent turn holds the draft. The builder's own test chats in this
@@ -54,8 +54,18 @@ export interface OwnerSwitch {
   readonly teamId: string;
 }
 
-/** Copies the draft's site-wide builder rows into the team tables (blobs first: keys). */
+/**
+ * Copies the draft's site-wide builder rows into the team tables (blobs first: keys), and its
+ * test scenarios with their ids (KOBE-1032): the personal row's delete then cascades the
+ * site-wide copies, never the scenarios themselves.
+ */
 async function moveDraftState(tx: KaijuTx, teamId: string, agentId: string): Promise<void> {
+  await tx.execute(sql`
+    INSERT INTO team_agent_scenarios (team_id, agent_id, id, title, prompt, expected, position,
+           created_by, created_at, updated_by, updated_at)
+    SELECT ${teamId}, agent_id, id, title, prompt, expected, position, created_by, created_at,
+           updated_by, updated_at
+      FROM site_agent_scenarios WHERE agent_id = ${agentId}`);
   await tx.execute(sql`
     INSERT INTO team_agent_draft_blobs (team_id, agent_id, sha256, text_content, size, created_at)
     SELECT ${teamId}, agent_id, sha256, text_content, size, created_at
