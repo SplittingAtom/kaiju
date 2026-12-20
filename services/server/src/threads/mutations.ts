@@ -60,6 +60,11 @@ export async function createThread(
     scheduleId?: string;
     /** A skill eval execution's thread (KOBE-325): run by the eval runner, never listed. */
     skillEvalRunId?: string;
+    /**
+     * An agent scenario execution's thread (KOBE-1032): an eval thread of no skill eval, run by
+     * the scenario runner in its own sandbox, never listed. With a `DraftPin` pass `isTest` too.
+     */
+    agentScenarioRunId?: string;
     title: string | null;
     /** The thread's model alias (KOBE-44); the caller checked the team enabled it. */
     modelAlias?: string | null;
@@ -74,8 +79,17 @@ export async function createThread(
     folderId?: string | null;
   },
 ): Promise<ThreadSummary> {
-  const { agent, modelAlias, isTest, forkedFrom, folderId, skillDraftId, skillEvalRunId, ...rest } =
-    input;
+  const {
+    agent,
+    modelAlias,
+    isTest,
+    forkedFrom,
+    folderId,
+    skillDraftId,
+    skillEvalRunId,
+    agentScenarioRunId,
+    ...rest
+  } = input;
   const [row] = await tx
     .insert(threads)
     .values({
@@ -87,8 +101,9 @@ export async function createThread(
       isTest: isTest ?? false,
       skillTest: skillDraftId !== undefined,
       skillDraftId: skillDraftId ?? null,
-      skillEval: skillEvalRunId !== undefined,
+      skillEval: skillEvalRunId !== undefined || agentScenarioRunId !== undefined,
       skillEvalRunId: skillEvalRunId ?? null,
+      agentScenarioRunId: agentScenarioRunId ?? null,
       agentScope: agent?.agentScope ?? null,
       agentId: agent?.agentId ?? null,
       agentVersion: agent?.agentVersion ?? null,

@@ -158,6 +158,16 @@ export const threads = pgTable(
      * checks `threads_skill_eval_run` (set only on an eval thread) and `threads_skill_eval_only`.
      */
     skillEvalRunId: uuid(),
+    /**
+     * An agent scenario run's execution thread (KOBE-1032, Agent builder 5.7): an eval thread
+     * (`skill_eval` true, `skill_eval_run_id` null) the scenario runner runs in its own ephemeral
+     * sandbox, on the agent's draft (`is_test`, no version) or on a published version. SQL-only
+     * (`*_agent_scenarios_rls.sql`): foreign key (team_id, agent_scenario_run_id) →
+     * agent_scenario_runs ON DELETE SET NULL (agent_scenario_run_id); check
+     * `threads_agent_scenario_run` (set only on an eval thread of no skill eval); set at creation
+     * and only ever cleared.
+     */
+    agentScenarioRunId: uuid(),
     /** When the owner pinned the thread (CE19; the Pinned group sorts by it). Null = not pinned. */
     pinnedAt: timestamp({ withTimezone: true }),
     /** When the thread was archived (CE19): out of the normal groups, retention unchanged. */

@@ -37,6 +37,11 @@ export const BREAK_GLASS_READABLE_TABLES = [
   // Skill eval runs and their executions (KOBE-325): team grants, user grants by the starter.
   "skill_eval_runs",
   "skill_eval_results",
+  // Agent builder scenarios (KOBE-1032): team grants; user grants by the agent's creator
+  // (scenarios) or the run's requester (runs and their results).
+  "team_agent_scenarios",
+  "agent_scenario_runs",
+  "agent_scenario_results",
   // Builders' Promote to Site requests (KOBE-333): team grants, user grants by the requester.
   "skill_promotion_requests",
 ] as const satisfies readonly TeamTable[];

@@ -456,6 +456,99 @@ describe("Make team-owned (5.12, AB-10)", () => {
   });
 });
 
+describe("scenarios in the draft history (KOBE-1032, spec 11 choice 2)", () => {
+  const addScenario = async (who: Person, agentId: string, title: string) => {
+    const res = await as[who].post(`/v1/agents/${agentId}/scenarios`, {
+      title,
+      prompt: `${title}?`,
+    });
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
+    return res.json as { scenario: { id: string }; revision: number };
+  };
+  const scenarioIds = async (who: Person, agentId: string) =>
+    (await as[who].get(`/v1/agents/${agentId}/scenarios`)).json.scenarios.map(
+      (s: { id: string }) => s.id,
+    );
+
+  it("makes each scenario change a revision that Undo and restore put back", async () => {
+    const agent = await createAgent("bob", "team", "Scenario History");
+    const added = await addScenario("bob", agent.id, "Greets");
+    expect(added.revision).toBe(2);
+    const list = await as.bob.get(`/v1/agents/${agent.id}/draft/revisions`);
+    expect(list.json.revisions).toMatchObject([
+      { rev: 2, author: { kind: "member", userId: ids.bob }, summary: "Added scenario “Greets”" },
+      { rev: 1, summary: "Created" },
+    ]);
+    // The scenario change moved the draft on: a save of the old revision is stale.
+    const stale = await as.alice.put(`/v1/agents/${agent.id}`, definition("X", "Old."), tag(1));
+    expect(stale.status).toBe(409);
+    // Open editors hear of it like any other revision.
+    const resolve = async () => {
+      const found = await findAgent(deps.database.db, TEAM, agent.id);
+      return found ? { agent: found, location: TEAM } : null;
+    };
+    expect(await readAgentDraftChange(deps.database.db, agent.id, resolve)).toMatchObject({
+      rev: 2,
+    });
+    const undo = await as.bob.request("POST", `/v1/agents/${agent.id}/draft/undo`, {}, tag(2));
+    expect(undo.status, JSON.stringify(undo.json)).toBe(200);
+    expect(await scenarioIds("bob", agent.id)).toEqual([]);
+    const restore = await as.bob.request(
+      "POST",
+      `/v1/agents/${agent.id}/draft/revisions/2/restore`,
+      {},
+      tag(3),
+    );
+    expect(restore.status, JSON.stringify(restore.json)).toBe(200);
+    // The same scenario, under its own id.
+    expect(await scenarioIds("bob", agent.id)).toEqual([added.scenario.id]);
+    const removed = await as.bob.delete(`/v1/agents/${agent.id}/scenarios/${added.scenario.id}`);
+    expect(removed.status).toBe(204);
+    const after = await as.bob.get(`/v1/agents/${agent.id}/draft/revisions`);
+    expect(after.json.revisions[0]).toMatchObject({ rev: 5, summary: "Removed scenario “Greets”" });
+    expect(await actions(agent.id)).toEqual(
+      expect.arrayContaining(["agent.scenarios.changed", "agent.draft.revised"]),
+    );
+  });
+
+  it("refuses a scenario change while an agent turn holds the draft", async () => {
+    const agent = await createAgent("bob", "team", "Scenario Turn");
+    const run = await activeRun("bob");
+    await applyAgentDraftEdit(
+      deps.database.db,
+      TEAM,
+      agent.id,
+      agentEdit("bob", run, 1, { role: "Helper" }),
+    );
+    const refused = await as.bob.post(`/v1/agents/${agent.id}/scenarios`, {
+      title: "T",
+      prompt: "P",
+    });
+    expect(refused).toMatchObject({ status: 409, json: { code: "agent_turn" } });
+    await endRun(run);
+  });
+
+  it("Make team-owned moves the agent's scenarios with their ids, never drops them", async () => {
+    const agent = await createAgent("bob", "personal", "Scenarios Move");
+    const a = await addScenario("bob", agent.id, "First");
+    const b = await addScenario("bob", agent.id, "Second");
+    const moved = await as.bob.post(`/v1/agents/${agent.id}/make-team-owned`);
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    expect(await scenarioIds("bob", agent.id)).toEqual([a.scenario.id, b.scenario.id]);
+    const rows = await admin.query<{ site: string; team: string }>(
+      `SELECT (SELECT count(*) FROM site_agent_scenarios WHERE agent_id = $1) AS site,
+              (SELECT count(*) FROM team_agent_scenarios WHERE agent_id = $1 AND team_id = $2) AS team`,
+      [agent.id, finance],
+    );
+    expect(rows.rows[0]).toMatchObject({ site: "0", team: "2" });
+    // The history came along: Undo in the team still puts the scenario set back.
+    const head = (await as.bob.get(`/v1/agents/${agent.id}`)).json.agent.revision as number;
+    const undo = await as.bob.request("POST", `/v1/agents/${agent.id}/draft/undo`, {}, tag(head));
+    expect(undo.status, JSON.stringify(undo.json)).toBe(200);
+    expect(await scenarioIds("bob", agent.id)).toEqual([]);
+  });
+});
+
 describe("the live change stream (5.2)", () => {
   it("reads the newest revision, the turn and the held counts; gone when no longer editable", async () => {
     const agent = await createAgent("bob", "team", "Live");

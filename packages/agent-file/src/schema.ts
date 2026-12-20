@@ -43,6 +43,16 @@ export const AGENT_FILE_LIMITS = {
   toolGlobs: 100,
   starters: 8,
   starter: 300,
+  /**
+   * The Kaiju metadata block (`kaiju:` in the frontmatter, KOBE-1032): the agent's test scenarios,
+   * counted apart from `frontmatterBytes` (which stays the definition's own limit). A file may be
+   * `fileBytes + scenariosBytes` long.
+   */
+  scenariosBytes: 256 * 1024,
+  scenarios: 25,
+  scenarioTitle: 200,
+  scenarioPrompt: 8_000,
+  scenarioExpected: 2_000,
 } as const;
 
 /** Frontmatter keys in canonical (export) order, as written in the file. */
@@ -233,7 +243,15 @@ export interface AgentFileIssue {
 }
 
 export type AgentFileResult =
-  | { readonly ok: true; readonly definition: AgentDefinition }
+  | {
+      readonly ok: true;
+      readonly definition: AgentDefinition;
+      /**
+       * The file's `kaiju.scenarios` (KOBE-1032), when it has the block; absent for a file without
+       * one and for a definition given as data.
+       */
+      readonly scenarios?: readonly AgentScenarioInput[];
+    }
   | { readonly ok: false; readonly issues: readonly AgentFileIssue[] };
 
 /** Effective-skill inputs of an agent (D22), for run-time resolution. */
@@ -299,3 +317,27 @@ export function agentWarnings(frontmatter: AgentFrontmatter): AgentFileIssue[] {
   }
   return warnings;
 }
+
+/**
+ * One test scenario as an agent file carries it (KOBE-1032, spec agent-builder 5.7): a title, the
+ * prompt sent to the agent and, optionally, the behaviour a judge grades the reply against.
+ * Scenarios belong to the agent, not a version; they travel in the file's `kaiju.scenarios`.
+ */
+export const agentScenarioSchema = z
+  .object({
+    title: line(AGENT_FILE_LIMITS.scenarioTitle),
+    prompt: text(AGENT_FILE_LIMITS.scenarioPrompt),
+    expected: text(AGENT_FILE_LIMITS.scenarioExpected).optional(),
+  })
+  .strict();
+export type AgentScenarioInput = z.output<typeof agentScenarioSchema>;
+
+/** The `kaiju:` block of an agent file: Kaiju's own metadata beside the definition. */
+export const kaijuMetadataSchema = z
+  .object({
+    scenarios: z
+      .array(agentScenarioSchema)
+      .max(AGENT_FILE_LIMITS.scenarios, `must list at most ${AGENT_FILE_LIMITS.scenarios} entries`)
+      .optional(),
+  })
+  .strict();

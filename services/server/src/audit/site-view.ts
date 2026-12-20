@@ -77,6 +77,18 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "previousRepositoryId",
   "prunedCommitId",
   "sweptCommits",
+  // KOBE-1032 agent scenarios: which scenarios and run, the versions compared, counts, the
+  // estimate and the cost (never a prompt, title or reply).
+  "scenarioIds",
+  "scenarioRunId",
+  "compareVersion",
+  "executions",
+  "estimateUsd",
+  "estimateMinutes",
+  "passed",
+  "failed",
+  "errors",
+  "costUsd",
   // KOBE-733 sandbox.volume_proof: whether the shutdown proof was accepted.
   "accepted",
   // KOBE-733 sandbox.volume_reclaimed: the configured dormancy period.

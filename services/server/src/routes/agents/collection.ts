@@ -85,6 +85,10 @@ export function agentCollectionRoutes(kit: AgentKit): Hono<{ Variables: TeamVari
       baseSlug: slugFromName(input.definition.frontmatter.name),
       ownerUserId: c.get("user").id,
       source: input.source,
+      // An imported file's scenarios (KOBE-1032) come with it.
+      ...(input.scenarios === undefined
+        ? {}
+        : { scenarios: { items: input.scenarios, by: c.get("user").id, change: "imported" } }),
     });
     if (!result.ok) return createError(c, result.error);
     return agentResponse(c, result.value, agentAccess(actorOf(c), result.value), 201);
