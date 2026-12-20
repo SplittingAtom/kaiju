@@ -1,4 +1,4 @@
-import { scanTeams, sql, VISIBLE_TEAM_STATES, type KaijuDb } from "@kaiju/db";
+import { scanTeams, sql, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
 import { withAppendTx } from "../../event-stream/append.js";
 import { logger } from "../../logger.js";
 import { lockRunRow, lockThreadRow } from "../../runs/store.js";
@@ -33,7 +33,7 @@ export async function sweepStrandedElicitations(
   const due = await scanTeams(
     db,
     "connector input request sweep",
-    VISIBLE_TEAM_STATES,
+    WORKING_TEAM_STATES,
     async (tx, team) => {
       const res = await tx.execute<{ id: string; thread_id: string; run_id: string }>(sql`
         SELECT id, thread_id, run_id FROM mcp_elicitations
