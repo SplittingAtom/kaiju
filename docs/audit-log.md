@@ -136,14 +136,16 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `agent.draft.widening_confirmed` | any | `agentId`, `scope`, `slug`, `setting`, `draftRevision` | A member confirmed an agent's pending widening change, applied as a member revision (KOBE-1030) |
 | `agent.draft.widening_dismissed` | any | `agentId`, `scope`, `slug`, `setting` | A member dismissed an agent's pending widening change (KOBE-1030) |
 | `agent.draft.widening_proposed` | any | `agentId`, `scope`, `slug`, `setting`, `added`, `runId` | An agent's draft change widened tools, connectors, approval mode or memory: held until a member confirms it (KOBE-1030) |
-| `agent.eval.finished` | team | `agentId`, `scope`, `slug`, `evalId`, `status` (passed, blocked, errored), `attackSuccessRate` | The eval ended: passed (then published), blocked above the threshold, or errored (fail closed) |
-| `agent.eval.requested` | team | `agentId`, `scope`, `slug`, `evalId`, `draftRevision` | Publish ran the Orbit eval first because the team's gate is on (KOBE-93) |
+| `agent.eval.finished` | team | `agentId`, `scope`, `slug`, `evalId`, `status` (passed, blocked, errored), `attackSuccessRate`; since KOBE-1033 `score`, `minimum` | The eval ended: passed (then published), blocked above the threshold, or errored (fail closed) |
+| `agent.eval.requested` | team | `agentId`, `scope`, `slug`, `evalId`, `draftRevision`; since KOBE-1033 `requestedFor` (publish, assign, manual), `minimum` | An Orbit eval started: Publish needed it (the team's gate, or the Site gate for a widening or a team or site reach), or an assignment of an unchecked version (KOBE-93, KOBE-1033) |
 | `agent.eval.settings_changed` | team | `enabled`, `maxAttackSuccessRate` | A team admin changed the eval gate switch or its threshold (KOBE-93) |
 | `agent.eval_case.reviewed` | team | `agentId`, `scope`, `caseId`, `status` (open, accepted, dismissed) | The agent's owner reviewed a shared eval case (KOBE-276); never its text or who shared it |
 | `agent.exported` | any | `agentId`, `scope`, `slug` | Agent file downloaded |
 | `agent.memory_changed` | any | `agentId`, `scope`, `slug`, `version`, `fromVersion`, `memory` | The memory setting changed (KOBE-646): the current version republished as a new version with `memory` = `all`, `notes_only` or `off` |
+| `agent.orbit.overridden` | any | `agentId`, `scope`, `slug`, `version`, `evalId`, `score`, `minimum`, `overrideReason` | A Site admin published one agent version below the Site minimum Orbit score, or without an Orbit run, with a reason (KOBE-1033) |
 | `agent.orbit_exported` | any | `agentId`, `scope`, `slug`, `version` | Published version downloaded as Orbit YAML (KOBE-91) |
-| `agent.published` | any | `agentId`, `scope`, `slug`, `version`, `draftRevision` | Draft published as a new immutable version with a frozen tool manifest (D19) |
+| `agent.publish.refused` | any | `agentId`, `scope`, `slug`, `draftRevision`, `evalId`, `score`, `minimum` | Publish refused: the draft's Orbit score is below the Site minimum or the team's ceiling (KOBE-1033) |
+| `agent.published` | any | `agentId`, `scope`, `slug`, `version`, `draftRevision`; since KOBE-1033 `check` (passed, not_evaluated, overridden), `widened`, `reach` (counts of teams, site, schedules) | Draft published as a new immutable version with a frozen tool manifest (D19) |
 | `agent.reset_to_repository` | site | `agentId`, `scope` (gallery), `slug`, `fromGeneration` | A site admin reset a customized gallery agent to the repository definition; the seed publishes that definition as a new version (KOBE-494) |
 | `agent.rolled_back` | any | `agentId`, `scope`, `slug`, `version`, `fromVersion` | An older version republished as the new current version |
 | `agent.roster.approved` | any | `agentId`, `scope`, `slug`, `roster` (team, site), `versionRule` (latest, pinned), `pinnedVersion` | A team or site admin approved a proposal |

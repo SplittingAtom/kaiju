@@ -33,6 +33,7 @@ import {
   siteAgents,
   teamAgentSuspensions,
   teamAgentVersions,
+  teamAgentVersionChecks,
   teamSkillReviews,
   teamSkillSettings,
   teamSkills,
@@ -123,6 +124,23 @@ export const agentsFixtures: Record<(typeof agents.team)[number], ProbeFixture> 
       publishedBy: userId,
       draftRevision: 1,
     });
+  },
+  team_agent_version_checks: async (tx, teamId) => {
+    const { userId, agentId } = await probeAgent(tx, teamId);
+    await tx.insert(teamAgentVersions).values({
+      teamId,
+      agentId,
+      version: 1,
+      frontmatter: { name: "Probe" },
+      prompt: "",
+      toolManifest: {},
+      skillManifest: { skills: [] },
+      publishedBy: userId,
+      draftRevision: 1,
+    });
+    await tx
+      .insert(teamAgentVersionChecks)
+      .values({ teamId, agentId, version: 1, status: "not_evaluated", createdBy: userId });
   },
   team_agent_suspensions: async (tx, teamId) => {
     const userId = randomUUID();

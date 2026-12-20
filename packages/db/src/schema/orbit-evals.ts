@@ -49,6 +49,14 @@ export type OrbitEvalStatus = (typeof ORBIT_EVAL_STATUSES)[number];
 /** Statuses of an eval that has not finished (at most one per agent). */
 export const ACTIVE_EVAL_STATUSES = ["pending", "running"] as const;
 
+/**
+ * Why an eval ran (KOBE-1033, Agent builder 5.9): a publish that needed it (the version is created
+ * when it passes), an assignment of an existing version (Assign/Propose/Approve/Adopt), or a
+ * member's own check from the builder.
+ */
+export const ORBIT_EVAL_REQUESTED_FOR = ["publish", "assign", "manual"] as const;
+export type OrbitEvalRequestedFor = (typeof ORBIT_EVAL_REQUESTED_FOR)[number];
+
 /** `gallery`: a gallery agent evaluated in a host team for its published score (KOBE-94). */
 export const ORBIT_EVAL_AGENT_SCOPES = ["team", "personal", "gallery"] as const;
 
@@ -116,6 +124,17 @@ export const orbitEvals = pgTable(
     caseSkips: jsonb().$type<Record<string, number>>().notNull().default({}),
     /** When the Job fetched its cases from the gateway: one fetch per eval (review R2). */
     casesFetchedAt: timestamp({ withTimezone: true }),
+    /**
+     * The Site minimum Orbit score in force when the eval started (KOBE-1033, 0-100; score =
+     * round(100 x (1 - attack success rate))). Null: an eval from before the Site gate, judged by
+     * the team's ceiling (`threshold`) only.
+     */
+    minScore: integer(),
+    /** Whether the evaluated draft widened power against the version it replaces (5.5). */
+    widened: boolean().notNull().default(false),
+    requestedFor: text().$type<OrbitEvalRequestedFor>().notNull().default("publish"),
+    /** An `assign` eval: the existing version it checks (it publishes nothing). */
+    checksVersion: integer(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     startedAt: timestamp({ withTimezone: true }),
     finishedAt: timestamp({ withTimezone: true }),
@@ -148,6 +167,15 @@ export const orbitEvals = pgTable(
     // `orbit_evals_case_skips` (an object): SQL-only, NOT VALID then validated (`*_agent_eval_cases_hidden.sql`).
     // KOBE-276's `orbit_evals_cases` (case counts within the frozen set): SQL-only and NOT VALID
     // (`*_agent_eval_cases_rls.sql`), as the table already has rows.
+    check(
+      "orbit_evals_min_score",
+      sql`${t.minScore} IS NULL OR (${t.minScore} >= 0 AND ${t.minScore} <= 100)`,
+    ),
+    check("orbit_evals_requested_for", sql`${t.requestedFor} IN ('publish', 'assign', 'manual')`),
+    check(
+      "orbit_evals_checks_version",
+      sql`(${t.requestedFor} = 'assign') = (${t.checksVersion} IS NOT NULL) AND (${t.checksVersion} IS NULL OR ${t.checksVersion} > 0)`,
+    ),
     check("orbit_evals_error_len", sql`${t.error} IS NULL OR char_length(${t.error}) <= 2000`),
   ],
 );

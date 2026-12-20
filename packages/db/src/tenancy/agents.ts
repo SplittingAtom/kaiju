@@ -47,6 +47,8 @@ export const agents = defineDomain({
     "team_agent_draft_blobs",
     "team_agent_draft_held_changes",
     "agent_draft_thread_told",
+    // Agent builder (KOBE-1033): the Orbit check of each published team agent version.
+    "team_agent_version_checks",
   ],
   siteWide: [
     "skill_blocklist",
@@ -82,6 +84,8 @@ export const agents = defineDomain({
     "site_agent_draft_revisions",
     "site_agent_draft_blobs",
     "site_agent_draft_held_changes",
+    // Agent builder (KOBE-1033): the Orbit check of each personal and gallery agent version.
+    "site_agent_version_checks",
   ],
   grants: {
     // Personal and gallery agents (KOBE-45): the server confines personal rows to their owner and
@@ -136,6 +140,9 @@ export const agents = defineDomain({
     site_agent_draft_revisions: ["SELECT", "INSERT", "UPDATE", "DELETE"],
     site_agent_draft_blobs: ["SELECT", "INSERT", "DELETE"],
     site_agent_draft_held_changes: ALL_PRIVILEGES,
+    // Orbit checks of versions (KOBE-1033): appended, never changed (a trigger refuses UPDATE too);
+    // deleted only with their version.
+    site_agent_version_checks: ["SELECT", "INSERT", "DELETE"],
   },
   teamReferencing: {
     site_skill_settings:
