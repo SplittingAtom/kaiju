@@ -21,7 +21,7 @@ import type { AgentPin, DraftPin } from "../versions.js";
 // lock of the team and counts the active executions of both, so the team's eval cap holds for
 // them together. No retries: an execution that fails is recorded as such (the member reruns).
 
-export const SCENARIO_CHANNEL = "kobe_agent_scenario";
+export const SCENARIO_CHANNEL = "kaiju_agent_scenario";
 const ACTIVE = sql.raw(`('starting', 'running', 'collecting')`);
 const OPEN = sql.raw(`('queued', 'running')`);
 
