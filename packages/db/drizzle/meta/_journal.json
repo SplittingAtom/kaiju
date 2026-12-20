@@ -2185,6 +2185,20 @@
       "when": 1797777051268,
       "tag": "0311_connector_skill_optout_summary",
       "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1797781398361,
+      "tag": "0312_agent_draft_revisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 313,
+      "version": "7",
+      "when": 1797781406505,
+      "tag": "0313_agent_draft_revisions_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -12,6 +12,7 @@ import type { TeamReconcileSummary } from "../sandbox/team-reconcile.js";
 import type { SandboxLifecycle } from "../sandbox-lifecycle/index.js";
 import { onScheduledRunEnded } from "../scheduler/run-hook.js";
 import { draftTurnListener } from "../skills/drafts/turn-end.js";
+import { agentDraftTurnListener } from "../agents/drafts/turn-end.js";
 import { SchedulerRunner } from "../scheduler/runner.js";
 import type { SkillEvalHub } from "../skills/evals/events.js";
 import { reapSkillEvals, SKILL_EVAL_REAPER_MS } from "../skills/evals/reaper.js";
@@ -403,6 +404,9 @@ function scheduleJobs(c: ProcessJobsContext, isolationSettled: IsolationSettled)
   // Builder edits held during an agent turn are applied when its run ends (KOBE-961, SB-10).
   jobs.push(
     job("skill-draft-turns", () => deps.runs.onTransition(draftTurnListener(deps.database.db))),
+    job("agent-draft-turns", () =>
+      deps.runs.onTransition(agentDraftTurnListener(deps.database.db)),
+    ),
   );
   // Run starts, ends and durations for /metrics (KOBE-854) are recorded by the transition bus
   // itself (OrchestratorCore.notify, which knows the run's kind); the bus reads transitioned rows

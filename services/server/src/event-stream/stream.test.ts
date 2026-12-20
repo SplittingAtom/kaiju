@@ -103,6 +103,9 @@ class FakeHub implements RunEventHub {
   subscribeSkillDraft() {
     return () => undefined;
   }
+  subscribeAgentDraft() {
+    return () => undefined;
+  }
   acquireWorkspaceSlot() {
     return () => undefined;
   }
