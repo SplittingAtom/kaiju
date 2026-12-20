@@ -16,6 +16,7 @@ import { accountArea, teamAccountArea } from "./fake/account";
 import { approvalsArea } from "./fake/approvals";
 import { artifactsArea } from "./fake/artifacts";
 import { FakeCore } from "./fake/core";
+import { connectorPromptsArea } from "./fake/connector-prompts";
 import { egressArea } from "./fake/egress";
 import { memoryArea } from "./fake/memory";
 import { projectsArea } from "./fake/projects";
@@ -52,6 +53,7 @@ const TEAM_AREAS: readonly FakeArea[] = [
   runsArea,
   approvalsArea,
   egressArea,
+  connectorPromptsArea,
 ];
 
 function teamScoped(path: string): boolean {
@@ -70,7 +72,8 @@ function teamScoped(path: string): boolean {
     path.startsWith("/v1/projects/") ||
     path === "/v1/me/checkouts" ||
     path === "/v1/skills/drafts/saves" ||
-    path.startsWith("/v1/egress/requests")
+    path.startsWith("/v1/egress/requests") ||
+    path.startsWith("/v1/connector-prompts")
   );
 }
 

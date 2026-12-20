@@ -22,8 +22,18 @@ import {
   type SlashEntry,
   type SlashQuery,
 } from "../../lib/shell/slash";
+import {
+  SLASH_PROMPT,
+  pickedPrompt,
+  promptEntries,
+  promptItems,
+  type PromptEntry,
+} from "../../lib/shell/slash-prompts";
+import { listConnectorPrompts, type ConnectorPrompt } from "../../lib/chat/connector-prompts";
 import { useBoundCommands, useWantCommands } from "../shell/command-bindings";
 import { useNavigate } from "../shell/use-navigate";
+import { ConnectorPromptDialog } from "./connector-prompt-dialog";
+import { useChatSession } from "./kaiju-runtime";
 import { triggerPopoverOpen } from "./trigger-popover-open";
 
 /** The `/` being typed (null when none), read from the composer text and the input's caret. */
@@ -34,6 +44,23 @@ function useSlashQuery(input: RefObject<HTMLTextAreaElement | null>): SlashQuery
     setQuery(slashQueryAt(text, input.current?.selectionStart ?? text.length));
   }, [text, input]);
   return query;
+}
+
+/**
+ * The Workspace's connector prompts (KOBE-988), read each time the `/` menu opens: a failed read
+ * offers none (the actions still work).
+ */
+function useConnectorPrompts(teamId: string, open: boolean): readonly ConnectorPrompt[] {
+  const [prompts, setPrompts] = useState<readonly ConnectorPrompt[]>([]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const controller = new AbortController();
+    void listConnectorPrompts(teamId, controller.signal).then((res) => {
+      if (!controller.signal.aborted && res.ok) setPrompts(res.data.prompts);
+    });
+    return () => controller.abort();
+  }, [teamId, open]);
+  return prompts;
 }
 
 /**
@@ -65,6 +92,7 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? v : und
 function optionName(item: TriggerItem): string {
   const arg = str(item.metadata?.["arg"]);
   const blocker = str(item.metadata?.["blocker"]);
+  if (item.type === SLASH_PROMPT) return `${item.label}, ${item.description ?? ""}, opens a form`;
   if (item.type !== SLASH_COMMAND && item.type !== SLASH_ARGUMENT) return item.label;
   const head = arg === undefined ? item.label : `${item.label} ${arg}`;
   const parts = [head, item.description, blocker && `unavailable: ${blocker}`];
@@ -100,9 +128,12 @@ export function SlashMenu({ input }: { readonly input: RefObject<HTMLTextAreaEle
   const root = useTriggerRoot();
   const bound = useBoundCommands();
   const navigate = useNavigate();
+  const session = useChatSession();
   const text = useAuiState((s) => s.composer.text);
   const query = useSlashQuery(input);
   useWantCommands(query !== null);
+  const connectorPrompts = useConnectorPrompts(session.teamId, query !== null);
+  const [promptOpen, setPromptOpen] = useState<ConnectorPrompt | null>(null);
   useBareSlashGuard(input, text);
   // Spoken outcomes; the counter makes a repeated reason a change screen readers announce.
   const [said, setSaid] = useState({ text: "", n: 0 });
@@ -121,8 +152,15 @@ export function SlashMenu({ input }: { readonly input: RefObject<HTMLTextAreaEle
       slashEntries({ ...hrefBindings((href) => go.current(href)), ...bound }, { readOnly: false }),
     [bound],
   );
+  const prompts = useMemo<readonly PromptEntry[]>(
+    () => promptEntries(connectorPrompts, entries),
+    [connectorPrompts, entries],
+  );
   const items = useStableItems(
-    useMemo(() => (query === null ? [] : slashItems(query, entries)), [query, entries]),
+    useMemo(
+      () => (query === null ? [] : [...slashItems(query, entries), ...promptItems(query, prompts)]),
+      [query, entries, prompts],
+    ),
   );
   const adapter = useMemo<TriggerAdapter | undefined>(
     () =>
@@ -139,6 +177,14 @@ export function SlashMenu({ input }: { readonly input: RefObject<HTMLTextAreaEle
   };
   const say = (value: string) => setSaid((s) => ({ text: value, n: s.n + 1 }));
   const onExecute = (item: TriggerItem) => {
+    // A connector prompt (KOBE-988): the pick removed the word; its form opens, nothing is sent.
+    const picked = pickedPrompt(item, prompts);
+    if (picked !== undefined) {
+      if (aui.composer.getState().text.trim() === "") aui.composer.setText("");
+      say("");
+      setPromptOpen(picked);
+      return;
+    }
     const out = slashOutcome(item, entries);
     if (out.kind === "complete") return write(out.text);
     if (out.kind === "blocked") {
@@ -203,6 +249,18 @@ export function SlashMenu({ input }: { readonly input: RefObject<HTMLTextAreaEle
           }
         </ComposerPrimitive.TriggerPopoverItems>
       </ComposerPrimitive.TriggerPopover>
+      <ConnectorPromptDialog
+        teamId={session.teamId}
+        prompt={promptOpen}
+        onOpenChange={(open) => {
+          if (!open) setPromptOpen(null);
+        }}
+        onInsert={(value) => {
+          aui.composer.setText(value);
+          say("The prompt's text is in your message. Review it, then send it.");
+        }}
+        returnFocus={() => input.current}
+      />
       <span role="status" className="sr-only" data-kaiju-slash-status>
         {said.text}
         {said.n % 2 === 1 ? " " : ""}

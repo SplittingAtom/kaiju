@@ -137,6 +137,7 @@ import { teamBreakGlassRoutes } from "./routes/team-break-glass.js";
 import { teamInvitesRoutes } from "./routes/team-invites.js";
 import { teamAppsRoutes } from "./routes/team-apps.js";
 import { teamConnectorsRoutes } from "./routes/team-connectors.js";
+import { connectorPromptsRoutes } from "./routes/connector-prompts.js";
 import { teamModelsRoutes } from "./routes/team-models.js";
 import { teamPolicyRoutes } from "./routes/team-policy.js";
 import { teamOffboardedRoutes } from "./routes/team-offboarded.js";
@@ -345,6 +346,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/models", teamModelsRoutes(deps));
   api.route("/model-logos", modelLogoFileRoutes(deps));
   api.route("/team/connectors", teamConnectorsRoutes(deps));
+  // KOBE-988: connector prompts as slash commands (members expand, Workspace admins enable).
+  api.route("/connector-prompts", connectorPromptsRoutes(deps));
   api.route("/team/apps", teamAppsRoutes(deps));
   api.route("/team/usage", teamUsageRoutes(deps));
   api.route("/team/budgets", teamBudgetsRoutes(deps));

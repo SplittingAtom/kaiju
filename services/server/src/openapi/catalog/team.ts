@@ -129,6 +129,30 @@ export const teamAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/connector-prompts",
+        "List the Site-approved prompts of the team's connectors and which ones the team offers",
+        "Team members (`team.read`). KOBE-988.",
+      ],
+      [
+        "put",
+        "/v1/connector-prompts/{connectorId}",
+        "Choose which approved prompts of a connector members may use as slash commands",
+        "Team admins (`team.connectors.manage`). 422 `unknown_prompt` for a prompt not approved.",
+      ],
+      [
+        "post",
+        "/v1/connector-prompts/{connectorId}/expand",
+        "Get an offered prompt's text for the member's composer",
+        "Members (`team.chat`). Text only, at most 64 KiB; 422 `prompt_refused` with a reason. Never sends a message.",
+      ],
+      [
+        "post",
+        "/v1/connector-prompts/{connectorId}/complete",
+        "Suggest values for one field of an offered prompt",
+        "Members (`team.chat`). The connector's `completion/complete`, at most 100 values.",
+      ],
+      [
+        "get",
         "/v1/team/connectors",
         "List registered connectors and what the team enabled",
         "Team members (`team.read`).",

@@ -34,8 +34,9 @@ import { isTaskResult } from "./tasks.js";
  * only. Pi's MCP client talks only to this endpoint; the proxy talks to the remote server.
  *
  * - `initialize`, `ping`, `tools/list` (the connector's **pinned** tools the team exposes, from the
- *   server — never the live upstream list), `tools/call`. Resources and prompts are not offered in
- *   v1 (D27 "later"): method not found.
+ *   server — never the live upstream list), `tools/call`. Resources, prompts and completions are
+ *   not offered to Pi (D27): method not found. Connector prompts reach members only through the
+ *   server (`/internal/v1/prompts`, KOBE-988), as their own composer text.
  * - Every `tools/call` is decided by the server first (policy re-check, signed approval for calls
  *   that need one, audit). Only an `allow` for exactly this connector, tool and input is forwarded,
  *   and what is forwarded is `JSON.parse(canonicalJson(arguments))` — the bytes that were decided.
