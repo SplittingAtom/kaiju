@@ -14,6 +14,8 @@ export interface AgentDetail extends AgentSummary {
    * shown is this version, the roster's version in effect, read-only.
    */
   readonly versionInEffect?: number;
+  /** The draft's memory setting (KOBE-1030); null: as the current version's. */
+  readonly draftMemory?: AgentMemorySetting | null;
 }
 
 /** One published version with its definition (`GET /v1/agents/:id/versions/:n`). */
@@ -23,6 +25,12 @@ export interface AgentVersionDetail extends AgentVersionSummary {
 }
 
 export interface AgentDetailSaved {
+  /**
+   * A save during an agent turn (202, KOBE-1030): the draft fields held until the turn ends;
+   * `agent` is the draft as it stands without them.
+   */
+  readonly held?: readonly string[];
+  readonly agentTurn?: boolean;
   readonly agent: AgentDetail;
   readonly warnings?: readonly unknown[];
 }
@@ -118,6 +126,8 @@ export interface EvalList {
 export interface DefinitionBody {
   readonly frontmatter: Record<string, unknown>;
   readonly prompt: string;
+  /** The draft's memory setting (KOBE-1030; saves only, null: as the published version). */
+  readonly memory?: AgentMemorySetting | null;
 }
 
 export type { AgentSaved };
@@ -147,6 +157,8 @@ export const saveTeamAgent = (
     json: body,
     teamId,
     ifMatch: revisionTag(agent),
+    // A stale save (409 `stale_revision`) carries the current draft (KOBE-1030, AB-15).
+    errorDetails: true,
   });
 
 export const publishTeamAgent = (

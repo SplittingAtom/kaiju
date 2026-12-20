@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   EMPTY_FORM,
-  firstTabWithError,
+  firstSectionWithError,
   fromFrontmatter,
   replacedConnectorNames,
   splitLines,
@@ -94,18 +94,20 @@ describe("agent builder form model", () => {
   });
 });
 
-describe("Dangerous mode and tabs (KOBE-476)", () => {
+describe("Dangerous mode and sections (KOBE-476, KOBE-1031)", () => {
   it("keeps a stored Dangerous mode through the form (never dropped on open)", () => {
     const f = fromFrontmatter({ name: "Ops", approval_mode: "dangerous" });
     expect(f.approvalMode).toBe("dangerous");
     expect(toFrontmatter(f)).toEqual({ name: "Ops", approval_mode: "dangerous" });
   });
 
-  it("names the first tab holding an error", () => {
-    expect(firstTabWithError({})).toBeNull();
-    expect(firstTabWithError({ starters: ["x"] })).toBe("behaviour");
-    expect(firstTabWithError({ prompt: ["x"], starters: ["y"] })).toBe("identity");
-    expect(firstTabWithError({ slug: ["x"] })).toBe("identity");
-    expect(firstTabWithError({ toolsDeny: ["x"] })).toBe("behaviour");
+  it("names the first editor section holding an error (KOBE-1031, AB-11)", () => {
+    expect(firstSectionWithError({})).toBeNull();
+    expect(firstSectionWithError({ form: ["x"] })).toBeNull();
+    expect(firstSectionWithError({ starters: ["x"] })).toBe("instructions");
+    expect(firstSectionWithError({ prompt: ["x"], toolsDeny: ["y"] })).toBe("instructions");
+    expect(firstSectionWithError({ slug: ["x"], prompt: ["y"] })).toBe("overview");
+    expect(firstSectionWithError({ toolsDeny: ["x"] })).toBe("capabilities");
+    expect(firstSectionWithError({ model: ["x"], icon: ["y"] })).toBe("overview");
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { ALL_CONNECTORS } from "@kaiju/agent-file";
 import {
   splitLines,
@@ -20,6 +20,7 @@ import type { KaijuTeamConnector, TeamConnector } from "../../../../lib/admin/ap
 import { Button, Checkbox, FieldError, Notice, TextInput } from "../../../ui/console";
 import { useResource } from "../../use-resource";
 import { useBuilderSources } from "./builder-sources";
+import { EditorWidthContext } from "./editor-layout";
 import { fieldError } from "./field-errors";
 import { PickList } from "./pick-list";
 
@@ -46,7 +47,7 @@ function usableKaiju(state: ReturnType<typeof useResource<KaijuTeamConnector>>["
 }
 
 /**
- * The Behaviour tab's connectors and tool lists (KOBE-476 AC4): pick connectors from the team's
+ * The Capabilities section's connectors and tool lists (KOBE-476 AC4): pick connectors from the team's
  * enabled ones (or every one), and their pinned tools appear under Allowed; each tool moves to
  * Denied and back with a button. Saved as `connectors`, `tools.deny` and, when the agent already
  * restricts its tools, `tools.allow` (lib/admin/agent-builder/tool-lists.ts).
@@ -169,8 +170,10 @@ function ToolBoxes({
   const allowed = allowedTools(form);
   const denied = deniedTools(form);
   const restricted = splitLines(form.toolsAllow).length > 0;
+  // Side by side at full width; stacked beside a chat (KOBE-1031, AB-12).
+  const sideBySide = useContext(EditorWidthContext) === "full";
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-4 md:grid-cols-2">
+    <div className={`grid grid-cols-[minmax(0,1fr)] gap-4${sideBySide ? " md:grid-cols-2" : ""}`}>
       <ToolBox
         title="Allowed tools"
         hint={

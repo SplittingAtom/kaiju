@@ -26,6 +26,8 @@ export interface ActiveRunContext {
   readonly trigger: "user" | "schedule";
   /** A skill eval's run (KOBE-325): never prompts, never uses the starter's own allow rules. */
   readonly skillEval?: boolean;
+  /** An agent scenario execution's run (KOBE-1032): connector writes are skipped. */
+  readonly agentScenario?: boolean;
   readonly agentId: string | null;
   readonly agentVersion: number | null;
   readonly mode: ApprovalMode;
@@ -72,11 +74,13 @@ export async function loadActiveRuns(
       agent_version: number | null;
       project_id: string | null;
       skill_eval: boolean;
+      agent_scenario: boolean;
       mcp_connector_ids: string[] | null;
       connectors_off: string[];
     }>(sql`
       SELECT r.id AS run_id, t.id AS thread_id, r.trigger, t.agent_id, t.agent_version, t.project_id,
-             t.skill_eval, r.mcp_connector_ids,
+             t.skill_eval, t.agent_scenario_run_id IS NOT NULL AS agent_scenario,
+             r.mcp_connector_ids,
              ARRAY(SELECT o.connector_id FROM thread_connectors_off o
                     WHERE o.team_id = t.team_id AND o.thread_id = t.id) AS connectors_off
         FROM runs r
@@ -109,6 +113,7 @@ export async function loadActiveRuns(
         threadId: row.thread_id,
         trigger: row.trigger,
         ...(row.skill_eval ? { skillEval: true } : {}),
+        ...(row.skill_eval && row.agent_scenario ? { agentScenario: true } : {}),
         agentId: row.agent_id,
         agentVersion: row.agent_version,
         mode: strictestApprovalMode(

@@ -93,6 +93,8 @@ export const saveGalleryAgent = (
     method: "PUT",
     json: body,
     ifMatch: revisionTag(agent),
+    // A stale save (409 `stale_revision`) carries the current draft (KOBE-1030, AB-15).
+    errorDetails: true,
   });
 
 /** Publishes the saved draft as a new immutable version (D19). */

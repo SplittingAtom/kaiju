@@ -14,6 +14,8 @@ import {
   ifMatchRevision,
 } from "../../agents/http.js";
 import { updateMetaSchema } from "../../agents/schemas.js";
+import { inLocation } from "../../agents/store.js";
+import { addScenarios, scenarioInputsOf } from "../../agents/scenarios/copy.js";
 import { saveMemberDraft } from "../../agents/drafts/service.js";
 import { draftError, heldResponse } from "./drafts.js";
 import { AgentRosteredError, refuseIfRostered } from "../../agents/roster.js";
@@ -56,7 +58,12 @@ export function agentDefinitionRoutes(kit: AgentKit): Hono<{ Variables: TeamVari
       teamId: agent.scope === "team" ? c.get("team").id : null,
       target: { agentId: agent.id, scope: agent.scope, slug: agent.slug },
     });
-    return exportResponse(c, agent);
+    // Scenarios travel with the file (KOBE-1032): readers of the definition read them too.
+    const location = locationFor(c, agent.scope);
+    const scenarios = await inLocation(db, location, (tx) =>
+      scenarioInputsOf(tx, location, agent.id),
+    );
+    return exportResponse(c, agent, scenarios);
   });
 
   app.put("/:id", agentBodyLimit, async (c) => {
@@ -75,12 +82,25 @@ export function agentDefinitionRoutes(kit: AgentKit): Hono<{ Variables: TeamVari
     const dangerous = refuseDangerous(c, input.definition);
     if (dangerous) return dangerous;
     // KOBE-1030: a revision per save; held per field while an agent turn holds the draft.
-    const result = await saveMemberDraft(db, locationFor(c, agent.scope), agent.id, {
+    const location = locationFor(c, agent.scope);
+    const scenarios = input.scenarios;
+    const result = await saveMemberDraft(db, location, agent.id, {
       userId: c.get("user").id,
       state: input.definition,
       memory: meta.data.memory,
       expectedRevision: ifMatch.revision,
       source: input.source,
+      // An imported file with `kaiju.scenarios` replaces the agent's scenarios (KOBE-1032) on a
+      // direct save, inside the save's revision; a file without the block leaves them as they are.
+      ...(scenarios === undefined
+        ? {}
+        : {
+            beforeRevision: (tx: Parameters<typeof addScenarios>[0]) =>
+              addScenarios(tx, location, agent, scenarios, c.get("user").id, {
+                change: "imported",
+                teamId: agent.scope === "team" ? c.get("team").id : null,
+              }),
+          }),
     });
     if (!result.ok) return draftError(c, result, access);
     if (result.held.length > 0) return heldResponse(c, result.agent, access, result.held);

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   createTeamAgent,
   getTeamAgent,
@@ -9,14 +9,20 @@ import {
   saveTeamAgent,
   type AgentDetail,
   type AgentEval,
+  type PublishedAgent,
 } from "../../../../lib/admin/api/team/agent-builder";
-import { firstTabWithError, type BuilderTab } from "../../../../lib/admin/agent-builder/form-model";
+import type { AgentMemorySetting } from "@kaiju/protocol";
+import {
+  firstSectionWithError,
+  type EditorSection,
+} from "../../../../lib/admin/agent-builder/form-model";
 import { PageHeader, useConfirm, useUnsavedChanges } from "../../../ui/console";
 import { useTeamAccess } from "../../console-context";
 import { MutationStatus } from "../../error-notice";
 import { ResourceView } from "../../parts";
 import { useMutation, useResource } from "../../use-resource";
-import { AgentLifecycle } from "./builder-lifecycle";
+import { AgentEditor } from "./agent-editor";
+import { PublishFlow } from "./builder-lifecycle";
 import {
   baselineOf,
   HOME,
@@ -25,27 +31,42 @@ import {
   withSkill,
   type BuilderScope,
 } from "./builder-model";
-import { AgentTools, BuilderForm, BuilderNotices } from "./builder-sections";
+import {
+  BuilderActions,
+  BuilderNotices,
+  CapabilitiesExtras,
+  HistorySection,
+  NotCreatedYet,
+  SlugField,
+  TestSection,
+} from "./builder-sections";
 import { DangerousBadge } from "./dangerous-badge";
+import type { EditorWidth } from "./editor-layout";
 import { MEMORY_SETTING_LABELS } from "./memory-setting";
 import type { MemoryChange } from "./version-history";
 import { useNavigate } from "../../../shell/use-navigate";
+import { teamDraftTarget } from "../../../../lib/agents/draft-api";
+import { fieldLabel } from "../../../../lib/agents/draft-diff";
+import { useDraftSync } from "./use-draft-sync";
 
 export type { BuilderScope };
 
 /**
  * Create, edit and publish an agent from one page (spec D19; `/v1/agents`, KOBE-84). The same
  * builder serves personal agents in the member's own area (KOBE-97); the server decides who may
- * edit and publish and reports it as `canEdit` / `canPublish`.
+ * edit and publish and reports it as `canEdit` / `canPublish`. Its body is the shared agent editor
+ * (KOBE-1031, AB-12): full width here, column width beside a chat.
  */
 export function AgentBuilderPage({
   agentId,
   scope = "team",
   addSkill,
   rosterFrom,
+  width = "full",
 }: {
   readonly agentId?: string;
   readonly scope?: BuilderScope;
+  readonly width?: EditorWidth;
   /** A skill page's "Add to agent…" (KOBE-297): the draft opens with this skill added. */
   readonly addSkill?: string | undefined;
   /** The roster a View was opened from (`?from=site`, KOBE-571): which version in effect shows. */
@@ -59,9 +80,10 @@ export function AgentBuilderPage({
       scope={scope}
       addSkill={addSkill}
       rosterFrom={rosterFrom}
+      width={width}
     />
   ) : (
-    <Builder teamId={teamId} initial={null} scope={scope} />
+    <Builder teamId={teamId} initial={null} scope={scope} width={width} />
   );
 }
 
@@ -71,12 +93,14 @@ function ExistingAgent({
   scope,
   addSkill,
   rosterFrom,
+  width,
 }: {
   readonly teamId: string;
   readonly agentId: string;
   readonly scope: BuilderScope;
   readonly addSkill?: string | undefined;
   readonly rosterFrom?: "team" | "site" | undefined;
+  readonly width: EditorWidth;
 }) {
   const { state } = useResource(() => getTeamAgent(teamId, agentId, rosterFrom));
   if (state.status !== "ready") {
@@ -90,7 +114,15 @@ function ExistingAgent({
       </>
     );
   }
-  return <Builder teamId={teamId} initial={state.data.agent} scope={scope} addSkill={addSkill} />;
+  return (
+    <Builder
+      teamId={teamId}
+      initial={state.data.agent}
+      scope={scope}
+      addSkill={addSkill}
+      width={width}
+    />
+  );
 }
 
 function BackLink({ scope }: { readonly scope: BuilderScope }) {
@@ -107,13 +139,16 @@ function Builder({
   initial,
   scope,
   addSkill,
+  width,
 }: {
   readonly teamId: string;
   readonly initial: AgentDetail | null;
   readonly scope: BuilderScope;
   readonly addSkill?: string | undefined;
+  readonly width: EditorWidth;
 }) {
   const home = HOME[scope];
+  const viewerId = useTeamAccess().user.id;
   const [agent, setAgent] = useState(initial);
   const [baseline, setBaseline] = useState(() => baselineOf(initial));
   const [form, setForm] = useState(() =>
@@ -121,9 +156,12 @@ function Builder({
   );
   const added = form.skills !== baseline.form.skills ? addSkill : undefined;
   const [prompt, setPrompt] = useState(baseline.prompt);
+  const [memory, setMemory] = useState(baseline.memory);
   const [slug, setSlug] = useState("");
-  // A skill page's "Add to agent…" opens where the skill was added (the Behaviour tab).
-  const [tab, setTab] = useState<BuilderTab>(added === undefined ? "identity" : "behaviour");
+  // A skill page's "Add to agent…" opens where the skill was added (Capabilities).
+  const [section, setSection] = useState<EditorSection>(
+    added === undefined ? "overview" : "capabilities",
+  );
   const [attempted, setAttempted] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<string | null>(null);
@@ -146,47 +184,90 @@ function Builder({
     slug,
     attempted,
   );
-  const dirty = JSON.stringify({ form, prompt }) !== JSON.stringify(baseline);
+  const dirty = JSON.stringify({ form, prompt, memory }) !== JSON.stringify(baseline);
   // In its panel (KOBE-452), closing asks while the form has edits not saved.
   useUnsavedChanges(dirty);
 
-  function apply(next: AgentDetail) {
+  function apply(next: AgentDetail, notice?: string) {
     const fresh = baselineOf(next);
     setAgent(next);
     setBaseline(fresh);
     setForm(fresh.form);
     setPrompt(fresh.prompt);
+    setMemory(fresh.memory);
     setAttempted(false);
+    if (notice !== undefined) setPublished(notice);
   }
+
+  // The live draft (KOBE-1031): only for an agent this member edits here (not a roster view).
+  const liveId =
+    agent && agent.canEdit && !agent.archivedAt && agent.versionInEffect === undefined
+      ? agent.id
+      : null;
+  const target = useMemo(() => (liveId ? teamDraftTarget(teamId, liveId) : null), [teamId, liveId]);
+  const sync = useDraftSync({
+    target,
+    agent,
+    viewerId,
+    form,
+    prompt,
+    memory,
+    dirty,
+    read: async () => {
+      if (!agent) return null;
+      const res = await getTeamAgent(teamId, agent.id);
+      return res.ok ? res.data.agent : null;
+    },
+    apply,
+    edit: (next) => {
+      setForm(next.form);
+      setPrompt(next.prompt);
+      setMemory(next.memory);
+    },
+  });
 
   async function save() {
     setAttempted(true);
     setPublished(null);
     if (!validation.ok || slugErrors.length > 0) {
-      // KOBE-476: the form opens the tab that holds the (first) field to fix.
-      const fix = firstTabWithError({
+      // KOBE-476: the editor opens the section that holds the (first) field to fix.
+      const fix = firstSectionWithError({
         ...(validation.ok ? {} : validation.errors),
         ...(slugErrors.length ? { slug: slugErrors } : {}),
       });
-      if (fix) setTab(fix);
+      if (fix) setSection(fix);
       return;
     }
     const body = {
       frontmatter: validation.definition.frontmatter as Record<string, unknown>,
       prompt: validation.definition.prompt,
     };
+    // The draft's memory (KOBE-1030) goes only when changed; a new agent starts with none.
+    const withMemory = agent && memory !== baseline.memory ? { ...body, memory } : body;
     const done = await mutation.run(
       async () => {
         const res = agent
-          ? await saveTeamAgent(teamId, agent, body)
+          ? await saveTeamAgent(teamId, agent, withMemory)
           : await createTeamAgent(teamId, { ...body, slug: slug || undefined }, scope);
-        if (res.ok && agent) apply(res.data.agent);
+        if (res.ok && agent && res.data.held && res.data.held.length > 0) {
+          // An agent turn holds the draft (KOBE-1030): the edits wait and apply when it ends,
+          // so the form keeps them, counted as saved.
+          setAgent(res.data.agent);
+          setBaseline({ form, prompt, memory });
+        } else if (res.ok && agent) apply(res.data.agent);
         if (res.ok && !agent) navigate(`${home.base}/${res.data.agent.id}`);
-        // Only an admin may use Dangerous mode (AC1): the refusal is about the Behaviour tab.
-        if (!res.ok && res.error.code === "dangerous_mode_forbidden") setTab("behaviour");
+        // Someone saved first (AB-15): the current draft shows, the edits go in the conflict box.
+        if (!res.ok) sync.onSaveError(res.error);
+        // Only an admin may use Dangerous mode (AC1): the refusal is about Capabilities.
+        if (!res.ok && res.error.code === "dangerous_mode_forbidden") setSection("capabilities");
         return res;
       },
-      () => (agent ? "Draft saved." : "Agent created."),
+      (data) =>
+        !agent
+          ? "Agent created."
+          : data.held && data.held.length > 0
+            ? `Kaiju is changing this draft: your changes to ${data.held.map(fieldLabel).join(", ")} apply when its turn ends.`
+            : "Draft saved.",
     );
     return done;
   }
@@ -239,7 +320,13 @@ function Builder({
   // Exporting needs the right to read the definition, not edit rights (archived agents export too).
   const canExport = agent !== null && agent.canExport === true && !rosterView;
 
-  const shared = { teamId, scope, historyKey, rosterView, canPublish, canExport };
+  const memoryChanged = (result: PublishedAgent, memory: AgentMemorySetting) => {
+    apply(result.agent);
+    setHistoryKey((k) => k + 1);
+    setPublished(
+      `Memory set to ${MEMORY_SETTING_LABELS[memory].label.toLowerCase()} in v${result.version.version}.`,
+    );
+  };
 
   return (
     <>
@@ -257,64 +344,117 @@ function Builder({
         dirty={dirty}
       />
       <MutationStatus error={mutation.error} notice={published ?? mutation.notice} />
-      <BuilderForm
-        agent={agent}
+      {sync.notices}
+      <AgentEditor
+        width={width}
+        announce={sync.announce}
+        section={section}
+        onSectionChange={setSection}
         form={form}
         prompt={prompt}
-        slug={slug}
         errors={errors}
-        tab={tab}
         readOnly={readOnly}
-        canPublish={canPublish}
-        dirty={dirty}
-        pending={mutation.pending}
-        evaluating={evaluating}
-        publishButton={publishButton}
-        onTabChange={setTab}
-        onSlugChange={setSlug}
         onFormChange={setForm}
         onPromptChange={setPrompt}
         onSubmit={() => void save()}
-        onPublish={() => setPublishing(true)}
+        actions={
+          readOnly ? undefined : (
+            <BuilderActions
+              agent={agent}
+              canPublish={canPublish}
+              dirty={dirty}
+              pending={mutation.pending}
+              evaluating={evaluating}
+              publishButton={publishButton}
+              onSave={() => void save()}
+              onPublish={() => setPublishing(true)}
+            />
+          )
+        }
+        slots={{
+          slugField: agent ? undefined : (
+            <SlugField name={form.name} slug={slug} errors={errors} onChange={setSlug} />
+          ),
+          standing: agent
+            ? {
+                scope: agent.scope,
+                currentVersion: rosterVersion ?? agent.currentVersion,
+                suspended: agent.status === "suspended",
+                archived: Boolean(agent.archivedAt),
+                dangerous: agent.dangerous === true,
+              }
+            : undefined,
+          capabilitiesTop: sync.pending,
+          draftMemory: agent && !rosterView ? { value: memory, onChange: setMemory } : undefined,
+          capabilities: agent && (
+            <>
+              <CapabilitiesExtras
+                teamId={teamId}
+                agent={agent}
+                scope={scope}
+                historyKey={historyKey}
+                rosterView={rosterView}
+                canPublish={canPublish}
+                busy={mutation.pending || evaluating}
+                onMemoryChanged={memoryChanged}
+              />
+            </>
+          ),
+          test: agent ? (
+            <TestSection
+              teamId={teamId}
+              agent={agent}
+              scope={scope}
+              rosterView={rosterView}
+              readOnly={readOnly}
+              canPublish={canPublish}
+              dirty={dirty}
+              testing={testing}
+              evalStarted={evalStarted}
+              onTestingChange={setTesting}
+              onEvaluatingChange={setEvaluating}
+              onEvalFinished={evalFinished}
+              onRetryPublish={() => setPublishing(true)}
+            />
+          ) : (
+            <NotCreatedYet what="test" />
+          ),
+          history: agent ? (
+            <>
+              {sync.revisions}
+              <HistorySection
+                teamId={teamId}
+                agent={agent}
+                historyKey={historyKey}
+                canExport={canExport}
+                canPublish={canPublish}
+                restoring={mutation.pending}
+                onRestore={restore}
+              />
+            </>
+          ) : (
+            <NotCreatedYet what="history" />
+          ),
+        }}
       />
       {agent && (
-        <AgentTools
-          {...shared}
-          agent={agent}
-          readOnly={readOnly}
-          dirty={dirty}
-          busy={mutation.pending || evaluating}
-          testing={testing}
-          onTestingChange={setTesting}
-          onMemoryChanged={(result, memory) => {
-            apply(result.agent);
-            setHistoryKey((k) => k + 1);
-            setPublished(
-              `Memory set to ${MEMORY_SETTING_LABELS[memory].label.toLowerCase()} in v${result.version.version}.`,
-            );
-          }}
-        />
-      )}
-      {agent && (
-        <AgentLifecycle
-          {...shared}
+        <PublishFlow
+          teamId={teamId}
           agent={agent}
           validation={validation}
-          dirty={dirty}
-          pending={mutation.pending}
           publishing={publishing}
-          evalStarted={evalStarted}
           publishButton={publishButton}
           onPublishingChange={setPublishing}
-          onEvalStarted={setEvalStarted}
-          onEvaluatingChange={setEvaluating}
-          onEvalFinished={evalFinished}
+          onEvalStarted={(started) => {
+            // The evaluation is followed in Test (spec AB-11: Orbit lives there).
+            setEvalStarted(started);
+            setSection("test");
+          }}
           onPublished={(result, notice) => {
             apply(result.agent);
             setHistoryKey((k) => k + 1);
             setPublished(notice);
           }}
-          onRestore={restore}
         />
       )}
       {confirmDialog}

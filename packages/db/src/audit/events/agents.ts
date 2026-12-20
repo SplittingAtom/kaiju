@@ -179,4 +179,32 @@ export const AGENTS_EVENTS = {
     fromAgentId: id,
     fromVersion: version,
   }),
+  // ── Agent builder scenarios (KOBE-1032, spec agent-builder 5.7, 8): never a prompt, title or
+  // expected-behaviour text, only ids and numbers.
+  /** Scenarios created, changed or removed by a member, or copied by import, fork or adopt. */
+  "agent.scenarios.changed": event("any", {
+    ...agentRef,
+    change: z.enum(["created", "updated", "deleted", "imported", "copied"]),
+    scenarioIds: z.array(id).max(25),
+  }),
+  /** A scenario run started after the member confirmed its estimate (AB-20). */
+  "agent.scenarios.run_started": event("team", {
+    ...agentRef,
+    scenarioRunId: id,
+    draftRevision: version.nullable(),
+    compareVersion: version.nullable(),
+    executions: z.number().int().positive(),
+    estimateUsd: z.number().nonnegative().nullable(),
+    estimateMinutes: z.number().int().nonnegative().nullable(),
+  }),
+  /** A scenario run ended: completed, failed, cancelled or stopped by a budget. */
+  "agent.scenarios.run_finished": event("team", {
+    ...agentRef,
+    scenarioRunId: id,
+    status: z.enum(["completed", "failed", "cancelled", "budget_stopped"]),
+    passed: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+    errors: z.number().int().nonnegative(),
+    costUsd: z.number().nonnegative(),
+  }),
 } as const satisfies Record<string, AuditEventDef>;

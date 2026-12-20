@@ -1,6 +1,7 @@
 "use client";
 
 import { agentSlugSchema } from "@kaiju/agent-file";
+import type { AgentMemorySetting } from "@kaiju/protocol";
 import { useMemo } from "react";
 import type { AgentDetail } from "../../../../lib/admin/api/team/agent-builder";
 import {
@@ -42,12 +43,18 @@ export function withSkill(form: FormState, slug: string | undefined): FormState 
 export interface Baseline {
   readonly form: FormState;
   readonly prompt: string;
+  /** The draft's memory setting (KOBE-1030); null: as the published version. */
+  readonly memory: AgentMemorySetting | null;
 }
 
 export const baselineOf = (agent: AgentDetail | null): Baseline =>
   agent
-    ? { form: fromFrontmatter(agent.frontmatter), prompt: agent.prompt }
-    : { form: EMPTY_FORM, prompt: "" };
+    ? {
+        form: fromFrontmatter(agent.frontmatter),
+        prompt: agent.prompt,
+        memory: agent.draftMemory ?? null,
+      }
+    : { form: EMPTY_FORM, prompt: "", memory: null };
 
 /** What confirming a restore tells the member: a memory change and unsaved edits being replaced. */
 export function restoreNotes(memory: MemoryChange | undefined, dirty: boolean): string[] {

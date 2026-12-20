@@ -62,15 +62,37 @@ customized agent), **Run eval…**, **Export file** and, for proposals, **Approv
 contributors also get **Create for the team**: a team-owned agent that outlives its creator's
 membership, edited by its creator or a team admin.
 
-The builder has two tabs, **Identity** and **Behaviour**:
+The agent editor has five sections, the same on **Agents**, in the Workspace console and, for
+site admins, in a gallery agent's editor. They are tabs: use the arrow keys, **Home** and **End** to
+move between them. **Save draft** (**Create agent** for a new agent) and **Publish…** sit above
+them, so you can save from any section.
 
-- **Identity**: **Name**, **Slug**, **Description** (one line on what it is for), an icon, the
-  **System prompt** ("What the agent is told at the start of every conversation") and up to eight
-  **Conversation starters**.
-- **Behaviour**: **Model**, **Skills** (with "Use only the listed skills"), connectors (all the
-  team enables, or chosen ones), **Allowed tools** and **Denied tools**, and **Approval mode**:
-  **Ask on write**, **Ask for every tool** or **Auto (allow-listed tools only)**. The mode is never
-  looser than the team's floor.
+- **Overview**: **Name**, **Slug** (new agents only; it is permanent), **Role** (one line on what it
+  is for), **Description** and an icon, then who owns the agent (**Personal**, **Team** or
+  **Gallery**) and its status (**Draft, never published** or **Published v_n_**, **Suspended**,
+  **Archived**, **Dangerous**).
+- **Instructions**: the **System prompt** ("What the agent is told at the start of every
+  conversation") and up to eight **Conversation starters**.
+- **Capabilities**: **Model**, **Approval mode** (**Ask on write**, **Ask for every tool** or
+  **Auto (allow-listed tools only)**; never looser than the team's floor), **Skills** (with "Use
+  only the listed skills"), connectors (all the team enables, or chosen ones), **Allowed tools**
+  and **Denied tools**, **Memory in the draft** (saved with the draft and published with its next
+  version; **As the published version** keeps the current setting), then the published version's
+  **Memory** setting and, for team agents, newer **Skill versions**.
+- **Test**: the **Test chat**, the latest **Safety evaluation**, **Ratings** and **Shared cases**.
+  Gallery agents have no test chat in the site console.
+- **History**: **Revisions** of the draft (who changed which settings and when, each one's changes
+  on request with "added" and "removed" spelled out, **Undo last change** and **Restore**), then
+  **Version history** (view and restore published versions) and **Export to Orbit**.
+
+When a save finds a problem, the editor opens the section that holds the first field to fix.
+
+The draft is shared by everyone who may edit the agent: its creator and the Workspace's admins for
+a team agent, site admins for a gallery agent. Changes others save show at once, with who made
+them. If someone saved first, your save changes nothing: the editor shows the current draft and
+keeps each value you had changed in **Your unsaved changes**, to **Re-apply** or **Drop**. Undo and
+Restore put an earlier revision back as a new one, so nothing is lost; they wait while you have
+unsaved edits.
 
 **Allowed tools** limits the agent; Kaiju's server refuses every call the list rules out, whatever
 the approval mode:
@@ -86,10 +108,12 @@ built-in; `read`, `grep` and `mcp__github__get_issue` let it use exactly those t
 limits nothing. **Denied tools** always wins. Neither list ever skips an approval: an allowed tool
 still asks when the mode or a rule says so. Each conversation uses the lists of the version it runs.
 
-**Save draft** keeps your changes; **Test chat** tries the draft without publishing. **Publish…**
-creates a new version, after a safety check. Each published version is kept in **Version history**.
+**Save draft** keeps your changes; **Test chat** (in **Test**) tries the draft without publishing.
+**Publish…** creates a new version, after a safety check; when the team requires an evaluation, the
+editor opens **Test** to show it running. Each published version is kept in **Version history**
+(in **History**).
 
-**Export to Orbit** (in the builder and on each version in Version history) downloads a published
+**Export to Orbit** (in **History**, and on each version in Version history) downloads a published
 version as an Orbit YAML file (`<agent>-v<n>.orbit.yaml`) for safety evaluation. Its `metadata`
 has a `kaiju:` section with the version, approval mode and connectors. Files exported before the
 rename have a `kobe:` section instead; Kaiju's evaluation runner still reads them, with no change
@@ -97,7 +121,7 @@ needed. A file with both sections is refused: keep `kaiju:` only.
 
 ### Memory
 
-The builder's **Memory** section sets how much memory the agent uses, per published version:
+**Memory**, in the editor's **Capabilities** section, sets how much memory the agent uses, per published version:
 
 | Setting        | What the agent gets                                                                       |
 | -------------- | ----------------------------------------------------------------------------------------- |
@@ -118,6 +142,40 @@ changes memory). An adopted copy keeps the setting of the version it copied; a f
 **All memory**. A **Test chat** uses the current version's setting. Site admins set it the same way
 for gallery agents. Team and site memory switches still apply on top: an agent set to **All
 memory** has none where memory is switched off.
+
+### Test scenarios
+
+A **scenario** is a saved test for an agent: a **title**, the **prompt** to send it (up to 8,000
+characters) and, optionally, an **expected behaviour** (up to 2,000 characters) a judge model grades
+each reply against. An agent has up to 25. Scenarios belong to the agent, not to a version: anyone
+who may edit the agent can add, change, run and remove them, they are included when you export the
+agent file (under `kaiju: scenarios:`) and read back when you import one, and a fork or an adopted
+copy gets them too. **Save as scenario** on a message of yours in the agent's test chat offers your
+message as a new scenario's prompt; replies, tool results and files are never copied.
+
+**Run** (one scenario) and **Run all** first show an estimate (for example "≈ $0.04, ≈ 2 min"),
+worked out from your own recent runs on the agent's model, or from the scenarios' sizes when you
+have none; nothing runs until you confirm it. If the agent or its scenarios change after the
+estimate, Run asks you to look at a new one. **Compare with vN** runs each scenario on the draft and
+on that published version side by side. Runs are charged to you, against your budget in the current
+Workspace (and the team's eval cap), and stop when it runs out; you can cancel a run you started.
+
+Each scenario runs unattended in its own throwaway sandbox, like a skill eval: read-only and
+allow-listed tools run; anything that would ask is skipped; and connector tools that change data are
+skipped even when allowed. **Scenarios never change anything outside their sandbox.** Your memory
+and your personal connector keys are not used. For each scenario the result shows the reply, the
+tools the agent called and what happened to each (**allowed**, **denied** or **skipped**), the
+verdict (**pass** or **fail** with the judge's reason, when it has an expected behaviour), tokens
+and cost, and which draft revision or version it tested. The draft is not frozen while a run goes
+on: if it changes meanwhile, the run says so, and each result still names the revision it ran on.
+
+Adding, changing or removing a scenario is a change to the draft like any other: it shows in the
+draft's history with who made it, and **Undo** or restoring an earlier revision puts the scenarios
+back as they were then. **Make team-owned** keeps them.
+
+Today scenarios are managed and run through the API (`/v1/agents/<id>/scenarios`, with
+`…/scenarios/estimate` before `…/scenarios/runs`) and travel in agent files; the builder's **Test**
+section that shows them comes with the agent builder.
 
 **Dangerous** mode ("allowed tools run without asking") can only be set by team and site admins. It
 applies only to tools named one by one in Allowed tools, and only in interactive conversations;

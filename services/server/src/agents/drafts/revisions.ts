@@ -18,8 +18,8 @@ import { keyColumns, keyValues, ofDraft, sameDraft, tablesOf, type DraftKey } fr
 
 /**
  * Agent draft revisions (KOBE-1030, Agent builder 5.2, choice 2). Every change of a draft records
- * the agent-level state after it (frontmatter, draft memory, the prompt by hash; scenarios join in
- * AGB-3) with who made it (a member, or a member's agent in a run), the fields it changed and a
+ * the agent-level state after it (frontmatter, draft memory, the prompt by hash, and the scenario set
+ * by id → content hash, KOBE-1032) with who made it (a member, or a member's agent in a run), the fields it changed and a
  * one-line summary. One agent turn is one revision; a member's saves within 60 s of their first
  * one coalesce into one. The last {@link AGENT_DRAFT_REVISIONS_KEPT} are kept; older ones are
  * squashed into the oldest kept one, and prompt texts nothing names any more go with them. Every
@@ -48,6 +48,8 @@ export interface RevisionRow {
   readonly frontmatter: AgentFrontmatter;
   readonly memory: AgentVersionMemorySetting | null;
   readonly promptSha256: string;
+  /** The agent's scenarios after it (KOBE-1032): id → the content's hash in the draft blobs. */
+  readonly scenarios: Readonly<Record<string, string>>;
   readonly restoredFrom: number | null;
   readonly squashed: number;
   readonly createdAt: Date;
@@ -63,6 +65,7 @@ type RawRevision = {
   frontmatter: Record<string, unknown>;
   memory: AgentVersionMemorySetting | null;
   prompt_sha256: string;
+  scenarios: Record<string, string> | null;
   restored_from: number | null;
   squashed: number;
   created_at: Date | string;
@@ -78,6 +81,7 @@ const toRow = (r: RawRevision): RevisionRow => ({
   frontmatter: r.frontmatter as AgentFrontmatter,
   memory: r.memory,
   promptSha256: r.prompt_sha256,
+  scenarios: r.scenarios ?? {},
   restoredFrom: r.restored_from,
   squashed: r.squashed,
   createdAt: new Date(r.created_at),
@@ -156,6 +160,86 @@ export async function revisionState(
   return { frontmatter: row.frontmatter, prompt, memory: row.memory };
 }
 
+/** One scenario as a revision keeps it (its blob holds this object as canonical JSON). */
+interface ScenarioContent {
+  readonly title: string;
+  readonly prompt: string;
+  readonly expected: string | null;
+  readonly position: number;
+}
+
+const scenarioTable = (key: DraftKey) =>
+  key.scope === "team" ? sql.raw(`"team_agent_scenarios"`) : sql.raw(`"site_agent_scenarios"`);
+
+/**
+ * The agent's scenario set now (KOBE-1032, spec 11 choice 2), each scenario's content stored once
+ * in the draft blobs: id → its hash. A revision keeps it, so Undo and restore put scenarios back.
+ */
+export async function scenarioSnapshot(
+  tx: KaijuTx,
+  key: DraftKey,
+): Promise<Record<string, string>> {
+  const res = await tx.execute<{
+    id: string;
+    title: string;
+    prompt: string;
+    expected: string | null;
+    position: number;
+  }>(sql`
+    SELECT id, title, prompt, expected, position FROM ${scenarioTable(key)}
+     WHERE ${ofDraft(key)} ORDER BY position, created_at, id`);
+  const out: Record<string, string> = {};
+  for (const r of res.rows) {
+    const content: ScenarioContent = {
+      title: r.title,
+      prompt: r.prompt,
+      expected: r.expected,
+      position: r.position,
+    };
+    out[r.id] = await putBlob(tx, key, JSON.stringify(content));
+  }
+  return out;
+}
+
+/**
+ * Puts back the scenario set a revision kept (KOBE-1032): scenarios it does not name are removed,
+ * the ones it names get their content back under their own ids (a removed one comes back). `by`
+ * is who restores. Inside the caller's draft transaction.
+ */
+export async function restoreScenarios(
+  tx: KaijuTx,
+  key: DraftKey,
+  row: RevisionRow,
+  by: string,
+): Promise<void> {
+  const table = scenarioTable(key);
+  const kept: { id: string; content: ScenarioContent }[] = [];
+  for (const [id, sha] of Object.entries(row.scenarios)) {
+    const text = await readBlob(tx, key, sha);
+    if (text === null)
+      throw new Error(`agent ${key.agentId}: revision ${row.rev} scenario ${id} is missing`);
+    kept.push({ id, content: JSON.parse(text) as ScenarioContent });
+  }
+  await tx.execute(sql`
+    SELECT pg_advisory_xact_lock(hashtextextended(${`kaiju.agent-scenarios:${key.agentId}`}, 0))`);
+  await tx.execute(sql`DELETE FROM ${table} WHERE ${ofDraft(key)}`);
+  for (const { id, content } of kept) {
+    await tx.execute(sql`
+      INSERT INTO ${table} (${keyColumns(key)}, id, title, prompt, expected, position,
+                            created_by, updated_by)
+      VALUES (${keyValues(key)}, ${id}, ${content.title}, ${content.prompt}, ${content.expected},
+              ${content.position}, ${by}, ${by})`);
+  }
+}
+
+/** Whether two scenario sets differ. */
+export const scenariosDiffer = (
+  a: Readonly<Record<string, string>>,
+  b: Readonly<Record<string, string>>,
+): boolean =>
+  Object.keys(a).length !== Object.keys(b).length ||
+  Object.entries(a).some(([id, sha]) => b[id] !== sha);
+
 interface NewRevision {
   readonly rev: number;
   readonly author: RevisionAuthor;
@@ -171,15 +255,18 @@ interface NewRevision {
 async function insertRevision(tx: KaijuTx, key: DraftKey, r: NewRevision): Promise<void> {
   const { revisions } = tablesOf(key);
   const prompt = await putBlob(tx, key, r.state.prompt);
+  // Every revision keeps the scenario set as it is when it is written (KOBE-1032).
+  const scenarios = await scenarioSnapshot(tx, key);
   const runId = r.author.kind === "agent" ? (r.author.runId ?? null) : null;
   const fields = `{${r.fields.map((f) => `"${f}"`).join(",")}}`;
   await tx.execute(sql`
     INSERT INTO ${revisions} (${keyColumns(key)}, rev, author_kind, author_user_id, run_id,
-                              summary, fields, frontmatter, memory, prompt_sha256,
+                              summary, fields, frontmatter, memory, prompt_sha256, scenarios,
                               restored_from, squashed, created_at)
     VALUES (${keyValues(key)}, ${r.rev}, ${r.author.kind}, ${r.author.userId}, ${runId},
             ${summaryOf(r.summary)}, ${fields}::text[], ${JSON.stringify(r.state.frontmatter)}::jsonb,
-            ${r.state.memory}, ${prompt}, ${r.restoredFrom ?? null}, ${r.squashed ?? 0},
+            ${r.state.memory}, ${prompt}, ${JSON.stringify(scenarios)}::jsonb,
+            ${r.restoredFrom ?? null}, ${r.squashed ?? 0},
             ${(r.createdAt ?? new Date()).toISOString()})`);
 }
 
@@ -252,8 +339,12 @@ export async function recordRevision(
     await insertRevision(tx, key, {
       ...r,
       fields,
+      // A member's quick saves name the fields they changed; scenario changes (no field,
+      // KOBE-1032) keep their own summaries.
       summary:
-        r.author.kind === "agent" ? turnSummary(head.summary, r.summary) : changedSummary(fields),
+        r.author.kind === "agent" || fields.length === 0
+          ? turnSummary(head.summary, r.summary)
+          : changedSummary(fields),
       squashed: head.squashed,
       createdAt: head.createdAt,
     });
@@ -292,7 +383,7 @@ export async function squashOld(tx: KaijuTx, key: DraftKey): Promise<void> {
        AND rev = (SELECT min(rev) FROM ${revisions} WHERE ${ofDraft(key)})`);
 }
 
-/** Removes prompt texts no kept revision and no held change of the draft names. */
+/** Removes texts (prompts, scenarios) no kept revision and no held change of the draft names. */
 export async function sweepBlobs(tx: KaijuTx, key: DraftKey): Promise<void> {
   const { revisions, blobs, held } = tablesOf(key);
   await tx.execute(sql`
@@ -300,6 +391,8 @@ export async function sweepBlobs(tx: KaijuTx, key: DraftKey): Promise<void> {
      WHERE ${ofDraft(key, "b")}
        AND NOT EXISTS (SELECT 1 FROM ${revisions} r
                         WHERE ${sameDraft(key, "r", "b")} AND r.prompt_sha256 = b.sha256)
+       AND NOT EXISTS (SELECT 1 FROM ${revisions} r, jsonb_each_text(r.scenarios) e
+                        WHERE ${sameDraft(key, "r", "b")} AND e.value = b.sha256)
        AND NOT EXISTS (SELECT 1 FROM ${held} h
                         WHERE ${sameDraft(key, "h", "b")} AND h.value_sha256 = b.sha256)`);
 }

@@ -242,14 +242,14 @@ describe("agent builder with ?addSkill (KOBE-297)", () => {
   it("adds the skill to the draft's skills, unsaved, and says so", async () => {
     stubApi(READ);
     renderTeam(<AgentBuilderPage agentId="a-plain" addSkill="report-writer" />, ADMIN);
-    // The builder opens on the Behaviour tab, which holds the Skills picker (KOBE-476).
+    // The editor opens on Capabilities, which holds the Skills picker (KOBE-476, KOBE-1031).
     const skills = await screen.findByRole("list", { name: "Skills" });
     expect(
       within(skills)
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
     ).toEqual(["Remove other", "Remove report-writer"]);
-    expect(screen.getByRole("tab", { name: "Behaviour" }).getAttribute("aria-selected")).toBe(
+    expect(screen.getByRole("tab", { name: "Capabilities" }).getAttribute("aria-selected")).toBe(
       "true",
     );
     expect(screen.getByText(/Added report-writer to this agent's skills/)).toBeTruthy();
