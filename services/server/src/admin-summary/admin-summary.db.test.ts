@@ -22,6 +22,7 @@ import {
   usageQuery,
   windowsAt,
 } from "./queries.js";
+import { SUMMARY_RATE_LIMIT } from "../routes/admin-summary.js";
 import { teamSummary } from "./team.js";
 import { approvalTrendQuery, runTrendQuery, trendWindow, usageTrendQuery } from "./trends.js";
 import { SYSTEM_CHECKS, teamReconcileCheck } from "../system-health/checks.js";
@@ -643,8 +644,17 @@ describe("summary queries stay on indexes (no sequential scan of run_usage)", ()
 
 describe("rate limit", () => {
   it("limits refreshes per user", async () => {
-    let last = 0;
-    for (let i = 0; i < 21; i++) last = (await dave.get(TEAM_URL)).status;
-    expect(last).toBe(429);
+    // The limiter reads the database clock, so a slow runner could cross its 60 s window while a
+    // test sends 21 requests (KOBE-1028, KOBE-1029). Seed the counter one hit below the limit in
+    // a window that starts an hour ahead: it cannot lapse while the test runs.
+    const start = Date.now() + 3_600_000;
+    await h.admin.query(
+      `INSERT INTO kobe_rate_limits (key, count, window_start, expires_at)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (key) DO UPDATE SET count = $2, window_start = $3, expires_at = $4`,
+      [`kobe:admin-summary:${ids.dave}`, SUMMARY_RATE_LIMIT.max - 1, start, start + 60_000],
+    );
+    expect((await dave.get(TEAM_URL)).status).not.toBe(429);
+    expect((await dave.get(TEAM_URL)).status).toBe(429);
   });
 });
