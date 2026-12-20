@@ -13,4 +13,5 @@ export const EXAMPLE_IDS = {
   connector: "9e0f1a2b-3c4d-4e5f-8071-8293a4b5c6d7",
   sandbox: "af1a2b3c-4d5e-4f60-9182-93a4b5c6d7e8",
   pass: "b02b3c4d-5e6f-4a71-8293-a4b5c6d7e8f9",
+  elicitation: "c13c4d5e-6f70-4b82-93a4-b5c6d7e8f90a",
 } as const;

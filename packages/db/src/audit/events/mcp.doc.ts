@@ -41,6 +41,11 @@ export const MCP_EVENT_DOCS = {
       "`connectorId`, `userId`, `tool`, `call` (describe, sample), `objectKind` (table, view, item), `decision` (allowed, denied), `reason`, `credential?` (none, member, member_site, site; allowed calls)",
     when: "The server called a connector's read-only describe or sample tool for an object a member attached to a new conversation, to write suggestions for it (KOBE-1001); checked like an MCP App's own call. Never arguments, names, rows or credentials",
   },
+  "mcp.elicitation.answered": {
+    fields:
+      "`elicitationId`, `connectorId`, `userId`, `runId`, `threadId`, `tool`, `mode` (form, confirm, url), `action` (accept, decline, cancel), `answeredBy` (member, timeout, run_ended, kaiju, rule), `reason?` (secret_fields, url_not_allowed, unsupported_request, unattended, remembered_approval, allow_rule, not_shown), `decidedBy?`",
+    when: "A connector's request for the member's input during a tool call was answered (KOBE-986): by the member, when it timed out, when the run ended, by Kaiju (a request it refuses, or an unattended run) or by a rule. Never the request's text or the answer",
+  },
   "mcp.list_refused": {
     fields: "`sandboxId`, `userId`, `connectorId`, `reason`",
     when: "The MCP proxy asked to list the tools of a connector the team has not enabled; nothing is offered (KOBE-106), throttled per sandbox",

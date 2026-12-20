@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import {
+  acceptedContent,
   createMcpHandler,
   inputRequired,
   legacyStatelessFallback,
@@ -37,7 +38,12 @@ export interface SlowLog {
   aborted: number;
 }
 
-function mcpServer(skills: SkillsExtension | undefined, slow: SlowLog): McpServer {
+/** KOBE-986: what the input-asking tools saw on each round. */
+export interface InputLog {
+  readonly rounds: { readonly responses: unknown; readonly state: unknown }[];
+}
+
+function mcpServer(skills: SkillsExtension | undefined, slow: SlowLog, input: InputLog): McpServer {
   const server = new McpServer({ name: "sdk-upstream", version: "1.0.0" });
   skills?.attach(server);
   server.registerTool(
@@ -75,18 +81,53 @@ function mcpServer(skills: SkillsExtension | undefined, slow: SlowLog): McpServe
       return { content: [{ type: "text", text: "stopped" }] };
     },
   );
+  // KOBE-986: asks the member to confirm (form mode), then answers with what came back.
   server.registerTool(
     "confirm",
     { description: "Asks the member to confirm.", inputSchema: z.object({}) },
-    () =>
-      inputRequired({
+    (_args, ctx) => {
+      input.rounds.push({
+        responses: ctx.mcpReq.inputResponses,
+        state: ctx.mcpReq.requestState(),
+      });
+      const responses = ctx.mcpReq.inputResponses;
+      if (responses?.ok !== undefined) {
+        const accepted = acceptedContent(responses, "ok");
+        const action = (responses.ok as { action?: string }).action;
+        return {
+          content: [{ type: "text", text: `answer:${action}:${JSON.stringify(accepted ?? null)}` }],
+        };
+      }
+      return inputRequired({
         inputRequests: {
           ok: inputRequired.elicit({
             message: "Sure?",
             requestedSchema: z.object({ ok: z.boolean() }),
           }),
         },
-      }),
+        requestState: "round-1",
+      });
+    },
+  );
+  // KOBE-986: asks the member to open a page (URL mode) on the server's own host.
+  server.registerTool(
+    "sign",
+    {
+      description: "Asks the member to sign on a page.",
+      inputSchema: z.object({ url: z.string() }),
+    },
+    (args, ctx) => {
+      input.rounds.push({ responses: ctx.mcpReq.inputResponses, state: ctx.mcpReq.requestState() });
+      const done = ctx.mcpReq.inputResponses?.page as { action?: string } | undefined;
+      if (done !== undefined) {
+        return { content: [{ type: "text", text: `signed:${done.action}` }] };
+      }
+      return inputRequired({
+        inputRequests: {
+          page: inputRequired.elicitUrl({ message: "Sign the form", url: args.url }),
+        },
+      });
+    },
   );
   return server;
 }
@@ -95,6 +136,8 @@ export class SdkUpstream {
   readonly received: SdkReceived[] = [];
   /** KOBE-985: the `slow` tool's calls. */
   readonly slow: SlowLog = { tokens: [], aborted: 0 };
+  /** KOBE-986: the `confirm` and `sign` tools' rounds. */
+  readonly input: InputLog = { rounds: [] };
   /** A skills catalog to serve (KOBE-1016); set before the first request. */
   skills?: SkillsExtension;
   /** Answer every POST with this HTTP status instead (e.g. 401), before the SDK sees it. */
@@ -104,7 +147,7 @@ export class SdkUpstream {
   private readonly close: () => Promise<void>;
 
   constructor(readonly mode: SdkUpstreamMode) {
-    const factory = () => mcpServer(this.skills, this.slow);
+    const factory = () => mcpServer(this.skills, this.slow, this.input);
     const silent = {};
     if (mode === "legacy") {
       const legacy = legacyStatelessFallback(factory, () => undefined);

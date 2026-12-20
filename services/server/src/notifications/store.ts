@@ -84,6 +84,12 @@ type Row = {
   task_failure: Notification["task_failure"] | null;
   task_message: string | null;
   delete_after: Date | string | null;
+  /** `connector.input.answered` (KOBE-986): from the request Kaiju answered. */
+  input_connector: string | null;
+  input_tool: string | null;
+  input_kind: "form" | "confirm" | "url" | null;
+  input_status: string | null;
+  input_reason: string | null;
   read_at: Date | null;
   created_at: Date;
   created_key: string;
@@ -117,6 +123,7 @@ function toNotification(row: Row): Notification {
     ...(row.item_count !== null ? { item_count: row.item_count } : {}),
     ...(row.project_id !== null ? { project_id: row.project_id } : {}),
     ...gitFields(row),
+    ...inputFields(row),
     ...taskFields(row),
     ...(row.delete_after !== null ? { delete_after: iso(row.delete_after) } : {}),
     read_at: row.read_at === null ? null : iso(row.read_at),
@@ -154,6 +161,33 @@ function gitFields(row: Row): Partial<Notification> {
     };
   }
   return {};
+}
+
+const INPUT_REASONS: readonly string[] = [
+  "secret_fields",
+  "url_not_allowed",
+  "unsupported_request",
+  "unattended",
+  "remembered_approval",
+  "allow_rule",
+  "not_shown",
+];
+
+/**
+ * What a `connector.input.answered` names (KOBE-986): the connector, Pi's tool name, the kind of
+ * request and how Kaiju answered it. Never the request's text.
+ */
+function inputFields(row: Row): Partial<Notification> {
+  if (row.kind !== "connector.input.answered" || row.input_connector === null) return {};
+  return {
+    connector_name: row.input_connector,
+    ...(row.input_tool === null ? {} : { tool: row.input_tool }),
+    ...(row.input_kind === null ? {} : { input_mode: row.input_kind }),
+    input_action: row.input_status === "accepted" ? "accept" : "decline",
+    ...(row.input_reason !== null && INPUT_REASONS.includes(row.input_reason)
+      ? { input_reason: row.input_reason as NonNullable<Notification["input_reason"]> }
+      : {}),
+  };
 }
 
 /**
@@ -197,7 +231,8 @@ const mine = (v: Viewer) =>
   sql`team_id = ${v.teamId} AND user_id = ${v.userId}
     AND (schedule_id IS NOT NULL
       OR kind IN ('skill.member_add.blocked', 'skill.version.site_published')
-      OR kind LIKE 'team.%' OR kind LIKE 'memory.%' OR kind LIKE 'git.%' OR kind LIKE 'mcp.task.%')
+      OR kind LIKE 'team.%' OR kind LIKE 'memory.%' OR kind LIKE 'git.%' OR kind LIKE 'mcp.task.%'
+      OR kind = 'connector.input.answered')
     AND (kind NOT LIKE 'team.deletion.%' OR ${deleteAfter} IS NOT NULL)`;
 
 async function unreadCount(tx: KaijuTx, v: Viewer): Promise<number> {
@@ -238,6 +273,21 @@ export async function listNotifications(
              (SELECT g.display_name FROM git_connections g
                WHERE g.team_id = notifications.team_id AND g.id = notifications.git_connection_id)
                AS git_connection_name,
+             (SELECT e.request->>'connector' FROM mcp_elicitations e
+               WHERE e.team_id = notifications.team_id AND e.id = notifications.elicitation_id)
+               AS input_connector,
+             (SELECT e.tool FROM mcp_elicitations e
+               WHERE e.team_id = notifications.team_id AND e.id = notifications.elicitation_id)
+               AS input_tool,
+             (SELECT e.request->>'kind' FROM mcp_elicitations e
+               WHERE e.team_id = notifications.team_id AND e.id = notifications.elicitation_id)
+               AS input_kind,
+             (SELECT e.status FROM mcp_elicitations e
+               WHERE e.team_id = notifications.team_id AND e.id = notifications.elicitation_id)
+               AS input_status,
+             (SELECT e.reason FROM mcp_elicitations e
+               WHERE e.team_id = notifications.team_id AND e.id = notifications.elicitation_id)
+               AS input_reason,
              connector_task_id,
              (SELECT c.name FROM connector_tasks ct JOIN connectors c ON c.id = ct.connector_id
                WHERE ct.team_id = notifications.team_id AND ct.id = notifications.connector_task_id)

@@ -1,7 +1,7 @@
 import { constants as FS } from "node:fs";
 import { open } from "node:fs/promises";
 import path from "node:path";
-import { withLegacyHeaderNames } from "@kaiju/protocol";
+import { MCP_CALL_TIMEOUT_SECONDS, withLegacyHeaderNames } from "@kaiju/protocol";
 import type { RunMcpContext } from "@kaiju/protocol/sandbox-wire";
 import { writeFileAtomic } from "../atomic-file.js";
 import type { ModelTokenSource } from "../models/types.js";
@@ -72,6 +72,9 @@ export function buildPiMcpConfig(input: {
           Authorization: `!cat '${input.tokenFile}'`,
           "Kaiju-Thread-Id": input.threadId,
         }),
+        // KOBE-986: a call may wait for the member's answer to the connector's input request (up
+        // to 30 min); mcp-proxy bounds every call itself, so Pi's own timeout only has to outlast it.
+        timeout: MCP_CALL_TIMEOUT_SECONDS,
         exposure: "hidden",
         toolExposure: Object.fromEntries(server.tools.map((t) => [t.name, "direct"])),
       },

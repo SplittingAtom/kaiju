@@ -38,6 +38,8 @@ export const PLATFORM_EVENTS = {
       "smart_starters_allowed",
       // KOBE-1001 (context-aware starters CS-4): whether Workspaces may use them, value bool.
       "context_starters_allowed",
+      // KOBE-986 (EL-4): minutes a connector's input request waits for the member, value 1-30.
+      "mcp_elicitation_timeout_minutes",
       // The three Kaiju settings as rows recorded before the rename name them (KOBE-826): kept in
       // the append-only log, read as they are and explained by the audit view; never written.
       "kobe_mcp_mode",

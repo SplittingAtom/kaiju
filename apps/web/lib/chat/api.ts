@@ -28,6 +28,8 @@ import { readThreadLineage } from "./lineage";
 import { readThreadBranches, writeThreadLabel } from "./branches";
 import { readThreadEgressBlocked } from "./egress-blocked";
 import type {
+  ElicitationAnswer,
+  ElicitationView,
   ThreadBranchesResponse,
   ThreadContextMemories,
   ThreadEgressBlockedResponse,
@@ -334,6 +336,14 @@ export interface ChatApi extends FileLinksApi {
   getApproval(approvalId: string): Promise<ApiResult<ApprovalView>>;
   /** `POST /v1/approvals/{id}` (§6.1): allow or deny, optionally remembering an allow. */
   decideApproval(approvalId: string, body: ApprovalDecisionBody): Promise<ApiResult<ApprovalView>>;
+  /**
+   * `POST /v1/elicitations/{id}` (KOBE-986): the member's answer to a connector's input request;
+   * `content` only when accepting a form.
+   */
+  answerElicitation(
+    elicitationId: string,
+    body: ElicitationAnswer,
+  ): Promise<ApiResult<ElicitationView>>;
   /** What the card may offer for a pending approval (KOBE-289; the server decides it). */
   rememberOptions(approvalId: string): Promise<ApiResult<RememberOptions>>;
   /** "Approve all waiting" (KOBE-289): each listed approval of the run, signed on its own. */
@@ -677,6 +687,7 @@ export function createChatApi(teamId: string, fetchFn?: typeof fetch): ChatApi {
               },
             }),
       }),
+    answerElicitation: (id, body) => send("POST", `/v1/elicitations/${enc(id)}`, body),
     rememberOptions: (id) => get(`/v1/approvals/${enc(id)}/remember`),
     approveAll: (runId, approvalIds) =>
       send("POST", "/v1/approvals/approve-all", {
