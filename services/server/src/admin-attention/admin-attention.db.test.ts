@@ -254,6 +254,50 @@ describe("GET /v1/site/attention", () => {
     expect(qs.map((q) => q.kind)).toEqual(["registry_reviews"]);
   });
 
+  // KOBE-1026: connector prompts waiting for a Site admin (proposed, or drifted from an approval).
+  it("counts connector prompts awaiting review, none when all are approved or rejected", async () => {
+    const owner = { userId: ids.owner, siteRole: "owner" as const, grants: [] };
+    const count = async () =>
+      byKind(
+        (await siteAttention(h.deps.database.db, owner, { onError: () => undefined })) as Queue[],
+        "connector_prompts_review",
+      );
+    const hash = "a".repeat(64);
+    const def = JSON.stringify({ name: "p", arguments: [] });
+    const { rows } = await h.admin.query(
+      `INSERT INTO connectors (name, url, auth_kind) VALUES ('prompts-attn', 'https://mcp.example.test/mcp', 'api_key') RETURNING id`,
+    );
+    const cid = (rows[0] as { id: string }).id;
+    const add = (name: string, state: string, proposed: boolean) =>
+      h.admin.query(
+        `INSERT INTO connector_prompts (connector_id, name, definition, pinned_hash, state, proposed, reviewed_at)
+         VALUES ($1, $2, $3::jsonb, $4, $5, $6::jsonb, $7)`,
+        [
+          cid,
+          name,
+          def,
+          hash,
+          state,
+          proposed ? JSON.stringify({ definition: JSON.parse(def), hash }) : null,
+          state === "proposed" ? null : new Date(),
+        ],
+      );
+    try {
+      await add("ok", "approved", false);
+      await add("no", "rejected", false);
+      expect(await count()).toMatchObject({ count: 0, oldestAt: null });
+      await add("new", "proposed", false);
+      await add("changed", "drifted", true);
+      expect(await count()).toMatchObject({
+        category: "approval",
+        count: 2,
+        href: "/admin/site/connectors",
+      });
+    } finally {
+      await h.admin.query(`DELETE FROM connectors WHERE id = $1`, [cid]);
+    }
+  });
+
   // KOBE-931 (system-health §7, D5): red rows of the System health page, the oldest's age.
   it("counts System health problems: current red rows only, aged by when they turned red", async () => {
     const owner = { userId: ids.owner, siteRole: "owner" as const, grants: [] };

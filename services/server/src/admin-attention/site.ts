@@ -239,6 +239,21 @@ export const SITE_QUEUES: readonly SiteQueueDef[] = [
       ),
   },
   {
+    kind: "connector_prompts_review",
+    category: "approval",
+    allows: role("site.connectors.manage"),
+    href: "/admin/site/connectors",
+    // Connector prompts new or changed upstream (KOBE-988, KOBE-1026): offered nowhere until a
+    // Site admin approves them in the connector's Review panel.
+    count: ({ db }) =>
+      tally(
+        db,
+        sql`SELECT count(*)::int AS n, min(p.updated_at) AS oldest
+              FROM connector_prompts p JOIN connectors c ON c.id = p.connector_id
+             WHERE c.deleted_at IS NULL AND p.state IN ('proposed', 'drifted')`,
+      ),
+  },
+  {
     kind: "connectors_failing",
     category: "attention",
     allows: role("site.connectors.manage"),

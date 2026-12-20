@@ -20,21 +20,22 @@ waits it says **All clear**. The counts refresh every minute and when you come b
 the section links stay below. A card that says **Couldn't load this count** will try again at the
 next refresh; the other cards are not affected.
 
-| Card                                         | Opens                                                                   |
-| -------------------------------------------- | ----------------------------------------------------------------------- |
-| **Skill Registry submissions to review**     | Skill review (submitted and in review)                                  |
-| **Site memory proposals**                    | Memory, **Proposals** tab                                               |
-| **Internet access requests**                 | Egress (requests outside the ceiling or to internal hosts)              |
-| **Break-glass requests**                     | Break-glass (waiting for a second admin)                                |
-| **Portable memory break-glass requests**     | Portable memory access                                                  |
-| **Legal holds to approve**                   | Legal hold (new holds and releases waiting for approval)                |
-| **Agents proposed for the roster**           | Agents, **Site** tab                                                    |
-| **MCP App templates to approve**             | Connectors (templates changed upstream)                                 |
-| **Connector skills to review**               | Connectors (new skills a connector ships, and changes of approved ones) |
-| **Connectors failing their check**           | Connectors (the last periodic check failed)                             |
-| **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                           |
-| **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began      |
-| **System health problems**                   | System health (the checks now at Problem; the age is the oldest)        |
+| Card                                         | Opens                                                                     |
+| -------------------------------------------- | ------------------------------------------------------------------------- |
+| **Skill Registry submissions to review**     | Skill review (submitted and in review)                                    |
+| **Site memory proposals**                    | Memory, **Proposals** tab                                                 |
+| **Internet access requests**                 | Egress (requests outside the ceiling or to internal hosts)                |
+| **Break-glass requests**                     | Break-glass (waiting for a second admin)                                  |
+| **Portable memory break-glass requests**     | Portable memory access                                                    |
+| **Legal holds to approve**                   | Legal hold (new holds and releases waiting for approval)                  |
+| **Agents proposed for the roster**           | Agents, **Site** tab                                                      |
+| **MCP App templates to approve**             | Connectors (templates changed upstream)                                   |
+| **Connector skills to review**               | Connectors (new skills a connector ships, and changes of approved ones)   |
+| **Connector prompts to review**              | Connectors (new prompts a connector offers, and changes of approved ones) |
+| **Connectors failing their check**           | Connectors (the last periodic check failed)                               |
+| **Site budget past the warning**             | Usage and spend (past 80 % this month or day)                             |
+| **Team namespaces that failed to reconcile** | No link: the server log names them; the age is when failures began        |
+| **System health problems**                   | System health (the checks now at Problem; the age is the oldest)          |
 
 Site admins see every card. **System health problems** never sends email: the card and the
 page are the only notice. A **Skill reviewer** sees only the Skill Registry card and a **Site
@@ -529,7 +530,9 @@ whether one stopped (see the install guide's "Workspace deletion").
   definition, and is offered nowhere until you approve it again. **Approve** lets workspace
   admins offer it to their members as a `/` command; **Reject** keeps it offered nowhere (a later
   change proposes it again). A prompt the server no longer lists is removed. Members see a
-  prompt's text in their message box before they send it, and agents never call prompts. Reviews
+  prompt's text in their message box before they send it, and agents never call prompts. Prompts
+  waiting for review (new or changed) count on the home page's **Connector prompts to review**
+  card, which opens Connectors; review them in the connector's details. Reviews
   are audited (`mcp.connector.prompt_reviewed`), as are the first listing, changes and checks that
   could not run (`mcp.connector.prompts_pinned`, `mcp.connector.prompts_drift`,
   `mcp.connector.prompts_skipped`); no prompt text is recorded.
