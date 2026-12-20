@@ -1,3 +1,4 @@
+import { withAgentScenarios } from "./agents/scenarios/resolver.js";
 import { repoCommitWiring } from "./git/repo-commit/wiring.js";
 import type { GitHostNet } from "./git-hosts/http.js";
 import { NO_APP_CALLER, type AppCaller } from "./apps/app-caller.js";
@@ -470,10 +471,13 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
   const policyEngine = createPolicyEngine(policySources);
   const runContext = options.sandboxWire?.runContext ?? createDbRunContextSource();
   // Workbench test chats (KOBE-323) run their draft alone, whatever resolver runs the rest.
-  const runAgents = withSkillEvals(
-    withDraftTests(
-      withSiteCredentialFacts(options.runs?.agents ?? PINNED_AGENTS, siteCredentialFacts),
-      options.blobs,
+  // Agent scenario executions (KOBE-1032) are eval threads that run the agent as it is.
+  const runAgents = withAgentScenarios(
+    withSkillEvals(
+      withDraftTests(
+        withSiteCredentialFacts(options.runs?.agents ?? PINNED_AGENTS, siteCredentialFacts),
+        options.blobs,
+      ),
     ),
   );
   // Titles (KOBE-219) and follow-ups (KOBE-222) after a completed run, off its path.

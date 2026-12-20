@@ -13,6 +13,7 @@ import {
 import { cleared, versionChecksIn } from "./orbit-gate/checks.js";
 import { insertAgent, type AgentLocation, type AgentRecord, type CreateError } from "./store.js";
 import { publishDraftIn } from "./versions.js";
+import { scenarioInputsOf } from "./scenarios/copy.js";
 
 /**
  * Adopt (KOBE-568, agents-roster AR10): a roster's admin copies an assigned entry's agent, at its
@@ -110,6 +111,13 @@ async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
     checks.findLast((c) => input.orbit === undefined || cleared([c], input.orbit.minScore)) ?? null;
   const location: AgentLocation =
     target === "team" ? { scope: "team", teamId: teamId ?? "" } : { scope: "gallery" };
+  // The personal agent's test scenarios come with the copy (KOBE-1032, AB-21): site-wide rows,
+  // readable in this transaction whatever the target.
+  const scenarios = await scenarioInputsOf(
+    tx,
+    { scope: "personal", ownerUserId: agent.ownerUserId ?? "" },
+    agentId,
+  );
   const created = await insertAgent(tx, location, {
     definition: definition.definition,
     baseSlug: agent.slug,
@@ -117,6 +125,7 @@ async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
     source: "adopt",
     forkedFrom: agentId,
     forkedFromVersion: agent.currentVersion,
+    scenarios: { items: scenarios, by: input.userId, change: "copied" },
   });
   if (!created.ok) return fail(created.error);
   const published = await publishDraftIn(tx, location, created.value.id, {

@@ -16,6 +16,8 @@ import { agentDraftTurnListener } from "../agents/drafts/turn-end.js";
 import { SchedulerRunner } from "../scheduler/runner.js";
 import type { SkillEvalHub } from "../skills/evals/events.js";
 import { reapSkillEvals, SKILL_EVAL_REAPER_MS } from "../skills/evals/reaper.js";
+import { reapAgentScenarios } from "../agents/scenarios/reaper.js";
+import type { AgentScenarioRunner } from "../agents/scenarios/runner.js";
 import { LateScanner, SKILL_LATE_SCAN_LOCK, SKILL_LATE_SCAN_MS } from "../skills/late-scan.js";
 import type { SkillEvalRunner } from "../skills/evals/runner.js";
 import { SKILL_MIRROR_SWEEP_MS, type SkillMirror } from "../skills/mirror/runner.js";
@@ -67,6 +69,8 @@ export interface ProcessJobsContext {
   readonly skillMirror: SkillMirror | undefined;
   readonly skillEvalHub: SkillEvalHub | undefined;
   readonly skillEvalRunner: SkillEvalRunner | undefined;
+  /** Agent scenario runs (KOBE-1032); swept with skill evals (`kickSkillEvals`). */
+  readonly agentScenarioRunner?: AgentScenarioRunner | undefined;
   readonly kickSkillEvals: () => void;
   readonly skillEvalReaperLock: ReconcileLock | undefined;
   /** The System health routes' handle (KOBE-931): the runner attaches itself here. */
@@ -201,9 +205,14 @@ function skillJobs(c: ProcessJobsContext): ProcessJob[] {
         timer.unref();
         return async () => {
           clearInterval(timer);
-          await skillEvalRunner
-            .shutdown(DRAIN_TIMEOUT_MS - 2_000)
-            .catch((err: unknown) => c.log.warn({ err }, "skill eval shutdown failed"));
+          await Promise.all([
+            skillEvalRunner
+              .shutdown(DRAIN_TIMEOUT_MS - 2_000)
+              .catch((err: unknown) => c.log.warn({ err }, "skill eval shutdown failed")),
+            c.agentScenarioRunner
+              ?.shutdown(DRAIN_TIMEOUT_MS - 2_000)
+              .catch((err: unknown) => c.log.warn({ err }, "agent scenario shutdown failed")),
+          ]);
         };
       }),
     );
@@ -215,9 +224,17 @@ function skillJobs(c: ProcessJobsContext): ProcessJob[] {
     // One replica at a time reaps what a dead replica left.
     jobs.push(
       every("skill-eval-reaper", SKILL_EVAL_REAPER_MS, c.log, "skill eval reaper", () =>
-        lock.runExclusive(() =>
-          reapSkillEvals({ db: deps.database.db, provider, runs: deps.runs, log: c.log }),
-        ),
+        lock.runExclusive(async () => {
+          const reaped = await reapSkillEvals({
+            db: deps.database.db,
+            provider,
+            runs: deps.runs,
+            log: c.log,
+          });
+          // KOBE-1032: agent scenario executions share the eval sandboxes.
+          await reapAgentScenarios({ db: deps.database.db, provider, runs: deps.runs, log: c.log });
+          return reaped;
+        }),
       ),
     );
   }

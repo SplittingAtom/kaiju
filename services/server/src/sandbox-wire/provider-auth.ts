@@ -1,5 +1,6 @@
 import { eq, sql, teams, withTeam, type KaijuDb } from "@kaiju/db";
 import type { SandboxProvider } from "../sandbox/provider.js";
+import { scenarioExecutionLive } from "../agents/scenarios/resolver.js";
 import { verifySessionToken } from "../sandbox/session-token.js";
 import type { SessionVerifyKeySets } from "../sandbox/config.js";
 import type { SandboxLiveness, SessionTokenVerifier } from "./types.js";
@@ -65,6 +66,7 @@ export function providerLiveness(
 /**
  * Whether an eval thread's execution is running (KOBE-325): the thread is an eval thread of that
  * member, its result row names it and is starting, running or collecting, and its eval run is open.
+ * An agent scenario execution (KOBE-1032) counts the same way.
  */
 export async function evalExecutionLive(
   db: KaijuDb,
@@ -81,6 +83,6 @@ export async function evalExecutionLive(
          AND t.owner_user_id = ${userId} AND r.started_by = ${userId}
          AND x.state IN ('starting', 'running', 'collecting')
          AND r.status IN ('queued', 'running') AND r.cancel_requested_at IS NULL`);
-    return res.rows.length > 0;
+    return res.rows.length > 0 || (await scenarioExecutionLive(tx, teamId, userId, threadId));
   });
 }

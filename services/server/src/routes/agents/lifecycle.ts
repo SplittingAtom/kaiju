@@ -11,7 +11,8 @@ import {
   notFound,
 } from "../../agents/http.js";
 import { agentIdSchema, agentStatusSchema, forkSchema } from "../../agents/schemas.js";
-import { createAgent, setAgentStatus } from "../../agents/store.js";
+import { createAgent, inLocation, setAgentStatus } from "../../agents/store.js";
+import { scenarioInputsOf } from "../../agents/scenarios/copy.js";
 import { findForkSource, forkDefinition } from "../../agents/fork.js";
 import { rosterError } from "../agent-roster.js";
 import { type TeamVariables } from "../../authz/middleware.js";
@@ -47,6 +48,10 @@ export function agentLifecycleRoutes(kit: AgentKit): Hono<{ Variables: TeamVaria
       body.name === undefined
         ? definition
         : { ...definition, frontmatter: { ...definition.frontmatter, name: body.name } };
+    // The source's test scenarios come with the copy (KOBE-1032, AB-21).
+    const scenarios = await inLocation(db, source.location, (tx) =>
+      scenarioInputsOf(tx, source.location, source.agent.id),
+    );
     const result = await createAgent(db, locationFor(c, "personal"), {
       definition: named,
       slug: body.slug,
@@ -56,6 +61,7 @@ export function agentLifecycleRoutes(kit: AgentKit): Hono<{ Variables: TeamVaria
       forkedFrom: source.agent.id,
       forkedFromVersion: copied.version,
       boundTeamId,
+      scenarios: { items: scenarios, by: actor.userId, change: "copied" },
     });
     if (!result.ok) return createError(c, result.error);
     const fork = result.value;

@@ -1,0 +1,5 @@
+title: Saved test scenarios for agents
+summary: Agents can keep up to 25 test prompts with an expected behaviour; run them after an estimate, on the draft or beside a published version, each in its own sandbox. They travel with exports.
+guide: agents/agents.md#test-scenarios
+audience: member
+icon: bot

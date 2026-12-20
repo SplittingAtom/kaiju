@@ -7,7 +7,10 @@ import {
   ensureBaseline,
   listRevisions,
   recordRevision,
+  restoreScenarios,
   revisionState,
+  scenarioSnapshot,
+  scenariosDiffer,
   type RevisionRow,
 } from "./revisions.js";
 import { auditRevised, withDraft, type DraftResult } from "./service.js";
@@ -15,7 +18,7 @@ import { writeDraftRow } from "./write.js";
 
 /**
  * Undo and restore of an agent draft (KOBE-1030, Agent builder 5.2): put back the state of a kept
- * revision (frontmatter, memory, prompt) as a new member revision (`restored_from` names the one
+ * revision (frontmatter, memory, prompt, and its scenario set, KOBE-1032) as a new member revision (`restored_from` names the one
  * put back), under the caller's `If-Match`. Undo goes back one step from what is shown: the
  * revision before the newest one, or, when the newest one is itself a restore, the revision before
  * the one it put back, so repeated Undos walk back through the history. Refused while an agent turn
@@ -70,6 +73,9 @@ function restore(
       { frontmatter: agent.frontmatter, prompt: agent.prompt, memory: agent.draftMemory },
       state,
     );
+    // The scenarios the revision kept come back with it (spec 11 choice 2, KOBE-1032).
+    const scenariosChanged = scenariosDiffer(await scenarioSnapshot(tx, key), target.scenarios);
+    if (scenariosChanged) await restoreScenarios(tx, key, target, input.userId);
     const next = await writeDraftRow(tx, location, agent, state);
     const summary =
       to === "undo"

@@ -14,6 +14,7 @@ import { mountOrbitExport } from "../agents/orbit/routes.js";
 import { mountVersionRoutes } from "../agents/version-routes.js";
 import { teamNameOf } from "../agents/orbit-gate/host-team.js";
 import { siteRoleAllows } from "../authz/permissions.js";
+import { mountScenarioRoutes } from "../agents/scenarios/routes.js";
 import { ROSTER_READ_ACCESS } from "../agents/roster-read.js";
 import { mountAgentRosterRoutes } from "./agent-roster.js";
 import { mountAgentTransferRoutes } from "./agent-transfer.js";
@@ -103,6 +104,15 @@ export function agentRoutes(
     teamId: (c) => (c as Ctx).get("team").id,
     role: (c) => (c as Ctx).get("team").role,
     userId: (c) => (c as Ctx).get("user").id,
+  });
+  // Test scenarios and scenario runs (KOBE-1032): readers of the definition list them, editors
+  // change and run them (runs are this Workspace's, billed to whoever starts them).
+  mountScenarioRoutes(app, {
+    db,
+    resolve: resolveVersioned,
+    teamId: (c) => (c as Ctx).get("team").id,
+    userId: (c) => (c as Ctx).get("user").id,
+    role: (c) => (c as Ctx).get("team").role,
   });
   // Shared eval cases (KOBE-276): the agent's owner only.
   mountAgentEvalCases(app, {

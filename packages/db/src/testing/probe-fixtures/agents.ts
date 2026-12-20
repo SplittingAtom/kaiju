@@ -1,5 +1,8 @@
 import { randomUUID } from "node:crypto";
 import {
+  agentScenarioResults,
+  agentScenarioRuns,
+  teamAgentScenarios,
   agentDraftThreadTold,
   memberSkillEnablements,
   teamAgentDraftBlobs,
@@ -524,6 +527,45 @@ export const agentsFixtures: Record<(typeof agents.team)[number], ProbeFixture> 
       { teamId, evalRunId, caseId: "probe-case", withSkill: false },
     ]);
   },
+  team_agent_scenarios: async (tx, teamId) => {
+    // A team agent's scenario (KOBE-1032).
+    const { userId, agentId } = await probeAgent(tx, teamId);
+    await tx.insert(teamAgentScenarios).values({
+      teamId,
+      agentId,
+      title: "Probe",
+      prompt: "Say hello.",
+      expected: "Greets the member.",
+      createdBy: userId,
+      updatedBy: userId,
+    });
+  },
+  agent_scenario_runs: async (tx, teamId) => {
+    await probeScenarioRun(tx, teamId);
+  },
+  agent_scenario_results: async (tx, teamId) => {
+    // A done execution and a queued one (KOBE-1032).
+    const { runId, scenarioId } = await probeScenarioRun(tx, teamId);
+    const now = new Date();
+    await tx.insert(agentScenarioResults).values([
+      {
+        teamId,
+        scenarioRunId: runId,
+        scenarioId,
+        side: "draft",
+        state: "done",
+        tested: 1,
+        outcome: "completed",
+        reply: "Hello.",
+        toolCalls: [],
+        verdict: "pass",
+        costUsd: "0.001",
+        startedAt: now,
+        finishedAt: now,
+      },
+      { teamId, scenarioRunId: runId, scenarioId, side: "version" },
+    ]);
+  },
 };
 
 /** A queued skill eval run of a draft (KOBE-325). */
@@ -550,6 +592,29 @@ async function probeEvalRun(tx: Parameters<ProbeFixture>[0], teamId: string): Pr
     .returning({ id: skillEvalRuns.id });
   if (!run) throw new Error("probe eval run insert returned no row");
   return run.id;
+}
+
+/** A queued scenario run of a team agent's draft against its v1 (KOBE-1032). */
+async function probeScenarioRun(tx: Parameters<ProbeFixture>[0], teamId: string) {
+  const userId = await probeUser(tx);
+  const scenarioId = randomUUID();
+  const [run] = await tx
+    .insert(agentScenarioRuns)
+    .values({
+      teamId,
+      agentScope: "team",
+      agentId: randomUUID(),
+      requestedBy: userId,
+      draftRevision: 2,
+      compareVersion: 1,
+      scenarios: [{ id: scenarioId, title: "Probe", prompt: "Say hello.", expected: null }],
+      estimate: { executions: 2, costUsd: null, minutes: 2, basis: "suite_size" },
+      models: { draft: "probe", version: "probe" },
+      progressTotal: 2,
+    })
+    .returning({ id: agentScenarioRuns.id });
+  if (!run) throw new Error("probe scenario run insert returned no row");
+  return { runId: run.id, scenarioId };
 }
 
 async function probeUser(tx: Parameters<ProbeFixture>[0]): Promise<string> {

@@ -149,6 +149,21 @@ export const AGENTS_EVENT_DOCS = {
     fields: "`agentId`, `scope`, `slug`, `roster` (team, site)",
     when: "The owner withdrew their agent or proposal from a roster",
   },
+  "agent.scenarios.changed": {
+    fields:
+      "`agentId`, `scope`, `slug`, `change` (created, updated, deleted, imported, copied), `scenarioIds`",
+    when: "An agent's test scenarios were created, edited or removed, or copied by an import, fork or adopt (KOBE-1032); never their text",
+  },
+  "agent.scenarios.run_finished": {
+    fields:
+      "`agentId`, `scope`, `slug`, `scenarioRunId`, `status` (completed, failed, cancelled, budget_stopped), `passed`, `failed`, `errors`, `costUsd`",
+    when: "A scenario run ended (KOBE-1032)",
+  },
+  "agent.scenarios.run_started": {
+    fields:
+      "`agentId`, `scope`, `slug`, `scenarioRunId`, `draftRevision`, `compareVersion`, `executions`, `estimateUsd`, `estimateMinutes`",
+    when: "A member confirmed a scenario run's estimate and it started (KOBE-1032); billed to them in this Workspace",
+  },
   "agent.status_changed": {
     fields: "`agentId`, `scope`, `slug`, `status`",
     when: "Suspended or reactivated",

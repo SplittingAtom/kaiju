@@ -175,6 +175,9 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   orbit_evals: batch("agents-skills", 3),
   skill_eval_runs: batch("agents-skills", 4),
   skill_eval_results: cascade("skill_eval_runs"),
+  // Agent builder scenario runs (KOBE-1032): no key to the agent; results go with their run.
+  agent_scenario_runs: batch("agents-skills", 4.5),
+  agent_scenario_results: cascade("agent_scenario_runs"),
   skill_drafts: batch("agents-skills", 5),
   skill_draft_files: cascade("skill_drafts"),
   skill_draft_revisions: cascade("skill_drafts"),
@@ -205,6 +208,8 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
     note: "an agent and its versions in one statement: current_version and agent_id point both ways with NO ACTION",
   },
   team_agent_versions: { kind: "purged-by", by: "team_agents", via: "statement" },
+  // A team agent's scenarios (KOBE-1032) go with their agent.
+  team_agent_scenarios: cascade("team_agents"),
   // Agent builder draft state (KOBE-1030) goes with its agent.
   team_agent_draft_revisions: cascade("team_agents"),
   team_agent_draft_blobs: cascade("team_agents"),

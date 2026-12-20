@@ -221,6 +221,11 @@ export interface MemberSave {
   readonly source: Exclude<AgentSource, "fork" | "adopt">;
   /** Runs in the same transaction after a direct save (KOBE-494: the Customized mark). */
   readonly afterWrite?: (tx: KaijuTx) => Promise<void>;
+  /**
+   * Runs in a direct save's transaction after the row is written and before its revision is
+   * recorded, so the revision includes what it changes (KOBE-1032: an import's scenarios).
+   */
+  readonly beforeRevision?: (tx: KaijuTx) => Promise<void>;
 }
 
 /** The base a held save is compared with: the revision the member saw, else the draft. */
@@ -276,6 +281,7 @@ export function saveMemberDraft(
     const fields = changedDraftFields(before, next);
     await ensureBaseline(tx, key, agent, save.userId);
     const saved = await writeDraftRow(tx, location, agent, next);
+    await save.beforeRevision?.(tx);
     await recordRevision(tx, key, {
       rev: saved.revision,
       author: { kind: "member", userId: save.userId },
