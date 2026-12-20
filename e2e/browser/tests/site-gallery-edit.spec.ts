@@ -4,8 +4,8 @@ import { panelOf } from "./support/panel.js";
 
 /**
  * KOBE-494: a site admin (KAIJU_USER, the gate1 Owner) edits a gallery agent in the Site Console.
- * The Agents page's Site tab (the gallery list since KOBE-570) → Edit opens the two-tab agent creator; the spec adds a marker to the system
- * prompt, saves the draft (the agent is now Customized), publishes a new version, sees the
+ * The Agents page's Site tab (the gallery list since KOBE-570) → Edit opens the shared agent
+ * editor (KOBE-1031); the spec adds a marker to the system prompt (Instructions), saves the draft (the agent is now Customized), publishes a new version, sees the
  * Customized badge in the list, and checks that a fork made now copies the new version. At the end
  * it deletes the fork and resets the agent to the repository definition (asked first), which
  * publishes the repository definition again. Spends no model tokens. Run on gate1:
@@ -68,9 +68,11 @@ test("a site admin edits a gallery agent, publishes it and resets it to the repo
     timeout: SHELL_TIMEOUT_MS,
   });
   const agentId = decodeURIComponent(new URL(page.url()).pathname.split("/").pop() ?? "");
-  // The two tabs of the agent creator (KOBE-476).
-  await expect(panel.getByRole("tab", { name: "Identity", exact: true })).toBeVisible();
-  await expect(panel.getByRole("tab", { name: "Behaviour", exact: true })).toBeVisible();
+  // The shared agent editor's sections (KOBE-1031).
+  for (const name of ["Overview", "Instructions", "Capabilities", "Test", "History"]) {
+    await expect(panel.getByRole("tab", { name, exact: true })).toBeVisible();
+  }
+  await panel.getByRole("tab", { name: "Instructions", exact: true }).click();
 
   try {
     const prompt = panel.getByLabel("System prompt");

@@ -7,31 +7,20 @@ import {
   getAgentVersion,
   setTeamAgentMemory,
   type AgentDetail,
+  type AgentEval,
   type PublishedAgent,
 } from "../../../../lib/admin/api/team/agent-builder";
-import type {
-  BuilderTab,
-  FieldErrors,
-  FormState,
-} from "../../../../lib/admin/agent-builder/form-model";
-import {
-  Button,
-  Field,
-  Notice,
-  Section,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  TextInput,
-} from "../../../ui/console";
+import type { FieldErrors } from "../../../../lib/admin/agent-builder/form-model";
+import { Button, Field, Notice, Section, TextInput } from "../../../ui/console";
+import { SharedCasesSummary } from "../eval-cases/shared-cases-summary";
+import { AgentQuality } from "./agent-quality";
+import { EvalStatus } from "./eval-status";
 import { fieldError } from "./field-errors";
-import { BehaviourFields } from "./behaviour-fields";
-import { IdentityFields } from "./identity-fields";
 import { MemorySetting } from "./memory-setting";
 import { OrbitExportButton } from "./orbit-export-button";
 import { SkillUpdates } from "./skill-updates";
 import { AgentTestPane } from "./test-pane";
+import { VersionHistory, type MemoryChange } from "./version-history";
 import type { BuilderScope } from "./builder-model";
 
 /** The notices above the form: a roster view, an archived or suspended agent, problems, an added skill. */
@@ -89,138 +78,83 @@ export function BuilderNotices({
   );
 }
 
-/** The editable form: the Identity and Behaviour tabs and the Save / Publish row. */
-export function BuilderForm({
-  agent,
-  form,
-  prompt,
+/** A new agent's slug (Overview): optional, permanent, defaulted from the name. */
+export function SlugField({
+  name,
   slug,
   errors,
-  tab,
-  readOnly,
+  onChange,
+}: {
+  readonly name: string;
+  readonly slug: string;
+  readonly errors: FieldErrors;
+  readonly onChange: (slug: string) => void;
+}) {
+  return (
+    <Field
+      label="Slug"
+      hint={`Optional and permanent. Defaults to ${slugFromName(name)}.`}
+      error={fieldError(errors.slug)}
+      className="my-4"
+    >
+      <TextInput type="text" value={slug} onChange={(e) => onChange(e.target.value)} />
+    </Field>
+  );
+}
+
+/** The Save / Publish row above the sections, reachable from every one of them. */
+export function BuilderActions({
+  agent,
   canPublish,
   dirty,
   pending,
   evaluating,
   publishButton,
-  onTabChange,
-  onSlugChange,
-  onFormChange,
-  onPromptChange,
-  onSubmit,
+  onSave,
   onPublish,
 }: {
   readonly agent: AgentDetail | null;
-  readonly form: FormState;
-  readonly prompt: string;
-  readonly slug: string;
-  readonly errors: FieldErrors;
-  readonly tab: BuilderTab;
-  readonly readOnly: boolean;
   readonly canPublish: boolean;
   readonly dirty: boolean;
   readonly pending: boolean;
   readonly evaluating: boolean;
   readonly publishButton: RefObject<HTMLButtonElement | null>;
-  readonly onTabChange: (tab: BuilderTab) => void;
-  readonly onSlugChange: (slug: string) => void;
-  readonly onFormChange: (form: FormState) => void;
-  readonly onPromptChange: (prompt: string) => void;
-  readonly onSubmit: () => void;
+  readonly onSave: () => void;
   readonly onPublish: () => void;
 }) {
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!readOnly) onSubmit();
-      }}
-      noValidate
-    >
-      <Tabs value={tab} onValueChange={(v) => onTabChange(v as BuilderTab)}>
-        <TabsList label="Agent settings">
-          <TabsTrigger value="identity">Identity</TabsTrigger>
-          <TabsTrigger value="behaviour">Behaviour</TabsTrigger>
-        </TabsList>
-        {/* Both panels stay mounted (state and errors survive a switch); the inactive one is hidden. */}
-        <TabsContent value="identity" forceMount className="data-[state=inactive]:hidden">
-          {!agent && (
-            <Field
-              label="Slug"
-              hint={`Optional and permanent. Defaults to ${slugFromName(form.name)}.`}
-              error={fieldError(errors.slug)}
-              className="my-4"
-            >
-              <TextInput type="text" value={slug} onChange={(e) => onSlugChange(e.target.value)} />
-            </Field>
-          )}
-          <IdentityFields
-            form={form}
-            prompt={prompt}
-            errors={errors}
-            readOnly={readOnly}
-            onChange={onFormChange}
-            onPromptChange={onPromptChange}
-          />
-        </TabsContent>
-        <TabsContent value="behaviour" forceMount className="data-[state=inactive]:hidden">
-          <BehaviourFields
-            form={form}
-            errors={errors}
-            readOnly={readOnly}
-            onChange={onFormChange}
-          />
-        </TabsContent>
-      </Tabs>
-      {errors.form && (
-        <p role="alert" className="m-0 mt-2 text-sm font-medium text-console-danger">
-          {errors.form.join(" ")}
-        </p>
+    <div className="my-4 flex flex-wrap items-center gap-2">
+      <Button variant="primary" disabled={pending} onClick={onSave}>
+        {agent ? "Save draft" : "Create agent"}
+      </Button>
+      {canPublish && (
+        <Button ref={publishButton} disabled={dirty || pending || evaluating} onClick={onPublish}>
+          {evaluating ? "Evaluating…" : "Publish…"}
+        </Button>
       )}
-      {!readOnly && (
-        <div className="my-4 flex flex-wrap items-center gap-2">
-          <Button type="submit" variant="primary" disabled={pending}>
-            {agent ? "Save draft" : "Create agent"}
-          </Button>
-          {canPublish && (
-            <Button
-              ref={publishButton}
-              disabled={dirty || pending || evaluating}
-              onClick={onPublish}
-            >
-              {evaluating ? "Evaluating…" : "Publish…"}
-            </Button>
-          )}
-          {canPublish && dirty && (
-            <span className="text-sm text-console-muted">Save your changes to publish them.</span>
-          )}
-          {agent && !dirty && (
-            <span className="text-sm text-console-muted">
-              {agent.currentVersion === null
-                ? "Never published."
-                : `Current version: v${agent.currentVersion}.`}
-            </span>
-          )}
-        </div>
+      {canPublish && dirty && (
+        <span className="text-sm text-console-muted">Save your changes to publish them.</span>
       )}
-    </form>
+      {agent && !dirty && (
+        <span className="text-sm text-console-muted">
+          {agent.currentVersion === null
+            ? "Never published."
+            : `Current version: v${agent.currentVersion}.`}
+        </span>
+      )}
+    </div>
   );
 }
 
-/** Under the form: the memory setting, skill updates, the test chat and the Orbit export. */
-export function AgentTools({
+/** Below the Capabilities fields: the memory setting and the team skills' newer versions. */
+export function CapabilitiesExtras({
   teamId,
   agent,
   scope,
   historyKey,
   rosterView,
-  readOnly,
   canPublish,
-  canExport,
-  dirty,
   busy,
-  testing,
-  onTestingChange,
   onMemoryChanged,
 }: {
   readonly teamId: string;
@@ -228,14 +162,9 @@ export function AgentTools({
   readonly scope: BuilderScope;
   readonly historyKey: number;
   readonly rosterView: boolean;
-  readonly readOnly: boolean;
   readonly canPublish: boolean;
-  readonly canExport: boolean;
-  readonly dirty: boolean;
   /** Saving or evaluating: the memory setting waits. */
   readonly busy: boolean;
-  readonly testing: boolean;
-  readonly onTestingChange: (testing: boolean) => void;
   readonly onMemoryChanged: (result: PublishedAgent, memory: AgentMemorySetting) => void;
 }) {
   return (
@@ -262,6 +191,67 @@ export function AgentTools({
           version={agent.currentVersion}
         />
       )}
+    </>
+  );
+}
+
+/** Test and History before the agent exists: nothing to run or list yet. */
+export function NotCreatedYet({ what }: { readonly what: "test" | "history" }) {
+  return (
+    <p className="my-4 text-sm text-console-muted">
+      {what === "test"
+        ? "Create the agent to test it: the test chat runs the saved draft."
+        : "Create the agent to see its history: published versions are listed here."}
+    </p>
+  );
+}
+
+/**
+ * The Test section (spec AB-11): where a gated Publish's Orbit evaluation stands, the test chat
+ * on the saved draft, then ratings and shared eval cases.
+ */
+export function TestSection({
+  teamId,
+  agent,
+  scope,
+  rosterView,
+  readOnly,
+  canPublish,
+  dirty,
+  testing,
+  evalStarted,
+  onTestingChange,
+  onEvaluatingChange,
+  onEvalFinished,
+  onRetryPublish,
+}: {
+  readonly teamId: string;
+  readonly agent: AgentDetail;
+  readonly scope: BuilderScope;
+  readonly rosterView: boolean;
+  readonly readOnly: boolean;
+  readonly canPublish: boolean;
+  readonly dirty: boolean;
+  readonly testing: boolean;
+  readonly evalStarted: AgentEval | null;
+  readonly onTestingChange: (testing: boolean) => void;
+  readonly onEvaluatingChange: (evaluating: boolean) => void;
+  readonly onEvalFinished: (finished: AgentEval) => unknown;
+  readonly onRetryPublish: () => void;
+}) {
+  return (
+    <>
+      {!agent.archivedAt && !rosterView && (
+        <EvalStatus
+          teamId={teamId}
+          agentId={agent.id}
+          started={evalStarted}
+          canRetry={canPublish && !dirty}
+          onActiveChange={onEvaluatingChange}
+          onFinished={(finished) => void onEvalFinished(finished)}
+          onRetry={onRetryPublish}
+        />
+      )}
       {!readOnly && (
         <Section
           id="test-chat-heading"
@@ -278,6 +268,39 @@ export function AgentTools({
           )}
         </Section>
       )}
+      {readOnly && rosterView && (
+        <p className="my-4 text-sm text-console-muted">Only the agent&apos;s owner tests it.</p>
+      )}
+      {!rosterView && <AgentQuality teamId={teamId} agentId={agent.id} />}
+      {!rosterView && <SharedCasesSummary teamId={teamId} agentId={agent.id} scope={scope} />}
+    </>
+  );
+}
+
+/** The History section (spec AB-11): published versions (view, restore) and the Orbit export. */
+export function HistorySection({
+  teamId,
+  agent,
+  historyKey,
+  canExport,
+  canPublish,
+  restoring,
+  onRestore,
+}: {
+  readonly teamId: string;
+  readonly agent: AgentDetail;
+  readonly historyKey: number;
+  readonly canExport: boolean;
+  readonly canPublish: boolean;
+  readonly restoring: boolean;
+  readonly onRestore: (
+    version: number,
+    trigger: HTMLElement | null,
+    memory?: MemoryChange,
+  ) => unknown;
+}) {
+  return (
+    <>
       {canExport && agent.currentVersion !== null && (
         <div className="my-4 flex flex-wrap items-center gap-2">
           <OrbitExportButton
@@ -291,6 +314,17 @@ export function AgentTools({
           </span>
         </div>
       )}
+      <VersionHistory
+        key={historyKey}
+        teamId={teamId}
+        agentId={agent.id}
+        currentVersion={agent.currentVersion}
+        agentSlug={agent.slug}
+        canExport={canExport}
+        canRestore={canPublish}
+        restoring={restoring}
+        onRestore={(v, trigger, memory) => void onRestore(v, trigger, memory)}
+      />
     </>
   );
 }

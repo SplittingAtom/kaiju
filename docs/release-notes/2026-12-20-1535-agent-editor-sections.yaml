@@ -1,0 +1,5 @@
+title: The agent editor has five sections
+summary: Overview, Instructions, Capabilities, Test and History replace Identity and Behaviour, the same on Agents, in the Workspace console and for gallery agents. Save and Publish… show in every section.
+guide: agents/agents.md#create-an-agent
+audience: member
+icon: bot

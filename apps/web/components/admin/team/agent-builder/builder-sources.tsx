@@ -13,7 +13,7 @@ import { getSkillChoices, type SkillChoices } from "../../../../lib/admin/api/te
 import { ConsoleAccessContext } from "../../console-context";
 
 /**
- * Where the creator's Behaviour tab gets its choices (KOBE-494): the active team's models,
+ * Where the editor's Capabilities section gets its choices (KOBE-494): the active team's models,
  * connectors and skills in the team console and My Agents; the site's own when a site admin edits
  * a gallery agent (`GalleryBuilderSources`). The server decides what is allowed either way.
  */

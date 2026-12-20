@@ -15,6 +15,10 @@ test("Ratings: fixed periods, counts only, withheld numbers say so", async ({ pa
   const first = page.waitForResponse((r) => r.url().includes(`/feedback?window=30`));
   await page.goto(`/admin/team/agents/${AGENT_ID}`);
   expect((await first).status()).toBe(200);
+  // Ratings and shared cases sit in the editor's Test section (KOBE-1031).
+  await panelOf(page)
+    .getByRole("tab", { name: "Test", exact: true })
+    .click({ timeout: SHELL_TIMEOUT_MS });
   const ratings = panelOf(page).getByRole("region", { name: "Ratings" });
   await expect(ratings).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
 

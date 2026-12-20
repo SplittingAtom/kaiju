@@ -62,15 +62,27 @@ customized agent), **Run eval…**, **Export file** and, for proposals, **Approv
 contributors also get **Create for the team**: a team-owned agent that outlives its creator's
 membership, edited by its creator or a team admin.
 
-The builder has two tabs, **Identity** and **Behaviour**:
+The agent editor has five sections, the same on **Agents**, in the Workspace console and, for
+site admins, in a gallery agent's editor. They are tabs: use the arrow keys, **Home** and **End** to
+move between them. **Save draft** (**Create agent** for a new agent) and **Publish…** sit above
+them, so you can save from any section.
 
-- **Identity**: **Name**, **Slug**, **Description** (one line on what it is for), an icon, the
-  **System prompt** ("What the agent is told at the start of every conversation") and up to eight
-  **Conversation starters**.
-- **Behaviour**: **Model**, **Skills** (with "Use only the listed skills"), connectors (all the
-  team enables, or chosen ones), **Allowed tools** and **Denied tools**, and **Approval mode**:
-  **Ask on write**, **Ask for every tool** or **Auto (allow-listed tools only)**. The mode is never
-  looser than the team's floor.
+- **Overview**: **Name**, **Slug** (new agents only; it is permanent), **Role** (one line on what it
+  is for), **Description** and an icon, then who owns the agent (**Personal**, **Team** or
+  **Gallery**) and its status (**Draft, never published** or **Published v_n_**, **Suspended**,
+  **Archived**, **Dangerous**).
+- **Instructions**: the **System prompt** ("What the agent is told at the start of every
+  conversation") and up to eight **Conversation starters**.
+- **Capabilities**: **Model**, **Approval mode** (**Ask on write**, **Ask for every tool** or
+  **Auto (allow-listed tools only)**; never looser than the team's floor), **Skills** (with "Use
+  only the listed skills"), connectors (all the team enables, or chosen ones), **Allowed tools**
+  and **Denied tools**, then the agent's **Memory** setting and, for team agents, newer **Skill
+  versions**.
+- **Test**: the **Test chat**, the latest **Safety evaluation**, **Ratings** and **Shared cases**.
+  Gallery agents have no test chat in the site console.
+- **History**: **Version history** (view and restore published versions) and **Export to Orbit**.
+
+When a save finds a problem, the editor opens the section that holds the first field to fix.
 
 **Allowed tools** limits the agent; Kaiju's server refuses every call the list rules out, whatever
 the approval mode:
@@ -86,10 +98,12 @@ built-in; `read`, `grep` and `mcp__github__get_issue` let it use exactly those t
 limits nothing. **Denied tools** always wins. Neither list ever skips an approval: an allowed tool
 still asks when the mode or a rule says so. Each conversation uses the lists of the version it runs.
 
-**Save draft** keeps your changes; **Test chat** tries the draft without publishing. **Publish…**
-creates a new version, after a safety check. Each published version is kept in **Version history**.
+**Save draft** keeps your changes; **Test chat** (in **Test**) tries the draft without publishing.
+**Publish…** creates a new version, after a safety check; when the team requires an evaluation, the
+editor opens **Test** to show it running. Each published version is kept in **Version history**
+(in **History**).
 
-**Export to Orbit** (in the builder and on each version in Version history) downloads a published
+**Export to Orbit** (in **History**, and on each version in Version history) downloads a published
 version as an Orbit YAML file (`<agent>-v<n>.orbit.yaml`) for safety evaluation. Its `metadata`
 has a `kaiju:` section with the version, approval mode and connectors. Files exported before the
 rename have a `kobe:` section instead; Kaiju's evaluation runner still reads them, with no change
@@ -97,7 +111,7 @@ needed. A file with both sections is refused: keep `kaiju:` only.
 
 ### Memory
 
-The builder's **Memory** section sets how much memory the agent uses, per published version:
+**Memory**, in the editor's **Capabilities** section, sets how much memory the agent uses, per published version:
 
 | Setting        | What the agent gets                                                                       |
 | -------------- | ----------------------------------------------------------------------------------------- |

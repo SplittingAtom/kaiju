@@ -77,17 +77,28 @@ const READ = {
 } as const;
 
 describe("gallery agent editor", () => {
-  it("opens the two tabs with the site's models and the repository's versions", async () => {
+  it("opens the shared editor's sections with the site's models and the repository's versions", async () => {
     stubApi(READ);
     renderSite(<GalleryAgentEditor agentId="a-1" />);
-    const identity = await screen.findByRole("tabpanel", { name: "Identity" });
-    expect((within(identity).getByLabelText("System prompt") as HTMLTextAreaElement).value).toBe(
-      "From the repository.",
-    );
+    // The same five sections as the Agents page and the team console (KOBE-1031, AB-12).
+    const list = await screen.findByRole("tablist", { name: "Agent editor" });
+    expect(
+      within(list)
+        .getAllByRole("tab")
+        .map((t) => t.textContent),
+    ).toEqual(["Overview", "Instructions", "Capabilities", "Test", "History"]);
+    expect(
+      within(screen.getByRole("tabpanel", { name: "Overview" })).getByText("Gallery"),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: "Instructions" }));
+    const instructions = screen.getByRole("tabpanel", { name: "Instructions" });
+    expect(
+      (within(instructions).getByLabelText("System prompt") as HTMLTextAreaElement).value,
+    ).toBe("From the repository.");
     expect(screen.queryByText("Customized")).toBeNull();
     expect(screen.getByText(/Saving a change marks it Customized/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("tab", { name: "Behaviour" }));
-    const behaviour = screen.getByRole("tabpanel", { name: "Behaviour" });
+    await userEvent.click(screen.getByRole("tab", { name: "Capabilities" }));
+    const behaviour = screen.getByRole("tabpanel", { name: "Capabilities" });
     await within(behaviour).findByRole("option", { name: "Fast" });
     // Site admins may choose Dangerous mode (the server checks it again).
     expect(within(behaviour).getByRole("option", { name: /Dangerous/ })).toBeTruthy();

@@ -7,9 +7,9 @@ import { forbidNativeConfirm, renderTeam, stubApi } from "../../testing";
 import { AgentBuilderPage } from "./agent-builder-page";
 
 /**
- * The two-tab agent creator (KOBE-476): Identity and Behaviour, Create on both, errors open the
- * tab that holds the field, the icon picker, connector tools moved between Allowed and Denied,
- * and the admin-only Dangerous approval mode.
+ * The agent creator (KOBE-476), now in the shared editor's sections (KOBE-1031): Create from every
+ * section, errors open the section that holds the field, the icon picker, connector tools moved
+ * between Allowed and Denied, and the admin-only Dangerous approval mode.
  */
 const CONNECTORS = {
   connectors: [
@@ -88,8 +88,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const tab = (name: "Identity" | "Behaviour") => screen.getByRole("tab", { name });
-const selected = (name: "Identity" | "Behaviour") => tab(name).getAttribute("aria-selected");
+type Section = "Overview" | "Instructions" | "Capabilities";
+const tab = (name: Section) => screen.getByRole("tab", { name });
+const selected = (name: Section) => tab(name).getAttribute("aria-selected");
 
 async function fillIdentity() {
   await userEvent.type(screen.getByLabelText("Name"), "Triage");
@@ -101,42 +102,47 @@ function postedBody(calls: ReturnType<typeof stubApi>) {
   return JSON.parse(String(post.body)) as { frontmatter: Record<string, unknown> };
 }
 
-describe("two tabs (ac-1)", () => {
-  it("puts identity fields on one tab, behaviour on the other, and Create on both", async () => {
+describe("sections (ac-1, KOBE-1031)", () => {
+  it("puts identity in Overview, the prompt in Instructions, behaviour in Capabilities", async () => {
     stubApi(READ);
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "member", permissions: [] });
-    const identity = screen.getByRole("tabpanel", { name: "Identity" });
-    for (const label of ["Slug", "Name", "Role", "Description", "System prompt"]) {
-      expect(within(identity).getByLabelText(label)).toBeTruthy();
+    const overview = screen.getByRole("tabpanel", { name: "Overview" });
+    for (const label of ["Slug", "Name", "Role", "Description"]) {
+      expect(within(overview).getByLabelText(label)).toBeTruthy();
     }
-    expect(within(identity).getByRole("button", { name: /Icon/ })).toBeTruthy();
+    expect(within(overview).getByRole("button", { name: /Icon/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create agent" })).toBeTruthy();
-    await userEvent.click(tab("Behaviour"));
-    const behaviour = screen.getByRole("tabpanel", { name: "Behaviour" });
-    for (const label of ["Model", "Approval mode", "Conversation starters"]) {
-      expect(within(behaviour).getByLabelText(label)).toBeTruthy();
+    await userEvent.click(tab("Instructions"));
+    const instructions = screen.getByRole("tabpanel", { name: "Instructions" });
+    for (const label of ["System prompt", "Conversation starters"]) {
+      expect(within(instructions).getByLabelText(label)).toBeTruthy();
     }
-    expect(within(behaviour).getByRole("group", { name: "Skills" })).toBeTruthy();
-    expect(within(behaviour).getByRole("group", { name: "Connectors" })).toBeTruthy();
+    await userEvent.click(tab("Capabilities"));
+    const capabilities = screen.getByRole("tabpanel", { name: "Capabilities" });
+    for (const label of ["Model", "Approval mode"]) {
+      expect(within(capabilities).getByLabelText(label)).toBeTruthy();
+    }
+    expect(within(capabilities).getByRole("group", { name: "Skills" })).toBeTruthy();
+    expect(within(capabilities).getByRole("group", { name: "Connectors" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create agent" })).toBeTruthy();
   });
 
-  it("switches to the tab holding the first error when a save fails", async () => {
+  it("switches to the section holding the first error when a save fails", async () => {
     const calls = stubApi(READ);
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "member", permissions: [] });
     await fillIdentity();
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Instructions"));
     await userEvent.type(
       screen.getByLabelText("Conversation starters"),
       "1\n2\n3\n4\n5\n6\n7\n8\n9",
     );
-    await userEvent.click(tab("Identity"));
+    await userEvent.click(tab("Capabilities"));
     await userEvent.click(screen.getByRole("button", { name: "Create agent" }));
-    await waitFor(() => expect(selected("Behaviour")).toBe("true"));
-    // An Identity error wins over a Behaviour one.
+    await waitFor(() => expect(selected("Instructions")).toBe("true"));
+    // An Overview error wins over an Instructions one.
     await userEvent.clear(screen.getByLabelText("Name"));
     await userEvent.click(screen.getByRole("button", { name: "Create agent" }));
-    await waitFor(() => expect(selected("Identity")).toBe("true"));
+    await waitFor(() => expect(selected("Overview")).toBe("true"));
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });
 });
@@ -171,7 +177,7 @@ describe("connector tools: Allowed and Denied (ac-2)", () => {
     const calls = stubApi({ ...READ, "POST /v1/agents": [201, { agent: CREATED }] });
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "member", permissions: [] });
     await fillIdentity();
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     const add = await screen.findByRole("combobox", { name: "Add a connector" });
     // Only the team's enabled connectors are offered.
     expect(within(add).queryByRole("option", { name: "off" })).toBeNull();
@@ -204,7 +210,7 @@ describe("connector tools: Allowed and Denied (ac-2)", () => {
   it("locks the connector list while every team connector is used", async () => {
     stubApi(READ);
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "member", permissions: [] });
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     await screen.findByRole("combobox", { name: "Add a connector" });
     await userEvent.click(screen.getByRole("checkbox", { name: /Use every connector/ }));
     expect(screen.queryByRole("combobox", { name: "Add a connector" })).toBeNull();
@@ -237,7 +243,7 @@ describe("the built-in Kaiju connector (KOBE-623)", () => {
     });
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "member", permissions: [] });
     await fillIdentity();
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     const add = await screen.findByRole("combobox", { name: "Add a connector" });
     await within(add).findByRole("option", { name: "kaiju (Kaiju's admin tools)" });
     await userEvent.selectOptions(add, "jira");
@@ -269,7 +275,7 @@ describe("the built-in Kaiju connector (KOBE-623)", () => {
       "GET /v1/team/connectors/kaiju": [200, { kaiju: { ...KAIJU.kaiju, mode: "off" } }],
     });
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "member", permissions: [] });
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     const add = await screen.findByRole("combobox", { name: "Add a connector" });
     expect(within(add).queryByRole("option", { name: /kaiju/ })).toBeNull();
   });
@@ -284,14 +290,14 @@ describe("Dangerous approval mode (ac-3)", () => {
   it("is offered to team admins and site admins only", async () => {
     stubApi(READ);
     const view = renderTeam(<AgentBuilderPage scope="personal" />, { role: "team_admin" });
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     expect(modes()).toContainEqual(expect.stringMatching(/^Dangerous/));
     view.unmount();
     const member = renderTeam(<AgentBuilderPage scope="personal" />, {
       role: "member",
       permissions: [],
     });
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     expect(modes()).not.toContainEqual(expect.stringMatching(/^Dangerous/));
     member.unmount();
     renderTeam(<AgentBuilderPage scope="personal" />, {
@@ -299,11 +305,11 @@ describe("Dangerous approval mode (ac-3)", () => {
       permissions: [],
       siteAdmin: true,
     });
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     expect(modes()).toContainEqual(expect.stringMatching(/^Dangerous/));
   });
 
-  it("warns what it does and sends it; a refusal opens the Behaviour tab", async () => {
+  it("warns what it does and sends it; a refusal opens Capabilities", async () => {
     const calls = stubApi({
       ...READ,
       "POST /v1/agents": [
@@ -313,33 +319,33 @@ describe("Dangerous approval mode (ac-3)", () => {
     });
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "team_admin" });
     await fillIdentity();
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     await userEvent.selectOptions(screen.getByLabelText("Approval mode"), "dangerous");
     expect(screen.getByText(/runs its allowed tools without asking for approval/)).toBeTruthy();
     await userEvent.selectOptions(
       await screen.findByRole("combobox", { name: "Add a connector" }),
       "jira",
     );
-    await userEvent.click(tab("Identity"));
+    await userEvent.click(tab("Overview"));
     await userEvent.click(screen.getByRole("button", { name: "Create agent" }));
     await screen.findByText("Only site and team admins can use it.");
-    expect(selected("Behaviour")).toBe("true");
+    expect(selected("Capabilities")).toBe("true");
     expect(postedBody(calls).frontmatter.approval_mode).toBe("dangerous");
   });
 
-  it("refuses Dangerous with no tool named one by one, on the Behaviour tab", async () => {
+  it("refuses Dangerous with no tool named one by one, in Capabilities", async () => {
     const calls = stubApi(READ);
     renderTeam(<AgentBuilderPage scope="personal" />, { role: "team_admin" });
     await fillIdentity();
-    await userEvent.click(tab("Behaviour"));
+    await userEvent.click(tab("Capabilities"));
     await userEvent.selectOptions(screen.getByLabelText("Approval mode"), "dangerous");
     await userEvent.type(
       screen.getByRole("textbox", { name: "Add an allowed tool or glob" }),
       "mcp__jira__*{Enter}",
     );
-    await userEvent.click(tab("Identity"));
+    await userEvent.click(tab("Overview"));
     await userEvent.click(screen.getByRole("button", { name: "Create agent" }));
-    await waitFor(() => expect(selected("Behaviour")).toBe("true"));
+    await waitFor(() => expect(selected("Capabilities")).toBe("true"));
     expect(screen.getByText(/must name at least one tool \(no wildcards\)/)).toBeTruthy();
     expect(calls.some((c) => c.method === "POST")).toBe(false);
   });

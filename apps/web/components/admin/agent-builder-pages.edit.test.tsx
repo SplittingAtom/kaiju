@@ -38,7 +38,7 @@ describe("Agent builder: create", () => {
     renderTeam(<AgentBuilderPage />);
     await userEvent.type(screen.getByLabelText("Name"), "Triage");
     await userEvent.type(screen.getByLabelText("System prompt"), "Be helpful.");
-    await userEvent.click(screen.getByRole("tab", { name: "Behaviour" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Capabilities" }));
     await userEvent.type(screen.getByRole("textbox", { name: "Skill name" }), "sql");
     await userEvent.click(screen.getByRole("button", { name: "Add skill" }));
     await userEvent.click(screen.getByRole("button", { name: "Create agent" }));

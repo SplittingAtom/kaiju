@@ -14,10 +14,10 @@ import {
 } from "../../../lib/admin/api/site/gallery";
 import { SITE_TAB_HREF } from "../../../lib/agents/redirects";
 import {
-  firstTabWithError,
+  firstSectionWithError,
   fromFrontmatter,
   validateForm,
-  type BuilderTab,
+  type EditorSection,
   type FieldErrors,
 } from "../../../lib/admin/agent-builder/form-model";
 import type { ApiResult } from "../../../lib/api/client";
@@ -35,20 +35,15 @@ import {
   TableHeader,
   TableRow,
   TableRowHeader,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
   useConfirm,
   useUnsavedChanges,
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
 import { MutationStatus } from "../error-notice";
 import { DateTime, ResourceView } from "../parts";
-import { BehaviourFields } from "../team/agent-builder/behaviour-fields";
+import { AgentEditor } from "../team/agent-builder/agent-editor";
 import { BuilderSourcesContext, type BuilderSources } from "../team/agent-builder/builder-sources";
 import { DangerousBadge } from "../team/agent-builder/dangerous-badge";
-import { IdentityFields } from "../team/agent-builder/identity-fields";
 import { MEMORY_SETTING_LABELS, MemorySetting } from "../team/agent-builder/memory-setting";
 import { useMutation, useResource } from "../use-resource";
 import { CustomizedBadge, UpdateAvailable } from "./gallery-customization";
@@ -85,8 +80,8 @@ function useGallerySources(): BuilderSources {
 }
 
 /**
- * Edit a gallery agent (KOBE-494): the two-tab agent creator (KOBE-476) at site scope, for site
- * admins. Save draft, then Publish a new immutable version (D19). The first edit marks the agent
+ * Edit a gallery agent (KOBE-494): the shared agent editor (KOBE-1031, AB-12) at site scope, for
+ * site admins. Save draft, then Publish a new immutable version (D19). The first edit marks the agent
  * Customized: upgrades no longer change it until it is reset to the repository definition.
  */
 export function GalleryAgentEditor({ agentId }: { readonly agentId: string }) {
@@ -121,7 +116,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
   const [baseline, setBaseline] = useState(() => baselineOf(initial));
   const [form, setForm] = useState(baseline.form);
   const [prompt, setPrompt] = useState(baseline.prompt);
-  const [tab, setTab] = useState<BuilderTab>("identity");
+  const [section, setSection] = useState<EditorSection>("overview");
   const [attempted, setAttempted] = useState(false);
   const [historyKey, setHistoryKey] = useState(0);
   const mutation = useMutation();
@@ -146,8 +141,8 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
   async function save() {
     setAttempted(true);
     if (!validation.ok) {
-      const fix = firstTabWithError(validation.errors);
-      if (fix) setTab(fix);
+      const fix = firstSectionWithError(validation.errors);
+      if (fix) setSection(fix);
       return;
     }
     const body = {
@@ -158,7 +153,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
       async () => {
         const res = await saveGalleryAgent(agent, body);
         if (res.ok) apply(res.data.agent);
-        if (!res.ok && res.error.code === "dangerous_mode_forbidden") setTab("behaviour");
+        if (!res.ok && res.error.code === "dangerous_mode_forbidden") setSection("capabilities");
         return res;
       },
       () => "Draft saved.",
@@ -226,84 +221,84 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
         }}
       />
       <MutationStatus error={mutation.error} notice={mutation.notice} />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!readOnly) void save();
-        }}
-        noValidate
-      >
-        <Tabs value={tab} onValueChange={(v) => setTab(v as BuilderTab)}>
-          <TabsList label="Agent settings">
-            <TabsTrigger value="identity">Identity</TabsTrigger>
-            <TabsTrigger value="behaviour">Behaviour</TabsTrigger>
-          </TabsList>
-          <TabsContent value="identity" forceMount className="data-[state=inactive]:hidden">
-            <IdentityFields
-              form={form}
-              prompt={prompt}
-              errors={errors}
-              readOnly={readOnly}
-              onChange={setForm}
-              onPromptChange={setPrompt}
-            />
-          </TabsContent>
-          <TabsContent value="behaviour" forceMount className="data-[state=inactive]:hidden">
-            <BehaviourFields form={form} errors={errors} readOnly={readOnly} onChange={setForm} />
-          </TabsContent>
-        </Tabs>
-        {errors.form && (
-          <p role="alert" className="m-0 mt-2 text-sm font-medium text-console-danger">
-            {errors.form.join(" ")}
-          </p>
-        )}
-        {!readOnly && (
-          <div className="my-4 flex flex-wrap items-center gap-2">
-            <Button type="submit" variant="primary" disabled={mutation.pending}>
-              Save draft
-            </Button>
-            <Button
-              ref={publishButton}
-              disabled={dirty || mutation.pending}
-              onClick={() => void publish()}
-            >
-              Publish…
-            </Button>
-            <span className="text-sm text-console-muted">
-              {dirty
-                ? "Save your changes to publish them."
-                : agent.currentVersion === null
-                  ? "Never published."
-                  : `Current version: v${agent.currentVersion}.`}
-            </span>
-          </div>
-        )}
-      </form>
-      <MemorySetting
-        key={`${agent.currentVersion ?? 0}:${historyKey}`}
-        agentId={agent.id}
-        api={{
-          readVersion: (version) => getGalleryVersion(agent.id, version),
-          save: (memory) => setGalleryAgentMemory(agent.id, memory),
-        }}
-        currentVersion={agent.currentVersion}
-        canChange={!readOnly}
-        busy={mutation.pending}
-        onChanged={(result, memory) =>
-          void mutation.run(
-            async () => {
-              // As after a publish: the answer predates the Customized marker, read it again.
-              const fresh = await getGalleryAgent(agent.id);
-              apply(fresh.ok ? fresh.data.agent : result.agent);
-              setHistoryKey((k) => k + 1);
-              return fresh;
-            },
-            () =>
-              `Memory set to ${MEMORY_SETTING_LABELS[memory].label.toLowerCase()} in v${result.version.version}.`,
+      <AgentEditor
+        section={section}
+        onSectionChange={setSection}
+        form={form}
+        prompt={prompt}
+        errors={errors}
+        readOnly={readOnly}
+        onFormChange={setForm}
+        onPromptChange={setPrompt}
+        onSubmit={() => void save()}
+        actions={
+          readOnly ? undefined : (
+            <div className="my-4 flex flex-wrap items-center gap-2">
+              <Button variant="primary" disabled={mutation.pending} onClick={() => void save()}>
+                Save draft
+              </Button>
+              <Button
+                ref={publishButton}
+                disabled={dirty || mutation.pending}
+                onClick={() => void publish()}
+              >
+                Publish…
+              </Button>
+              <span className="text-sm text-console-muted">
+                {dirty
+                  ? "Save your changes to publish them."
+                  : agent.currentVersion === null
+                    ? "Never published."
+                    : `Current version: v${agent.currentVersion}.`}
+              </span>
+            </div>
           )
         }
+        slots={{
+          standing: {
+            scope: "gallery",
+            currentVersion: agent.currentVersion,
+            suspended: false,
+            archived: Boolean(agent.archivedAt),
+            dangerous: agent.dangerous === true,
+          },
+          capabilities: (
+            <MemorySetting
+              key={`${agent.currentVersion ?? 0}:${historyKey}`}
+              agentId={agent.id}
+              api={{
+                readVersion: (version) => getGalleryVersion(agent.id, version),
+                save: (memory) => setGalleryAgentMemory(agent.id, memory),
+              }}
+              currentVersion={agent.currentVersion}
+              canChange={!readOnly}
+              busy={mutation.pending}
+              onChanged={(result, memory) =>
+                void mutation.run(
+                  async () => {
+                    // As after a publish: the answer predates the Customized marker, read it again.
+                    const fresh = await getGalleryAgent(agent.id);
+                    apply(fresh.ok ? fresh.data.agent : result.agent);
+                    setHistoryKey((k) => k + 1);
+                    return fresh;
+                  },
+                  () =>
+                    `Memory set to ${MEMORY_SETTING_LABELS[memory].label.toLowerCase()} in v${result.version.version}.`,
+                )
+              }
+            />
+          ),
+          test: (
+            <p className="my-4 text-sm text-console-muted">
+              Gallery agents have no test chat in the site console. Once published, try the agent
+              from a conversation in any Workspace.
+            </p>
+          ),
+          history: (
+            <GalleryVersions key={historyKey} agentId={agent.id} current={agent.currentVersion} />
+          ),
+        }}
       />
-      <GalleryVersions key={historyKey} agentId={agent.id} current={agent.currentVersion} />
       {confirmDialog}
     </>
   );
