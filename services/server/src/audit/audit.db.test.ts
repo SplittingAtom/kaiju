@@ -443,12 +443,19 @@ describe("team events", () => {
       // A fork is a personal agent (KOBE-568): site-level, bound to the team.
       ["agent.created", null, "fork"],
       ["agent.updated", finance, "json"],
+      // The draft revision of that save (KOBE-1030): field names only.
+      ["agent.draft.revised", finance, null],
       ["agent.status_changed", finance, null],
       ["agent.exported", finance, null],
       ["agent.deleted", finance, null],
     ]);
     expect(rows[2]?.target).toMatchObject({ forkedFrom: id, boundTeamId: finance });
     expect(rows[3]?.target.revision).toBe(2);
+    expect(rows[4]?.target).toMatchObject({
+      draftRevision: 2,
+      authorKind: "member",
+      fields: ["name", "prompt"],
+    });
     expect(JSON.stringify(rows)).not.toContain(PROMPT);
   });
 });
