@@ -213,6 +213,7 @@ export interface PolicyServer {
    * the server took it; never throws. Optional: older test doubles omit it.
    */
   cancelCall?(token: string, connectorId: string, call: CallRef): Promise<boolean>;
+  /**
    * KOBE-986: hands a connector's `elicitation/create` to the server under the call's progress
    * ticket: answered at once, or pending (a card the member answers). `ended`: the run is over.
    */

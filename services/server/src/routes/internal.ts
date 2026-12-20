@@ -411,6 +411,11 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
     if (!deps.mcp.createElicitation) return notFound(c, "not_available", "Not relayed.");
     const body = elicitationCreateSchema.safeParse(await readJson(c, null));
     if (!body.success) return invalidRequest(c, "Invalid input request.");
+    const auth = await principalOf(sandboxTokenOf(c));
+    if (!auth.ok) return c.json({ code: "sandbox_unauthorized", message: auth.code }, 401);
+    const wait = progressLimiter.take(auth.principal.sandboxId);
+    if (wait > 0) {
+      c.header("Retry-After", String(Math.ceil(wait / 1000)));
       return c.json({ code: "rate_limited", message: "Too many requests." }, 429);
     }
     return elicitationAnswer(
@@ -442,6 +447,8 @@ export function createInternalApp(deps: InternalAppDeps): Hono {
         body.data.cancel === true,
       ),
     );
+  });
+
   // KOBE-987: the connector answered an allowed call with a task: parked and polled by the server.
   mcp.post("/connectors/:id/tasks", async (c) => {
     const id = connectorId(c.req.param("id"));
