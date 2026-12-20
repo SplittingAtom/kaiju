@@ -237,7 +237,8 @@ tool's final result.
 - **Time limit.** A question waits 10 minutes by default (a site admin can set 1 to 30 minutes in
   System settings), or less when the tool call itself has less time left. When nobody answers in
   time, Kaiju declines it and the card says "no answer within the time limit". Stopping the run
-  cancels a waiting question.
+  cancels a waiting question. If the connection that was holding the tool call is lost, Kaiju
+  cancels the question within a minute and the card says it was cancelled.
 - **Runs nobody is watching.** In scheduled runs, runs in **Auto** approval mode and skill evals,
   Kaiju answers for you: it declines, except that a plain confirmation (no fields) is accepted when
   one of your remembered approvals or a team allow rule already allowed that tool. Either way you

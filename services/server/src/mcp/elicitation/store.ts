@@ -378,3 +378,10 @@ export async function markDelivered(tx: KaijuTx, row: ElicitationRow): Promise<v
     UPDATE mcp_elicitations SET delivered_at = now(), content = NULL
      WHERE team_id = ${row.teamId} AND id = ${row.id}`);
 }
+
+/** mcp-proxy is still waiting on this pending request (KOBE-1025: the sweep reads it). */
+export async function touchPolled(tx: KaijuTx, row: ElicitationRow, at: Date): Promise<void> {
+  await tx.execute(sql`
+    UPDATE mcp_elicitations SET proxy_polled_at = ${at.toISOString()}
+     WHERE team_id = ${row.teamId} AND id = ${row.id}`);
+}
