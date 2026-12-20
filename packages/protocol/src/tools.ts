@@ -177,6 +177,76 @@ export const BUILTIN_TOOLS: Readonly<Record<string, BuiltinTool>> = {
     primary_arg: "/draft_id",
   },
   /**
+   * KOBE-1034 (Agent builder 5.6, AB-3, AB-4): an agent draft the member may edit, in Kaiju's
+   * database. Edits change only a draft (every agent change is a revision with Undo; widenings
+   * wait for the member's Confirm) and a test prompt is one normal turn, so they are not prompted
+   * in ask-on-write (`PROMPT_EXEMPT_KAIJU_TOOLS`); the dry run, estimates, usage and model
+   * comparison write nothing. Deny/ask rules and `ask-all` still apply.
+   */
+  read_agent_draft: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  edit_agent_draft: {
+    source: "kaiju",
+    risk: "write",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  edit_agent_scenarios: {
+    source: "kaiju",
+    risk: "write",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  test_agent_draft: {
+    source: "kaiju",
+    risk: "write",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  dry_run_agent_draft: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  run_agent_scenarios: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  run_agent_orbit: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  read_agent_draft_usage: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  compare_agent_models: {
+    source: "kaiju",
+    risk: "read",
+    scope: "kaiju",
+    open_world: false,
+    primary_arg: "/agent_id",
+  },
+  /**
    * KOBE-462: proposes a new content for a workspace file and writes nothing (the member commits
    * it in the web), so it is a read: not prompted in ask-on-write; deny/ask rules still apply.
    */

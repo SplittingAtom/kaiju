@@ -1,0 +1,104 @@
+import { describe, expect, it } from "vitest";
+import {
+  AGENT_DRAFT_AGENT_TOOLS,
+  agentDraftAgentToolsRequestSchema,
+  dryRunAgentDraftInputSchema,
+  editAgentDraftInputSchema,
+  readAgentDraftInputSchema,
+  testAgentDraftInputSchema,
+} from "./agent-draft-agent-tools.js";
+import { BUILTIN_TOOLS } from "./tools.js";
+import { agentDraftToolFrameSchema } from "./sandbox-wire/agent-draft-agent-frames.js";
+import { kaijuToolsRequestSchema } from "./artifacts.js";
+
+const AGENT = "7a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7";
+
+describe("agent draft tools contract (KOBE-1034)", () => {
+  it("registers the nine tools as Kaiju built-ins with the spec's policy classes", () => {
+    const risks = Object.fromEntries(
+      AGENT_DRAFT_AGENT_TOOLS.map((t) => [t, BUILTIN_TOOLS[t]?.risk]),
+    );
+    expect(risks).toEqual({
+      read_agent_draft: "read",
+      edit_agent_draft: "write",
+      edit_agent_scenarios: "write",
+      test_agent_draft: "write",
+      dry_run_agent_draft: "read",
+      run_agent_scenarios: "read",
+      run_agent_orbit: "read",
+      read_agent_draft_usage: "read",
+      compare_agent_models: "read",
+    });
+    for (const t of AGENT_DRAFT_AGENT_TOOLS) expect(BUILTIN_TOOLS[t]?.source).toBe("kaiju");
+  });
+
+  it("offers no publish, assign, propose, adopt or confirm tool (AB-4)", () => {
+    for (const t of AGENT_DRAFT_AGENT_TOOLS)
+      expect(t).not.toMatch(/publish|assign|propose|adopt|confirm|dismiss|override|transfer/);
+  });
+
+  it("edit_agent_draft: rev with agent_id, slug and source only on create, a name to create", () => {
+    const ok = (v: unknown) => editAgentDraftInputSchema.safeParse(v).success;
+    expect(ok({ agent_id: AGENT, rev: 3, changes: { description: "Reports" } })).toBe(true);
+    expect(ok({ agent_id: AGENT, changes: { description: "Reports" } })).toBe(false);
+    expect(ok({ rev: 3, changes: { name: "A" } })).toBe(false);
+    expect(ok({ agent_id: AGENT, rev: 1, changes: { slug: "a" } })).toBe(false);
+    expect(ok({ agent_id: AGENT, rev: 1, source: "interview", changes: { name: "A" } })).toBe(
+      false,
+    );
+    expect(ok({ changes: { description: "no name" } })).toBe(false);
+    expect(ok({ source: "conversation", changes: { name: "Weekly", slug: "weekly" } })).toBe(true);
+    expect(ok({ agent_id: AGENT, rev: 1, changes: {} })).toBe(false);
+    expect(ok({ agent_id: AGENT, rev: 1, changes: { tools: ["x"] } })).toBe(false);
+  });
+
+  it("names dangerous so the server can refuse it by name, and nulls clear fields", () => {
+    const parsed = editAgentDraftInputSchema.parse({
+      agent_id: AGENT,
+      rev: 2,
+      changes: { approval_mode: "dangerous", starters: null, memory: "off" },
+    });
+    expect(parsed.changes.approval_mode).toBe("dangerous");
+    expect(parsed.changes.starters).toBeNull();
+  });
+
+  it("read setup only without agent_id; test takes prompt or test_run_id; dry run bounds", () => {
+    expect(readAgentDraftInputSchema.safeParse({ include: ["setup"] }).success).toBe(true);
+    expect(
+      readAgentDraftInputSchema.safeParse({ agent_id: AGENT, include: ["setup"] }).success,
+    ).toBe(false);
+    expect(testAgentDraftInputSchema.safeParse({ agent_id: AGENT }).success).toBe(false);
+    expect(testAgentDraftInputSchema.safeParse({ agent_id: AGENT, prompt: "Hi" }).success).toBe(
+      true,
+    );
+    expect(
+      dryRunAgentDraftInputSchema.safeParse({ agent_id: AGENT, request: "x".repeat(4001) }).success,
+    ).toBe(false);
+  });
+
+  it("frames and kaiju-tools requests carry each tool with its own input", () => {
+    const frame = {
+      v: 1,
+      type: "agent.draft_tool",
+      request_id: "r1",
+      run_id: AGENT,
+      thread_id: AGENT,
+      tool_call_id: "c1",
+      tool: "read_agent_draft",
+      input: { agent_id: AGENT },
+    };
+    expect(agentDraftToolFrameSchema.safeParse(frame).success).toBe(true);
+    expect(
+      agentDraftToolFrameSchema.safeParse({ ...frame, tool: "run_agent_orbit", input: {} }).success,
+    ).toBe(false);
+    const req = {
+      id: "1",
+      op: "agent.draft_tool",
+      tool_call_id: "c1",
+      tool: "compare_agent_models",
+      input: { agent_id: AGENT },
+    };
+    expect(agentDraftAgentToolsRequestSchema.safeParse(req).success).toBe(true);
+    expect(kaijuToolsRequestSchema.safeParse(req).success).toBe(true);
+  });
+});

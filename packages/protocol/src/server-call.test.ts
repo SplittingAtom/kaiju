@@ -139,6 +139,7 @@ describe("server-call token", () => {
       "smart_starters",
       "skill_trigger_test",
       "context_starters",
+      "agent_dry_run",
     ]);
     expect(parse({ purpose: "eval_judge", max_output_tokens: 512 })).toBe(true);
     expect(
@@ -169,6 +170,7 @@ describe("server-call token", () => {
       "smart_starters",
       "skill_trigger_test",
       "context_starters",
+      "agent_dry_run",
     ]);
     expect(serverCallBoundToRun("skill_manifest")).toBe(false);
     for (const p of ["title", "followups", "eval_judge"] as const) {
@@ -545,5 +547,21 @@ describe("context_starters purpose (KOBE-1001)", () => {
       skip_at_percent: 80,
     });
     expect(SERVER_CALL_RESPONSE_FORMATS.context_starters.json_schema.name).toBe("context_starters");
+  });
+});
+
+describe("agent_dry_run purpose (KOBE-1034)", () => {
+  it("is run-less, billed to the member, and capped for one small JSON reply", () => {
+    const parse = (claims: Record<string, unknown>) =>
+      serverCallClaimsSchema.safeParse(claims).success;
+    const { thread_id: _t, run_id: _r, ...runless } = CLAIMS;
+    expect(serverCallBoundToRun("agent_dry_run")).toBe(false);
+    expect(serverCallWorkspaceBilled("agent_dry_run")).toBe(false);
+    expect(parse({ ...runless, purpose: "agent_dry_run", max_output_tokens: 1024 })).toBe(true);
+    expect(SERVER_CALL_LIMITS.agent_dry_run).toMatchObject({
+      max_output_tokens: 1024,
+      skip_at_percent: 100,
+      temperature: 0,
+    });
   });
 });

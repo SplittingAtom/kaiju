@@ -47,6 +47,7 @@ export const KAIJU_SKILL_NAMES = [
   "code-review",
   "skill-creator",
   "kaiju-guide",
+  "agent-creator",
 ] as const;
 /**
  * Names Kaiju's skills had before the rename (KOBE-833; mirrors the keys of
@@ -56,12 +57,12 @@ export const KAIJU_SKILL_NAMES = [
  */
 export const KAIJU_PRE_RENAME_SKILL_NAMES = ["kobe-guide"] as const;
 /**
- * Kaiju names added after Sites could already hold them (KOBE-620, KOBE-833): a non-Kaiju catalog
+ * Kaiju names added after Sites could already hold them (KOBE-620, KOBE-833, KOBE-1034): a non-Kaiju catalog
  * skill that took one before the upgrade keeps it (the check below lets it, so the migration never
  * fails), the server refuses new ones (`isKaijuSkillName`), and the Kaiju seed skips that skill
  * there (logged) instead of publishing it. Every name here is also reserved for Kaiju.
  */
-export const KAIJU_SKILL_NAMES_ADDED_LATER = ["kobe-guide", "kaiju-guide"] as const;
+export const KAIJU_SKILL_NAMES_ADDED_LATER = ["kobe-guide", "kaiju-guide", "agent-creator"] as const;
 const NOTE_MAX = 4000;
 const quoted = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));
 

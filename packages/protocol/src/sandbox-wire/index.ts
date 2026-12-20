@@ -14,6 +14,7 @@ export * from "./git-config.js";
 export * from "./eval-frames.js";
 export * from "./skill-draft-frames.js";
 export * from "./skill-draft-agent-frames.js";
+export * from "./agent-draft-agent-frames.js";
 export * from "./file-edit-frames.js";
 export * from "./file-open-frames.js";
 export * from "./notebook-frames.js";

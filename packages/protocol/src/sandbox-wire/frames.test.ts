@@ -603,6 +603,7 @@ describe("contracts cleanup (agent-reported gaps)", () => {
       "notebook.run": 1024 * 1024,
       "file.edit_propose": 1024 * 1024,
       "skill.draft_tool": 1024 * 1024,
+      "agent.draft_tool": 1024 * 1024,
     });
   });
 });

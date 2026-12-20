@@ -66,7 +66,9 @@ export type ServerCallPurpose = z.infer<typeof serverCallPurposeSchema>;
  * which prompts a draft's description would fire; run-less, on the member's own budget), and the
  * context-aware starters' (`context_starters`, KOBE-1001: a member attached files or tables to a
  * new conversation and the server writes starters for them; run-less, on the member's own
- * budget, spec smart-starters CS-3). Append
+ * budget, spec smart-starters CS-3), and the Agent builder's dry run (`agent_dry_run`, KOBE-1034:
+ * one call that lists the tool calls a draft would make for a sample request, none run; run-less,
+ * on the member's own budget, spec agent-builder 5.8). Append
  * new purposes at the end, each
  * with its `SERVER_CALL_LIMITS` entry (the compiler insists) and, if it asks for structured output,
  * a `SERVER_CALL_RESPONSE_FORMATS` entry.
@@ -80,6 +82,7 @@ export const SERVER_CALL_TOKEN_PURPOSES = [
   "smart_starters",
   "skill_trigger_test",
   "context_starters",
+  "agent_dry_run",
 ] as const;
 export const serverCallTokenPurposeSchema = z.enum(SERVER_CALL_TOKEN_PURPOSES);
 export type ServerCallTokenPurpose = z.infer<typeof serverCallTokenPurposeSchema>;
@@ -95,6 +98,7 @@ export const RUNLESS_SERVER_CALL_PURPOSES = [
   "smart_starters",
   "skill_trigger_test",
   "context_starters",
+  "agent_dry_run",
 ] as const;
 export type RunlessServerCallPurpose = (typeof RUNLESS_SERVER_CALL_PURPOSES)[number];
 
@@ -303,6 +307,20 @@ export const SERVER_CALL_LIMITS = {
     max_message_chars: 16_000,
     max_body_bytes: SERVER_CALL_MAX_BODY_BYTES,
     temperature: 0.2,
+  },
+  // KOBE-1034 (spec agent-builder 5.8, §11 choice 9): the Agent builder's dry run. One call with
+  // the draft's prompt (up to 64 KiB), the tool list of its would-be manifest as text and the
+  // member's sample request (4,000 characters); the reply is a small JSON list of the tool calls
+  // the model would make, none of them run. Temperature 0 (a routing judgement); the member asks
+  // for it, so skipped only at 100 % of a budget line.
+  agent_dry_run: {
+    max_output_tokens: 1024,
+    reasoning_max_output_tokens: 4096,
+    timeout_ms: 60_000,
+    skip_at_percent: 100,
+    max_message_chars: 160_000,
+    max_body_bytes: 512 * 1024,
+    temperature: 0,
   },
 } as const satisfies Record<ServerCallTokenPurpose, ServerCallLimit>;
 
