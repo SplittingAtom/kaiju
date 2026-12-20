@@ -1,1 +1,0 @@
-ALTER TABLE "mcp_elicitations" ADD COLUMN "proxy_polled_at" timestamp with time zone;
