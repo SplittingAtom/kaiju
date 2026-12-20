@@ -2178,20 +2178,6 @@
       "when": 1797767854065,
       "tag": "0310_elicitation_proxy_polled",
       "breakpoints": true
-    },
-    {
-      "idx": 311,
-      "version": "7",
-      "when": 1797779164025,
-      "tag": "0311_agent_draft_revisions",
-      "breakpoints": true
-    },
-    {
-      "idx": 312,
-      "version": "7",
-      "when": 1797779186726,
-      "tag": "0312_agent_draft_revisions_rls",
-      "breakpoints": true
     }
   ]
 }
