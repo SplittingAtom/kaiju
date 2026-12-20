@@ -29,6 +29,7 @@ import {
 } from "./access.js";
 import { logger } from "../logger.js";
 import { siteEntry, teamEntry, type RosterEntryRecord } from "./roster.js";
+import { cleared, versionChecksIn } from "./orbit-gate/checks.js";
 import { syncAgentSchedules, syncAgentSchedulesEverywhere } from "./roster-schedules.js";
 
 /**
@@ -53,10 +54,36 @@ export type RosterError = Extract<
   | "agent_bound_to_team"
   | "agent_not_published"
   | "version_rule_not_allowed"
+  | "orbit_check_required"
 >;
-export type RosterResult<T> = { ok: true; value: T } | { ok: false; error: RosterError };
+export type RosterResult<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: RosterError; readonly version?: number };
 
 const fail = (error: RosterError): { ok: false; error: RosterError } => ({ ok: false, error });
+
+/**
+ * The Site Orbit gate on assignments (KOBE-1033, Agent builder 5.9 Assignment): set where the site
+ * can run Orbit. Assign, Propose, approving and pinning need the version the entry will run to
+ * clear `minScore` (a pass at or above it, or a Site admin's override).
+ */
+export interface OrbitGate {
+  readonly minScore: number;
+}
+
+/** `orbit_check_required` naming the version, when `version` does not clear the gate. */
+async function orbitRefusal(
+  tx: KaijuTx,
+  gate: OrbitGate | undefined,
+  agentId: string,
+  version: number | null,
+): Promise<{ ok: false; error: "orbit_check_required"; version: number } | null> {
+  if (!gate || version === null) return null;
+  const checks = await versionChecksIn(tx, { scope: "gallery" }, agentId, version);
+  return cleared(checks, gate.minScore)
+    ? null
+    : { ok: false, error: "orbit_check_required", version };
+}
 
 /** The personal agent behind an entry: what the rules and the audit need, never a definition. */
 interface PersonalAgent {
@@ -275,6 +302,7 @@ export interface AssignInput {
   readonly agentId: string;
   readonly target: RosterTarget;
   readonly versionRule?: AgentVersionRuleInput | undefined;
+  readonly orbit?: OrbitGate | undefined;
 }
 
 /** `POST /v1/agents/:id/assignments`: an active entry (direct) or a proposal (AR6). */
@@ -315,6 +343,13 @@ export async function assignAgent(
     if (pins && !rosterAdmin(actor, target)) return fail("version_rule_not_allowed");
     const rule = ruleOf(input.versionRule, agent);
     if (!rule) return fail("version_not_found");
+    const unchecked = await orbitRefusal(
+      tx,
+      input.orbit,
+      agentId,
+      rule.pinnedVersion ?? agent.currentVersion,
+    );
+    if (unchecked) return unchecked;
     const proposal = decision.mode === "propose";
     if (!(await hasRoom(tx, target, actor.teamId, proposal))) return fail("roster_limit");
     const existing = target === "team" ? team : site;
@@ -384,6 +419,7 @@ export interface AdminUpdate {
   readonly state: "active" | "removed" | "suspended";
   readonly versionRule?: AgentVersionRuleInput | undefined;
   readonly note?: string | undefined;
+  readonly orbit?: OrbitGate | undefined;
 }
 
 /** What an admin's PUT does to an entry in `from` (null: refused as an invalid transition). */
@@ -470,6 +506,13 @@ export async function updateEntry(
         if (!(await hasRoom(tx, target, teamId, false))) return fail("roster_limit");
         // Approve follows latest unless the admin chose a version (§6.4).
         const approved = rule ?? { versionRule: "latest" as const, pinnedVersion: null };
+        const unchecked = await orbitRefusal(
+          tx,
+          input.orbit,
+          agentId,
+          approved.pinnedVersion ?? agent.currentVersion,
+        );
+        if (unchecked) return unchecked;
         const updated = await write({ state: "active", ...approved, ...decided, ...note });
         await audit(tx, "approved", target, teamId, agent, approved);
         return { ok: true, value: updated };
@@ -501,6 +544,13 @@ export async function updateEntry(
       }
       case "rule": {
         if (!rule || sameRule(entry, rule)) return { ok: true, value: entry };
+        const unchecked = await orbitRefusal(
+          tx,
+          input.orbit,
+          agentId,
+          rule.pinnedVersion ?? agent.currentVersion,
+        );
+        if (unchecked) return unchecked;
         const updated = await write({ ...rule, ...decided, ...note });
         await auditRule(tx, entry, rule, target, teamId, agent);
         return { ok: true, value: updated };

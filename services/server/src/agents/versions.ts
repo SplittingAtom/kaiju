@@ -30,6 +30,7 @@ export {
   publishDraftIn,
   publishEvaluated,
   rollbackAgent,
+  type PublishCheck,
   type PublishDraftInput,
 } from "./versions/publish.js";
 export { setAgentMemory } from "./versions/memory.js";

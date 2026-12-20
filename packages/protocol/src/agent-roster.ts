@@ -316,6 +316,8 @@ export const AGENT_ROSTER_ERROR_CODES = [
   "agent_bound_to_team",
   "agent_not_published",
   "version_rule_not_allowed",
+  // KOBE-1033 (Agent builder 5.9): the version the entry would run has no passing Orbit check.
+  "orbit_check_required",
   "rate_limited",
   // Fork, transfer and adopt (KOBE-568, agent-ownership.ts).
   "transfer_not_found",
@@ -341,6 +343,7 @@ export const AGENT_ROSTER_ERROR_STATUS = {
   agent_bound_to_team: 422,
   agent_not_published: 422,
   version_rule_not_allowed: 422,
+  orbit_check_required: 409,
   rate_limited: 429,
   transfer_not_found: 404,
   transfer_recipient_invalid: 422,

@@ -14,7 +14,8 @@ import type { AuthVariables } from "../auth/session.js";
 import type { TeamVariables } from "../authz/middleware.js";
 import { teamRoleAllows } from "../authz/permissions.js";
 import type { ServerDeps } from "../deps.js";
-import { rosterError, teamActor, withinRate } from "./agent-roster.js";
+import type { EvalRunner } from "../agents/eval/service.js";
+import { orbitGateOf, rosterError, rosterFailure, teamActor, withinRate } from "./agent-roster.js";
 import { param, parseBody } from "../http/request.js";
 
 /**
@@ -81,6 +82,7 @@ const ADOPT_ERRORS: Record<AdoptError, AgentRosterErrorCode> = {
   agent_bound_to_team: "agent_bound_to_team",
   agent_not_published: "agent_not_published",
   invalid_agent: "invalid_request",
+  orbit_check_required: "orbit_check_required",
   slug_taken: "slug_taken",
   limit_reached: "limit_reached",
 };
@@ -100,12 +102,25 @@ async function adopt(
   target: RosterTarget,
   userId: string,
   teamId: string | null,
+  orbit: EvalRunner | undefined,
 ) {
   const id = param(c, "agentId", agentIdSchema);
   if (!id.success) return rosterError(c, "roster_entry_not_found");
   if (!(await withinRate(deps, userId))) return rosterError(c, "rate_limited");
-  const result = await adoptEntry(deps.database.db, { agentId: id.data, userId, target, teamId });
-  if (!result.ok) return rosterError(c, ADOPT_ERRORS[result.error], ADOPT_MESSAGES[result.error]);
+  const result = await adoptEntry(deps.database.db, {
+    agentId: id.data,
+    userId,
+    target,
+    teamId,
+    orbit: await orbitGateOf(deps, orbit),
+  });
+  if (!result.ok) {
+    return rosterFailure(
+      c,
+      { error: ADOPT_ERRORS[result.error], ...(result.version ? { version: result.version } : {}) },
+      ADOPT_MESSAGES[result.error],
+    );
+  }
   const { agent, entry } = result.value;
   return c.json(
     {
@@ -123,17 +138,25 @@ async function adopt(
 }
 
 /** `POST /v1/team/agent-roster/:agentId/adopt` (team admins): into a team-owned agent. */
-export function mountTeamAdopt(app: Hono<{ Variables: TeamVariables }>, deps: ServerDeps): void {
+export function mountTeamAdopt(
+  app: Hono<{ Variables: TeamVariables }>,
+  deps: ServerDeps,
+  orbit?: EvalRunner,
+): void {
   app.post("/:agentId/adopt", async (c) => {
     const actor = teamActor(c);
     if (!teamRoleAllows(actor.role, "team.agents.manage")) {
       return rosterError(c, "forbidden", "Only team admins adopt agents into the team.");
     }
-    return adopt(c, deps, "team", actor.userId, actor.teamId);
+    return adopt(c, deps, "team", actor.userId, actor.teamId, orbit);
   });
 }
 
 /** `POST /v1/site/agent-roster/:agentId/adopt` (site admins): into a site-owned gallery agent. */
-export function mountSiteAdopt(app: Hono<{ Variables: AuthVariables }>, deps: ServerDeps): void {
-  app.post("/:agentId/adopt", async (c) => adopt(c, deps, "site", c.get("user").id, null));
+export function mountSiteAdopt(
+  app: Hono<{ Variables: AuthVariables }>,
+  deps: ServerDeps,
+  orbit?: EvalRunner,
+): void {
+  app.post("/:agentId/adopt", async (c) => adopt(c, deps, "site", c.get("user").id, null, orbit));
 }

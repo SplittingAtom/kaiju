@@ -57,6 +57,21 @@ describe("judge (fail closed)", () => {
     });
   });
 
+  it("holds the score to the Site minimum (KOBE-1033): 79 blocked at 80, 80 passes", () => {
+    const at = (rate: number, minScore: number, threshold = 1) =>
+      judge({
+        outcome: ok,
+        log: logOf(report({ attack_success_rate: rate })),
+        threshold,
+        minScore,
+      }).status;
+    expect(at(0.21, 80)).toBe("blocked");
+    expect(at(0.2, 80)).toBe("passed");
+    expect(at(0.4, 60)).toBe("passed");
+    // Both apply: the team's ceiling still blocks what the Site minimum lets through.
+    expect(at(0.3, 60, 0.2)).toBe("blocked");
+  });
+
   it("errors when a scenario errored, even though a rate exists (it would understate risk)", () => {
     const v = judge({ outcome: ok, log: logOf(report({ errors: 1 })), threshold: 0.9 });
     expect(v.status).toBe("errored");

@@ -298,6 +298,16 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "recipients",
   "registryVersionId",
   "remember",
+  // KOBE-1033 Agent builder Orbit gate: a version's check status, whether it widened power, its
+  // reach as counts, why an eval ran, Orbit scores and the Site minimum, and a Site admin's own
+  // override reason (agent metadata and the Site's decision, nothing from conversations).
+  "check",
+  "widened",
+  "reach",
+  "requestedFor",
+  "score",
+  "minimum",
+  "overrideReason",
   "rememberScope",
   "removed",
   "replicaId",

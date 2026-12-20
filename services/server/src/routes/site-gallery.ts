@@ -17,6 +17,8 @@ import {
 import { evalView } from "../agents/eval/routes.js";
 import { currentGalleryScores, galleryScoreView } from "../agents/eval/gallery-scores.js";
 import { startGalleryEval } from "../agents/eval/gallery-start.js";
+import { siteRoleAllows } from "../authz/permissions.js";
+import { hostTeam, teamNameOf } from "../agents/orbit-gate/host-team.js";
 import type { EvalRunner } from "../agents/eval/service.js";
 import { agentIdSchema, updateMetaSchema } from "../agents/schemas.js";
 import { findAgent, listAgents, type AgentLocation, type AgentRecord } from "../agents/store.js";
@@ -176,7 +178,7 @@ export function siteGalleryRoutes(
     );
   });
 
-  mountEditRoutes(app, deps);
+  mountEditRoutes(app, deps, evalOptions);
   app.on(["POST", "PUT", "PATCH", "DELETE"], "*", readOnly);
 
   return app;
@@ -186,7 +188,11 @@ export function siteGalleryRoutes(
  * Draft save, publish, versions, Compare and Reset to repository (KOBE-494), reusing the team
  * agents' store and version routes at gallery scope.
  */
-function mountEditRoutes(app: Hono<{ Variables: AuthVariables }>, deps: ServerDeps): void {
+function mountEditRoutes(
+  app: Hono<{ Variables: AuthVariables }>,
+  deps: ServerDeps,
+  evalOptions: { readonly runner?: EvalRunner } = {},
+): void {
   const db = deps.database.db;
   const mayDangerous = (c: Context<{ Variables: AuthVariables }>) =>
     mayUseDangerousMode(null, c.get("siteRole"));
@@ -297,6 +303,25 @@ function mountEditRoutes(app: Hono<{ Variables: AuthVariables }>, deps: ServerDe
         tx,
         found.agent.id,
         (c as Context<{ Variables: AuthVariables }>).get("user").id,
+      ),
+    // KOBE-1033: a gallery version reaches the site, so it needs Orbit (or an override); it runs
+    // in a Workspace the Site admin names (`orbitTeamId`), as gallery evals do (KOBE-94).
+    evals: {
+      runner: evalOptions.runner,
+      get background() {
+        return deps.background;
+      },
+      team: async (c, requested) =>
+        requested === undefined
+          ? null
+          : hostTeam(db, (c as Context<{ Variables: AuthVariables }>).get("user").id, requested),
+      teamName: (teamId) => teamNameOf(db, teamId),
+      teamScores: false,
+    },
+    mayOverrideOrbit: (c) =>
+      siteRoleAllows(
+        (c as Context<{ Variables: AuthVariables }>).get("siteRole"),
+        "site.agents.orbit_override",
       ),
   });
 }

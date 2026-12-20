@@ -26,6 +26,11 @@ export const SITE_PERMISSIONS = {
   "site.connectors.manage": "admin",
   "site.gallery.manage": "admin",
   "site.blocklist.manage": "admin",
+  /**
+   * Publish one agent version below the Site minimum Orbit score (or without a run), with a reason;
+   * audited as agent.orbit.overridden (KOBE-1033, Agent builder AB-8).
+   */
+  "site.agents.orbit_override": "admin",
   /** Approve a team skill version whose scan is Block (KOBE-312), with a reason; audited. */
   "site.skills.override_scan": "admin",
   /** Catalog tags: the topic vocabulary, the Default system tag and Default moves (KOBE-314). */

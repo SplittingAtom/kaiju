@@ -30,6 +30,9 @@ import type { ServerDeps } from "../deps.js";
 import { hitRateLimit } from "../rate-limit.js";
 import { mountSiteAdopt, mountTeamAdopt } from "./agent-transfer.js";
 import { param, parseBody } from "../http/request.js";
+import type { EvalRunner } from "../agents/eval/service.js";
+import { readPublishMinOrbitScore } from "../agents/orbit-gate/min-score.js";
+import type { OrbitGate } from "../agents/roster-writes.js";
 
 /**
  * Agent roster routes (KOBE-566, spec agents-roster AR16 without fork, transfer and adopt):
@@ -57,6 +60,8 @@ const MESSAGES: Record<AgentRosterErrorCode, string> = {
   agent_bound_to_team: "This agent is bound to its team: it can't be assigned elsewhere.",
   agent_not_published: "Publish the agent before proposing it to the site.",
   version_rule_not_allowed: "Only the roster's admins pin a version. Assign it following latest.",
+  orbit_check_required:
+    "That version has no passing Orbit check under the Site minimum. Run Orbit on it first.",
   rate_limited: "Too many roster changes. Try again in a few minutes.",
   transfer_not_found: "There is no pending transfer of this agent for you.",
   transfer_recipient_invalid: "Transfer the agent to another active member of this team.",
@@ -66,6 +71,40 @@ const MESSAGES: Record<AgentRosterErrorCode, string> = {
 
 export function rosterError(c: Context, code: AgentRosterErrorCode, message?: string) {
   return c.json({ code, message: message ?? MESSAGES[code] }, AGENT_ROSTER_ERROR_STATUS[code]);
+}
+
+/**
+ * A refused roster write; `orbit_check_required` names the version to run Orbit on (KOBE-1033,
+ * Agent builder 5.9: the UI offers "Run Orbit on vN").
+ */
+export function rosterFailure(
+  c: Context,
+  result: { readonly error: AgentRosterErrorCode; readonly version?: number },
+  message?: string,
+) {
+  if (result.error === "orbit_check_required" && result.version !== undefined) {
+    return c.json(
+      {
+        code: result.error,
+        message:
+          `v${result.version} has no passing Orbit check under the Site minimum. ` +
+          `Run Orbit on v${result.version}, then try again.`,
+        version: result.version,
+      },
+      AGENT_ROSTER_ERROR_STATUS[result.error],
+    );
+  }
+  return rosterError(c, result.error, message);
+}
+
+/** The Site Orbit gate on assignments, where the site can run Orbit (KOBE-1033). */
+export async function orbitGateOf(
+  deps: ServerDeps,
+  runner: EvalRunner | undefined,
+): Promise<OrbitGate | undefined> {
+  return runner?.available
+    ? { minScore: await readPublishMinOrbitScore(deps.database.db) }
+    : undefined;
 }
 
 const siteAdmin = (c: TeamCtx) => siteRoleAllows(c.get("siteRole"), "site.gallery.manage");
@@ -85,6 +124,7 @@ export const withinRate = (deps: ServerDeps, userId: string) =>
 export function mountAgentRosterRoutes(
   app: Hono<{ Variables: TeamVariables }>,
   deps: ServerDeps,
+  orbit?: EvalRunner,
 ): void {
   const db = deps.database.db;
 
@@ -120,8 +160,9 @@ export function mountAgentRosterRoutes(
       agentId: id.data,
       target: body.target,
       versionRule: body.versionRule,
+      orbit: await orbitGateOf(deps, orbit),
     });
-    if (!result.ok) return rosterError(c, result.error);
+    if (!result.ok) return rosterFailure(c, result);
     return c.json(
       { entry: entryView(result.value.entry) },
       result.value.mode === "direct" ? 201 : 202,
@@ -192,7 +233,10 @@ async function readAdminUpdate(
  * suspend and resume a team entry. Without a team entry, `suspended`/`active` suspends or resumes
  * for this team a team-owned agent (its status) or a site-wide one (`team_agent_suspensions`, AR9).
  */
-export function teamAgentRosterRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables }> {
+export function teamAgentRosterRoutes(
+  deps: ServerDeps,
+  orbit?: EvalRunner,
+): Hono<{ Variables: TeamVariables }> {
   const app = new Hono<{ Variables: TeamVariables }>();
   const db = deps.database.db;
   app.use(requireTeam(deps));
@@ -209,9 +253,9 @@ export function teamAgentRosterRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
     const expectedRaw = c.req.query("expectedSuspended");
     if (expectedRaw !== undefined)
       return conditionalSuspension(c, deps, actor, update, expectedRaw);
-    const result = await updateEntry(db, actor, update);
+    const result = await updateEntry(db, actor, { ...update, orbit: await orbitGateOf(deps, orbit) });
     if (result)
-      return result.ok ? c.json({ entry: entryView(result.value) }) : rosterError(c, result.error);
+      return result.ok ? c.json({ entry: entryView(result.value) }) : rosterFailure(c, result);
     if (update.state === "removed" || update.versionRule !== undefined) {
       return rosterError(c, "roster_entry_not_found");
     }
@@ -236,7 +280,7 @@ export function teamAgentRosterRoutes(deps: ServerDeps): Hono<{ Variables: TeamV
   });
 
   // Adopt an entry into a team-owned agent (KOBE-568, AR10).
-  mountTeamAdopt(app, deps);
+  mountTeamAdopt(app, deps, orbit);
   return app;
 }
 
@@ -296,7 +340,10 @@ async function conditionalSuspension(
 }
 
 /** `PUT /v1/site/agent-roster/:agentId` (site admins): the same decisions for the site roster. */
-export function siteAgentRosterRoutes(deps: ServerDeps): Hono<{ Variables: AuthVariables }> {
+export function siteAgentRosterRoutes(
+  deps: ServerDeps,
+  orbit?: EvalRunner,
+): Hono<{ Variables: AuthVariables }> {
   const app = new Hono<{ Variables: AuthVariables }>();
   const db = deps.database.db;
   app.use(requireSitePermission("site.gallery.manage"));
@@ -305,12 +352,12 @@ export function siteAgentRosterRoutes(deps: ServerDeps): Hono<{ Variables: AuthV
     const update = await readAdminUpdate(c, deps, "site");
     if (update instanceof Response) return update;
     const actor: SiteRosterActor = { userId: c.get("user").id, siteAdmin: true };
-    const result = await updateEntry(db, actor, update);
+    const result = await updateEntry(db, actor, { ...update, orbit: await orbitGateOf(deps, orbit) });
     if (!result) return rosterError(c, "roster_entry_not_found");
-    return result.ok ? c.json({ entry: entryView(result.value) }) : rosterError(c, result.error);
+    return result.ok ? c.json({ entry: entryView(result.value) }) : rosterFailure(c, result);
   });
 
   // Adopt an entry into a site-owned gallery agent (KOBE-568, AR10).
-  mountSiteAdopt(app, deps);
+  mountSiteAdopt(app, deps, orbit);
   return app;
 }

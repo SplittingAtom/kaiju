@@ -12,6 +12,8 @@ import { mountFeedbackTotals } from "../agents/feedback-routes.js";
 import { mountAgentEvalCases } from "../eval-cases/routes.js";
 import { mountOrbitExport } from "../agents/orbit/routes.js";
 import { mountVersionRoutes } from "../agents/version-routes.js";
+import { teamNameOf } from "../agents/orbit-gate/host-team.js";
+import { siteRoleAllows } from "../authz/permissions.js";
 import { ROSTER_READ_ACCESS } from "../agents/roster-read.js";
 import { mountAgentRosterRoutes } from "./agent-roster.js";
 import { mountAgentTransferRoutes } from "./agent-transfer.js";
@@ -38,7 +40,7 @@ export function agentRoutes(
   app.route("/", agentListRoutes(kit));
 
   // Rosters (KOBE-566): `/roster` before "/:id"; assignments under "/:id/assignments".
-  mountAgentRosterRoutes(app, deps);
+  mountAgentRosterRoutes(app, deps, evalOptions.runner);
   // Transfers (KOBE-568): `/transfers` before "/:id"; offers under "/:id/transfer".
   mountAgentTransferRoutes(app, deps);
 
@@ -77,8 +79,11 @@ export function agentRoutes(
       get background() {
         return deps.background;
       },
-      team: (c) => ({ id: (c as Ctx).get("team").id, slug: (c as Ctx).get("team").slug }),
+      team: async (c) => ({ id: (c as Ctx).get("team").id, slug: (c as Ctx).get("team").slug }),
+      teamName: (teamId) => teamNameOf(db, teamId),
+      teamScores: true,
     },
+    mayOverrideOrbit: (c) => siteRoleAllows((c as Ctx).get("siteRole"), "site.agents.orbit_override"),
   });
   mountEvalRoutes(app, {
     db,

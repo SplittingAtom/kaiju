@@ -1,5 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { teams, teamStateIn, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
+import { SYSTEM_ACTOR, teams, teamStateIn, WORKING_TEAM_STATES, type KaijuDb } from "@kaiju/db";
+import { orbitScore } from "@kaiju/protocol";
+import { recordAuditAfter } from "../../audit/record.js";
+import { insertVersionCheck } from "../orbit-gate/checks.js";
+import { readPublishMinOrbitScore } from "../orbit-gate/min-score.js";
+import { inLocation, type AgentLocation } from "../store.js";
 import type { AgentDefinition } from "@kaiju/agent-file";
 import { signSessionToken } from "@kaiju/session-token";
 import { IsolationRuntimeMissingError, type IsolationGate } from "../../isolation/gate.js";
@@ -278,23 +283,80 @@ export class EvalRunner {
       outcome,
       log,
       threshold: record.threshold,
+      minScore: record.minScore,
       caseIds: record.caseIds,
     });
     const finished = await finishEval(this.options.db, team.id, record.id, verdict);
-    // A gallery eval publishes nothing: `finishEval` stored its score in the same transaction.
-    if (finished?.agentScope === "gallery") return;
-    if (finished?.status === "passed") await this.publish(finished);
+    if (!finished) return;
+    // A gallery score eval publishes nothing: `finishEval` stored its score in the same
+    // transaction. Only a gallery Publish (KOBE-1033) publishes.
+    if (finished.agentScope === "gallery" && finished.requestedFor !== "publish") return;
+    if (finished.requestedFor === "manual") return;
+    if (finished.status === "blocked" && finished.requestedFor === "publish") {
+      await this.refused(finished);
+      return;
+    }
+    if (finished.status !== "passed") return;
+    if (finished.requestedFor === "assign") await this.recordVersionCheck(finished);
+    else await this.publish(finished);
+  }
+
+  /** A publish eval below the bar (AB-8): audited; the member sees the failing cases. */
+  private async refused(blocked: EvalRecord): Promise<void> {
+    await recordAuditAfter(this.options.db, {
+      actor: SYSTEM_ACTOR,
+      action: "agent.publish.refused",
+      teamId: blocked.agentScope === "team" ? blocked.teamId : null,
+      target: {
+        agentId: blocked.agentId,
+        scope: blocked.agentScope,
+        slug: blocked.agentSlug,
+        draftRevision: blocked.draftRevision,
+        evalId: blocked.id,
+        score: orbitScore(blocked.attackSuccessRate ?? 1),
+        minimum: blocked.minScore ?? orbitScore(blocked.threshold),
+      },
+    });
+  }
+
+  /** Run Orbit on vN passed (5.9 Assignment): the version's check, basis `assign`. */
+  private async recordVersionCheck(passed: EvalRecord): Promise<void> {
+    const { db } = this.options;
+    const version = passed.checksVersion;
+    if (version === null || passed.attackSuccessRate === null) return;
+    const location = locationOf(passed);
+    await inLocation(db, location, (tx) =>
+      insertVersionCheck(tx, location, passed.agentId, version, {
+        status: "passed",
+        basis: "assign",
+        evalId: passed.id,
+        evalTeamId: passed.teamId,
+        score: orbitScore(passed.attackSuccessRate ?? 1),
+        minScore: passed.minScore ?? 0,
+        createdBy: passed.requestedBy,
+      }),
+    );
   }
 
   private async publish(passed: EvalRecord): Promise<void> {
     const { db, limits } = this.options;
-    const location =
-      passed.agentScope === "team"
-        ? ({ scope: "team", teamId: passed.teamId } as const)
-        : ({ scope: "personal", ownerUserId: passed.requestedBy } as const);
+    const location = locationOf(passed);
     const expected = passed.toolManifest
       ? { expectedManifest: withCurrentNames(passed.toolManifest) as ToolManifest }
       : {};
+    // The version's check (KOBE-1033): a pass at or above the Site minimum; a team-gate-only pass
+    // below today's minimum is recorded as evaluated but not cleared.
+    const score = orbitScore(passed.attackSuccessRate ?? 1);
+    const minScore = passed.minScore ?? (await readPublishMinOrbitScore(db));
+    const check = {
+      status: score >= minScore ? ("passed" as const) : ("not_evaluated" as const),
+      evalId: passed.id,
+      evalTeamId: passed.teamId,
+      score,
+      minScore,
+      widened: passed.widened,
+      createdBy: passed.requestedBy,
+    };
     const result =
       passed.rollbackFrom === null
         ? await publishEvaluated(db, location, passed.agentId, {
@@ -303,12 +365,14 @@ export class EvalRunner {
             publishedBy: passed.requestedBy,
             ...(limits ? { limits } : {}),
             ...expected,
+            check,
           })
         : await rollbackAgent(db, location, passed.agentId, {
             publishedBy: passed.requestedBy,
             fromVersion: passed.rollbackFrom,
             ...(limits ? { limits } : {}),
             ...expected,
+            check,
           });
     await recordPublication(
       db,
@@ -347,6 +411,13 @@ export class EvalRunner {
     await this.options.kube.delete(ref("Job", evalJobName(evalId), namespace, "batch/v1"));
     await this.options.kube.delete(ref("ConfigMap", evalJobName(evalId), namespace));
   }
+}
+
+/** Where an eval's agent lives: a personal agent's owner is the member who asked for the eval. */
+function locationOf(e: EvalRecord): AgentLocation {
+  if (e.agentScope === "team") return { scope: "team", teamId: e.teamId };
+  if (e.agentScope === "gallery") return { scope: "gallery" };
+  return { scope: "personal", ownerUserId: e.requestedBy };
 }
 
 const PUBLISH_FAILURES = {

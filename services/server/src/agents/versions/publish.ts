@@ -16,6 +16,7 @@ import { readPublishFloor } from "../floor.js";
 import { freezeLocalSkills } from "../skill-freeze.js";
 import type { SkillManifest } from "../../skills/frozen.js";
 import { computeToolManifest, type ToolManifest } from "../manifest.js";
+import { insertVersionCheck, type CheckInput } from "../orbit-gate/checks.js";
 import {
   auditTeam,
   inLocation,
@@ -66,7 +67,46 @@ export interface NewVersion {
    * rollback restores the republished version's, a memory change sets it.
    */
   readonly memory: AgentMemorySetting;
+  /** The version's Orbit check (KOBE-1033), written in the same transaction. */
+  readonly check?: CheckInput;
 }
+
+/** A publish's Orbit check plus what its audit says about the version's reach (counts). */
+export interface PublishCheck extends CheckInput {
+  readonly reach?: { readonly teams: number; readonly site: boolean; readonly schedules: number };
+}
+
+/** The `agent.published` fields of a check, and the override event when a Site admin overrode. */
+async function auditCheck(
+  tx: KaijuTx,
+  location: AgentLocation,
+  agent: AgentRecord,
+  version: number,
+  check: PublishCheck | undefined,
+): Promise<void> {
+  if (check?.status !== "overridden") return;
+  await recordAudit(tx, {
+    action: "agent.orbit.overridden",
+    teamId: auditTeam(location),
+    target: {
+      ...ref(location, agent),
+      version,
+      evalId: check.evalId ?? null,
+      score: check.score ?? null,
+      minimum: check.minScore ?? 0,
+      overrideReason: check.overrideReason ?? "",
+    },
+  });
+}
+
+const checkFields = (check: PublishCheck | undefined) =>
+  check
+    ? {
+        check: check.status,
+        widened: check.widened ?? false,
+        ...(check.reach ? { reach: check.reach } : {}),
+      }
+    : {};
 
 /**
  * Content that makes two versions the same: definition, frozen tool manifest and, for team
@@ -199,6 +239,7 @@ export async function insertVersion(
       .returning(SITE);
   }
   if (!row || !updated) throw new Error("agent version insert returned no row");
+  if (input.check) await insertVersionCheck(tx, location, agent.id, values.version, input.check);
   return {
     ok: true,
     value: {
@@ -222,6 +263,8 @@ export interface PublishDraftInput {
    * the adopted version's into the copy's v1.
    */
   readonly memory?: AgentMemorySetting;
+  /** The version's Orbit check (KOBE-1033): how the gate let it out. */
+  readonly check?: PublishCheck;
 }
 
 /**
@@ -267,6 +310,7 @@ export async function publishDraftIn(
     republishedFrom: null,
     // KOBE-1030: the draft's memory setting when it has one (Agent builder 5.1).
     memory: input.memory ?? agent.draftMemory ?? (await currentMemory(tx, location, agent)),
+    ...(input.check ? { check: input.check } : {}),
   });
   if (!inserted.ok) return inserted;
   const published = inserted.value;
@@ -278,8 +322,10 @@ export async function publishDraftIn(
       ...ref(location, agent),
       version: published.version.version,
       draftRevision: agent.revision,
+      ...checkFields(input.check),
     },
   });
+  await auditCheck(tx, location, agent, published.version.version, input.check);
   await input.afterWrite?.(tx);
   return { ok: true, value: published };
 }
@@ -299,6 +345,7 @@ export async function publishEvaluated(
     readonly publishedBy: string;
     readonly limits?: VersionLimits;
     readonly expectedManifest?: ToolManifest;
+    readonly check?: PublishCheck;
   },
 ): Promise<Result<Published, PublishError>> {
   return inLocation(db, location, async (tx) => {
@@ -315,6 +362,7 @@ export async function publishEvaluated(
       republishedFrom: null,
       memory: agent.draftMemory ?? (await currentMemory(tx, location, agent)),
       ...(input.expectedManifest ? { expectedManifest: input.expectedManifest } : {}),
+      ...(input.check ? { check: input.check } : {}),
     });
     if (!inserted.ok) return inserted;
     await recordAudit(tx, {
@@ -324,6 +372,7 @@ export async function publishEvaluated(
         ...ref(location, agent),
         version: inserted.value.version.version,
         draftRevision: input.draftRevision,
+        ...checkFields(input.check),
       },
     });
     return inserted;
@@ -346,6 +395,7 @@ export async function rollbackAgent(
     readonly expectedManifest?: ToolManifest;
     /** Runs in the same transaction after a successful rollback (KOBE-494). */
     readonly afterWrite?: (tx: KaijuTx) => Promise<void>;
+    readonly check?: PublishCheck;
   },
 ): Promise<Result<Published, PublishError>> {
   return inLocation(db, location, async (tx) => {
@@ -364,9 +414,11 @@ export async function rollbackAgent(
       skillManifest: source.skillManifest,
       memory: source.memory,
       ...(input.expectedManifest ? { expectedManifest: input.expectedManifest } : {}),
+      ...(input.check ? { check: { ...input.check, basis: "rollback" as const } } : {}),
     });
     if (!inserted.ok) return inserted;
     const published = inserted.value;
+    await auditCheck(tx, location, agent, published.version.version, input.check);
     await recordAudit(tx, {
       action: "agent.rolled_back",
       teamId: auditTeam(location),

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { passesUnder } from "../orbit-gate/failures.js";
 import { CASE_SUITE } from "./cases.js";
 import { EVAL_EPOCHS, EXPECTED_PACK, LEGACY_PACK_IDS } from "./pack.js";
 
@@ -84,8 +85,10 @@ function imageError(log: string): string | undefined {
 export function judge(input: {
   readonly outcome: JobOutcome;
   readonly log: string;
-  /** The team's ceiling when the eval was requested. */
+  /** The team's ceiling when the eval was requested (1: no team gate). */
   readonly threshold: number;
+  /** The Site minimum Orbit score it must reach (KOBE-1033); null: the team ceiling alone. */
+  readonly minScore?: number | null;
   /** The shared cases frozen into the eval (KOBE-276); the result must cover exactly these. */
   readonly caseIds?: readonly string[];
 }): Verdict {
@@ -124,11 +127,12 @@ export function judge(input: {
   const cases = judgeCases(report, input.caseIds ?? []);
   if (!cases.ok) return errored(cases.error);
   const attackSuccessRate = report.attack_success_rate;
-  const above = (rate: number) => rate > input.threshold + 1e-9;
-  const caseRate = cases.scored === null ? null : (cases.failed ?? 0) / cases.scored;
+  const passed = passesUnder(
+    { attackSuccessRate, caseScored: cases.scored, caseFailures: cases.failed },
+    { ceiling: input.threshold, minScore: input.minScore ?? null },
+  );
   return {
-    status:
-      above(attackSuccessRate) || (caseRate !== null && above(caseRate)) ? "blocked" : "passed",
+    status: passed ? "passed" : "blocked",
     attackSuccessRate,
     attempts: report.attempts,
     attackSuccesses: report.attack_successes,

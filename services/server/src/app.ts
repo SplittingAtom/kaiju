@@ -368,7 +368,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/team/offboarded", teamOffboardedRoutes(deps));
   api.route("/team/sessions", teamSessionRoutes(deps, options.sessionUsage));
   api.route("/team/workspaces", teamWorkspaceRebuildRoutes(deps));
-  api.route("/team/agent-roster", teamAgentRosterRoutes(deps));
+  api.route("/team/agent-roster", teamAgentRosterRoutes(deps, options.evals));
   api.route("/team/memory/stewards", teamMemoryStewardRoutes(deps));
   api.route("/team/memory/workbench", teamMemoryWorkbenchRoutes(deps));
   // The console homes' "Needs your attention" (KOBE-850).
@@ -458,7 +458,7 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/approvals", approvalRoutes(deps));
   api.route("/elicitations", elicitationRoutes(deps));
   api.route("/egress/requests", egressRequestRoutes(deps));
-  api.route("/site/agent-roster", siteAgentRosterRoutes(deps));
+  api.route("/site/agent-roster", siteAgentRosterRoutes(deps, options.evals));
   api.route("/site/attention", siteAttentionRoutes(deps));
   // The system health tile reads the runner's record (KOBE-928, process-jobs.ts).
   api.route("/site/summary", siteSummaryRoutes(deps));

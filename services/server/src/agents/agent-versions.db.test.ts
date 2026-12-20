@@ -132,7 +132,17 @@ describe("publish (D19, D8)", () => {
     expect(await audited("agent.published", id)).toEqual([
       {
         team_id: finance,
-        target: { agentId: id, scope: "team", slug: "analyst", version: 1, draftRevision: 1 },
+        target: {
+          agentId: id,
+          scope: "team",
+          slug: "analyst",
+          version: 1,
+          draftRevision: 1,
+          // KOBE-1033: no Orbit on this site (no eval image), so the version is Not evaluated.
+          check: "not_evaluated",
+          widened: false,
+          reach: { teams: 1, site: false, schedules: 0 },
+        },
       },
     ]);
   });
