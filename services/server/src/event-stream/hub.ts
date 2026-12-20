@@ -1,6 +1,7 @@
 import { createListenClient, type ListenClient } from "../pg-listen.js";
 import {
   decodeAccessHint,
+  decodeAgentDraftHint,
   decodeHint,
   decodeSkillDraftHint,
   decodeWorkspaceAccessHint,
@@ -42,6 +43,11 @@ export interface RunEventHub {
    * The stream's slot is a workspace slot of its user ({@link acquireWorkspaceSlot}).
    */
   subscribeSkillDraft(draftId: string, subscriber: WorkspaceHubSubscriber): () => void;
+  /**
+   * The same for one agent draft's change stream (KOBE-1030): `changed` on each `ad:<agent>` hint.
+   * The stream's slot is a workspace slot of its user ({@link acquireWorkspaceSlot}).
+   */
+  subscribeAgentDraft(agentId: string, subscriber: WorkspaceHubSubscriber): () => void;
   /** Reserves one of the user's concurrent stream slots on this replica; null when at the cap. */
   acquireSlot(userId: string): (() => void) | null;
   /**
@@ -55,6 +61,9 @@ export interface RunEventHub {
   readonly size: number;
   close(): Promise<void>;
 }
+
+/** Agent draft streams share the draft map under their own prefix (no clash with skill drafts). */
+const agentDraftKey = (agentId: string) => `agent:${agentId}`;
 
 export type HubState = "idle" | "connecting" | "listening" | "down" | "closed";
 
@@ -204,6 +213,12 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
       if (watchers) for (const s of [...watchers]) s.changed();
       return;
     }
+    const agentDraft = decodeAgentDraftHint(payload);
+    if (agentDraft !== undefined) {
+      const watchers = byDraft.get(agentDraftKey(agentDraft));
+      if (watchers) for (const s of [...watchers]) s.changed();
+      return;
+    }
     const workspaceAccess = decodeWorkspaceAccessHint(payload);
     if (workspaceAccess !== undefined) {
       const watchers = byUser.get(workspaceAccess);
@@ -321,6 +336,13 @@ export function createRunEventHub(options: HubOptions): RunEventHub {
         return () => undefined;
       }
       return register(byDraft, draftId, subscriber);
+    },
+    subscribeAgentDraft(agentId, subscriber) {
+      if (closed) {
+        queueMicrotask(() => subscriber.close());
+        return () => undefined;
+      }
+      return register(byDraft, agentDraftKey(agentId), subscriber);
     },
     acquireSlot: (userId) => takeSlot(slots, userId, opts.maxStreamsPerUser),
     acquireWorkspaceSlot: (userId) =>

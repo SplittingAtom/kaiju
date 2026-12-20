@@ -158,6 +158,8 @@ export function agentDetail(agent: AgentRecord, access: AgentAccess) {
     ...agentSummary(agent, access),
     frontmatter: agent.frontmatter,
     prompt: agent.prompt,
+    /** The draft's memory setting (KOBE-1030); null: the current version's. */
+    draftMemory: agent.draftMemory,
   };
 }
 

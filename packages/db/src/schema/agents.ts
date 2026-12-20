@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   check,
   foreignKey,
+  index,
   integer,
   jsonb,
   pgEnum,
@@ -68,7 +69,20 @@ const definitionColumns = () => ({
    */
   forkedFromAgentId: uuid(),
   forkedFromVersion: integer(),
+  /**
+   * The draft's memory setting (KOBE-1030, Agent builder 5.1): `all`, `notes_only` or `off`,
+   * published with the next version; null keeps the current version's setting.
+   */
+  draftMemory: text().$type<AgentVersionMemorySetting>(),
+  /**
+   * The agent turn holding the draft (KOBE-1030, Agent builder 5.2): while that run is active,
+   * member edits are held and applied after it. No foreign key: runs are a team table purged by
+   * retention; a purged or ended run holds nothing.
+   */
+  builderRunId: uuid(),
 });
+
+const DRAFT_MEMORY_CHECK = "IN ('all', 'notes_only', 'off')";
 
 /** Team table: agents published to a team by its Builders and Team admins (D8, D19). */
 export const teamAgents = pgTable(
@@ -112,6 +126,14 @@ export const teamAgents = pgTable(
       sql`${t.forkedFromVersion} IS NULL OR (${t.forkedFromAgentId} IS NOT NULL AND ${t.forkedFromVersion} > 0)`,
     ),
     check("team_agents_revision_positive", sql`${t.revision} > 0`),
+    check(
+      "team_agents_draft_memory",
+      sql`${t.draftMemory} IS NULL OR ${t.draftMemory} ${sql.raw(DRAFT_MEMORY_CHECK)}`,
+    ),
+    // The agent turn listener finds the drafts a run held by this key.
+    index("team_agents_builder_run_idx")
+      .on(t.teamId, t.builderRunId)
+      .where(sql`${t.builderRunId} IS NOT NULL`),
     check(
       "team_agents_current_version_positive",
       sql`${t.currentVersion} IS NULL OR ${t.currentVersion} > 0`,
@@ -158,6 +180,11 @@ export const siteAgents = pgTable(
      * provenance: the team may be deleted later (the agent is then unrunnable).
      */
     boundTeamId: uuid(),
+    /**
+     * The team of the run in `builder_run_id` (KOBE-1030): runs are a team table, so a personal or
+     * gallery draft names the team whose run holds it. Set and cleared with `builder_run_id`.
+     */
+    builderTeamId: uuid(),
     ...definitionColumns(),
   },
   (t): PgTableExtraConfigValue[] => [
@@ -212,6 +239,17 @@ export const siteAgents = pgTable(
       sql`jsonb_typeof(${t.frontmatter}) = 'object' AND octet_length(${t.frontmatter}::text) <= ${sql.raw(String(FRONTMATTER_MAX_BYTES))}`,
     ),
     check("site_agents_revision_positive", sql`${t.revision} > 0`),
+    check(
+      "site_agents_draft_memory",
+      sql`${t.draftMemory} IS NULL OR ${t.draftMemory} ${sql.raw(DRAFT_MEMORY_CHECK)}`,
+    ),
+    check(
+      "site_agents_builder_turn",
+      sql`(${t.builderRunId} IS NULL) = (${t.builderTeamId} IS NULL)`,
+    ),
+    index("site_agents_builder_run_idx")
+      .on(t.builderRunId)
+      .where(sql`${t.builderRunId} IS NOT NULL`),
     check(
       "site_agents_current_version_positive",
       sql`${t.currentVersion} IS NULL OR ${t.currentVersion} > 0`,

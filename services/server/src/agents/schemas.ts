@@ -15,8 +15,13 @@ export const createMetaSchema = z
 /** Meta when a site admin creates (or imports) a gallery agent. */
 export const galleryCreateMetaSchema = z.object({ slug: agentSlugSchema.optional() }).strict();
 
-/** Replacing a draft takes no meta: slugs are immutable. */
-export const updateMetaSchema = z.object({}).strict();
+/**
+ * Replacing a draft: slugs are immutable; `memory` sets the draft's memory setting (KOBE-1030,
+ * Agent builder 5.1; null: as the current version), absent keeps it.
+ */
+export const updateMetaSchema = z
+  .object({ memory: agentMemorySettingSchema.nullable().optional() })
+  .strict();
 
 /**
  * `POST /v1/agents/:id/fork` (KOBE-568, AR16): a fork is always a personal agent of the caller's;

@@ -130,6 +130,12 @@ such as `mcp.kobe.team_level_changed` and `skill.kobe.published` are not renamed
 | `agent.customized` | site | `agentId`, `scope` (gallery), `slug`, `fromGeneration` | A site admin's first draft save or publish of a seeded gallery agent detached it from the repository definition; the seed skips it from now on (KOBE-494) |
 | `agent.dangerous_mode.changed` | any | `agentId`, `scope`, `slug`, `enabled` | A create, import, draft update or fork turned the admin-only Dangerous approval mode on or off (AC1, KOBE-476) |
 | `agent.deleted` | any | `agentId`, `scope`, `slug` | Never-published agent deleted (a published one is archived) |
+| `agent.draft.owner_switched` | team | `agentId`, `scope` (team), `slug`, `fromScope` (personal), `fromSlug` | Make team-owned: a never-published personal draft moved to the team with its revisions and held changes, keeping its id (Agent builder AGB-1, KOBE-1030) |
+| `agent.draft.restored` | any | `agentId`, `scope`, `slug`, `draftRevision`, `restoredFrom`, `undo` | A kept draft revision put back as a new revision, by Undo (`undo: true`) or a restore (KOBE-1030) |
+| `agent.draft.revised` | any | `agentId`, `scope`, `slug`, `draftRevision`, `authorKind` (member, agent), `fields`, `runId?` | A draft revision: a member's edit, held edits applied after an agent turn, or an agent's change in a run (`runId`); field names only, never values (KOBE-1030) |
+| `agent.draft.widening_confirmed` | any | `agentId`, `scope`, `slug`, `setting`, `draftRevision` | A member confirmed an agent's pending widening change, applied as a member revision (KOBE-1030) |
+| `agent.draft.widening_dismissed` | any | `agentId`, `scope`, `slug`, `setting` | A member dismissed an agent's pending widening change (KOBE-1030) |
+| `agent.draft.widening_proposed` | any | `agentId`, `scope`, `slug`, `setting`, `added`, `runId` | An agent's draft change widened tools, connectors, approval mode or memory: held until a member confirms it (KOBE-1030) |
 | `agent.eval.finished` | team | `agentId`, `scope`, `slug`, `evalId`, `status` (passed, blocked, errored), `attackSuccessRate` | The eval ended: passed (then published), blocked above the threshold, or errored (fail closed) |
 | `agent.eval.requested` | team | `agentId`, `scope`, `slug`, `evalId`, `draftRevision` | Publish ran the Orbit eval first because the team's gate is on (KOBE-93) |
 | `agent.eval.settings_changed` | team | `enabled`, `maxAttackSuccessRate` | A team admin changed the eval gate switch or its threshold (KOBE-93) |

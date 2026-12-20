@@ -47,6 +47,8 @@ export const agentDetailProps: Readonly<Record<string, JsonSchema>> = {
   ...agentSummaryProps,
   frontmatter: agentFrontmatter,
   prompt: str,
+  /** KOBE-1030: the draft's memory setting; null follows the current version. */
+  draftMemory: nullable(oneOfStrings(...AGENT_MEMORY_SETTINGS)),
 };
 
 export const agentSummary = obj(agentSummaryProps);
