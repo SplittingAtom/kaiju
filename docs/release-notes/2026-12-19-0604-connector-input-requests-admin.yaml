@@ -1,0 +1,5 @@
+title: Choose which connectors may ask members for input
+summary: Site admins can turn off "Let this connector ask members for input" per connector, and set how long a question waits (1 to 30 minutes) in System settings.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+icon: settings

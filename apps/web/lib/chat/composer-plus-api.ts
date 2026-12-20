@@ -57,10 +57,25 @@ export function setThreadConnector(
   });
 }
 
+/**
+ * KOBE-1019 (MS-8): a connector skill left out of runs here because its member cannot use the
+ * connector (off here, turned off in the conversation, or no credential). Older servers omit it.
+ */
+export interface UnavailableChatSkill {
+  readonly name: string;
+  readonly reason: "connector_unusable";
+  readonly connector: string;
+}
+
 export function listChatSkills(
   teamId: string,
   at: { readonly threadId: string } | { readonly agentId: string | null },
-): Promise<ApiResult<{ readonly skills: readonly { readonly name: string }[] }>> {
+): Promise<
+  ApiResult<{
+    readonly skills: readonly { readonly name: string }[];
+    readonly unavailable?: readonly UnavailableChatSkill[];
+  }>
+> {
   const path =
     "threadId" in at
       ? `/v1/threads/${enc(at.threadId)}/skills`

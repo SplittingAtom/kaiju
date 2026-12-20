@@ -177,6 +177,28 @@ export const SKILLS_EVENT_DOCS = {
     fields: "`membersMayAddCatalog?`, `buildersMayInstallCatalog?`, `buildersMayPromote?`",
     when: "A Team admin changed the team's catalog switches; only the changed ones (KOBE-316)",
   },
+  "skill.connector.added": {
+    fields:
+      "`skillId`, `name`, `connectorId`, `connectorName`, `semver`, `reason` (approved, connector_on, skill_back, turned_on)",
+    when: "The connector sync installed a connector skill in the Workspace, On by default at Track latest (system actor, KOBE-1019, Skills over MCP)",
+  },
+  "skill.connector.name_conflict": {
+    fields: "`skillId`, `name`, `connectorId`, `connectorName`",
+    when: "The connector sync skipped the Workspace: one of its own skills has the connector skill's name (system actor, KOBE-1019)",
+  },
+  "skill.connector.opted_in": {
+    fields: "`skillId`, `name`, `connectorId`, `connectorName`",
+    when: "A Workspace admin turned a connector skill on again here, clearing the Workspace's opt-out (KOBE-1019)",
+  },
+  "skill.connector.opted_out": {
+    fields: "`skillId`, `name`, `connectorId`, `connectorName`, `reasonGiven`",
+    when: "A Workspace admin turned a connector skill off in this Workspace: a sticky opt-out the connector sync keeps (KOBE-1019); the reason is stored, not here",
+  },
+  "skill.connector.removed": {
+    fields:
+      "`skillId`, `name`, `connectorId`, `connectorName`, `reason` (connector_off, connector_removed, skill_gone, skill_rejected, skill_archived)",
+    when: "The connector sync removed a connector skill's install from the Workspace (system actor, KOBE-1019)",
+  },
   "skill.default.applied": {
     fields:
       "`skillId`, `name`, `change` (installed, converted, optout_cleared, moved, name_conflict), `semver?`",

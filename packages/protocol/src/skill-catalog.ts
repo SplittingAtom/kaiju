@@ -20,8 +20,11 @@ export type SkillPinMode = (typeof SKILL_PIN_MODES)[number];
 export const SKILL_ACCESS_MODES = ["available", "default_on", "required", "hidden"] as const;
 export type SkillAccessMode = (typeof SKILL_ACCESS_MODES)[number];
 
-/** Why a team has an install: a Team admin or Builder chose it, or the Default tag put it there. */
-export const SKILL_INSTALL_ORIGINS = ["team", "default_tag"] as const;
+/**
+ * Why a team has an install: a Team admin or Builder chose it, the Default tag put it there, or it
+ * came with its connector (KOBE-1019, Skills over MCP MS-2; the connector sync's, never by hand).
+ */
+export const SKILL_INSTALL_ORIGINS = ["team", "default_tag", "connector"] as const;
 export type SkillInstallOrigin = (typeof SKILL_INSTALL_ORIGINS)[number];
 
 /** Tags (SK5): system tags are a fixed, code-defined set; topic tags a Site-managed vocabulary. */

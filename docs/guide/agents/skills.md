@@ -30,6 +30,13 @@ Open **Skills** in the top bar (`/me/skills`). It has four tabs:
 In a conversation, **+** → **Skills** shows the skills available to you there. An agent can also
 name the skills it loads (see [Agents](agents.md)).
 
+Some skills come with a connector: a site admin approves the skills a connector ships, and they
+are then added to every Workspace that has that connector on, **On by default**, and removed when
+the connector is turned off there. They show as _Connector_ · _skill_ with a **From connector**
+badge, always run the version the site admin approved last, and load only in runs where you can
+use their connector (see [Skills from connectors](../connectors-and-apps.md#skills-from-connectors)).
+You can turn one off for yourself like any other skill on by default.
+
 Kaiju installs its own skills in every team, **On by default**. One of them, **kaiju-guide**, makes
 the agent answer questions about Kaiju from this guide (read through the built-in Kaiju connector's
 docs tools, with no internet access) and cite the pages it used. Ask "How do I…" in any
@@ -272,7 +279,13 @@ choices for this workspace. They apply from your next run:
 - a team admin can **Disable personal skills in this team** (on the Skill review page). Your
   personal skills are then left out there, and you see a notice.
 
-**4. The agent does not use it.** An agent set to **Use only the listed skills** loads no others.
+**4. Its connector is not usable here.** A skill that came with a connector loads only in a run
+where you can use that connector: it is on in this Workspace, not turned off in the conversation
+(**+** → **Connectors**), and you have the sign-in or key it needs (or the site or Workspace
+provides one). Otherwise **+** → **Skills** shows it greyed with "needs the _Connector_ connector",
+and an agent that names it reports it was left out because the connector is not connected.
+
+**5. The agent does not use it.** An agent set to **Use only the listed skills** loads no others.
 A published team agent keeps the skill versions it was published with: a newly approved version
 reaches that agent only after it is published again.
 

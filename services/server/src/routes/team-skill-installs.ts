@@ -11,6 +11,7 @@ import {
   uninstallCatalogSkill,
 } from "../skills/team-installs.js";
 import { skillInstallDiff, skillInstallUpdates } from "../skills/skill-install-updates.js";
+import { turnOffConnectorSkill, turnOnConnectorSkill } from "../connectors/skill-sync/workspace.js";
 import { semverSchema } from "../skills/semver.js";
 import { teamRoleAllows } from "../authz/permissions.js";
 import { REQUIRED_WARN_AT } from "../skills/access.js";
@@ -30,6 +31,13 @@ function parseOptionalJson(text: string): unknown {
 const SKILL_INSTALL_MISSING = {
   code: "not_found",
   message: "The team has no install of that skill.",
+};
+
+const CONNECTOR_SKILL_MISSING = { code: "not_found", message: "No connector skill with that id." };
+const CONNECTOR_SKILL_FIXED = {
+  code: "connector_skill",
+  message:
+    "Skills from a connector come and go with the connector: use Turn off in this Workspace instead.",
 };
 
 type Ctx = Context<{ Variables: TeamVariables }>;
@@ -177,7 +185,49 @@ export function teamSkillInstallRoutes(deps: ServerDeps): Hono<{ Variables: Team
         userId: c.get("user").id,
         ...(body.data.reason ? { reason: body.data.reason } : {}),
       });
-      return r.ok ? c.json({ optedOut: r.optedOut }) : c.json(SKILL_INSTALL_MISSING, 404);
+      if (r.ok) return c.json({ optedOut: r.optedOut });
+      if (r.code === "connector_skill") return c.json(CONNECTOR_SKILL_FIXED, 409);
+      return c.json(SKILL_INSTALL_MISSING, 404);
+    },
+  );
+
+  // Connector skills (KOBE-1019, MS-2): they follow their connector; a Workspace admin can only
+  // turn one off here (a sticky opt-out, with an optional reason) and on again.
+  app.post(
+    "/connector-skills/:skillId/turn-off",
+    requireTeamPermission("team.skills.installs.manage"),
+    async (c) => {
+      const id = param(c, "skillId", idSchema);
+      const text = await c.req.text().catch(() => "");
+      const body = uninstallSkillSchema.safeParse(parseOptionalJson(text));
+      if (!id.success || !body.success)
+        return invalidRequest(c, "Send an optional reason of up to 500 characters.");
+      const r = await turnOffConnectorSkill(db, {
+        teamId: c.get("team").id,
+        skillId: id.data,
+        userId: c.get("user").id,
+        ...(body.data.reason ? { reason: body.data.reason } : {}),
+      });
+      return r.ok ? c.json({ state: r.state }) : c.json(CONNECTOR_SKILL_MISSING, 404);
+    },
+  );
+
+  app.post(
+    "/connector-skills/:skillId/turn-on",
+    requireTeamPermission("team.skills.installs.manage"),
+    async (c) => {
+      const id = param(c, "skillId", idSchema);
+      if (!id.success) return c.json(CONNECTOR_SKILL_MISSING, 404);
+      const r = await turnOnConnectorSkill(db, { teamId: c.get("team").id, skillId: id.data });
+      return r.ok
+        ? c.json({ state: r.state })
+        : c.json(
+            {
+              code: "not_found",
+              message: "That connector skill is not turned off in this Workspace.",
+            },
+            404,
+          );
     },
   );
 

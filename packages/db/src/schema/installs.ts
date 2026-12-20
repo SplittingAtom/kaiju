@@ -25,7 +25,12 @@ import { teams } from "./teams.js";
 
 export const skillPinMode = pgEnum("skill_pin_mode", ["pinned", "within_major", "latest"]);
 export type SkillPinModeValue = (typeof skillPinMode.enumValues)[number];
-export const skillInstallOrigin = pgEnum("skill_install_origin", ["team", "default_tag"]);
+export const skillInstallOrigin = pgEnum("skill_install_origin", [
+  "team",
+  "default_tag",
+  // KOBE-1019 (MS-2): installed with its connector by the connector sync; never by hand.
+  "connector",
+]);
 
 const REASON_MAX = 500;
 const ts = () => timestamp({ withTimezone: true });
@@ -43,7 +48,11 @@ export const teamSkillInstalls = pgTable(
     versionId: uuid().notNull(),
     pinMode: skillPinMode().notNull(),
     access: skillAccess().notNull(),
-    /** `default_tag`: made by the Default tag (SK6); the team's later changes stick. */
+    /**
+     * `default_tag`: made by the Default tag (SK6); the team's later changes stick. `connector`:
+     * made by the connector sync (KOBE-1019, MS-2): On by default, Track latest, by Kaiju; the
+     * Workspace admin can only turn it off (`team_skill_optouts`), never change it.
+     */
     origin: skillInstallOrigin().notNull().default("team"),
     // Users are deactivated, never deleted (NO ACTION); a Default install names who tagged it,
     // or no one when Kaiju's own Default sync made it (`by_kobe`, KOBE-317).
@@ -68,10 +77,20 @@ export const teamSkillInstalls = pgTable(
     }),
     index("team_skill_installs_skill_idx").on(t.skillId),
     check("team_skill_installs_by_kobe", sql`${t.byKobe} = (${t.installedBy} IS NULL)`),
+    // A connector skill's install is the connector sync's own (MS-2): access and pin mode fixed.
+    check(
+      "team_skill_installs_connector",
+      sql`${t.origin}::text <> 'connector' OR (${t.access} = 'default_on' AND ${t.pinMode} = 'latest'
+        AND ${t.installedBy} IS NULL)`,
+    ),
   ],
 );
 
-/** Team table: a sticky opt-out of a Default skill (SK7); Default syncs skip it. */
+/**
+ * Team table: a sticky opt-out of a Default skill (SK7), or a Workspace admin's Turn off of a
+ * connector skill (KOBE-1019, MS-2); the Default and connector syncs skip it. Kept across
+ * connector off/on and re-approvals; dropped only with the Workspace (or a Turn on again).
+ */
 export const teamSkillOptouts = pgTable(
   "team_skill_optouts",
   {

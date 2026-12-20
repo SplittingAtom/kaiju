@@ -6,12 +6,14 @@ export const connectors = defineDomain({
   // each user's own API-key grant for it (KOBE-108; sealed with the KOBE-107 envelope).
   // A conversation's connectors turned off by its owner (KOBE-451). A team admin's grant letting one
   // MCP App call one write tool (KOBE-642).
+  // A connector's requests for a member's input during a call (KOBE-986): they follow their run.
   // Connector tasks parked for a conversation (KOBE-987, MCP Tasks extension).
   team: [
     "team_connectors",
     "connector_grants",
     "thread_connectors_off",
     "app_tool_grants",
+    "mcp_elicitations",
     "connector_tasks",
   ],
   // A member's own credential for a connector, set once for the whole Site and used in every
@@ -24,6 +26,7 @@ export const connectors = defineDomain({
     "connector_skills",
     "connector_prompts",
     "connector_skill_reviews",
+    "connector_skill_syncs",
   ],
   grants: {
     // The connector registry (site admins, KOBE-59): server URL, auth kind, pinned tools; no
@@ -46,6 +49,9 @@ export const connectors = defineDomain({
     // digests and sizes as fetched and the scan; the bytes live in the object store by digest.
     // No team data; they cascade with the skill.
     connector_skill_reviews: ALL_PRIVILEGES,
+    // Connector sync jobs (KOBE-1019, MS-D): connector id, cursor and counts; no team data (the
+    // cursor is a team id used only as a position). Kept as the record.
+    connector_skill_syncs: ["SELECT", "INSERT", "UPDATE"],
   },
   teamReferencing: {},
 });

@@ -134,3 +134,50 @@ describe("progress reports (KOBE-985)", () => {
     expect(answer).toMatchObject({ ok: true, value: { progress: { ticket: "tkt" } } });
   });
 });
+
+describe("connector input requests (KOBE-986)", () => {
+  it("posts requests and polls; 200 is the answer, 409 ended, anything else unavailable", async () => {
+    const sent: { path: string; body: unknown }[] = [];
+    let reply: () => Response = () =>
+      Response.json({
+        status: "pending",
+        id: "0b6f1c2e-6d1a-4c56-9a43-1f0e2d3c4b5a",
+        expires_at: "x",
+      });
+    const server = createPolicyServer({
+      baseUrl: "http://server:8082",
+      internalKey: "k".repeat(40),
+      timeoutMs: 1_000,
+      fetch: (async (url: unknown, init?: RequestInit) => {
+        sent.push({ path: new URL(String(url)).pathname, body: JSON.parse(String(init?.body)) });
+        return reply();
+      }) as typeof fetch,
+    });
+    const request = { method: "elicitation/create", params: { message: "?" } };
+    expect(
+      await server.createElicitation?.("tok", "c-1", { ticket: "t", request, max_wait_ms: 5 }),
+    ).toMatchObject({ status: "pending" });
+    reply = () =>
+      Response.json({ status: "answered", action: "accept", by: "member", content: { a: 1 } });
+    expect(await server.pollElicitation?.("tok", "c-1", "e-1", "t")).toEqual({
+      status: "answered",
+      action: "accept",
+      by: "member",
+      content: { a: 1 },
+    });
+    reply = () => new Response(null, { status: 409 });
+    expect(await server.pollElicitation?.("tok", "c-1", "e-1", "t")).toEqual({ status: "ended" });
+    reply = () => Response.json({ status: "weird" });
+    expect(await server.pollElicitation?.("tok", "c-1", "e-1", "t")).toEqual({
+      status: "unavailable",
+    });
+    expect(sent.map((s) => s.path)).toEqual([
+      "/internal/v1/mcp/connectors/c-1/elicitations",
+      "/internal/v1/mcp/connectors/c-1/elicitations/e-1",
+      "/internal/v1/mcp/connectors/c-1/elicitations/e-1",
+      "/internal/v1/mcp/connectors/c-1/elicitations/e-1",
+    ]);
+    expect(sent[0]?.body).toEqual({ ticket: "t", request, max_wait_ms: 5 });
+    expect(sent[1]?.body).toEqual({ ticket: "t" });
+  });
+});

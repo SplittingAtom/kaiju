@@ -39,6 +39,7 @@ import {
 } from "../../../routes/workspace-proposal-frame.js";
 import { runUsageSchema } from "../../usage.js";
 import { named, untyped, type CatalogDetail } from "../build.js";
+import { elicitationAnswerSchema, elicitationViewSchema } from "@kaiju/protocol";
 import { any, arr, bool, nullable, obj, oneOfStrings, str, uuid } from "../json.js";
 
 /**
@@ -63,7 +64,16 @@ const chatConnector = obj({
   problem: nullable(obj({ code: oneOfStrings(...CONNECTOR_PROBLEMS), message: str, fix: str })),
 });
 const ChatConnectors = untyped("ChatConnectorList", obj({ connectors: arr(chatConnector) }));
-const SkillNames = untyped("EffectiveSkillList", obj({ skills: arr(obj({ name: str })) }));
+const SkillNames = untyped(
+  "EffectiveSkillList",
+  obj({
+    skills: arr(obj({ name: str })),
+    // KOBE-1019 (MS-8): connector skills left out because their connector is not usable here.
+    unavailable: arr(
+      obj({ name: str, reason: oneOfStrings("connector_unusable"), connector: str }),
+    ),
+  }),
+);
 
 const appResultView = obj({
   result_ref: uuid,
@@ -91,6 +101,11 @@ const teamQuery = {
 };
 
 export const threadsDetails: Readonly<Record<string, CatalogDetail>> = {
+  "post /v1/elicitations/{id}": {
+    body: named("ElicitationAnswerBody", elicitationAnswerSchema),
+    response: named("Elicitation", elicitationViewSchema),
+    errors: ["400", "404", "409"],
+  },
   "post /v1/context-starters": {
     body: named("ContextStartersBody", contextStartersRequestSchema),
     response: named("ContextStarters", contextStartersResponseSchema),

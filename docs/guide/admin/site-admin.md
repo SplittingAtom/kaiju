@@ -521,7 +521,17 @@ whether one stopped (see the install guide's "Workspace deletion").
   `:port`, no path, at most 32. For example `https://*.app.example.com`. Any other https link an
   app asks to open shows the member "This app wants to open _host_. Open?" first; other schemes
   never open. Each open is recorded (`mcp.app_link_opened`, host only), and each change of the
-  list (`mcp.connector.link_origins_set`).
+  list (`mcp.connector.link_origins_set`). The same origins may also be offered when the
+  connector asks a member to open a page during a tool call (below).
+- **Asking members for input.** **Let this connector ask members for input** (on by default) lets
+  the connector's server ask the member a question during a tool call: a confirmation, a short
+  form or a page to open, shown on the call's card (see
+  [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
+  Off, Kaiju does not offer the server that feature, so its tools must work without asking. The
+  pages it may ask members to open are https pages on the connector's own domain and the
+  **App links** origins above; Kaiju declines any other page, and any form asking for a password,
+  token or key. Each change of the switch is recorded (`mcp.connector.elicitation_set`), and each
+  answered question (`mcp.elicitation.answered`: how and by whom, never the question or answer).
 - **Prompts.** **Prompts of** _connector_ in a connector's details lists the prompts its server
   offers (MCP prompts), each with its title, description and fields. Kaiju checks them with the
   tools and pins each prompt's definition. A new prompt shows **Awaiting review**; a prompt you
@@ -754,7 +764,10 @@ whether one stopped (see the install guide's "Workspace deletion").
   1 to 10,000 each; they apply to the next call, and every change is audited. **Git
   connections**: whether Workspaces may connect git organizations (on by default; off stops every
   connection without deleting it) and the **allowed git hosts** (empty allows any host); see
-  [Git organizations](git-organizations.md#site-admins-allow-git-connections-and-limit-hosts).
+  [Git organizations](git-organizations.md#site-admins-allow-git-connections-and-limit-hosts). **Connector input requests: wait for an answer (minutes)**: how long a
+  question a connector asks a member during a tool call waits before Kaiju declines it, 1 to 30,
+  default 10; a tool call's own shorter time limit wins (see
+  [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
 - **Isolation**: whether agents can run. Kaiju refuses to run agents unless the cluster offers a
   gVisor or Kata sandbox runtime; this page shows the check and how to fix it.
 - **Backup and restore**: how to back up and restore the site, and the last restore.

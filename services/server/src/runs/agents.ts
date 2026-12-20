@@ -26,6 +26,7 @@ import {
 } from "./run-mcp.js";
 import type { AgentResolution, AgentResolutionInput, RunAgentResolver } from "./seams.js";
 import { connectorsOffIn } from "../connectors/thread-connectors.js";
+import { gateConnectorSkills } from "./connector-skill-gate.js";
 import { gitRunServer } from "../git-tools/run.js";
 import { kaijuRunServer } from "../kaiju-mcp/run.js";
 import { kaijuBuiltinName } from "../kaiju-mcp/access.js";
@@ -254,14 +255,21 @@ export const PINNED_AGENTS: RunAgentResolver = {
     // KOBE-451: the connectors the owner turned off for this thread are not connected for it.
     const off = await connectorsOffIn(tx, input.teamId, input.threadId);
     const offNames = new Set(connectorRows.filter((r) => off.has(r.id)).map((r) => r.name));
+    const usableNames = new Set(connectedConnectors.filter((name) => !offNames.has(name)));
+    // MS-8 (KOBE-1019): a connector skill loads only where its member can use the connector.
+    const gated = await gateConnectorSkills(
+      tx,
+      skills,
+      new Set(connectorRows.filter((r) => usableNames.has(r.name)).map((r) => r.id)),
+    );
     const resolved = resolveEffective(
       buildResolveInput({
-        connectedConnectors: connectedConnectors.filter((name) => !offNames.has(name)),
+        connectedConnectors: [...usableNames],
         frontmatter,
         versionMode: pinned.version.toolManifest.approval_mode.effective,
         floor,
         team,
-        skills,
+        skills: gated.facts,
       }),
     );
     if (!resolved.ok) return { ok: false, error: resolved.error };
@@ -352,6 +360,7 @@ export const PINNED_AGENTS: RunAgentResolver = {
       omissions,
       mcp,
       ...(skillRefs.length > 0 ? { skillRefs } : {}),
+      ...(gated.leftOut.length > 0 ? { connectorSkillsLeftOut: gated.leftOut } : {}),
       ...(Object.keys(config).length > 0 ? { config } : {}),
     };
   },

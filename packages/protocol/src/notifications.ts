@@ -117,6 +117,14 @@ export const NOTIFICATION_KINDS = [
   "git.conversion.failed",
   "git.connection.token_expiring",
   /**
+   * KOBE-986 (EL-1, EL-1b): a connector asked for input during a call of a run nobody was watching
+   * (scheduled, auto mode or a skill eval), and Kaiju answered for the member: declined, or
+   * accepted a confirm-only request their remembered approval or a team allow rule covers. Told to
+   * the run's member; names the thread and run (schedule only for a scheduled run), the
+   * connector, the tool, the kind of request and how it was answered. Never the request's text.
+   */
+  "connector.input.answered",
+  /**
    * A parked connector task failed or expired (KOBE-1024, TK-2): told once to the member whose
    * conversation it is; names the conversation (`thread_id`), the connector and the short reason.
    */
@@ -228,6 +236,25 @@ export const notificationSchema = z
     git_connection_name: z.string().min(1).max(200).optional(),
     git_expires_at: timestampSchema.optional(),
     /**
+     * `connector.input.answered` (KOBE-986): the connector (`connector_name`, shared with the
+     * task kinds below), Pi's tool name, the kind of request (`confirm` = a form without fields),
+     * how it was answered and why.
+     */
+    tool: z.string().min(1).max(256).optional(),
+    input_mode: z.enum(["form", "confirm", "url"]).optional(),
+    input_action: z.enum(["accept", "decline"]).optional(),
+    input_reason: z
+      .enum([
+        "secret_fields",
+        "url_not_allowed",
+        "unsupported_request",
+        "unattended",
+        "remembered_approval",
+        "allow_rule",
+        "not_shown",
+      ])
+      .optional(),
+    /**
      * `mcp.task.*` (KOBE-1024): the task, its connector's name, why it failed (a stored code) and
      * the connector's own short words when it gave some (cut to 120 characters). No result content.
      */
@@ -246,6 +273,20 @@ export const notificationSchema = z
         (DELETION_NOTIFICATION_KINDS as readonly string[]).includes(n.kind) !==
         (n.delete_after !== undefined)
       ) {
+        return false;
+      }
+      const input = n.kind === "connector.input.answered";
+      if (input !== (n.connector_name !== undefined && n.input_action !== undefined)) return false;
+      if (input) {
+        return (
+          n.thread_id !== null &&
+          n.run_id !== null &&
+          n.skill_id === undefined &&
+          n.connector_task_id === undefined &&
+          !hasGitFields(n)
+        );
+      }
+      if (n.tool !== undefined || n.input_mode !== undefined || n.input_reason !== undefined) {
         return false;
       }
       const task = (CONNECTOR_TASK_NOTIFICATION_KINDS as readonly string[]).includes(n.kind);

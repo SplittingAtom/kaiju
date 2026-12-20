@@ -86,7 +86,15 @@ export interface TeamConnector {
    * while not enabled). Off: a member needs a credential for this Workspace. Older servers omit it.
    */
   readonly memberSiteCredentials?: boolean;
+  /**
+   * KOBE-1019 (Skills over MCP): its approved skills, which come with it into the Workspace and
+   * leave with it. Older servers omit it.
+   */
+  readonly skills?: number;
 }
+
+/** "3 skills" / "1 skill". */
+export const skillCount = (n: number): string => `${n} ${n === 1 ? "skill" : "skills"}`;
 
 /** The switch, treating an older server's missing field as the default (on). */
 export const allowsSiteCredentials = (c: TeamConnector): boolean =>

@@ -23,6 +23,8 @@ export interface PersonalChoice {
 
 export interface TeamChoice extends PersonalChoice {
   readonly access: Access;
+  /** KOBE-1019: a connector skill's connector; it loads only where the member can use it. */
+  readonly connector?: string;
 }
 
 export interface SkillChoices {
@@ -69,10 +71,13 @@ export function listSkillChoices(
       name: string;
       access: Access;
       mine: boolean | null;
+      connector: string | null;
     }>(
       sql`
-      SELECT i.skill_id AS id, r.name, i.access::text AS access, e.enabled AS mine
+      SELECT i.skill_id AS id, r.name, i.access::text AS access, e.enabled AS mine,
+        c.name AS connector
       FROM team_skill_installs i JOIN registry_skills r ON r.id = i.skill_id
+      LEFT JOIN connectors c ON c.id = r.connector_id AND i.origin::text = 'connector'
       LEFT JOIN member_skill_enablements e ON e.team_id = i.team_id AND e.user_id = ${userId}
         AND e.catalog_skill_id = i.skill_id AND e.version_id IS NULL
       WHERE i.team_id = ${teamId} AND i.access <> 'hidden'
@@ -97,6 +102,7 @@ export function listSkillChoices(
         name: r.name,
         access: r.access,
         enabled: effective(r.access, r.mine),
+        ...(r.connector === null ? {} : { connector: r.connector }),
       })),
     };
   });

@@ -2,6 +2,7 @@ import { PROVENANCE_API_VERSION, canonicalZip } from "@kaiju/protocol";
 import { pgCodeOf, sql, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { z } from "zod";
 import { recordAudit } from "../../audit/record.js";
+import { queueConnectorSkillSync } from "../skill-sync/run.js";
 import type { BlobStore } from "../../retention/blobs.js";
 import { blockedAmong } from "../../skills/blocklist.js";
 import { validateZipBundle } from "../../skills/bundle.js";
@@ -40,7 +41,7 @@ import {
  * named with the Kaiju name, its description prefixed with the origin), stores it, and in one
  * transaction makes the Catalog skill (first approval, publisher `connector`, bound to the
  * connector) and an immutable approved version, and moves the connector skill to `approved`.
- * Installing it where the connector is on is MS-D's sync.
+ * Installing it where the connector is on is the connector sync's (KOBE-1019, MS-D), queued here.
  *
  * Reject records the hash: the same manifest is not offered again, a later change is; a changed
  * approved skill keeps serving its approved version (MS-3).
@@ -313,6 +314,9 @@ async function approveInTx(
       first: skill.first,
     },
   });
+  // MS-2 (KOBE-1019): the skill follows its connector into every Workspace that has it on; a
+  // re-approval reaches them through Track latest, and the job also keeps the version in step.
+  await queueConnectorSkillSync(tx, connector.id, "approved");
   return { skillId: skill.id, versionId, kaijuName: built.kaijuName, semver, first: skill.first };
 }
 

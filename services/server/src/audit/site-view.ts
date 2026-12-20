@@ -137,6 +137,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "conflicts",
   "connections",
   "connectorId",
+  // KOBE-1019 connector skill installs and opt-outs: the connector's Site-wide name (a label).
+  "connectorName",
   "count",
   "created",
   "credential",
@@ -383,6 +385,11 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "workingCopies",
   "workspaceMemoriesEnabled",
   "workspaces",
+  // KOBE-986 mcp.elicitation.answered: how a connector's input request was answered (enums) and
+  // the member who answered (a user id, like userId); never the request or the answer.
+  "action",
+  "answeredBy",
+  "decidedBy",
 ]);
 
 /**
@@ -406,6 +413,8 @@ export const SITE_HIDDEN_TARGET_KEYS: ReadonlySet<string> = new Set([
   "suggestionId",
   "toolCallId",
   "approvalId",
+  // KOBE-986: a connector's input request inside a run (like an approval).
+  "elicitationId",
   "artifactId",
   "caseId",
   "entries",
@@ -494,6 +503,7 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "mcp.connector.prompts_team_changed": ["name"],
   "mcp.connector.team_changed": ["name"],
   "mcp.context_starters_sample": ["reason"],
+  "mcp.elicitation.answered": ["reason"],
   "mcp.grant.added": ["name"],
   "mcp.grant.refresh_failed": ["name", "reason"],
   "mcp.grant.refused": ["name", "reason"],
@@ -533,6 +543,11 @@ export const SITE_SHOWN_CONTENT_BY_ACTION: Readonly<Record<string, readonly stri
   "skill.catalog.team_request_dismissed": ["name"],
   "skill.catalog.team_requested": ["name"],
   "skill.catalog.unblocked": ["name"],
+  "skill.connector.added": ["name", "reason"],
+  "skill.connector.name_conflict": ["name"],
+  "skill.connector.opted_in": ["name"],
+  "skill.connector.opted_out": ["name"],
+  "skill.connector.removed": ["name", "reason"],
   "skill.default.applied": ["name"],
   "skill.default.restored": ["name"],
   "skill.enablement.changed": ["name"],

@@ -1,0 +1,5 @@
+title: Connectors can ask you a question during a tool call
+summary: A connector's tool can now ask you to confirm, fill in a short form or finish a step on its own page, on the tool card. Kaiju never asks for passwords in a form, and questions time out after 10 minutes.
+guide: connectors-and-apps.md#when-a-connector-asks-you-for-input
+audience: member
+icon: plug

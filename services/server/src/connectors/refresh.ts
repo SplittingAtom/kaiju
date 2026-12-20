@@ -35,6 +35,8 @@ import {
 } from "./probe-credential.js";
 import { refreshPrompts, type PromptRefresh } from "./prompt-refresh.js";
 import { loadSkills, writeSkillDrift } from "./skill-store.js";
+import { queueConnectorSkillSync } from "./skill-sync/run.js";
+import { driftMovesSkills } from "./skill-sync/team.js";
 import {
   applySkillDrift,
   declaresSkills,
@@ -345,6 +347,9 @@ async function driftSkills(
       const stored = await loadSkills(sp, connectorId, { forUpdate: true });
       const drift = applySkillDrift(stored, part.live, part.gone);
       await writeSkillDrift(sp, connectorId, drift);
+      // An approved skill gone from its connector, or back: its installs follow (KOBE-1019).
+      if (driftMovesSkills(stored, drift.writes))
+        await queueConnectorSkillSync(sp, connectorId, "refreshed");
       return { ok: true as const, drift, first: stored.length === 0 };
     });
   } catch (err) {

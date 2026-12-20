@@ -4,7 +4,7 @@ import { and, eq, isNull, threads, withTeam } from "@kaiju/db";
 import { resolveAgentPin } from "../agents/versions.js";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
-import { NIL_THREAD, effectiveSkillNames } from "../runs/effective-skills.js";
+import { NIL_THREAD, effectiveSkills } from "../runs/effective-skills.js";
 import { uuidSchema } from "../threads/schemas.js";
 import { invalidRequest, param } from "../http/request.js";
 
@@ -16,7 +16,8 @@ const notFound = { code: "thread_not_found", message: "No thread with that id." 
  * The composer's Skills (KOBE-451): the skills a run would load here, from the run-start
  * resolver itself (so the list and the server's check of a picked skill always agree).
  *
- * GET /v1/threads/skills[?agent_id=]  → 200 `{skills: [{name}]}` for a conversation not started
+ * GET /v1/threads/skills[?agent_id=]  → 200 `{skills: [{name}], unavailable: [{name, reason,
+ *                                       connector}]}` for a conversation not started
  *                                       yet, with that agent (none: no agent)
  * GET /v1/threads/{id}/skills         → 200 `{skills}` for the caller's own thread; 404 otherwise
  *
@@ -31,8 +32,14 @@ export function threadSkillRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
     await next();
     c.header("Cache-Control", "no-store");
   });
-  const list = (names: readonly string[]) => ({
+  // KOBE-1019 (MS-8): connector skills left out here, greyed in the composer with the reason.
+  const list = ({ names, unavailable }: Awaited<ReturnType<typeof effectiveSkills>>) => ({
     skills: [...names].sort().map((name) => ({ name })),
+    unavailable: unavailable.map((u) => ({
+      name: u.name,
+      reason: "connector_unusable" as const,
+      connector: u.connector,
+    })),
   });
 
   app.get("/skills", async (c) => {
@@ -42,7 +49,7 @@ export function threadSkillRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
     const names = await withTeam(db, viewer.teamId, async (tx) => {
       const pin = await resolveAgentPin(tx, viewer, query.data.agent_id ?? null);
       if (!pin.ok) return null;
-      return effectiveSkillNames(tx, deps.runAgents, {
+      return effectiveSkills(tx, deps.runAgents, {
         teamId: viewer.teamId,
         ownerUserId: viewer.userId,
         threadId: NIL_THREAD,
@@ -83,7 +90,7 @@ export function threadSkillRoutes(deps: ServerDeps): Hono<{ Variables: TeamVaria
           ),
         );
       if (!thread) return null;
-      return effectiveSkillNames(tx, deps.runAgents, {
+      return effectiveSkills(tx, deps.runAgents, {
         teamId: viewer.teamId,
         ...thread,
         threadId: thread.id,

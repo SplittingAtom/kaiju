@@ -1,4 +1,5 @@
 import type { AgentScope, KaijuTx } from "@kaiju/db";
+import type { ConnectorSkillLeftOut } from "./connector-skill-gate.js";
 import type { RunAgentResolver } from "./seams.js";
 
 /** No run yet: the resolver reads no run, it only needs an id. */
@@ -22,13 +23,14 @@ export interface SkillsFor {
  * The skills a run here would load (KOBE-451): the run-start resolver's own effective set (team
  * installs, the agent's, the member's adds and personal skills, minus blocked ones), read in the
  * caller's transaction. The composer lists these, and a picked skill outside them is refused.
- * Empty when the resolution fails (the run would not start either).
+ * Empty when the resolution fails (the run would not start either). `unavailable`: connector
+ * skills left out because the member cannot use their connector here (KOBE-1019, MS-8).
  */
-export async function effectiveSkillNames(
+export async function effectiveSkills(
   tx: KaijuTx,
   agents: RunAgentResolver,
   at: SkillsFor,
-): Promise<string[]> {
+): Promise<{ names: string[]; unavailable: ConnectorSkillLeftOut[] }> {
   const resolved = await agents
     .resolve(tx, {
       teamId: at.teamId,
@@ -44,7 +46,20 @@ export async function effectiveSkillNames(
       ...(at.skillEval ? { skillEval: true as const } : {}),
     })
     .catch(() => ({ ok: false as const }));
-  return resolved.ok ? [...(resolved.config?.skills ?? [])] : [];
+  if (!resolved.ok) return { names: [], unavailable: [] };
+  return {
+    names: [...(resolved.config?.skills ?? [])],
+    unavailable: [...(resolved.connectorSkillsLeftOut ?? [])],
+  };
+}
+
+/** {@link effectiveSkills}' names alone. */
+export async function effectiveSkillNames(
+  tx: KaijuTx,
+  agents: RunAgentResolver,
+  at: SkillsFor,
+): Promise<string[]> {
+  return (await effectiveSkills(tx, agents, at)).names;
 }
 
 export const NIL_THREAD = "00000000-0000-0000-0000-000000000000";

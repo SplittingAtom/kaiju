@@ -132,6 +132,7 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   memory_dismissals: cascade("threads"),
   memory_learning_watermarks: cascade("threads"),
   run_skipped_actions: cascade("runs"),
+  mcp_elicitations: cascade("runs"),
   run_memory_items: cascade("runs"),
   run_portable_memory_items: cascade("runs"),
   run_site_memory_items: cascade("runs"),

@@ -53,6 +53,12 @@ const skillMarkerSchema = z.strictObject({
   source: z.enum(RUN_SKILL_SOURCES),
   /** The version the run loaded (KOBE-315); absent for built-ins and runs recorded before. */
   semver: z.string().optional(),
+  /**
+   * KOBE-1019 (MS-6): a connector skill's connector and its own name on it, for the label
+   * "Used skill: HubSpot · crm-report"; absent for every other skill.
+   */
+  connector: z.string().optional(),
+  connector_skill: z.string().optional(),
 });
 
 /** CE12 (KOBE-315): a run loaded a skill at another version than the thread's previous run. */
@@ -167,9 +173,20 @@ async function skillMarkers(tx: KaijuTx, teamId: string, threadId: string) {
            u.use ->> 'name' AS name, u.use ->> 'source' AS source,
            (SELECT ref ->> 'semver' FROM jsonb_array_elements(r.skill_refs) AS ref
              WHERE ref ->> 'name' = u.use ->> 'name' AND ref ->> 'source' = u.use ->> 'source'
-             LIMIT 1) AS semver
+             LIMIT 1) AS semver,
+           cn.connector, cn.connector_skill
       FROM runs r
       CROSS JOIN LATERAL jsonb_array_elements(r.skills_used) WITH ORDINALITY AS u(use, n)
+      -- A connector skill's label (KOBE-1019): its connector and its own name there.
+      LEFT JOIN LATERAL (
+        SELECT c.name AS connector,
+               (SELECT cs.name FROM connector_skills cs JOIN registry_versions v
+                   ON v.id = cs.approved_version_id
+                 WHERE cs.connector_id = c.id AND v.skill_id = s.id LIMIT 1) AS connector_skill
+          FROM registry_skills s JOIN connectors c ON c.id = s.connector_id
+         WHERE u.use ->> 'source' = 'catalog' AND s.publisher::text = 'connector'
+           AND s.name = u.use ->> 'name'
+         LIMIT 1) cn ON true
      WHERE r.team_id = ${teamId}::uuid AND r.thread_id = ${threadId}::uuid
        AND jsonb_array_length(r.skills_used) > 0
      ORDER BY r.created_at DESC, r.id DESC, u.n DESC LIMIT ${MAX_MARKERS + 1}`);
@@ -181,6 +198,8 @@ async function skillMarkers(tx: KaijuTx, teamId: string, threadId: string) {
       const name = text(r.name);
       const source = skillMarkerSchema.shape.source.safeParse(r.source);
       const semver = text(r.semver);
+      const connector = text(r.connector);
+      const connectorSkill = text(r.connector_skill);
       if (toolCallId === null || name === null || !source.success) return [];
       return [
         {
@@ -190,6 +209,8 @@ async function skillMarkers(tx: KaijuTx, teamId: string, threadId: string) {
           name,
           source: source.data,
           ...(semver === null ? {} : { semver }),
+          ...(connector === null ? {} : { connector }),
+          ...(connectorSkill === null ? {} : { connector_skill: connectorSkill }),
         },
       ];
     }),

@@ -599,6 +599,65 @@ export const SKILLS_EVENTS = {
     runningTo: z.string().max(32).nullable().optional(),
     deprecated: z.boolean(),
   }),
+  /**
+   * The connector sync installed a connector skill in the Workspace (KOBE-1019, MS-2; system
+   * actor): the skill's first approval, the connector turned on here, the skill back on its
+   * connector, or a Workspace admin's Turn on again.
+   */
+  "skill.connector.added": event("team", {
+    skillId: id,
+    name: catalogName,
+    connectorId: id,
+    connectorName: z.string().max(64),
+    semver: z.string().max(32),
+    reason: z.enum(["approved", "connector_on", "skill_back", "turned_on"]),
+  }),
+  /**
+   * A Workspace's own unarchived skill has a connector skill's name (KOBE-1019, MS-2): the sync
+   * skipped the Workspace and never replaces the Workspace's skill (system actor).
+   */
+  "skill.connector.name_conflict": event("team", {
+    skillId: id,
+    name: catalogName,
+    connectorId: id,
+    connectorName: z.string().max(64),
+  }),
+  /** A Workspace admin turned a connector skill on again here, clearing the opt-out (MS-2). */
+  "skill.connector.opted_in": event("team", {
+    skillId: id,
+    name: catalogName,
+    connectorId: id,
+    connectorName: z.string().max(64),
+  }),
+  /**
+   * A Workspace admin turned a connector skill off in this Workspace (KOBE-1019, MS-2): a sticky
+   * opt-out, kept across connector off/on and re-approvals. The reason is stored, not here.
+   */
+  "skill.connector.opted_out": event("team", {
+    skillId: id,
+    name: catalogName,
+    connectorId: id,
+    connectorName: z.string().max(64),
+    reasonGiven: z.boolean(),
+  }),
+  /**
+   * The connector sync removed a connector skill's install from the Workspace (KOBE-1019, MS-2;
+   * system actor): the connector turned off here or removed, the skill gone from its connector,
+   * no longer approved, or archived.
+   */
+  "skill.connector.removed": event("team", {
+    skillId: id,
+    name: catalogName,
+    connectorId: id.nullable(),
+    connectorName: z.string().max(64).nullable(),
+    reason: z.enum([
+      "connector_off",
+      "connector_removed",
+      "skill_gone",
+      "skill_rejected",
+      "skill_archived",
+    ]),
+  }),
   /** A Team admin reinstalled a removed Default skill, clearing the team's opt-out (SK7). */
   "skill.default.restored": event("team", {
     skillId: id,

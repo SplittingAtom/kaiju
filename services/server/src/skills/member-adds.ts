@@ -132,9 +132,10 @@ export function addForMe(
     await lockSkillInstall(tx, teamId, skillId);
     // The team's skill-name lock (review L1): a team skill made meanwhile sees this add's name.
     await lockTeamSkillNames(tx, teamId);
+    // A connector skill comes with its connector, never by hand (KOBE-1019, MS-2).
     const skill = await tx.execute<{ name: string; status: string }>(sql`
       SELECT name, status::text AS status FROM registry_skills
-       WHERE id = ${skillId} AND status <> 'archived'`);
+       WHERE id = ${skillId} AND status <> 'archived' AND publisher::text <> 'connector'`);
     const name = skill.rows[0]?.name;
     if (!name) return { ok: false, code: "not_found" };
     const gate = await teamGate(tx, teamId, skillId, name);

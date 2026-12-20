@@ -25,6 +25,7 @@ import { AUTH_KINDS, STATUSES, createSchema, updateSchema } from "../../../conne
 import { putGrantSchema } from "../../../connectors/grants.js";
 import { setPlacementSchema } from "../../../connectors/template-placement.js";
 import { linkOriginsBodySchema } from "../../../connectors/link-origins.js";
+import { elicitationSwitchSchema } from "../../../connectors/elicitation-switch.js";
 import { approveTemplatesSchema } from "../../../connectors/template-review.js";
 import { reviewSchema as promptReviewSchema } from "../../../routes/site-connectors/prompts.js";
 import { addCeilingBodySchema, ceilingMembershipBodySchema } from "../../../egress/schemas.js";
@@ -74,6 +75,7 @@ const connectorView = obj({
   protocolEra: nullable(str),
   protocolVersion: nullable(str),
   linkOrigins: arr(str),
+  elicitationEnabled: bool,
   createdAt: dateTime,
   updatedAt: dateTime,
 });
@@ -295,6 +297,11 @@ const connectorsDetails: Readonly<Record<string, CatalogDetail>> = {
     body: named("SiteConnectorLinkOriginsBody", linkOriginsBodySchema),
     response: untyped("SiteConnectorLinkOrigins", obj({ origins: arr(str) })),
     responseDescription: "The list as stored: trimmed, lowercased, without duplicates.",
+    errors: ["400", "404"],
+  },
+  "put /v1/site/connectors/{id}/elicitation": {
+    body: named("SiteConnectorElicitationBody", elicitationSwitchSchema),
+    response: untyped("SiteConnectorElicitation", obj({ enabled: bool })),
     errors: ["400", "404"],
   },
   "get /v1/site/connectors/{id}/templates/source": {

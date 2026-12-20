@@ -122,7 +122,23 @@ const skillInstallList = named(
         at: z.string(),
       }),
     ),
+    // KOBE-1019 (MS-2): skills that follow their connector; only turned off or on again here.
+    connectorSkills: z.array(
+      z.object({
+        skillId: z.string(),
+        name: z.string(),
+        skillName: z.string().nullable(),
+        connector: z.object({ id: z.string(), name: z.string() }),
+        semver: z.string().nullable(),
+        state: z.enum(["on", "off", "name_conflict", "connector_off", "pending"]),
+        optOut: z.object({ reason: z.string().nullable(), at: z.string() }).nullable(),
+      }),
+    ),
   }),
+);
+const connectorSkillTurned = untyped(
+  "TeamConnectorSkillState",
+  obj({ state: oneOfStrings("on", "off", "name_conflict", "connector_off", "pending") }),
 );
 const versionRef = obj({ versionId: uuid, semver: str });
 const cardScore = obj({ passRate: nullable(num), lift: nullable(num), cases: nullable(num) });
@@ -328,13 +344,24 @@ export const teamSkillsDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: ["404"],
   },
   "get /v1/team/skills/installs": { response: skillInstallList },
+  "post /v1/team/skills/connector-skills/{skillId}/turn-off": {
+    body: named("UninstallSkillBody", uninstallSkillSchema),
+    bodyOptional: true,
+    response: connectorSkillTurned,
+    errors: ["404"],
+  },
+  "post /v1/team/skills/connector-skills/{skillId}/turn-on": {
+    body: null,
+    response: connectorSkillTurned,
+    errors: ["404"],
+  },
   "delete /v1/team/skills/installs/{skillId}": {
     body: named("UninstallSkillBody", uninstallSkillSchema),
     bodyOptional: true,
     response: untyped("TeamSkillUninstalled", obj({ optedOut: bool })),
     responseDescription:
-      "Uninstalled; `optedOut` when it was a Default skill (later Default syncs skip it). The reason is kept with the opt-out.",
-    errors: ["404"],
+      "Uninstalled; `optedOut` when it was a Default skill (later Default syncs skip it). The reason is kept with the opt-out. A connector skill answers 409 (`connector_skill`): turn it off instead.",
+    errors: ["404", "409"],
   },
   "put /v1/team/skills/installs/{skillId}": {
     body: named("TeamSkillInstallPutBody", putTeamSkillInstallSchema),

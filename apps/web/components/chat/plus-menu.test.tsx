@@ -298,6 +298,20 @@ describe("Skills (ac-4)", { timeout: 30_000 }, () => {
     await waitFor(() => expect(document.querySelector("[data-kaiju-skill-chip]")).toBeNull());
   });
 
+  it("greys a connector skill whose connector is not usable here, with the reason (KOBE-1019)", async () => {
+    fake.chatSkillsUnavailable.push({
+      name: "hubspot-crm-report",
+      reason: "connector_unusable",
+      connector: "HubSpot",
+    });
+    openApp(fake, answered());
+    const { sub } = await openSub("Skills");
+    const item = await within(sub).findByRole("menuitem", { name: /hubspot-crm-report/ }, WAIT);
+    expect(item.getAttribute("aria-disabled")).toBe("true");
+    expect(item.textContent).toContain("needs the HubSpot connector");
+    expect(within(sub).getByRole("menuitem", { name: "pdf-report" })).toBeTruthy();
+  });
+
   it("× removes the chip: nothing is asked of the run", async () => {
     openApp(fake, answered());
     const { user, sub } = await openSub("Skills");
