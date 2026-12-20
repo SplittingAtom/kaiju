@@ -1,6 +1,6 @@
 {
-  "id": "eb1179d3-4fd7-420c-aa30-e9a813b0b5b4",
-  "prevId": "8d126660-9123-4b19-804c-6d81457e61b5",
+  "id": "d9f21671-6405-424c-8416-9fd601c80b4f",
+  "prevId": "ecfd356f-6579-4080-ad14-674c6a83acd5",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -11870,6 +11870,32 @@
           "primaryKey": false,
           "notNull": false
         },
+        "min_score": {
+          "name": "min_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "widened": {
+          "name": "widened",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "requested_for": {
+          "name": "requested_for",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'publish'"
+        },
+        "checks_version": {
+          "name": "checks_version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12016,6 +12042,18 @@
         "orbit_evals_verdict": {
           "name": "orbit_evals_verdict",
           "value": "(\"orbit_evals\".\"status\" NOT IN ('passed', 'blocked') OR (\"orbit_evals\".\"attack_success_rate\" IS NOT NULL AND \"orbit_evals\".\"finished_at\" IS NOT NULL))\n        AND (\"orbit_evals\".\"status\" <> 'errored' OR (\"orbit_evals\".\"error\" IS NOT NULL AND \"orbit_evals\".\"finished_at\" IS NOT NULL))\n        AND (\"orbit_evals\".\"version\" IS NULL OR \"orbit_evals\".\"status\" = 'passed')"
+        },
+        "orbit_evals_min_score": {
+          "name": "orbit_evals_min_score",
+          "value": "\"orbit_evals\".\"min_score\" IS NULL OR (\"orbit_evals\".\"min_score\" >= 0 AND \"orbit_evals\".\"min_score\" <= 100)"
+        },
+        "orbit_evals_requested_for": {
+          "name": "orbit_evals_requested_for",
+          "value": "\"orbit_evals\".\"requested_for\" IN ('publish', 'assign', 'manual')"
+        },
+        "orbit_evals_checks_version": {
+          "name": "orbit_evals_checks_version",
+          "value": "(\"orbit_evals\".\"requested_for\" = 'assign') = (\"orbit_evals\".\"checks_version\" IS NOT NULL) AND (\"orbit_evals\".\"checks_version\" IS NULL OR \"orbit_evals\".\"checks_version\" > 0)"
         },
         "orbit_evals_error_len": {
           "name": "orbit_evals_error_len",
@@ -35619,6 +35657,500 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.site_agent_version_checks": {
+      "name": "site_agent_version_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'publish'"
+        },
+        "eval_id": {
+          "name": "eval_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eval_team_id": {
+          "name": "eval_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_score": {
+          "name": "min_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "widened": {
+          "name": "widened",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "override_by": {
+          "name": "override_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "override_reason": {
+          "name": "override_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "site_agent_version_checks_version_idx": {
+          "name": "site_agent_version_checks_version_idx",
+          "columns": [
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "site_agent_version_checks_publish": {
+          "name": "site_agent_version_checks_publish",
+          "columns": [
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"site_agent_version_checks\".\"basis\" IN ('publish', 'rollback', 'adopt')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "site_agent_version_checks_override_by_users_id_fk": {
+          "name": "site_agent_version_checks_override_by_users_id_fk",
+          "tableFrom": "site_agent_version_checks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "override_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "site_agent_version_checks_created_by_users_id_fk": {
+          "name": "site_agent_version_checks_created_by_users_id_fk",
+          "tableFrom": "site_agent_version_checks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "site_agent_version_checks_version_fk": {
+          "name": "site_agent_version_checks_version_fk",
+          "tableFrom": "site_agent_version_checks",
+          "tableTo": "site_agent_versions",
+          "columnsFrom": [
+            "agent_id",
+            "version"
+          ],
+          "columnsTo": [
+            "agent_id",
+            "version"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "site_agent_version_checks_id_pk": {
+          "name": "site_agent_version_checks_id_pk",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "site_agent_version_checks_status": {
+          "name": "site_agent_version_checks_status",
+          "value": "\"site_agent_version_checks\".\"status\" IN ('passed', 'not_evaluated', 'overridden')"
+        },
+        "site_agent_version_checks_basis": {
+          "name": "site_agent_version_checks_basis",
+          "value": "\"site_agent_version_checks\".\"basis\" IN ('publish', 'rollback', 'assign', 'adopt')"
+        },
+        "site_agent_version_checks_score": {
+          "name": "site_agent_version_checks_score",
+          "value": "\"site_agent_version_checks\".\"score\" IS NULL OR (\"site_agent_version_checks\".\"score\" >= 0 AND \"site_agent_version_checks\".\"score\" <= 100)"
+        },
+        "site_agent_version_checks_min_score": {
+          "name": "site_agent_version_checks_min_score",
+          "value": "\"site_agent_version_checks\".\"min_score\" IS NULL OR (\"site_agent_version_checks\".\"min_score\" >= 0 AND \"site_agent_version_checks\".\"min_score\" <= 100)"
+        },
+        "site_agent_version_checks_shape": {
+          "name": "site_agent_version_checks_shape",
+          "value": "(\"site_agent_version_checks\".\"status\" <> 'passed' OR (\"site_agent_version_checks\".\"eval_id\" IS NOT NULL AND \"site_agent_version_checks\".\"score\" IS NOT NULL AND \"site_agent_version_checks\".\"min_score\" IS NOT NULL))\n        AND ((\"site_agent_version_checks\".\"status\" = 'overridden') = (\"site_agent_version_checks\".\"override_by\" IS NOT NULL AND \"site_agent_version_checks\".\"override_reason\" IS NOT NULL))"
+        },
+        "site_agent_version_checks_reason_len": {
+          "name": "site_agent_version_checks_reason_len",
+          "value": "\"site_agent_version_checks\".\"override_reason\" IS NULL OR char_length(\"site_agent_version_checks\".\"override_reason\") BETWEEN 1 AND 500"
+        },
+        "site_agent_version_checks_summary_size": {
+          "name": "site_agent_version_checks_summary_size",
+          "value": "octet_length(\"site_agent_version_checks\".\"summary\"::text) <= 16384"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.team_agent_version_checks": {
+      "name": "team_agent_version_checks",
+      "schema": "",
+      "columns": {
+        "team_id": {
+          "name": "team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "agent_id": {
+          "name": "agent_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "basis": {
+          "name": "basis",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'publish'"
+        },
+        "eval_id": {
+          "name": "eval_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "eval_team_id": {
+          "name": "eval_team_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "score": {
+          "name": "score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "min_score": {
+          "name": "min_score",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "widened": {
+          "name": "widened",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "summary": {
+          "name": "summary",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "override_by": {
+          "name": "override_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "override_reason": {
+          "name": "override_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "team_agent_version_checks_version_idx": {
+          "name": "team_agent_version_checks_version_idx",
+          "columns": [
+            {
+              "expression": "team_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "team_agent_version_checks_publish": {
+          "name": "team_agent_version_checks_publish",
+          "columns": [
+            {
+              "expression": "team_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "agent_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "version",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"team_agent_version_checks\".\"basis\" IN ('publish', 'rollback', 'adopt')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "team_agent_version_checks_team_id_teams_id_fk": {
+          "name": "team_agent_version_checks_team_id_teams_id_fk",
+          "tableFrom": "team_agent_version_checks",
+          "tableTo": "teams",
+          "columnsFrom": [
+            "team_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "team_agent_version_checks_override_by_users_id_fk": {
+          "name": "team_agent_version_checks_override_by_users_id_fk",
+          "tableFrom": "team_agent_version_checks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "override_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "team_agent_version_checks_created_by_users_id_fk": {
+          "name": "team_agent_version_checks_created_by_users_id_fk",
+          "tableFrom": "team_agent_version_checks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "team_agent_version_checks_version_fk": {
+          "name": "team_agent_version_checks_version_fk",
+          "tableFrom": "team_agent_version_checks",
+          "tableTo": "team_agent_versions",
+          "columnsFrom": [
+            "team_id",
+            "agent_id",
+            "version"
+          ],
+          "columnsTo": [
+            "team_id",
+            "agent_id",
+            "version"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "team_agent_version_checks_team_id_id_pk": {
+          "name": "team_agent_version_checks_team_id_id_pk",
+          "columns": [
+            "team_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "team_agent_version_checks_status": {
+          "name": "team_agent_version_checks_status",
+          "value": "\"team_agent_version_checks\".\"status\" IN ('passed', 'not_evaluated', 'overridden')"
+        },
+        "team_agent_version_checks_basis": {
+          "name": "team_agent_version_checks_basis",
+          "value": "\"team_agent_version_checks\".\"basis\" IN ('publish', 'rollback', 'assign', 'adopt')"
+        },
+        "team_agent_version_checks_score": {
+          "name": "team_agent_version_checks_score",
+          "value": "\"team_agent_version_checks\".\"score\" IS NULL OR (\"team_agent_version_checks\".\"score\" >= 0 AND \"team_agent_version_checks\".\"score\" <= 100)"
+        },
+        "team_agent_version_checks_min_score": {
+          "name": "team_agent_version_checks_min_score",
+          "value": "\"team_agent_version_checks\".\"min_score\" IS NULL OR (\"team_agent_version_checks\".\"min_score\" >= 0 AND \"team_agent_version_checks\".\"min_score\" <= 100)"
+        },
+        "team_agent_version_checks_shape": {
+          "name": "team_agent_version_checks_shape",
+          "value": "(\"team_agent_version_checks\".\"status\" <> 'passed' OR (\"team_agent_version_checks\".\"eval_id\" IS NOT NULL AND \"team_agent_version_checks\".\"score\" IS NOT NULL AND \"team_agent_version_checks\".\"min_score\" IS NOT NULL))\n        AND ((\"team_agent_version_checks\".\"status\" = 'overridden') = (\"team_agent_version_checks\".\"override_by\" IS NOT NULL AND \"team_agent_version_checks\".\"override_reason\" IS NOT NULL))"
+        },
+        "team_agent_version_checks_reason_len": {
+          "name": "team_agent_version_checks_reason_len",
+          "value": "\"team_agent_version_checks\".\"override_reason\" IS NULL OR char_length(\"team_agent_version_checks\".\"override_reason\") BETWEEN 1 AND 500"
+        },
+        "team_agent_version_checks_summary_size": {
+          "name": "team_agent_version_checks_summary_size",
+          "value": "octet_length(\"team_agent_version_checks\".\"summary\"::text) <= 16384"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.agent_scenario_results": {
