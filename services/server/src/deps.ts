@@ -19,6 +19,7 @@ import {
   previousToolNames,
   renamedBuiltinToolName,
   siteRoles,
+  sql,
   users,
   type KaijuDatabase,
 } from "@kaiju/db";
@@ -79,6 +80,7 @@ import { withSiteCredentialFacts } from "./runs/site-facts.js";
 import { NO_PROBE, type ConnectorProbe } from "./connectors/probe.js";
 import type { AppResultsDeps } from "./apps/results.js";
 import { captureKey } from "./apps/capture-ticket.js";
+import { createCallCancelRegistry } from "./mcp/call-cancel.js";
 import { progressKey } from "./mcp/progress-ticket.js";
 import { createMcpService, DENIED_AUDIT_RATE, type McpService } from "./mcp/service.js";
 import { createKaijuMcpService, type KaijuMcpService } from "./kaiju-mcp/service.js";
@@ -682,6 +684,14 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     ...(options.mcp?.now ? { now: options.mcp.now } : {}),
     captureKey: captureKey(options.authSecret),
     progressKey: progressKey(options.authSecret),
+    // KOBE-1023: a per-call cancel that reached another mcp-proxy replica's server reaches this one.
+    callCancel: createCallCancelRegistry({
+      listen,
+      send: async (channel, payload) => {
+        await database.db.execute(sql`SELECT pg_notify(${channel}, ${payload})`);
+      },
+      log: logger,
+    }),
     // KOBE-987: tasks are parked only where they can be polled.
     parkTasks: options.taskCaller !== undefined,
   });

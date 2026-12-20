@@ -1,3 +1,4 @@
+import { type CallCancelRegistry, type CallRef } from "./call-cancel.js";
 import { reportProgress, type ProgressOutcome, type ProgressReportBody } from "./progress.js";
 import { reportTask, type TaskReportBody, type TaskReportOutcome } from "./tasks/report.js";
 import { withTeam, type Envelope, type KaijuDb, type PinnedTool } from "@kaiju/db";
@@ -74,6 +75,8 @@ export interface McpService {
     connectorId: string,
     report: ProgressReportBody,
   ): Promise<ProgressOutcome>;
+  /** KOBE-1023: Pi abandoned one call; the replica holding it hears it with its next report. */
+  cancelCall?(principal: McpPrincipal, connectorId: string, call: CallRef): Promise<void>;
   /**
    * KOBE-987: a connector answered an allowed call with a task (tasks/report.ts); unset unless
    * tasks are parked (`parkTasks`).
@@ -103,6 +106,8 @@ export interface McpServiceOptions {
   readonly captureKey?: Buffer;
   /** Progress tickets (KOBE-985); unset: no progress is relayed and no run check answered. */
   readonly progressKey?: Buffer;
+  /** KOBE-1023: per-call cancels fanned out between replicas; unset: only run-level checks. */
+  readonly callCancel?: CallCancelRegistry;
   /**
    * KOBE-987: park calls a connector answers with a task (the poller runs where the proxy's
    * task route is configured); needs `progressKey`.
@@ -144,6 +149,7 @@ export function createMcpService(options: McpServiceOptions): McpService {
     gate: new RefreshGate(),
     issuers: options.issuers ?? issuerCache,
   };
+  const callCancel = options.callCancel;
   const deniedAudits = createRateLimiter(DENIED_AUDIT_RATE);
   const deps = {
     db: options.db,
@@ -232,12 +238,19 @@ export function createMcpService(options: McpServiceOptions): McpService {
               {
                 db: options.db,
                 key: options.progressKey as Buffer,
+                ...(options.callCancel ? { callCancel: options.callCancel } : {}),
                 ...(options.now ? { now: options.now } : {}),
               },
               principal,
               connectorId,
               report,
             ),
+        }
+      : {}),
+    ...(callCancel
+      ? {
+          cancelCall: (principal, connectorId, call) =>
+            callCancel.cancel(principal.sandboxId, connectorId, call),
         }
       : {}),
     ...(options.parkTasks === true && options.progressKey

@@ -5,6 +5,7 @@ import { appInputDigest, pinnedInputSchema } from "../apps/input-canonical.js";
 import { AppendError, appendRunEventsInTx } from "../event-stream/append.js";
 import { logger } from "../logger.js";
 import type { McpPrincipal } from "./decide-types.js";
+import { callRefSchema, type CallCancelRegistry } from "./call-cancel.js";
 import { verifyProgressTicket, type ProgressClaims } from "./progress-ticket.js";
 
 /**
@@ -22,6 +23,8 @@ export const progressReportSchema = z.strictObject({
   progress: z.number().nonnegative().finite().optional(),
   total: z.number().positive().finite().optional(),
   message: z.string().max(TOOL_PROGRESS_MESSAGE_MAX).optional(),
+  /** KOBE-1023: the call being reported on, so a cancel Pi sent to another replica is heard. */
+  call: callRefSchema.optional(),
 });
 export type ProgressReportBody = z.infer<typeof progressReportSchema>;
 
@@ -30,6 +33,7 @@ export type ProgressOutcome = "active" | "ended" | "ticket_invalid";
 export interface ProgressDeps {
   readonly db: KaijuDb;
   readonly key: Buffer;
+  readonly callCancel?: CallCancelRegistry;
   readonly now?: () => Date;
 }
 
@@ -43,6 +47,10 @@ export async function reportProgress(
   if (!claims) {
     logger.warn({ sandboxId: principal.sandboxId, connectorId }, "mcp progress: ticket refused");
     return "ticket_invalid";
+  }
+  // Pi abandoned this one call (the cancel reached another replica): the holder cancels upstream.
+  if (report.call && deps.callCancel?.take(principal.sandboxId, connectorId, report.call)) {
+    return "ended";
   }
   try {
     return await withTeam(deps.db, claims.teamId, async (tx) => {
