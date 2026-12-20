@@ -2227,6 +2227,20 @@
       "when": 1797803585359,
       "tag": "0317_run_usage_agent_dry_run",
       "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1797810598000,
+      "tag": "0318_agent_version_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1797810606242,
+      "tag": "0319_agent_version_checks_rls",
+      "breakpoints": true
     }
   ]
 }
