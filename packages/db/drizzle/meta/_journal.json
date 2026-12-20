@@ -2171,13 +2171,6 @@
       "when": 1797733750113,
       "tag": "0309_mcp_elicitations_rls",
       "breakpoints": true
-    },
-    {
-      "idx": 310,
-      "version": "7",
-      "when": 1797764352082,
-      "tag": "0310_elicitation_proxy_polled",
-      "breakpoints": true
     }
   ]
 }
