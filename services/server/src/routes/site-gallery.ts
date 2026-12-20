@@ -1,5 +1,6 @@
 import { Hono, type Context } from "hono";
 import { agentWarnings, isDangerousMode } from "@kaiju/agent-file";
+import { sql } from "@kaiju/db";
 import { z } from "zod";
 import { GALLERY_ADMIN_ACCESS } from "../agents/access.js";
 import {
@@ -11,7 +12,6 @@ import {
   exportResponse,
   ifMatchRevision,
   notFound,
-  preconditionFailed,
   readAgentInput,
 } from "../agents/http.js";
 import { evalView } from "../agents/eval/routes.js";
@@ -19,14 +19,10 @@ import { currentGalleryScores, galleryScoreView } from "../agents/eval/gallery-s
 import { startGalleryEval } from "../agents/eval/gallery-start.js";
 import type { EvalRunner } from "../agents/eval/service.js";
 import { agentIdSchema, updateMetaSchema } from "../agents/schemas.js";
-import {
-  findAgent,
-  listAgents,
-  updateAgent,
-  type AgentLocation,
-  type AgentRecord,
-} from "../agents/store.js";
+import { findAgent, listAgents, type AgentLocation, type AgentRecord } from "../agents/store.js";
 import { mountVersionRoutes } from "../agents/version-routes.js";
+import { saveMemberDraft } from "../agents/drafts/service.js";
+import { draftError, heldResponse, mountAgentDraftRoutes } from "./agents/drafts.js";
 import type { AuthVariables } from "../auth/session.js";
 import { recordAuditAfter } from "../audit/record.js";
 import { requireSitePermission } from "../authz/middleware.js";
@@ -207,26 +203,55 @@ function mountEditRoutes(app: Hono<{ Variables: AuthVariables }>, deps: ServerDe
     if (!ifMatch.ok) return ifMatch.response;
     const input = await readAgentInput(c);
     if (!input.ok) return input.response;
-    if (!updateMetaSchema.safeParse(input.meta).success) {
-      return invalidRequest(c, "Send only frontmatter and prompt; slugs can't change.");
+    const meta = updateMetaSchema.safeParse(input.meta);
+    if (!meta.success) {
+      return invalidRequest(c, "Send only frontmatter, prompt and memory; slugs can't change.");
     }
     if (isDangerousMode(input.definition.frontmatter) && !mayDangerous(c)) {
       return c.json(DANGEROUS_FORBIDDEN, 403);
     }
-    const result = await updateAgent(
-      db,
-      GALLERY,
-      agent.id,
-      input.definition,
-      ifMatch.revision,
-      input.source,
-      (tx) => markCustomized(tx, agent.id, c.get("user").id),
-    );
-    if (!result.ok) {
-      if (result.error === "archived") return archivedConflict(c);
-      return result.error === "not_found" ? notFound(c) : preconditionFailed(c);
+    const userId = c.get("user").id;
+    // KOBE-1030: a revision per save; held per field while an agent turn holds the draft.
+    const result = await saveMemberDraft(db, GALLERY, agent.id, {
+      userId,
+      state: input.definition,
+      memory: meta.data.memory,
+      expectedRevision: ifMatch.revision,
+      source: input.source,
+      afterWrite: (tx) => markCustomized(tx, agent.id, userId),
+    });
+    if (!result.ok) return draftError(c, result, GALLERY_EDITOR_ACCESS);
+    if (result.held.length > 0) {
+      // The edit is the admin's: the seed must not overwrite it once it is applied.
+      await db.transaction((tx) => markCustomized(tx, agent.id, userId));
+      return heldResponse(c, result.agent, GALLERY_EDITOR_ACCESS, result.held);
     }
-    return galleryResponse(c, result.value, await galleryState(db, agent.id));
+    return galleryResponse(c, result.agent, await galleryState(db, agent.id));
+  });
+
+  // Agent builder (KOBE-1030): revisions, Undo, held changes and the live stream.
+  mountAgentDraftRoutes(app, {
+    db,
+    deps,
+    resolve: async (c) => {
+      const found = await galleryAgent(c);
+      return found ? { agent: found, location: GALLERY, access: GALLERY_EDITOR_ACCESS } : null;
+    },
+    userId: (c) => (c as Context<{ Variables: AuthVariables }>).get("user").id,
+    mayDangerous: (c) => mayDangerous(c as Context<{ Variables: AuthVariables }>),
+    revalidate: (raw) => {
+      const c = raw as Context<{ Variables: AuthVariables }>;
+      const sessionId = c.get("sessionId");
+      const userId = c.get("user").id;
+      // A site role (owner or admin) is what site.gallery.manage needs.
+      return async () => {
+        const res = await db.execute<{ ok: boolean }>(
+          sql`SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ${sessionId} AND expires_at > now())
+                 AND EXISTS (SELECT 1 FROM site_roles WHERE user_id = ${userId}) AS ok`,
+        );
+        return res.rows[0]?.ok === true;
+      };
+    },
   });
 
   app.get("/:id/compare", async (c) => {

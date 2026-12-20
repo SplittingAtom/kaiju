@@ -29,6 +29,11 @@ export const BREAK_GLASS_READABLE_TABLES = [
   "skill_draft_revisions",
   "skill_draft_blobs",
   "skill_draft_queued_edits",
+  // Agent draft revisions, their prompt texts and held changes (KOBE-1030): team grants, user
+  // grants by the agent's creator or the row's author.
+  "team_agent_draft_revisions",
+  "team_agent_draft_blobs",
+  "team_agent_draft_held_changes",
   // Skill eval runs and their executions (KOBE-325): team grants, user grants by the starter.
   "skill_eval_runs",
   "skill_eval_results",

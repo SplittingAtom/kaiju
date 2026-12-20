@@ -183,9 +183,10 @@ describe("edit, publish and the Customized marker (ac-2, ac-3)", () => {
     expect(updates.at(-1)?.target).toMatchObject({ scope: "gallery", source: "json" });
   });
 
-  it("checks If-Match: a stale revision is refused", async () => {
+  it("checks If-Match: a stale revision is refused with the current draft (KOBE-1030)", async () => {
     const res = await as.admin.put(`${BASE}/${agentId}`, EDIT, { "if-match": '"1"' });
-    expect(res.status).toBe(412);
+    expect(res.status).toBe(409);
+    expect(res.json).toMatchObject({ code: "stale_revision", agent: { id: agentId } });
   });
 
   it("publishes a new immutable version by the site admin, audited at gallery scope", async () => {

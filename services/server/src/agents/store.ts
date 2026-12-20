@@ -9,6 +9,8 @@ import {
   teamAgents,
   withTeam,
   type AgentStatus,
+  type AuditActor,
+  type AgentVersionMemorySetting,
   type KaijuDb,
   type KaijuTx,
   pgCodeOf,
@@ -42,6 +44,11 @@ export interface AgentRecord {
   readonly forkedFromVersion: number | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
+  /** The draft's memory setting (KOBE-1030); null: the current version's. */
+  readonly draftMemory: AgentVersionMemorySetting | null;
+  /** The agent turn holding the draft (KOBE-1030, Agent builder 5.2) and the team of its run. */
+  readonly builderRunId: string | null;
+  readonly builderTeamId: string | null;
 }
 
 /** Where an agent lives; every store call is confined to one location. */
@@ -62,6 +69,8 @@ export type UpdateError = "not_found" | "revision_mismatch" | "archived";
 export type Result<T, E> = { ok: true; value: T } | { ok: false; error: E };
 
 const columnsOf = (t: typeof teamAgents | typeof siteAgents) => ({
+  draftMemory: t.draftMemory,
+  builderRunId: t.builderRunId,
   id: t.id,
   ownerUserId: t.ownerUserId,
   slug: t.slug,
@@ -76,8 +85,14 @@ const columnsOf = (t: typeof teamAgents | typeof siteAgents) => ({
   createdAt: t.createdAt,
   updatedAt: t.updatedAt,
 });
-export const TEAM = columnsOf(teamAgents);
-export const SITE = columnsOf(siteAgents);
+export const TEAM = {
+  ...columnsOf(teamAgents),
+  // A team agent's turn runs in its own team.
+  builderTeamId: sql<
+    string | null
+  >`CASE WHEN ${teamAgents.builderRunId} IS NULL THEN NULL ELSE ${teamAgents.teamId} END`,
+};
+export const SITE = { ...columnsOf(siteAgents), builderTeamId: siteAgents.builderTeamId };
 
 export type Row = Omit<AgentRecord, "scope" | "frontmatter"> & {
   frontmatter: Record<string, unknown>;
@@ -270,16 +285,19 @@ export async function insertAgent(
 }
 
 /** `agent.dangerous_mode.changed` (AC1) when a write turns Dangerous mode on or off. */
-async function auditDangerousChange(
+export async function auditDangerousChange(
   tx: KaijuTx,
   location: AgentLocation,
   row: { readonly id: string; readonly slug: string },
   wasDangerous: boolean,
-  definition: AgentDefinition,
+  definition: Pick<AgentDefinition, "frontmatter">,
+  /** The actor outside a signed-in request (held edits applied at a run's end, KOBE-1030). */
+  actor?: AuditActor,
 ): Promise<void> {
   const enabled = isDangerousMode(definition.frontmatter);
   if (enabled === wasDangerous) return;
   await recordAudit(tx, {
+    ...(actor ? { actor } : {}),
     action: "agent.dangerous_mode.changed",
     teamId: auditTeam(location),
     target: { agentId: row.id, scope: location.scope, slug: row.slug, enabled },

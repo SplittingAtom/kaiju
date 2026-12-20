@@ -265,7 +265,8 @@ export async function publishDraftIn(
     publishedBy: input.publishedBy,
     draftRevision: agent.revision,
     republishedFrom: null,
-    memory: input.memory ?? (await currentMemory(tx, location, agent)),
+    // KOBE-1030: the draft's memory setting when it has one (Agent builder 5.1).
+    memory: input.memory ?? agent.draftMemory ?? (await currentMemory(tx, location, agent)),
   });
   if (!inserted.ok) return inserted;
   const published = inserted.value;
@@ -312,7 +313,7 @@ export async function publishEvaluated(
       publishedBy: input.publishedBy,
       draftRevision: input.draftRevision,
       republishedFrom: null,
-      memory: await currentMemory(tx, location, agent),
+      memory: agent.draftMemory ?? (await currentMemory(tx, location, agent)),
       ...(input.expectedManifest ? { expectedManifest: input.expectedManifest } : {}),
     });
     if (!inserted.ok) return inserted;
