@@ -2,6 +2,7 @@ import { agentListRoutes } from "./agents/lists.js";
 import { agentCollectionRoutes } from "./agents/collection.js";
 import { agentDefinitionRoutes } from "./agents/definitions.js";
 import { agentLifecycleRoutes } from "./agents/lifecycle.js";
+import { agentBuilderRoutes } from "./agents/builder.js";
 import { actorOf, agentKit, locationFor, mayDangerous, type Ctx } from "./agents/shared.js";
 import { Hono, type Context } from "hono";
 import { agentAccess } from "../agents/access.js";
@@ -45,6 +46,8 @@ export function agentRoutes(
   app.route("/", agentCollectionRoutes(kit));
   app.route("/", agentDefinitionRoutes(kit));
   app.route("/", agentLifecycleRoutes(kit));
+  // Agent builder (KOBE-1030): draft revisions, Undo, held changes, live stream, Make team-owned.
+  app.route("/", agentBuilderRoutes(kit));
 
   const resolveVersioned = async (raw: Context) => {
     const c = raw as Ctx;

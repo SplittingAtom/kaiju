@@ -132,3 +132,24 @@ export function decodeSkillDraftHint(payload: string | undefined): string | unde
   const draftId = payload.slice(SKILL_DRAFT_PREFIX.length);
   return uuid.safeParse(draftId).success ? draftId.toLowerCase() : undefined;
 }
+
+/**
+ * Agent draft hint (KOBE-1030, Agent builder 5.2): "this agent's draft has a new revision, or its
+ * held changes or agent turn changed". Ids only: the agent id, never its team, name or content.
+ * The hub wakes the draft's open change streams, which re-read under their own session's rights,
+ * so a hint from another team, or a forged one, costs one indexed read and sends nothing.
+ */
+const AGENT_DRAFT_PREFIX = "ad:";
+
+export function encodeAgentDraftHint(agentId: string): string {
+  return `${AGENT_DRAFT_PREFIX}${agentId}`;
+}
+
+/** The agent id of an agent draft hint; undefined for anything else (never throws). */
+export function decodeAgentDraftHint(payload: string | undefined): string | undefined {
+  if (payload === undefined || payload.length > 64 || !payload.startsWith(AGENT_DRAFT_PREFIX)) {
+    return undefined;
+  }
+  const agentId = payload.slice(AGENT_DRAFT_PREFIX.length);
+  return uuid.safeParse(agentId).success ? agentId.toLowerCase() : undefined;
+}

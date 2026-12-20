@@ -6,18 +6,18 @@ import {
   agentDetail,
   agentResponse,
   agentSummary,
-  archivedConflict,
   etag,
   exportResponse,
   forbidden,
   notFound,
-  preconditionFailed,
   readAgentInput,
   ifMatchRevision,
 } from "../../agents/http.js";
 import { updateMetaSchema } from "../../agents/schemas.js";
-import { inLocation, updateAgent } from "../../agents/store.js";
+import { inLocation } from "../../agents/store.js";
 import { addScenarios, scenarioInputsOf } from "../../agents/scenarios/copy.js";
+import { saveMemberDraft } from "../../agents/drafts/service.js";
+import { draftError, heldResponse } from "./drafts.js";
 import { AgentRosteredError, refuseIfRostered } from "../../agents/roster.js";
 import { pendingTransfer } from "../../agents/roster-transfer.js";
 import { rosterError } from "../agent-roster.js";
@@ -75,35 +75,36 @@ export function agentDefinitionRoutes(kit: AgentKit): Hono<{ Variables: TeamVari
     if (!ifMatch.ok) return ifMatch.response;
     const input = await readAgentInput(c);
     if (!input.ok) return input.response;
-    if (!updateMetaSchema.safeParse(input.meta).success) {
-      return invalidRequest(c, "Send only frontmatter and prompt; slugs can't change.");
+    const meta = updateMetaSchema.safeParse(input.meta);
+    if (!meta.success) {
+      return invalidRequest(c, "Send only frontmatter, prompt and memory; slugs can't change.");
     }
     const dangerous = refuseDangerous(c, input.definition);
     if (dangerous) return dangerous;
+    // KOBE-1030: a revision per save; held per field while an agent turn holds the draft.
     const location = locationFor(c, agent.scope);
     const scenarios = input.scenarios;
-    const result = await updateAgent(
-      db,
-      location,
-      agent.id,
-      input.definition,
-      ifMatch.revision,
-      input.source,
-      // An imported file with `kaiju.scenarios` replaces the agent's scenarios (KOBE-1032); a
-      // file without the block leaves them as they are.
-      scenarios === undefined
-        ? undefined
-        : (tx) =>
-            addScenarios(tx, location, agent, scenarios, c.get("user").id, {
-              change: "imported",
-              teamId: agent.scope === "team" ? c.get("team").id : null,
-            }),
-    );
-    if (!result.ok) {
-      if (result.error === "archived") return archivedConflict(c);
-      return result.error === "not_found" ? notFound(c) : preconditionFailed(c);
-    }
-    return agentResponse(c, result.value, access);
+    const result = await saveMemberDraft(db, location, agent.id, {
+      userId: c.get("user").id,
+      state: input.definition,
+      memory: meta.data.memory,
+      expectedRevision: ifMatch.revision,
+      source: input.source,
+      // An imported file with `kaiju.scenarios` replaces the agent's scenarios (KOBE-1032) on a
+      // direct save; a file without the block leaves them as they are.
+      ...(scenarios === undefined
+        ? {}
+        : {
+            afterWrite: (tx: Parameters<typeof addScenarios>[0]) =>
+              addScenarios(tx, location, agent, scenarios, c.get("user").id, {
+                change: "imported",
+                teamId: agent.scope === "team" ? c.get("team").id : null,
+              }),
+          }),
+    });
+    if (!result.ok) return draftError(c, result, access);
+    if (result.held.length > 0) return heldResponse(c, result.agent, access, result.held);
+    return agentResponse(c, result.agent, access);
   });
 
   /** Never published: deleted (204). Published: archived (200), its versions stay pinned. */

@@ -210,6 +210,12 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   team_agent_versions: { kind: "purged-by", by: "team_agents", via: "statement" },
   // A team agent's scenarios (KOBE-1032) go with their agent.
   team_agent_scenarios: cascade("team_agents"),
+  // Agent builder draft state (KOBE-1030) goes with its agent.
+  team_agent_draft_revisions: cascade("team_agents"),
+  team_agent_draft_blobs: cascade("team_agents"),
+  team_agent_draft_held_changes: cascade("team_agents"),
+  // Keyed to its conversation (no key to the agent), which the threads step removes first.
+  agent_draft_thread_told: cascade("threads"),
 
   // 8. Schedules and notifications.
   schedules: batch("schedules-notifications", 1),
@@ -306,6 +312,17 @@ export const SAME_STATEMENT_EDGES: readonly {
     child: "skill_draft_queued_edits",
     parent: "skill_draft_blobs",
     reason: "the key carries draft_id: a queued edit and its content cascade with the same draft",
+  },
+  {
+    child: "team_agent_draft_revisions",
+    parent: "team_agent_draft_blobs",
+    reason: "the key carries agent_id: a revision and its prompt text cascade with the same agent",
+  },
+  {
+    child: "team_agent_draft_held_changes",
+    parent: "team_agent_draft_blobs",
+    reason:
+      "the key carries agent_id: a held change and its prompt text cascade with the same agent",
   },
 ];
 

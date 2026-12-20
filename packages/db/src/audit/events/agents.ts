@@ -1,10 +1,15 @@
 import { z } from "zod";
+import {
+  AGENT_DRAFT_FIELD_NAMES,
+  AGENT_DRAFT_WIDENING_FIELDS,
+} from "../../schema/agent-draft-revisions.js";
 import { AGENT_VERSION_MEMORY_SETTINGS } from "../../schema/agents.js";
 import {
   agentRef,
   event,
   id,
   rosterRef,
+  slug,
   version,
   versionRuleRef,
   type AuditEventDef,
@@ -28,6 +33,45 @@ export const AGENTS_EVENTS = {
     source: z.enum(["json", "import", "seed"]),
   }),
   "agent.deleted": event("any", agentRef),
+  // Agent builder (KOBE-1030, AGB-1): draft revisions, held changes and the owner switch. Field
+  // and setting names, revision numbers and the run; never a prompt, value or scenario text.
+  /** A draft revision: a member's edit (or held edits applied after an agent turn), or an agent's. */
+  "agent.draft.revised": event("any", {
+    ...agentRef,
+    draftRevision: version,
+    authorKind: z.enum(["member", "agent"]),
+    fields: z.array(z.enum(AGENT_DRAFT_FIELD_NAMES)).max(AGENT_DRAFT_FIELD_NAMES.length),
+    runId: id.optional(),
+  }),
+  /** A kept revision put back (`undo`: one step back) as the new revision `draftRevision`. */
+  "agent.draft.restored": event("any", {
+    ...agentRef,
+    draftRevision: version,
+    restoredFrom: version,
+    undo: z.boolean(),
+  }),
+  /** An agent's change widened a setting (5.5): held until a member confirms it. */
+  "agent.draft.widening_proposed": event("any", {
+    ...agentRef,
+    setting: z.enum(AGENT_DRAFT_WIDENING_FIELDS),
+    added: z.array(z.string().max(300)).max(200),
+    runId: id,
+  }),
+  "agent.draft.widening_confirmed": event("any", {
+    ...agentRef,
+    setting: z.enum(AGENT_DRAFT_WIDENING_FIELDS),
+    draftRevision: version,
+  }),
+  "agent.draft.widening_dismissed": event("any", {
+    ...agentRef,
+    setting: z.enum(AGENT_DRAFT_WIDENING_FIELDS),
+  }),
+  /** Make team-owned (AB-10): a never-published personal draft became a team agent (same id). */
+  "agent.draft.owner_switched": event("team", {
+    ...agentRef,
+    fromScope: z.enum(["personal"]),
+    fromSlug: slug,
+  }),
   /** A create, import, draft update or fork turned Dangerous mode (AC1, KOBE-476) on or off. */
   "agent.dangerous_mode.changed": event("any", { ...agentRef, enabled: z.boolean() }),
   "agent.status_changed": event("any", { ...agentRef, status: z.enum(["active", "suspended"]) }),

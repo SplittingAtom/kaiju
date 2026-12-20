@@ -32,6 +32,31 @@ export const AGENTS_EVENT_DOCS = {
     fields: "`agentId`, `scope`, `slug`",
     when: "Never-published agent deleted (a published one is archived)",
   },
+  "agent.draft.owner_switched": {
+    fields: "`agentId`, `scope` (team), `slug`, `fromScope` (personal), `fromSlug`",
+    when: "Make team-owned: a never-published personal draft moved to the team with its revisions and held changes, keeping its id (Agent builder AGB-1, KOBE-1030)",
+  },
+  "agent.draft.restored": {
+    fields: "`agentId`, `scope`, `slug`, `draftRevision`, `restoredFrom`, `undo`",
+    when: "A kept draft revision put back as a new revision, by Undo (`undo: true`) or a restore (KOBE-1030)",
+  },
+  "agent.draft.revised": {
+    fields:
+      "`agentId`, `scope`, `slug`, `draftRevision`, `authorKind` (member, agent), `fields`, `runId?`",
+    when: "A draft revision: a member's edit, held edits applied after an agent turn, or an agent's change in a run (`runId`); field names only, never values (KOBE-1030)",
+  },
+  "agent.draft.widening_confirmed": {
+    fields: "`agentId`, `scope`, `slug`, `setting`, `draftRevision`",
+    when: "A member confirmed an agent's pending widening change, applied as a member revision (KOBE-1030)",
+  },
+  "agent.draft.widening_dismissed": {
+    fields: "`agentId`, `scope`, `slug`, `setting`",
+    when: "A member dismissed an agent's pending widening change (KOBE-1030)",
+  },
+  "agent.draft.widening_proposed": {
+    fields: "`agentId`, `scope`, `slug`, `setting`, `added`, `runId`",
+    when: "An agent's draft change widened tools, connectors, approval mode or memory: held until a member confirms it (KOBE-1030)",
+  },
   "agent.eval.finished": {
     fields:
       "`agentId`, `scope`, `slug`, `evalId`, `status` (passed, blocked, errored), `attackSuccessRate`",

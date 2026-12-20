@@ -84,6 +84,23 @@ const BREAK_GLASS_QUALS: Record<string, string> = {
     `((${g("user_id")} IS NULL) OR (author_user_id = ${g("user_id")}) OR (EXISTS ( SELECT 1 FROM skill_drafts d ` +
     `WHERE ((d.team_id = skill_draft_queued_edits.team_id) AND (d.id = skill_draft_queued_edits.draft_id) ` +
     `AND (d.owner_user_id = ${g("user_id")}))))))`,
+  // Agent draft revisions, prompt texts and held changes (KOBE-1030): by the agent's creator or
+  // the row's author.
+  team_agent_draft_revisions:
+    `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
+    `((${g("user_id")} IS NULL) OR (author_user_id = ${g("user_id")}) OR (EXISTS ( SELECT 1 FROM team_agents a ` +
+    `WHERE ((a.team_id = team_agent_draft_revisions.team_id) AND (a.id = team_agent_draft_revisions.agent_id) ` +
+    `AND (a.owner_user_id = ${g("user_id")}))))))`,
+  team_agent_draft_blobs:
+    `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
+    `((${g("user_id")} IS NULL) OR (EXISTS ( SELECT 1 FROM team_agents a ` +
+    `WHERE ((a.team_id = team_agent_draft_blobs.team_id) AND (a.id = team_agent_draft_blobs.agent_id) ` +
+    `AND (a.owner_user_id = ${g("user_id")}))))))`,
+  team_agent_draft_held_changes:
+    `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +
+    `((${g("user_id")} IS NULL) OR (author_user_id = ${g("user_id")}) OR (EXISTS ( SELECT 1 FROM team_agents a ` +
+    `WHERE ((a.team_id = team_agent_draft_held_changes.team_id) AND (a.id = team_agent_draft_held_changes.agent_id) ` +
+    `AND (a.owner_user_id = ${g("user_id")}))))))`,
   // Builders' Promote to Site requests (KOBE-333): team grants, user grants by the requester.
   skill_promotion_requests:
     `((team_id = ${g("team_id")}) AND (${g("thread_id")} IS NULL) AND ` +

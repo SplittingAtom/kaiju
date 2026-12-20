@@ -356,11 +356,12 @@ describe("reading, editing and deleting team agents", () => {
     expect(byAdmin.json.agent).toMatchObject({ prompt: "Admin.", revision: 3 });
   });
 
-  it("refuses a stale If-Match (412) and accepts the current revision", async () => {
+  it("refuses a stale If-Match (409, with the current draft) and accepts the current revision", async () => {
     const stale = await as.bob.put(`/v1/agents/${agentId}`, definition("Shared"), {
       "if-match": '"1"',
     });
-    expect(stale).toMatchObject({ status: 412, json: { code: "revision_mismatch" } });
+    expect(stale).toMatchObject({ status: 409, json: { code: "stale_revision" } });
+    expect(stale.json.agent).toMatchObject({ id: agentId, frontmatter: { name: "Shared" } });
     const current = await as.bob.get(`/v1/agents/${agentId}`);
     const etag = current.headers.get("etag") ?? "";
     const ok = await as.bob.put(`/v1/agents/${agentId}`, definition("Shared", "Fresh."), {

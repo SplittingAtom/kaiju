@@ -3,7 +3,11 @@ import {
   agentScenarioResults,
   agentScenarioRuns,
   teamAgentScenarios,
+  agentDraftThreadTold,
   memberSkillEnablements,
+  teamAgentDraftBlobs,
+  teamAgentDraftHeldChanges,
+  teamAgentDraftRevisions,
   registrySkills,
   registryVersions,
   skillDraftFileHistory,
@@ -159,6 +163,73 @@ export const agentsFixtures: Record<(typeof agents.team)[number], ProbeFixture> 
     await tx
       .insert(agentTransfers)
       .values({ teamId, siteAgentId: agent.id, fromUserId: from, toUserId: to });
+  },
+  team_agent_draft_revisions: async (tx, teamId) => {
+    // A member's revision and an agent's of a team agent's draft (KOBE-1030).
+    const { userId, agentId } = await probeAgent(tx, teamId);
+    await probeAgentBlob(tx, teamId, agentId);
+    const base = { teamId, agentId, authorUserId: userId, frontmatter: { name: "Probe" } };
+    await tx.insert(teamAgentDraftRevisions).values([
+      {
+        ...base,
+        rev: 1,
+        authorKind: "member",
+        summary: "Created",
+        fields: [],
+        promptSha256: PROBE_SHA256,
+      },
+      {
+        ...base,
+        rev: 2,
+        authorKind: "agent",
+        runId: randomUUID(),
+        summary: "Changed Instructions",
+        fields: ["prompt"],
+        memory: "notes_only",
+        promptSha256: PROBE_SHA256,
+      },
+    ]);
+  },
+  team_agent_draft_blobs: async (tx, teamId) => {
+    const { agentId } = await probeAgent(tx, teamId);
+    await probeAgentBlob(tx, teamId, agentId);
+  },
+  team_agent_draft_held_changes: async (tx, teamId) => {
+    // A member's held prompt edit and an agent's pending widening (KOBE-1030).
+    const { userId, agentId } = await probeAgent(tx, teamId);
+    await probeAgentBlob(tx, teamId, agentId);
+    await tx.insert(teamAgentDraftHeldChanges).values([
+      {
+        teamId,
+        agentId,
+        field: "prompt",
+        kind: "queued",
+        valueSha256: PROBE_SHA256,
+        authorUserId: userId,
+      },
+      {
+        teamId,
+        agentId,
+        field: "connectors",
+        kind: "widening",
+        value: ["jira"],
+        authorUserId: userId,
+        runId: randomUUID(),
+        classification: { direction: "widened", added: ["jira"], removed: [] },
+      },
+    ]);
+  },
+  agent_draft_thread_told: async (tx, teamId) => {
+    // The agent in a conversation was told revision 1 of a team agent's draft (KOBE-1030).
+    const { userId, agentId } = await probeAgent(tx, teamId);
+    const [thread] = await tx
+      .insert(threads)
+      .values({ teamId, ownerUserId: userId, title: "Probe" })
+      .returning({ id: threads.id });
+    if (!thread) throw new Error("probe thread insert returned no row");
+    await tx
+      .insert(agentDraftThreadTold)
+      .values({ teamId, agentId, threadId: thread.id, toldRev: 1 });
   },
   team_skills: async (tx, teamId) => {
     await probeSkill(tx, teamId);
@@ -552,4 +623,10 @@ async function probeDraft(tx: Parameters<ProbeFixture>[0], teamId: string) {
     .returning({ id: skillDrafts.id });
   if (!draft) throw new Error("probe draft insert returned no row");
   return { userId, draftId: draft.id };
+}
+
+async function probeAgentBlob(tx: Parameters<ProbeFixture>[0], teamId: string, agentId: string) {
+  await tx
+    .insert(teamAgentDraftBlobs)
+    .values({ teamId, agentId, sha256: PROBE_SHA256, textContent: "probe", size: 5 });
 }

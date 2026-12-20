@@ -29,3 +29,25 @@ export {
 export { serializeAgentFile } from "./serialize.js";
 export { AGENT_SLUG_MAX, agentSlugSchema, slugFromName } from "./slug.js";
 export { utf8Length } from "./utf8.js";
+export {
+  BLANK_AGENT_POWERS,
+  WIDENING_SETTINGS,
+  classifyAgentChange,
+  type AgentChangeClassification,
+  type AgentChangeUniverse,
+  type AgentPowerState,
+  type ChangeDirection,
+  type SettingChange,
+  type WideningSetting,
+} from "./classify.js";
+export {
+  AGENT_DRAFT_FIELDS,
+  changedDraftFields,
+  draftField,
+  draftFieldLabel,
+  isWideningField,
+  sameFieldValue,
+  withDraftField,
+  type AgentDraftField,
+  type AgentDraftState,
+} from "./draft-fields.js";

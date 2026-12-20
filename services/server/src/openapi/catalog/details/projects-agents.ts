@@ -24,6 +24,7 @@ import {
   gitRepoDetachedSchema,
   gitRepoRelinkBodySchema,
   galleryMetricsResponseSchema,
+  agentMemorySettingSchema,
 } from "@kaiju/protocol";
 import { inventoryQuerySchema } from "../../../agents/inventory.js";
 import { runnableQuerySchema } from "../../../agents/runnable.js";
@@ -54,6 +55,7 @@ import {
   AgentVersionList,
   AgentWithWarnings,
   agentDefinitionShape,
+  agentDetail,
   agentDetailProps,
   agentEval,
   agentEvalWithReport,
@@ -219,13 +221,125 @@ export const projectsDetails: Readonly<Record<string, CatalogDetail>> = {
 
 // -------------------------------------------------------------------------------------- Agents
 
-const AgentDraftBody = named("AgentDraftBody", z.strictObject(agentDefinitionShape));
+const AgentDraftBody = named(
+  "AgentDraftBody",
+  // KOBE-1030: `memory` sets the draft's memory setting (null: as the current version).
+  z.strictObject({
+    ...agentDefinitionShape,
+    memory: agentMemorySettingSchema.nullable().optional(),
+  }),
+);
 const AgentStatusBody = named("AgentStatusBody", agentStatusSchema);
 const AgentMemoryBody = named("AgentMemoryBody", agentMemoryBodySchema);
 const AgentRollbackBody = named("AgentRollbackBody", rollbackSchema);
 
+// Agent builder (KOBE-1030, AGB-1): draft revisions, held changes, Undo and the live stream.
+const agentDraftRevision = obj({
+  rev: int,
+  author: obj({ kind: oneOfStrings("member", "agent"), userId: uuid, name: nullable(str) }),
+  runId: nullable(uuid),
+  summary: str,
+  fields: arr(str),
+  at: dateTime,
+  restoredFrom: nullable(int),
+  squashed: int,
+});
+const agentDraftHeld = obj({
+  field: str,
+  kind: oneOfStrings("queued", "widening"),
+  value: {},
+  removed: bool,
+  author: obj({ userId: uuid, name: nullable(str) }),
+  runId: nullable(uuid),
+  classification: nullable(
+    obj({ direction: str, added: arr(str), removed: arr(str), "granted?": arr(str) }),
+  ),
+  at: dateTime,
+});
+const AgentDraftRevisions = untyped(
+  "AgentDraftRevisions",
+  obj({
+    agent: agentDetail,
+    agentTurn: bool,
+    revisions: arr(agentDraftRevision),
+    held: arr(agentDraftHeld),
+  }),
+);
+const AgentDraftRevisionState = untyped(
+  "AgentDraftRevisionState",
+  obj({ rev: int, frontmatter: agentFrontmatter, prompt: str, memory: nullable(str) }),
+);
+const AgentDraftRestored = untyped(
+  "AgentDraftRestored",
+  obj({ restoredFrom: int, agent: agentDetail }),
+);
+const AgentDraftDecided = untyped("AgentDraftDecided", obj({ agent: agentDetail }));
+const AgentDraftHeldSave = untyped(
+  "AgentDraftHeldSave",
+  obj({ agent: agentDetail, held: arr(str), agentTurn: bool }),
+);
+const DRAFT_HELD_SAVE = {
+  "202": {
+    response: AgentDraftHeldSave,
+    description: "An agent turn holds the draft: the changed fields are held and applied after it.",
+  },
+} as const;
+
+/** The Agent builder's draft routes, the same under `/v1/agents` and the gallery console. */
+function agentDraftDetails(prefix: string, team: boolean): Record<string, CatalogDetail> {
+  return {
+    [`get ${prefix}/{id}/draft/revisions`]: {
+      response: AgentDraftRevisions,
+      responseDescription:
+        "The kept revisions, newest first (the last 100; older ones squashed), and the held changes.",
+      errors: ["404"],
+    },
+    [`get ${prefix}/{id}/draft/revisions/{rev}`]: {
+      response: AgentDraftRevisionState,
+      responseDescription: "The draft as that revision holds it.",
+      errors: ["404"],
+    },
+    [`post ${prefix}/{id}/draft/revisions/{rev}/restore`]: {
+      body: null,
+      response: AgentDraftRestored,
+      responseDescription: "Under `If-Match`; a new member revision with that revision's state.",
+      errors: ["403", "404", "409", "428"],
+    },
+    [`post ${prefix}/{id}/draft/undo`]: {
+      body: null,
+      response: AgentDraftRestored,
+      responseDescription:
+        "Under `If-Match`; back one step. 409 `nothing_to_undo`, `agent_turn` or `stale_revision` (with the current draft).",
+      errors: ["403", "404", "409", "428"],
+    },
+    [`post ${prefix}/{id}/draft/held/{setting}/confirm`]: {
+      body: null,
+      response: AgentDraftDecided,
+      responseDescription:
+        "Applied as a member revision. 403 `member_session_required` for an agent caller, `admin_required` on a Dangerous agent.",
+      errors: ["400", "403", "404", "409"],
+    },
+    [`post ${prefix}/{id}/draft/held/{setting}/dismiss`]: {
+      body: null,
+      response: AgentDraftDecided,
+      responseDescription: "The pending change dropped; the draft unchanged.",
+      errors: ["403", "404"],
+    },
+    [`get ${prefix}/{id}/draft/changes`]: {
+      ...(team ? { query: { team: uuid }, requiredQuery: ["team"] } : {}),
+      produces: "text/event-stream",
+      responseDescription:
+        "`agent_draft.state`, then `agent_draft.changed` on each new revision, held change or agent turn; `gone: true` ends it.",
+      errors: team ? ["400", "404", "409", "429"] : ["404", "429"],
+    },
+  };
+}
+
 const PUBLISH_ERRORS = ["404", "409", "429"] as const;
-/** Draft saves and publishes need `If-Match` with the agent's ETag (428 without, 412 stale). */
+/**
+ * Draft saves and publishes need `If-Match` with the agent's ETag (428 without; a stale publish
+ * is 412, a stale draft save 409 `stale_revision` with the current draft, KOBE-1030).
+ */
 const IF_MATCH = ["412", "428"] as const;
 const DRAFT_MEDIA = ["text/markdown", "text/x-markdown", "text/plain"];
 
@@ -421,6 +535,14 @@ const scenarioDetails: Readonly<Record<string, CatalogDetail>> = {
 
 export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
   ...scenarioDetails,
+  ...agentDraftDetails("/v1/agents", true),
+  "post /v1/agents/{id}/make-team-owned": {
+    body: null,
+    response: AgentWithWarnings,
+    responseDescription:
+      "The draft as a team agent of the active Workspace (same id). 409 `published`, `bound_elsewhere`, `transfer_pending`, `rostered` or `agent_turn`; 403 `member_session_required` for an agent caller.",
+    errors: ["403", "404", "409"],
+  },
   "get /v1/agents": {
     query: listQuerySchema,
     response: untyped("AgentSummaryList", obj({ agents: arr(agentSummary) })),
@@ -465,7 +587,9 @@ export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
     body: AgentDraftBody,
     rawBody: DRAFT_MEDIA,
     response: AgentWithWarnings,
-    responseDescription: "The saved draft (new ETag).",
+    otherSuccess: DRAFT_HELD_SAVE,
+    responseDescription:
+      "The saved draft (new ETag); 409 `stale_revision` carries the current one.",
     errors: ["404", "409", "413", "415", ...IF_MATCH],
   },
   "get /v1/agents/{id}/evals": {
@@ -615,6 +739,7 @@ const builderModels = jsonSchemaOf(
 );
 
 export const siteGalleryDetails: Readonly<Record<string, CatalogDetail>> = {
+  ...agentDraftDetails("/v1/site/gallery/agents", false),
   "get /v1/site/gallery/agents": {
     response: untyped(
       "GalleryAgentList",
@@ -628,6 +753,7 @@ export const siteGalleryDetails: Readonly<Record<string, CatalogDetail>> = {
     body: AgentDraftBody,
     rawBody: DRAFT_MEDIA,
     response: GalleryAgent,
+    otherSuccess: DRAFT_HELD_SAVE,
     responseDescription: "The saved draft; the agent is marked Customized.",
     errors: ["404", "409", "413", "415", ...IF_MATCH],
   },

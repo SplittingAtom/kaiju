@@ -183,6 +183,10 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   // KOBE-961 skill.draft.restored: the revision put back and whether by Undo (numbers, a flag).
   "restoredFrom",
   "undo",
+  // KOBE-1030 agent.draft.owner_switched: the scope and slug a personal draft had before it
+  // became team-owned (agent metadata, nothing from conversations).
+  "fromScope",
+  "fromSlug",
   "dropped",
   "durationMinutes",
   "durationMs",
