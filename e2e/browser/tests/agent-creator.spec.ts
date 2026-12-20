@@ -4,10 +4,11 @@ import { panelOf } from "./support/panel.js";
 import { pinTeam } from "./support/team.js";
 
 /**
- * KOBE-476: the two-tab personal agent creator under My Agents. The signed-in owner (KAIJU_USER, a
- * site Owner) creates an agent across both tabs (Identity, then Behaviour), picks an icon, chooses
- * a connector and moves one of its tools to Denied, saves, reloads and finds it all kept; the
- * Approval mode offers Dangerous. The second member (KAIJU_USER2, not an admin) is not offered
+ * KOBE-476: the personal agent creator under My Agents, in the shared editor's sections since
+ * KOBE-1031 (Overview, Instructions, Capabilities, Test, History). The signed-in owner (KAIJU_USER,
+ * a site Owner) creates an agent across Overview, Instructions and Capabilities, picks an icon,
+ * chooses a connector and moves one of its tools to Denied, saves, reloads and finds it all kept;
+ * the Approval mode offers Dangerous. The second member (KAIJU_USER2, not an admin) is not offered
  * Dangerous. Spends no model tokens; the agent is deleted at the end. Needs a connector enabled in
  * the team (gate1: catalyst_2 in Team1). Run on gate1: `npx playwright test agent-creator`.
  */
@@ -15,7 +16,7 @@ const SECOND_USER = process.env["KAIJU_USER2"];
 const SECOND_PW = process.env["KAIJU_PW2"];
 const TEAM_KEY = "kaiju.lastTeamId";
 
-const tab = (page: Page, name: "Identity" | "Behaviour") =>
+const tab = (page: Page, name: "Overview" | "Instructions" | "Capabilities") =>
   panelOf(page).getByRole("tab", { name, exact: true });
 
 async function openCreator(page: Page): Promise<void> {
@@ -26,7 +27,7 @@ async function openCreator(page: Page): Promise<void> {
 }
 
 async function approvalModes(page: Page): Promise<string[]> {
-  await tab(page, "Behaviour").click();
+  await tab(page, "Capabilities").click();
   return panelOf(page).getByLabel("Approval mode").locator("option").allTextContents();
 }
 
@@ -60,21 +61,24 @@ async function signInSecond(browser: Browser): Promise<Page> {
   return page;
 }
 
-test("create an agent across both tabs, deny a tool, save and reload", async ({ page }) => {
+test("create an agent across the sections, deny a tool, save and reload", async ({ page }) => {
   const name = `Creator ${Date.now().toString(36)}`;
   await openCreator(page);
   const panel = panelOf(page);
 
-  // Identity.
-  await expect(tab(page, "Identity")).toHaveAttribute("aria-selected", "true");
+  // Overview.
+  await expect(tab(page, "Overview")).toHaveAttribute("aria-selected", "true");
   await panel.getByLabel("Name", { exact: true }).fill(name);
   await panel.getByLabel("Role", { exact: true }).fill("Checks the creator end to end");
   await panel.getByRole("button", { name: /^Icon/ }).click();
   await panel.getByRole("searchbox", { name: "Search icons" }).fill("rocket");
   await panel.getByRole("list", { name: "Icons" }).getByRole("button", { name: "rocket" }).click();
+
+  // Instructions.
+  await tab(page, "Instructions").click();
   await panel.getByLabel("System prompt", { exact: true }).fill("You check the agent creator.");
 
-  // Behaviour: the owner (an admin) is offered Dangerous.
+  // Capabilities: the owner (an admin) is offered Dangerous.
   expect(await approvalModes(page)).toContainEqual(expect.stringMatching(/^Dangerous/));
   await expect(panel.getByRole("button", { name: "Create agent" })).toBeVisible();
   const add = panel.getByRole("combobox", { name: "Add a connector" });
@@ -103,7 +107,7 @@ test("create an agent across both tabs, deny a tool, save and reload", async ({ 
       timeout: SHELL_TIMEOUT_MS,
     });
     await expect(panel.getByRole("button", { name: /^Icon/ })).toContainText("rocket");
-    await tab(page, "Behaviour").click();
+    await tab(page, "Capabilities").click();
     await expect(panel.getByRole("list", { name: "Denied tools" }).getByText(tool)).toBeVisible({
       timeout: SHELL_TIMEOUT_MS,
     });

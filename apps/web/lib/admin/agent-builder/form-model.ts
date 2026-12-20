@@ -45,37 +45,46 @@ export const EMPTY_FORM: FormState = {
 export type FieldKey = keyof FormState | "prompt" | "slug" | "form";
 export type FieldErrors = Readonly<Partial<Record<FieldKey, readonly string[]>>>;
 
-/** The creator's two tabs (KOBE-476 AC2). */
-export type BuilderTab = "identity" | "behaviour";
+/**
+ * The shared editor's sections (KOBE-1031, spec AB-11), in order. The form's fields live in the
+ * first three; Test and History hold no field.
+ */
+export const EDITOR_SECTIONS = [
+  "overview",
+  "instructions",
+  "capabilities",
+  "test",
+  "history",
+] as const;
+export type EditorSection = (typeof EDITOR_SECTIONS)[number];
 
-/** Which tab holds each field; `form` (whole-definition errors) shows under both. */
-const TAB_OF: Readonly<Record<Exclude<FieldKey, "form">, BuilderTab>> = {
-  slug: "identity",
-  name: "identity",
-  icon: "identity",
-  role: "identity",
-  description: "identity",
-  prompt: "identity",
-  model: "behaviour",
-  approvalMode: "behaviour",
-  skills: "behaviour",
-  skillsExclusive: "behaviour",
-  connectors: "behaviour",
-  connectorsAll: "behaviour",
-  toolsAllow: "behaviour",
-  toolsDeny: "behaviour",
-  starters: "behaviour",
+/** Which section holds each field; `form` (whole-definition errors) shows under the form. */
+const SECTION_OF: Readonly<Record<Exclude<FieldKey, "form">, EditorSection>> = {
+  slug: "overview",
+  name: "overview",
+  icon: "overview",
+  role: "overview",
+  description: "overview",
+  prompt: "instructions",
+  starters: "instructions",
+  model: "capabilities",
+  approvalMode: "capabilities",
+  skills: "capabilities",
+  skillsExclusive: "capabilities",
+  connectors: "capabilities",
+  connectorsAll: "capabilities",
+  toolsAllow: "capabilities",
+  toolsDeny: "capabilities",
 };
 
-/** The first tab (Identity before Behaviour) with a field error, or null when none has one. */
-export function firstTabWithError(errors: FieldErrors): BuilderTab | null {
-  const tabs = new Set(
+/** The first section (in editor order) with a field error, or null when none has one. */
+export function firstSectionWithError(errors: FieldErrors): EditorSection | null {
+  const holding = new Set(
     (Object.keys(errors) as FieldKey[])
       .filter((k): k is Exclude<FieldKey, "form"> => k !== "form" && (errors[k]?.length ?? 0) > 0)
-      .map((k) => TAB_OF[k]),
+      .map((k) => SECTION_OF[k]),
   );
-  if (tabs.has("identity")) return "identity";
-  return tabs.has("behaviour") ? "behaviour" : null;
+  return EDITOR_SECTIONS.find((s) => holding.has(s)) ?? null;
 }
 
 export type Validation =
