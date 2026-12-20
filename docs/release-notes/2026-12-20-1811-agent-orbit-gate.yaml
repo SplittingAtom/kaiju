@@ -1,0 +1,5 @@
+title: Publish shows where an agent goes and its Orbit safety check
+summary: Publish… now lists who gets the new version, what changed and the Orbit result. Versions that gain power or reach a team or the site need a passing Orbit run.
+guide: agents/agents.md#publish-an-agent
+audience: member
+icon: shield

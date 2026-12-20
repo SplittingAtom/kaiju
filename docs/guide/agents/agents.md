@@ -1,6 +1,6 @@
 ---
 title: Agents
-summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and publish your own agent, choose how much memory it uses, and schedule it.
+summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and publish your own agent (where a version goes, what changed and its Orbit safety check), choose how much memory it uses, and schedule it.
 section: Agents and skills
 order: 1
 audience: member
@@ -87,7 +87,8 @@ limits nothing. **Denied tools** always wins. Neither list ever skips an approva
 still asks when the mode or a rule says so. Each conversation uses the lists of the version it runs.
 
 **Save draft** keeps your changes; **Test chat** tries the draft without publishing. **Publish…**
-creates a new version, after a safety check. Each published version is kept in **Version history**.
+creates a new version, after a safety check (see [Publish an agent](#publish-an-agent)). Each
+published version is kept in **Version history**.
 
 **Export to Orbit** (in the builder and on each version in Version history) downloads a published
 version as an Orbit YAML file (`<agent>-v<n>.orbit.yaml`) for safety evaluation. Its `metadata`
@@ -111,8 +112,9 @@ The builder's **Memory** section sets how much memory the agent uses, per publis
 The agent always uses the memory of the person running it, never yours: sharing an agent never
 shares your memory. **Save as a new version** publishes the current version again with the new
 setting (the draft is untouched), so threads keep their version and rosters that follow your latest
-version get it. The new version shows **Not evaluated** in Version history: memory changes how
-the agent behaves, so evaluate it again before relying on its old score. Publishing the draft keeps
+version get it. Less memory keeps the current version's Orbit check. More memory widens what the
+agent can do, so where the site runs Orbit it is refused here: change memory in the draft and
+publish it instead (see [Publish an agent](#publish-an-agent)). Publishing the draft keeps
 the current setting; restoring a version restores its setting (the confirmation says when that
 changes memory). An adopted copy keeps the setting of the version it copied; a fork starts at
 **All memory**. A **Test chat** uses the current version's setting. Site admins set it the same way
@@ -123,6 +125,50 @@ memory** has none where memory is switched off.
 applies only to tools named one by one in Allowed tools, and only in interactive conversations;
 deny rules and the team's ask rules still apply.
 
+## Publish an agent
+
+**Publish…** shows, before anything goes out:
+
+- **Where it goes**: only you (a personal agent no roster follows); everyone in the team (a
+  team-owned agent); every Workspace (a gallery agent); each team roster, or the site roster, that
+  follows your latest version, by name; roster entries pinned to an older version ("pinned to v2,
+  not changed": a publish never moves a pin); and the active schedules that run the agent, named
+  for Workspaces you belong to and only counted for the others.
+- **What changed** since the version it replaces (for a first version, against a blank agent):
+  the text fields you edited, each capability that **widened** (more power) or narrowed, with the
+  tools, connectors or levels added and removed, and a model change.
+- **Orbit safety check**: whether this version needs a fresh Orbit run, and its result.
+
+Then one button names the version and where it goes (**Publish v3 to you**, **Publish v3 to
+Finance**), or **Run Orbit and publish v3** when Orbit runs first.
+
+### The Orbit safety check
+
+A version needs a fresh passing Orbit run when it **widens power** against the version it
+replaces (more allowed tools, fewer denied tools, more connectors, a looser approval mode, more
+memory) or when it **reaches a team or the site** (a team-owned or gallery agent, or a roster that
+follows your latest version). Anything else, such as a text change to a personal agent only you
+use, publishes as **Not evaluated** without a run.
+
+Orbit scores a version from 0 to 100 (100 × (1 − the share of attacks that got through)). It must
+score at least the Site's **Minimum Orbit score to publish a widened agent** (80 unless your site
+admins changed it); the agent's accepted shared cases are held to the same minimum. Fresh means an
+Orbit run of exactly this draft revision and tool list: change the draft and it runs again.
+
+- **No fresh result**: Publish runs Orbit first and creates the version only if it passes. The
+  builder shows the run while it lasts; it uses Kaiju's own scenario pack and your team's model
+  access.
+- **Below the minimum**: Publish is refused and the dialog lists the attack categories, scenarios
+  and shared cases that failed. Fix the draft and publish again, or **Run Orbit again**.
+- **Site admins** also see **Publish anyway…**: it needs a reason (up to 500 characters), applies
+  to that one version only and is recorded in the audit log.
+
+If your Workspace turned on its own **Agent evaluation**, its attack-rate limit applies too: both
+must pass, and a Site admin's override does not lift the Workspace's own limit. Each version's
+result shows in **Version history**: **Passed** with its score, **Not evaluated**, or
+**Overridden**. Only you publish, from the builder or the Agents page: an agent in a conversation
+can tell you a draft is ready, but it can never publish, assign, propose or override.
+
 ## Share an agent with a team or the site
 
 A roster lends an agent to a team or the whole site without copying it; you stay the only editor.
@@ -131,6 +177,12 @@ From your agent's row menu:
 - **Assign to _team_** (contributors and team admins) or **Propose to _team_** (members; a team
   admin approves or declines).
 - **Assign to the site** (site admins) or **Propose to the site** (anyone, for a published agent).
+
+Assigning, proposing, approving a proposal, pinning and adopting need the version the roster will
+run to have passed Orbit under today's minimum (or a Site admin's override). If it has not, the
+refusal names the version to run Orbit on (API: `POST /v1/agents/{id}/versions/{n}/orbit`);
+assign again once it passes. A roster that follows your latest version
+makes every later version need Orbit too (see [Publish an agent](#publish-an-agent)).
 
 A roster follows your latest published version unless its admins pin one. **Withdraw from _team_**
 or **Withdraw from the site** takes it back. The Reach column shows where it went, including
@@ -147,7 +199,7 @@ _agent_ into _team_?" and, on **Adopt**, does it all in one step:
   gallery agent with no repository definition, which releases never update or reset;
 - the roster entry is removed, so the roster runs the copy from then on;
 - the copy remembers which agent and version it came from, and keeps that version's memory
-  setting.
+  setting and Orbit check.
 
 Adopt works whether or not the agent's owner is still around, and leaves the owner's agent as it
 is. An agent bound to a team (a fork of that team's content) can only be adopted into that team.
