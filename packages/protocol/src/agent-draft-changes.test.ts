@@ -13,7 +13,7 @@ const change = {
   rev: 4,
   revision: {
     rev: 4,
-    author: { kind: "member", user_id: USER, name: "Dana", run_id: null },
+    author: { kind: "member" as const, user_id: USER, name: "Dana", run_id: null },
     summary: "Changed Starters",
     fields: ["starters"],
     at: "2026-12-20T10:00:00.123Z",

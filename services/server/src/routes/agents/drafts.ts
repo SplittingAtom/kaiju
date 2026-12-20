@@ -1,6 +1,8 @@
 import { WIDENING_SETTINGS, type WideningSetting } from "@kaiju/agent-file";
 import { agentDraftChangesQuerySchema } from "@kaiju/protocol";
-import { sql, type KaijuDb } from "@kaiju/db";
+import { getMembership, sql, type KaijuDb } from "@kaiju/db";
+import type { TeamVariables } from "../../authz/middleware.js";
+import { teamRoleAllows } from "../../authz/permissions.js";
 import type { Context, Hono } from "hono";
 import { z } from "zod";
 import type { AgentAccess } from "../../agents/access.js";
@@ -305,4 +307,29 @@ export function heldResponse(
 ): Response {
   c.header("ETag", etag(agent));
   return c.json({ agent: agentDetail(agent, access), held, agentTurn: true }, 202);
+}
+
+/**
+ * The live stream's recheck for a team or personal agent (the skill draft stream's rule): the
+ * browser session is still live and the caller's role in the team unchanged. Only the SSE stream
+ * reads the session; the other draft routes never do (Kaiju MCP delegation, KOBE-619).
+ */
+export function teamStreamRevalidate(
+  db: KaijuDb,
+  c: Context<{ Variables: TeamVariables }>,
+): () => Promise<boolean> {
+  const sessionId = c.get("sessionId");
+  const teamId = c.get("team").id;
+  const userId = c.get("user").id;
+  const role = c.get("team").role;
+  return async () => {
+    const live = await db.execute<{ live: boolean }>(
+      sql`SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ${sessionId}
+                          AND expires_at > now()) AS live`,
+    );
+    if (live.rows[0]?.live !== true) return false;
+    const now = await getMembership(db, teamId, userId);
+    // A changed role changes who may edit a team agent: end, the client reconnects.
+    return now === role && teamRoleAllows(now, "team.chat");
+  };
 }

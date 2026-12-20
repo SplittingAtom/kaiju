@@ -62,8 +62,7 @@ export function withDraftField(
   value: unknown,
 ): AgentDraftState {
   if (field === "prompt") return { ...state, prompt: typeof value === "string" ? value : "" };
-  if (field === "memory")
-    return { ...state, memory: (value ?? null) as AgentMemorySetting | null };
+  if (field === "memory") return { ...state, memory: (value ?? null) as AgentMemorySetting | null };
   if (field === "tools.allow" || field === "tools.deny") {
     const key = field === "tools.allow" ? "allow" : "deny";
     const { [key]: _old, ...rest } = state.frontmatter.tools ?? {};

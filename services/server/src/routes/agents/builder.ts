@@ -1,12 +1,10 @@
-import { getMembership, sql } from "@kaiju/db";
 import { Hono, type Context } from "hono";
 import { agentAccess, canCreateAgent } from "../../agents/access.js";
 import { agentResponse, notFound } from "../../agents/http.js";
 import { makeTeamOwned, type OwnerSwitchError } from "../../agents/drafts/owner-switch.js";
-import { teamRoleAllows } from "../../authz/permissions.js";
 import { type TeamVariables } from "../../authz/middleware.js";
 import { delegationOf } from "../../kaiju-mcp/delegation.js";
-import { mountAgentDraftRoutes } from "./drafts.js";
+import { mountAgentDraftRoutes, teamStreamRevalidate } from "./drafts.js";
 import { actorOf, locationFor, mayDangerous, type AgentKit, type Ctx } from "./shared.js";
 
 /**
@@ -51,23 +49,7 @@ export function agentBuilderRoutes(kit: AgentKit): Hono<{ Variables: TeamVariabl
     userId: (c) => (c as Ctx).get("user").id,
     mayDangerous: (c) => mayDangerous(c as Ctx),
     activeTeam: (c) => (c as Ctx).get("team").id,
-    revalidate(raw: Context) {
-      const c = raw as Ctx;
-      const sessionId = c.get("sessionId");
-      const teamId = c.get("team").id;
-      const userId = c.get("user").id;
-      const role = c.get("team").role;
-      return async () => {
-        const live = await db.execute<{ live: boolean }>(
-          sql`SELECT EXISTS (SELECT 1 FROM sessions WHERE id = ${sessionId}
-                              AND expires_at > now()) AS live`,
-        );
-        if (live.rows[0]?.live !== true) return false;
-        const now = await getMembership(db, teamId, userId);
-        // A changed role changes who may edit a team agent: end, the client reconnects.
-        return now === role && teamRoleAllows(now, "team.chat");
-      };
-    },
+    revalidate: (c) => teamStreamRevalidate(db, c as Ctx),
   });
 
   app.post("/:id/make-team-owned", async (c) => {

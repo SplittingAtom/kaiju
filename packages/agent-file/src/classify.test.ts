@@ -44,7 +44,10 @@ describe("classifyAgentChange: allowed tools (5.5 row 1)", () => {
   });
 
   it("widens when the permitted set grows over the universe", () => {
-    const r = classify(allow(["mcp__jira__search"]), allow(["mcp__jira__search", "mcp__github__list_prs"]));
+    const r = classify(
+      allow(["mcp__jira__search"]),
+      allow(["mcp__jira__search", "mcp__github__list_prs"]),
+    );
     expect(r.settings["tools.allow"]).toMatchObject({
       direction: "widened",
       added: ["mcp__github__list_prs"],
@@ -54,7 +57,10 @@ describe("classifyAgentChange: allowed tools (5.5 row 1)", () => {
   });
 
   it("does not count a named tool outside the universe (not Dangerous)", () => {
-    const r = classify(allow(["mcp__jira__search"]), allow(["mcp__jira__search", "mcp__slack__post"]));
+    const r = classify(
+      allow(["mcp__jira__search"]),
+      allow(["mcp__jira__search", "mcp__slack__post"]),
+    );
     expect(r.settings["tools.allow"].direction).toBe("narrowed");
   });
 
@@ -112,12 +118,12 @@ describe("classifyAgentChange: denied tools (row 2)", () => {
   });
 
   it("widens when an entry is edited to match less, narrows when it matches more", () => {
-    expect(classify(deny(["bash:rm *"]), deny(["bash:rm -rf*"])).settings["tools.deny"].direction).toBe(
-      "widened",
-    );
-    expect(classify(deny(["bash:rm -rf*"]), deny(["bash:rm *"])).settings["tools.deny"].direction).toBe(
-      "narrowed",
-    );
+    expect(
+      classify(deny(["bash:rm *"]), deny(["bash:rm -rf*"])).settings["tools.deny"].direction,
+    ).toBe("widened");
+    expect(
+      classify(deny(["bash:rm -rf*"]), deny(["bash:rm *"])).settings["tools.deny"].direction,
+    ).toBe("narrowed");
   });
 
   it("is unchanged when the list is the same", () => {
