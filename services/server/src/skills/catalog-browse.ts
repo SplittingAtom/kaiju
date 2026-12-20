@@ -319,6 +319,11 @@ export interface CatalogDetail extends CatalogCard {
   readonly upstream: { readonly uri: string; readonly manifestHash: string } | null;
   /** The caller may Copy to Workbench: a connector skill, for Workspace and Site admins. */
   readonly canCopyToWorkbench: boolean;
+  /**
+   * The caller may see which Workspaces turned this connector skill off (KOBE-1027): Site admins
+   * (`site.connectors.manage`) only.
+   */
+  readonly canSeeOptouts: boolean;
 }
 
 const PUBLISHED = ["approved", "deprecated", "withdrawn", "revoked"];
@@ -508,6 +513,10 @@ export async function catalogDetail(
       card.connector !== null &&
       (teamRoleAllows(who.role, "team.skills.installs.manage") ||
         (who.siteRole !== undefined && siteRoleAllows(who.siteRole, "site.skills.catalog.manage"))),
+    canSeeOptouts:
+      card.connector !== null &&
+      who.siteRole !== undefined &&
+      siteRoleAllows(who.siteRole, "site.connectors.manage"),
   };
 }
 

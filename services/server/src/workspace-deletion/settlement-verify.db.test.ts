@@ -202,6 +202,16 @@ async function pointers(team: string): Promise<void> {
   );
 }
 
+let connectorId = "";
+/** The Workspace's line in the Site admin's connector skill opt-out summary (KOBE-1027). */
+async function optoutSummary(team: string): Promise<void> {
+  await h.admin.query(
+    `INSERT INTO connector_skill_optout_summary (skill_id, team_id, connector_id, workspace_name)
+     VALUES ($1, $2, $3, 'A Workspace')`,
+    [skillId, team, connectorId],
+  );
+}
+
 const one = async <T extends Record<string, unknown>>(text: string, params: unknown[]) => {
   const { rows } = await h.admin.query<T>(text, params);
   if (!rows[0]) throw new Error(`no row: ${text}`);
@@ -236,6 +246,7 @@ async function siteRows(team: string) {
     ),
     grants: await q(`SELECT id, status FROM break_glass_grants WHERE team_id = $1 ORDER BY id`),
     mappings: await q(`SELECT id FROM sso_access_mappings WHERE team_id = $1 ORDER BY id`),
+    optouts: await q(`SELECT skill_id FROM connector_skill_optout_summary WHERE team_id = $1`),
   };
 }
 
@@ -293,6 +304,12 @@ beforeAll(async () => {
     [],
   );
   skillId = s.id;
+  connectorId = (
+    await one<{ id: string }>(
+      `INSERT INTO connectors (name, url) VALUES ('dw9-crm', 'https://mcp.dw9.test/mcp') RETURNING id`,
+      [],
+    )
+  ).id;
   const p = await one<{ id: string }>(
     `INSERT INTO sso_providers (slug, display_name, kind, issuer, client_id, subject_claim,
             access_claim, managed_by, enabled)
@@ -329,11 +346,13 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
     const grants = [await grant(going, true, ids.admin), await grant(going, false)];
     await mapping(going);
     await pointers(going);
+    await optoutSummary(going);
     // The live Workspace's own, which must not change.
     await proposal(live, "awaiting_site");
     await submission(live, "submitted");
     await grant(live, true);
     await mapping(live);
+    await optoutSummary(live);
     const liveBefore = await siteRows(live);
     // Objects the object storage step keeps on purpose, which the verification must accept: a
     // key a personal skill version references, and a folder marker.
@@ -485,7 +504,12 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
     );
     expect(told.length).toBeGreaterThan(0);
     for (const m of told) expect(m.text).toContain("It ended because the workspace was deleted.");
-    for (const t of ["sso_access_mappings", "session_active_teams", "user_last_teams"]) {
+    for (const t of [
+      "sso_access_mappings",
+      "session_active_teams",
+      "user_last_teams",
+      "connector_skill_optout_summary",
+    ]) {
       expect(
         (
           await one<{ n: number }>(`SELECT count(*)::int AS n FROM ${t} WHERE team_id = $1`, [
