@@ -44,9 +44,11 @@ export async function sweepStrandedElicitations(
         ? undefined
         : {
             teamId: team.id,
-            rows: res.rows.map(
-              (r): Stranded => ({ id: r.id, threadId: r.thread_id, runId: r.run_id }),
-            ),
+            rows: res.rows.map((r): Stranded => ({
+              id: r.id,
+              threadId: r.thread_id,
+              runId: r.run_id,
+            })),
           };
     },
   );

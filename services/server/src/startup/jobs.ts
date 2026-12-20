@@ -38,10 +38,7 @@ import { mirrorDeps } from "../git/mirror/deps.js";
 import { GIT_MIRROR_LOCK, GitMirrorJob, sweepGitMirrors } from "../git/mirror/job.js";
 import { endSsoSessionsWhenOff, seedHelmProviders } from "../sso/providers.js";
 import { notifySsoRequiredOff } from "../sso/required-notify.js";
-import {
-  ELICITATION_SWEEP_MS,
-  sweepStrandedElicitations,
-} from "../mcp/elicitation/sweep.js";
+import { ELICITATION_SWEEP_MS, sweepStrandedElicitations } from "../mcp/elicitation/sweep.js";
 import { EgressRequestSweeper, sweepEgressRequestNotifications } from "../egress/request-notify.js";
 import { seedGalleryAgents } from "../gallery/seed.js";
 import { seedGitBuiltinConnector, seedKaijuBuiltinConnector } from "@kaiju/db";
