@@ -38,6 +38,10 @@ import { mirrorDeps } from "../git/mirror/deps.js";
 import { GIT_MIRROR_LOCK, GitMirrorJob, sweepGitMirrors } from "../git/mirror/job.js";
 import { endSsoSessionsWhenOff, seedHelmProviders } from "../sso/providers.js";
 import { notifySsoRequiredOff } from "../sso/required-notify.js";
+import {
+  ELICITATION_SWEEP_MS,
+  sweepStrandedElicitations,
+} from "../mcp/elicitation/sweep.js";
 import { EgressRequestSweeper, sweepEgressRequestNotifications } from "../egress/request-notify.js";
 import { seedGalleryAgents } from "../gallery/seed.js";
 import { seedGitBuiltinConnector, seedKaijuBuiltinConnector } from "@kaiju/db";
@@ -417,6 +421,20 @@ function sweepJobs(o: ServerJobsOptions): ServerJob[] {
         return () => deps.approvals.stop();
       },
       () => deps.approvals.sweep(),
+    ),
+    // Connector input requests whose mcp-proxy replica stopped polling (KOBE-1025).
+    job(
+      "elicitations",
+      () => {
+        const timer = setInterval(() => {
+          sweepStrandedElicitations(deps.database.db).catch((err: unknown) =>
+            o.logger.error({ err }, "connector input request sweep failed"),
+          );
+        }, ELICITATION_SWEEP_MS);
+        timer.unref();
+        return () => clearInterval(timer);
+      },
+      () => sweepStrandedElicitations(deps.database.db),
     ),
     // Budgets: spend hints from the model gateway and a sweep over every team (KOBE-42).
     job(

@@ -67,6 +67,8 @@ export const mcpElicitations = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     answeredAt: timestamp({ withTimezone: true }),
     deliveredAt: timestamp({ withTimezone: true }),
+    /** The last time mcp-proxy polled this pending request (KOBE-1025); null until its first poll. */
+    proxyPolledAt: timestamp({ withTimezone: true }),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.id] }),
