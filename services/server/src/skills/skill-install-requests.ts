@@ -61,7 +61,7 @@ async function skillStanding(
       EXISTS (SELECT 1 FROM team_skill_blocks b
                WHERE b.team_id = ${teamId} AND b.skill_id = s.id) AS blocked
       FROM registry_skills s
-     WHERE s.id = ${skillId} AND s.status <> 'archived'
+     WHERE s.id = ${skillId} AND s.status <> 'archived' AND s.publisher::text <> 'connector'
        AND EXISTS (SELECT 1 FROM registry_versions v WHERE v.skill_id = s.id
                     AND v.state = 'approved' AND v.suspended_at IS NULL)`,
   );

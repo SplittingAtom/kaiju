@@ -253,6 +253,20 @@ instructions only: a connector skill grants no permissions, and its tool calls a
 any other. When the connector changes a skill, the approved version keeps working until a site
 admin approves the change.
 
+Approved skills come with their connector: every Workspace that has the connector on gets them,
+**On by default**, and a Workspace that turns the connector on later gets them at once (a new
+Workspace too). Turning the connector off in a Workspace, or a site admin removing the connector,
+removes them; removing the connector also archives its skills in the Catalog. A skill the
+connector stops listing leaves every Workspace and comes back if the connector lists it again.
+Nobody installs a connector skill by hand, and a Workspace admin can only turn one off for their
+Workspace (see [Team admin](admin/team-admin.md#skills-from-connectors)). When turning a connector
+on, the Workspace's connector page says how many skills it also adds.
+
+A connector skill loads only in runs where you can use its connector: it is on in the Workspace,
+you have not turned it off in the conversation, and you have the sign-in or key it needs (or the
+site or Workspace provides one). Otherwise **+** → **Skills** shows the skill greyed with "needs
+the _Connector_ connector". An answer that used one says so: **Used skill: _Connector_ · _skill_**.
+
 ## Connector prompts
 
 A connector can also offer prompts: ready-made messages with a few fields to fill in. Kaiju

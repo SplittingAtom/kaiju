@@ -78,6 +78,18 @@ export const teamSkillsAreas: readonly CatalogArea[] = [
         "Team admins (`team.skills.installs.manage`).",
       ],
       [
+        "post",
+        "/v1/team/skills/connector-skills/{skillId}/turn-off",
+        "Turn a connector skill off in this Workspace",
+        "Team admins (`team.skills.installs.manage`). A sticky opt-out with an optional reason, kept when the connector is turned off and on again (KOBE-1019). Audited.",
+      ],
+      [
+        "post",
+        "/v1/team/skills/connector-skills/{skillId}/turn-on",
+        "Turn a connector skill on again in this Workspace",
+        "Team admins (`team.skills.installs.manage`). Clears the opt-out and installs it where its connector is on. Answers 404 when it was not turned off. Audited.",
+      ],
+      [
         "get",
         "/v1/team/skills/install-requests",
         "List members' requests to install catalog skills",

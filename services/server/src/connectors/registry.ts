@@ -22,6 +22,7 @@ import { dropSiteKey } from "./site-key.js";
 import { clearAppGrantsWith } from "./app-grants.js";
 import { dropPrompts } from "./prompt-store.js";
 import { dropSkills } from "./skill-store.js";
+import { queueConnectorSkillSync } from "./skill-sync/run.js";
 import { dropTemplates } from "./template-store.js";
 import { teamIdsUsing } from "./team-usage.js";
 
@@ -302,6 +303,10 @@ export async function updateConnector(
       await dropTemplates(tx, id);
       // And the skills it listed (KOBE-1017): another server's skills are new skills.
       await dropSkills(tx, id);
+      // Their Catalog skills are archived and their installs leave every Workspace (KOBE-1019):
+      // the new server's skills are reviewed anew.
+      await archiveConnectorSkills(tx, id);
+      await queueConnectorSkillSync(tx, id, "connector_changed");
       // And its prompts (KOBE-988): another server's prompts are new prompts.
       await dropPrompts(tx, id);
       await dropSiteKey(tx, { id, name: current.name }, "url_changed");
@@ -369,6 +374,15 @@ export async function countTeamsUsing(db: KaijuDb, connectorId: string): Promise
   return (await teamIdsUsing(db, connectorId)).length;
 }
 
+/** Archives a connector's Catalog skills (MS-1, KOBE-1019); versions stay. Returns how many. */
+async function archiveConnectorSkills(tx: KaijuTx, connectorId: string): Promise<number> {
+  const { rows } = await tx.execute(sql`
+    UPDATE registry_skills SET status = 'archived', updated_at = now()
+     WHERE connector_id = ${connectorId} AND status <> 'archived'
+    RETURNING id`);
+  return rows.length;
+}
+
 export interface RemovalResult {
   readonly removed: true;
   /** Always true: the API never hard-deletes (a hard delete would cascade into team rows). */
@@ -405,6 +419,10 @@ export async function removeConnector(db: KaijuDb, id: string): Promise<RemovalR
     // and has written no audit row yet (it would hold the audit chain lock they need).
     const grants = await dropConnectorGrants(db, id, row.name);
     const siteKeyDropped = await dropSiteKey(tx, { id, name: row.name }, "connector_removed");
+    // Its Catalog skills are archived (MS-1, KOBE-1019; versions stay for history and audit) and
+    // leave every Workspace through the connector sync.
+    const archived = await archiveConnectorSkills(tx, id);
+    await queueConnectorSkillSync(tx, id, "connector_removed");
     await recordAudit(tx, {
       action: "mcp.connector.removed",
       target: {
@@ -414,6 +432,7 @@ export async function removeConnector(db: KaijuDb, id: string): Promise<RemovalR
         teams: usedBy,
         siteKeyDropped,
         grants,
+        ...(archived > 0 ? { skillsArchived: archived } : {}),
       },
     });
     return { removed: true as const, soft: true as const, teams: usedBy };

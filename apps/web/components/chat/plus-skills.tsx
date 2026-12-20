@@ -3,7 +3,7 @@
 import { WandSparklesIcon, XIcon } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState, useSyncExternalStore, type KeyboardEvent } from "react";
-import { listChatSkills } from "../../lib/chat/composer-plus-api";
+import { listChatSkills, type UnavailableChatSkill } from "../../lib/chat/composer-plus-api";
 import { chatPortalContainer } from "../ui/chat-portal";
 import { useChatSession } from "./kaiju-runtime";
 import { PLUS_CONTENT, PLUS_ITEM } from "./plus-menu-styles";
@@ -13,7 +13,11 @@ export const SKILL_FILTER_FROM = 7;
 
 type Load =
   | { readonly status: "loading" }
-  | { readonly status: "ready"; readonly names: readonly string[] }
+  | {
+      readonly status: "ready";
+      readonly names: readonly string[];
+      readonly unavailable: readonly UnavailableChatSkill[];
+    }
   | { readonly status: "error"; readonly message: string };
 
 /** The skills a run here loads: the thread's, or a new conversation's with the picked agent. */
@@ -35,7 +39,11 @@ function useChatSkills(threadId: string | null, open: boolean): Load {
       if (!alive) return;
       setLoad(
         res.ok
-          ? { status: "ready", names: res.data.skills.map((s) => s.name) }
+          ? {
+              status: "ready",
+              names: res.data.skills.map((s) => s.name),
+              unavailable: res.data.unavailable ?? [],
+            }
           : { status: "error", message: res.error.message },
       );
     });
@@ -75,6 +83,10 @@ export function SkillsSubmenu({
   const [filter, setFilter] = useState("");
   const names = load.status === "ready" ? load.names : [];
   const shown = names.filter((n) => n.includes(filter.trim().toLowerCase()));
+  // MS-8 (KOBE-1019): connector skills this run would leave out, greyed with the reason.
+  const unavailable = (load.status === "ready" ? load.unavailable : []).filter((u) =>
+    u.name.includes(filter.trim().toLowerCase()),
+  );
   // The filter field keeps its keys: typeahead and the menu's own keys skip it (not Escape).
   const keepKeys = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== "Escape" && e.key !== "ArrowDown" && e.key !== "ArrowUp") e.stopPropagation();
@@ -111,14 +123,17 @@ export function SkillsSubmenu({
               {load.message}
             </p>
           )}
-          {load.status === "ready" && names.length === 0 && (
+          {load.status === "ready" && names.length === 0 && unavailable.length === 0 && (
             <p className="text-muted-foreground m-0 px-2 py-1.5 text-sm">
               No skills for this agent here.
             </p>
           )}
-          {load.status === "ready" && names.length > 0 && shown.length === 0 && (
-            <p className="text-muted-foreground m-0 px-2 py-1.5 text-sm">No skill matches.</p>
-          )}
+          {load.status === "ready" &&
+            names.length > 0 &&
+            shown.length === 0 &&
+            unavailable.length === 0 && (
+              <p className="text-muted-foreground m-0 px-2 py-1.5 text-sm">No skill matches.</p>
+            )}
           {shown.map((name) => (
             <DropdownMenu.Item
               key={name}
@@ -131,6 +146,20 @@ export function SkillsSubmenu({
               {picked === name && (
                 <span className="text-muted-foreground ms-auto text-xs">picked</span>
               )}
+            </DropdownMenu.Item>
+          ))}
+          {unavailable.map((u) => (
+            <DropdownMenu.Item
+              key={`unavailable:${u.name}`}
+              disabled
+              className={PLUS_ITEM}
+              data-kaiju-skill-unavailable={u.name}
+            >
+              <WandSparklesIcon aria-hidden className="size-4 shrink-0" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate">{u.name}</span>
+                <span className="text-muted-foreground text-xs">{`needs the ${u.connector} connector`}</span>
+              </span>
             </DropdownMenu.Item>
           ))}
         </DropdownMenu.SubContent>

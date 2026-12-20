@@ -1,5 +1,9 @@
 import { sql, withTeam, type KaijuDb, type KaijuTx } from "@kaiju/db";
 import { recordAudit } from "../audit/record.js";
+import {
+  workspaceConnectorSkills,
+  type WorkspaceConnectorSkill,
+} from "../connectors/skill-sync/workspace.js";
 import { addInTeam } from "./default-sync-team.js";
 import { skillInstallAnswers } from "./skill-install-answers.js";
 import { readCatalogSwitches } from "./settings.js";
@@ -80,10 +84,19 @@ async function hasOwnSkillNamed(tx: KaijuTx, teamId: string, name: string): Prom
 
 const iso = (v: unknown) => (v instanceof Date ? v.toISOString() : String(v));
 
+/**
+ * The team's catalog installs and Removed defaults, and (KOBE-1019, MS-2) its connector skills
+ * apart: those follow their connector and only turn off or on again here, so they are neither
+ * installs the team configures nor removed defaults.
+ */
 export async function listTeamSkillInstalls(
   db: KaijuDb,
   teamId: string,
-): Promise<{ installs: SkillInstallRow[]; removedDefaults: RemovedDefault[] }> {
+): Promise<{
+  installs: SkillInstallRow[];
+  removedDefaults: RemovedDefault[];
+  connectorSkills: WorkspaceConnectorSkill[];
+}> {
   return withTeam(db, teamId, async (tx) => {
     const installs = await tx.execute<Record<string, unknown>>(sql`
       SELECT i.skill_id, s.name, i.version_id, v.semver, i.pin_mode, i.access, i.origin,
@@ -105,12 +118,12 @@ export async function listTeamSkillInstalls(
       FROM team_skill_installs i
       JOIN registry_skills s ON s.id = i.skill_id
       JOIN registry_versions v ON v.id = i.version_id
-      WHERE i.team_id = ${teamId}
+      WHERE i.team_id = ${teamId} AND i.origin::text <> 'connector'
       ORDER BY s.name`);
     const removed = await tx.execute<Record<string, unknown>>(sql`
       SELECT o.skill_id, s.name, o.opted_out_by, o.reason, o.at
       FROM team_skill_optouts o JOIN registry_skills s ON s.id = o.skill_id
-      WHERE o.team_id = ${teamId}
+      WHERE o.team_id = ${teamId} AND s.publisher::text <> 'connector'
       ORDER BY s.name`);
     const retirements = new Map<string, Retirement | null>();
     for (const r of installs.rows) {
@@ -150,13 +163,14 @@ export async function listTeamSkillInstalls(
         reason: r.reason === null ? null : String(r.reason),
         at: iso(r.at),
       })),
+      connectorSkills: await workspaceConnectorSkills(tx, teamId),
     };
   });
 }
 
 export type UninstallResult =
   | { readonly ok: true; readonly optedOut: boolean }
-  | { readonly ok: false; readonly code: "not_found" };
+  | { readonly ok: false; readonly code: "not_found" | "connector_skill" };
 
 /**
  * Uninstalls a catalog skill from the team. When the skill carries the Default tag (whoever made
@@ -183,6 +197,10 @@ export async function uninstallCatalogSkillIn(
   const { teamId, skillId } = input;
   await lockDefaultSet(tx, "shared");
   await lockSkillInstall(tx, teamId, skillId);
+  // A connector skill only turns off here (KOBE-1019, MS-2): Turn off in this Workspace.
+  const bound = await tx.execute(sql`
+    SELECT 1 FROM registry_skills WHERE id = ${skillId} AND publisher::text = 'connector'`);
+  if (bound.rows.length > 0) return { ok: false, code: "connector_skill" };
   const removed = await tx.execute<{ origin: "team" | "default_tag"; name: string }>(sql`
     DELETE FROM team_skill_installs i USING registry_skills s
     WHERE i.team_id = ${teamId} AND i.skill_id = ${skillId} AND s.id = i.skill_id
@@ -277,7 +295,7 @@ export async function changeTeamSkillInstall(
         pin_mode = coalesce(${change.pinMode ?? null}::skill_pin_mode, pin_mode),
         access = coalesce(${change.access ?? null}::skill_access, access),
         team_changed_at = now(), updated_at = now()
-      WHERE team_id = ${teamId} AND skill_id = ${skillId}
+      WHERE team_id = ${teamId} AND skill_id = ${skillId} AND origin::text <> 'connector'
       RETURNING 1`);
     return r.rows.length > 0;
   });

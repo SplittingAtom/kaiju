@@ -343,10 +343,31 @@ after saving.
   catalog installs. Workspace admins archive, rename or delete a team skill (the trash icon on its
   row, or **Delete skill** on its page) and restore a deleted one for 30 days under **Recently
   deleted** (see [Skills](../agents/skills.md#delete-and-restore-a-team-skill)).
+- **Skills from connectors**: see [below](#skills-from-connectors).
 - **Skill review**: approve or reject scanned skill versions; switch personal skills off for the
   team. No run uses a new team skill version until you approve it, and the same goes for a
   member's personal skill whose scan is not Pass. Pending versions are left out without a warning,
   so check the queue when a member says a skill does not load.
+
+### Skills from connectors
+
+Skills a site admin approved from a connector arrive with the connector: when the Workspace turns
+the connector on (the connector's card says "Also adds _N_ skills from this connector"), its
+approved skills are added **On by default** at the version the site admin approved last, and they
+leave when the Workspace turns the connector off. They are listed under **Skills** →
+**Skills from connectors** as _Connector_ · _skill_ with a **From connector** badge. You cannot
+change their access or version, and you cannot install one where the connector is off.
+
+- **Turn off in this Workspace** (with an optional reason) keeps a skill out of the Workspace. The
+  choice is kept when the connector is turned off and on again, when the site admin approves a new
+  version, and when the connector stops listing the skill and lists it again.
+- **Turn on again** clears it and adds the skill back where its connector is on.
+- When one of the Workspace's own skills has the same name, the connector skill is not added and
+  its row says so: rename or archive your skill to get the connector's.
+
+Members can still turn a connector skill off for themselves, and it loads only in runs where the
+member can use its connector. Every addition, removal and turn off or on is in the audit view
+(`skill.connector.*`).
 
 ## Governance
 
