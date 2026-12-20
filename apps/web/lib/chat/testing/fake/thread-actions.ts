@@ -59,7 +59,10 @@ export function threadAction(
     return json(200, { connector: { ...row, enabled: body?.enabled !== false } });
   }
   if (action === "skills" && method === "GET") {
-    return json(200, { skills: k.chatSkills.map((name) => ({ name })) });
+    return json(200, {
+      skills: k.chatSkills.map((name) => ({ name })),
+      unavailable: k.chatSkillsUnavailable,
+    });
   }
   // `/export` (KOBE-450): the owner's conversation as Markdown, or the refusal set here.
   if (action === "export" && method === "GET") {

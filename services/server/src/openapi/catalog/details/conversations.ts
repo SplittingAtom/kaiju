@@ -64,7 +64,16 @@ const chatConnector = obj({
   problem: nullable(obj({ code: oneOfStrings(...CONNECTOR_PROBLEMS), message: str, fix: str })),
 });
 const ChatConnectors = untyped("ChatConnectorList", obj({ connectors: arr(chatConnector) }));
-const SkillNames = untyped("EffectiveSkillList", obj({ skills: arr(obj({ name: str })) }));
+const SkillNames = untyped(
+  "EffectiveSkillList",
+  obj({
+    skills: arr(obj({ name: str })),
+    // KOBE-1019 (MS-8): connector skills left out because their connector is not usable here.
+    unavailable: arr(
+      obj({ name: str, reason: oneOfStrings("connector_unusable"), connector: str }),
+    ),
+  }),
+);
 
 const appResultView = obj({
   result_ref: uuid,

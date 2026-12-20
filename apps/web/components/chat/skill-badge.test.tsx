@@ -127,3 +127,28 @@ describe("skill versions (KOBE-315)", () => {
     );
   });
 });
+
+describe("connector skills (KOBE-1019)", () => {
+  it("labels a connector skill with its connector and its own name", async () => {
+    const thread = skillThread();
+    const use = fake.threadMarkers.get(thread)?.skills?.[0] as Record<string, string>;
+    fake.threadMarkers.set(thread, {
+      runs: [],
+      approvals: [],
+      skills: [
+        {
+          ...use,
+          name: "hubspot-crm-report",
+          source: "catalog",
+          semver: "1.0.0",
+          connector: "HubSpot",
+          connector_skill: "crm-report",
+        },
+      ],
+    });
+    openApp(fake, thread);
+    expect(
+      await screen.findByText("Used skill: HubSpot · crm-report 1.0.0", {}, { timeout: 4_000 }),
+    ).toBeTruthy();
+  });
+});

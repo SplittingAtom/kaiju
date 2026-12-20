@@ -76,6 +76,17 @@ export interface SkillMarker {
   readonly source: "team" | "personal" | "builtin" | "catalog" | "draft";
   /** The version the run loaded (KOBE-315); absent for built-ins and older runs. */
   readonly semver?: string | undefined;
+  /** KOBE-1019: a connector skill's connector and its own name there ("HubSpot · crm-report"). */
+  readonly connector?: string | undefined;
+  readonly connectorSkill?: string | undefined;
+}
+
+/** The skill's name on the answer: a connector skill shows its connector (MS-6, KOBE-1019). */
+export function skillMarkerLabel(
+  m: Pick<SkillMarker, "name" | "semver" | "connector" | "connectorSkill">,
+): string {
+  const name = m.connector ? `${m.connector} · ${m.connectorSkill ?? m.name}` : m.name;
+  return m.semver ? `${name} ${m.semver}` : name;
 }
 
 /**

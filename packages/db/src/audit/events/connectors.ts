@@ -50,6 +50,8 @@ export const CONNECTORS_EVENTS = {
     /** KOBE-454: whether a sealed site key was destroyed with it, and how many member grants. */
     siteKeyDropped: z.boolean().optional(),
     grants: z.number().int().nonnegative().optional(),
+    /** KOBE-1019: its Catalog skills archived with it (MS-1); their installs leave by the sync. */
+    skillsArchived: z.number().int().nonnegative().optional(),
   }),
   /**
    * Kaiju probed a connector and pinned its tools (KOBE-101); the hash covers all pinned tools.
@@ -270,6 +272,27 @@ export const CONNECTORS_EVENTS = {
     connectorId: id,
     name: z.string().max(64),
     reason: z.string().regex(/^[a-z_]{1,32}$/),
+  }),
+  /**
+   * A connector sync job finished across every Workspace (KOBE-1019, MS-D; system actor): counts
+   * only, left out when a Workspace count among them is 1 or 2 (SK26), as for the Default sync.
+   */
+  "mcp.connector.skills_synced": event("site", {
+    connectorId: id,
+    reason: z.enum(["approved", "refreshed", "connector_removed", "connector_changed"]),
+    teams: count,
+    masked: z.boolean(),
+    added: count.optional(),
+    removed: count.optional(),
+    optedOut: count.optional(),
+    nameConflicts: count.optional(),
+  }),
+  /** A connector sync job failed on every retry and was parked; the queue moved on (KOBE-1019). */
+  "mcp.connector.skills_sync_failed": event("site", {
+    connectorId: id,
+    reason: z.enum(["approved", "refreshed", "connector_removed", "connector_changed"]),
+    attempts: count,
+    error: z.string().regex(/^[a-z0-9_]{1,64}$/),
   }),
   /**
    * Kaiju declined a skill a connector lists, before any fetch (KOBE-1017, MS-7): generated

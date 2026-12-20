@@ -55,9 +55,57 @@ export interface RemovedDefault {
   readonly at: string;
 }
 
+/**
+ * A skill that comes with its connector (KOBE-1019, Skills over MCP MS-2): installed wherever the
+ * connector is on, On by default at Track latest. Workspace admins can only turn it off here
+ * (kept when the connector is turned off and on again) and on again.
+ * `name_conflict`: one of the Workspace's own skills has its name; `pending`: on its way here.
+ */
+export interface ConnectorSkill {
+  readonly skillId: string;
+  /** The Kaiju name (`<connector>-<skill>`). */
+  readonly name: string;
+  /** Its own name on the connector, shown as "Connector · skill". */
+  readonly skillName: string | null;
+  readonly connector: { readonly id: string; readonly name: string };
+  readonly semver: string | null;
+  readonly state: "on" | "off" | "name_conflict" | "connector_off" | "pending";
+  readonly optOut: { readonly reason: string | null; readonly at: string } | null;
+}
+
 export interface TeamSkillInstalls {
   readonly installs: readonly CatalogInstall[];
   readonly removedDefaults: readonly RemovedDefault[];
+  /** Absent from servers before KOBE-1019. */
+  readonly connectorSkills?: readonly ConnectorSkill[];
+}
+
+/** "HubSpot · crm-report" (MS-6). */
+export function connectorSkillLabel(s: Pick<ConnectorSkill, "name" | "skillName" | "connector">) {
+  return `${s.connector.name} · ${s.skillName ?? s.name}`;
+}
+
+export function turnOffConnectorSkill(
+  teamId: string,
+  skillId: string,
+  reason?: string,
+): Promise<ApiResult<{ state: ConnectorSkill["state"] }>> {
+  return apiRequest(`${BASE}/connector-skills/${enc(skillId)}/turn-off`, {
+    teamId,
+    method: "POST",
+    json: reason ? { reason } : {},
+  });
+}
+
+export function turnOnConnectorSkill(
+  teamId: string,
+  skillId: string,
+): Promise<ApiResult<{ state: ConnectorSkill["state"] }>> {
+  return apiRequest(`${BASE}/connector-skills/${enc(skillId)}/turn-on`, {
+    teamId,
+    method: "POST",
+    json: {},
+  });
 }
 
 export const OPT_OUT_REASON_MAX = 500;

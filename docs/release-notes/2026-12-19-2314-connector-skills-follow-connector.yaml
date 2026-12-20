@@ -1,0 +1,5 @@
+title: Skills from connectors come with the connector
+summary: Approved connector skills are added to every Workspace that turns the connector on and load only in runs where you can use it; Workspace admins can turn one off.
+guide: connectors-and-apps.md#skills-from-connectors
+audience: member
+icon: plug

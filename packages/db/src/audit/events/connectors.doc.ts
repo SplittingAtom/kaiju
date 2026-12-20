@@ -82,8 +82,8 @@ export const CONNECTORS_EVENT_DOCS = {
     when: "A site admin registered an MCP server (KOBE-100); the URL is not recorded",
   },
   "mcp.connector.removed": {
-    fields: "`connectorId`, `name`, `soft`, `teams`, `siteKeyDropped`, `grants`",
-    when: "A connector was removed; `soft` when teams still used it so it stays disabled (KOBE-100); its site key and member grants are destroyed with it (KOBE-454)",
+    fields: "`connectorId`, `name`, `soft`, `teams`, `siteKeyDropped`, `grants`, `skillsArchived?`",
+    when: "A connector was removed; `soft` when teams still used it so it stays disabled (KOBE-100); its site key and member grants are destroyed with it (KOBE-454); its Catalog skills are archived and leave every Workspace (KOBE-1019)",
   },
   "mcp.connector.site_key_removed": {
     fields:
@@ -120,6 +120,15 @@ export const CONNECTORS_EVENT_DOCS = {
   "mcp.connector.skills_skipped": {
     fields: "`connectorId`, `name`, `reason`",
     when: "The refresh began not listing a connector's skills while its tools were checked (KOBE-1017): an auth wall, an RPC error, an outdated proxy, a failed write; the stored skills stay as they were. System actor",
+  },
+  "mcp.connector.skills_sync_failed": {
+    fields: "`connectorId`, `reason`, `attempts`, `error` (code)",
+    when: "A connector sync job failed on every retry and was parked as failed; the queue moved on (KOBE-1019). System actor",
+  },
+  "mcp.connector.skills_synced": {
+    fields:
+      "`connectorId`, `reason` (approved, refreshed, connector_removed, connector_changed), `teams`, `masked`, `added?`, `removed?`, `optedOut?`, `nameConflicts?`",
+    when: "A connector sync job finished across every Workspace: installs of the connector's skills follow the connector (KOBE-1019, Skills over MCP). System actor; counts left out when one is 1 or 2 (SK26)",
   },
   "mcp.connector.team_changed": {
     fields:

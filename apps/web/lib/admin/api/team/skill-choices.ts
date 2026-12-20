@@ -15,6 +15,8 @@ export interface PersonalChoice {
 
 export interface TeamChoice extends PersonalChoice {
   readonly access: SkillAccess;
+  /** KOBE-1019: a connector skill's connector; it loads only where you can use the connector. */
+  readonly connector?: string;
 }
 
 export interface SkillChoices {
