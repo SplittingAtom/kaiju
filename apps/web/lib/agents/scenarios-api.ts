@@ -174,6 +174,31 @@ export function scenarioFromThread(
   });
 }
 
+/**
+ * Asks `ask` again, up to `tries` times with `wait` between, while the answer is
+ * `message_not_found`: a test chat's messages are stored once its run has ended in the sandbox, a
+ * few seconds after the answer shows, so Save as scenario right then found nothing (KOBE-1037).
+ */
+export async function untilMessageStored<T>(
+  ask: () => Promise<ApiResult<T>>,
+  {
+    tries = 6,
+    wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)),
+    waitMs = 1_500,
+  }: {
+    readonly tries?: number;
+    readonly wait?: (ms: number) => Promise<unknown>;
+    readonly waitMs?: number;
+  } = {},
+): Promise<ApiResult<T>> {
+  let res = await ask();
+  for (let n = 1; n < tries && !res.ok && res.error.code === "message_not_found"; n += 1) {
+    await wait(waitMs);
+    res = await ask();
+  }
+  return res;
+}
+
 export function estimateScenarios(
   teamId: string,
   agentId: string,

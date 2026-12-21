@@ -81,6 +81,35 @@ describe("agent builder Test chat beside the conversation", () => {
     expect(create.body).toMatchObject({ agent_id: AGENT, test: true });
   });
 
+  it("reports the test conversation's server id once it exists (Save as scenario)", async () => {
+    const fake = new FakeKaiju();
+    const seen: (string | undefined)[] = [];
+    render(
+      <OuterChat fake={fake}>
+        <section aria-label="Builder">
+          <AgentTestPane
+            teamId={fake.teamId}
+            agentId={AGENT}
+            fetchFn={fake.fetch}
+            eventSource={fake.eventSource}
+            reopenDelayMs={() => 0}
+            onThreadChange={(id) => seen.push(id)}
+          />
+        </section>
+      </OuterChat>,
+    );
+    const pane = await screen.findByRole("region", { name: "Builder" });
+    const input = await waitFor(() => {
+      const box = within(pane).getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement;
+      expect(box.disabled).toBe(false);
+      return box;
+    });
+    await userEvent.setup().type(input, "Hello draft{Enter}");
+    await waitFor(() => expect(fake.threads.size).toBe(1));
+    const serverId = must([...fake.threads.keys()][0]);
+    await waitFor(() => expect(seen.at(-1)).toBe(serverId));
+  });
+
   it("has ids of its own beside the conversation", async () => {
     const fake = new FakeKaiju();
     render(

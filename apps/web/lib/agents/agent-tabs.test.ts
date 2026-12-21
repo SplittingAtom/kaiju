@@ -59,6 +59,33 @@ describe("agent builder tabs (KOBE-1035)", () => {
     stop();
     expect(start.mock.calls).toEqual([[{}], [{ agentId: a, name: "Reporter" }]]);
   });
+
+  it("keeps a request made before the workspace listens, for the first listener only", () => {
+    // A page loaded by its address shows the panel before the workspace (and its listener)
+    // mounts: Build with chat clicked then must still start the conversation (KOBE-1037).
+    requestAgentWithChat({ agentId: A, name: "Reporter" });
+    const first = vi.fn();
+    const second = vi.fn();
+    const stopFirst = onAgentWithChatRequest(first);
+    const stopSecond = onAgentWithChatRequest(second);
+    stopFirst();
+    stopSecond();
+    expect(first.mock.calls).toEqual([[{ agentId: a, name: "Reporter" }]]);
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("drops a request nobody took within a minute", () => {
+    vi.useFakeTimers();
+    try {
+      requestAgentWithChat({});
+      vi.advanceTimersByTime(61_000);
+      const start = vi.fn();
+      onAgentWithChatRequest(start)();
+      expect(start).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe("openBesideAgent (KOBE-1039, AB-9)", () => {

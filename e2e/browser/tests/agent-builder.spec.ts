@@ -330,12 +330,17 @@ test("built in the chat: diff and Undo, held edit, scenarios, dry run, pending c
   await expect(
     builder.locator('[data-role="assistant"]').filter({ hasText: /\S/ }).first(),
   ).toBeVisible({ timeout: RUN_TIMEOUT_MS });
+  // The test chat's messages are stored a few seconds after its run ends: until then the server
+  // finds no message (the panel retries too, KOBE-1037), so ask again until the form shows.
   const saveAs = builder.getByRole("button", { name: "Save test message as scenario" });
-  await expect(saveAs).toBeEnabled({ timeout: RUN_TIMEOUT_MS });
-  await saveAs.click();
   const form = builder.getByRole("form", {
     name: "Save as scenario (from your last test message)",
   });
+  await expect(async () => {
+    await expect(saveAs).toBeEnabled({ timeout: 15_000 });
+    await saveAs.click();
+    await expect(form).toBeVisible({ timeout: 15_000 });
+  }).toPass({ timeout: RUN_TIMEOUT_MS });
   await expect(form.getByLabel(/^Prompt/)).toHaveValue(literal(TEST_MESSAGE));
   await form.getByLabel(/^Expected behaviour/).fill("Replies with the word PONG.");
   await form.getByRole("button", { name: "Save scenario" }).click();

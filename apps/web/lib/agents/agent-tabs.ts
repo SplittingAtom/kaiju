@@ -87,25 +87,50 @@ export interface AgentWithChatRequest {
   readonly name?: string;
 }
 
+/** How long a request waits for the workspace to listen (a page loaded by its address). */
+const PENDING_MS = 60_000;
+
+/**
+ * The request no listener has taken yet: on a page loaded by its address, the panel shows before
+ * the workspace (and its listener) mounts, so a quick Build with chat had nobody to hear it
+ * (KOBE-1037). The first listener to subscribe takes it.
+ */
+let pending: { readonly request: AgentWithChatRequest; readonly at: number } | null = null;
+
+/** The request as the workspace may act on it, or null when it is not valid. */
+function validRequest(d: Partial<AgentWithChatRequest>): AgentWithChatRequest | null {
+  if (d.agentId === undefined) return {};
+  if (typeof d.agentId !== "string" || !UUID.test(d.agentId)) return null;
+  if (typeof d.name !== "string" || d.name.trim() === "") return null;
+  return { agentId: d.agentId.toLowerCase(), name: d.name };
+}
+
 /** Starts a new conversation for agent-creator, with the agent's tab beside it when named. */
 export function requestAgentWithChat(request: AgentWithChatRequest): void {
+  pending = { request, at: Date.now() };
   window.dispatchEvent(
     new CustomEvent<AgentWithChatRequest>(AGENT_WITH_CHAT_EVENT, { detail: request }),
   );
 }
 
-/** Calls `start` for every valid request (a named agent needs an id and a name). */
+/**
+ * Calls `start` for every valid request (a named agent needs an id and a name), and at once for
+ * one made in the last minute that no listener took yet.
+ */
 export function onAgentWithChatRequest(start: (request: AgentWithChatRequest) => void): () => void {
   const on = (e: Event) => {
-    const d = (e as CustomEvent<Partial<AgentWithChatRequest> | null>).detail ?? {};
-    if (d.agentId === undefined) {
-      start({});
-      return;
-    }
-    if (typeof d.agentId !== "string" || !UUID.test(d.agentId)) return;
-    if (typeof d.name !== "string" || d.name.trim() === "") return;
-    start({ agentId: d.agentId.toLowerCase(), name: d.name });
+    pending = null;
+    const request = validRequest(
+      (e as CustomEvent<Partial<AgentWithChatRequest> | null>).detail ?? {},
+    );
+    if (request !== null) start(request);
   };
   window.addEventListener(AGENT_WITH_CHAT_EVENT, on);
+  const waiting = pending;
+  pending = null;
+  if (waiting !== null && Date.now() - waiting.at <= PENDING_MS) {
+    const request = validRequest(waiting.request);
+    if (request !== null) start(request);
+  }
   return () => window.removeEventListener(AGENT_WITH_CHAT_EVENT, on);
 }
