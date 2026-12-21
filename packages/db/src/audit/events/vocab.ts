@@ -187,3 +187,18 @@ export const MCP_APPROVAL_FAILURES = [...APPROVAL_REJECT_REASONS, "unavailable"]
 
 /** Why the retention job purged a batch (KOBE-18). */
 export const RETENTION_PURGE_REASONS = ["retention", "trash", "offboarding"] as const;
+
+/** What an agent suggestion's repeated setup shares (audit `agent.suggestion.offered`, KOBE-1036). */
+export const AGENT_SUGGESTION_TOPIC_KINDS = ["skill", "connector", "tool"] as const;
+
+/**
+ * A member's answer to an agent suggestion (audit `agent.suggestion.answered`, KOBE-1036): the
+ * offer's three buttons, and the My memory switch turned on or off.
+ */
+export const AGENT_SUGGESTION_ANSWERS = [
+  "build",
+  "not_now",
+  "never",
+  "turned_on",
+  "turned_off",
+] as const;

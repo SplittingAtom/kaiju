@@ -276,6 +276,25 @@ export const projectsAgentsAreas: readonly CatalogArea[] = [
         "Team admins.",
       ],
       ["get", "/v1/agents/runnable", "List the agents the member can start a chat with"],
+      [
+        "post",
+        "/v1/me/agent-suggestions/answer",
+        "Answer an agent suggestion: Build it, Not now or Don't suggest again",
+        "Build it returns the member's own offered memories for `/agent`. Member sessions only; audited.",
+      ],
+      [
+        "post",
+        "/v1/me/agent-suggestions/check",
+        "Ask whether to suggest an agent after the member's interactive turn",
+        "From the member's own memories only; at most once in 7 days. Member sessions only.",
+      ],
+      ["get", "/v1/me/agent-suggestions/settings", "Read the Suggest agents from my memory switch"],
+      [
+        "put",
+        "/v1/me/agent-suggestions/settings",
+        "Turn agent suggestions from my memory on or off",
+        "Member sessions only; audited.",
+      ],
     ],
   },
   {

@@ -162,6 +162,16 @@ export const AGENTS_EVENT_DOCS = {
     fields: "`agentId`, `scope`, `slug`, `status`",
     when: "Suspended or reactivated",
   },
+  "agent.suggestion.answered": {
+    fields:
+      "`answer` (build, not_now, never, turned_on, turned_off), `via` (offer, settings: the Suggest agents from my memory switch)",
+    when: "A member answered an agent suggestion (Build it, Not now, Don't suggest again) or changed the switch in My memory; no memory text (KOBE-1036)",
+  },
+  "agent.suggestion.offered": {
+    fields:
+      "`topicKind` (skill, connector, tool), `itemCount` (the member's own memories behind it), `runId`",
+    when: "After an interactive turn the server offered the member to build an agent from a repeated setup in their own memories; never the name, tags or memory text (KOBE-1036)",
+  },
   "agent.transfer.cancelled": {
     fields: "`agentId`, `scope`, `slug`, `fromUserId`, `toUserId`, `by` (owner, recipient)",
     when: "A pending transfer cancelled by the owner or declined by the recipient",
