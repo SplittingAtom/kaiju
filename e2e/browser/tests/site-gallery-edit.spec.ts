@@ -8,7 +8,8 @@ import { panelOf } from "./support/panel.js";
  * editor (KOBE-1031); the spec adds a marker to the system prompt (Instructions), saves the draft (the agent is now Customized), publishes a new version, sees the
  * Customized badge in the list, and checks that a fork made now copies the new version. At the end
  * it deletes the fork and resets the agent to the repository definition (asked first), which
- * publishes the repository definition again. Spends no model tokens. Run on gate1:
+ * publishes the repository definition again. Publishing goes through the Orbit dialog's Publish
+ * anyway (KOBE-1033) when the site asks for an Orbit run. Spends no model tokens. Run on gate1:
  * `npx playwright test site-gallery-edit`.
  */
 /** The gallery list: the Agents page's Site tab (KOBE-570); the editor stays in the console. */
@@ -88,9 +89,19 @@ test("a site admin edits a gallery agent, publishes it and resets it to the repo
     await panel.getByRole("button", { name: "Publish…", exact: true }).click();
     const ask = page.getByRole("alertdialog", { name: `Publish ${AGENT} to every team?` });
     await ask.getByRole("button", { name: "Publish", exact: true }).click();
-    await expect(panel.getByText(/^Published v\d+\.$/)).toBeVisible({
-      timeout: SHELL_TIMEOUT_MS,
-    });
+    // A gallery version needs a passing Orbit run (KOBE-1033, Agent builder 5.9): the Orbit
+    // dialog opens, and the site admin publishes anyway with a reason (this spec is not about Orbit).
+    const published = panel.getByText(/^Published v\d+\.$/);
+    const orbit = page.getByRole("dialog", { name: `Orbit safety check for ${AGENT}` });
+    await expect(published.or(orbit)).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    if (await orbit.isVisible()) {
+      const anyway = orbit.getByRole("form", { name: "Publish anyway" });
+      await anyway
+        .getByLabel("Or publish anyway: reason")
+        .fill("KOBE-494 gallery edit spec: not an Orbit check");
+      await anyway.getByRole("button", { name: "Publish anyway", exact: true }).click();
+    }
+    await expect(published).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
 
     // The list shows it Customized.
     await openGallery(page);
