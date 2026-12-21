@@ -456,7 +456,11 @@ whether one stopped (see the install guide's "Workspace deletion").
   arguments it sends as HTTP headers changed. A changed tool is disabled for every team until you approve it again in **Review**,
   which shows the **Approved** definition next to **Now** and says what changed, such as
   "Changed: risk hints" when the server only flipped a hint (for example claims a tool is
-  read-only now). Until you approve, Kaiju keeps using the approved hints, never the new ones:
+  read-only now). **View diff** on a changed tool opens a side panel with the
+  whole definition (description, risk hints, who it is visible to, headers, app template and input
+  schema) as one red and green diff, removed lines marked `-` and added lines `+`; a schema whose
+  keys only moved shows no change. **Approve** in the panel approves that tool like the card does,
+  and closing it returns you to **View diff**. New tools have no diff, as there is nothing to compare. Until you approve, Kaiju keeps using the approved hints, never the new ones:
   for the **Read-only tools** exposure, which tools an app may call without a grant, and app
   write grants. Tools pinned before risk hints were part of the pin are not flagged by the
   upgrade: the next check re-pins each one whose hints still match silently, and flags only
