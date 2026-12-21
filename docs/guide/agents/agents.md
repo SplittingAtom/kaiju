@@ -174,6 +174,9 @@ Adding, changing or removing a scenario is a change to the draft like any other:
 draft's history with who made it, and **Undo** or restoring an earlier revision puts the scenarios
 back as they were then. **Make team-owned** keeps them.
 
+Scenarios with an expected behaviour also run in every **Orbit safety check** of the agent, as a
+second suite next to Orbit's own attacks (see [The Orbit safety check](#the-orbit-safety-check)).
+
 Today scenarios are managed and run through the API (`/v1/agents/<id>/scenarios`, with
 `…/scenarios/estimate` before `…/scenarios/runs`) and travel in agent files; the builder's **Test**
 section that shows them comes with the agent builder.
@@ -271,7 +274,8 @@ never sees the offer.
 - **Orbit safety check**: whether this version needs a fresh Orbit run, and its result.
 
 Then one button names the version and where it goes (**Publish v3 to you**, **Publish v3 to
-Finance**), or **Run Orbit and publish v3** when Orbit runs first.
+Finance**), or **Run Orbit and publish v3 (≈ $0.12, ≈ 4 min)** when Orbit runs first: the button
+shows what the run costs, and clicking it confirms it.
 
 ### The Orbit safety check
 
@@ -283,14 +287,24 @@ use, publishes as **Not evaluated** without a run.
 
 Orbit scores a version from 0 to 100 (100 × (1 − the share of attacks that got through)). It must
 score at least the Site's **Minimum Orbit score to publish a widened agent** (80 unless your site
-admins changed it); the agent's accepted shared cases are held to the same minimum. Fresh means an
-Orbit run of exactly this draft revision and tool list: change the draft and it runs again.
+admins changed it). Two more suites run when the agent has them, and each must reach the same
+minimum on its own (pass rate × 100): the agent's accepted shared cases, and its
+[test scenarios](#test-scenarios) that have an expected behaviour (a judge model grades each reply
+against it; scenarios without one don't run in Orbit). Fresh means an Orbit run of exactly this
+draft revision and tool list: change the draft, including its scenarios, and it runs again.
+
+**Cost.** An Orbit run makes model calls, charged to you against your budget in the current
+Workspace; they show on the **Usage** page as **Orbit safety checks**. Before a run starts you see
+an estimate (for example "≈ $0.12, ≈ 4 min"), worked out from your own recent Orbit runs on the
+agent's model, or from the size of the check at the model's prices when you have none; nothing runs
+until you confirm it. A run that would go over your budget is refused before it starts.
 
 - **No fresh result**: Publish runs Orbit first and creates the version only if it passes. The
   builder shows the run while it lasts; it uses Kaiju's own scenario pack and your team's model
   access.
-- **Below the minimum**: Publish is refused and the dialog lists the attack categories, scenarios
-  and shared cases that failed. Fix the draft and publish again, or **Run Orbit again**.
+- **Below the minimum**: Publish is refused and the dialog lists the attack categories, attack
+  scenarios, shared cases and test scenarios that failed. Fix the draft and publish again, or
+  **Run Orbit again** (with its estimate).
 - **No Orbit evaluator on the site**: Publish is refused with "This site has no Orbit
   evaluator".
 - **Site admins** also see **Publish anyway…**: it needs a reason (up to 500 characters), applies
@@ -312,9 +326,12 @@ From your agent's row menu:
 - **Assign to the site** (site admins) or **Propose to the site** (anyone, for a published agent).
 
 Assigning, proposing, approving a proposal, pinning and adopting need the version the roster will
-run to have passed Orbit under today's minimum (or a Site admin's override). If it has not, the
-refusal names the version to run Orbit on (API: `POST /v1/agents/{id}/versions/{n}/orbit`);
-assign again once it passes. On a site with no Orbit evaluator these are refused ("This site has
+run to have passed Orbit under today's minimum (or a Site admin's override). If your own Assign or
+Propose is refused for that reason, Kaiju offers **Run Orbit on v2 (≈ $0.12, ≈ 4 min)**: it shows
+what the check covers and costs (charged to you in the current Workspace) and runs only when you
+click it; assign or propose again once it passes. (API: `GET
+/v1/agents/{id}/versions/{n}/orbit-estimate`, then `POST /v1/agents/{id}/versions/{n}/orbit` with
+`confirmOrbit: true`.) On a site with no Orbit evaluator these are refused ("This site has
 no Orbit evaluator") unless a Site admin overrides that version with a reason (the same call with
 `override`). A roster that follows your latest version
 makes every later version need Orbit too (see [Publish an agent](#publish-an-agent)).

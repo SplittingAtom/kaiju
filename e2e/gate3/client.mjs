@@ -288,7 +288,8 @@ async function agent() {
     }
     case "publish": {
       const p = await publisher(c);
-      const body = config.override === undefined ? undefined : p.extra;
+      // An Orbit run needs the member's confirm of its estimate (KOBE-1038, AB-20).
+      const body = config.override === undefined ? { confirmOrbit: true } : p.extra;
       const r = await p.c.call("POST", `/v1/agents/${id}/publish`, body, ANY);
       out("publish", code(r));
       out("version", (await versionOf(p.c, id, r))?.version ?? "-");
@@ -298,7 +299,7 @@ async function agent() {
       const p = await publisher(c);
       const r = await p.c.call("POST", `/v1/agents/${id}/rollback`, {
         version: config.version,
-        ...p.extra,
+        ...(config.override === undefined ? { confirmOrbit: true } : p.extra),
       });
       out("rollback", code(r));
       const v = await versionOf(p.c, id, r);

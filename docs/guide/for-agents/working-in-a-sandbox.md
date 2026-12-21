@@ -351,7 +351,10 @@ the member can undo, and all your changes in one turn are one revision.
   minutes (call again with the `test_run_id` while it runs). `dry_run_agent_draft` makes one model
   call and runs nothing. `run_agent_scenarios` and `run_agent_orbit` are estimates only (or
   `unavailable` where scenario runs or Orbit are not set up yet): the member clicks **Run**; never
-  say a run happened. Personal and team agents only: gallery agents are edited in the Site console.
+  say a run happened. `run_agent_orbit` answers whether the next version needs an Orbit run
+  (`orbit.required`, `orbit.status`) and, where the site can run Orbit, its `estimate`
+  (`cost_usd`, `minutes`, and how many of the agent's scenarios run as a suite: only those with an
+  expected behaviour); the member confirms the run from **Publish…**, charged to their budget. Personal and team agents only: gallery agents are edited in the Site console.
 - **What you can't do.** Publish, roll back, assign, propose, adopt, transfer or archive an agent,
   make it team-owned, or confirm a pending change: those are the member's, in the builder. The
   tools work only on agents the member may edit, only in their own interactive conversations

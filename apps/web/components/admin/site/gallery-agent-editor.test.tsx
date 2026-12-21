@@ -199,6 +199,22 @@ describe("gallery agent editor", () => {
         ],
         [202, { eval: { id: "e-1", status: "pending" } }],
       ],
+      // KOBE-1038 (AB-20): the cost of a run in the chosen Workspace.
+      [`GET ${BASE}/a-1/publish-plan?orbitTeamId=t-2`]: [
+        200,
+        {
+          orbit: {
+            estimate: {
+              cost_usd: 0.3,
+              minutes: 5,
+              samples: 5,
+              scenarios: 0,
+              cases: 0,
+              basis: "suite_size",
+            },
+          },
+        },
+      ],
       "GET /v1/me/teams": [
         200,
         {
@@ -214,11 +230,18 @@ describe("gallery agent editor", () => {
     await answerConfirm("Publish Kaiju to every team?", "Publish");
     const dialog = await screen.findByRole("dialog", { name: "Orbit safety check for Kaiju" });
     await userEvent.selectOptions(await within(dialog).findByLabelText("Run Orbit in"), "t-2");
+    await within(dialog).findByText(
+      "The run costs ≈ $0.30, ≈ 5 min, charged to your model budget in that Workspace.",
+    );
     await expectNoAxeViolations(dialog);
     await userEvent.click(within(dialog).getByRole("button", { name: "Run Orbit and publish" }));
     await screen.findByText("Orbit is running; the version is published when it passes.");
     const posts = calls.filter((c) => c.method === "POST");
-    expect(JSON.parse(String(posts[1]?.body))).toEqual({ orbitTeamId: "t-2", rerun: true });
+    expect(JSON.parse(String(posts[1]?.body))).toEqual({
+      orbitTeamId: "t-2",
+      rerun: true,
+      confirmOrbit: true,
+    });
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

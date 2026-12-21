@@ -1,4 +1,5 @@
 /** Site console: gallery agents (`/v1/site`, site.gallery.manage). Responses arrive camelized. */
+import type { OrbitEstimate } from "../../../agents/orbit-api";
 import type { AgentMemorySetting, GalleryMetricsResponse } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
 import { revisionTag, type AgentSummary } from "../agents";
@@ -109,6 +110,8 @@ export const publishGalleryAgent = (
     readonly orbitTeamId?: string;
     readonly override?: { readonly reason: string };
     readonly rerun?: boolean;
+    /** The Site admin saw the Orbit estimate and confirms the run (KOBE-1038, AB-20). */
+    readonly confirmOrbit?: true;
   } = {},
 ): Promise<
   ApiResult<
@@ -122,6 +125,20 @@ export const publishGalleryAgent = (
     ...(Object.keys(choice).length > 0 ? { json: choice } : {}),
     errorDetails: true,
   });
+
+/**
+ * What an Orbit run of the gallery draft in Workspace `teamId` would cost (KOBE-1038, AB-20):
+ * Publish…'s plan for that Workspace, its `orbit.estimate` (null when no run would start).
+ */
+export async function getGalleryOrbitEstimate(
+  agentId: string,
+  teamId: string,
+): Promise<ApiResult<OrbitEstimate | null>> {
+  const res = await apiRequest<{ readonly orbit: { readonly estimate?: OrbitEstimate | null } }>(
+    `${GALLERY_PATH}/${enc(agentId)}/publish-plan?orbitTeamId=${enc(teamId)}`,
+  );
+  return res.ok ? { ok: true, status: res.status, data: res.data.orbit.estimate ?? null } : res;
+}
 
 /** Codes of a gallery publish the Orbit dialog answers (KOBE-1033). */
 export const GALLERY_ORBIT_CODES: ReadonlySet<string> = new Set([

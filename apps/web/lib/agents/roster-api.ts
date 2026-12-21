@@ -42,6 +42,8 @@ export function assignAgent(
     method: "POST",
     json: versionRule === undefined ? { target } : { target, versionRule },
     teamId,
+    // A 409 `orbit_check_required` names the version to run Orbit on (KOBE-1033, KOBE-1038).
+    errorDetails: true,
   });
 }
 
