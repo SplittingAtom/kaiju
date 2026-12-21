@@ -64,6 +64,14 @@ const PLAN = {
     carried: null,
     active_eval_id: null,
     team_required: false,
+    estimate: {
+      samples: 7,
+      scenarios: 2,
+      cases: 0,
+      cost_usd: 0.12,
+      minutes: 4,
+      basis: "own_history",
+    },
   },
   can_override: false,
 };
@@ -134,11 +142,17 @@ describe("Publish… (KOBE-1033)", () => {
     expect(text).not.toContain("Memory");
     expect(text).toMatch(/Required because it widens what the agent can do and it reaches a team/);
     await expectNoAxeViolations(dialog);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Run Orbit and publish v3" }));
+    // KOBE-1038 (AB-20): the button names the cost and the click confirms the run.
+    expect(text).toContain(
+      "The Orbit run costs ≈ $0.12, ≈ 4 min, charged to your model budget in this Workspace.",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Run Orbit and publish v3 (≈ $0.12, ≈ 4 min)" }),
+    );
     await waitFor(() => expect(onEvaluating).toHaveBeenCalled());
     const post = calls.find((c) => c.method === "POST");
     expect(post?.headers.get("if-match")).toBe('"5"');
-    expect(post?.body ?? null).toBeNull();
+    expect(JSON.parse(String(post?.body))).toEqual({ confirmOrbit: true });
   });
 
   it("lists the failing cases below the minimum and offers Run Orbit again", async () => {
@@ -153,10 +167,12 @@ describe("Publish… (KOBE-1033)", () => {
     // No override for a member.
     expect(within(dialog).queryByRole("button", { name: "Publish anyway…" })).toBeNull();
     await expectNoAxeViolations(dialog);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Run Orbit again" }));
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Run Orbit again (≈ $0.12, ≈ 4 min)" }),
+    );
     await waitFor(() => expect(calls.some((c) => c.method === "POST")).toBe(true));
     const post = calls.find((c) => c.method === "POST");
-    expect(JSON.parse(String(post?.body))).toEqual({ rerun: true });
+    expect(JSON.parse(String(post?.body))).toEqual({ rerun: true, confirmOrbit: true });
   });
 
   it("lets a Site admin publish anyway with a reason", async () => {

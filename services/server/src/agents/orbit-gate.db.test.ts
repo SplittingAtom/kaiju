@@ -82,8 +82,9 @@ async function edit(id: string, frontmatter: Record<string, unknown>) {
   expect(res.status, JSON.stringify(res.json)).toBe(200);
 }
 
+// Every Orbit run here is confirmed (KOBE-1038, AB-20); the confirm itself is tested below.
 const publish = (id: string, body: Record<string, unknown> = {}) =>
-  builder.request("POST", `/v1/agents/${id}/publish`, body, ANY);
+  builder.request("POST", `/v1/agents/${id}/publish`, { confirmOrbit: true, ...body }, ANY);
 
 const checks = async (id: string) =>
   (
@@ -325,7 +326,16 @@ describe("assignment checks (5.9 Assignment)", () => {
     expect(refused.status, JSON.stringify(refused.json)).toBe(409);
     expect(refused.json).toMatchObject({ code: "orbit_check_required", version: 1 });
 
-    const run = await builder.post(`/v1/agents/${id}/versions/1/orbit`, {});
+    // KOBE-1038 (AB-20): the estimate first, then a run only once confirmed.
+    const view = await builder.get(`/v1/agents/${id}/versions/1/orbit-estimate`);
+    expect(view.status, JSON.stringify(view.json)).toBe(200);
+    expect(view.json).toMatchObject({ version: 1, cleared: false, available: true });
+    expect(view.json.estimate).toMatchObject({ samples: 5, basis: "suite_size" });
+    const unconfirmed = await builder.post(`/v1/agents/${id}/versions/1/orbit`, {});
+    expect(unconfirmed.status).toBe(409);
+    expect(unconfirmed.json).toMatchObject({ code: "orbit_confirm_required" });
+    expect(unconfirmed.json.estimate).toMatchObject({ samples: 5 });
+    const run = await builder.post(`/v1/agents/${id}/versions/1/orbit`, { confirmOrbit: true });
     expect(run.status, JSON.stringify(run.json)).toBe(202);
     await settled();
     expect(await checks(id)).toMatchObject([

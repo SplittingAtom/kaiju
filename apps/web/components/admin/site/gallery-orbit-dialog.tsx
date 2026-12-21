@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { AGENT_ORBIT_OVERRIDE_REASON_MAX } from "@kaiju/protocol";
 import type { ApiError } from "../../../lib/api/client";
-import { listMyTeamsForEval } from "../../../lib/admin/api/site/gallery";
+import { getGalleryOrbitEstimate, listMyTeamsForEval } from "../../../lib/admin/api/site/gallery";
+import { orbitEstimateText } from "../../../lib/agents/orbit-api";
 import type { OrbitBelow } from "../../../lib/admin/api/team/agent-publish";
 import { Button, Dialog, DialogClose, Field, Select, Textarea } from "../../ui/console";
 import { ErrorNotice } from "../error-notice";
@@ -18,6 +19,7 @@ import { FailingCases } from "../team/agent-builder/publish-plan-view";
  * when Publish was refused for want of a run, or below the minimum (with the failing cases).
  */
 export function GalleryOrbitDialog({
+  agentId,
   name,
   refusal,
   pending,
@@ -27,6 +29,8 @@ export function GalleryOrbitDialog({
   onRun,
   onOverride,
 }: {
+  /** Reads the estimate of a run in the chosen Workspace (KOBE-1038, AB-20). */
+  readonly agentId: string;
   readonly name: string;
   readonly refusal: ApiError;
   readonly pending: boolean;
@@ -87,6 +91,7 @@ export function GalleryOrbitDialog({
                     ))}
                   </Select>
                 </Field>
+                {teamId && <GalleryEstimate key={teamId} agentId={agentId} teamId={teamId} />}
                 <div className="flex justify-end">
                   <Button type="submit" variant="primary" loading={pending} disabled={!teamId}>
                     {below ? "Run Orbit again and publish" : "Run Orbit and publish"}
@@ -134,5 +139,22 @@ export function GalleryOrbitDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** The cost of a run in the chosen Workspace, charged to the Site admin's budget there. */
+function GalleryEstimate({
+  agentId,
+  teamId,
+}: {
+  readonly agentId: string;
+  readonly teamId: string;
+}) {
+  const { state } = useResource(() => getGalleryOrbitEstimate(agentId, teamId));
+  if (state.status !== "ready" || state.data === null) return null;
+  return (
+    <p className="m-0 text-sm text-console-muted">
+      {`The run costs ${orbitEstimateText(state.data)}, charged to your model budget in that Workspace.`}
+    </p>
   );
 }

@@ -56,12 +56,15 @@ export function usageRecordOf(call: CallRecord): ModelUsageRecord | undefined {
     userId: call.userId,
     sandboxId: call.sandboxId,
     runId: call.runId,
-    // A server call's purpose, an eval sandbox's `eval` (KOBE-327), else the default `run`.
+    // A server call's purpose, an eval sandbox's `eval` (KOBE-327), an Orbit eval Job's `orbit`
+    // (KOBE-1038), else the default `run`.
     ...(call.purpose !== undefined && isUsageKind(call.purpose)
       ? { kind: call.purpose }
       : call.eval
         ? { kind: "eval" as const }
-        : {}),
+        : call.orbit
+          ? { kind: "orbit" as const }
+          : {}),
     at: call.startedAt,
     route: call.route,
     model: call.model,

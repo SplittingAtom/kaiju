@@ -1,0 +1,5 @@
+title: Orbit checks your test scenarios and shows its cost first
+summary: An agent's test scenarios with an expected behaviour now run in every Orbit safety check and must reach the same minimum. Each Orbit run shows its estimate and starts only when you confirm; its cost counts against your budget.
+guide: agents/agents.md#the-orbit-safety-check
+audience: member
+icon: shield

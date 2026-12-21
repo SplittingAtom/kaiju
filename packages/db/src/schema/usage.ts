@@ -57,6 +57,10 @@ export type UsageSource = (typeof USAGE_SOURCES)[number];
  * `context_starters` (KOBE-1001) is a member's context-aware starters call: no sandbox, no run,
  * billed to the member. `agent_dry_run` (KOBE-1034) is the Agent builder's dry run, a member's own
  * request (from the builder or their chat agent's tool): no sandbox, no run (migration after 0313).
+ * `orbit` (KOBE-1038, Agent builder 5.15, 11 choice 9) is an Orbit eval Job's own model calls,
+ * billed to the member who started the eval: the Job presents its eval id as the sandbox, so its
+ * row names that (`sandbox_id` = `orbit_evals.id`) and no run, like `run` without a run (before it
+ * those calls were written as `run`).
  */
 export const USAGE_KINDS = [
   "run",
@@ -71,6 +75,7 @@ export const USAGE_KINDS = [
   "skill_trigger_test",
   "context_starters",
   "agent_dry_run",
+  "orbit",
 ] as const;
 /** Server-call kinds whose rows name no run (`run_id` NULL): no completed run triggered them. */
 export const RUNLESS_USAGE_KINDS = [

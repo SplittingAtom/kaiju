@@ -164,6 +164,10 @@ export const AGENTS_EVENTS = {
     // KOBE-1033: why it ran and the Site minimum it must reach (absent: the team gate alone).
     requestedFor: z.enum(ORBIT_EVAL_REQUESTED_FOR).optional(),
     minimum: orbitScore.optional(),
+    // KOBE-1038: how many of the agent's scenarios run as a suite, and the estimate confirmed.
+    scenarioCount: z.number().int().min(1).max(25).optional(),
+    estimateUsd: z.number().min(0).nullable().optional(),
+    estimateMinutes: z.number().int().min(0).nullable().optional(),
   }),
   "agent.eval.finished": event("team", {
     ...agentRef,

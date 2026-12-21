@@ -47,7 +47,10 @@ import { DANGEROUS_FORBIDDEN, mayUseDangerousMode } from "../policy/dangerous-mo
 import { invalidRequest, param, readJson } from "../http/request.js";
 
 const GALLERY: AgentLocation = { scope: "gallery" };
-export const bodySchema = z.object({ teamId: z.uuid() }).strict();
+/** KOBE-1038 (AB-20): `confirmOrbit` after the estimate (409 `orbit_confirm_required` without). */
+export const bodySchema = z
+  .object({ teamId: z.uuid(), confirmOrbit: z.literal(true).optional() })
+  .strict();
 
 /** Site admins edit and publish gallery agents (KOBE-494); suspension stays per team. */
 const GALLERY_EDITOR_ACCESS = {
@@ -165,9 +168,17 @@ export function siteGalleryRoutes(
       userId: c.get("user").id,
       teamId: body.data.teamId,
       agent,
+      confirmed: body.data.confirmOrbit === true,
     });
     if (!started.ok) {
-      return c.json({ code: started.code, message: started.message }, started.status);
+      return c.json(
+        {
+          code: started.code,
+          message: started.message,
+          ...(started.estimate ? { estimate: started.estimate } : {}),
+        },
+        started.status,
+      );
     }
     return c.json(
       {

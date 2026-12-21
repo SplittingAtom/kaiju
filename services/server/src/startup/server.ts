@@ -1,3 +1,4 @@
+import { createOrbitAgentTools } from "../agents/eval/agent-tools.js";
 import { SystemHealthHandle } from "../system-health/handle.js";
 import { loadMetricsConfig, startMetrics } from "@kaiju/telemetry";
 import { startProcessTracing } from "../tracing/runtime.js";
@@ -406,6 +407,12 @@ export async function startServer(
   const skills = isServer
     ? skillServices(deps, sandbox, isolation.gate, loadSkillMirrorConfig(env), log)
     : NO_SKILL_SERVICES;
+  // KOBE-1038: `run_agent_orbit` estimates with the site's Orbit evaluator, when there is one.
+  if (deps && skills.evalRunner) {
+    deps.agentDraftAgentTools.use({
+      orbit: createOrbitAgentTools(deps.database.db, skills.evalRunner),
+    });
+  }
   const kickSkillEvals = () => {
     fireAndLog(log, "skill eval sweep", skills.skillEvalRunner?.sweep());
     fireAndLog(log, "agent scenario sweep", skills.agentScenarioRunner?.sweep());

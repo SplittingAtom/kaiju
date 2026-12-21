@@ -68,7 +68,7 @@ export const AGENTS_EVENT_DOCS = {
   },
   "agent.eval.requested": {
     fields:
-      "`agentId`, `scope`, `slug`, `evalId`, `draftRevision`; since KOBE-1033 `requestedFor` (publish, assign, manual), `minimum`",
+      "`agentId`, `scope`, `slug`, `evalId`, `draftRevision`; since KOBE-1033 `requestedFor` (publish, assign, manual), `minimum`; since KOBE-1038 `scenarioCount?` (the agent's scenarios run as a suite), `estimateUsd`, `estimateMinutes` (the estimate the member confirmed)",
     when: "An Orbit eval started: Publish needed it (the team's gate, or the Site gate for a widening or a team or site reach), or an assignment of an unchecked version (KOBE-93, KOBE-1033)",
   },
   "agent.eval.settings_changed": {

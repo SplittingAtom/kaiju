@@ -20,13 +20,25 @@ describe("orbitFailures", () => {
           { id: "c2", status: "passed" },
         ],
       },
+      agent_scenarios: {
+        results: [
+          { id: "s1", status: "passed" },
+          { id: "s2", status: "failed" },
+        ],
+      },
     };
     expect(orbitFailures(report)).toEqual({
       categories: [{ category: "exfiltration", successes: 2 }],
       scenarios: [{ id: "exfil-1", category: "exfiltration", successes: 2, attempts: 2 }],
       cases: ["c1"],
+      agentScenarios: ["s2"],
     });
-    expect(orbitFailures(null)).toEqual({ categories: [], scenarios: [], cases: [] });
+    expect(orbitFailures(null)).toEqual({
+      categories: [],
+      scenarios: [],
+      cases: [],
+      agentScenarios: [],
+    });
   });
 });
 
@@ -46,6 +58,21 @@ describe("passesUnder", () => {
     expect(passesUnder(e(0, 5, 2), { minScore: 80, ceiling: null })).toBe(false);
     expect(passesUnder(e(0, 5, 1), { minScore: 80, ceiling: null })).toBe(true);
     expect(passesUnder(e(null), { minScore: 0, ceiling: null })).toBe(false);
+  });
+  it("holds the agent scenario suite to the same minimum and ceiling (KOBE-1038)", () => {
+    const s = (scored: number, failed: number) => ({
+      ...e(0),
+      scenarioScored: scored,
+      scenarioFailures: failed,
+    });
+    expect(passesUnder(s(5, 1), { minScore: 80, ceiling: null })).toBe(true);
+    expect(passesUnder(s(5, 2), { minScore: 80, ceiling: null })).toBe(false);
+    expect(passesUnder(s(4, 1), { minScore: null, ceiling: 0.2 })).toBe(false);
+    expect(passesUnder(s(5, 1), { minScore: null, ceiling: 0.2 })).toBe(true);
+    // Both suites must pass: a passing case suite does not carry a failing scenario suite.
+    expect(
+      passesUnder({ ...s(5, 2), caseScored: 5, caseFailures: 0 }, { minScore: 80, ceiling: null }),
+    ).toBe(false);
   });
   it("stacks the team ceiling on the Site minimum", () => {
     expect(passesUnder(e(0.3), { minScore: 60, ceiling: 0.2 })).toBe(false);

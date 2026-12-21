@@ -351,9 +351,12 @@ the member can undo, and all your changes in one turn are one revision.
   minutes (call again with the `test_run_id` while it runs). `dry_run_agent_draft` makes one model
   call and runs nothing. `run_agent_scenarios` answers the estimate only (`compare: true` also runs
   each scenario on the published version): the member sees a card with **Run** in the conversation
-  and the results in the builder's Test section; never say a run happened. `run_agent_orbit` is
-  an estimate too, or `unavailable` where Orbit is not set up. Personal and team agents only:
-  gallery agents are edited in the Site console.
+  and the results in the builder's Test section; never say a run happened. `run_agent_orbit`
+  answers whether the next version needs an Orbit run (`orbit.required`, `orbit.status`) and,
+  where the site can run Orbit, its `estimate` (`cost_usd`, `minutes`, and how many of the agent's
+  scenarios run as a suite: only those with an expected behaviour), or `unavailable` where Orbit is
+  not set up; the member confirms the run from **Publish…**, charged to their budget. Personal and
+  team agents only: gallery agents are edited in the Site console.
 - **Scenarios.** Read them first (`read_agent_draft` with `include: ["scenarios"]`, each with its
   `scenario_id`), then `edit_agent_scenarios` with the `rev`, an optional `summary` and up to 25
   `changes`: `{op: "create", title, prompt, expected?}`, `{op: "replace", scenario_id, title?,

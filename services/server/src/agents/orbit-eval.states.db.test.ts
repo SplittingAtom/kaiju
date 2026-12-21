@@ -394,7 +394,12 @@ describe("shared eval cases in the gate (KOBE-276)", () => {
     );
     try {
       jobResult = clean();
-      const res = await admin.request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+      const res = await admin.request(
+        "POST",
+        `/v1/agents/${id}/publish`,
+        { confirmOrbit: true },
+        ANY,
+      );
       expect(res.status, JSON.stringify(res.json)).toBe(202);
       await settled();
       expect((await admin.get(`/v1/agents/${id}/evals`)).json.evals[0]).toMatchObject({

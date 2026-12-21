@@ -287,6 +287,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
       />
       {orbitRefusal && (
         <GalleryOrbitDialog
+          agentId={agent.id}
           name={agent.name}
           refusal={orbitRefusal}
           pending={mutation.pending}
@@ -296,7 +297,7 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
             mutation.clear();
             setOrbitRefusal(null);
           }}
-          onRun={(teamId) => publishWith({ orbitTeamId: teamId, rerun: true })}
+          onRun={(teamId) => publishWith({ orbitTeamId: teamId, rerun: true, confirmOrbit: true })}
           onOverride={(reason) => publishWith({ override: { reason } })}
         />
       )}

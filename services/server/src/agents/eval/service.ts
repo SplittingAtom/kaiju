@@ -68,6 +68,8 @@ export interface EvalRun {
   readonly team: TeamRef;
   /** The exported Orbit YAML of the evaluated draft. */
   readonly orbitYaml: string;
+  /** The agent's scenarios frozen into the eval (KOBE-1038, `scenarios.json`); null: none. */
+  readonly scenariosJson?: string | null;
 }
 
 const ref = (kind: string, name: string, namespace: string, apiVersion = "v1"): ObjectRef => ({
@@ -192,7 +194,12 @@ export class EvalRunner {
     }
     const common = { namespace, teamId: team.id, evalId: record.id };
     await options.kube.apply(
-      evalConfigMapManifest({ ...common, orbitYaml: run.orbitYaml, sandbox: options.settings }),
+      evalConfigMapManifest({
+        ...common,
+        orbitYaml: run.orbitYaml,
+        scenariosJson: run.scenariosJson ?? null,
+        sandbox: options.settings,
+      }),
     );
     // Running before the Job exists: the gateway accepts the eval's token only while it is running.
     if (!(await markRunning(options.db, team.id, record.id, evalJobName(record.id)))) {
@@ -208,6 +215,7 @@ export class EvalRunner {
         model: record.model,
         token,
         withCases: record.caseIds.length > 0,
+        withScenarios: record.scenarioIds.length > 0,
       }),
     );
     // The Job owns its ConfigMap: both go when the Job's TTL expires.
@@ -285,6 +293,7 @@ export class EvalRunner {
       threshold: record.threshold,
       minScore: record.minScore,
       caseIds: record.caseIds,
+      scenarioIds: record.scenarioIds,
     });
     const finished = await finishEval(this.options.db, team.id, record.id, verdict);
     if (!finished) return;

@@ -185,7 +185,13 @@ async function u8Gate() {
     const id = made.json.agent?.id;
     out("agent", `${made.status}:${id ?? "-"}`);
     if (!id) return;
-    const pub = await c.call("POST", `/v1/agents/${id}/publish`, undefined, { "if-match": "*" });
+    // An Orbit run needs the member's confirm of its estimate (KOBE-1038, AB-20).
+    const pub = await c.call(
+      "POST",
+      `/v1/agents/${id}/publish`,
+      { confirmOrbit: true },
+      { "if-match": "*" },
+    );
     out("publish", `${pub.status}:${pub.json.eval?.status ?? pub.json.code ?? "-"}`);
     let last = {};
     for (let i = 0; i < config.timeoutS / 5; i += 1) {

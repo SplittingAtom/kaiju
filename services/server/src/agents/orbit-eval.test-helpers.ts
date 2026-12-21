@@ -122,7 +122,8 @@ export async function draft(scope: "team" | "personal" = "team"): Promise<string
   return created.json.agent.id as string;
 }
 
-export const publish = (id: string) => builder.request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+export const publish = (id: string) =>
+  builder.request("POST", `/v1/agents/${id}/publish`, { confirmOrbit: true }, ANY);
 export const evals = async (id: string) => (await builder.get(`/v1/agents/${id}/evals`)).json;
 export const settled = async () => {
   await h.deps.background.idle();

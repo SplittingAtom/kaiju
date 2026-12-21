@@ -74,10 +74,17 @@ const orbitChoices = {
     .optional(),
   rerun: z.boolean().optional(),
   orbitTeamId: z.uuid().optional(),
+  /**
+   * The member saw the Orbit estimate and confirms the run (KOBE-1038, AB-20). Without it, a
+   * request that would start Orbit is refused 409 `orbit_confirm_required` with the estimate.
+   */
+  confirmOrbit: z.literal(true).optional(),
 };
 export const publishBodySchema = z.object(orbitChoices).strict();
-/** Run Orbit on vN, or (a Site admin) override vN with a reason (KOBE-1033). */
-export const versionCheckBodySchema = z.object({ override: orbitChoices.override }).strict();
+/** Run Orbit on vN (confirmed), or (a Site admin) override vN with a reason (KOBE-1033). */
+export const versionCheckBodySchema = z
+  .object({ override: orbitChoices.override, confirmOrbit: orbitChoices.confirmOrbit })
+  .strict();
 export const rollbackSchema = z.object({ version: versionNumberSchema, ...orbitChoices }).strict();
 
 /** `POST /v1/agents/{id}/memory` (KOBE-646): the setting the new version gets (contract KOBE-377). */

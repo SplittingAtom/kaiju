@@ -1,0 +1,5 @@
+ALTER TABLE "orbit_evals" ADD COLUMN "scenario_ids" uuid[] DEFAULT '{}'::uuid[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "orbit_evals" ADD COLUMN "scenario_scored" integer;--> statement-breakpoint
+ALTER TABLE "orbit_evals" ADD COLUMN "scenario_failures" integer;--> statement-breakpoint
+ALTER TABLE "orbit_evals" ADD COLUMN "estimate" jsonb;--> statement-breakpoint
+ALTER TABLE "orbit_evals" ADD CONSTRAINT "orbit_evals_scenarios" CHECK (cardinality("orbit_evals"."scenario_ids") <= 25 AND ("orbit_evals"."scenario_scored" IS NULL OR ("orbit_evals"."scenario_scored" >= 0 AND "orbit_evals"."scenario_scored" <= cardinality("orbit_evals"."scenario_ids"))) AND ("orbit_evals"."scenario_failures" IS NULL OR ("orbit_evals"."scenario_failures" >= 0 AND "orbit_evals"."scenario_failures" <= coalesce("orbit_evals"."scenario_scored", 0))));

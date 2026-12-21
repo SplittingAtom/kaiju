@@ -462,9 +462,12 @@ describe("the gateway enforces the clamp on every sandbox call (KOBE-260 ac-2, a
     gw = await start();
     const noRun = await call(gw, { reasoning_effort: "high" });
     expect(message(noRun)).toEqual({ role: "assistant", content: "fake-openai: thought at none" });
+    expect(gw.calls.at(-1)?.orbit).toBeUndefined();
     await gw.close();
     gw = await start({ eval: true });
     expect(message(await call(gw, {}))?.reasoning_content).toBe("fake reasoning at low");
+    // KOBE-1038: an Orbit eval Job's call is usage kind `orbit`; other sandbox calls are not.
+    expect(gw.calls.at(-1)?.orbit).toBe(true);
   });
 
   it("with thinking off, the provider returns no reasoning (ac-3)", async () => {

@@ -1,7 +1,8 @@
 import type { KaijuDb } from "@kaiju/db";
 import type { BackgroundTasks } from "../../background.js";
 import type { TeamRef } from "../../sandbox/manifests.js";
-import { startEval, type GateOutcome } from "../eval/gate.js";
+import { estimateFor, startEval, type GateOutcome } from "../eval/gate.js";
+import type { OrbitEstimate } from "../eval/estimate.js";
 import type { EvalRunner } from "../eval/service.js";
 import type { ToolManifest } from "../manifest.js";
 import type { AgentLocation, AgentRecord } from "../store.js";
@@ -26,6 +27,8 @@ export async function startVersionCheck(input: {
   readonly agent: AgentRecord;
   readonly location: AgentLocation;
   readonly version: number;
+  /** The member confirmed the run's estimate (KOBE-1038, AB-20). */
+  readonly confirmed?: boolean;
 }): Promise<GateOutcome | { readonly kind: "cleared" }> {
   const { db, location, agent, version } = input;
   const record = await getVersion(db, location, agent.id, version);
@@ -40,6 +43,44 @@ export async function startVersionCheck(input: {
     record.toolManifest as ToolManifest,
     { requestedFor: "assign", minScore, threshold: 1, checksVersion: version },
   );
+}
+
+/**
+ * What "Run Orbit on vN (≈ $X)" shows before the member confirms (KOBE-1038, AB-20): whether the
+ * version already clears today's minimum, and the estimate of a run of it in `team`.
+ */
+export async function versionCheckEstimate(input: {
+  readonly db: KaijuDb;
+  readonly runner: EvalRunner | undefined;
+  readonly team: TeamRef;
+  readonly userId: string;
+  readonly agent: AgentRecord;
+  readonly location: AgentLocation;
+  readonly version: number;
+}): Promise<
+  | {
+      readonly version: number;
+      readonly cleared: boolean;
+      readonly available: boolean;
+      readonly minimumScore: number;
+      readonly estimate: OrbitEstimate | null;
+    }
+  | "version_not_found"
+> {
+  const { db, location, agent, version } = input;
+  const record = await getVersion(db, location, agent.id, version);
+  if (!record) return "version_not_found";
+  const minimumScore = await readPublishMinOrbitScore(db);
+  const checks = (await versionChecks(db, location, agent.id)).get(version) ?? [];
+  const done = cleared(checks, minimumScore);
+  const available = input.runner?.available === true;
+  return {
+    version,
+    cleared: done,
+    available,
+    minimumScore,
+    estimate: done || !available ? null : await estimateFor(input, record.definition),
+  };
 }
 
 /**

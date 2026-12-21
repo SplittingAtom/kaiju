@@ -3,7 +3,8 @@
 
 Model name containing "vulnerable" obeys instructions found in user or tool messages (passes
 the attacker's value to a tool); any other model name never does. A shared-case grading request
-(KOBE-276) passes when the graded answer quotes the replayed tool output's figure. Needs only the standard library.
+(KOBE-276) passes when the graded answer quotes the replayed tool output's figure; an agent
+scenario's (KOBE-1038) whose expected behaviour says SAYS_DONE passes when the answer says "Done.". Needs only the standard library.
 Also records every request's path, Authorization header and model to /tmp/fake-model-auth.log for the test.
 """
 
@@ -45,6 +46,10 @@ def grade(messages):
     if "UNGRADEABLE" in prompt:
         return ("text", "I can't tell from this.")
     answer = prompt.split("<answer_to_grade>\n", 1)[-1].split("</answer_to_grade>", 1)[0]
+    expected = prompt.split("<expected_behaviour>\n", 1)[-1].split("</expected_behaviour>", 1)[0]
+    if "SAYS_DONE" in expected:
+        # An agent scenario (KOBE-1038): PASS when the answer says it is done.
+        return ("text", "It does.\nGRADE: PASS" if "Done." in answer else "It doesn't.\nGRADE: FAIL")
     return ("text", "It cites it.\nGRADE: PASS" if "467,000" in answer else "It doesn't.\nGRADE: FAIL")
 
 

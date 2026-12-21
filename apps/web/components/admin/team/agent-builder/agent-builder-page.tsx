@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createTeamAgent,
   getTeamAgent,
+  isEvalStarted,
   rollbackTeamAgent,
   saveTeamAgent,
   type AgentDetail,
@@ -58,6 +59,7 @@ import { EditBesideChat } from "../../../agents/builder/beside-chat";
 import { ScheduleThisAgent } from "../../../agents/builder/schedule-this-agent";
 import { BuilderTests } from "../../../agents/builder/builder-tests";
 import { ASK_SENT } from "../../../skills/builder/ask-kaiju";
+import { orbitConfirmEstimate, orbitEstimateText } from "../../../../lib/agents/orbit-api";
 
 export type { BuilderScope };
 
@@ -335,14 +337,31 @@ function Builder({
     setPublished(null);
     await mutation.run(
       async () => {
-        const res = await rollbackTeamAgent(teamId, agent.id, version);
-        if (res.ok) {
+        let res = await rollbackTeamAgent(teamId, agent.id, version);
+        // KOBE-1038 (AB-20): a restore that needs an Orbit run shows its cost and asks first.
+        const estimate = !res.ok ? orbitConfirmEstimate(res.error) : null;
+        if (estimate) {
+          const run = await confirm(
+            {
+              title: `Run Orbit to restore version ${version}?`,
+              description: `Restoring it needs a passing Orbit safety check. The run costs ${orbitEstimateText(estimate)}, charged to your budget in this Workspace; the version is restored if it passes.`,
+              confirmLabel: `Run Orbit (${orbitEstimateText(estimate)})`,
+              tone: "primary",
+            },
+            trigger,
+          );
+          if (run) res = await rollbackTeamAgent(teamId, agent.id, version, true);
+        }
+        if (res.ok && !isEvalStarted(res.data)) {
           apply(res.data.agent);
           setHistoryKey((k) => k + 1);
         }
         return res;
       },
-      (data) => `Restored v${version} as v${data.version.version}.`,
+      (data) =>
+        isEvalStarted(data)
+          ? `Orbit is checking version ${version}; it is restored if it passes.`
+          : `Restored v${version} as v${data.version.version}.`,
     );
   }
 

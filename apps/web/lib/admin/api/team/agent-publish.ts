@@ -1,6 +1,7 @@
 import { apiRequest, type ApiResult } from "../../../api/client";
 import { revisionTag, type AgentSummary } from "../agents";
 import type { EvalStarted, PublishedAgent } from "./agent-builder";
+import type { OrbitEstimate } from "../../../agents/orbit-api";
 
 /**
  * Publish… (KOBE-1033, Agent builder 5.9, AB-7, AB-8, AB-18): where the next version goes, what
@@ -41,12 +42,16 @@ export interface OrbitFailures {
     readonly attempts: number;
   }[];
   readonly cases: readonly string[];
+  /** The agent's own test scenarios that failed, by id (KOBE-1038); absent from older servers. */
+  readonly agentScenarios?: readonly string[];
 }
 
 export interface OrbitBelow {
   readonly evalId: string;
   readonly score: number | null;
   readonly caseScore: number | null;
+  /** The agent scenario suite's score (KOBE-1038); null when it ran none. */
+  readonly scenarioScore?: number | null;
   readonly minimum: number | null;
   readonly teamCeiling: number | null;
   readonly failures: OrbitFailures;
@@ -79,6 +84,8 @@ export interface PublishPlan {
     readonly carried: { readonly status: string; readonly score: number | null } | null;
     readonly activeEvalId: string | null;
     readonly teamRequired: boolean;
+    /** What a run would cost (KOBE-1038, AB-20); null when none would start. */
+    readonly estimate?: OrbitEstimate | null;
   };
   readonly canOverride: boolean;
 }
@@ -91,6 +98,8 @@ export const getPublishPlan = (teamId: string, agentId: string): Promise<ApiResu
 export interface PublishChoice {
   readonly override?: { readonly reason: string };
   readonly rerun?: boolean;
+  /** The member saw the Orbit estimate and confirms the run (KOBE-1038, AB-20). */
+  readonly confirmOrbit?: true;
 }
 
 /** Publishes the reviewed draft revision; a refusal keeps its details (failing cases). */
@@ -103,6 +112,6 @@ export const publishAgentVersion = (
     method: "POST",
     teamId,
     ifMatch: revisionTag(agent),
-    ...(choice.override || choice.rerun ? { json: choice } : {}),
+    ...(choice.override || choice.rerun || choice.confirmOrbit ? { json: choice } : {}),
     errorDetails: true,
   });

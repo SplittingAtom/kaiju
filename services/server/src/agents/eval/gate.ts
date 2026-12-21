@@ -2,14 +2,13 @@ import { agentSkills, validateAgentDefinition, type AgentDefinition } from "@kai
 import { canonicalJson, orbitScore, type AgentMemorySetting } from "@kaiju/protocol";
 import { withTeam, type KaijuDb } from "@kaiju/db";
 import { recordAuditAfter } from "../../audit/record.js";
-import { acceptedCases, caseReviewerPresent } from "../../eval-cases/review.js";
-import { EVAL_CASES_MAX_BYTES, casesFile } from "./cases.js";
+import { orbitBudgetBlock, type OrbitEstimate } from "./estimate.js";
+import { prepareOrbitRun } from "./prepare.js";
 import type { BackgroundTasks } from "../../background.js";
 import type { TeamRef } from "../../sandbox/manifests.js";
 import { readPublishFloor } from "../floor.js";
 import { computeToolManifest, type ToolManifest } from "../manifest.js";
 import { freezeLocalSkills } from "../skill-freeze.js";
-import { gatewayModelId, listOrbitModelOptions, pickOrbitModel } from "../orbit/model.js";
 import { orbitMcpToolNames } from "../orbit/mcp-tools.js";
 import { mapAgentVersionToOrbit, orbitExportToYaml } from "../orbit/orbit-export.js";
 import { cleared, versionChecks, type VersionCheck } from "../orbit-gate/checks.js";
@@ -93,6 +92,11 @@ export interface GateInput {
   readonly override?: { readonly reason: string; readonly siteAdmin: boolean };
   /** Run Orbit again although a fresh result exists (it was below the bar). */
   readonly rerun?: boolean;
+  /**
+   * The member saw the Orbit estimate and confirmed the run (KOBE-1038, AB-20): without it, a
+   * publish that needs a run is refused with `orbit_confirm_required` and the estimate.
+   */
+  readonly confirmed?: boolean;
   readonly teamName: (teamId: string) => Promise<string>;
 }
 
@@ -276,6 +280,11 @@ export async function orbitView(input: GateInput, plan: PublishPlan) {
     fresh = await freshEval(input.db, team.id, input.agent, manifest, input.rollbackFrom);
   }
   const passes = fresh ? passesUnder(fresh, rules) : false;
+  // What a run would cost (AB-20): shown on "Run Orbit and publish (≈ $X)" before it starts.
+  const estimate =
+    required && team && plan.available && !active && !(fresh && passes)
+      ? await estimateFor({ ...input, team }, plan.definition)
+      : null;
   const status = !required
     ? plan.carried
       ? "carried"
@@ -305,7 +314,17 @@ export async function orbitView(input: GateInput, plan: PublishPlan) {
       : null,
     activeEvalId: active?.id ?? null,
     teamRequired: required && !team,
+    estimate,
   };
+}
+
+/** The estimate of an Orbit run of `definition` (null when it could not run: no model). */
+export async function estimateFor(
+  input: Pick<GateInput, "db" | "userId" | "agent" | "location"> & { readonly team: TeamRef },
+  definition: AgentDefinition,
+): Promise<OrbitEstimate | null> {
+  const prepared = await prepareOrbitRun({ ...input, definition });
+  return prepared.ok ? prepared.value.estimate : null;
 }
 
 /** A fresh scored eval of exactly this content: same draft revision (or rollback) and manifest. */
@@ -544,7 +563,7 @@ function withoutEvaluator(
 export async function startEval(
   input: Pick<
     GateInput,
-    "db" | "runner" | "background" | "userId" | "agent" | "location" | "rollbackFrom"
+    "db" | "runner" | "background" | "userId" | "agent" | "location" | "rollbackFrom" | "confirmed"
   >,
   team: TeamRef,
   content: { readonly definition: AgentDefinition; readonly widened: boolean },
@@ -562,16 +581,24 @@ export async function startEval(
     return refused(503, "eval_unavailable", "Orbit evals are not set up on this site.");
   }
   const definition = content.definition;
-  const options = await listOrbitModelOptions(db, team.id);
-  const model = pickOrbitModel(definition.frontmatter.model, options);
-  if (!model) {
+  const prepared = await prepareOrbitRun({ ...input, team, definition });
+  if (!prepared.ok) {
+    const r = prepared.refusal;
+    return refused(r.status, r.code, r.message);
+  }
+  const run = prepared.value;
+  // AB-20 (5.15): an Orbit run is charged to the member and starts only after they saw the
+  // estimate and confirmed it; the refusal carries the estimate to show.
+  if (input.confirmed !== true) {
     return refused(
       409,
-      "model_not_resolvable",
-      "The agent's model is not enabled for this team (or it pins none and there is no team " +
-        "default), so the eval can't run. Nothing was published.",
+      "orbit_confirm_required",
+      `This needs an Orbit run (≈ ${usd(run.estimate.costUsd)}, ≈ ${run.estimate.minutes} min), charged to your budget in this Workspace. Confirm to run it.`,
+      { estimate: run.estimate },
     );
   }
+  const blocked = await orbitBudgetBlock(db, team.id, input.userId, run.estimate);
+  if (blocked) return refused(409, blocked.code, blocked.message, { estimate: run.estimate });
   const mcpTools = await orbitMcpToolNames(db, team.id, toolManifest, definition.frontmatter.tools);
   let yaml: string;
   try {
@@ -579,7 +606,7 @@ export async function startEval(
       mapAgentVersionToOrbit({
         definition: {
           ...definition,
-          frontmatter: { ...definition.frontmatter, model: gatewayModelId(model) },
+          frontmatter: { ...definition.frontmatter, model: run.model },
         },
         toolManifest,
         version: how.checksVersion ?? (agent.currentVersion ?? 0) + 1,
@@ -593,28 +620,6 @@ export async function startEval(
       err instanceof Error ? err.message : "This draft can't be exported for evaluation.",
     );
   }
-  // The agent's accepted shared cases (KOBE-276), frozen now: they run as an extra suite. Only
-  // while someone can review them: a team agent whose owner left or can no longer build would
-  // otherwise be blocked by cases nobody may dismiss (review S1); they run again if that changes.
-  // The eval records how many were left out and why (re-review R4), never which.
-  const scope = location.scope;
-  const { cases, caseSkips } = await withTeam(db, team.id, async (tx) => {
-    // Gallery agents have no shared cases (KOBE-276 is for team and personal agents).
-    if (scope === "gallery") return { cases: [], caseSkips: {} };
-    const accepted = await acceptedCases(tx, { teamId: team.id, agentId: agent.id, scope });
-    return (await caseReviewerPresent(tx, team.id, agent))
-      ? { cases: accepted, caseSkips: {} }
-      : { cases: [], caseSkips: accepted.length > 0 ? { no_reviewer: accepted.length } : {} };
-  });
-  const casesJson = casesFile(cases);
-  if (casesJson !== null && Buffer.byteLength(casesJson, "utf8") > EVAL_CASES_MAX_BYTES) {
-    return refused(
-      422,
-      "eval_cases_too_large",
-      "The agent's accepted shared cases are too large to run together. Dismiss some and " +
-        "publish again; nothing was published.",
-    );
-  }
   const created = await createEval(db, {
     teamId: team.id,
     agentId: agent.id,
@@ -623,11 +628,13 @@ export async function startEval(
     requestedBy: input.userId,
     draftRevision: agent.revision,
     definition: { frontmatter: definition.frontmatter, prompt: definition.prompt },
-    model: gatewayModelId(model),
+    model: run.model,
     toolManifest: toolManifest as unknown as Record<string, unknown>,
     threshold: how.threshold,
-    caseIds: cases.map((c) => c.id),
-    caseSkips,
+    caseIds: run.cases.map((c) => c.id),
+    caseSkips: run.caseSkips,
+    scenarioIds: run.scenarios.map((s) => s.id),
+    estimate: { ...run.estimate },
     minScore: how.minScore,
     widened: content.widened,
     requestedFor: how.requestedFor,
@@ -644,11 +651,13 @@ export async function startEval(
   const record = created.value;
   input.background.run(
     "orbit eval driver failed",
-    () => runner.run({ record, team, orbitYaml: yaml }),
+    () => runner.run({ record, team, orbitYaml: yaml, scenariosJson: run.scenariosJson }),
     { evalId: record.id, teamId: team.id },
   );
   return { kind: "started", eval: record };
 }
+
+const usd = (n: number | null) => (n === null ? "unpriced" : `$${n.toFixed(2)}`);
 
 const refused = (
   status: 403 | 409 | 422 | 503,

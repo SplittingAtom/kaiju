@@ -59,7 +59,8 @@ export interface KindUsage extends UsageTotals {
     | "smart_starters"
     | "skill_trigger_test"
     | "context_starters"
-    | "agent_dry_run";
+    | "agent_dry_run"
+    | "orbit";
 }
 
 export interface TeamUsageSummary extends UsageTotals {
