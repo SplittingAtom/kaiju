@@ -1,7 +1,8 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Browser, Locator, Page } from "@playwright/test";
 import { expect, test, type Chat } from "./support/chat.js";
 import { RUN_TIMEOUT_MS, SHELL_TIMEOUT_MS } from "./support/constants.js";
 import { panelOf } from "./support/panel.js";
+import { pinTeam } from "./support/team.js";
 
 /**
  * KOBE-1037 (AGB-8): the Agent builder end to end on gate1 (docs/specs/agent-builder.md §14,
@@ -25,6 +26,13 @@ import { panelOf } from "./support/panel.js";
  *    each open a new conversation with the request in the message box (and the builder for the
  *    agent edited); two editors of one draft: the second save is refused and keeps its value under
  *    Your unsaved changes to Re-apply; My memory has Suggest agents from my memory.
+ * 4. Make team-owned (KOBE-1045, AB-10) in the full editor: waits while there are unsaved edits,
+ *    asks first saying "Builders and admins in <Workspace> will see this draft", then the same
+ *    agent is the Workspace's (Owner: Team), one way.
+ * 5. member2 (KAIJU_USER2 / KAIJU_PW2, skipped without them) builds a draft as a Contributor and
+ *    makes it team-owned; the owner, a Team admin, co-edits it and saves first; member2's save is
+ *    refused and kept to Re-apply (AB-15). member2 is a plain member on gate1: the spec makes them
+ *    a Contributor for this test and puts the role back afterwards.
  *
  * Needs the team's default agent to be Kaiju (agent-creator with the agent draft tools), bash
  * without approval (as skill-builder.spec.ts) and a model. Every agent it makes is named
@@ -498,4 +506,179 @@ test("entry points without a model turn, a stale save kept to re-apply, the sugg
   await expect(panelOf(page).getByText("Suggest agents from my memory")).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
+});
+
+/** The second member (KAIJU_USER2): a plain member on gate1, made a Contributor for test 4. */
+const SECOND_USER = process.env["KAIJU_USER2"];
+const SECOND_PW = process.env["KAIJU_PW2"];
+
+/** A second browser signed in as KAIJU_USER2, in the pinned team. */
+async function signInSecond(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+  const page = await context.newPage();
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(SECOND_USER ?? "");
+  await page.getByLabel("Password").fill(SECOND_PW ?? "");
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.waitForURL((url) => !url.pathname.startsWith("/sign-in"), {
+    timeout: SHELL_TIMEOUT_MS,
+  });
+  await page.goto("/");
+  await expect(page.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({
+    timeout: SHELL_TIMEOUT_MS,
+  });
+  await pinTeam(page);
+  return page;
+}
+
+/** Deletes this spec's team-owned agents (never published); failures are only logged. */
+async function sweepTeam(page: Page): Promise<void> {
+  try {
+    const r = await call<{ agents?: AgentRow[] }>(page, "GET", "/v1/agents?scope=team");
+    for (const a of r.json.agents ?? [])
+      if (a.name.startsWith(`${PREFIX}-`)) await call(page, "DELETE", `/v1/agents/${a.id}`);
+  } catch (error) {
+    console.warn(`agent-builder: team clean-up failed: ${String(error)}`);
+  }
+}
+
+/** A personal draft of the signed-in member, made through the API. */
+async function personalDraft(page: Page, name: string): Promise<string> {
+  const r = await call<{ agent: AgentRow }>(page, "POST", "/v1/agents", {
+    scope: "personal",
+    frontmatter: { name, description: "KOBE-1045 builder spec" },
+    prompt: "You answer in one short sentence.",
+  });
+  expect(r.status, JSON.stringify(r.json)).toBe(201);
+  return r.json.agent.id;
+}
+
+/** Make team-owned… in the editor `scope`, confirmed; checks what it says about who sees it. */
+async function makeTeamOwned(page: Page, scope: Locator, name: string): Promise<void> {
+  await section(scope, "Overview");
+  const owner = scope.getByText("Personal", { exact: true });
+  await expect(owner).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+  await expect(scope.getByText(TEAM_WARNING)).toBeVisible();
+  await scope.getByRole("button", { name: "Make team-owned…", exact: true }).click();
+  const dialog = page.getByRole("alertdialog", { name: `Make ${name} team-owned?` });
+  await expect(dialog).toContainText(TEAM_WARNING);
+  await expect(dialog).toContainText("can't be made personal again");
+  await dialog.getByRole("button", { name: "Make team-owned", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    scope.getByText(/^Team-owned\. Builders and admins in .+ will see this draft\.$/),
+  ).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+  await expect(scope.getByText("Team", { exact: true })).toBeVisible();
+  await expect(scope.getByRole("button", { name: "Make team-owned…", exact: true })).toBeHidden();
+}
+
+/** "Builders and admins in <Workspace> will see this draft." (spec 5.10, 5.12). */
+const TEAM_WARNING = /Builders and admins in .+ will see this draft\./;
+
+test("Make team-owned in the full editor: asked first, one way, the same draft", async ({
+  page,
+}) => {
+  test.setTimeout(2 * SHELL_TIMEOUT_MS + 60_000);
+  const name = `${PREFIX}-team-${STAMP}`;
+  const id = await personalDraft(page, name);
+  try {
+    await page.goto(`/agents/${id}`);
+    const editor = panelOf(page);
+    await expect(editor.getByLabel("Name", { exact: true })).toHaveValue(name, {
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    // Not while there are unsaved edits.
+    await editor.getByLabel("Role", { exact: true }).fill("Unsaved role");
+    await expect(
+      editor.getByRole("button", { name: "Make team-owned…", exact: true }),
+    ).toBeDisabled();
+    await expect(editor.getByText(/^Save your changes first\./)).toBeVisible();
+    await editor.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(editor.getByText("Draft saved.", { exact: true })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    await makeTeamOwned(page, editor, name);
+    // The same agent, now the Workspace's, with its history.
+    const r = await call<{ agent: AgentRow & { scope: string } }>(page, "GET", `/v1/agents/${id}`);
+    expect(r.json.agent).toMatchObject({ id, scope: "team" });
+    expect(r.json.agent.frontmatter?.role).toBe("Unsaved role");
+    expect(await agentNamed(page, name), "no longer personal").toBeUndefined();
+    const again = await call(page, "POST", `/v1/agents/${id}/make-team-owned`);
+    expect(again.status, "one way").toBe(404);
+  } finally {
+    await sweepTeam(page);
+  }
+});
+
+test("member2's stale save on a team-owned draft is kept to re-apply", async ({
+  page,
+  browser,
+}) => {
+  test.skip(!SECOND_USER || !SECOND_PW, "KAIJU_USER2 and KAIJU_PW2 name a second member");
+  test.setTimeout(4 * SHELL_TIMEOUT_MS + 60_000);
+  const name = `${PREFIX}-coedit-${STAMP}`;
+  // Only Contributors and Team admins make a draft team-owned, and a team agent's co-editors are
+  // its creator and the Team admins: member2 builds it as a Contributor (put back afterwards).
+  const members = await call<{ members: { userId: string; email: string; role: string }[] }>(
+    page,
+    "GET",
+    "/v1/team/members",
+  );
+  const second = members.json.members.find(
+    (m) => m.email.toLowerCase() === (SECOND_USER ?? "").toLowerCase(),
+  );
+  expect(second, `${SECOND_USER} is a member of the owner's Workspace`).toBeDefined();
+  const userId = second?.userId ?? "";
+  const role = second?.role ?? "member";
+  if (role === "member") {
+    const promoted = await call(page, "PATCH", `/v1/team/members/${userId}`, {
+      role: "contributor",
+      expectedRole: "member",
+    });
+    expect(promoted.status, JSON.stringify(promoted.json)).toBe(200);
+  }
+  const member2 = await signInSecond(browser);
+  try {
+    const id = await personalDraft(member2, name);
+    await member2.goto(`/agents/${id}`);
+    const theirs = panelOf(member2);
+    await expect(theirs.getByLabel("Name", { exact: true })).toHaveValue(name, {
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    await makeTeamOwned(member2, theirs, name);
+
+    // The owner, a Team admin, co-edits the team-owned draft and saves first.
+    await page.goto(`/admin/team/agents/${id}`);
+    const mine = panelOf(page);
+    await expect(mine.getByLabel("Name", { exact: true })).toHaveValue(name, {
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    await theirs.getByLabel("Description", { exact: true }).fill("Changed by member2");
+    await mine.getByLabel("Role", { exact: true }).fill("Changed by the owner");
+    await mine.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(mine.getByText("Draft saved.", { exact: true })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    // member2's save is refused (AB-15): the current draft shows, their value is kept.
+    await theirs.getByRole("button", { name: "Save draft", exact: true }).click();
+    const kept = theirs.getByRole("list", { name: "Your unsaved changes" });
+    await expect(kept).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
+    await expect(theirs.getByLabel("Role", { exact: true })).toHaveValue("Changed by the owner");
+    await kept.getByRole("button", { name: "Re-apply your Description" }).click();
+    await theirs.getByRole("button", { name: "Save draft", exact: true }).click();
+    await expect(theirs.getByText("Draft saved.", { exact: true })).toBeVisible({
+      timeout: SHELL_TIMEOUT_MS,
+    });
+    const saved = await readAgent(page, id);
+    expect(saved.frontmatter?.role).toBe("Changed by the owner");
+    expect(saved.frontmatter?.description).toBe("Changed by member2");
+  } finally {
+    await member2.context().close();
+    await sweepTeam(page);
+    if (role === "member")
+      await call(page, "PATCH", `/v1/team/members/${userId}`, {
+        role: "member",
+        expectedRole: "contributor",
+      });
+  }
 });
