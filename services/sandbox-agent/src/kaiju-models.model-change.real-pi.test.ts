@@ -160,12 +160,17 @@ describe.skipIf(!PI_AVAILABLE)("model_change entries in real Pi (KOBE-279)", () 
     ]);
     // The patch carries only the model section, in the exact form the server accepts
     // (`isRunModelPatch` in services/server/src/runs/run-prompt-pi.ts, KOBE-1046).
-    const patch = all.find((e) => e.parentId === all.find((m) => m.type === "model_change" && m.modelId === ANTHROPIC.gateway_model)?.id);
+    const patch = all.find(
+      (e) =>
+        e.parentId ===
+        all.find((m) => m.type === "model_change" && m.modelId === ANTHROPIC.gateway_model)?.id,
+    );
     expect(patch?.message).toEqual({
       role: "system",
       content: "",
       sections: {
-        model: "<model>\nYou are powered by the model anthropic/claude-fake (provider: kaiju).\n</model>",
+        model:
+          "<model>\nYou are powered by the model anthropic/claude-fake (provider: kaiju).\n</model>",
       },
       timestamp: expect.any(Number),
     });
@@ -290,7 +295,9 @@ describe.skipIf(!PI_AVAILABLE)("model_change entries in real Pi (KOBE-279)", () 
     const file = path.join(first.sessions, `${THREAD}.jsonl`);
     const lines = (await readFile(file, "utf8")).split("\n").filter((l) => l.trim() !== "");
     const older = lines.map((line) => {
-      const e = JSON.parse(line) as { message?: { role?: string; sections?: Record<string, unknown> } };
+      const e = JSON.parse(line) as {
+        message?: { role?: string; sections?: Record<string, unknown> };
+      };
       if (e.message?.role !== "system" || e.message.sections === undefined) return line;
       const { model: _model, ...sections } = e.message.sections;
       return JSON.stringify({ ...e, message: { ...e.message, sections } });
@@ -316,7 +323,9 @@ describe.skipIf(!PI_AVAILABLE)("model_change entries in real Pi (KOBE-279)", () 
       "user two",
       "assistant openai/gpt-fake",
     ]);
-    const patch = all.find((e) => e.parentId === all.find((m) => m.customType === "kaiju.branch")?.id);
+    const patch = all.find(
+      (e) => e.parentId === all.find((m) => m.customType === "kaiju.branch")?.id,
+    );
     expect(patch?.message).toEqual({
       role: "system",
       content: "",

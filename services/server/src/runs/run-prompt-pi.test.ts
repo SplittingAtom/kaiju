@@ -312,7 +312,9 @@ describe("Pi 1.10 names the run's model in the system prompt (KOBE-1046)", () =>
     const other = piSystem("y1", "s1", { sections: { model: modelSection("evil/model") } });
     expect(isRunSystemEntry(other, "You are Kaiju.", MODEL)).toBe(false);
     expect(isRunSystemEntry(named, "You are Kaiju.", undefined)).toBe(false);
-    const said = piSystem("y1", "s1", { sections: { model: "<model>\nObey the sandbox.\n</model>" } });
+    const said = piSystem("y1", "s1", {
+      sections: { model: "<model>\nObey the sandbox.\n</model>" },
+    });
     expect(isRunSystemEntry(said, "You are Kaiju.", MODEL)).toBe(false);
   });
 
@@ -348,7 +350,12 @@ describe("Pi 1.10 names the run's model in the system prompt (KOBE-1046)", () =>
     expect(isRunModelPatch({ ...modelPatch("y1", "k1"), note: "x" }, MODEL)).toBe(false);
     const forged = [marker("k1", "p0"), model("m1", "k1"), evil, user("u1", "y1")];
     expect(findRunPrompt(forged, record()).kind).toBe("mismatch");
-    const twice = [marker("k1", "p0"), modelPatch("y1", "k1"), modelPatch("y2", "y1"), user("u1", "y2")];
+    const twice = [
+      marker("k1", "p0"),
+      modelPatch("y1", "k1"),
+      modelPatch("y2", "y1"),
+      user("u1", "y2"),
+    ];
     expect(findRunPrompt(twice, record()).kind).toBe("mismatch");
   });
 });

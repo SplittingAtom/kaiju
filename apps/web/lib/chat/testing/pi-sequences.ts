@@ -59,7 +59,9 @@ export const REGENERATE_FIRST_WITH_OTHER_MODEL: readonly PiLine[] = [
   message("p1", "m1", {
     role: "system",
     content: "",
-    sections: { model: `<model>\nYou are powered by the model ${ANTHROPIC} (provider: kaiju).\n</model>` },
+    sections: {
+      model: `<model>\nYou are powered by the model ${ANTHROPIC} (provider: kaiju).\n</model>`,
+    },
   }),
   ask("u2", "p1", "one"),
   answer("a2", "u2", ANTHROPIC, "anthropic one"),
