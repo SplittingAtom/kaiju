@@ -57,6 +57,7 @@ import {
 } from "../../../agents/builder/column-frame";
 import { EditBesideChat } from "../../../agents/builder/beside-chat";
 import { ScheduleThisAgent } from "../../../agents/builder/schedule-this-agent";
+import { MakeTeamOwned, mayMakeTeamOwned } from "../../../agents/builder/make-team-owned";
 import { BuilderTests } from "../../../agents/builder/builder-tests";
 import { ASK_SENT } from "../../../skills/builder/ask-kaiju";
 import { orbitConfirmEstimate, orbitEstimateText } from "../../../../lib/agents/orbit-api";
@@ -173,7 +174,8 @@ function Builder({
   readonly column?: ColumnFrame | undefined;
 }) {
   const home = HOME[scope];
-  const viewerId = useTeamAccess().user.id;
+  const access = useTeamAccess();
+  const viewerId = access.user.id;
   const [agent, setAgent] = useState(initial);
   const [baseline, setBaseline] = useState(() => baselineOf(initial));
   const [form, setForm] = useState(() =>
@@ -466,6 +468,30 @@ function Builder({
           standingActions:
             agent && !rosterView && agent.currentVersion !== null && !agent.archivedAt ? (
               <ScheduleThisAgent agent={agent} />
+            ) : agent &&
+              !rosterView &&
+              !readOnly &&
+              mayMakeTeamOwned(agent, {
+                userId: viewerId,
+                permissions: access.permissions,
+              }) ? (
+              // KOBE-1045 (AB-10, 5.12): a never-published personal draft becomes the Workspace's.
+              <MakeTeamOwned
+                teamId={teamId}
+                workspace={access.team.name}
+                agent={agent}
+                dirty={dirty}
+                busy={mutation.pending || evaluating}
+                run={(call, notice) => {
+                  setPublished(null);
+                  return mutation.run(call, () => notice);
+                }}
+                // Same id, so the editor, its live draft and an open tab carry on in place.
+                onSwitched={(next) => {
+                  apply(next);
+                  setHistoryKey((k) => k + 1);
+                }}
+              />
             ) : undefined,
           instructionsTop: helpers("instructions"),
           // KOBE-1039 (5.3): select text in the prompt, Ask Kaiju to change this.

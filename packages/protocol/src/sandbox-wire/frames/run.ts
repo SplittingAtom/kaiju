@@ -13,6 +13,10 @@ import { runProjectContextSchema } from "../../projects.js";
 import { runTokenGrantSchema } from "../../run-token.js";
 import { SYNC_CONFLICT_NOTES_MAX, syncConflictSchema } from "../../sync-conflicts.js";
 import {
+  AGENT_DRAFT_CHANGES_AGENTS_MAX,
+  agentDraftChangeNoteSchema,
+} from "../../agent-draft-agent-tools.js";
+import {
   SKILL_DRAFT_CHANGES_DRAFTS_MAX,
   skillDraftChangeNoteSchema,
 } from "../../skill-draft-agent-tools.js";
@@ -160,6 +164,16 @@ export const runStartFrameSchema = frame("run.start", {
   skill_draft_changes: z
     .array(skillDraftChangeNoteSchema)
     .max(SKILL_DRAFT_CHANGES_DRAFTS_MAX)
+    .optional(),
+  /**
+   * What members changed in agent drafts this thread's agent works on since it last read or
+   * changed them (KOBE-1045, Agent builder 5.2, agent-draft-agent-tools.ts): fields and summaries,
+   * fenced as a note in this run's system prompt only. Only for agents with capability
+   * `agent_draft_tools`.
+   */
+  agent_draft_changes: z
+    .array(agentDraftChangeNoteSchema)
+    .max(AGENT_DRAFT_CHANGES_AGENTS_MAX)
     .optional(),
   /**
    * The run's trace context (KOBE-274, trace-frames.ts): only for agents with capability

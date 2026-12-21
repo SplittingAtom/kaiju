@@ -48,7 +48,8 @@
  *   `skill.draft_tool` / `skill.draft_tool_result` and `run.start.skill_draft_changes`; same
  *   refusal rule.
  *   `agent_draft_tools` (`CAPABILITY_AGENT_DRAFT_TOOLS`, agent-draft-agent-tools.ts, KOBE-1034):
- *   `agent.draft_tool` / `agent.draft_tool_result`; same refusal rule.
+ *   `agent.draft_tool` / `agent.draft_tool_result` and `run.start.agent_draft_changes`
+ *   (KOBE-1045); same refusal rule.
  *   `file_edits` (`CAPABILITY_FILE_EDITS`, file-editor.ts, KOBE-462): `file.edit_propose` /
  *   `file.edit_propose_result`, `run.start.viewing`, and `file.open` / `file.open_result`
  *   (`open_file`, file-open.ts, KOBE-484).

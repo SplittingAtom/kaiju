@@ -10,7 +10,6 @@ import { withTeam, type SandboxCommandKind } from "@kaiju/db";
 import type { Logger } from "pino";
 import { recordRunMemory } from "../memory/items/run-records.js";
 import { markTold } from "../sync-conflicts/store.js";
-import { markDraftsTold } from "../skills/drafts/agent-tools/changes.js";
 import { completeCommand, pendingCommands, type CommandRow } from "./commands.js";
 import type { WireContext } from "./context.js";
 import { claimDelivery, type Claimed } from "./delivery/claim.js";
@@ -24,6 +23,7 @@ import {
 } from "./delivery/frames.js";
 import type { MemoryRecord } from "./delivery/memory-plan.js";
 import { deliveryRefusal, failure } from "./delivery/preflight.js";
+import { markCarriedDraftsTold } from "./delivery/draft-notes.js";
 import { prepareRunStart, type DraftTold } from "./delivery/run-start.js";
 import {
   endRun,
@@ -122,7 +122,7 @@ export class CommandDelivery {
   readonly #synced = new Set<string>();
   /** Sync conflicts a `run.start` carried, marked told when it is accepted (KOBE-492). */
   readonly #conflictNotes = new WeakMap<IssuedCommand, readonly string[]>();
-  /** Skill drafts a `run.start` told the agent about (KOBE-962), marked told on acceptance. */
+  /** Skill and agent drafts a `run.start` told the agent about (KOBE-962, KOBE-1045), marked told on acceptance. */
   readonly #draftNotes = new WeakMap<IssuedCommand, readonly DraftTold[]>();
   /** Semantic memory a `run.start` carried, recorded once the sandbox accepts it (KOBE-382). */
   readonly #memoryRecords = new WeakMap<IssuedCommand, MemoryRecord>();
@@ -569,18 +569,15 @@ export class CommandDelivery {
     );
   }
 
-  /** A `run.start` that carried members' draft changes was accepted: told now (KOBE-962). */
+  /** A `run.start` that carried members' draft changes was accepted: told now (KOBE-962, 1045). */
   #draftsTold(issued: IssuedCommand, outcome: CommandOutcome): void {
     const drafts = this.#draftNotes.get(issued);
     if (drafts === undefined) return;
     this.#draftNotes.delete(issued);
     if (!outcome.ok) return;
     const { teamId } = this.#host.target;
-    // One start is one conversation's: every note names the same thread.
-    const threadId = drafts[0]?.thread_id;
-    if (threadId === undefined) return;
-    void markDraftsTold(this.#ctx.db, teamId, threadId, drafts).catch((err: unknown) =>
-      this.#host.log.warn({ err }, "skill draft changes could not be marked told"),
+    void markCarriedDraftsTold(this.#ctx.db, teamId, drafts).catch((err: unknown) =>
+      this.#host.log.warn({ err }, "draft changes could not be marked told"),
     );
   }
 

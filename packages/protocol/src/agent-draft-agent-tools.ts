@@ -358,3 +358,50 @@ export const agentDraftAgentToolsRequestSchema = withAgentDraftAgentCall({
   tool_call_id: idSchema,
 });
 export type AgentDraftAgentToolsRequest = z.infer<typeof agentDraftAgentToolsRequestSchema>;
+
+// ------------------------------------------------------------------ AB-11: the agent is told
+
+/** Agents and summaries one `run.start.agent_draft_changes` carries at most. */
+export const AGENT_DRAFT_CHANGES_AGENTS_MAX = 10;
+export const AGENT_DRAFT_CHANGES_SUMMARIES_MAX = 5;
+
+/**
+ * What a note may say changed: the draft fields (`@kaiju/agent-file` `AGENT_DRAFT_FIELDS`, the
+ * names `edit_agent_draft` and `read_agent_draft` use) and the test scenarios.
+ */
+export const AGENT_DRAFT_NOTE_FIELDS = [
+  "name",
+  "role",
+  "description",
+  "icon",
+  "model",
+  "skills",
+  "connectors",
+  "tools.allow",
+  "tools.deny",
+  "approval_mode",
+  "starters",
+  "prompt",
+  "memory",
+  "scenarios",
+] as const;
+export type AgentDraftNoteField = (typeof AGENT_DRAFT_NOTE_FIELDS)[number];
+
+/**
+ * What members changed in an agent draft this conversation's agent works on since the agent last
+ * read or changed it (KOBE-1045, Agent builder 5.2, AB-11; the skill builder's SB-10 note): the
+ * fields they changed and their revisions' one-line summaries, never values. Untrusted text (the
+ * name and summaries are the members' own): the agent fences it.
+ */
+export const agentDraftChangeNoteSchema = z.strictObject({
+  agent_id: uuidSchema,
+  name: z.string().min(1).max(200),
+  /** The draft's revision now. */
+  rev: z.number().int().positive(),
+  fields: z.array(z.enum(AGENT_DRAFT_NOTE_FIELDS)).max(AGENT_DRAFT_NOTE_FIELDS.length),
+  /** The members' revision summaries, oldest first (the newest few). */
+  summaries: z
+    .array(z.string().max(AGENT_DRAFT_TOOL_SUMMARY_MAX))
+    .max(AGENT_DRAFT_CHANGES_SUMMARIES_MAX),
+});
+export type AgentDraftChangeNote = z.infer<typeof agentDraftChangeNoteSchema>;

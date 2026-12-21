@@ -113,6 +113,11 @@ const PUBLISHED: Record<string, Record<string, { runtime: string; package: strin
       runtime: "ce17a54f9f5fd300984249b8d60ec546ee8c74ce310c0fa6a6cdc7591640cc1e",
       package: "3b0a952dec8fa0cee0526cd773cdde19fa70dfe2091f3367703a86a4c4e7116a",
     },
+    // KOBE-1045: reread on the turn's notice of the user's changes.
+    "1.1.0": {
+      runtime: "e7587c6cd19c0217e0e1790e64a0af692dd0695bcf2b56cbca74765b9d9019b7",
+      package: "483deb6ada231086e5280199dfe75a420a10b9074c91db3eb93f93ebcb8c3bf8",
+    },
   },
   // 1.1.0, above kobe-guide's 1.0.0, so a Site whose renamed skill holds that version takes it.
   "kaiju-guide": {
