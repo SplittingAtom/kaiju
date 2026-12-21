@@ -89,7 +89,7 @@ export class EventStreamFixture {
   }
 
   async person(name: string): Promise<Person> {
-    const email = `${name}-${randomBytes(3).toString("hex")}@events.test`;
+    const email = `${name}-${randomBytes(8).toString("hex")}@events.test`;
     const { id } = await this.replica(0).deps.createUserWithPassword({
       email,
       name,
