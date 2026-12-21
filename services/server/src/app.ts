@@ -131,6 +131,7 @@ import { skillEvalRoutes, type SkillEvalRouteOptions } from "./routes/skill-eval
 import { skillReachRoutes } from "./routes/skill-reach.js";
 import { deletedTeamSkillRoutes, teamSkillLifecycleRoutes } from "./routes/team-skill-lifecycle.js";
 import { meSkillEnablementRoutes } from "./routes/me-skill-enablements.js";
+import { meAgentSuggestionRoutes } from "./routes/me-agent-suggestions.js";
 import { teamAuditRoutes } from "./routes/team-audit.js";
 import { teamEgressRoutes } from "./routes/team-egress.js";
 import { teamGitRoutes } from "./routes/team-git.js";
@@ -335,6 +336,8 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/me/invites", myInvitesRoutes(deps));
   api.route("/me/connector-notices", meConnectorNoticesRoutes(deps));
   api.route("/me/skills", meSkillEnablementRoutes(deps));
+  // Agent suggestions from the member's own memory (KOBE-1036, Agent builder 5.13).
+  api.route("/me/agent-suggestions", meAgentSuggestionRoutes(deps));
   api.route("/me/checkouts", myCheckoutRoutes(deps));
   api.route("/me/sso", meSsoLinkRoutes(deps));
   api.route("/me/approvals", meApprovalsRoutes(deps));

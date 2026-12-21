@@ -1,6 +1,6 @@
 ---
 title: Agents
-summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and publish your own agent, choose how much memory it uses, and schedule it.
+summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and publish your own agent, choose how much memory it uses, schedule it, and what happens when Kaiju suggests building an agent from your memories.
 section: Agents and skills
 order: 1
 audience: member
@@ -205,6 +205,24 @@ you set up this conversation: your own instructions, the skills and connector to
 model. It never carries file contents, tool results or other people's messages. You see the
 proposed agent before anything is saved. In a conversation shared with you read-only, both
 actions open a new conversation instead.
+
+### When Kaiju suggests an agent
+
+If your own memories show that you set something up the same way again and again (at least three
+of your preferences or conventions, saved in at least two conversations, with the same tags and
+naming the same skill, connector or tool), Kaiju may offer, in one line under a reply: "You set up
+jira the same way often. Build an agent for it?". It never offers more than once a week (across
+all your workspaces), never after a scheduled run, a test chat or an eval, not while memory is
+off for you (by the site, the workspace, or the agent's **Memory** setting **Off**), and not for
+something an agent of yours already names. Kaiju notices this from your own memories only, never
+from anyone else's or the workspace's, and without a model call: the agent you are talking to
+never sees the offer.
+
+- **Build it** puts the **/agent** request in the composer, with your own memories about that
+  setup as notes for agent-creator. Review it and send it to start building.
+- **Not now** closes the offer; Kaiju may offer again after a week.
+- **Don't suggest again** turns suggestions off. Turn them back on with **Suggest agents from my
+  memory** on the **Memories** tab of [My memory](../memory.md#suggest-agents-from-my-memory).
 
 ## Share an agent with a team or the site
 

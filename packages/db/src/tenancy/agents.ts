@@ -90,6 +90,9 @@ export const agents = defineDomain({
     "site_agent_draft_revisions",
     "site_agent_draft_blobs",
     "site_agent_draft_held_changes",
+    // Agent suggestions from memory (KOBE-1036): one row per member, the offer throttle and
+    // opt-out only (no memory text).
+    "agent_suggestion_state",
   ],
   grants: {
     // Personal and gallery agents (KOBE-45): the server confines personal rows to their owner and
@@ -148,6 +151,9 @@ export const agents = defineDomain({
     site_agent_draft_revisions: ["SELECT", "INSERT", "UPDATE", "DELETE"],
     site_agent_draft_blobs: ["SELECT", "INSERT", "DELETE"],
     site_agent_draft_held_changes: ALL_PRIVILEGES,
+    // Agent suggestions (KOBE-1036, spec 5.13): the server reads and writes only the signed-in
+    // member's own row (last offered at, opted out at); rows are kept (no DELETE), as users are.
+    agent_suggestion_state: ["SELECT", "INSERT", "UPDATE"],
   },
   teamReferencing: {
     site_skill_settings:

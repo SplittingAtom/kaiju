@@ -95,3 +95,4 @@ export * from "./connector-prompts.js";
 export * from "./agent-draft-revisions.js";
 export * from "./connector-skill-optout-summary.js";
 export * from "./agent-scenarios.js";
+export * from "./agent-suggestion-state.js";
