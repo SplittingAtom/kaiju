@@ -279,7 +279,7 @@ describe("Publish with the gate on (KOBE-93)", () => {
 
 describe("Rollback with the gate on (KOBE-93)", () => {
   const rollback = (id: string, version: number) =>
-    builder.post(`/v1/agents/${id}/rollback`, { version });
+    builder.post(`/v1/agents/${id}/rollback`, { version, confirmOrbit: true });
   const edit = async (id: string, revision: number, prompt: string) => {
     const res = await builder.put(
       `/v1/agents/${id}`,
@@ -383,7 +383,7 @@ describe("Publish with the gate on but no runner", () => {
     await b.put("/v1/me/teams/active", { teamId: finance });
     b.team = finance;
     const id = await draft();
-    const res = await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+    const res = await b.request("POST", `/v1/agents/${id}/publish`, { confirmOrbit: true }, ANY);
     expect(res.status, JSON.stringify(res.json)).toBe(503);
     expect(res.json.code).toBe("eval_unavailable");
     expect(await currentVersion(id)).toBeNull();

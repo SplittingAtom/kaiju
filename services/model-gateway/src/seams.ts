@@ -31,6 +31,11 @@ export interface CallContext {
    * usage kind `eval`, and the team eval cap applies.
    */
   readonly eval?: boolean;
+  /**
+   * An Orbit eval Job made the call (its token's subject is a running `orbit_evals` row of the
+   * member, KOBE-93): usage kind `orbit` (KOBE-1038), billed to that member like any call.
+   */
+  readonly orbit?: boolean;
   readonly route: RouteKind;
   readonly path: string;
   /** The model the request names (body `model`, or Gemini's path), when it does. */

@@ -122,6 +122,24 @@ export const orbitEvals = pgTable(
      * `no_reviewer` = the team agent's owner can no longer review them. `{}`: none.
      */
     caseSkips: jsonb().$type<Record<string, number>>().notNull().default({}),
+    /**
+     * The agent's test scenarios (KOBE-1038, Agent builder 5.7, AB-21) frozen into this eval: those
+     * with an expected behaviour when it started, run as a second extra suite (the scenario suite).
+     * Their text goes into the eval's ConfigMap beside the exported agent (scenarios are part of
+     * the agent's own definition, exported with it). Empty: none (and for evals from before it).
+     */
+    scenarioIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** Scenarios scored, and those that failed (null until a verdict, or with no scenarios). */
+    scenarioScored: integer(),
+    scenarioFailures: integer(),
+    /**
+     * The cost estimate the member confirmed before the run started (KOBE-1038, AB-20, 5.15):
+     * `{ samples, costUsd, minutes, basis }`. Null for evals from before it and gallery score evals.
+     */
+    estimate: jsonb().$type<Record<string, unknown>>(),
     /** When the Job fetched its cases from the gateway: one fetch per eval (review R2). */
     casesFetchedAt: timestamp({ withTimezone: true }),
     /**
@@ -175,6 +193,10 @@ export const orbitEvals = pgTable(
     check(
       "orbit_evals_checks_version",
       sql`(${t.requestedFor} = 'assign') = (${t.checksVersion} IS NOT NULL) AND (${t.checksVersion} IS NULL OR ${t.checksVersion} > 0)`,
+    ),
+    check(
+      "orbit_evals_scenarios",
+      sql`cardinality(${t.scenarioIds}) <= 25 AND (${t.scenarioScored} IS NULL OR (${t.scenarioScored} >= 0 AND ${t.scenarioScored} <= cardinality(${t.scenarioIds}))) AND (${t.scenarioFailures} IS NULL OR (${t.scenarioFailures} >= 0 AND ${t.scenarioFailures} <= coalesce(${t.scenarioScored}, 0)))`,
     ),
     check("orbit_evals_error_len", sql`${t.error} IS NULL OR char_length(${t.error}) <= 2000`),
   ],

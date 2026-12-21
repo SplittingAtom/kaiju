@@ -216,6 +216,11 @@ export const projectsAgentsAreas: readonly CatalogArea[] = [
       ],
       [
         "get",
+        "/v1/agents/{id}/versions/{version}/orbit-estimate",
+        "Estimate an Orbit run of a published version",
+      ],
+      [
+        "get",
         "/v1/agents/{id}/skill-updates",
         "List newer skill versions a republish would freeze",
       ],

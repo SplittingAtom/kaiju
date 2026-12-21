@@ -84,7 +84,7 @@ export function finishRequest(
         runId: call.runId,
       }),
       "kaiju.call_id": call.callId,
-      "kaiju.usage_kind": call.purpose ?? (call.eval ? "eval" : "run"),
+      "kaiju.usage_kind": call.purpose ?? (call.eval ? "eval" : call.orbit ? "orbit" : "run"),
       "kaiju.route": call.route,
       ...(state.thinkingLevel === undefined ? {} : { "kaiju.thinking_level": state.thinkingLevel }),
       ...(call.model === undefined ? {} : { "gen_ai.request.model": call.model }),

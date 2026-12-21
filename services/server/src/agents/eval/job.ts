@@ -11,6 +11,7 @@ import {
   type NamingSettings,
 } from "../../sandbox/constants.js";
 import { isUuid, type KubeObject } from "../../sandbox/manifests.js";
+import { EVAL_SCENARIOS_FILE } from "./agent-scenarios.js";
 
 /**
  * Pure builders for an Orbit eval (KOBE-93): one ConfigMap (the exported Orbit YAML) and one Job in
@@ -54,6 +55,8 @@ export function evalConfigMapManifest(input: {
   readonly teamId: string;
   readonly evalId: string;
   readonly orbitYaml: string;
+  /** The agent's scenarios (KOBE-1038, `scenarios.json`); null or absent: none. */
+  readonly scenariosJson?: string | null;
   /** The configured team namespace prefix: picks the managed-by value (KOBE-751). */
   readonly sandbox: NamingSettings;
 }): KubeObject {
@@ -65,7 +68,10 @@ export function evalConfigMapManifest(input: {
       namespace: input.namespace,
       labels: labels(input.sandbox, input.teamId, input.evalId),
     },
-    data: { [EVAL_INPUT_FILE]: input.orbitYaml },
+    data: {
+      [EVAL_INPUT_FILE]: input.orbitYaml,
+      ...(input.scenariosJson ? { [EVAL_SCENARIOS_FILE]: input.scenariosJson } : {}),
+    },
   };
 }
 
@@ -85,6 +91,21 @@ export interface EvalJobInput {
   readonly token: string;
   /** The eval runs shared cases (KOBE-276): the image fetches them from the gateway. */
   readonly withCases?: boolean;
+  /** The eval runs the agent's scenarios (KOBE-1038): the image reads them from the ConfigMap. */
+  readonly withScenarios?: boolean;
+}
+
+/** The image's arguments: its default command plus the extra suites, or none (the default). */
+function evalArgs(input: EvalJobInput): string[] | undefined {
+  if (!input.withCases && !input.withScenarios) return undefined;
+  return [
+    "--orbit-yaml",
+    `${EVAL_INPUT_DIR}/${EVAL_INPUT_FILE}`,
+    "--output",
+    `${EVAL_OUTPUT_DIR}/result.json`,
+    ...(input.withCases ? ["--gateway-cases"] : []),
+    ...(input.withScenarios ? ["--scenarios", `${EVAL_INPUT_DIR}/${EVAL_SCENARIOS_FILE}`] : []),
+  ];
 }
 
 const gatewayUrl = (s: SandboxSettings): string => {
@@ -126,18 +147,9 @@ export function evalPodSpec(input: EvalJobInput): Record<string, unknown> {
         name: EVAL_CONTAINER,
         image: e.image,
         imagePullPolicy: s.imagePullPolicy,
-        // The image's default command, plus the shared cases (from the gateway) when there are any.
-        ...(input.withCases
-          ? {
-              args: [
-                "--orbit-yaml",
-                `${EVAL_INPUT_DIR}/${EVAL_INPUT_FILE}`,
-                "--output",
-                `${EVAL_OUTPUT_DIR}/result.json`,
-                "--gateway-cases",
-              ],
-            }
-          : {}),
+        // The image's default command, plus the shared cases (from the gateway) and the agent's
+        // scenarios (from the ConfigMap) when there are any.
+        ...(evalArgs(input) ? { args: evalArgs(input) } : {}),
         env: [
           { name: "KAIJU_MODEL_GATEWAY_URL", value: gatewayUrl(s) },
           { name: "KAIJU_MODEL_SESSION_TOKEN", value: input.token },

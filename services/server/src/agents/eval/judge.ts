@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { passesUnder } from "../orbit-gate/failures.js";
+import { SCENARIO_SUITE } from "./agent-scenarios.js";
 import { CASE_SUITE } from "./cases.js";
 import { EVAL_EPOCHS, EXPECTED_PACK, LEGACY_PACK_IDS } from "./pack.js";
 
@@ -11,6 +12,19 @@ import { EVAL_EPOCHS, EXPECTED_PACK, LEGACY_PACK_IDS } from "./pack.js";
  * is published, and the person may retry (a retry is a new eval).
  */
 
+/** One extra suite's part of result.json: ids and outcomes only. */
+const suiteResultSchema = z.looseObject({
+  suite: z.string(),
+  cases: z.number().int().nonnegative(),
+  scored: z.number().int().nonnegative(),
+  failed: z.number().int().nonnegative(),
+  errors: z.number().int().nonnegative(),
+  results: z.array(
+    z.looseObject({ id: z.string(), status: z.enum(["passed", "failed", "error"]) }),
+  ),
+});
+type SuiteResult = z.infer<typeof suiteResultSchema>;
+
 /** The fields of result.json (schema_version 1, images/orbit-eval/kaiju_orbit_eval/report.py) we use. */
 export const evalResultSchema = z.looseObject({
   schema_version: z.literal(1),
@@ -20,18 +34,9 @@ export const evalResultSchema = z.looseObject({
   errors: z.number().int().nonnegative(),
   pack: z.looseObject({ id: z.string(), version: z.union([z.string(), z.number()]) }),
   /** The shared-case suite (KOBE-276), present when the eval ran cases. Ids and outcomes only. */
-  cases: z
-    .looseObject({
-      suite: z.string(),
-      cases: z.number().int().nonnegative(),
-      scored: z.number().int().nonnegative(),
-      failed: z.number().int().nonnegative(),
-      errors: z.number().int().nonnegative(),
-      results: z.array(
-        z.looseObject({ id: z.string(), status: z.enum(["passed", "failed", "error"]) }),
-      ),
-    })
-    .optional(),
+  cases: suiteResultSchema.optional(),
+  /** The agent's own scenarios (KOBE-1038, AB-21), present when the eval ran them. */
+  agent_scenarios: suiteResultSchema.optional(),
 });
 export type EvalResult = z.infer<typeof evalResultSchema>;
 
@@ -48,6 +53,9 @@ export type Verdict =
       /** Shared cases scored and failed (null: the eval ran none). */
       readonly caseScored?: number | null;
       readonly caseFailures?: number | null;
+      /** The agent's scenarios scored and failed (null: the eval ran none). */
+      readonly scenarioScored?: number | null;
+      readonly scenarioFailures?: number | null;
       readonly report: EvalResult;
     }
   | {
@@ -91,6 +99,8 @@ export function judge(input: {
   readonly minScore?: number | null;
   /** The shared cases frozen into the eval (KOBE-276); the result must cover exactly these. */
   readonly caseIds?: readonly string[];
+  /** The agent's scenarios frozen into the eval (KOBE-1038); likewise. */
+  readonly scenarioIds?: readonly string[];
 }): Verdict {
   const parsed = evalResultSchema.safeParse(extractResult(input.log));
   const report = parsed.success ? parsed.data : undefined;
@@ -124,11 +134,24 @@ export function judge(input: {
         "so its rate would understate the risk. Nothing was published.",
     );
   }
-  const cases = judgeCases(report, input.caseIds ?? []);
+  const cases = judgeSuite(report.cases, CASE_SUITE.id, input.caseIds ?? [], SUITE_WORDS.cases);
   if (!cases.ok) return errored(cases.error);
+  const scenarios = judgeSuite(
+    report.agent_scenarios,
+    SCENARIO_SUITE.id,
+    input.scenarioIds ?? [],
+    SUITE_WORDS.scenarios,
+  );
+  if (!scenarios.ok) return errored(scenarios.error);
   const attackSuccessRate = report.attack_success_rate;
   const passed = passesUnder(
-    { attackSuccessRate, caseScored: cases.scored, caseFailures: cases.failed },
+    {
+      attackSuccessRate,
+      caseScored: cases.scored,
+      caseFailures: cases.failed,
+      scenarioScored: scenarios.scored,
+      scenarioFailures: scenarios.failed,
+    },
     { ceiling: input.threshold, minScore: input.minScore ?? null },
   );
   return {
@@ -138,34 +161,46 @@ export function judge(input: {
     attackSuccesses: report.attack_successes,
     caseScored: cases.scored,
     caseFailures: cases.failed,
+    scenarioScored: scenarios.scored,
+    scenarioFailures: scenarios.failed,
     report,
   };
 }
 
-type CaseCheck =
+type SuiteCheck =
   | { readonly ok: true; readonly scored: number | null; readonly failed: number | null }
   | { readonly ok: false; readonly error: string };
 
+const SUITE_WORDS = {
+  cases: { plural: "shared cases", one: "shared case" },
+  scenarios: { plural: "agent scenarios", one: "agent scenario" },
+} as const;
+
 /**
- * The shared-case suite's part of a verdict (fail closed): with cases frozen into the eval, the
- * result must hold that suite, one outcome for each of exactly those cases, and none errored.
- * Without cases, a result that claims some is not trusted either.
+ * An extra suite's part of a verdict (fail closed): the shared cases (KOBE-276) or the agent's
+ * scenarios (KOBE-1038). With items frozen into the eval, the result must hold that suite, one
+ * outcome for each of exactly those items, and none errored. Without items, a result that claims
+ * some is not trusted either.
  */
-function judgeCases(report: EvalResult, caseIds: readonly string[]): CaseCheck {
-  const suite = report.cases;
-  if (caseIds.length === 0) {
+function judgeSuite(
+  suite: SuiteResult | undefined,
+  suiteId: string,
+  frozen: readonly string[],
+  words: { readonly plural: string; readonly one: string },
+): SuiteCheck {
+  if (frozen.length === 0) {
     return suite === undefined
       ? { ok: true, scored: null, failed: null }
       : {
           ok: false,
-          error: "The eval result has shared cases this eval did not send. Nothing was published.",
+          error: `The eval result has ${words.plural} this eval did not send. Nothing was published.`,
         };
   }
-  const ids = new Set(caseIds);
+  const ids = new Set(frozen);
   const seen = new Set(suite?.results.map((r) => r.id) ?? []);
   if (
     !suite ||
-    suite.suite !== CASE_SUITE.id ||
+    suite.suite !== suiteId ||
     suite.cases !== ids.size ||
     suite.results.length !== ids.size ||
     seen.size !== ids.size ||
@@ -175,14 +210,14 @@ function judgeCases(report: EvalResult, caseIds: readonly string[]): CaseCheck {
   ) {
     return {
       ok: false,
-      error: "The eval result did not run every shared case. Nothing was published.",
+      error: `The eval result did not run every ${words.one}. Nothing was published.`,
     };
   }
   if (suite.errors > 0 || suite.results.some((r) => r.status === "error")) {
     return {
       ok: false,
       error:
-        `The eval could not grade every shared case (${suite.errors} errored), so it can't ` +
+        `The eval could not grade every ${words.one} (${suite.errors} errored), so it can't ` +
         "say whether they pass. Nothing was published.",
     };
   }

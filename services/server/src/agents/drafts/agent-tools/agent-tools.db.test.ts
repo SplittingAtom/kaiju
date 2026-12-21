@@ -16,6 +16,7 @@ import { TestBrowser } from "../../../testing/browser.js";
 import { fakeIsolation } from "../../../testing/isolation.js";
 import { MemoryMailer } from "../../../testing/mailer.js";
 import { createAgentDraftAgentTools, type AgentDraftAgentTools } from "./index.js";
+import { createOrbitAgentTools } from "../../eval/agent-tools.js";
 
 /**
  * Agent draft tools (KOBE-1034, Agent builder AGB-5) on the server, as the wire hands a call over:
@@ -104,6 +105,8 @@ beforeAll(async () => {
     registry,
     serverCalls: client,
   });
+  // KOBE-1038: Orbit's estimate tool as the app binds it (this harness has no evaluator).
+  tools.use({ orbit: createOrbitAgentTools(deps.database.db, undefined) });
   tools.use({
     testWaitMs: 50,
     testPollMs: 10,
@@ -563,15 +566,20 @@ describe("dry run (ac: one model call, nothing executed)", () => {
 });
 
 describe("estimates only", () => {
-  it("scenario runs and Orbit answer unavailable until their tickets wire them; usage reads names", async () => {
+  it("scenario runs answer unavailable until their ticket wires them, Orbit its decision; usage reads names", async () => {
     const r = await runOf("dana");
     const made = await ok(call("dana", r, "edit_agent_draft", interview("Estimates")));
     expect(await code(call("dana", r, "run_agent_scenarios", { agent_id: made.agent_id }))).toBe(
       "unavailable",
     );
-    expect(await code(call("dana", r, "run_agent_orbit", { agent_id: made.agent_id }))).toBe(
-      "unavailable",
-    );
+    // KOBE-1038: Orbit answers its decision and, where the site can run it, the estimate (this
+    // harness has no evaluator: none); nothing runs.
+    const orbit = await ok(call("dana", r, "run_agent_orbit", { agent_id: made.agent_id }));
+    expect(orbit).toMatchObject({
+      agent_id: made.agent_id,
+      orbit: { available: false },
+      estimate: null,
+    });
     const usage = await ok(call("dana", r, "read_agent_draft_usage", { agent_id: made.agent_id }));
     expect(usage.tools).toEqual([]);
     const models = await ok(call("dana", r, "compare_agent_models", { agent_id: made.agent_id }));

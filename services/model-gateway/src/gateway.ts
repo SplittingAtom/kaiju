@@ -311,6 +311,8 @@ async function admitCall(
     runId,
     ...(serverCall ? { purpose: serverCall.purpose } : {}),
     ...(evalSandbox ? { eval: true } : {}),
+    // An Orbit eval Job's token (KOBE-1038): its calls are usage kind `orbit`.
+    ...(resolution.eval && !serverCall ? { orbit: true } : {}),
     route: route.kind,
     path: route.path,
     model,

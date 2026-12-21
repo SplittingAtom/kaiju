@@ -258,7 +258,21 @@ const PUBLISH_GATE_NOTE =
   "at or above the Site minimum (202 starts it; 422 `orbit_below_minimum` lists the failing " +
   "cases of a fresh result below it). Body: `override.reason` (Site admins: publish anyway), " +
   "`rerun`, `orbitTeamId` (gallery: the Workspace to run Orbit in). 403 " +
-  "`member_session_required` for an agent caller.";
+  "`member_session_required` for an agent caller. KOBE-1038 (AB-20): a request that would start " +
+  "an Orbit run needs `confirmOrbit: true` (the member saw the estimate in Publish…'s " +
+  "`orbit.estimate`); without it 409 `orbit_confirm_required` with `estimate`, and 409 " +
+  "`budget_exhausted` / `budget_would_exceed` when the member's budget here refuses it.";
+/** The estimate before Run Orbit on vN (KOBE-1038, AB-20). */
+const AgentVersionOrbitEstimate = untyped(
+  "AgentVersionOrbitEstimate",
+  obj({
+    version: int,
+    cleared: bool,
+    available: bool,
+    minimumScore: int,
+    estimate: nullable(obj({})),
+  }),
+);
 
 // Agent builder (KOBE-1030, AGB-1): draft revisions, held changes, Undo and the live stream.
 const agentDraftRevision = obj({
@@ -677,8 +691,18 @@ export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
       "Run Orbit on vN (KOBE-1033): a personal agent's version without a passing check, before " +
       "assigning it to a roster. 409 `already_checked`, `not_rosterable`, `eval_in_progress`. " +
       "With `override.reason` (Site admins): 201, the version carries an override and may be " +
-      "shared on a site without an Orbit evaluator (Chris 2026-12-20).",
+      "shared on a site without an Orbit evaluator (Chris 2026-12-20). KOBE-1038: a run needs " +
+      "`confirmOrbit: true`; without it 409 `orbit_confirm_required` with the `estimate`.",
     errors: ["403", "404", "409", "422", "503"],
+  },
+  "get /v1/agents/{id}/versions/{version}/orbit-estimate": {
+    response: AgentVersionOrbitEstimate,
+    responseDescription:
+      "What Run Orbit on vN would cost (KOBE-1038, AB-20): whether the version already clears " +
+      "today's minimum, whether the site can run Orbit, and `estimate` (`samples`, `scenarios`, " +
+      "`cases`, `costUsd`, `minutes`, `basis`) of a run in the current Workspace, charged to the " +
+      "member. Nothing runs.",
+    errors: ["400", "403", "404", "409"],
   },
   "post /v1/agents/{id}/rollback": {
     body: AgentRollbackBody,
