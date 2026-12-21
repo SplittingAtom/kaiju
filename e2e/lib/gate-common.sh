@@ -92,6 +92,9 @@ shim_refusals() {
     | grep -E '"status":(4|5)[0-9][0-9]' | sed -E 's/.*"call":(\{[^}]*\}).*/     shim: \1/' | tail -12
 }
 client() { # json config → the harness step's output (inside a server pod, through the Service)
-  $KUBECTL -n "$NS" exec "$SERVER" -c server -- node --input-type=module -e "$CLIENT_JS" "$1" 2>&1 || true
+  # The script goes over stdin: as an argument (node -e) it outgrew Linux's 128 KiB limit for one
+  # argument (MAX_ARG_STRLEN) once gate7 concatenated four clients.
+  printf '%s' "$CLIENT_JS" |
+    $KUBECTL -n "$NS" exec -i "$SERVER" -c server -- node --input-type=module - "$1" 2>&1 || true
 }
 
