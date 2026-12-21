@@ -259,12 +259,16 @@ test("built in the chat: diff and Undo, held edit, scenarios, dry run, pending c
       .and(builder.locator(":not([aria-live])"))
       .filter({ visible: true }),
   ).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
-  await builder.getByRole("button", { name: "Show changes", exact: true }).click();
-  await expect(
-    builder
-      .getByRole("region", { name: "Changes to Instructions" })
-      .locator('[data-diff="added"]', { hasText: AGENT_LINE }),
-  ).toBeVisible();
+  // The notice may still show the draft's creation; it moves to this edit as the stream reports it.
+  await expect(async () => {
+    const show = builder.getByRole("button", { name: "Show changes", exact: true });
+    if (await show.isVisible()) await show.click();
+    await expect(
+      builder
+        .getByRole("region", { name: "Changes to Instructions" })
+        .locator('[data-diff="added"]', { hasText: AGENT_LINE }),
+    ).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: SHELL_TIMEOUT_MS });
   const undo = builder.getByRole("button", { name: "Undo", exact: true });
   await expect(undo).toBeEnabled({ timeout: SHELL_TIMEOUT_MS });
   await undo.click();
