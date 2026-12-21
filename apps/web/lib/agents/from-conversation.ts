@@ -34,6 +34,17 @@ export const FROM_CONVERSATION_AGENT_PROMPT = [
   "Propose the agent for me to review before anything is saved; take the setup only, never file contents or tool results.",
 ].join(" ");
 
+/**
+ * "Edit beside chat" (KOBE-1035, AB-1): the new conversation is told which agent it edits (the
+ * same draft as the builder tab beside it; nothing is copied). The member reads and sends it.
+ */
+export const editAgentPrompt = (agent: { readonly id: string; readonly name: string }): string =>
+  [
+    `Use the agent-creator skill to help me improve my agent "${agent.name}" (agent id ${agent.id}).`,
+    "Read its draft with read_agent_draft first, then ask me what I want to change.",
+    "Its builder is open beside this conversation.",
+  ].join(" ");
+
 export type AgentRequestKind = "interview" | "conversation";
 
 export const agentPrompt = (kind: AgentRequestKind): string =>
@@ -59,6 +70,42 @@ export async function startAgentConversation(
   },
   source: { readonly title: string },
 ): Promise<ApiResult<{ readonly threadId: string }>> {
+  return newKaijuConversation(deps, `Agent from: ${source.title}`, IN_THREAD_AGENT_PROMPT);
+}
+
+/**
+ * "Build with chat" on the Agents page and "Edit beside chat" (KOBE-1035, spec 5.4): a new
+ * conversation with the Kaiju agent (which carries agent-creator) and the request in its composer,
+ * not sent. With an agent, its builder tab is opened beside the new conversation first, so it
+ * shows when the conversation does.
+ */
+export async function startAgentWithChat(
+  deps: {
+    readonly api: ChatApi;
+    readonly prefill: (threadId: string, text: string) => void;
+    readonly openTab: (threadId: string, agentId: string) => void;
+  },
+  request: { readonly agentId?: string; readonly name?: string },
+): Promise<ApiResult<{ readonly threadId: string }>> {
+  const agent =
+    request.agentId !== undefined ? { id: request.agentId, name: request.name ?? "" } : null;
+  const res = await newKaijuConversation(
+    deps,
+    agent ? `Edit agent: ${agent.name}` : "Build an agent",
+    agent ? editAgentPrompt(agent) : IN_THREAD_AGENT_PROMPT,
+  );
+  if (res.ok && agent) deps.openTab(res.data.threadId, agent.id);
+  return res;
+}
+
+async function newKaijuConversation(
+  deps: {
+    readonly api: ChatApi;
+    readonly prefill: (threadId: string, text: string) => void;
+  },
+  title: string,
+  prompt: string,
+): Promise<ApiResult<{ readonly threadId: string }>> {
   const agents = await deps.api.runnableAgents();
   if (!agents.ok) return agents;
   const kaiju = agents.data.find((a) => a.galleryKey === KAIJU_AGENT_KEY);
@@ -71,11 +118,11 @@ export async function startAgentConversation(
         message: "The Kaiju agent isn't available in this team, so agent-creator can't run.",
       },
     };
-  const thread = await deps.api.createThread(`Agent from: ${source.title}`.slice(0, 200), null, {
+  const thread = await deps.api.createThread(title.slice(0, 200), null, {
     agentId: kaiju.id,
     test: false,
   });
   if (!thread.ok) return thread;
-  deps.prefill(thread.data.threadId, IN_THREAD_AGENT_PROMPT);
+  deps.prefill(thread.data.threadId, prompt);
   return { ok: true, status: 201, data: { threadId: thread.data.threadId } };
 }

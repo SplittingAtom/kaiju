@@ -321,6 +321,36 @@ export const agentDraftAgentFailFields = {
   error: agentDraftAgentErrorSchema,
 } as const;
 
+/**
+ * The server's own record of an `edit_agent_draft` that saved a draft or returned a proposal
+ * (KOBE-1035, spec 5.4, 5.10): an `agent.draft_saved` run event the web's cards read (never the
+ * tool result the sandbox relays, as `skill.draft_saved`). `created` opens the builder tab beside
+ * the chat on the first save; a `proposal` carries the definition the member reviews before
+ * **Save draft** (screened for quoted data before it was recorded).
+ */
+export const AGENT_DRAFT_SAVED_STATUSES = ["created", "updated", "proposal"] as const;
+export const agentDraftProposalSchema = z.strictObject({
+  slug: slug.optional(),
+  frontmatter: z.record(z.string(), z.unknown()),
+  prompt: z.string().min(1).max(AGENT_DRAFT_PROMPT_MAX),
+  memory: agentMemorySettingSchema.nullable(),
+});
+export type AgentDraftProposal = z.infer<typeof agentDraftProposalSchema>;
+export const agentDraftSavedPayloadSchema = z
+  .strictObject({
+    tool_call_id: idSchema,
+    /** The draft saved; absent for a proposal (nothing was saved). */
+    agent_id: uuidSchema.optional(),
+    name: z.string().min(1).max(80),
+    status: z.enum(AGENT_DRAFT_SAVED_STATUSES),
+    proposal: agentDraftProposalSchema.optional(),
+  })
+  .refine((p) => {
+    const proposal = p.status === "proposal";
+    return proposal === (p.proposal !== undefined) && proposal === (p.agent_id === undefined);
+  }, "a proposal carries its definition and no agent; a saved draft its agent id");
+export type AgentDraftSavedPayload = z.infer<typeof agentDraftSavedPayloadSchema>;
+
 /** kaiju-tools request (fd 4); member of `kaijuToolsRequestSchema`. */
 export const agentDraftAgentToolsRequestSchema = withAgentDraftAgentCall({
   id: idSchema,

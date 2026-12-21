@@ -1,0 +1,5 @@
+title: The agent builder opens beside the chat
+summary: Your agent draft opens in a tab next to the conversation, with Kaiju's changes live and Undo. Use Build with chat on the Agents page, or Edit beside chat on any agent you can edit; Schedule this agent and icon suggestions are there too.
+guide: agents/agents.md#the-agent-builder-beside-the-chat
+audience: member
+icon: bot

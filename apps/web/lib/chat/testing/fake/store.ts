@@ -106,6 +106,8 @@ export class FakeStore {
   readonly sharedFiles = new Map<string, { readonly bytes: Uint8Array; readonly status: number }>();
   /** `GET /v1/skills/drafts/saves?threadId=` (KOBE-442): the server's record of save_skill_draft calls. */
   readonly skillDraftSaves = new Map<string, readonly Record<string, unknown>[]>();
+  /** `GET /v1/agents/draft-saves?threadId=` (KOBE-1035): the record of edit_agent_draft calls. */
+  readonly agentDraftSaves = new Map<string, readonly Record<string, unknown>[]>();
   /** `GET /v1/threads/{id}/file-edit-proposals` (KOBE-462): the thread's proposals, wire casing. */
   readonly fileEditProposals = new Map<string, readonly Record<string, unknown>[]>();
   /** KOBE-878: what each proposal (by id) was based on, for `GET /v1/workspace/proposal-base`. */

@@ -7,6 +7,7 @@ import { DangerousBadge } from "./dangerous-badge";
 import { useFieldGrid } from "./editor-layout";
 import { fieldError } from "./field-errors";
 import { IconPicker } from "./icon-picker";
+import { IconSuggestions } from "./icon-suggestions";
 
 type TextKey = "name" | "role" | "description";
 
@@ -74,6 +75,7 @@ export function OverviewFields({
   readOnly,
   slugField,
   standing,
+  standingActions,
   onChange,
 }: {
   readonly form: FormState;
@@ -83,6 +85,8 @@ export function OverviewFields({
   readonly slugField?: ReactNode;
   /** Owner and status; absent for an agent not created yet. */
   readonly standing?: AgentStanding | undefined;
+  /** Beside the status: Schedule this agent (KOBE-1035, once published). */
+  readonly standingActions?: ReactNode;
   readonly onChange: (next: FormState) => void;
 }) {
   const { grid, wide } = useFieldGrid();
@@ -93,6 +97,7 @@ export function OverviewFields({
       {standing && (
         <div className="my-4">
           <Standing standing={standing} />
+          {standingActions && <div className="mt-2 flex flex-wrap gap-2">{standingActions}</div>}
         </div>
       )}
       {slugField}
@@ -114,12 +119,21 @@ export function OverviewFields({
             />
           </Field>
         ))}
-        <IconPicker
-          value={form.icon}
-          readOnly={readOnly}
-          error={fieldError(errors.icon)}
-          onChange={(icon) => set("icon", icon)}
-        />
+        <div className="flex flex-col gap-2">
+          <IconPicker
+            value={form.icon}
+            readOnly={readOnly}
+            error={fieldError(errors.icon)}
+            onChange={(icon) => set("icon", icon)}
+          />
+          {!readOnly && (
+            <IconSuggestions
+              texts={[form.name, form.role, form.description]}
+              current={form.icon}
+              onChoose={(icon) => set("icon", icon)}
+            />
+          )}
+        </div>
       </div>
     </>
   );

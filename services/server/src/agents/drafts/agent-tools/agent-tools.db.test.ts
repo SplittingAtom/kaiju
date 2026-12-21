@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AgentDraftToolFrame } from "@kaiju/protocol/sandbox-wire";
+import type { AgentDraftSavedPayload } from "@kaiju/protocol";
 import { createTestDatabase, testServerUrl, type TestDatabase } from "@kaiju/db/testing";
 import { createApp } from "../../../app.js";
 import { createServerDeps, type ServerDeps } from "../../../deps.js";
@@ -207,6 +208,15 @@ const interview = (name: string, extra: Record<string, unknown> = {}) => ({
   changes: { name, prompt: { replace: `You are ${name}. Be brief.` }, ...extra },
 });
 
+/** The run's `agent.draft_saved` records (KOBE-1035). */
+const savedEvents = async (r: Run) =>
+  (
+    await admin.query<{ payload: AgentDraftSavedPayload }>(
+      `SELECT payload FROM run_events WHERE run_id = $1 AND type = 'agent.draft_saved' ORDER BY seq`,
+      [r.run],
+    )
+  ).rows.map((row) => row.payload);
+
 const audits = async (action: string, agentId: string) =>
   (
     await admin.query<{ target: Record<string, unknown>; actor_id: string | null }>(
@@ -266,6 +276,17 @@ describe("edit_agent_draft: create, apply, pending (ac: widening lands pending, 
     // The conversation lists the draft it worked on (read without agent_id).
     const listed = await ok(call("dana", r, "read_agent_draft", {}));
     expect(listed.drafts.map((d: { agent_id: string }) => d.agent_id)).toEqual([agentId]);
+
+    // KOBE-1035: the server's record of the first save, which opens the builder tab.
+    const saved = await savedEvents(r);
+    expect(saved).toEqual([
+      expect.objectContaining({ agent_id: agentId, name: "Weekly reporter", status: "created" }),
+    ]);
+    const res = await as.dana.get(`/v1/agents/draft-saves?threadId=${r.thread}`);
+    expect(res.status).toBe(200);
+    expect((res.json as { saves: unknown[] }).saves).toEqual(saved);
+    // Another member can't read the conversation: no records.
+    expect((await as.erin.get(`/v1/agents/draft-saves?threadId=${r.thread}`)).status).toBe(404);
     await endRun(r);
   });
 
@@ -484,6 +505,13 @@ describe("from this conversation (ac: a quoted tool result in a proposal is refu
     );
     expect(proposal).toMatchObject({ applied: false, status: "proposal" });
     expect(proposal.proposal.frontmatter.name).toBe("Regional reporter");
+    // KOBE-1035: recorded for the proposal card (no agent: nothing was saved).
+    const recorded = await savedEvents(r);
+    expect(recorded).toEqual([
+      expect.objectContaining({ name: "Regional reporter", status: "proposal" }),
+    ]);
+    expect(recorded[0]?.agent_id).toBeUndefined();
+    expect(recorded[0]?.proposal?.prompt).toMatch(/British English/);
     const quoted = await call("dana", r, "edit_agent_draft", {
       source: "conversation",
       changes: {
@@ -494,6 +522,8 @@ describe("from this conversation (ac: a quoted tool result in a proposal is refu
     expect(quoted).toMatchObject({ ok: false, code: "quoted_data" });
     const after = await admin.query(`SELECT count(*)::int AS n FROM site_agents`);
     expect(after.rows[0]).toEqual(before.rows[0]);
+    // A refused proposal records nothing.
+    expect(await savedEvents(r)).toHaveLength(1);
     const setup = await ok(call("dana", r, "read_agent_draft", { include: ["setup"] }));
     expect(setup.setup).toHaveProperty("member_messages");
     expect(JSON.stringify(setup.setup)).not.toContain("northern region");

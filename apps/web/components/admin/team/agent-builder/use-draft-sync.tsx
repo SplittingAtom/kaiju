@@ -155,5 +155,6 @@ export function useDraftSync({
       />
     ) : null;
 
-  return { notices, pending, revisions, announce, onSaveError };
+  // The newest kept revision, live (KOBE-1035: the sheet counts Kaiju's while it is hidden).
+  return { notices, pending, revisions, announce, onSaveError, latest: revision };
 }

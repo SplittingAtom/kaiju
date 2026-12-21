@@ -6,6 +6,7 @@ import { expectNoAxeViolations } from "../../lib/testing/axe";
 import { must } from "../../lib/testing/must";
 import { forbidNativeConfirm, answerConfirm, renderTeam, stubApi } from "../admin/testing";
 import { MySchedulesPage } from "./my-schedules-page";
+import { SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 
 const MEMBER = { role: "member", permissions: ["team.chat", "team.schedules.personal"] } as const;
 const S1 = "00000000-0000-4000-8000-0000000005c1";
@@ -288,5 +289,32 @@ describe("Schedules page (KOBE-175)", () => {
     await user.type(screen.getByLabelText("Cron expression"), "* * * * *");
     await user.click(screen.getByRole("button", { name: "Save schedule" }));
     expect((await screen.findByRole("alert")).textContent).toContain("every 15 minutes");
+  });
+
+  it("opens New schedule with the agent chosen from Schedule this agent (KOBE-1035)", async () => {
+    stubApi({ [`GET ${LIST}`]: [200, list([])], [`GET ${AGENTS}`]: agents });
+    renderTeam(
+      <SearchParamsContext.Provider value={new URLSearchParams(`agent=${AGENT}`)}>
+        <MySchedulesPage />
+      </SearchParamsContext.Provider>,
+      MEMBER,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "New schedule" });
+    expect((within(dialog).getByLabelText("Agent") as HTMLSelectElement).value).toBe(AGENT);
+    expect((within(dialog).getByLabelText("Prompt") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("ignores an agent the member can't schedule", async () => {
+    stubApi({ [`GET ${LIST}`]: [200, list([])], [`GET ${AGENTS}`]: agents });
+    renderTeam(
+      <SearchParamsContext.Provider
+        value={new URLSearchParams("agent=00000000-0000-4000-8000-0000000a0099")}
+      >
+        <MySchedulesPage />
+      </SearchParamsContext.Provider>,
+      MEMBER,
+    );
+    await screen.findByText("No schedules yet.");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

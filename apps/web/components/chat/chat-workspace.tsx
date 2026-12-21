@@ -37,6 +37,7 @@ import { WorkspacePanel } from "../shell/workspace-panel";
 import { WorkspaceRail } from "../shell/workspace-rail";
 import { ArtifactPanel } from "./artifact-panel";
 import { ArtifactPanelProvider, useArtifactPanel } from "./artifact-state";
+import { AgentWithChatRequests } from "./agent-with-chat";
 import {
   ConversationProviders,
   PaneFrame,
@@ -376,6 +377,8 @@ export function ChatWorkspace({
                             {/* The rail's run and approval dots stay current; the tab title (KOBE-301). */}
                             <ThreadActivityWatch pollMs={activityPollMs} />
                             <AppCommands />
+                            {/* KOBE-1035: Build with chat / Edit beside chat from a page over the chat. */}
+                            <AgentWithChatRequests />
                             <SplitCommands />
                             {/* CE23 (KOBE-225): the keys, the palette and the `?` sheet run the bindings. */}
                             <ShortcutKeys />

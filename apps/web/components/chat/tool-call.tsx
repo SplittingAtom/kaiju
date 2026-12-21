@@ -25,6 +25,8 @@ import { useSkillOfToolCall } from "./skill-badge";
 import { ApprovalSlot, ArtifactSlot, EgressBlocked, FileSlot } from "./slots";
 import { ElicitationSlot, waitsForInput } from "./elicitation-card";
 import { SkillDraftCard } from "./skill-draft-card";
+import { AgentDraftCard } from "./agent-draft-card";
+import { EDIT_AGENT_DRAFT_TOOL } from "../../lib/agents/draft-saves";
 import { RUN_SKILL_DRAFT_EVAL_TOOL, SkillEvalCard } from "./skill-eval-card";
 import { ToolElapsed } from "./tool-elapsed";
 import { EDIT_SKILL_DRAFT_TOOL, SAVE_SKILL_DRAFT_TOOL } from "../../lib/skills/draft-tool-result";
@@ -289,6 +291,9 @@ function ToolCardSlots({
         toolCallId !== undefined && (
           <SkillDraftCard toolCallId={toolCallId} done={result !== undefined} />
         )}
+      {toolName === EDIT_AGENT_DRAFT_TOOL && toolCallId !== undefined && (
+        <AgentDraftCard toolCallId={toolCallId} done={result !== undefined && !failed} />
+      )}
       {toolName === RUN_SKILL_DRAFT_EVAL_TOOL && (
         <SkillEvalCard args={args} done={result !== undefined && !failed} />
       )}

@@ -651,3 +651,27 @@ describe("skill.draft_saved (KOBE-963)", () => {
     expect(run.skillDraftsCreated).toEqual([D1]);
   });
 });
+
+describe("agent.draft_saved (KOBE-1035)", () => {
+  const A1 = "00000000-0000-4000-8000-000000000401";
+  const A2 = "00000000-0000-4000-8000-000000000402";
+  it("keeps the agent drafts the run created, once each, for the builder tab to open", () => {
+    seq = 0;
+    const saved = (id: string, status: "created" | "updated", tc: string) =>
+      ev("agent.draft_saved", { tool_call_id: tc, agent_id: id, name: "Reporter", status });
+    const proposal = ev("agent.draft_saved", {
+      tool_call_id: "tc9",
+      name: "Reporter",
+      status: "proposal",
+      proposal: { frontmatter: { name: "Reporter" }, prompt: "Report.", memory: null },
+    });
+    const run = apply(newLiveRun(RUN), [
+      saved(A1, "created", "tc1"),
+      saved(A1, "updated", "tc2"),
+      saved(A2, "updated", "tc3"),
+      proposal,
+      saved(A1, "created", "tc4"),
+    ]).run;
+    expect(run.agentDraftsCreated).toEqual([A1]);
+  });
+});
