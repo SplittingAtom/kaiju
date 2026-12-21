@@ -260,11 +260,15 @@ export const AGENTS_EVENTS = {
   }),
   // ── Agent builder scenarios (KOBE-1032, spec agent-builder 5.7, 8): never a prompt, title or
   // expected-behaviour text, only ids and numbers.
-  /** Scenarios created, changed or removed by a member, or copied by import, fork or adopt. */
+  /**
+   * Scenarios created, changed or removed by a member or by the member's agent in a run
+   * (`runId`, KOBE-1040), or copied by import, fork or adopt.
+   */
   "agent.scenarios.changed": event("any", {
     ...agentRef,
     change: z.enum(["created", "updated", "deleted", "imported", "copied"]),
     scenarioIds: z.array(id).max(25),
+    runId: id.optional(),
   }),
   /** A scenario run started after the member confirmed its estimate (AB-20). */
   "agent.scenarios.run_started": event("team", {

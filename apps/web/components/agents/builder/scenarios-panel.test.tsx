@@ -107,6 +107,21 @@ describe("ScenariosPanel (KOBE-1039)", () => {
     expect(results.violations).toEqual([]);
   });
 
+  it("reads the list again when the draft's revision moves (Suggest scenarios added some, KOBE-1040)", async () => {
+    stubApi({
+      [`GET ${BASE}`]: [list([]), list([scenario])],
+      [`GET ${BASE}/runs`]: [200, { runs: [] }],
+    });
+    const props = { teamId: TEAM, viewerId: ME, testThreadId: null };
+    const { rerender } = render(
+      <ScenariosPanel {...props} agent={{ id: AGENT, revision: 7, currentVersion: 2 }} />,
+    );
+    expect(await screen.findByText(/No scenarios yet/)).toBeTruthy();
+    // The agent's edit_agent_scenarios moved the draft on: the live draft hands the new revision.
+    rerender(<ScenariosPanel {...props} agent={{ id: AGENT, revision: 8, currentVersion: 2 }} />);
+    expect(await screen.findByText("Say hello")).toBeTruthy();
+  });
+
   it("saves the test chat's last message as a scenario, after the member reads it", async () => {
     const calls = stubApi({
       [`GET ${BASE}`]: list([]),

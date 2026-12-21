@@ -1,0 +1,5 @@
+title: Kaiju can add test scenarios to your agent
+summary: In the agent builder beside a conversation, Suggest scenarios now adds the scenarios Kaiju writes straight to the Test section, as one change you can undo. Nothing runs until you click Run.
+guide: agents/agents.md#test-scenarios
+audience: member
+icon: bot

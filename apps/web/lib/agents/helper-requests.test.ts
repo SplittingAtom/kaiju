@@ -13,6 +13,10 @@ describe("helper requests", () => {
     }
     expect(helperRequest("tighten-tools", agent)).toMatch(/Narrow only/);
     expect(helperRequest("compare-models", agent)).toMatch(/only when I say yes/);
+    // KOBE-1040: reads the scenarios it has first, then adds new ones with the tool.
+    expect(helperRequest("suggest-scenarios", agent)).toMatch(
+      /read_agent_draft \(include scenarios\).*edit_agent_scenarios/,
+    );
   });
 });
 

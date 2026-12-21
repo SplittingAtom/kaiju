@@ -155,8 +155,8 @@ export const AGENTS_EVENT_DOCS = {
   },
   "agent.scenarios.changed": {
     fields:
-      "`agentId`, `scope`, `slug`, `change` (created, updated, deleted, imported, copied), `scenarioIds`",
-    when: "An agent's test scenarios were created, edited or removed, or copied by an import, fork or adopt (KOBE-1032); never their text",
+      "`agentId`, `scope`, `slug`, `change` (created, updated, deleted, imported, copied), `scenarioIds`, `runId` (when the member's agent made the change in a conversation)",
+    when: "An agent's test scenarios were created, edited or removed (by a member, or by their agent with edit_agent_scenarios, KOBE-1040), or copied by an import, fork or adopt (KOBE-1032); never their text",
   },
   "agent.scenarios.run_finished": {
     fields:

@@ -187,6 +187,11 @@ back as they were then. **Make team-owned** keeps them.
 Scenarios with an expected behaviour also run in every **Orbit safety check** of the agent, as a
 second suite next to Orbit's own attacks (see [The Orbit safety check](#the-orbit-safety-check)).
 
+Kaiju can write scenarios for you too: beside a conversation, **Suggest scenarios** (Test) asks it
+to read the agent and the scenarios it already has and add new ones. They appear in the list as
+soon as its turn saves them, as one change in the draft's history that **Undo** takes back; you
+can edit or remove them like your own. Nothing runs until you click **Run**.
+
 The same is available through the API (`/v1/agents/<id>/scenarios`, with `…/scenarios/estimate`
 before `…/scenarios/runs`).
 
