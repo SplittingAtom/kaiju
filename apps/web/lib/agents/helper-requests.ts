@@ -1,3 +1,10 @@
+import {
+  ASK_INSTRUCTION_MAX_CHARS,
+  ASK_SELECTION_MAX_CHARS,
+  cut,
+  fenced,
+} from "../skills/ask-kaiju";
+
 /**
  * The agent builder's helpers (KOBE-1035, spec 5.11, AB-13) beside a chat: each puts its request
  * to agent-creator in the conversation's composer, for the member to check and send (never sent by
@@ -51,4 +58,24 @@ export function helperRequest(
   agent: { readonly id: string; readonly name: string },
 ): string {
   return `Use the agent-creator skill on my agent "${agent.name}" (agent id ${agent.id}). ${ASKS[helper]}`;
+}
+
+/**
+ * "Ask Kaiju to change this" on the Instructions (KOBE-1039, spec 5.3, as the skill builder's
+ * select and ask): the selected part of the system prompt and what should change, scoped to it.
+ */
+export function promptSelectionRequest(input: {
+  readonly agent: { readonly id: string; readonly name: string };
+  readonly selection: string;
+  readonly instruction: string;
+}): string {
+  return [
+    `Use the agent-creator skill on my agent "${input.agent.name}" (agent id ${input.agent.id}). Change only this part of its system prompt:`,
+    "",
+    fenced(cut(input.selection, ASK_SELECTION_MAX_CHARS, "selection")),
+    "",
+    `Change: ${cut(input.instruction.trim(), ASK_INSTRUCTION_MAX_CHARS, "instruction")}`,
+    "",
+    "Read the draft with read_agent_draft and make the change with edit_agent_draft (a prompt patch), leaving the rest of the prompt as it is.",
+  ].join("\n");
 }

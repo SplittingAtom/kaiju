@@ -50,10 +50,16 @@ export function SelectAndAsk({
   draft,
   selection,
   ask,
+  request,
+  emptyHint = "Select text in the file first.",
 }: {
   readonly draft: DraftRef;
   readonly selection: FileSelection | null;
   readonly ask: Ask;
+  /** The request to put in the chat (default: the skill draft's); the agent builder's own. */
+  readonly request?: ((selection: FileSelection, instruction: string) => string) | undefined;
+  /** What to do first while nothing is selected. */
+  readonly emptyHint?: string;
 }) {
   const hintId = useId();
   const [open, setOpen] = useState(false);
@@ -74,7 +80,9 @@ export function SelectAndAsk({
   const send = () => {
     if (!selection || instruction.trim() === "") return;
     const ok = ask(
-      selectionRequest({ draft, path: selection.path, selection: selection.text, instruction }),
+      request
+        ? request(selection, instruction)
+        : selectionRequest({ draft, path: selection.path, selection: selection.text, instruction }),
     );
     if (!ok) {
       setError(NO_COMPOSER);
@@ -108,7 +116,7 @@ export function SelectAndAsk({
         <span id={hintId} className="text-sm text-console-muted">
           {has
             ? `${selection.text.length.toLocaleString()} characters of ${selection.path} selected.`
-            : "Select text in the file first."}
+            : emptyHint}
         </span>
       </div>
       {open && has && (

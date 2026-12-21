@@ -62,7 +62,9 @@ the Workbench as a private draft.
 The skill builder shows one draft in the artifact column, next to the conversation. It opens:
 
 - by itself, when the agent first starts a draft in your conversation (after **Make a skill
-  from this** or `/skill`); your cursor stays in the message box;
+  from this** or `/skill`); your cursor stays in the message box. While you build an agent beside
+  the chat, a skill the agent starts for it opens right next to the agent's tab; once you save a
+  version, the agent can add the skill to the agent ([Agents](agents.md#the-agent-builder-beside-the-chat));
 - from the **Skill draft saved** card under the agent's call: **Open beside chat**;
 - from the Skills page: **Open beside chat** next to a draft on the **Workbench** tab, or **Edit
   beside chat** next to one of your skills, which makes a draft of its latest version first.

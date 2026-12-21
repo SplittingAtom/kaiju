@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { openBesideAgent } from "../../lib/agents/agent-tabs";
 import {
   activateTab,
   addTab,
   closeTab as closeTabIn,
+  MAX_TABS,
   NO_TABS,
   openTab,
   readTabs,
@@ -30,6 +32,8 @@ export interface ArtifactTabsApi {
   openArtifact(id: string, version?: number): void;
   /** The agent created one: it opens and becomes active, focus stays where it is. */
   autoOpen(id: string): void;
+  /** The agent made a skill draft: it opens beside the agent builder tab (KOBE-1039, AB-9). */
+  autoOpenBesideAgent(id: string): void;
   /** Opens a tab beside the others; it becomes active only when none is (KOBE-531). */
   add(id: string): void;
   activate(id: string): void;
@@ -102,6 +106,10 @@ export function useArtifactTabs(key: string | null, conversation?: string): Arti
     setTabs((prev) => openTab(prev, id));
   }, []);
   const autoOpen = useCallback((id: string) => setTabs((prev) => openTab(prev, id)), []);
+  const autoOpenBesideAgent = useCallback(
+    (id: string) => setTabs((prev) => openBesideAgent(prev, id, MAX_TABS)),
+    [],
+  );
   const add = useCallback((id: string) => setTabs((prev) => addTab(prev, id)), []);
   const activate = useCallback((id: string) => setTabs((prev) => activateTab(prev, id)), []);
   const closeTab = useCallback((id: string) => {
@@ -139,6 +147,7 @@ export function useArtifactTabs(key: string | null, conversation?: string): Arti
     request,
     openArtifact,
     autoOpen,
+    autoOpenBesideAgent,
     add,
     activate,
     closeTab,

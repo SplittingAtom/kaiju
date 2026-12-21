@@ -1,6 +1,7 @@
-import type { PolicyEngine, ToolRegistry } from "@kaiju/protocol";
+import { randomUUID } from "node:crypto";
+import type { DryRunAgentDraftInput, PolicyEngine, ToolRegistry } from "@kaiju/protocol";
 import type { AgentDraftToolFrame } from "@kaiju/protocol/sandbox-wire";
-import type { KaijuDb } from "@kaiju/db";
+import type { KaijuDb, TeamRole } from "@kaiju/db";
 import { runWithAuditContext } from "../../../audit/context.js";
 import { logger } from "../../../logger.js";
 import type { ServerCallClient } from "../../../models/gateway-client.js";
@@ -58,6 +59,16 @@ export interface AgentDraftAgentTools {
     target: { readonly teamId: string; readonly userId: string },
     frame: AgentDraftToolFrame,
   ): Promise<AgentToolOutcome>;
+  /**
+   * The member's own dry run from the builder's Test section (KOBE-1039, spec 5.8): the same
+   * dry run as `dry_run_agent_draft`, for the signed-in member on an agent they may edit; the
+   * policy engine sees a run id made up for the occasion (nothing runs, nothing is stored but
+   * the audit line).
+   */
+  memberDryRun(
+    member: { readonly teamId: string; readonly userId: string; readonly role: TeamRole },
+    input: DryRunAgentDraftInput,
+  ): Promise<AgentToolOutcome>;
 }
 
 export interface AgentDraftAgentToolOptions {
@@ -81,6 +92,12 @@ export function createAgentDraftAgentTools(
   let scenarios: ScenarioTools | undefined;
   let orbit: OrbitTools | undefined;
   const runMaxEvents = options.runMaxEvents ?? WIRE_DEFAULTS.runMaxEvents;
+  const dryRunDeps = {
+    client: options.serverCalls,
+    engine: options.engine,
+    registry: options.registry,
+    log: logger,
+  };
 
   async function dispatch(ctx: AgentToolContext, frame: AgentDraftToolFrame) {
     switch (frame.tool) {
@@ -103,16 +120,7 @@ export function createAgentDraftAgentTools(
         if (!submit) return refused("unavailable", "Tests are not available here.");
         return testForAgent({ submit, ...waits }, ctx, frame.input);
       case "dry_run_agent_draft":
-        return dryRunForAgent(
-          {
-            client: options.serverCalls,
-            engine: options.engine,
-            registry: options.registry,
-            log: logger,
-          },
-          ctx,
-          frame.input,
-        );
+        return dryRunForAgent(dryRunDeps, ctx, frame.input);
       case "run_agent_scenarios":
         if (!(await editableAgent(ctx, frame.input.agent_id)))
           return refused("not_found", AGENT_NOT_FOUND);
@@ -151,6 +159,16 @@ export function createAgentDraftAgentTools(
         { actor: { kind: "user", id: target.userId }, ip: null, userAgent: null },
         () => dispatch(checked.ctx, frame),
       );
+    },
+    memberDryRun(member, input) {
+      const ctx: AgentToolContext = {
+        ...member,
+        db,
+        threadId: randomUUID(),
+        runId: randomUUID(),
+        toolCallId: "builder-dry-run",
+      };
+      return dryRunForAgent(dryRunDeps, ctx, input, "member");
     },
   };
 }

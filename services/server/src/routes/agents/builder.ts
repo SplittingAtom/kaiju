@@ -5,6 +5,7 @@ import { makeTeamOwned, type OwnerSwitchError } from "../../agents/drafts/owner-
 import { type TeamVariables } from "../../authz/middleware.js";
 import { delegationOf } from "../../kaiju-mcp/delegation.js";
 import { mountAgentDraftRoutes, teamStreamRevalidate } from "./drafts.js";
+import { mountAgentDryRun } from "./dry-run.js";
 import { actorOf, locationFor, mayDangerous, type AgentKit, type Ctx } from "./shared.js";
 
 /**
@@ -80,6 +81,9 @@ export function agentBuilderRoutes(kit: AgentKit): Hono<{ Variables: TeamVariabl
     }
     return agentResponse(c, result.agent, agentAccess(actorOf(c), result.agent));
   });
+
+  // The Test section's dry run (KOBE-1039, 5.8).
+  mountAgentDryRun(app, kit);
 
   return app;
 }

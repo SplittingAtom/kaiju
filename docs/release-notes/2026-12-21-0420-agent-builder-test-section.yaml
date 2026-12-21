@@ -1,0 +1,5 @@
+title: Test agents in the builder with scenarios and a dry run
+summary: The agent builder's Test section now lists, edits and runs test scenarios (estimate first, side by side with the published version) and dry-runs a request. Select text in the instructions to ask Kaiju to change it.
+guide: agents/agents.md#test-scenarios
+audience: member
+icon: bot

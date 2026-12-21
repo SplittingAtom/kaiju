@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { describe, expect, it, vi } from "vitest";
@@ -188,11 +188,35 @@ describe("helpers and extras (spec 5.11, 5.14)", () => {
     expect(screen.getByRole("button", { name: "Compare models" })).toBeTruthy();
   });
 
+  it("asks Kaiju to change the text selected in the prompt (KOBE-1039)", async () => {
+    stubApi(READ);
+    const ask = vi.fn(() => true);
+    renderTab({ ask });
+    await screen.findByRole("tabpanel", { name: "Overview" });
+    await userEvent.click(tab("Instructions"));
+    const opener = screen.getByRole("button", { name: "Ask Kaiju to change this" });
+    expect(opener.getAttribute("aria-disabled")).toBe("true");
+    expect(screen.getByText("Select text in the system prompt first.")).toBeTruthy();
+    const prompt = screen.getByLabelText(/System prompt/) as HTMLTextAreaElement;
+    prompt.setSelectionRange(3, 10);
+    fireEvent.select(prompt);
+    expect(screen.getByText("7 characters of the system prompt selected.")).toBeTruthy();
+    await userEvent.click(opener);
+    await userEvent.type(screen.getByLabelText("What should change?"), "Say it warmly");
+    await userEvent.click(screen.getByRole("button", { name: "Put the request in the chat" }));
+    const text = must(ask.mock.calls[0] as unknown as [string])[0];
+    expect(text).toContain("helpful");
+    expect(text).toContain("Change: Say it warmly");
+    expect(text).toContain("a-1");
+    expect(await screen.findByText(/The request is in the chat box/)).toBeTruthy();
+  });
+
   it("offers no helpers without a composer", async () => {
     stubApi(READ);
     renderTab();
     await screen.findByRole("tabpanel", { name: "Overview" });
     expect(screen.queryByRole("group", { name: /Ask Kaiju/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Ask Kaiju to change this" })).toBeNull();
   });
 
   it("schedules a published agent and suggests icons from its words", async () => {

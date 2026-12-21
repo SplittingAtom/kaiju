@@ -1,4 +1,5 @@
 import { withAgentScenarios } from "./agents/scenarios/resolver.js";
+import { createScenarioAgentTools } from "./agents/scenarios/agent-tools.js";
 import { repoCommitWiring } from "./git/repo-commit/wiring.js";
 import type { GitHostNet } from "./git-hosts/http.js";
 import { NO_APP_CALLER, type AppCaller } from "./apps/app-caller.js";
@@ -611,6 +612,8 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     registry: toolRegistry,
     serverCalls: serverCallClient,
   });
+  // KOBE-1039: `run_agent_scenarios` estimates (the member runs it from the card); reads list them.
+  agentDraftAgentTools.use({ scenarios: createScenarioAgentTools(database.db) });
   // Notebooks (KOBE-464): `run_python` and the member's runs read cells and save outputs here.
   const notebookFiles = createNotebookFiles(database.db, {
     teamQuotaDefaultBytes: (options.uploads ?? DEFAULT_UPLOAD_SETTINGS).defaultQuotaBytes,

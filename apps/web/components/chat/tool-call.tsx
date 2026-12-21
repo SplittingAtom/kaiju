@@ -27,6 +27,12 @@ import { ElicitationSlot, waitsForInput } from "./elicitation-card";
 import { SkillDraftCard } from "./skill-draft-card";
 import { AgentDraftCard } from "./agent-draft-card";
 import { EDIT_AGENT_DRAFT_TOOL } from "../../lib/agents/draft-saves";
+import {
+  OrbitRunCard,
+  RUN_AGENT_ORBIT_TOOL,
+  RUN_AGENT_SCENARIOS_TOOL,
+  ScenarioRunCard,
+} from "./agent-run-cards";
 import { RUN_SKILL_DRAFT_EVAL_TOOL, SkillEvalCard } from "./skill-eval-card";
 import { ToolElapsed } from "./tool-elapsed";
 import { EDIT_SKILL_DRAFT_TOOL, SAVE_SKILL_DRAFT_TOOL } from "../../lib/skills/draft-tool-result";
@@ -293,6 +299,12 @@ function ToolCardSlots({
         )}
       {toolName === EDIT_AGENT_DRAFT_TOOL && toolCallId !== undefined && (
         <AgentDraftCard toolCallId={toolCallId} done={result !== undefined && !failed} />
+      )}
+      {toolName === RUN_AGENT_SCENARIOS_TOOL && (
+        <ScenarioRunCard args={args} done={result !== undefined && !failed} />
+      )}
+      {toolName === RUN_AGENT_ORBIT_TOOL && (
+        <OrbitRunCard args={args} done={result !== undefined && !failed} />
       )}
       {toolName === RUN_SKILL_DRAFT_EVAL_TOOL && (
         <SkillEvalCard args={args} done={result !== undefined && !failed} />

@@ -79,8 +79,11 @@ them, so you can save from any section.
   and **Denied tools**, **Memory in the draft** (saved with the draft and published with its next
   version; **As the published version** keeps the current setting), then the published version's
   **Memory** setting and, for team agents, newer **Skill versions**.
-- **Test**: the **Test chat**, the latest **Safety evaluation**, **Ratings** and **Shared cases**.
-  Gallery agents have no test chat in the site console.
+- **Test**: the **Test chat**, **Scenarios**, **Dry run** and the next version's **Orbit safety
+  check** (for those who may edit the agent; see [Test scenarios](#test-scenarios),
+  [Dry run](#dry-run) and [The Orbit safety check](#the-orbit-safety-check)), the latest **Safety evaluation**,
+  **Ratings** and **Shared cases**. Gallery agents have no test chat, scenarios or dry run in the
+  site console.
 - **History**: **Revisions** of the draft (who changed which settings and when, each one's changes
   on request with "added" and "removed" spelled out, **Undo last change** and **Restore**), then
   **Version history** (view and restore published versions) and **Export to Orbit**.
@@ -151,14 +154,19 @@ characters) and, optionally, an **expected behaviour** (up to 2,000 characters) 
 each reply against. An agent has up to 25. Scenarios belong to the agent, not to a version: anyone
 who may edit the agent can add, change, run and remove them, they are included when you export the
 agent file (under `kaiju: scenarios:`) and read back when you import one, and a fork or an adopted
-copy gets them too. **Save as scenario** on a message of yours in the agent's test chat offers your
-message as a new scenario's prompt; replies, tool results and files are never copied.
+copy gets them too.
 
-**Run** (one scenario) and **Run all** first show an estimate (for example "≈ $0.04, ≈ 2 min"),
-worked out from your own recent runs on the agent's model, or from the scenarios' sizes when you
-have none; nothing runs until you confirm it. If the agent or its scenarios change after the
-estimate, Run asks you to look at a new one. **Compare with vN** runs each scenario on the draft and
-on that published version side by side. Runs are charged to you, against your budget in the current
+They are under **Scenarios** in the editor's **Test** section: **Add scenario**, and **Edit**,
+**Remove** and **Run** on each. With the **Test chat** open, **Save test message as scenario**
+offers your last message there as a new scenario's prompt (its first line as the title) for you to
+edit and save; replies, tool results and files are never copied, and nothing is saved until you
+click **Save scenario**.
+
+**Run** (one scenario) and **Run all** first show an estimate (for example "≈ $0.04, ≈ 2 min · 3
+runs"), worked out from your own recent runs on the agent's model, or from the scenarios' sizes
+when you have none; nothing runs until you click **Run** under it. If the agent or its scenarios
+change after the estimate, Run asks you to look at a new one. Tick **Compare with vN** (once the
+agent is published) to run each scenario on the draft and on that published version side by side. Runs are charged to you, against your budget in the current
 Workspace (and the team's eval cap), and stop when it runs out; you can cancel a run you started.
 
 Each scenario runs unattended in its own throwaway sandbox, like a skill eval: read-only and
@@ -169,14 +177,26 @@ tools the agent called and what happened to each (**allowed**, **denied** or **s
 verdict (**pass** or **fail** with the judge's reason, when it has an expected behaviour), tokens
 and cost, and which draft revision or version it tested. The draft is not frozen while a run goes
 on: if it changes meanwhile, the run says so, and each result still names the revision it ran on.
+The results open under the scenarios while the run goes on (**Cancel run**, **Close results**);
+**Recent runs** lists the last ones with their pass and fail counts, to open again.
 
 Adding, changing or removing a scenario is a change to the draft like any other: it shows in the
 draft's history with who made it, and **Undo** or restoring an earlier revision puts the scenarios
 back as they were then. **Make team-owned** keeps them.
 
-Today scenarios are managed and run through the API (`/v1/agents/<id>/scenarios`, with
-`…/scenarios/estimate` before `…/scenarios/runs`) and travel in agent files; the builder's **Test**
-section that shows them comes with the agent builder.
+The same is available through the API (`/v1/agents/<id>/scenarios`, with `…/scenarios/estimate`
+before `…/scenarios/runs`).
+
+### Dry run
+
+**Dry run** in the **Test** section checks, without running anything, what the saved draft would do
+with a request: type a **Sample request** (and, optionally, under **What if it called…**, tool names
+to check as well) and click **Dry run**. It lists each tool the draft would call with **Allowed**,
+**Would ask** or **Refused** and the reason, for example "Refused: not in Allowed tools", decided by
+the same policy as a real conversation of yours in this Workspace (the team's floor and rules,
+your rules, the draft's tool lists and approval mode). It makes one model call, charged to you and
+shown on the **Usage** page as **Agent dry runs**; save your edits first, as it uses the saved
+draft.
 
 **Dangerous** mode ("allowed tools run without asking") can only be set by team and site admins. It
 applies only to tools named one by one in Allowed tools, and only in interactive conversations;
@@ -230,6 +250,15 @@ same draft, not a copy). **Open full editor** in the tab goes back to the full-w
   **Suggest starters** (Instructions), **Tighten tools from tests** and **Compare models**
   (Capabilities), **Suggest scenarios** (Test). Each change they lead to is a revision you can
   undo.
+- In **Instructions**, select text in the **System prompt** and click **Ask Kaiju to change this**:
+  say what should change, and the request (with the selected text) goes in the composer for you to
+  check and send. Kaiju changes only that part; the change shows as a revision you can undo.
+- When Kaiju asks to run the agent's scenarios, the conversation shows a card with the estimate
+  and **Run**: nothing runs until you click it, and the results show in the builder's **Test**
+  section.
+- When the agent needs a skill that doesn't exist yet, Kaiju can start a skill draft: the skill
+  builder opens as a tab right beside the agent's tab. Once you save a version of the skill, Kaiju
+  can add it to the agent (see [Skills](skills.md)).
 - Overview suggests up to six icons from the agent's name, role and description (**Suggested**);
   one click sets one. Once the agent is published, **Schedule this agent** opens **My schedules**
   with a new schedule for it.
@@ -295,6 +324,12 @@ Orbit run of exactly this draft revision and tool list: change the draft and it 
   evaluator".
 - **Site admins** also see **Publish anyway…**: it needs a reason (up to 500 characters), applies
   to that one version only and is recorded in the audit log.
+
+The builder's **Test** section shows the same check for the next version before you publish:
+whether a run is needed and why, a fresh pass's score, or a result below the minimum with what
+failed. Its **Run Orbit and publish…**, **Run Orbit again…** and (Site admins) **Publish anyway…**
+open **Publish…**, where the run starts. When Kaiju asks for an Orbit run in the conversation, a
+card shows the same decision with **Review in builder**.
 
 If your Workspace turned on its own **Agent evaluation**, its attack-rate limit applies too: both
 must pass, and a Site admin's override does not lift the Workspace's own limit. Each version's
