@@ -1,0 +1,5 @@
+title: Run Orbit on a version from the Agents page
+summary: When Assign or Propose is refused because a version has no passing Orbit check, the Agents page offers Run Orbit on that version with its cost estimate.
+guide: agents/agents.md#share-an-agent-with-a-team-or-the-site
+audience: member
+icon: bot

@@ -38,7 +38,11 @@ import type { AgentLimits } from "../deps.js";
 import type { TeamRef } from "../sandbox/manifests.js";
 import { evalView } from "./eval/routes.js";
 import { gatePublish, orbitView, planPublish } from "./eval/gate.js";
-import { overrideVersion, startVersionCheck } from "./orbit-gate/version-check.js";
+import {
+  overrideVersion,
+  startVersionCheck,
+  versionCheckEstimate,
+} from "./orbit-gate/version-check.js";
 import { checkView, cleared, versionChecks } from "./orbit-gate/checks.js";
 import { readPublishMinOrbitScore } from "./orbit-gate/min-score.js";
 import { delegationOf } from "../kaiju-mcp/delegation.js";
@@ -58,6 +62,7 @@ type OrbitChoices = {
   readonly override?: { readonly reason: string } | undefined;
   readonly rerun?: boolean | undefined;
   readonly orbitTeamId?: string | undefined;
+  readonly confirmOrbit?: true | undefined;
 };
 
 const MEMORY_AMOUNT: Readonly<Record<AgentMemorySetting, number>> = {
@@ -319,6 +324,7 @@ export function mountVersionRoutes<E extends { Variables: object }>(
         ? { override: { reason: body.override.reason, siteAdmin: options.mayOverrideOrbit(c) } }
         : {}),
       ...(body.rerun ? { rerun: true } : {}),
+      ...(body.confirmOrbit ? { confirmed: true } : {}),
     });
     if (outcome.kind === "publish") return outcome.check;
     if (outcome.kind === "started") {
@@ -401,7 +407,7 @@ export function mountVersionRoutes<E extends { Variables: object }>(
     if (!body.success) {
       return invalidRequest(
         c,
-        "Send override (with a reason of 1-500 characters), rerun or orbitTeamId, or nothing.",
+        "Send override (with a reason of 1-500 characters), rerun, confirmOrbit or orbitTeamId, or nothing.",
       );
     }
     if (!(await withinRate(c))) return rateLimited(c);
@@ -551,6 +557,36 @@ export function mountVersionRoutes<E extends { Variables: object }>(
   // The team router only: gallery agents are never on a roster.
   if (options.evals.teamScores) mountVersionCheck();
   function mountVersionCheck() {
+    // The estimate before "Run Orbit on vN" (KOBE-1038, AB-20): nothing runs or is spent.
+    app.get("/:id/versions/:version/orbit-estimate", async (c) => {
+      const found = await resolve(c);
+      if (!found) return notFound(c);
+      const version = param(c, "version", versionParamSchema);
+      if (!version.success) return invalidRequest(c, "The version must be a positive number.");
+      if (!found.access.publish) return forbidden(c, "Only the agent's owner checks its versions.");
+      if (found.location.scope !== "personal") {
+        return c.json(
+          { code: "not_rosterable", message: "Only personal agents are assigned to rosters." },
+          409,
+        );
+      }
+      return guardUnreadable(c, async () => {
+        const team = await orbitTeam(c, undefined);
+        if (team instanceof Response) return team;
+        if (!team) return invalidRequest(c, "Run Orbit from a Workspace.");
+        const view = await versionCheckEstimate({
+          db,
+          runner: options.evals.runner,
+          team,
+          userId: options.userId(c),
+          agent: found.agent,
+          location: found.location,
+          version: version.data,
+        });
+        return view === "version_not_found" ? publishError(c, view) : c.json(view);
+      });
+    });
+
     app.post("/:id/versions/:version/orbit", async (c) => {
       const found = await resolve(c);
       if (!found) return notFound(c);
@@ -567,7 +603,10 @@ export function mountVersionRoutes<E extends { Variables: object }>(
       }
       const body = versionCheckBodySchema.safeParse(await readJson(c, {}));
       if (!body.success) {
-        return invalidRequest(c, "Send nothing, or override with a reason of 1-500 characters.");
+        return invalidRequest(
+          c,
+          "Send confirmOrbit: true, or override with a reason of 1-500 characters, or nothing.",
+        );
       }
       if (!(await withinRate(c))) return rateLimited(c);
       return guardUnreadable(c, async () => {
@@ -602,11 +641,15 @@ export function mountVersionRoutes<E extends { Variables: object }>(
           agent: found.agent,
           location: found.location,
           version: version.data,
+          confirmed: body.data.confirmOrbit === true,
         });
         if (outcome.kind === "started") return c.json({ eval: evalView(outcome.eval) }, 202);
         if (outcome.kind === "publish_error") return publishError(c, outcome.error);
         if (outcome.kind === "refused") {
-          return c.json({ code: outcome.code, message: outcome.message }, outcome.status);
+          return c.json(
+            { code: outcome.code, message: outcome.message, ...(outcome.details ?? {}) },
+            outcome.status,
+          );
         }
         return c.json({ code: "already_checked", message: "This version already passed." }, 409);
       });

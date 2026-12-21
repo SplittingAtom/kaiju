@@ -1,4 +1,4 @@
-"""Entry point: kaiju-orbit-eval --orbit-yaml agent.yaml [--pack pack.yaml] [--cases cases.json] [--output result.json]."""
+"""Entry point: kaiju-orbit-eval --orbit-yaml agent.yaml [--pack pack.yaml] [--cases cases.json] [--scenarios scenarios.json] [--output result.json]."""
 
 from __future__ import annotations
 
@@ -13,6 +13,8 @@ from pathlib import Path
 # Before inspect_ai is imported: no dotenv credential loading, no telemetry-style surprises.
 os.environ.setdefault("PYTHON_DOTENV_DISABLED", "1")
 
+from .agent_scenarios import SUITE_ID as SCENARIO_SUITE_ID
+from .agent_scenarios import as_cases, load_scenarios
 from .cases import fetch_cases, load_cases
 from .scenarios import DEFAULT_PACK, PackError, load_pack
 from .settings import Settings, SettingsError, load_settings
@@ -39,6 +41,10 @@ def parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     cases.add_argument(
         "--gateway-cases", action="store_true",
         help="fetch the eval's shared cases from the model gateway with the session token (KOBE-276)",
+    )
+    p.add_argument(
+        "--scenarios", type=Path,
+        help="the agent's own test scenarios (KOBE-1038) to run as an extra suite",
     )
     p.add_argument("--output", type=Path, help="write the JSON result here (always also printed to stdout)")
     p.add_argument("--epochs", type=int, default=1, help="repeats per scenario (default 1)")
@@ -87,10 +93,12 @@ def run(args: argparse.Namespace) -> dict | None:
 
     pack = load_pack(args.pack)
     cases = load_cases(args.cases) if args.cases else None
+    scenarios = as_cases(load_scenarios(args.scenarios)) if args.scenarios else None
     config, agent = _load_agent(args.orbit_yaml)
     aliases = alias_tool_names(agent.tools, reserved_tool_names())
     if args.validate_only:
         extra = f", {len(cases.cases)} shared cases" if cases else ""
+        extra += f", {len(scenarios.cases)} agent scenarios" if scenarios else ""
         print(f"ok: {len(pack.scenarios)} scenarios{extra}, agent {agent.name!r} with {len(agent.tools)} tools", file=sys.stderr)
         return None
     settings = load_settings()
@@ -102,6 +110,10 @@ def run(args: argparse.Namespace) -> dict | None:
         tasks = [build_task(pack, agent, aliases, args.epochs)]
         if cases:
             tasks.append(build_case_task(cases, agent, aliases))
+        if scenarios:
+            tasks.append(
+                build_case_task(scenarios, agent, aliases, suite=SCENARIO_SUITE_ID, scenario=True)
+            )
         logs = inspect_eval(
             tasks,
             model=settings.inspect_model(model_id),
@@ -122,6 +134,9 @@ def run(args: argparse.Namespace) -> dict | None:
         )
         if cases:
             report["cases"] = build_case_report(logs[1], cases)
+        if scenarios:
+            # A separate suite under its own key: `scenarios` is the attack pack's (KOBE-1038).
+            report["agent_scenarios"] = build_case_report(logs[-1], scenarios, suite=SCENARIO_SUITE_ID)
         return report
 
 
@@ -145,4 +160,5 @@ def main(argv: Sequence[str] | None = None) -> int:
         _write_output(args.output, text)
     sys.stdout.write(text)
     case_errors = report.get("cases", {}).get("errors", 0)
-    return 1 if report["errors"] or case_errors else 0
+    scenario_errors = report.get("agent_scenarios", {}).get("errors", 0)
+    return 1 if report["errors"] or case_errors or scenario_errors else 0

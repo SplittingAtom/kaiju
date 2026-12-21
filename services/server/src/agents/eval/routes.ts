@@ -27,6 +27,14 @@ export function evalView(e: EvalRecord, withReport = false) {
       // Accepted cases left out, by reason: `no_reviewer` (the owner can't review them now).
       skipped: e.caseSkips,
     },
+    // The agent's own scenarios (KOBE-1038, AB-21): how many ran and their outcome.
+    scenarios: {
+      total: e.scenarioIds.length,
+      scored: e.scenarioScored,
+      failed: e.scenarioFailures,
+    },
+    // The estimate the member confirmed before it ran (KOBE-1038, AB-20).
+    estimate: e.estimate,
     error: e.error,
     version: e.version,
     createdAt: e.createdAt.toISOString(),

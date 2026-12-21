@@ -19,18 +19,29 @@ import { consolePortalContainer } from "../../../ui/chat-portal";
 import { ErrorNotice } from "../../error-notice";
 import { useMutation, useResource } from "../../use-resource";
 import { PublishPlanView, reachWords } from "./publish-plan-view";
+import { orbitEstimateText } from "../../../../lib/agents/orbit-api";
 
 /** A control that can take focus back: still on the page and not disabled. */
 function focusable(el: HTMLElement | null | undefined): el is HTMLElement {
   return !!el && el.isConnected && !el.matches(":disabled");
 }
 
+/** " (≈ $0.12, ≈ 4 min)" after a button that starts an Orbit run (KOBE-1038, AB-20), or "". */
+function costOf(plan: PublishPlan | null): string {
+  const e = plan?.orbit.estimate;
+  return e ? ` (${orbitEstimateText(e)})` : "";
+}
+
 /** The primary button's words: what happens and where the version goes (5.9 item 4). */
 function confirmLabel(plan: PublishPlan | null, next: number): string {
   if (!plan) return `Publish v${next}`;
-  if (plan.orbit.status === "needs_run") return `Run Orbit and publish v${next}`;
+  if (plan.orbit.status === "needs_run") return `Run Orbit and publish v${next}${costOf(plan)}`;
   return `Publish v${next} to ${reachWords(plan.reach)}`;
 }
+
+/** Whether the click starts an Orbit run the member is confirming with the shown estimate. */
+const startsOrbit = (plan: PublishPlan | null) =>
+  plan?.orbit.status === "needs_run" || plan?.orbit.status === "below";
 
 /**
  * Confirms a publish (Radix Dialog: modal, focus kept inside, starts on Cancel). Escape and Cancel
@@ -148,6 +159,11 @@ export function PublishDialog({
               first if it is needed.
             </Notice>
           )}
+          {startsOrbit(plan) && plan?.orbit.estimate && (
+            <p className="m-0 mt-3 text-sm text-console-muted">
+              {`The Orbit run costs ${orbitEstimateText(plan.orbit.estimate)}, charged to your model budget in this Workspace.`}
+            </p>
+          )}
           {warnings.length > 0 && (
             <Notice tone="warn" title="Check before publishing" className="mt-3">
               <ul className="m-0 mt-1 ps-5">
@@ -213,9 +229,9 @@ export function PublishDialog({
                   <Button
                     variant="primary"
                     loading={mutation.pending}
-                    onClick={() => void publish({ rerun: true })}
+                    onClick={() => void publish({ rerun: true, confirmOrbit: true })}
                   >
-                    Run Orbit again
+                    {`Run Orbit again${costOf(plan)}`}
                   </Button>
                 )}
               </>
@@ -224,7 +240,7 @@ export function PublishDialog({
                 variant="primary"
                 loading={mutation.pending}
                 disabled={running}
-                onClick={() => void publish()}
+                onClick={() => void publish(startsOrbit(plan) ? { confirmOrbit: true } : {})}
               >
                 {confirmLabel(plan, next)}
               </Button>

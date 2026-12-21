@@ -142,10 +142,18 @@ const galleryId = async (key: string): Promise<string> =>
   (await h.admin.query<{ id: string }>(`SELECT id FROM site_agents WHERE gallery_key = $1`, [key]))
     .rows[0]?.id as string;
 
+// Confirmed (KOBE-1038, AB-20): the unconfirmed answer is tested below.
 const runEval = (id: string, teamId = finance, who: TestBrowser = owner) =>
-  who.post(`/v1/site/gallery/agents/${id}/eval`, { teamId });
+  who.post(`/v1/site/gallery/agents/${id}/eval`, { teamId, confirmOrbit: true });
 
 describe("gallery scores (site level)", () => {
+  it("needs the confirm after showing the estimate (KOBE-1038)", async () => {
+    const id = await galleryId("kaiju");
+    const res = await owner.post(`/v1/site/gallery/agents/${id}/eval`, { teamId: finance });
+    expect(res.status, JSON.stringify(res.json)).toBe(409);
+    expect(res.json).toMatchObject({ code: "orbit_confirm_required", estimate: { samples: 5 } });
+  });
+
   it("runs the eval in the admin's team, publishes nothing and stores the score", async () => {
     const id = await galleryId("kaiju");
     const before = (

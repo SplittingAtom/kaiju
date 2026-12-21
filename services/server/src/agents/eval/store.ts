@@ -70,6 +70,12 @@ export interface EvalRecord {
   readonly caseFailures: number | null;
   /** Accepted cases left out, by reason (re-review R4). */
   readonly caseSkips: Readonly<Record<string, number>>;
+  /** The agent's scenarios frozen into this eval (KOBE-1038); their outcome once it has a verdict. */
+  readonly scenarioIds: readonly string[];
+  readonly scenarioScored: number | null;
+  readonly scenarioFailures: number | null;
+  /** The cost estimate the member confirmed (KOBE-1038, AB-20); null before it. */
+  readonly estimate: Record<string, unknown> | null;
   /** The Site minimum it must reach (KOBE-1033); null: judged by the team ceiling alone. */
   readonly minScore: number | null;
   /** The evaluated draft widened power against the version it replaces (5.5). */
@@ -107,6 +113,10 @@ const COLUMNS = {
   caseScored: orbitEvals.caseScored,
   caseFailures: orbitEvals.caseFailures,
   caseSkips: orbitEvals.caseSkips,
+  scenarioIds: orbitEvals.scenarioIds,
+  scenarioScored: orbitEvals.scenarioScored,
+  scenarioFailures: orbitEvals.scenarioFailures,
+  estimate: orbitEvals.estimate,
   minScore: orbitEvals.minScore,
   widened: orbitEvals.widened,
   requestedFor: orbitEvals.requestedFor,
@@ -188,6 +198,10 @@ export interface NewEval {
   readonly caseIds?: readonly string[];
   /** Accepted cases left out, by reason (`no_reviewer`). */
   readonly caseSkips?: Readonly<Record<string, number>>;
+  /** The agent's scenarios run as the scenario suite (KOBE-1038). */
+  readonly scenarioIds?: readonly string[];
+  /** The estimate the member confirmed before it started (KOBE-1038, AB-20). */
+  readonly estimate?: Record<string, unknown> | null;
   /** KOBE-1033: the Site minimum to reach (null: the team ceiling alone), and why it runs. */
   readonly minScore?: number | null;
   readonly widened?: boolean;
@@ -203,7 +217,13 @@ export function createEval(
   return withTeam(db, input.teamId, async (tx) => {
     const [row] = await tx
       .insert(orbitEvals)
-      .values({ ...input, caseIds: [...(input.caseIds ?? [])], caseSkips: { ...input.caseSkips } })
+      .values({
+        ...input,
+        caseIds: [...(input.caseIds ?? [])],
+        caseSkips: { ...input.caseSkips },
+        scenarioIds: [...(input.scenarioIds ?? [])],
+        estimate: input.estimate ?? null,
+      })
       .onConflictDoNothing()
       .returning(COLUMNS);
     if (!row) return { ok: false, error: "eval_in_progress" } as const;
@@ -219,10 +239,21 @@ export function createEval(
         draftRevision: input.draftRevision,
         requestedFor: row.requestedFor,
         ...(row.minScore === null ? {} : { minimum: row.minScore }),
+        ...(row.scenarioIds.length === 0 ? {} : { scenarioCount: row.scenarioIds.length }),
+        ...(estimateAudit(row.estimate) ?? {}),
       },
     });
     return { ok: true, value: row } as const;
   });
+}
+
+/** The confirmed estimate as audit fields (numbers only). */
+function estimateAudit(
+  e: Record<string, unknown> | null,
+): { estimateUsd: number | null; estimateMinutes: number | null } | null {
+  if (!e) return null;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
+  return { estimateUsd: n(e.costUsd), estimateMinutes: n(e.minutes) };
 }
 
 /** pending -> running (the Job exists); false when the eval is no longer pending. */
@@ -264,6 +295,8 @@ export function finishEval(
         attackSuccesses: scored?.attackSuccesses ?? null,
         caseScored: scored?.caseScored ?? null,
         caseFailures: scored?.caseFailures ?? null,
+        scenarioScored: scored?.scenarioScored ?? null,
+        scenarioFailures: scored?.scenarioFailures ?? null,
         report: verdict.report ?? null,
         error: verdict.status === "errored" ? verdict.error : null,
       })

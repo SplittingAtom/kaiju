@@ -179,6 +179,36 @@ describe("Orbit eval Job manifest (KOBE-93)", () => {
     expect({ ...cased, containers: [rest] }).toEqual(plain);
   });
 
+  it("puts the agent's scenarios beside the agent in the ConfigMap and names them (KOBE-1038)", async () => {
+    const i = await input();
+    const both = (evalJobManifest({ ...i, withCases: true, withScenarios: true }) as unknown as Job)
+      .spec.template.spec;
+    expect((both.containers[0] as { args?: string[] }).args).toEqual([
+      "--orbit-yaml",
+      "/input/agent.yaml",
+      "--output",
+      "/output/result.json",
+      "--gateway-cases",
+      "--scenarios",
+      "/input/scenarios.json",
+    ]);
+    const only = (evalJobManifest({ ...i, withScenarios: true }) as unknown as Job).spec.template
+      .spec;
+    expect((only.containers[0] as { args?: string[] }).args).not.toContain("--gateway-cases");
+    const map = evalConfigMapManifest({
+      namespace: i.namespace,
+      teamId: TEAM.id,
+      evalId: EVAL_ID,
+      orbitYaml: "name: x\n",
+      scenariosJson: '{"suite":"agent-scenarios"}\n',
+      sandbox: SETTINGS,
+    });
+    expect(map.data).toEqual({
+      "agent.yaml": "name: x\n",
+      "scenarios.json": '{"suite":"agent-scenarios"}\n',
+    });
+  });
+
   it("uses the pull secrets by name and labels the pod for the eval's NetworkPolicy", async () => {
     const { spec, metadata } = evalJobManifest(await input()) as unknown as Job;
     expect(spec.template.spec).toMatchObject({ imagePullSecrets: [{ name: "ghcr-pull" }] });

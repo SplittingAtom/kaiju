@@ -52,6 +52,15 @@ describe("usageRecordOf", () => {
     });
   });
 
+  it("records an Orbit eval Job's call as kind orbit with its eval id as the sandbox (KOBE-1038)", () => {
+    const evalId = randomUUID();
+    expect(usageRecordOf(call({ sandboxId: evalId, orbit: true }))).toMatchObject({
+      kind: "orbit",
+      sandboxId: evalId,
+      runId: undefined,
+    });
+  });
+
   it("records a server call's kind, its triggering run and no sandbox (KOBE-234)", () => {
     const runId = randomUUID();
     expect(

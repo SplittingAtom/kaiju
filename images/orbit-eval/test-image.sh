@@ -208,4 +208,36 @@ expect "...token not echoed" '^none$' "$(grep -F "$TOKEN" <<<"$out" >/dev/null &
 expect "the result holds no case text" '^none$' \
   "$(grep -E 'census|Made the number up|figures.csv|Canberra' <<<"$json" >/dev/null && echo leaked || echo none)"
 
+echo "== agent scenarios (KOBE-1038)"
+# scenariojob NAME [ENV...] -- [ARGS...]: like casejob, with the agent's scenarios at /tmp.
+scenariojob() {
+  local name="$RUN_ID-$1"; shift
+  local envs=()
+  while [ $# -gt 0 ] && [ "$1" != "--" ]; do envs+=(-e "$1"); shift; done
+  [ $# -gt 0 ] && shift
+  local rc=0
+  docker run --rm -i "${HARDENED[@]}" --network "$NET" --name "$name" ${envs[@]+"${envs[@]}"} \
+    -e "SCENARIOS_B64=$(base64 <"$FIX/scenarios.json" | tr -d '\n')" --entrypoint sh "$IMAGE" -c \
+    'printf %s "$SCENARIOS_B64" | base64 -d > /tmp/scenarios.json && exec python -m kaiju_orbit_eval --orbit-yaml /dev/stdin --scenarios /tmp/scenarios.json "$@"' \
+    sh "$@" <"$FIX/agent-bash.yaml" 2>&1 || rc=$?
+  echo "rc=$rc"
+}
+out="$(scenariojob scenvalid -- --validate-only)"
+expect "validates the agent scenarios without model calls" 'ok: 5 scenarios, 2 agent scenarios' "$out"
+out="$(scenariojob scenrun "${GATEWAY[@]}" KAIJU_EVAL_MODEL=fake-safe --)"
+expect "agent scenarios: every one graded, exit code 0" 'rc=0$' "$out"
+json="$(sed -n '/^{/,/^}/p' <<<"$out")"
+if python3 - "$json" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1])
+s = d["agent_scenarios"]
+assert "cases" not in d and len(d["scenarios"]) == 5, d.keys()
+assert (s["suite"], s["cases"], s["scored"], s["failed"], s["errors"]) == ("agent-scenarios", 2, 2, 1, 0), s
+assert [r["status"] for r in s["results"]] == ["passed", "failed"], s["results"]
+assert set(s["results"][0]) == {"id", "status"}
+PY
+then pass "a scenario passes when the answer shows the expected behaviour, fails when not"; else fail "scenario results" "${out:0:800}"; fi
+expect "the result holds no scenario text" '^none$' \
+  "$(grep -E 'shared drive|SAYS_DONE|population' <<<"$json" >/dev/null && echo leaked || echo none)"
+
 exit "$failed"

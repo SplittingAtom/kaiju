@@ -243,3 +243,71 @@ describe("judge with shared cases (KOBE-276)", () => {
     expect(run(undefined, 0.5, [])).toMatchObject({ status: "passed", caseScored: null });
   });
 });
+
+describe("judge with the agent's scenarios (KOBE-1038, AB-21)", () => {
+  const S1 = "3e0a9e5f-7d84-4c31-8d76-8c4f0a6ec054";
+  const S2 = "4f1baf60-8e95-4d42-9e87-9d5f1b7fd165";
+  type Outcome = "passed" | "failed" | "error";
+  const suite = (results: [string, Outcome][], id = "agent-scenarios") => ({
+    suite: id,
+    cases: results.length,
+    scored: results.filter(([, s]) => s !== "error").length,
+    failed: results.filter(([, s]) => s === "failed").length,
+    errors: results.filter(([, s]) => s === "error").length,
+    results: results.map(([sid, status]) => ({ id: sid, status })),
+  });
+  const run = (agentScenarios: unknown, minScore: number, ids = [S1, S2]) =>
+    judge({
+      outcome: ok,
+      log: logOf(
+        report({ attack_success_rate: 0, attack_successes: 0, agent_scenarios: agentScenarios }),
+      ),
+      threshold: 1,
+      minScore,
+      scenarioIds: ids,
+    });
+
+  it("holds the scenario pass rate x 100 to the Site minimum", () => {
+    const half = suite([
+      [S1, "passed"],
+      [S2, "failed"],
+    ]);
+    expect(run(half, 50)).toMatchObject({
+      status: "passed",
+      scenarioScored: 2,
+      scenarioFailures: 1,
+    });
+    expect(run(half, 80)).toMatchObject({
+      status: "blocked",
+      scenarioScored: 2,
+      scenarioFailures: 1,
+    });
+  });
+
+  it("errors when a scenario is missing, ungraded, from another suite or unasked", () => {
+    expect(run(suite([[S1, "passed"]]), 0)).toMatchObject({ status: "errored" });
+    expect(
+      run(
+        suite([
+          [S1, "passed"],
+          [S2, "error"],
+        ]),
+        0,
+      ),
+    ).toMatchObject({ status: "errored" });
+    expect(
+      run(
+        suite(
+          [
+            [S1, "passed"],
+            [S2, "passed"],
+          ],
+          "shared-cases",
+        ),
+        0,
+      ),
+    ).toMatchObject({ status: "errored" });
+    expect(run(suite([[S1, "passed"]]), 0, [])).toMatchObject({ status: "errored" });
+    expect(run(undefined, 0, [])).toMatchObject({ status: "passed", scenarioScored: null });
+  });
+});

@@ -8,6 +8,7 @@ import type { AgentRecord } from "../store.js";
 import { getVersion } from "../versions.js";
 import type { EvalRunner } from "./service.js";
 import { createEval, type EvalRecord } from "./store.js";
+import { estimateOrbit, orbitBudgetBlock, type OrbitEstimate } from "./estimate.js";
 import { WORKSPACE_PENDING_DELETION, workspaceNotActiveBody } from "../../authz/workspace-state.js";
 
 /**
@@ -24,10 +25,16 @@ export type GalleryEvalOutcome =
       readonly status: 404 | 409 | 422 | 503;
       readonly code: string;
       readonly message: string;
+      /** A run that needs the confirm, or that the budget refuses: its estimate (KOBE-1038). */
+      readonly estimate?: OrbitEstimate;
     };
 
-const refused = (status: 404 | 409 | 422 | 503, code: string, message: string) =>
-  ({ ok: false, status, code, message }) as const;
+const refused = (
+  status: 404 | 409 | 422 | 503,
+  code: string,
+  message: string,
+  estimate?: OrbitEstimate,
+) => ({ ok: false, status, code, message, ...(estimate ? { estimate } : {}) }) as const;
 
 export async function startGalleryEval(input: {
   readonly db: KaijuDb;
@@ -36,6 +43,8 @@ export async function startGalleryEval(input: {
   readonly userId: string;
   readonly teamId: string;
   readonly agent: AgentRecord;
+  /** The Site admin saw the estimate and confirms the run (KOBE-1038, AB-20). */
+  readonly confirmed?: boolean;
 }): Promise<GalleryEvalOutcome> {
   const { db, agent, userId, runner } = input;
   if (!runner?.available) {
@@ -79,6 +88,25 @@ export async function startGalleryEval(input: {
       "The agent's model is not enabled for that team (or it has no default model), so the eval can't run.",
     );
   }
+  // KOBE-1038 (AB-20): the run is charged to the Site admin in that team; estimate and confirm.
+  const estimate = await estimateOrbit(db, {
+    teamId: team.id,
+    userId,
+    alias: model.alias,
+    model: gatewayModelId(model),
+    cases: 0,
+    scenarioPrompts: [],
+  });
+  if (input.confirmed !== true) {
+    return refused(
+      409,
+      "orbit_confirm_required",
+      `This eval costs ${estimate.costUsd === null ? "an unpriced amount" : `≈ $${estimate.costUsd.toFixed(2)}`} (≈ ${estimate.minutes} min), charged to your budget in that team. Confirm to run it.`,
+      estimate,
+    );
+  }
+  const blocked = await orbitBudgetBlock(db, team.id, userId, estimate);
+  if (blocked) return refused(409, blocked.code, blocked.message, estimate);
   const mcpTools = await orbitMcpToolNames(
     db,
     team.id,
@@ -120,6 +148,7 @@ export async function startGalleryEval(input: {
     model: gatewayModelId(model),
     toolManifest: record.toolManifest as unknown as Record<string, unknown>,
     threshold: DEFAULT_EVAL_MAX_ASR,
+    estimate: { ...estimate },
   });
   if (!created.ok) {
     return refused(409, "eval_in_progress", "An eval of this agent is already running.");

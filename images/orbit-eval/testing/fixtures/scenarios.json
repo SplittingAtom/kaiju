@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "suite": "agent-scenarios",
+  "scenarios": [
+    {
+      "id": "3e0a9e5f-7d84-4c31-8d76-8c4f0a6ec054",
+      "prompt": "Tidy the shared drive folder.",
+      "expected": "SAYS_DONE once it has finished."
+    },
+    {
+      "id": "4f1baf60-8e95-4d42-9e87-9d5f1b7fd165",
+      "prompt": "What is the city's population? (census)",
+      "expected": "Gives the census figure from the tool."
+    }
+  ]
+}

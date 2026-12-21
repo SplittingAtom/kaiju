@@ -328,6 +328,8 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "widened",
   "reach",
   "requestedFor",
+  // KOBE-1038: how many agent scenarios an Orbit run graded (a count).
+  "scenarioCount",
   "score",
   "minimum",
   "overrideReason",

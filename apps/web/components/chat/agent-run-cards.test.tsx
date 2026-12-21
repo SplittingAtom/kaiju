@@ -129,4 +129,28 @@ describe("OrbitRunCard (KOBE-1039)", () => {
     await userEvent.click(screen.getByRole("button", { name: "Review in builder: Triage" }));
     expect(api.openAgent).toHaveBeenCalledWith(AGENT);
   });
+
+  it("shows the run's estimate when Orbit would run (KOBE-1038)", async () => {
+    api.getTeamAgent.mockReturnValue(ok({ agent: { name: "Triage", currentVersion: 2 } }));
+    api.getPublishPlan.mockReturnValue(
+      ok({
+        orbit: {
+          status: "needs_run",
+          minimumScore: 80,
+          estimate: { costUsd: 0.12, minutes: 4, samples: 7, scenarios: 2, cases: 0 },
+        },
+        canOverride: false,
+      }),
+    );
+    render(
+      <ChatSessionContext.Provider value={{ teamId: "team-1" } as unknown as ChatSession}>
+        <OrbitRunCard args={{ agent_id: AGENT }} done />
+      </ChatSessionContext.Provider>,
+    );
+    expect(
+      await screen.findByText(
+        "A run costs ≈ $0.12, ≈ 4 min, charged to your budget; it runs from Publish… in the builder once you confirm.",
+      ),
+    ).toBeTruthy();
+  });
 });

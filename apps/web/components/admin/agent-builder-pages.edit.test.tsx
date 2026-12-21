@@ -298,6 +298,47 @@ describe("Agent builder: version history", () => {
     expect((screen.getByLabelText("Name") as HTMLInputElement).value).toBe("Triage v1");
   });
 
+  it("asks before a restore that needs an Orbit run, with its cost, then confirms it (KOBE-1038)", async () => {
+    const calls = stubApi({
+      ...READ,
+      "POST /v1/agents/a-1/rollback": [
+        [
+          409,
+          {
+            code: "orbit_confirm_required",
+            message: "This needs an Orbit run.",
+            estimate: {
+              samples: 5,
+              scenarios: 0,
+              cases: 0,
+              cost_usd: 0.3,
+              minutes: 5,
+              basis: "suite_size",
+            },
+          },
+        ],
+        [202, { eval: { id: "e-1", status: "pending" } }],
+      ],
+    });
+    renderTeam(<AgentBuilderPage agentId="a-1" />);
+    const history = await screen.findByRole("region", { name: "Version history" });
+    await userEvent.click(
+      await within(history).findByRole("button", { name: "Restore version 1" }),
+    );
+    await answerConfirm("Restore version 1 as the newest version?", "Restore version 1");
+    const text = await answerConfirm(
+      "Run Orbit to restore version 1?",
+      "Run Orbit (≈ $0.30, ≈ 5 min)",
+    );
+    expect(text).toContain("charged to your budget in this Workspace");
+    await screen.findByText("Orbit is checking version 1; it is restored if it passes.");
+    const posts = calls.filter((c) => c.url.endsWith("/rollback"));
+    expect(posts.map((c) => JSON.parse(String(c.body)))).toEqual([
+      { version: 1 },
+      { version: 1, confirmOrbit: true },
+    ]);
+  });
+
   it("labels a memory change from the stored rows and warns when a restore changes memory (KOBE-646)", async () => {
     // v3 republished v2 with memory off (a memory change); v2 is a restore of v1 (same memory).
     const three = {

@@ -23,13 +23,26 @@ import type { Mutation } from "../admin/use-resource";
 import { downloadOrbitExport } from "../admin/team/agent-builder/orbit-export-button";
 import { ApproveDialog, DeclineDialog, EvalDialog, PinDialog } from "./roster-dialogs";
 import { ForkDialog } from "./fork-dialog";
+import { RunOrbitDialog } from "./orbit-run-dialog";
+import {
+  orbitConfirmEstimate,
+  orbitEstimateText,
+  runOrbitOnVersion,
+} from "../../lib/agents/orbit-api";
 import { useAgentWithChat } from "./builder/beside-chat";
 import { canCompareWithSource, CompareWithSourceDialog } from "./lineage";
 import { RepositoryCompareDialog } from "../admin/site/gallery-customization";
 
 type Trigger = HTMLElement | null;
-type DialogKind = "pin" | "decline" | "approve" | "eval" | "fork" | "compare" | "compare-repo";
-type OpenDialog = (kind: DialogKind, row: AgentRosterRow, trigger: Trigger) => void;
+type DialogKind =
+  "pin" | "decline" | "approve" | "eval" | "fork" | "compare" | "compare-repo" | "orbit";
+type OpenDialog = (
+  kind: DialogKind,
+  row: AgentRosterRow,
+  trigger: Trigger,
+  /** Run Orbit on vN: the version the refusal named. */
+  version?: number,
+) => void;
 
 /** What every flow needs: the team, the tab's roster, and the page's mutation and dialogs. */
 interface Ctx {
@@ -67,9 +80,14 @@ async function confirmed<T>(
   if (await ctx.confirm({ ...question, tone: "danger" }, trigger)) await change(ctx, call, notice);
 }
 
-/** Assigns (201: on the roster) or proposes (202: an admin decides) and says which. */
-async function assign(ctx: Ctx, row: AgentRosterRow, target: AgentRosterTarget) {
+/**
+ * Assigns (201: on the roster) or proposes (202: an admin decides) and says which. A version with
+ * no passing Orbit check is refused (409 `orbit_check_required`, KOBE-1033): the owner is then
+ * offered Run Orbit on vN with its estimate (KOBE-1038, AB-20).
+ */
+async function assign(ctx: Ctx, row: AgentRosterRow, target: AgentRosterTarget, trigger: Trigger) {
   let status = 0;
+  let orbitVersion: number | null = null;
   const admin = target === "site" ? "a site admin" : "a team admin";
   const roster = target === "site" ? "the site roster" : `${ctx.teamName}'s roster`;
   await change(
@@ -77,6 +95,7 @@ async function assign(ctx: Ctx, row: AgentRosterRow, target: AgentRosterTarget) 
     async () => {
       const res = await assignAgent(ctx.teamId, row.agentId, target);
       if (res.ok) status = res.status;
+      else orbitVersion = orbitCheckVersion(res.error);
       return res;
     },
     () =>
@@ -84,6 +103,17 @@ async function assign(ctx: Ctx, row: AgentRosterRow, target: AgentRosterTarget) 
         ? `Proposed ${row.name} to ${where(ctx, target)}: ${admin} decides.`
         : `${row.name} is on ${roster}.`,
   );
+  if (orbitVersion !== null) ctx.openDialog("orbit", row, trigger, orbitVersion);
+}
+
+/** The version a refusal asks to run Orbit on (`orbit_check_required` names it), else null. */
+export function orbitCheckVersion(error: {
+  readonly code: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+}): number | null {
+  if (error.code !== "orbit_check_required") return null;
+  const v = error.details?.version;
+  return typeof v === "number" && Number.isInteger(v) && v > 0 ? v : null;
 }
 
 /** The owner withdraws; `elsewhere` names another team's roster (one the owner may have left). */
@@ -152,13 +182,13 @@ function reachItems(ctx: Ctx, row: AgentRosterRow): ItemSpec[] {
       when: a.assignTeam !== null,
       id: a.assignTeam === "direct" ? "assign-team" : "propose-team",
       label: a.assignTeam === "direct" ? `Assign to ${team}` : `Propose to ${team}`,
-      onSelect: () => void assign(ctx, row, "team"),
+      onSelect: (t) => void assign(ctx, row, "team", t),
     },
     {
       when: a.assignSite !== null,
       id: a.assignSite === "direct" ? "assign-site" : "propose-site",
       label: a.assignSite === "direct" ? "Assign to the site" : "Propose to the site",
-      onSelect: () => void assign(ctx, row, "site"),
+      onSelect: (t) => void assign(ctx, row, "site", t),
     },
     {
       when: a.withdrawTeam,
@@ -430,6 +460,7 @@ type Dialog = {
   readonly kind: DialogKind;
   readonly row: AgentRosterRow;
   readonly trigger: Trigger;
+  readonly version?: number | undefined;
 } | null;
 
 /** Approve, Pin, Decline, Run eval, Fork and Compare dialogs for the row that opened them. */
@@ -486,6 +517,29 @@ function RosterDialogs({
       />
     );
   }
+  if (dialog.kind === "orbit" && dialog.version !== undefined) {
+    const version = dialog.version;
+    return (
+      <RunOrbitDialog
+        teamId={ctx.teamId}
+        teamName={ctx.teamName}
+        agentId={row.agentId}
+        name={row.name}
+        version={version}
+        pending={ctx.mutation.pending}
+        returnFocus={trigger}
+        onClose={onClose}
+        onRun={async () => {
+          onClose();
+          await ctx.mutation.run(
+            () => runOrbitOnVersion(ctx.teamId, row.agentId, version),
+            () =>
+              `Orbit is checking ${row.name} v${version}. When it passes, assign or propose it again.`,
+          );
+        }}
+      />
+    );
+  }
   if (dialog.kind === "eval") {
     return (
       <EvalDialog
@@ -497,7 +551,23 @@ function RosterDialogs({
         onRun={async (team) => {
           onClose();
           await ctx.mutation.run(
-            () => runGalleryEval(row.agentId, team.id),
+            async () => {
+              // KOBE-1038 (AB-20): the eval is charged to you in that team: its cost first.
+              const first = await runGalleryEval(row.agentId, team.id);
+              const estimate = first.ok ? null : orbitConfirmEstimate(first.error);
+              if (!estimate) return first;
+              const cost = orbitEstimateText(estimate);
+              const yes = await ctx.confirm(
+                {
+                  title: `Run the eval of ${row.name} in ${team.name}?`,
+                  description: `It costs ${cost}, charged to your model budget in ${team.name}.`,
+                  confirmLabel: `Run eval (${cost})`,
+                  tone: "primary",
+                },
+                trigger,
+              );
+              return yes ? runGalleryEval(row.agentId, team.id, true) : first;
+            },
             () =>
               `Evaluating ${row.name} in ${team.name}. The score appears here when it finishes.`,
           );
@@ -588,7 +658,7 @@ export function useRosterActions(props: {
     confirm,
     navigate,
     besideChat,
-    openDialog: (kind, row, trigger) => setDialog({ kind, row, trigger }),
+    openDialog: (kind, row, trigger, version) => setDialog({ kind, row, trigger, version }),
   };
   return {
     itemsFor: (row) => rosterMenuItems(ctx, row),

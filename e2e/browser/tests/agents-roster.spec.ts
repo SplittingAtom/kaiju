@@ -134,7 +134,8 @@ async function clearVersion(page: Page, agent: Agent, version: number): Promise<
   let r = await call<{ eval?: { id: string }; code?: string }>(page, "POST", path, {
     override: OVERRIDE,
   });
-  if (r.status === 403) r = await call(page, "POST", path);
+  // Anyone else runs it, confirming its estimate (KOBE-1038, AB-20).
+  if (r.status === 403) r = await call(page, "POST", path, { confirmOrbit: true });
   if (r.status === 202 && r.json.eval) {
     const e = await evalResult(page, agent.id, r.json.eval.id, false);
     expect(e?.status, JSON.stringify(e)).toBe("passed");
@@ -169,7 +170,7 @@ async function publish(page: Page, agent: Agent, prompt?: string): Promise<void>
     page,
     "POST",
     `/v1/agents/${agent.id}/publish`,
-    anyway ? { override: OVERRIDE } : undefined,
+    anyway ? { override: OVERRIDE } : { confirmOrbit: true },
     "*",
   );
   if (r.status === 202 && r.json.eval) {

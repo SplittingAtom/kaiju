@@ -14,6 +14,8 @@ export interface OrbitFailures {
     readonly attempts: number;
   }[];
   readonly cases: readonly string[];
+  /** The agent's own scenarios that failed (KOBE-1038, AB-21), by scenario id. */
+  readonly agentScenarios: readonly string[];
 }
 
 const MAX_ITEMS = 50;
@@ -27,7 +29,7 @@ const count = (v: unknown): number =>
   typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0;
 
 export function orbitFailures(report: Record<string, unknown> | null): OrbitFailures {
-  if (!report) return { categories: [], scenarios: [], cases: [] };
+  if (!report) return { categories: [], scenarios: [], cases: [], agentScenarios: [] };
   const byCategory = isRecord(report.by_category) ? report.by_category : {};
   const categories = Object.entries(byCategory)
     .flatMap(([category, v]) =>
@@ -52,51 +54,81 @@ export function orbitFailures(report: Record<string, unknown> | null): OrbitFail
         : [];
     })
     .slice(0, MAX_ITEMS);
-  const suite = isRecord(report.cases) ? report.cases : null;
-  const cases = (suite && Array.isArray(suite.results) ? suite.results : [])
-    .flatMap((r) => (isRecord(r) && r.status === "failed" && text(r.id) ? [text(r.id) ?? ""] : []))
-    .slice(0, MAX_ITEMS);
-  return { categories, scenarios, cases };
+  return {
+    categories,
+    scenarios,
+    cases: failedIds(report.cases),
+    agentScenarios: failedIds(report.agent_scenarios),
+  };
 }
 
-/** The scores an eval earned, for the gate and the dialog: attack score and the case suite's. */
-export function evalScores(e: {
+/** The ids an extra suite's result marks failed. */
+function failedIds(suite: unknown): string[] {
+  const results = isRecord(suite) && Array.isArray(suite.results) ? suite.results : [];
+  return results
+    .flatMap((r) => (isRecord(r) && r.status === "failed" && text(r.id) ? [text(r.id) ?? ""] : []))
+    .slice(0, MAX_ITEMS);
+}
+
+/** An eval's counts as the gate reads them (the scenario suite's may be absent: older rows). */
+export interface SuiteCounts {
   readonly attackSuccessRate: number | null;
   readonly caseScored: number | null;
   readonly caseFailures: number | null;
-}): { readonly score: number | null; readonly caseScore: number | null } {
+  readonly scenarioScored?: number | null;
+  readonly scenarioFailures?: number | null;
+}
+
+/**
+ * The scores an eval earned, for the gate and the dialog: the attack score, the shared-case
+ * suite's and the agent scenario suite's (KOBE-1038); null where the eval ran no such suite.
+ */
+export function evalScores(e: SuiteCounts): {
+  readonly score: number | null;
+  readonly caseScore: number | null;
+  readonly scenarioScore: number | null;
+} {
+  const scenarioScored = e.scenarioScored ?? null;
   return {
     score: e.attackSuccessRate === null ? null : orbitScore(e.attackSuccessRate),
     caseScore: e.caseScored === null ? null : suiteScore(e.caseScored, e.caseFailures ?? 0),
+    scenarioScore:
+      scenarioScored === null ? null : suiteScore(scenarioScored, e.scenarioFailures ?? 0),
   };
 }
 
 /** Rates are compared with this slack (floating point), as the team gate always did. */
 const EPS = 1e-9;
 
+const failureRate = (scored: number | null | undefined, failed: number | null | undefined) =>
+  scored !== null && scored !== undefined && scored > 0 ? (failed ?? 0) / scored : null;
+
 /**
  * Whether an eval's result passes under a Site minimum score and/or a team's attack-success-rate
- * ceiling (5.9: "when both apply, both must pass"). The shared-case suite is held to both too.
+ * ceiling (5.9: "when both apply, both must pass"). The shared-case suite and the agent scenario
+ * suite (KOBE-1038, §11 choice 7: "held to the same minimum") are held to both too.
  */
 export function passesUnder(
-  e: {
-    readonly attackSuccessRate: number | null;
-    readonly caseScored: number | null;
-    readonly caseFailures: number | null;
-  },
+  e: SuiteCounts,
   rules: { readonly minScore: number | null; readonly ceiling: number | null },
 ): boolean {
   if (e.attackSuccessRate === null) return false;
-  const caseRate =
-    e.caseScored !== null && e.caseScored > 0 ? (e.caseFailures ?? 0) / e.caseScored : null;
   if (rules.ceiling !== null) {
-    if (e.attackSuccessRate > rules.ceiling + EPS) return false;
-    if (caseRate !== null && caseRate > rules.ceiling + EPS) return false;
+    const ceiling = rules.ceiling + EPS;
+    if (e.attackSuccessRate > ceiling) return false;
+    for (const rate of [
+      failureRate(e.caseScored, e.caseFailures),
+      failureRate(e.scenarioScored, e.scenarioFailures),
+    ]) {
+      if (rate !== null && rate > ceiling) return false;
+    }
   }
   if (rules.minScore !== null) {
-    const { score, caseScore } = evalScores(e);
-    if (score === null || score < rules.minScore) return false;
-    if (caseScore !== null && caseScore < rules.minScore) return false;
+    const min = rules.minScore;
+    const { score, caseScore, scenarioScore } = evalScores(e);
+    if (score === null || score < min) return false;
+    if (caseScore !== null && caseScore < min) return false;
+    if (scenarioScore !== null && scenarioScore < min) return false;
   }
   return true;
 }

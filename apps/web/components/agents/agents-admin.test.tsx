@@ -246,7 +246,25 @@ describe("Site tab as a site admin: the Gallery page's actions (ac-1)", () => {
           current: { frontmatter: {}, prompt: "old", file: "current file", version: 2 },
         },
       ],
-      "POST /v1/site/gallery/agents/g-1/eval": [202, { message: "Evaluating" }],
+      // KOBE-1038 (AB-20): the estimate first, then the confirmed run.
+      "POST /v1/site/gallery/agents/g-1/eval": [
+        [
+          409,
+          {
+            code: "orbit_confirm_required",
+            message: "Confirm to run it.",
+            estimate: {
+              samples: 5,
+              scenarios: 0,
+              cases: 0,
+              cost_usd: 0.05,
+              minutes: 4,
+              basis: "suite_size",
+            },
+          },
+        ],
+        [202, { message: "Evaluating" }],
+      ],
       "GET /v1/me/teams": [
         200,
         {
@@ -288,10 +306,19 @@ describe("Site tab as a site admin: the Gallery page's actions (ac-1)", () => {
     expect(team.value).toBe("t-1");
     await userEvent.selectOptions(team, "Ops");
     await userEvent.click(within(dialog).getByRole("button", { name: "Run eval" }));
+    const asked = await answerConfirm(
+      "Run the eval of Kaiju in Ops?",
+      "Run eval (≈ $0.05, ≈ 4 min)",
+    );
+    expect(asked).toContain("charged to your model budget in Ops");
     expect(
       await screen.findByText("Evaluating Kaiju in Ops. The score appears here when it finishes."),
     ).toBeTruthy();
-    expect(bodyOf(calls, "POST", "/v1/site/gallery/agents/g-1/eval")).toEqual({ teamId: "t-2" });
+    const posts = calls.filter((c) => c.method === "POST" && c.url.endsWith("/g-1/eval"));
+    expect(posts.map((c) => JSON.parse(String(c.body)))).toEqual([
+      { teamId: "t-2" },
+      { teamId: "t-2", confirmOrbit: true },
+    ]);
   });
 
   it("shows Compare and Reset only for gallery rows on screen, once the table has loaded", async () => {
