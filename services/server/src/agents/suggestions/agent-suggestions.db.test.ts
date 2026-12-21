@@ -33,7 +33,7 @@ const STATEMENTS = [
   "Pull jira issues as a table with owner and due date",
   "In jira, always filter to my open bugs first",
   "Summarise jira sprints with a burndown line",
-];
+] as const;
 
 let database: TestDatabase;
 let deps: ServerDeps;
@@ -181,9 +181,9 @@ async function memory(
 async function repeatedSetup(who: Person = "erin") {
   const [t1, t2] = [await thread(who), await thread(who)];
   return [
-    await memory(who, STATEMENTS[0]!, t1),
-    await memory(who, STATEMENTS[1]!, t1),
-    await memory(who, STATEMENTS[2]!, t2),
+    await memory(who, STATEMENTS[0], t1),
+    await memory(who, STATEMENTS[1], t1),
+    await memory(who, STATEMENTS[2], t2),
   ];
 }
 
@@ -231,10 +231,10 @@ describe("the signal", () => {
 
   it("needs three memories in two conversations sharing tags", async () => {
     const t1 = await thread("erin");
-    await memory("erin", STATEMENTS[0]!, t1);
-    await memory("erin", STATEMENTS[1]!, t1);
+    await memory("erin", STATEMENTS[0], t1);
+    await memory("erin", STATEMENTS[1], t1);
     expect(await check("erin", await freshRun())).toBeNull();
-    await memory("erin", STATEMENTS[2]!, t1);
+    await memory("erin", STATEMENTS[2], t1);
     expect(await check("erin", await freshRun()), "one conversation").toBeNull();
     await memory("erin", "jira boards by team", await thread("erin"), { tags: ["other"] });
     expect(await check("erin", await freshRun()), "other tags").toBeNull();

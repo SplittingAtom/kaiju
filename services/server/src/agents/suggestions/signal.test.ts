@@ -30,7 +30,7 @@ const NAMES: readonly SuggestionName[] = [
 ];
 
 /** Three tagged preferences naming sales-report, from two conversations. */
-const REPEATED = [
+const REPEATED: readonly [SuggestionItem, SuggestionItem, SuggestionItem] = [
   item("a", "Run sales-report with EUR totals", "t1"),
   item("b", "sales_report: group by region", "t1"),
   item("c", "Always attach the sales-report chart", "t2"),
@@ -77,7 +77,7 @@ describe("findRepeatedSetup", () => {
   });
 
   it("needs the same tag fingerprint; untagged memories never group", () => {
-    const split = [...REPEATED.slice(0, 2), { ...REPEATED[2]!, tags: ["other"] }];
+    const split = [...REPEATED.slice(0, 2), { ...REPEATED[2], tags: ["other"] }];
     expect(findRepeatedSetup(split, NAMES, [])).toBeNull();
     expect(
       findRepeatedSetup(
@@ -86,7 +86,7 @@ describe("findRepeatedSetup", () => {
         [],
       ),
     ).toBeNull();
-    const reordered = [...REPEATED.slice(0, 2), { ...REPEATED[2]!, tags: ["weekly", "REPORTS"] }];
+    const reordered = [...REPEATED.slice(0, 2), { ...REPEATED[2], tags: ["weekly", "REPORTS"] }];
     expect(findRepeatedSetup(reordered, NAMES, [])?.itemIds).toHaveLength(3);
   });
 
