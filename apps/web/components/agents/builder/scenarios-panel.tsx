@@ -8,6 +8,7 @@ import {
   listScenarioRuns,
   listScenarios,
   scenarioFromThread,
+  untilMessageStored,
   updateScenario,
   type AgentScenario,
   type ScenarioInput,
@@ -59,6 +60,7 @@ export function ScenariosPanel({
   const [error, setError] = useState<ApiError | null>(null);
   const [editing, setEditing] = useState<Editing | null>(null);
   const [pending, setPending] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [compare, setCompare] = useState(false);
   const [target, setTarget] = useState<ScenarioRunTarget | null>(null);
   const [shown, setShown] = useState<string | null>(null);
@@ -128,7 +130,9 @@ export function ScenariosPanel({
 
   const fromTestChat = async () => {
     if (!testThreadId) return;
-    const res = await scenarioFromThread(teamId, agent.id, testThreadId);
+    setAsking(true);
+    const res = await untilMessageStored(() => scenarioFromThread(teamId, agent.id, testThreadId));
+    setAsking(false);
     if (!res.ok) {
       setError(res.error);
       return;
@@ -212,7 +216,7 @@ export function ScenariosPanel({
             Add scenario
           </Button>
           {testThreadId !== null && (
-            <Button size="sm" disabled={full} onClick={() => void fromTestChat()}>
+            <Button size="sm" disabled={full || asking} onClick={() => void fromTestChat()}>
               Save test message as scenario
             </Button>
           )}

@@ -1,0 +1,5 @@
+title: Build with chat right after opening the Agents page
+summary: Build with chat and Edit beside chat now start the conversation even when clicked while the chat is still loading, and Save test message as scenario waits for the test chat's message instead of failing.
+guide: agents/agents.md#build-an-agent-in-the-chat
+audience: member
+icon: wrench
