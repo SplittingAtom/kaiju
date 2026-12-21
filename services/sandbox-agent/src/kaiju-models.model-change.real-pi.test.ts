@@ -151,11 +151,24 @@ describe.skipIf(!PI_AVAILABLE)("model_change entries in real Pi (KOBE-279)", () 
       "user one",
       "assistant openai/gpt-fake",
       "model_change anthropic/claude-fake",
+      // Pi 1.9.1+ names the model in the system prompt: a switch also patches that section.
+      "system",
       "user two",
       "assistant anthropic/claude-fake",
       "user three",
       "assistant anthropic/claude-fake",
     ]);
+    // The patch carries only the model section, in the exact form the server accepts
+    // (`isRunModelPatch` in services/server/src/runs/run-prompt-pi.ts, KOBE-1046).
+    const patch = all.find((e) => e.parentId === all.find((m) => m.type === "model_change" && m.modelId === ANTHROPIC.gateway_model)?.id);
+    expect(patch?.message).toEqual({
+      role: "system",
+      content: "",
+      sections: {
+        model: "<model>\nYou are powered by the model anthropic/claude-fake (provider: kaiju).\n</model>",
+      },
+      timestamp: expect.any(Number),
+    });
   }, 180_000);
 
   it("a branch on another model records the switch on the new branch, after its marker (ac-2)", async () => {
@@ -174,6 +187,8 @@ describe.skipIf(!PI_AVAILABLE)("model_change entries in real Pi (KOBE-279)", () 
       "assistant openai/gpt-fake",
       "custom kaiju.branch",
       "model_change anthropic/claude-fake",
+      // Pi 1.9.1+ names the model in the system prompt: a switch also patches that section.
+      "system",
       "user two",
       "assistant anthropic/claude-fake",
     ]);
@@ -218,6 +233,8 @@ describe.skipIf(!PI_AVAILABLE)("model_change entries in real Pi (KOBE-279)", () 
       "system",
       "custom kaiju.branch",
       "model_change anthropic/claude-fake",
+      // Pi 1.9.1+ names the model in the system prompt: a switch also patches that section.
+      "system",
       "user one",
       "assistant anthropic/claude-fake",
     ]);
@@ -262,6 +279,52 @@ describe.skipIf(!PI_AVAILABLE)("model_change entries in real Pi (KOBE-279)", () 
       "user three",
       "assistant openai/gpt-fake",
     ]);
+  }, 240_000);
+
+  // KOBE-1046: a session written by Pi 1.6 has no `model` section in its system entry. On the
+  // 1.10 image the next run patches that section in (no model change: the same model), right
+  // before its prompt, in the form the server accepts there (`isRunModelPatch`).
+  it("resumes a session written before Pi 1.9.1 with one model patch before the next prompt", async () => {
+    const first = await start();
+    await run(first, RUN, "one", OPENAI);
+    const file = path.join(first.sessions, `${THREAD}.jsonl`);
+    const lines = (await readFile(file, "utf8")).split("\n").filter((l) => l.trim() !== "");
+    const older = lines.map((line) => {
+      const e = JSON.parse(line) as { message?: { role?: string; sections?: Record<string, unknown> } };
+      if (e.message?.role !== "system" || e.message.sections === undefined) return line;
+      const { model: _model, ...sections } = e.message.sections;
+      return JSON.stringify({ ...e, message: { ...e.message, sections } });
+    });
+    expect(older.join("\n")).not.toContain("<model>");
+    const firstWorkspace = first.workspace;
+    await first.close();
+    await gateway?.close();
+    h = gateway = undefined;
+
+    const second = await start();
+    await mkdir(second.sessions, { recursive: true });
+    const moved = `${older.join("\n")}\n`.replaceAll(firstWorkspace, second.workspace);
+    await writeFile(path.join(second.sessions, `${THREAD}.jsonl`), moved, { mode: 0o600 });
+    const before = await entries(second);
+    await run(second, RUN_2, "two", OPENAI, lastAssistant(before).id);
+    const all = await entries(second);
+    expect(afterSetup(branch(all, lastAssistant(all).id))).toEqual([
+      "user one",
+      "assistant openai/gpt-fake",
+      "custom kaiju.branch",
+      "system",
+      "user two",
+      "assistant openai/gpt-fake",
+    ]);
+    const patch = all.find((e) => e.parentId === all.find((m) => m.customType === "kaiju.branch")?.id);
+    expect(patch?.message).toEqual({
+      role: "system",
+      content: "",
+      sections: {
+        model: "<model>\nYou are powered by the model openai/gpt-fake (provider: kaiju).\n</model>",
+      },
+      timestamp: expect.any(Number),
+    });
   }, 240_000);
 
   it("a limits re-select on the same model records a same-model model_change (KOBE-259)", async () => {

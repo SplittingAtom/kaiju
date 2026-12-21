@@ -208,7 +208,6 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
   env.HOME = input.home;
   // PI_CODING_AGENT_DIR and KAIJU_MODEL_FILE name per-process paths: the thread adds them at spawn.
   env.PI_SKIP_VERSION_CHECK = "1";
-  env.PI_TELEMETRY = "0";
   env.PI_OFFLINE = "1";
   // Pi is a Node process the tools it runs can signal: SIGUSR1 must not open an inspector in it.
   env.NODE_OPTIONS = "--disable-sigusr1";

@@ -238,7 +238,6 @@ export class PiRpc {
       PI_CODING_AGENT_DIR: path.join(dir, "agent"),
       KAIJU_MODEL_FILE: modelFile,
       PI_OFFLINE: "1",
-      PI_TELEMETRY: "0",
       PI_SKIP_VERSION_CHECK: "1",
       KAIJU_POLICY_FD: "3",
       ...(exec === undefined ? {} : { [EXEC_FD_ENV]: String(EXEC_CHANNEL_FD) }),
