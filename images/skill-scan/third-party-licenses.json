@@ -613,7 +613,7 @@
     {
       "name": "filelock",
       "versions": [
-        "4.2.1"
+        "4.3.0"
       ],
       "ecosystem": "pypi",
       "locations": [
@@ -631,9 +631,39 @@
       ]
     },
     {
+      "name": "h2",
+      "versions": [
+        "4.4.1"
+      ],
+      "ecosystem": "pypi",
+      "locations": [
+        "python"
+      ]
+    },
+    {
+      "name": "hpack",
+      "versions": [
+        "4.2.0"
+      ],
+      "ecosystem": "pypi",
+      "locations": [
+        "python"
+      ]
+    },
+    {
       "name": "httptools",
       "versions": [
         "0.7.1"
+      ],
+      "ecosystem": "pypi",
+      "locations": [
+        "python"
+      ]
+    },
+    {
+      "name": "hyperframe",
+      "versions": [
+        "6.2.0"
       ],
       "ecosystem": "pypi",
       "locations": [
@@ -693,7 +723,7 @@
     {
       "name": "litellm",
       "versions": [
-        "1.100.5"
+        "1.109.0"
       ],
       "ecosystem": "pypi",
       "locations": [
