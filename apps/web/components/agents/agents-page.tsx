@@ -16,6 +16,7 @@ import { showTabInAddress } from "../../lib/shell/tab-address";
 import { Button, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/console";
 import { useTeamAccess } from "../admin/console-context";
 import { RosterTab } from "./roster-tab";
+import { BuildWithChat } from "./builder/beside-chat";
 
 const LABELS: Readonly<Record<AgentTab, string>> = {
   personal: "Personal",
@@ -61,7 +62,8 @@ function useAgentTab(): readonly [AgentTab, (tab: AgentTab) => void] {
  * The Agents page (KOBE-569, spec agents-roster AR1): Personal, Team and Site rosters in tabs.
  * A tab stays loaded once opened (its rows, pages and notices survive a look at another tab).
  * "New agent" always creates a personal agent; the Team tab keeps "Create for the team" for
- * builders.
+ * builders. "Build with chat" (in the panel over the chat, KOBE-1035) builds one with
+ * agent-creator in a new conversation instead.
  */
 export function AgentsPage() {
   const access = useTeamAccess();
@@ -84,6 +86,8 @@ export function AgentsPage() {
                 <Link href={CREATE_FOR_TEAM_HREF}>Create for the team</Link>
               </Button>
             )}
+            {/* KOBE-1035: a new conversation for agent-creator, its builder beside it. */}
+            <BuildWithChat />
             <Button asChild variant="primary">
               <Link href={NEW_AGENT_HREF}>New agent</Link>
             </Button>

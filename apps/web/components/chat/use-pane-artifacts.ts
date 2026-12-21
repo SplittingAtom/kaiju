@@ -14,6 +14,7 @@ import type { LiveRun } from "../../lib/chat/live";
 import { newDraftKey, type PaneId } from "../../lib/chat/panes";
 import type { FileEntry } from "../../lib/files/api";
 import { skillTabId } from "../../lib/skills/skill-tabs";
+import { agentTabId } from "../../lib/agents/agent-tabs";
 import { kaijuExtrasOf, useChatSession } from "./kaiju-runtime";
 import { useArtifactTabs, type ArtifactTabsApi } from "./use-artifact-tabs";
 import { useThreadReadOnly } from "./use-thread-read-only";
@@ -90,11 +91,31 @@ function useAgentCreated(
  * member whose run it is: a reader of a shared conversation gets no tab of a draft not theirs.
  */
 function useAgentSkillDrafts(threadId: string | undefined, onCreated: (id: string) => void) {
+  useCreatedDrafts(threadId, "skill", onCreated);
+}
+
+/**
+ * Opens the builder tab of each agent draft the agent creates on the live run of `threadId` once
+ * (KOBE-1035, agent builder 5.4: the tab opens on the first save), for the member whose run it
+ * is, as skill drafts do.
+ */
+function useAgentAgentDrafts(threadId: string | undefined, onCreated: (id: string) => void) {
+  useCreatedDrafts(threadId, "agent", onCreated);
+}
+
+function useCreatedDrafts(
+  threadId: string | undefined,
+  kind: "skill" | "agent",
+  onCreated: (id: string) => void,
+) {
   const readOnly = useThreadReadOnly();
   const created = useAuiState((s) => {
     const extras = kaijuExtrasOf(s);
     if (threadId === undefined || extras?.state.threadId !== threadId) return "";
-    return (extras.state.live?.skillDraftsCreated ?? []).join("\n");
+    const live = extras.state.live;
+    return ((kind === "skill" ? live?.skillDraftsCreated : live?.agentDraftsCreated) ?? []).join(
+      "\n",
+    );
   });
   const seen = useRef(new Set<string>());
   useEffect(() => {
@@ -102,9 +123,9 @@ function useAgentSkillDrafts(threadId: string | undefined, onCreated: (id: strin
     for (const id of created.split("\n")) {
       if (seen.current.has(id)) continue;
       seen.current.add(id);
-      onCreated(skillTabId(id));
+      onCreated(kind === "skill" ? skillTabId(id) : agentTabId(id));
     }
-  }, [created, readOnly, onCreated]);
+  }, [created, readOnly, onCreated, kind]);
 }
 
 interface ThreadList {
@@ -170,6 +191,7 @@ export function usePaneArtifacts(
   );
   const createdTitles = useAgentCreated(threadId, t.autoOpen);
   useAgentSkillDrafts(threadId, t.autoOpen);
+  useAgentAgentDrafts(threadId, t.autoOpen);
   const artifacts = useThreadArtifacts(threadId, t.prune);
   const files = useThreadFiles(threadId);
   const owner = threadId ?? newDraftKey(pane);

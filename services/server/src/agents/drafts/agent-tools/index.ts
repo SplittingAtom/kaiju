@@ -17,6 +17,8 @@ import { dryRunForAgent } from "./dry-run.js";
 import { editForAgent } from "./edit.js";
 import { compareModelsForAgent, usageForAgent } from "./insights.js";
 import { readForAgent } from "./read.js";
+import { recordAgentDraftSaved, savedPayload } from "./saved-event.js";
+import { WIRE_DEFAULTS } from "../../../sandbox-wire/constants.js";
 import { testForAgent, type AgentTestDeps } from "./test-prompt.js";
 
 export type { AgentToolOutcome, AgentToolTarget } from "./authorize.js";
@@ -63,6 +65,8 @@ export interface AgentDraftAgentToolOptions {
   readonly registry: ToolRegistry;
   /** The gateway client for the dry run (absent: dry runs answer `unavailable`). */
   readonly serverCalls?: ServerCallClient | undefined;
+  /** The run's event cap (`agent.draft_saved` stays clear of it). */
+  readonly runMaxEvents?: number;
 }
 
 const unavailable = (what: string) =>
@@ -76,6 +80,7 @@ export function createAgentDraftAgentTools(
   let waits: { waitMs?: number; pollMs?: number } = {};
   let scenarios: ScenarioTools | undefined;
   let orbit: OrbitTools | undefined;
+  const runMaxEvents = options.runMaxEvents ?? WIRE_DEFAULTS.runMaxEvents;
 
   async function dispatch(ctx: AgentToolContext, frame: AgentDraftToolFrame) {
     switch (frame.tool) {
@@ -83,8 +88,13 @@ export function createAgentDraftAgentTools(
         const s = scenarios;
         return readForAgent(ctx, frame.input, s ? (agent) => s.list(ctx, agent.id) : undefined);
       }
-      case "edit_agent_draft":
-        return editForAgent(ctx, frame.input);
+      case "edit_agent_draft": {
+        const out = await editForAgent(ctx, frame.input);
+        // KOBE-1035: the server's record of the save or proposal, for the web's card and tab.
+        const saved = savedPayload(frame.tool_call_id, frame.input, out);
+        if (saved) await recordAgentDraftSaved(db, runMaxEvents, ctx, saved);
+        return out;
+      }
       case "edit_agent_scenarios":
         if (!(await editableAgent(ctx, frame.input.agent_id)))
           return refused("not_found", AGENT_NOT_FOUND);

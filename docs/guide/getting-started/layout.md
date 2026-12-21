@@ -154,7 +154,7 @@ conversation that has that file's tab open.
 ## The artifact column
 
 The centre column, between the rail and the conversation, holds tabs for things you open: files
-from the Files panel, artifacts the agent made, app cards, notebooks and skill drafts. Each
+from the Files panel, artifacts the agent made, app cards, notebooks, skill drafts and agent drafts. Each
 conversation remembers its own tabs, in this browser, and the column shows those of the
 conversation on screen (of both, with [two conversations at once](#two-conversations-at-once)). It
 keeps up to 20 tabs per conversation. Show or hide it with **Show or hide the
@@ -174,6 +174,17 @@ keep talking to the agent. It opens by itself when the agent starts a draft in y
 (after **Make a skill from this** or `/skill`), or from **Open beside chat** on the agent's
 **Skill draft saved** card and on the Skills page. The agent's changes show in it at once, with a
 diff and **Undo**.
+
+An agent you build or edit opens as the
+[agent builder](../agents/agents.md#the-agent-builder-beside-the-chat): a tab named after the
+agent (a robot on the collapsed strip) with the same five sections as the full editor (Overview,
+Instructions, Capabilities, Test, History), at the column's width. It opens by itself on the first
+save after `/agent`, from **Open beside chat** or **Review in builder** on the agent's **Agent
+draft** card, and from **Edit beside chat** on the Agents page or in the full editor. **Open full
+editor** switches to the Agents page editor of the same draft. Below 820 pixels wide it is a
+full-screen sheet with **Back to chat** at the top, which counts the changes Kaiju made while you
+were back in the conversation; the sections are tabs you move between with the arrow keys, Home
+and End, and focus starts on the agent's name.
 
 Files and artifacts are for different things. A page or document you will want changed, such as an
 HTML itinerary or a Markdown report, is one file in My files: the agent opens it here and changes

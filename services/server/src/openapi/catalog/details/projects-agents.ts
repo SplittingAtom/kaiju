@@ -685,6 +685,30 @@ export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
       obj({ agents: arr(runnableAgent), nextCursor: nullable(str) }),
     ),
   },
+  "get /v1/agents/draft-saves": {
+    query: { threadId: { ...uuid, description: "The conversation." } },
+    requiredQuery: ["threadId"],
+    response: untyped(
+      "AgentDraftSaveList",
+      obj({
+        saves: arr(
+          obj({
+            tool_call_id: str,
+            "agent_id?": uuid,
+            name: str,
+            status: oneOfStrings("created", "updated", "proposal"),
+            "proposal?": obj({
+              "slug?": str,
+              frontmatter: obj({}),
+              prompt: str,
+              memory: nullable(str),
+            }),
+          }),
+        ),
+      }),
+    ),
+    errors: ["404"],
+  },
 };
 
 // -------------------------------------------------------------------------------- Site: gallery

@@ -276,6 +276,12 @@ export const projectsAgentsAreas: readonly CatalogArea[] = [
         "Team admins.",
       ],
       ["get", "/v1/agents/runnable", "List the agents the member can start a chat with"],
+      [
+        "get",
+        "/v1/agents/draft-saves",
+        "List the agent drafts and proposals a conversation's agent saved",
+        "The server's record of edit_agent_draft (agent.draft_saved): the Agent draft cards read it.",
+      ],
     ],
   },
   {

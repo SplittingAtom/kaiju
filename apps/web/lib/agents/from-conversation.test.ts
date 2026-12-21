@@ -3,7 +3,9 @@ import type { ChatApi } from "../chat/api";
 import {
   FROM_CONVERSATION_AGENT_PROMPT,
   IN_THREAD_AGENT_PROMPT,
+  editAgentPrompt,
   startAgentConversation,
+  startAgentWithChat,
   startAgentInThread,
 } from "./from-conversation";
 
@@ -63,5 +65,42 @@ describe("startAgentConversation (a conversation the member can only read)", () 
     const res = await startAgentConversation({ api, prefill: vi.fn() }, { title: "T" });
     expect(res.ok).toBe(false);
     expect(api.createThread).not.toHaveBeenCalled();
+  });
+});
+
+describe("startAgentWithChat (KOBE-1035: Build with chat, Edit beside chat)", () => {
+  const A = "0b6f1c9e-2d4a-4e7b-9c3f-1a2b3c4d5e6f";
+
+  it("Build with chat: a new Kaiju conversation with the interview request, no tab yet", async () => {
+    const api = fakeApi([{ id: "a-kaiju", galleryKey: "kaiju" }]);
+    const prefill = vi.fn();
+    const openTab = vi.fn();
+    const res = await startAgentWithChat({ api, prefill, openTab }, {});
+    expect(res.ok).toBe(true);
+    expect(api.createThread).toHaveBeenCalledWith("Build an agent", null, {
+      agentId: "a-kaiju",
+      test: false,
+    });
+    expect(prefill).toHaveBeenCalledWith("w-1", IN_THREAD_AGENT_PROMPT);
+    expect(openTab).not.toHaveBeenCalled();
+    expect(api.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("Edit beside chat: the agent's tab beside the new conversation, told which agent it edits", async () => {
+    const api = fakeApi([{ id: "a-kaiju", galleryKey: "kaiju" }]);
+    const prefill = vi.fn();
+    const openTab = vi.fn();
+    await startAgentWithChat({ api, prefill, openTab }, { agentId: A, name: "Reporter" });
+    expect(api.createThread).toHaveBeenCalledWith("Edit agent: Reporter", null, {
+      agentId: "a-kaiju",
+      test: false,
+    });
+    expect(openTab).toHaveBeenCalledWith("w-1", A);
+    const text = prefill.mock.calls[0]?.[1] as string;
+    expect(text).toBe(editAgentPrompt({ id: A, name: "Reporter" }));
+    expect(text).toMatch(/agent-creator/);
+    expect(text).toContain(A);
+    expect(text).toMatch(/read_agent_draft/);
+    expect(api.sendMessage).not.toHaveBeenCalled();
   });
 });

@@ -203,8 +203,39 @@ them. Dry runs show on the **Usage** page as **Agent dry runs**.
 **Make an agent from this conversation** (in the conversation's menu) proposes an agent from how
 you set up this conversation: your own instructions, the skills and connector tools used, and the
 model. It never carries file contents, tool results or other people's messages. You see the
-proposed agent before anything is saved. In a conversation shared with you read-only, both
-actions open a new conversation instead.
+proposed agent before anything is saved: a **Proposed agent** card lists its description, model,
+starters, skills, connectors, tools, approval mode, memory and instructions, with **Save draft**
+(it becomes your personal draft and opens beside the chat) and **Discard**. In a conversation
+shared with you read-only, both actions open a new conversation instead.
+
+On the Agents page, **Build with chat** (next to **New agent**) starts a new conversation with the
+agent-creator request in the composer, ready to send.
+
+### The agent builder beside the chat
+
+The agent draft opens as a tab in the [artifact
+column](../getting-started/layout.md#the-artifact-column), with the same Overview, Instructions,
+Capabilities, Test and History sections as the full editor. The **Agent draft saved** card under
+the agent's first save has **Open beside chat**; later saves show **Agent draft updated** with
+**Review in builder**. To work on an agent you already have, choose **Edit beside chat** on its row
+menu on the Agents page or at the top of its editor: a new conversation opens with the builder
+beside it and a request in the composer that tells Kaiju which agent you are editing (it is the
+same draft, not a copy). **Open full editor** in the tab goes back to the full-width editor.
+
+- Kaiju's changes appear as they land, named ("Kaiju changed Instructions"), with **Undo**. If you
+  save while Kaiju's turn is changing the draft, your change waits and is applied when the turn
+  ends.
+- The helpers put a request in the composer for you to check and send: **Review prompt** and
+  **Suggest starters** (Instructions), **Tighten tools from tests** and **Compare models**
+  (Capabilities), **Suggest scenarios** (Test). Each change they lead to is a revision you can
+  undo.
+- Overview suggests up to six icons from the agent's name, role and description (**Suggested**);
+  one click sets one. Once the agent is published, **Schedule this agent** opens **My schedules**
+  with a new schedule for it.
+- Publish with **Publish…** in the tab, as in the full editor.
+
+On a narrow screen the builder is a full-screen sheet: **Back to chat** returns to the
+conversation and shows how many changes Kaiju made since you last looked.
 
 ## Share an agent with a team or the site
 
@@ -239,7 +270,8 @@ is. An agent bound to a team (a fork of that team's content) can only be adopted
 
 A schedule sends a prompt to one of your agents at set times; its runs appear as conversations.
 Open **My schedules** from the profile menu at the right end of the top bar (or `/schedules`;
-`/me/schedules`): **Your schedules (N)** lists them first. The **+** beside the heading (**New
+`/me/schedules`), or **Schedule this agent** in a published agent's Overview, which opens the form
+with the agent chosen: **Your schedules (N)** lists them first. The **+** beside the heading (**New
 schedule**) opens the form in a side panel from the right: pick the **Agent**, write the
 **Prompt**, choose how it **Repeats** (or a cron expression) and the time zone, and optionally
 **Email me when a run ends**, then **Save schedule**. Press a schedule's prompt to see its details

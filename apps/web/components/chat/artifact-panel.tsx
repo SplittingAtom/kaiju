@@ -12,7 +12,7 @@
  * State: `artifact-state.tsx`.
  */
 import { useAui, useAuiState } from "@assistant-ui/react";
-import { AppWindowIcon, FileIcon, SparklesIcon, WandSparklesIcon } from "lucide-react";
+import { AppWindowIcon, BotIcon, FileIcon, SparklesIcon, WandSparklesIcon } from "lucide-react";
 import {
   useCallback,
   useContext,
@@ -38,6 +38,8 @@ import { useAppComposer } from "../apps/use-app-composer";
 import { isAppTab, type AppTabSpec } from "../../lib/apps/app-tabs";
 import { draftIdOfTab } from "../../lib/skills/skill-tabs";
 import { SkillBuilderTab } from "../skills/builder/skill-builder-tab";
+import { agentIdOfTab } from "../../lib/agents/agent-tabs";
+import { AgentBuilderTab } from "../agents/builder/agent-builder-tab";
 import { ErrorNotice } from "../admin/error-notice";
 import { ArtifactResizeHandle } from "../shell/artifact-resize";
 import { useColumns } from "../shell/column-state";
@@ -257,6 +259,8 @@ function useTabTitles(open: readonly string[]) {
     const title = path === null ? panel?.appTabs.get(id)?.app.title : fileName(path);
     // A skill builder (KOBE-963) is named by its draft once loaded.
     if (draftIdOfTab(id) !== null) return { id, title: loaded[id] ?? "Skill draft" };
+    // An agent builder (KOBE-1035) likewise, by its agent's name.
+    if (agentIdOfTab(id) !== null) return { id, title: loaded[id] ?? "Agent draft" };
     return {
       id,
       title:
@@ -410,9 +414,10 @@ function AppTab({ spec }: { readonly spec: AppTabSpec }) {
 
 const COLUMN_ID = "kaiju-artifact-column";
 
-/** A text field, menu or editor inside a skill builder tab: its Escape is its own. */
+/** A text field, menu or editor inside a skill or agent builder tab: its Escape is its own. */
 function inBuilderField(target: EventTarget | null): boolean {
-  if (!(target instanceof Element) || !target.closest("[data-skill-builder]")) return false;
+  if (!(target instanceof Element) || !target.closest("[data-skill-builder], [data-agent-builder]"))
+    return false;
   return target.matches("input, textarea, select, [contenteditable], [contenteditable] *");
 }
 
@@ -449,6 +454,50 @@ function SkillTab({
     />
   );
 }
+/**
+ * An agent builder's tab (KOBE-1035): the agent's draft beside the chat in the shared editor,
+ * named by the agent. Its helpers and Ask Kaiju put requests in this conversation's composer.
+ */
+function AgentTab({
+  id,
+  agentId,
+  onTitle,
+}: {
+  readonly id: string;
+  readonly agentId: string;
+  readonly onTitle: (id: string, title: string) => void;
+}) {
+  const session = useChatSession();
+  const panel = useArtifactPanel();
+  const closeTab = panel?.closeTab;
+  const title = useCallback((name: string) => onTitle(id, name), [id, onTitle]);
+  const close = useCallback(() => closeTab?.(id), [closeTab, id]);
+  const threadId = useKaijuExtras()?.state.threadId ?? null;
+  const ask = useCallback(
+    (text: string) =>
+      threadId !== null && session.composerInserts.request(threadId, text, "the agent builder"),
+    [session, threadId],
+  );
+  const asSheet = artifactAsSheet(useShellBand()) && panel !== null;
+  const shown = panel?.sheetOpen === true && panel.openId === id;
+  const back = panel?.hideSheet;
+  const sheet = useMemo(
+    () => (asSheet && back ? { shown, back } : undefined),
+    [asSheet, shown, back],
+  );
+  return (
+    <AgentBuilderTab
+      teamId={session.teamId}
+      agentId={agentId}
+      titleId={artifactTitleId(id)}
+      onTitle={title}
+      onClose={close}
+      ask={ask}
+      sheet={sheet}
+    />
+  );
+}
+
 const TOGGLE_KEYS = command("collapse-artifacts").shortcut;
 
 /** A tab's icon on the collapsed strip: a file, an app, a skill builder or an artifact. */
@@ -459,7 +508,9 @@ function TabIcon({ id }: { readonly id: string }) {
       ? FileIcon
       : draftIdOfTab(id) !== null
         ? WandSparklesIcon
-        : SparklesIcon;
+        : agentIdOfTab(id) !== null
+          ? BotIcon
+          : SparklesIcon;
   return <Icon className="size-4" aria-hidden />;
 }
 
@@ -556,7 +607,7 @@ export function ArtifactPanel({
     if (event.key !== "Escape" || event.defaultPrevented || collapsed) return;
     // Escape in the file editor stays there: it never closes the tab being edited (KOBE-463).
     if ((event.target as Element | null)?.closest?.("[data-kaiju-code-editor]")) return;
-    // Nor in a field of the skill builder (KOBE-963).
+    // Nor in a field of the skill builder (KOBE-963) or the agent builder (KOBE-1035).
     if (inBuilderField(event.target)) return;
     event.stopPropagation();
     if (sheet) {
@@ -636,6 +687,8 @@ export function ArtifactPanel({
               ) : null
             ) : draftIdOfTab(id) !== null ? (
               <SkillTab id={id} draftId={draftIdOfTab(id) as string} onTitle={onTitle} />
+            ) : agentIdOfTab(id) !== null ? (
+              <AgentTab id={id} agentId={agentIdOfTab(id) as string} onTitle={onTitle} />
             ) : path === null ? (
               <PanelContent
                 id={id}
