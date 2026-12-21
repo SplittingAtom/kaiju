@@ -80,7 +80,7 @@ export async function world(): Promise<World> {
   const alice = await fx.person("alice");
   const bob = await fx.person("bob");
   const carol = await fx.person("carol");
-  const team = await fx.team(`c-${randomBytes(3).toString("hex")}`, admin, [alice, bob, carol]);
+  const team = await fx.team(`c-${randomBytes(8).toString("hex")}`, admin, [alice, bob, carol]);
   await fx.admin.query(
     `UPDATE team_members SET role = 'contributor' WHERE team_id = $1 AND user_id = $2`,
     [team, alice.id],
