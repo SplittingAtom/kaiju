@@ -104,10 +104,13 @@ unsaved edits.
 
 Who owns an agent is set when it is created: **New agent** and every agent built in a conversation
 start personal, **Create for the team** starts team-owned. Contributors and team admins can make
-one of their personal agents team-owned before its first publish, through the API (`POST
-/v1/agents/<id>/make-team-owned`): it keeps its id, revisions, pending changes and scenarios, its
-open builder tabs keep working, and builders and admins of the Workspace see the draft from then
-on. It is one way, and the editor has no button for it.
+one of their personal agents team-owned before its first publish: **Make team-owned…** next to
+**Owner** in **Overview** (in the full editor and beside the chat). It says, and asks you to
+confirm, that "Builders and admins in <Workspace> will see this draft". The agent keeps its id,
+revisions, pending changes and scenarios, its open builder tabs keep working, and from then on its
+creator and the Workspace's admins edit it. It is one way. Save your changes first (the button
+waits while the editor has unsaved edits); it is refused while Kaiju's turn is changing the draft,
+for an agent on a roster or with a pending transfer.
 
 **Allowed tools** limits the agent; Kaiju's server refuses every call the list rules out, whatever
 the approval mode:
@@ -295,6 +298,9 @@ of the same draft.
   changes** and **Undo** (Undo waits until Kaiju's turn ends). All its changes in one turn are one
   revision in **History**. If you save while Kaiju's turn is changing the draft, your change waits
   ("your changes to Starters apply when its turn ends") and is applied when the turn ends.
+- Kaiju sees your edits: at its next turn in the conversation it is told which settings you (or a
+  co-editor) changed since it last read the draft, and rereads it before changing it again, so it
+  keeps your changes.
 - The helpers put a request in the composer for you to check and send: **Review prompt** and
   **Suggest starters** (Instructions), **Tighten tools from tests** and **Compare models**
   (Capabilities), **Suggest scenarios** (Test). Each change they lead to is a revision you can
@@ -308,6 +314,7 @@ of the same draft.
 - When the agent needs a skill that doesn't exist yet, Kaiju can start a skill draft: the skill
   builder opens as a tab right beside the agent's tab. Once you save a version of the skill, Kaiju
   can add it to the agent (see [Skills](skills.md)).
+- **Make team-owned…** in Overview works here too (see [Create an agent](#create-an-agent)).
 - Overview suggests up to six icons from the agent's name, role and description (**Suggested**);
   one click sets one. Once the agent is published, **Schedule this agent** opens **My schedules**
   with a new schedule for it.

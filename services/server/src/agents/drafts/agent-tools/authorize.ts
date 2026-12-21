@@ -117,7 +117,7 @@ export const AGENT_NOT_FOUND =
 
 /** An agent the member may edit (AB-1), and where it lives; null otherwise (no oracle). */
 export async function editableAgent(
-  ctx: AgentToolContext,
+  ctx: Pick<AgentToolContext, "db" | "teamId" | "userId" | "role">,
   agentId: string,
 ): Promise<{ readonly agent: AgentRecord; readonly location: AgentLocation } | null> {
   const agent = await findVisibleAgent(ctx.db, { teamId: ctx.teamId, userId: ctx.userId }, agentId);

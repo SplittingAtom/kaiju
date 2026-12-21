@@ -161,6 +161,18 @@ export const saveTeamAgent = (
     errorDetails: true,
   });
 
+/**
+ * Make team-owned (KOBE-1045, Agent builder 5.12, AB-10): the caller's never-published personal
+ * draft becomes an agent of the active Workspace, keeping its id (one way). Contributors and Team
+ * admins; refused after the first publish, on a roster, with a pending transfer, or while Kaiju's
+ * turn holds the draft.
+ */
+export const makeAgentTeamOwned = (
+  teamId: string,
+  id: string,
+): Promise<ApiResult<AgentDetailSaved>> =>
+  apiRequest(`/v1/agents/${enc(id)}/make-team-owned`, { method: "POST", teamId });
+
 export const publishTeamAgent = (
   teamId: string,
   agent: Pick<AgentSummary, "id" | "revision">,

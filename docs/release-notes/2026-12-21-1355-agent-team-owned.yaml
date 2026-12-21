@@ -1,0 +1,5 @@
+title: Make an agent draft team-owned, and Kaiju sees your edits
+summary: The agent builder's Overview has Make team-owned for your never-published personal draft (it asks first; builders and admins in the Workspace then see it). Kaiju's next turn is told which settings you changed in the draft.
+guide: agents/agents.md#the-agent-builder-beside-the-chat
+audience: member
+icon: bot

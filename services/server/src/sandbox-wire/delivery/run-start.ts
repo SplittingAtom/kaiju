@@ -5,6 +5,7 @@ import {
   type ServerToSandboxFrame,
 } from "@kaiju/protocol/sandbox-wire";
 import {
+  CAPABILITY_AGENT_DRAFT_TOOLS,
   CAPABILITY_APP_CARDS,
   CAPABILITY_FILE_EDITS,
   CAPABILITY_KAIJU_NAMES,
@@ -17,8 +18,8 @@ import {
 import { loadRunGitContext } from "../../git/sandbox-git.js";
 import { runGitRepo } from "../../git/working-copy.js";
 import { untoldNotes, type AgentNotes } from "../../sync-conflicts/store.js";
-import { untoldDraftChanges } from "../../skills/drafts/agent-tools/changes.js";
 import type { CommandRow } from "../commands.js";
+import { runAgentDraftChanges, runSkillDraftChanges, type DraftTold } from "./draft-notes.js";
 import type { DeliveryEnv } from "./env.js";
 import { memoryPlan, runStartMemory, type MemoryRecord } from "./memory-plan.js";
 
@@ -28,16 +29,14 @@ export interface RunStartHooks {
   recordMemory(pending: MemoryRecord): void;
   /** Sync conflict ids the start carried, marked told on acceptance (KOBE-492). */
   conflictsCarried(ids: readonly string[]): void;
-  /** Skill drafts whose members' changes the start carried, marked told on acceptance (KOBE-962). */
+  /**
+   * Skill (KOBE-962) and agent (KOBE-1045) drafts whose members' changes the start carried,
+   * marked told on acceptance. Called once per start.
+   */
   draftChangesCarried(drafts: readonly DraftTold[]): void;
 }
 
-/** A draft and the revision the agent in conversation `thread_id` is told about. */
-export interface DraftTold {
-  readonly draft_id: string;
-  readonly thread_id: string;
-  readonly rev: number;
-}
+export type { DraftTold };
 
 /**
  * The `run.start` as this agent may take it (KOBE-707: moved out of delivery.ts): the member's
@@ -104,17 +103,26 @@ export async function prepareRunStart(
       hooks.conflictsCarried(notes.ids);
     }
   }
-  // Members' changes to this conversation's skill drafts since its agent saw them (KOBE-962,
-  // SB-10): marked told once the sandbox accepts the run.
+  // Members' changes to this conversation's skill drafts (KOBE-962, SB-10) and agent drafts
+  // (KOBE-1045, AB-11) since its agent saw them: marked told once the sandbox accepts the run.
+  const told: DraftTold[] = [];
   if (!evalSandbox && host.hasCapability(CAPABILITY_SKILL_DRAFT_TOOLS)) {
-    const notes = await runDraftChanges(env, row.threadId);
+    const notes = await runSkillDraftChanges(env, row.threadId);
     if (notes.length > 0) {
       out = { ...out, skill_draft_changes: notes } as ServerToSandboxFrame;
-      hooks.draftChangesCarried(
-        notes.map((n) => ({ draft_id: n.draft_id, thread_id: row.threadId, rev: n.rev })),
-      );
+      for (const n of notes)
+        told.push({ kind: "skill", draft_id: n.draft_id, thread_id: row.threadId, rev: n.rev });
     }
   }
+  if (!evalSandbox && host.hasCapability(CAPABILITY_AGENT_DRAFT_TOOLS)) {
+    const notes = await runAgentDraftChanges(env, row.threadId);
+    if (notes.length > 0) {
+      out = { ...out, agent_draft_changes: notes } as ServerToSandboxFrame;
+      for (const n of notes)
+        told.push({ kind: "agent", draft_id: n.agent_id, thread_id: row.threadId, rev: n.rev });
+    }
+  }
+  if (told.length > 0) hooks.draftChangesCarried(told);
   // Git identity and connected organizations (KOBE-764): only for agents that write the tools'
   // git config, never for eval sandboxes (no member workspace, the same for every member).
   const { git: _git, ...withoutGit } = out as RunStartFrame;
@@ -160,17 +168,6 @@ async function runConflicts(env: DeliveryEnv, threadId: string): Promise<AgentNo
   } catch (err) {
     env.host.log.warn({ err }, "run.start.sync_conflicts could not be read; sent without it");
     return { ids: [], conflicts: [] };
-  }
-}
-
-/** `run.start.skill_draft_changes`; a failed read means no note (the drafts stay untold). */
-async function runDraftChanges(env: DeliveryEnv, threadId: string) {
-  try {
-    const { teamId, userId } = env.host.target;
-    return [...(await untoldDraftChanges(env.ctx.db, { teamId, userId }, threadId)).notes];
-  } catch (err) {
-    env.host.log.warn({ err }, "run.start.skill_draft_changes could not be read; sent without it");
-    return [];
   }
 }
 

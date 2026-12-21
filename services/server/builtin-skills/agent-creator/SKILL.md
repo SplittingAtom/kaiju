@@ -40,7 +40,8 @@ New drafts are personal; the user can make one team-owned in the builder.
 - `read_agent_draft` with `agent_id` gives the draft at its `rev`. Use `include` for more:
   `prompt`, `capabilities`, `pending` (changes waiting for the user), `versions`, `scenarios`,
   and `options` (the models, skills, connectors with their tools and approval modes the user may
-  choose here). Read before you change, and again when the user says they changed something.
+  choose here). Read before you change, and again when the user says they changed something
+  or a Kaiju notice at the start of your turn lists their changes to the draft (keep them).
 - `edit_agent_draft` with `agent_id` and the `rev` you read, a one-line `summary` and `changes`.
   Patch the instructions with `prompt: {patch: [{old_text, new_text}]}` (each `old_text` found
   exactly once) or replace them whole. `null` clears a field. If the answer says

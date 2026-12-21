@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_DRAFT_AGENT_TOOLS,
+  AGENT_DRAFT_CHANGES_AGENTS_MAX,
+  AGENT_DRAFT_CHANGES_SUMMARIES_MAX,
+  AGENT_DRAFT_NOTE_FIELDS,
+  agentDraftChangeNoteSchema,
   agentDraftSavedPayloadSchema,
   agentDraftAgentToolsRequestSchema,
   dryRunAgentDraftInputSchema,
@@ -11,6 +15,7 @@ import {
 import { BUILTIN_TOOLS } from "./tools.js";
 import { agentDraftToolFrameSchema } from "./sandbox-wire/agent-draft-agent-frames.js";
 import { kaijuToolsRequestSchema } from "./artifacts.js";
+import { runStartFrameSchema } from "./sandbox-wire/frames/run.js";
 
 const AGENT = "7a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7";
 
@@ -132,5 +137,35 @@ describe("agent.draft_saved payload (KOBE-1035)", () => {
       ok({ tool_call_id: "c1", agent_id: AGENT_ID, name: "X", status: "created", proposal }),
     ).toBe(false);
     expect(ok({ tool_call_id: "c1", name: "X", status: "proposal" })).toBe(false);
+  });
+});
+
+describe("run.start.agent_draft_changes (KOBE-1045, AB-11)", () => {
+  const note = {
+    agent_id: AGENT,
+    name: "Weekly report",
+    rev: 7,
+    fields: ["starters", "prompt", "scenarios"],
+    summaries: ["Changed Starters, Instructions"],
+  };
+  const shape = runStartFrameSchema.shape.agent_draft_changes;
+
+  it("carries fields and summaries, never values", () => {
+    expect(shape.safeParse([note]).success).toBe(true);
+    expect(agentDraftChangeNoteSchema.safeParse(note).success).toBe(true);
+    expect(shape.safeParse([{ ...note, prompt: "the new prompt" }]).success).toBe(false);
+  });
+
+  it("names only draft fields and keeps the lists short", () => {
+    expect(shape.safeParse([{ ...note, fields: ["secrets"] }]).success).toBe(false);
+    expect(
+      shape.safeParse([
+        { ...note, summaries: Array(AGENT_DRAFT_CHANGES_SUMMARIES_MAX + 1).fill("x") },
+      ]).success,
+    ).toBe(false);
+    expect(shape.safeParse(Array(AGENT_DRAFT_CHANGES_AGENTS_MAX + 1).fill(note)).success).toBe(
+      false,
+    );
+    expect(AGENT_DRAFT_NOTE_FIELDS).toContain("tools.allow");
   });
 });

@@ -216,6 +216,8 @@ export class ThreadManager {
           this.#options.stateFolderNotice,
           // KOBE-962: only for an agent that announced `skill_draft_tools`.
           this.#options.skillDraftAgentTools ? frame.skill_draft_changes : undefined,
+          // KOBE-1045: only for an agent that announced `agent_draft_tools`.
+          this.#options.agentDraftTools ? frame.agent_draft_changes : undefined,
         );
         // Git identity and connected organizations (KOBE-764): the tools' git config.
         await thread.attachGit(frame.git);
