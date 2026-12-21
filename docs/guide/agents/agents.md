@@ -275,8 +275,11 @@ scenario run or an Orbit run it only shows the estimate: you start those yoursel
 **What it costs.** Everything is charged to you, against your budget in the current Workspace. The
 interview, test chats, test prompts and the helpers are normal turns of the conversation. A dry run
 is one model call (**Agent dry runs** on the **Usage** page). Scenario runs show an estimate and
-start only when you click **Run**; Orbit runs only when you publish a version that needs one (see
-[The Orbit safety check](#the-orbit-safety-check)).
+start only when you click **Run**. An Orbit run shows its estimate on the button that starts it
+(**Run Orbit and publish v2 (≈ $0.12, ≈ 4 min)** in **Publish…**, or **Run Orbit on v2** when
+sharing a version that has no check yet) and runs only when you click it; it shows on the **Usage**
+page as **Orbit safety checks**, and the agent's test scenarios with an expected behaviour run in it
+too (see [The Orbit safety check](#the-orbit-safety-check)).
 
 ### The agent builder beside the chat
 

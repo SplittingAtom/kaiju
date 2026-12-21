@@ -17,7 +17,8 @@ import { panelOf } from "./support/panel.js";
  *    outcome. Kaiju's looser approval mode waits under Pending changes until Confirm; Publish… of
  *    v2 then needs Orbit: where the site has no Orbit evaluator (or the run scores below the
  *    minimum) the Site owner publishes anyway with a reason, else Run Orbit and publish confirms
- *    the run and the spec waits for it. On a narrow window the builder is a sheet with Back to chat.
+ *    the run (its estimate on the button, KOBE-1038) and the spec waits for it. On a narrow
+ *    window the builder is a sheet with Back to chat.
  * 2. Make an agent from this conversation: a Proposed agent card, nothing saved until Save draft,
  *    which opens the builder.
  * 3. No model turns: Build with chat on the Agents page and Edit beside chat in the full editor
@@ -195,6 +196,8 @@ async function publish(
       await dialog.getByLabel(/^Reason for publishing/).fill(OVERRIDE_REASON);
       await dialog.getByRole("button", { name: `Publish v${n} anyway`, exact: true }).click();
     } else {
+      // KOBE-1038: the button names the run's estimate; clicking it confirms the run.
+      await expect(orbit).toHaveText(/\(.*≈ \d+ min\)$/);
       await orbit.click();
     }
     await expect(dialog).toBeHidden({ timeout: SHELL_TIMEOUT_MS });
