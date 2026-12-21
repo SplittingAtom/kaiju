@@ -34,6 +34,31 @@ describe("context.omitted (KOBE-77)", () => {
     expect(replayed.notices).toHaveLength(1);
     expect(applyRunEvents(newLiveRun(RUN), events).run.notices).toEqual(first.notices);
   });
+
+  it("KOBE-1044: a run whose items were all shown before adds no notice; one new item does", () => {
+    seq = 0;
+    const repeated = {
+      kind: "skill",
+      name: "sql-helper",
+      reason: "blocklisted",
+      repeated: true,
+    } as const;
+    const started = () =>
+      ev("run.started", { thread_id: THREAD, agent_id: null, agent_version: null });
+    const none = applyRunEvents(newLiveRun(RUN), [
+      started(),
+      ev("context.omitted", { items: [repeated] }),
+    ]).run;
+    expect(none.notices).toEqual([]);
+    seq = 0;
+    const some = applyRunEvents(newLiveRun(RUN), [
+      started(),
+      ev("context.omitted", {
+        items: [repeated, { kind: "connector", name: "github", reason: "not_user_connected" }],
+      }),
+    ]).run;
+    expect(some.notices.map((n) => n.type)).toEqual(["context.omitted"]);
+  });
 });
 
 describe("tool.progress (KOBE-985)", () => {

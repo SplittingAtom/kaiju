@@ -373,8 +373,10 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
     }
     case "steer.applied":
     case "memory.updated":
-    case "context.omitted":
       return notice(next, event);
+    // KOBE-1044 (OM-2): a run whose items the conversation already showed adds no notice.
+    case "context.omitted":
+      return event.payload.items.some((i) => i.repeated !== true) ? notice(next, event) : next;
     // KOBE-442: the save_skill_draft card reads the server's record of saves, not the stream.
     // KOBE-963: a draft the run created opens its builder in the artifact column.
     case "skill.draft_saved": {
