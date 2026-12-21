@@ -117,6 +117,12 @@ export function teamAccountArea(k: FakeCore, req: FakeRequest): FakeAnswer {
       saves: k.skillDraftSaves.get(url.searchParams.get("threadId") ?? "") ?? [],
     });
   }
+  // KOBE-1035: the server's record of edit_agent_draft saves and proposals.
+  if (url.pathname === "/v1/agents/draft-saves" && method === "GET") {
+    return json(200, {
+      saves: k.agentDraftSaves.get(url.searchParams.get("threadId") ?? "") ?? [],
+    });
+  }
   if (url.pathname === "/v1/team/context-starters/hide") {
     if (method === "PUT") {
       const hidden = (req.body as { hidden?: unknown } | undefined)?.hidden;

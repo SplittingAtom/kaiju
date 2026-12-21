@@ -29,6 +29,10 @@ export interface EditorSlots {
   readonly slugField?: ReactNode;
   /** Owner and status (Overview); absent before the agent exists. */
   readonly standing?: AgentStanding | undefined;
+  /** Beside the status (Overview): Schedule this agent (KOBE-1035). */
+  readonly standingActions?: ReactNode;
+  /** Above the Instructions fields: the helpers beside a chat (KOBE-1035). */
+  readonly instructionsTop?: ReactNode;
   /** Above the Capabilities fields: the pending changes to confirm (spec 5.5). */
   readonly capabilitiesTop?: ReactNode;
   /** Below the Capabilities fields: memory, skill versions and the like. */
@@ -103,18 +107,24 @@ export function AgentEditor({
         readOnly={readOnly}
         slugField={slots.slugField}
         standing={slots.standing}
+        standingActions={slots.standingActions}
         onChange={onFormChange}
       />,
     ),
-    instructions: fields(
-      <InstructionsFields
-        form={form}
-        prompt={prompt}
-        errors={errors}
-        readOnly={readOnly}
-        onChange={onFormChange}
-        onPromptChange={onPromptChange}
-      />,
+    instructions: (
+      <>
+        {slots.instructionsTop}
+        {fields(
+          <InstructionsFields
+            form={form}
+            prompt={prompt}
+            errors={errors}
+            readOnly={readOnly}
+            onChange={onFormChange}
+            onPromptChange={onPromptChange}
+          />,
+        )}
+      </>
     ),
     capabilities: (
       <>

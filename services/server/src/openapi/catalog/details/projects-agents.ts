@@ -40,6 +40,11 @@ import {
 } from "../../../agents/schemas.js";
 import { bodySchema as galleryEvalBodySchema } from "../../../routes/site-gallery.js";
 import {
+  agentSuggestionAnswerSchema,
+  agentSuggestionCheckSchema,
+  agentSuggestionSettingSchema,
+} from "../../../routes/me-agent-suggestions.js";
+import {
   scenarioCreateSchema,
   scenarioEstimateSchema,
   scenarioFromThreadSchema,
@@ -725,6 +730,59 @@ export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
       "RunnableAgentPage",
       obj({ agents: arr(runnableAgent), nextCursor: nullable(str) }),
     ),
+  },
+  "get /v1/agents/draft-saves": {
+    query: { threadId: { ...uuid, description: "The conversation." } },
+    requiredQuery: ["threadId"],
+    response: untyped(
+      "AgentDraftSaveList",
+      obj({
+        saves: arr(
+          obj({
+            tool_call_id: str,
+            "agent_id?": uuid,
+            name: str,
+            status: oneOfStrings("created", "updated", "proposal"),
+            "proposal?": obj({
+              "slug?": str,
+              frontmatter: obj({}),
+              prompt: str,
+              memory: nullable(str),
+            }),
+          }),
+        ),
+      }),
+    ),
+    errors: ["404"],
+  },
+  // Agent suggestions from the member's own memory (KOBE-1036, Agent builder 5.13).
+  "post /v1/me/agent-suggestions/check": {
+    body: named("AgentSuggestionCheckBody", agentSuggestionCheckSchema),
+    response: untyped(
+      "AgentSuggestionCheck",
+      obj({
+        offer: nullable(
+          obj({
+            text: str,
+            topic: str,
+            topicKind: oneOfStrings("skill", "connector", "tool"),
+            itemIds: arr(uuid),
+          }),
+        ),
+      }),
+    ),
+  },
+  "post /v1/me/agent-suggestions/answer": {
+    body: named("AgentSuggestionAnswerBody", agentSuggestionAnswerSchema),
+    response: untyped("AgentSuggestionAnswer", obj({ notes: arr(str) })),
+    errors: ["409"],
+  },
+  "get /v1/me/agent-suggestions/settings": {
+    response: untyped("AgentSuggestionSetting", obj({ enabled: bool })),
+  },
+  "put /v1/me/agent-suggestions/settings": {
+    body: named("AgentSuggestionSettingBody", agentSuggestionSettingSchema),
+    response: untyped("AgentSuggestionSetting", obj({ enabled: bool })),
   },
 };
 

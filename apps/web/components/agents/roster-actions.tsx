@@ -23,6 +23,7 @@ import type { Mutation } from "../admin/use-resource";
 import { downloadOrbitExport } from "../admin/team/agent-builder/orbit-export-button";
 import { ApproveDialog, DeclineDialog, EvalDialog, PinDialog } from "./roster-dialogs";
 import { ForkDialog } from "./fork-dialog";
+import { useAgentWithChat } from "./builder/beside-chat";
 import { canCompareWithSource, CompareWithSourceDialog } from "./lineage";
 import { RepositoryCompareDialog } from "../admin/site/gallery-customization";
 
@@ -44,6 +45,8 @@ interface Ctx {
   readonly onChanged: () => void;
   /** Site admins on the Site tab: the Gallery page's state per gallery agent (else null). */
   readonly gallery: ReadonlyMap<string, GalleryAgentSummary> | null;
+  /** In the panel over the chat: Edit beside chat (KOBE-1035); null elsewhere. */
+  readonly besideChat: ((agent: { id: string; name: string }) => void) | null;
 }
 
 const where = (ctx: Ctx, target: AgentRosterTarget) =>
@@ -239,6 +242,23 @@ function resetToRepository(ctx: Ctx, row: AgentRosterRow, trigger: Trigger) {
 }
 
 /**
+ * "Edit beside chat" (KOBE-1035, AB-1): an agent the member may edit opens beside a new
+ * conversation, its builder tab in the artifact column (the same draft). Gallery agents keep the
+ * Site console's editor.
+ */
+function besideChatItems(ctx: Ctx, row: AgentRosterRow): ItemSpec[] {
+  const start = ctx.besideChat;
+  return [
+    {
+      when: start !== null && row.actions.edit && row.kind !== "gallery",
+      id: "edit-beside-chat",
+      label: "Edit beside chat",
+      onSelect: () => start?.({ id: row.agentId, name: row.name }),
+    },
+  ];
+}
+
+/**
  * The gallery editor's entry points on a Site tab tile (KOBE-891; site admins, gallery rows):
  * Edit, and for a customized agent Compare with repository and Reset to repository.
  */
@@ -395,6 +415,7 @@ function lifecycleItems(ctx: Ctx, row: AgentRosterRow): ItemSpec[] {
 /** The row's ⋯ menu, from the row's `actions` only (the server's §5 decisions). */
 export function rosterMenuItems(ctx: Ctx, row: AgentRosterRow): RowMenuItem[] {
   return [
+    ...besideChatItems(ctx, row),
     ...reachItems(ctx, row),
     ...decisionItems(ctx, row),
     ...galleryItems(ctx, row),
@@ -558,6 +579,7 @@ export function useRosterActions(props: {
   const [confirm, confirmDialog] = useConfirm();
   const [dialog, setDialog] = useState<Dialog>(null);
   const navigate = useNavigate();
+  const besideChat = useAgentWithChat();
   const roster: AgentRosterTarget = props.tab === "site" ? "site" : "team";
   const ctx: Ctx = {
     ...props,
@@ -565,6 +587,7 @@ export function useRosterActions(props: {
     rosterName: roster === "site" ? "the site" : props.teamName,
     confirm,
     navigate,
+    besideChat,
     openDialog: (kind, row, trigger) => setDialog({ kind, row, trigger }),
   };
   return {

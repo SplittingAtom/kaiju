@@ -144,6 +144,12 @@ export const EVENT_PAYLOAD_EXAMPLES: { readonly [T in KaijuEventType]: KaijuEven
     name: "close-helper",
     created: true,
   },
+  "agent.draft_saved": {
+    tool_call_id: "call_7a",
+    agent_id: "8b2f3c4d-5e6f-4a70-8b81-a2c3d4e5f607",
+    name: "Close helper",
+    status: "created",
+  },
   "file.edit_proposed": {
     tool_call_id: "call_8",
     path: "notes/plan.md",

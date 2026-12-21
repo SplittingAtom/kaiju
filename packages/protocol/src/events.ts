@@ -26,6 +26,7 @@ import { kaijuAdminApprovalSchema } from "./kaiju-mcp.js";
 import { gitApprovalSchema } from "./git-tools.js";
 import { FILE_EDIT_EVENT_PAYLOAD_MAX_BYTES, fileEditProposedPayloadSchema } from "./file-editor.js";
 import { fileOpenedPayloadSchema } from "./file-open.js";
+import { agentDraftSavedPayloadSchema } from "./agent-draft-agent-tools.js";
 import { sha256HexSchema, workspacePathSchema } from "./workspace-paths.js";
 import {
   notebookFinishedPayloadSchema,
@@ -72,6 +73,8 @@ export const KAIJU_EVENT_TYPES = [
   "file.shared",
   // KOBE-442: the member's private Workbench draft `save_skill_draft` made or updated.
   "skill.draft_saved",
+  // KOBE-1035: an agent draft `edit_agent_draft` created or updated, or a proposal it returned.
+  "agent.draft_saved",
   // KOBE-462: a `propose_file_edit` proposal awaiting the member (file-editor.ts).
   "file.edit_proposed",
   // KOBE-484: `open_file` asked the owner's client to open a workspace file (file-open.ts).
@@ -438,6 +441,7 @@ export const EVENT_PAYLOAD_SCHEMAS = {
     /** A new draft although the conversation had one: it was shared, or edited since. */
     new_because: z.enum(["shared", "edited"]).optional(),
   }),
+  "agent.draft_saved": agentDraftSavedPayloadSchema,
   /**
    * The server's record of a `propose_file_edit` proposal (KOBE-462): nothing was written; the
    * member reviews `content` against the file at `base_sha256` and commits through the save route.

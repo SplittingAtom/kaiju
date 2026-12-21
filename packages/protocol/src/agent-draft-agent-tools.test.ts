@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AGENT_DRAFT_AGENT_TOOLS,
+  agentDraftSavedPayloadSchema,
   agentDraftAgentToolsRequestSchema,
   dryRunAgentDraftInputSchema,
   editAgentDraftInputSchema,
@@ -100,5 +101,36 @@ describe("agent draft tools contract (KOBE-1034)", () => {
     };
     expect(agentDraftAgentToolsRequestSchema.safeParse(req).success).toBe(true);
     expect(kaijuToolsRequestSchema.safeParse(req).success).toBe(true);
+  });
+});
+
+describe("agent.draft_saved payload (KOBE-1035)", () => {
+  const AGENT_ID = "8b2f3c4d-5e6f-4a70-8b81-a2c3d4e5f607";
+  const proposal = {
+    frontmatter: { name: "Close helper" },
+    prompt: "Help close the books.",
+    memory: null,
+  };
+
+  it("a saved draft names its agent; a proposal carries its definition and no agent", () => {
+    const ok = (p: unknown) => agentDraftSavedPayloadSchema.safeParse(p).success;
+    expect(
+      ok({ tool_call_id: "c1", agent_id: AGENT_ID, name: "Close helper", status: "created" }),
+    ).toBe(true);
+    expect(
+      ok({ tool_call_id: "c1", agent_id: AGENT_ID, name: "Close helper", status: "updated" }),
+    ).toBe(true);
+    expect(ok({ tool_call_id: "c1", name: "Close helper", status: "proposal", proposal })).toBe(
+      true,
+    );
+    // A proposal saved nothing: no agent id; a saved draft has no proposal.
+    expect(
+      ok({ tool_call_id: "c1", agent_id: AGENT_ID, name: "X", status: "proposal", proposal }),
+    ).toBe(false);
+    expect(ok({ tool_call_id: "c1", name: "X", status: "created" })).toBe(false);
+    expect(
+      ok({ tool_call_id: "c1", agent_id: AGENT_ID, name: "X", status: "created", proposal }),
+    ).toBe(false);
+    expect(ok({ tool_call_id: "c1", name: "X", status: "proposal" })).toBe(false);
   });
 });

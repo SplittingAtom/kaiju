@@ -53,12 +53,15 @@ function buildRecurrence(
 /** Create or edit one schedule, in the page's side panel (KOBE-999: Cancel closes it). Prompt and agent names render as plain text (React escapes). */
 export function ScheduleForm({
   editing,
+  initialAgentId,
   agents,
   error,
   pending,
   onSubmit,
 }: {
   readonly editing: Schedule | null;
+  /** A new schedule's agent, chosen already ("Schedule this agent", KOBE-1035). */
+  readonly initialAgentId?: string | undefined;
   readonly agents: readonly ScheduleAgent[];
   readonly error: ApiError | null;
   readonly pending: boolean;
@@ -71,7 +74,7 @@ export function ScheduleForm({
     form.current?.querySelector<HTMLElement>("select, input, textarea")?.focus();
   }, []);
   const r = editing?.recurrence;
-  const [agentId, setAgentId] = useState(editing?.agentId ?? "");
+  const [agentId, setAgentId] = useState(editing?.agentId ?? initialAgentId ?? "");
   const [prompt, setPrompt] = useState(editing?.prompt ?? "");
   const [kind, setKind] = useState<PresetKind>(r?.kind ?? "daily");
   const [at, setAt] = useState(timeOf(r));

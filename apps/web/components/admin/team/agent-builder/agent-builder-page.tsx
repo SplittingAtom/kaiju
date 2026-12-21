@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   createTeamAgent,
   getTeamAgent,
@@ -48,6 +48,15 @@ import { useNavigate } from "../../../shell/use-navigate";
 import { teamDraftTarget } from "../../../../lib/agents/draft-api";
 import { fieldLabel } from "../../../../lib/agents/draft-diff";
 import { useDraftSync } from "./use-draft-sync";
+import {
+  ColumnFallback,
+  ColumnHeader,
+  HelperButtons,
+  type ColumnFrame,
+} from "../../../agents/builder/column-frame";
+import { EditBesideChat } from "../../../agents/builder/beside-chat";
+import { ScheduleThisAgent } from "../../../agents/builder/schedule-this-agent";
+import { ASK_SENT } from "../../../skills/builder/ask-kaiju";
 
 export type { BuilderScope };
 
@@ -63,10 +72,13 @@ export function AgentBuilderPage({
   addSkill,
   rosterFrom,
   width = "full",
+  column,
 }: {
   readonly agentId?: string;
   readonly scope?: BuilderScope;
   readonly width?: EditorWidth;
+  /** Beside a chat, in the artifact column (KOBE-1035): the agent's scope comes from the server. */
+  readonly column?: ColumnFrame | undefined;
   /** A skill page's "Add to agent…" (KOBE-297): the draft opens with this skill added. */
   readonly addSkill?: string | undefined;
   /** The roster a View was opened from (`?from=site`, KOBE-571): which version in effect shows. */
@@ -80,7 +92,8 @@ export function AgentBuilderPage({
       scope={scope}
       addSkill={addSkill}
       rosterFrom={rosterFrom}
-      width={width}
+      width={column ? "column" : width}
+      column={column}
     />
   ) : (
     <Builder teamId={teamId} initial={null} scope={scope} width={width} />
@@ -94,6 +107,7 @@ function ExistingAgent({
   addSkill,
   rosterFrom,
   width,
+  column,
 }: {
   readonly teamId: string;
   readonly agentId: string;
@@ -101,8 +115,11 @@ function ExistingAgent({
   readonly addSkill?: string | undefined;
   readonly rosterFrom?: "team" | "site" | undefined;
   readonly width: EditorWidth;
+  readonly column?: ColumnFrame | undefined;
 }) {
   const { state } = useResource(() => getTeamAgent(teamId, agentId, rosterFrom));
+  if (column && state.status !== "ready")
+    return <ColumnFallback frame={column} error={state.status === "error" ? state.error : null} />;
   if (state.status !== "ready") {
     // Loading or refused: the way back stays on the page.
     return (
@@ -114,13 +131,16 @@ function ExistingAgent({
       </>
     );
   }
+  const agent = state.data.agent;
   return (
     <Builder
       teamId={teamId}
-      initial={state.data.agent}
-      scope={scope}
+      initial={agent}
+      // Beside a chat the server's scope decides (spec §11 choice 12).
+      scope={column ? (agent.scope === "team" ? "team" : "personal") : scope}
       addSkill={addSkill}
       width={width}
+      column={column}
     />
   );
 }
@@ -140,12 +160,14 @@ function Builder({
   scope,
   addSkill,
   width,
+  column,
 }: {
   readonly teamId: string;
   readonly initial: AgentDetail | null;
   readonly scope: BuilderScope;
   readonly addSkill?: string | undefined;
   readonly width: EditorWidth;
+  readonly column?: ColumnFrame | undefined;
 }) {
   const home = HOME[scope];
   const viewerId = useTeamAccess().user.id;
@@ -225,6 +247,24 @@ function Builder({
       setMemory(next.memory);
     },
   });
+
+  const agentChanges = useSheetChanges(sync.latest, column);
+  const [askNote, setAskNote] = useState<string | null>(null);
+  const helpers = (section: "instructions" | "capabilities" | "test") =>
+    column?.ask && agent && !readOnly ? (
+      <HelperButtons
+        section={section}
+        agent={agent}
+        ask={column.ask}
+        onAsked={(ok) =>
+          setAskNote(
+            ok
+              ? ASK_SENT
+              : "The chat box of this conversation isn't available (open the conversation, or you can only read it).",
+          )
+        }
+      />
+    ) : null;
 
   async function save() {
     setAttempted(true);
@@ -328,13 +368,36 @@ function Builder({
     );
   };
 
+  const editable = agent !== null && !readOnly && !rosterView;
   return (
-    <>
-      <PageHeader
-        title={agent ? agent.name : home.title}
-        back={<Link href={home.list}>{home.back}</Link>}
-        {...(agent?.dangerous ? { actions: <DangerousBadge /> } : {})}
-      />
+    <div
+      data-agent-builder={column ? "" : undefined}
+      className={column ? "min-h-0 flex-1 overflow-y-auto p-3" : undefined}
+    >
+      {column ? (
+        <ColumnHeader frame={column} agent={agent} agentChanges={agentChanges} />
+      ) : (
+        <PageHeader
+          title={agent ? agent.name : home.title}
+          back={<Link href={home.list}>{home.back}</Link>}
+          {...(agent && (agent.dangerous || editable)
+            ? {
+                actions: (
+                  <>
+                    {agent.dangerous && <DangerousBadge />}
+                    {/* KOBE-1035 (AB-1): the same draft beside a new conversation. */}
+                    {editable && <EditBesideChat agent={agent} />}
+                  </>
+                ),
+              }
+            : {})}
+        />
+      )}
+      {askNote && (
+        <p role="status" className="m-0 mb-2 text-sm">
+          {askNote}
+        </p>
+      )}
       <BuilderNotices
         agent={agent}
         rosterVersion={rosterVersion}
@@ -375,6 +438,11 @@ function Builder({
           slugField: agent ? undefined : (
             <SlugField name={form.name} slug={slug} errors={errors} onChange={setSlug} />
           ),
+          standingActions:
+            agent && !rosterView && agent.currentVersion !== null && !agent.archivedAt ? (
+              <ScheduleThisAgent agent={agent} />
+            ) : undefined,
+          instructionsTop: helpers("instructions"),
           standing: agent
             ? {
                 scope: agent.scope,
@@ -384,7 +452,12 @@ function Builder({
                 dangerous: agent.dangerous === true,
               }
             : undefined,
-          capabilitiesTop: sync.pending,
+          capabilitiesTop: (
+            <>
+              {helpers("capabilities")}
+              {sync.pending}
+            </>
+          ),
           draftMemory: agent && !rosterView ? { value: memory, onChange: setMemory } : undefined,
           capabilities: agent && (
             <>
@@ -401,21 +474,24 @@ function Builder({
             </>
           ),
           test: agent ? (
-            <TestSection
-              teamId={teamId}
-              agent={agent}
-              scope={scope}
-              rosterView={rosterView}
-              readOnly={readOnly}
-              canPublish={canPublish}
-              dirty={dirty}
-              testing={testing}
-              evalStarted={evalStarted}
-              onTestingChange={setTesting}
-              onEvaluatingChange={setEvaluating}
-              onEvalFinished={evalFinished}
-              onRetryPublish={() => setPublishing(true)}
-            />
+            <>
+              {helpers("test")}
+              <TestSection
+                teamId={teamId}
+                agent={agent}
+                scope={scope}
+                rosterView={rosterView}
+                readOnly={readOnly}
+                canPublish={canPublish}
+                dirty={dirty}
+                testing={testing}
+                evalStarted={evalStarted}
+                onTestingChange={setTesting}
+                onEvaluatingChange={setEvaluating}
+                onEvalFinished={evalFinished}
+                onRetryPublish={() => setPublishing(true)}
+              />
+            </>
           ) : (
             <NotCreatedYet what="test" />
           ),
@@ -458,6 +534,36 @@ function Builder({
         />
       )}
       {confirmDialog}
-    </>
+    </div>
   );
+}
+
+/**
+ * Kaiju's revisions since the sheet last showed this tab (AB-22: Back to chat counts them); zero
+ * beside the chat, where they show as they come.
+ */
+function useSheetChanges(
+  latest: { readonly rev: number; readonly author: { readonly kind: string } } | null,
+  column: ColumnFrame | undefined,
+): number {
+  const hidden = column?.sheet !== undefined && !column.sheet.shown;
+  const [seen, setSeen] = useState<ReadonlySet<number>>(new Set());
+  // The newest revision when the sheet was hidden: only later ones count.
+  const base = useRef<number | null>(null);
+  const newest = latest?.rev ?? 0;
+  const byAgent = latest?.author.kind === "agent";
+  useEffect(() => {
+    if (!hidden) {
+      base.current = null;
+      setSeen((prev) => (prev.size === 0 ? prev : new Set()));
+      return;
+    }
+    if (base.current === null) {
+      base.current = newest;
+      return;
+    }
+    if (byAgent && newest > base.current)
+      setSeen((prev) => (prev.has(newest) ? prev : new Set(prev).add(newest)));
+  }, [hidden, newest, byAgent]);
+  return seen.size;
 }

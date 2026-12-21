@@ -134,6 +134,11 @@ export interface LiveRun {
    * each opens its builder beside the chat once.
    */
   readonly skillDraftsCreated?: readonly string[] | undefined;
+  /**
+   * Agent drafts the agent created on this run (`agent.draft_saved` with status `created`,
+   * KOBE-1035): each opens its builder tab beside the chat once.
+   */
+  readonly agentDraftsCreated?: readonly string[] | undefined;
   /** What the events said about this browser's clock against the server's (KOBE-871). */
   readonly clock?: RunClock | undefined;
 }
@@ -377,6 +382,14 @@ function applyOne(run: LiveRun, event: KaijuEvent): LiveRun {
       const known = next.skillDraftsCreated ?? [];
       if (!event.payload.created || known.includes(id)) return next;
       return { ...next, skillDraftsCreated: [...known, id].slice(-MAX_ITEMS) };
+    }
+    // KOBE-1035: an agent draft the run created opens its builder tab; the card reads the
+    // server's record of saves and proposals, not the stream.
+    case "agent.draft_saved": {
+      const id = event.payload.agent_id;
+      const known = next.agentDraftsCreated ?? [];
+      if (event.payload.status !== "created" || id === undefined || known.includes(id)) return next;
+      return { ...next, agentDraftsCreated: [...known, id].slice(-MAX_ITEMS) };
     }
     // KOBE-463: the server's record of a proposal, on its tool call (the card's Review); after a
     // reload the card reads the same record from the thread's proposal list.

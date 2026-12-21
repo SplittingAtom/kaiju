@@ -73,14 +73,17 @@ const create = {
   changes: { name: "Wire agent", prompt: { replace: "You help with the weekly report." } },
 };
 
-const refusals = async (team: string) =>
-  (
+/** The refusal audit is written off the frame path (after the answer): wait for it, not a delay. */
+const refusals = async (team: string) => {
+  for (const r of f.fx.replicas) await r.deps.background.idle();
+  return (
     await f.fx.admin.query<{ reason: string }>(
       `SELECT target ->> 'reason' AS reason FROM audit_log
         WHERE team_id = $1 AND action = 'sandbox.agent_draft_refused'`,
       [team],
     )
   ).rows.map((r) => r.reason);
+};
 
 describe("agent.draft_tool on the wire", () => {
   it("runs an allowed call once, without an approval card, and refuses a replay", async () => {

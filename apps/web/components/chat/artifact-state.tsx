@@ -27,6 +27,8 @@
  * - A skill draft's builder opens as a tab too (KOBE-963, `lib/skills/skill-tabs.ts`:
  *   `skill:<draftId>`), in the thread it was opened from (SB-D1); a Skills page in the panel over
  *   the chat asks for one with `requestOpenSkill` (it opens in the focused pane's thread).
+ * - An agent's builder opens as a tab the same way (KOBE-1035, `lib/agents/agent-tabs.ts`:
+ *   `agent:<agentId>`); pages over the chat ask with `requestOpenAgent`.
  */
 import {
   createContext,
@@ -62,6 +64,7 @@ import { artifactAsSheet } from "../../lib/shell/layout";
 import { fileTabId } from "../../lib/files/preview";
 import { appTabId, isAppTab, type AppTabSpec } from "../../lib/apps/app-tabs";
 import { onOpenSkillRequest, skillTabId } from "../../lib/skills/skill-tabs";
+import { agentTabId, onOpenAgentRequest } from "../../lib/agents/agent-tabs";
 import { useRail } from "../shell/rail-state";
 import { useShellBand } from "../shell/shell-band";
 import { useChatSession } from "./kaiju-runtime";
@@ -145,6 +148,11 @@ export interface ArtifactPanelApi {
    * thread it is opened from, and the column takes focus.
    */
   openSkill(draftId: string): void;
+  /**
+   * An agent's builder (KOBE-1035): its tab opens and becomes active, in the thread it is opened
+   * from, and the column takes focus (the sheet shows under 820 px).
+   */
+  openAgent(agentId: string): void;
   /** The open app tabs' specs, by tab id. */
   readonly appTabs: ReadonlyMap<string, AppTabSpec>;
   /**
@@ -468,6 +476,11 @@ export function ArtifactPanelProvider({
     () => onOpenSkillRequest((draftId) => openArtifactIn(null, skillTabId(draftId))),
     [openArtifactIn],
   );
+  // KOBE-1035: an agent's builder asked for from a page over the chat.
+  useLayoutEffect(
+    () => onOpenAgentRequest((agentId) => openArtifactIn(null, agentTabId(agentId))),
+    [openArtifactIn],
+  );
   const [appSpecs, setAppSpecs] = useState<ReadonlyMap<string, AppTabSpec>>(new Map());
   const openAppIn = useCallback(
     (pane: PaneId | null, spec: AppTabSpec) => {
@@ -607,6 +620,7 @@ export function ArtifactPanelProvider({
       autoOpenFile: (path) => autoOpenFileIn(pane, path),
       openApp: (spec) => openAppIn(pane, spec),
       openSkill: (draftId) => openArtifactIn(pane, skillTabId(draftId)),
+      openAgent: (agentId) => openArtifactIn(pane, agentTabId(agentId)),
       autoOpenApp: (spec, activate) => autoOpenAppIn(pane, spec, activate),
     }),
     [base, openArtifactIn, openFileIn, autoOpenFileIn, openAppIn, autoOpenAppIn],

@@ -49,6 +49,7 @@ describe("Kaiju Event Stream types", () => {
       "artifact.updated",
       "file.shared",
       "skill.draft_saved",
+      "agent.draft_saved",
       "file.edit_proposed",
       "file.opened",
       "notebook.started",

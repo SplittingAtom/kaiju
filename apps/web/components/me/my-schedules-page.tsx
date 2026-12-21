@@ -2,7 +2,8 @@
 
 import { PauseIcon, PencilIcon, PlayIcon, Trash2Icon } from "lucide-react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef } from "react";
 import { MAX_ACTIVE_SCHEDULES_PER_USER } from "@kaiju/protocol";
 import {
   createSchedulesApi,
@@ -194,6 +195,17 @@ export function MySchedulesPage() {
     show();
   };
   const create = (opener: HTMLElement | null) => fresh(() => panel.create(opener));
+  // "Schedule this agent" in the agent builder (KOBE-1035, AB-19): `?agent=` opens New schedule
+  // with that agent chosen, once the agents the member may schedule are read (only one of them).
+  const requested = useSearchParams()?.get("agent") ?? null;
+  const preset = requested !== null && agents.some((a) => a.id === requested) ? requested : null;
+  const presetOpened = useRef(false);
+  useEffect(() => {
+    if (presetOpened.current || preset === null) return;
+    presetOpened.current = true;
+    create(null);
+    // Once per visit, when the requested agent is known.
+  }, [preset]);
 
   const save = async (draft: ScheduleDraft) => {
     const ok = await mutation.run(
@@ -318,6 +330,7 @@ export function MySchedulesPage() {
           <ScheduleForm
             key={view.mode === "edit" ? view.item.scheduleId : "new"}
             editing={view.mode === "edit" ? view.item : null}
+            initialAgentId={view.mode === "edit" ? undefined : (preset ?? undefined)}
             agents={agents}
             error={mutation.error}
             pending={mutation.pending}

@@ -142,6 +142,21 @@ async function play(
   expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
 }
 
+/**
+ * Waits for the run's `agent_settled`: the agent frees the thread for the next `run.start` only
+ * then. An assistant `message_end` (or a tool end) comes earlier, so a second run started on it
+ * can be refused with "thread has an active run".
+ */
+async function settled(t: Harness, runId: string): Promise<void> {
+  await until(
+    () =>
+      (t.server.frames("pi.event") as PiEventFrame[]).some(
+        (f) => f.run_id === runId && (f.event as { type?: string }).type === "agent_settled",
+      ),
+    30_000,
+  );
+}
+
 async function allowNext(t: Harness, index: number): Promise<CheckFrame> {
   await until(() => checks(t).length > index, 30_000);
   const check = checks(t)[index] as CheckFrame;
@@ -196,6 +211,7 @@ describe.skipIf(!PI_AVAILABLE)("project checkouts and commit_project in real Pi 
     expect(await modeOf(t, "projects/acme")).toBe(0o555);
 
     // The same tool write now fails like in any read-only project folder.
+    await settled(t, RUN);
     await play(t, RUN_2, [
       { tool: "write", id: "w3", args: { path: acme, content: "too late\n" } },
     ]);
@@ -213,6 +229,7 @@ describe.skipIf(!PI_AVAILABLE)("project checkouts and commit_project in real Pi 
     expect(write).toContain('You can edit project "Acme"; commit with commit_project');
 
     // Same Pi, a reader's run: no tool, and the agent can say why.
+    await settled(t, RUN);
     await play(t, RUN_2, [{ echoSystemPrompt: true }], { ...PROJECT, access: "read" });
     const read = await systemText(t, 1);
     expect(read).not.toContain("commit with commit_project");
