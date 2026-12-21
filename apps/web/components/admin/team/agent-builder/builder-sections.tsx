@@ -2,7 +2,7 @@
 
 import { slugFromName } from "@kaiju/agent-file";
 import type { AgentMemorySetting } from "@kaiju/protocol";
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import {
   getAgentVersion,
   setTeamAgentMemory,
@@ -208,7 +208,8 @@ export function NotCreatedYet({ what }: { readonly what: "test" | "history" }) {
 
 /**
  * The Test section (spec AB-11): where a gated Publish's Orbit evaluation stands, the test chat
- * on the saved draft, then ratings and shared eval cases.
+ * on the saved draft, the builder's own tests (`tests`: scenarios and the dry run, KOBE-1039),
+ * then ratings and shared eval cases.
  */
 export function TestSection({
   teamId,
@@ -224,6 +225,8 @@ export function TestSection({
   onEvaluatingChange,
   onEvalFinished,
   onRetryPublish,
+  onTestThread,
+  tests,
 }: {
   readonly teamId: string;
   readonly agent: AgentDetail;
@@ -238,6 +241,10 @@ export function TestSection({
   readonly onEvaluatingChange: (evaluating: boolean) => void;
   readonly onEvalFinished: (finished: AgentEval) => unknown;
   readonly onRetryPublish: () => void;
+  /** The open test chat's conversation id (Save as scenario). */
+  readonly onTestThread?: ((threadId: string | undefined) => void) | undefined;
+  /** Scenarios, dry run and Orbit, for those who may edit the agent. */
+  readonly tests?: ReactNode;
 }) {
   return (
     <>
@@ -260,7 +267,12 @@ export function TestSection({
         >
           {testing ? (
             <>
-              <AgentTestPane key={agent.id} teamId={teamId} agentId={agent.id} />
+              <AgentTestPane
+                key={agent.id}
+                teamId={teamId}
+                agentId={agent.id}
+                onThreadChange={onTestThread}
+              />
               <Button onClick={() => onTestingChange(false)}>Close test chat</Button>
             </>
           ) : (
@@ -268,6 +280,7 @@ export function TestSection({
           )}
         </Section>
       )}
+      {tests}
       {readOnly && rosterView && (
         <p className="my-4 text-sm text-console-muted">Only the agent&apos;s owner tests it.</p>
       )}

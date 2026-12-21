@@ -19,11 +19,11 @@ export const ASK_INSTRUCTION_MAX_CHARS = 2000;
 export const IMPROVE_MAX_CASES = 10;
 const DETAIL_MAX_CHARS = 300;
 
-const cut = (text: string, max: number, what: string) =>
+export const cut = (text: string, max: number, what: string) =>
   text.length <= max ? text : `${text.slice(0, max)}\n[… ${what} cut at ${max} characters]`;
 
 /** A Markdown fence longer than any run of backticks in `text`. */
-function fenced(text: string): string {
+export function fenced(text: string): string {
   const longest = Math.max(2, ...[...text.matchAll(/`+/g)].map((m) => m[0].length));
   const fence = "`".repeat(longest + 1);
   return `${fence}\n${text}\n${fence}`;

@@ -190,7 +190,8 @@ export function usePaneArtifacts(
     conversation,
   );
   const createdTitles = useAgentCreated(threadId, t.autoOpen);
-  useAgentSkillDrafts(threadId, t.autoOpen);
+  // AB-9 (KOBE-1039): a skill draft the agent starts opens beside the agent builder it serves.
+  useAgentSkillDrafts(threadId, t.autoOpenBesideAgent);
   useAgentAgentDrafts(threadId, t.autoOpen);
   const artifacts = useThreadArtifacts(threadId, t.prune);
   const files = useThreadFiles(threadId);
@@ -202,7 +203,7 @@ export function usePaneArtifacts(
   );
   const events = useMemo(() => (eventIds === "" ? [] : eventIds.split("\n")), [eventIds]);
   const { tabs, request, openArtifact, autoOpen, add, activate, closeTab, close, prune, drop } = t;
-  const { retargetFiles } = t;
+  const { retargetFiles, autoOpenBesideAgent } = t;
   // A new value only when the state moved (the operations are stable callbacks).
   const api = useMemo<ArtifactTabsApi>(
     () => ({
@@ -210,6 +211,7 @@ export function usePaneArtifacts(
       request,
       openArtifact,
       autoOpen,
+      autoOpenBesideAgent,
       add,
       activate,
       closeTab,
@@ -223,6 +225,7 @@ export function usePaneArtifacts(
       request,
       openArtifact,
       autoOpen,
+      autoOpenBesideAgent,
       add,
       activate,
       closeTab,

@@ -1,7 +1,7 @@
 "use client";
 
 import type { AgentMemorySetting } from "@kaiju/protocol";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import {
   EDITOR_SECTIONS,
   type EditorSection,
@@ -12,7 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../../ui/console";
 import { CapabilitiesFields } from "./capabilities-section";
 import { DraftMemoryField } from "./draft-memory-field";
 import { EditorWidthContext, type EditorWidth } from "./editor-layout";
-import { InstructionsFields } from "./instructions-section";
+import { InstructionsFields, PromptSelectAndAsk, type PromptAsk } from "./instructions-section";
 import { OverviewFields, type AgentStanding } from "./overview-section";
 
 export const SECTION_LABELS: Readonly<Record<EditorSection, string>> = {
@@ -44,6 +44,8 @@ export interface EditorSlots {
         readonly onChange: (memory: AgentMemorySetting | null) => void;
       }
     | undefined;
+  /** Beside a chat: Ask Kaiju to change the text selected in the prompt (KOBE-1039). */
+  readonly promptAsk?: PromptAsk | undefined;
   readonly test: ReactNode;
   readonly history: ReactNode;
 }
@@ -88,6 +90,7 @@ export function AgentEditor({
   readonly onPromptChange: (prompt: string) => void;
   readonly onSubmit: () => void;
 }) {
+  const [promptSelected, setPromptSelected] = useState("");
   const fields = (content: ReactNode) => (
     <form
       onSubmit={(e) => {
@@ -120,9 +123,17 @@ export function AgentEditor({
             prompt={prompt}
             errors={errors}
             readOnly={readOnly}
+            onPromptSelect={slots.promptAsk ? setPromptSelected : undefined}
             onChange={onFormChange}
             onPromptChange={onPromptChange}
           />,
+        )}
+        {slots.promptAsk && !readOnly && (
+          <PromptSelectAndAsk
+            promptAsk={slots.promptAsk}
+            prompt={prompt}
+            selected={promptSelected}
+          />
         )}
       </>
     ),

@@ -26,6 +26,36 @@ export function agentIdOfTab(id: string): string | null {
 
 export const isAgentTab = (id: string): boolean => agentIdOfTab(id) !== null;
 
+/**
+ * Opens `id` (a skill draft's builder) beside the agent builder it was made for (KOBE-1039, spec
+ * 5.6, AB-9): right after the active agent tab, else after the last open agent tab, and makes it
+ * active; with no agent tab open it opens at the end as any tab. At most `max` tabs stay (the
+ * oldest go first, never the new one).
+ */
+export function openBesideAgent(
+  tabs: { readonly open: readonly string[]; readonly active: string | null },
+  id: string,
+  max: number,
+): { readonly open: readonly string[]; readonly active: string } {
+  if (tabs.open.includes(id))
+    return tabs.active === id
+      ? (tabs as { open: readonly string[]; active: string })
+      : { ...tabs, active: id };
+  const anchor =
+    tabs.active !== null && isAgentTab(tabs.active)
+      ? tabs.active
+      : [...tabs.open].reverse().find(isAgentTab);
+  const at = anchor === undefined ? tabs.open.length : tabs.open.indexOf(anchor) + 1;
+  const open = [...tabs.open.slice(0, at), id, ...tabs.open.slice(at)];
+  // Drop the oldest tab that is neither the new one nor the agent tab it sits beside.
+  while (open.length > max) {
+    const drop = open.findIndex((t) => t !== id && t !== anchor);
+    if (drop < 0) break;
+    open.splice(drop, 1);
+  }
+  return { open, active: id };
+}
+
 export const OPEN_AGENT_EVENT = "kaiju:open-agent";
 
 interface OpenAgentRequest {

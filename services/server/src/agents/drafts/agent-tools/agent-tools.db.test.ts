@@ -15,6 +15,7 @@ import { waitForAppSessionsToClose } from "../../../testing/app-sessions.js";
 import { TestBrowser } from "../../../testing/browser.js";
 import { fakeIsolation } from "../../../testing/isolation.js";
 import { MemoryMailer } from "../../../testing/mailer.js";
+import { createScenarioAgentTools } from "../../scenarios/agent-tools.js";
 import { createAgentDraftAgentTools, type AgentDraftAgentTools } from "./index.js";
 import { createOrbitAgentTools } from "../../eval/agent-tools.js";
 
@@ -563,10 +564,43 @@ describe("dry run (ac: one model call, nothing executed)", () => {
     expect(JSON.stringify(line?.target)).not.toContain("Tidy my notes");
     await endRun(r);
   });
+
+  it("the builder's dry run (KOBE-1039): the member's own, no run named, editors only", async () => {
+    const r = await runOf("dana");
+    const made = await ok(
+      call("dana", r, "edit_agent_draft", interview("Member dry", { tools_deny: ["bash"] })),
+    );
+    await endRun(r);
+    const callsBefore = modelCalls.length;
+    const out = await tools.memberDryRun(
+      { teamId: ops, userId: ids.dana, role: "contributor" },
+      { agent_id: made.agent_id, request: "Tidy my notes", tools: ["bash"] },
+    );
+    expect(out.ok, JSON.stringify(out)).toBe(true);
+    expect(modelCalls.length - callsBefore).toBe(1);
+    const [line] = await audits("agent.dry_run", made.agent_id);
+    expect(line?.target).toMatchObject({ refused: ["bash"] });
+    expect(line?.target).not.toHaveProperty("runId");
+    // Erin may not edit Dana's personal agent: not found, nothing called.
+    const erin = await tools.memberDryRun(
+      { teamId: ops, userId: ids.erin, role: "member" },
+      { agent_id: made.agent_id, request: "Tidy my notes" },
+    );
+    expect(erin.ok).toBe(false);
+    expect(modelCalls.length - callsBefore).toBe(1);
+    // Over HTTP: the server here has no gateway, so the dry run is unavailable; Erin is refused.
+    const route = await as.dana.post(`/v1/agents/${made.agent_id}/dry-run`, { request: "Hi" });
+    expect(route.status).toBe(409);
+    expect(route.json.code).toBe("unavailable");
+    const other = await as.erin.post(`/v1/agents/${made.agent_id}/dry-run`, { request: "Hi" });
+    expect(other.status).toBe(404);
+    const empty = await as.dana.post(`/v1/agents/${made.agent_id}/dry-run`, { request: " " });
+    expect(empty.status).toBe(400);
+  });
 });
 
 describe("estimates only", () => {
-  it("scenario runs answer unavailable until their ticket wires them, Orbit its decision; usage reads names", async () => {
+  it("scenario runs estimate once wired; Orbit answers its decision; usage reads names", async () => {
     const r = await runOf("dana");
     const made = await ok(call("dana", r, "edit_agent_draft", interview("Estimates")));
     expect(await code(call("dana", r, "run_agent_scenarios", { agent_id: made.agent_id }))).toBe(
@@ -580,10 +614,38 @@ describe("estimates only", () => {
       orbit: { available: false },
       estimate: null,
     });
-    const usage = await ok(call("dana", r, "read_agent_draft_usage", { agent_id: made.agent_id }));
-    expect(usage.tools).toEqual([]);
-    const models = await ok(call("dana", r, "compare_agent_models", { agent_id: made.agent_id }));
-    expect(models).toHaveProperty("models");
+    // KOBE-1039: once scenarios are wired, run_agent_scenarios answers the estimate (nothing runs).
+    tools.use({ scenarios: createScenarioAgentTools(deps.database.db) });
+    expect(await code(call("dana", r, "run_agent_scenarios", { agent_id: made.agent_id }))).toBe(
+      "no_scenarios",
+    );
     await endRun(r);
+    const added = await as.dana.post(`/v1/agents/${made.agent_id}/scenarios`, {
+      title: "Greets",
+      prompt: "Say hello",
+    });
+    expect(added.status).toBe(201);
+    const r2 = await runOf("dana");
+    const est = await ok(call("dana", r2, "run_agent_scenarios", { agent_id: made.agent_id }));
+    expect(est).toMatchObject({ agent_id: made.agent_id, compare_version: null });
+    expect(est.estimate.executions).toBe(1);
+    expect(
+      await code(
+        call("dana", r2, "run_agent_scenarios", { agent_id: made.agent_id, compare: true }),
+      ),
+    ).toBe("not_published");
+    const read = await ok(
+      call("dana", r2, "read_agent_draft", { agent_id: made.agent_id, include: ["scenarios"] }),
+    );
+    expect(read.scenarios).toEqual([
+      expect.objectContaining({ title: "Greets", prompt: "Say hello" }),
+    ]);
+    const runs = await admin.query(`SELECT count(*)::int AS n FROM agent_scenario_runs`);
+    expect(runs.rows[0]).toEqual({ n: 0 });
+    const usage = await ok(call("dana", r2, "read_agent_draft_usage", { agent_id: made.agent_id }));
+    expect(usage.tools).toEqual([]);
+    const models = await ok(call("dana", r2, "compare_agent_models", { agent_id: made.agent_id }));
+    expect(models).toHaveProperty("models");
+    await endRun(r2);
   });
 });

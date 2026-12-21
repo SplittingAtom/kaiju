@@ -215,6 +215,8 @@ export async function dryRunForAgent(
   deps: DryRunDeps,
   ctx: AgentToolContext,
   input: DryRunAgentDraftInput,
+  /** The member's own dry run from the builder (KOBE-1039): no run of theirs to name. */
+  via: "agent" | "member" = "agent",
 ): Promise<AgentToolOutcome> {
   const found = await editableAgent(ctx, input.agent_id);
   if (!found) return refused("not_found", AGENT_NOT_FOUND);
@@ -287,7 +289,7 @@ export async function dryRunForAgent(
         allowed: names("allowed"),
         asked: names("would_ask"),
         refused: names("refused"),
-        runId: ctx.runId,
+        ...(via === "agent" ? { runId: ctx.runId } : {}),
       },
     }),
   );

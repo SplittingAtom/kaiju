@@ -59,6 +59,9 @@ export const READ = {
     200,
     { agent: AGENT, agentTurn: false, revisions: [], held: [] },
   ],
+  // The Test section's scenarios and their runs (KOBE-1039), read once Test is opened.
+  "GET /v1/agents/a-1/scenarios": [200, { scenarios: [], max: 25, canEdit: true }],
+  "GET /v1/agents/a-1/scenarios/runs": [200, { runs: [] }],
   // The Memory section reads the current version's setting (KOBE-646).
   "GET /v1/agents/a-1/versions/2": [
     200,

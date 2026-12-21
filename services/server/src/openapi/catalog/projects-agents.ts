@@ -183,6 +183,12 @@ export const projectsAgentsAreas: readonly CatalogArea[] = [
         "Keeps its id, revisions and held changes. Member sessions only.",
       ],
       [
+        "post",
+        "/v1/agents/{id}/dry-run",
+        "Dry-run an agent draft on a sample request",
+        "Which tools it would call, each allowed, would ask or refused. Nothing runs. Member sessions only.",
+      ],
+      [
         "get",
         "/v1/agents/{id}/evals",
         "List an agent's Orbit evals",
