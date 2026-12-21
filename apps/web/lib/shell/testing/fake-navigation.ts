@@ -4,6 +4,8 @@ interface Entry {
   key: string;
   readonly index: number;
   url: string;
+  /** The document this entry belongs to (a cross-document `load` starts a new one). */
+  readonly doc: number;
 }
 
 /**
@@ -15,13 +17,14 @@ export class FakeNavigation implements NavigationLike {
   private list: Entry[];
   index = 0;
   private n = 0;
+  private doc = 0;
   private readonly listeners = new Set<() => void>();
   private readonly navigateListeners = new Set<(e: Event) => void>();
   /** Keys `traverseTo` was asked for (a guarded Back let through). */
   readonly traversals: string[] = [];
 
   constructor(url: string) {
-    this.list = [{ key: this.nextKey(), index: 0, url }];
+    this.list = [{ key: this.nextKey(), index: 0, url, doc: 0 }];
   }
 
   private nextKey(): string {
@@ -37,8 +40,10 @@ export class FakeNavigation implements NavigationLike {
     return this.currentEntry?.url ?? "";
   }
 
-  entries(): readonly Entry[] {
-    return this.list;
+  /** The entries, each with `sameDocument` as the browser reports it from the current one. */
+  entries(): readonly (Entry & { readonly sameDocument: boolean })[] {
+    const doc = this.currentEntry?.doc;
+    return this.list.map((e) => ({ ...e, sameDocument: e.doc === doc }));
   }
 
   addEventListener(type: string, listener: (e: Event) => void): void {
@@ -74,7 +79,18 @@ export class FakeNavigation implements NavigationLike {
   push(url: string): void {
     this.list = [
       ...this.list.slice(0, this.index + 1),
-      { key: this.nextKey(), index: this.index + 1, url },
+      { key: this.nextKey(), index: this.index + 1, url, doc: this.currentEntry?.doc ?? 0 },
+    ];
+    this.index += 1;
+    this.changed();
+  }
+
+  /** A cross-document navigation (a link opened by address, a reload of another page). */
+  load(url: string): void {
+    this.doc += 1;
+    this.list = [
+      ...this.list.slice(0, this.index + 1),
+      { key: this.nextKey(), index: this.index + 1, url, doc: this.doc },
     ];
     this.index += 1;
     this.changed();

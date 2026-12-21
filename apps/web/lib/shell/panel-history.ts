@@ -3,6 +3,9 @@
  * this tab, Close returns to that very history entry (`history.go(-n)`, past any steps taken inside
  * the panel), so the browser's Back never reopens what was just closed; opened by a link, a new
  * tab or a reload without that entry, Close replaces the panel's entry with the chat instead.
+ * The same when that entry is in another document (the panel's page was loaded by its address):
+ * going back to it would reload the chat and drop anything the panel just asked of it, such as
+ * Build with chat's new conversation (KOBE-1037).
  *
  * The chat entry is the Navigation API's current entry while the chat (no panel) is on screen,
  * kept per tab in sessionStorage so a reload of the panel still finds it. Without the Navigation
@@ -13,6 +16,8 @@ const KEY = "kaiju.panelOrigin";
 interface NavEntry {
   readonly key: string;
   readonly index: number;
+  /** Whether the entry is in the current document (the Navigation API's `sameDocument`). */
+  readonly sameDocument?: boolean;
 }
 
 /** The part of the Navigation API used here. */
@@ -77,6 +82,7 @@ export function stepsBackToWorkspace(): number | null {
   const at = nav?.currentEntry;
   const origin = stored();
   if (!nav || !at || !origin || origin.index >= at.index) return null;
-  if (nav.entries()[origin.index]?.key !== origin.key) return null;
+  const entry = nav.entries()[origin.index];
+  if (entry?.key !== origin.key || entry.sameDocument === false) return null;
   return origin.index - at.index;
 }

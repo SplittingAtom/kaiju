@@ -1,0 +1,5 @@
+title: Agent builder fixes for Test chat and Build with chat
+summary: The agent builder's Test chat beside the chat no longer shows an error page, and Build with chat and Edit beside chat now work on an Agents page opened by its address.
+guide: agents/agents.md#build-an-agent-in-the-chat
+audience: member
+icon: wrench

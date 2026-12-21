@@ -64,6 +64,17 @@ describe("stepsBackToWorkspace (KOBE-452)", () => {
     expect(stepsBackToWorkspace()).toBeNull();
   });
 
+  it("a chat entry of another document (the panel's page loaded by its address) is not gone back to", () => {
+    // Going back to it would reload the chat and drop what the panel asked of it (KOBE-1037:
+    // Build with chat on an Agents page opened by its address left an empty composer).
+    const stop = followWorkspaceEntries(onChat);
+    nav.load("/me/skills");
+    expect(stepsBackToWorkspace()).toBeNull();
+    nav.push("/me/memory");
+    expect(stepsBackToWorkspace()).toBeNull();
+    stop();
+  });
+
   it("without the Navigation API Close replaces instead", () => {
     vi.stubGlobal("navigation", undefined);
     const stop = followWorkspaceEntries(onChat);

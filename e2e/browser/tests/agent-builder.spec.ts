@@ -413,7 +413,8 @@ test("Make an agent from this conversation: a proposal first, saved only on Save
     "/agentfromthis",
     /^\/agentfromthis, Make an agent from this conversation/,
     /^Use the agent-creator skill to make an agent from this conversation\./,
-    `Do not ask me anything: call the agent ${name}, propose it now, then reply DONE.`,
+    // "Call the agent X" was read as its slug once, with a name of the model's own: say which field.
+    `Do not ask me anything: set the agent's name (its name field, not only its slug) to exactly ${name}, propose it now, then reply DONE.`,
   );
   const card = page.getByRole("region", { name: `Proposed agent: ${name}` });
   await expect(card).toBeVisible({ timeout: SHELL_TIMEOUT_MS });
