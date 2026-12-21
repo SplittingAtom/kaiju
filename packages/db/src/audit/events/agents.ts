@@ -14,6 +14,7 @@ import {
   versionRuleRef,
   type AuditEventDef,
 } from "./fragments.js";
+import { AGENT_SUGGESTION_ANSWERS, AGENT_SUGGESTION_TOPIC_KINDS } from "./vocab.js";
 
 export const AGENTS_EVENTS = {
   // ── agent: definitions (D19); team agents in the team view, personal and gallery site-only ──
@@ -72,6 +73,25 @@ export const AGENTS_EVENTS = {
   "agent.draft.widening_dismissed": event("any", {
     ...agentRef,
     setting: z.enum(AGENT_DRAFT_WIDENING_FIELDS),
+  }),
+  /**
+   * Agent suggestions from memory (KOBE-1036, spec 5.13, AB-17): the server offered the member to
+   * build an agent after an interactive turn, from a repeated setup in their own memories. What
+   * kind of name the setup shares and how many of their memories make it up; never the name, the
+   * tags or any memory text.
+   */
+  "agent.suggestion.offered": event("team", {
+    topicKind: z.enum(AGENT_SUGGESTION_TOPIC_KINDS),
+    itemCount: z.number().int().min(1).max(1000),
+    runId: id,
+  }),
+  /**
+   * The member's answer to an offer (Build it, Not now, Don't suggest again) or the Suggest agents
+   * from my memory switch in My memory (`via: settings`). No memory text.
+   */
+  "agent.suggestion.answered": event("team", {
+    answer: z.enum(AGENT_SUGGESTION_ANSWERS),
+    via: z.enum(["offer", "settings"]),
   }),
   /**
    * A dry run of the draft (KOBE-1034, spec 5.8): one model call, nothing executed. The tool

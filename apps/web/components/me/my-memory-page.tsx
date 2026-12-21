@@ -10,6 +10,7 @@ import { MyMemories } from "../memory/my-memories";
 import { MyProposals } from "../memory/proposals/my-proposals";
 import { MySiteProposals } from "../memory/site-proposals/my-site-proposals";
 import { MyMemoryQuality } from "../memory/quality/my-memory-quality";
+import { AgentSuggestionSetting } from "../memory/agent-suggestion-setting";
 import { ReviewSection } from "../memory/review/review-section";
 import { Workbench } from "../memory/workbench/workbench";
 import { takePrompt } from "../../lib/memory/workbench-api";
@@ -104,6 +105,8 @@ export function MyMemoryPage() {
           <SuggestionsReview teamId={teamId} />
           <MyMemories teamId={teamId} />
           <MyMemoryQuality teamId={teamId} />
+          {/* KOBE-1036: the agent suggestion switch (Agent builder 5.13). */}
+          <AgentSuggestionSetting teamId={teamId} />
         </TabsContent>
         <TabsContent value="notes">
           <ProjectPicker

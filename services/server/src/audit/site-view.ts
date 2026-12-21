@@ -188,6 +188,12 @@ export const SITE_VIEW_TARGET_KEYS: ReadonlySet<string> = new Set([
   "allowed",
   "asked",
   "refused",
+  // KOBE-1036 agent.suggestion.*: the kind of name a member's repeated setup shares (skill,
+  // connector, tool), how many of their memories it rests on, and their answer to the offer (never
+  // the name, tags or memory text).
+  "topicKind",
+  "itemCount",
+  "answer",
   // KOBE-1030 agent.draft.owner_switched: the scope and slug a personal draft had before it
   // became team-owned (agent metadata, nothing from conversations).
   "fromScope",

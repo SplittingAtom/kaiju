@@ -1,6 +1,6 @@
 ---
 title: Memory
-summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
+summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, the Suggest agents from my memory switch, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
 section: Memory
 order: 1
 audience: member
@@ -353,6 +353,20 @@ Below your memories, **How your memories are used** lists your memories only in 
 with how many runs received each one, how many of those runs got a thumbs down, and when one was
 last received, with the same **Check this** and **Not used lately** flags and filter as the
 consoles' [Quality tab](#memory-quality). Nobody else sees these numbers for your memories.
+
+### Suggest agents from my memory
+
+At the bottom of the **Memories** tab, **Settings** has the switch **Suggest agents from my
+memory** (on unless you turned it off). While it is on, when your own memories in a workspace show
+a setup you repeat (at least three preferences or conventions from at least two conversations,
+with the same tags and naming the same skill, connector or tool), Kaiju may offer once a week,
+under a reply, to build an agent for it (see
+[When Kaiju suggests an agent](agents/agents.md#when-kaiju-suggests-an-agent)). Only your own
+memories are read, never another member's, the workspace's or the site's; the offer names only the
+skill, connector or tool, and nothing is offered while memory or memories are off for you, after a
+scheduled run, or by an agent whose **Memory** is **Off**. Choosing **Don't suggest again** under
+an offer turns this switch off; turn it on here to get suggestions again. It applies in all your
+workspaces.
 
 ## To review
 

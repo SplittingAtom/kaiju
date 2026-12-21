@@ -11,6 +11,7 @@ import type { ThreadController } from "../../lib/chat/thread-controller";
 import { ErrorNotice } from "../admin/error-notice";
 import type { KaijuThreadExtras } from "./kaiju-runtime";
 import { ClosableNotice } from "./closable-notice";
+import { AgentSuggestionOffer } from "./agent-suggestion-offer";
 import { ChatSessionContext } from "./kaiju-runtime";
 import { VolumeLostNotice } from "../files/volume-lost-notice";
 import { VOLUME_LOST_CODE } from "../../lib/workspace/rebuild";
@@ -226,6 +227,28 @@ function BudgetBanner({
 }
 
 /**
+ * The agent suggestion after a turn the member sent ends (KOBE-1036, Agent builder 5.13): asked
+ * once per completed run; Build it puts the `/agent` request in this conversation's composer.
+ */
+function AgentSuggestion({ state }: { readonly state: ThreadState }) {
+  const aui = useAui();
+  const session = useContext(ChatSessionContext);
+  const terminal = state.live?.terminal;
+  const runId = terminal?.type === "run.completed" ? state.live?.runId : undefined;
+  if (!session) return null;
+  return (
+    <AgentSuggestionOffer
+      teamId={session.teamId}
+      runId={runId}
+      onBuild={(text) => {
+        aui.composer.setText(text);
+        document.getElementById("kaiju-composer")?.focus();
+      }}
+    />
+  );
+}
+
+/**
  * What the conversation says about its runs above the steering panel (KOBE-206 moved the queue,
  * Steer, Stop, Retry and Continue into `steering-panel.tsx`): connection, run notices, how the
  * last run ended, its usage, the budget banner and the last failed action.
@@ -246,6 +269,7 @@ export function RunNotices({ extras }: { readonly extras: KaijuThreadExtras }) {
     <>
       <RunStatus state={state} controller={controller} />
       <RunUsageLine state={state} controller={controller} />
+      <AgentSuggestion state={state} />
       <BudgetBanner state={state} controller={controller} />
       <ActionError state={state} controller={controller} />
     </>

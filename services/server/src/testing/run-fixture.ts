@@ -361,7 +361,7 @@ export class RunFixture {
     for (let i = 0; i < members; i += 1) {
       others.push(await this.fx.person(`m${randomBytes(2).toString("hex")}`));
     }
-    const team = await this.fx.team(`r-${randomBytes(3).toString("hex")}`, owner, others);
+    const team = await this.fx.team(`r-${randomBytes(8).toString("hex")}`, owner, others);
     return { team, owner, others, target: { teamId: team, userId: owner.id } };
   }
 
