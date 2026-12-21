@@ -23,12 +23,15 @@ export interface AgentTestPaneProps {
   readonly eventSource?: EventSourceFactory | undefined;
   readonly newKey?: (() => string) | undefined;
   readonly reopenDelayMs?: ((attempt: number) => number) | undefined;
+  /** The test conversation's id once it exists (Save as scenario, KOBE-1039). */
+  readonly onThreadChange?: ((threadId: string | undefined) => void) | undefined;
 }
 
 /** One conversation with the draft: remounted (`key`) for a fresh one. */
 function TestConversation({
   session: options,
   onError,
+  onThreadChange,
 }: {
   readonly session: {
     readonly teamId: string;
@@ -36,6 +39,7 @@ function TestConversation({
     readonly agentId: string;
   } & Pick<AgentTestPaneProps, "eventSource" | "newKey" | "reopenDelayMs">;
   readonly onError: (error: ApiError) => void;
+  readonly onThreadChange?: ((threadId: string | undefined) => void) | undefined;
 }) {
   const { teamId, api, agentId, eventSource, newKey, reopenDelayMs } = options;
   const session = useMemo(
@@ -45,6 +49,7 @@ function TestConversation({
   );
   useEffect(() => () => session.dispose(), [session]);
   const [threadId, setThreadId] = useState<string | undefined>();
+  useEffect(() => onThreadChange?.(threadId), [threadId, onThreadChange]);
   // The pane has no thread list: the adapter only creates and reads this one test thread.
   const adapter = useMemo(() => {
     const base = createThreadListAdapter(session, { onError });
@@ -74,6 +79,7 @@ export function AgentTestPane({
   eventSource,
   newKey,
   reopenDelayMs,
+  onThreadChange,
 }: AgentTestPaneProps) {
   const [generation, setGeneration] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
@@ -109,6 +115,7 @@ export function AgentTestPane({
           key={generation}
           session={{ teamId, api, agentId, eventSource, newKey, reopenDelayMs }}
           onError={setError}
+          onThreadChange={onThreadChange}
         />
       </div>
     </div>

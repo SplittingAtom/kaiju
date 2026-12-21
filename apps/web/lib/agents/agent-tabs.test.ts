@@ -4,6 +4,7 @@ import {
   agentIdOfTab,
   agentTabId,
   isAgentTab,
+  openBesideAgent,
   onAgentWithChatRequest,
   onOpenAgentRequest,
   requestAgentWithChat,
@@ -57,5 +58,43 @@ describe("agent builder tabs (KOBE-1035)", () => {
     );
     stop();
     expect(start.mock.calls).toEqual([[{}], [{ agentId: a, name: "Reporter" }]]);
+  });
+});
+
+describe("openBesideAgent (KOBE-1039, AB-9)", () => {
+  const A = agentTabId("0b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f");
+  const B = agentTabId("1b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f");
+  const SKILL = "skill:2b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f";
+
+  it("opens the skill builder right after the active agent tab, and makes it active", () => {
+    expect(openBesideAgent({ open: ["x", A, "y"], active: A }, SKILL, 20)).toEqual({
+      open: ["x", A, SKILL, "y"],
+      active: SKILL,
+    });
+  });
+
+  it("else after the last agent tab; else at the end", () => {
+    expect(openBesideAgent({ open: [A, "x", B, "y"], active: "y" }, SKILL, 20).open).toEqual([
+      A,
+      "x",
+      B,
+      SKILL,
+      "y",
+    ]);
+    expect(openBesideAgent({ open: ["x"], active: "x" }, SKILL, 20)).toEqual({
+      open: ["x", SKILL],
+      active: SKILL,
+    });
+  });
+
+  it("activates a skill tab already open, and keeps at most max (never dropping the new one)", () => {
+    expect(openBesideAgent({ open: [A, SKILL], active: A }, SKILL, 20)).toEqual({
+      open: [A, SKILL],
+      active: SKILL,
+    });
+    expect(openBesideAgent({ open: ["x", A], active: A }, SKILL, 2)).toEqual({
+      open: [A, SKILL],
+      active: SKILL,
+    });
   });
 });

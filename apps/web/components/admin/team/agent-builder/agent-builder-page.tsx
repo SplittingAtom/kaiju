@@ -56,6 +56,7 @@ import {
 } from "../../../agents/builder/column-frame";
 import { EditBesideChat } from "../../../agents/builder/beside-chat";
 import { ScheduleThisAgent } from "../../../agents/builder/schedule-this-agent";
+import { BuilderTests } from "../../../agents/builder/builder-tests";
 import { ASK_SENT } from "../../../skills/builder/ask-kaiju";
 
 export type { BuilderScope };
@@ -189,6 +190,11 @@ function Builder({
   const [published, setPublished] = useState<string | null>(null);
   const [historyKey, setHistoryKey] = useState(0);
   const [testing, setTesting] = useState(false);
+  // The open test chat's conversation (Save as scenario, KOBE-1039).
+  const [testThread, setTestThread] = useState<string | null>(null);
+  // Scenarios and the dry run load once the Test section has been opened.
+  const [testOpened, setTestOpened] = useState(false);
+  if (section === "test" && !testOpened) setTestOpened(true);
   // KOBE-93: the Orbit eval a Publish started (the draft is "evaluating" until it ends).
   const [evalStarted, setEvalStarted] = useState<AgentEval | null>(null);
   const [evaluating, setEvaluating] = useState(false);
@@ -443,6 +449,11 @@ function Builder({
               <ScheduleThisAgent agent={agent} />
             ) : undefined,
           instructionsTop: helpers("instructions"),
+          // KOBE-1039 (5.3): select text in the prompt, Ask Kaiju to change this.
+          promptAsk:
+            column?.ask && agent && !readOnly
+              ? { agent: { id: agent.id, name: agent.name }, ask: column.ask }
+              : undefined,
           standing: agent
             ? {
                 scope: agent.scope,
@@ -486,7 +497,22 @@ function Builder({
                 dirty={dirty}
                 testing={testing}
                 evalStarted={evalStarted}
-                onTestingChange={setTesting}
+                onTestingChange={(on) => {
+                  setTesting(on);
+                  if (!on) setTestThread(null);
+                }}
+                onTestThread={(id) => setTestThread(id ?? null)}
+                tests={
+                  editable && agent.canEdit && testOpened ? (
+                    <BuilderTests
+                      teamId={teamId}
+                      agent={agent}
+                      viewerId={viewerId}
+                      dirty={dirty}
+                      testThreadId={testThread}
+                    />
+                  ) : null
+                }
                 onEvaluatingChange={setEvaluating}
                 onEvalFinished={evalFinished}
                 onRetryPublish={() => setPublishing(true)}
