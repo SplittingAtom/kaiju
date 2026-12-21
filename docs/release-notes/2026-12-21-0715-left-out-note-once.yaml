@@ -1,0 +1,5 @@
+title: The "left out of this run" note shows each item once
+summary: When an agent's skill, connector or model is left out, the note now lists it once per conversation, not on every reply. It shows again only if the reason changes or the item comes back after a reply that had it.
+guide: agents/skills.md#why-isnt-my-skill-showing-up
+audience: member
+icon: message

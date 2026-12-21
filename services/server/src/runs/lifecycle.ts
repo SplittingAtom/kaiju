@@ -17,7 +17,7 @@ import {
 import { projectRunContext } from "../projects/run-context.js";
 import { listRunAttachments } from "../uploads/attach-list.js";
 import { and, eq, runs, sql, type KaijuTx } from "@kaiju/db";
-import { omittedItems } from "./omitted-event.js";
+import { markRepeated, omittedItems, previousOmissionsInTx } from "./omitted-event.js";
 import { appCardChain, insertQueuedAppCardsInTx } from "../apps/app-cards.js";
 import { piBranchPoint } from "./run-prompt.js";
 import { appendRunEventsInTx, type NewRunEvent } from "../event-stream/append.js";
@@ -258,10 +258,12 @@ export async function promoteInTx(
       ]);
     }
     // KOBE-77: what the resolver left out, right after `run.started` (never on a recovery restart).
+    // The record stays complete; KOBE-1044 marks what the previous run already reported.
     const items = omittedItems(resolved.omissions ?? []);
     if (items !== undefined) {
+      const previous = await previousOmissionsInTx(tx, teamId, threadId, next.id);
       await appendRunEventsInTx(tx, teamId, next.id, [
-        { type: "context.omitted", payload: { items } },
+        { type: "context.omitted", payload: { items: markRepeated(items, previous) } },
       ]);
     }
     return {

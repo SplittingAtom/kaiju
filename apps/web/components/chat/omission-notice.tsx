@@ -37,17 +37,22 @@ export function omissionText(item: Item): string {
  * KOBE-77: what the run-start resolver left out of this run (an agent's connector that is not
  * connected or enabled, a blocked or shadowed skill), so a missing capability is never silent.
  * Names are the agent's own or the member's own items; the server never sends another team's.
+ * Each item shows once per conversation (KOBE-1044): items marked `repeated` are not listed.
  */
 export function OmissionNotice({
   payload,
 }: {
   readonly payload: KaijuEventPayload<"context.omitted">;
 }) {
+  // KOBE-1044 (OM-1): only what is new to this conversation, or left out for a new reason; the
+  // server marks the rest `repeated` against the whole thread, not just the loaded pages.
+  const items = payload.items.filter((item) => item.repeated !== true);
+  if (items.length === 0) return null;
   return (
     <div className={styles.notice} role="note">
       <p>Some of the agent&apos;s tools were left out of this run:</p>
       <ul className="text-muted-foreground list-disc pl-5">
-        {payload.items.map((item) => (
+        {items.map((item) => (
           <li key={`${item.kind}:${item.name}:${item.reason}`}>{omissionText(item)}</li>
         ))}
       </ul>
