@@ -9,7 +9,12 @@ import { ChatSession } from "../../../../lib/chat/session";
 import type { EventSourceFactory } from "../../../../lib/chat/stream";
 import { createThreadListAdapter } from "../../../../lib/chat/thread-list-adapter";
 import type { ApiError } from "../../../../lib/api/client";
-import { ChatSessionContext, useKaijuRuntime } from "../../../chat/kaiju-runtime";
+import {
+  ChatSessionContext,
+  IsolatedRuntimeScope,
+  useKaijuRuntime,
+} from "../../../chat/kaiju-runtime";
+import { DomIdScopeContext } from "../../../chat/pane-context";
 import { ThreadView } from "../../../chat/thread-view";
 import { IconActionProvider } from "../../../shell/icon-action";
 import { Button } from "../../../ui/console";
@@ -26,6 +31,9 @@ export interface AgentTestPaneProps {
   /** The test conversation's id once it exists (Save as scenario, KOBE-1039). */
   readonly onThreadChange?: ((threadId: string | undefined) => void) | undefined;
 }
+
+/** The suffix of the test chat's element ids (`kaiju-composer-agent-test`). */
+const TEST_CHAT_IDS = "agent-test";
 
 /** One conversation with the draft: remounted (`key`) for a fresh one. */
 function TestConversation({
@@ -60,7 +68,10 @@ function TestConversation({
     <ChatSessionContext.Provider value={session}>
       <AssistantRuntimeProvider runtime={runtime}>
         <IconActionProvider>
-          <ThreadView />
+          {/* Ids of its own beside the conversation's (as the skill test chat, KOBE-982). */}
+          <DomIdScopeContext value={TEST_CHAT_IDS}>
+            <ThreadView />
+          </DomIdScopeContext>
         </IconActionProvider>
       </AssistantRuntimeProvider>
     </ChatSessionContext.Provider>
@@ -110,13 +121,18 @@ export function AgentTestPane({
         data-kaiju-chat
         className="box-border flex h-[34rem] max-h-[80vh] flex-col overflow-hidden rounded-lg border border-console-border"
       >
-        <TestConversation
+        {/* Beside the chat, the builder is inside the conversation's runtime: its own runtime
+            must not nest in it (assistant-ui refuses, and the page crashed on Test chat). */}
+        <IsolatedRuntimeScope
           // A new key is a fresh session and conversation.
           key={generation}
-          session={{ teamId, api, agentId, eventSource, newKey, reopenDelayMs }}
-          onError={setError}
-          onThreadChange={onThreadChange}
-        />
+        >
+          <TestConversation
+            session={{ teamId, api, agentId, eventSource, newKey, reopenDelayMs }}
+            onError={setError}
+            onThreadChange={onThreadChange}
+          />
+        </IsolatedRuntimeScope>
       </div>
     </div>
   );
