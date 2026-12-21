@@ -9,7 +9,6 @@ import { logger } from "./logger.js";
 import type { IngressRateLimitSource } from "./config.js";
 import type { IsolationGate } from "./isolation/gate.js";
 import type { EvalRunner } from "./agents/eval/service.js";
-import { createOrbitAgentTools } from "./agents/eval/agent-tools.js";
 import { siteAgentRosterRoutes, teamAgentRosterRoutes } from "./routes/agent-roster.js";
 import { agentRoutes } from "./routes/agents.js";
 import { teamEvalSettingsRoutes } from "./routes/team-eval-settings.js";
@@ -443,8 +442,6 @@ export function createApp(deps?: ServerDeps, options: AppOptions = {}): Hono {
   api.route("/workspace", workspaceProposalFrameRoutes(deps, options.workspaceFiles?.sync));
   api.route("/workspace", workspaceFileRoutes(deps, options.workspaceFiles));
   api.route("/agents", agentRoutes(deps, options.evals ? { runner: options.evals } : {}));
-  // KOBE-1038: `run_agent_orbit` answers the Orbit estimate (the member runs it from the card).
-  deps.agentDraftAgentTools.use({ orbit: createOrbitAgentTools(deps.database.db, options.evals) });
   // Skill evals (KOBE-325): full paths under /skills and /skill-evals, before /skills' `/:id`.
   api.route("/", skillEvalRoutes(deps, options.skillEvals));
   // Before /skills: its `/:id` would otherwise answer for `/skills/drafts`.
