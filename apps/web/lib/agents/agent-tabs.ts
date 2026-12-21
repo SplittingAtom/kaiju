@@ -37,14 +37,22 @@ export function openBesideAgent(
   id: string,
   max: number,
 ): { readonly open: readonly string[]; readonly active: string } {
-  if (tabs.open.includes(id)) return { open: tabs.open, active: id };
+  if (tabs.open.includes(id))
+    return tabs.active === id
+      ? (tabs as { open: readonly string[]; active: string })
+      : { ...tabs, active: id };
   const anchor =
     tabs.active !== null && isAgentTab(tabs.active)
       ? tabs.active
       : [...tabs.open].reverse().find(isAgentTab);
   const at = anchor === undefined ? tabs.open.length : tabs.open.indexOf(anchor) + 1;
   const open = [...tabs.open.slice(0, at), id, ...tabs.open.slice(at)];
-  while (open.length > max) open.splice(open[0] === id ? 1 : 0, 1);
+  // Drop the oldest tab that is neither the new one nor the agent tab it sits beside.
+  while (open.length > max) {
+    const drop = open.findIndex((t) => t !== id && t !== anchor);
+    if (drop < 0) break;
+    open.splice(drop, 1);
+  }
   return { open, active: id };
 }
 

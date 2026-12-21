@@ -98,3 +98,16 @@ describe("openBesideAgent (KOBE-1039, AB-9)", () => {
     });
   });
 });
+
+describe("openBesideAgent trimming (KOBE-1039)", () => {
+  const A = agentTabId("0b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f");
+  const SKILL = "skill:2b7c3f8e-1d2a-4c5b-9e6f-7a8b9c0d1e2f";
+  it("keeps the agent tab it opens beside, and returns the same tabs when nothing changes", () => {
+    expect(openBesideAgent({ open: [A, "x"], active: A }, SKILL, 2)).toEqual({
+      open: [A, SKILL],
+      active: SKILL,
+    });
+    const same = { open: [A, SKILL], active: SKILL };
+    expect(openBesideAgent(same, SKILL, 20)).toBe(same);
+  });
+});

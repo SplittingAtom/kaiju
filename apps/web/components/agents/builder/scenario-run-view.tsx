@@ -138,7 +138,8 @@ export function ScenarioRunView({
     };
   }, [teamId, agentId, runId, reads]);
   useEffect(() => {
-    if (!open || error) return;
+    // A failed read (a blip) is shown and tried again on the next tick; a gone run is not.
+    if (!open || error?.status === 404 || error?.status === 403) return;
     const id = setTimeout(() => setReads((n) => n + 1), pollMs);
     return () => clearTimeout(id);
   }, [open, error, reads, pollMs]);
