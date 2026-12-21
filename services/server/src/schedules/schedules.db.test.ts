@@ -9,12 +9,12 @@ import { createServerDeps, type ServerDeps } from "../deps.js";
 import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import { TestBrowser } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
 /** Schedules API (KOBE-173): CRUD under RLS, the per-user cap across teams, next_due_at. */
 const PUBLIC_URL = "http://kaiju.test";
 const PASSWORD = "a long enough password";
-const ANY = { "if-match": "*" };
 
 type Person = "admin" | "bob" | "carol" | "erin" | "dave";
 // Finance: admin team_admin, bob builder, carol member, erin builder. Marketing: bob, dave, erin.
@@ -106,7 +106,11 @@ async function published(who: Person, name: string): Promise<string> {
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await as[who].request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator; publish directly.
+  const teamId = as[who].team;
+  if (!teamId) throw new Error(`${who} has no active team`);
+  const location = { scope: "team" as const, teamId: teamId };
+  const pub = await publishVersion(deps.database.db, location, id, ids[who]);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return id;
 }

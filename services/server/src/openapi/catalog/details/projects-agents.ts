@@ -33,7 +33,9 @@ import {
   agentStatusSchema,
   createMetaSchema,
   listQuerySchema,
+  publishBodySchema,
   rollbackSchema,
+  versionCheckBodySchema,
   versionsQuerySchema,
 } from "../../../agents/schemas.js";
 import { bodySchema as galleryEvalBodySchema } from "../../../routes/site-gallery.js";
@@ -237,6 +239,26 @@ const AgentDraftBody = named(
 const AgentStatusBody = named("AgentStatusBody", agentStatusSchema);
 const AgentMemoryBody = named("AgentMemoryBody", agentMemoryBodySchema);
 const AgentRollbackBody = named("AgentRollbackBody", rollbackSchema);
+const AgentPublishBody = named("AgentPublishBody", publishBodySchema);
+/** Publish… (KOBE-1033, Agent builder 5.9): reach, change summary and the Orbit decision. */
+const AgentPublishPlan = untyped(
+  "AgentPublishPlan",
+  obj({
+    nextVersion: int,
+    replaces: nullable(int),
+    draftRevision: int,
+    reach: obj({}),
+    changes: obj({}),
+    orbit: obj({}),
+    canOverride: bool,
+  }),
+);
+const PUBLISH_GATE_NOTE =
+  "KOBE-1033: a version that widens power or reaches a team or the site needs a fresh Orbit run " +
+  "at or above the Site minimum (202 starts it; 422 `orbit_below_minimum` lists the failing " +
+  "cases of a fresh result below it). Body: `override.reason` (Site admins: publish anyway), " +
+  "`rerun`, `orbitTeamId` (gallery: the Workspace to run Orbit in). 403 " +
+  "`member_session_required` for an agent caller.";
 
 // Agent builder (KOBE-1030, AGB-1): draft revisions, held changes, Undo and the live stream.
 const agentDraftRevision = obj({
@@ -627,17 +649,36 @@ export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: [...PUBLISH_ERRORS],
   },
   "post /v1/agents/{id}/publish": {
-    body: null,
+    body: AgentPublishBody,
     status: 201,
     response: AgentPublished,
-    responseDescription: "Published as a new version.",
+    responseDescription: `Published as a new version. ${PUBLISH_GATE_NOTE}`,
     otherSuccess: {
       "202": {
         response: AgentEvalStarted,
-        description: "The team's eval gate applies: published once its Orbit eval passes.",
+        description: "An Orbit gate applies: published once its Orbit eval passes.",
       },
     },
     errors: [...PUBLISH_ERRORS, "422", "503", ...IF_MATCH],
+  },
+  "get /v1/agents/{id}/publish-plan": {
+    response: AgentPublishPlan,
+    responseDescription:
+      "What Publish… shows: where the next version goes (team, rosters following latest, pinned " +
+      "entries, schedules counted where the member is not in the Workspace), what it changes " +
+      "against the version it replaces, and whether Orbit is required, passed or below the minimum.",
+    errors: ["403", "404", "409"],
+  },
+  "post /v1/agents/{id}/versions/{version}/orbit": {
+    body: named("AgentVersionCheckBody", versionCheckBodySchema),
+    status: 202,
+    response: AgentEvalStarted,
+    responseDescription:
+      "Run Orbit on vN (KOBE-1033): a personal agent's version without a passing check, before " +
+      "assigning it to a roster. 409 `already_checked`, `not_rosterable`, `eval_in_progress`. " +
+      "With `override.reason` (Site admins): 201, the version carries an override and may be " +
+      "shared on a site without an Orbit evaluator (Chris 2026-12-20).",
+    errors: ["403", "404", "409", "422", "503"],
   },
   "post /v1/agents/{id}/rollback": {
     body: AgentRollbackBody,
@@ -854,11 +895,22 @@ export const siteGalleryDetails: Readonly<Record<string, CatalogDetail>> = {
     errors: [...PUBLISH_ERRORS],
   },
   "post /v1/site/gallery/agents/{id}/publish": {
-    body: null,
+    body: AgentPublishBody,
     status: 201,
     response: AgentPublished,
-    responseDescription: "Published as a new version (never eval-gated).",
-    errors: [...PUBLISH_ERRORS, ...IF_MATCH],
+    responseDescription: `Published as a new version. A gallery version reaches the site, so it needs Orbit (KOBE-1033): name \`orbitTeamId\` or override. ${PUBLISH_GATE_NOTE}`,
+    otherSuccess: {
+      "202": {
+        response: AgentEvalStarted,
+        description: "Orbit runs first: published once it passes.",
+      },
+    },
+    errors: [...PUBLISH_ERRORS, "422", "503", ...IF_MATCH],
+  },
+  "get /v1/site/gallery/agents/{id}/publish-plan": {
+    response: AgentPublishPlan,
+    responseDescription: "As for team agents; `orbitTeamId` names the Workspace Orbit runs in.",
+    errors: ["403", "404", "409"],
   },
   "post /v1/site/gallery/agents/{id}/reset": {
     body: null,

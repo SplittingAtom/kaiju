@@ -8,6 +8,7 @@ import { PINNED_AGENTS } from "../runs/agents.js";
 import { enableConnector, registerConnector } from "../testing/mcp-fixtures.js";
 import { RunFixture } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * KOBE-451 ac-2/ac-3/ac-6: the composer's Connectors. The list is exactly the member's usable
@@ -17,7 +18,6 @@ import type { Person } from "../testing/event-stream-fixture.js";
  * starts with everything on.
  */
 const f = new RunFixture();
-const ANY = { "if-match": "*" };
 type Json = Record<string, unknown>;
 type Listed = {
   connector_id: string;
@@ -60,7 +60,8 @@ async function agentThread(p: Person, connectors: string[]): Promise<string> {
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  expect((await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY)).status).toBe(201);
+  // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+  expect((await publishAs(f, p, id)).status).toBe(201);
   const thread = await b.post("/v1/threads", { agent_id: id });
   expect(thread.status).toBe(201);
   return thread.json.thread_id as string;

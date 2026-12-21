@@ -3,6 +3,7 @@ import { SYSTEM_PROMPT_MAX_BYTES } from "@kaiju/protocol";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { RunFixture } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * KOBE-85: the builder's test pane chats with the unpublished draft through the normal run start
@@ -118,7 +119,8 @@ describe("builder test pane (KOBE-85)", () => {
     await catalog(w.team, w.owner.id);
     const ws = await f.connect(w, 0);
     const id = await draftAgent(w.owner, { model: "smart" }, "Published.");
-    const pub = await f.on(0, w.owner).request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+    // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+    const pub = await publishAs(f, w.owner, id);
     expect(pub.status, JSON.stringify(pub.json)).toBe(201);
     const current = (await f.on(0, w.owner).get(`/v1/agents/${id}`)).json.agent;
     await editDraft(w.owner, id, { ...current.frontmatter, model: "fast" }, "Draft.");
@@ -189,7 +191,7 @@ describe("builder test pane (KOBE-85)", () => {
     await catalog(w.team, w.owner.id);
     const id = await draftAgent(w.owner, {});
     const b = f.on(0, w.owner);
-    expect((await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY)).status).toBe(201);
+    expect((await publishAs(f, w.owner, id)).status).toBe(201);
     const thread = await testThread(w.owner, id);
     expect((await b.delete(`/v1/agents/${id}`)).status).toBe(200);
     const run = await f.message(w.owner, thread.thread_id, "hello");

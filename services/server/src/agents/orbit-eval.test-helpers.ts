@@ -130,10 +130,23 @@ export const settled = async () => {
 export const currentVersion = async (id: string) =>
   (
     await h.admin.query<{ current_version: number | null }>(
-      `SELECT current_version FROM team_agents WHERE id = $1`,
+      `SELECT current_version FROM team_agents WHERE id = $1
+       UNION ALL SELECT current_version FROM site_agents WHERE id = $1`,
       [id],
     )
   ).rows[0]?.current_version;
+
+/**
+ * The Site minimum Orbit score (KOBE-1033), as a Site admin would set it. Team-owned versions
+ * always need Orbit there (they reach the team); the KOBE-93 team-gate tests that need a version
+ * without one use personal agents.
+ */
+export const siteMinimum = (score: number) =>
+  h.admin.query(
+    `INSERT INTO site_settings (key, value) VALUES ('agents.publish_min_orbit_score', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [String(score)],
+  );
 
 /**
  * Registers the shared hooks; call once at the top level of each orbit-eval.*.db.test.ts file
@@ -219,5 +232,6 @@ export function useOrbitEvalHarness(fileKnobs: OrbitEvalKnobs): void {
   beforeEach(async () => {
     knobs.reset();
     await h.admin.query(`DELETE FROM team_eval_settings`);
+    await h.admin.query(`DELETE FROM site_settings WHERE key = 'agents.publish_min_orbit_score'`);
   });
 }

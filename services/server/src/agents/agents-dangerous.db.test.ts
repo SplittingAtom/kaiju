@@ -7,6 +7,7 @@ import { createServerDeps, type ServerDeps } from "../deps.js";
 import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import { RawBody, TestBrowser, type TestResponse } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
 /**
@@ -116,6 +117,10 @@ async function created(who: Person, scope: "team" | "personal", body: object): P
 const publish = (who: Person, id: string) =>
   as[who].request("POST", `/v1/agents/${id}/publish`, {}, ANY);
 
+/** KOBE-1033: setup publishes directly; the route refuses team agents without an Orbit evaluator. */
+const publishDirect = (who: Person, id: string) =>
+  publishVersion(deps.database.db, { scope: "team", teamId: finance }, id, ids[who]);
+
 async function changes(agentId: string) {
   const { rows } = await admin.query<{ target: { enabled: boolean } }>(
     `SELECT target FROM audit_log WHERE action = 'agent.dangerous_mode.changed'
@@ -201,12 +206,16 @@ describe("who may set Dangerous mode (AC1)", () => {
     expect((await as.alice.put(`/v1/agents/${bobs}`, dangerous("Rollback Bot"), ANY)).status).toBe(
       200,
     );
-    expect((await publish("alice", bobs)).status).toBe(201);
+    // KOBE-1033: the admin passes the Dangerous rule and only the Orbit gate (no evaluator) stops
+    // the route, so the versions themselves are published directly.
+    expect((await publish("alice", bobs)).json.code).toBe("orbit_unavailable");
+    expect((await publishDirect("alice", bobs)).status).toBe(201);
     expect((await as.bob.put(`/v1/agents/${bobs}`, plain("Rollback Bot"), ANY)).status).toBe(200);
-    expect((await publish("bob", bobs)).status).toBe(201);
+    expect((await publishDirect("bob", bobs)).status).toBe(201);
     const rollback = await as.bob.post(`/v1/agents/${bobs}/rollback`, { version: 1 });
     expect(rollback.status, json(rollback)).toBe(403);
     expect(rollback.json.code).toBe("dangerous_mode_forbidden");
+    // v1 carries the override the direct publish recorded, so the admin's rollback goes through.
     const byAdmin = await as.alice.post(`/v1/agents/${bobs}/rollback`, { version: 1 });
     expect(byAdmin.status, json(byAdmin)).toBe(201);
   });
@@ -225,9 +234,9 @@ describe("who may set Dangerous mode (AC1)", () => {
 
   it("flags the published Dangerous agent in the runnable list (picker badge)", async () => {
     const id = await created("alice", "team", dangerous("Listed Bot"));
-    expect((await publish("alice", id)).status).toBe(201);
+    expect((await publishDirect("alice", id)).status).toBe(201);
     const calm = await created("alice", "team", plain("Calm Bot"));
-    expect((await publish("alice", calm)).status).toBe(201);
+    expect((await publishDirect("alice", calm)).status).toBe(201);
     const res = await as.carol.get("/v1/agents/runnable");
     expect(res.status).toBe(200);
     const agents = res.json.agents as { id: string; dangerous?: boolean }[];

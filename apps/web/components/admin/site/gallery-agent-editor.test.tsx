@@ -3,6 +3,7 @@ import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { must } from "../../../lib/testing/must";
+import { expectNoAxeViolations } from "../../../lib/testing/axe";
 import { answerConfirm, forbidNativeConfirm, renderSite, stubApi } from "../testing";
 import { GalleryAgentEditor } from "./gallery-agent-editor";
 
@@ -182,6 +183,43 @@ describe("gallery agent editor", () => {
     expect(post.headers.get("if-match")).toBe('"3"');
     await waitFor(() => expect(screen.getByText("Customized")).toBeTruthy());
     expect(screen.getByText("Current version: v3.")).toBeTruthy();
+  });
+
+  it("runs Orbit in a Workspace the admin picks when Publish needs it (KOBE-1033)", async () => {
+    const calls = stubApi({
+      ...READ,
+      [`POST ${BASE}/a-1/publish`]: [
+        [
+          409,
+          {
+            code: "orbit_team_required",
+            message:
+              "This version needs an Orbit run: choose a Workspace you belong to to run it in.",
+          },
+        ],
+        [202, { eval: { id: "e-1", status: "pending" } }],
+      ],
+      "GET /v1/me/teams": [
+        200,
+        {
+          teams: [
+            { id: "t-1", slug: "finance", name: "Finance", role: "team_admin" },
+            { id: "t-2", slug: "sales", name: "Sales", role: "member" },
+          ],
+        },
+      ],
+    });
+    renderSite(<GalleryAgentEditor agentId="a-1" />);
+    await userEvent.click(await screen.findByRole("button", { name: "Publish…" }));
+    await answerConfirm("Publish Kaiju to every team?", "Publish");
+    const dialog = await screen.findByRole("dialog", { name: "Orbit safety check for Kaiju" });
+    await userEvent.selectOptions(await within(dialog).findByLabelText("Run Orbit in"), "t-2");
+    await expectNoAxeViolations(dialog);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Run Orbit and publish" }));
+    await screen.findByText("Orbit is running; the version is published when it passes.");
+    const posts = calls.filter((c) => c.method === "POST");
+    expect(JSON.parse(String(posts[1]?.body))).toEqual({ orbitTeamId: "t-2", rerun: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("keeps an archived agent read-only", async () => {

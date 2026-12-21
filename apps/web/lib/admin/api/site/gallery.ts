@@ -97,14 +97,39 @@ export const saveGalleryAgent = (
     errorDetails: true,
   });
 
-/** Publishes the saved draft as a new immutable version (D19). */
+/**
+ * Publishes the saved draft as a new immutable version (D19). A gallery version reaches every
+ * Workspace, so where the site runs Orbit it needs a passing run first (KOBE-1033): name the
+ * Workspace to run it in (`orbitTeamId`, answered 202 while it runs), or publish anyway with a
+ * reason. A refusal keeps its details (failing cases).
+ */
 export const publishGalleryAgent = (
   agent: Pick<AgentSummary, "id" | "revision">,
-): Promise<ApiResult<{ readonly agent: GalleryAgentDetail; readonly version: GalleryVersion }>> =>
+  choice: {
+    readonly orbitTeamId?: string;
+    readonly override?: { readonly reason: string };
+    readonly rerun?: boolean;
+  } = {},
+): Promise<
+  ApiResult<
+    | { readonly agent: GalleryAgentDetail; readonly version: GalleryVersion }
+    | { readonly eval: { readonly id: string; readonly status: string } }
+  >
+> =>
   apiRequest(`${GALLERY_PATH}/${enc(agent.id)}/publish`, {
     method: "POST",
     ifMatch: revisionTag(agent),
+    ...(Object.keys(choice).length > 0 ? { json: choice } : {}),
+    errorDetails: true,
   });
+
+/** Codes of a gallery publish the Orbit dialog answers (KOBE-1033). */
+export const GALLERY_ORBIT_CODES: ReadonlySet<string> = new Set([
+  "orbit_team_required",
+  "orbit_below_minimum",
+  // No Orbit evaluator on the site (Chris 2026-12-20): only Publish anyway is offered.
+  "orbit_unavailable",
+]);
 
 export async function listGalleryVersions(
   id: string,

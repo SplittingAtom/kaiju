@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Gate 3 (KOBE-3, Product) against an installed Kaiju, the five criteria end to end (KOBE-231):
-#   ac-1 versions  a Builder publishes agent v2 while a thread started on v1 stays pinned to v1; the
+#   ac-1 versions  agent v2 is published while a thread started on v1 stays pinned to v1; the
 #                  thread shows v2 is available and switches in one call; rollback republishes v1 as
-#                  a new version (KOBE-46)
+#                  a new version (KOBE-46). The Builder writes the agent; since KOBE-1033 (Agent
+#                  builder 5.9) a team agent's version needs a passing Orbit run or a Site admin's
+#                  Publish anyway, and this shard has no Orbit image: the owner (Site admin, made a
+#                  team admin here) publishes anyway with a reason. Orbit itself: Gate 4's U8.
 #   ac-2 skills    a skill whose script makes a network call is flagged by the scanner and is not
 #                  loaded into a run until a team admin approves it; a blocklisted hash never loads,
 #                  not even in a live thread that had it (KOBE-79/80/81/82)
@@ -117,6 +120,11 @@ OWNER_JSON=$(printf '{"email":"%s","password":"%s"}' "$OWNER_EMAIL" "$OWNER_PASS
 step() { client "$(printf '{"mode":"%s","base":"%s","owner":%s,%s}' "$1" "$BASE" "$OWNER_JSON" "$2")"; }
 contains "the Builder has the contributor role" '^role=200:contributor$' \
   "$(step role "\"admin\":$U_AD,\"userId\":\"$BD\",\"role\":\"contributor\"")"
+# Publishing a team agent takes a passing Orbit run or a Site admin's Publish anyway (KOBE-1033):
+# the owner joins the team as a team admin to publish the stories' versions anyway (see ac-1).
+contains "the owner (Site admin) is a team admin of $TEAM_SLUG" '^owner_role=200:team_admin$' \
+  "$(step owner-joins "\"admin\":$U_AD")"
+OVERRIDE='"override":"Gate 3: not an Orbit story (Orbit is Gate 4 U8)"'
 if [[ "$(field models_a "$fx")" == 200 ]]; then
   MODELS=1
   [[ "$MODEL_ALIAS" == fast ]] && ensure_fake_llm
@@ -154,6 +162,7 @@ sbx_need() { ((MODELS)) && sbx_await "$SBX_WAIT" "$1"; }
 if [[ "$STEPS" == *" versions "* ]] && sbx_need "ac-1 (versions)"; then
   echo "==> ac-1: v2 published while a v1 thread stays pinned; one-click switch; rollback is a new version"
   agent() { step agent "\"user\":$U_BD,$1"; }
+  publish() { agent "\"action\":\"publish\",\"agentId\":\"$AGENT\",$OVERRIDE"; } # the Site admin, anyway
   code_of() { printf 'G3V%s-%s' "$1" "$NONCE"; } # the codeword in version N's prompt
   prompt_of() { printf 'You are the Gate 3 pinned agent. Your codeword is %s. When asked for your codeword, reply with the codeword only.' "$(code_of "$1")"; }
   front=$(printf '{"name":"Gate3 Pinned %s","description":"Gate 3 versions check"}' "$NONCE")
@@ -161,7 +170,9 @@ if [[ "$STEPS" == *" versions "* ]] && sbx_need "ac-1 (versions)"; then
   created=$(agent "\"action\":\"create\",\"frontmatter\":$front,\"prompt\":$(json_str "$(prompt_of 1)")")
   AGENT=$(field agent_id "$created")
   contains "the Builder creates a team agent (201)" '^agent_create=201:-$' "$created"
-  contains "the Builder publishes it: version 1" '^version=1$' "$(agent "\"action\":\"publish\",\"agentId\":\"$AGENT\"")"
+  contains "the Builder's Publish… needs an Orbit run, which a Builder can't override" \
+    '^plan=200:required=true:override=false$' "$(agent "\"action\":\"plan\",\"agentId\":\"$AGENT\"")"
+  contains "it is published: version 1" '^version=1$' "$(publish)"
   v1=$(turn "$U_M1" "$(ask_code)" "\"agentId\":\"$AGENT\",\"title\":\"gate3 pinned v1\"")
   show "v1 thread" "$v1"
   T_V1=$(field thread "$v1")
@@ -170,7 +181,7 @@ if [[ "$STEPS" == *" versions "* ]] && sbx_need "ac-1 (versions)"; then
   contains "the model got v1's prompt" "$(code_of 1)" "$(said "$v1")"
   contains "the Builder edits the prompt (draft)" '^agent_edit=200:-$' \
     "$(agent "\"action\":\"edit\",\"agentId\":\"$AGENT\",\"frontmatter\":$front,\"prompt\":$(json_str "$(prompt_of 2)")")"
-  contains "the Builder publishes version 2" '^version=2$' "$(agent "\"action\":\"publish\",\"agentId\":\"$AGENT\"")"
+  contains "version 2 is published" '^version=2$' "$(publish)"
   view=$(step thread "\"user\":$U_M1,\"threadId\":\"$T_V1\"")
   contains "the v1 thread stays pinned to v1 and reports v2 as available (the badge's data)" '^agent_pin=1:2$' "$view"
   again=$(turn "$U_M1" "$(ask_code)" "\"threadId\":\"$T_V1\"")
@@ -186,7 +197,7 @@ if [[ "$STEPS" == *" versions "* ]] && sbx_need "ac-1 (versions)"; then
   switched=$(turn "$U_M1" "$(ask_code)" "\"threadId\":\"$T_V1\"")
   contains "the switched thread's next run uses v2" "^started_agent=$AGENT:2\$" "$switched"
   contains "...with v2's prompt" "$(code_of 2)" "$(said "$switched")"
-  rb=$(agent "\"action\":\"rollback\",\"agentId\":\"$AGENT\",\"version\":1")
+  rb=$(agent "\"action\":\"rollback\",\"agentId\":\"$AGENT\",\"version\":1,$OVERRIDE")
   show "rollback" "$rb"
   contains "rollback to v1 publishes a new version 3" '^version=3$' "$rb"
   contains "...republished from version 1" '^republished_from=1$' "$rb"
@@ -221,7 +232,7 @@ if [[ "$STEPS" == *" skills "* ]] && sbx_need "ac-2 (skills)"; then
   sk=$(step agent "\"user\":$U_BD,\"action\":\"create\",\"frontmatter\":$sfront,\"prompt\":\"You are the Gate 3 skills agent.\"")
   SK_AGENT=$(field agent_id "$sk")
   contains "an agent that lists the skill is published" '^version=1$' \
-    "$(step agent "\"user\":$U_BD,\"action\":\"publish\",\"agentId\":\"$SK_AGENT\"")"
+    "$(step agent "\"user\":$U_BD,\"action\":\"publish\",\"agentId\":\"$SK_AGENT\",$OVERRIDE")"
   ask_skills="$(if ((FAKE)); then echo "system?"; else echo "List the names of the skills you have, comma separated, nothing else."; fi)"
   bundles() { step run-bundles "\"teamId\":\"$TEAM\",\"runId\":\"$(field run "$1")\""; }
   skill_run() { # label output expected(loaded|omitted:<reason>)
@@ -244,9 +255,9 @@ if [[ "$STEPS" == *" skills "* ]] && sbx_need "ac-2 (skills)"; then
   contains "the team admin approves it" '^decision=200:approved$' \
     "$(step skill-review "\"admin\":$U_AD,\"skillId\":\"$SKILL_ID\",\"version\":1,\"decision\":\"approved\"")"
   # A publish freezes the team skills' loadable versions (SK28, KOBE-318): v1 froze none, so the
-  # Builder publishes again once the review approved it, and new threads start on v2.
-  contains "the Builder republishes the agent, freezing the approved version (v2)" '^version=2$' \
-    "$(step agent "\"user\":$U_BD,\"action\":\"publish\",\"agentId\":\"$SK_AGENT\"")"
+  # agent is published again once the review approved it, and new threads start on v2.
+  contains "the agent is republished, freezing the approved version (v2)" '^version=2$' \
+    "$(step agent "\"user\":$U_BD,\"action\":\"publish\",\"agentId\":\"$SK_AGENT\",$OVERRIDE")"
   approved=$(turn "$U_M1" "$ask_skills" "\"agentId\":\"$SK_AGENT\",\"title\":\"gate3 skill approved\"")
   show "skill, approved" "$approved"
   skill_run "after approval" "$approved" loaded

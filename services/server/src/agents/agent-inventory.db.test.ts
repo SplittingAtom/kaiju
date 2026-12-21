@@ -7,6 +7,7 @@ import { createServerDeps, type ServerDeps } from "../deps.js";
 import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import { TestBrowser } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
 /**
@@ -15,8 +16,6 @@ import { fakeIsolation } from "../testing/isolation.js";
 const PUBLIC_URL = "http://kaiju.test";
 const PASSWORD = "a long enough password";
 
-/** If-Match for edits that aren't about concurrency: overwrite whatever is there. */
-const ANY = { "if-match": "*" };
 const definition = (name: string, prompt = `You are ${name}.`) => ({
   frontmatter: { name, starters: ["Hello"] },
   prompt,
@@ -108,7 +107,12 @@ async function published(who: Person, scope: "team" | "personal", name: string):
   const created = await as[who].post("/v1/agents", { scope, ...definition(name) });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await as[who].request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: setup publishes directly; the route refuses team agents without an Orbit evaluator.
+  const location =
+    scope === "team"
+      ? { scope: "team" as const, teamId: who === "dave" ? marketing : finance }
+      : { scope: "personal" as const, ownerUserId: ids[who] };
+  const pub = await publishVersion(deps.database.db, location, id, ids[who]);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return id;
 }

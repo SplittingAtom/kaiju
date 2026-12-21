@@ -21,6 +21,7 @@ import {
   evals,
   settled,
   currentVersion,
+  siteMinimum,
   useOrbitEvalHarness,
 } from "./orbit-eval.test-helpers.js";
 
@@ -230,6 +231,8 @@ describe("shared eval cases in the gate (KOBE-276)", () => {
 
   it("freezes the accepted cases into the Job's inputs and passes when few enough fail", async () => {
     await gateOn(0.5);
+    // The case suite is held to the Site minimum too (KOBE-1033): 1 of 2 failing scores 50.
+    await siteMinimum(50);
     const id = await draft();
     const [open, a, b, dismissed] = await cases(id, ["open", "accepted", "accepted", "dismissed"]);
     jobResult = {

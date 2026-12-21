@@ -188,6 +188,80 @@ async function turn() {
 // --- agents and versions (ac-1) ---------------------------------------------------------------------
 
 const ANY = { "if-match": "*" };
+const EVAL_POLL_MS = 5000;
+const EVAL_TIMEOUT_S = 600;
+
+/**
+ * Who publishes (KOBE-1033, Agent builder 5.9 choice 6): a team agent's version needs a passing
+ * Orbit run, or a Site admin's Publish anyway with a reason. `config.override` (a reason) has the
+ * Site admin (the owner, a member of the team: the `owner-joins` step) publish anyway, for the
+ * stories that are not about Orbit; otherwise config.user (signed in as `c`) publishes and a 202
+ * is followed.
+ */
+async function publisher(c) {
+  if (config.override === undefined) return { c, extra: {} };
+  const owner = await loginWithRetry(
+    OWNER.email,
+    OWNER.password,
+    `198.51.103.${1 + Math.floor(Math.random() * 250)}`,
+  );
+  await owner.useTeam(config.user.teamId);
+  return { c: owner, extra: { override: { reason: config.override } } };
+}
+
+/**
+ * The version a publish or rollback answer leads to: 201 carries it; 202 (Orbit is evaluating)
+ * is followed until the eval ends and, when it passed, the version it published is read.
+ */
+async function versionOf(c, id, r) {
+  if (r.status === 201) return r.json.version ?? null;
+  const evalId = r.json.eval?.id;
+  if (r.status !== 202 || !evalId) return null;
+  let e = r.json.eval;
+  const deadline = Date.now() + (config.evalTimeoutS ?? EVAL_TIMEOUT_S) * 1000;
+  // `passed` is stored before the version it publishes: wait for that too (or its note).
+  const open = (x) =>
+    x.status === "pending" ||
+    x.status === "running" ||
+    (x.status === "passed" && x.version == null && !x.error);
+  while (open(e) && Date.now() < deadline) {
+    await sleep(EVAL_POLL_MS);
+    const got = await c.call("GET", `/v1/agents/${id}/evals/${evalId}`);
+    if (got.status === 200 && got.json.eval) e = got.json.eval;
+  }
+  out("eval", `${e.status ?? "-"}:${e.version ?? "-"}`);
+  if (e.error) out("eval_error", oneLine(e.error).slice(0, 200));
+  if (e.version == null) return null;
+  const v = await c.call("GET", `/v1/agents/${id}/versions/${e.version}`);
+  return v.json.version ?? null;
+}
+
+/**
+ * The owner (a Site admin) joins config.admin's team as a team admin, so that `publish` and
+ * `rollback` with `override` can publish anyway (5.9: only a Site admin may; publishing a team
+ * agent takes the team's publish right). Re-runnable: an existing membership is made team admin.
+ */
+async function ownerJoins() {
+  const admin = await signedInAs(config.admin);
+  const teamId = config.admin.teamId;
+  const owner = await loginWithRetry(
+    OWNER.email,
+    OWNER.password,
+    `198.51.103.${1 + Math.floor(Math.random() * 250)}`,
+  );
+  const me = await owner.call("GET", "/v1/me");
+  const ownerId = me.json.id ?? me.json.user?.id;
+  if ((await owner.useTeam(teamId)) !== 200) {
+    const invited = await admin.call("POST", "/v1/team/invites", {
+      email: OWNER.email,
+      role: "team_admin",
+    });
+    out("owner_invite", code(invited));
+    out("owner_accept", code(await owner.call("POST", `/v1/me/invites/${teamId}/accept`)));
+  }
+  const r = await admin.call("PATCH", `/v1/team/members/${ownerId}`, { role: "team_admin" });
+  out("owner_role", `${r.status}:${r.json.role ?? r.json.code ?? "-"}`);
+}
 
 async function agent() {
   const c = await signedInAs(config.user);
@@ -203,18 +277,34 @@ async function agent() {
     case "edit":
       out("agent_edit", code(await c.call("PUT", `/v1/agents/${id}`, definition, ANY)));
       return;
+    case "plan": {
+      // What Publish… tells config.user (5.9): whether Orbit is needed, and whether they may override.
+      const r = await c.call("GET", `/v1/agents/${id}/publish-plan`);
+      out(
+        "plan",
+        `${r.status}:required=${r.json.orbit?.required ?? "-"}:override=${r.json.canOverride ?? "-"}`,
+      );
+      return;
+    }
     case "publish": {
-      const r = await c.call("POST", `/v1/agents/${id}/publish`, undefined, ANY);
+      const p = await publisher(c);
+      const body = config.override === undefined ? undefined : p.extra;
+      const r = await p.c.call("POST", `/v1/agents/${id}/publish`, body, ANY);
       out("publish", code(r));
-      out("version", r.json.version?.version ?? "-");
+      out("version", (await versionOf(p.c, id, r))?.version ?? "-");
       return;
     }
     case "rollback": {
-      const r = await c.call("POST", `/v1/agents/${id}/rollback`, { version: config.version });
+      const p = await publisher(c);
+      const r = await p.c.call("POST", `/v1/agents/${id}/rollback`, {
+        version: config.version,
+        ...p.extra,
+      });
       out("rollback", code(r));
-      out("version", r.json.version?.version ?? "-");
-      out("republished_from", r.json.version?.republishedFrom ?? "-");
-      out("prompt", oneLine(r.json.version?.prompt ?? "-").slice(0, 300));
+      const v = await versionOf(p.c, id, r);
+      out("version", v?.version ?? "-");
+      out("republished_from", v?.republishedFrom ?? "-");
+      out("prompt", oneLine(v?.prompt ?? "-").slice(0, 300));
       return;
     }
     case "versions": {
@@ -588,6 +678,7 @@ const MODES = {
   fixtures,
   turn,
   agent,
+  "owner-joins": ownerJoins,
   thread,
   role,
   "skill-upload": skillUpload,

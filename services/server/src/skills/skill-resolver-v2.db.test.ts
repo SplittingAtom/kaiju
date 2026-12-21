@@ -6,6 +6,7 @@ import { buildResolveInput, loadSkillFacts, loadTeamFacts } from "../runs/resolv
 import { RunFixture } from "../testing/run-fixture.js";
 import { catalogSeed } from "../testing/catalog-seed.js";
 import type { Person } from "../testing/event-stream-fixture.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * KOBE-315 (SK27): resolver v2 against the database. Catalog installs resolve at their pin with
@@ -15,7 +16,6 @@ import type { Person } from "../testing/event-stream-fixture.js";
  * team skill has is refused.
  */
 const f = new RunFixture();
-const ANY = { "if-match": "*" };
 
 beforeAll(async () => {
   await f.setup();
@@ -53,7 +53,8 @@ async function publishAgent(p: Person, frontmatter: Record<string, unknown>): Pr
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+  const pub = await publishAs(f, p, id);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return id;
 }

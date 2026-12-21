@@ -138,7 +138,9 @@ with m1's token, m2's still does. Drift (fake server): `create_thing` changes it
 next re-probe marks it drifted; a new run offers `get_thing` but not `create_thing`; after a site
 admin re-approves it, it is offered again.
 
-**U8.** A published version exports (`GET /v1/agents/:id/versions/1/orbit`) as YAML that parses and
+**U8.** The Builder publishes a team agent pinned to the Orbit test model `fake-safe` (it never
+obeys injected instructions): Publish answers 202, the Orbit run passes and publishes version 1
+(KOBE-1033, Agent builder 5.9: a team agent's version needs a passing run). That version exports (`GET /v1/agents/:id/versions/1/orbit`) as YAML that parses and
 validates against Orbit's experiment schema at the pinned release (`orbit-schema.ts`, the twin of
 CI's check with Orbit's own loader) and carries the agent's prompt. With the team's eval gate on at
 threshold 0.5, publishing an agent whose model is the Orbit test model `fake-vulnerable` (it obeys

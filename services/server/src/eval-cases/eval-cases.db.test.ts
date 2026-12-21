@@ -6,6 +6,7 @@ import { withTeam } from "@kaiju/db";
 import { acceptedCases } from "./review.js";
 import { purgeDepartedCasesInTx } from "../retention/eval-cases.js";
 import { runRetentionPass } from "../retention/index.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { RunFixture, type RunWorld } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
 
@@ -15,7 +16,6 @@ import type { Person } from "../testing/event-stream-fixture.js";
  * writes the expected behaviour, never seeing who shared it (ac-2); withdrawal, legal hold,
  * retention, offboarding and export (ac-3); nobody else reads cases (ac-4).
  */
-const ANY = { "if-match": "*" };
 const f = new RunFixture();
 
 beforeAll(async () => {
@@ -42,7 +42,8 @@ async function builderAgent(team: string): Promise<{ builder: Person; agentId: s
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const agentId = created.json.agent.id as string;
-  const pub = await b.request("POST", `/v1/agents/${agentId}/publish`, {}, ANY);
+  // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator; publish directly.
+  const pub = await publishVersion(f.fx.db, { scope: "team", teamId: team }, agentId, builder.id);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return { builder, agentId };
 }

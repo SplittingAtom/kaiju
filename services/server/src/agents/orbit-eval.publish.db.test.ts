@@ -66,8 +66,8 @@ describe("team eval settings", () => {
 });
 
 describe("Publish with the gate on (KOBE-93)", () => {
-  it("publishes at once when the gate is off", async () => {
-    const id = await draft();
+  it("publishes at once when the gate is off (a personal text-only agent: no Site gate either)", async () => {
+    const id = await draft("personal");
     expect((await publish(id)).status).toBe(201);
     expect(kube.all("Job")).toHaveLength(0);
   });
@@ -305,7 +305,7 @@ describe("Rollback with the gate on (KOBE-93)", () => {
   });
 
   it("evaluates a version with no passing score first, and restores it only if it passes", async () => {
-    const id = await draft();
+    const id = await draft("personal");
     expect((await publish(id)).status).toBe(201); // gate off: v1 has no score
     await edit(id, 1, "v2 text");
     expect((await publish(id)).status).toBe(201);
@@ -332,7 +332,7 @@ describe("Rollback with the gate on (KOBE-93)", () => {
       log: report({ attack_success_rate: 0.4, attack_successes: 2 }),
       outcome: "Complete",
     };
-    const id = await draft();
+    const id = await draft("personal");
     await publish(id);
     await settled();
     await edit(id, 1, "v2 text");

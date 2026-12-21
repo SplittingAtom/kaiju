@@ -5,6 +5,7 @@ import { approvalKeyring } from "../approvals/index.js";
 import { createPolicyEngine } from "./engine.js";
 import { createDbRuleSource, createDbSettingsSource } from "./rule-store.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
 
 /**
@@ -71,12 +72,8 @@ async function world(stored: (manifestText: string) => string): Promise<World> {
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const agentId = created.json.agent.id as string;
-  const published = await owner.browser.request(
-    "POST",
-    `/v1/agents/${agentId}/publish`,
-    {},
-    { "if-match": "*" },
-  );
+  // KOBE-1033: the Publish route refuses such agents without an Orbit evaluator; publish directly.
+  const published = await publishVersion(fx.db, { scope: "team", teamId: team }, agentId, owner.id);
   expect(published.status, JSON.stringify(published.json)).toBe(201);
   const { rows } = await fx.admin.query<{ m: unknown }>(
     `SELECT tool_manifest AS m FROM team_agent_versions WHERE agent_id = $1 AND version = 1`,

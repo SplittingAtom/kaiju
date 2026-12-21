@@ -5,6 +5,7 @@ import { orbitExperimentSchema } from "./orbit/orbit-schema.js";
 import type { TestBrowser } from "../testing/browser.js";
 import { enableConnector, piName, registerConnector } from "../testing/mcp-fixtures.js";
 import { openHarness, type Harness } from "../testing/harness.js";
+import { publishVersion } from "../testing/publish-version.js";
 
 /**
  * Orbit export over HTTP (KOBE-91): a published version as YAML, the model alias resolved to a
@@ -87,7 +88,9 @@ async function published(who: Person, extra: object = {}): Promise<string> {
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const res = await as[who].request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: setup publishes directly; the route refuses team agents without an Orbit evaluator.
+  const location = { scope: "team" as const, teamId: who === "erin" ? marketing : finance };
+  const res = await publishVersion(h.deps.database.db, location, id, ids[who]);
   expect(res.status, JSON.stringify(res.json)).toBe(201);
   return id;
 }

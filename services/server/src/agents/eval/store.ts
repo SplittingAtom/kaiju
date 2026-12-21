@@ -12,8 +12,10 @@ import {
   withTeam,
   ACTIVE_EVAL_STATUSES,
   type KaijuDb,
+  type OrbitEvalRequestedFor,
   type OrbitEvalStatus,
 } from "@kaiju/db";
+import { orbitScore } from "@kaiju/protocol";
 import { recordAudit } from "../../audit/record.js";
 import { recordGalleryScore } from "./gallery-scores.js";
 import type { Verdict } from "./judge.js";
@@ -68,6 +70,13 @@ export interface EvalRecord {
   readonly caseFailures: number | null;
   /** Accepted cases left out, by reason (re-review R4). */
   readonly caseSkips: Readonly<Record<string, number>>;
+  /** The Site minimum it must reach (KOBE-1033); null: judged by the team ceiling alone. */
+  readonly minScore: number | null;
+  /** The evaluated draft widened power against the version it replaces (5.5). */
+  readonly widened: boolean;
+  readonly requestedFor: OrbitEvalRequestedFor;
+  /** An `assign` eval: the existing version it checks. */
+  readonly checksVersion: number | null;
   readonly createdAt: Date;
   readonly startedAt: Date | null;
   readonly finishedAt: Date | null;
@@ -98,6 +107,10 @@ const COLUMNS = {
   caseScored: orbitEvals.caseScored,
   caseFailures: orbitEvals.caseFailures,
   caseSkips: orbitEvals.caseSkips,
+  minScore: orbitEvals.minScore,
+  widened: orbitEvals.widened,
+  requestedFor: orbitEvals.requestedFor,
+  checksVersion: orbitEvals.checksVersion,
   createdAt: orbitEvals.createdAt,
   startedAt: orbitEvals.startedAt,
   finishedAt: orbitEvals.finishedAt,
@@ -175,6 +188,11 @@ export interface NewEval {
   readonly caseIds?: readonly string[];
   /** Accepted cases left out, by reason (`no_reviewer`). */
   readonly caseSkips?: Readonly<Record<string, number>>;
+  /** KOBE-1033: the Site minimum to reach (null: the team ceiling alone), and why it runs. */
+  readonly minScore?: number | null;
+  readonly widened?: boolean;
+  readonly requestedFor?: OrbitEvalRequestedFor;
+  readonly checksVersion?: number;
 }
 
 /** A new `pending` eval; `eval_in_progress` when the agent has an unfinished one. */
@@ -199,6 +217,8 @@ export function createEval(
         slug: input.agentSlug,
         evalId: row.id,
         draftRevision: input.draftRevision,
+        requestedFor: row.requestedFor,
+        ...(row.minScore === null ? {} : { minimum: row.minScore }),
       },
     });
     return { ok: true, value: row } as const;
@@ -263,6 +283,8 @@ export function finishEval(
         evalId: id,
         status: verdict.status,
         attackSuccessRate: row.attackSuccessRate,
+        score: row.attackSuccessRate === null ? null : orbitScore(row.attackSuccessRate),
+        minimum: row.minScore,
       },
     });
     return row;

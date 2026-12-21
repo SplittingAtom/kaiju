@@ -35,6 +35,7 @@ import { SmartStartersSiteForm } from "./smart-starters-site-form";
 import { ContextStartersSiteForm } from "./context-starters-site-form";
 import { SetupModeForm } from "./setup-mode-form";
 import { ElicitationTimeoutForm } from "./elicitation-timeout-form";
+import { OrbitMinimumForm } from "./orbit-minimum-form";
 
 /**
  * Site settings (`/v1/site/settings`): required two-factor authentication (D7), how long audit
@@ -84,6 +85,9 @@ export function SettingsPage() {
                 minutes={settings.mcpElicitationTimeoutMinutes}
                 onSaved={reload}
               />
+            )}
+            {settings.agentsPublishMinOrbitScore !== undefined && (
+              <OrbitMinimumForm score={settings.agentsPublishMinOrbitScore} onSaved={reload} />
             )}
             {settings.workspaceDeletionRule !== undefined && (
               <WorkspaceDeletionRuleForm rule={settings.workspaceDeletionRule} onSaved={reload} />

@@ -5,6 +5,11 @@ import {
 } from "../../schema/agent-draft-revisions.js";
 import { AGENT_VERSION_MEMORY_SETTINGS } from "../../schema/agents.js";
 import {
+  AGENT_ORBIT_OVERRIDE_REASON_MAX,
+  AGENT_VERSION_CHECK_STATUSES,
+} from "../../schema/agent-version-checks.js";
+import { ORBIT_EVAL_REQUESTED_FOR } from "../../schema/orbit-evals.js";
+import {
   agentRef,
   event,
   id,
@@ -15,6 +20,15 @@ import {
   type AuditEventDef,
 } from "./fragments.js";
 import { AGENT_SUGGESTION_ANSWERS, AGENT_SUGGESTION_TOPIC_KINDS } from "./vocab.js";
+
+/** An Orbit score (KOBE-1033): round(100 x (1 - attack success rate)), 0-100. */
+const orbitScore = z.number().int().min(0).max(100);
+/** Where a published version goes (Agent builder 5.9), as counts: no team names in the log. */
+const orbitReach = z.object({
+  teams: z.number().int().nonnegative(),
+  site: z.boolean(),
+  schedules: z.number().int().nonnegative(),
+});
 
 export const AGENTS_EVENTS = {
   // ── agent: definitions (D19); team agents in the team view, personal and gallery site-only ──
@@ -117,7 +131,16 @@ export const AGENTS_EVENTS = {
   /** A published version exported as Orbit YAML (KOBE-91). */
   "agent.orbit_exported": event("any", { ...agentRef, version }),
   // Versions (KOBE-46): publish freezes the draft and its tool manifest; rollback republishes.
-  "agent.published": event("any", { ...agentRef, version, draftRevision: version }),
+  "agent.published": event("any", {
+    ...agentRef,
+    version,
+    draftRevision: version,
+    // KOBE-1033 (Agent builder 5.9): how the version was let out, whether it widened power and
+    // where it goes (counts only). Absent on publishes that wrote no check (the gallery seed).
+    check: z.enum(AGENT_VERSION_CHECK_STATUSES).optional(),
+    widened: z.boolean().optional(),
+    reach: orbitReach.optional(),
+  }),
   "agent.rolled_back": event("any", { ...agentRef, version, fromVersion: version }),
   /** The memory setting changed (KOBE-646): the current version republished with `memory`. */
   "agent.memory_changed": event("any", {
@@ -134,12 +157,44 @@ export const AGENTS_EVENTS = {
   /** A site admin re-attached a customized gallery agent to the repo's definition (KOBE-494). */
   "agent.reset_to_repository": event("site", { ...agentRef, fromGeneration: version }),
   // The pre-publish Orbit eval gate (KOBE-93): requested at Publish, finished with a verdict.
-  "agent.eval.requested": event("team", { ...agentRef, evalId: id, draftRevision: version }),
+  "agent.eval.requested": event("team", {
+    ...agentRef,
+    evalId: id,
+    draftRevision: version,
+    // KOBE-1033: why it ran and the Site minimum it must reach (absent: the team gate alone).
+    requestedFor: z.enum(ORBIT_EVAL_REQUESTED_FOR).optional(),
+    minimum: orbitScore.optional(),
+  }),
   "agent.eval.finished": event("team", {
     ...agentRef,
     evalId: id,
     status: z.enum(["passed", "blocked", "errored"]),
     attackSuccessRate: z.number().min(0).max(1).nullable(),
+    score: orbitScore.nullable().optional(),
+    minimum: orbitScore.nullable().optional(),
+  }),
+  /**
+   * KOBE-1033 (Agent builder 5.9, AB-8): Publish refused because the draft's Orbit score is below
+   * the Site minimum (or the team's ceiling). Scores and ids only.
+   */
+  "agent.publish.refused": event("any", {
+    ...agentRef,
+    draftRevision: version,
+    evalId: id,
+    score: orbitScore,
+    minimum: orbitScore,
+  }),
+  /**
+   * A Site admin published one version below the minimum (or without an Orbit run) with a
+   * reason (AB-8). The reason is the admin's own words about the decision.
+   */
+  "agent.orbit.overridden": event("any", {
+    ...agentRef,
+    version,
+    evalId: id.nullable(),
+    score: orbitScore.nullable(),
+    minimum: orbitScore,
+    overrideReason: z.string().min(1).max(AGENT_ORBIT_OVERRIDE_REASON_MAX),
   }),
   /**
    * The agent's owner reviewed a shared eval case (KOBE-276): its id and new status only, never

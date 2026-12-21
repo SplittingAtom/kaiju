@@ -65,13 +65,15 @@ beforeAll(async () => {
   for (const [who, role] of [
     ["erin", "contributor"],
     ["dana", "member"],
+    // KOBE-1033: the Site owner publishes team agents with an override (no Orbit evaluator here).
+    ["owner", "team_admin"],
   ] as const)
     await admin.query(`INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, $3)`, [
       ops,
       ids[who],
       role,
     ]);
-  for (const who of ["erin", "dana"] as const) {
+  for (const who of PEOPLE) {
     const b = new TestBrowser(app, PUBLIC_URL);
     const res = await b.post("/api/auth/sign-in/email", {
       email: `${who}@suggest.test`,
@@ -319,10 +321,11 @@ describe("memory off", () => {
     });
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     const agentId = (created.json as { agent: { id: string } }).agent.id;
-    const published = await as.erin.request(
+    // A team agent needs an Orbit check (KOBE-1033): the Site owner overrides, as no evaluator runs here.
+    const published = await as.owner.request(
       "POST",
       `/v1/agents/${agentId}/publish`,
-      {},
+      { override: { reason: "No Orbit evaluator in tests" } },
       { "if-match": "*" },
     );
     expect(published.status, JSON.stringify(published.json)).toBe(201);

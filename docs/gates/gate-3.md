@@ -69,9 +69,14 @@ _Filled in from the CI run and the real-cluster run; see the end of this file._
 ## ac-1 Agent versions: v1 threads stay pinned (U8 without Orbit, KOBE-46)
 
 **Scenario.** The Builder (role `builder`) creates a team agent whose prompt carries a codeword
-(`G3V1-<nonce>`) and publishes v1. m1 starts a thread on it. The Builder publishes v2 (codeword
-`G3V2-…`); m1's thread keeps running v1; a new thread gets v2; one call switches the old thread;
-rolling back to v1 publishes v3 with v1's definition.
+(`G3V1-<nonce>`); v1 is published. m1 starts a thread on it. The Builder edits it and v2 is
+published (codeword `G3V2-…`); m1's thread keeps running v1; a new thread gets v2; one call
+switches the old thread; rolling back to v1 publishes v3 with v1's definition. Since KOBE-1033
+(Agent builder 5.9) a team agent's version needs a passing Orbit run or a Site admin's Publish
+anyway: the Builder's Publish… plan says Orbit is required and offers no override
+(`plan=200:required=true:override=false`), and the owner, a Site admin made a team admin of
+gate3-a by the fixtures, publishes and rolls back anyway with a reason (this shard runs no Orbit
+image; Gate 4's U8 proves the Orbit path).
 
 | Check                                                                     | What it proves                                                     |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------ |

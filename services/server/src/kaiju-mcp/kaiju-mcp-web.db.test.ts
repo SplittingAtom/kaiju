@@ -7,6 +7,7 @@ import { appendRunEventsInTx } from "../event-stream/append.js";
 import { KAIJU_ADMIN_WRITE_REASON } from "../policy/kaiju-admin-guard.js";
 import { KaijuMcpHarness, type KaijuWorld } from "../testing/kaiju-mcp-harness.js";
 import type { Person } from "../testing/event-stream-fixture.js";
+import { publishVersion } from "../testing/publish-version.js";
 
 /**
  * KA-6 (KOBE-623, spec kobe-admin-mcp §6–§8): what the web relies on from the server. The
@@ -490,11 +491,13 @@ describe("conditional suspension on a team roster entry (review MEDIUM)", () => 
     });
     expect(created.status, JSON.stringify(created.json)).toBe(201);
     const id = created.json.agent.id as string;
-    const pub = await w.member.browser.request(
-      "POST",
-      `/v1/agents/${id}/publish`,
-      {},
-      { "if-match": "*" },
+    // KOBE-1033: test apps have no Orbit evaluator, so sharing v1 needs an override, which the
+    // direct publish records.
+    const pub = await publishVersion(
+      h.fx.db,
+      { scope: "personal", ownerUserId: w.member.id },
+      id,
+      w.member.id,
     );
     expect(pub.status, JSON.stringify(pub.json)).toBe(201);
     const assigned = await w.member.browser.post(`/v1/agents/${id}/assignments`, {

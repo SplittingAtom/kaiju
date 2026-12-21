@@ -335,8 +335,10 @@ after saving.
   pin versions, suspend agents, see usage, and **Adopt into _team_** to make a member's assigned
   agent team-owned (see [Agents](../agents/agents.md#adopt-an-agent-into-a-roster)).
 - **Default agent**: the agent new conversations start with.
-- **Agent evaluation**: run a safety evaluation before agents publish, and set the allowed attack
-  rate.
+- **Agent evaluation**: run a safety evaluation before every agent publish in this Workspace, and
+  set the allowed attack rate. The Site's own minimum Orbit score applies on top for versions that
+  widen power or reach a team or the site: both must pass (see
+  [The Orbit safety check](../agents/agents.md#the-orbit-safety-check)).
 - **Inventory**: the team's skills and connectors.
 - **Schedules**: every member's scheduled runs; pause one, or resume one a team admin paused.
 - **Skills**: access modes (required, on by default, available, hidden), the agents they reach and

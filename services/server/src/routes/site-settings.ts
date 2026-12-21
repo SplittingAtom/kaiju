@@ -47,6 +47,11 @@ import {
   readElicitationTimeoutMinutes,
   storeElicitationTimeoutMinutes,
 } from "../mcp/elicitation/settings.js";
+import {
+  publishMinOrbitScoreSchema,
+  readPublishMinOrbitScore,
+  storePublishMinOrbitScore,
+} from "../agents/orbit-gate/min-score.js";
 
 export const settingsSchema = z
   .strictObject({
@@ -96,6 +101,11 @@ export const settingsSchema = z
      * 1-30, default 10. Audited as `site.settings.updated`.
      */
     mcpElicitationTimeoutMinutes: elicitationTimeoutMinutesSchema.optional(),
+    /**
+     * Minimum Orbit score to publish a widened agent (KOBE-1033, Agent builder AB-8): 0-100,
+     * default 80. Audited as `site.settings.updated`.
+     */
+    agentsPublishMinOrbitScore: publishMinOrbitScoreSchema.optional(),
     // The three Kaiju fields under their pre-rename names, accepted for one release (KOBE-826) from
     // a web pod of the release before the rename; the new name wins when both are sent. KOBE-754.
     kobeMcpMode: z.enum(KAIJU_MCP_MODES).optional(),
@@ -117,7 +127,8 @@ export const settingsSchema = z
       v.smartStartersAllowed !== undefined ||
       v.contextStartersAllowed !== undefined ||
       v.skillsSetupMode !== undefined ||
-      v.mcpElicitationTimeoutMinutes !== undefined,
+      v.mcpElicitationTimeoutMinutes !== undefined ||
+      v.agentsPublishMinOrbitScore !== undefined,
     { message: "Change at least one setting." },
   );
 
@@ -157,6 +168,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       skillsSetupMode: setupMode.on,
       skillsSetupModeUntil: setupMode.until,
       mcpElicitationTimeoutMinutes: await readElicitationTimeoutMinutes(db),
+      agentsPublishMinOrbitScore: await readPublishMinOrbitScore(db),
       // Also under the pre-rename names for one release (KOBE-826), for a web pod of the release
       // before the rename during a rolling upgrade. KOBE-754 removes them.
       kobeMcpMode: kaijuMcpMode,
@@ -180,7 +192,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
             "such as github.com or *.example.com), workspaceDeletionRule (two_admins or " +
             "owner_only), fileVersionKeepVersions (1-1000) and fileVersionKeepDays (1-3650), and/or " +
             "smartStartersAllowed, contextStartersAllowed and skillsSetupMode (true or false), and/or " +
-            "mcpElicitationTimeoutMinutes (1-30).",
+            "mcpElicitationTimeoutMinutes (1-30), and/or agentsPublishMinOrbitScore (0-100).",
         },
         400,
       );
@@ -197,6 +209,7 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
       contextStartersAllowed,
       skillsSetupMode,
       mcpElicitationTimeoutMinutes,
+      agentsPublishMinOrbitScore,
     } = parsed.data;
     const kaijuMcpMode = parsed.data.kaijuMcpMode ?? parsed.data.kobeMcpMode;
     const kaijuReadsPerMinute = parsed.data.kaijuReadsPerMinute ?? parsed.data.kobeReadsPerMinute;
@@ -269,6 +282,9 @@ export function siteSettingsRoutes(deps: ServerDeps): Hono<{ Variables: AuthVari
         if (skillsSetupMode !== undefined) await storeSetupMode(tx, skillsSetupMode);
         if (mcpElicitationTimeoutMinutes !== undefined) {
           await storeElicitationTimeoutMinutes(tx, mcpElicitationTimeoutMinutes);
+        }
+        if (agentsPublishMinOrbitScore !== undefined) {
+          await storePublishMinOrbitScore(tx, agentsPublishMinOrbitScore);
         }
         if (workspaceDeletionRule !== undefined) {
           const change = await setWorkspaceDeletionRule(tx, {

@@ -11,6 +11,11 @@ import { panelOf } from "./support/panel.js";
  * afterEach withdraws their entries, deletes the agents, schedules and threads it made. The team
  * default agent is never changed. Only "assign and run" spends a model turn. Skipped when the
  * deployment has no roster API. Run on gate1: `npx playwright test agents-roster`.
+ *
+ * KOBE-1033 (Agent builder 5.9): a version shared on a roster needs a passing Orbit check, and a
+ * team agent's version a passing Orbit run, unless a Site admin overrides. The owner (Site Owner)
+ * overrides with a reason, since these scenarios are not about Orbit; member2 runs Orbit on its
+ * own version and the spec waits for the run to pass.
  */
 const USER2 = process.env["KAIJU_USER2"];
 const PW2 = process.env["KAIJU_PW2"];
@@ -85,7 +90,64 @@ async function createAgent(page: Page, scope: "personal" | "team", name: string)
   return agent;
 }
 
-/** Publishes the draft as the next version (skips where the team's eval gate holds publishes). */
+const OVERRIDE = { reason: "KOBE-572 roster spec: not an Orbit check" };
+const EVAL_POLL_MS = 5_000;
+const EVAL_TIMEOUT_MS = 600_000;
+
+interface EvalView {
+  readonly status: string;
+  readonly version: number | null;
+  readonly error: string | null;
+}
+
+/**
+ * Follows an Orbit eval of the agent until it ends. `published`: the eval publishes a version
+ * when it passes (a Publish), so also wait for that version (or the note saying why not).
+ */
+async function evalResult(
+  page: Page,
+  agentId: string,
+  evalId: string,
+  published: boolean,
+): Promise<EvalView | undefined> {
+  const deadline = Date.now() + EVAL_TIMEOUT_MS;
+  let e: EvalView | undefined;
+  for (;;) {
+    const r = await call<{ eval?: EvalView }>(page, "GET", `/v1/agents/${agentId}/evals/${evalId}`);
+    e = r.json.eval;
+    const open =
+      !e ||
+      e.status === "pending" ||
+      e.status === "running" ||
+      (published && e.status === "passed" && e.version === null && !e.error);
+    if (!open || Date.now() > deadline) return e;
+    await page.waitForTimeout(EVAL_POLL_MS);
+  }
+}
+
+/**
+ * Gives version `version` a passing Orbit check (5.9 Assignment): a Site admin overrides it with
+ * a reason; anyone else runs Orbit on it and waits for the run to pass.
+ */
+async function clearVersion(page: Page, agent: Agent, version: number): Promise<void> {
+  const path = `/v1/agents/${agent.id}/versions/${version}/orbit`;
+  let r = await call<{ eval?: { id: string }; code?: string }>(page, "POST", path, {
+    override: OVERRIDE,
+  });
+  if (r.status === 403) r = await call(page, "POST", path);
+  if (r.status === 202 && r.json.eval) {
+    const e = await evalResult(page, agent.id, r.json.eval.id, false);
+    expect(e?.status, JSON.stringify(e)).toBe("passed");
+    return;
+  }
+  // 201: overridden; 409 already_checked: it had a passing check.
+  expect([201, 409], JSON.stringify(r.json)).toContain(r.status);
+}
+
+/**
+ * Publishes the draft as the next version. Where Orbit is required (5.9) a Site admin publishes
+ * anyway with a reason; anyone else's Publish starts Orbit (202), followed until it publishes.
+ */
 async function publish(page: Page, agent: Agent, prompt?: string): Promise<void> {
   if (prompt !== undefined) {
     const put = await call(
@@ -97,18 +159,43 @@ async function publish(page: Page, agent: Agent, prompt?: string): Promise<void>
     );
     expect(put.status, JSON.stringify(put.json)).toBe(200);
   }
-  const r = await call(page, "POST", `/v1/agents/${agent.id}/publish`, undefined, "*");
-  test.skip(r.status === 202, "the team's pre-publish eval gate is on");
+  const plan = await call<{ orbit?: { required?: boolean }; canOverride?: boolean }>(
+    page,
+    "GET",
+    `/v1/agents/${agent.id}/publish-plan`,
+  );
+  const anyway = plan.json.orbit?.required === true && plan.json.canOverride === true;
+  const r = await call<{ eval?: { id: string } }>(
+    page,
+    "POST",
+    `/v1/agents/${agent.id}/publish`,
+    anyway ? { override: OVERRIDE } : undefined,
+    "*",
+  );
+  if (r.status === 202 && r.json.eval) {
+    const e = await evalResult(page, agent.id, r.json.eval.id, true);
+    expect(e?.version ?? null, JSON.stringify(e)).not.toBeNull();
+    return;
+  }
   expect(r.status, JSON.stringify(r.json)).toBe(201);
 }
 
+/** Assigns the agent; a version without a passing Orbit check is cleared first (5.9), once. */
 async function assign(page: Page, agent: Agent, target: "team" | "site", versionRule?: number) {
-  return call<{ entry?: { state: string }; code?: string }>(
-    page,
-    "POST",
-    `/v1/agents/${agent.id}/assignments`,
-    versionRule === undefined ? { target } : { target, versionRule },
-  );
+  const send = () =>
+    call<{ entry?: { state: string }; code?: string; version?: number }>(
+      page,
+      "POST",
+      `/v1/agents/${agent.id}/assignments`,
+      versionRule === undefined ? { target } : { target, versionRule },
+    );
+  const r = await send();
+  const code = r.json.code;
+  if ((code === "orbit_check_required" || code === "orbit_unavailable") && r.json.version) {
+    await clearVersion(page, agent, r.json.version);
+    return send();
+  }
+  return r;
 }
 
 /** The agent's row on a roster tab as the page's user reads it (all pages), or null. */
@@ -251,6 +338,8 @@ test("propose and approve: member2 proposes, the owner approves with a pin to v1
   const teamLabel = await teamName(other);
   const agent = await createAgent(other, "personal", `Roster propose ${stamp()}`);
   await publish(other, agent);
+  // Proposing and approving need v1's Orbit check (5.9): member2 runs Orbit on it.
+  await clearVersion(other, agent, 1);
 
   const personal = await openTab(other, "personal");
   const proposed = other.waitForResponse(
@@ -343,6 +432,8 @@ test("pin and update: Update available, Update to latest, an earlier thread keep
 
   // The owner publishes v2: the pinned entry is behind.
   await publish(page, agent, "You answer in one short sentence, version two.");
+  // Updating the entry to v2 needs v2's Orbit check (5.9): the owner overrides it.
+  await clearVersion(page, agent, 2);
   team = await openTab(page, "team");
   await expect(rowOf(team, agent)).toContainText("Update available: v2", {
     timeout: SHELL_TIMEOUT_MS,
