@@ -63,12 +63,13 @@ export const AGENTS_EVENT_DOCS = {
   },
   "agent.eval.finished": {
     fields:
-      "`agentId`, `scope`, `slug`, `evalId`, `status` (passed, blocked, errored), `attackSuccessRate`",
+      "`agentId`, `scope`, `slug`, `evalId`, `status` (passed, blocked, errored), `attackSuccessRate`; since KOBE-1033 `score`, `minimum`",
     when: "The eval ended: passed (then published), blocked above the threshold, or errored (fail closed)",
   },
   "agent.eval.requested": {
-    fields: "`agentId`, `scope`, `slug`, `evalId`, `draftRevision`",
-    when: "Publish ran the Orbit eval first because the team's gate is on (KOBE-93)",
+    fields:
+      "`agentId`, `scope`, `slug`, `evalId`, `draftRevision`; since KOBE-1033 `requestedFor` (publish, assign, manual), `minimum`",
+    when: "An Orbit eval started: Publish needed it (the team's gate, or the Site gate for a widening or a team or site reach), or an assignment of an unchecked version (KOBE-93, KOBE-1033)",
   },
   "agent.eval.settings_changed": {
     fields: "`enabled`, `maxAttackSuccessRate`",
@@ -83,12 +84,21 @@ export const AGENTS_EVENT_DOCS = {
     fields: "`agentId`, `scope`, `slug`, `version`, `fromVersion`, `memory`",
     when: "The memory setting changed (KOBE-646): the current version republished as a new version with `memory` = `all`, `notes_only` or `off`",
   },
+  "agent.orbit.overridden": {
+    fields: "`agentId`, `scope`, `slug`, `version`, `evalId`, `score`, `minimum`, `overrideReason`",
+    when: "A Site admin published one agent version below the Site minimum Orbit score, or without an Orbit run, with a reason (KOBE-1033)",
+  },
   "agent.orbit_exported": {
     fields: "`agentId`, `scope`, `slug`, `version`",
     when: "Published version downloaded as Orbit YAML (KOBE-91)",
   },
+  "agent.publish.refused": {
+    fields: "`agentId`, `scope`, `slug`, `draftRevision`, `evalId`, `score`, `minimum`",
+    when: "Publish refused: the draft's Orbit score is below the Site minimum or the team's ceiling (KOBE-1033)",
+  },
   "agent.published": {
-    fields: "`agentId`, `scope`, `slug`, `version`, `draftRevision`",
+    fields:
+      "`agentId`, `scope`, `slug`, `version`, `draftRevision`; since KOBE-1033 `check` (passed, not_evaluated, overridden), `widened`, `reach` (counts of teams, site, schedules)",
     when: "Draft published as a new immutable version with a frozen tool manifest (D19)",
   },
   "agent.reset_to_repository": {

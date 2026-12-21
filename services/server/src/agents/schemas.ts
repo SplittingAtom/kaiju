@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { agentSlugSchema } from "@kaiju/agent-file";
 import { agentStatus } from "@kaiju/db";
-import { AGENT_FORK_NAME_MAX, agentMemorySettingSchema } from "@kaiju/protocol";
+import {
+  AGENT_FORK_NAME_MAX,
+  AGENT_ORBIT_OVERRIDE_REASON_MAX,
+  agentMemorySettingSchema,
+} from "@kaiju/protocol";
 
 export const agentIdSchema = z.uuid();
 
@@ -58,7 +62,23 @@ export const versionParamSchema = z
   .pipe(versionNumberSchema);
 
 /** `POST /:id/rollback`: republish this older version as the newest (D19). */
-export const rollbackSchema = z.object({ version: versionNumberSchema }).strict();
+/**
+ * What Publish and rollback may carry (KOBE-1033, Agent builder 5.9): a Site admin's override with
+ * a reason, a request to run Orbit again after a result below the bar, and (gallery agents) the
+ * Workspace to run Orbit in.
+ */
+const orbitChoices = {
+  override: z
+    .object({ reason: z.string().trim().min(1).max(AGENT_ORBIT_OVERRIDE_REASON_MAX) })
+    .strict()
+    .optional(),
+  rerun: z.boolean().optional(),
+  orbitTeamId: z.uuid().optional(),
+};
+export const publishBodySchema = z.object(orbitChoices).strict();
+/** Run Orbit on vN, or (a Site admin) override vN with a reason (KOBE-1033). */
+export const versionCheckBodySchema = z.object({ override: orbitChoices.override }).strict();
+export const rollbackSchema = z.object({ version: versionNumberSchema, ...orbitChoices }).strict();
 
 /** `POST /v1/agents/{id}/memory` (KOBE-646): the setting the new version gets (contract KOBE-377). */
 export const agentMemoryBodySchema = z.object({ memory: agentMemorySettingSchema }).strict();

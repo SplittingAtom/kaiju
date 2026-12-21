@@ -216,6 +216,8 @@ export const DELETION_PLAN: Readonly<Record<TeamTable, TablePlan>> = {
   team_agent_draft_held_changes: cascade("team_agents"),
   // Keyed to its conversation (no key to the agent), which the threads step removes first.
   agent_draft_thread_told: cascade("threads"),
+  // The Orbit check of each version (KOBE-1033) goes with its version.
+  team_agent_version_checks: cascade("team_agent_versions"),
 
   // 8. Schedules and notifications.
   schedules: batch("schedules-notifications", 1),

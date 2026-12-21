@@ -8,6 +8,7 @@ import type { ScheduledSubmit } from "../runs/scheduled-submit.js";
 import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import { TestBrowser } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { SchedulerRunner } from "./runner.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
@@ -18,7 +19,6 @@ import { fakeIsolation } from "../testing/isolation.js";
  */
 const PUBLIC_URL = "http://kaiju.test";
 const PASSWORD = "a long enough password";
-const ANY = { "if-match": "*" };
 const GRACE_MS = 60 * 60_000;
 const NOW = new Date("2026-10-10T09:20:00Z");
 const DUE = new Date("2026-10-10T09:00:00Z");
@@ -145,7 +145,9 @@ beforeAll(async () => {
       prompt: `You are ${name}.`,
     });
     const id = created.json.agent.id as string;
-    expect((await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY)).status).toBe(201);
+    // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator.
+    const location = { scope: "team" as const, teamId: team };
+    expect((await publishVersion(first.database.db, location, id, bob)).status).toBe(201);
     return id;
   };
   agent = await publish("Runner Bot");

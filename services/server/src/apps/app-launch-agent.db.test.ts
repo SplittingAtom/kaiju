@@ -105,7 +105,8 @@ describe("the new-conversation view's choices go with the launch (KOBE-458 revie
   it("pins the agent chosen there, or none for No agent", async () => {
     const w = await world();
     const { appId } = await pinnedApp(f, w);
-    const mine = await publishedAgent(w.owner, "team", "Ledger Bot");
+    // KOBE-1033: `publishedAgent` publishes outside the route, which needs an Orbit evaluator.
+    const mine = await publishedAgent(f, w.owner, "team", "Ledger Bot");
     const chosen = await launchNew(w, { app_id: appId, agent_id: mine });
     expect(chosen.status, JSON.stringify(chosen.json)).toBe(201);
     expect(await threadAgent(f, chosen.json.thread_id as string)).toMatchObject({
@@ -122,8 +123,8 @@ describe("the new-conversation view's choices go with the launch (KOBE-458 revie
     const { appId } = await pinnedApp(f, w);
     const mate = w.others[0];
     if (!mate) throw new Error("no team mate");
-    const theirs = await publishedAgent(mate, "personal", "Mine Only");
-    const draft = await publishedAgent(w.owner, "team", "Unpublished", false);
+    const theirs = await publishedAgent(f, mate, "personal", "Mine Only");
+    const draft = await publishedAgent(f, w.owner, "team", "Unpublished", false);
     const before = await threadCount(w.team);
     const res = await launchNew(w, { app_id: appId, agent_id: theirs });
     expect([res.status, res.json.code]).toEqual([404, "agent_not_found"]);

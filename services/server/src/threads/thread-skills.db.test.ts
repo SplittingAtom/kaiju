@@ -4,6 +4,7 @@ import { withSkillRequest } from "@kaiju/protocol";
 import { RunFixture } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
 import { must } from "../testing/event-stream-fixture.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * KOBE-451 ac-4: the composer's Skills. The list is the run-start resolver's effective set; a
@@ -12,7 +13,6 @@ import { must } from "../testing/event-stream-fixture.js";
  * member text imitating the line is refused.
  */
 const f = new RunFixture();
-const ANY = { "if-match": "*" };
 
 beforeAll(async () => {
   await f.setup();
@@ -94,7 +94,8 @@ async function publishAgent(p: Person, frontmatter: Record<string, unknown>): Pr
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+  const pub = await publishAs(f, p, id);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return id;
 }

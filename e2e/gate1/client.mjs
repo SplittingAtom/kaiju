@@ -4,12 +4,13 @@
 // its own X-Forwarded-For address (TEST-NET-2), which the server trusts from the pod network, so
 // per-IP sign-in limits apply per user as they would behind the ingress.
 //
-// Usage: node --input-type=module -e "$(cat e2e/gate1/client.mjs)" '<json config>'
+// Usage: node --input-type=module - '<json config>' < e2e/gate1/client.mjs (or -e "$(cat …)")
 // The config's `mode` picks the step; every step prints `key=value` lines (and JSON lines for
 // trials) for e2e/gate1.sh to assert on. Nothing here bypasses the API except fixture setup
 // (site invitations are issued with the server's own function instead of a mail round trip).
 
-const config = JSON.parse(process.argv[1] ?? "{}");
+// The script arrives on stdin (`node -`), so argv[1] is "-" and the config follows it.
+const config = JSON.parse(process.argv[process.argv[1] === "-" ? 2 : 1] ?? "{}");
 const BASE = config.base;
 const ORIGIN = new URL(process.env.KAIJU_PUBLIC_URL).origin;
 const PASSWORD = config.password ?? "gate1 user password";

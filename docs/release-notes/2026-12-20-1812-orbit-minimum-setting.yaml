@@ -1,0 +1,5 @@
+title: Set the minimum Orbit score for agents that gain power
+summary: Site console > System settings has Minimum Orbit score to publish a widened agent (default 80). Site admins may publish one version below it with a reason.
+guide: admin/site-admin.md#system
+audience: admin
+icon: shield

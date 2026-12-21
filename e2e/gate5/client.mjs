@@ -167,6 +167,7 @@ const MODES = {
   fixtures,
   turn,
   agent,
+  "owner-joins": ownerJoins,
   role,
   "g5-models": g5Models,
   "g5-usage": g5Usage,

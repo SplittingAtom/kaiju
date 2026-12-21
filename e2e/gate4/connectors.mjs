@@ -206,7 +206,10 @@ async function u8Gate() {
   }
 }
 
-/** The Orbit test model as a catalog entry the team enables (k3d: e2e/gate4.sh starts it). */
+/**
+ * An Orbit test model as a catalog entry the team enables (k3d: e2e/gate4.sh starts it):
+ * `config.model` names the fake's model, `fake-vulnerable` (the default) or `fake-safe`.
+ */
 async function u8Model() {
   const owner = await ownerSession();
   const p = await owner.call("POST", "/v1/site/models/providers", {
@@ -220,7 +223,7 @@ async function u8Model() {
   const m = await owner.call("POST", "/v1/site/models/catalog", {
     alias: config.alias,
     provider_id: "orbitfake",
-    model: "fake-vulnerable",
+    model: config.model ?? "fake-vulnerable",
   });
   out("catalog", m.status === 409 ? "exists" : statusOf(m));
   const admin = await signedInAs(config.admin);

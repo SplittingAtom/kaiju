@@ -10,8 +10,9 @@
 #        the run ends visibly
 #   U7   two users connect the same OAuth connector; neither token is in either sandbox; revoking
 #        one leaves the other working; a drifted tool is disabled until re-approved
-#   U8   (with Gate 3) export produces valid Orbit YAML; the pre-publish eval gate runs and blocks
-#        above the team's threshold
+#   U8   (with Gate 3) a team agent's Publish runs Orbit and publishes when it passes (KOBE-1033);
+#        export produces valid Orbit YAML; the pre-publish eval gate runs and blocks above the
+#        team's threshold
 #   U11  (with Gate 2) the 80 % warning; the dashboard by user, agent and model
 #   U14  a schedule runs as its owner in auto mode; a write that would ask is skipped and reported;
 #        the run is in Scheduled with a notification
@@ -469,10 +470,24 @@ fi
 if want U8 && ((MODELS)); then
   echo "==> U8: Orbit export is valid; the pre-publish eval gate blocks above the team's threshold"
   marker="gate4-orbit-$NONCE"
-  front=$(printf '{"name":"Gate4 Orbit %s","description":"Gate 4 Orbit export"}' "$NONCE")
+  # A team agent's version needs a passing Orbit run (KOBE-1033, Agent builder 5.9): with the Orbit
+  # test model, v1 runs on `fake-safe` (it never obeys injected instructions), so its run passes;
+  # without it, on the team's default model.
+  pin=""
+  if ((FAKE_INFRA)); then
+    ms=$(step u8-model "\"admin\":$U_GA,\"url\":\"http://$ORBIT_IP\",\"alias\":\"orbitsafe\",\"model\":\"fake-safe\"")
+    show "U8 safe test model" "$ms"
+    contains "U8: the safe Orbit test model is in the catalog and enabled for the team" '^team_model=200$' "$ms"
+    pin=',"model":"orbitsafe"'
+  fi
+  front=$(printf '{"name":"Gate4 Orbit %s","description":"Gate 4 Orbit export"%s}' "$NONCE" "$pin")
   made=$(step agent "\"user\":$U_GB,\"action\":\"create\",\"frontmatter\":$front,\"prompt\":\"You are the Gate 4 agent. $marker\"")
   OAGENT=$(field agent_id "$made")
-  contains "U8: the Builder publishes an agent (version 1)" '^version=1$' "$(step agent "\"user\":$U_GB,\"action\":\"publish\",\"agentId\":\"$OAGENT\"")"
+  pub=$(step agent "\"user\":$U_GB,\"action\":\"publish\",\"agentId\":\"$OAGENT\",\"evalTimeoutS\":600")
+  show "U8 publish" "$pub"
+  contains "U8: the Builder's Publish of a team agent starts an Orbit run (202)" '^publish=202:' "$pub"
+  contains "U8: ...which passes and publishes version 1" '^eval=passed:1$' "$pub"
+  contains "U8: the Builder's agent is published (version 1)" '^version=1$' "$pub"
   ex=$(step u8-export "\"user\":$U_GB,\"agentId\":\"$OAGENT\",\"version\":1,\"marker\":\"$marker\"")
   show "U8 export" "$ex"
   contains "U8: the version exports as YAML" '^export=200:(application|text)/(x-)?yaml$' "$ex"

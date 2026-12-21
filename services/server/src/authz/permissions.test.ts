@@ -83,6 +83,7 @@ describe("site permission matrix (spec D8)", () => {
     ["site.budgets.manage", false, true, true],
     ["site.skills.catalog.manage", false, true, true],
     ["site.skills.review", false, true, true],
+    ["site.agents.orbit_override", false, true, true],
     ["site.grants.manage", false, true, true],
     ["site.memory.curate", false, true, true],
     ["site.memory.policy", false, true, true],

@@ -6,6 +6,7 @@ import {
   registerConnector,
 } from "../testing/mcp-fixtures.js";
 import { PINNED_AGENTS } from "./agents.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { RunFixture } from "../testing/run-fixture.js";
 import type { Person } from "../testing/event-stream-fixture.js";
 
@@ -45,8 +46,12 @@ async function catalog(team: string, ownerId: string, enabled: [string, boolean]
   }
 }
 
-/** Publishes a team agent with `frontmatter` and returns a thread of `p` pinned to it. */
-async function pinnedThread(p: Person, frontmatter: Record<string, unknown>) {
+/** Publishes a team agent with `frontmatter` and returns a thread of `w.owner` pinned to it. */
+async function pinnedThread(
+  w: { readonly team: string; readonly owner: Person },
+  frontmatter: Record<string, unknown>,
+) {
+  const p = w.owner;
   const b = f.on(0, p);
   const created = await b.post("/v1/agents", {
     scope: "team",
@@ -55,7 +60,8 @@ async function pinnedThread(p: Person, frontmatter: Record<string, unknown>) {
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator; publish directly.
+  const pub = await publishVersion(f.fx.db, { scope: "team", teamId: w.team }, id, p.id);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   const thread = await b.post("/v1/threads", { agent_id: id });
   expect(thread.status, JSON.stringify(thread.json)).toBe(201);
@@ -81,7 +87,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
       ["smart", false],
     ]);
     const ws = await f.connect(w, 0);
-    const pinned = await pinnedThread(w.owner, { model: "smart", approval_mode: "ask-all" });
+    const pinned = await pinnedThread(w, { model: "smart", approval_mode: "ask-all" });
     const run = await f.message(w.owner, pinned, "hello");
     const start = await ws.started(run);
     expect(start.config).toMatchObject({
@@ -93,7 +99,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
     await f.until(w.team, run, "completed");
 
     // No pin: the team default and the agent default mode (ask-on-write).
-    const plain = await pinnedThread(w.owner, {});
+    const plain = await pinnedThread(w, {});
     const second = await f.message(w.owner, plain, "again");
     const start2 = await ws.started(second);
     expect(start2.config).toMatchObject({
@@ -109,7 +115,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
     await catalog(w.team, w.owner.id, [["fast", true]]);
     const ws = await f.connect(w, 0);
     const b = f.on(0, w.owner);
-    const thread = await pinnedThread(w.owner, {});
+    const thread = await pinnedThread(w, {});
     const agentId = (await b.get(`/v1/threads/${thread}`)).json.agent_id as string;
     const version = async (run: string) =>
       (
@@ -134,7 +140,8 @@ describe("run start uses the resolver (KOBE-76)", () => {
       ANY,
     );
     expect(edited.status, JSON.stringify(edited.json)).toBe(200);
-    expect((await b.request("POST", `/v1/agents/${agentId}/publish`, {}, ANY)).status).toBe(201);
+    const location = { scope: "team" as const, teamId: w.team };
+    expect((await publishVersion(f.fx.db, location, agentId, w.owner.id)).status).toBe(201);
     const still = await turn("still on v1");
     expect(await version(still)).toBe(1);
     const markers = async () =>
@@ -163,7 +170,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
     const w = await f.world();
     await catalog(w.team, w.owner.id, [["fast", true]]);
     const ws = await f.connect(w, 0);
-    const thread = await pinnedThread(w.owner, { model: "smart" });
+    const thread = await pinnedThread(w, { model: "smart" });
     const run = await f.message(w.owner, thread, "hello");
     await f.until(w.team, run, "failed");
     expect((await f.events(w.team, run)).at(-1)?.payload).toEqual({
@@ -181,7 +188,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
     await catalog(w.team, w.owner.id, [["fast", true]]);
     const name = `gh-${randomBytes(3).toString("hex")}`;
     await enableConnector(w.team, w.owner.id, name);
-    const thread = await pinnedThread(w.owner, { connectors: [name, "unlisted"] });
+    const thread = await pinnedThread(w, { connectors: [name, "unlisted"] });
     const db = f.fx.replica(0).deps.database.db;
     const res = await withTeam(db, w.team, async (tx) => {
       const { rows } = await tx.execute<{ agent_scope: string; agent_id: string; v: number }>(
@@ -212,7 +219,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
     const w = await f.world();
     await catalog(w.team, w.owner.id, [["fast", true]]);
     const ws = await f.connect(w, 0);
-    const thread = await pinnedThread(w.owner, { connectors: ["unlisted"] });
+    const thread = await pinnedThread(w, { connectors: ["unlisted"] });
     const run = await f.message(w.owner, thread, "hello");
     const start = await ws.started(run);
     ws.reply(start, "ok");
@@ -226,7 +233,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
       items: [{ kind: "connector", name: "unlisted", reason: "not_team_enabled" }],
     });
 
-    const plain = await pinnedThread(w.owner, {});
+    const plain = await pinnedThread(w, {});
     const second = await f.message(w.owner, plain, "again");
     ws.reply(await ws.started(second), "ok");
     await f.until(w.team, second, "completed");
@@ -243,7 +250,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
     const choose = (thread: string, alias: string) =>
       f.fx.admin.query(`UPDATE threads SET model_alias = $2 WHERE id = $1`, [thread, alias]);
 
-    const pinned = await pinnedThread(w.owner, { model: "fast" });
+    const pinned = await pinnedThread(w, { model: "fast" });
     await choose(pinned, "smart");
     const run = await f.message(w.owner, pinned, "hello");
     const start = await ws.started(run);
@@ -251,7 +258,7 @@ describe("run start uses the resolver (KOBE-76)", () => {
     ws.reply(start, "ok");
     await f.until(w.team, run, "completed");
 
-    const unpinned = await pinnedThread(w.owner, {});
+    const unpinned = await pinnedThread(w, {});
     await choose(unpinned, "smart");
     const second = await f.message(w.owner, unpinned, "hello");
     const start2 = await ws.started(second);
@@ -343,7 +350,7 @@ describe("run start resolves skills (KOBE-80)", () => {
     await seedTeamSkill(w.team, w.owner.id, "no-review", ["none"]);
     // Newer pending/rejected versions never hide the older approved one.
     await seedTeamSkill(w.team, w.owner.id, "kept-old", ["approved", "pending", "rejected"]);
-    const thread = await pinnedThread(w.owner, {
+    const thread = await pinnedThread(w, {
       skills: ["approved-one", "pending-one", "rejected-one", "no-review", "kept-old"],
     });
     const { skills, omitted, bundleNames } = await skillsOfRun(w, thread);
@@ -368,7 +375,7 @@ describe("run start resolves skills (KOBE-80)", () => {
     const w = await f.world();
     await catalog(w.team, w.owner.id, [["fast", true]]);
     await seedPersonalSkill(w.owner.id, "my-helper");
-    const thread = await pinnedThread(w.owner, {});
+    const thread = await pinnedThread(w, {});
     expect((await skillsOfRun(w, thread)).skills).toEqual(["my-helper"]);
 
     await f.fx.admin.query(
@@ -385,7 +392,7 @@ describe("run start resolves skills (KOBE-80)", () => {
     await catalog(w.team, w.owner.id, [["fast", true]]);
     await seedPersonalSkill(w.owner.id, "clean-helper");
     await seedPersonalSkill(w.owner.id, "risky-helper", true);
-    const thread = await pinnedThread(w.owner, {});
+    const thread = await pinnedThread(w, {});
     const first = await skillsOfRun(w, thread);
     expect(first.skills).toEqual(["clean-helper"]);
     expect(first.omitted).toEqual([
@@ -464,7 +471,7 @@ describe("effective connectors from grants (KOBE-111)", () => {
     await grant(w.team, w.owner.id, keyed.id, "api_key", "");
     await grant(w.team, w.owner.id, stale.id, "oauth", "2020-01-01T00:00:00Z");
     const names = [keyed.name, ungranted.name, stale.name, open.name];
-    const thread = await pinnedThread(w.owner, { connectors: names });
+    const thread = await pinnedThread(w, { connectors: names });
     const res = await resolveFor(w.team, w.owner.id, thread);
     expect(res.ok && res.mcp?.servers.map((s) => s.name)).toEqual([keyed.name, open.name]);
     // read_only exposure: the one read-only tool of the fixture's standard set, as mcp__<server>__<tool>.
@@ -510,7 +517,7 @@ describe("effective connectors from grants (KOBE-111)", () => {
       );
     await setKey();
     const seg = site.name.replace(/-/g, "_");
-    const thread = await pinnedThread(w.owner, { connectors: [site.name] });
+    const thread = await pinnedThread(w, { connectors: [site.name] });
     const mate = w.others[0];
     if (mate === undefined) throw new Error("no teammate");
     const tools = async (user: string, extra: { readonly noPersonalGrants?: true } = {}) => {
@@ -529,7 +536,7 @@ describe("effective connectors from grants (KOBE-111)", () => {
     expect(res.ok && res.config?.mcp_servers?.map((s) => s.name)).toEqual([site.name]);
     expect(res.ok && res.omissions).toEqual([]);
     // The agent's globs still apply.
-    const denied = await pinnedThread(w.owner, {
+    const denied = await pinnedThread(w, {
       connectors: [site.name],
       tools: { deny: [`mcp__${seg}__*`] },
     });
@@ -569,7 +576,7 @@ describe("effective connectors from grants (KOBE-111)", () => {
     });
     await enableTeamConnector(f.fx.admin, w.team, c.id, w.owner.id, "all");
     const seg = c.name.replace(/-/g, "_");
-    const narrowed = await pinnedThread(w.owner, {
+    const narrowed = await pinnedThread(w, {
       connectors: [c.name],
       tools: { allow: [`mcp__${seg}__get_*`] },
     });
@@ -579,7 +586,7 @@ describe("effective connectors from grants (KOBE-111)", () => {
     ]);
     // KOBE-776: a list naming no built-in leaves Pi's built-ins offered.
     expect(r1.ok && r1.config?.hidden_tools).toBeUndefined();
-    const none = await pinnedThread(w.owner, { connectors: [c.name], tools: { allow: ["read"] } });
+    const none = await pinnedThread(w, { connectors: [c.name], tools: { allow: ["read"] } });
     const r2 = await resolveFor(w.team, w.owner.id, none);
     expect(r2.ok && r2.mcp).toEqual({ servers: [] });
     expect(r2.ok && r2.config?.mcp_servers).toBeUndefined();
@@ -598,7 +605,7 @@ describe("effective connectors from grants (KOBE-111)", () => {
     });
     await enableTeamConnector(f.fx.admin, w.team, c.id, w.owner.id, "all");
     await grant(w.team, w.owner.id, c.id, "api_key", "");
-    const thread = await pinnedThread(w.owner, { connectors: [c.name] });
+    const thread = await pinnedThread(w, { connectors: [c.name] });
     const tools = async () => {
       const r = await resolveFor(w.team, w.owner.id, thread);
       return r.ok ? r.mcp?.servers.flatMap((s) => s.tools.map((t) => t.name)) : "failed";
@@ -646,7 +653,7 @@ describe("connectors: all (KOBE-254 ac-3)", () => {
        VALUES ($1, $2, $3, 'api_key', 'e1.k.sealed', 'k', '')`,
       [w.team, w.owner.id, keyed.id],
     );
-    const thread = await pinnedThread(w.owner, { connectors: "all" });
+    const thread = await pinnedThread(w, { connectors: "all" });
     const resolve = (userId: string) =>
       withTeam(f.fx.replica(0).deps.database.db, w.team, async (tx) => {
         const { rows } = await tx.execute<{ agent_id: string; v: number }>(

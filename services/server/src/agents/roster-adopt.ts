@@ -3,7 +3,15 @@ import { validateAgentDefinition } from "@kaiju/agent-file";
 import { recordAudit } from "../audit/record.js";
 import type { RosterTarget } from "./access.js";
 import { siteEntry, teamEntry, type RosterEntryRecord } from "./roster.js";
-import { audit, lockPersonalAgent, lockRoster, writeEntry } from "./roster-writes.js";
+import {
+  audit,
+  lockPersonalAgent,
+  lockRoster,
+  writeEntry,
+  type OrbitGate,
+} from "./roster-writes.js";
+import { cleared, versionChecksIn } from "./orbit-gate/checks.js";
+import { sharingRefusal } from "./orbit-gate/sharing.js";
 import { insertAgent, type AgentLocation, type AgentRecord, type CreateError } from "./store.js";
 import { publishDraftIn } from "./versions.js";
 import { scenarioInputsOf } from "./scenarios/copy.js";
@@ -24,10 +32,12 @@ export type AdoptError =
   | "agent_bound_to_team"
   | "agent_not_published"
   | "invalid_agent"
+  | "orbit_check_required"
+  | "orbit_unavailable"
   | CreateError;
 export type AdoptResult =
   | { ok: true; value: { agent: AgentRecord; entry: RosterEntryRecord } }
-  | { ok: false; error: AdoptError };
+  | { ok: false; error: AdoptError; readonly version?: number };
 
 const fail = (error: AdoptError): { ok: false; error: AdoptError } => ({ ok: false, error });
 
@@ -38,6 +48,8 @@ export interface AdoptInput {
   readonly target: RosterTarget;
   /** The team roster's team (target team only). */
   readonly teamId: string | null;
+  /** The Site Orbit gate (KOBE-1033): the adopted version must clear it. */
+  readonly orbit?: OrbitGate | undefined;
 }
 
 /** Thrown inside the transaction when the copy can't be published: rolls the adopt back. */
@@ -92,6 +104,12 @@ async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
     ? validateAgentDefinition({ frontmatter: version.frontmatter, prompt: version.prompt })
     : null;
   if (!definition?.ok) return fail("invalid_agent");
+  // KOBE-1033 (5.9): the adopted version needs a passing check; the copy carries it.
+  const checks = await versionChecksIn(tx, { scope: "gallery" }, agentId, agent.currentVersion);
+  const refusal = input.orbit ? sharingRefusal(checks, input.orbit) : null;
+  if (refusal) return { ok: false, error: refusal, version: agent.currentVersion };
+  const source =
+    checks.findLast((c) => input.orbit === undefined || cleared([c], input.orbit.minScore)) ?? null;
   const location: AgentLocation =
     target === "team" ? { scope: "team", teamId: teamId ?? "" } : { scope: "gallery" };
   // The personal agent's test scenarios come with the copy (KOBE-1032, AB-21): site-wide rows,
@@ -116,6 +134,20 @@ async function adoptIn(tx: KaijuTx, input: AdoptInput): Promise<AdoptResult> {
     expectedRevision: undefined,
     // KOBE-646 (review M1): the copy runs with the adopted version's memory setting.
     ...(version ? { memory: version.memory } : {}),
+    check: source
+      ? {
+          status: source.status,
+          basis: "adopt",
+          evalId: source.evalId,
+          score: source.score,
+          minScore: source.minScore,
+          widened: source.widened,
+          summary: source.summary,
+          overrideBy: source.overrideBy,
+          overrideReason: source.overrideReason,
+          createdBy: input.userId,
+        }
+      : { status: "not_evaluated", basis: "adopt", createdBy: input.userId },
   });
   if (!published.ok) throw new AdoptPublishError(published.error);
   const now = new Date();

@@ -191,7 +191,13 @@ if want U22; then
   made=$(step agent "\"user\":$U_AD,\"action\":\"create\",\"frontmatter\":$front,\"prompt\":\"You are the Gate 5 pinned agent.\"")
   AGENT=$(field agent_id "$made")
   contains "U22: a team agent that pins its model is created" '^agent_create=201:' "$made"
-  contains "U22: ...and published" '^publish=20[01]:' "$(step agent "\"user\":$U_AD,\"action\":\"publish\",\"agentId\":\"$AGENT\"")"
+  # A team agent's version needs a passing Orbit run or a Site admin's Publish anyway (KOBE-1033,
+  # Agent builder 5.9). This shard has no Orbit image and U22 is not about Orbit: the owner, a
+  # Site admin who joins the team for it, publishes anyway with a reason.
+  contains "U22: the owner (Site admin) is a team admin of $TEAM_SLUG" '^owner_role=200:team_admin$' \
+    "$(step owner-joins "\"admin\":$U_AD")"
+  contains "U22: ...and published (the Site admin publishes anyway)" '^version=1$' \
+    "$(step agent "\"user\":$U_AD,\"action\":\"publish\",\"agentId\":\"$AGENT\",\"override\":\"Gate 5 U22: not an Orbit story\"")"
   pt=$(turn "$U_AD" "No tools. Reply with the single word PINNED." "\"agentId\":\"$AGENT\",\"title\":\"gate5 pinned\"")
   contains "U22: the admin's thread on it has an answer" '^terminal=run.completed$' "$pt"
   PINNED_THREAD=$(field thread "$pt")

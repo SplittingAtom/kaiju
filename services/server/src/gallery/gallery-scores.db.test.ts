@@ -272,9 +272,17 @@ describe("inventory scores", () => {
       prompt: "You are careful.",
     });
     const id = created.json.agent.id as string;
-    expect(
-      (await builder.request("POST", `/v1/agents/${id}/publish`, {}, { "if-match": "*" })).status,
-    ).toBe(201);
+    // A team-owned version needs Orbit (KOBE-1033); a Site admin's override publishes it without
+    // an eval row of its own, so the rows below are the only evals the inventory sees.
+    await h.admin.query(`INSERT INTO site_roles (user_id, role) VALUES ($1, 'admin')`, [builderId]);
+    const res = await builder.request(
+      "POST",
+      `/v1/agents/${id}/publish`,
+      { override: { reason: "Inventory test" } },
+      { "if-match": "*" },
+    );
+    await h.admin.query(`DELETE FROM site_roles WHERE user_id = $1`, [builderId]);
+    expect(res.status, JSON.stringify(res.json)).toBe(201);
     return id;
   }
 

@@ -37,8 +37,14 @@ afterAll(async () => {
   await h?.close();
 });
 
+// KOBE-1033: personal text-only agents, which the route still publishes without an Orbit
+// evaluator; team agents are refused (orbit_unavailable) before any cap is reached.
 async function agent(b: TestBrowser, name: string): Promise<string> {
-  const res = await b.post("/v1/agents", { scope: "team", frontmatter: { name }, prompt: "v0" });
+  const res = await b.post("/v1/agents", {
+    scope: "personal",
+    frontmatter: { name },
+    prompt: "v0",
+  });
   expect(res.status).toBe(201);
   return res.json.agent.id as string;
 }

@@ -10,6 +10,7 @@ import { MemoryObjects } from "../testing/memory-objects.js";
 import { RunFixture, type FakeWorkspace, type RunStart } from "../testing/run-fixture.js";
 import { must, type Person } from "../testing/event-stream-fixture.js";
 import type { AuthResult, SandboxAuthenticator } from "../workspace-sync/auth.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * Workbench test chats (KOBE-323, SK13): an ordinary thread with the Kaiju agent whose runs load
@@ -20,7 +21,6 @@ import type { AuthResult, SandboxAuthenticator } from "../workspace-sync/auth.js
 const objects = new MemoryObjects();
 const blobs = { objects, prefix: "kaiju/" };
 const f = new RunFixture();
-const ANY = { "if-match": "*" };
 type World = Awaited<ReturnType<RunFixture["world"]>>;
 
 beforeAll(async () => {
@@ -229,9 +229,8 @@ describe("ac-1: a test chat runs only the draft's current revision", () => {
       prompt: "Hi.",
     });
     const other = team.json.agent.id as string;
-    expect(
-      (await f.on(0, w.owner).request("POST", `/v1/agents/${other}/publish`, {}, ANY)).status,
-    ).toBe(201);
+    // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+    expect((await publishAs(f, w.owner, other)).status).toBe(201);
     const wrong = await f
       .on(0, w.owner)
       .post("/v1/threads", { skill_draft_id: d.id, agent_id: other });

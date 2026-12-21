@@ -51,6 +51,11 @@ export interface SiteSettings {
    * EL-4): 1-30, default 10. Absent on older servers.
    */
   readonly mcpElicitationTimeoutMinutes?: number;
+  /**
+   * Minimum Orbit score to publish a widened agent (KOBE-1033, Agent builder AB-8): 0-100,
+   * default 80. Absent on older servers.
+   */
+  readonly agentsPublishMinOrbitScore?: number;
 }
 
 /** Bounds and defaults of file version retention (the server validates them again). */

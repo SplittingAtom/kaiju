@@ -82,17 +82,18 @@ describe("choosing an agent is refused (KOBE-458 review LOW-1..3)", () => {
     const threadId = await f.thread(w.owner);
     const mate = w.others[0];
     if (!mate) throw new Error("no team mate");
-    const theirs = await publishedAgent(mate, "personal", "Mine Only");
-    const draftOnly = await publishedAgent(w.owner, "team", "Unpublished", false);
-    const suspended = await publishedAgent(w.owner, "team", "Paused Bot");
+    // KOBE-1033: `publishedAgent` publishes outside the route, which needs an Orbit evaluator.
+    const theirs = await publishedAgent(f, mate, "personal", "Mine Only");
+    const draftOnly = await publishedAgent(f, w.owner, "team", "Unpublished", false);
+    const suspended = await publishedAgent(f, w.owner, "team", "Paused Bot");
     const paused = await w.owner.browser.put(`/v1/agents/inventory/${suspended}/status`, {
       status: "suspended",
     });
     expect(paused.status, JSON.stringify(paused.json)).toBe(200);
-    const archived = await publishedAgent(w.owner, "team", "Old Bot");
+    const archived = await publishedAgent(f, w.owner, "team", "Old Bot");
     expect((await w.owner.browser.request("DELETE", `/v1/agents/${archived}`)).status).toBe(200);
     const elsewhere = await world();
-    const otherTeams = await publishedAgent(elsewhere.owner, "team", "Their Team Bot");
+    const otherTeams = await publishedAgent(f, elsewhere.owner, "team", "Their Team Bot");
 
     expect(await refusal(w.owner, threadId, theirs)).toEqual([404, "agent_not_found"]);
     expect(await refusal(w.owner, threadId, otherTeams)).toEqual([404, "agent_not_found"]);

@@ -17,6 +17,7 @@ import { MemoryObjects } from "../testing/memory-objects.js";
 import { MemoryMailer } from "../testing/mailer.js";
 import { RunFixture, type RunWorld } from "../testing/run-fixture.js";
 import type { AuthResult, SandboxAuthenticator } from "../workspace-sync/auth.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * KOBE-317 (SK4, U38): the built-ins become Kaiju-published Default catalog skills. A site that
@@ -28,7 +29,6 @@ import type { AuthResult, SandboxAuthenticator } from "../workspace-sync/auth.js
 const objects = new MemoryObjects();
 const blobs = { objects, prefix: "kaiju/" };
 const f = new RunFixture();
-const ANY = { "if-match": "*" };
 const quiet = { info() {}, warn() {}, error() {} };
 const unique = () => randomUUID().slice(0, 8);
 
@@ -57,7 +57,8 @@ async function pinnedThread(p: Person, skills: string[] | { exclusive: string[] 
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  expect((await b.request("POST", `/v1/agents/${id}/publish`, {}, ANY)).status).toBe(201);
+  // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+  expect((await publishAs(f, p, id)).status).toBe(201);
   const thread = await b.post("/v1/threads", { agent_id: id });
   expect(thread.status, JSON.stringify(thread.json)).toBe(201);
   return thread.json.thread_id as string;

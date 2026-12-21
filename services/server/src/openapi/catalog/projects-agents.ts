@@ -214,6 +214,12 @@ export const projectsAgentsAreas: readonly CatalogArea[] = [
         "Republish an earlier version as the newest",
         "Rate limited.",
       ],
+      ["get", "/v1/agents/{id}/publish-plan", "Show where a publish goes and its Orbit check"],
+      [
+        "post",
+        "/v1/agents/{id}/versions/{version}/orbit",
+        "Run Orbit on a published version before assigning it",
+      ],
       [
         "get",
         "/v1/agents/{id}/skill-updates",
@@ -383,6 +389,11 @@ export const projectsAgentsAreas: readonly CatalogArea[] = [
         "Change a gallery agent's memory setting by republishing",
       ],
       ["post", "/v1/site/gallery/agents/{id}/publish", "Publish a gallery agent's draft"],
+      [
+        "get",
+        "/v1/site/gallery/agents/{id}/publish-plan",
+        "Show where a gallery publish goes and its Orbit check",
+      ],
       [
         "post",
         "/v1/site/gallery/agents/{id}/reset",

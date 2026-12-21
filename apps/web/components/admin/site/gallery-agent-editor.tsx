@@ -7,6 +7,7 @@ import {
   getGalleryBuilderOptions,
   getGalleryVersion,
   listGalleryVersions,
+  GALLERY_ORBIT_CODES,
   publishGalleryAgent,
   saveGalleryAgent,
   setGalleryAgentMemory,
@@ -20,7 +21,7 @@ import {
   type EditorSection,
   type FieldErrors,
 } from "../../../lib/admin/agent-builder/form-model";
-import type { ApiResult } from "../../../lib/api/client";
+import type { ApiError, ApiResult } from "../../../lib/api/client";
 import type { SkillChoices } from "../../../lib/admin/api/team/skill-choices";
 import {
   Button,
@@ -40,6 +41,7 @@ import {
 } from "../../ui/console";
 import { useSiteAccess } from "../console-context";
 import { MutationStatus } from "../error-notice";
+import { GalleryOrbitDialog } from "./gallery-orbit-dialog";
 import { DateTime, ResourceView } from "../parts";
 import { galleryDraftTarget } from "../../../lib/agents/draft-api";
 import { AgentEditor } from "../team/agent-builder/agent-editor";
@@ -128,6 +130,8 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
   const mutation = useMutation();
   const [confirm, confirmDialog] = useConfirm();
   const publishButton = useRef<HTMLButtonElement>(null);
+  // KOBE-1033: Publish refused for want of a passing Orbit run (pick a Workspace or override).
+  const [orbitRefusal, setOrbitRefusal] = useState<ApiError | null>(null);
 
   const readOnly = Boolean(agent.archivedAt);
   const validation = useMemo(() => validateForm(form, prompt), [form, prompt]);
@@ -215,10 +219,17 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
       publishButton.current,
     );
     if (!yes) return;
-    await mutation.run(
+    await publishWith({});
+  }
+
+  /** Publishes; a refusal for want of an Orbit run opens the Orbit dialog (KOBE-1033). */
+  async function publishWith(choice: Parameters<typeof publishGalleryAgent>[1]) {
+    let refused: ApiError | null = null;
+    const done = await mutation.run(
       async () => {
-        const res = await publishGalleryAgent(agent);
-        if (res.ok) {
+        const res = await publishGalleryAgent(agent, choice);
+        if (!res.ok && GALLERY_ORBIT_CODES.has(res.error.code)) refused = res.error;
+        if (res.ok && "version" in res.data) {
           // The publish answer predates the Customized marker: read the agent again.
           const fresh = await getGalleryAgent(agent.id);
           apply(fresh.ok ? fresh.data.agent : res.data.agent);
@@ -226,8 +237,15 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
         }
         return res;
       },
-      (data) => `Published v${data.version.version}.`,
+      (data) =>
+        "version" in data
+          ? `Published v${data.version.version}.`
+          : "Orbit is running; the version is published when it passes.",
     );
+    if (refused) {
+      mutation.clear();
+      setOrbitRefusal(refused);
+    } else if (done) setOrbitRefusal(null);
   }
 
   return (
@@ -263,7 +281,25 @@ function Editor({ initial }: { readonly initial: GalleryAgentDetail }) {
           setHistoryKey((k) => k + 1);
         }}
       />
-      <MutationStatus error={mutation.error} notice={notice ?? mutation.notice} />
+      <MutationStatus
+        error={orbitRefusal ? null : mutation.error}
+        notice={notice ?? mutation.notice}
+      />
+      {orbitRefusal && (
+        <GalleryOrbitDialog
+          name={agent.name}
+          refusal={orbitRefusal}
+          pending={mutation.pending}
+          error={mutation.error}
+          returnFocus={() => publishButton.current}
+          onClose={() => {
+            mutation.clear();
+            setOrbitRefusal(null);
+          }}
+          onRun={(teamId) => publishWith({ orbitTeamId: teamId, rerun: true })}
+          onOverride={(reason) => publishWith({ override: { reason } })}
+        />
+      )}
       {sync.notices}
       <AgentEditor
         announce={sync.announce}

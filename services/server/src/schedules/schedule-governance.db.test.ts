@@ -9,6 +9,7 @@ import { SchedulerRunner } from "../scheduler/runner.js";
 import { waitForAppSessionsToClose } from "../testing/app-sessions.js";
 import { TestBrowser } from "../testing/browser.js";
 import { MemoryMailer } from "../testing/mailer.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { fakeIsolation } from "../testing/isolation.js";
 
 /**
@@ -18,7 +19,6 @@ import { fakeIsolation } from "../testing/isolation.js";
  */
 const PUBLIC_URL = "http://kaiju.test";
 const PASSWORD = "a long enough password";
-const ANY = { "if-match": "*" };
 const GRACE_MS = 60 * 60_000;
 // Every schedule here is daily at 09:00 UTC; the runner's clock sits 20 minutes after an occurrence.
 const DUE = new Date("2026-10-10T09:00:00Z");
@@ -78,7 +78,14 @@ async function published(who: Person, scope: "team" | "personal", name: string):
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const pub = await as[who].request("POST", `/v1/agents/${id}/publish`, {}, ANY);
+  // KOBE-1033: the Publish route refuses team agents without an Orbit evaluator; publish directly.
+  const teamId = as[who].team;
+  if (!teamId) throw new Error(`${who} has no active team`);
+  const location =
+    scope === "team"
+      ? ({ scope, teamId: teamId } as const)
+      : ({ scope, ownerUserId: ids[who] } as const);
+  const pub = await publishVersion(deps.database.db, location, id, ids[who]);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return id;
 }

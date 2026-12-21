@@ -190,7 +190,9 @@ describe("edit, publish and the Customized marker (ac-2, ac-3)", () => {
   });
 
   it("publishes a new immutable version by the site admin, audited at gallery scope", async () => {
-    const res = await as.admin.request("POST", `${BASE}/${agentId}/publish`, {}, ANY);
+    // KOBE-1033: a gallery version reaches the site; with no Orbit evaluator the admin overrides.
+    const override = { override: { reason: "No Orbit evaluator in tests" } };
+    const res = await as.admin.request("POST", `${BASE}/${agentId}/publish`, override, ANY);
     expect(res.status, json(res)).toBe(201);
     expect(res.json.version.version).toBe(2);
     expect(await versions(agentId)).toEqual([
@@ -201,7 +203,7 @@ describe("edit, publish and the Customized marker (ac-2, ac-3)", () => {
     expect(published.at(-1)).toMatchObject({
       team_id: null,
       actor_id: ids.admin,
-      target: { scope: "gallery", version: 2 },
+      target: { scope: "gallery", version: 2, check: "overridden", reach: { site: true } },
     });
     const history = await as.admin.get(`${BASE}/${agentId}/versions`);
     expect(history.json.versions.map((v: { version: number }) => v.version)).toEqual([2, 1]);

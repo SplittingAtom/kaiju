@@ -1,12 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withTeam } from "@kaiju/db";
+import { rollbackAgent } from "../agents/versions/publish.js";
+import { runWithAuditContext } from "../audit/context.js";
 import { resolveEffective } from "../resolver/resolve.js";
 import { PINNED_AGENTS } from "../runs/agents.js";
 import { buildResolveInput, loadSkillFacts, loadTeamFacts } from "../runs/resolver-input.js";
 import { catalogSeed } from "../testing/catalog-seed.js";
 import { must, type Person } from "../testing/event-stream-fixture.js";
 import { RunFixture } from "../testing/run-fixture.js";
+import { publishAs } from "../testing/app-launch-fixtures.js";
 
 /**
  * KOBE-318 (SK28): publishing a team agent freezes the exact local skill versions it names; runs
@@ -16,7 +19,6 @@ import { RunFixture } from "../testing/run-fixture.js";
  * frozen: they follow the team install. The builder lists skill updates and frozen notices.
  */
 const f = new RunFixture();
-const ANY = { "if-match": "*" };
 const admin = () => f.fx.admin;
 const seed = catalogSeed(admin);
 
@@ -41,7 +43,8 @@ async function createAgent(p: Person, skills: unknown): Promise<string> {
 
 /** Publishes the agent's draft; the new version number and the skills it left out. */
 async function published(p: Person, agentId: string) {
-  const pub = await f.on(0, p).request("POST", `/v1/agents/${agentId}/publish`, {}, ANY);
+  // KOBE-1033: published with `publishAs`; the route refuses team agents on a site with no Orbit evaluator.
+  const pub = await publishAs(f, p, agentId);
   expect(pub.status, JSON.stringify(pub.json)).toBe(201);
   return {
     version: pub.json.version.version as number,
@@ -170,8 +173,8 @@ describe("publish freezes local skill versions (ac-2)", () => {
     // Threads pinned to v1 keep v1's frozen version.
     expect((await runOf(team, me, agent, v1)).hashes).toEqual(hashes);
     // Nothing new: a third publish is refused as unchanged.
-    const again = await f.on(0, w.owner).request("POST", `/v1/agents/${agent}/publish`, {}, ANY);
-    expect(again.status).toBe(409);
+    const again = await publishAs(f, w.owner, agent);
+    expect([again.status, again.json.code]).toEqual([409, "unchanged"]);
   });
 
   it("a name with no approved version at publish stays not_approved until republish", async () => {
@@ -197,9 +200,17 @@ describe("publish freezes local skill versions (ac-2)", () => {
     const v1 = await publish(w.owner, agent);
     await seed.addVersion(team, me, skill, name, 2);
     await publish(w.owner, agent);
-    const rb = await f.on(0, w.owner).post(`/v1/agents/${agent}/rollback`, { version: v1 });
-    expect(rb.status, JSON.stringify(rb.json)).toBe(201);
-    const v3 = rb.json.version.version as number;
+    // KOBE-1033: the rollback route is gated like publish, so roll back outside it.
+    const db = f.fx.replica(0).deps.database.db;
+    const actor = { actor: { kind: "user" as const, id: w.owner.id }, ip: null, userAgent: null };
+    const rb = await runWithAuditContext(actor, () =>
+      rollbackAgent(db, { scope: "team", teamId: team }, agent, {
+        publishedBy: w.owner.id,
+        fromVersion: v1,
+      }),
+    );
+    if (!rb.ok) throw new Error(rb.error);
+    const v3 = rb.value.version.version;
     expect(await manifestOf(team, agent, v3)).toEqual(await manifestOf(team, agent, v1));
     expect((await runOf(team, me, agent, v3)).hashes).toEqual(hashes);
   });

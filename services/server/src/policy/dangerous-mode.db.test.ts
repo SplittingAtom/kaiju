@@ -5,6 +5,7 @@ import { approvalKeyring } from "../approvals/index.js";
 import { createPolicyEngine } from "./engine.js";
 import { createDbRuleSource, createDbSettingsSource } from "./rule-store.js";
 import { EventStreamFixture, must, type Person } from "../testing/event-stream-fixture.js";
+import { publishVersion } from "../testing/publish-version.js";
 import { FakeSandbox, FakeSandboxAuth, isFake, sandboxListener } from "../testing/fake-sandbox.js";
 
 /**
@@ -100,11 +101,14 @@ async function pin(
   });
   expect(created.status, JSON.stringify(created.json)).toBe(201);
   const id = created.json.agent.id as string;
-  const published = await w.owner.browser.request(
-    "POST",
-    `/v1/agents/${id}/publish`,
-    {},
-    { "if-match": "*" },
+  // KOBE-1033: the Publish route refuses such agents without an Orbit evaluator; publish directly.
+  const published = await publishVersion(
+    fx.db,
+    scope === "team"
+      ? { scope: "team", teamId: w.team }
+      : { scope: "personal", ownerUserId: w.owner.id },
+    id,
+    w.owner.id,
   );
   expect(published.status, JSON.stringify(published.json)).toBe(201);
   await fx.admin.query(

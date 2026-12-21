@@ -12,6 +12,7 @@ import {
   type VersionLimits,
 } from "./records.js";
 import { insertVersion } from "./publish.js";
+import type { CheckInput } from "../orbit-gate/checks.js";
 
 /**
  * Changes the agent's memory setting (KOBE-646, Chris Q3): the current version's content
@@ -35,6 +36,8 @@ export async function setAgentMemory(
     readonly limits?: VersionLimits;
     /** Runs in the same transaction after a successful change (KOBE-494). */
     readonly afterWrite?: (tx: KaijuTx) => Promise<void>;
+    /** The new version's Orbit check (KOBE-1033): the current version's, carried. */
+    readonly check?: CheckInput;
   },
 ): Promise<Result<Published, PublishError>> {
   return inLocation(db, location, async (tx) => {
@@ -56,6 +59,7 @@ export async function setAgentMemory(
       republishedFrom: source.version,
       skillManifest: source.skillManifest,
       memory: input.memory,
+      ...(input.check ? { check: input.check } : {}),
     });
     if (!inserted.ok) return inserted;
     const published = inserted.value;
