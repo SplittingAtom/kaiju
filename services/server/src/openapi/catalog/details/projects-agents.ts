@@ -49,6 +49,7 @@ import {
   scenarioRunSchema,
   scenarioUpdateSchema,
 } from "../../../agents/scenarios/routes.js";
+import { memberDryRunSchema } from "../../../routes/agents/dry-run.js";
 import { teamModelResponseSchema } from "../../models.js";
 import { jsonSchemaOf, named, untyped, type CatalogDetail } from "../build.js";
 import { arr, bool, dateTime, int, nullable, num, obj, oneOfStrings, str, uuid } from "../json.js";
@@ -556,6 +557,30 @@ export const agentsDetails: Readonly<Record<string, CatalogDetail>> = {
     responseDescription:
       "The draft as a team agent of the active Workspace (same id). 409 `published`, `bound_elsewhere`, `transfer_pending`, `rostered` or `agent_turn`; 403 `member_session_required` for an agent caller.",
     errors: ["403", "404", "409"],
+  },
+  "post /v1/agents/{id}/dry-run": {
+    body: named("AgentDryRunBody", memberDryRunSchema),
+    response: untyped(
+      "AgentDryRun",
+      obj({
+        agent_id: uuid,
+        rev: int,
+        model: str,
+        approval_mode: str,
+        calls: arr(
+          obj({
+            tool: str,
+            outcome: oneOfStrings("allowed", "would_ask", "refused", "depends_on_arguments"),
+            reason: str,
+            from: oneOfStrings("model", "asked"),
+          }),
+        ),
+        note: str,
+      }),
+    ),
+    responseDescription:
+      "Nothing ran. 409 `unavailable` (no model, gateway down); 429 `rate_limited`; 403 `member_session_required` for an agent caller.",
+    errors: ["403", "404", "409", "429"],
   },
   "get /v1/agents": {
     query: listQuerySchema,
