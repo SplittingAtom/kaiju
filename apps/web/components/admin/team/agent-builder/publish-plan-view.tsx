@@ -154,7 +154,14 @@ const why = (plan: PublishPlan): string => {
   return reasons.join(" and ");
 };
 
-function OrbitSection({ plan }: { readonly plan: PublishPlan }) {
+/** The Orbit decision for the next version (also the builder's Test section, KOBE-1039). */
+export function OrbitSection({
+  plan,
+  headingId = "publish-orbit",
+}: {
+  readonly plan: PublishPlan;
+  readonly headingId?: string;
+}) {
   const o = plan.orbit;
   const min = o.minimumScore;
   let body: ReactNode;
@@ -204,8 +211,8 @@ function OrbitSection({ plan }: { readonly plan: PublishPlan }) {
       break;
   }
   return (
-    <section aria-labelledby="publish-orbit">
-      <h3 id="publish-orbit" className="m-0 mt-4 text-base font-semibold">
+    <section aria-labelledby={headingId}>
+      <h3 id={headingId} className="m-0 mt-4 text-base font-semibold">
         Orbit safety check
       </h3>
       {body}

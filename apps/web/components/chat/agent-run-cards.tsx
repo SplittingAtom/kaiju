@@ -1,6 +1,7 @@
 "use client";
 
-import { ListChecksIcon } from "lucide-react";
+import { ListChecksIcon, ShieldIcon } from "lucide-react";
+import { getPublishPlan, type PublishPlan } from "../../lib/admin/api/team/agent-publish";
 import { useContext, useEffect, useState } from "react";
 import { getTeamAgent } from "../../lib/admin/api/team/agent-builder";
 import {
@@ -159,6 +160,93 @@ export function ScenarioRunCard({
           onClick={() => panel.openAgent(call.agentId)}
         >
           Open beside chat
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** `run_agent_orbit` (KOBE-1034): the agent's tool name. It only ever estimates. */
+export const RUN_AGENT_ORBIT_TOOL = "run_agent_orbit";
+
+/** The next version's Orbit decision, in one line. */
+export function orbitLine(plan: PublishPlan): string {
+  const o = plan.orbit;
+  switch (o.status) {
+    case "not_required":
+      return "Not needed: the next version publishes as Not evaluated.";
+    case "carried":
+      return "Not needed again: it keeps the check of the version it restores.";
+    case "fresh_pass":
+      return `Passed: score ${o.fresh?.score ?? "—"} (minimum ${o.minimumScore}).`;
+    case "running":
+      return "An Orbit run of this agent is in progress.";
+    case "needs_run":
+      return `Needed before the next publish: it must score at least ${o.minimumScore}.`;
+    case "below":
+      return `The last run scored ${o.below?.score ?? "—"}, below the minimum of ${o.minimumScore}.`;
+    case "unavailable":
+      return "Needed, but this site has no Orbit evaluator.";
+  }
+}
+
+type OrbitState =
+  | { readonly kind: "loading" }
+  | { readonly kind: "ready"; readonly name: string; readonly plan: PublishPlan }
+  | { readonly kind: "failed"; readonly message: string };
+
+/**
+ * The card under a `run_agent_orbit` call (KOBE-1039, spec 5.6, 5.9, AB-6): the agent only asks.
+ * The card reads the agent's Orbit decision for its next version from the server and leads to the
+ * builder, where Publish… runs Orbit (and a Site admin may publish anyway). The Orbit cost
+ * estimate on the card comes with KOBE-1038.
+ */
+export function OrbitRunCard({ args, done }: { readonly args: unknown; readonly done: boolean }) {
+  const teamId = useContext(ChatSessionContext)?.teamId;
+  const panel = useArtifactPanel();
+  const readOnly = useThreadReadOnly();
+  const agentId = scenarioCallOf(args)?.agentId;
+  const [state, setState] = useState<OrbitState>({ kind: "loading" });
+  useEffect(() => {
+    if (!done || !teamId || !agentId) return;
+    let live = true;
+    void Promise.all([getTeamAgent(teamId, agentId), getPublishPlan(teamId, agentId)]).then(
+      ([agent, plan]) => {
+        if (!live) return;
+        if (!agent.ok) setState({ kind: "failed", message: agent.error.message });
+        else if (!plan.ok) setState({ kind: "failed", message: plan.error.message });
+        else setState({ kind: "ready", name: agent.data.agent.name, plan: plan.data });
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [done, teamId, agentId]);
+  if (!done || !agentId || !teamId || state.kind === "loading") return null;
+  if (state.kind === "failed")
+    return (
+      <p className={styles.notice} role="note">
+        The Orbit check can&apos;t be shown: {state.message}
+      </p>
+    );
+  return (
+    <div className={`${styles.fileCard} kaiju-panel`}>
+      <ShieldIcon aria-hidden className="size-4" />
+      <div className={styles.fileInfo}>
+        <span className={styles.fileName}>Orbit safety check of {state.name}</span>
+        <span className={styles.fileMeta}>{orbitLine(state.plan)}</span>
+        <span className={styles.fileMeta}>
+          Orbit runs from Publish… in the builder, on your budget.
+        </span>
+      </div>
+      {!readOnly && panel && (
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={`Review in builder: ${state.name}`}
+          onClick={() => panel.openAgent(agentId)}
+        >
+          Review in builder
         </Button>
       )}
     </div>

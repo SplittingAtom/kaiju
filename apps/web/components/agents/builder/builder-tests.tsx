@@ -2,6 +2,7 @@
 
 import type { AgentDetail } from "../../../lib/admin/api/team/agent-builder";
 import { DryRunPanel } from "./dry-run-panel";
+import { OrbitPanel } from "./orbit-panel";
 import { ScenariosPanel } from "./scenarios-panel";
 
 /**
@@ -15,12 +16,19 @@ export function BuilderTests({
   viewerId,
   dirty,
   testThreadId,
+  orbit,
 }: {
   readonly teamId: string;
   readonly agent: AgentDetail;
   readonly viewerId: string;
   readonly dirty: boolean;
   readonly testThreadId: string | null;
+  /** Orbit for the next version (AGB-4); its actions open Publish…. */
+  readonly orbit: {
+    readonly evaluating: boolean;
+    readonly canPublish: boolean;
+    readonly onPublish: () => void;
+  };
 }) {
   return (
     <>
@@ -31,6 +39,13 @@ export function BuilderTests({
         testThreadId={testThreadId}
       />
       <DryRunPanel teamId={teamId} agentId={agent.id} dirty={dirty} />
+      <OrbitPanel
+        teamId={teamId}
+        agentId={agent.id}
+        revision={agent.revision}
+        dirty={dirty}
+        {...orbit}
+      />
     </>
   );
 }

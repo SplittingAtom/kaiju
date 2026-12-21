@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ChatSession } from "../../lib/chat/session";
 import { ChatSessionContext } from "./kaiju-runtime";
-import { ScenarioRunCard, scenarioCallOf } from "./agent-run-cards";
+import { OrbitRunCard, ScenarioRunCard, scenarioCallOf } from "./agent-run-cards";
 import type * as ScenariosApiModule from "../../lib/agents/scenarios-api";
 
 /**
@@ -13,12 +13,16 @@ import type * as ScenariosApiModule from "../../lib/agents/scenarios-api";
  */
 const api = vi.hoisted(() => ({
   getTeamAgent: vi.fn(),
+  getPublishPlan: vi.fn(),
   estimateScenarios: vi.fn(),
   startScenarioRun: vi.fn(),
   openAgent: vi.fn(),
   readOnly: false,
 }));
 vi.mock("../../lib/admin/api/team/agent-builder", () => ({ getTeamAgent: api.getTeamAgent }));
+vi.mock("../../lib/admin/api/team/agent-publish", () => ({
+  getPublishPlan: api.getPublishPlan,
+}));
 vi.mock("../../lib/agents/scenarios-api", async (load) => ({
   ...(await load<typeof ScenariosApiModule>()),
   estimateScenarios: api.estimateScenarios,
@@ -106,5 +110,23 @@ describe("ScenarioRunCard (KOBE-1039)", () => {
       scenarioIds: [S1],
       compare: false,
     });
+  });
+});
+
+describe("OrbitRunCard (KOBE-1039)", () => {
+  it("shows the next version's Orbit decision and leads to the builder", async () => {
+    api.getTeamAgent.mockReturnValue(ok({ agent: { name: "Triage", currentVersion: 2 } }));
+    api.getPublishPlan.mockReturnValue(
+      ok({ orbit: { status: "needs_run", minimumScore: 80 }, canOverride: false }),
+    );
+    render(
+      <ChatSessionContext.Provider value={{ teamId: "team-1" } as unknown as ChatSession}>
+        <OrbitRunCard args={{ agent_id: AGENT }} done />
+      </ChatSessionContext.Provider>,
+    );
+    expect(await screen.findByText("Orbit safety check of Triage")).toBeTruthy();
+    expect(screen.getByText(/must score at least 80/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Review in builder: Triage" }));
+    expect(api.openAgent).toHaveBeenCalledWith(AGENT);
   });
 });

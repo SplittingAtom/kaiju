@@ -79,8 +79,9 @@ them, so you can save from any section.
   and **Denied tools**, **Memory in the draft** (saved with the draft and published with its next
   version; **As the published version** keeps the current setting), then the published version's
   **Memory** setting and, for team agents, newer **Skill versions**.
-- **Test**: the **Test chat**, **Scenarios** and **Dry run** (for those who may edit the agent; see
-  [Test scenarios](#test-scenarios) and [Dry run](#dry-run)), the latest **Safety evaluation**,
+- **Test**: the **Test chat**, **Scenarios**, **Dry run** and the next version's **Orbit safety
+  check** (for those who may edit the agent; see [Test scenarios](#test-scenarios),
+  [Dry run](#dry-run) and [The Orbit safety check](#the-orbit-safety-check)), the latest **Safety evaluation**,
   **Ratings** and **Shared cases**. Gallery agents have no test chat, scenarios or dry run in the
   site console.
 - **History**: **Revisions** of the draft (who changed which settings and when, each one's changes
@@ -323,6 +324,12 @@ Orbit run of exactly this draft revision and tool list: change the draft and it 
   evaluator".
 - **Site admins** also see **Publish anyway…**: it needs a reason (up to 500 characters), applies
   to that one version only and is recorded in the audit log.
+
+The builder's **Test** section shows the same check for the next version before you publish:
+whether a run is needed and why, a fresh pass's score, or a result below the minimum with what
+failed. Its **Run Orbit and publish…**, **Run Orbit again…** and (Site admins) **Publish anyway…**
+open **Publish…**, where the run starts. When Kaiju asks for an Orbit run in the conversation, a
+card shows the same decision with **Review in builder**.
 
 If your Workspace turned on its own **Agent evaluation**, its attack-rate limit applies too: both
 must pass, and a Site admin's override does not lift the Workspace's own limit. Each version's

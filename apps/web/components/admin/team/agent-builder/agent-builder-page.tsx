@@ -510,6 +510,7 @@ function Builder({
                       viewerId={viewerId}
                       dirty={dirty}
                       testThreadId={testThread}
+                      orbit={{ evaluating, canPublish, onPublish: () => setPublishing(true) }}
                     />
                   ) : null
                 }
