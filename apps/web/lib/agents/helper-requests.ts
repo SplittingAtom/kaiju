@@ -49,7 +49,7 @@ const ASKS: Readonly<Record<AgentHelper, string>> = {
   "compare-models":
     "Compare the models I may choose here with compare_agent_models, recommend one with its price per typical turn, and set it only when I say yes.",
   "suggest-scenarios":
-    "Suggest test scenarios (a realistic request and what a good answer does) from its purpose, and add them with edit_agent_scenarios.",
+    "Read it and its current scenarios with read_agent_draft (include scenarios), suggest test scenarios it does not have yet (a realistic request and what a good answer does) from its purpose, and add them with edit_agent_scenarios.",
 };
 
 /** The request a helper puts in the composer for agent `agent`. */

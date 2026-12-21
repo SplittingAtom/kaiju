@@ -33,9 +33,10 @@ export type { AgentToolOutcome, AgentToolTarget } from "./authorize.js";
  * service (AGB-1): widenings only as pending changes, never Dangerous mode, never publish, assign,
  * propose, confirm or dismiss.
  *
- * Scenarios (`edit_agent_scenarios`, `run_agent_scenarios`) and Orbit (`run_agent_orbit`) come
- * from their own tickets (AGB-3, AGB-4) through {@link AgentDraftAgentTools.use}; until then they
- * answer `unavailable`. `run_agent_*` only ever estimates: the member clicks Run.
+ * Scenarios (`edit_agent_scenarios`, `run_agent_scenarios`; `agents/scenarios/agent-tools.ts`,
+ * KOBE-1039, KOBE-1040) and Orbit (`run_agent_orbit`) are bound through
+ * {@link AgentDraftAgentTools.use}; where they are not, they answer `unavailable`. `run_agent_*`
+ * only ever estimates: the member clicks Run.
  */
 export interface ScenarioTools {
   edit(ctx: AgentToolContext, input: unknown): Promise<AgentToolOutcome>;
