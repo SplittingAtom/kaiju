@@ -1,0 +1,5 @@
+title: See exactly what changed in a connector tool
+summary: In the Site console's connector tool review, View diff on a changed tool opens a red and green diff of its whole definition, with Approve in the panel.
+guide: admin/site-admin.md
+audience: admin
+icon: plug

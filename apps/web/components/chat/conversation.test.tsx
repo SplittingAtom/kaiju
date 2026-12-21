@@ -333,6 +333,33 @@ describe("queue, Steer and Stop (D17)", () => {
     expect(note?.textContent).toContain("Connector github");
   });
 
+  it("KOBE-1044: lists only items new to the conversation; a run with none shows no note", async () => {
+    const { t } = threadWithHistory();
+    openApp(fake, t);
+    const { runId } = await sendAndStart("use github", t);
+    fake.emit(runId, "context.omitted", {
+      items: [
+        { kind: "connector", name: "github", reason: "not_user_connected", repeated: true },
+        { kind: "skill", name: "sql-helper", reason: "blocklisted" },
+      ],
+    });
+    const note = (await screen.findByText(/left out of this run/)).closest('[role="note"]');
+    expect(note?.textContent).toContain("Skill sql-helper");
+    expect(note?.textContent).not.toContain("github");
+  });
+
+  it("KOBE-1044: a run whose left-out items were all shown before renders no note", async () => {
+    const { t } = threadWithHistory();
+    openApp(fake, t);
+    const { runId } = await sendAndStart("use github", t);
+    fake.emit(runId, "context.omitted", {
+      items: [{ kind: "connector", name: "github", reason: "not_user_connected", repeated: true }],
+    });
+    fake.emit(runId, "steer.applied", { content: "marker" });
+    expect(await screen.findByText("Steered: “marker”")).toBeTruthy();
+    expect(screen.queryByText(/left out of this run/)).toBeNull();
+  });
+
   it("Steer injects into the running agent (button and Ctrl+Shift+Enter)", async () => {
     const { t } = threadWithHistory();
     openApp(fake, t);

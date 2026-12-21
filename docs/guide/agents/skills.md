@@ -238,7 +238,12 @@ decide.
 ## Why isn't my skill showing up?
 
 Kaiju leaves a skill out of a run, without an error, when the version is not cleared for your team.
-Check these in order.
+When an agent names a skill, connector or model that it cannot have, the reply carries a note
+"Some of the agent's tools were left out of this run:" listing each item and why. Each item is
+listed once per conversation: on the first reply that leaves it out, and again only if it is left
+out for a different reason, or left out again after a reply that had it. Later replies that leave
+out only items already listed show no note. A new conversation (also a fork or a copy) lists them
+again once. Check these in order.
 
 **1. It is waiting for review.** Kaiju scans every saved version and gives it a verdict:
 

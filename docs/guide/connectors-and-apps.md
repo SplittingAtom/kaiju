@@ -193,6 +193,12 @@ Site credential for it). A connector
 that has no tools your workspace may use yet is not listed there at all (there is nothing to turn
 on); connect it from **My connectors** in the meantime.
 
+When an agent names a connector you cannot use in the conversation (not on in this Workspace, or
+not connected yet), its reply says so in a note, "Some of the agent's tools were left out of this
+run:", with the reason. The note lists each connector once per conversation, not on every reply;
+it lists it again only when the reason changes or after a reply that could use it (see
+[Why isn't my skill showing up?](agents/skills.md#why-isnt-my-skill-showing-up)).
+
 ## Connector tool calls and approvals
 
 Connector tools are marked by the system that provides them as reading or changing data. By

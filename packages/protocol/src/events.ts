@@ -191,6 +191,12 @@ const contextOmissionSchema = z.strictObject({
     "shadowed",
     "unavailable",
   ]),
+  /**
+   * KOBE-1044: the thread's previous started run already reported this item with this reason, so
+   * the chat does not show it again (once per conversation). Absent = new or changed (and on every
+   * item recorded before KOBE-1044). The list itself stays the run's complete record.
+   */
+  repeated: z.literal(true).optional(),
 });
 
 export type ContextOmission = z.infer<typeof contextOmissionSchema>;
@@ -357,7 +363,8 @@ export const EVENT_PAYLOAD_SCHEMAS = {
   "context.omitted": z.strictObject({
     /**
      * What the run-start resolver left out of this run's effective set (KOBE-77), so the chat can
-     * say so. Emitted once, right after `run.started`, only when something was omitted. Names are
+     * say so. Emitted once, right after `run.started`, only when something was omitted; items the
+     * previous run already reported carry `repeated: true` (KOBE-1044). Names are
      * the agent's own or the owner's personal items; never another team's. Additive: clients that
      * predate it ignore the event.
      */

@@ -12,7 +12,9 @@ import {
   type ToolDefinition,
   type ToolReview,
 } from "../../../lib/admin/api/site/connectors";
-import { Button, Card, Notice, Section } from "../../ui/console";
+import { toolDefinitionText, visibilityText } from "../../../lib/admin/tool-definition-text";
+import { Button, Card, Notice, Section, SidePanel } from "../../ui/console";
+import { useRef, useState } from "react";
 import { ResourceView } from "../parts";
 import { ToolFilterField, useToolFilter } from "../tool-filter";
 import { useResource, type Mutation } from "../use-resource";
@@ -20,14 +22,7 @@ import { TemplateReviewSection } from "./connector-template-review";
 import { LinkOriginsSection } from "./connector-link-origins";
 import { ElicitationSection } from "./connector-elicitation";
 import { SkillReviewSection } from "./connector-skill-review";
-
-/** Who may see the tool (KOBE-435): Pi ("the model"), apps, both or neither. */
-function visibilityText(v: readonly string[] | undefined): string {
-  if (v === undefined) return "the model and apps (default)";
-  const parts = [v.includes("model") ? "the model" : null, v.includes("app") ? "apps" : null];
-  const shown = parts.filter((p) => p !== null);
-  return shown.length === 0 ? "nobody" : `${shown.join(" and ")} only`;
-}
+import { SourceDiff } from "./source-diff";
 
 /** Annotations and MCP Apps fields (KOBE-434 review M4): changing them changes what runs. */
 function Extras({ def }: { readonly def: ToolDefinition }) {
@@ -138,6 +133,13 @@ function PendingTools({
   readonly mutation: Mutation;
   readonly onApprove: (tools: readonly ToolReview[]) => void;
 }) {
+  const [viewing, setViewing] = useState<string | null>(null);
+  const diffButtons = useRef(new Map<string, HTMLElement | null>());
+  /** The tool whose panel was opened last: focus goes back to its button after `viewing` clears. */
+  const lastViewed = useRef<string | null>(null);
+  const viewed = pending.find(
+    (t) => t.name === viewing && t.change === "changed" && t.approved && t.live,
+  );
   const filter = useToolFilter(pending, (t) => [t.name, t.live?.title, t.live?.description]);
   return (
     <>
@@ -173,18 +175,71 @@ function PendingTools({
               {t.approved ? <Definition label="Approved" def={t.approved} /> : null}
               {t.live ? <Definition label="Now" def={t.live} /> : null}
             </div>
-            <Button
-              size="sm"
-              variant="primary"
-              className="mt-3"
-              disabled={mutation.pending}
-              onClick={() => onApprove([t])}
-            >
-              Approve<span className="sr-only"> {t.name}</span>
-            </Button>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={mutation.pending}
+                onClick={() => onApprove([t])}
+              >
+                Approve<span className="sr-only"> {t.name}</span>
+              </Button>
+              {t.change === "changed" && t.approved && t.live ? (
+                <Button
+                  size="sm"
+                  ref={(el: HTMLButtonElement | null) => {
+                    diffButtons.current.set(t.name, el);
+                  }}
+                  aria-label={`View diff ${t.name}`}
+                  onClick={() => {
+                    lastViewed.current = t.name;
+                    setViewing(t.name);
+                  }}
+                >
+                  View diff
+                </Button>
+              ) : null}
+            </div>
           </Card>
         ))}
       </div>
+      <SidePanel
+        open={viewed !== undefined}
+        onOpenChange={(open) => {
+          if (!open) setViewing(null);
+        }}
+        title={viewed ? `Changes to ${viewed.name}` : ""}
+        description={viewed ? changedPartsText(changedParts(viewed)) : undefined}
+        returnFocus={() =>
+          lastViewed.current ? (diffButtons.current.get(lastViewed.current) ?? null) : null
+        }
+      >
+        {viewed?.approved && viewed.live ? (
+          <>
+            <p className="m-0 text-sm text-console-muted">
+              Removed lines (-) are the approved definition, added lines (+) what the server offers
+              now.
+            </p>
+            <SourceDiff
+              uri={viewed.name}
+              approved={toolDefinitionText(viewed.approved)}
+              live={toolDefinitionText(viewed.live)}
+            />
+            <div className="mt-3 flex gap-2">
+              <Button
+                variant="primary"
+                disabled={mutation.pending}
+                onClick={() => {
+                  onApprove([viewed]);
+                  setViewing(null);
+                }}
+              >
+                Approve<span className="sr-only"> {viewed.name}</span>
+              </Button>
+            </div>
+          </>
+        ) : null}
+      </SidePanel>
       {pending.length > 1 ? (
         <Button
           variant="primary"

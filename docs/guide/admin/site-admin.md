@@ -205,6 +205,22 @@ panel, with an **Edit** (or **Rename**) button; the row's pencil icon goes strai
   compare with the repository, reset, evaluate, export, approve proposals, and **Adopt into the site** to
   turn a member's assigned agent into a site-owned gallery agent (see
   [Agents](../agents/agents.md#adopt-an-agent-into-a-roster)).
+- **Agent safety check** (in **Settings**): **Minimum Orbit score to publish a widened agent**, 0
+  to 100, default 80. An agent version that gets more tools, connectors, a looser approval mode or
+  more memory than the version it replaces, or that reaches a team or the whole site, must score
+  at least this in a fresh Orbit run, and so must the agent's shared cases; each change of the
+  setting is recorded (`site.settings.updated`). Below it, Publish is refused with the failing
+  cases. As a Site admin you also get **Publish anyway…** in **Publish…**: it publishes that one
+  version with a reason (recorded as `agent.orbit.overridden`).
+  On an install with no Orbit evaluator (the eval image is not configured), such a version is
+  refused with "This site has no Orbit evaluator" and a Site admin may publish it anyway with a
+  reason; text-only changes to a personal agent still publish as Not evaluated. A Workspace's own
+  **Agent evaluation** applies on top. See
+  [The Orbit safety check](../agents/agents.md#the-orbit-safety-check).
+- **Agent builder**: there is no switch of its own. Members build agents with Kaiju under the
+  usual rules for who may create and edit agents; the built-in **agent-creator** skill can be
+  turned off like any skill, and every draft change, confirmed widening, publish and override is
+  in the audit log (`agent.draft.*`, `agent.published`, `agent.orbit.overridden`).
 - **Skill Registry**, **Skill reviews** and **Skill tags**: the registry's rules and judge, the
   review queue for submitted skills, and topic tags and site default skills. In **Skill tags**,
   **Add a topic tag** (the **+** by **Topic tags**) takes the **New topic tag**; each tag has
@@ -456,7 +472,11 @@ whether one stopped (see the install guide's "Workspace deletion").
   arguments it sends as HTTP headers changed. A changed tool is disabled for every team until you approve it again in **Review**,
   which shows the **Approved** definition next to **Now** and says what changed, such as
   "Changed: risk hints" when the server only flipped a hint (for example claims a tool is
-  read-only now). Until you approve, Kaiju keeps using the approved hints, never the new ones:
+  read-only now). **View diff** on a changed tool opens a side panel with the
+  whole definition (description, risk hints, who it is visible to, headers, app template and input
+  schema) as one red and green diff, removed lines marked `-` and added lines `+`; a schema whose
+  keys only moved shows no change. **Approve** in the panel approves that tool like the card does,
+  and closing it returns you to **View diff**. New tools have no diff, as there is nothing to compare. Until you approve, Kaiju keeps using the approved hints, never the new ones:
   for the **Read-only tools** exposure, which tools an app may call without a grant, and app
   write grants. Tools pinned before risk hints were part of the pin are not flagged by the
   upgrade: the next check re-pins each one whose hints still match silently, and flags only
@@ -535,15 +555,7 @@ whether one stopped (see the install guide's "Workspace deletion").
 - **Asking members for input.** **Let this connector ask members for input** (on by default) lets
   the connector's server ask the member a question during a tool call: a confirmation, a short
   form or a page to open, shown on the call's card (see
-  [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)). **Agent safety check:
-  Minimum Orbit score to publish a widened agent**: 0 to 100, default 80. An agent version that
-  gets more tools, connectors, a looser approval mode or more memory, or that reaches a team or the
-  whole site, must score at least this in a fresh Orbit run; each change is recorded
-  (`site.settings.updated`). Below it, Publish is refused with the failing cases; as a Site admin
-  you may publish one version anyway with a reason (recorded as `agent.orbit.overridden`). See
-  [The Orbit safety check](../agents/agents.md#the-orbit-safety-check). On an install with no Orbit evaluator (the eval image is not configured), such a version is
-  refused with "This site has no Orbit evaluator" and a Site admin may publish it anyway with a
-  reason; text-only changes to a personal agent still publish as Not evaluated.
+  [When a connector asks you for input](../connectors-and-apps.md#when-a-connector-asks-you-for-input)).
   Off, Kaiju does not offer the server that feature, so its tools must work without asking. The
   pages it may ask members to open are https pages on the connector's own domain and the
   **App links** origins above; Kaiju declines any other page, and any form asking for a password,
@@ -741,6 +753,8 @@ whether one stopped (see the install guide's "Workspace deletion").
   workspace's default model and charged to the member; allowed by default, each workspace's own
   switch is on by default; independent of Smart Starters; see
   [Suggestions for your attachments](../chat/smart-starters.md#suggestions-for-your-attachments)),
+  **Agent safety check** (the minimum Orbit score to publish a widened agent; see
+  [Teams and agents](#teams-and-agents)),
   **Setup mode** (a switch that lets Site admins use **QuickSetup** on the Skills page to copy,
   move and remove skills between the Catalog, a Workspace and their own skills; off by default,
   it turns itself off after 7 days, **Restart the 7 days** keeps it on, and while it is on the

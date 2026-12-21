@@ -240,6 +240,52 @@ describe("run start uses the resolver (KOBE-76)", () => {
     expect((await f.events(w.team, second)).map((e) => e.type)).not.toContain("context.omitted");
   });
 
+  it("KOBE-1044 ac-1..ac-3: each left-out item is new once per conversation; repeats are marked", async () => {
+    const w = await f.world();
+    await catalog(w.team, w.owner.id, [["fast", true]]);
+    const ws = await f.connect(w, 0);
+    const agent = { connectors: ["one-1044", "two-1044"] };
+    const thread = await pinnedThread(w, agent);
+    const omitted = async (t: string, text: string) => {
+      const run = await f.message(w.owner, t, text);
+      ws.reply(await ws.started(run), "ok");
+      await f.until(w.team, run, "completed");
+      const event = (await f.events(w.team, run)).find((e) => e.type === "context.omitted");
+      return (event?.payload as { items: Record<string, unknown>[] } | undefined)?.items;
+    };
+    const one = { kind: "connector", name: "one-1044", reason: "not_team_enabled" };
+    const two = { kind: "connector", name: "two-1044", reason: "not_team_enabled" };
+
+    // ac-1: the first run reports both; the second the same two, both marked repeated (the record
+    // stays complete, the chat shows nothing).
+    expect(await omitted(thread, "first")).toEqual([one, two]);
+    expect(await omitted(thread, "second")).toEqual([
+      { ...one, repeated: true },
+      { ...two, repeated: true },
+    ]);
+
+    // ac-2: `two` is now on for the team but not connected: a changed reason is new again, the
+    // unchanged one stays marked; the run after that repeats both.
+    await enableConnector(w.team, w.owner.id, "two-1044");
+    const third = await omitted(thread, "third");
+    expect(third).toContainEqual({ ...one, repeated: true });
+    const changed = third?.find((i) => i.name === "two-1044");
+    expect(changed?.reason).not.toBe("not_team_enabled");
+    expect(changed?.repeated).toBeUndefined();
+    // A compaction run in between resolves nothing and does not reset what was shown.
+    await f.fx.admin.query(
+      `INSERT INTO runs (team_id, thread_id, trigger, kind, status, started_at, ended_at)
+       VALUES ($1, $2, 'user', 'compaction', 'completed', now(), now())`,
+      [w.team, thread],
+    );
+    expect((await omitted(thread, "fourth"))?.every((i) => i.repeated === true)).toBe(true);
+
+    // ac-3: a new conversation with the same agent shows them again, once.
+    const fresh = await pinnedThread(w, agent);
+    expect((await omitted(fresh, "new"))?.some((i) => i.repeated === true)).toBe(false);
+    expect((await omitted(fresh, "again"))?.every((i) => i.repeated === true)).toBe(true);
+  });
+
   it("a pinned agent ignores the thread's chosen model; an unpinned one uses it over the default", async () => {
     const w = await f.world();
     await catalog(w.team, w.owner.id, [

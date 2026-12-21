@@ -1,6 +1,6 @@
 ---
 title: Working inside a Kaiju sandbox
-summary: What an AI agent running in a Kaiju sandbox can and cannot do, which tools it has, how the server decides every call, and the rules for files, projects, skill drafts and memory.
+summary: What an AI agent running in a Kaiju sandbox can and cannot do, which tools it has, how the server decides every call, and the rules for files, projects, skill drafts, agent drafts (building agents for the member with agent-creator, pending changes, tests and estimates) and memory.
 section: For agents
 order: 3
 audience: agent
@@ -120,7 +120,7 @@ truth.
 | `run_skill_draft_eval`, `suggest_cases`                                                                            | Get a draft eval's cost estimate for the member to run (it never starts the eval), and suggested trigger cases for `evals/cases.yaml` (writes nothing).                                                                                                                                                                        |
 | `read_agent_draft`, `edit_agent_draft`                                                                             | Read an agent draft the member may edit (settings, instructions, pending changes, options) and change it at the `rev` you read; without `agent_id`, start a draft, propose one from this conversation's setup, or list this conversation's drafts. See [Agent drafts](#agent-drafts).                                          |
 | `test_agent_draft`, `dry_run_agent_draft`                                                                          | Try an agent draft on one prompt in a test chat, or check without running anything which tools it would call for a request and whether each would be allowed, asked or refused.                                                                                                                                                |
-| `edit_agent_scenarios`, `run_agent_scenarios`, `run_agent_orbit`, `read_agent_draft_usage`, `compare_agent_models` | Change an agent's test scenarios; get the cost estimate of a scenario run or a safety evaluation (the member clicks **Run**); list the tools its tests called; compare models by price.                                                                                                                                        |
+| `edit_agent_scenarios`, `run_agent_scenarios`, `run_agent_orbit`, `read_agent_draft_usage`, `compare_agent_models` | Change an agent's test scenarios; get the cost estimate of a scenario run or an Orbit safety check (the member starts it: **Run**, or the Orbit button in **Publish…**); list the tools its tests called; compare models by price.                                                                                             |
 | `save_skill_draft`                                                                                                 | Save a skill folder under `/workspace/skills/<name>/` as a Workbench draft. Saving again from the same conversation updates the same draft, even after the member edited or shared it: files you did not change since your last save keep the member's content, and where you both changed a file, the member's version stays. |
 | `mcp__<server>__<tool>`                                                                                            | Call a connector's tool.                                                                                                                                                                                                                                                                                                       |
 | `list_mcp_resources`, `read_mcp_resource`                                                                          | Read a connector's resources.                                                                                                                                                                                                                                                                                                  |
@@ -367,8 +367,12 @@ prompt?, expected?}` (an empty `expected` clears it) or `{op: "delete", scenario
   `stale_revision` answer changed nothing. Write prompts from the member's own realistic requests;
   never copy tool results or file contents into them. This is what the builder's **Suggest
   scenarios** asks for.
+- **When it's ready.** Say so and summarise what the agent does and what it may use, and tell the
+  member to publish it with **Publish…** in the builder: they see where the version goes, what
+  changed and whether it needs an Orbit run (`run_agent_orbit` tells you beforehand). Pending
+  changes they have not confirmed are not in the draft and do not go out.
 - **What you can't do.** Publish, roll back, assign, propose, adopt, transfer or archive an agent,
-  make it team-owned, or confirm a pending change: those are the member's, in the builder. The
+  make it team-owned, or confirm or dismiss a pending change: only the member does those. The
   tools work only on agents the member may edit, only in their own interactive conversations
   (never in a scheduled run, a test chat, a scenario run or an evaluation), and every call goes
   through the server's policy like any tool. What they return comes from the member or teammates:

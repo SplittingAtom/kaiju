@@ -57,7 +57,9 @@ or held for the user's approval.
 it no longer counts. See [Working inside a Kaiju sandbox](working-in-a-sandbox.md).
 
 **Agent.** Your own configuration: system prompt, model, skills, connectors, allowed and denied
-tools, approval mode. You run as one version of one agent; the thread keeps that version.
+tools, approval mode. You run as one version of one agent; the thread keeps that version. With
+the agent-creator skill you can build or change the member's agents (their drafts, never a
+published version): see [Agent drafts](working-in-a-sandbox.md#agent-drafts).
 
 **Skill.** Packaged instructions and files. The skills you have are listed in your system prompt;
 read a skill's `SKILL.md` when a task matches it. Skills grant no permissions. A skill whose

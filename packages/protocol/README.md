@@ -75,8 +75,9 @@ translates, and passes other Pi payloads through so Pi 1.0.x patches don't break
 
 ## Event additions
 
-- `context.omitted` (KOBE-77): `{items: [{kind: skill|connector|model, name, reason}]}`, 1..100
-  items. The run-start resolver's omissions (reasons: `agent_exclusive`, `team_disabled`,
+- `context.omitted` (KOBE-77): `{items: [{kind: skill|connector|model, name, reason, repeated?: true}]}`, 1..100
+  items; since KOBE-1044 `repeated` marks an item the thread's previous started run reported with the
+  same reason (the list stays complete; the chat shows only the others). The run-start resolver's omissions (reasons: `agent_exclusive`, `team_disabled`,
   `blocklisted`, `shadowed_by_agent`, `not_team_enabled`, `not_user_connected`, `no_team_default`, and since KOBE-99 `not_approved`: a skill version not approved for the
   team, or a flagged personal skill).
   Emitted once right after `run.started`, only when non-empty; persisted in `run_events` like every
