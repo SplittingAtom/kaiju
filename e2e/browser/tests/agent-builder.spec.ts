@@ -299,7 +299,9 @@ test("built in the chat: diff and Undo, held edit, scenarios, dry run, pending c
 
   // 4. The member narrows the approval mode (never pending) and publishes v1: only to them.
   await section(builder, "Capabilities");
-  await builder.getByLabel("Approval mode").selectOption({ label: "Ask for every tool" });
+  await builder
+    .getByLabel("Approval mode", { exact: true })
+    .selectOption({ label: "Ask for every tool" });
   await builder.getByRole("button", { name: "Save draft", exact: true }).click();
   await expect(builder.getByText("Draft saved.", { exact: true })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
@@ -345,8 +347,9 @@ test("built in the chat: diff and Undo, held edit, scenarios, dry run, pending c
       timeout: 2 * RUN_TIMEOUT_MS,
     },
   );
-  await expect(results.getByText(/^Draft \(revision \d+\)$/)).toBeVisible();
-  await expect(results.getByText("v1", { exact: true })).toBeVisible();
+  // Each side's line is "<side>: <verdict>" (Pass, Fail, not graded, …).
+  await expect(results.getByText(/^Draft \(revision \d+\): /)).toBeVisible();
+  await expect(results.getByText(/^v1: /)).toBeVisible();
 
   // 6. Dry run: a tool's policy outcome for a sample request, nothing run.
   await builder
@@ -366,12 +369,12 @@ test("built in the chat: diff and Undo, held edit, scenarios, dry run, pending c
   await expect(builder.getByRole("heading", { name: "Pending changes" })).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
-  await expect(builder.getByLabel("Approval mode")).toHaveValue("ask-all");
+  await expect(builder.getByLabel("Approval mode", { exact: true })).toHaveValue("ask-all");
   await builder.getByRole("button", { name: "Confirm the change to Approval mode" }).click();
   await expect(builder.getByText("Confirmed the change to Approval mode.")).toBeVisible({
     timeout: SHELL_TIMEOUT_MS,
   });
-  await expect(builder.getByLabel("Approval mode")).toHaveValue("ask-on-write", {
+  await expect(builder.getByLabel("Approval mode", { exact: true })).toHaveValue("ask-on-write", {
     timeout: SHELL_TIMEOUT_MS,
   });
 
