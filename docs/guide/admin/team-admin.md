@@ -333,7 +333,11 @@ after saving.
 
 - **Team agents**: the team's roster on the Agents page (Team tab): approve or decline proposals,
   pin versions, suspend agents, see usage, and **Adopt into _team_** to make a member's assigned
-  agent team-owned (see [Agents](../agents/agents.md#adopt-an-agent-into-a-roster)).
+  agent team-owned (see [Agents](../agents/agents.md#adopt-an-agent-into-a-roster)). Team admins
+  edit every team-owned agent, alone or with its creator on the same draft, on the Agents page or
+  in the agent builder beside a conversation (see
+  [Build an agent in the chat](../agents/agents.md#build-an-agent-in-the-chat)); the built-in
+  **agent-creator** skill that builds agents in a conversation can be hidden like any skill.
 - **Default agent**: the agent new conversations start with.
 - **Agent evaluation**: run a safety evaluation before every agent publish in this Workspace, and
   set the allowed attack rate. The Site's own minimum Orbit score applies on top for versions that

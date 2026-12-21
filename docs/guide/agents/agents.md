@@ -1,6 +1,6 @@
 ---
 title: Agents
-summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and publish your own agent (where a version goes, what changed and its Orbit safety check), choose how much memory it uses, schedule it, and what happens when Kaiju suggests building an agent from your memories.
+summary: How to pick an agent for a conversation, browse the Personal, Team and Site rosters (the Site tab shows tiles with site-wide usage for site admins), create and edit your own agent in the editor's Overview, Instructions, Capabilities, Test and History sections or with Kaiju in a conversation (the agent builder beside the chat, /agent, Make an agent from this conversation, Build with chat, Edit beside chat, pending changes to confirm, Undo), test it (test chat, scenarios, dry run), publish it (where a version goes, what changed and its Orbit safety check), choose how much memory it uses, schedule it, and what happens when Kaiju suggests building an agent from your memories.
 section: Agents and skills
 order: 1
 audience: member
@@ -60,7 +60,9 @@ customized agent), **Run eval…**, **Export file** and, for proposals, **Approv
 
 **New agent** on any tab creates a personal agent, which only you can edit. On the Team tab,
 contributors also get **Create for the team**: a team-owned agent that outlives its creator's
-membership, edited by its creator or a team admin.
+membership, edited by its creator or a team admin. To build or change an agent by talking to
+Kaiju instead, with the editor open beside the conversation, see
+[Build an agent in the chat](#build-an-agent-in-the-chat): both work on the same draft.
 
 The agent editor has five sections, the same on **Agents**, in the Workspace console and, for
 site admins, in a gallery agent's editor. They are tabs: use the arrow keys, **Home** and **End** to
@@ -68,17 +70,20 @@ move between them. **Save draft** (**Create agent** for a new agent) and **Publi
 them, so you can save from any section.
 
 - **Overview**: **Name**, **Slug** (new agents only; it is permanent), **Role** (one line on what it
-  is for), **Description** and an icon, then who owns the agent (**Personal**, **Team** or
-  **Gallery**) and its status (**Draft, never published** or **Published v_n_**, **Suspended**,
-  **Archived**, **Dangerous**).
+  is for), **Description** and an icon (with up to six **Suggested** icons from the name, role and
+  description), then who owns the agent (**Personal**, **Team** or **Gallery**) and its status
+  (**Draft, never published** or **Published v_n_**, **Suspended**, **Archived**, **Dangerous**)
+  and, once it is published, **Schedule this agent**.
 - **Instructions**: the **System prompt** ("What the agent is told at the start of every
   conversation") and up to eight **Conversation starters**.
-- **Capabilities**: **Model**, **Approval mode** (**Ask on write**, **Ask for every tool** or
-  **Auto (allow-listed tools only)**; never looser than the team's floor), **Skills** (with "Use
-  only the listed skills"), connectors (all the team enables, or chosen ones), **Allowed tools**
-  and **Denied tools**, **Memory in the draft** (saved with the draft and published with its next
-  version; **As the published version** keeps the current setting), then the published version's
-  **Memory** setting and, for team agents, newer **Skill versions**.
+- **Capabilities**: **Pending changes** first when Kaiju proposed any (see
+  [Build an agent in the chat](#build-an-agent-in-the-chat)), then **Model**, **Approval mode**
+  (**Ask on write**, **Ask for every tool** or **Auto (allow-listed tools only)**; never looser
+  than the team's floor), **Skills** (with "Use only the listed skills"), connectors (all the team
+  enables, or chosen ones), **Allowed tools** and **Denied tools**, **Memory in the draft** (saved
+  with the draft and published with its next version; **As the published version** keeps the
+  current setting), then the published version's **Memory** setting and, for team agents, newer
+  **Skill versions**.
 - **Test**: the **Test chat**, **Scenarios**, **Dry run** and the next version's **Orbit safety
   check** (for those who may edit the agent; see [Test scenarios](#test-scenarios),
   [Dry run](#dry-run) and [The Orbit safety check](#the-orbit-safety-check)), the latest **Safety evaluation**,
@@ -97,6 +102,13 @@ keeps each value you had changed in **Your unsaved changes**, to **Re-apply** or
 Restore put an earlier revision back as a new one, so nothing is lost; they wait while you have
 unsaved edits.
 
+Who owns an agent is set when it is created: **New agent** and every agent built in a conversation
+start personal, **Create for the team** starts team-owned. Contributors and team admins can make
+one of their personal agents team-owned before its first publish, through the API (`POST
+/v1/agents/<id>/make-team-owned`): it keeps its id, revisions, pending changes and scenarios, its
+open builder tabs keep working, and builders and admins of the Workspace see the draft from then
+on. It is one way, and the editor has no button for it.
+
 **Allowed tools** limits the agent; Kaiju's server refuses every call the list rules out, whatever
 the approval mode:
 
@@ -111,6 +123,10 @@ built-in; `read`, `grep` and `mcp__github__get_issue` let it use exactly those t
 limits nothing. **Denied tools** always wins. Neither list ever skips an approval: an allowed tool
 still asks when the mode or a rule says so. Each conversation uses the lists of the version it runs.
 
+**Dangerous** mode ("allowed tools run without asking") can only be set by team and site admins. It
+applies only to tools named one by one in Allowed tools, and only in interactive conversations;
+deny rules and the team's ask rules still apply.
+
 **Save draft** keeps your changes; **Test chat** (in **Test**) tries the draft without publishing.
 **Publish…** creates a new version, after a safety check (see [Publish an agent](#publish-an-agent));
 when an Orbit run is needed, the editor opens **Test** to show it running. Each published version is
@@ -124,7 +140,10 @@ needed. A file with both sections is refused: keep `kaiju:` only.
 
 ### Memory
 
-**Memory**, in the editor's **Capabilities** section, sets how much memory the agent uses, per published version:
+How much memory the agent uses is set per published version, in the editor's **Capabilities**
+section, in two places: **Memory in the draft** goes out with the next version you publish (Kaiju
+can propose it from a conversation too, as a [pending change](#build-an-agent-in-the-chat) when it
+means more memory), and **Memory** changes the published version at once:
 
 | Setting        | What the agent gets                                                                       |
 | -------------- | ----------------------------------------------------------------------------------------- |
@@ -140,8 +159,9 @@ shares your memory. **Save as a new version** publishes the current version agai
 setting (the draft is untouched), so threads keep their version and rosters that follow your latest
 version get it. Less memory keeps the current version's Orbit check. More memory widens what the
 agent can do, so where the site runs Orbit it is refused here: change memory in the draft and
-publish it instead (see [Publish an agent](#publish-an-agent)). Publishing the draft keeps
-the current setting; restoring a version restores its setting (the confirmation says when that
+publish it instead (see [Publish an agent](#publish-an-agent)). Publishing the draft uses its
+**Memory in the draft**, or keeps the current setting when that is **As the published version**;
+restoring a version restores its setting (the confirmation says when that
 changes memory). An adopted copy keeps the setting of the version it copied; a fork starts at
 **All memory**. A **Test chat** uses the current version's setting. Site admins set it the same way
 for gallery agents. Team and site memory switches still apply on top: an agent set to **All
@@ -182,7 +202,7 @@ The results open under the scenarios while the run goes on (**Cancel run**, **Cl
 
 Adding, changing or removing a scenario is a change to the draft like any other: it shows in the
 draft's history with who made it, and **Undo** or restoring an earlier revision puts the scenarios
-back as they were then. **Make team-owned** keeps them.
+back as they were then.
 
 Kaiju can write scenarios for you too: beside a conversation, **Suggest scenarios** (Test) asks it
 to read the agent and the scenarios it already has and add new ones. They appear in the list as
@@ -203,54 +223,72 @@ your rules, the draft's tool lists and approval mode). It makes one model call, 
 shown on the **Usage** page as **Agent dry runs**; save your edits first, as it uses the saved
 draft.
 
-**Dangerous** mode ("allowed tools run without asking") can only be set by team and site admins. It
-applies only to tools named one by one in Allowed tools, and only in interactive conversations;
-deny rules and the team's ask rules still apply.
-
 ## Build an agent in the chat
 
-Type **/agent** (or choose **Build an agent** in a conversation's menu) and send the request it
-puts in the composer: Kaiju's agent-creator skill interviews you in this conversation, creates
-your agent draft as soon as it has a name, a description and instructions, and opens it in the
-builder beside the chat. Every change it makes shows there with a diff and **Undo**; your own
-edits during its turn are applied when the turn ends.
+You can also build an agent by describing it to Kaiju. Kaiju's built-in **agent-creator** skill
+interviews you in a conversation, writes the agent's draft for you and keeps it open in the
+[agent builder](#the-agent-builder-beside-the-chat) beside the chat, where you see every change
+and can edit the draft yourself. There is one draft: what Kaiju changes and what you change in the
+builder or on the Agents page are the same agent. Ways to start:
 
-It sets text settings (name, description, instructions, starters, skills, model) at once, and may
-narrow what the agent can do. Anything that gives the agent more power (more tools or connectors,
-a looser approval mode, more memory) waits under **Pending changes** until you **Confirm** it; it
-never sets the Dangerous mode and never publishes, assigns or proposes the agent. You publish it
-yourself with **Publish…**.
+- **/agent** in the message box, or **Build an agent** in a conversation's menu: the request goes
+  in the composer for you to read and send. Kaiju asks what the agent is for, creates your
+  personal draft as soon as it knows a name, a description and first instructions, and the builder
+  opens beside the chat.
+- **Make an agent from this conversation** (the conversation's menu, or **/agentfromthis**):
+  Kaiju proposes an agent from how you set up this conversation: your own instructions, the skills
+  and connector tools used, and the model. It never carries file contents, tool results or other
+  people's messages. You see the proposal before anything is saved: a **Proposed agent** card
+  lists its description, model, starters, skills, connectors, tools, approval mode, memory and
+  instructions, with **Save draft** (it becomes your personal draft and opens beside the chat) and
+  **Discard**.
+- **Build with chat** on the Agents page (next to **New agent**): a new conversation with the
+  agent-creator request in the composer, ready to send.
+- **Edit beside chat** on an agent's row menu on the Agents page, or at the top of its editor: a
+  new conversation with that agent's builder open beside it and a request in the composer that
+  tells Kaiju which agent you are editing (the same draft, not a copy).
+- **Build it** on a suggestion under a reply (see
+  [When Kaiju suggests an agent](#when-kaiju-suggests-an-agent)).
 
-To try the draft, it can send a test prompt to a test chat of the draft (a normal turn on your
-budget) or make a dry run: one model call that lists which tools the draft would call for a
-request and whether each would be allowed, would ask, or would be refused, without running any of
-them. Dry runs show on the **Usage** page as **Agent dry runs**.
+In a conversation shared with you read-only, **/agent** and **Make an agent from this
+conversation** open a new conversation instead; nothing of the shared one is copied.
 
-**Make an agent from this conversation** (in the conversation's menu) proposes an agent from how
-you set up this conversation: your own instructions, the skills and connector tools used, and the
-model. It never carries file contents, tool results or other people's messages. You see the
-proposed agent before anything is saved: a **Proposed agent** card lists its description, model,
-starters, skills, connectors, tools, approval mode, memory and instructions, with **Save draft**
-(it becomes your personal draft and opens beside the chat) and **Discard**. In a conversation
-shared with you read-only, both actions open a new conversation instead.
+**What Kaiju may change.** It sets text settings (name, role, description, icon, instructions,
+starters, skills, model) at once, and anything that narrows what the agent can do (fewer tools, a
+stricter approval mode, less memory). Anything that gives the agent more power (more allowed or
+fewer denied tools, more connectors, a looser approval mode, more memory) is not applied: it waits
+under **Pending changes** at the top of **Capabilities**, saying what it adds, until you
+**Confirm** it or **Dismiss** it; the conversation shows **Review in builder**. Kaiju never sets the
+Dangerous mode, never confirms a pending change, never makes the agent team-owned and never
+publishes, assigns, proposes or overrides: you do that yourself with **Publish…**. An agent lists
+only skills that have a saved version; for one that doesn't exist yet Kaiju starts a skill draft
+(see [Skills](skills.md)). Kaiju works only on agents you may edit yourself, and only in your own
+conversations, never in a scheduled run or a test.
 
-On the Agents page, **Build with chat** (next to **New agent**) starts a new conversation with the
-agent-creator request in the composer, ready to send.
+**Trying it from the chat.** Kaiju can send a test prompt to a test chat of the draft (a normal
+turn), make a [dry run](#dry-run), and write or change [test scenarios](#test-scenarios). For a
+scenario run or an Orbit run it only shows the estimate: you start those yourself.
+
+**What it costs.** Everything is charged to you, against your budget in the current Workspace. The
+interview, test chats, test prompts and the helpers are normal turns of the conversation. A dry run
+is one model call (**Agent dry runs** on the **Usage** page). Scenario runs show an estimate and
+start only when you click **Run**; Orbit runs only when you publish a version that needs one (see
+[The Orbit safety check](#the-orbit-safety-check)).
 
 ### The agent builder beside the chat
 
 The agent draft opens as a tab in the [artifact
 column](../getting-started/layout.md#the-artifact-column), with the same Overview, Instructions,
-Capabilities, Test and History sections as the full editor. The **Agent draft saved** card under
-the agent's first save has **Open beside chat**; later saves show **Agent draft updated** with
-**Review in builder**. To work on an agent you already have, choose **Edit beside chat** on its row
-menu on the Agents page or at the top of its editor: a new conversation opens with the builder
-beside it and a request in the composer that tells Kaiju which agent you are editing (it is the
-same draft, not a copy). **Open full editor** in the tab goes back to the full-width editor.
+Capabilities, Test and History sections as the full editor, at the column's width. It opens by
+itself on Kaiju's first save; the **Agent draft saved** card under that save has **Open beside
+chat**, and later saves show **Agent draft updated** with **Review in builder**. The tab belongs to
+the conversation it was opened in. **Open full editor** in the tab goes to the full-width editor
+of the same draft.
 
-- Kaiju's changes appear as they land, named ("Kaiju changed Instructions"), with **Undo**. If you
-  save while Kaiju's turn is changing the draft, your change waits and is applied when the turn
-  ends.
+- Kaiju's changes appear as they land, named ("Kaiju changed Instructions"), with **Show
+  changes** and **Undo** (Undo waits until Kaiju's turn ends). All its changes in one turn are one
+  revision in **History**. If you save while Kaiju's turn is changing the draft, your change waits
+  ("your changes to Starters apply when its turn ends") and is applied when the turn ends.
 - The helpers put a request in the composer for you to check and send: **Review prompt** and
   **Suggest starters** (Instructions), **Tighten tools from tests** and **Compare models**
   (Capabilities), **Suggest scenarios** (Test). Each change they lead to is a revision you can

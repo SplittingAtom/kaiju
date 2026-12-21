@@ -1,0 +1,5 @@
+title: "The Agent builder: build, test and publish agents with Kaiju"
+summary: Describe an agent and Kaiju drafts it beside the chat, where you edit it too. Extra powers wait for your Confirm; test with scenarios and a dry run; Publish… shows where it goes and its Orbit check.
+guide: agents/agents.md#build-an-agent-in-the-chat
+audience: member
+icon: bot

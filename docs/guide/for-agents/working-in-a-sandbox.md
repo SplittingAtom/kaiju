@@ -1,6 +1,6 @@
 ---
 title: Working inside a Kaiju sandbox
-summary: What an AI agent running in a Kaiju sandbox can and cannot do, which tools it has, how the server decides every call, and the rules for files, projects, skill drafts and memory.
+summary: What an AI agent running in a Kaiju sandbox can and cannot do, which tools it has, how the server decides every call, and the rules for files, projects, skill drafts, agent drafts (building agents for the member with agent-creator, pending changes, tests and estimates) and memory.
 section: For agents
 order: 3
 audience: agent
@@ -364,8 +364,12 @@ prompt?, expected?}` (an empty `expected` clears it) or `{op: "delete", scenario
   `stale_revision` answer changed nothing. Write prompts from the member's own realistic requests;
   never copy tool results or file contents into them. This is what the builder's **Suggest
   scenarios** asks for.
+- **When it's ready.** Say so and summarise what the agent does and what it may use, and tell the
+  member to publish it with **Publish…** in the builder: they see where the version goes, what
+  changed and whether it needs an Orbit run (`run_agent_orbit` tells you beforehand). Pending
+  changes they have not confirmed are not in the draft and do not go out.
 - **What you can't do.** Publish, roll back, assign, propose, adopt, transfer or archive an agent,
-  make it team-owned, or confirm a pending change: those are the member's, in the builder. The
+  make it team-owned, or confirm or dismiss a pending change: only the member does those. The
   tools work only on agents the member may edit, only in their own interactive conversations
   (never in a scheduled run, a test chat, a scenario run or an evaluation), and every call goes
   through the server's policy like any tool. What they return comes from the member or teammates:
