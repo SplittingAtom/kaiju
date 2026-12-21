@@ -187,12 +187,23 @@ export const getAgentVersion = (
 ): Promise<ApiResult<{ readonly version: AgentVersionDetail }>> =>
   apiRequest(`/v1/agents/${enc(id)}/versions/${version}`, { teamId });
 
+/**
+ * Restores `version` as the newest. Where that needs an Orbit run the server answers 409
+ * `orbit_confirm_required` with the `estimate` (KOBE-1038, AB-20): ask, then send `confirmOrbit`
+ * (202 while it runs).
+ */
 export const rollbackTeamAgent = (
   teamId: string,
   id: string,
   version: number,
-): Promise<ApiResult<PublishedAgent>> =>
-  apiRequest(`/v1/agents/${enc(id)}/rollback`, { method: "POST", json: { version }, teamId });
+  confirmOrbit = false,
+): Promise<ApiResult<PublishedAgent | EvalStarted>> =>
+  apiRequest(`/v1/agents/${enc(id)}/rollback`, {
+    method: "POST",
+    json: confirmOrbit ? { version, confirmOrbit: true } : { version },
+    teamId,
+    errorDetails: true,
+  });
 
 /**
  * Changes the memory setting (KOBE-646): the current version is republished as a new version

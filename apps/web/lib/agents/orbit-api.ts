@@ -30,6 +30,19 @@ export function orbitEstimateText(e: Pick<OrbitEstimate, "costUsd" | "minutes">)
   return `${cost}, ≈ ${e.minutes} min`;
 }
 
+/**
+ * The estimate a 409 `orbit_confirm_required` carries (the request would start an Orbit run and
+ * needs `confirmOrbit`), or null for any other answer. Needs `errorDetails` on the request.
+ */
+export function orbitConfirmEstimate(error: {
+  readonly code: string;
+  readonly details?: Readonly<Record<string, unknown>>;
+}): OrbitEstimate | null {
+  if (error.code !== "orbit_confirm_required") return null;
+  const e = error.details?.estimate;
+  return typeof e === "object" && e !== null && "minutes" in e ? (e as OrbitEstimate) : null;
+}
+
 /** Where the estimate comes from, in words. */
 export function orbitEstimateBasis(e: Pick<OrbitEstimate, "basis">): string {
   return e.basis === "own_history"

@@ -24,7 +24,11 @@ import { downloadOrbitExport } from "../admin/team/agent-builder/orbit-export-bu
 import { ApproveDialog, DeclineDialog, EvalDialog, PinDialog } from "./roster-dialogs";
 import { ForkDialog } from "./fork-dialog";
 import { RunOrbitDialog } from "./orbit-run-dialog";
-import { runOrbitOnVersion } from "../../lib/agents/orbit-api";
+import {
+  orbitConfirmEstimate,
+  orbitEstimateText,
+  runOrbitOnVersion,
+} from "../../lib/agents/orbit-api";
 import { useAgentWithChat } from "./builder/beside-chat";
 import { canCompareWithSource, CompareWithSourceDialog } from "./lineage";
 import { RepositoryCompareDialog } from "../admin/site/gallery-customization";
@@ -547,7 +551,23 @@ function RosterDialogs({
         onRun={async (team) => {
           onClose();
           await ctx.mutation.run(
-            () => runGalleryEval(row.agentId, team.id),
+            async () => {
+              // KOBE-1038 (AB-20): the eval is charged to you in that team: its cost first.
+              const first = await runGalleryEval(row.agentId, team.id);
+              const estimate = first.ok ? null : orbitConfirmEstimate(first.error);
+              if (!estimate) return first;
+              const cost = orbitEstimateText(estimate);
+              const yes = await ctx.confirm(
+                {
+                  title: `Run the eval of ${row.name} in ${team.name}?`,
+                  description: `It costs ${cost}, charged to your model budget in ${team.name}.`,
+                  confirmLabel: `Run eval (${cost})`,
+                  tone: "primary",
+                },
+                trigger,
+              );
+              return yes ? runGalleryEval(row.agentId, team.id, true) : first;
+            },
             () =>
               `Evaluating ${row.name} in ${team.name}. The score appears here when it finishes.`,
           );

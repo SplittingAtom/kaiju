@@ -110,5 +110,21 @@ describe("OrbitPanel (KOBE-1039)", () => {
     expect(orbitActions(p("unavailable"))).toEqual([]);
     expect(orbitActions(p("unavailable", true))).toEqual(["Publish anyway…"]);
     expect(orbitActions(p("below"))).toEqual(["Run Orbit again…"]);
+    // KOBE-1038: a run's estimate is in the label.
+    const priced = {
+      ...p("needs_run"),
+      orbit: {
+        ...p("needs_run").orbit,
+        estimate: {
+          samples: 5,
+          scenarios: 0,
+          cases: 0,
+          costUsd: 0.2,
+          minutes: 3,
+          basis: "suite_size" as const,
+        },
+      },
+    };
+    expect(orbitActions(priced)).toEqual(["Run Orbit and publish… (≈ $0.20, ≈ 3 min)"]);
   });
 });

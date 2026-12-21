@@ -1,5 +1,6 @@
 "use client";
 
+import { orbitEstimateText } from "../../lib/agents/orbit-api";
 import { ListChecksIcon, ShieldIcon } from "lucide-react";
 import { getPublishPlan, type PublishPlan } from "../../lib/admin/api/team/agent-publish";
 import { useContext, useEffect, useState } from "react";
@@ -198,8 +199,8 @@ type OrbitState =
 /**
  * The card under a `run_agent_orbit` call (KOBE-1039, spec 5.6, 5.9, AB-6): the agent only asks.
  * The card reads the agent's Orbit decision for its next version from the server and leads to the
- * builder, where Publish… runs Orbit (and a Site admin may publish anyway). The Orbit cost
- * estimate on the card comes with KOBE-1038.
+ * builder, where Publish… runs Orbit (and a Site admin may publish anyway). Where a run would
+ * start, the card shows its estimate (KOBE-1038, AB-20), read from the server like the decision.
  */
 export function OrbitRunCard({ args, done }: { readonly args: unknown; readonly done: boolean }) {
   const teamId = useContext(ChatSessionContext)?.teamId;
@@ -236,7 +237,9 @@ export function OrbitRunCard({ args, done }: { readonly args: unknown; readonly 
         <span className={styles.fileName}>Orbit safety check of {state.name}</span>
         <span className={styles.fileMeta}>{orbitLine(state.plan)}</span>
         <span className={styles.fileMeta}>
-          Orbit runs from Publish… in the builder, on your budget.
+          {state.plan.orbit.estimate
+            ? `A run costs ${orbitEstimateText(state.plan.orbit.estimate)}, charged to your budget; it runs from Publish… in the builder once you confirm.`
+            : "Orbit runs from Publish… in the builder, on your budget."}
         </span>
       </div>
       {!readOnly && panel && (

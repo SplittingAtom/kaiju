@@ -5,13 +5,19 @@ import type { ApiError } from "../../../lib/api/client";
 import { getPublishPlan, type PublishPlan } from "../../../lib/admin/api/team/agent-publish";
 import { OrbitSection } from "../../admin/team/agent-builder/publish-plan-view";
 import { Button } from "../../ui/console";
+import { orbitEstimateText } from "../../../lib/agents/orbit-api";
 
-/** What the Test section offers for an Orbit status; every action goes through Publish…. */
+/**
+ * What the Test section offers for an Orbit status; every action goes through Publish…, which
+ * shows the estimate again and sends the confirm (KOBE-1038, AB-20). A run's cost is in the label.
+ */
 export function orbitActions(plan: PublishPlan): readonly string[] {
   const s = plan.orbit.status;
+  const e = plan.orbit.estimate;
+  const cost = e ? ` (${orbitEstimateText(e)})` : "";
   return [
-    ...(s === "needs_run" ? ["Run Orbit and publish…"] : []),
-    ...(s === "below" ? ["Run Orbit again…"] : []),
+    ...(s === "needs_run" ? [`Run Orbit and publish…${cost}`] : []),
+    ...(s === "below" ? [`Run Orbit again…${cost}`] : []),
     ...((s === "below" || s === "unavailable") && plan.canOverride ? ["Publish anyway…"] : []),
   ];
 }
@@ -22,8 +28,7 @@ export function orbitActions(plan: PublishPlan): readonly string[] {
  * minimum with the failing categories, scenarios and cases. Running Orbit on the draft and a Site
  * admin's **Publish anyway…** (with a reason, audited) happen in **Publish…** (AGB-4), which each
  * button here opens; the run in progress shows above as the safety evaluation. Read again when the
- * draft changes or an evaluation ends. (The Orbit cost estimate and scenarios as an Orbit suite
- * are KOBE-1038.)
+ * draft changes or an evaluation ends. The buttons name a run's estimate (KOBE-1038, AB-20).
  */
 export function OrbitPanel({
   teamId,

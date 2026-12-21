@@ -186,11 +186,20 @@ export function galleryExportHref(id: string): string {
 }
 
 /** Starts the eval of an agent's current version in `teamId` (a team the caller belongs to); 202. */
+/**
+ * Runs a gallery agent's score eval in `teamId`. Unconfirmed, the server answers 409
+ * `orbit_confirm_required` with the `estimate` (KOBE-1038, AB-20); confirmed, it starts (202).
+ */
 export function runGalleryEval(
   id: string,
   teamId: string,
+  confirmOrbit = false,
 ): Promise<ApiResult<{ message: string }>> {
-  return apiRequest(`${GALLERY_PATH}/${enc(id)}/eval`, { method: "POST", json: { teamId } });
+  return apiRequest(`${GALLERY_PATH}/${enc(id)}/eval`, {
+    method: "POST",
+    json: confirmOrbit ? { teamId, confirmOrbit: true } : { teamId },
+    errorDetails: true,
+  });
 }
 
 /** The teams the caller may run an eval in. */
