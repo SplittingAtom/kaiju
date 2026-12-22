@@ -3,14 +3,12 @@ import { lineDiff } from "../apps/line-diff";
 import type { PromptDefinition } from "./api/site/connector-prompts";
 import { promptDefinitionText } from "./prompt-definition-text";
 
+const table = { name: "table", title: "Table", description: "The table", required: true };
 const def: PromptDefinition = {
   name: "summarize",
   title: "Summarize a table",
   description: "Writes a summary request.",
-  arguments: [
-    { name: "table", title: "Table", description: "The table", required: true },
-    { name: "style", required: false },
-  ],
+  arguments: [table, { name: "style", required: false }],
 };
 
 describe("promptDefinitionText (KOBE-1043)", () => {
@@ -35,7 +33,7 @@ describe("promptDefinitionText (KOBE-1043)", () => {
   it("shows a changed field as one removed and one added line", () => {
     const changed: PromptDefinition = {
       ...def,
-      arguments: [def.arguments[0]!, { name: "style", required: true }],
+      arguments: [table, { name: "style", required: true }],
     };
     const diff = lineDiff(promptDefinitionText(def), promptDefinitionText(changed));
     expect(diff.filter((l) => l.kind === "removed").map((l) => l.text)).toEqual([
