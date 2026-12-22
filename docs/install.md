@@ -1533,7 +1533,7 @@ defaults. Give Postgres headroom when you add replicas or raise pool sizes:
 
 - **External Postgres:** raise `max_connections` on the server (200 for the defaults), or lower
   the pool sizes above. A session-mode PgBouncer in front works (LISTEN and advisory locks need
-  session mode; never transaction mode).
+  session mode; never transaction mode, see [No connection pooler](#high-availability-cloudnativepg)).
 - **Bundled CloudNativePG** (`postgres.mode=cnpg`, supported in production): set
   `postgres.cnpg.parameters`, passed to the Cluster's `spec.postgresql.parameters` over the
   chart's defaults (string values; CloudNativePG restarts the instances for settings that need
@@ -1800,8 +1800,29 @@ pools plus a rollout. After a switchover every pool reconnects on its next use.
 
 **No connection pooler.** The services connect straight to the `-rw` Service; the chart has no
 pooler option. Kaiju's LISTEN connections and session advisory locks would need a session-mode
-PgBouncer, which holds a server connection for every client connection and so saves nothing. A
-transaction-mode pooler may be evaluated later; until then do not put one in front of Kaiju.
+PgBouncer, which holds a server connection for every client connection and so saves nothing.
+
+A transaction-mode pooler was evaluated (KOBE-981) and is not supported: do not put one in front
+of Kaiju. Kaiju would break behind it, not just run slower:
+
+- the session timeouts above are sent with `SET` once per connection, so behind a transaction
+  pooler they land on whichever server connection ran them;
+- the background jobs (retention, sandbox reconcile, skill and connector syncs, usage snapshots),
+  first-run setup and the model gateway sync's leader lock take session advisory locks: behind a
+  transaction pooler the lock and its unlock can reach different server connections, so two
+  replicas could run the same job at once;
+- the LISTEN connections hear nothing (the server logs that `KAIJU_DATABASE_URL` must reach
+  Postgres directly).
+
+It would not help today either. Connections are not what limits Kaiju: 60 concurrent sessions
+used about 60 connections (KOBE-979), and the next limit there is the primary's CPU ([Postgres
+sizing](#postgres-sizing)). A pooler adds a network hop to every statement (about 0.05 ms on one
+host, plus a pod-to-pod hop in a cluster) and a component that must itself be highly available.
+Raise `max_connections` instead (the large tier allows 300). A transaction-mode pooler becomes
+worth building only when the [connection budget](#postgres-connections) of the replicas you need
+passes about 250 steady (for example 8 server, 4 model gateway and 2 scheduler pods) and
+`max_connections` cannot be raised further, or when a managed Postgres caps connections below the
+budget.
 
 **What happens to Kaiju during a switchover or failover.** The old primary ends every session; each
 service drops those connections and opens new ones to the new primary on next use (no restart).
