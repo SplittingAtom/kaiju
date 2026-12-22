@@ -6,7 +6,8 @@ import type { KubeObject } from "./manifests.js";
  * `PodFailed`) and never starts another while it exists, so every wake would wait for it in vain.
  */
 export interface PodTermination {
-  readonly phase: "Failed" | "Succeeded";
+  /** `Running`: a pod crash-looping on an old image (`staleImageCrashLoop`, KOBE-904). */
+  readonly phase: "Failed" | "Succeeded" | "Running";
   /** Why, in words a member can be told: `out_of_space` covers the home/tmp emptyDirs too. */
   readonly cause: PodTerminationCause;
   /** The pod's own reason (`Evicted`, `OOMKilled`, ...), bounded; empty when it gave none. */
@@ -56,4 +57,39 @@ export function podTermination(pod: KubeObject | undefined): PodTermination | un
       ? "out_of_memory"
       : "stopped";
   return { phase, cause, reason, message };
+}
+
+interface ContainerStatus {
+  readonly ready?: unknown;
+  readonly restartCount?: unknown;
+  readonly state?: { waiting?: { reason?: unknown }; terminated?: { reason?: unknown } };
+  readonly lastState?: { terminated?: { reason?: unknown } };
+}
+
+/**
+ * A running pod whose container keeps failing on an image other than `currentImage` (KOBE-904):
+ * e.g. a sandbox that was running when a server upgrade dropped its Pi minor, so the server
+ * refuses its hello (`unsupported_version`), the agent exits 1 and the kubelet restarts it on the
+ * same old image forever. A hibernated sandbox gets the current template on its wake; this one is
+ * never suspended, so the wake moves it to the current template and replaces the pod. A pod on the
+ * current image, or a healthy one (an accepted previous minor), is never reported.
+ */
+export function staleImageCrashLoop(
+  pod: KubeObject | undefined,
+  currentImage: string,
+): PodTermination | undefined {
+  const status = (pod?.["status"] ?? {}) as Record<string, unknown>;
+  if (text(status["phase"]) !== "Running" && text(status["phase"]) !== "Pending") return undefined;
+  const spec = (pod?.["spec"] ?? {}) as { containers?: { image?: unknown }[] };
+  const images = (spec.containers ?? []).map((c) => text(c.image));
+  if (images.length === 0 || images.every((image) => image === currentImage)) return undefined;
+  const failing = ((status["containerStatuses"] as ContainerStatus[] | undefined) ?? []).find(
+    (c) => c.ready !== true && typeof c.restartCount === "number" && c.restartCount > 0,
+  );
+  if (!failing) return undefined;
+  const reason =
+    text(failing.state?.waiting?.reason) ||
+    text(failing.state?.terminated?.reason) ||
+    text(failing.lastState?.terminated?.reason);
+  return { phase: "Running", cause: "stopped", reason: clean(reason, MAX_REASON), message: "" };
 }

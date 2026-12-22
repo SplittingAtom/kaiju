@@ -27,7 +27,7 @@ import { listRevisions, type Manifest, type RevisionRow } from "../revisions.js"
  * (`skill_draft_thread_told`, per draft and conversation (KOBE-963): set when the agent reads or
  * edits the draft, and when a run start that carried the note is accepted) is the paths that
  * differ and the members' revision summaries: never content. Members' text is untrusted; the
- * sandbox fences it. The per-draft `skill_drafts.agent_told_rev` (KOBE-962) is no longer read.
+ * sandbox fences it. (The per-draft `skill_drafts.agent_told_rev` of KOBE-962 was dropped by KOBE-969.)
  */
 
 /** The most conversation drafts read for one note or list. */

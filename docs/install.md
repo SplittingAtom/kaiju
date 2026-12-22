@@ -408,6 +408,17 @@ too before it is Ready, the wake stops there (no second replacement): the run fa
 kept …") and the site audit log gets `sandbox.wake_stalled` with cause `pod_failed`. The next
 message tries once more.
 
+**When a running sandbox's Pi is no longer accepted (KOBE-904).** An upgrade that drops a Pi minor
+from the server's accepted list (`PI_PREVIOUS_MINORS`) refuses a sandbox still on the old image
+(close `unsupported_version`); its agent exits and the kubelet restarts it on the same image
+(CrashLoopBackOff). A hibernated sandbox needs nothing: every wake re-applies the pod template from
+the current settings, image included. For one that was running, the next wake sees the pod
+crash-looping on an image other than `sandbox.image`, moves the Sandbox to the current template and
+deletes the pod, once, so it starts on the new image; claim and `/workspace` volume are kept, as
+above. The audit log records `sandbox.restarted` with `cause` `stopped` and `podReason`
+`CrashLoopBackOff` (or the container's last reason). A healthy pod on an old image (an accepted
+previous minor) is left running.
+
 `sandbox.homeSize` (default `1Gi`) and `sandbox.tmpSize` (default `2Gi`) size the two emptyDirs;
 both count against `sandbox.ephemeralStorage.limit` (default `4Gi`), so raise that too when you
 raise them. Pip runs without a download cache in the image, but a plain `pip install` falls back

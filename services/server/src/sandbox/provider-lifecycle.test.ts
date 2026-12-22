@@ -483,3 +483,78 @@ describe("a wake meeting a volume that never finishes terminating (KOBE-733)", (
     expect(kube.calls.some((c) => c.verb === "create" && c.kind === "SandboxClaim")).toBe(false);
   });
 });
+
+describe("wakeSandbox on a pod crash-looping on an old image (KOBE-904)", () => {
+  /** The server refused its Pi (`unsupported_version`): the agent exits 1 and the kubelet restarts it. */
+  const CRASH_LOOP = {
+    phase: "Running",
+    containerStatuses: [
+      {
+        name: "agent",
+        ready: false,
+        restartCount: 4,
+        state: { waiting: { reason: "CrashLoopBackOff" } },
+        lastState: { terminated: { exitCode: 1, reason: "Error" } },
+      },
+    ],
+  };
+  const NEW_IMAGE = "ghcr.io/splittingatom/kaiju-sandbox:0.2.0";
+
+  async function crashLooping() {
+    const ctx = setup({ controller: { replaceDeletedPods: true } });
+    const handle = await ctx.provider.ensureSandbox(TEAM, USER);
+    const old = must(podOf(ctx.kube, handle.sandboxName));
+    ctx.kube.seed({ ...old, status: CRASH_LOOP });
+    ctx.kube.calls.length = 0;
+    return { ...ctx, handle, old };
+  }
+
+  it("moves the Sandbox to the current template and replaces the pod; the volume stays", async () => {
+    const ctx = await crashLooping();
+    const upgraded = ctx.make({ ...SETTINGS, image: NEW_IMAGE });
+    const woken = await upgraded.wakeSandbox(TEAM, USER);
+    const name = ctx.handle.sandboxName;
+    const spec = podSpec(ctx.kube, name) as { containers: { image: string }[] };
+    expect(spec.containers[0]?.image).toBe(NEW_IMAGE);
+    const pod = must(podOf(ctx.kube, name));
+    expect(pod.metadata.uid).not.toBe(ctx.old.metadata.uid);
+    expect(pod.spec).toMatchObject({ containers: [{ image: NEW_IMAGE }] });
+    expect(woken).toMatchObject({
+      resumed: false,
+      handle: { state: "running" },
+      replaced: { phase: "Running", cause: "stopped", reason: "CrashLoopBackOff" },
+    });
+    expect(ctx.kube.calls.filter((c) => c.verb === "delete")).toEqual([
+      expect.objectContaining({ kind: "Pod", name, namespace: NS }),
+    ]);
+    expect(ctx.kube.all("SandboxClaim")).toHaveLength(1);
+    expect(mode(ctx.kube, name)).toBe("Running");
+    expect(ctx.audits.find((a) => a.action === "sandbox.restarted")).toEqual({
+      action: "sandbox.restarted",
+      teamId: TEAM.id,
+      target: {
+        sandboxId: ctx.handle.sandboxId,
+        userId: USER,
+        cause: "stopped",
+        podReason: "CrashLoopBackOff",
+      },
+    });
+  });
+
+  it("never replaces a crash-looping pod on the current image, nor outside a wake", async () => {
+    const ctx = await crashLooping();
+    await expect(ctx.provider.wakeSandbox(TEAM, USER)).resolves.not.toHaveProperty("replaced");
+    const upgraded = ctx.make({ ...SETTINGS, image: NEW_IMAGE });
+    await upgraded.ensureSandbox(TEAM, USER);
+    expect(ctx.kube.calls.filter((c) => c.verb === "delete" || c.verb === "patch")).toEqual([]);
+  });
+
+  it("never replaces a healthy pod on an old image (a previous Pi minor is still accepted)", async () => {
+    const ctx = setup();
+    await ctx.provider.ensureSandbox(TEAM, USER);
+    ctx.kube.calls.length = 0;
+    const upgraded = ctx.make({ ...SETTINGS, image: NEW_IMAGE });
+    await expect(upgraded.wakeSandbox(TEAM, USER)).resolves.not.toHaveProperty("replaced");
+    expect(ctx.kube.calls.filter((c) => c.verb === "delete" || c.verb === "patch")).toEqual([]);
+  });
+});

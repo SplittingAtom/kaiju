@@ -18,7 +18,7 @@ import {
   type KubeObject,
   type TeamRef,
 } from "../manifests.js";
-import { podTermination, type PodTermination } from "../pod-termination.js";
+import { podTermination, staleImageCrashLoop, type PodTermination } from "../pod-termination.js";
 import { SandboxProvisioningError } from "./errors.js";
 import {
   CLAIM,
@@ -232,21 +232,36 @@ export function createClaimOps(
           ) &&
           pod.metadata.labels?.[LABEL_CLAIM_UID] === sandboxId;
         const ended = wake && !replaced && pod && owned ? podTermination(pod) : undefined;
-        if (ended) {
+        // KOBE-904: crash-looping on an old image (e.g. its Pi minor is refused): the stored
+        // template is moved to the current one first, so the replacement pod starts on it.
+        const stale =
+          wake && !replaced && !ended && pod && owned
+            ? staleImageCrashLoop(pod, settings.image)
+            : undefined;
+        if (stale && !(await resume(namespace, sandbox, verified))) {
+          if (now() >= deadline) {
+            throw new SandboxProvisioningError(`Sandbox ${namespace}/${name} could not be updated`);
+          }
+          await sleep(Math.min(100 * 2 ** attempt, 1000));
+          continue;
+        }
+        const replace = ended ?? stale;
+        if (replace) {
           // agent-sandbox never replaces an ended pod itself, but starts one when it is gone. Only
-          // the pod: claim, Sandbox and workspace volume stay. Nothing runs in it, so no
-          // isolation risk; the next pod is verified below like any other.
+          // the pod: claim, Sandbox and workspace volume stay. Nothing runs in it (ended, or its
+          // agent crash-loops before any run), so no isolation risk; the next pod is verified
+          // below like any other.
           if (!(await deleteWithRetry(POD(namespace, podName)))) {
             throw new SandboxProvisioningError(
               `Sandbox ${namespace}/${name}: its ended pod could not be deleted; retry`,
             );
           }
-          replaced = ended;
+          replaced = replace;
           replacedUid = pod?.metadata.uid;
           await emit({
             action: "sandbox.restarted",
             teamId: team.id,
-            target: { sandboxId, userId, cause: ended.cause, podReason: ended.reason },
+            target: { sandboxId, userId, cause: replace.cause, podReason: replace.reason },
           });
           await sleep(Math.min(100 * 2 ** attempt, 1000));
           continue;
