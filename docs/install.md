@@ -1637,6 +1637,41 @@ defaults; set a key to `null` to drop it (Postgres' own default applies). For mo
 the pod's memory with `shared_buffers` (a quarter of it) and `effective_cache_size` (three
 quarters), and `max_connections` with the replicas (see the table above).
 
+**Tiers (KOBE-1004).** The next limit after commit latency is the primary's CPU: on the small tier
+KOBE-979 measured 30 sessions with the primary at 1.12 of its 2 cores (CPU-throttled in 3-4 % of
+scheduling periods; send p95 169 ms) and 60 sessions at 1.35 cores, throttled in about 30 % of
+periods, with send p95 1.7 s and thread reads near 0.9 s (no errors, no lock waits, 59
+connections). Pick the tier by the chat sessions that run at once at your busiest:
+
+| Tier                | Concurrent sessions   | Values                                               | Pod (CPU request / limit, memory) | `max_connections` | `shared_buffers` / `effective_cache_size` | `work_mem` / `maintenance_work_mem` / `autovacuum_work_mem` |
+| ------------------- | --------------------- | ---------------------------------------------------- | --------------------------------- | ----------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| small (the default) | up to about 30        | none                                                 | 1 / 2 CPU, 2 GiB                  | 200               | 512MB / 1536MB                            | 8MB / 128MB / 64MB                                          |
+| large               | about 30 to 60 and up | `-f charts/kaiju/examples/postgres-large.yaml`       | 2 / 4 CPU, 4 GiB                  | 300               | 1GB / 3GB                                 | 16MB / 256MB / 128MB                                        |
+| beyond              | well over 60          | the large tier, then measure with `e2e/load-chat.sh` | raise CPU first, then memory      | with replicas     | a quarter / three quarters of memory      | as large                                                    |
+
+```bash
+helm upgrade <release> charts/kaiju -n <namespace> -f <your values> -f charts/kaiju/examples/postgres-large.yaml --reset-values
+```
+
+The large tier only sets `postgres.cnpg.resources` and `postgres.cnpg.parameters` (merged over
+the defaults, so the WAL, autovacuum and logging settings stay); put your own overrides in a
+values file after it. CloudNativePG restarts the instances for the new `shared_buffers` and
+`max_connections` (a switchover first when `instances` is above 1). Every instance gets the same
+pod, so the nodes need 2 CPU and 4 GiB free per instance. For an external Postgres apply the same
+settings on its server. `max_connections` 300 leaves room for a third and fourth server pod and a
+third model gateway pod (about 150 connections at full pools, about 230 during a full rollout).
+Memory arithmetic for 4 GiB: shared_buffers 1 GB + autovacuum 3 x 128 MB + one maintenance task
+256 MB + about 3 MB per connection (150 at full pools: 450 MB) + `work_mem` for about 20 queries
+running at once (a sort or hash or two each: up to about 640 MB) comes to about 2.7 GB, leaving
+over 1 GB for the rest and the page cache (about 3 GB at a full rollout's 230 connections).
+
+When to move up: watch the primary's CPU throttling. With the Prometheus Operator, set
+`metrics.prometheusRule.enabled` ([docs/metrics.md](metrics.md#alerts)): it warns at 10 % of
+periods throttled over 15 minutes (about three times the 30-session level, before members notice)
+and is critical at 25 % (just under the 60-session level where sends took ten times longer).
+Without it, query the kubelet's `container_cpu_cfs_throttled_periods_total` for the instance pods'
+`postgres` container yourself.
+
 **Storage.** Postgres holds conversations, run events (compacted after their retention period),
 memory, usage and the audit log; file contents are in S3. A busy test install grew about 80 KB per
 run; 10 members at 30 runs a day each come to roughly 0.5-1 GB a month. Size the volume with

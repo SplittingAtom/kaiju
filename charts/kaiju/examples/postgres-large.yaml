@@ -1,0 +1,31 @@
+# Large Postgres tier for the bundled CloudNativePG cluster (KOBE-1004; docs/install.md "Postgres
+# sizing"). The chart's defaults are the small tier (up to about 30 concurrent chat sessions,
+# KOBE-966). Use this tier from about 30 sessions, or when the primary's CPU is throttled
+# (metrics.prometheusRule alerts, docs/metrics.md): KOBE-979 measured 60 sessions on the small
+# tier with the primary at 1.35 of its 2 cores and throttled in ~30 % of CFS periods, which took
+# the send p95 from 169 ms to 1.7 s.
+#
+#   helm upgrade kaiju charts/kaiju -f my-values.yaml -f charts/kaiju/examples/postgres-large.yaml
+#
+# Only postgres.cnpg.resources and parameters are set; they merge over the chart's defaults (WAL,
+# autovacuum and logging settings stay as they are). For an external Postgres apply the same
+# settings on the server. CloudNativePG restarts the instances (a switchover first when
+# instances > 1) because shared_buffers and max_connections need a restart.
+postgres:
+  cnpg:
+    resources:
+      # Memory requests equal the limit, so shared_buffers is never squeezed out by node pressure.
+      requests: { cpu: "2", memory: 4Gi }
+      limits: { cpu: "4", memory: 4Gi }
+    parameters:
+      # Room for a third and fourth server pod and a third model gateway pod (about 150 connections
+      # at full pools, about 230 during a full rollout; docs/install.md "Postgres connections").
+      max_connections: "300"
+      # A quarter / three quarters of the 4 GiB pod (the chart refuses more than 40 %).
+      shared_buffers: "1GB"
+      effective_cache_size: "3GB"
+      # Short OLTP queries; twice the small tier for the sorts and hashes of thread lists and reads.
+      work_mem: "16MB"
+      maintenance_work_mem: "256MB"
+      # Each of the 3 autovacuum workers' own cap (384 MB together).
+      autovacuum_work_mem: "128MB"

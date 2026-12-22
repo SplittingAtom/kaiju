@@ -854,6 +854,24 @@
           "type": "object",
           "additionalProperties": false,
           "properties": { "enabled": { "type": "boolean" } }
+        },
+        "prometheusRule": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "PrometheusRule with CPU throttling alerts for the bundled CloudNativePG instances (KOBE-1004).",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "labels": { "type": "object", "additionalProperties": { "type": "string" } },
+            "postgresCpuThrottling": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "warning": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                "critical": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
+                "for": { "type": "string", "pattern": "^[0-9]+(s|m|h)$" }
+              }
+            }
+          }
         }
       }
     },

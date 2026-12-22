@@ -19,6 +19,7 @@ values from an older release still renders.
   "serviceMonitor" ($m.serviceMonitor | default dict)
   "grafanaDashboard" ($m.grafanaDashboard | default dict)
   "bifrost" ($m.bifrost | default dict)
+  "prometheusRule" ($m.prometheusRule | default dict)
 ) -}}
 {{- end -}}
 
@@ -44,6 +45,7 @@ values from an older release still renders.
 {{- if and (eq $ns .Release.Namespace) (not $m.podSelector) -}}
 {{- fail "metrics.scraper.namespaceSelector names Kaiju's own namespace without a podSelector: that would admit every Kaiju pod (the proxies and the model gateway among them) to the metrics port; set metrics.scraper.podSelector" -}}
 {{- end -}}
+{{- include "kaiju.validatePrometheusRule" . -}}
 {{- if and $wantsScrape (not (include "kaiju.metricsScraperSet" .)) -}}
 {{- fail "metrics.serviceMonitor, metrics.podAnnotations and metrics.bifrost need metrics.scraper.namespaceSelector or metrics.scraper.podSelector: the metrics NetworkPolicy admits nobody else (docs/metrics.md)" -}}
 {{- end -}}
@@ -92,3 +94,22 @@ prometheus.io/path: /metrics
 {{- end -}}
 {{- toYaml (list $peer) -}}
 {{- end }}
+
+
+{{/* metrics.prometheusRule (KOBE-1004): it watches the bundled CloudNativePG instances only. */}}
+{{- define "kaiju.validatePrometheusRule" -}}
+{{- $m := include "kaiju.metricsValues" . | fromJson -}}
+{{- $pr := $m.prometheusRule -}}
+{{- if eq (toString $pr.enabled) "true" -}}
+{{- if not $m.enabled -}}
+{{- fail "metrics.prometheusRule needs metrics.enabled" -}}
+{{- end -}}
+{{- if ne .Values.postgres.mode "cnpg" -}}
+{{- fail "metrics.prometheusRule watches the bundled Postgres and needs postgres.mode=cnpg; for an external Postgres alert on its host's CPU instead (docs/metrics.md, Alerts)" -}}
+{{- end -}}
+{{- $t := $pr.postgresCpuThrottling | default dict -}}
+{{- if lt (float64 ($t.critical | default 0.25)) (float64 ($t.warning | default 0.1)) -}}
+{{- fail "metrics.prometheusRule.postgresCpuThrottling.critical must not be below its warning threshold" -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
