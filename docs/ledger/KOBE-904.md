@@ -2,7 +2,7 @@
 
 - **Status:** in review (PR TBD)
 - **Branch / worktree:** `kobe-969-904-cleanup` in `../Kobe-wt969` (with KOBE-969)
-- **Depends on:** KOBE-1046 (PR #1009) makes the literal change: `PI_PREVIOUS_MINORS = ["1.6"]`
+- **Depends on:** KOBE-1046 (PR #1009, merged) makes the literal change: `PI_PREVIOUS_MINORS = ["1.6"]`
   (Pi 1.10 pinned), so Pi 1.4 is refused with `unsupported_version` (ac-2: the list holds no 1.4;
   it holds 1.6 for the next move instead of being empty).
 
@@ -43,7 +43,8 @@ drop (1.6) for any sandbox running across that deploy.
 - Tests first: `pod-termination.test.ts` (5) and `provider-lifecycle.test.ts` (3) failed before.
 - Stale comments: `sandbox-agent/src/version.ts` ("refuses anything outside 1.4.x and 1.0.x"),
   `kaiju-models/pi-ai.d.ts`, `kaiju-exec/pi-api.d.ts` ("the pinned Pi 1.4.0") now name the pinned
-  version constant. `pi-version.ts` / `pi-rpc.ts` comments are updated by #1009.
+  version constant; `pi-version.ts` names the pinned minor `1.10.x` (the rest came with #1009).
+  `pi-version.test.ts` already refuses a `1.4.0` hello (from #1009).
 - `docs/install.md`: paragraph on a refused running sandbox next to the ended-pod one.
 
 ## Verification
