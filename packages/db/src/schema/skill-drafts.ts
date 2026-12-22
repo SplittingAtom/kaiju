@@ -111,11 +111,6 @@ export const skillDrafts = pgTable(
      */
     agentRunId: uuid(),
     /**
-     * The newest revision the agent has been told about (SB-10: the agent learns what members
-     * changed since on its next turn); null: nothing told yet.
-     */
-    agentToldRev: integer(),
-    /**
      * The file set (path → SHA-256) the agent's last save pushed (KOBE-961): the base its next save
      * merges against, so a file only the member changed since keeps the member's content.
      */

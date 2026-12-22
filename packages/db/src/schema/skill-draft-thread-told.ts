@@ -16,8 +16,8 @@ import { threads } from "./threads.js";
 // Skill builder (KOBE-963, spec docs/specs/skill-builder.md SB-10; KOBE-962 review L5): "the agent
 // is told what changed" is per conversation. The revision of a draft the agent in one conversation
 // last saw (it read or edited the draft there, or a run start of that conversation carried the
-// members' changes), so a second conversation on the same draft still gets its own note. Replaces
-// the per-draft `skill_drafts.agent_told_rev`.
+// members' changes), so a second conversation on the same draft still gets its own note. Replaced
+// the per-draft `skill_drafts.agent_told_rev` (dropped by KOBE-969).
 //
 // Team table: team_id NOT NULL, ENABLE + FORCE RLS with the canonical policy (custom migration
 // `*_skill_draft_thread_told_rls.sql`). No break-glass read: it holds a revision number, no
