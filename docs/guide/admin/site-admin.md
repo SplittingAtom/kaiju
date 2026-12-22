@@ -565,7 +565,11 @@ whether one stopped (see the install guide's "Workspace deletion").
   offers (MCP prompts), each with its title, description and fields. Kaiju checks them with the
   tools and pins each prompt's definition. A new prompt shows **Awaiting review**; a prompt you
   approved that the server then changed shows **Changed, awaiting review** with the new
-  definition, and is offered nowhere until you approve it again. **Approve** lets workspace
+  definition, and is offered nowhere until you approve it again. **View diff** on a changed
+  prompt opens a side panel with its whole definition (title, description and each field) as one
+  red and green diff against the one you approved, removed lines marked `-` and added lines `+`,
+  with **Approve** and **Reject** in the panel; closing it returns you to **View diff**. New
+  prompts have no diff, as there is nothing to compare. **Approve** lets workspace
   admins offer it to their members as a `/` command; **Reject** keeps it offered nowhere (a later
   change proposes it again). A prompt the server no longer lists is removed. Members see a
   prompt's text in their message box before they send it, and agents never call prompts. Prompts

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   listSiteConnectorPrompts,
   pendingDefinition,
@@ -9,15 +9,18 @@ import {
   type PromptDefinition,
   type PromptState,
 } from "../../../lib/admin/api/site/connector-prompts";
-import { Badge, Button, Section } from "../../ui/console";
+import { promptDefinitionText } from "../../../lib/admin/prompt-definition-text";
+import { Badge, Button, Section, SidePanel } from "../../ui/console";
 import { ResourceView } from "../parts";
 import { useResource } from "../use-resource";
+import { SourceDiff } from "./source-diff";
 
 /**
  * A connector's prompts in its Site details (KOBE-988, MCP-6): each prompt the server lists, with
  * its definition (title, description, fields) and state. A new or changed prompt waits for a Site
  * admin: Approve lets Workspace admins offer it as a slash command; Reject keeps it offered
- * nowhere. A changed prompt that was approved is held (offered nowhere) until approved again.
+ * nowhere. A changed prompt that was approved is held (offered nowhere) until approved again;
+ * View diff shows it against the approved definition (KOBE-1043).
  */
 const STATE: Readonly<
   Record<PromptState, { label: string; tone: "done" | "attention" | "neutral" }>
@@ -65,10 +68,14 @@ function PromptRow({
 }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [viewing, setViewing] = useState(false);
+  const diffButton = useRef<HTMLButtonElement | null>(null);
   const pending = pendingDefinition(p);
   const shown = pending?.definition ?? p.definition;
   const state = STATE[p.state];
   const title = shown?.title ?? p.name;
+  // Only a changed prompt has an approved definition to compare with; a new one has none.
+  const approved = p.state === "drifted" ? p.definition : null;
 
   async function review(decision: "approve" | "reject") {
     if (!pending) return;
@@ -105,7 +112,51 @@ function PromptRow({
           <Button size="sm" disabled={busy} onClick={() => void review("reject")}>
             Reject<span className="sr-only"> {p.name}</span>
           </Button>
+          {approved ? (
+            <Button
+              size="sm"
+              ref={diffButton}
+              aria-label={`View diff ${p.name}`}
+              onClick={() => setViewing(true)}
+            >
+              View diff
+            </Button>
+          ) : null}
         </div>
+      ) : null}
+      {pending && approved ? (
+        <SidePanel
+          open={viewing}
+          onOpenChange={setViewing}
+          title={`Changes to ${p.name}`}
+          returnFocus={() => diffButton.current}
+        >
+          <p className="m-0 text-sm text-console-muted">
+            Removed lines (-) are the approved definition, added lines (+) what the server offers
+            now.
+          </p>
+          <SourceDiff
+            uri={p.name}
+            approved={promptDefinitionText(approved)}
+            live={promptDefinitionText(pending.definition)}
+          />
+          <div className="mt-3 flex gap-2">
+            {(["approve", "reject"] as const).map((decision) => (
+              <Button
+                key={decision}
+                variant={decision === "approve" ? "primary" : "secondary"}
+                disabled={busy}
+                onClick={() => {
+                  setViewing(false);
+                  void review(decision);
+                }}
+              >
+                {decision === "approve" ? "Approve" : "Reject"}
+                <span className="sr-only"> {p.name}</span>
+              </Button>
+            ))}
+          </div>
+        </SidePanel>
       ) : null}
       {note ? (
         <p role="alert" className="text-console-danger m-0 text-sm">
