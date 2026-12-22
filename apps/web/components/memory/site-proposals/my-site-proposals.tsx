@@ -85,7 +85,9 @@ export function MySiteProposals({
   async function showMore() {
     setLoadingMore(true);
     const groups = SITE_LIST_GROUPS.filter((g) => cursors[g] !== null);
-    const answers = await Promise.all(groups.map((g) => api.list(g, cursors[g] ?? undefined, MINE)));
+    const answers = await Promise.all(
+      groups.map((g) => api.list(g, cursors[g] ?? undefined, MINE)),
+    );
     setLoadingMore(false);
     const failed = answers.find((a) => !a.ok);
     if (failed && !failed.ok) {
