@@ -153,6 +153,93 @@ describe("paging the Workspace side", () => {
   });
 });
 
+describe("mine=true: only the caller's own, paged (KOBE-960)", () => {
+  const mineTeam = randomUUID();
+  const mineIds = { curator: "", colleague: "" };
+  const mineAs = {} as Record<keyof typeof mineIds, TestBrowser>;
+
+  beforeAll(async () => {
+    for (const who of Object.keys(mineIds) as (keyof typeof mineIds)[])
+      mineIds[who] = await h.createUser(`${who}@smpg-mine.test`);
+    await h.admin.query(`INSERT INTO teams (id, slug, name) VALUES ($1, 'smpg-mine', 'Mine')`, [
+      mineTeam,
+    ]);
+    await h.admin.query(
+      `INSERT INTO team_members (team_id, user_id, role) VALUES ($1, $2, 'team_admin'), ($1, $3, 'member')`,
+      [mineTeam, mineIds.curator, mineIds.colleague],
+    );
+    for (const who of Object.keys(mineIds) as (keyof typeof mineIds)[]) {
+      mineAs[who] = await h.signIn(`${who}@smpg-mine.test`);
+      await mineAs[who].put("/v1/me/teams/active", { teamId: mineTeam });
+      mineAs[who].team = mineTeam;
+    }
+    // The curator proposed 120 still waiting and 4 rejected; the colleague 150 waiting, so a
+    // curator's own would need several pages of the Workspace's list.
+    await h.admin.query(
+      `INSERT INTO site_memory_proposals (from_team_id, statement, kind, justification, state,
+         proposer_id, created_at, expires_at)
+       SELECT $1::uuid, 'Colleague ' || g, 'fact', 'why', 'awaiting_team', $3::uuid,
+              now() - interval '1 hour', now() + interval '30 days'
+         FROM generate_series(1, 150) g
+       UNION ALL
+       SELECT $1::uuid, 'Curator ' || g, 'fact', 'why', 'awaiting_team', $2::uuid,
+              now() - (g / 3) * interval '1 second', now() + interval '30 days'
+         FROM generate_series(1, 120) g`,
+      [mineTeam, mineIds.curator, mineIds.colleague],
+    );
+    await h.admin.query(
+      `INSERT INTO site_memory_proposals (from_team_id, statement, kind, justification, state,
+         proposer_id, team_confirmed_by, team_confirmed_at, decided_by, decided_at, reason,
+         expires_at)
+       SELECT $1::uuid, 'Curator closed ' || g, 'fact', 'why', 'rejected', $2::uuid, $2::uuid,
+              now(), $2::uuid, now(), 'no', now() + interval '30 days'
+         FROM generate_series(1, 4) g`,
+      [mineTeam, mineIds.curator],
+    );
+  });
+
+  it("gives a curator only their own, across pages, with their own counts", async () => {
+    const first = (await mineAs.curator.get(`${WS}?state=awaiting_team&limit=50&mine=true`))
+      .json as Page & { proposals: { proposer: { id: string } }[] };
+    expect(first.proposals).toHaveLength(50);
+    expect(first.counts.awaiting_team).toBe(120);
+    expect(first.counts.rejected).toBe(4);
+    const own = (await allPages(
+      mineAs.curator,
+      `${WS}?state=awaiting_team&limit=50&mine=true`,
+    )) as (Page["proposals"][number] & { proposer: { id: string } })[];
+    expect(own).toHaveLength(120);
+    expect(distinct(own)).toBe(120);
+    expect(own.every((p) => p.proposer.id === mineIds.curator)).toBe(true);
+    const closed = await allPages(mineAs.curator, `${WS}?state=closed&mine=true`);
+    expect(closed).toHaveLength(4);
+  });
+
+  it("leaves the curator's full list unchanged without mine (or with mine=false)", async () => {
+    const all = await allPages(mineAs.curator, `${WS}?state=awaiting_team&limit=100`);
+    expect(all).toHaveLength(270);
+    const off = await allPages(mineAs.curator, `${WS}?state=awaiting_team&limit=100&mine=false`);
+    expect(off).toHaveLength(270);
+  });
+
+  it("keeps a member to their own either way", async () => {
+    const own = await allPages(mineAs.colleague, `${WS}?state=awaiting_team&limit=100&mine=true`);
+    expect(own).toHaveLength(150);
+    const plain = await allPages(mineAs.colleague, `${WS}?state=awaiting_team&limit=100`);
+    expect(plain).toHaveLength(150);
+  });
+
+  it("filters by the signed-in member only: no proposer id from the client", async () => {
+    const r = await mineAs.colleague.get(
+      `${WS}?mine=true&proposer_id=${mineIds.curator}&state=awaiting_team`,
+    );
+    expect(r.status).toBe(400);
+    expect((await mineAs.curator.get(`${WS}?mine=yes`)).status).toBe(400);
+    // The Site queue has no mine filter.
+    expect((await as.siteSteward.get(`${SITE}?mine=true`)).status).toBe(400);
+  });
+});
+
 describe("paging the Site side", () => {
   it("pages the Site queue and the closed list past 100", async () => {
     const queue = await allPages(

@@ -1,0 +1,5 @@
+title: Your Site proposals loads only your own, also for curators
+summary: Your Site proposals on My memory now asks the server for your own proposals only, so Team admins and memory stewards no longer page through the whole Workspace's list to find theirs.
+guide: memory.md#propose-a-memory-to-the-site
+audience: member
+icon: brain

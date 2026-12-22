@@ -24,6 +24,7 @@ import {
   rejectSiteProposalSchema,
   requestSiteChangesSchema,
   siteProposalListQuerySchema,
+  workspaceSiteProposalListQuerySchema,
 } from "../memory/proposals/site/schemas.js";
 import {
   confirmSiteProposal,
@@ -41,8 +42,9 @@ const badId = "id must be a proposal id.";
  * active Workspace. Every action is re-checked on the server (memory/proposals/site/); agents
  * never act. Answers use the Workspace view (no Site curator names).
  *
- * - `GET  /` `?state&limit`: curators see the Workspace's proposals (Team admins' confirmation
- *   queue: `state=awaiting_team`), a member their own; with `counts` per state
+ * - `GET  /` `?state&limit&cursor&mine`: curators see the Workspace's proposals (Team admins'
+ *   confirmation queue: `state=awaiting_team`), a member their own; `mine=true` keeps anyone to
+ *   their own (KOBE-960); with `counts` per state
  * - `GET  /:id`
  * - `POST /candidates/:candidateId` `{justification, statement?, kind?}`: Propose → Site
  * - `POST /` `{item_id, justification, statement?, kind?}`: Propose to Site (curators)
@@ -57,7 +59,7 @@ export function memorySiteProposalRoutes(deps: ServerDeps): Hono<{ Variables: Te
   const { answer, readBody } = memoryRouteKit(deps);
 
   app.get("/", (c) => {
-    const q = siteProposalListQuerySchema.omit({ from_team_id: true }).safeParse(c.req.query());
+    const q = workspaceSiteProposalListQuerySchema.safeParse(c.req.query());
     if (!q.success) return invalidRequest(c, issueText(q.error));
     return answer(c, "team", (who) => listWorkspaceSiteProposals(db, who, q.data));
   });

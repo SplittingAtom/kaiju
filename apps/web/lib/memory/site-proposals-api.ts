@@ -85,6 +85,10 @@ export interface SiteProposalEdit {
   readonly justification?: string;
 }
 
+export interface SiteListOptions {
+  readonly mine?: boolean;
+}
+
 export interface SiteProposalsApi {
   proposeCandidate(
     candidateId: string,
@@ -94,8 +98,15 @@ export interface SiteProposalsApi {
     itemId: string,
     body: { readonly justification: string; readonly statement?: string; readonly kind?: ItemKind },
   ): Promise<ApiResult<SiteProposed>>;
-  /** One page (at most 100); `cursor` is the previous page's `nextCursor`. */
-  list(state?: SiteListState, cursor?: string): Promise<ApiResult<SiteProposalList>>;
+  /**
+   * One page (at most 100); `cursor` is the previous page's `nextCursor`. `mine` (KOBE-960) keeps
+   * it to the signed-in member's own, counts included (the server knows who that is).
+   */
+  list(
+    state?: SiteListState,
+    cursor?: string,
+    options?: SiteListOptions,
+  ): Promise<ApiResult<SiteProposalList>>;
   confirm(id: string, edit: SiteProposalEdit): Promise<ApiResult<SiteProposed>>;
   endorse(id: string): Promise<ApiResult<{ readonly proposal: SiteProposal }>>;
   withdraw(id: string): Promise<ApiResult<{ readonly proposal: SiteProposal }>>;
@@ -113,11 +124,12 @@ export function createSiteProposalsApi(teamId: string, fetchFn?: typeof fetch): 
     proposeCandidate: (candidateId, body) =>
       send(`${BASE}/candidates/${enc(candidateId)}`, "POST", body),
     proposeItem: (itemId, body) => send(BASE, "POST", { item_id: itemId, ...body }),
-    list: (state, cursor) => {
+    list: (state, cursor, options) => {
       const params = new URLSearchParams();
       if (state) params.set("state", state);
       params.set("limit", String(LIST_LIMIT));
       if (cursor) params.set("cursor", cursor);
+      if (options?.mine) params.set("mine", "true");
       return send(`${BASE}?${params.toString()}`, "GET");
     },
     confirm: (id, edit) => send(`${BASE}/${enc(id)}/confirm`, "POST", edit),
@@ -176,12 +188,16 @@ export interface LoadedSiteProposals {
  * Reads the first page (at most 100) of the three lists a page shows: waiting for a Team admin
  * and waiting for the Site, oldest first, and closed, newest first. Merged by id; the counts say
  * how many there are in all, and `cursors` where each list continues
- * (pass one to `list` with the group's state for the next page).
+ * (pass one to `list` with the group's state for the next page). `options` go to every list
+ * (`mine`: the signed-in member's own only).
  */
 export async function loadSiteProposals(
   api: Pick<SiteProposalsApi, "list">,
+  options?: SiteListOptions,
 ): Promise<ApiResult<LoadedSiteProposals>> {
-  const answers = await Promise.all(SITE_LIST_GROUPS.map((g) => api.list(g)));
+  const answers = await Promise.all(
+    SITE_LIST_GROUPS.map((g) => (options ? api.list(g, undefined, options) : api.list(g))),
+  );
   const failed = answers.find((a) => !a.ok);
   if (failed && !failed.ok) return failed;
   const byId = new Map<string, SiteProposal>();

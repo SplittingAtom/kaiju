@@ -493,8 +493,12 @@ proposed to the Site from this workspace: where each one waits (a Team admin, th
 Site's note when it asked for changes, its reason when it said no, and **Withdraw…** while it is
 open. The bell tells you when a Team admin confirms it and when the Site decides or asks for
 changes; its button opens your proposal there (Team admins and Site curators open their console's
-Memory page instead). It loads the first 100 waiting and the newest 100 closed; **Show more**
-loads the next ones.
+Memory page instead). It shows only your own proposals, also to Team admins and memory stewards,
+who see the whole Workspace's on their console. It loads the first 100 waiting and the newest 100
+closed; **Show more** loads the next ones. Closed means everything no longer waiting: approved,
+merged, not accepted, withdrawn, expired, and any proposal shown as **Changes requested**. (When
+the Site asks for changes, the proposal normally goes back to waiting for a Team admin with the
+Site's note, so it stays with the waiting ones.)
 
 ### Site memories outside the Site console
 

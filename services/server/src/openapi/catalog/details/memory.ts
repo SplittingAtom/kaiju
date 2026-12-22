@@ -30,6 +30,7 @@ import {
   rejectSiteProposalSchema,
   requestSiteChangesSchema,
   siteProposalListQuerySchema,
+  workspaceSiteProposalListQuerySchema,
 } from "../../../memory/proposals/site/schemas.js";
 import { proposalListQuerySchema } from "../../../memory/proposals/list.js";
 import { candidateIdsSchema, saveCandidateSchema } from "../../../memory/review/decide.js";
@@ -551,7 +552,7 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
 
   // Site proposals, Workspace side (`routes/memory-site-proposals.ts`).
   "get /v1/memory/site-proposals": {
-    query: siteProposalListQuerySchema.omit({ from_team_id: true }),
+    query: workspaceSiteProposalListQuerySchema,
     response: untyped(
       "WorkspaceSiteProposalList",
       obj({ proposals: arr(workspaceProposalView), counts, next_cursor: nullable(str) }),

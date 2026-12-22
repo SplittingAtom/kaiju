@@ -3,7 +3,11 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MemoryItem } from "../../../lib/memory/items-api";
-import type { SiteProposal, SiteProposalsApi } from "../../../lib/memory/site-proposals-api";
+import {
+  createSiteProposalsApi,
+  type SiteProposal,
+  type SiteProposalsApi,
+} from "../../../lib/memory/site-proposals-api";
 import { answerConfirm, forbidNativeConfirm } from "../../admin/testing";
 import { MySiteProposals } from "./my-site-proposals";
 import { ProposeItemToSite } from "./propose-item";
@@ -246,7 +250,7 @@ describe("Lists page past 100 (KOBE-667)", () => {
 });
 
 describe("Your Site proposals (My memory)", () => {
-  it("lists only your own, with the Site's note, and focuses the bell's one", async () => {
+  it("asks the server for your own (mine), with the Site's note, and focuses the bell's one", async () => {
     const api = fakeApi([
       sp({
         id: "00000000-0000-4000-8000-0000000000b1",
@@ -255,26 +259,23 @@ describe("Your Site proposals (My memory)", () => {
         rounds: 1,
         may: { confirm: false, endorse: false, withdraw: true },
       }),
-      sp({ id: "sp-other", statement: "Someone else's" }),
     ]);
     render(
-      <MySiteProposals
-        teamId="t1"
-        userId="u-me"
-        focusId="00000000-0000-4000-8000-0000000000b1"
-        api={api}
-      />,
+      <MySiteProposals teamId="t1" focusId="00000000-0000-4000-8000-0000000000b1" api={api} />,
     );
     expect(await screen.findByRole("region", { name: "Your Site proposals" })).toBeTruthy();
+    // KOBE-960: every list is read with mine, so a curator's own aren't buried in the Workspace's.
+    expect(api.list).toHaveBeenCalledTimes(3);
+    for (const g of ["awaiting_team", "awaiting_site", "closed"])
+      expect(api.list).toHaveBeenCalledWith(g, undefined, { mine: true });
     expect(screen.getByText(/Name the month\./)).toBeTruthy();
-    expect(screen.queryByText("Someone else's")).toBeNull();
     expect(document.activeElement?.getAttribute("data-my-site-proposal")).toBe(
       "00000000-0000-4000-8000-0000000000b1",
     );
     expect(screen.getByRole("button", { name: "Withdraw…" })).toBeTruthy();
   });
 
-  it("loads more of your own with Show more (KOBE-667)", async () => {
+  it("loads the next page of your own with Show more (KOBE-667, mine since KOBE-960)", async () => {
     const own = { proposer: { id: "u-me", name: "Ada" } };
     const api = fakeApi([]);
     api.list.mockImplementation(((state?: string, cursor?: string) =>
@@ -293,18 +294,37 @@ describe("Your Site proposals (My memory)", () => {
         counts: {},
         nextCursor: state === "closed" && !cursor ? "next" : null,
       })) as never);
-    render(<MySiteProposals teamId="t1" userId="u-me" api={api} />);
+    render(<MySiteProposals teamId="t1" api={api} />);
     expect(await screen.findByText("Newer")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Show more of your Site proposals" }));
     expect(await screen.findByText("Older")).toBeTruthy();
-    expect(api.list).toHaveBeenLastCalledWith("closed", "next");
+    expect(api.list).toHaveBeenLastCalledWith("closed", "next", { mine: true });
     expect(screen.queryByRole("button", { name: /Show more/ })).toBeNull();
   });
 
   it("stays hidden when you have none", async () => {
-    const api = fakeApi([sp()]);
-    const { container } = render(<MySiteProposals teamId="t1" userId="u-me" api={api} />);
+    const api = fakeApi([]);
+    const { container } = render(<MySiteProposals teamId="t1" api={api} />);
     await Promise.resolve();
     expect(container.textContent).toBe("");
+  });
+
+  it("sends mine=true on the list only when asked (KOBE-960)", async () => {
+    const urls: string[] = [];
+    const fetchFn = vi.fn((url: string) => {
+      urls.push(url);
+      return Promise.resolve(
+        new Response(JSON.stringify({ proposals: [], counts: {}, next_cursor: null }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      );
+    });
+    const api = createSiteProposalsApi("t1", fetchFn as unknown as typeof fetch);
+    await api.list("closed", "c1", { mine: true });
+    await api.list("closed");
+    expect(new URL(urls[0] ?? "", "http://x").searchParams.get("mine")).toBe("true");
+    expect(new URL(urls[0] ?? "", "http://x").searchParams.get("cursor")).toBe("c1");
+    expect(new URL(urls[1] ?? "", "http://x").searchParams.has("mine")).toBe(false);
   });
 });

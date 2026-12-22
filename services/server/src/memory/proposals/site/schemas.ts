@@ -103,3 +103,19 @@ export const siteProposalListQuerySchema = z.strictObject({
   cursor: proposalCursorSchema.optional(),
 });
 export type SiteProposalListQuery = z.infer<typeof siteProposalListQuerySchema>;
+
+/**
+ * The Workspace side's list (`/v1/memory/site-proposals`): no `from_team_id` (it is the active
+ * Workspace), and `mine=true` (KOBE-960) keeps it to the signed-in member's own proposals, counts
+ * included, with the same cursor paging. There is no proposer id to pass: the server uses the
+ * caller's own.
+ */
+export const workspaceSiteProposalListQuerySchema = siteProposalListQuerySchema
+  .omit({ from_team_id: true })
+  .extend({
+    mine: z
+      .enum(["true", "false"], "mine is true or false.")
+      .transform((v) => v === "true")
+      .optional(),
+  });
+export type WorkspaceSiteProposalListQuery = z.infer<typeof workspaceSiteProposalListQuerySchema>;

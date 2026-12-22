@@ -105,7 +105,7 @@ export const memoryAreas: readonly CatalogArea[] = [
         "get",
         "/v1/memory/site-proposals",
         "List the Workspace's proposals to the Site",
-        "Curators see all; members their own.",
+        "Curators see all; members their own. mine=true keeps anyone to their own (counts too), with the same cursor paging.",
       ],
       [
         "post",
