@@ -252,6 +252,35 @@ describe.skipIf(!PI_AVAILABLE)("kaiju-policy in real Pi, through kaiju-sandbox-a
     await settled(t);
   }, 60_000);
 
+  it("checks codemode calls found with api() or spelled in another case as the tool they name (Pi 1.9+, KOBE-1046)", async () => {
+    const t = await start(["builtin:codemode"]);
+    const code = [
+      'const sig = await api("bash");',
+      'await tools.BASH({ command: "echo upper > upper.txt" });',
+      'await tools["Read"]({ path: "upper.txt" });',
+      'text(typeof sig + ":" + String(sig).includes("bash"));',
+    ].join("\n");
+    await run(t, [{ tool: "codemode", id: "cm1", args: { code } }]);
+    answer(t, await nextCheck(t, 0), "allow");
+    const upper = await nextCheck(t, 1);
+    expect(upper).toMatchObject({
+      tool: "bash",
+      tool_call_id: "cm1/1",
+      parent_tool_call_id: "cm1",
+      input: { command: "echo upper > upper.txt" },
+    });
+    answer(t, upper, "allow");
+    const read = await nextCheck(t, 2);
+    expect(read).toMatchObject({ tool: "read", tool_call_id: "cm1/2", parent_tool_call_id: "cm1" });
+    answer(t, read, "deny", "not now");
+    const end = await toolEnd(t, "cm1");
+    expect(existsSync(path.join(t.workspace, "upper.txt"))).toBe(true);
+    // The lookup itself is no tool call: only the two calls were asked about.
+    expect(checks(t).map((c) => c.tool_call_id)).toEqual(["cm1", "cm1/1", "cm1/2"]);
+    expect(end.isError).toBe(true);
+    await settled(t);
+  }, 60_000);
+
   it("checks a tool call id once: a repeat (e.g. colliding with a codemode nested id) is blocked", async () => {
     const t = await start(["builtin:codemode"]);
     const code =
@@ -367,7 +396,6 @@ class DirectPi {
         HOME: path.join(dir, "home"),
         PI_CODING_AGENT_DIR: path.join(dir, "pi-agent"),
         PI_OFFLINE: "1",
-        PI_TELEMETRY: "0",
         PI_SKIP_VERSION_CHECK: "1",
         KAIJU_POLICY_FD: "3",
         ...env,

@@ -14,7 +14,8 @@ import {
 /**
  * The system prompt of a model call, split into the context viewer's sections (KOBE-470, CV3).
  * Pi 1.0.0 builds it from named sections (`core/system-prompt.js`): `preamble`, `tools`, `rules`,
- * `docs` (Pi's own text), `addendum` (Kaiju's `--append-system-prompt` file: the agent's
+ * `docs` (Pi's own text), `codemode` (Pi 1.9.0+, while codemode is active), `model` (Pi 1.9.1+:
+ * the model the prompt is sent to, rewritten by a patch after a model switch), `addendum` (Kaiju's `--append-system-prompt` file: the agent's
  * instructions), `project_context` (context files), `skills`, `cwd`, each but the preamble wrapped
  * in `<name>…</name>` and joined with blank lines. When kaiju-tools adds the run's memory, project
  * instructions or viewed file (`before_agent_start` returning `systemPrompt`), Pi sends the whole
@@ -52,6 +53,9 @@ const SECTION_KINDS: Readonly<Record<string, ContextSectionKind>> = {
   rules: "system_prompt",
   docs: "system_prompt",
   cwd: "system_prompt",
+  // Pi 1.9.0+: the tools codemode scripts can call; Pi 1.9.1+: the model the prompt is sent to.
+  codemode: "system_prompt",
+  model: "system_prompt",
   addendum: "agent_instructions",
   project_context: "agent_instructions",
   skills: "skills",
@@ -63,6 +67,8 @@ const SECTION_LABELS: Readonly<Record<string, string>> = {
   rules: "Rules",
   docs: "Pi documentation",
   cwd: "Working directory",
+  codemode: "Codemode tools",
+  model: "Model",
   addendum: "Agent instructions",
   project_context: "Context files",
   skills: "Skills",

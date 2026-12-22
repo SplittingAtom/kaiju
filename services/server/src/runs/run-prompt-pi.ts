@@ -13,6 +13,9 @@ import type { PiSessionEntry } from "@kaiju/protocol/sandbox-wire";
  *   to one of Pi's levels (Pi writes these at a new session's root, and a `model_change` under the
  *   marker when the branch's model differs);
  * - at a branch-less run's root only, Pi's `system` entry ({@link isRunSystemEntry});
+ * - at most once anywhere on the way, Pi's patch of the system prompt's `model` section naming the
+ *   run's model ({@link isRunModelPatch}; Pi 1.9.1+ writes it after a model change, and on the
+ *   first run of a session from before 1.9.1);
  * - one user message whose text is `runs.input`, followed by exactly the attached-files block
  *   `promptWithAttachments` (sandbox-agent) builds from the run's own attachments, and one inline
  *   image per attachment the block says is shown, of that attachment's type and bounded size.
@@ -139,6 +142,14 @@ const SYSTEM_ENTRY_MAX_BYTES = 256 * 1024;
 const PI_SECTIONS = ["preamble", "tools", "rules", "docs", "cwd"] as const;
 
 /**
+ * Pi 1.9.1+'s `model` section for the run's model (`renderModel` in Pi's `core/system-prompt.js`):
+ * kaiju-models registers the gateway model as both id and name under the `kaiju` provider.
+ */
+export function piModelSection(gatewayModel: string): string {
+  return `<model>\nYou are powered by the model ${gatewayModel} (provider: ${KAIJU_PROVIDER}).\n</model>`;
+}
+
+/**
  * Pi's `system` entry at a branch-less run's root (a new session): exactly Pi's fields, its own
  * sections as plain text, the addendum exactly the agent prompt the server sent in `run.start`,
  * the sandbox's workspace as cwd, and a bounded size. Pi's own sections (preamble, tools, rules,
@@ -148,6 +159,7 @@ const PI_SECTIONS = ["preamble", "tools", "rules", "docs", "cwd"] as const;
 export function isRunSystemEntry(
   entry: PiSessionEntry,
   systemPrompt: string | null | undefined,
+  gatewayModel?: string,
 ): boolean {
   const m = message(entry);
   if (systemPrompt === undefined || entry.type !== "message" || m === undefined) return false;
@@ -156,8 +168,15 @@ export function isRunSystemEntry(
   if (!exactKeys(m, ["role", "content", "sections", "timestamp", "toolsAdded"])) return false;
   if (m.role !== "system" || m.content !== "" || typeof m.timestamp !== "number") return false;
   const sections = m.sections as Loose | null;
-  const keys = systemPrompt === null ? [...PI_SECTIONS] : [...PI_SECTIONS, "addendum"];
-  if (typeof sections !== "object" || sections === null || !exactKeys(sections, keys)) return false;
+  if (typeof sections !== "object" || sections === null) return false;
+  // Pi 1.9.1+ names the model (KOBE-1046); a sandbox still on Pi 1.6 does not.
+  const named = Object.hasOwn(sections, "model");
+  if (named && (gatewayModel === undefined || sections.model !== piModelSection(gatewayModel)))
+    return false;
+  const keys: string[] = [...PI_SECTIONS];
+  if (systemPrompt !== null) keys.push("addendum");
+  if (named) keys.push("model");
+  if (!exactKeys(sections, keys)) return false;
   if (!Object.values(sections).every((v) => typeof v === "string")) return false;
   if (sections.cwd !== `<cwd>\n${WORKSPACE}\n</cwd>`) return false;
   if (systemPrompt !== null && sections.addendum !== `<addendum>\n${systemPrompt}\n</addendum>`)
@@ -166,6 +185,25 @@ export function isRunSystemEntry(
   return (
     Array.isArray(tools) &&
     tools.every((t) => typeof t === "object" && t !== null && typeof (t as Loose).name === "string")
+  );
+}
+
+/**
+ * Pi 1.9.1+'s system prompt patch that changes only the `model` section, to exactly the run's model
+ * (KOBE-1046): no content, no tools, nothing the server cannot predict.
+ */
+export function isRunModelPatch(entry: PiSessionEntry, gatewayModel: string | undefined): boolean {
+  const m = message(entry);
+  if (gatewayModel === undefined || entry.type !== "message" || m === undefined) return false;
+  if (!entryShape(entry, ["message"])) return false;
+  if (!exactKeys(m, ["role", "content", "sections", "timestamp"])) return false;
+  if (m.role !== "system" || m.content !== "" || typeof m.timestamp !== "number") return false;
+  const sections = m.sections as Loose | null;
+  return (
+    typeof sections === "object" &&
+    sections !== null &&
+    exactKeys(sections, ["model"]) &&
+    sections.model === piModelSection(gatewayModel)
   );
 }
 
@@ -265,11 +303,14 @@ export function findRunPrompt(
         : { kind: "mismatch" };
     }
     // Pi's system entry only on a new session's root path (a branch-less run), at most once.
+    const firstMessage = !chain.some((e) => e.type === "message");
     const system =
       run.parentEntryId === null &&
-      !chain.some((e) => e.type === "message") &&
-      isRunSystemEntry(next, run.systemPrompt);
-    if (!system && !isRunSetup(next, run.gatewayModel)) return { kind: "mismatch" };
+      firstMessage &&
+      isRunSystemEntry(next, run.systemPrompt, run.gatewayModel);
+    // The model patch at most once (and never after a system entry, which already names it).
+    const patch = firstMessage && isRunModelPatch(next, run.gatewayModel);
+    if (!system && !patch && !isRunSetup(next, run.gatewayModel)) return { kind: "mismatch" };
     chain.push(next);
     at = next.id;
   }
