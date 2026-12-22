@@ -1,6 +1,6 @@
 # KOBE-960: Your Site proposals: server-side `mine` filter (KOBE-667 follow-up)
 
-- **Status:** in review (PR #)
+- **Status:** in review (PR #1012)
 - **Branch / worktree:** `kobe-960` in `../Kobe-wt960`
 - **Depends on:** KOBE-667 (cursor paging)
 
