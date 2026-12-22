@@ -128,7 +128,13 @@ const listed = async (b: TestBrowser, id: string) =>
 const review = async (id: string) =>
   (await root.get(`${SITE}/${id}/prompts`)).json as {
     skipped: string | null;
-    prompts: { name: string; state: string; hash: string; proposed: { hash: string } | null }[];
+    prompts: {
+      name: string;
+      state: string;
+      hash: string;
+      definition: Record<string, unknown> | null;
+      proposed: { hash: string; definition: Record<string, unknown> } | null;
+    }[];
   };
 
 async function approve(id: string, name = "summarize") {
@@ -177,7 +183,12 @@ describe("pin, review and drift (KOBE-988)", () => {
     up.prompts = [summarize("Now different")];
     const outcome = await refresh(id);
     expect(outcome).toMatchObject({ prompts: { changed: 1, added: 0, removed: 0 } });
-    expect((await review(id)).prompts[0]).toMatchObject({ state: "drifted" });
+    // The approved definition comes back alongside the pending one (KOBE-1043, View diff).
+    expect((await review(id)).prompts[0]).toMatchObject({
+      state: "drifted",
+      definition: { description: "Summarize a table" },
+      proposed: { definition: { description: "Now different" } },
+    });
     expect(await audits("mcp.connector.prompts_drift", id)).toMatchObject([
       { target: { changed: ["summarize"], added: [], removed: [] } },
     ]);

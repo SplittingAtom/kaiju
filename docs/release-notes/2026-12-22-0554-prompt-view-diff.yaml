@@ -1,0 +1,5 @@
+title: See exactly what changed in a connector prompt
+summary: In a connector's Prompts in the Site console, View diff on a changed prompt opens a red and green diff against the approved definition, with Approve and Reject in the panel.
+guide: admin/site-admin.md
+audience: admin
+icon: plug
