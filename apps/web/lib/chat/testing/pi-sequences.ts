@@ -1,5 +1,5 @@
 /**
- * Entry sequences as the real Pi 1.0.0 writes them (KOBE-280), copied from the real-Pi suite
+ * Entry sequences as the real Pi writes them (KOBE-280; re-checked on Pi 1.10.0, KOBE-1046), copied from the real-Pi suite
  * `services/sandbox-agent/src/kaiju-models.model-change.real-pi.test.ts`, which pins each order.
  * Each line is a Pi session entry without its timestamp; ids are short stand-ins.
  */
@@ -55,7 +55,15 @@ export const REGENERATE_FIRST_WITH_OTHER_MODEL: readonly PiLine[] = [
   answer("a1", "u1", OPENAI, "openai one"),
   { type: "custom", id: "b1", parentId: "s0", customType: "kaiju.branch", data: { run_id: "r2" } },
   modelChange("m1", "b1", ANTHROPIC),
-  ask("u2", "m1", "one"),
+  // Pi 1.9.1+ names the model in the system prompt: the switch also patches that section.
+  message("p1", "m1", {
+    role: "system",
+    content: "",
+    sections: {
+      model: `<model>\nYou are powered by the model ${ANTHROPIC} (provider: kaiju).\n</model>`,
+    },
+  }),
+  ask("u2", "p1", "one"),
   answer("a2", "u2", ANTHROPIC, "anthropic one"),
 ];
 

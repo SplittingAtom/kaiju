@@ -4,16 +4,16 @@ import { admitPiVersion, supportedPiVersion } from "./connection.js";
 
 /**
  * KOBE-511/518: the server accepts the pinned Pi's minor; a previous minor only while
- * PI_PREVIOUS_MINORS names it during a Pi upgrade (`1.4` during the KOBE-890 move to 1.6).
+ * PI_PREVIOUS_MINORS names it during a Pi upgrade (`1.6` during the KOBE-1046 move to 1.10).
  */
 describe("supportedPiVersion", () => {
-  it("pins Pi 1.6.1 and accepts 1.4 while the upgrade rolls out (KOBE-855)", () => {
-    expect(PI_PINNED_VERSION).toBe("1.6.1");
-    expect(PI_PREVIOUS_MINORS).toEqual(["1.4"]);
+  it("pins Pi 1.10.0 and accepts 1.6 while the upgrade rolls out (KOBE-1046)", () => {
+    expect(PI_PINNED_VERSION).toBe("1.10.0");
+    expect(PI_PREVIOUS_MINORS).toEqual(["1.6"]);
   });
 
   it("accepts any patch of the pinned minor", () => {
-    for (const version of ["1.6.0", "1.6.12"]) {
+    for (const version of ["1.10.0", "1.10.12"]) {
       expect(supportedPiVersion(version), version).toBe(true);
     }
   });
@@ -29,11 +29,15 @@ describe("supportedPiVersion", () => {
       "1.1.0",
       "1.3.0",
       "1.5.0",
+      "1.4.0",
       "1.7.0",
+      "1.9.1",
+      "1.11.0",
+      "1.1.0.0",
       "2.0.0",
       "0.99.2",
-      "1.6.0-rc.1",
-      "1.6",
+      "1.10.0-rc.1",
+      "1.10",
       "x",
     ]) {
       expect(supportedPiVersion(version), version).toBe(false);
@@ -71,18 +75,18 @@ describe("admitPiVersion (the hello's gate)", () => {
     expect(warnings[0]?.msg).toContain("previous Pi minor");
   });
 
-  it("accepts a 1.6.x hello without logging", () => {
+  it("accepts a 1.10.x hello without logging", () => {
     const { warnings, log } = recorder();
-    expect(admitPiVersion("1.6.0", log, "sb-1")).toBe(true);
-    expect(admitPiVersion("1.6.3", log, "sb-1")).toBe(true);
+    expect(admitPiVersion("1.10.0", log, "sb-1")).toBe(true);
+    expect(admitPiVersion("1.10.3", log, "sb-1")).toBe(true);
     expect(warnings).toHaveLength(0);
   });
 
-  it("accepts a 1.4.x hello with a warning while the 1.6 upgrade rolls out (KOBE-855)", () => {
+  it("accepts a 1.6.x hello with a warning while the 1.10 upgrade rolls out (KOBE-1046)", () => {
     const { warnings, log } = recorder();
-    expect(admitPiVersion("1.4.0", log, "sb-1")).toBe(true);
+    expect(admitPiVersion("1.6.1", log, "sb-1")).toBe(true);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]?.obj).toMatchObject({ pi_version: "1.4.0", pinned: "1.6.1" });
+    expect(warnings[0]?.obj).toMatchObject({ pi_version: "1.6.1", pinned: "1.10.0" });
   });
 
   it("refuses an unsupported version without logging", () => {

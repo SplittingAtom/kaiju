@@ -25,7 +25,7 @@ check() { # name, expected-regex, runner, command...
 check "runs as non-root uid 1000" '^1000$' run id -u
 host() { "$@"; }
 check "image default user is 1000:1000" '^1000:1000$' host docker image inspect --format '{{.Config.User}}' "$IMAGE"
-check "pi is 1.6.x" '(^|[^0-9])1\.6\.[0-9]+' run pi --version
+check "pi is 1.10.x" '(^|[^0-9])1\.10\.[0-9]+' run pi --version
 check "pi's undici is >= 8.12.2 (npm audit high, KOBE-519)" '^8\.(1[2-9]\.([2-9]|[1-9][0-9])|1[3-9]\.[0-9]+|[2-9][0-9]\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/undici/package.json").version'
 # KOBE-855: GHSA-g3hv-75wg-m249 (minimatch < 11.0.1). The installed package (what npm audit and
@@ -164,7 +164,7 @@ export default function (pi) {
   pi.on("input", select);
 }`);
 const env = { PATH: process.env.PATH, HOME: "/home/kaiju", PI_CODING_AGENT_DIR: "/tmp/pi-agent",
-  PI_OFFLINE: "1", PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" };
+  PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" };
 if (withFd4) env.KAIJU_TOOLS_FD = "4";
 const p = spawn("pi", ["--mode", "rpc", "--no-session", "--no-extensions", "--no-approve", "--no-context-files",
   "--extension", "/tmp/faux.mjs", "--extension", "/opt/kaiju/pi-extensions/kaiju-tools/index.js",
@@ -205,7 +205,7 @@ const { spawn } = require("node:child_process");
 const p = spawn("pi", ["--mode", "rpc", "--no-session", "--no-extensions", "--no-approve", "--no-context-files",
   "--no-skills", "--extension", "/opt/kaiju/pi-extensions/kaiju-policy/index.js"], { cwd: "/workspace",
   env: { PATH: process.env.PATH, HOME: "/home/kaiju", PI_CODING_AGENT_DIR: "/tmp/pi-agent",
-    PI_OFFLINE: "1", PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" },
+    PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" },
   stdio: ["pipe", "ignore", "inherit", "pipe"] });
 p.stdio[3].write(JSON.stringify({ type: "channel.hello", nonce: "image-test" }) + "\n");
 p.stdio[3].on("data", (d) => { process.stdout.write(d); p.kill("SIGKILL"); process.exit(0); });
@@ -233,7 +233,7 @@ export default function (pi) {
 const p = spawn("pi", ["--mode", "rpc", "--no-session", "--no-extensions", "--no-approve", "--no-context-files",
   "--extension", "/tmp/faux.mjs", "--extension", "/opt/kaiju/pi-extensions/kaiju-policy/index.js"], { cwd: "/workspace",
   env: { PATH: process.env.PATH, HOME: "/home/kaiju", PI_CODING_AGENT_DIR: "/tmp/pi-agent",
-    PI_OFFLINE: "1", PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" },
+    PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" },
   stdio: ["pipe", "pipe", "inherit", "pipe"] });
 const done = (msg, code) => { console.log(msg); p.kill("SIGKILL"); process.exit(code); };
 setTimeout(() => done("timeout", 1), 60000);
@@ -276,7 +276,7 @@ srv.listen(0, "127.0.0.1", () => {
   const p = spawn("pi", ["--mode", "rpc", "--no-session", "--no-extensions", "--no-approve", "--no-context-files",
     "--extension", "/opt/kaiju/pi-extensions/kaiju-models/index.js", "--extension", "/opt/kaiju/pi-extensions/kaiju-policy/index.js"], { cwd: "/workspace",
     env: { PATH: process.env.PATH, HOME: "/home/kaiju", PI_CODING_AGENT_DIR: dir + "/agent", KAIJU_MODEL_FILE: dir + "/model.json",
-      PI_OFFLINE: "1", PI_TELEMETRY: "0", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" },
+      PI_OFFLINE: "1", PI_SKIP_VERSION_CHECK: "1", KAIJU_POLICY_FD: "3" },
     stdio: ["pipe", "pipe", "inherit", "pipe"] });
   const done = (msg, code) => { console.log(msg); p.kill("SIGKILL"); process.exit(code); };
   setTimeout(() => done("timeout", 1), 60000);

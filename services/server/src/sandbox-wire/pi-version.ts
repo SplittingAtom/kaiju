@@ -5,7 +5,7 @@ function piMinor(version: string): string | undefined {
 
 /**
  * The pinned Pi's minor (`1.6.x`), or a previous minor named in `previousMinors` while a Pi
- * upgrade is rolling out (PI_PREVIOUS_MINORS: `1.4` during the KOBE-890 move); the server refuses anything
+ * upgrade is rolling out (PI_PREVIOUS_MINORS: `1.6` during the KOBE-1046 move); the server refuses anything
  * else with `unsupported_version` (contract).
  */
 export function supportedPiVersion(

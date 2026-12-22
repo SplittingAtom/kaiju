@@ -21,8 +21,10 @@ asleep) and keeps nothing. **Refresh the context** reads it again after another 
 The panel has three columns:
 
 - **The text**, on the left: every section under a heading such as
-  "System prompt · rules · 1.2k tokens", in the order the model saw them. **Search the context**
-  marks matches; Enter and Shift+Enter step through them.
+  "System prompt · rules · 1.2k tokens", in the order the model saw them. The system prompt
+  names the model the call was sent to ("System prompt · Model"); after you switch models in a
+  conversation, a "Model (updated)" section shows where the model was told its new name.
+  **Search the context** marks matches; Enter and Shift+Enter step through them.
 - **The gauge**, in the middle: the model's context window as a bar running the panel's full
   height, between the text and the right column. The kinds the call used are stacked from the top
   in the same order as the totals list, each as tall as its share of the window, and the free

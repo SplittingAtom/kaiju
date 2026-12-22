@@ -38,6 +38,12 @@ import { extractorReply } from "./fake-extractor.js";
  * {@link LONG_LINE_MS} (a run that streams long enough to scroll, queue and stop), and one
  * containing `kaiju-prompt-tokens=<n>` reports n prompt tokens (the context gauge's fill).
  *
+ * Signed thinking before a tool call (OpenAI chat API only, KOBE-1046): a last user message
+ * `signed: <command>` is answered the way Bifrost and OpenRouter stream Claude's thinking over chat
+ * completions: two `reasoning_details` entries ({@link SIGNED_REASONING_DETAILS}), the first's text
+ * in two deltas and its signature in a third, then a `bash` call running `<command>`. A test reads
+ * the next request's assistant message to see that the model gets both entries back unchanged.
+ *
  * Learning passes (OpenAI chat API only, KOBE-675 Gate 7): a `memory_learn` extractor call (its
  * transcript fence) is answered with scripted, schema-valid candidates (fake-extractor.ts).
  */
@@ -99,6 +105,51 @@ function lastUserText(body: unknown): string {
 }
 
 const BASH_PREFIX = "bash: ";
+const SIGNED_PREFIX = "signed: ";
+
+/** The `reasoning_details` a `signed:` answer streams, as one entry each once merged. */
+export const SIGNED_REASONING_DETAILS = [
+  { type: "reasoning.text", text: "first thought", signature: "sig-first", index: 0 },
+  { type: "reasoning.text", text: "second thought", signature: "sig-second", index: 1 },
+] as const;
+
+/** A `signed:` answer: Claude's thinking as `reasoning_details` deltas, then a `bash` call. */
+function openaiSignedCall(res: ServerResponse, command: string, model: string): void {
+  const chunk = (delta: unknown, finish: string | null, usage?: unknown) =>
+    `data: ${JSON.stringify({
+      id: "chatcmpl-fake-signed",
+      object: "chat.completion.chunk",
+      created: 1,
+      model,
+      choices: [{ index: 0, delta, finish_reason: finish }],
+      ...(usage ? { usage } : {}),
+    })}\n\n`;
+  const detail = (index: number, fields: Record<string, unknown>) => ({
+    reasoning_details: [{ type: "reasoning.text", index, ...fields }],
+  });
+  sse(res, [
+    chunk({ role: "assistant", content: null }, null),
+    chunk(detail(0, { text: "first " }), null),
+    chunk(detail(0, { text: "thought" }), null),
+    chunk(detail(0, { text: null, signature: "sig-first" }), null),
+    chunk(detail(1, { text: "second thought", signature: "sig-second" }), null),
+    chunk(
+      {
+        tool_calls: [
+          {
+            index: 0,
+            id: "call_fake_signed",
+            type: "function",
+            function: { name: "bash", arguments: JSON.stringify({ command }) },
+          },
+        ],
+      },
+      null,
+    ),
+    chunk({}, "tool_calls", { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 }),
+    "data: [DONE]\n\n",
+  ]);
+}
 const TOOL_PREFIX = "tool: ";
 
 /**
@@ -609,6 +660,8 @@ export function createFakeLlm(seen: SeenRequest[] = []): Server {
         openai(res, `fake-openai: thought at ${effort}`, stream, model, reasoning);
       } else if (text === HISTORY_ECHO) {
         openai(res, `fake-openai: history said: ${historyText(body)}`, stream, model);
+      } else if (text.startsWith(SIGNED_PREFIX) && stream) {
+        openaiSignedCall(res, text.slice(SIGNED_PREFIX.length), model);
       } else if (text.startsWith(BASH_PREFIX)) {
         const args = { command: text.slice(BASH_PREFIX.length) };
         openaiNamedCall(res, { id: "call_fake_bash", name: "bash", args }, stream, model);
