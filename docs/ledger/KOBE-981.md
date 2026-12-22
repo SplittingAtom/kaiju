@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (PR #TBD): **no-go**, docs only
+- **Status:** in review (PR #1019): **no-go**, docs only
 - **Branch / worktree:** `kobe-981` in `../Kobe-wt981`
 - **Depends on:** KOBE-966 (connection budget), KOBE-967 (HA-2: no pooler now), KOBE-979 (commit
   path, 60-session run), KOBE-1004 (PR #1015: large tier, max_connections 300, CPU alerts)
