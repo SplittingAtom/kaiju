@@ -1,7 +1,7 @@
 /**
- * The slice of `@earendil-works/pi-ai` (MIT, shipped inside the pinned Pi 1.4.0) that kaiju-models
- * uses, declared here so the extension compiles without the package in this workspace: Pi's
- * extension loader (jiti) resolves the specifier to its own copy at runtime (verified 1.0.0,
+ * The slice of `@earendil-works/pi-ai` (MIT, shipped inside the pinned Pi, PI_PINNED_VERSION)
+ * that kaiju-models uses, declared here so the extension compiles without the package in this
+ * workspace: Pi's extension loader (jiti) resolves the specifier to its own copy at runtime (verified 1.0.0,
  * `core/extensions/loader.js` aliases). Shapes follow pi-ai's `models.d.ts`, `auth/types.d.ts`
  * and `types.d.ts`; `kaiju-models.real-pi.test.ts` proves them against the real package.
  */
