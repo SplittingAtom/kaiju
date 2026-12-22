@@ -9,8 +9,7 @@
   `agent_told_rev` / `agentToldRev` over `apps`, `services`, `packages`: only the schema field and
   two comments). KOBE-963 (PR #907) moved the agent-told mark to `skill_draft_thread_told`.
 - Removed `agentToldRev` from `packages/db/src/schema/skill-drafts.ts`; generated migration
-  `0323_drop_skill_drafts_agent_told_rev.sql` (`ALTER TABLE "skill_drafts" DROP COLUMN
-  "agent_told_rev"`) and its snapshot. No RLS change (column only).
+  `0323_drop_skill_drafts_agent_told_rev.sql` (drops the column) and its snapshot. No RLS change (column only).
 - Test first: `packages/db/src/schema/skill-drafts.test.ts` (failed before the schema change).
 - Comments in `skill-draft-thread-told.ts` and `skills/drafts/agent-tools/changes.ts` say the
   column was dropped.

@@ -93,7 +93,7 @@ describe("podTermination (KOBE-636)", () => {
 
 describe("staleImageCrashLoop (KOBE-904)", () => {
   const CURRENT = "ghcr.io/splittingatom/kaiju-sandbox:local-new";
-  const OLD = "ghcr.io/splittingatom/kobe-sandbox:local-old";
+  const OLD = "ghcr.io/splittingatom/kaiju-sandbox:local-old";
   /** A running pod whose agent the server refused (`unsupported_version`, exit 1) and restarts. */
   const crashLooping = (image: string, status: Record<string, unknown> = {}): KubeObject => ({
     apiVersion: "v1",
