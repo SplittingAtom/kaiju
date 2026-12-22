@@ -525,6 +525,18 @@ metrics:
   # API port, so this admits the scraper to Bifrost's port 8080 (docs/metrics.md).
   bifrost:
     enabled: false
+  # Prometheus Operator alerting and recording rules (KOBE-1004; docs/metrics.md "Alerts"): CPU
+  # throttling of the bundled CloudNativePG instances (postgres.mode=cnpg), read from the kubelet's
+  # cAdvisor metrics. Thresholds are the share of CFS periods throttled over 5 minutes: KOBE-979
+  # measured 3-4 % at 30 sessions and ~30 % at 60 (send p95 169 ms -> 1.7 s) on 2 CPUs.
+  prometheusRule:
+    enabled: false
+    # Labels your Prometheus selects rules by (e.g. release); empty: serviceMonitor.labels.
+    labels: {}
+    postgresCpuThrottling:
+      warning: 0.1
+      critical: 0.25
+      for: 15m
 
 # Default-deny egress proxy (spec D28): sandboxes reach the internet only through it, HTTPS only,
 # to domains their team enabled within the site's egress ceiling (admin consoles).

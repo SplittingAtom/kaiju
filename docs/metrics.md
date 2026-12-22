@@ -160,6 +160,39 @@ p95 wake latency
 `histogram_quantile(0.95, sum by (le) (rate(kaiju_sandbox_wake_duration_seconds_bucket[30m])))`;
 tokens per model per day `sum by (model) (increase(kaiju_model_tokens_total[1d]))`.
 
+## Alerts
+
+`metrics.prometheusRule.enabled` (off by default; needs the Prometheus Operator's CRDs and
+`postgres.mode=cnpg`) adds a PrometheusRule for the bundled CloudNativePG instances (KOBE-1004).
+It reads the kubelet's cAdvisor metrics (`container_cpu_cfs_throttled_periods_total`,
+`container_cpu_cfs_periods_total`, `container_cpu_usage_seconds_total` of the `postgres` container
+in the `<release>-pg-<n>` pods), which kube-prometheus-stack scrapes by default; Kaiju's own
+`/metrics` are not involved. Its labels are `metrics.prometheusRule.labels`, or
+`metrics.serviceMonitor.labels` when empty (your Prometheus' `ruleSelector`, e.g. `release`).
+
+```yaml
+metrics:
+  prometheusRule:
+    enabled: true
+    postgresCpuThrottling: { warning: 0.1, critical: 0.25, for: 15m } # the defaults
+```
+
+| Rule                                        | Kind      | Meaning                                                                       |
+| ------------------------------------------- | --------- | ----------------------------------------------------------------------------- |
+| `kaiju:postgres_cpu_throttled_ratio:rate5m` | recording | share of CFS periods in which the instance was throttled, per pod, over 5 min |
+| `kaiju:postgres_cpu_usage_cores:rate5m`     | recording | CPU cores used, per pod, over 5 min (compare with `postgres.cnpg.resources`)  |
+| `KaijuPostgresCPUThrottling`                | warning   | throttled share above `warning` (10 %) for `for` (15 min)                     |
+| `KaijuPostgresCPUThrottlingHigh`            | critical  | throttled share above `critical` (25 %) for `for`                             |
+
+Why these numbers: on the default 2-CPU pod KOBE-979 measured 3-4 % of periods throttled at 30
+concurrent sessions (send p95 169 ms) and about 30 % at 60 (send p95 1.7 s, thread reads near
+0.9 s). 10 % is well above a healthy 30-session load and well before members notice; 25 % is just
+under the level where sends took ten times longer. Standbys only replay WAL, so a throttled
+instance is in practice the primary (the alert's `pod` label names it; `kubectl cnpg status`
+shows which is primary). Act on either by moving to the large tier
+(`charts/kaiju/examples/postgres-large.yaml`, [install.md](install.md#postgres-sizing)). For an
+external Postgres the rule is refused: alert on its host's CPU instead.
+
 ## Starter dashboard
 
 `charts/kaiju/dashboards/kaiju-overview.json` (Grafana, uid `kaiju-overview`, data source and

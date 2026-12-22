@@ -115,6 +115,48 @@ spec:
       scrapeTimeout: {{ $sm.scrapeTimeout | default "10s" }}
 {{- end }}
 {{- end }}
+{{- $pr := $m.prometheusRule -}}
+{{- if and (eq (toString $pr.enabled) "true") (eq .Values.postgres.mode "cnpg") }}
+{{- $t := $pr.postgresCpuThrottling | default dict -}}
+{{- $sel := printf "namespace=%q,pod=~%q,container=\"postgres\"" .Release.Namespace (printf "%s-pg-[0-9]+" $fullname) }}
+---
+# Alerting and recording rules (metrics.prometheusRule, KOBE-1004; docs/metrics.md "Alerts"): CPU
+# throttling of the bundled CloudNativePG instances, from the kubelet's cAdvisor metrics. Standbys
+# replay WAL only, so a throttled instance is in practice the primary (its `pod` label names it).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ $fullname }}
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+    {{- with ($pr.labels | default $sm.labels) }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: kaiju-postgres-cpu
+      rules:
+        - record: kaiju:postgres_cpu_throttled_ratio:rate5m
+          expr: sum by (namespace, pod) (rate(container_cpu_cfs_throttled_periods_total{ {{- $sel -}} }[5m])) / sum by (namespace, pod) (rate(container_cpu_cfs_periods_total{ {{- $sel -}} }[5m]))
+        - record: kaiju:postgres_cpu_usage_cores:rate5m
+          expr: sum by (namespace, pod) (rate(container_cpu_usage_seconds_total{ {{- $sel -}} }[5m]))
+        - alert: KaijuPostgresCPUThrottling
+          expr: kaiju:postgres_cpu_throttled_ratio:rate5m > {{ $t.warning | default 0.1 }}
+          for: {{ $t.for | default "15m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: Kaiju Postgres {{ "{{" }} $labels.pod {{ "}}" }} is CPU-throttled in {{ "{{" }} $value | humanizePercentage {{ "}}" }} of periods
+            description: The instance is near its CPU limit (postgres.cnpg.resources). At 60 sessions on 2 CPUs KOBE-979 measured ~30 % throttled and 10x slower sends; plan the large tier (docs/install.md, Postgres sizing).
+        - alert: KaijuPostgresCPUThrottlingHigh
+          expr: kaiju:postgres_cpu_throttled_ratio:rate5m > {{ $t.critical | default 0.25 }}
+          for: {{ $t.for | default "15m" }}
+          labels:
+            severity: critical
+          annotations:
+            summary: Kaiju Postgres {{ "{{" }} $labels.pod {{ "}}" }} is CPU-throttled in {{ "{{" }} $value | humanizePercentage {{ "}}" }} of periods
+            description: Members see slow sends and thread reads. Raise postgres.cnpg.resources (the large tier, charts/kaiju/examples/postgres-large.yaml; docs/install.md, Postgres sizing).
+{{- end }}
 {{- $gd := $m.grafanaDashboard -}}
 {{- if eq (toString $gd.enabled) "true" }}
 ---
