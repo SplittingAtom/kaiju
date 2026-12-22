@@ -1,1 +1,0 @@
-ALTER TABLE "skill_drafts" DROP COLUMN "agent_told_rev";
