@@ -19,7 +19,7 @@ import {
   siteProposalNotFound,
   type SiteProposalRow,
 } from "./rows.js";
-import type { SiteProposalListQuery } from "./schemas.js";
+import type { SiteProposalListQuery, WorkspaceSiteProposalListQuery } from "./schemas.js";
 import { siteView, workspaceView } from "./views.js";
 
 /**
@@ -33,10 +33,15 @@ import { siteView, workspaceView } from "./views.js";
 const ws = (teamId: string) => ({ side: "workspace", teamId }) as const;
 const SITE = { side: "site" } as const;
 
-export function listWorkspaceSiteProposals(db: KaijuDb, who: MemoryWho, q: SiteProposalListQuery) {
+export function listWorkspaceSiteProposals(
+  db: KaijuDb,
+  who: MemoryWho,
+  q: WorkspaceSiteProposalListQuery,
+) {
   const teamId = workspaceOf(who);
-  // A member's list is their own; curators see the Workspace's.
-  const proposerId = curatesWorkspace(who) ? undefined : who.userId;
+  // A member's list is their own; curators see the Workspace's unless they ask for their own
+  // (`mine`, KOBE-960: always the signed-in member, never an id from the request).
+  const proposerId = curatesWorkspace(who) && !q.mine ? undefined : who.userId;
   return withTeam(db, teamId, async (tx) => {
     const page = await listSiteProposals(tx, ws(teamId), {
       state: q.state,

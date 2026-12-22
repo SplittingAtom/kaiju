@@ -100,7 +100,7 @@ export function MyMemoryPage() {
         <TabsContent value="memories" forceMount hidden={tab !== "memories"}>
           <ReviewSection teamId={teamId} threadId={reviewThread} autoFocus={forReview} />
           <MyProposals teamId={teamId} focusId={proposal} />
-          <MySiteProposals teamId={teamId} userId={access.user.id} focusId={siteProposal} />
+          <MySiteProposals teamId={teamId} focusId={siteProposal} />
           {/* Readers' suggestions for the notes of projects the person decides (KOBE-652). */}
           <SuggestionsReview teamId={teamId} />
           <MyMemories teamId={teamId} />
