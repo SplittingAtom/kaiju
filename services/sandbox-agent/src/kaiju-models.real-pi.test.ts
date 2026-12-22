@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  SIGNED_REASONING_DETAILS,
   startLocalGateway,
   type GateDecision,
   type LocalGateway,
@@ -187,6 +188,42 @@ describe.skipIf(!PI_AVAILABLE)("kaiju-models in real Pi, through the real model 
     // (textOf also collects the tool call's argument deltas, streamed first.)
     expect(textOf(runEvents(h, RUN)).endsWith("fake-openai: tool said: tool-ran")).toBe(true);
   }, 90_000);
+
+  it("hands Claude's signed thinking back unchanged after a tool call and on the next run (KOBE-1046)", async () => {
+    // Pi 1.8.0 fixed thinking signatures from Claude via Bifrost/OpenRouter (chat completions)
+    // being dropped or merged across `reasoning_details` entries: Anthropic refuses a tool result
+    // turn whose thinking lost its signature. Kaiju's Claude-over-Bifrost route is this one.
+    const { h, gateway } = await start();
+    const result = await h.server.command(
+      runStart("signed: printf signed-ran", { run_id: RUN, config: { model: OPENAI } }),
+      60_000,
+    );
+    expect(result, JSON.stringify(result)).toMatchObject({ ok: true });
+    const check = (await h.server.waitFor((f) => f.type === "policy.check", 60_000)) as Extract<
+      SandboxToServerFrame,
+      { type: "policy.check" }
+    >;
+    expect(check.input).toEqual({ command: "printf signed-ran" });
+    h.server.send({
+      v: 1,
+      type: "policy.result",
+      request_id: check.request_id,
+      run_id: check.run_id,
+      tool_call_id: check.tool_call_id,
+      decision: "allow",
+      reasons: [{ code: "user_allow_rule", stage: "user_allow", message: "allowed" }],
+    } as never);
+    await h.server.waitFor(settled(RUN), 60_000);
+    expect(textOf(runEvents(h, RUN)).endsWith("fake-openai: tool said: signed-ran")).toBe(true);
+    expect(textOf(await run(h, RUN_2, "after", OPENAI))).toBe("fake-openai: after");
+    const replayed = gateway.seen.slice(1).map((s) => {
+      const body = JSON.parse(s.body ?? "{}") as { messages?: Record<string, unknown>[] };
+      return body.messages?.find((m) => m.role === "assistant" && Array.isArray(m.tool_calls))
+        ?.reasoning_details;
+    });
+    // The tool result turn and the next run's first call each carry both entries, as streamed.
+    expect(replayed).toEqual([SIGNED_REASONING_DETAILS, SIGNED_REASONING_DETAILS]);
+  }, 120_000);
 
   it("switches models between runs without restarting Pi: Anthropic native and Gemini too", async () => {
     const { h, gateway } = await start();

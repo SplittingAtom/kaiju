@@ -250,7 +250,6 @@ describe("buildPiLaunch", () => {
       LANG: "C.UTF-8",
       HOME: "/home/kaiju",
       PI_SKIP_VERSION_CHECK: "1",
-      PI_TELEMETRY: "0",
       PI_OFFLINE: "1",
       NODE_OPTIONS: "--disable-sigusr1",
       JITI_FS_CACHE: "false",

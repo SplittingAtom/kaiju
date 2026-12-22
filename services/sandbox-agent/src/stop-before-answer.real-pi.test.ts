@@ -116,7 +116,19 @@ describe.skipIf(!PI_AVAILABLE)("Stop before Pi's first token in real Pi 1.0.0 (K
     ]);
     expect(sm?.content).toBe("");
     const sections = sm?.sections as Record<string, string>;
-    expect(Object.keys(sections).sort()).toEqual(["cwd", "docs", "preamble", "rules", "tools"]);
+    // Pi 1.9.1+ names the run's model (KOBE-1046) in the form the server predicts for kaiju-models
+    // (name = id = gateway model, provider kaiju; here the faux model's own names).
+    expect(Object.keys(sections).sort()).toEqual([
+      "cwd",
+      "docs",
+      "model",
+      "preamble",
+      "rules",
+      "tools",
+    ]);
+    expect(sections.model).toMatch(
+      /^<model>\nYou are powered by the model \S+ \((id: \S+, )?provider: \S+\)\.\n<\/model>$/,
+    );
     expect(sections.cwd).toBe(`<cwd>\n${realpathSync(harness.workspace)}\n</cwd>`);
     expect(Buffer.byteLength(JSON.stringify(system), "utf8")).toBeLessThan(256 * 1024);
     expect(setupKeys).toEqual({

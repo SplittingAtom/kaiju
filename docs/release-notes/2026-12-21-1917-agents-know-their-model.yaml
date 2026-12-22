@@ -1,0 +1,5 @@
+title: Agents know which model they run on
+summary: The agent's instructions now name the model each answer comes from, also after you switch models, and Claude's thinking stays intact across tool calls. The Context panel shows it as a Model section.
+guide: chat/context-panel.md#the-layout
+audience: member
+icon: bot

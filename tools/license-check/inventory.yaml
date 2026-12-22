@@ -331,15 +331,17 @@ sections:
     rows:
       - id: pi
         component: Pi coding agent (`@earendil-works/pi-coding-agent`)
-        version: 1.4.0 (pinned in images/sandbox/pi/package-lock.json)
+        version: 1.10.0 (pinned in images/sandbox/pi/package-lock.json)
         license: MIT
         use: bundled (separate process, RPC mode under kaiju-sandbox-agent)
         where: sandbox image (/opt/pi); dependencies in the sandbox table
-        link: https://github.com/earendil-works/pi/blob/v1.4.0/LICENSE
+        link: https://github.com/earendil-works/pi/blob/v1.10.0/LICENSE
         images: []
         reason: >-
-          Checked at v1.0.0 and v1.4.0: the repository has one LICENSE (MIT) at its root; the npm package
-          declares MIT; packages/mcp/LICENSES holds the MIT license of the MCP TypeScript SDK.
+          Checked at v1.0.0, v1.4.0 and v1.6.x: the repository has one LICENSE (MIT) at its root; every
+          `@earendil-works/pi-*` npm package declares MIT (re-checked for the 1.10.0 packages, KOBE-1046);
+          the MIT license of the MCP TypeScript SDK is in packages/mcp/LICENSES (to 1.4.0) or
+          packages/mcp/THIRD_PARTY_NOTICES/ (1.6 on).
       - id: agent-sandbox
         component: agent-sandbox controller (kubernetes-sigs/agent-sandbox)
         version: v1.0.4 (scripts/install-agent-sandbox.sh)

@@ -40,6 +40,31 @@ describe("system prompt sections (KOBE-470)", () => {
     ).toBe(RENDERED);
   });
 
+  it("labels Pi 1.10's model and codemode sections, and a model patch after a switch (KOBE-1046)", () => {
+    const rendered = [
+      "Preamble",
+      "<codemode>\n- github: GitHub\n</codemode>",
+      "<model>\nYou are powered by the model openai/gpt-fake (provider: kaiju).\n</model>",
+      "<cwd>\n/workspace\n</cwd>",
+    ].join("\n\n");
+    expect(kinds(splitRenderedPrompt(rendered))).toEqual([
+      "system_prompt:Pi's prompt",
+      "system_prompt:Codemode tools",
+      "system_prompt:Model",
+      "system_prompt:Working directory",
+    ]);
+    const patch = {
+      role: "system",
+      content: "",
+      sections: { model: "<model>\nYou are powered by the model b (provider: kaiju).\n</model>" },
+      timestamp: 1,
+    };
+    expect(kinds(sectionsOf([{ role: "user", content: "hi" }, patch]))).toEqual([
+      "user_message:User",
+      "system_prompt:Model (updated)",
+    ]);
+  });
+
   it("keeps what does not parse as one section", () => {
     const odd = "Preamble\n\n<tools>\nnever closed";
     expect(splitRenderedPrompt(odd).map((s) => s.text)).toEqual([
