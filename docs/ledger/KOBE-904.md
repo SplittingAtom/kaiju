@@ -1,6 +1,6 @@
 # KOBE-904: Pi 1.4 out of PI_PREVIOUS_MINORS; what happens to a sandbox whose Pi is refused
 
-- **Status:** in review (PR TBD)
+- **Status:** in review (PR #1011)
 - **Branch / worktree:** `kobe-969-904-cleanup` in `../Kobe-wt969` (with KOBE-969)
 - **Depends on:** KOBE-1046 (PR #1009, merged) makes the literal change: `PI_PREVIOUS_MINORS = ["1.6"]`
   (Pi 1.10 pinned), so Pi 1.4 is refused with `unsupported_version` (ac-2: the list holds no 1.4;
