@@ -65,7 +65,28 @@ pooled statement crosses two hops on one host; in a cluster add one pod-to-pod h
 `max_prepared_statements 200`. Commit path = KOBE-979's append shape: BEGIN; `set_config(team,
 true)`; one `run_events`-like INSERT; COMMIT (local disk, synchronous_commit on).
 
-RESULTS_TABLE
+| Workload (pgbench `-M`, clients) | Direct latency | Pooler latency | Added     | Direct tps | Pooler tps |
+| -------------------------------- | -------------- | -------------- | --------- | ---------- | ---------- |
+| `SELECT 1` simple, 1             | 0.057 ms       | 0.102 ms       | +0.045 ms | 17 564     | 9 850      |
+| `SELECT 1` extended, 1           | 0.063 ms       | 0.112 ms       | +0.049 ms | 15 852     | 8 946      |
+| `SELECT 1` prepared, 1           | 0.048 ms       | 0.118 ms       | +0.070 ms | 20 818     | 8 465      |
+| `SELECT 1` extended, 16          | 0.238 ms       | 0.569 ms       | +0.33 ms  | 67 355     | 28 098     |
+| `SELECT 1` extended, 64          | 1.026 ms       | 2.822 ms       | +1.8 ms   | 62 397     | 22 675     |
+| commit path simple, 1            | 1.616 ms       | 1.691 ms       | +0.075 ms | 619        | 591        |
+| commit path simple, 16           | 1.892 ms       | 2.977 ms       | +1.1 ms   | 8 455      | 5 375      |
+| commit path simple, 64           | 5.687 ms       | 14.882 ms      | +9.2 ms   | 11 254     | 4 301      |
+
+- Uncontended, the hop costs ~0.05 ms per statement (~0.075 ms per 4-statement commit, ~5 % of
+  a local-disk commit; KOBE-979's Longhorn fsync is ~3.5 ms, so <3 % there). In a cluster add a
+  pod-to-pod RTT per statement (~0.1-0.3 ms cross-node): ~0.5-1 ms per append transaction.
+- One PgBouncer process is single-threaded and tops out near 20-29k statements/s here; under
+  load it, not Postgres, sets latency (c=16: +1.1 ms; c=64 with pool 20: queueing, 2.6x).
+  Kaiju's 60-session load is ~900-1050 tx/s (~4-5k statements/s): fits, but 2 instances would
+  be needed for headroom as well as HA.
+- Behaviour checks: session `SET` and advisory-lock semantics as above are PgBouncer's
+  documented transaction-mode behaviour; named prepared statements ran (`-M prepared`) with
+  `max_prepared_statements = 200`. Remaining cells (extended/prepared commit) not run: the
+  simple ones already settle the question. Containers removed after.
 
 ## Decision: no-go (recommendation; Chris confirms)
 
