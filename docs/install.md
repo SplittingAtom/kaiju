@@ -2319,6 +2319,16 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **Bifrost v2.9.1 (KOBE-1047).** The chart's Bifrost moves from v2.6.0 to v2.9.1 (pinned by
+  digest; Go `net/http`, `golang.org/x/net`, compression and DTLS security fixes). On its first
+  start it adds tables and nullable columns to its store on the Bifrost PVC (`config.db`) and
+  marks virtual keys with no active flag as active; two of the migrations are one-way (datasheet
+  overrides, MCP client metadata), so **back up the PVC before upgrading** and keep the copy: a
+  rollback is that backup with the v2.6.0 image. No chart setting changes. Virtual keys now reach
+  only Bifrost's inference routes and model list (management routes answer 403
+  `passthrough_route_not_allowed`); the model gateway forwards only inference paths, so nothing
+  changes for Kaiju. `bifrost_upstream_latency_seconds` no longer includes provider queue wait
+  (new histogram `bifrost_provider_queue_wait_seconds`).
 - **Postgres sized for 10 members and 30 concurrent sessions (KOBE-966).** **Check before
   upgrading** with `postgres.mode=cnpg`: the instances now get a **2 GiB memory limit** where
   they had none. If you set your own `postgres.cnpg.parameters.shared_buffers` (or the instances

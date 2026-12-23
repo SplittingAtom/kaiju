@@ -182,6 +182,14 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
     expect(second.changes).toBe(0);
     const vk = first.virtualKeys.get(virtualKeyName(teamId, userId))?.value ?? "";
     expect(vk).toMatch(/^sk-bf-/);
+    // KOBE-1047: no weight on a virtual key's provider configs, so Bifrost (v2.9) never adds
+    // automatic fallbacks to another provider (the shim refuses request `fallbacks` itself).
+    const listed = (await fetch(`${base}/api/governance/virtual-keys`, {
+      headers: { authorization: `Basic ${Buffer.from(`kaiju:${PASSWORD}`).toString("base64")}` },
+    }).then((r) => r.json())) as { virtual_keys: { provider_configs: { weight?: unknown }[] }[] };
+    const weights = listed.virtual_keys.flatMap((k) => k.provider_configs.map((c) => c.weight));
+    expect(weights.length).toBeGreaterThan(0);
+    expect(weights.every((w) => w === undefined || w === null)).toBe(true);
 
     const call = (path: string, body: unknown, headers: Record<string, string> = {}) =>
       fetch(`${base}${path}`, {
@@ -295,9 +303,10 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
     const before = await reconcile(old, admin, logger);
     expect(before.errors).toEqual([]);
     const [legacy] = await admin.listCustomers();
-    // Bifrost v2.2.5 keeps a team's customer on update: KOBE-256's move left every team behind.
-    const stray = await admin.addCustomer(SITE_CUSTOMER);
-    for (const t of await admin.listTeams()) await admin.updateTeam(t.id, stray.id);
+    // KOBE-256 added an empty customer under the site's name and its move left every team behind
+    // (Bifrost v2.2.5 kept a team's customer on update; since v2.6.0 the move would take effect,
+    // so the stranded state is built directly instead of through the move).
+    await admin.addCustomer(SITE_CUSTOMER);
     expect((await admin.listTeams()).map((t) => t.customerId)).toEqual(teams.map(() => legacy?.id));
 
     const first = await reconcile(desired, admin, logger);
