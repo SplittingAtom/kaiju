@@ -1,6 +1,5 @@
 import { sql, withTeam, type KaijuDb, type KaijuTx, type SandboxState } from "@kaiju/db";
 import type { SandboxTarget } from "../sandbox-wire/types.js";
-import { TEAM_IDLE_MINUTES } from "./idle.js";
 
 /**
  * The `sandboxes` rows (KOBE-25): Kaiju's record of awake vs hibernated and of the last activity.
@@ -88,13 +87,6 @@ export async function idleCandidates(
      ORDER BY last_active_at
      LIMIT ${limit}`);
   return res.rows.map((r) => ({ userId: r.user_id, idleMinutes }));
-}
-
-/** A team's `teams.settings` idle-minutes value (raw; validated by `resolveIdleMinutes`). */
-export async function teamIdleSetting(db: KaijuDb, teamId: string): Promise<unknown> {
-  const res = await db.execute<{ v: unknown }>(sql`
-    SELECT settings -> ${TEAM_IDLE_MINUTES} AS v FROM teams WHERE id = ${teamId}`);
-  return res.rows[0]?.v ?? undefined;
 }
 
 export interface LockedSandbox {

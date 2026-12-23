@@ -49,7 +49,6 @@ export const recordedRunSchema = z.object({
     }),
   ),
 });
-export type RecordedRun = z.infer<typeof recordedRunSchema>;
 
 /** `memory-extractor-v1` + `glm-5.3-flash` → `extractor-memory-extractor-v1-glm-5.3-flash`. */
 export const resultBaseName = (promptVersion: string, label: string): string =>

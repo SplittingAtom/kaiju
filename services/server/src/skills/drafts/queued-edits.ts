@@ -260,11 +260,3 @@ export async function releaseEndedTurn(
   await notifyDraftChanged(tx, draft.id);
   return { ...current, agentRunId: null };
 }
-
-/** Marks `runId`'s agent turn as holding the draft (its edits from now on wait for its end). */
-export async function holdForTurn(tx: KaijuTx, draft: DraftRecord, runId: string): Promise<void> {
-  await tx
-    .update(skillDrafts)
-    .set({ agentRunId: runId })
-    .where(and(eq(skillDrafts.teamId, draft.teamId), eq(skillDrafts.id, draft.id)));
-}

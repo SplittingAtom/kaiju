@@ -26,7 +26,6 @@ export const siteRuleBodySchema = z.strictObject({
   effect: z.enum(["deny", "ask"]),
   ...ruleFields,
 });
-export type SiteRuleBody = z.infer<typeof siteRuleBodySchema>;
 
 /**
  * Team rules (D6): deny, ask, or allow. Team allow rules pre-approve a tool for the team's members
@@ -43,7 +42,6 @@ export const teamRuleBodySchema = z
     message:
       "an allow rule must name one built-in tool or one connector's tools (mcp__<server>__…)",
   });
-export type TeamRuleBody = z.infer<typeof teamRuleBodySchema>;
 
 export const ruleIdSchema = z.uuid();
 

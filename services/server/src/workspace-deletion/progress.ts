@@ -11,8 +11,6 @@ import { deletionSequence, type DeletionStep, type TeamTable } from "@kaiju/db";
 export const LATER_STEPS = ["object-storage", "kubernetes", "settlement", "verify"] as const;
 export type LaterStep = (typeof LATER_STEPS)[number];
 
-export type UnitStep = "freeze" | Exclude<DeletionStep, "object-storage"> | LaterStep;
-
 /** One resumable piece of the job, in run order; `key` is what the progress stores. */
 export type DeletionUnit =
   | { readonly key: "freeze"; readonly kind: "freeze"; readonly step: "freeze" }

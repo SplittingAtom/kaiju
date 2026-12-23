@@ -284,22 +284,6 @@ function expiryCauseOfEnd(to: RunStatus) {
   return "run_interrupted" as const;
 }
 
-/**
- * The run is an active message run of this thread (KOBE-213): what a tool frame may name. Read
- * from the database, so a compaction is refused even if a lease's in-memory flag were wrong.
- */
-export async function isActiveMessageRun(
-  tx: KaijuTx,
-  teamId: string,
-  runId: string,
-  threadId: string,
-): Promise<boolean> {
-  const res = await tx.execute<{ ok: boolean }>(sql`
-    SELECT kind = 'message' AND status IN ('running', 'waiting_approval') AS ok
-      FROM runs WHERE team_id = ${teamId} AND id = ${runId} AND thread_id = ${threadId}`);
-  return res.rows[0]?.ok === true;
-}
-
 export interface LeasedRun {
   readonly runId: string;
   readonly threadId: string;
