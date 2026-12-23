@@ -43,8 +43,6 @@ export interface ViewState {
   readonly until?: string;
 }
 
-export const EMPTY_VIEW: ViewState = { range: "all" };
-
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CATEGORIES: ReadonlySet<string> = new Set(AUDIT_CATEGORIES);
 

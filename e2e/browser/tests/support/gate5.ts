@@ -153,6 +153,3 @@ export async function allowApproval(page: Page): Promise<void> {
   await expect(card).toBeVisible({ timeout: RUN_TIMEOUT_MS });
   await card.getByRole("button", { name: "Allow", exact: true }).click();
 }
-
-/** A product failure filed and not fixed yet: the check runs, expected to fail (not when strict). */
-export const EXPECTED_FAILURES = process.env["KAIJU_GATE_STRICT"] !== "1";

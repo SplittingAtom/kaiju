@@ -173,16 +173,6 @@ export const makeAgentTeamOwned = (
 ): Promise<ApiResult<AgentDetailSaved>> =>
   apiRequest(`/v1/agents/${enc(id)}/make-team-owned`, { method: "POST", teamId });
 
-export const publishTeamAgent = (
-  teamId: string,
-  agent: Pick<AgentSummary, "id" | "revision">,
-): Promise<ApiResult<PublishedAgent | EvalStarted>> =>
-  apiRequest(`/v1/agents/${enc(agent.id)}/publish`, {
-    method: "POST",
-    teamId,
-    ifMatch: revisionTag(agent),
-  });
-
 export const listTeamAgentVersions = (
   teamId: string,
   id: string,

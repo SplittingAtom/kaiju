@@ -125,7 +125,6 @@ export const dragPointParams = z.object({ x: coordinate, y: coordinate });
 export const dragStartParams = dragPointParams.extend({ item: plainObject });
 export const dragCancelParams = z.object({}).optional();
 
-export type CallToolParams = z.infer<typeof callToolParams>;
 export type ModelContext = z.infer<typeof modelContextParams>;
 export type DisplayMode = z.infer<typeof displayModeParams>["mode"];
 export type SizeChanged = z.infer<typeof sizeChangedParams>;

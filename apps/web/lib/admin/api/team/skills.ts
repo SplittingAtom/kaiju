@@ -71,14 +71,6 @@ export async function getSkill(teamId: string, id: string): Promise<ApiResult<Sk
   return res.ok ? { ...res, data: res.data.skill } : res;
 }
 
-export function downloadSkillBundle(
-  teamId: string,
-  id: string,
-  version: number,
-): Promise<ApiResult<Uint8Array>> {
-  return apiDownload(`/v1/skills/${enc(id)}/versions/${version}/bundle`, { teamId });
-}
-
 /**
  * A version's portable export (KOBE-345): its SKILL.md and files under one `<name>/` folder,
  * with `evals/` when asked; for `.agents/skills/` or a Pi `--skill` folder.
@@ -93,19 +85,6 @@ export function exportSkillVersion(
     `/v1/skills/${enc(id)}/versions/${version}/export?format=${evals ? "portable_evals" : "portable"}`,
     { teamId },
   );
-}
-
-/** Uploads a zip as the next version of the skill its SKILL.md names. */
-export function uploadSkillZip(
-  teamId: string,
-  scope: SkillScope,
-  zip: Uint8Array,
-): Promise<ApiResult<SkillSaved>> {
-  return apiRequest(`/v1/skills?scope=${scope}`, {
-    method: "POST",
-    raw: { body: zip, contentType: "application/zip" },
-    teamId,
-  });
 }
 
 /** An agent a team skill reaches, or one the caller may add it to (KOBE-297). */
