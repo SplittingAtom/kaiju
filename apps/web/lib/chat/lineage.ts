@@ -16,9 +16,6 @@ import { UNTITLED_THREAD } from "./fork";
 /** More ancestor rows than this fold the middle generations (TL3). */
 export const LINEAGE_FOLD_ROWS = 4;
 
-/** The strip's fork point excerpt: shorter than the old note's (TL3). */
-export const LINEAGE_EXCERPT_MAX = 48;
-
 /** A window focus reads the lineage again once the last read is this old (TL4). */
 export const LINEAGE_REREAD_MS = 60_000;
 
@@ -167,11 +164,6 @@ export function siblingLabel(title: string, choice: SiblingChoice): string {
 /** The Forks row's dropdown label: "2 forks", "50+ forks". */
 export function forksLabel(count: number, more: boolean): string {
   return `${countLabel(count, more)} ${count === 1 && !more ? "fork" : "forks"}`;
-}
-
-/** The fold's dropdown label. */
-export function foldLabel(count: number): string {
-  return `… ${count} more`;
 }
 
 /** The thread's parent (its nearest readable ancestor), which the lineage chip names; else null. */

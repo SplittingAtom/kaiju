@@ -97,6 +97,8 @@ jobs:
         run: node scripts/rename/guard.mjs && node --test scripts/rename/rename.test.mjs
       - name: The affected-only plan keeps protocol/db dependants, guards and the full queue run (KOBE-927)
         run: node --test scripts/affected/plan.test.mjs
+      - name: The dependency inventory's parsers (KOBE-1050)
+        run: node --test scripts/deps/parse.test.mjs
       - run: pnpm format:check
       - run: pnpm build
       # Saved right after the build, so the entry holds build output only (typecheck and lint

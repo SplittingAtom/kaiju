@@ -8,9 +8,6 @@ export type RailPanel = "threads" | "files";
 
 export const DEFAULT_RAIL_PANELS: RailPanels = "both";
 
-/** The last panel on can't be turned off: its toggle says why. */
-export const LAST_PANEL_REASON = "At least one panel stays on.";
-
 export function shows(panels: RailPanels, panel: RailPanel): boolean {
   return panels === "both" || panels === panel;
 }

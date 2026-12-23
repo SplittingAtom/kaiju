@@ -494,7 +494,3 @@ export function applyRunEvents(
   }
   return { run: current, entries };
 }
-
-export function isRunEnded(run: LiveRun): boolean {
-  return run.terminal !== undefined;
-}
