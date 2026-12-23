@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-956 packages, 679 of them shipped in an image.
+968 packages, 691 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -224,15 +224,27 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @modelcontextprotocol/ext-apps | 2.0.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/ext-apps@2.0.4/LICENSE) |
 | @modelcontextprotocol/server | 2.5.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/server@2.5.0/LICENSE) |
 | @napi-rs/wasm-runtime | 1.2.6 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/napi-rs/napi-rs/blob/main/LICENSE) |
-| @next/env | 16.4.6 | MIT | linked, bundled | web | [license](https://www.npmjs.com/package/@next/env/v/16.4.6) |
-| @next/swc-darwin-arm64 | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
-| @next/swc-darwin-x64 | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
-| @next/swc-linux-arm64-gnu | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
-| @next/swc-linux-arm64-musl | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
-| @next/swc-linux-x64-gnu | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
-| @next/swc-linux-x64-musl | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
-| @next/swc-win32-arm64-msvc | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
-| @next/swc-win32-x64-msvc | 16.4.6 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/env | 16.5.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@next/env@16.5.3/license.md) |
+| @next/safe-image-optimization-darwin-arm64 | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-darwin-x64 | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-freebsd-wasm | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-linux-arm64-gnu | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-linux-arm64-musl | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-linux-riscv64-gnu | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-linux-x64-gnu | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-linux-x64-musl | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-webcontainers-wasm | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-win32-arm64-msvc | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization-win32-x64-msvc | 0.0.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel-labs/next-safe-image-optimization) |
+| @next/safe-image-optimization | 0.0.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@next/safe-image-optimization@0.0.5/license.md) |
+| @next/swc-darwin-arm64 | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/swc-darwin-x64 | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/swc-linux-arm64-gnu | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/swc-linux-arm64-musl | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/swc-linux-x64-gnu | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/swc-linux-x64-musl | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/swc-win32-arm64-msvc | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
+| @next/swc-win32-x64-msvc | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
 | @noble/ciphers | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/ciphers@2.4.0/LICENSE) |
 | @noble/hashes | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/hashes@2.4.0/LICENSE) |
 | @opentelemetry/api-logs | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/api-logs@0.200.0/LICENSE) |
@@ -377,7 +389,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @smithy/types | 4.20.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/types@4.20.0/LICENSE) |
 | @smithy/types | 4.21.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/types@4.21.0/LICENSE) |
 | @standard-schema/spec | 1.1.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@standard-schema/spec@1.1.0/LICENSE) |
-| @swc/helpers | 0.5.23 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@swc/helpers@0.5.23/LICENSE) |
+| @swc/helpers | 0.5.24 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@swc/helpers@0.5.24/LICENSE) |
 | @tailwindcss/node | 4.3.5 | MIT | linked, bundled | web | [license](https://unpkg.com/@tailwindcss/node@4.3.5/LICENSE) |
 | @tailwindcss/oxide-android-arm64 | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
 | @tailwindcss/oxide-darwin-arm64 | 4.3.5 | MIT | linked, bundled (platform build) | web | [license](https://github.com/tailwindlabs/tailwindcss/blob/main/LICENSE) |
@@ -795,7 +807,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | nanoid | 6.0.2 | MIT | linked, bundled | web | [license](https://unpkg.com/nanoid@6.0.2/LICENSE) |
 | nanostores | 1.5.4 | MIT | linked, bundled | server, web | [license](https://unpkg.com/nanostores@1.5.4/LICENSE) |
 | natural-compare | 1.4.0 | MIT | dev-only | build, lint and test tooling | [license](https://www.npmjs.com/package/natural-compare/v/1.4.0) |
-| next | 16.4.6 | MIT | linked, bundled | web | [license](https://unpkg.com/next@16.4.6/license.md) |
+| next | 16.5.3 | MIT | linked, bundled | web | [license](https://unpkg.com/next@16.5.3/license.md) |
 | nodemailer | 10.6.0 | MIT-0 | linked, bundled | server | [license](https://unpkg.com/nodemailer@10.6.0/LICENSE) |
 | oauth4webapi | 3.8.9 | MIT | linked, bundled | server | [license](https://unpkg.com/oauth4webapi@3.8.9/LICENSE.md) |
 | obug | 2.2.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/obug@2.2.1/LICENSE) |
