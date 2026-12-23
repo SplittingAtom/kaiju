@@ -25,4 +25,11 @@
 
 ## Notes
 
+- `pnpm verify` on 2026-12-23: lint, typecheck and unit tests passed. The database tasks timed out
+  in hooks while the shared dev Postgres was under load, and different files failed on each of two
+  runs (`lane`, `audit-upgrade`, `kaiju-builtin-rename-upgrade`); each passed when run alone.
+- The full server DB suite: 4492 of 4493 passed. The one failure is
+  `workspace-state-jobs.db.test.ts`, a pre-existing flake unrelated to this branch that passed
+  alone twice; it is listed in the report as I-1b.
+
 - Hadron was not touched. Tickets and the questions for Chris are listed in the report.

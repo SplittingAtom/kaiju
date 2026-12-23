@@ -258,6 +258,14 @@ L (a week or more).
 - **CR-12** Memory cursors: strict UUID and bigint range (400, not 500).
 - **CR-13** sandbox-agent checkouts: log folder-mode failures.
 - **I-1** Tests: replace fixed sleeps in database tests with a wait helper, plus a lint rule.
+- **I-1b** Flake: `startup/workspace-state-jobs.db.test.ts` "write nothing to a Workspace that is
+  not active" failed once in a full server DB run (2026-12-23; passed alone twice). The run-ending
+  writes `approvals` is allowed in `pending_deletion` (runs, run_events, thread_entries, threads,
+  thread_app_results, run_tokens) were pinned on the next three jobs (`elicitations`, `budgets`,
+  `egress-requests`), so something lands after `approvals.once()` and `background.idle()`
+  resolve. `sweepExpired` and `expireByTtl` are awaited, so the late writer is still to be found
+  (candidates: a timer started by the harness, such as the orchestrator's sweep). Find it and wait
+  for it, or let the snapshot settle before attributing changes.
 - **I-3** Tests: two-row cases for settlement, expiry sweep and connector skill sync batches.
 - **I-4** Metrics: background-task failures, sandbox-wire refusals, LISTEN lag; error detail in a
   halted deletion's progress record.
