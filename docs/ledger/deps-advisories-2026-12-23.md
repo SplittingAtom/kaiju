@@ -20,3 +20,9 @@ Tests: telemetry 123, mcp-proxy 353, server 5551 (unit) + auth/sso and uploads/w
 suites, web 5716; licence check passes.
 
 release-note: none: dependency security updates, no change members see.
+
+**pnpm 12.30 lockfile verification:** the image builds' frozen install refused
+`mermaid@12.4.0` because its snapshot linked (`link:`) to `tools/elkjs-stub` on the host
+(ERR_PNPM_LOCAL_SUBDEP_NOT_ALLOWED: the new pnpm's own security check). The KOBE-861 override is
+now `elkjs: "file:./tools/elkjs-stub"`: the stub is copied into the store, mermaid still resolves
+it (mermaid.test.ts pins that, path check widened), no elkjs from the registry.

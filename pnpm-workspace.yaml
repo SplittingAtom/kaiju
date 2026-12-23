@@ -42,4 +42,5 @@ overrides:
   # elkjs (EPL-2.0 OR GPL-3.0) is a dependency of mermaid 12, used only for ELK layouts, which
   # Kaiju turns off (`layout` is a mermaid secure key, apps/web/lib/chat/mermaid.ts). A throwing
   # Apache-2.0 stub takes its place (KOBE-861); re-check mermaid's import path on each bump.
-  elkjs: "link:./tools/elkjs-stub"
+  # `file:`, not `link:`: pnpm 12.30 refuses a registry package snapshot that links to a host path.
+  elkjs: "file:./tools/elkjs-stub"

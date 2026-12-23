@@ -11,7 +11,7 @@
  * - `secure`: keys a diagram's front matter or `%%{init}%%` directive may not set (mermaid strips
  *   them, also inside per-diagram sections such as `flowchart.htmlLabels`). Mermaid's own list plus
  *   `htmlLabels` and `layout`. Locking `layout` keeps every diagram on dagre: elkjs (EPL-2.0 OR
- *   GPL-3.0) is replaced by a throwing stub (`tools/elkjs-stub`, pnpm-workspace.yaml override).
+ *   GPL-3.0) is replaced by a throwing stub (`tools/elkjs-stub`, pnpm-workspace.yaml `file:` override).
  */
 export const MERMAID_SECURE_KEYS = Object.freeze([
   "secure",
