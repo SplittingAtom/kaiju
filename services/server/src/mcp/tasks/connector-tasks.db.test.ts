@@ -1,4 +1,5 @@
 import { pino } from "pino";
+import { createDb } from "@kaiju/db";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { splitConnectorTaskResult } from "@kaiju/protocol";
 import { piName } from "../../testing/mcp-fixtures.js";
@@ -391,6 +392,101 @@ describe("the poller", () => {
       state: "failed",
       failure: "upstream_failed",
     });
+  });
+});
+
+describe("an idle Workspace's tick (KOBE-1049: one cheap check, no claim)", () => {
+  /** A poller on its own pool that records every statement and its parameters. */
+  async function loggedPoller() {
+    const logged = createDb(fx.database.appUrl, { max: 1 });
+    const sent: { text: string; values: readonly unknown[] }[] = [];
+    logged.pool.on("connect", (client) => {
+      const query = client.query.bind(client) as (...args: unknown[]) => unknown;
+      (client as unknown as { query: (...args: unknown[]) => unknown }).query = (...args) => {
+        const first = args[0] as string | { text?: string; values?: unknown[] } | undefined;
+        const text = typeof first === "string" ? first : (first?.text ?? "");
+        const values =
+          (typeof first === "object" ? first?.values : undefined) ??
+          (Array.isArray(args[1]) ? (args[1] as unknown[]) : []);
+        sent.push({ text, values });
+        return query(...args);
+      };
+    });
+    const p = new ConnectorTaskPoller({
+      db: logged.db,
+      caller: fake,
+      reveal: () => Promise.resolve({ ok: false, failure: "not_connected" }),
+      runs: fx.replica(0).deps.runs,
+      log: pino({ level: "silent" }),
+      now: () => clock,
+    });
+    return { p, sent, close: () => logged.close() };
+  }
+
+  /** The orphan deletes and due-task claims one tick sent for this team. */
+  const writesFor = (sent: readonly { text: string; values: readonly unknown[] }[], team: string) =>
+    sent
+      .filter((s) => s.values.includes(team))
+      .flatMap((s) =>
+        /^\s*DELETE FROM connector_tasks/i.test(s.text)
+          ? ["delete"]
+          : /^\s*WITH due AS/i.test(s.text)
+            ? ["claim"]
+            : [],
+      );
+
+  it("a Workspace without tasks gets neither the orphan delete nor the claim", async () => {
+    const idle = await world();
+    const { p, sent, close } = await loggedPoller();
+    try {
+      await p.tick();
+    } finally {
+      await close();
+    }
+    expect(sent.some((s) => s.values.includes(idle.team))).toBe(true);
+    expect(writesFor(sent, idle.team)).toEqual([]);
+  });
+
+  it("a Workspace with an open task is still claimed and polled", async () => {
+    const w = await world();
+    await parked(w);
+    later(10);
+    const { p, sent, close } = await loggedPoller();
+    const before = fake.requests.length;
+    try {
+      await p.tick();
+    } finally {
+      await close();
+    }
+    expect(writesFor(sent, w.team)).toEqual(["claim"]);
+    expect(
+      fake.requests
+        .slice(before)
+        .filter((r) => r.connectorId === w.connector.id)
+        .map((r) => r.method),
+    ).toEqual(["tasks/get"]);
+  });
+
+  it("an ended task whose conversation was deleted is still dropped", async () => {
+    const w = await world();
+    await parked(w);
+    await fx.admin.query(
+      `UPDATE connector_tasks SET state = 'completed', ended_at = now() WHERE team_id = $1`,
+      [w.team],
+    );
+    await fx.admin.query(`DELETE FROM threads WHERE team_id = $1 AND id = $2`, [
+      w.team,
+      w.threadId,
+    ]);
+    expect((await taskRow(w))[0]).toMatchObject({ state: "completed", thread_id: null });
+    const { p, sent, close } = await loggedPoller();
+    try {
+      await p.tick();
+    } finally {
+      await close();
+    }
+    expect(writesFor(sent, w.team)).toEqual(["delete"]);
+    expect(await taskRow(w)).toEqual([]);
   });
 });
 
