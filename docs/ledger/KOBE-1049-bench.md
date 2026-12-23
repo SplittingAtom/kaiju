@@ -2,7 +2,7 @@
 
 <!-- Keep under ~150 lines: decisions and links to evidence, not pasted logs. -->
 
-- **Status:** in review (two PRs: study + measurement fixes on `kobe-1049-bench`, poller on
+- **Status:** in review (#1025 study + measurement fixes on `kobe-1049-bench`, #1026 poller on
   `kobe-1049-poller`)
 - **Branch / worktree:** `kobe-1049-bench`, `kobe-1049-poller` in `../Kobe-wt1049-bench`
 - **Depends on:** KOBE-525 (perf run), KOBE-966/979/1004 (Postgres load and sizing)
