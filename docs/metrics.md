@@ -157,7 +157,9 @@ the id is in the site catalog and the member's virtual key); a refused call carr
 Useful queries: run failure ratio
 `sum(rate(kaiju_runs_finished_total{outcome!="completed"}[1h])) / sum(rate(kaiju_runs_finished_total[1h]))`;
 p95 wake latency
-`histogram_quantile(0.95, sum by (le) (rate(kaiju_sandbox_wake_duration_seconds_bucket[30m])))`;
+`histogram_quantile(0.95, sum by (le) (rate(kaiju_sandbox_wake_duration_seconds_bucket[30m])))`
+(its buckets are 2.5 s apart between 5 and 20 s, around the 20 s cold-start budget; the other
+duration histograms use 5 ms to 10 min);
 tokens per model per day `sum by (model) (increase(kaiju_model_tokens_total[1d]))`.
 
 ## Alerts
