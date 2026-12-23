@@ -9,7 +9,6 @@ export const MEMORY_TABS = ["memories", "notes", "workbench"] as const;
 export type MemoryTab = (typeof MEMORY_TABS)[number];
 
 export const MEMORY_PAGE_HREF = "/me/memory";
-export const NOTES_TAB_HREF = `${MEMORY_PAGE_HREF}?tab=notes`;
 
 /** The tab an address opens on. */
 export function memoryTabOf(search: string): MemoryTab {

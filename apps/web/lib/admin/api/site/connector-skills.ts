@@ -98,9 +98,6 @@ export async function listConnectorSkills(
   return res.ok ? { ...res, data: res.data.skills } : res;
 }
 
-export const getSkillReview = (id: string, skillId: string): Promise<ApiResult<SkillReview>> =>
-  apiRequest<SkillReview>(skillPath(id, skillId));
-
 /** Opens the review: the first open fetches the files once and scans them. */
 export const openSkillReview = (
   id: string,

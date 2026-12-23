@@ -33,12 +33,6 @@ export interface AgentSaved {
 /** The draft revision as an ETag for If-Match: publish exactly what the console showed. */
 export const revisionTag = (agent: Pick<AgentSummary, "revision">): string => `"${agent.revision}"`;
 
-/** Status as shown in consoles: archived wins over active/suspended. */
-export function agentStatusLabel(agent: Pick<AgentSummary, "status" | "archivedAt">): string {
-  if (agent.archivedAt) return "Archived";
-  return agent.status === "active" ? "Active" : "Suspended";
-}
-
 /** A gallery agent version's published Orbit score (`gallery-scores`, KOBE-94); site-level. */
 export interface GalleryScore {
   readonly agentId: string;

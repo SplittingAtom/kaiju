@@ -79,8 +79,3 @@ export function webConfig(): WebConfig {
   cached ??= parseWebConfig(process.env);
   return cached;
 }
-
-/** Tests only: read the environment again on the next call. */
-export function resetWebConfigForTests(): void {
-  cached = undefined;
-}
