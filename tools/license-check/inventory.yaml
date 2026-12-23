@@ -647,7 +647,7 @@ sections:
         images: []
       - id: pnpm
         component: pnpm
-        version: 12.8.1 (packageManager)
+        version: 12.30.1 (packageManager)
         license: MIT
         use: dev-only (package manager; also runs in the image build stages)
         where: repository root, Dockerfile build stages

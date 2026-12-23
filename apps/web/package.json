@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@assistant-ui/react": "0.15.38",
-    "@better-auth/passkey": "1.7.14",
+    "@better-auth/passkey": "1.7.31",
     "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-html": "^6.4.12",
@@ -34,7 +34,7 @@
     "@kaiju/protocol": "workspace:*",
     "@tailwindcss/postcss": "4.3.5",
     "@tanstack/react-virtual": "^3.14.34",
-    "better-auth": "1.7.14",
+    "better-auth": "1.7.31",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "fflate": "^0.8.3",
