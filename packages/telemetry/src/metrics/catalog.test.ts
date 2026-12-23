@@ -52,6 +52,17 @@ describe("the metric catalog (KOBE-854)", () => {
 });
 
 describe("helpers", () => {
+  it("resolves sandbox wakes around the 20 s cold-start budget (KOBE-1049)", async () => {
+    kaijuMetrics.sandboxWakeDuration.observe({}, 13.2);
+    const text = await metrics.text();
+    const les = [
+      ...text.matchAll(/kaiju_sandbox_wake_duration_seconds_bucket\{le="([^"]+)"\}/g),
+    ].map((m) => m[1]);
+    // The default buckets jump from 10 s to 30 s, so every wake on the test install fell into one
+    // bucket and the p95 against the 20 s budget was an interpolation.
+    for (const le of ["12.5", "15", "20", "25"]) expect(les).toContain(le);
+  });
+
   it("timeJob counts a pass by outcome and records its duration", async () => {
     await timeJob("t-job", () => Promise.resolve(1));
     await expect(timeJob("t-job", () => Promise.reject(new Error("x")))).rejects.toThrow("x");

@@ -19,7 +19,7 @@ const OUT =
 /** Optional filter: comma-separated routes. */
 const ONLY = process.env["KAIJU_PERF_ROUTES"]?.split(",").filter((r) => r !== "");
 /** Optional JSON {"/me/agents/[id]": "/me/agents/<uuid>"}: concrete paths for dynamic routes. */
-const IDS = JSON.parse(process.env["KAIJU_PERF_IDS"] ?? "{}") as Record<string, string>;
+const IDS = JSON.parse(process.env["KAIJU_PERF_IDS"] || "{}") as Record<string, string>;
 
 function bundles(): Record<string, BundleSize> {
   try {
