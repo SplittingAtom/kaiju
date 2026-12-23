@@ -46,6 +46,9 @@ npm:
     - pattern: "@next/swc-*"
       license: MIT
       link: https://github.com/vercel/next.js/blob/canary/license.md
+    - pattern: "@next/safe-image-optimization-*"
+      license: MIT
+      link: https://github.com/vercel-labs/next-safe-image-optimization
     - pattern: "@rolldown/binding-*"
       license: MIT
       link: https://github.com/rolldown/rolldown/blob/main/LICENSE
