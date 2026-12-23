@@ -46,7 +46,7 @@
     "busboy": "^1.6.0",
     "diff": "9.0.0",
     "fflate": "^0.8.3",
-    "hono": "^4.13.16",
+    "hono": "^4.13.26",
     "isomorphic-git": "1.44.2",
     "nodemailer": "^10.5.0",
     "openid-client": "6.9.1",
