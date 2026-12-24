@@ -1,6 +1,6 @@
 ---
 title: The Kaiju screen
-summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the artifact column (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone.
+summary: What the top bar, the rail, the conversation column and the artifact column are for, how to collapse the artifact column or the conversation to a slim strip (and what the collapsed conversation's green and red glow and its context gauge mean), what switching Workspace opens, what opens in the artifact column (including the skill builder beside the chat), how to open two conversations at once (stacked or side by side), and how the screen changes on a phone, and what the command palette searches.
 section: Getting started
 order: 2
 audience: member
@@ -145,7 +145,7 @@ screen, the column shows both conversations' tabs together, the first conversati
 one is collapsed (or, below 820 pixels, switched away) it shows only the other one's, and closing
 a conversation takes its tabs out of the column. A file or artifact you open from a conversation
 (its answer, its files, the badges under its title) becomes that conversation's tab only; one you
-open from the Files panel or the command palette goes to the conversation you last worked in. A
+(or memory note) open from the Files panel or the command palette goes to the conversation you last worked in. A
 new conversation, in either place, starts with no tabs of its own, even while the other
 conversation's tabs are showing. Closing a tab closes it for every conversation on screen that has
 it open. The "Viewing _file_" chip, and the file sent with your message, appear only in a
@@ -255,5 +255,6 @@ files in the Threads panel, are not shown on narrow screens; their lists still w
 
 ## Getting around by keyboard
 
-Press Ctrl+K (Cmd+K) to search actions, threads and files, or **?** to see every shortcut. See
+Press Ctrl+K (Cmd+K) to search actions, threads, files and your memory notes (by path; a note
+opens as a tab in the artifact column), or **?** to see every shortcut. See
 [Keyboard shortcuts](../reference/keyboard-shortcuts.md).

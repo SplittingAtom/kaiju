@@ -677,6 +677,10 @@ which list it belongs to, its path and its version; it reads the note again each
 back to the tab, so a newer version the agent saved shows up. **Refresh files** also reads the
 notes again. **Edit in My memory** on the tab opens the **Notes** tab of My memory.
 
+To jump to a note without browsing, press **Ctrl+K** (**Cmd+K** on a Mac) and type part of its
+path: the command palette lists your notes and the notes of every project you can read in this
+workspace under **Notes** (see [Keyboard shortcuts](reference/keyboard-shortcuts.md)).
+
 ### Edit a note beside the chat
 
 The note tab is the same editor as your files, with the same toolbar:

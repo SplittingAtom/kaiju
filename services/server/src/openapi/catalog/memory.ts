@@ -14,6 +14,12 @@ export const memoryAreas: readonly CatalogArea[] = [
       ["get", "/v1/memory", "List memory docs of a scope", "`scope=user` or `project`."],
       ["put", "/v1/memory", "Write a memory doc", "Project writes need editor rights."],
       ["delete", "/v1/memory/{id}", "Delete a memory doc", "Audited; answers 204."],
+      [
+        "get",
+        "/v1/memory/search",
+        "Search note paths for the command palette",
+        "Own personal notes and readable projects' notes; paths only. Shares the file search's rate limit.",
+      ],
       ["get", "/v1/memory/{id}", "Read one memory doc"],
       ["post", "/v1/memory/{id}/restore", "Restore a memory doc to an earlier version", "Audited."],
       ["get", "/v1/memory/proposals", "List the Workspace's pending proposals", "Curators."],
