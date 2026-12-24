@@ -19,6 +19,15 @@ import {
   type RecordedRequest,
 } from "./state";
 
+export interface FakeMemoryNote {
+  readonly id: string;
+  readonly scope: "user" | "project";
+  readonly projectId?: string;
+  readonly path: string;
+  readonly content: string;
+  readonly version?: number;
+}
+
 export class FakeStore {
   readonly teamId = uuid(1, 1);
   readonly requests: RecordedRequest[] = [];
@@ -35,6 +44,12 @@ export class FakeStore {
   readonly usage = new Map<string, Json>();
   /** `GET /v1/team/budgets/status` (KOBE-42). */
   budgetStatus: Json = { state: "ok", lines: [] };
+  /**
+   * Memory notes (KOBE-1053): `GET /v1/memory?scope=` lists them (project ones by `project_id`),
+   * `GET /v1/memory/:id` reads one. A scope in `memoryOff` answers `memory_disabled`.
+   */
+  readonly memoryNotes: FakeMemoryNote[] = [];
+  readonly memoryOff = new Set<"user" | "project">();
   /** Requests answered with an error once, keyed "METHOD /path" (e.g. to simulate a 503). */
   readonly failNext = new Map<string, Response>();
   /** Compact now (KOBE-213): when set, a compaction answers only once it resolves. */

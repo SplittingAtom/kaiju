@@ -177,3 +177,20 @@ describe("skill builder tabs (KOBE-963)", () => {
     expect(readTabs(key)).toEqual({ open: [A], active: A });
   });
 });
+
+describe("memory note tabs (KOBE-1053)", () => {
+  const N = `note:${id(8)}`;
+  it("are kept when the thread's artifact list doesn't name them, and remembered", () => {
+    const tabs = openTab(openTab(NO_TABS, A), N);
+    expect(retainTabs(tabs, new Set())).toEqual({ open: [N], active: N });
+    const key = tabsKey("t", "th");
+    writeTabs(key, tabs);
+    expect(readTabs(key)).toEqual({ open: [A, N], active: N });
+  });
+
+  it("drops a remembered note tab whose id is no doc id", () => {
+    const key = tabsKey("t", "th");
+    localStorage.setItem(key, JSON.stringify({ open: [A, "note:MEMORY.md"], active: A }));
+    expect(readTabs(key)).toEqual({ open: [A], active: A });
+  });
+});

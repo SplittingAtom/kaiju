@@ -12,7 +12,14 @@
  * State: `artifact-state.tsx`.
  */
 import { useAui, useAuiState } from "@assistant-ui/react";
-import { AppWindowIcon, BotIcon, FileIcon, SparklesIcon, WandSparklesIcon } from "lucide-react";
+import {
+  AppWindowIcon,
+  BotIcon,
+  FileIcon,
+  FileTextIcon,
+  SparklesIcon,
+  WandSparklesIcon,
+} from "lucide-react";
 import {
   useCallback,
   useContext,
@@ -40,6 +47,8 @@ import { draftIdOfTab } from "../../lib/skills/skill-tabs";
 import { SkillBuilderTab } from "../skills/builder/skill-builder-tab";
 import { agentIdOfTab } from "../../lib/agents/agent-tabs";
 import { AgentBuilderTab } from "../agents/builder/agent-builder-tab";
+import { noteIdOfTab } from "../../lib/memory/note-tabs";
+import { NoteTabContent } from "../memory/note-tab";
 import { ErrorNotice } from "../admin/error-notice";
 import { ArtifactResizeHandle } from "../shell/artifact-resize";
 import { useColumns } from "../shell/column-state";
@@ -261,6 +270,8 @@ function useTabTitles(open: readonly string[]) {
     if (draftIdOfTab(id) !== null) return { id, title: loaded[id] ?? "Skill draft" };
     // An agent builder (KOBE-1035) likewise, by its agent's name.
     if (agentIdOfTab(id) !== null) return { id, title: loaded[id] ?? "Agent draft" };
+    // A memory note (KOBE-1053) by its file name once read.
+    if (noteIdOfTab(id) !== null) return { id, title: loaded[id] ?? "Note" };
     return {
       id,
       title:
@@ -498,6 +509,31 @@ function AgentTab({
   );
 }
 
+/** A memory note's tab (KOBE-1053): read-only, named by its file. */
+function NoteTab({
+  id,
+  docId,
+  shown,
+  onTitle,
+}: {
+  readonly id: string;
+  readonly docId: string;
+  readonly shown: boolean;
+  readonly onTitle: (id: string, title: string) => void;
+}) {
+  const session = useChatSession();
+  const title = useCallback((name: string) => onTitle(id, name), [id, onTitle]);
+  return (
+    <NoteTabContent
+      teamId={session.teamId}
+      docId={docId}
+      titleId={artifactTitleId(id)}
+      shown={shown}
+      onTitle={title}
+    />
+  );
+}
+
 const TOGGLE_KEYS = command("collapse-artifacts").shortcut;
 
 /** A tab's icon on the collapsed strip: a file, an app, a skill builder or an artifact. */
@@ -510,7 +546,9 @@ function TabIcon({ id }: { readonly id: string }) {
         ? WandSparklesIcon
         : agentIdOfTab(id) !== null
           ? BotIcon
-          : SparklesIcon;
+          : noteIdOfTab(id) !== null
+            ? FileTextIcon
+            : SparklesIcon;
   return <Icon className="size-4" aria-hidden />;
 }
 
@@ -689,6 +727,13 @@ export function ArtifactPanel({
               <SkillTab id={id} draftId={draftIdOfTab(id) as string} onTitle={onTitle} />
             ) : agentIdOfTab(id) !== null ? (
               <AgentTab id={id} agentId={agentIdOfTab(id) as string} onTitle={onTitle} />
+            ) : noteIdOfTab(id) !== null ? (
+              <NoteTab
+                id={id}
+                docId={noteIdOfTab(id) as string}
+                shown={id === active && !collapsed}
+                onTitle={onTitle}
+              />
             ) : path === null ? (
               <PanelContent
                 id={id}

@@ -33,6 +33,7 @@ import { useFileActions } from "./use-file-actions";
 import { useTreeFocus } from "./use-tree-focus";
 import { useWake, useWorkspaceEvents } from "./use-wake";
 import { VolumeLostNotice } from "./volume-lost-notice";
+import { NotesSection } from "../memory/notes-section";
 
 /** The sandbox syncs shortly after it starts; read the listing again after this. */
 const DEFAULT_REFRESH_AFTER_WAKE_MS = 4000;
@@ -79,6 +80,13 @@ type FileBrowserProps = {
   readonly onMention?: ((entry: FileEntry) => string | undefined) | undefined;
   /** A file opens in the artifact column (KOBE-268). */
   readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
+  /**
+   * A memory note opens in the artifact column (KOBE-1053, MN-1): the Memory section below My
+   * files (My notes, the conversation's project notes). Absent: no Memory section.
+   */
+  readonly onOpenNote?: ((docId: string) => void) | undefined;
+  /** The note of the active `note` tab, marked in the Memory section. */
+  readonly openNoteId?: string | null | undefined;
   /** A text file opens in the artifact column with its History (KOBE-877). */
   readonly onHistory?: ((entry: FileEntry) => void) | undefined;
   /** A file or folder moved: open tabs of it follow (KOBE-304, ac-9). */
@@ -104,6 +112,8 @@ export function FileBrowser({
   wakeKey = 0,
   showFolder = null,
   onOpenFile,
+  onOpenNote,
+  openNoteId = null,
   onHistory,
   onMoved,
   onMention,
@@ -327,6 +337,22 @@ export function FileBrowser({
       </div>
       <Status tree={tree} empty={split.mine.length === 0} />
       <FolderNote folder={focus.folder} checkedOut={checkedOut} />
+      {onOpenNote && (
+        <NotesSection
+          teamId={api.teamId}
+          activeProjectId={activeProjectId}
+          projectName={
+            activeProjectId === null
+              ? undefined
+              : [...(workspaceProjects?.bySlug.values() ?? [])].find(
+                  (p) => p.id === activeProjectId,
+                )?.name
+          }
+          refreshKey={wakeKey}
+          openId={openNoteId}
+          onOpenNote={onOpenNote}
+        />
+      )}
       <FileBrowserDialog
         dialog={act.dialog}
         busy={act.busy}

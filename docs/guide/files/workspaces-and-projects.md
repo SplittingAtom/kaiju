@@ -1,6 +1,6 @@
 ---
 title: Workspaces, My files and projects
-summary: What a workspace, My files (your scratchspace) and a project are, who can do what in a project, and how to work on a project in a conversation.
+summary: What a workspace, My files (your scratchspace) and a project are, the Files panel's Memory section (your notes and the project's), who can do what in a project, and how to work on a project in a conversation.
 section: Files and editing
 order: 1
 audience: member
@@ -10,6 +10,10 @@ Kaiju organises files in three layers. The **workspace** is your team's place. *
 own private space inside it. **Projects** are shared, versioned folders the workspace works on
 together. The rail's **Files** tab shows all three as one tree (beside it, the **Apps** tab appears when a
 site admin has placed a picker app in the rail for you).
+
+Below them the Files panel has a **Memory** section: **My notes** and, in a project conversation,
+**Project notes** of that project. These are the agent's memory notes, not files: they open
+read-only beside the chat. See [See your notes](../memory.md#see-your-notes).
 
 ## The workspace
 

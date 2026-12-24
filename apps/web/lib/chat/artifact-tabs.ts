@@ -7,6 +7,7 @@ import { isAppTab } from "../apps/app-tabs";
 import { filePathOfTab, fileTabId } from "../files/preview";
 import { isSkillTab } from "../skills/skill-tabs";
 import { isAgentTab } from "../agents/agent-tabs";
+import { isNoteTab } from "../memory/note-tabs";
 
 export interface ArtifactTabs {
   /** Artifact ids and file tab ids (`lib/files/preview.ts`) in order of opening. */
@@ -24,10 +25,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * An artifact id, a workspace file's tab (`file:<path>`, KOBE-268), a skill builder's
- * (`skill:<draftId>`, KOBE-963) or an agent builder's (`agent:<agentId>`, KOBE-1035).
+ * (`skill:<draftId>`, KOBE-963), an agent builder's (`agent:<agentId>`, KOBE-1035) or a memory
+ * note's (`note:<docId>`, KOBE-1053).
  */
 const isTabId = (id: string) =>
-  UUID.test(id) || filePathOfTab(id) !== null || isSkillTab(id) || isAgentTab(id);
+  UUID.test(id) || filePathOfTab(id) !== null || isSkillTab(id) || isAgentTab(id) || isNoteTab(id);
 
 /** Opens `id` (at the end, unless it is open already) and makes it active. */
 export function openTab(tabs: ArtifactTabs, id: string): ArtifactTabs {
@@ -68,14 +70,15 @@ export function closeTab(tabs: ArtifactTabs, id: string): ArtifactTabs {
 export function retainTabs(tabs: ArtifactTabs, existing: ReadonlySet<string>): ArtifactTabs {
   // App tabs (KOBE-438) are not the list's either: they close with their card. Nor skill
   // builders (KOBE-963) or agent builders (KOBE-1035): the builder closes its tab when its draft
-  // is gone.
+  // is gone. Nor memory notes (KOBE-1053): the note tab says when its note is gone.
   const open = tabs.open.filter(
     (id) =>
       existing.has(id) ||
       filePathOfTab(id) !== null ||
       isAppTab(id) ||
       isSkillTab(id) ||
-      isAgentTab(id),
+      isAgentTab(id) ||
+      isNoteTab(id),
   );
   if (open.length === tabs.open.length) return tabs;
   return normalise(open, tabs.active);
