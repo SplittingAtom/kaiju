@@ -42,6 +42,10 @@ export const PLATFORM_EVENTS = {
       "mcp_elicitation_timeout_minutes",
       // KOBE-1033 (Agent builder AB-8): the minimum Orbit score to publish a widened agent, 0-100.
       "agents_publish_min_orbit_score",
+      // KOBE-1070: composer dictation, value `browser` or `site_model`, and its transcription
+      // model's catalog alias (`none` when cleared).
+      "dictation_provider",
+      "dictation_model_alias",
       // The three Kaiju settings as rows recorded before the rename name them (KOBE-826): kept in
       // the append-only log, read as they are and explained by the audit view; never written.
       "kobe_mcp_mode",

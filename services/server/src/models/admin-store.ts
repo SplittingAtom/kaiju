@@ -11,6 +11,7 @@ import {
   sql,
   type KaijuDb,
   type KaijuTx,
+  type ModelCapability,
   type ModelProviderKind,
   type SecretBox,
 } from "@kaiju/db";
@@ -84,6 +85,10 @@ export interface CatalogView {
    * one price for every prompt. Cache prices null: the normal cache price scaled by long input / input.
    */
   readonly long_prompt: LongPromptView | null;
+  /** KOBE-1070: `chat`, or `transcription` (composer dictation's model; never in a picker). */
+  readonly capability: ModelCapability;
+  /** KOBE-1070: dollars per minute of audio (transcription models); null: not set. */
+  readonly usd_per_audio_minute: number | null;
   readonly created_at: string;
   readonly updated_at: string;
 }
@@ -147,6 +152,8 @@ export const catalogView = (r: CatalogRow, kind: ModelProviderKind): CatalogView
           cache_read_usd_per_mtok: r.longCacheReadUsdPerMtok,
           cache_write_usd_per_mtok: r.longCacheWriteUsdPerMtok,
         },
+  capability: r.capability,
+  usd_per_audio_minute: r.usdPerAudioMinute,
   created_at: r.createdAt.toISOString(),
   updated_at: r.updatedAt.toISOString(),
 });
@@ -391,6 +398,8 @@ interface Prices {
   readonly cacheWriteUsdPerMtok: number | null;
   /** The long-prompt tier (KOBE-977); absent or null: none. */
   readonly longPromptTokens?: number | null;
+  /** KOBE-1070: dollars per minute of audio. */
+  readonly usdPerAudioMinute: number | null;
 }
 
 /** The long-prompt tier's columns (KOBE-977, MP-6). */
@@ -458,6 +467,7 @@ const PRICE_COLUMNS = [
   "longOutputUsdPerMtok",
   "longCacheReadUsdPerMtok",
   "longCacheWriteUsdPerMtok",
+  "usdPerAudioMinute",
 ] as const;
 const pricesDiffer = (a: AllPrices, b: AllPrices) => PRICE_COLUMNS.some((k) => a[k] !== b[k]);
 
@@ -508,6 +518,7 @@ export async function addCatalogEntry(
       cacheReadUsdPerMtok: input.cache_read_usd_per_mtok ?? null,
       cacheWriteUsdPerMtok: input.cache_write_usd_per_mtok ?? null,
       ...longPromptColumns(input.long_prompt, NO_LONG_PROMPT),
+      usdPerAudioMinute: input.usd_per_audio_minute ?? null,
     };
     if (partialPrices(prices)) return { ok: false, error: "partial_prices" };
     const thinking = checkCatalogThinking(
@@ -531,6 +542,7 @@ export async function addCatalogEntry(
         ...prices,
         ...limits,
         reasoning: input.reasoning ?? false,
+        capability: input.capability ?? "chat",
         ...thinkingColumns(thinking.policy),
         createdBy: userId,
       })
@@ -543,7 +555,7 @@ export async function addCatalogEntry(
         change: "added",
         providerId: input.provider_id,
         model: input.model,
-        pricesChanged: prices.inputUsdPerMtok !== null,
+        pricesChanged: prices.inputUsdPerMtok !== null || prices.usdPerAudioMinute !== null,
         ...(await latestPriceId(tx, input.alias)),
         thinking: thinking.policy,
       },
@@ -605,6 +617,7 @@ export async function updateCatalogEntry(
       cacheReadUsdPerMtok: keep(input.cache_read_usd_per_mtok, before.cacheReadUsdPerMtok),
       cacheWriteUsdPerMtok: keep(input.cache_write_usd_per_mtok, before.cacheWriteUsdPerMtok),
       ...longPromptColumns(input.long_prompt, before),
+      usdPerAudioMinute: keep(input.usd_per_audio_minute, before.usdPerAudioMinute),
     };
     if (partialPrices(prices)) return { ok: false, error: "partial_prices" };
     const limits = {

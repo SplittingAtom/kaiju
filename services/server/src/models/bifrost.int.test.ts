@@ -37,6 +37,9 @@ function fakeUpstream(seen: string[]): Server {
           object: "list",
           data: ["llama-x", "qwen-x"].map((id) => ({ id, object: "model", owned_by: "local" })),
         };
+      } else if (path.includes("/audio/transcriptions")) {
+        // KOBE-1070: the OpenAI transcription answer (a duration-billed model).
+        body = { text: "pong-transcribed", usage: { type: "duration", seconds: 2.5 } };
       } else if (path.includes("/chat/completions")) {
         body = {
           id: "c1",
@@ -274,6 +277,76 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
     );
     expect((await reconcile(removed, admin, logger)).errors).toEqual([]);
     expect((await chat("openai/gpt-x", vkHeader)).status).toBe(401);
+  }, 60_000);
+
+  it("KOBE-1070: transcribes multipart audio with the Site's model on a member's key", async () => {
+    const admin = createHttpBifrostAdmin({ baseUrl: base, username: "kaiju", password: PASSWORD });
+    const teamId = randomUUID();
+    const userId = randomUUID();
+    const providers: ProviderInput[] = [
+      { id: "openai", kind: "openai", baseUrl: up, allowPrivateNetwork: true, apiKey: "up-openai" },
+      {
+        id: "speech",
+        kind: "openai_compatible",
+        baseUrl: up,
+        allowPrivateNetwork: true,
+        apiKey: undefined,
+      },
+    ];
+    const catalog = [{ alias: "fast", providerId: "openai", model: "gpt-x" }];
+    // No Workspace enabled a transcription model: the sync adds the Site's to every key.
+    const desired = (siteModels: string[]) =>
+      buildDesiredState(
+        {
+          providers,
+          catalog,
+          teams: [{ teamId, members: [userId], aliases: ["fast"] }],
+          siteModels,
+        },
+        "f".repeat(40),
+      );
+    const synced = await reconcile(
+      desired(["openai/whisper-x", "kobe-speech/stt-x"]),
+      admin,
+      logger,
+    );
+    expect(synced.errors).toEqual([]);
+    const vk = synced.virtualKeys.get(virtualKeyName(teamId, userId))?.value ?? "";
+    const transcribe = async (model: string) => {
+      const form = new FormData();
+      form.append("model", model);
+      form.append("response_format", "json");
+      form.append("language", "en");
+      form.append(
+        "file",
+        new Blob([Buffer.from("fake-opus")], { type: "audio/webm" }),
+        "dictation.webm",
+      );
+      const r = await fetch(`${base}/v1/audio/transcriptions`, {
+        method: "POST",
+        headers: { "x-bf-vk": vk },
+        body: form,
+      });
+      return {
+        status: r.status,
+        json: (await r.json().catch(() => null)) as Record<string, unknown> | null,
+      };
+    };
+    for (const model of ["openai/whisper-x", "kobe-speech/stt-x"]) {
+      const r = await transcribe(model);
+      expect(r.status, model).toBe(200);
+      expect(r.json?.text, model).toBe("pong-transcribed");
+    }
+    // Bifrost passes the duration through for the gateway's per-minute charge.
+    const reported = await transcribe("openai/whisper-x");
+    expect(JSON.stringify(reported.json)).toMatch(/"seconds":2\.5|"duration":2\.5/);
+    expect(seen.some((s) => s.includes("/audio/transcriptions") && s.includes("up-openai"))).toBe(
+      true,
+    );
+    // A model the key does not allow is refused; dictation off: the model leaves every key.
+    expect((await transcribe("openai/other-stt")).status).toBe(403);
+    expect((await reconcile(desired([]), admin, logger)).errors).toEqual([]);
+    expect((await transcribe("openai/whisper-x")).status).toBe(403);
   }, 60_000);
 
   it("KOBE-42: enforces a member's request rate on the virtual key with logging off", async () => {

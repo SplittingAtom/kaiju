@@ -307,4 +307,24 @@ export const conversationsAreas: readonly CatalogArea[] = [
       ],
     ],
   },
+  {
+    tag: "Dictation",
+    teamScoped: true,
+    description:
+      "Composer dictation through the Site's transcription model (KOBE-1070), when the Site setting Dictation is Site model; otherwise the browser transcribes and these routes are not used. Team-scoped: send X-Kaiju-Team.",
+    entries: [
+      [
+        "get",
+        "/v1/dictation",
+        "How the composer dictates here: in the browser or with the Site's model",
+        "Team members (`team.read`). `provider` is `browser` or `site_model` (with `model_label`), and the recording limits (`max_duration_ms`, `max_bytes`).",
+      ],
+      [
+        "post",
+        "/v1/dictation",
+        "Transcribe one recording with the Site's transcription model",
+        "Team members who can chat (`team.chat`). multipart/form-data: `duration_ms`, optional `language`, then one `audio/webm`, `audio/ogg` or `audio/mp4` file of at most 4 MiB and 2 minutes. Answers `{ text }`; Kaiju stores neither the audio nor the text. On your model budget, priced per minute. 20 a minute. 402 `budget_exhausted`, 409 `dictation_in_browser`, 413 `recording_too_large`, 415 `unsupported_audio`, 429 `rate_limited`, 502 `transcription_failed`, 503 `dictation_unavailable`, 504 `transcription_timeout`.",
+      ],
+    ],
+  },
 ];

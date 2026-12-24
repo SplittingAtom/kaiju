@@ -136,6 +136,12 @@ beforeAll(async () => {
         return;
       }
       res.writeHead(200, { "content-type": "application/json", "x-bf-provider-key": "pk-1" });
+      if (req.url === "/v1/audio/transcriptions") {
+        res.end(
+          JSON.stringify({ text: "hello from the mic", usage: { type: "duration", seconds: 3.2 } }),
+        );
+        return;
+      }
       if (req.url === "/v1/embeddings") {
         const vector = Array.from({ length: 768 }, (_, i) => i / 768);
         res.end(
@@ -587,6 +593,86 @@ describe("server calls: memory embeddings (KOBE-409 ac-3)", () => {
     expect(await bad({ model: EMBED_MODEL, input: Array(65).fill("x") })).toBe(
       "server_call_body_refused",
     );
+    expect(hits).toEqual([]);
+  });
+});
+
+describe("server calls: dictation (KOBE-1070)", () => {
+  const STT = "openai/whisper-1";
+  const sttToken = (over: Partial<ServerCallClaims> = {}) =>
+    serverToken({
+      purpose: "dictation",
+      thread_id: undefined,
+      run_id: undefined,
+      model: STT,
+      max_output_tokens: 2048,
+      ...over,
+    });
+  const audio = Buffer.from("fake-opus-bytes-".repeat(100));
+  const sttBody = {
+    model: STT,
+    audio_base64: audio.toString("base64"),
+    mime_type: "audio/webm",
+    duration_ms: 3000,
+    language: "en-GB",
+  };
+  const PATH = "/v1/audio/transcriptions";
+
+  it("forwards Bifrost a multipart transcription with the member's key; records audio and kind", async () => {
+    const r = await post(PATH, asServer(sttToken()), sttBody);
+    expect(r.status).toBe(200);
+    expect(JSON.parse(r.text)).toMatchObject({ text: "hello from the mic" });
+    const hit = hits[0];
+    expect(hit?.path).toBe(PATH);
+    expect(hit?.headers["x-bf-vk"]).toBe(vk);
+    expect(hit?.headers[SERVER_CALL_TOKEN_HEADER]).toBeUndefined();
+    expect(hit?.headers["content-type"]).toMatch(/^multipart\/form-data; boundary=kaiju-/);
+    expect(hit?.body).toContain('name="model"\r\n\r\nopenai/whisper-1');
+    expect(hit?.body).toContain('name="response_format"\r\n\r\njson');
+    expect(hit?.body).toContain('name="language"\r\n\r\nen');
+    expect(hit?.body).toContain('filename="dictation.webm"');
+    expect(hit?.body).toContain(audio.toString());
+    // No run checked; the Site's model needs no Workspace enablement; no tokens from the bytes.
+    expect(runChecks).toEqual([]);
+    expect(admitted[0]).toMatchObject({
+      purpose: "dictation",
+      runId: undefined,
+      model: STT,
+      audioAllowanceMs: 120_000,
+      inputEstimate: 3000,
+      outputAllowance: 2048,
+    });
+    await expect.poll(() => records.length).toBe(1);
+    expect(records[0]).toMatchObject({
+      purpose: "dictation",
+      sandboxId: undefined,
+      runId: undefined,
+      usage: { source: "reported", audioMs: 3200, counts: { input: 0 } },
+    });
+  });
+
+  it("refuses a sandbox on the transcription route (404) and any other purpose there (403)", async () => {
+    for (const headers of [
+      { authorization: `Bearer ${sessionToken()}` },
+      { authorization: `Bearer ${sessionToken()}`, [RUN_TOKEN_HEADER]: runToken() },
+    ]) {
+      expect((await post(PATH, headers, sttBody)).status).toBe(404);
+    }
+    const title = await post(PATH, asServer(), sttBody);
+    expect([title.status, title.code]).toEqual([403, "server_call_route_refused"]);
+    const chat = await post("/v1/chat/completions", asServer(sttToken()), { ...BODY, model: STT });
+    expect([chat.status, chat.code]).toEqual([403, "server_call_route_refused"]);
+    expect(hits).toEqual([]);
+  });
+
+  it("allows only the contract's body naming the token's model", async () => {
+    const bad = async (body: unknown) => (await post(PATH, asServer(sttToken()), body)).code;
+    expect(await bad({ ...sttBody, model: MODEL })).toBe("server_call_body_refused");
+    expect(await bad({ ...sttBody, mime_type: "audio/wav" })).toBe("server_call_body_refused");
+    expect(await bad({ ...sttBody, prompt: "say something else" })).toBe(
+      "server_call_body_refused",
+    );
+    expect(await bad({ ...sttBody, duration_ms: 121_000 })).toBe("server_call_body_refused");
     expect(hits).toEqual([]);
   });
 });

@@ -11,6 +11,7 @@ import type { Route } from "../routes.js";
 import { checkServerCallBody } from "../server-call.js";
 import { applyThinking, callThinkingLevel } from "../thinking.js";
 import { chargedOutput } from "../usage/charge.js";
+import { prepareTranscription, type TranscriptionCall } from "../transcription.js";
 import type { GatewayOptions } from "./options.js";
 
 export type PreparedBody =
@@ -22,6 +23,8 @@ export type PreparedBody =
       readonly outputAllowance: number;
       readonly embeddings: boolean;
       readonly thinkingLevel: ThinkingLevel | undefined;
+      /** A dictation call (KOBE-1070): the multipart body's type and what it is charged by. */
+      readonly transcription?: TranscriptionCall & { readonly contentType: string };
     }
   | {
       readonly ok: false;
@@ -59,6 +62,20 @@ export async function prepareBody(
   const countOnly = route.path.endsWith("/count_tokens") || route.path.endsWith(":countTokens");
   let outputAllowance = chargedOutput(undefined, 1, countOnly);
   const embeddings = route.path === SERVER_CALL_EMBEDDINGS_PATH;
+  if (serverCall?.purpose === "dictation") {
+    // KOBE-1070: the strict JSON body, forwarded as Bifrost's multipart transcription request.
+    const prepared = prepareTranscription(body, serverCall);
+    if (!prepared.ok) return refuse(prepared.status, prepared.code, prepared.message);
+    return {
+      ok: true,
+      forwardBody: prepared.forwardBody,
+      model: currentModelId(serverCall.model),
+      outputAllowance: serverCall.max_output_tokens,
+      embeddings: false,
+      thinkingLevel: undefined,
+      transcription: { ...prepared.call, contentType: prepared.contentType },
+    };
+  }
   if (serverCall) {
     // The contract's shape, the token's model and cap (no tools, no streaming).
     const current = currentModelId(serverCall.model);

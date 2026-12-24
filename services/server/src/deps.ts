@@ -115,6 +115,7 @@ import {
 import { createServerCallClient } from "./models/gateway-client.js";
 import { createSmartStarters, type SmartStarters } from "./smart-starters/refresh.js";
 import { createEmbeddingClient } from "./models/embedding-client.js";
+import { createTranscriptionClient, type TranscriptionClient } from "./dictation/client.js";
 import { MEMORY_VECTOR_BUILD_LOCK, VectorBackfill } from "./memory/embeddings/backfill.js";
 import { createPgReconcileLock } from "./sandbox/reconcile-lock.js";
 import { MemoryEmbeddings } from "./memory/embeddings/service.js";
@@ -257,6 +258,11 @@ export interface ServerDeps {
   readonly contextStarters: ContextStarters;
   /** Memory embeddings (KOBE-409): embed on save, query vectors, the Site console's state. */
   readonly memoryEmbeddings: MemoryEmbeddings;
+  /**
+   * Composer dictation through the Site's transcription model (KOBE-1070): a server call too,
+   * purpose dictation; undefined without server calls (dictation stays in the browser).
+   */
+  readonly dictation: TranscriptionClient | undefined;
   /** Build vectors / re-embed, started by a Site admin (KOBE-409). */
   readonly memoryVectors: VectorBackfill;
   /** Model gateway admin (KOBE-40): seals provider API keys; undefined when not configured. */
@@ -574,6 +580,16 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
       ? {}
       : { queryDeadlineMs: options.embeddings.queryDeadlineMs }),
   });
+  // Composer dictation (KOBE-1070): a server call too, purpose dictation, on POST
+  // /v1/audio/transcriptions; only while the Site setting Dictation is Site model.
+  const dictation = options.serverCalls
+    ? (options.dictation ??
+      createTranscriptionClient({
+        url: options.serverCalls.gatewayUrl,
+        key: options.serverCalls.key,
+        ...(options.serverCalls.fetch ? { fetch: options.serverCalls.fetch } : {}),
+      }))
+    : options.dictation;
   // KOBE-779: every item-store write path embeds through this, after its commit.
   registerSaveEmbedder(database.db, (who, scope, ids) =>
     memoryEmbeddings.afterSave(who, scope, ids),
@@ -885,6 +901,7 @@ export function createServerDeps(options: ServerDepsOptions): ServerDeps {
     smartStarters,
     contextStarters,
     memoryEmbeddings,
+    dictation,
     memoryVectors,
     mcp,
     kaijuMcp,

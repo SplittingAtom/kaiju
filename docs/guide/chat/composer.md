@@ -100,6 +100,30 @@ red that flashes briefly and then stays after a failure, each with its word on t
 - **Model for this conversation** and the thinking level. See [Models](../models.md).
 - The project control ("Add to a project", or the project's name) on a conversation not started
   yet. See [Workspaces, My files and projects](../files/workspaces-and-projects.md).
+- The mic (**Dictate**) turns speech into prompt text. See [Dictate a message](#dictate-a-message).
+
+## Dictate a message
+
+Press the mic (**Dictate**) beside the send button and speak; press it again (**Stop dictation**)
+to stop. What you said is added to the end of what you had typed. Nothing is sent until you send
+it, so you can correct the text first. Sending, steering or queueing the message also stops
+dictation.
+
+Who turns your speech into text depends on your Site's **Dictation** setting:
+
+- **Browser** (the usual setting): your browser's own speech recognition, and the words appear
+  as you speak. Kaiju never receives the audio, but your browser may send it to its vendor:
+  Chrome and Edge do. Browsers without speech recognition show no mic.
+- **Site model**: the composer records you and, when you stop, sends the recording to the
+  transcription model your Site chose. While you record, the composer says **Recording… press the
+  mic again to stop. The audio goes to the Site's model (**_model_**)**, then **Transcribing with
+  the Site's model…** until the text appears. A recording is at most 2 minutes (recording stops
+  by itself then) and 4 MiB. It goes through Kaiju's model gateway, like your conversations'
+  model calls, and is charged to your model budget by the minute of audio (it shows as
+  **Dictation** in usage). Kaiju stores neither the recording nor the text: they are not kept in
+  any conversation, log or file until you send the message. If your budget is used up, the model
+  does not answer or your browser cannot record audio, the composer says so; your browser's own
+  speech recognition is not used instead.
 
 ## Attach files
 

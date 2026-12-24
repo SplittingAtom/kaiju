@@ -60,7 +60,8 @@ export interface KindUsage extends UsageTotals {
     | "skill_trigger_test"
     | "context_starters"
     | "agent_dry_run"
-    | "orbit";
+    | "orbit"
+    | "dictation";
 }
 
 export interface TeamUsageSummary extends UsageTotals {

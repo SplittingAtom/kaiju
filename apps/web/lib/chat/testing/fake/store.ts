@@ -86,6 +86,19 @@ export class FakeStore {
    */
   contextStarterMember = { hidden: false, active: false };
   /**
+   * `GET /v1/dictation` (KOBE-1070), wire casing: the browser dictates unless a test sets
+   * `site_model`. `POST /v1/dictation` answers `dictationAnswer` (status, wire body) and keeps
+   * the forms it got in `dictations`.
+   */
+  dictationMode: Json = {
+    provider: "browser",
+    model_label: null,
+    max_duration_ms: 120_000,
+    max_bytes: 4 * 1024 * 1024,
+  };
+  dictationAnswer: readonly [number, Json] = [200, { text: "transcribed words" }];
+  readonly dictations: FormData[] = [];
+  /**
    * `POST /v1/context-starters`: the answer to one request body (status, wire body); null
    * answers chips named after the artifacts, "template" or "model" by stage.
    */

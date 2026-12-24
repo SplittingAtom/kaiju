@@ -290,3 +290,27 @@ adds the Site embedding model to every member's virtual key and nothing else. Th
 is the token's (team, user): the run's member, the person saving (in the Workspace they act in), or
 the Site admin who started a backfill or re-embed. At 100 % of a budget line the call is refused and
 the item stays on keyword search.
+
+## Dictation calls (KOBE-1070)
+
+Composer dictation, when the Site setting **Dictation** is **Site model** (off by default), uses the
+same token with purpose `dictation` (run-less, the member's own budget) on `POST
+/v1/audio/transcriptions` only, a server-call-only route like the embeddings one (a sandbox gets
+404; another purpose there, or `dictation` on another route, 403 `server_call_route_refused`). The
+server receives the member's recording on `POST /v1/dictation` (multipart, at most 4 MiB and 2
+minutes, `audio/webm`, `audio/ogg` or `audio/mp4`, 20 a minute per member) and sends the gateway
+the contract's strict JSON (`serverCallTranscriptionRequestSchema`: the token's model, the audio as
+base64, its type, the recorder's duration and a language hint). The gateway builds Bifrost's
+OpenAI multipart request from exactly those fields (`response_format=json`) and forwards it with
+the member's virtual key. The model is the catalog's transcription model the Site chose
+(`model_catalog.capability = 'transcription'`, which no Workspace can enable: code and a trigger):
+like the embedding model, the gateway does not require a Workspace enablement on `dictation`
+tokens, and the sync adds the model to every member's key only while dictation uses it.
+
+Charging: the reservation holds 2 minutes at the model's per-minute price
+(`usd_per_audio_minute`) plus an audio-token estimate (never the body's size). The usage row
+(`kind = dictation`, `audio_ms`) takes the duration the provider reports (`usage.seconds` or
+`duration`; Bifrost v2.9.1 passes it through), else the recorder's claim, never less than the
+recording's bytes at 128 kbit/s; token prices apply on top for token-billed models. The audio and
+the transcript are only in memory for the one call: never logged, stored, put in object storage or
+captured as trace content.

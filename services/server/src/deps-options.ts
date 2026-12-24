@@ -1,3 +1,4 @@
+import type { TranscriptionClient } from "./dictation/client.js";
 import type { GitHostNet } from "./git-hosts/http.js";
 import type { SessionSigningKey } from "@kaiju/session-token";
 import type { Envelope } from "@kaiju/db";
@@ -164,6 +165,8 @@ export interface ServerDepsOptions {
     readonly key: SessionSigningKey;
     readonly fetch?: typeof fetch;
   };
+  /** Tests: the dictation transcription client (KOBE-1070); default: one over `serverCalls`. */
+  readonly dictation?: TranscriptionClient;
   /**
    * Memory embeddings (KOBE-409): the chart's in-cluster embedding model as the gateway names it
    * (`kaiju-local/<model>`, KOBE-659), offered in the Site console; unset: none runs. Tests may

@@ -38,6 +38,9 @@ export interface ModelProvider {
   readonly logo?: ModelLogo;
 }
 
+/** What a catalog model is for (KOBE-1070): chat, or composer dictation (transcription). */
+export type ModelCapability = "chat" | "transcription";
+
 export interface CatalogModel {
   readonly alias: string;
   readonly providerId: string;
@@ -67,6 +70,10 @@ export interface CatalogModel {
   readonly cacheWriteUsdPerMtok?: number | null;
   /** KOBE-977 (MP-6): prices above a prompt size; null: one price. Absent from an older server. */
   readonly longPrompt?: LongPromptPrices | null;
+  /** KOBE-1070: `transcription` models are for dictation only; absent from an older server. */
+  readonly capability?: ModelCapability;
+  /** KOBE-1070: dollars per minute of audio (transcription models); null: not set. */
+  readonly usdPerAudioMinute?: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
   /** KOBE-892: the logo in effect (in the lists only; absent from an older server). */
@@ -90,6 +97,8 @@ export interface CatalogPrices {
   readonly cacheWriteUsdPerMtok?: number | null | undefined;
   /** null removes the tier; absent: unchanged (update) or none (add). */
   readonly longPrompt?: LongPromptPrices | null | undefined;
+  /** KOBE-1070: dollars per minute of audio; null clears it. */
+  readonly usdPerAudioMinute?: number | null | undefined;
 }
 
 /** Where price suggestions come from (KOBE-977, MP-3) and whether "Refresh prices" can run. */
@@ -181,6 +190,8 @@ export interface CatalogEntryInput extends CatalogPrices {
   readonly reasoning?: boolean | undefined;
   /** KOBE-260: the whole thinking policy; absent: unchanged (update) or none (add). */
   readonly thinking?: ThinkingPolicy | undefined;
+  /** KOBE-1070: set on add only (fixed afterwards); absent: chat. */
+  readonly capability?: ModelCapability | undefined;
 }
 
 export type ModelDiscovery = "ok" | "failed" | "unknown";
@@ -220,6 +231,7 @@ const priceBody = (p: CatalogPrices) => ({
   cache_read_usd_per_mtok: p.cacheReadUsdPerMtok,
   cache_write_usd_per_mtok: p.cacheWriteUsdPerMtok,
   long_prompt: longPromptBody(p.longPrompt),
+  usd_per_audio_minute: p.usdPerAudioMinute,
 });
 
 export function getSiteModels(): Promise<ApiResult<SiteModels>> {
@@ -270,6 +282,7 @@ export async function addCatalogModel(input: CatalogEntryInput): Promise<ApiResu
       model: input.model,
       label: input.label ?? undefined,
       input_modalities: input.inputModalities,
+      capability: input.capability,
       reasoning: input.reasoning,
       thinking: input.thinking,
       max_output_tokens: input.maxOutputTokens ?? undefined,
@@ -280,6 +293,7 @@ export async function addCatalogModel(input: CatalogEntryInput): Promise<ApiResu
         cacheReadUsdPerMtok: input.cacheReadUsdPerMtok ?? undefined,
         cacheWriteUsdPerMtok: input.cacheWriteUsdPerMtok ?? undefined,
         longPrompt: input.longPrompt ?? undefined,
+        usdPerAudioMinute: input.usdPerAudioMinute ?? undefined,
       }),
     }),
   });

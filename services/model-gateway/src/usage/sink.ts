@@ -76,6 +76,7 @@ export function usageRecordOf(call: CallRecord): ModelUsageRecord | undefined {
     usageSource: source,
     reasoningTokens: call.usage.reasoning?.tokens ?? null,
     reasoningEstimated: call.usage.reasoning?.estimated ?? false,
+    ...(call.usage.audioMs === undefined ? {} : { audioMs: call.usage.audioMs }),
     durationMs: call.durationMs,
     ttfbMs: call.ttfbMs,
     aborted: call.aborted,
