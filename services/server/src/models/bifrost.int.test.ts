@@ -31,7 +31,13 @@ function fakeUpstream(seen: string[]): Server {
     req.on("end", () => {
       const path = req.url ?? "";
       let body: unknown = { object: "list", data: [] };
-      if (path.includes("/chat/completions")) {
+      if (req.method === "GET" && path === "/v1/models" && auth === undefined) {
+        // Keyless OpenAI-style servers (Ollama, vLLM) list what they serve.
+        body = {
+          object: "list",
+          data: ["llama-x", "qwen-x"].map((id) => ({ id, object: "model", owned_by: "local" })),
+        };
+      } else if (path.includes("/chat/completions")) {
         body = {
           id: "c1",
           object: "chat.completion",
@@ -84,10 +90,20 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
     dir = mkdtempSync(join(tmpdir(), "kaiju-bifrost-"));
     const port = 18000 + Math.floor(Math.random() * 1000);
     base = `http://127.0.0.1:${port}`;
+    // KOBE-1060: as the chart renders it, empty local datasheets instead of getbifrost.ai.
+    writeFileSync(join(dir, "pricing.json"), "{}");
+    writeFileSync(join(dir, "model-parameters.json"), "{}");
     writeFileSync(
       join(dir, "config.json"),
       JSON.stringify({
         encryption_key: "env.BIFROST_ENCRYPTION_KEY",
+        framework: {
+          pricing: {
+            pricing_url: `file://${join(dir, "pricing.json")}`,
+            model_parameters_url: `file://${join(dir, "model-parameters.json")}`,
+            mcp_library_sync_interval: 0,
+          },
+        },
         client: {
           enforce_auth_on_inference: true,
           enable_logging: false,
@@ -201,6 +217,14 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
       call("/v1/chat/completions", { model, messages: [{ role: "user", content: "ping" }] }, h);
 
     const vkHeader = { "x-bf-vk": vk };
+    // KOBE-1060: without Bifrost's datasheets the member's model list still names the keyless
+    // providers' enabled models (listed by the provider itself, not by getbifrost.ai).
+    const models = (await fetch(`${base}/v1/models`, { headers: vkHeader }).then((r) =>
+      r.json(),
+    )) as { data: { id: string }[] };
+    expect(models.data.map((m) => m.id)).toEqual(
+      expect.arrayContaining(["ollama/llama-x", "kobe-vllm/qwen-x"]),
+    );
     expect((await chat("openai/gpt-x", vkHeader)).text).toContain("pong-openai");
     expect((await chat("ollama/llama-x", vkHeader)).text).toContain("pong-openai");
     expect((await chat("kobe-vllm/qwen-x", vkHeader)).text).toContain("pong-openai");

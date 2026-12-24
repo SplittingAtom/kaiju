@@ -15,6 +15,9 @@ metadata:
 data:
   config.json: |
     {{- include "kaiju.bifrostConfig" . | nindent 4 }}
+  # Empty datasheets: config.json points Bifrost here instead of getbifrost.ai (KOBE-1060).
+  pricing.json: "{}"
+  model-parameters.json: "{}"
 ---
 {{- if $b.persistence.enabled }}
 apiVersion: v1
@@ -103,6 +106,9 @@ spec:
               mountPath: /app/data/config.json
               subPath: config.json
               readOnly: true
+            - name: datasheets
+              mountPath: {{ include "kaiju.bifrostDatasheetDir" . }}
+              readOnly: true
             - name: tmp
               mountPath: /tmp
       volumes:
@@ -116,6 +122,12 @@ spec:
         - name: config
           configMap:
             name: {{ $fullname }}-bifrost
+        - name: datasheets
+          configMap:
+            name: {{ $fullname }}-bifrost
+            items:
+              - { key: pricing.json, path: pricing.json }
+              - { key: model-parameters.json, path: model-parameters.json }
         - name: tmp
           emptyDir: {}
 ---

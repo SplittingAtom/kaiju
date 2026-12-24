@@ -712,6 +712,11 @@ bifrost:
   # base_url and keyed providers a plain-http endpoint. Off: a provider key only ever goes to its
   # vendor, or over https to the endpoint it was entered with.
   allowUnsafeProviderEndpoints: false
+  # Bifrost's pricing and model-parameters datasheets from getbifrost.ai (KOBE-1060). Off: Bifrost
+  # reads empty local copies and makes no call there; Kaiju prices spend from its own catalog
+  # (Site -> Models), so only Bifrost's internal cost numbers and request-shaping hints are lost.
+  # true: Bifrost downloads both at start and every 24 h (allowed by the 443 egress rule).
+  downloadDatasheets: false
   networkPolicy:
     # Restrict Bifrost's egress to DNS and public addresses on allowedPorts (model providers).
     restrictEgress: true

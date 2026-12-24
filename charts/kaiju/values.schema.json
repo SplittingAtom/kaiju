@@ -1308,6 +1308,9 @@
         },
         "allowUnsafeProviderEndpoints": {
           "type": "boolean"
+        },
+        "downloadDatasheets": {
+          "type": "boolean"
         }
       }
     },
