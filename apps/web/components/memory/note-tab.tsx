@@ -4,16 +4,19 @@
  * section or a chat link, a sheet on phones like every tab, named by its file. KOBE-1055 (MN-3):
  * the body is the file editor over the memory API (`note-editor.tsx`): members who may change the
  * note edit, save, restore and delete it there; others read it in the same view, read-only.
- * **Edit in My memory** still leads to the notes list. Read through `/v1/memory/:id`, so access
+ * **Edit in My memory** still leads to the notes list. KOBE-1056 (MN-6): **Copy to My files**
+ * writes the saved note as an ordinary file (`copy-note.tsx`). Read through `/v1/memory/:id`, so access
  * and switches are the server's; it reads again each time the tab comes back on screen.
  */
 import { useEffect, useMemo } from "react";
 import { EditDraftStore } from "../../lib/files/editor-state";
+import { createFilesApi, type FileEntry, type FilesApi } from "../../lib/files/api";
 import { createMemoryApi, type MemoryApi, type MemoryDocDetail } from "../../lib/memory/api";
 import { MEMORY_PAGE_HREF } from "../../lib/memory/tabs";
 import { visible } from "../../lib/security/visible";
 import { fileName } from "../../lib/files/preview";
 import { IconAction } from "../shell/icon-action";
+import { CopyNoteNotice, useCopyNote } from "./copy-note";
 import { DeletedNote, NoteEditor } from "./note-editor";
 import { useNoteEditor } from "./use-note-editor";
 
@@ -28,6 +31,8 @@ export function NoteTabContent({
   shown,
   onTitle,
   api: given,
+  filesApi: givenFiles,
+  onOpenFile,
   drafts: givenDrafts,
 }: {
   readonly teamId: string;
@@ -38,6 +43,9 @@ export function NoteTabContent({
   readonly shown: boolean;
   readonly onTitle: (title: string) => void;
   readonly api?: MemoryApi | undefined;
+  readonly filesApi?: FilesApi | undefined;
+  /** Opens a file of My files in the artifact column (the copy's Open). Absent: no Open. */
+  readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
   /**
    * Where the unsaved draft lives: the session's file draft store in the app (its guards ask
    * before the tab closes or the page unloads); a store of its own otherwise.
@@ -45,6 +53,8 @@ export function NoteTabContent({
   readonly drafts?: EditDraftStore | undefined;
 }) {
   const api = useMemo(() => given ?? createMemoryApi(teamId), [given, teamId]);
+  const files = useMemo(() => givenFiles ?? createFilesApi(teamId), [givenFiles, teamId]);
+  const copy = useCopyNote(api, files);
   const ownDrafts = useMemo(() => new EditDraftStore(), []);
   const editor = useNoteEditor(api, docId, shown, givenDrafts ?? ownDrafts);
   const { note, readError, deleted } = editor;
@@ -66,6 +76,15 @@ export function NoteTabContent({
             </p>
           )}
         </div>
+        {note !== null && deleted === null && (
+          <IconAction
+            command="copy-note-to-files"
+            shortcut={null}
+            size="sm"
+            disabled={copy.state.kind === "working"}
+            onClick={() => void copy.start(docId)}
+          />
+        )}
         <IconAction
           command="my-memory"
           label="Edit in My memory"
@@ -74,6 +93,16 @@ export function NoteTabContent({
           size="sm"
         />
       </header>
+      {copy.state.kind !== "idle" && (
+        <div className="border-b p-2">
+          <CopyNoteNotice
+            state={copy.state}
+            onReplace={(path) => void copy.replace(path)}
+            onClose={copy.close}
+            onOpenFile={onOpenFile}
+          />
+        </div>
+      )}
       <div className="flex min-h-0 flex-1 flex-col overflow-auto p-3" data-kaiju-note={docId}>
         {readError !== null && (
           <p role="alert" className="text-destructive m-0 mb-2 text-sm">

@@ -411,6 +411,11 @@ prompt?, expected?}` (an empty `expected` clears it) or `{op: "delete", scenario
   from the link. What you `remember` goes to notes; durable things become memories when the user
   presses **Learn**.
 - Save durable facts and preferences the user would want next time, not conversation details.
+- **Notes or files?** A note is for durable facts and working notes about the user or the
+  project: keep `MEMORY.md` a short index and put detail in `topics/` files. Deliverables, data,
+  code and documents the user asked for go in workspace files (`/workspace`), not memory: they
+  show in My files, open in the editor and can be shared or committed. The user can turn a note
+  into a file with **Copy to My files**.
 - Never store secrets, passwords or tokens in memory.
 - If the tools are missing, memory is switched off for this team or site, or your agent version's
   memory setting is **Off**; do not simulate it with files.
