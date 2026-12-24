@@ -14,8 +14,11 @@ import type { ModelTokenSource } from "../models/types.js";
  * `mcp.json` lists only the run's effective connectors (`run.start.mcp`), each as a Streamable HTTP
  * server at mcp-proxy's per-connector URL. Upstream URLs, API keys and OAuth tokens are never here
  * (D27): the proxy resolves the user's grant and attaches the credential. Tools are `exposure:
- * hidden` except the listed ones (`direct`), so Pi registers `mcp__<server>__<tool>` for exactly
- * those and nothing else.
+ * hidden` except the listed ones, so Pi registers `mcp__<server>__<tool>` for exactly those and
+ * nothing else. The listed ones are `direct` (declared on every model call), or `deferred` when the
+ * server says so (KOBE-1067, `tool_exposure`): Pi lists the server in the system prompt and the
+ * model loads them with `tool_search` (see {@link needsToolSearch}); their calls carry the same
+ * names, so kaiju-policy asks the server about each one as before.
  *
  * The session token is not in `mcp.json`. The `Authorization` header is a Pi config command
  * (`!cat '<fixed path>'`, the same `!command` values Pi accepts for provider keys) that Pi runs
@@ -76,11 +79,21 @@ export function buildPiMcpConfig(input: {
         // to 30 min); mcp-proxy bounds every call itself, so Pi's own timeout only has to outlast it.
         timeout: MCP_CALL_TIMEOUT_SECONDS,
         exposure: "hidden",
-        toolExposure: Object.fromEntries(server.tools.map((t) => [t.name, "direct"])),
+        toolExposure: Object.fromEntries(
+          server.tools.map((t) => [t.name, server.tool_exposure ?? "direct"]),
+        ),
       },
     ]),
   );
   return `${JSON.stringify({ mcpServers, autoEnableCodemode: false }, null, 2)}\n`;
+}
+
+/** Pi's built-in `tool_search` extension (KOBE-1067): needed when any server is deferred. */
+export const TOOL_SEARCH_EXTENSION = "builtin:tool-search";
+
+/** Whether a run's connectors need `tool_search` to be reachable (any `deferred` server). */
+export function needsToolSearch(mcp: RunMcpContext | undefined): boolean {
+  return mcp?.servers.some((s) => s.tool_exposure === "deferred" && s.tools.length > 0) ?? false;
 }
 
 /**

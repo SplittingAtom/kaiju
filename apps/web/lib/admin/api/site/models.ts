@@ -28,6 +28,11 @@ export interface ModelProvider {
   readonly name: string;
   readonly baseUrl: string | null;
   readonly allowPrivateNetwork: boolean;
+  /**
+   * KOBE-1068: the gateway adds a prompt cache marker to calls that carry none (Anthropic
+   * providers only; absent from an older server).
+   */
+  readonly promptCacheAutoInject?: boolean;
   /** Whether an API key is stored; the key itself is never returned. */
   readonly keySet: boolean;
   readonly keyRevision: number;
@@ -166,6 +171,7 @@ export interface ProviderChange {
   /** A new key; null removes it (keyless kinds only). Absent: the stored key stays. */
   readonly apiKey?: string | null | undefined;
   readonly allowPrivateNetwork?: boolean | undefined;
+  readonly promptCacheAutoInject?: boolean | undefined;
 }
 
 export interface CatalogEntryInput extends CatalogPrices {
@@ -252,6 +258,7 @@ export async function updateProvider(
       base_url: change.baseUrl,
       api_key: change.apiKey,
       allow_private_network: change.allowPrivateNetwork,
+      prompt_cache_auto_inject: change.promptCacheAutoInject,
     }),
   });
   return res.ok ? { ...res, data: res.data.provider } : res;

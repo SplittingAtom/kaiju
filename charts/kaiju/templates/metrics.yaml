@@ -115,14 +115,81 @@ spec:
       scrapeTimeout: {{ $sm.scrapeTimeout | default "10s" }}
 {{- end }}
 {{- end }}
-{{- $pr := $m.prometheusRule -}}
-{{- if and (eq (toString $pr.enabled) "true") (eq .Values.postgres.mode "cnpg") }}
-{{- $t := $pr.postgresCpuThrottling | default dict -}}
-{{- $sel := printf "namespace=%q,pod=~%q,container=\"postgres\"" .Release.Namespace (printf "%s-pg-[0-9]+" $fullname) }}
+{{- $cnpgScrape := and (eq (toString ($m.cnpg | default dict).enabled) "true") (eq .Values.postgres.mode "cnpg") -}}
+{{- if and $cnpgScrape $scraperSet }}
 ---
-# Alerting and recording rules (metrics.prometheusRule, KOBE-1004; docs/metrics.md "Alerts"): CPU
-# throttling of the bundled CloudNativePG instances, from the kubelet's cAdvisor metrics. Standbys
-# replay WAL only, so a throttled instance is in practice the primary (its `pod` label names it).
+# CloudNativePG's exporter (metrics.cnpg.enabled, KOBE-1072): every instance serves cnpg_* metrics
+# on port 9187 (named `metrics`). This admits the scraper to that port only; Postgres itself (5432)
+# stays closed to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ $fullname }}-pg-metrics
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: {{ $fullname }}-pg
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        {{- include "kaiju.metricsScraperPeer" . | nindent 8 }}
+      ports:
+        - protocol: TCP
+          port: 9187
+{{- if eq (toString $sm.enabled) "true" }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ $fullname }}-pg
+  labels:
+    {{- include "kaiju.labels" . | nindent 4 }}
+    {{- with $sm.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: {{ $fullname }}-pg
+      cnpg.io/podRole: instance
+  namespaceSelector:
+    matchNames: [{{ .Release.Namespace | quote }}]
+  podMetricsEndpoints:
+    - port: metrics
+      interval: {{ $sm.interval | default "30s" }}
+      scrapeTimeout: {{ $sm.scrapeTimeout | default "10s" }}
+{{- end }}
+{{- end }}
+{{- $pr := $m.prometheusRule -}}
+{{- if eq (toString $pr.enabled) "true" }}
+{{- $ns := .Release.Namespace -}}
+{{- $cnpg := eq .Values.postgres.mode "cnpg" -}}
+{{- $on := dict -}}
+{{- range $g := list "postgresCpuThrottling" "serviceDown" "modelGatewayErrors" "listenLag" "sandboxStarts" "postgresReplication" -}}
+{{- $_ := set $on $g (ne (toString (index ($pr | default dict) $g | default dict).enabled) "false") -}}
+{{- end -}}
+{{- $t := $pr.postgresCpuThrottling | default dict -}}
+{{- $sd := $pr.serviceDown | default dict -}}
+{{- $gw := $pr.modelGatewayErrors | default dict -}}
+{{- $ll := $pr.listenLag | default dict -}}
+{{- $sb := $pr.sandboxStarts | default dict -}}
+{{- $rp := $pr.postgresReplication | default dict -}}
+{{- /* Deployment pods are <fullname>-<component>-<hash>-<suffix>; CNPG instances <fullname>-pg-<n>. */ -}}
+{{- $podRe := printf "%s-%%s-[a-z0-9]+-[a-z0-9]+" $fullname -}}
+{{- $pgSel := printf "namespace=%q,pod=~%q" $ns (printf "%s-pg-[0-9]+" $fullname) -}}
+{{- $sel := printf "%s,container=\"postgres\"" $pgSel -}}
+{{- $gwSel := printf "namespace=%q,pod=~%q" $ns (printf $podRe "model-gateway") -}}
+{{- $serverSel := printf "namespace=%q,pod=~%q" $ns (printf $podRe "server") -}}
+{{- $listenSel := printf "namespace=%q,pod=~%q,listener=\"server\"" $ns (printf $podRe "(server|scheduler)") -}}
+{{- $groups := 0 }}
+---
+# Alerting and recording rules (metrics.prometheusRule, KOBE-1004 and KOBE-1072; docs/metrics.md
+# "Alerts"). Each group can be turned off (`<group>.enabled: false`). The Postgres groups need the
+# bundled Cluster (postgres.mode=cnpg); replication also needs metrics.cnpg.enabled (its exporter).
+# The rules select Kaiju's series by `namespace` and `pod`, which the ServiceMonitor (and the usual
+# kubernetes-pods job) attach.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -134,6 +201,9 @@ metadata:
     {{- end }}
 spec:
   groups:
+    {{- if and $cnpg $on.postgresCpuThrottling }}
+    # CPU throttling of the bundled CloudNativePG instances, from the kubelet's cAdvisor metrics.
+    # Standbys replay WAL only, so a throttled instance is in practice the primary.
     - name: kaiju-postgres-cpu
       rules:
         - record: kaiju:postgres_cpu_throttled_ratio:rate5m
@@ -156,6 +226,118 @@ spec:
           annotations:
             summary: Kaiju Postgres {{ "{{" }} $labels.pod {{ "}}" }} is CPU-throttled in {{ "{{" }} $value | humanizePercentage {{ "}}" }} of periods
             description: Members see slow sends and thread reads. Raise postgres.cnpg.resources (the large tier, charts/kaiju/examples/postgres-large.yaml; docs/install.md, Postgres sizing).
+    {{- $groups = add1 $groups }}
+    {{- end }}
+    {{- if and $cnpg $cnpgScrape $on.postgresReplication }}
+    # Streaming replication of the bundled Cluster, from CloudNativePG's exporter (metrics.cnpg).
+    # Asynchronous by default (KOBE-967 HA-1): a lagging standby loses that much on a failover.
+    - name: kaiju-postgres-replication
+      rules:
+        - alert: KaijuPostgresReplicationLag
+          expr: max by (namespace, pod) (cnpg_pg_replication_lag{ {{- $pgSel -}} }) > {{ $rp.lagSeconds | default 30 }}
+          for: {{ $rp.for | default "5m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: Kaiju Postgres standby {{ "{{" }} $labels.pod {{ "}}" }} is {{ "{{" }} $value | humanizeDuration {{ "}}" }} behind the primary
+            description: A failover now would lose that much committed work (replication is asynchronous). Check the standby's node, disk and network (`kubectl cnpg status`; docs/install.md, High availability).
+        {{- if gt (int .Values.postgres.cnpg.instances) 1 }}
+        - alert: KaijuPostgresStandbysMissing
+          expr: max by (namespace) (cnpg_pg_replication_streaming_replicas{ {{- $pgSel -}} } and on (namespace, pod) cnpg_pg_replication_in_recovery{ {{- $pgSel -}} } == 0) < {{ sub (int .Values.postgres.cnpg.instances) 1 }}
+          for: {{ $rp.for | default "5m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: Kaiju Postgres primary streams to {{ "{{" }} $value {{ "}}" }} of {{ sub (int .Values.postgres.cnpg.instances) 1 }} standbys
+            description: A standby is down or not streaming, so a failover has fewer candidates. `kubectl cnpg status` names it (docs/install.md, High availability).
+        {{- end }}
+    {{- $groups = add1 $groups }}
+    {{- end }}
+    {{- if $on.serviceDown }}
+    # Each Kaiju Deployment's /metrics targets (`up`, set by Prometheus itself).
+    - name: kaiju-services
+      rules:
+        {{- range $c := include "kaiju.metricsComponents" $ | fromJsonArray }}
+        - alert: KaijuServiceDown
+          expr: (sum(up{namespace={{ $ns | quote }},pod=~{{ printf $podRe $c | quote }}}) or vector(0)) < 1
+          for: {{ $sd.for | default "5m" }}
+          labels:
+            severity: critical
+            component: {{ $c }}
+          annotations:
+            summary: Kaiju {{ $c }} has no reachable metrics target
+            description: Every {{ $c }} pod is down, not ready or not scraped. `kubectl get pods -l app.kubernetes.io/component={{ $c }}` and its logs; if pods are fine, check metrics.scraper and the ServiceMonitor (docs/metrics.md).
+        {{- end }}
+        - alert: KaijuTargetDown
+          expr: up{namespace={{ $ns | quote }},pod=~{{ printf $podRe (printf "(%s)" (include "kaiju.metricsComponents" $ | fromJsonArray | join "|")) | quote }}} == 0
+          for: {{ $sd.podFor | default "15m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: Kaiju pod {{ "{{" }} $labels.pod {{ "}}" }} does not answer its metrics scrape
+            description: One replica is unreachable while others may serve. Check the pod's readiness, restarts and logs.
+    {{- $groups = add1 $groups }}
+    {{- end }}
+    {{- if $on.modelGatewayErrors }}
+    # The model gateway's own answers (health probes excluded): 5xx is Bifrost or a provider failing.
+    - name: kaiju-model-gateway
+      rules:
+        - record: kaiju:model_gateway_5xx_ratio:rate10m
+          expr: sum(rate(kaiju_http_requests_total{ {{- $gwSel -}} ,route!="/healthz",status=~"5.."}[10m])) / sum(rate(kaiju_http_requests_total{ {{- $gwSel -}} ,route!="/healthz"}[10m]))
+        - alert: KaijuModelGateway5xx
+          expr: kaiju:model_gateway_5xx_ratio:rate10m > {{ $gw.ratio | default 0.05 }} and on () sum(increase(kaiju_http_requests_total{ {{- $gwSel -}} ,route!="/healthz",status=~"5.."}[10m])) >= {{ $gw.minErrors | default 5 }}
+          for: {{ $gw.for | default "10m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: Kaiju's model gateway answers {{ "{{" }} $value | humanizePercentage {{ "}}" }} of requests with 5xx
+            description: Members' model calls fail. `kaiju_model_errors_total` by provider and reason shows which provider; check Bifrost's logs and the provider's status (Site console, Models and providers).
+    {{- $groups = add1 $groups }}
+    {{- end }}
+    {{- if $on.listenLag }}
+    # Postgres LISTEN/NOTIFY delivery on the server and scheduler: the ping NOTIFY each LISTEN
+    # connection sends itself every 30 s, until heard (kaiju_listen_lag_seconds).
+    - name: kaiju-listen
+      rules:
+        - record: kaiju:listen_lag_seconds:p95_10m
+          expr: histogram_quantile(0.95, sum by (namespace, pod, le) (rate(kaiju_listen_lag_seconds_bucket{ {{- $listenSel -}} }[10m])))
+        - alert: KaijuListenLag
+          expr: kaiju:listen_lag_seconds:p95_10m > {{ $ll.p95Seconds | default 1 }}
+          for: {{ $ll.for | default "10m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: Kaiju {{ "{{" }} $labels.pod {{ "}}" }} hears Postgres notifications {{ "{{" }} $value | humanizeDuration {{ "}}" }} late (p95)
+            description: Streamed events, approvals and sandbox hints reach members late. Usually the notify queue lock under write load or a saturated primary (KaijuPostgresCPUThrottling); see docs/metrics.md, Alerts.
+    {{- $groups = add1 $groups }}
+    {{- end }}
+    {{- if $on.sandboxStarts }}
+    # Sandbox starts and wakes, on the server (the replica that started them).
+    - name: kaiju-sandboxes
+      rules:
+        - record: kaiju:sandbox_wake_seconds:p95_1h
+          expr: histogram_quantile(0.95, sum by (le) (rate(kaiju_sandbox_wake_duration_seconds_bucket{ {{- $serverSel -}} }[1h])))
+        - alert: KaijuSandboxStartFailures
+          expr: sum(increase(kaiju_sandbox_wakes_total{ {{- $serverSel -}} ,outcome="failed"}[30m])) >= {{ $sb.failures | default 3 }}
+          for: {{ $sb.for | default "5m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ "{{" }} $value | humanize {{ "}}" }} sandbox starts or wakes failed in 30 minutes"
+            description: Members' runs cannot start. The failed run's error and the server logs give the reason (isolation runtime, image pull, volume, node capacity); docs/install.md, Sandboxes.
+        - alert: KaijuSandboxWakeSlow
+          expr: kaiju:sandbox_wake_seconds:p95_1h > {{ $sb.wakeP95Seconds | default 20 }} and on () sum(increase(kaiju_sandbox_wake_duration_seconds_count{ {{- $serverSel -}} }[1h])) >= {{ $sb.minWakes | default 5 }}
+          for: {{ $sb.wakeFor | default "15m" }}
+          labels:
+            severity: warning
+          annotations:
+            summary: Sandbox wakes take {{ "{{" }} $value | humanizeDuration {{ "}}" }} at p95, over the {{ $sb.wakeP95Seconds | default 20 }} s budget
+            description: Members wait at the start of a run. Check node image caches (pinned sandbox image), volume attach times and node CPU (docs/metrics.md, Alerts).
+    {{- $groups = add1 $groups }}
+    {{- end }}
+    {{- if eq $groups 0 }}
+    {{- fail "metrics.prometheusRule.enabled turns on no rule group: every group is off or needs postgres.mode=cnpg (and metrics.cnpg for replication)" }}
+    {{- end }}
 {{- end }}
 {{- $gd := $m.grafanaDashboard -}}
 {{- if eq (toString $gd.enabled) "true" }}

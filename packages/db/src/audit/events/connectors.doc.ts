@@ -143,6 +143,10 @@ export const CONNECTORS_EVENT_DOCS = {
     fields: "`connectorId`, `name`, `reason`",
     when: "The refresh began not checking a connector's MCP Apps templates while its tools were checked (KOBE-433): resources/list failed, an outdated proxy, a failed write. Site admins are emailed and see it on the connector page. System actor",
   },
+  "mcp.connector.tool_exposure_set": {
+    fields: "`connectorId`, `name`, `previous`, `toolExposure` (auto, direct, deferred)",
+    when: "A site admin set how a connector's tools reach the model (KOBE-1067): Automatic (deferred above 15 tools), Direct or Deferred (found through `tool_search`); recorded only on a change",
+  },
   "mcp.connector.updated": {
     fields:
       "`connectorId`, `name`, `changed` (name, url, iconUrl, authKind, status, credentialSource), `previousName?`",

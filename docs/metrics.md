@@ -24,6 +24,7 @@ of its own (node disk, volumes, clocks, scrape targets): see the install guide's
 | `metrics.serviceMonitor.enabled`    | `false` | A `monitoring.coreos.com/v1` ServiceMonitor (Prometheus Operator CRDs needed); `interval`, `scrapeTimeout`, `labels`. |
 | `metrics.grafanaDashboard.enabled`  | `false` | The starter dashboard as a ConfigMap labelled `grafana_dashboard: "1"` for Grafana's sidecar (`namespace`, `labels`). |
 | `metrics.bifrost.enabled`           | `false` | Lets the scraper read Bifrost's own `/metrics` ([below](#bifrost)).                                                   |
+| `metrics.cnpg.enabled`              | `false` | Lets the scraper read CloudNativePG's exporter (port 9187) on the bundled Postgres ([below](#cloudnativepg)).         |
 
 **Default deny.** The NetworkPolicy `<release>-metrics` selects every metrics-serving pod and admits
 `metrics.port` only from the configured scraper. With no scraper selector it admits nobody (the
@@ -80,6 +81,8 @@ that discovers the Services' `metrics` port:
       replacement: kaiju-$1
     - source_labels: [__meta_kubernetes_namespace]
       target_label: namespace
+    - source_labels: [__meta_kubernetes_pod_name]
+      target_label: pod # the alert rules select by namespace and pod
   # authorization: { credentials_file: /etc/prometheus/kaiju-token } # with bearerTokenSecret
 ```
 
@@ -100,6 +103,14 @@ source build may protect `/metrics` behind that login (Basic auth only). The Ser
 credentials, so the scrape may get 401. Check with a one-off scrape before relying on it; if it is
 protected, Kaiju cannot hand Bifrost's admin password to the scraper, and the shim's metrics are
 the supported source.
+
+### CloudNativePG
+
+With `postgres.mode=cnpg`, every Postgres instance runs CloudNativePG's exporter on port 9187
+(`cnpg_*`: replication, WAL, backups, connections; the operator's default queries).
+`metrics.cnpg.enabled: true` admits the scraper to that port (NetworkPolicy `<release>-pg-metrics`;
+Postgres' own port stays closed to it) and, with `serviceMonitor.enabled`, adds a PodMonitor
+`<release>-pg` (port `metrics`, same interval and labels). The replication alerts need it.
 
 ## Metric reference
 
@@ -145,6 +156,7 @@ Counters only appear once they have counted something.
 | `kaiju_db_pool_connections`                       | gauge     | pool, state (`in_use` \| `idle`)                         | server, scheduler, egress, gw    | at scrape time (pools: `main`, `events` on the server, `rate` on the gateway)                                                                                                                                                                                      |
 | `kaiju_db_pool_waiting_clients`                   | gauge     | pool                                                     | server, scheduler, egress, gw    | at scrape time: queries waiting for a connection                                                                                                                                                                                                                   |
 | `kaiju_listen_reconnects_total`                   | counter   | listener (`server` \| `egress-proxy` \| `model-gateway`) | all with LISTEN                  | a Postgres LISTEN connection is re-established after a loss                                                                                                                                                                                                        |
+| `kaiju_listen_lag_seconds`                        | histogram | listener (`server`)                                      | server, scheduler                | every LISTEN ping (30 s): from the NOTIFY the connection sends itself until it is heard (notify-queue lock, backlog, event loop); an echo missing after 10 s is recorded as 10 s                                                                                   |
 | `kaiju_job_runs_total`                            | counter   | task, outcome (`ok` \| `failed`)                         | server, scheduler                | a background job pass ends (`retention`, `audit-pii`, `scheduler`, `memory-reminders`, `memory-learn-sweep`, `team-reconcile`, `site-gauges`, `workspace-deletion`, the skill and eval sweeps)                                                                     |
 | `kaiju_job_duration_seconds`                      | histogram | task                                                     | server, scheduler                | same                                                                                                                                                                                                                                                               |
 
@@ -164,36 +176,78 @@ tokens per model per day `sum by (model) (increase(kaiju_model_tokens_total[1d])
 
 ## Alerts
 
-`metrics.prometheusRule.enabled` (off by default; needs the Prometheus Operator's CRDs and
-`postgres.mode=cnpg`) adds a PrometheusRule for the bundled CloudNativePG instances (KOBE-1004).
-It reads the kubelet's cAdvisor metrics (`container_cpu_cfs_throttled_periods_total`,
-`container_cpu_cfs_periods_total`, `container_cpu_usage_seconds_total` of the `postgres` container
-in the `<release>-pg-<n>` pods), which kube-prometheus-stack scrapes by default; Kaiju's own
-`/metrics` are not involved. Its labels are `metrics.prometheusRule.labels`, or
-`metrics.serviceMonitor.labels` when empty (your Prometheus' `ruleSelector`, e.g. `release`).
+`metrics.prometheusRule.enabled` (off by default; needs the Prometheus Operator's CRDs) adds one
+PrometheusRule with the groups below (KOBE-1004, KOBE-1072). Each group has its own `enabled`
+(default `true` once the rule is on) and its thresholds under `metrics.prometheusRule.<group>`.
+The Postgres groups need `postgres.mode=cnpg` and are left out with an external Postgres (alert on
+its host and replication there instead); replication also needs [`metrics.cnpg.enabled`](#cloudnativepg).
+Its labels are `metrics.prometheusRule.labels`, or `metrics.serviceMonitor.labels` when empty
+(your Prometheus' `ruleSelector`, e.g. `release`). The rules select Kaiju's series by `namespace`
+and `pod` (`<release>-<component>-…`), which the ServiceMonitor attaches; with your own scrape
+job, keep those two labels.
 
 ```yaml
 metrics:
+  cnpg: { enabled: true } # for postgresReplication
   prometheusRule:
     enabled: true
-    postgresCpuThrottling: { warning: 0.1, critical: 0.25, for: 15m } # the defaults
+    # the defaults:
+    postgresCpuThrottling: { enabled: true, warning: 0.1, critical: 0.25, for: 15m }
+    serviceDown: { enabled: true, for: 5m, podFor: 15m }
+    modelGatewayErrors: { enabled: true, ratio: 0.05, minErrors: 5, for: 10m }
+    listenLag: { enabled: true, p95Seconds: 1, for: 10m }
+    sandboxStarts:
+      { enabled: true, failures: 3, for: 5m, wakeP95Seconds: 20, minWakes: 5, wakeFor: 15m }
+    postgresReplication: { enabled: true, lagSeconds: 30, for: 5m }
 ```
 
-| Rule                                        | Kind      | Meaning                                                                       |
-| ------------------------------------------- | --------- | ----------------------------------------------------------------------------- |
-| `kaiju:postgres_cpu_throttled_ratio:rate5m` | recording | share of CFS periods in which the instance was throttled, per pod, over 5 min |
-| `kaiju:postgres_cpu_usage_cores:rate5m`     | recording | CPU cores used, per pod, over 5 min (compare with `postgres.cnpg.resources`)  |
-| `KaijuPostgresCPUThrottling`                | warning   | throttled share above `warning` (10 %) for `for` (15 min)                     |
-| `KaijuPostgresCPUThrottlingHigh`            | critical  | throttled share above `critical` (25 %) for `for`                             |
+| Rule (group)                                             | Expression (simplified)                                                                        | Threshold (default)                                    | What to do                                                                                                                                                                                                  |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `KaijuPostgresCPUThrottling` (postgresCpuThrottling)     | `kaiju:postgres_cpu_throttled_ratio:rate5m > warning`                                          | 10 % of CFS periods, 15 min; warning                   | Plan the large tier (`charts/kaiju/examples/postgres-large.yaml`, [install.md](install.md#postgres-sizing)).                                                                                                |
+| `KaijuPostgresCPUThrottlingHigh` (postgresCpuThrottling) | `kaiju:postgres_cpu_throttled_ratio:rate5m > critical`                                         | 25 %, 15 min; critical                                 | Members see slow sends: move to the large tier now.                                                                                                                                                         |
+| `KaijuPostgresReplicationLag` (postgresReplication)      | `max by (pod) (cnpg_pg_replication_lag) > lagSeconds`                                          | 30 s, 5 min; warning                                   | A failover now loses that much. Check the standby's node, disk and network; `kubectl cnpg status` ([install.md](install.md#high-availability-cloudnativepg)).                                               |
+| `KaijuPostgresStandbysMissing` (postgresReplication)     | primary's `cnpg_pg_replication_streaming_replicas < instances - 1` (only with `instances` > 1) | any missing standby, 5 min; warning                    | A standby is down or not streaming: `kubectl cnpg status` names it; check its pod and volume.                                                                                                               |
+| `KaijuServiceDown` (serviceDown), one per component      | `(sum(up{pod=~"<release>-<component>-…"}) or vector(0)) < 1`                                   | no target up, 5 min; critical                          | Every pod of that Deployment is down, unready or unscraped: `kubectl get pods -l app.kubernetes.io/component=<c>`, logs, events. If the pods are fine, check `metrics.scraper` and the ServiceMonitor.      |
+| `KaijuTargetDown` (serviceDown)                          | `up{pod=~"<release>-(web\|server\|…)-…"} == 0`                                                 | one pod, 15 min (`podFor`); warning                    | One replica is unreachable while others serve: readiness, restarts, logs of that pod.                                                                                                                       |
+| `KaijuModelGateway5xx` (modelGatewayErrors)              | `kaiju:model_gateway_5xx_ratio:rate10m > ratio and 5xx increase[10m] >= minErrors`             | 5 % and at least 5 errors in 10 min, 10 min; warning   | Model calls fail for members. `kaiju_model_errors_total` by provider and reason names the provider; check Bifrost's logs and the provider (Site console, Models and providers).                             |
+| `KaijuListenLag` (listenLag)                             | `kaiju:listen_lag_seconds:p95_10m > p95Seconds`                                                | p95 1 s per pod, 10 min; warning                       | Streamed events, approvals and hints arrive late. Usually a saturated primary (see the throttling alerts) or the notify queue under heavy writes; check `pg_stat_activity` for `Lock` waits on the primary. |
+| `KaijuSandboxStartFailures` (sandboxStarts)              | `sum(increase(kaiju_sandbox_wakes_total{outcome="failed"}[30m])) >= failures`                  | 3 in 30 min, 5 min; warning                            | Runs cannot start. The failed runs' errors and the server logs give the reason: isolation runtime, image pull (pinned sandbox image), volume attach, node capacity ([install.md](install.md#sandboxes)).    |
+| `KaijuSandboxWakeSlow` (sandboxStarts)                   | `kaiju:sandbox_wake_seconds:p95_1h > wakeP95Seconds and wakes[1h] >= minWakes`                 | p95 20 s with at least 5 wakes in 1 h, 15 min; warning | Members wait at the start of runs: node image caches, Longhorn/volume attach times, node CPU.                                                                                                               |
 
-Why these numbers: on the default 2-CPU pod KOBE-979 measured 3-4 % of periods throttled at 30
-concurrent sessions (send p95 169 ms) and about 30 % at 60 (send p95 1.7 s, thread reads near
-0.9 s). 10 % is well above a healthy 30-session load and well before members notice; 25 % is just
-under the level where sends took ten times longer. Standbys only replay WAL, so a throttled
-instance is in practice the primary (the alert's `pod` label names it; `kubectl cnpg status`
-shows which is primary). Act on either by moving to the large tier
-(`charts/kaiju/examples/postgres-large.yaml`, [install.md](install.md#postgres-sizing)). For an
-external Postgres the rule is refused: alert on its host's CPU instead.
+Recording rules: `kaiju:postgres_cpu_throttled_ratio:rate5m` and
+`kaiju:postgres_cpu_usage_cores:rate5m` (per instance, from the kubelet's cAdvisor metrics of the
+`postgres` container in the `<release>-pg-<n>` pods, which kube-prometheus-stack scrapes by
+default), `kaiju:model_gateway_5xx_ratio:rate10m`, `kaiju:listen_lag_seconds:p95_10m` (per pod) and
+`kaiju:sandbox_wake_seconds:p95_1h`.
+
+Why these numbers:
+
+- **Postgres CPU.** On the default 2-CPU pod KOBE-979 measured 3-4 % of periods throttled at 30
+  concurrent sessions (send p95 169 ms) and about 30 % at 60 (send p95 1.7 s, thread reads near
+  0.9 s). 10 % is well above a healthy 30-session load and well before members notice; 25 % is
+  just under the level where sends took ten times longer. Standbys only replay WAL, so a throttled
+  instance is in practice the primary (the alert's `pod` label names it).
+- **Replication lag.** Replication is asynchronous (KOBE-967 HA-1), so the lag is what a failover
+  would lose. CloudNativePG reports 0 while a standby has replayed everything it received, so a
+  healthy standby on the cluster network sits at 0 to a few seconds; 30 s held for 5 minutes is a
+  standby that has stopped keeping up, not a burst.
+- **Service down.** `for: 5m` outlasts a rolling update (a new pod is ready within about a minute)
+  and a node drain; `or vector(0)` also fires when the Deployment has no pod at all, which a plain
+  `up == 0` misses. A single pod gets 15 minutes, since the others still serve.
+- **Model gateway 5xx.** The 2027-01 baseline (KOBE-1049, `docs/perf/baseline-2027-01.md`): 820
+  model calls in 7 days, all `ok`, so any sustained 5xx share is a fault. 5 % for 10 minutes is a
+  provider or Bifrost outage, not one bad request; `minErrors` keeps a quiet install (a few calls
+  an hour) from alerting on a single 502. Health probes are not counted.
+- **LISTEN lag.** Healthy delivery is milliseconds (hints are flushed every 20 ms, KOBE-979; the
+  first streamed event's p95 was 221 ms end to end at 30 sessions). Before KOBE-966's fix, notify
+  lock waits over 1 s at 30 sessions were the degraded state members noticed; p95 above 1 s for
+  10 minutes is that again. The ping runs every 30 s per pod, so 10 minutes is 20 samples.
+- **Sandbox starts.** The baseline had no failed wake in 7 days (17 wakes). Three in 30 minutes is
+  a pattern, not one unlucky node; Prometheus' `increase()` does not count a series' first sample,
+  so the first failure after a server restart only shows from the second. The wake budget is p95
+  under 20 s (KOBE-525; measured mean 13 s); the finer buckets of KOBE-1049 (2.5 s steps from 5
+  to 20 s) make that p95 resolvable. With fewer than 5 wakes an hour one slow wake would be the
+  p95, so the alert waits for enough of them.
 
 ## Starter dashboard
 

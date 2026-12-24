@@ -1,6 +1,7 @@
 import {
   CAPABILITY_GIT,
   CAPABILITY_MCP,
+  CAPABILITY_MCP_DEFERRED,
   type RunStartFrame,
   type ServerToSandboxFrame,
 } from "@kaiju/protocol/sandbox-wire";
@@ -135,8 +136,23 @@ export async function prepareRunStart(
   if (!host.hasCapability(CAPABILITY_MCP)) {
     const { mcp: _mcp, ...rest } = out as RunStartFrame;
     out = rest as ServerToSandboxFrame;
+  } else if (!host.hasCapability(CAPABILITY_MCP_DEFERRED)) {
+    // KOBE-1067: an older agent's strict schema refuses `tool_exposure`; it keeps every tool direct.
+    out = withoutToolExposure(out as RunStartFrame) as ServerToSandboxFrame;
   }
   return out;
+}
+
+/** The start with every connector `direct` (no `tool_exposure`), for agents before KOBE-1067. */
+export function withoutToolExposure(frame: RunStartFrame): RunStartFrame {
+  if (frame.mcp === undefined) return frame;
+  return {
+    ...frame,
+    mcp: {
+      ...frame.mcp,
+      servers: frame.mcp.servers.map(({ tool_exposure: _exposure, ...server }) => server),
+    },
+  };
 }
 
 /**

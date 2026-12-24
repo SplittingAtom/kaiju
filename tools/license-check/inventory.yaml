@@ -147,7 +147,7 @@ sections:
     rows:
       - id: node-image
         component: Node.js official image (`node`)
-        version: 24-slim (services, web) and 22-trixie-slim (sandbox build stages and the node binary in the sandbox), both digest-pinned
+        version: 24-slim (services, web) and 24-trixie-slim (sandbox build stages and the node binary in the sandbox), both digest-pinned
         license: MIT
         use: bundled (base image; Node.js runs Kaiju's services)
         where: images web, server, mcp-proxy, egress-proxy, model-gateway, sandbox
@@ -322,6 +322,45 @@ sections:
           KOBE-464 notebooks: jupyter_client and ipykernel talk over ZeroMQ (ipc transport, unix
           sockets only). pyzmq bundles libzmq (MPL-2.0) and libsodium (ISC); both are in the
           allowed family.
+      - id: scipy-sklearn-native-libs
+        component: Native libraries bundled in the scipy and scikit-learn wheels (scipy.libs, scikit_learn.libs)
+        version: as shipped in scipy 1.18.1 and scikit-learn 1.10.0
+        license: BSD-3-Clause AND GPL-3.0-or-later WITH GCC-exception-3.1
+        use: linked (by scipy and scikit-learn)
+        where: sandbox image
+        link: https://github.com/scipy/scipy/blob/main/LICENSES_bundled.txt
+        images: []
+        pending: gate review
+        reason: >-
+          KOBE-1071 analysis bundle. scipy bundles its own OpenBLAS build (libscipy_openblas,
+          BSD-3-Clause) with libgfortran and libquadmath, and scikit-learn bundles libgomp (OpenMP):
+          GPL-3.0 with the GCC Runtime Library Exception, which permits use in non-GPL programs.
+          The same libraries (numpy's copies) are approved in wheel-native-libs.
+      - id: pypdfium2-native-libs
+        component: PDFium and its dependencies, bundled in the pypdfium2 wheel (pypdfium2_raw/libpdfium.so)
+        version: PDFium 8216, as shipped in pypdfium2 5.16.0
+        license: BSD-3-Clause AND Apache-2.0 AND FTL AND Unicode-3.0 AND IJG AND Zlib AND libpng-2.0 AND libtiff AND MIT AND BSD-2-Clause AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0) AND CC-BY-4.0
+        use: linked (by pypdfium2, pdfplumber's renderer)
+        where: sandbox image
+        link: https://github.com/pypdfium2-team/pypdfium2/tree/main/BUILD_LICENSES
+        images: []
+        pending: gate review
+        reason: >-
+          KOBE-1071 (pdfplumber). PDFium (BSD-3-Clause) statically built with FreeType (FTL),
+          ICU (Unicode-3.0), libjpeg-turbo (IJG, BSD-3-Clause, Zlib), libpng, libtiff, lcms2 (MIT),
+          OpenJPEG (BSD-2-Clause), Anti-Grain Geometry 2.3 (permissive), Abseil, Highway, simdutf
+          and fast_float (Apache-2.0 or MIT), dragonbox (Apache-2.0 WITH LLVM-exception OR
+          BSL-1.0), llvm-libc (Apache-2.0 WITH LLVM-exception) and zlib; CC-BY-4.0 covers
+          pypdfium2's documentation and data files. All permissive, none copyleft; the wheel ships
+          every licence text in its dist-info.
+      - id: cryptography-openssl
+        component: OpenSSL, statically linked into the cryptography wheel (_rust.abi3.so)
+        version: OpenSSL 4.1.1, as shipped in cryptography 51.0.1
+        license: Apache-2.0
+        use: linked (by cryptography, which pdfminer.six uses for encrypted PDFs)
+        where: sandbox image
+        link: https://github.com/openssl/openssl/blob/master/LICENSE.txt
+        images: []
 
   - id: chart
     title: Chart and cluster components
@@ -357,7 +396,7 @@ sections:
           Checked at v1.0.4: a single LICENSE (Apache-2.0) at the repository root, no NOTICE.
       - id: gvisor
         component: gVisor (runsc)
-        version: 20260928.0 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh)
+        version: 20261123.2 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh)
         license: Apache-2.0
         use: separate process (container runtime, cluster prerequisite)
         where: every node; RuntimeClass handler runsc

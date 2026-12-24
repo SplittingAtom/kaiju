@@ -17,13 +17,18 @@ default), **external** (operated by the site, not shipped by Kaiju), **dev-only*
 
 ## Pending gate review
 
-Nothing is pending: every component outside the allowed family has Chris's approval.
+Outside the allowed family and not decided yet; every gate review clears this list with
+Chris (`pnpm license:gate` fails while it is not empty):
+
+- Native libraries bundled in the scipy and scikit-learn wheels (scipy.libs, scikit_learn.libs) as shipped in scipy 1.18.1 and scikit-learn 1.10.0 (BSD-3-Clause AND GPL-3.0-or-later WITH GCC-exception-3.1): KOBE-1071 analysis bundle. scipy bundles its own OpenBLAS build (libscipy_openblas, BSD-3-Clause) with libgfortran and libquadmath, and scikit-learn bundles libgomp (OpenMP): GPL-3.0 with the GCC Runtime Library Exception, which permits use in non-GPL programs. The same libraries (numpy's copies) are approved in wheel-native-libs.
+- PDFium and its dependencies, bundled in the pypdfium2 wheel (pypdfium2_raw/libpdfium.so) PDFium 8216, as shipped in pypdfium2 5.16.0 (BSD-3-Clause AND Apache-2.0 AND FTL AND Unicode-3.0 AND IJG AND Zlib AND libpng-2.0 AND libtiff AND MIT AND BSD-2-Clause AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0) AND CC-BY-4.0): KOBE-1071 (pdfplumber). PDFium (BSD-3-Clause) statically built with FreeType (FTL), ICU (Unicode-3.0), libjpeg-turbo (IJG, BSD-3-Clause, Zlib), libpng, libtiff, lcms2 (MIT), OpenJPEG (BSD-2-Clause), Anti-Grain Geometry 2.3 (permissive), Abseil, Highway, simdutf and fast_float (Apache-2.0 or MIT), dragonbox (Apache-2.0 WITH LLVM-exception OR BSL-1.0), llvm-libc (Apache-2.0 WITH LLVM-exception) and zlib; CC-BY-4.0 covers pypdfium2's documentation and data files. All permissive, none copyleft; the wheel ships every licence text in its dist-info.
+- pypdfium2 5.16.0 (BSD-3-Clause, Apache-2.0, dependency licenses, exception in images/sandbox/license-exceptions.json): pdfplumber's PDF renderer (KOBE-1071). Its own code is Apache-2.0 OR BSD-3-Clause; the label is not SPDX because the wheel also ships libpdfium.so (PDFium, BSD-3-Clause) with its statically built dependencies and their licence files (FreeType FTL, ICU Unicode-3.0, libjpeg-turbo IJG/BSD-3-Clause/Zlib, libpng, libtiff, lcms2 MIT, OpenJPEG BSD-2-Clause, Anti-Grain Geometry 2.3 permissive, Abseil/Highway/simdutf/fast_float Apache-2.0 or MIT, dragonbox Apache-2.0 WITH LLVM-exception OR BSL-1.0, llvm-libc Apache-2.0 WITH LLVM-exception, zlib) and CC-BY-4.0 for documentation/data files. All permissive, none copyleft; see the inventory row pypdfium2-native-libs.
 
 ## Web and services: npm packages (pnpm workspace)
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-940 packages, 662 of them shipped in an image.
+934 packages, 658 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -218,9 +223,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @lezer/yaml | 1.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/@lezer/yaml@1.0.4/LICENSE) |
 | @marijn/find-cluster-break | 1.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/@marijn/find-cluster-break@1.0.4/LICENSE) |
 | @mermaid-js/parser | 2.0.1 | MIT | linked, bundled | web | [license](https://unpkg.com/@mermaid-js/parser@2.0.1/LICENSE) |
-| @modelcontextprotocol/client | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/client@2.3.1/LICENSE) |
 | @modelcontextprotocol/client | 2.5.0 | Apache-2.0 | linked, bundled | mcp-proxy | [license](https://unpkg.com/@modelcontextprotocol/client@2.5.0/LICENSE) |
-| @modelcontextprotocol/core | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/core@2.3.1/LICENSE) |
 | @modelcontextprotocol/core | 2.5.0 | Apache-2.0 | linked, bundled | mcp-proxy | [license](https://unpkg.com/@modelcontextprotocol/core@2.5.0/LICENSE) |
 | @modelcontextprotocol/ext-apps | 2.0.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/ext-apps@2.0.4/LICENSE) |
 | @modelcontextprotocol/server | 2.5.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/server@2.5.0/LICENSE) |
@@ -263,7 +266,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/semantic-conventions@1.43.0/LICENSE) |
 | @oxc-project/types | 0.156.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@oxc-project/types@0.156.0/LICENSE) |
 | @peculiar/asn1-android | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-android@2.10.0/LICENSE) |
-| @peculiar/asn1-asym-key | 2.10.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/asn1-asym-key@2.10.0/LICENSE) |
 | @peculiar/asn1-cms | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-cms@2.10.0/LICENSE) |
 | @peculiar/asn1-csr | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-csr@2.10.0/LICENSE) |
 | @peculiar/asn1-ecc | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-ecc@2.10.0/LICENSE) |
@@ -273,11 +275,9 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @peculiar/asn1-rsa | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-rsa@2.10.0/LICENSE) |
 | @peculiar/asn1-schema | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-schema@2.10.0/LICENSE) |
 | @peculiar/asn1-x509-attr | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-x509-attr@2.10.0/LICENSE) |
-| @peculiar/asn1-x509-post-quantum | 2.10.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/asn1-x509-post-quantum@2.10.0/LICENSE) |
 | @peculiar/asn1-x509 | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-x509@2.10.0/LICENSE) |
 | @peculiar/utils | 2.0.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/utils@2.0.3/LICENSE) |
 | @peculiar/x509 | 1.14.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/x509@1.14.3/LICENSE) |
-| @peculiar/x509 | 2.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/x509@2.1.0/LICENSE) |
 | @pinojs/redact | 0.4.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/@pinojs/redact@0.4.0/LICENSE) |
 | @radix-ui/number | 1.1.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/number@1.1.3/LICENSE) |
 | @radix-ui/primitive | 1.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/primitive@1.2.0/LICENSE) |
@@ -358,7 +358,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @rolldown/pluginutils | 1.0.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@rolldown/pluginutils@1.0.1/LICENSE) |
 | @simplewebauthn/browser | 13.3.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@simplewebauthn/browser@13.3.0/LICENSE.md) |
 | @simplewebauthn/server | 13.3.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@simplewebauthn/server@13.3.3/LICENSE.md) |
-| @simplewebauthn/server | 14.0.3 | MIT | linked, bundled | server | [license](https://unpkg.com/@simplewebauthn/server@14.0.3/LICENSE.md) |
 | @smithy/core | 3.41.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/core@3.41.0/LICENSE) |
 | @smithy/core | 3.43.3 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/core@3.43.3/LICENSE) |
 | @smithy/credential-provider-imds | 4.6.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/credential-provider-imds@4.6.0/LICENSE) |
@@ -978,7 +977,7 @@ Documented exceptions (`tools/license-check/license-exceptions.json`):
 
 What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-sandbox`): the Python data stack (`images/sandbox/requirements.txt`), Pi and its dependencies (`images/sandbox/pi/package-lock.json`), kaiju-sandbox-agent's production dependencies and the npm CLI. The committed report is `images/sandbox/third-party-licenses.json`; CI `sandbox-image` compares it with the built image and runs the policy check on it.
 
-312 packages, 312 of them shipped in an image.
+333 packages, 333 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -1076,17 +1075,20 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | brace-expansion | 5.1.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/brace-expansion/v/5.1.2) |
 | buffer-equal-constant-time | 1.0.1 | BSD-3-Clause | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/buffer-equal-constant-time/v/1.0.1) |
 | cacache | 21.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/cacache/v/21.0.1) |
+| cffi | 2.1.1 | MIT-0 | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/cffi/2.1.1/) |
 | chalk | 5.6.2 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/chalk/v/5.6.2) |
 | chalk | 6.0.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/chalk/v/6.0.0) |
 | charset-normalizer | 3.5.2 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/charset-normalizer/3.5.2/) |
 | chownr | 3.0.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/chownr/v/3.0.0) |
 | ci-info | 4.4.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/ci-info/v/4.4.0) |
 | cidr-regex | 6.0.0 | BSD-2-Clause | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/cidr-regex/v/6.0.0) |
+| cloudpickle | 3.1.3 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/cloudpickle/3.1.3/) |
 | cmd-shim | 9.0.2 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/cmd-shim/v/9.0.2) |
 | comm | 0.2.3 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/comm/0.2.3/) |
 | common-ancestor-path | 2.0.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/common-ancestor-path/v/2.0.0) |
 | contourpy | 1.4.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/contourpy/1.4.0/) |
 | cross-spawn | 7.1.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/cross-spawn/v/7.1.2) |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/cryptography/51.0.1/) |
 | cssesc | 3.0.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/cssesc/v/3.0.0) |
 | cycler | 0.12.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/cycler/0.12.1/) |
 | data-uri-to-buffer | 4.0.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/data-uri-to-buffer/v/4.0.1) |
@@ -1105,6 +1107,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | fetch-blob | 3.2.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/fetch-blob/v/3.2.0) |
 | fonttools | 4.66.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/fonttools/4.66.1/) |
 | formdata-polyfill | 4.0.10 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/formdata-polyfill/v/4.0.10) |
+| formulaic | 1.2.2 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/formulaic/1.2.2/) |
 | fs-minipass | 3.0.3 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/fs-minipass/v/3.0.3) |
 | gaxios | 7.3.1 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/gaxios/v/7.3.1) |
 | gcp-metadata | 8.1.2 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/gcp-metadata/v/8.1.2) |
@@ -1125,6 +1128,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | ignore | 7.0.8 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/ignore/v/7.0.8) |
 | ini | 7.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/ini/v/7.0.0) |
 | init-package-json | 9.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/init-package-json/v/9.0.0) |
+| interface_meta | 2.0.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/interface_meta/2.0.1/) |
 | ip-address | 10.7.5 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/ip-address/v/10.7.5) |
 | ipykernel | 7.4.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/ipykernel/7.4.0/) |
 | ipython_pygments_lexers | 1.1.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/ipython_pygments_lexers/1.1.1/) |
@@ -1134,6 +1138,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | isexe | 4.0.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/isexe/v/4.0.0) |
 | jedi | 0.20.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/jedi/0.20.1/) |
 | jiti | 2.7.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/jiti/v/2.7.0) |
+| joblib | 1.6.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/joblib/1.6.0/) |
 | json-bigint | 1.0.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/json-bigint/v/1.0.0) |
 | json-parse-even-better-errors | 6.0.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/json-parse-even-better-errors/v/6.0.0) |
 | json-schema-to-ts | 3.1.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/json-schema-to-ts/v/3.1.1) |
@@ -1180,6 +1185,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | minizlib | 3.1.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/minizlib/v/3.1.0) |
 | ms | 2.1.3 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi), npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/ms/v/2.1.3) |
 | mute-stream | 4.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/mute-stream/v/4.0.0) |
+| narwhals | 2.31.0 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/narwhals/2.31.0/) |
 | nbformat | 5.11.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/nbformat/5.11.1/) |
 | negotiator | 1.0.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/negotiator/v/1.0.0) |
 | nest-asyncio2 | 1.7.4 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/nest-asyncio2/1.7.4/) |
@@ -1211,12 +1217,16 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | partial-json | 0.1.7 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/partial-json/v/0.1.7) |
 | path-key | 3.1.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/path-key/v/3.1.1) |
 | path-scurry | 2.0.2 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/path-scurry/v/2.0.2) |
+| patsy | 1.0.3 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/patsy/1.0.3/) |
+| pdfminer.six | 20260107 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pdfminer.six/20260107/) |
+| pdfplumber | 0.11.11 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pdfplumber/0.11.11/) |
 | pexpect | 4.9.0 | ISC | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pexpect/4.9.0/) |
 | picomatch | 4.0.5 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/picomatch/v/4.0.5) |
 | pillow | 13.0.0 | MIT-CMU (exception) | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pillow/13.0.0/) |
 | pino | 10.4.0 | MIT | bundled (npm package) | sandbox: kaiju-sandbox-agent | [license](https://www.npmjs.com/package/pino/v/10.4.0) |
 | pip | 25.0.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pip/25.0.1/) |
 | platformdirs | 4.13.5 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/platformdirs/4.13.5/) |
+| plotly | 7.3.0 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/plotly/7.3.0/) |
 | postcss-selector-parser | 7.1.6 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/postcss-selector-parser/v/7.1.6) |
 | proc-log | 7.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/proc-log/v/7.0.0) |
 | proggy | 4.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/proggy/v/4.0.0) |
@@ -1231,11 +1241,14 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | ptyprocess | 0.7.0 | ISC | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/ptyprocess/0.7.0/) |
 | pure_eval | 0.2.4 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pure_eval/0.2.4/) |
 | pyarrow | 26.0.1 | Apache-2.0 | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pyarrow/26.0.1/) |
+| pycparser | 3.12 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pycparser/3.12/) |
 | pygments | 2.21.0 | BSD-2-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pygments/2.21.0/) |
 | pyparsing | 3.3.3 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pyparsing/3.3.3/) |
 | pypdf | 7.4.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pypdf/7.4.0/) |
+| pypdfium2 | 5.16.0 | BSD-3-Clause, Apache-2.0, dependency licenses (exception) | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pypdfium2/5.16.0/) |
 | python-dateutil | 2.9.0.post0 | Apache-2.0 OR BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/python-dateutil/2.9.0.post0/) |
 | python-docx | 1.2.0 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/python-docx/1.2.0/) |
+| python-pptx | 1.0.2 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/python-pptx/1.0.2/) |
 | pyzmq | 27.2.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pyzmq/27.2.0/) |
 | qrcode-terminal | 0.12.0 | Apache 2.0 (exception) | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/qrcode-terminal/v/0.12.0) |
 | quickjs-wasi | 3.6.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/quickjs-wasi/v/3.6.2) |
@@ -1248,6 +1261,9 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | rpds-py | 2026.9.1 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/rpds-py/2026.9.1/) |
 | safe-buffer | 5.2.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/safe-buffer/v/5.2.1) |
 | safer-buffer | 2.1.2 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/safer-buffer/v/2.1.2) |
+| scikit-learn | 1.10.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/scikit-learn/1.10.0/) |
+| scipy | 1.18.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/scipy/1.18.1/) |
+| seaborn | 0.13.2 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/seaborn/0.13.2/) |
 | semver | 7.8.6 | ISC | bundled (npm package) | sandbox: Pi (/opt/pi), npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/semver/v/7.8.6) |
 | shebang-command | 2.0.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/shebang-command/v/2.0.0) |
 | shebang-regex | 3.0.0 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/shebang-regex/v/3.0.0) |
@@ -1264,9 +1280,11 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | ssri | 14.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/ssri/v/14.0.0) |
 | stack-data | 0.6.3 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/stack-data/0.6.3/) |
 | standardwebhooks | 1.4.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/standardwebhooks/v/1.4.2) |
+| statsmodels | 0.15.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/statsmodels/0.15.0/) |
 | supports-color | 10.2.2 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/supports-color/v/10.2.2) |
 | tar | 7.5.22 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/tar/v/7.5.22) |
 | text-table | 0.2.0 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/text-table/v/0.2.0) |
+| threadpoolctl | 3.8.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/threadpoolctl/3.8.0/) |
 | tiny-relative-date | 2.0.2 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/tiny-relative-date/v/2.0.2) |
 | tinyglobby | 0.2.17 | MIT | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/tinyglobby/v/0.2.17) |
 | tornado | 6.6.1 | Apache-2.0 | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/tornado/6.6.1/) |
@@ -1287,9 +1305,11 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | web-streams-polyfill | 3.3.3 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/web-streams-polyfill/v/3.3.3) |
 | which | 2.0.2 | ISC | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/which/v/2.0.2) |
 | which | 7.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/which/v/7.0.0) |
+| wrapt | 2.5.2 | BSD-2-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/wrapt/2.5.2/) |
 | write-file-atomic | 8.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/write-file-atomic/v/8.0.0) |
 | ws | 8.23.1 | MIT | bundled (npm package) | sandbox: kaiju-sandbox-agent | [license](https://www.npmjs.com/package/ws/v/8.23.1) |
 | ws | 8.23.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/ws/v/8.23.2) |
+| xlsxwriter | 3.3.7 | BSD-2-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/xlsxwriter/3.3.7/) |
 | yallist | 4.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/yallist/v/4.0.0) |
 | yallist | 5.0.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/yallist/v/5.0.0) |
 | yaml | 2.9.0 | ISC | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/yaml/v/2.9.0) |
@@ -1301,6 +1321,7 @@ Documented exceptions (`images/sandbox/license-exceptions.json`):
 - `matplotlib` 3.11.2 (Python-2.0): matplotlib's PSF-based license: permissive, not copyleft. Required for chart artifacts (the charts skill, spec D21) (KOBE-21). Approved by Chris on 2026-10-17.
 - `npm` 12.2.2 (Artistic-2.0): The npm CLI, shipped unmodified as a separate program so agents can install packages through the egress proxy. Artistic-2.0 is OSI-approved and not copyleft for unmodified redistribution (KOBE-21). Approved by Chris on 2026-10-17.
 - `pillow` 13.0.0 (MIT-CMU): HPND/MIT-CMU: permissive, MIT-like. matplotlib dependency (KOBE-21). Approved by Chris on 2026-10-17.
+- `pypdfium2` 5.16.0 (BSD-3-Clause, Apache-2.0, dependency licenses): pdfplumber's PDF renderer (KOBE-1071). Its own code is Apache-2.0 OR BSD-3-Clause; the label is not SPDX because the wheel also ships libpdfium.so (PDFium, BSD-3-Clause) with its statically built dependencies and their licence files (FreeType FTL, ICU Unicode-3.0, libjpeg-turbo IJG/BSD-3-Clause/Zlib, libpng, libtiff, lcms2 MIT, OpenJPEG BSD-2-Clause, Anti-Grain Geometry 2.3 permissive, Abseil/Highway/simdutf/fast_float Apache-2.0 or MIT, dragonbox Apache-2.0 WITH LLVM-exception OR BSL-1.0, llvm-libc Apache-2.0 WITH LLVM-exception, zlib) and CC-BY-4.0 for documentation/data files. All permissive, none copyleft; see the inventory row pypdfium2-native-libs. Pending gate review.
 - `qrcode-terminal` 0.12.0 (Apache 2.0): Apache-2.0 declared with a non-SPDX label (npm dependency) (KOBE-21). Approved by Chris on 2026-10-17.
 - `spdx-exceptions` 2.5.0 (CC-BY-3.0): SPDX exception-list data used by npm; attribution-only data license, not copyleft (KOBE-21). Approved by Chris on 2026-10-17.
 - `typing_extensions` 4.16.0 (PSF-2.0): Python Software Foundation license: permissive (BSD-style), not copyleft. Transitive dependency of the data stack (KOBE-21). Approved by Chris on 2026-10-17.
@@ -1537,7 +1558,7 @@ Base images of Kaiju's own images (every Dockerfile FROM) and what they bring al
 
 | Component | Version | License (SPDX) | How used | Where | License text | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
-| Node.js official image (`node`) | 24-slim (services, web) and 22-trixie-slim (sandbox build stages and the node binary in the sandbox), both digest-pinned | MIT | bundled (base image; Node.js runs Kaiju's services) | images web, server, mcp-proxy, egress-proxy, model-gateway, sandbox | [license](https://github.com/nodejs/node/blob/main/LICENSE) | Node.js is MIT; its LICENSE lists the licenses of the libraries it bundles. The slim images are Debian-based (see the Debian base system row). |
+| Node.js official image (`node`) | 24-slim (services, web) and 24-trixie-slim (sandbox build stages and the node binary in the sandbox), both digest-pinned | MIT | bundled (base image; Node.js runs Kaiju's services) | images web, server, mcp-proxy, egress-proxy, model-gateway, sandbox | [license](https://github.com/nodejs/node/blob/main/LICENSE) | Node.js is MIT; its LICENSE lists the licenses of the libraries it bundles. The slim images are Debian-based (see the Debian base system row). |
 | Python official image (`python`), CPython 3.12 | 3.12-slim-trixie, digest-pinned | Python-2.0 | bundled (base image; separate process) | images sandbox, orbit-eval, skill-scan | [license](https://docs.python.org/3.12/license.html) | The Python interpreter is a separate program that runs agents' code, the Orbit runner and the external skill scanner; the PSF license is permissive (BSD-style), not copyleft. Approved by Chris on 2026-10-17 (KOBE-375). |
 | Cisco skill-scanner's CEL helper (skill-scanner-cel-go-linux-amd64) | helper 2.2.1 (cel-go v0.32.0), inside the cisco-ai-skill-scanner wheel | Apache-2.0 AND BSD-3-Clause | bundled (separate process) | image skill-scan | [license](https://github.com/cisco-ai-defense/skill-scanner/releases/download/2.2.1/cel-go-dependencies.json) | A compiled Go program the scanner starts to evaluate its CEL policy rules: cel-go (Apache-2.0) with the Go standard library, antlr4-go, protobuf-go and golang.org/x (BSD-3-Clause), as the release's cel-go-dependencies.json lists. The Python report records only the wheel (review-341 L8). |
 | Debian 13 (trixie) / 12 (bookworm) base system (libc6, bash, coreutils, perl-base, ...) | as in the pinned base images | GPL-2.0-or-later AND LGPL-2.1-or-later AND MIT AND BSD-3-Clause | bundled (base image; separate programs and system libraries) | every Kaiju image | [license](https://www.debian.org/legal/licenses/) | The operating system of the base images, shipped unmodified; Kaiju's programs run on it and use the C library through Node.js/Python, as every program on the system does. Per-package copyright files are in /usr/share/doc/<package>/copyright in each image. Approved by Chris on 2026-10-17 (KOBE-375). |
@@ -1548,6 +1569,9 @@ Base images of Kaiju's own images (every Dockerfile FROM) and what they bring al
 | Native libraries bundled in Python wheels (numpy.libs, pillow.libs, pyarrow) | as shipped in numpy 2.5.5, pillow 13.0.0, pyarrow 26.0.1 | BSD-3-Clause AND GPL-3.0-or-later WITH GCC-exception-3.1 AND FTL AND IJG AND libpng-2.0 AND libtiff AND MIT AND BSD-2-Clause AND Zlib AND Apache-2.0 | linked (by the Python packages that ship them) | sandbox image | [license](https://github.com/python-pillow/Pillow/blob/main/LICENSE) | numpy bundles OpenBLAS (BSD-3-Clause) and libgfortran/libquadmath (GPL with the GCC Runtime Library Exception, which permits use in non-GPL programs); pillow bundles FreeType (FTL, BSD-style), libjpeg-turbo (IJG), libpng, libtiff, libwebp, lcms2, harfbuzz, zstd, brotli, libavif, openjpeg, xz and libxcb (permissive); pyarrow bundles Apache Arrow's C++ libraries (Apache-2.0, NOTICE included in NOTICE) with their statically linked dependencies, all permissive: uriparser (BSD-3-Clause, own row below), simdjson (Apache-2.0 OR MIT, new in 26), the AWS SDK for C++ (Apache-2.0, in libarrow_s3.so since 26), gRPC, protobuf, Abseil, RE2, Thrift, zstd, lz4, snappy, brotli, bzip2, zlib, utf8proc, jemalloc, mimalloc and OpenTelemetry (Apache-2.0, BSD, MIT or Zlib). Approved by Chris on 2026-10-17 (KOBE-375). |
 | uriparser (statically linked into pyarrow's libarrow) | 1.0.2, as shipped in pyarrow 26.0.1 | BSD-3-Clause | linked (by pyarrow) | sandbox image | [license](https://github.com/uriparser/uriparser/blob/uriparser-1.0.2/COPYING.BSD-3-Clause) | Arrow 26 builds uriparser as an external dependency (GH-51007) and the pyarrow 26 wheel's LICENSE.txt no longer carries its notice, though libarrow.so still contains it. The library is BSD-3-Clause (uriparser's LGPL-2.1 test suite and Apache-2.0 fuzzers are not built in); its binary-redistribution notice is carried into NOTICE from this row (KOBE-858). |
 | Native libraries bundled in the pyzmq wheel (pyzmq.libs) | libzmq 4.3.5 and libsodium (libsodium.so.26), as shipped in pyzmq 27.2.0 | MPL-2.0 AND ISC | linked (by pyzmq, the notebook kernel's transport) | sandbox image | [license](https://github.com/zeromq/pyzmq/blob/main/LICENSE.md) | KOBE-464 notebooks: jupyter_client and ipykernel talk over ZeroMQ (ipc transport, unix sockets only). pyzmq bundles libzmq (MPL-2.0) and libsodium (ISC); both are in the allowed family. |
+| Native libraries bundled in the scipy and scikit-learn wheels (scipy.libs, scikit_learn.libs) | as shipped in scipy 1.18.1 and scikit-learn 1.10.0 | BSD-3-Clause AND GPL-3.0-or-later WITH GCC-exception-3.1 | linked (by scipy and scikit-learn) | sandbox image | [license](https://github.com/scipy/scipy/blob/main/LICENSES_bundled.txt) | KOBE-1071 analysis bundle. scipy bundles its own OpenBLAS build (libscipy_openblas, BSD-3-Clause) with libgfortran and libquadmath, and scikit-learn bundles libgomp (OpenMP): GPL-3.0 with the GCC Runtime Library Exception, which permits use in non-GPL programs. The same libraries (numpy's copies) are approved in wheel-native-libs. Pending gate review. |
+| PDFium and its dependencies, bundled in the pypdfium2 wheel (pypdfium2_raw/libpdfium.so) | PDFium 8216, as shipped in pypdfium2 5.16.0 | BSD-3-Clause AND Apache-2.0 AND FTL AND Unicode-3.0 AND IJG AND Zlib AND libpng-2.0 AND libtiff AND MIT AND BSD-2-Clause AND (Apache-2.0 WITH LLVM-exception OR BSL-1.0) AND CC-BY-4.0 | linked (by pypdfium2, pdfplumber's renderer) | sandbox image | [license](https://github.com/pypdfium2-team/pypdfium2/tree/main/BUILD_LICENSES) | KOBE-1071 (pdfplumber). PDFium (BSD-3-Clause) statically built with FreeType (FTL), ICU (Unicode-3.0), libjpeg-turbo (IJG, BSD-3-Clause, Zlib), libpng, libtiff, lcms2 (MIT), OpenJPEG (BSD-2-Clause), Anti-Grain Geometry 2.3 (permissive), Abseil, Highway, simdutf and fast_float (Apache-2.0 or MIT), dragonbox (Apache-2.0 WITH LLVM-exception OR BSL-1.0), llvm-libc (Apache-2.0 WITH LLVM-exception) and zlib; CC-BY-4.0 covers pypdfium2's documentation and data files. All permissive, none copyleft; the wheel ships every licence text in its dist-info. Pending gate review. |
+| OpenSSL, statically linked into the cryptography wheel (_rust.abi3.so) | OpenSSL 4.1.1, as shipped in cryptography 51.0.1 | Apache-2.0 | linked (by cryptography, which pdfminer.six uses for encrypted PDFs) | sandbox image | [license](https://github.com/openssl/openssl/blob/master/LICENSE.txt) |  |
 
 ## Chart and cluster components
 
@@ -1557,7 +1581,7 @@ What the Helm chart deploys or needs on the cluster, and the services it talks t
 | --- | --- | --- | --- | --- | --- | --- |
 | Pi coding agent (`@earendil-works/pi-coding-agent`) | 1.10.0 (pinned in images/sandbox/pi/package-lock.json) | MIT | bundled (separate process, RPC mode under kaiju-sandbox-agent) | sandbox image (/opt/pi); dependencies in the sandbox table | [license](https://github.com/earendil-works/pi/blob/v1.10.0/LICENSE) | Checked at v1.0.0, v1.4.0 and v1.6.x: the repository has one LICENSE (MIT) at its root; every `@earendil-works/pi-*` npm package declares MIT (re-checked for the 1.10.0 packages, KOBE-1046); the MIT license of the MCP TypeScript SDK is in packages/mcp/LICENSES (to 1.4.0) or packages/mcp/THIRD_PARTY_NOTICES/ (1.6 on). |
 | agent-sandbox controller (kubernetes-sigs/agent-sandbox) | v1.0.4 (scripts/install-agent-sandbox.sh) | Apache-2.0 | separate process (cluster prerequisite, installed by the site) | cluster (agent-sandbox-system); CRDs Sandbox, SandboxTemplate/Claim/WarmPool | [license](https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.4/LICENSE) | Checked at v1.0.4: a single LICENSE (Apache-2.0) at the repository root, no NOTICE. |
-| gVisor (runsc) | 20260928.0 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh) | Apache-2.0 | separate process (container runtime, cluster prerequisite) | every node; RuntimeClass handler runsc | [license](https://github.com/google/gvisor/blob/master/LICENSE) |  |
+| gVisor (runsc) | 20261123.2 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh) | Apache-2.0 | separate process (container runtime, cluster prerequisite) | every node; RuntimeClass handler runsc | [license](https://github.com/google/gvisor/blob/master/LICENSE) |  |
 | Kata Containers | chosen by the site (alternative to gVisor) | Apache-2.0 | separate process (container runtime, optional) | nodes; RuntimeClass handler kata* | [license](https://github.com/kata-containers/kata-containers/blob/main/LICENSE) |  |
 | k3s (with its bundled Traefik ingress and kube-router network policy) | >= 1.30 (CI and dev: v1.34.6-k3s1) | Apache-2.0 | external (the cluster Kaiju is installed on) | cluster | [license](https://github.com/k3s-io/k3s/blob/master/LICENSE) |  |
 | Traefik ingress controller (bundled with k3s) | as shipped by k3s | MIT | external (ingress, `ingress.className`) | cluster | [license](https://github.com/traefik/traefik/blob/master/LICENSE.md) |  |

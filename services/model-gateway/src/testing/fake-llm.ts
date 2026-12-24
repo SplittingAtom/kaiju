@@ -65,6 +65,8 @@ export interface SeenRequest {
   readonly bifrostHeaders?: readonly string[];
   /** The raw body as received, when at most 64 KiB (KOBE-260 bypass tests). */
   readonly body?: string;
+  /** The body's size in bytes, whatever its size (KOBE-1067 prompt measurements). */
+  readonly bytes?: number;
 }
 
 const THINKING_FIELDS = ["reasoning_effort", "reasoning", "thinking", "output_config"];
@@ -616,6 +618,7 @@ export function createFakeLlm(seen: SeenRequest[] = []): Server {
       ...(thinking === undefined ? {} : { thinking }),
       ...(bifrostHeaders.length === 0 ? {} : { bifrostHeaders }),
       ...(raw.length <= MAX_SEEN_BODY ? { body: raw.toString("utf8") } : {}),
+      bytes: raw.length,
     });
     const text = lastUserText(body);
     const model = typeof body.model === "string" ? body.model : "fake-model";

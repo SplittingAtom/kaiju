@@ -419,6 +419,17 @@ whether one stopped (see the install guide's "Workspace deletion").
   calls already recorded keep the price they were charged, and each call records the price it
   used. Changes are in the audit log (`models.catalog.changed` with `pricesChanged`;
   `models.prices.refreshed` for a refresh).
+- **Gateway prompt caching** (Anthropic providers only, off by default). Anthropic charges less
+  for the part of a prompt it has cached, but only when the call marks where that part ends.
+  Agents mark their own prompts already, so most of an agent's input is read from the cache. With
+  **Gateway prompt caching** on (the provider's **Edit** form; its details show **On** or
+  **Off**), the model gateway marks the start of the prompt for a call that marks nothing itself,
+  such as a conversation title or follow-up suggestions; calls that carry their own marks are
+  sent unchanged. A mark costs a little extra the first time (a cache write) and saves on every
+  repeat within a few minutes, and a prompt shorter than Anthropic's minimum is not cached at all,
+  so it pays off only for calls that repeat a long prompt. **Usage and spend** counts the cached
+  tokens under **Cached input**. Changes are in the audit log
+  (`models.provider.changed` with `cacheMarks`).
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
@@ -561,6 +572,19 @@ whether one stopped (see the install guide's "Workspace deletion").
   **App links** origins above; Kaiju declines any other page, and any form asking for a password,
   token or key. Each change of the switch is recorded (`mcp.connector.elicitation_set`), and each
   answered question (`mcp.elicitation.answered`: how and by whom, never the question or answer).
+- **How the agent sees its tools.** A connector's tools reach the agent in one of two ways.
+  **Direct**: the agent sees every tool, with its full description and fields, on every model
+  call. **Deferred**: the agent sees only the connector's name and a `tool_search` tool, looks up
+  the tools it needs, and those then stay available for the rest of that conversation. Deferred
+  keeps every model call much smaller for a connector with many tools (a 30-tool connector was
+  about 70% of a call's size), at the cost of one look-up step; a weak model may look up the
+  wrong tool. **Automatic** (the default) is deferred when a conversation is offered more than
+  15 of the connector's tools (after the Workspace's exposure and the agent's tool list),
+  otherwise direct; the hint under the choice says which it is with all pinned tools. An agent
+  whose tool list leaves out `tool_search` always gets its connectors direct. The choice is in
+  **Review**, applies from each conversation's next message, and is recorded
+  (`mcp.connector.tool_exposure_set`). It changes only what the agent sees: every call, looked up
+  or not, is still checked by policy and asks for approval as before.
 - **Prompts.** **Prompts of** _connector_ in a connector's details lists the prompts its server
   offers (MCP prompts), each with its title, description and fields. Kaiju checks them with the
   tools and pins each prompt's definition. A new prompt shows **Awaiting review**; a prompt you

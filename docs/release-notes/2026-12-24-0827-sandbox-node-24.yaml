@@ -1,0 +1,5 @@
+title: Agents' sandboxes run Node.js 24
+summary: The sandbox agents work in now has Node.js 24 (was 22), the same release line as the rest of Kaiju. Scripts and npm packages an agent runs use Node 24 in new and restarted sandboxes.
+guide: for-agents/working-in-a-sandbox.md#your-environment
+audience: member
+icon: zap

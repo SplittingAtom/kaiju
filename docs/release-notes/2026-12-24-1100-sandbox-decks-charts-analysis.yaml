@@ -1,0 +1,5 @@
+title: Agents can make slide decks, interactive charts and statistical analyses
+summary: Agents' sandboxes now include python-pptx (slide decks), Plotly (interactive charts), XlsxWriter (formatted Excel), pdfplumber (PDF tables), SciPy, scikit-learn, statsmodels and seaborn, ready to use with no install.
+guide: for-agents/working-in-a-sandbox.md#your-environment
+audience: member
+icon: sparkles

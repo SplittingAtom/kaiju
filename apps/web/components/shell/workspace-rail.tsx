@@ -11,6 +11,7 @@ import { useEndDraftProject } from "../chat/use-draft-project";
 import { useConversationProject } from "../chat/use-conversation-project";
 import { mentionRefusal } from "../../lib/chat/mention-insert";
 import { FileBrowser } from "../files/file-browser";
+import { noteIdOfTab } from "../../lib/memory/note-tabs";
 import { canCreateProjects } from "../../lib/projects/promote";
 import { WorkspaceConflictNotices } from "../files/workspace-conflict-notices";
 import { useMyTeams, type MyTeamsState } from "../../app/team-switcher";
@@ -333,6 +334,13 @@ function RailFiles({
         panel.openFile(entry.path);
       }
     : undefined;
+  // KOBE-1053: a note from the Memory section opens as a tab; the drawer makes way for it.
+  const openNote = panel
+    ? (docId: string) => {
+        if (rail.drawer) rail.closeDrawer();
+        panel.openNote(docId);
+      }
+    : undefined;
   // "Mention in message" (KOBE-374): into the composer on screen, which the drawer makes way for.
   const session = useContext(ChatSessionContext);
   const mention = session
@@ -390,6 +398,8 @@ function RailFiles({
           onRefresh={refresh}
           showFolder={showFolder}
           onOpenFile={openFile}
+          onOpenNote={openNote}
+          openNoteId={panel?.openId == null ? null : noteIdOfTab(panel.openId)}
           onHistory={historyOf}
           onMoved={panel?.moveFiles}
           onMention={mention}

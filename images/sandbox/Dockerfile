@@ -4,7 +4,9 @@
 # No `# syntax=` directive: dockerd's built-in frontend parses this file, so builds don't start
 # the external docker/dockerfile frontend container (it crashed intermittently on CI runners:
 # "frontend grpc server closed unexpectedly").
-ARG NODE_IMAGE=node:22-trixie-slim@sha256:68c76cfad89921b927eae28ba21407475e29d0ce450afcdbe70c1532db042b64
+# Node 24.23.0, the release services/Dockerfile pins (KOBE-1062), on Debian trixie like the Python base
+# the node binary is copied into.
+ARG NODE_IMAGE=node:24-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143
 ARG PYTHON_IMAGE=python:3.12-slim-trixie@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365dfb1b0fe13a4fa5b
 ARG PNPM_VERSION=12.30.1
 # 12.2.2 bundles undici 6.29.1 (12.2.1 had 6.29.0: three fixable HIGHs, KOBE-539).
@@ -78,7 +80,7 @@ RUN apt-get update \
       libpcre2-8-0 \
  && rm -rf /var/lib/apt/lists/*
 
-# Fully locked with hashes (pip-compile --generate-hashes from requirements.in).
+# Fully locked with hashes (`uv pip compile --generate-hashes`, command in requirements.in).
 # KOBE-903 licence gate (Chris, 2026-12-06): reportlab's wheel bundles Type 1 fonts and metrics
 # with Monotype and Adobe "All Rights Reserved" notices (Helvetica/Arial and Times outlines and
 # metrics, Courier, Symbol, ZapfDingbats). They are deleted: PDFs use the standard fonts by name
