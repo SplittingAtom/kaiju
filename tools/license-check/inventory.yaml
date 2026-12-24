@@ -396,7 +396,7 @@ sections:
           Checked at v1.0.4: a single LICENSE (Apache-2.0) at the repository root, no NOTICE.
       - id: gvisor
         component: gVisor (runsc)
-        version: 20260928.0 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh)
+        version: 20261123.2 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh)
         license: Apache-2.0
         use: separate process (container runtime, cluster prerequisite)
         where: every node; RuntimeClass handler runsc
