@@ -1,6 +1,6 @@
 ---
 title: Memory
-summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, the Memory section of the Files panel (My notes and the conversation's Project notes, a note opened beside the chat in the file editor with Save, the changed-meanwhile notice with Reload and Keep mine, History and Restore, Delete and Undo, read-only for project readers), the Open links on Note saved and on recall answers and View note on a project note's approval card, the Suggest agents from my memory switch, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
+summary: How Kaiju remembers things between conversations, the Memories and Notes tabs of My memory, notes or files (what the agent keeps in notes and what it writes as files, and Copy to My files on a note), the Memory section of the Files panel (My notes and the conversation's Project notes, a note opened beside the chat in the file editor with Save, the changed-meanwhile notice with Reload and Keep mine, History and Restore, Delete and Undo, read-only for project readers), the Open links on Note saved and on recall answers and View note on a project note's approval card, the Suggest agents from my memory switch, how to add, edit, pin, archive or undo memories and notes, how the agent looks up memories with recall and shows one with an Open in Memory link so you can archive it, how to ask Kaiju to learn from a conversation (+ › Memory › Learn from this chat, /learn, /learn all, Ctrl+Shift+L) and what the dot, spinner and count on the + button mean and when the dot pulses (the Learn nudge), which site and workspace switches control notes and memories, where the memories picked for each message go (memory placement), how To review shows what Kaiju learned from a conversation (save, edit, dismiss, Save all mine and Undo, Add to project notes in a project conversation, and Suggest to editors for project readers), how members propose a memory to the Workspace and how curators approve, send back or dismiss proposals, how anyone proposes something they said to the Site (Propose… › The Site, with a justification) and how curators propose Workspace memories to the Site (Propose to Site), how Team admins confirm, edit or withdraw Site proposals and memory stewards endorse them (Memory › To the Site), how Site admins and Site memory stewards approve, merge, reject or send back workspace proposals to the Site, how project editors approve or dismiss readers' suggestions for the project's notes, how the learning model is chosen, how long memories and Learn from this chat records (suggestions, proposals, passes) are kept, how a Site-wide legal hold keeps Site memories, the Set by the Site label on Site memories outside the site console, and the Workbench tab of My memory (Why did the agent get, or not get, this memory? Preview which memories and notes an agent would get for a prompt with Prompt, Agent, Project, Budget and Wait for meaning search, read Picked and Not picked with their reasons, Details, Notes and Recall, fix a memory with Change, and start from a sent message with Why these memories? on its answer).
 section: Memory
 order: 1
 audience: member
@@ -12,9 +12,12 @@ memory** in the profile menu at the right end of the top bar, or `/memory` (`/me
 
 - **Memories** (the first tab): short statements, one per line, such as "Prefers answers in
   euros". You add and edit them yourself, and the agent is given them at the start of each run.
+  A line under the tab says so: short facts you or the agent saved, used to personalise answers.
   See [Your memories](#your-memories).
 - **Notes** (the second tab): plain Markdown files the agent writes with its **remember** tool and
-  reads with **recall**. The rest of this section is about notes.
+  reads with **recall**. A line under the tab says they are longer note files, such as
+  `MEMORY.md` and `topics/`, also shown in the Memory section of the Files panel. The rest of this
+  section is about notes.
 - **Workbench** (the third tab): preview which memories and notes an agent would get for a
   prompt, and why. See
   [Why did the agent get (or not get) this memory?](#why-did-the-agent-get-or-not-get-this-memory).
@@ -50,6 +53,25 @@ project, if any). It has two tools:
 Ask in plain words: "Remember that I report in euros", "What do you remember about the Q3 plan?",
 "Forget what you saved about my old manager" (or delete it yourself, below). The agent is told
 never to store secrets or passwords in memory; do not ask it to.
+
+### Notes or files?
+
+The agent is told where things belong:
+
+- **Notes** hold durable facts and working notes about you or the project: preferences,
+  decisions, who is who, where things are. `MEMORY.md` stays a short index; the detail goes in
+  topic files under `topics/`.
+- **Files** in your workspace hold what you asked for: reports, documents, data, code. They are
+  in **My files**, open in the editor, and can be shared or committed with a project.
+
+To turn a note into a real document, use **Copy to My files**: on the note's tab (beside **Edit
+in My memory**) or in the note's **⋯** menu in the Memory section of the Files panel. Kaiju
+copies the note's saved Markdown into a new file at the top of My files, named after the note
+(`topics/clients.md` becomes `clients.md`), and says where it went, with **Open**. If My files
+already has a file of that name, it asks first: **Keep it** copies nothing, **Replace** writes
+the note over it (if that file changes again while you decide, nothing is copied and it asks
+again). The note itself is unchanged, and later edits to either one do not reach the other.
+Unsaved changes in the note's tab are not copied: save first.
 
 ### Forget a memory
 

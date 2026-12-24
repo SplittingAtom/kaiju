@@ -351,6 +351,8 @@ export function FileBrowser({
           refreshKey={wakeKey}
           openId={openNoteId}
           onOpenNote={onOpenNote}
+          onCopied={reloadAll}
+          onOpenFile={onOpenFile}
         />
       )}
       <FileBrowserDialog
