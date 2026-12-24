@@ -210,8 +210,11 @@ also fails on a fixable HIGH (Chris, 2026-11-20). Sandbox, orbit-eval and skill-
 CRITICAL-only, with HIGH in the report. Unfixed
 CVEs are ignored. `publish` builds each image into the runner's daemon and scans it before pushing,
 so a failing image never reaches ghcr. Charts publish as `<version>-main.<run>.<attempt>`. There
-are no waivers; if one is ever needed, add a root `.trivyignore` with one comment per CVE (id,
-image, reason, expiry) and pass it as `trivyignores`.
+are no waivers; if one is ever needed, add an ignore file with one entry per CVE (id, image, reason,
+expiry) and pass it as `trivyignores`. The one in use: `images/sandbox/.trivyignore.yaml` (sandbox
+image only; `sandbox-image` and `publish` pass it) lists the 22 HIGH CVEs of the tar 7.5.22 bundled
+in npm 12.x (KOBE-1118, Chris 2026-12-24). Each entry is scoped to `pkg:npm/tar@7.5.22` and expires
+2027-02-22, after which Trivy reports them again; delete the file once npm bundles tar >= 8.0.2.
 
 CI runs on GitHub-hosted runners (free for public repositories). Deploy `sha-*` image tags or
 published chart versions, never `:main` (pods with `IfNotPresent` would keep a stale `:main`).
