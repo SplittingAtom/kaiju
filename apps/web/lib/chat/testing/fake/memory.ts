@@ -27,9 +27,46 @@ export function memoryRoute(k: FakeCore, method: string, url: URL, headers: Head
   return error(404, "not_found");
 }
 
+const noteBody = (n: FakeCore["memoryNotes"][number]) => ({
+  id: n.id,
+  scope: n.scope,
+  path: n.path,
+  current_version: n.version ?? 1,
+  size_bytes: n.content.length,
+  updated_at: NOW,
+  updated_by: null,
+});
+
+/** `GET /v1/memory?scope=` and `GET /v1/memory/:id` (KOBE-1053: the Files panel's Memory). */
+function memoryRead(k: FakeCore, url: URL, headers: Headers): Response | undefined {
+  if (headers.get("x-kaiju-team") !== k.teamId) return error(409, "team_mismatch");
+  if (url.pathname === "/v1/memory") {
+    const scope = url.searchParams.get("scope");
+    if (scope !== "user" && scope !== "project") return error(400, "invalid_request");
+    if (k.memoryOff.has(scope)) return error(403, "memory_disabled");
+    const project = url.searchParams.get("project_id") ?? undefined;
+    const docs = k.memoryNotes.filter(
+      (n) => n.scope === scope && (scope === "user" || n.projectId === project),
+    );
+    return json(200, { docs: docs.map(noteBody) });
+  }
+  const [, , id, leaf] = url.pathname.split("/").filter(Boolean);
+  const note = leaf === undefined ? k.memoryNotes.find((n) => n.id === id) : undefined;
+  if (!note) return undefined;
+  if (k.memoryOff.has(note.scope)) return error(403, "memory_disabled");
+  return json(200, { ...noteBody(note), content: note.content, versions: [] });
+}
+
 /** Answers its paths; undefined for any other. */
 export function memoryArea(k: FakeCore, req: FakeRequest): FakeAnswer {
   const { method, url, headers } = req;
+  if (
+    method === "GET" &&
+    (url.pathname === "/v1/memory" || url.pathname.startsWith("/v1/memory/"))
+  ) {
+    const read = memoryRead(k, url, headers);
+    if (read !== undefined) return read;
+  }
   if (url.pathname.startsWith("/v1/memory/")) return memoryRoute(k, method, url, headers);
   return undefined;
 }

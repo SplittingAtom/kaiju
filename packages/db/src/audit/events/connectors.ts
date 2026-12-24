@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CONNECTOR_TOOL_EXPOSURES } from "@kaiju/protocol";
 import { PARAM_HEADER_FAULTS } from "../../connectors/param-headers.js";
 import { MCP_TOOL_NAME_PATTERN } from "../../connectors/snapshot.js";
 import { PROTOCOL_ERAS, PROTOCOL_VERSION_PATTERN } from "../../connectors/protocol.js";
@@ -178,6 +179,16 @@ export const CONNECTORS_EVENTS = {
     connectorId: id,
     name: z.string().max(64),
     enabled: z.boolean(),
+  }),
+  /**
+   * KOBE-1067: a site admin set how a connector's tools reach the model (`auto`, `direct`,
+   * `deferred`); recorded only on a change.
+   */
+  "mcp.connector.tool_exposure_set": event("site", {
+    connectorId: id,
+    name: z.string().max(64),
+    previous: z.enum(CONNECTOR_TOOL_EXPOSURES),
+    toolExposure: z.enum(CONNECTOR_TOOL_EXPOSURES),
   }),
   "mcp.connector.link_origins_set": event("site", {
     connectorId: id,

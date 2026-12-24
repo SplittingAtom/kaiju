@@ -4,6 +4,7 @@ import { type PiThreadConfig, type RunMcpContext } from "@kaiju/protocol/sandbox
 import { EXEC_FD, EXEC_FD_ENV } from "../kaiju-exec/protocol.js";
 import { KAIJU_PROVIDER_ID } from "../kaiju-models/protocol.js";
 import type { RunModel } from "../models/types.js";
+import { needsToolSearch, TOOL_SEARCH_EXTENSION } from "../mcp/pi-mcp-config.js";
 
 /**
  * How a thread's `pi --mode rpc` process is started.
@@ -173,10 +174,15 @@ export function buildPiLaunch(input: PiLaunchInput): PiLaunch {
   const exec = input.execExtension === undefined ? undefined : path.resolve(input.execExtension);
   const mcp = input.mcp !== undefined && input.mcp.servers.length > 0 ? input.mcp : undefined;
   if (mcp !== undefined) args.push("--extension", "builtin:mcp");
+  // KOBE-1067: deferred connectors are found with Pi's `tool_search` (not loaded otherwise, as
+  // `--no-extensions` stops the built-ins); the MCP extension activates it for them.
+  const toolSearch = needsToolSearch(mcp);
+  if (toolSearch) args.push("--extension", TOOL_SEARCH_EXTENSION);
   for (const extension of input.extensions ?? []) {
     // kaiju-policy only once, last: a second copy would find the channel taken and block everything.
     const resolved = extension.startsWith("builtin:") ? undefined : path.resolve(extension);
     if (extension === "builtin:mcp" && mcp !== undefined) continue;
+    if (extension === TOOL_SEARCH_EXTENSION && toolSearch) continue;
     if (
       resolved !== undefined &&
       (resolved === policy || resolved === models || resolved === tools || resolved === exec)

@@ -40,7 +40,9 @@ async function remembered(extra: Record<string, unknown>, path = "prefs.md") {
   return user;
 }
 
-const memoryCalls = () => fake.requests.filter((r) => r.path.startsWith("/v1/memory"));
+/** The chip's own calls: the Files panel's Memory section also reads (GET, KOBE-1053). */
+const memoryCalls = () =>
+  fake.requests.filter((r) => r.path.startsWith("/v1/memory") && r.method !== "GET");
 
 describe("Note saved chip", () => {
   it("Undo restores the prior version of an edited doc", async () => {

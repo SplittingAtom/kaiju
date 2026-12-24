@@ -38,7 +38,7 @@ check "pi's bundle runs minimatch 11 (KOBE-855)" '^[1-9][0-9]*$' run sh -c \
 # KOBE-885: CVE-2026-137199 / CVE-2026-137198 (cross-spawn < 7.1.0), pinned by the overrides.
 check "pi's cross-spawn is >= 7.1.0 (CVE-2026-137199, KOBE-885)" '^(7\.([1-9]|[1-9][0-9])\.[0-9]+|([89]|[1-9][0-9])\.[0-9]+\.[0-9]+)$' run node -p \
   'require("/opt/pi/node_modules/cross-spawn/package.json").version'
-check "node is 22.x (>= 22.19)" '^v22\.(19|[2-9][0-9])\.' run node --version
+check "node is 24.x (KOBE-1062)" '^v24\.[0-9]+\.[0-9]+$' run node --version
 check "python is 3.12" '^Python 3\.12\.' run python3 --version
 check "python data stack imports" '^ok$' run python3 -c \
   'import pandas, numpy, duckdb, pyarrow, matplotlib, openpyxl, docx, reportlab, pypdf; matplotlib.use("Agg"); import matplotlib.pyplot as plt; plt.figure(); print("ok")'

@@ -16,6 +16,7 @@ import {
   type KaijuDb,
   type KaijuTx,
 } from "@kaiju/db";
+import type { ConnectorToolExposure } from "@kaiju/protocol";
 import { recordAudit } from "../audit/record.js";
 import { dropConnectorGrants } from "./grants.js";
 import { dropSiteKey } from "./site-key.js";
@@ -134,6 +135,8 @@ export interface ConnectorView {
   readonly linkOrigins: readonly string[];
   /** KOBE-986 (EL-2): whether its server may ask members for input during a call. */
   readonly elicitationEnabled: boolean;
+  /** KOBE-1067: how its tools reach the model (`auto`, `direct`, `deferred`). */
+  readonly toolExposure: ConnectorToolExposure;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -180,6 +183,7 @@ const columns = {
   protocolVersion: connectors.protocolVersion,
   linkOrigins: connectors.linkOrigins,
   elicitationEnabled: connectors.elicitationEnabled,
+  toolExposure: connectors.toolExposure,
   createdAt: connectors.createdAt,
   updatedAt: connectors.updatedAt,
 } as const;

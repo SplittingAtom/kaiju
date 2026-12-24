@@ -525,18 +525,57 @@ metrics:
   # API port, so this admits the scraper to Bifrost's port 8080 (docs/metrics.md).
   bifrost:
     enabled: false
-  # Prometheus Operator alerting and recording rules (KOBE-1004; docs/metrics.md "Alerts"): CPU
-  # throttling of the bundled CloudNativePG instances (postgres.mode=cnpg), read from the kubelet's
-  # cAdvisor metrics. Thresholds are the share of CFS periods throttled over 5 minutes: KOBE-979
-  # measured 3-4 % at 30 sessions and ~30 % at 60 (send p95 169 ms -> 1.7 s) on 2 CPUs.
+  # Scrape CloudNativePG's exporter (cnpg_* metrics, port 9187 of each bundled Postgres instance;
+  # postgres.mode=cnpg): admits the scraper to that port and, with serviceMonitor.enabled, adds a
+  # PodMonitor. Needed by metrics.prometheusRule.postgresReplication.
+  cnpg:
+    enabled: false
+  # Prometheus Operator alerting and recording rules (KOBE-1004, KOBE-1072; docs/metrics.md
+  # "Alerts", which gives each threshold's reason and what to do). Off by default; each group can
+  # be turned off on its own. The Postgres groups need postgres.mode=cnpg and are left out
+  # otherwise; postgresReplication also needs metrics.cnpg.enabled.
   prometheusRule:
     enabled: false
     # Labels your Prometheus selects rules by (e.g. release); empty: serviceMonitor.labels.
     labels: {}
+    # Share of CFS periods throttled over 5 min. KOBE-979 on 2 CPUs: 3-4 % at 30 sessions, ~30 %
+    # at 60 (send p95 169 ms -> 1.7 s).
     postgresCpuThrottling:
+      enabled: true
       warning: 0.1
       critical: 0.25
       for: 15m
+    # Every pod of a Kaiju Deployment unscraped (critical, `for`), or one pod (warning, `podFor`).
+    serviceDown:
+      enabled: true
+      for: 5m
+      podFor: 15m
+    # Share of the model gateway's answers that are 5xx over 10 min, with at least minErrors.
+    modelGatewayErrors:
+      enabled: true
+      ratio: 0.05
+      minErrors: 5
+      for: 10m
+    # p95 of kaiju_listen_lag_seconds per pod over 10 min (healthy: milliseconds).
+    listenLag:
+      enabled: true
+      p95Seconds: 1
+      for: 10m
+    # Failed sandbox starts/wakes in 30 min; wake p95 over 1 h against the 20 s budget (KOBE-525),
+    # judged only with at least minWakes wakes in that hour.
+    sandboxStarts:
+      enabled: true
+      failures: 3
+      for: 5m
+      wakeP95Seconds: 20
+      minWakes: 5
+      wakeFor: 15m
+    # Standby replay lag in seconds (cnpg_pg_replication_lag), and fewer streaming standbys than
+    # postgres.cnpg.instances - 1 (needs metrics.cnpg.enabled).
+    postgresReplication:
+      enabled: true
+      lagSeconds: 30
+      for: 5m
 
 # Default-deny egress proxy (spec D28): sandboxes reach the internet only through it, HTTPS only,
 # to domains their team enabled within the site's egress ceiling (admin consoles).

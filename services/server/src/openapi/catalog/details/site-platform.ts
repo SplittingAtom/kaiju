@@ -12,6 +12,7 @@ import {
 } from "@kaiju/db";
 import {
   BUNDLED_MODEL_LOGOS,
+  CONNECTOR_TOOL_EXPOSURES,
   MODEL_LOGO_SOURCES,
   THINKING_CONTROLS,
   THINKING_LEVELS,
@@ -26,6 +27,7 @@ import { putGrantSchema } from "../../../connectors/grants.js";
 import { setPlacementSchema } from "../../../connectors/template-placement.js";
 import { linkOriginsBodySchema } from "../../../connectors/link-origins.js";
 import { elicitationSwitchSchema } from "../../../connectors/elicitation-switch.js";
+import { toolExposureSettingSchema } from "../../../connectors/tool-exposure-setting.js";
 import { approveTemplatesSchema } from "../../../connectors/template-review.js";
 import { reviewSchema as promptReviewSchema } from "../../../routes/site-connectors/prompts.js";
 import { addCeilingBodySchema, ceilingMembershipBodySchema } from "../../../egress/schemas.js";
@@ -76,6 +78,7 @@ const connectorView = obj({
   protocolVersion: nullable(str),
   linkOrigins: arr(str),
   elicitationEnabled: bool,
+  toolExposure: oneOfStrings(...CONNECTOR_TOOL_EXPOSURES),
   createdAt: dateTime,
   updatedAt: dateTime,
 });
@@ -302,6 +305,16 @@ const connectorsDetails: Readonly<Record<string, CatalogDetail>> = {
   "put /v1/site/connectors/{id}/elicitation": {
     body: named("SiteConnectorElicitationBody", elicitationSwitchSchema),
     response: untyped("SiteConnectorElicitation", obj({ enabled: bool })),
+    errors: ["400", "404"],
+  },
+  "put /v1/site/connectors/{id}/tool-exposure": {
+    body: named("SiteConnectorToolExposureBody", toolExposureSettingSchema),
+    response: untyped(
+      "SiteConnectorToolExposure",
+      obj({ tool_exposure: oneOfStrings(...CONNECTOR_TOOL_EXPOSURES) }),
+    ),
+    responseDescription:
+      "The setting as stored. `auto` defers the connector's tools when a run is offered more than 15 of them.",
     errors: ["400", "404"],
   },
   "get /v1/site/connectors/{id}/templates/source": {

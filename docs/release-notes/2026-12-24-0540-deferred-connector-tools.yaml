@@ -1,0 +1,5 @@
+title: Large connectors' tools are looked up when needed
+summary: For a connector offering more than 15 tools, the agent now looks up the tools it needs instead of getting all of them on every call, so each model call is much smaller. Site admins choose Direct, Deferred or Automatic per connector.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+icon: plug

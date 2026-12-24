@@ -19,6 +19,7 @@ values from an older release still renders.
   "serviceMonitor" ($m.serviceMonitor | default dict)
   "grafanaDashboard" ($m.grafanaDashboard | default dict)
   "bifrost" ($m.bifrost | default dict)
+  "cnpg" ($m.cnpg | default dict)
   "prometheusRule" ($m.prometheusRule | default dict)
 ) -}}
 {{- end -}}
@@ -37,9 +38,13 @@ values from an older release still renders.
 {{/* Refuses a scrape setup that the closed NetworkPolicy would silently defeat. */}}
 {{- define "kaiju.validateMetrics" -}}
 {{- $m := include "kaiju.metricsValues" . | fromJson -}}
-{{- $wantsScrape := or (eq (toString $m.serviceMonitor.enabled) "true") $m.podAnnotations (eq (toString $m.bifrost.enabled) "true") -}}
+{{- $cnpgScrape := eq (toString $m.cnpg.enabled) "true" -}}
+{{- $wantsScrape := or (eq (toString $m.serviceMonitor.enabled) "true") $m.podAnnotations (eq (toString $m.bifrost.enabled) "true") $cnpgScrape -}}
 {{- if and $wantsScrape (not $m.enabled) -}}
-{{- fail "metrics.serviceMonitor, metrics.podAnnotations and metrics.bifrost need metrics.enabled" -}}
+{{- fail "metrics.serviceMonitor, metrics.podAnnotations, metrics.bifrost and metrics.cnpg need metrics.enabled" -}}
+{{- end -}}
+{{- if and $cnpgScrape (ne .Values.postgres.mode "cnpg") -}}
+{{- fail "metrics.cnpg scrapes the bundled Postgres and needs postgres.mode=cnpg; for an external Postgres use its own exporter" -}}
 {{- end -}}
 {{- $ns := index $m.namespaceSelector "kubernetes.io/metadata.name" | default "" -}}
 {{- if and (eq $ns .Release.Namespace) (not $m.podSelector) -}}
@@ -47,7 +52,7 @@ values from an older release still renders.
 {{- end -}}
 {{- include "kaiju.validatePrometheusRule" . -}}
 {{- if and $wantsScrape (not (include "kaiju.metricsScraperSet" .)) -}}
-{{- fail "metrics.serviceMonitor, metrics.podAnnotations and metrics.bifrost need metrics.scraper.namespaceSelector or metrics.scraper.podSelector: the metrics NetworkPolicy admits nobody else (docs/metrics.md)" -}}
+{{- fail "metrics.serviceMonitor, metrics.podAnnotations, metrics.bifrost and metrics.cnpg need metrics.scraper.namespaceSelector or metrics.scraper.podSelector: the metrics NetworkPolicy admits nobody else (docs/metrics.md)" -}}
 {{- end -}}
 {{- end -}}
 
@@ -96,16 +101,14 @@ prometheus.io/path: /metrics
 {{- end }}
 
 
-{{/* metrics.prometheusRule (KOBE-1004): it watches the bundled CloudNativePG instances only. */}}
+{{/* metrics.prometheusRule (KOBE-1004, KOBE-1072). The Postgres groups are left out without the
+  bundled Postgres (postgres.mode=cnpg); the template refuses a rule with no group left. */}}
 {{- define "kaiju.validatePrometheusRule" -}}
 {{- $m := include "kaiju.metricsValues" . | fromJson -}}
 {{- $pr := $m.prometheusRule -}}
 {{- if eq (toString $pr.enabled) "true" -}}
 {{- if not $m.enabled -}}
 {{- fail "metrics.prometheusRule needs metrics.enabled" -}}
-{{- end -}}
-{{- if ne .Values.postgres.mode "cnpg" -}}
-{{- fail "metrics.prometheusRule watches the bundled Postgres and needs postgres.mode=cnpg; for an external Postgres alert on its host's CPU instead (docs/metrics.md, Alerts)" -}}
 {{- end -}}
 {{- $t := $pr.postgresCpuThrottling | default dict -}}
 {{- if lt (float64 ($t.critical | default 0.25)) (float64 ($t.warning | default 0.1)) -}}

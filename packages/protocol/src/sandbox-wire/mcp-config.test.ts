@@ -27,6 +27,19 @@ describe("run.start mcp (KOBE-111)", () => {
     expect(runMcpContextSchema.safeParse({ servers: [server], token: "t" }).success).toBe(false);
   });
 
+  it("takes an optional tool_exposure per server, direct or deferred only (KOBE-1067)", () => {
+    for (const tool_exposure of ["direct", "deferred"]) {
+      expect(
+        runMcpContextSchema.safeParse({ servers: [{ ...server, tool_exposure }] }).success,
+      ).toBe(true);
+    }
+    for (const tool_exposure of ["codemode", "hidden", "auto"]) {
+      expect(
+        runMcpContextSchema.safeParse({ servers: [{ ...server, tool_exposure }] }).success,
+      ).toBe(false);
+    }
+  });
+
   it("is an optional run.start field (older servers omit it)", () => {
     const base = {
       v: SANDBOX_WIRE_VERSION,
