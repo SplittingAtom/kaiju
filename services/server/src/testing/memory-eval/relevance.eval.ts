@@ -306,7 +306,7 @@ describe("memory relevance eval (KOBE-387)", () => {
       const rerankSummary = rerank ? summariseRerank(rerankRows) : undefined;
       if (rerank && rerankSummary) {
         say(
-          `\nKOBE-1075 rerank (${rerank.model}, N ${rerank.ns.join("/")}):\n\n${formatRerankSummary(rerank.model, rerankSummary)}\n`,
+          `\nKAIJU-1075 rerank (${rerank.model}, N ${rerank.ns.join("/")}):\n\n${formatRerankSummary(rerank.model, rerankSummary)}\n`,
         );
       }
       const out = process.env.KAIJU_EVAL_OUT;
