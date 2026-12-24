@@ -1,5 +1,6 @@
 import { makeCursorCodec, sql } from "@kaiju/db";
 import { z } from "zod";
+import { stampIdCursorSchema } from "../cursor-schema.js";
 import { invalid } from "../items/errors.js";
 
 /**
@@ -13,9 +14,7 @@ export const PROPOSAL_CURSOR_MAX = 512;
 
 export const proposalCursorSchema = z.string().min(1).max(PROPOSAL_CURSOR_MAX);
 
-const codec = makeCursorCodec(
-  z.object({ us: z.string().regex(/^\d{1,20}$/), id: z.string().regex(/^[0-9a-f-]{36}$/) }),
-);
+const codec = makeCursorCodec(stampIdCursorSchema);
 
 /** The creation stamp of alias `p` in µs, as the cursor holds it. */
 export const createdStamp = sql`floor(extract(epoch FROM p.created_at) * 1000000)::bigint`;
