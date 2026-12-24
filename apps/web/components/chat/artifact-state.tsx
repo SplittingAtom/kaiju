@@ -65,6 +65,7 @@ import { fileTabId } from "../../lib/files/preview";
 import { appTabId, isAppTab, type AppTabSpec } from "../../lib/apps/app-tabs";
 import { onOpenSkillRequest, skillTabId } from "../../lib/skills/skill-tabs";
 import { agentTabId, onOpenAgentRequest } from "../../lib/agents/agent-tabs";
+import { noteTabId, onOpenNoteRequest } from "../../lib/memory/note-tabs";
 import { useRail } from "../shell/rail-state";
 import { useShellBand } from "../shell/shell-band";
 import { useChatSession } from "./kaiju-runtime";
@@ -153,6 +154,13 @@ export interface ArtifactPanelApi {
    * from, and the column takes focus (the sheet shows under 820 px).
    */
   openAgent(agentId: string): void;
+  /**
+   * A memory note (KOBE-1053, MN-1), read-only: its `note` tab opens and becomes active, in the
+   * thread it is opened from, and the column takes focus (the sheet shows under 820 px). From
+   * outside the column's provider, `requestOpenNote` (`lib/memory/note-tabs.ts`) does the same in
+   * the conversation on screen.
+   */
+  openNote(docId: string): void;
   /** The open app tabs' specs, by tab id. */
   readonly appTabs: ReadonlyMap<string, AppTabSpec>;
   /**
@@ -481,6 +489,11 @@ export function ArtifactPanelProvider({
     () => onOpenAgentRequest((agentId) => openArtifactIn(null, agentTabId(agentId))),
     [openArtifactIn],
   );
+  // KOBE-1053: a memory note asked for from outside the column (chat links, palette, viewer).
+  useLayoutEffect(
+    () => onOpenNoteRequest((docId) => openArtifactIn(null, noteTabId(docId))),
+    [openArtifactIn],
+  );
   const [appSpecs, setAppSpecs] = useState<ReadonlyMap<string, AppTabSpec>>(new Map());
   const openAppIn = useCallback(
     (pane: PaneId | null, spec: AppTabSpec) => {
@@ -621,6 +634,7 @@ export function ArtifactPanelProvider({
       openApp: (spec) => openAppIn(pane, spec),
       openSkill: (draftId) => openArtifactIn(pane, skillTabId(draftId)),
       openAgent: (agentId) => openArtifactIn(pane, agentTabId(agentId)),
+      openNote: (docId) => openArtifactIn(pane, noteTabId(docId)),
       autoOpenApp: (spec, activate) => autoOpenAppIn(pane, spec, activate),
     }),
     [base, openArtifactIn, openFileIn, autoOpenFileIn, openAppIn, autoOpenAppIn],
