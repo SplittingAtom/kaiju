@@ -104,13 +104,6 @@ export async function workspaceConnectorSkills(
     }));
 }
 
-export function listWorkspaceConnectorSkills(
-  db: KaijuDb,
-  teamId: string,
-): Promise<WorkspaceConnectorSkill[]> {
-  return withTeam(db, teamId, (tx) => workspaceConnectorSkills(tx, teamId));
-}
-
 type SkillRef = {
   readonly name: string;
   readonly connectorId: string;

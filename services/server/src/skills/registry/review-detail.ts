@@ -33,7 +33,6 @@ export const REVIEW_CHECKLIST = [
   { id: "scripts_explained", label: "Scripts are explained" },
   { id: "no_secrets", label: "No secrets" },
 ] as const;
-export type ChecklistId = (typeof REVIEW_CHECKLIST)[number]["id"];
 
 export interface EgressCapability {
   readonly host: string;
