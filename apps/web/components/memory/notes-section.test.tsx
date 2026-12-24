@@ -4,7 +4,16 @@ import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { MemoryApi, MemoryDocSummary, MemoryTarget } from "../../lib/memory/api";
-import { NotesSection } from "./notes-section";
+import type { ReactElement } from "react";
+import { IconActionProvider } from "../shell/icon-action";
+import { NotesSection as Section } from "./notes-section";
+
+// The rows' ⋯ menus (KOBE-1056) are icon actions with tooltips, as in the app.
+const NotesSection = (props: Parameters<typeof Section>[0]): ReactElement => (
+  <IconActionProvider>
+    <Section {...props} />
+  </IconActionProvider>
+);
 
 /**
  * KOBE-1053 (MN-1, MN-2): the Files panel's Memory section lists My notes and the notes of the

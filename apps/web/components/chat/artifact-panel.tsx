@@ -525,10 +525,12 @@ function NoteTab({
   readonly onTitle: (id: string, title: string) => void;
 }) {
   const session = useChatSession();
+  const panel = useArtifactPanel();
   const title = useCallback((name: string) => onTitle(id, name), [id, onTitle]);
   return (
     <NoteTabContent
       teamId={session.teamId}
+      onOpenFile={panel ? (entry) => panel.openFile(entry.path) : undefined}
       drafts={session.editDrafts}
       docId={docId}
       titleId={artifactTitleId(id)}

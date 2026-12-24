@@ -19,6 +19,8 @@ import { DESKTOP_WIDTH, resizeWindow } from "../../lib/testing/viewport";
  */
 let fake: FakeKaiju;
 const WAIT = { timeout: 10_000 };
+const NOTE = "0c0ffee0-0000-4000-8000-00000000000a";
+const PROJECT_NOTE = "0c0ffee0-0000-4000-8000-00000000000b";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -236,6 +238,44 @@ describe("the palette (ac-1)", { timeout: 30_000 }, () => {
     await screen.findByRole("tab", { name: "summary.md", selected: true }, WAIT);
   });
 
+  it("opens a memory note found by its path in a note tab (KOBE-1059)", async () => {
+    const { t } = conversation();
+    const project = fake.addProject("Apollo");
+    fake.memoryNotes.push(
+      { id: NOTE, scope: "user", path: "topics/summit.md", content: "# Summit\n\nVienna" },
+      {
+        id: PROJECT_NOTE,
+        scope: "project",
+        projectId: project,
+        path: "summit-plan.md",
+        content: "steps",
+      },
+    );
+    openApp(fake, t);
+    await ready();
+    const { dialog } = await openPalette();
+    await userEvent.setup().keyboard("summit");
+    const notes = await within(dialog).findByRole("group", { name: "Notes" }, WAIT);
+    expect(optionNames(notes)).toEqual(["summit.md, My notes › topics", "summit-plan.md, Apollo"]);
+    fireEvent.click(within(notes).getByRole("option", { name: "summit.md, My notes › topics" }));
+    await screen.findByRole("tab", { name: /summit\.md/, selected: true }, WAIT);
+    await screen.findByText("Vienna", undefined, WAIT);
+  });
+
+  it("shows no Notes group and no error while memory is off (KOBE-1059)", async () => {
+    const { t } = conversation();
+    fake.memoryNotes.push({ id: NOTE, scope: "user", path: "summary-notes.md", content: "x" });
+    fake.memoryOff.add("user");
+    fake.memoryOff.add("project");
+    openApp(fake, t);
+    await ready();
+    const { dialog } = await openPalette();
+    await userEvent.setup().keyboard("summary");
+    await within(dialog).findByRole("group", { name: "Files" }, WAIT);
+    expect(within(dialog).queryByRole("group", { name: "Notes" })).toBeNull();
+    expect(within(dialog).queryByText(/could not be loaded/)).toBeNull();
+  });
+
   it("debounces the searches: a word typed at speed is one request of each", async () => {
     const { t } = conversation();
     openApp(fake, t);
@@ -298,11 +338,12 @@ describe("the palette (ac-1)", { timeout: 30_000 }, () => {
     expect(signals).toEqual([]);
     expect(within(dialog).getByText(/Type two letters or more/)).toBeTruthy();
     await user.keyboard("u");
-    await waitFor(() => expect(signals).toHaveLength(2), WAIT);
+    // Threads, files and notes (KOBE-1059).
+    await waitFor(() => expect(signals).toHaveLength(3), WAIT);
     await user.keyboard("m");
-    await waitFor(() => expect(signals).toHaveLength(4), WAIT);
-    expect(signals.slice(0, 2).map((s) => s.signal?.aborted)).toEqual([true, true]);
-    expect(signals.slice(2).map((s) => s.signal?.aborted)).toEqual([false, false]);
+    await waitFor(() => expect(signals).toHaveLength(6), WAIT);
+    expect(signals.slice(0, 3).map((s) => s.signal?.aborted)).toEqual([true, true, true]);
+    expect(signals.slice(3).map((s) => s.signal?.aborted)).toEqual([false, false, false]);
     release();
     await within(dialog).findByRole("group", { name: "Files" }, WAIT);
   });
