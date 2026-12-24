@@ -17,11 +17,12 @@ Kaiju installs with Helm on k3s (single-node k3s is the minimum). There is no `d
 **Helm 3 or 4.** The chart renders the same on both (CI lints, renders and tests it with Helm 3.22 and
 4.3; KOBE-1066). The values and every command in this guide are unchanged, including
 `--reset-values`. Helm 4 renamed a few flags you may have in scripts: `--atomic` is
-`--rollback-on-failure`, `--force` is `--force-replace`, and `--wait` now watches resource status
-(`--wait=watcher`, the default) instead of polling. A post-renderer is a plugin on Helm 4 (`--post-renderer`
-takes a plugin name, not an executable path). Helm 4 applies releases with server-side apply by
-default; if a field is owned by another manager, pass `--force-conflicts` or `--server-side=false`.
-Helm 3 does none of this, and neither version needs a change to the chart's values.
+`--rollback-on-failure`, `--force` is `--force-replace`. `--wait` takes a strategy: alone it means
+`watcher` (watch resource status), and without the flag Helm 4 waits only for hooks (`hookOnly`), so
+pass `--wait` where a script relied on Helm 3 waiting. A post-renderer is a plugin on Helm 4
+(`--post-renderer` takes a plugin name, not an executable path). `--server-side` defaults to `auto`
+(the previous release's method; server-side apply for a new release): if a field is owned by another
+manager, pass `--force-conflicts` or `--server-side=false`. Helm 3 does none of this, and neither version needs a change to the chart's values.
 
 ## Isolation
 
