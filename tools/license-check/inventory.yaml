@@ -347,14 +347,15 @@ sections:
           packages/mcp/THIRD_PARTY_NOTICES/ (1.6 on).
       - id: agent-sandbox
         component: agent-sandbox controller (kubernetes-sigs/agent-sandbox)
-        version: v1.0.4 (scripts/install-agent-sandbox.sh)
+        version: v1.0.15 (scripts/install-agent-sandbox.sh)
         license: Apache-2.0
         use: separate process (cluster prerequisite, installed by the site)
         where: cluster (agent-sandbox-system); CRDs Sandbox, SandboxTemplate/Claim/WarmPool
-        link: https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.4/LICENSE
+        link: https://github.com/kubernetes-sigs/agent-sandbox/blob/v1.0.15/LICENSE
         images: []
         reason: >-
-          Checked at v1.0.4: a single LICENSE (Apache-2.0) at the repository root, no NOTICE.
+          Checked at v1.0.4 and v1.0.15 (KOBE-1073, same LICENSE blob): a single LICENSE (Apache-2.0)
+          at the repository root, no NOTICE.
       - id: gvisor
         component: gVisor (runsc)
         version: 20260928.0 (scripts/install-gvisor-k3s.sh, scripts/dev-cluster.sh)

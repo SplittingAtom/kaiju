@@ -126,8 +126,8 @@ family. `pnpm license:check` names anything missing.
   includes is in `packages/mcp/LICENSES` (to 1.4.0) or `packages/mcp/THIRD_PARTY_NOTICES/` (1.6.x).
   At 1.10.0 (KOBE-1046) the npm packages: the same eight `@earendil-works/pi-*` packages, each
   MIT, the SDK notice in `pi-mcp/THIRD_PARTY_NOTICES/`, and no new dependency.
-- **agent-sandbox** (`kubernetes-sigs/agent-sandbox`, v1.0.4): Apache-2.0, a single `LICENSE` at
-  the root of the v1.0.4 tag and no NOTICE. Installed by the site, not shipped by Kaiju.
+- **agent-sandbox** (`kubernetes-sigs/agent-sandbox`, v1.0.15): Apache-2.0, a single `LICENSE` at
+  the root of the tag (the same file as at v1.0.4, KOBE-1073) and no NOTICE. Installed by the site, not shipped by Kaiju.
 - **Orbit and Inspect AI** (Orbit eval image, KOBE-92): Orbit v1.0.3 is Apache-2.0 (`LICENSE` at
   the repository root and in the wheel, NOTICE carried into Kaiju's NOTICE), Inspect AI is MIT.
 - **Native libraries inside Python wheels**: numpy bundles OpenBLAS (BSD-3-Clause) and

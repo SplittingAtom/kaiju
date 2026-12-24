@@ -2339,6 +2339,21 @@ Migrations report what an upgrade changed in the migration Job's log (`"msg":"mi
 from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it during the upgrade
 (`kubectl logs -f job/<release>-migrate`) or read it from your log aggregation afterwards.
 
+- **agent-sandbox v1.0.15 (KOBE-1073).** `scripts/install-agent-sandbox.sh` now installs
+  controller v1.0.15 (from v1.0.4). The release manifest changes only the controller image and
+  the CRD schemas (all still served as `v1beta1`, new fields optional); RBAC and the
+  controller's flags are unchanged. Kaiju's sandboxes have no Service (`service: false`), so
+  v1.0.14's change to Service selectors (by sandbox UID) does not apply to them; pods gain an
+  `agents.x-k8s.io/sandbox-uid` label. When a member leaves and their workspace volume is kept,
+  the server now also sets the Sandbox's `persistentVolumeClaimRetentionPolicy` to `Retain`, so
+  the controller cannot take the volume back before the Sandbox is deleted (older controllers
+  ignore the field). To upgrade: back up the four CRDs (`kubectl get crd
+sandboxes.agents.x-k8s.io sandboxclaims.extensions.agents.x-k8s.io
+sandboxtemplates.extensions.agents.x-k8s.io sandboxwarmpools.extensions.agents.x-k8s.io -o
+yaml`) and the Sandbox objects (`kubectl get sandboxes,sandboxclaims,sandboxtemplates,sandboxwarmpools
+-A -o yaml`), then run the script; never run two controller versions at once. Rollback: run
+  the v1.0.4 script (the new optional fields are dropped from the schema; Kaiju sets none but
+  the retention policy, which v1.0.4 ignores).
 - **Bifrost v2.9.1 (KOBE-1047).** The chart's Bifrost moves from v2.6.0 to v2.9.1 (pinned by
   digest; Go `net/http`, `golang.org/x/net`, compression and DTLS security fixes). On its first
   start it adds tables and nullable columns to its store on the Bifrost PVC (`config.db`) and
