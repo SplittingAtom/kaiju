@@ -587,6 +587,27 @@ describe("site-level settlement, verification and the tombstone (KOBE-796)", () 
     ).rejects.toMatchObject({ code: "55000" });
   }, 300_000);
 
+  it("revokes several active break-glass grants in one settlement batch (KOBE-1049)", async () => {
+    // Each active grant's revocation notifies the team's admins, which reads them in the team's
+    // context: the batch must read them once, not set the team again per grant.
+    const going = await seed("Going twice", "dw9-twice", false);
+    const grants = [await grant(going, true), await grant(going, true, ids.member)];
+    await makeDue(going);
+
+    await runUntilDeleted(going);
+
+    const row = await teamRow(going);
+    expect(row.state, JSON.stringify(row.progress)).toBe("deleted");
+    expect(row.deletion_summary?.settlement).toMatchObject({ grantsRevoked: 2 });
+    for (const id of grants) {
+      const g = await one<{ status: string }>(
+        `SELECT status FROM break_glass_grants WHERE id = $1`,
+        [id],
+      );
+      expect(g.status).toBe("revoked");
+    }
+  }, 300_000);
+
   it("leaves a failing check named in deleting, sends the job back to its step, then deletes (ac-2)", async () => {
     const going = await seed("Going leftovers", "dw9-left", false);
     await makeDue(going);

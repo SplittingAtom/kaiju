@@ -12,7 +12,11 @@ import {
 } from "@kaiju/db";
 import type { Logger } from "pino";
 import { recordAudit } from "../audit/record.js";
-import { enqueueNotifications, type QueuedCounts } from "../break-glass/outbox.js";
+import {
+  activeTeamAdmins,
+  enqueueNotifications,
+  type QueuedCounts,
+} from "../break-glass/outbox.js";
 import { activeSiteAdmins, type GrantRow } from "../break-glass/store.js";
 import { dropOptoutSummaryOf } from "../connectors/skill-sync/optout-summary.js";
 import { auditTimeout } from "../retention/locks.js";
@@ -206,6 +210,11 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
     sql`SELECT deletion_approved_by AS by FROM teams WHERE id = ${teamId}`,
   );
   const admins = (await activeSiteAdmins(tx)).map((a) => a.id);
+  // Revoking an active grant tells the team's admins; reading them sets the team context, which a
+  // transaction allows once (KOBE-1049: a second active grant failed the batch on every retry).
+  const teamAdmins = open.some((g) => g.status === "approved")
+    ? await activeTeamAdmins(tx, teamId)
+    : undefined;
   const revoked: { g: GrantRow; by: string; wasActive: boolean; n: QueuedCounts }[] = [];
   let left = 0;
   for (const g of open) {
@@ -227,7 +236,11 @@ async function accessBatch(tx: KaijuTx, teamId: string, s: SettlementProgress) {
       g: row,
       by,
       wasActive,
-      n: await enqueueNotifications(tx, row, "revoked", { actorId: by, wasActive }),
+      n: await enqueueNotifications(tx, row, "revoked", {
+        actorId: by,
+        wasActive,
+        ...(teamAdmins ? { teamAdmins } : {}),
+      }),
     });
   }
   const mappings = await tx.execute<{ id: string; provider_id: string; role: string }>(sql`
