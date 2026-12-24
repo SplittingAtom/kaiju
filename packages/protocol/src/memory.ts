@@ -289,6 +289,7 @@ export function undoMemoryAction(e: {
  * Panel API; `scope=user|project` plus, for `project`, `project_id` as query. Personal memory
  * is always the caller's own (user, team).
  * - `GET    /v1/memory?scope=` -> {@link memoryListResponseSchema}
+ * - `GET    /v1/memory/search?q=` -> {@link memorySearchResponseSchema} (KOBE-1059)
  * - `GET    /v1/memory/:id` -> {@link memoryDocDetailSchema}
  * - `PUT    /v1/memory` body {@link memoryPutRequestSchema} -> detail (panel edits apply at once,
  *   also for `project`: a human edit is not an agent write)
@@ -312,6 +313,49 @@ export type MemoryDocSummary = z.infer<typeof memoryDocSummarySchema>;
 
 export const memoryListResponseSchema = z.strictObject({ docs: z.array(memoryDocSummarySchema) });
 export type MemoryListResponse = z.infer<typeof memoryListResponseSchema>;
+
+/** Most notes one `GET /v1/memory/search` answers (KOBE-1059, MN-9: the command palette). */
+export const MEMORY_SEARCH_MAX_RESULTS = 20;
+/** Longest search; a note path is at most {@link MEMORY_PATH_MAX} characters anyway. */
+export const MEMORY_SEARCH_QUERY_MAX = 100;
+
+/**
+ * `GET /v1/memory/search?q=&limit=` (KOBE-1059, spec memory-notes-view MN-9): the caller's own
+ * personal notes and the notes of the active Workspace's projects they may read whose path
+ * contains `q` (case-insensitive, 1-{@link MEMORY_SEARCH_QUERY_MAX} characters, no control
+ * characters), file names starting with `q` first, then newest. A scope whose switches are off is
+ * left out; both off answers 403 `memory_disabled`. Rate-limited together with the workspace file
+ * search (429 `rate_limited`). `limit` defaults to and is capped at
+ * {@link MEMORY_SEARCH_MAX_RESULTS}. Paths and names only, never content.
+ */
+export const memorySearchQuerySchema = z.strictObject({
+  q: z
+    .string()
+    .min(1)
+    .max(MEMORY_SEARCH_QUERY_MAX)
+    // eslint-disable-next-line no-control-regex
+    .refine((s) => !/[\u0000-\u001f\u007f]/u.test(s), "control character"),
+  limit: z
+    .string()
+    .regex(/^[1-9][0-9]?$/u)
+    .transform(Number)
+    .pipe(z.number().int().min(1).max(MEMORY_SEARCH_MAX_RESULTS))
+    .optional(),
+});
+
+export const memorySearchHitSchema = z.strictObject({
+  id: uuidSchema,
+  scope: memoryScopeSchema,
+  path: memoryPathSchema,
+  /** Where the note lives: the project's name for a project note; null for a personal note. */
+  title: z.string().max(1000).nullable(),
+});
+export type MemorySearchHit = z.infer<typeof memorySearchHitSchema>;
+
+export const memorySearchResponseSchema = z.strictObject({
+  notes: z.array(memorySearchHitSchema).max(MEMORY_SEARCH_MAX_RESULTS),
+});
+export type MemorySearchResponse = z.infer<typeof memorySearchResponseSchema>;
 
 export const memoryVersionInfoSchema = z.strictObject({
   version: z.number().int().positive(),

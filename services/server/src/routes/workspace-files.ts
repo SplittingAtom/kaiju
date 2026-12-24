@@ -19,7 +19,7 @@ import { recordAudit } from "../audit/record.js";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
 import type { ServerDeps } from "../deps.js";
 import { logger } from "../logger.js";
-import { hitRateLimit } from "../rate-limit.js";
+import { hitSearchLimit } from "../workspace-files/search-limit.js";
 import { openUpload } from "../uploads/parse.js";
 import { DEFAULT_UPLOAD_SETTINGS } from "../uploads/settings.js";
 import type { SandboxWaker } from "../sandbox-wire/types.js";
@@ -61,8 +61,8 @@ import {
 type Ctx = Context<{ Variables: TeamVariables }>;
 type ErrStatus = 400 | 403 | 404 | 409 | 411 | 413 | 415 | 422 | 502 | 503 | 507;
 
-/** File searches (the `@` picker types fast; KOBE-223 S1): per member, per minute. */
-export const SEARCH_RATE_LIMIT = { windowMs: 60_000, max: 300 };
+/** File searches (the `@` picker types fast; KOBE-223 S1), shared with the note search. */
+export { SEARCH_RATE_LIMIT } from "../workspace-files/search-limit.js";
 
 /** Largest folder delete in one request (all-or-nothing, one transaction). */
 const DELETE_MAX_FILES = 10_000;
@@ -151,7 +151,7 @@ export function workspaceFileRoutes(
       return invalidRequest(c, "That is not a valid search.");
     }
     const owner = ownerOf(c);
-    if (!(await hitRateLimit(db, `workspace-search:${owner.userId}`, SEARCH_RATE_LIMIT))) {
+    if (!(await hitSearchLimit(db, owner.userId))) {
       return c.json(
         { code: "rate_limited", message: "Too many file searches. Wait a moment and try again." },
         429,
