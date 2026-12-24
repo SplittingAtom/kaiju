@@ -105,6 +105,64 @@ print("ok")'
 # Anonymous, fixed region, no request: works offline.
 check "pyarrow S3FileSystem loads offline" '^ok$' run python3 -c \
   'import pyarrow.fs as f; f.S3FileSystem(anonymous=True, region="us-east-1"); print("ok")'
+# KOBE-1071: decks, interactive charts, formatted Excel, PDF tables and the analysis bundle.
+check "KOBE-1071 packages import" '^ok$' run python3 -c \
+  'import pptx, plotly, xlsxwriter, pdfplumber, scipy, sklearn, statsmodels, seaborn; print("ok")'
+check "python-pptx: a 1-slide deck round trip" '^ok 1$' run python3 -c '
+from pptx import Presentation
+from pptx.util import Inches
+p = Presentation(); s = p.slides.add_slide(p.slide_layouts[1])
+s.shapes.title.text = "Quarterly"; s.placeholders[1].text = "Revenue up"
+s.shapes.add_textbox(Inches(1), Inches(5), Inches(4), Inches(1)).text_frame.text = "note"
+p.save("/tmp/d.pptx")
+r = Presentation("/tmp/d.pptx"); assert r.slides[0].shapes.title.text == "Quarterly"
+print("ok", len(r.slides))'
+check "xlsxwriter: formatted cells and a native chart, read back by openpyxl" '^ok$' run python3 -c '
+import xlsxwriter, openpyxl
+wb = xlsxwriter.Workbook("/tmp/f.xlsx"); ws = wb.add_worksheet("s")
+money = wb.add_format({"num_format": "$#,##0.00", "bold": True})
+ws.write_row(0, 0, ["q", "rev"]); ws.write_column(1, 0, ["q1", "q2"]); ws.write_column(1, 1, [1200.5, 1500], money)
+ch = wb.add_chart({"type": "column"}); ch.add_series({"categories": "=s!$A$2:$A$3", "values": "=s!$B$2:$B$3"}); ws.insert_chart("D2", ch)
+wb.close()
+c = openpyxl.load_workbook("/tmp/f.xlsx")["s"]["B2"]
+assert c.value == 1200.5 and c.number_format == "$#,##0.00" and c.font.b, (c.number_format, c.font.b)
+print("ok")'
+check "plotly: self-contained interactive HTML (JS inlined, no network)" '^ok$' run python3 -c '
+import re, plotly.express as px
+fig = px.bar(x=["a", "b"], y=[1, 3], title="t")
+fig.write_html("/tmp/c.html", include_plotlyjs=True)
+h = open("/tmp/c.html").read()
+assert "Plotly.newPlot" in h and len(h) > 1_000_000, len(h)
+assert not re.search(r"<script[^>]*\ssrc=", h), "external script"
+print("ok")'
+check "pdfplumber: a table read back from a generated PDF" '^ok$' run python3 -c '
+from reportlab.lib.pagesizes import letter
+from reportlab.platypus import SimpleDocTemplate, Table, TableStyle
+import pdfplumber
+rows = [["region", "amount"], ["north", "10"], ["south", "25"]]
+t = Table(rows); t.setStyle(TableStyle([("GRID", (0, 0), (-1, -1), 1, "black")]))
+SimpleDocTemplate("/tmp/t.pdf", pagesize=letter).build([t])
+with pdfplumber.open("/tmp/t.pdf") as pdf:
+    got = pdf.pages[0].extract_table()
+assert got == rows, got
+print("ok")'
+check "scipy, scikit-learn, statsmodels, seaborn: one call each" '^ok$' run python3 -c '
+import numpy as np, pandas as pd, matplotlib
+matplotlib.use("Agg")
+from scipy import stats, optimize
+from sklearn.linear_model import LinearRegression
+from sklearn.cluster import KMeans
+import statsmodels.formula.api as smf
+import seaborn as sns
+rng = np.random.default_rng(0); x = rng.normal(size=200); y = 2 * x + 1 + rng.normal(scale=0.1, size=200)
+assert stats.pearsonr(x, y).statistic > 0.99
+assert abs(optimize.minimize_scalar(lambda v: (v - 3) ** 2).x - 3) < 1e-6
+m = LinearRegression().fit(x.reshape(-1, 1), y); assert abs(m.coef_[0] - 2) < 0.05
+assert len(set(KMeans(n_clusters=2, n_init=1, random_state=0).fit_predict(np.r_[x, x + 50].reshape(-1, 1)))) == 2
+df = pd.DataFrame({"x": x, "y": y})
+r = smf.ols("y ~ x", data=df).fit(); assert abs(r.params["x"] - 2) < 0.05 and "OLS Regression Results" in str(r.summary())
+sns.regplot(data=df, x="x", y="y").figure.savefig("/tmp/s.png")
+print("ok")'
 check "git and CLIs present" '^ok$' run sh -c 'for b in git curl jq rg unzip zip file; do command -v $b >/dev/null || { echo "missing $b"; exit 1; }; done; echo ok'
 # The agent must start and refuse to run without its server URL (exits non-zero by design).
 check "kaiju-sandbox-agent installed" 'KAIJU_SERVER_URL must be a ws' run sh -c 'node /opt/kaiju/sandbox-agent/dist/index.js 2>&1; true'

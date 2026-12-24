@@ -1,4 +1,8 @@
-# Kaiju sandbox Python data stack (spec D12): top-level pins. Lock with pip-compile (see Dockerfile).
+# Kaiju sandbox Python data stack (spec D12): top-level pins. Locked (hashes) into requirements.txt
+# from this directory with:
+#   uv pip compile requirements.in -o requirements.txt --generate-hashes --unsafe-package debugpy \
+#     --python-version 3.12 --python-platform x86_64-manylinux_2_28 --no-header --exclude-newer <date>
+# (-o keeps the existing pins; add -P <pkg> to move one). Last run: --exclude-newer 2026-12-23 (KOBE-1071).
 pandas==3.1.2
 numpy==2.5.5
 duckdb==2.0.1
@@ -13,3 +17,13 @@ pypdf==7.4.0
 ipykernel==7.4.0
 jupyter_client==8.10.0
 nbformat==5.11.1
+# Decks, interactive charts, formatted Excel, PDF tables (KOBE-1071, Chris 2026-12-23).
+python-pptx==1.0.2
+plotly==7.3.0
+xlsxwriter==3.3.7
+pdfplumber==0.11.11
+# Analysis bundle (KOBE-1071): statistics, machine learning, statistical plots.
+scipy==1.18.1
+scikit-learn==1.10.0
+statsmodels==0.15.0
+seaborn==0.13.2

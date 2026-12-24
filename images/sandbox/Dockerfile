@@ -80,7 +80,7 @@ RUN apt-get update \
       libpcre2-8-0 \
  && rm -rf /var/lib/apt/lists/*
 
-# Fully locked with hashes (pip-compile --generate-hashes from requirements.in).
+# Fully locked with hashes (`uv pip compile --generate-hashes`, command in requirements.in).
 # KOBE-903 licence gate (Chris, 2026-12-06): reportlab's wheel bundles Type 1 fonts and metrics
 # with Monotype and Adobe "All Rights Reserved" notices (Helvetica/Arial and Times outlines and
 # metrics, Courier, Symbol, ZapfDingbats). They are deleted: PDFs use the standard fonts by name
