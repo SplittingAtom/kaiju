@@ -115,6 +115,39 @@ jobs:
       - run: pnpm lint
       - run: pnpm license:check
 
+  # KOBE-1066: the chart on Helm 4 as well as Helm 3 (the jobs above use Helm 3.22). Same lint
+  # script and render tests (they run the binary in HELM_BIN); only the chart's dependants are
+  # built, from Turbo's cache. Helm 4 is pinned by version and sha256, as published beside it.
+  chart-helm4:
+    needs: plan
+    runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    env:
+      HELM4_VERSION: v4.3.1
+      HELM4_SHA256: 0403a88ae20913d11b10a2467b50087721fea7581736da6b9d3992f5357fe54b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-kaiju
+        with:
+          turbo-cache: restore
+      - name: Install Helm 4 (pinned, checksum verified)
+        run: |
+          dir="${RUNNER_TEMP}/helm4"
+          mkdir -p "${dir}"
+          curl -fsSL "https://get.helm.sh/helm-${HELM4_VERSION}-linux-amd64.tar.gz" -o "${dir}/helm.tgz"
+          echo "${HELM4_SHA256}  ${dir}/helm.tgz" | sha256sum -c -
+          tar -xzf "${dir}/helm.tgz" -C "${dir}"
+          echo "${dir}/linux-amd64" >> "${GITHUB_PATH}"
+          echo "HELM_BIN=${dir}/linux-amd64/helm" >> "${GITHUB_ENV}"
+      - name: Helm version is 4
+        run: helm version --short | grep -q '^v4\.'
+      - name: Build what the chart tests render (Turbo cache)
+        run: pnpm --filter @kaiju/chart^... build
+      - name: Chart lint and render tests on Helm 4
+        run: pnpm --filter @kaiju/chart lint && pnpm --filter @kaiju/chart test
+
   unit:
     needs: plan
     runs-on: ${{ (github.event.pull_request.head.repo.fork && 'ubuntu-24.04') || vars.KAIJU_RUNNER || 'ubuntu-24.04' }}
@@ -211,7 +244,7 @@ jobs:
   # The required check (the main ruleset names `checks`): passes only when the plan, static, unit
   # and every web shard passed; the web shards may be skipped only when the plan left the web out.
   checks:
-    needs: [plan, static, unit, unit-web]
+    needs: [plan, static, unit, unit-web, chart-helm4]
     # always(): a skipped required check counts as passed, so this job must run (and fail)
     # even when one of them was cancelled or skipped.
     if: ${{ always() }}
@@ -225,9 +258,10 @@ jobs:
           UNIT: ${{ needs.unit.result }}
           WEB: ${{ needs.unit-web.result }}
           WEB_PLANNED: ${{ needs.plan.outputs.web }}
+          HELM4: ${{ needs.chart-helm4.result }}
         run: |
-          echo "plan: ${PLAN}, static: ${STATIC}, unit: ${UNIT}, unit-web: ${WEB} (planned: ${WEB_PLANNED})"
-          [ "${PLAN}" = success ] && [ "${STATIC}" = success ] && [ "${UNIT}" = success ] || exit 1
+          echo "plan: ${PLAN}, static: ${STATIC}, unit: ${UNIT}, unit-web: ${WEB} (planned: ${WEB_PLANNED}), chart-helm4: ${HELM4}"
+          [ "${PLAN}" = success ] && [ "${STATIC}" = success ] && [ "${UNIT}" = success ] && [ "${HELM4}" = success ] || exit 1
           if [ "${WEB_PLANNED}" = true ]; then [ "${WEB}" = success ]; else [ "${WEB}" = skipped ]; fi
 
   # Migrations from scratch + RLS catalog check + cross-team probe suite (spec D5): in the merge
