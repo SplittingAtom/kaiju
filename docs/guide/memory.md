@@ -12,9 +12,12 @@ memory** in the profile menu at the right end of the top bar, or `/memory` (`/me
 
 - **Memories** (the first tab): short statements, one per line, such as "Prefers answers in
   euros". You add and edit them yourself, and the agent is given them at the start of each run.
+  A line under the tab says so: short facts you or the agent saved, used to personalise answers.
   See [Your memories](#your-memories).
 - **Notes** (the second tab): plain Markdown files the agent writes with its **remember** tool and
-  reads with **recall**. The rest of this section is about notes.
+  reads with **recall**. A line under the tab says they are longer note files, such as
+  `MEMORY.md` and `topics/`, also shown in the Memory section of the Files panel. The rest of this
+  section is about notes.
 - **Workbench** (the third tab): preview which memories and notes an agent would get for a
   prompt, and why. See
   [Why did the agent get (or not get) this memory?](#why-did-the-agent-get-or-not-get-this-memory).
