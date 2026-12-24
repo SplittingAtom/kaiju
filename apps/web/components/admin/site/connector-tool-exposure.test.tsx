@@ -25,7 +25,9 @@ describe("ToolExposureSection", () => {
     expect((screen.getByRole("radio", { name: "Automatic" }) as HTMLInputElement).checked).toBe(
       true,
     );
-    expect(screen.getByText(/With all 30 pinned tools offered, Automatic is deferred/)).toBeTruthy();
+    expect(
+      screen.getByText(/With all 30 pinned tools offered, Automatic is deferred/),
+    ).toBeTruthy();
     cleanup();
     render(<ToolExposureSection connector={connector({ toolCount: 15 })} />);
     expect(screen.getByText(/With all 15 pinned tools offered, Automatic is direct/)).toBeTruthy();

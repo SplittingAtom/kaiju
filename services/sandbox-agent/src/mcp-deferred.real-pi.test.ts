@@ -1,11 +1,23 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { startLocalGateway, type LocalGateway, type SeenRequest } from "@kaiju/model-gateway/testing";
+import {
+  startLocalGateway,
+  type LocalGateway,
+  type SeenRequest,
+} from "@kaiju/model-gateway/testing";
 import type { RunMcpContext, SandboxToServerFrame } from "@kaiju/protocol/sandbox-wire";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ModelTokenSource } from "./models/types.js";
-import { RUN, RUN_2, THREAD, THREAD_2, runStart, startHarness, type Harness } from "./testing/harness.js";
+import {
+  RUN,
+  RUN_2,
+  THREAD,
+  THREAD_2,
+  runStart,
+  startHarness,
+  type Harness,
+} from "./testing/harness.js";
 import { startFixtureMcpServer, type FixtureMcpServer } from "./testing/fixture-mcp-server.js";
 import { PI_AVAILABLE, PI_BIN, REAL_POLICY_EXTENSION } from "./testing/real-pi.js";
 
@@ -29,7 +41,11 @@ if (process.env.CI !== undefined && !existsSync(REAL_MODELS_EXTENSION)) {
 const RUN_3 = "4f5a6b7c-8d9e-4fa0-9b2c-3d4e5f607183";
 const THREAD_3 = "2d3e4f5a-6b7c-4d8e-9f0a-1b2c3d4e5f62";
 const CONNECTOR = "c0ffee00-0000-4000-8000-000000001067";
-const MODEL = { alias: "fast", gateway_model: "openai/gpt-fake", api: "openai-completions" as const };
+const MODEL = {
+  alias: "fast",
+  gateway_model: "openai/gpt-fake",
+  api: "openai-completions" as const,
+};
 const MCP_TOKEN = "mcp-session-token-".padEnd(40, "7");
 
 type PiEvent = Extract<SandboxToServerFrame, { type: "pi.event" }>;
@@ -214,7 +230,8 @@ describe.skipIf(!PI_AVAILABLE)("deferred connector tools in real Pi (KOBE-1067)"
     // so it neither runs nor needs a decision.
     expect(asked.map(([tool]) => tool)).not.toContain("mcp__big__get_stock_quote");
     const ends = (h.server.frames("pi.event") as PiEvent[]).filter(
-      (f) => f.event.type === "tool_execution_end" && f.event.toolName === "mcp__big__get_stock_quote",
+      (f) =>
+        f.event.type === "tool_execution_end" && f.event.toolName === "mcp__big__get_stock_quote",
     );
     expect(ends).toHaveLength(1);
     expect(ends[0]?.event).toMatchObject({ isError: true });
@@ -253,9 +270,11 @@ describe.skipIf(!PI_AVAILABLE)("deferred connector tools in real Pi (KOBE-1067)"
     expect(mcpServer.calls.map((c) => c.name)).toEqual(["get_invoice"]);
 
     console.info(
-      [report("direct", direct), report("deferred", deferred), report("deferred look-up", lookUp)].join(
-        "\n",
-      ),
+      [
+        report("direct", direct),
+        report("deferred", deferred),
+        report("deferred look-up", lookUp),
+      ].join("\n"),
     );
   }, 180_000);
 });

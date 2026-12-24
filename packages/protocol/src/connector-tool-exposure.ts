@@ -23,13 +23,17 @@ export type RunToolExposure = "direct" | "deferred";
 
 /** The setting from its stored text: anything unknown is the default (`auto`). */
 export function parseConnectorToolExposure(value: unknown): ConnectorToolExposure {
-  return typeof value === "string" && (CONNECTOR_TOOL_EXPOSURES as readonly string[]).includes(value)
+  return typeof value === "string" &&
+    (CONNECTOR_TOOL_EXPOSURES as readonly string[]).includes(value)
     ? (value as ConnectorToolExposure)
     : CONNECTOR_TOOL_EXPOSURE_DEFAULT;
 }
 
 /** The exposure for a connector whose run is offered `toolCount` of its tools. */
-export function runToolExposure(setting: ConnectorToolExposure, toolCount: number): RunToolExposure {
+export function runToolExposure(
+  setting: ConnectorToolExposure,
+  toolCount: number,
+): RunToolExposure {
   if (setting === "auto") return toolCount > DEFERRED_TOOLS_THRESHOLD ? "deferred" : "direct";
   return setting;
 }

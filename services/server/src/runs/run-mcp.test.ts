@@ -165,9 +165,7 @@ describe("buildRunMcp tool exposure (KOBE-1067)", () => {
     expect(exposure(buildRunMcp([big(40)], ["big"], only))).toBeUndefined();
     expect(exposure(buildRunMcp([big(40)], ["big"], { deny: ["tool_search"] }))).toBeUndefined();
     // A list naming connector tools only leaves the built-ins, tool_search included (KOBE-776).
-    expect(exposure(buildRunMcp([big(40)], ["big"], { allow: ["mcp__big__*"] }))).toBe(
-      "deferred",
-    );
+    expect(exposure(buildRunMcp([big(40)], ["big"], { allow: ["mcp__big__*"] }))).toBe("deferred");
   });
 
   it("a row without the setting (an older caller) is auto", () => {

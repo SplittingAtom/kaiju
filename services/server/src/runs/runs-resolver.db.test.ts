@@ -691,7 +691,9 @@ describe("effective connectors from grants (KOBE-111)", () => {
     };
     // Automatic with three tools: direct (the field is left out).
     expect(await exposure()).toBeUndefined();
-    await f.fx.admin.query(`UPDATE connectors SET tool_exposure = 'deferred' WHERE id = $1`, [c.id]);
+    await f.fx.admin.query(`UPDATE connectors SET tool_exposure = 'deferred' WHERE id = $1`, [
+      c.id,
+    ]);
     expect(await exposure()).toBe("deferred");
     await f.fx.admin.query(`UPDATE connectors SET tool_exposure = 'direct' WHERE id = $1`, [c.id]);
     expect(await exposure()).toBeUndefined();
