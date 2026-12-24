@@ -28,6 +28,8 @@ const detail = (over: Partial<MemoryDocDetail> = {}): MemoryDocDetail => ({
   sizeBytes: 40,
   updatedAt: "2026-12-20T10:00:00Z",
   updatedBy: null,
+  projectId: null,
+  canEdit: true,
   content: "# Christmas markets\n\n- Vienna <script>alert(1)</script>\n",
   versions: [],
   ...over,

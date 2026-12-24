@@ -509,7 +509,10 @@ function AgentTab({
   );
 }
 
-/** A memory note's tab (KOBE-1053): read-only, named by its file. */
+/**
+ * A memory note's tab (KOBE-1053), named by its file; its unsaved draft lives in the session's
+ * draft store under the tab id, so the column's close and unload guards ask first (KOBE-1055).
+ */
 function NoteTab({
   id,
   docId,
@@ -526,6 +529,7 @@ function NoteTab({
   return (
     <NoteTabContent
       teamId={session.teamId}
+      drafts={session.editDrafts}
       docId={docId}
       titleId={artifactTitleId(id)}
       shown={shown}
@@ -640,6 +644,13 @@ export function ArtifactPanel({
   // No tabs: no column (CE6). Hidden by the member (CE23), it stays mounted (the grid hides it),
   // so every preview keeps its state.
   if (!panel || active === null) return null;
+  /** A file or memory note with unsaved changes asks before its tab closes (KOBE-463, KOBE-1055). */
+  const mayClose = (id: string): boolean => {
+    const path = filePathOfTab(id);
+    if (path !== null) return confirmDiscard(drafts, path);
+    if (noteIdOfTab(id) === null) return true;
+    return confirmDiscard(drafts, id, tabs.find((t) => t.id === id)?.title ?? "this note");
+  };
   const onKeyDown = (event: KeyboardEvent) => {
     // Collapsed (KOBE-913), Escape on the strip closes nothing.
     if (event.key !== "Escape" || event.defaultPrevented || collapsed) return;
@@ -653,7 +664,7 @@ export function ArtifactPanel({
       return;
     }
     const activePath = filePathOfTab(active);
-    if (activePath !== null && !confirmDiscard(drafts, activePath)) return;
+    if (!mayClose(active)) return;
     if (activePath !== null) viewing.closed(activePath);
     const last = panel.tabs.open.length === 1;
     panel.close();
@@ -691,7 +702,7 @@ export function ArtifactPanel({
             onClose={(id) => {
               // A file with unsaved changes asks first (KOBE-463).
               const path = filePathOfTab(id);
-              if (path !== null && !confirmDiscard(drafts, path)) return;
+              if (!mayClose(id)) return;
               if (path !== null) viewing.closed(path);
               panel.closeTab(id);
             }}

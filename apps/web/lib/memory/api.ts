@@ -28,6 +28,10 @@ export interface MemoryVersionInfo {
 }
 
 export interface MemoryDocDetail extends MemoryDocSummary {
+  /** A project doc's project (a save sends it as `project_id`); null for a personal doc. */
+  readonly projectId: string | null;
+  /** The caller may change it: their own personal doc, or a project doc they edit (KOBE-1055). */
+  readonly canEdit: boolean;
   readonly content: string;
   readonly versions: readonly MemoryVersionInfo[];
 }

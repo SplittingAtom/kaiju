@@ -118,7 +118,7 @@ export function memoryKit(deps: ServerDeps) {
     c: Ctx,
     id: string,
     write = false,
-  ): Promise<Out<DocRow>> => {
+  ): Promise<Out<DocRow & { readonly canEdit: boolean }>> => {
     const doc = await findDoc(tx, c.get("team").id, id);
     const userId = c.get("user").id;
     const access =
@@ -134,10 +134,20 @@ export function memoryKit(deps: ServerDeps) {
     if (!doc || access === "none") return fail(404, NOT_FOUND);
     if (write && access !== "write") return fail(403, READ_ONLY);
     if (!(await scopeEnabled(tx, c.get("team").id, doc.scope))) return fail(403, DISABLED);
-    return { ok: true, value: doc };
+    return { ok: true, value: { ...doc, canEdit: access === "write" } };
   };
 
-  const detail = async (tx: KaijuTx, blobs: BlobStore, teamId: string, id: string) => {
+  /**
+   * The doc as the panel shows it; `canEdit` is whether the caller may change it (their own
+   * personal doc, or a project doc they edit: KOBE-1055 opens it in the editor or read-only).
+   */
+  const detail = async (
+    tx: KaijuTx,
+    blobs: BlobStore,
+    teamId: string,
+    id: string,
+    canEdit: boolean,
+  ) => {
     const doc = await findDoc(tx, teamId, id);
     const versions = await listVersions(tx, teamId, id);
     const current = versions.find((v) => v.version === doc?.currentVersion);
@@ -150,6 +160,8 @@ export function memoryKit(deps: ServerDeps) {
       path: doc.path,
       current_version: doc.currentVersion,
       size_bytes: current.sizeBytes,
+      project_id: doc.projectId,
+      can_edit: canEdit,
       updated_at: doc.updatedAt.toISOString(),
       updated_by: current.actorUserId,
       content,

@@ -1,0 +1,5 @@
+title: Edit memory notes beside the chat
+summary: A note opened from the Files panel's Memory section is now the file editor. Save, see when it changed meanwhile, restore an earlier version from History, or Delete with Undo.
+guide: memory.md#edit-a-note-beside-the-chat
+audience: member
+icon: brain
