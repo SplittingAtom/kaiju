@@ -36,6 +36,8 @@ const ALLOWED_CALLERS: Readonly<Record<string, string>> = {
     "reveal, facts and the KOBE-778 lease for the verified sandbox principal's or session's user",
   "services/server/src/connectors/site-credential-lifecycle.ts":
     "lifecycle jobs: deactivation and reactivation hooks, connector-change sweep, offboarding backstop",
+  "services/server/src/agents/suggestions/state.ts":
+    "KOBE-1097: the member's own agent-suggestion state; userId from the session (/v1/me routes)",
 };
 
 const SOURCE = /\.(?:ts|tsx|mts|cts|js|mjs|cjs|sql|sh|bash|py)$/;
