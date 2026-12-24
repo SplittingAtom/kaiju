@@ -331,7 +331,10 @@ describe("Postgres modes (ac-1)", () => {
         createdb: false,
         createrole: false,
         passwordSecret: { name: "kaiju-db-app" },
+        inRoles: ["kobe_quick_setup"],
       }),
+      // Skills QuickSetup's role (KOBE-1092): no login, no password.
+      expect.objectContaining({ name: "kobe_quick_setup", login: false, bypassrls: false }),
     ]);
     expect(cluster?.spec.imagePullSecrets).toEqual([{ name: "ghcr-pull" }]);
     const env = find(ms, "Deployment", "kaiju-server")?.spec.template.spec.containers[0].env;

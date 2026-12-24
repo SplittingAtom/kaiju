@@ -153,7 +153,7 @@ describe("the QuickSetup role (KOBE-1092)", () => {
       byKey(
         Object.entries(QUICK_SETUP_COLUMN_GRANTS).flatMap(([table, grants]) =>
           Object.entries(grants).flatMap(([privilege, cols]) =>
-            cols.map((column) => ({ table, column, privilege })),
+            (cols as readonly string[]).map((column) => ({ table, column, privilege })),
           ),
         ),
       ),
