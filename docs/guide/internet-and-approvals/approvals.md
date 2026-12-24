@@ -66,7 +66,7 @@ thread with cannot.
   [Writing messages](../chat/composer.md#when-the-conversation-waits-for-you).
 
 When the agent wants to save a project note, the card also shows **Current note: _path_** with
-**View note**, which opens that note as it is now in a tab beside the chat (read-only), so you
+**View note**, which opens that note as it is now in a tab beside the chat, so you
 can compare it with the proposed text on the card. A new note has nothing to show yet ("A new
 note: nothing saved yet."). Once you allow it, the card shows **Saved note: _path_** and **View
 note** opens the saved version. View note only reads: what you allow is still exactly the input on

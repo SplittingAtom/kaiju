@@ -4,7 +4,7 @@ import { expect, filesSection, test } from "./support/chat.js";
 /**
  * KOBE-1053 (spec docs/specs/memory-notes-view.md MN-1, MN-2): the Files panel's Memory section.
  * Writes one personal note through `/v1/memory` (as the panel's own Save does), refreshes Files,
- * finds it under Memory › My notes in its folder, opens it as a read-only tab in the artifact
+ * finds it under Memory › My notes in its folder, opens it as a tab in the artifact
  * column (Markdown rendered, named by its file), then on a phone opens it from the drawer as the
  * full-screen sheet and goes back. Deletes the note at the end. No model tokens.
  * Run on gate1: `npx playwright test memory-notes-files`.
@@ -67,8 +67,11 @@ test("Memory in Files: My notes in folders, a note opens read-only beside the ch
       "href",
       "/me/memory?tab=notes",
     );
-    // Read-only: no editor, no Save.
-    await expect(column.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+    // KOBE-1055: the member's own note opens in the editor (Save waits for a change).
+    await expect(column.getByRole("button", { name: "Save", exact: true })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await test.info().attach("memory-notes-files.png", {
       body: await page.screenshot({ animations: "disabled" }),
       contentType: "image/png",

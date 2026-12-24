@@ -303,10 +303,16 @@ describe("panel API", () => {
     expect(
       memoryDocDetailSchema.safeParse({
         ...doc,
+        project_id: null,
+        can_edit: true,
         content: "x",
         versions: [{ version: 1, size_bytes: 1, created_at: TS, source: "agent" }],
       }).success,
     ).toBe(true);
+    // KOBE-1055: the editor needs the project and whether the caller may change it.
+    expect(memoryDocDetailSchema.safeParse({ ...doc, content: "x", versions: [] }).success).toBe(
+      false,
+    );
     expect(
       memorySettingsSchema.safeParse({ memory_enabled: true, project_memory_enabled: false })
         .success,

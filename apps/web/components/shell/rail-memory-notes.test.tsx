@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, screen, waitFor, within } from "@testing-library/react";
+import { EditorView } from "@codemirror/view";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { tabsKey } from "../../lib/chat/artifact-tabs";
@@ -79,5 +80,101 @@ describe("Memory in the Files panel", () => {
     );
     await new Promise((r) => setTimeout(r, 20));
     expect(within(files).queryByRole("heading", { name: "Memory" })).toBeNull();
+  });
+
+  it("edits a note in the editor and saves it through the memory API, not the file API (KOBE-1055)", async () => {
+    fake.memoryNotes.push({ id: NOTE, scope: "user", path: "prefs.md", content: "tea\n" });
+    openApp(fake, thread());
+    const user = userEvent.setup();
+    const files = await screen.findByRole("region", { name: "Files" });
+    const mine = await within(files).findByRole("group", { name: "My notes" });
+    await user.click(within(mine).getByRole("button", { name: "Open note prefs.md" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
+    const content = await screen.findByLabelText("Edit prefs.md");
+    const view = must(EditorView.findFromDOM(content as HTMLElement));
+    act(() =>
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "coffee\n" } }),
+    );
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Saved as version 2.")).toBeTruthy();
+    // Nothing goes to the file API: the only write is the memory PUT (the Files panel's wake aside).
+    const writes = fake.requests.filter(
+      (r) => r.method !== "GET" && r.path !== "/v1/workspace/wake",
+    );
+    expect(writes.map((r) => [r.method, r.path, r.body])).toEqual([
+      [
+        "PUT",
+        "/v1/memory",
+        { scope: "user", path: "prefs.md", content: "coffee\n", expected_version: 1 },
+      ],
+    ]);
+    expect(fake.memoryNotes[0]?.content).toBe("coffee\n");
+  });
+
+  it("opens a project note read-only for a member who may not change it (KOBE-1055)", async () => {
+    fake.memoryNotes.push({
+      id: NOTE,
+      scope: "user",
+      path: "team.md",
+      content: "x",
+      canEdit: false,
+    });
+    openApp(fake, thread());
+    const user = userEvent.setup();
+    const files = await screen.findByRole("region", { name: "Files" });
+    const mine = await within(files).findByRole("group", { name: "My notes" });
+    await user.click(within(mine).getByRole("button", { name: "Open note team.md" }));
+    expect(
+      await screen.findByText(/You can read this project's notes but not change them/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("closing a note tab or leaving the page with unsaved changes asks first, like a file tab (KOBE-1055)", async () => {
+    fake.memoryNotes.push({ id: NOTE, scope: "user", path: "prefs.md", content: "tea\n" });
+    openApp(fake, thread());
+    const user = userEvent.setup();
+    const files = await screen.findByRole("region", { name: "Files" });
+    const mine = await within(files).findByRole("group", { name: "My notes" });
+    await user.click(within(mine).getByRole("button", { name: "Open note prefs.md" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
+    const content = await screen.findByLabelText("Edit prefs.md");
+    const view = must(EditorView.findFromDOM(content as HTMLElement));
+    act(() =>
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: "coffee\n" } }),
+    );
+    expect(await screen.findByText("Unsaved changes.")).toBeTruthy();
+
+    // Leaving the page asks (the browser's own prompt).
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+
+    // Cancel keeps the tab and the edits.
+    const refuse = vi.fn(() => false);
+    Object.defineProperty(window, "confirm", { value: refuse, configurable: true, writable: true });
+    await user.click(screen.getByRole("button", { name: /^Close prefs\.md/ }));
+    expect(refuse).toHaveBeenCalledWith("Discard your unsaved changes to prefs.md?");
+    expect(screen.getByRole("tab", { name: "prefs.md" })).toBeTruthy();
+    expect(view.state.doc.toString()).toBe("coffee\n");
+
+    // Confirm discards: the tab closes, nothing is saved, and the page no longer asks.
+    Object.defineProperty(window, "confirm", {
+      value: vi.fn(() => true),
+      configurable: true,
+      writable: true,
+    });
+    await user.click(screen.getByRole("button", { name: /^Close prefs\.md/ }));
+    await waitFor(() => expect(screen.queryByRole("tab", { name: "prefs.md" })).toBeNull());
+    expect(fake.requests.some((r) => r.method === "PUT")).toBe(false);
+    const again = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(again);
+    expect(again.defaultPrevented).toBe(false);
+    await user.click(within(mine).getByRole("button", { name: "Open note prefs.md" }));
+    await user.click(await screen.findByRole("button", { name: "Raw" }));
+    const reopened = must(
+      EditorView.findFromDOM((await screen.findByLabelText("Edit prefs.md")) as HTMLElement),
+    );
+    expect(reopened.state.doc.toString()).toBe("tea\n");
   });
 });

@@ -1,6 +1,6 @@
 ---
 title: Editing files
-summary: How to open, edit and save files in the editor, use the one-row file toolbar (icon buttons with tooltips, the More menu on a narrow column, arrow keys), Save As and the Rendered/Raw switch, preview an HTML page at phone and tablet widths and point the agent at its errors and elements, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, and how pages the agent writes and shared copies work.
+summary: How to open, edit and save files in the editor, use the one-row file toolbar (icon buttons with tooltips, the More menu on a narrow column, arrow keys), Save As and the Rendered/Raw switch, preview an HTML page at phone and tablet widths and point the agent at its errors and elements, review the agent's proposed edits (including proposals that build on each other and applying a stale one to the current file), compare versions of files, artifacts and project commits, which places open read-only (including project notes for readers), and how pages the agent writes and shared copies work.
 section: Files and editing
 order: 2
 audience: member
@@ -310,3 +310,8 @@ file has changed; people the conversation is shared with see the copy and its so
 
 `projects/` (unless you have the project checked out) and `uploads/` are read-only: Save is
 refused and the editor says so. See [Workspaces, My files and projects](workspaces-and-projects.md).
+
+Memory notes opened from the **Memory** section of the Files panel use this editor too, but they
+are saved to memory, not to your files. A project's notes are read-only for members who can only
+read the project (the editor says so). See
+[Memory: Edit a note beside the chat](../memory.md#edit-a-note-beside-the-chat).

@@ -322,6 +322,10 @@ export const memoryVersionInfoSchema = z.strictObject({
 export type MemoryVersionInfo = z.infer<typeof memoryVersionInfoSchema>;
 
 export const memoryDocDetailSchema = memoryDocSummarySchema.extend({
+  /** A project doc's project (what a save of it sends as `project_id`); null for personal. */
+  project_id: uuidSchema.nullable(),
+  /** The caller may change it (own personal doc, or project editor/owner/team admin): KOBE-1055. */
+  can_edit: z.boolean(),
   content: z.string(),
   versions: z.array(memoryVersionInfoSchema),
 });
