@@ -1,8 +1,12 @@
 import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { applyPendingMigrations } from "./migration-runner.js";
-import { quoteIdent } from "./roles.js";
+import { quickSetupRoleFor, quoteIdent } from "./roles.js";
 import { appColumnPrivilegesFor, appPrivilegesFor } from "./tenancy.js";
+import {
+  quickSetupColumnPrivilegesFor,
+  quickSetupPrivilegesFor,
+} from "./tenancy/quick-setup-role.js";
 
 /** Migrations ship next to dist/ and src/ alike (`packages/db/drizzle`). */
 export const DEFAULT_MIGRATIONS_FOLDER = fileURLToPath(new URL("../drizzle", import.meta.url));
@@ -51,21 +55,40 @@ interface RoleCheck {
   app_bypass: boolean | null;
   app_owned: number;
   app_memberships: string[];
+  qs_exists: boolean;
+  qs_login: boolean | null;
+  qs_super: boolean | null;
+  qs_bypass: boolean | null;
+  qs_owned: number;
+  qs_memberships: string[];
 }
 
-/** Checks both roles before any migration runs; FORCE RLS does not bind superusers or BYPASSRLS. */
+/**
+ * Checks the roles before any migration runs; FORCE RLS does not bind superusers or BYPASSRLS. The
+ * app role may be a member of the QuickSetup role only (KOBE-1092), which must be as safe: NOLOGIN,
+ * not superuser, no BYPASSRLS, owning nothing and a member of nothing.
+ */
 async function verifyRoles(client: pg.ClientBase, appRole: string): Promise<void> {
+  const quickSetupRole = quickSetupRoleFor(appRole);
   const { rows } = await client.query<RoleCheck>(
     `SELECT current_user,
             cur.rolsuper AS current_super, cur.rolbypassrls AS current_bypass,
             app.oid IS NOT NULL AS app_exists, app.rolsuper AS app_super, app.rolbypassrls AS app_bypass,
             (SELECT count(*)::int FROM pg_class c WHERE c.relowner = app.oid) AS app_owned,
             ARRAY(SELECT g.rolname::text FROM pg_roles g
-                  WHERE app.oid IS NOT NULL AND g.oid <> app.oid AND pg_has_role(app.oid, g.oid, 'MEMBER')
-                  ORDER BY 1) AS app_memberships
+                  WHERE app.oid IS NOT NULL AND g.oid <> app.oid AND g.rolname <> $2
+                    AND pg_has_role(app.oid, g.oid, 'MEMBER')
+                  ORDER BY 1) AS app_memberships,
+            qs.oid IS NOT NULL AS qs_exists, qs.rolcanlogin AS qs_login, qs.rolsuper AS qs_super,
+            qs.rolbypassrls AS qs_bypass,
+            (SELECT count(*)::int FROM pg_class c WHERE c.relowner = qs.oid) AS qs_owned,
+            ARRAY(SELECT g.rolname::text FROM pg_roles g
+                  WHERE qs.oid IS NOT NULL AND g.oid <> qs.oid AND pg_has_role(qs.oid, g.oid, 'MEMBER')
+                  ORDER BY 1) AS qs_memberships
      FROM pg_roles cur LEFT JOIN pg_roles app ON app.rolname = $1
+          LEFT JOIN pg_roles qs ON qs.rolname = $2
      WHERE cur.rolname = current_user`,
-    [appRole],
+    [appRole, quickSetupRole],
   );
   const r = rows[0];
   if (!r) throw new Error("Refusing to migrate: could not read role information");
@@ -80,8 +103,76 @@ async function verifyRoles(client: pg.ClientBase, appRole: string): Promise<void
     r.app_memberships.length > 0
       ? `app role is a member of: ${r.app_memberships.join(", ")}`
       : null,
+    ...(r.qs_exists ? quickSetupRoleProblems(r, quickSetupRole) : []),
   ].filter((p): p is string => p !== null);
   if (problems.length > 0) throw new Error(`Refusing to migrate: ${problems.join("; ")}`);
+}
+
+function quickSetupRoleProblems(r: RoleCheck, name: string): (string | null)[] {
+  return [
+    r.qs_login ? `QuickSetup role "${name}" can log in (it must be NOLOGIN)` : null,
+    r.qs_super ? `QuickSetup role "${name}" is a superuser` : null,
+    r.qs_bypass ? `QuickSetup role "${name}" has BYPASSRLS` : null,
+    r.qs_owned > 0 ? `QuickSetup role "${name}" owns ${r.qs_owned} relations` : null,
+    r.qs_memberships.length > 0
+      ? `QuickSetup role "${name}" is a member of: ${r.qs_memberships.join(", ")}`
+      : null,
+  ];
+}
+
+/**
+ * The QuickSetup role (KOBE-1092): created and granted to the app role here when the migration role
+ * may (CREATEROLE); otherwise the operator creates it (the chart does on CloudNativePG,
+ * docs/install.md). Until it exists and the app role may SET it, QuickSetup is refused at runtime
+ * (`withQuickSetupTeam()`); a notice says so. Returns whether the role exists.
+ */
+async function ensureQuickSetupRole(
+  client: pg.ClientBase,
+  appRole: string,
+  onNotice: ((message: string) => void) | undefined,
+): Promise<boolean> {
+  const name = quickSetupRoleFor(appRole);
+  const role = quoteIdent(name);
+  const read = async () =>
+    (
+      await client.query<{
+        exists: boolean;
+        may_set: boolean;
+        can_create: boolean;
+        admin: boolean;
+      }>(
+        `SELECT qs.oid IS NOT NULL AS exists,
+                coalesce(pg_has_role($2, qs.oid, 'SET'), false) AS may_set,
+                cur.rolcreaterole AS can_create,
+                coalesce(pg_has_role(current_user, qs.oid, 'MEMBER WITH ADMIN OPTION'), false) AS admin
+           FROM pg_roles cur LEFT JOIN pg_roles qs ON qs.rolname = $1
+          WHERE cur.rolname = current_user`,
+        [name, appRole],
+      )
+    ).rows[0];
+  let r = await read();
+  if (!r) return false;
+  if (!r.exists && r.can_create) {
+    await client.query(`CREATE ROLE ${role} NOLOGIN NOSUPERUSER NOBYPASSRLS NOINHERIT`);
+    r = await read();
+    if (!r) return false;
+  }
+  if (!r.exists) {
+    onNotice?.(
+      `kaiju: role "${name}" does not exist, so Skills QuickSetup is unavailable: create it ` +
+        `(NOLOGIN) and grant it to "${appRole}" (docs/install.md), then run the migrations again`,
+    );
+    return false;
+  }
+  if (!r.may_set && r.admin) {
+    await client.query(`GRANT ${role} TO ${quoteIdent(appRole)} WITH INHERIT FALSE, SET TRUE`);
+  } else if (!r.may_set) {
+    onNotice?.(
+      `kaiju: "${appRole}" may not SET ROLE "${name}", so Skills QuickSetup is unavailable: ` +
+        `GRANT ${name} TO ${appRole} (docs/install.md)`,
+    );
+  }
+  return true;
 }
 
 /** Removes PUBLIC's ability to create objects, so the app role can't add views or functions. */
@@ -127,8 +218,15 @@ async function grantAppConnect(client: pg.ClientBase, appRole: string): Promise<
   await client.query(`GRANT CONNECT ON DATABASE ${db} TO ${quoteIdent(appRole)}`);
 }
 
-/** Resets the app role to exactly the grants matrix (tenancy.ts), in one transaction. */
-async function grantAppPrivileges(client: pg.ClientBase, appRole: string): Promise<void> {
+/**
+ * Resets the app role to exactly the grants matrix (tenancy.ts), and the QuickSetup role (when it
+ * exists) to exactly its own (tenancy/quick-setup-role.ts), in one transaction.
+ */
+async function grantAppPrivileges(
+  client: pg.ClientBase,
+  appRole: string,
+  quickSetup: boolean,
+): Promise<void> {
   const role = quoteIdent(appRole);
   const { rows } = await client.query<{ name: string }>(
     `SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -171,10 +269,37 @@ async function grantAppPrivileges(client: pg.ClientBase, appRole: string): Promi
         await client.query(`GRANT ${privilege} (${list}) ON ${quoteIdent(name)} TO ${role}`);
       }
     }
+    if (quickSetup) await grantQuickSetupPrivileges(client, appRole, rows);
     await client.query("COMMIT");
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
+  }
+}
+
+/** The QuickSetup role's grants (KOBE-1092), inside grantAppPrivileges' transaction. */
+async function grantQuickSetupPrivileges(
+  client: pg.ClientBase,
+  appRole: string,
+  tables: readonly { name: string }[],
+): Promise<void> {
+  const role = quoteIdent(quickSetupRoleFor(appRole));
+  await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA public FROM ${role}`);
+  await client.query(`REVOKE ALL ON ALL TABLES IN SCHEMA drizzle FROM ${role}`);
+  await client.query(`GRANT USAGE ON SCHEMA public TO ${role}`);
+  // nextval() only (no reading a sequence's value): the granted tables' defaults need it.
+  await client.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM ${role}`);
+  await client.query(`GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO ${role}`);
+  for (const { name } of tables) {
+    const privileges = quickSetupPrivilegesFor(name);
+    if (privileges && privileges.length > 0) {
+      await client.query(`GRANT ${privileges.join(", ")} ON ${quoteIdent(name)} TO ${role}`);
+    }
+    for (const [privilege, columns] of Object.entries(quickSetupColumnPrivilegesFor(name) ?? {})) {
+      const list = (columns ?? []).map((c) => quoteIdent(c)).join(", ");
+      if (list)
+        await client.query(`GRANT ${privilege} (${list}) ON ${quoteIdent(name)} TO ${role}`);
+    }
   }
 }
 
@@ -185,7 +310,7 @@ async function grantAppPrivileges(client: pg.ClientBase, appRole: string): Promi
  * lock throughout.
  */
 export async function runMigrations(options: MigrateOptions): Promise<void> {
-  quoteIdent(options.appRole);
+  quickSetupRoleFor(options.appRole);
   options.signal?.throwIfAborted();
   // lock_timeout: a migration queued behind a long transaction would otherwise block live
   // traffic queued behind it; failing the Job is better. Migrations must be backward compatible
@@ -216,7 +341,8 @@ export async function runMigrations(options: MigrateOptions): Promise<void> {
         await applyPendingMigrations(client, options.migrationsFolder ?? DEFAULT_MIGRATIONS_FOLDER);
         await ensureMemoryVectors(client);
         await lockDownSchema(client);
-        await grantAppPrivileges(client, options.appRole);
+        const quickSetup = await ensureQuickSetupRole(client, options.appRole, onNotice);
+        await grantAppPrivileges(client, options.appRole, quickSetup);
       } finally {
         await client
           .query(`SELECT pg_advisory_unlock($1)`, [MIGRATION_LOCK_KEY])
