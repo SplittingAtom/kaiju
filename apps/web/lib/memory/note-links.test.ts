@@ -3,6 +3,7 @@ import type { ApiResult } from "../api/client";
 import type { MemoryDocSummary } from "./api";
 import {
   NoteDirectory,
+  contextIndexRefs,
   noteLinkOf,
   noteTarget,
   recallNoteRefs,
@@ -171,5 +172,22 @@ describe("NoteDirectory.again", () => {
     expect(a).toBe(b);
     await a;
     expect(list).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("contextIndexRefs (KOBE-1057)", () => {
+  const block = (file: string) =>
+    `<<<BEGIN UNTRUSTED MEMORY ${N}>>>\nscope: user, file: ${file}\nx\n<<<END UNTRUSTED MEMORY ${N}>>>`;
+  const text = `Text ... (${N}) is saved memory written by people.\n${block("MEMORY.md")}\n${block("topics/a.md")}`;
+
+  it("lists the MEMORY.md indexes of the Saved memory section only", () => {
+    expect(contextIndexRefs({ kind: "memory", label: "Saved memory", text })).toEqual([
+      { scope: "user", path: "MEMORY.md" },
+    ]);
+  });
+
+  it("gives nothing for other sections or labels", () => {
+    expect(contextIndexRefs({ kind: "memory", label: "What Kaiju knows", text })).toEqual([]);
+    expect(contextIndexRefs({ kind: "user_message", label: "Saved memory", text })).toEqual([]);
   });
 });

@@ -9,7 +9,11 @@
  * only offered for a note the member's own `/v1/memory` listing has. The tab reads the note again
  * under the member's access, so a link can never show more than My memory would.
  */
-import { memoryPathSchema } from "@kaiju/protocol";
+import {
+  CONTEXT_MEMORY_SECTION_LABELS,
+  MEMORY_INDEX_FILE,
+  memoryPathSchema,
+} from "@kaiju/protocol";
 import type { ApiResult } from "../api/client";
 import type { MemoryApi, MemoryDocSummary, MemoryScope, MemoryTarget } from "./api";
 
@@ -69,6 +73,20 @@ export function recallNoteRefs(result: unknown): readonly NoteRef[] {
     }
   }
   return refs;
+}
+
+/**
+ * The MEMORY.md indexes a context section holds (KOBE-1057, MN-5): only the Saved memory section
+ * (the notes lane) and only its fenced index blocks, in the order shown. The web finds each one's
+ * doc through the member's own listing, so the server's context answer needs no ids.
+ */
+export function contextIndexRefs(section: {
+  readonly kind: string;
+  readonly label: string;
+  readonly text: string;
+}): readonly NoteRef[] {
+  if (section.kind !== "memory" || section.label !== CONTEXT_MEMORY_SECTION_LABELS.notes) return [];
+  return recallNoteRefs(section.text).filter((ref) => ref.path === MEMORY_INDEX_FILE);
 }
 
 /** Why a note can't be opened from here. */
