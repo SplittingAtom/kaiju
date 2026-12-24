@@ -38,7 +38,7 @@ function setup() {
   const leases = new Map<string, { threadId: string; ended: boolean; compaction: boolean }>();
   leases.set(RUN, { threadId: THREAD, ended: false, compaction: false });
   const recentlyEnded = new RecentlyEndedRuns();
-  const errors: { code: string; ref?: string }[] = [];
+  const errors: { code: string; ref: string | undefined }[] = [];
   const violations: { violation: string; frameType: string }[] = [];
   const sendError = (code: string, _message: string, ref?: string) => errors.push({ code, ref });
   const checks = new RunChecks({
