@@ -274,6 +274,34 @@ describe("reconcile", () => {
     expect(bifrost.providers.get("kobe-vllm")?.baseUrl).toBe("http://vllm2.lan:8000");
   });
 
+  it("KOBE-1068: pushes an Anthropic provider's prompt caching setting, only when it changed", async () => {
+    const caching = (on: boolean) =>
+      providers.map((p) => (p.kind === "anthropic" ? { ...p, promptCacheAutoInject: on } : p));
+    await reconcile(desired(), bifrost, logger);
+    expect(bifrost.providers.get("anthropic")?.promptCacheAutoInject).toBe(false);
+    bifrost.calls.length = 0;
+    expect(
+      (await reconcile(desired({ providers: caching(true) }), bifrost, logger)).errors,
+    ).toEqual([]);
+    expect(bifrost.calls.filter((c) => c.startsWith("provider."))).toEqual([
+      "provider.update anthropic",
+    ]);
+    expect(bifrost.providers.get("anthropic")?.promptCacheAutoInject).toBe(true);
+    bifrost.calls.length = 0;
+    await reconcile(desired({ providers: caching(true) }), bifrost, logger);
+    expect(bifrost.calls.filter((c) => c.startsWith("provider."))).toEqual([]);
+    await reconcile(desired({ providers: caching(false) }), bifrost, logger);
+    expect(bifrost.providers.get("anthropic")?.promptCacheAutoInject).toBe(false);
+  });
+
+  it("KOBE-1068: never asks Bifrost to cache for a provider kind other than Anthropic", () => {
+    const all = providers.map((p) => ({ ...p, promptCacheAutoInject: true }));
+    const d = desired({ providers: all });
+    expect(d.providers.filter((p) => p.promptCacheAutoInject).map((p) => p.name)).toEqual([
+      "anthropic",
+    ]);
+  });
+
   it("updates a team's virtual keys when its enabled models change, keeping their values", async () => {
     const first = await reconcile(desired(), bifrost, logger);
     const narrowed = teams.map((t) => (t.teamId === teamA ? { ...t, aliases: ["smart"] } : t));
@@ -336,6 +364,7 @@ describe("reconcile", () => {
       keyless: false,
       baseUrl: undefined,
       allowPrivateNetwork: false,
+      promptCacheAutoInject: false,
     });
     const stray = await bifrost.addCustomer("someone-else");
     const team = [...bifrost.teams.values()][0];

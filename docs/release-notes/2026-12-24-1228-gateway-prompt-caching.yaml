@@ -1,0 +1,5 @@
+title: Gateway prompt caching for Anthropic providers
+summary: Site admins can let the model gateway mark prompts for Anthropic's prompt cache on calls that mark nothing themselves. It is off by default; agents' own cache marks are never changed.
+guide: admin/site-admin.md#models-and-connectors
+audience: admin
+icon: zap
