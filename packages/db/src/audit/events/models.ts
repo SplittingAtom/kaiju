@@ -29,7 +29,7 @@ export const MODELS_EVENTS = {
     keySet: z.boolean(),
     privateNetwork: z.boolean(),
     /** KOBE-1068: the gateway's automatic prompt caching (absent before it existed). */
-    promptCache: z.boolean().optional(),
+    cacheMarks: z.boolean().optional(),
     endpointHost,
   }),
   "models.provider.changed": event("site", {
@@ -38,7 +38,7 @@ export const MODELS_EVENTS = {
     keyChanged: z.boolean(),
     baseUrlChanged: z.boolean(),
     privateNetwork: z.boolean(),
-    promptCache: z.boolean().optional(),
+    cacheMarks: z.boolean().optional(),
     /** The endpoint's host after the change (where the stored key is sent). */
     endpointHost,
   }),

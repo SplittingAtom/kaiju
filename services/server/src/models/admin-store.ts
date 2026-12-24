@@ -255,7 +255,7 @@ export async function addProvider(
         kind: input.kind,
         keySet: input.api_key !== undefined,
         privateNetwork: input.allow_private_network,
-        promptCache: input.prompt_cache_auto_inject,
+        cacheMarks: input.prompt_cache_auto_inject,
         endpointHost: endpointHost(baseUrl),
       },
     });
@@ -340,7 +340,7 @@ export async function updateProvider(
         keyChanged,
         baseUrlChanged,
         privateNetwork,
-        promptCache,
+        cacheMarks: promptCache,
         endpointHost: endpointHost(baseUrl),
       },
     });

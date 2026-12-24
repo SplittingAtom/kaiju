@@ -35,12 +35,13 @@ export const MODELS_EVENT_DOCS = {
     when: "A Site admin refreshed the models.dev price list through the egress proxy (KOBE-977); `not_allowed` when the site egress ceiling does not allow its host",
   },
   "models.provider.added": {
-    fields: "`providerId`, `kind`, `keySet`, `privateNetwork`, `promptCache?`, `endpointHost`",
+    fields:
+      "`providerId`, `kind`, `keySet`, `privateNetwork`, `cacheMarks?` (gateway prompt caching), `endpointHost`",
     when: "A site admin added a model provider (KOBE-40); never the API key",
   },
   "models.provider.changed": {
     fields:
-      "`providerId`, `kind`, `keyChanged`, `baseUrlChanged`, `privateNetwork`, `promptCache?`, `endpointHost` (where the key is sent)",
+      "`providerId`, `kind`, `keyChanged`, `baseUrlChanged`, `privateNetwork`, `cacheMarks?` (gateway prompt caching), `endpointHost` (where the key is sent)",
     when: "A provider's name, endpoint, private-network flag, prompt caching or API key changed (the key itself is never recorded)",
   },
   "models.provider.models_refreshed": {

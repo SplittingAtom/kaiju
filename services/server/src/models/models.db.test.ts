@@ -255,7 +255,7 @@ describe("site providers", () => {
     expect(on.json.provider).toMatchObject({ prompt_cache_auto_inject: true, key_set: true });
     expect((await audit("models.provider.changed")).at(-1)?.target).toMatchObject({
       providerId: "anthropic",
-      promptCache: true,
+      cacheMarks: true,
       keyChanged: false,
     });
     const refused = await as.siteAdmin.patch(`${MODELS}/providers/openai`, {

@@ -429,7 +429,7 @@ whether one stopped (see the install guide's "Workspace deletion").
   repeat within a few minutes, and a prompt shorter than Anthropic's minimum is not cached at all,
   so it pays off only for calls that repeat a long prompt. **Usage and spend** counts the cached
   tokens under **Cached input**. Changes are in the audit log
-  (`models.provider.changed` with `promptCache`).
+  (`models.provider.changed` with `cacheMarks`).
 - **Connector registry**: register MCP servers teams may enable, their credentials (a site key or
   each member's own key or sign-in, which members can set once for all their Workspaces in
   **Profile → My connectors**, unless a Workspace admin turns that off for the connector), pinned tools, and where their apps open (in the conversation, the
