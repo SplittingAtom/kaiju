@@ -170,9 +170,6 @@ export class SandboxConnection implements RegisteredConnection {
       : undefined;
     this.#port = this.#newPort();
     this.#syncAsks = new WorkspaceSyncAsks(this.#port);
-    this.#repoStatus = new RepoStatusIntake(this.#port, () =>
-      this.hasCapability(REPO_STATUS_CAPABILITY),
-    );
     this.#checks = new RunChecks({
       leases: this.#leases.runs,
       threads: this.#leases.threads,
@@ -183,6 +180,15 @@ export class SandboxConnection implements RegisteredConnection {
       sendError: (code, message, ref) => this.sendError(code, message, ref),
       violate: (violation, frameType) => this.#violate(violation, frameType),
     });
+    this.#repoStatus = new RepoStatusIntake(
+      this.#port,
+      () => this.hasCapability(REPO_STATUS_CAPABILITY),
+      {
+        leasedHere: (runId, threadId, frameType) =>
+          this.#checks.leasedHere(runId, threadId, frameType),
+        sendError: (code, message, ref) => this.sendError(code, message, ref),
+      },
+    );
     this.#gate = this.#newGate();
     this.#policy = this.#policyPort();
     this.#toolFrames = this.#newToolFrames();

@@ -124,6 +124,7 @@ jobs:
           image-ref: kaiju-sandbox:ci
           scanners: vuln
           severity: HIGH,CRITICAL
+          trivyignores: images/sandbox/.trivyignore.yaml
           ignore-unfixed: true
           format: table
           exit-code: "0"
@@ -132,6 +133,7 @@ jobs:
         with:
           image-ref: kaiju-sandbox:ci
           scanners: vuln
+          trivyignores: images/sandbox/.trivyignore.yaml
           severity: CRITICAL
           ignore-unfixed: true
           format: table
