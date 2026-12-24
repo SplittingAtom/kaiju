@@ -1,0 +1,2 @@
+ALTER TABLE "model_providers" ADD COLUMN "prompt_cache_auto_inject" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "model_providers" ADD CONSTRAINT "model_providers_prompt_cache" CHECK (NOT "model_providers"."prompt_cache_auto_inject" OR "model_providers"."kind" = 'anthropic');
