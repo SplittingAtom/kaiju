@@ -554,7 +554,7 @@
     {
       "name": "npm",
       "versions": [
-        "12.2.2"
+        "12.2.3"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -1301,7 +1301,7 @@
     {
       "name": "@npmcli/arborist",
       "versions": [
-        "10.0.4"
+        "10.0.5"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -1311,7 +1311,7 @@
     {
       "name": "@npmcli/config",
       "versions": [
-        "11.2.0"
+        "11.2.1"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -1592,7 +1592,7 @@
     {
       "name": "libnpmdiff",
       "versions": [
-        "9.0.4"
+        "9.0.5"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -1602,7 +1602,7 @@
     {
       "name": "libnpmexec",
       "versions": [
-        "11.0.5"
+        "11.0.6"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -1612,7 +1612,7 @@
     {
       "name": "libnpmfund",
       "versions": [
-        "8.0.4"
+        "8.0.5"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -1632,7 +1632,7 @@
     {
       "name": "libnpmpack",
       "versions": [
-        "10.0.4"
+        "10.0.5"
       ],
       "ecosystem": "npm",
       "locations": [
@@ -1912,7 +1912,7 @@
     {
       "name": "read-cmd-shim",
       "versions": [
-        "7.0.0"
+        "7.0.1"
       ],
       "ecosystem": "npm",
       "locations": [
