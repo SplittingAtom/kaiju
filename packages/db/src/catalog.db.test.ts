@@ -1,6 +1,7 @@
 import pg from "pg";
 import { afterAll, describe, expect, inject, it } from "vitest";
 import { BREAK_GLASS_READABLE_TABLES } from "./break-glass/tables.js";
+import { NOT_TEAM_REFERENCES, TEAM_ID_COLUMN_PLAN } from "./deletion-plan.js";
 import {
   SITE_WIDE_COLUMN_GRANTS,
   SITE_WIDE_TABLES,
@@ -209,6 +210,61 @@ describe("RLS catalog check (ac-1)", () => {
     );
     const allowed = new Set<string>([...TEAM_TABLES, ...Object.keys(TEAM_REFERENCING_SITE_WIDE)]);
     expect(referencing.map((r) => r.table).filter((t) => !allowed.has(t))).toEqual([]);
+  });
+
+  // KOBE-1096 (review CR-6): a team reference need not be called `team_id` nor carry a key to
+  // `teams` (eval_team_id, builder_team_id, after_team_id did neither), so every uuid column whose
+  // name ends in `team_id` is flagged: the tenancy key of a team table, or registered in the
+  // Workspace deletion plan with how it is settled, or allowlisted with the reason it is no reference.
+  it("registers every other uuid column ending in team_id in the deletion plan or the allowlist", async () => {
+    const columns = await rows<{ table: string; column: string }>(
+      `SELECT c.relname AS table, a.attname AS column
+       FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+         AND a.attnum > 0 AND NOT a.attisdropped AND a.atttypid = 'uuid'::regtype
+         AND a.attname LIKE '%team\\_id'
+       ORDER BY 1, 2`,
+    );
+    const team = new Set<string>(TEAM_TABLES);
+    const named = columns
+      .filter((c) => !(c.column === "team_id" && team.has(c.table)))
+      // A site-wide `team_id` is checked by the test above and SITE_REFERENCE_PLAN.
+      .filter((c) => c.column !== "team_id")
+      .map((c) => `${c.table}.${c.column}`);
+    expect(named.length).toBeGreaterThan(0);
+    const registered = new Set([
+      ...Object.keys(TEAM_ID_COLUMN_PLAN),
+      ...Object.keys(NOT_TEAM_REFERENCES),
+    ]);
+    expect(named.filter((c) => !registered.has(c))).toEqual([]);
+    // Nothing stale, and never both.
+    expect([...registered].filter((c) => !named.includes(c))).toEqual([]);
+    expect(Object.keys(TEAM_ID_COLUMN_PLAN).filter((c) => c in NOT_TEAM_REFERENCES)).toEqual([]);
+  });
+
+  it("settles team-id columns in a way the schema allows", async () => {
+    const info = await rows<{ table: string; column: string; nullable: boolean }>(
+      `SELECT c.relname AS table, a.attname AS column, NOT a.attnotnull AS nullable
+       FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid
+       WHERE c.relnamespace = 'public'::regnamespace AND a.attnum > 0 AND NOT a.attisdropped`,
+    );
+    const nullable = new Map(info.map((i) => [`${i.table}.${i.column}`, i.nullable]));
+    const team = new Set<string>(TEAM_TABLES);
+    const wrong: string[] = [];
+    for (const [key, plan] of Object.entries(TEAM_ID_COLUMN_PLAN)) {
+      const [table = ""] = key.split(".");
+      // `delete`: the row is the Workspace's own and goes with its team table.
+      if (plan.settlement === "delete" && !team.has(table)) wrong.push(`${key}: not a team table`);
+      // `clear`: the settlement sets it (and its companions) to NULL, on a site-wide table.
+      if (plan.settlement === "clear") {
+        if (team.has(table)) wrong.push(`${key}: clear on a team table`);
+        for (const col of [key, ...(plan.alsoClears ?? []).map((c) => `${table}.${c}`)]) {
+          if (nullable.get(col) !== true) wrong.push(`${col}: not nullable`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it("enables and forces RLS on every team table and each of its partitions", async () => {
