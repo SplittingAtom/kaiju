@@ -1,4 +1,4 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { afterAll, beforeAll, expect } from "vitest";
 import { withTeam } from "@kaiju/db";
 import { WORKSPACE_SYNC_PATH } from "@kaiju/protocol/sandbox-wire";
@@ -278,9 +278,4 @@ export function move(b: TestBrowser, from: string, to: string) {
 /** The Files panel's delete. */
 export function remove(b: TestBrowser, path: string) {
   return b.request("DELETE", `/v1/workspace/files?${new URLSearchParams({ path }).toString()}`);
-}
-
-/** A sandbox token for (team, user). */
-export function tokenFor(team: string, userId: string): string {
-  return auth.issue({ sandboxId: randomUUID(), teamId: team, userId });
 }

@@ -86,16 +86,6 @@ export function getPersonalSkillsDisabled(db: KaijuDb, teamId: string): Promise<
   return withTeam(db, teamId, (tx) => readPersonalSkillsDisabled(tx, teamId));
 }
 
-/** Sets the switch and audits a real change; returns the value in force. */
-export function setPersonalSkillsDisabled(
-  db: KaijuDb,
-  teamId: string,
-  userId: string,
-  disabled: boolean,
-): Promise<boolean> {
-  return withTeam(db, teamId, (tx) => writePersonalSkillsDisabled(tx, teamId, userId, disabled));
-}
-
 async function writePersonalSkillsDisabled(
   tx: KaijuTx,
   teamId: string,
@@ -121,20 +111,6 @@ async function writePersonalSkillsDisabled(
 
 export function getCatalogSwitches(db: KaijuDb, teamId: string): Promise<CatalogSwitches> {
   return withTeam(db, teamId, (tx) => readCatalogSwitches(tx, teamId));
-}
-
-/**
- * Changes the catalog switches given (a Team admin's act, SK25) and audits the ones that changed;
- * returns the values in force. A team with no settings row gets one (the personal switch stays
- * at its default, off).
- */
-export function setCatalogSwitches(
-  db: KaijuDb,
-  teamId: string,
-  userId: string,
-  change: Partial<CatalogSwitches>,
-): Promise<CatalogSwitches> {
-  return withTeam(db, teamId, (tx) => writeCatalogSwitches(tx, teamId, userId, change));
 }
 
 async function writeCatalogSwitches(
@@ -185,19 +161,6 @@ export async function readEvalJudgeAlias(tx: KaijuTx, teamId: string): Promise<s
 
 export function getEvalJudgeAlias(db: KaijuDb, teamId: string): Promise<string | null> {
   return withTeam(db, teamId, (tx) => readEvalJudgeAlias(tx, teamId));
-}
-
-/**
- * Sets the team's eval judge (a Team admin's act) to one of the team's enabled models, or clears
- * it (null: the team default). Refuses a model the team has not enabled; audits a real change.
- */
-export function setEvalJudgeAlias(
-  db: KaijuDb,
-  teamId: string,
-  userId: string,
-  alias: string | null,
-): Promise<{ ok: true; alias: string | null } | { ok: false }> {
-  return withTeam(db, teamId, (tx) => writeEvalJudgeAlias(tx, teamId, userId, alias));
 }
 
 async function writeEvalJudgeAlias(

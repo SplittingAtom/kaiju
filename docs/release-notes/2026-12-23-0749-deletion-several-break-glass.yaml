@@ -1,0 +1,5 @@
+title: Deleting a workspace finishes with several break-glass grants open
+summary: A workspace deletion no longer stops with an error when two or more break-glass grants on that workspace are still active; each grant is revoked and the deletion completes.
+guide: admin/site-admin.md#deleting-a-workspace
+audience: admin
+icon: shield

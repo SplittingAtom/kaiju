@@ -67,7 +67,6 @@ const storedSchema = z.strictObject({
   ]),
 });
 export type StoredTracing = z.infer<typeof storedSchema>;
-export type HeaderSource = StoredTracing["headers"]["source"];
 
 type Reader = Pick<KaijuTx, "execute">;
 

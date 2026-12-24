@@ -188,8 +188,9 @@ async function allowedSave(
 const rows = async <T>(text: string, params: unknown[]) =>
   (await fx.admin.query(text, params)).rows as T[];
 
+/** The refusal audit is written off the frame path (after the answer): wait for it, not a delay. */
 async function refusals(team: string): Promise<string[]> {
-  await new Promise((r) => setTimeout(r, 300)); // audit rows are written off the frame path
+  for (const r of fx.replicas) await r.deps.background.idle();
   return (
     await rows<{ target: { reason: string } }>(
       `SELECT target FROM audit_log WHERE team_id = $1 AND action = 'sandbox.skill_draft_refused' ORDER BY seq`,

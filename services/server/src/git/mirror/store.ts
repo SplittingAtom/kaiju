@@ -308,22 +308,6 @@ export function readOnlyReason(
   return null;
 }
 
-/**
- * Whether a Repo is read-only because its host repository went away (G20), for the commit flow
- * (KOBE-767): null for an ordinary project or a Repo whose repository is there.
- */
-export async function repoReadOnly(
-  tx: KaijuTx,
-  teamId: string,
-  projectId: string,
-): Promise<GitRepoReadOnlyReason | null> {
-  const res = await tx.execute<{ host_state: GitRepoHostState; connection_id: string | null }>(sql`
-    SELECT host_state, connection_id FROM git_repositories
-     WHERE team_id = ${teamId} AND project_id = ${projectId}`);
-  const row = res.rows[0];
-  return row ? readOnlyReason(row.host_state, row.connection_id) : null;
-}
-
 const isFailure = (code: string | null): code is GitMirrorFailure =>
   code !== null && (GIT_MIRROR_FAILURES as readonly string[]).includes(code);
 

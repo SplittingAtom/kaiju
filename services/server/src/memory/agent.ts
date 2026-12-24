@@ -158,12 +158,7 @@ async function loadRun(
 }
 
 /** Every check between the sandbox's request and the store, in one transaction's view. */
-async function gate(
-  tx: KaijuTx,
-  deps: MemoryAgentDeps,
-  c: MemoryCaller,
-  scope: MemoryScope,
-): Promise<Gate> {
+async function gate(tx: KaijuTx, c: MemoryCaller, scope: MemoryScope): Promise<Gate> {
   const run = await loadRun(tx, c);
   if (!run) return { ok: false, reason: "run_not_active", reply: NOT_ACTIVE };
   if (!(await readSwitches(tx, c.teamId)).effective[scope]) {
@@ -247,7 +242,7 @@ async function applyInTx(
     await tx.execute(
       sql`SELECT pg_advisory_xact_lock(hashtextextended(${`memory:${req.runId}:${req.toolCallId}`}, 0))`,
     );
-    const g = await gate(tx, deps, req, input.scope);
+    const g = await gate(tx, req, input.scope);
     if (!g.ok) return { kind: "refused", reason: g.reason, reply: g.reply };
     const prior = await replayOf(tx, req, req.toolCallId);
     if (prior) return { kind: "reply", reply: replyFor(prior) };
@@ -361,7 +356,7 @@ function putProject(deps: MemoryAgentDeps, req: PutRequest): PutOutcome {
     // Early gate: a non-member or disabled scope never creates an approval card; a repeat of a
     // call that was already applied answers its version.
     const early = await withTeam(deps.db, req.teamId, async (tx) => ({
-      gate: await gate(tx, deps, req, "project"),
+      gate: await gate(tx, req, "project"),
       prior: await replayOf(tx, req, req.toolCallId),
     }));
     if (!early.gate.ok) {

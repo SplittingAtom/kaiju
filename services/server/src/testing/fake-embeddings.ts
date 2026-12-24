@@ -11,8 +11,6 @@ const CONCEPTS: readonly (readonly string[])[] = [
   ["work", "office", "meeting", "deadline", "project", "standup", "commute"],
 ];
 
-export const FAKE_EMBEDDING_DIMS = CONCEPTS.length + 1;
-
 export function conceptVector(text: string): number[] {
   const words = text.toLowerCase().match(/[a-z]+/g) ?? [];
   const v = CONCEPTS.map((c) => words.filter((w) => c.includes(w)).length);
