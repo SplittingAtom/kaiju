@@ -614,6 +614,53 @@ describe("ending a grant", () => {
     expect(await mailWithSubject("alice", before, "ended")).toBeDefined();
   });
 
+  it("expires several due grants in one pass and leaves the live one alone (KOBE-1106)", async () => {
+    // Two ended windows in two Workspaces, one lapsed undecided request and one live grant:
+    // one sweep records each ended one once, each under its own team, and nothing else.
+    const ended = [await activeGrant(), await activeGrant({ teamId: marketing })];
+    const lapsed = await requestGrant();
+    const live = await activeGrant();
+    await admin.query(`SET session_replication_role = replica`);
+    await admin.query(
+      `UPDATE break_glass_grants SET starts_at = now() - interval '2 hours',
+              expires_at = now() - interval '1 second' WHERE id = ANY($1)`,
+      [ended],
+    );
+    await admin.query(
+      `UPDATE break_glass_grants SET request_expires_at = now() - interval '1 second' WHERE id = $1`,
+      [lapsed],
+    );
+    await admin.query(`SET session_replication_role = origin`);
+
+    const [first, second] = await Promise.all([sweepBreakGlass(deps), sweepBreakGlass(deps)]);
+    expect((first ?? 0) + (second ?? 0)).toBe(3);
+
+    const teamOf = [finance, marketing, finance];
+    for (const [i, id] of [...ended, lapsed].entries()) {
+      const rows = (await auditFor(id)).filter(
+        (a) => a.action === "governance.break_glass.expired",
+      );
+      expect(rows, id).toHaveLength(1);
+      expect(rows[0]?.team_id).toBe(teamOf[i]);
+      expect(rows[0]?.target.wasActive).toBe(i < 2);
+      const { rows: st } = await admin.query(
+        `SELECT status FROM break_glass_grants WHERE id = $1`,
+        [id],
+      );
+      expect(st[0]?.status).toBe("expired");
+    }
+    const { rows: liveRow } = await admin.query(
+      `SELECT status FROM break_glass_grants WHERE id = $1`,
+      [live],
+    );
+    expect(liveRow[0]?.status).toBe("approved");
+    expect(
+      (await auditFor(live)).filter((a) => a.action === "governance.break_glass.expired"),
+    ).toHaveLength(0);
+    // A second pass finds nothing more.
+    expect(await sweepBreakGlass(deps)).toBe(0);
+  });
+
   it("approve racing revoke always ends revoked, with a consistent audit trail", async () => {
     for (let i = 0; i < 6; i++) {
       const grantId = await requestGrant();
