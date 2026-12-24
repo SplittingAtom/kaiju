@@ -305,11 +305,7 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
         },
         "f".repeat(40),
       );
-    const synced = await reconcile(
-      desired(["openai/whisper-x", "kobe-vllm/stt-x"]),
-      admin,
-      logger,
-    );
+    const synced = await reconcile(desired(["openai/whisper-x", "kobe-vllm/stt-x"]), admin, logger);
     expect(synced.errors).toEqual([]);
     const vk = synced.virtualKeys.get(virtualKeyName(teamId, userId))?.value ?? "";
     const transcribe = async (model: string) => {
