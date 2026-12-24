@@ -53,7 +53,10 @@ export function createVolumeOps(ctx: ProviderContext): VolumeOps {
     } catch (err) {
       if (isKubeStatus(err, 404)) return;
       if (!isKubeStatus(err, 403) && !isKubeStatus(err, 422)) throw err;
-      logger.warn({ namespace, sandbox: sandboxName, err }, "PVC retention not set; detaching only");
+      logger.warn(
+        { namespace, sandbox: sandboxName, err },
+        "PVC retention not set; detaching only",
+      );
     }
   };
 

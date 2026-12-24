@@ -2328,10 +2328,10 @@ from `RAISE NOTICE`). The hook Job is deleted once it succeeds, so follow it dur
   the server now also sets the Sandbox's `persistentVolumeClaimRetentionPolicy` to `Retain`, so
   the controller cannot take the volume back before the Sandbox is deleted (older controllers
   ignore the field). To upgrade: back up the four CRDs (`kubectl get crd
-  sandboxes.agents.x-k8s.io sandboxclaims.extensions.agents.x-k8s.io
-  sandboxtemplates.extensions.agents.x-k8s.io sandboxwarmpools.extensions.agents.x-k8s.io -o
-  yaml`) and the Sandbox objects (`kubectl get sandboxes,sandboxclaims,sandboxtemplates,sandboxwarmpools
-  -A -o yaml`), then run the script; never run two controller versions at once. Rollback: run
+sandboxes.agents.x-k8s.io sandboxclaims.extensions.agents.x-k8s.io
+sandboxtemplates.extensions.agents.x-k8s.io sandboxwarmpools.extensions.agents.x-k8s.io -o
+yaml`) and the Sandbox objects (`kubectl get sandboxes,sandboxclaims,sandboxtemplates,sandboxwarmpools
+-A -o yaml`), then run the script; never run two controller versions at once. Rollback: run
   the v1.0.4 script (the new optional fields are dropped from the schema; Kaiju sets none but
   the retention policy, which v1.0.4 ignores).
 - **Bifrost v2.9.1 (KOBE-1047).** The chart's Bifrost moves from v2.6.0 to v2.9.1 (pinned by
