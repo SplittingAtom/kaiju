@@ -166,6 +166,7 @@ in a `*.test.ts` file outside a loop.
   ```
 
   `expect.poll(fn).toEqual(...)` (vitest) is fine for a single assertion.
+
 - **A transaction blocked on a lock:** `waitForLockWaiters(client, { count })` from
   `@kaiju/db/testing` waits until that many sessions in the test's database wait on a lock (it
   reads `pg_locks`, so it works from any role). Use it where a test starts a statement that must
