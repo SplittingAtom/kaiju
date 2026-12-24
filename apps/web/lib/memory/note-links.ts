@@ -1,7 +1,7 @@
 /**
  * Open links from chat to memory notes (KOBE-1054, spec docs/specs/memory-notes-view.md MN-4):
  * which notes a `remember` call, a `recall` answer or a project `remember` approval names, and
- * whether the member can open each one now. Pure; the chat's buttons (`components/memory/
+ * whether the member can open each one now. Pure; the chat's buttons (`components/chat/
  * note-link.tsx`) open the note tab through `requestOpenNote` (KOBE-1053).
  *
  * Everything here comes from the agent (tool input, tool output), so it is only a hint: a scope

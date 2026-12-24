@@ -12,7 +12,7 @@ import { useContext, useState } from "react";
 import { undoMemoryAction, type KaijuEventPayload } from "@kaiju/protocol";
 import { describeMemoryError } from "../../lib/memory/api";
 import { visible } from "../../lib/security/visible";
-import { NoteLinkButton, useChatNotes, useNoteLink } from "../memory/note-link";
+import { NoteLinkButton, useChatNotes, useNoteLink } from "./note-link";
 import { ChatSessionContext } from "./kaiju-runtime";
 import styles from "./chat.module.css";
 

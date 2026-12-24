@@ -22,8 +22,8 @@ import {
 } from "../../lib/memory/note-links";
 import { requestOpenNote } from "../../lib/memory/note-tabs";
 import { visible } from "../../lib/security/visible";
-import { ChatSessionContext, useKaijuExtras } from "../chat/kaiju-runtime";
-import styles from "../chat/chat.module.css";
+import { ChatSessionContext, useKaijuExtras } from "./kaiju-runtime";
+import styles from "./chat.module.css";
 
 const CHECKING: NoteLink = { status: "checking" };
 

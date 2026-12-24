@@ -40,7 +40,7 @@ import { OPEN_FILE_TOOL, PROPOSE_FILE_EDIT_TOOL, SHOW_MEMORY_ITEM_TOOL } from "@
 import { FileEditCard } from "../files/file-edit-card";
 import { OpenFileCard } from "../files/open-file-card";
 import { OpenInMemoryChip } from "./open-in-memory-chip";
-import { RecallNoteLinks } from "../memory/note-link";
+import { RecallNoteLinks } from "./note-link";
 import styles from "./chat.module.css";
 
 const NO_ACTIVITY: ToolActivity = { egressBlocked: [], artifacts: [], files: [] };

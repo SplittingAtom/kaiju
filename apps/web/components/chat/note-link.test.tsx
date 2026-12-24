@@ -5,7 +5,7 @@ import axe from "axe-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeKaiju } from "../../lib/chat/testing/fake-kaiju";
 import { must } from "../../lib/testing/must";
-import { composer, openApp, streaming } from "../chat/testing";
+import { composer, openApp, streaming } from "./testing";
 
 /**
  * KOBE-1054 (MN-4): Open per note of a `recall` answer and View note on a project `remember`

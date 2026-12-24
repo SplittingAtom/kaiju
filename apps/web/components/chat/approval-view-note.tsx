@@ -10,7 +10,7 @@
  */
 import type { KaijuEventPayload } from "@kaiju/protocol";
 import { rememberNoteRef, type NoteLink } from "../../lib/memory/note-links";
-import { NoteLinkButton, useChatNotes, useNoteLink } from "../memory/note-link";
+import { NoteLinkButton, useChatNotes, useNoteLink } from "./note-link";
 import { useKaijuExtras } from "./kaiju-runtime";
 import styles from "./chat.module.css";
 
