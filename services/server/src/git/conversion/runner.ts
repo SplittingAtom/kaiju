@@ -116,9 +116,6 @@ export async function runConversion(
 
 let running = 0;
 
-/** Conversions this process runs now (tests). */
-export const runningConversions = (): number => running;
-
 async function claimAndRun(
   deps: ConversionDeps,
   teamId: string,

@@ -58,8 +58,6 @@ export const GIT_MIRROR_PER_TEAM = 20;
  */
 export const GIT_MIRROR_LIMITS: MirrorFetchLimits = mirrorFetchLimits();
 export const GIT_MIRROR_MAX_PACK_BYTES = GIT_MIRROR_LIMITS.maxPackBytes;
-export const GIT_MIRROR_MAX_INFLATED_BYTES = GIT_MIRROR_LIMITS.maxInflatedBytes;
-export const GIT_MIRROR_MAX_DISK_BYTES = GIT_MIRROR_LIMITS.maxDiskBytes;
 export const GIT_MIRROR_MAX_FILES = GIT_MIRROR_LIMITS.maxFiles;
 export const GIT_MIRROR_MAX_FILE_BYTES = GIT_MIRROR_LIMITS.maxFileBytes;
 export const GIT_MIRROR_MAX_BYTES = GIT_MIRROR_LIMITS.maxContentBytes;

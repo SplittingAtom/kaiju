@@ -203,8 +203,9 @@ const fileCount = async (team: string) =>
     (await rows<{ n: string }>(`SELECT count(*) AS n FROM files WHERE team_id = $1`, [team]))[0]?.n,
   );
 
+/** The refusal audit is written off the frame path (after the answer): wait for it, not a delay. */
 async function refusals(team: string): Promise<string[]> {
-  await new Promise((r) => setTimeout(r, 300)); // audit rows are written off the frame path
+  for (const r of fx.replicas) await r.deps.background.idle();
   return (
     await rows<{ target: { reason: string } }>(
       `SELECT target FROM audit_log WHERE team_id = $1 AND action = 'sandbox.file_share_refused' ORDER BY seq`,

@@ -152,7 +152,6 @@ export const gitConnectionUpdateBodySchema = z
     agent_ids: gitConnectionSettingsShape.agent_ids.optional(),
   })
   .refine((b) => Object.keys(b).length > 0, "change at least one setting");
-export type GitConnectionUpdateBody = z.infer<typeof gitConnectionUpdateBodySchema>;
 
 /** PUT /v1/team/git/connections/{id}/credential: replace (tested before it is stored, G8). */
 export const gitConnectionCredentialBodySchema = z.strictObject({

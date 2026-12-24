@@ -48,8 +48,11 @@ export interface QueuedCounts {
   readonly teamAdmins?: number;
 }
 
-/** Team admins of the grant's team. Sets the team context on `tx`: call at most once per transaction. */
-async function activeTeamAdmins(tx: KaijuTx, teamId: string): Promise<{ id: string }[]> {
+/**
+ * Team admins of the grant's team. Sets the team context on `tx`: call at most once per
+ * transaction; a caller revoking several grants reads them once and passes `teamAdmins`.
+ */
+export async function activeTeamAdmins(tx: KaijuTx, teamId: string): Promise<{ id: string }[]> {
   return withTeam(tx, teamId, (inner) =>
     inner
       .select({ id: users.id })
@@ -82,7 +85,12 @@ export async function recipientsFor(
   tx: KaijuTx,
   grant: GrantRow,
   event: BreakGlassNotificationEvent,
-  options: { actorId: string | null; wasActive: boolean },
+  options: {
+    actorId: string | null;
+    wasActive: boolean;
+    /** The grant team's admins, already read in this transaction (see {@link activeTeamAdmins}). */
+    teamAdmins?: readonly { id: string }[];
+  },
 ): Promise<Recipient[]> {
   const list: Recipient[] = [];
   if (event === "requested") {
@@ -90,7 +98,7 @@ export async function recipientsFor(
       list.push({ id: a.id, role: "site_admin" });
     }
   } else if (reachesTeam(event, options.wasActive)) {
-    for (const a of await activeTeamAdmins(tx, grant.teamId)) {
+    for (const a of options.teamAdmins ?? (await activeTeamAdmins(tx, grant.teamId))) {
       list.push({ id: a.id, role: "team_admin" });
     }
     for (const a of await activeSiteAdmins(tx)) {
@@ -117,10 +125,18 @@ export async function enqueueNotifications(
   tx: KaijuTx,
   grant: GrantRow,
   event: BreakGlassNotificationEvent,
-  options: { actorId: string | null; wasActive?: boolean },
+  options: {
+    actorId: string | null;
+    wasActive?: boolean;
+    teamAdmins?: readonly { id: string }[];
+  },
 ): Promise<QueuedCounts> {
   const wasActive = options.wasActive ?? false;
-  const recipients = await recipientsFor(tx, grant, event, { actorId: options.actorId, wasActive });
+  const recipients = await recipientsFor(tx, grant, event, {
+    actorId: options.actorId,
+    wasActive,
+    ...(options.teamAdmins ? { teamAdmins: options.teamAdmins } : {}),
+  });
   if (recipients.length > 0) {
     await tx.insert(breakGlassNotifications).values(
       recipients.map((r) => ({
