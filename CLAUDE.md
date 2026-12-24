@@ -189,5 +189,5 @@ this repository is public, so infrastructure details never go into tracked files
 ### Version pins worth knowing
 
 - TypeScript is pinned to `~6.0` because typescript-eslint does not support TS 7 yet.
-- agent-sandbox on the cluster is v1.0.4; its CRDs are served as `v1beta1`
+- agent-sandbox on the cluster is v1.0.15 (from v1.0.4, KOBE-1073); its CRDs are served as `v1beta1`
   (`agents.x-k8s.io/v1beta1` Sandbox, `extensions.agents.x-k8s.io/v1beta1` SandboxWarmPool/Template/Claim).
