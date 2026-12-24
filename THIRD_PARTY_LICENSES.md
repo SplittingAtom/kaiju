@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-940 packages, 662 of them shipped in an image.
+934 packages, 658 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -218,9 +218,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @lezer/yaml | 1.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/@lezer/yaml@1.0.4/LICENSE) |
 | @marijn/find-cluster-break | 1.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/@marijn/find-cluster-break@1.0.4/LICENSE) |
 | @mermaid-js/parser | 2.0.1 | MIT | linked, bundled | web | [license](https://unpkg.com/@mermaid-js/parser@2.0.1/LICENSE) |
-| @modelcontextprotocol/client | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/client@2.3.1/LICENSE) |
 | @modelcontextprotocol/client | 2.5.0 | Apache-2.0 | linked, bundled | mcp-proxy | [license](https://unpkg.com/@modelcontextprotocol/client@2.5.0/LICENSE) |
-| @modelcontextprotocol/core | 2.3.1 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/core@2.3.1/LICENSE) |
 | @modelcontextprotocol/core | 2.5.0 | Apache-2.0 | linked, bundled | mcp-proxy | [license](https://unpkg.com/@modelcontextprotocol/core@2.5.0/LICENSE) |
 | @modelcontextprotocol/ext-apps | 2.0.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/ext-apps@2.0.4/LICENSE) |
 | @modelcontextprotocol/server | 2.5.0 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@modelcontextprotocol/server@2.5.0/LICENSE) |
@@ -263,7 +261,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/semantic-conventions@1.43.0/LICENSE) |
 | @oxc-project/types | 0.156.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@oxc-project/types@0.156.0/LICENSE) |
 | @peculiar/asn1-android | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-android@2.10.0/LICENSE) |
-| @peculiar/asn1-asym-key | 2.10.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/asn1-asym-key@2.10.0/LICENSE) |
 | @peculiar/asn1-cms | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-cms@2.10.0/LICENSE) |
 | @peculiar/asn1-csr | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-csr@2.10.0/LICENSE) |
 | @peculiar/asn1-ecc | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-ecc@2.10.0/LICENSE) |
@@ -273,11 +270,9 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @peculiar/asn1-rsa | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-rsa@2.10.0/LICENSE) |
 | @peculiar/asn1-schema | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-schema@2.10.0/LICENSE) |
 | @peculiar/asn1-x509-attr | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-x509-attr@2.10.0/LICENSE) |
-| @peculiar/asn1-x509-post-quantum | 2.10.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/asn1-x509-post-quantum@2.10.0/LICENSE) |
 | @peculiar/asn1-x509 | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-x509@2.10.0/LICENSE) |
 | @peculiar/utils | 2.0.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/utils@2.0.3/LICENSE) |
 | @peculiar/x509 | 1.14.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/x509@1.14.3/LICENSE) |
-| @peculiar/x509 | 2.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/x509@2.1.0/LICENSE) |
 | @pinojs/redact | 0.4.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/@pinojs/redact@0.4.0/LICENSE) |
 | @radix-ui/number | 1.1.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/number@1.1.3/LICENSE) |
 | @radix-ui/primitive | 1.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/primitive@1.2.0/LICENSE) |
@@ -358,7 +353,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @rolldown/pluginutils | 1.0.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@rolldown/pluginutils@1.0.1/LICENSE) |
 | @simplewebauthn/browser | 13.3.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@simplewebauthn/browser@13.3.0/LICENSE.md) |
 | @simplewebauthn/server | 13.3.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@simplewebauthn/server@13.3.3/LICENSE.md) |
-| @simplewebauthn/server | 14.0.3 | MIT | linked, bundled | server | [license](https://unpkg.com/@simplewebauthn/server@14.0.3/LICENSE.md) |
 | @smithy/core | 3.41.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/core@3.41.0/LICENSE) |
 | @smithy/core | 3.43.3 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/core@3.43.3/LICENSE) |
 | @smithy/credential-provider-imds | 4.6.0 | Apache-2.0 | linked, bundled | server | [license](https://unpkg.com/@smithy/credential-provider-imds@4.6.0/LICENSE) |

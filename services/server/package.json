@@ -42,7 +42,7 @@
     "@kaiju/skill-scanner": "workspace:*",
     "@kaiju/telemetry": "workspace:*",
     "@kubernetes/client-node": "^2.0.1",
-    "@simplewebauthn/server": "~14.0.3",
+    "@simplewebauthn/server": "~13.3.3",
     "better-auth": "1.7.31",
     "diff": "9.0.0",
     "fflate": "^0.8.3",
