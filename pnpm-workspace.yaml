@@ -13,6 +13,7 @@ minimumReleaseAgeExclude:
   - "@turbo/windows-arm64@2.11.6"
   - globals@17.13.0
   - turbo@2.11.6
+  - hono@4.13.28
 
 # sharp ships LGPL libvips binaries (license policy, spec D3). Kaiju serves images unoptimized.
 ignoredOptionalDependencies:
@@ -31,6 +32,8 @@ allowBuilds:
 # CVEs (Trivy, KOBE-539); 8.12.2 fixes them. Drop this once its range starts at 8.12.2.
 overrides:
   undici@<8.12.2: ">=8.12.2 <9"
+  # GHSA-mc5p-3gj7-h877 (compat.template), reached through mermaid 12 (KOBE-1050 F4).
+  es-toolkit@<1.53.1: ">=1.53.1 <2"
   # One jose for the whole graph (KOBE-822): it is a peer of @better-auth/core, so a jose that
   # differs between better-auth and the server's own (test-only) jose gives two copies of core, and
   # the passkey plugin then answers a deactivated account 400 instead of 403. Bump jose here, not
@@ -39,4 +42,5 @@ overrides:
   # elkjs (EPL-2.0 OR GPL-3.0) is a dependency of mermaid 12, used only for ELK layouts, which
   # Kaiju turns off (`layout` is a mermaid secure key, apps/web/lib/chat/mermaid.ts). A throwing
   # Apache-2.0 stub takes its place (KOBE-861); re-check mermaid's import path on each bump.
-  elkjs: "link:./tools/elkjs-stub"
+  # `file:`, not `link:`: pnpm 12.30 refuses a registry package snapshot that links to a host path.
+  elkjs: "file:./tools/elkjs-stub"
