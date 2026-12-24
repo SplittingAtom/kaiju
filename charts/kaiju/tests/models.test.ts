@@ -130,7 +130,11 @@ describe("Bifrost", () => {
     expect(JSON.parse(cm?.data["pricing.json"])).toEqual({});
     expect(JSON.parse(cm?.data["model-parameters.json"])).toEqual({});
     const mounts = spec?.containers[0].volumeMounts as { name: string; mountPath: string }[];
-    expect(mounts).toContainEqual({ name: "datasheets", mountPath: "/app/datasheets", readOnly: true });
+    expect(mounts).toContainEqual({
+      name: "datasheets",
+      mountPath: "/app/datasheets",
+      readOnly: true,
+    });
     const volumes = spec?.volumes as { name: string; configMap?: { items?: unknown[] } }[];
     expect(volumes.find((v) => v.name === "datasheets")?.configMap?.items).toEqual([
       { key: "pricing.json", path: "pricing.json" },
