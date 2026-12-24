@@ -211,6 +211,17 @@
   outline-offset: -2px;
 }
 
+/* KOBE-1057: Open links for the Saved memory indexes sit at the heading's right end. */
+.indexOpen {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0.5rem;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-weight: 400;
+}
+
 .label[data-active] {
   outline: 2px solid var(--kaiju-composer-focus);
   outline-offset: -2px;

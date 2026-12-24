@@ -1,0 +1,5 @@
+title: Open a memory index from the Context panel
+summary: Under Saved memory in the Context panel, each MEMORY.md index the model got has an Open link that opens the note beside the chat.
+guide: chat/context-panel.md#open-a-memory-index
+audience: member
+icon: brain
