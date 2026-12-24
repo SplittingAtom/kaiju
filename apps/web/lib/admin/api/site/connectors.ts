@@ -1,6 +1,6 @@
 /** Site console: connector registry (`/v1/site/connectors`, site.connectors.manage; KOBE-100). */
 import type { AppPlacement } from "../../../apps/app-cards";
-import { canonicalJson } from "@kaiju/protocol";
+import { canonicalJson, type ConnectorToolExposure } from "@kaiju/protocol";
 import { apiRequest, type ApiResult } from "../../../api/client";
 
 const BASE = "/v1/site/connectors";
@@ -50,6 +50,11 @@ export interface Connector {
    * absent from an older server.
    */
   readonly elicitationEnabled?: boolean;
+  /**
+   * How its tools reach the model (KOBE-1067): `auto` (deferred above 15 tools), `direct` or
+   * `deferred`; absent from an older server.
+   */
+  readonly toolExposure?: ConnectorToolExposure;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -358,6 +363,13 @@ export const setConnectorElicitation = (id: string, enabled: boolean) =>
     method: "PUT",
     json: { enabled },
   });
+
+/** Sets how its tools reach the model (KOBE-1067): Automatic, Direct or Deferred. */
+export const setConnectorToolExposure = (id: string, toolExposure: ConnectorToolExposure) =>
+  apiRequest<{ toolExposure: ConnectorToolExposure }>(
+    `${BASE}/${encodeURIComponent(id)}/tool-exposure`,
+    { method: "PUT", json: { tool_exposure: toolExposure } },
+  );
 
 /** Sets or replaces the site-wide key (KOBE-303); the key never comes back, only a hint. */
 export const setSiteKey = (id: string, apiKey: string) =>

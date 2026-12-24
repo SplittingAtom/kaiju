@@ -65,6 +65,19 @@ describe("system prompt sections (KOBE-470)", () => {
     ]);
   });
 
+  it("labels Pi 1.10's mcp_servers section, the connectors to look up (KOBE-1067)", () => {
+    const rendered = [
+      "Preamble",
+      "<cwd>\n/workspace\n</cwd>",
+      "<mcp_servers>\nMCP servers whose tools are not declared to you.\n- mcp__big (tool_search)\n</mcp_servers>",
+    ].join("\n\n");
+    expect(kinds(splitRenderedPrompt(rendered))).toEqual([
+      "system_prompt:Pi's prompt",
+      "system_prompt:Working directory",
+      "system_prompt:Connectors to look up",
+    ]);
+  });
+
   it("keeps what does not parse as one section", () => {
     const odd = "Preamble\n\n<tools>\nnever closed";
     expect(splitRenderedPrompt(odd).map((s) => s.text)).toEqual([

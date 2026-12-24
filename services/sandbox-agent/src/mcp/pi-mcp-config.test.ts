@@ -9,6 +9,7 @@ import {
   MCP_CONFIG_FILE,
   MCP_TOKEN_FILE,
   mcpTokenFileText,
+  needsToolSearch,
   verifyAgentFile,
   writeAgentFile,
 } from "./pi-mcp-config.js";
@@ -55,6 +56,28 @@ describe("buildPiMcpConfig (KOBE-111)", () => {
     const server = config.mcpServers["git-hub"];
     expect(server?.exposure).toBe("hidden");
     expect(server?.toolExposure).toEqual({ get_issue: "direct", search: "direct" });
+  });
+
+  it("KOBE-1067: a deferred server's listed tools are deferred, the rest still hidden", () => {
+    const deferred = {
+      servers: mcp.servers.map((s) =>
+        s.name === "git-hub" ? { ...s, tool_exposure: "deferred" as const } : s,
+      ),
+    };
+    const out = JSON.parse(
+      buildPiMcpConfig({ proxyUrl: PROXY, tokenFile: TOKEN_FILE, threadId: THREAD, mcp: deferred }),
+    ) as typeof config & { autoEnableCodemode: boolean };
+    expect(out.mcpServers["git-hub"]?.exposure).toBe("hidden");
+    expect(out.mcpServers["git-hub"]?.toolExposure).toEqual({
+      get_issue: "deferred",
+      search: "deferred",
+    });
+    expect(out.mcpServers.jira?.toolExposure).toEqual({ get: "direct" });
+    // Codemode stays off: deferred tools are reached only through tool_search.
+    expect(out.autoEnableCodemode).toBe(false);
+    expect(needsToolSearch(deferred)).toBe(true);
+    expect(needsToolSearch(mcp)).toBe(false);
+    expect(needsToolSearch(undefined)).toBe(false);
   });
 
   it("ac-2: holds no credential at all; the header is a fixed command naming the token file", () => {
