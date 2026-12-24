@@ -315,7 +315,7 @@ Development runs on k3s too, locally through k3d and Tilt. Full details are in
 [docs/development.md](docs/development.md).
 
 **Prerequisites:** Node 24 (`.nvmrc`), pnpm 12 (pinned in `packageManager`; use
-`npx pnpm@12.8.1` if your global pnpm is older), Docker (local, or remote through
+`npx pnpm@12.30.1` if your global pnpm is older), Docker (local, or remote through
 `DOCKER_HOST=ssh://user@host`), k3d, kubectl, Helm 3 and Tilt.
 
 ```bash

@@ -23,7 +23,7 @@ Nothing is pending: every component outside the allowed family has Chris's appro
 
 Every package in pnpm-lock.yaml (production and development, all platforms). "linked, bundled" packages are in the production dependencies of a deployable and ship in its image (the services via `pnpm deploy --prod`, web via the Next.js standalone output, kaiju-sandbox-agent in the sandbox image); "dev-only" packages build, lint and test Kaiju and are never shipped. Checked by `pnpm license:check` (CI `checks`).
 
-968 packages, 691 of them shipped in an image.
+940 packages, 662 of them shipped in an image.
 
 | Component | Version | License (SPDX) | How used | Where | License text |
 | --- | --- | --- | --- | --- | --- |
@@ -55,15 +55,15 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @babel/code-frame | 7.29.7 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@babel/code-frame@7.29.7/LICENSE) |
 | @babel/helper-validator-identifier | 7.29.7 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@babel/helper-validator-identifier@7.29.7/LICENSE) |
 | @babel/runtime | 7.29.7 | MIT | linked, bundled | web | [license](https://unpkg.com/@babel/runtime@7.29.7/LICENSE) |
-| @better-auth/core | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/core@1.7.14/LICENSE.md) |
-| @better-auth/drizzle-adapter | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/drizzle-adapter@1.7.14/LICENSE.md) |
-| @better-auth/kysely-adapter | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/kysely-adapter@1.7.14/LICENSE.md) |
-| @better-auth/memory-adapter | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/memory-adapter@1.7.14/LICENSE.md) |
-| @better-auth/mongo-adapter | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/mongo-adapter@1.7.14/LICENSE.md) |
-| @better-auth/passkey | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/passkey@1.7.14/LICENSE.md) |
-| @better-auth/prisma-adapter | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/prisma-adapter@1.7.14/LICENSE.md) |
-| @better-auth/telemetry | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/telemetry@1.7.14/LICENSE.md) |
-| @better-auth/utils | 0.5.1 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/utils@0.5.1/LICENSE) |
+| @better-auth/core | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/core@1.7.31/LICENSE.md) |
+| @better-auth/drizzle-adapter | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/drizzle-adapter@1.7.31/LICENSE.md) |
+| @better-auth/kysely-adapter | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/kysely-adapter@1.7.31/LICENSE.md) |
+| @better-auth/memory-adapter | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/memory-adapter@1.7.31/LICENSE.md) |
+| @better-auth/mongo-adapter | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/mongo-adapter@1.7.31/LICENSE.md) |
+| @better-auth/passkey | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/passkey@1.7.31/LICENSE.md) |
+| @better-auth/prisma-adapter | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/prisma-adapter@1.7.31/LICENSE.md) |
+| @better-auth/telemetry | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/telemetry@1.7.31/LICENSE.md) |
+| @better-auth/utils | 0.5.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-auth/utils@0.5.3/LICENSE) |
 | @better-fetch/fetch | 1.3.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@better-fetch/fetch@1.3.3/LICENSE) |
 | @braintree/sanitize-url | 7.1.2 | MIT | linked, bundled | web | [license](https://unpkg.com/@braintree/sanitize-url@7.1.2/LICENSE) |
 | @cacheable/memory | 2.2.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@cacheable/memory@2.2.0/LICENSE) |
@@ -179,6 +179,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @eslint/object-schema | 3.0.5 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@eslint/object-schema@3.0.5/LICENSE) |
 | @eslint/plugin-kit | 0.7.3 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/@eslint/plugin-kit@0.7.3/LICENSE) |
 | @exodus/bytes | 1.16.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@exodus/bytes@1.16.0/LICENSE) |
+| @fastify/busboy | 3.2.7 | MIT | linked, bundled | server | [license](https://unpkg.com/@fastify/busboy@3.2.7/LICENSE) |
 | @floating-ui/core | 1.8.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@floating-ui/core@1.8.0/LICENSE) |
 | @floating-ui/dom | 1.8.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@floating-ui/dom@1.8.0/LICENSE) |
 | @floating-ui/react-dom | 2.1.9 | MIT | linked, bundled | web | [license](https://unpkg.com/@floating-ui/react-dom@2.1.9/LICENSE) |
@@ -247,32 +248,19 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @next/swc-win32-x64-msvc | 16.5.3 | MIT | linked, bundled (platform build) | web | [license](https://github.com/vercel/next.js/blob/canary/license.md) |
 | @noble/ciphers | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/ciphers@2.4.0/LICENSE) |
 | @noble/hashes | 2.4.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@noble/hashes@2.4.0/LICENSE) |
-| @opentelemetry/api-logs | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/api-logs@0.200.0/LICENSE) |
-| @opentelemetry/api | 1.10.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/api@1.10.0/LICENSE) |
+| @opentelemetry/api | 1.10.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/api@1.10.0/LICENSE) |
 | @opentelemetry/api | 1.9.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/api@1.9.1/LICENSE) |
 | @opentelemetry/context-async-hooks | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/context-async-hooks@3.1.1/LICENSE) |
-| @opentelemetry/core | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/core@2.0.0/LICENSE) |
-| @opentelemetry/core | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/core@2.12.0/LICENSE) |
 | @opentelemetry/core | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/core@3.1.1/LICENSE) |
 | @opentelemetry/exporter-prometheus | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-prometheus@0.301.2/LICENSE) |
-| @opentelemetry/exporter-trace-otlp-http | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.200.0/LICENSE) |
 | @opentelemetry/exporter-trace-otlp-http | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/exporter-trace-otlp-http@0.301.2/LICENSE) |
-| @opentelemetry/otlp-exporter-base | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.200.0/LICENSE) |
 | @opentelemetry/otlp-exporter-base | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-exporter-base@0.301.2/LICENSE) |
-| @opentelemetry/otlp-transformer | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.200.0/LICENSE) |
 | @opentelemetry/otlp-transformer | 0.301.2 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/otlp-transformer@0.301.2/LICENSE) |
-| @opentelemetry/resources | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/resources@2.0.0/LICENSE) |
-| @opentelemetry/resources | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/resources@2.12.0/LICENSE) |
 | @opentelemetry/resources | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/resources@3.1.1/LICENSE) |
-| @opentelemetry/sdk-logs | 0.200.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-logs@0.200.0/LICENSE) |
 | @opentelemetry/sdk-logs | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-logs@3.1.1/LICENSE) |
-| @opentelemetry/sdk-metrics | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-metrics@2.0.0/LICENSE) |
 | @opentelemetry/sdk-metrics | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-metrics@3.1.1/LICENSE) |
-| @opentelemetry/sdk-trace-base | 2.0.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.0.0/LICENSE) |
-| @opentelemetry/sdk-trace-base | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-trace-base@2.12.0/LICENSE) |
-| @opentelemetry/sdk-trace | 2.12.0 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/@opentelemetry/sdk-trace@2.12.0/LICENSE) |
 | @opentelemetry/sdk-trace | 3.1.1 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/sdk-trace@3.1.1/LICENSE) |
-| @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server, web | [license](https://unpkg.com/@opentelemetry/semantic-conventions@1.43.0/LICENSE) |
+| @opentelemetry/semantic-conventions | 1.43.0 | Apache-2.0 | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/@opentelemetry/semantic-conventions@1.43.0/LICENSE) |
 | @oxc-project/types | 0.156.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@oxc-project/types@0.156.0/LICENSE) |
 | @peculiar/asn1-android | 2.10.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/asn1-android@2.10.0/LICENSE) |
 | @peculiar/asn1-asym-key | 2.10.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/asn1-asym-key@2.10.0/LICENSE) |
@@ -291,15 +279,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @peculiar/x509 | 1.14.3 | MIT | linked, bundled | server, web | [license](https://unpkg.com/@peculiar/x509@1.14.3/LICENSE) |
 | @peculiar/x509 | 2.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/@peculiar/x509@2.1.0/LICENSE) |
 | @pinojs/redact | 0.4.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/@pinojs/redact@0.4.0/LICENSE) |
-| @protobufjs/aspromise | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/aspromise@1.1.2/LICENSE) |
-| @protobufjs/base64 | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/base64@1.1.2/LICENSE) |
-| @protobufjs/codegen | 2.0.5 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/codegen@2.0.5/LICENSE) |
-| @protobufjs/eventemitter | 1.1.1 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/eventemitter@1.1.1/LICENSE) |
-| @protobufjs/fetch | 1.1.1 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/fetch@1.1.1/LICENSE) |
-| @protobufjs/float | 1.0.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/float@1.0.2/LICENSE) |
-| @protobufjs/path | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/path@1.1.2/LICENSE) |
-| @protobufjs/pool | 1.1.0 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/pool@1.1.0/LICENSE) |
-| @protobufjs/utf8 | 1.1.2 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/@protobufjs/utf8@1.1.2/LICENSE) |
 | @radix-ui/number | 1.1.3 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/number@1.1.3/LICENSE) |
 | @radix-ui/primitive | 1.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/primitive@1.2.0/LICENSE) |
 | @radix-ui/react-accessible-icon | 1.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@radix-ui/react-accessible-icon@1.2.0/LICENSE) |
@@ -418,7 +397,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @turbo/windows-arm64 | 2.11.17 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/vercel/turborepo/blob/main/LICENSE) |
 | @tybys/wasm-util | 0.10.5 | MIT | dev-only (platform build) | build, lint and test tooling | [license](https://github.com/toyobayashi/wasm-util/blob/main/LICENSE) |
 | @types/aria-query | 5.0.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/aria-query@5.0.4/LICENSE) |
-| @types/busboy | 1.5.5 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/busboy@1.5.5/LICENSE) |
 | @types/chai | 5.2.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/chai@5.2.3/LICENSE) |
 | @types/d3-array | 3.2.2 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/d3-array@3.2.2/LICENSE) |
 | @types/d3-axis | 3.0.6 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/d3-axis@3.0.6/LICENSE) |
@@ -463,7 +441,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | @types/mdast | 4.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/mdast@4.0.4/LICENSE) |
 | @types/ms | 2.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/ms@2.1.0/LICENSE) |
 | @types/node | 24.19.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/node@24.19.0/LICENSE) |
-| @types/node | 24.19.2 | MIT | linked, bundled | web | [license](https://unpkg.com/@types/node@24.19.2/LICENSE) |
+| @types/node | 24.19.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/node@24.19.2/LICENSE) |
 | @types/node | 26.6.3 | MIT | linked, bundled | server | [license](https://unpkg.com/@types/node@26.6.3/LICENSE) |
 | @types/pg | 8.23.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/pg@8.23.1/LICENSE) |
 | @types/react-dom | 19.3.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/@types/react-dom@19.3.0/LICENSE) |
@@ -519,15 +497,14 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | baseline-browser-mapping | 2.11.26 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/baseline-browser-mapping@2.11.26/LICENSE.txt) |
 | bcp-47-match | 2.0.3 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/bcp-47-match@2.0.3/license) |
 | bcp-47 | 2.1.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/bcp-47@2.1.2/license) |
-| better-auth | 1.7.14 | MIT | linked, bundled | server, web | [license](https://unpkg.com/better-auth@1.7.14/LICENSE.md) |
-| better-call | 1.4.4 | MIT | linked, bundled | server, web | [license](https://unpkg.com/better-call@1.4.4/LICENSE) |
+| better-auth | 1.7.31 | MIT | linked, bundled | server, web | [license](https://unpkg.com/better-auth@1.7.31/LICENSE.md) |
+| better-call | 1.4.6 | MIT | linked, bundled | server, web | [license](https://unpkg.com/better-call@1.4.6/LICENSE) |
 | bowser | 2.14.1 | MIT | linked, bundled | server | [license](https://unpkg.com/bowser@2.14.1/LICENSE) |
 | brace-expansion | 5.0.12 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/brace-expansion@5.0.12/LICENSE) |
 | buffer-from | 1.1.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/buffer-from@1.1.2/LICENSE) |
 | buffer-image-size | 0.6.4 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/buffer-image-size@0.6.4/LICENSE) |
 | buffer | 5.6.0 | MIT | linked, bundled | server | [license](https://unpkg.com/buffer@5.6.0/LICENSE) |
 | buffer | 6.0.3 | MIT | linked, bundled | server | [license](https://unpkg.com/buffer@6.0.3/LICENSE) |
-| busboy | 1.6.0 | MIT | linked, bundled | server | [license](https://unpkg.com/busboy@1.6.0/LICENSE) |
 | cacheable | 2.5.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/cacheable@2.5.0/LICENSE) |
 | call-bind-apply-helpers | 1.0.2 | MIT | linked, bundled | server | [license](https://unpkg.com/call-bind-apply-helpers@1.0.2/LICENSE) |
 | call-bind | 1.0.9 | MIT | linked, bundled | server | [license](https://unpkg.com/call-bind@1.0.9/LICENSE) |
@@ -624,7 +601,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | es-module-lexer | 2.3.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/es-module-lexer@2.3.2/LICENSE) |
 | es-object-atoms | 1.1.2 | MIT | linked, bundled | server | [license](https://unpkg.com/es-object-atoms@1.1.2/LICENSE) |
 | es-set-tostringtag | 2.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/es-set-tostringtag@2.1.0/LICENSE) |
-| es-toolkit | 1.52.0 | MIT | linked, bundled | web | [license](https://unpkg.com/es-toolkit@1.52.0/LICENSE) |
+| es-toolkit | 1.54.0 | MIT | linked, bundled | web | [license](https://unpkg.com/es-toolkit@1.54.0/LICENSE) |
 | esbuild | 0.18.20 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/esbuild@0.18.20/LICENSE.md) |
 | esbuild | 0.25.12 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/esbuild@0.25.12/LICENSE.md) |
 | esbuild | 0.28.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/esbuild@0.28.2/LICENSE.md) |
@@ -680,7 +657,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | hasown | 2.0.4 | MIT | linked, bundled | server | [license](https://unpkg.com/hasown@2.0.4/LICENSE) |
 | hast-util-to-jsx-runtime | 2.3.6 | MIT | linked, bundled | web | [license](https://unpkg.com/hast-util-to-jsx-runtime@2.3.6/license) |
 | hast-util-whitespace | 3.0.0 | MIT | linked, bundled | web | [license](https://unpkg.com/hast-util-whitespace@3.0.0/license) |
-| hono | 4.13.19 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/hono@4.13.19/LICENSE) |
+| hono | 4.13.28 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, server | [license](https://unpkg.com/hono@4.13.28/LICENSE) |
 | hookified | 1.15.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/hookified@1.15.1/LICENSE) |
 | hookified | 2.2.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/hookified@2.2.0/LICENSE) |
 | hpagent | 1.2.0 | MIT | linked, bundled | server | [license](https://unpkg.com/hpagent@1.2.0/LICENSE) |
@@ -741,7 +718,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | lightningcss | 1.33.0 | MPL-2.0 | linked, bundled | web | [license](https://unpkg.com/lightningcss@1.33.0/LICENSE) |
 | locate-path | 6.0.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/locate-path@6.0.0/license) |
 | lodash-es | 4.18.1 | MIT | linked, bundled | web | [license](https://unpkg.com/lodash-es@4.18.1/LICENSE) |
-| long | 5.3.2 | Apache-2.0 | linked, bundled | web | [license](https://unpkg.com/long@5.3.2/LICENSE) |
 | longest-streak | 3.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/longest-streak@3.1.0/license) |
 | lru-cache | 11.5.4 | BlueOak-1.0.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/lru-cache@11.5.4/LICENSE.md) |
 | lucide-react | 1.77.0 | ISC | linked, bundled | web | [license](https://unpkg.com/lucide-react@1.77.0/LICENSE) |
@@ -856,7 +832,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | process-warning | 5.1.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/process-warning@5.1.0/LICENSE) |
 | process | 0.11.10 | MIT | linked, bundled | server | [license](https://unpkg.com/process@0.11.10/LICENSE) |
 | property-information | 7.2.0 | MIT | linked, bundled | web | [license](https://unpkg.com/property-information@7.2.0/license) |
-| protobufjs | 7.6.6 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/protobufjs@7.6.6/LICENSE) |
 | pump | 3.0.4 | MIT | linked, bundled | server | [license](https://unpkg.com/pump@3.0.4/LICENSE) |
 | punycode | 2.3.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/punycode@2.3.1/LICENSE-MIT.txt) |
 | pvtsutils | 1.3.6 | MIT | linked, bundled | server, web | [license](https://unpkg.com/pvtsutils@1.3.6/LICENSE) |
@@ -864,7 +839,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | qified | 0.10.1 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/qified@0.10.1/LICENSE) |
 | quick-format-unescaped | 4.0.4 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/quick-format-unescaped@4.0.4/LICENSE) |
 | radix-ui | 1.8.1 | MIT | linked, bundled | web | [license](https://unpkg.com/radix-ui@1.8.1/LICENSE) |
-| react-dom | 19.3.0 | MIT | linked, bundled | server | [license](https://unpkg.com/react-dom@19.3.0/LICENSE) |
 | react-dom | 19.3.1 | MIT | linked, bundled | web | [license](https://unpkg.com/react-dom@19.3.1/LICENSE) |
 | react-is | 17.0.2 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/react-is@17.0.2/LICENSE) |
 | react-markdown | 10.1.0 | MIT | linked, bundled | web | [license](https://unpkg.com/react-markdown@10.1.0/license) |
@@ -872,7 +846,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | react-remove-scroll | 2.7.2 | MIT | linked, bundled | web | [license](https://unpkg.com/react-remove-scroll@2.7.2/LICENSE) |
 | react-style-singleton | 2.2.3 | MIT | linked, bundled | web | [license](https://unpkg.com/react-style-singleton@2.2.3/LICENSE) |
 | react-textarea-autosize | 8.5.9 | MIT | linked, bundled | web | [license](https://unpkg.com/react-textarea-autosize@8.5.9/LICENSE) |
-| react | 19.3.0 | MIT | linked, bundled | server | [license](https://unpkg.com/react@19.3.0/LICENSE) |
 | react | 19.3.1 | MIT | linked, bundled | web | [license](https://unpkg.com/react@19.3.1/LICENSE) |
 | readable-stream | 3.6.2 | MIT | linked, bundled | server | [license](https://unpkg.com/readable-stream@3.6.2/LICENSE) |
 | readable-stream | 4.8.0 | MIT | linked, bundled | server | [license](https://unpkg.com/readable-stream@4.8.0/LICENSE) |
@@ -894,7 +867,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | safe-stable-stringify | 2.5.0 | MIT | linked, bundled | egress-proxy, mcp-proxy, model-gateway, sandbox, server | [license](https://unpkg.com/safe-stable-stringify@2.5.0/LICENSE) |
 | safer-buffer | 2.1.2 | MIT | linked, bundled | web | [license](https://unpkg.com/safer-buffer@2.1.2/LICENSE) |
 | saxes | 6.0.0 | ISC | dev-only | build, lint and test tooling | [license](https://www.npmjs.com/package/saxes/v/6.0.0) |
-| scheduler | 0.28.0 | MIT | linked, bundled | server, web | [license](https://unpkg.com/scheduler@0.28.0/LICENSE) |
+| scheduler | 0.28.0 | MIT | linked, bundled | web | [license](https://unpkg.com/scheduler@0.28.0/LICENSE) |
 | secure-json-parse | 4.1.1 | BSD-3-Clause | linked, bundled | web | [license](https://unpkg.com/secure-json-parse@4.1.1/LICENSE) |
 | semver | 7.8.5 | ISC | dev-only | build, lint and test tooling | [license](https://unpkg.com/semver@7.8.5/LICENSE) |
 | set-cookie-parser | 3.1.2 | MIT | linked, bundled | server, web | [license](https://unpkg.com/set-cookie-parser@3.1.2/LICENSE) |
@@ -916,7 +889,6 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | std-env | 4.3.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/std-env@4.3.0/LICENCE) |
 | stream-browserify | 3.0.0 | MIT | linked, bundled | server | [license](https://unpkg.com/stream-browserify@3.0.0/LICENSE) |
 | stream-buffers | 3.0.3 | Unlicense | linked, bundled | server | [license](https://www.npmjs.com/package/stream-buffers/v/3.0.3) |
-| streamsearch | 1.1.0 | MIT | linked, bundled | server | [license](https://unpkg.com/streamsearch@1.1.0/LICENSE) |
 | streamx | 2.28.1 | MIT | linked, bundled | server | [license](https://unpkg.com/streamx@2.28.1/LICENSE) |
 | string_decoder | 1.3.0 | MIT | linked, bundled | server | [license](https://unpkg.com/string_decoder@1.3.0/LICENSE) |
 | stringify-entities | 4.0.4 | MIT | linked, bundled | web | [license](https://unpkg.com/stringify-entities@4.0.4/license) |
@@ -955,7 +927,7 @@ Every package in pnpm-lock.yaml (production and development, all platforms). "li
 | typed-array-buffer | 1.0.3 | MIT | linked, bundled | server | [license](https://unpkg.com/typed-array-buffer@1.0.3/LICENSE) |
 | typescript-eslint | 8.73.0 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/typescript-eslint@8.73.0/LICENSE) |
 | typescript | 6.0.3 | Apache-2.0 | dev-only | build, lint and test tooling | [license](https://unpkg.com/typescript@6.0.3/LICENSE.txt) |
-| undici-types | 7.24.6 | MIT | linked, bundled | web | [license](https://unpkg.com/undici-types@7.24.6/LICENSE) |
+| undici-types | 7.24.6 | MIT | dev-only | build, lint and test tooling | [license](https://unpkg.com/undici-types@7.24.6/LICENSE) |
 | undici-types | 8.9.0 | MIT | linked, bundled | server | [license](https://unpkg.com/undici-types@8.9.0/LICENSE) |
 | undici | 8.12.4 | MIT | linked, bundled | mcp-proxy, server | [license](https://unpkg.com/undici@8.12.4/LICENSE) |
 | unified | 11.0.5 | MIT | linked, bundled | web | [license](https://unpkg.com/unified@11.0.5/license) |
@@ -1623,7 +1595,7 @@ Used to develop, test and run CI for Kaiju; never shipped in an image or install
 | BuildKit (`moby/buildkit`) | buildx-stable-1 | Apache-2.0 | test-only (CI image builds) | .github/workflows/e2e.yml, publish.yml | [license](https://github.com/moby/buildkit/blob/master/LICENSE) |  |
 | Trivy (aquasecurity/trivy-action) | action v0.36.0 | Apache-2.0 | test-only (CI vulnerability scan) | .github/workflows/sandbox-image.yml, orbit-eval-image.yml | [license](https://github.com/aquasecurity/trivy/blob/main/LICENSE) |  |
 | Orbit (loader check in CI) | v1.0.3 (commit pinned in .github/workflows/ci.yml) | Apache-2.0 | test-only (CI `orbit-loader`; the same Python dependencies as the Orbit eval image) | ci/orbit | [license](https://github.com/wlanderson0/orbit/blob/main/LICENSE) |  |
-| pnpm | 12.8.1 (packageManager) | MIT | dev-only (package manager; also runs in the image build stages) | repository root, Dockerfile build stages | [license](https://github.com/pnpm/pnpm/blob/main/LICENSE) |  |
+| pnpm | 12.30.1 (packageManager) | MIT | dev-only (package manager; also runs in the image build stages) | repository root, Dockerfile build stages | [license](https://github.com/pnpm/pnpm/blob/main/LICENSE) |  |
 
 ### Playwright browser suite: npm packages
 

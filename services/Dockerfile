@@ -7,7 +7,7 @@
 # "frontend grpc server closed unexpectedly").
 # Digest-pinned: Node 24.23.0 (refreshed 2026-12-04, KOBE-872); since 24.22.1 its root store lacks emSign ECC Root CA - G3 (KOBE-486).
 ARG NODE_IMAGE=node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
-ARG PNPM_VERSION=12.8.1
+ARG PNPM_VERSION=12.30.1
 
 FROM ${NODE_IMAGE} AS build
 ARG PNPM_VERSION

@@ -36,7 +36,7 @@ changes `docs/guide/**` without a release note, unless its ticket's ledger says
 
 ## Commands
 
-pnpm 12 is pinned via `packageManager`; if the global pnpm is older, prefix with `npx pnpm@12.8.1`.
+pnpm 12 is pinned via `packageManager`; if the global pnpm is older, prefix with `npx pnpm@12.30.1`.
 
 ```bash
 pnpm install
