@@ -898,6 +898,16 @@ only via Kaiju's **model-gateway shim** (spec D30): no provider key ever enters 
 - **Network:** Bifrost admits only the shim and the server; its own egress is DNS and public
   addresses on `bifrost.networkPolicy.allowedPorts` (443). The shim admits only team namespaces and
   reaches only DNS, Bifrost and Postgres.
+- **No calls to getbifrost.ai** (KOBE-1060). Bifrost would download its pricing and
+  model-parameters datasheets from `getbifrost.ai` at start and every 24 h; the chart points both at
+  empty local files instead (`framework.pricing` in its `config.json`) and turns off Bifrost's MCP
+  server library sync, so Bifrost connects only to your model providers. Kaiju prices spend from its
+  own catalog (Site → Models) and reads only token counts from responses, so spend is unaffected;
+  what is lost is Bifrost's own cost numbers and its per-model request hints (it falls back to
+  built-in defaults, e.g. Claude output limits). Bifrost logs one warning per sync
+  (`model-parameters-sync: no usable records in URL feed`). An install that downloaded them before
+  keeps the last copies in its store. To allow the download again, set
+  `bifrost.downloadDatasheets: true` (the 443 egress rule already permits it).
 - **Local models** (Ollama, vLLM on your network or in the cluster): set `allow_private_network` on
   the provider and add a peer for that host to `bifrost.networkPolicy.extraEgress`, e.g.
   `[{to: [{ipBlock: {cidr: 10.20.30.40/32}}], ports: [{protocol: TCP, port: 11434}]}]`.

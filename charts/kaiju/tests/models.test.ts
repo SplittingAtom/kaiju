@@ -116,6 +116,37 @@ describe("Bifrost", () => {
     );
   });
 
+  it("KOBE-1060: reads empty local datasheets, never getbifrost.ai, unless downloadDatasheets", () => {
+    const cm = find(ms, "ConfigMap", "kaiju-bifrost");
+    const config = JSON.parse(cm?.data["config.json"]);
+    expect(config.framework).toEqual({
+      pricing: {
+        pricing_url: "file:///app/datasheets/pricing.json",
+        model_parameters_url: "file:///app/datasheets/model-parameters.json",
+        mcp_library_sync_interval: 0,
+      },
+    });
+    expect(cm?.data["config.json"]).not.toContain("getbifrost");
+    expect(JSON.parse(cm?.data["pricing.json"])).toEqual({});
+    expect(JSON.parse(cm?.data["model-parameters.json"])).toEqual({});
+    const mounts = spec?.containers[0].volumeMounts as { name: string; mountPath: string }[];
+    expect(mounts).toContainEqual({ name: "datasheets", mountPath: "/app/datasheets", readOnly: true });
+    const volumes = spec?.volumes as { name: string; configMap?: { items?: unknown[] } }[];
+    expect(volumes.find((v) => v.name === "datasheets")?.configMap?.items).toEqual([
+      { key: "pricing.json", path: "pricing.json" },
+      { key: "model-parameters.json", path: "model-parameters.json" },
+    ]);
+
+    // Re-enabled: the URLs are written explicitly (Bifrost keeps the last ones in its store).
+    const on = render({ "bifrost.downloadDatasheets": "true" });
+    const onConfig = JSON.parse(find(on, "ConfigMap", "kaiju-bifrost")?.data["config.json"]);
+    expect(onConfig.framework.pricing).toEqual({
+      pricing_url: "https://getbifrost.ai/datasheet",
+      model_parameters_url: "https://getbifrost.ai/datasheet/model-parameters",
+      mcp_library_sync_interval: 0,
+    });
+  });
+
   it("gets its admin password and encryption key, nothing else", () => {
     expect(secretKeys(env(ms, "kaiju-bifrost"))).toEqual([
       "kaiju-model-keys/bifrost-admin-password",
