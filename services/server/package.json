@@ -29,8 +29,9 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1183.0",
     "@aws-sdk/lib-storage": "^3.1183.0",
-    "@better-auth/passkey": "1.7.14",
+    "@better-auth/passkey": "1.7.31",
     "@cfworker/json-schema": "4.1.1",
+    "@fastify/busboy": "^3.2.7",
     "@hono/node-server": "^2.1.11",
     "@kaiju/address-policy": "workspace:*",
     "@kaiju/agent-file": "workspace:*",
@@ -42,11 +43,10 @@
     "@kaiju/telemetry": "workspace:*",
     "@kubernetes/client-node": "^2.0.1",
     "@simplewebauthn/server": "~14.0.3",
-    "better-auth": "1.7.14",
-    "busboy": "^1.6.0",
+    "better-auth": "1.7.31",
     "diff": "9.0.0",
     "fflate": "^0.8.3",
-    "hono": "^4.13.16",
+    "hono": "^4.13.28",
     "isomorphic-git": "1.44.2",
     "nodemailer": "^10.5.0",
     "openid-client": "6.9.1",
@@ -59,7 +59,6 @@
   "devDependencies": {
     "@kaiju/mcp-proxy": "workspace:*",
     "@levischuck/tiny-cbor": "^0.3.6",
-    "@types/busboy": "^1.5.5",
     "@types/pg": "^8.23.1",
     "@types/ws": "^8.18.2",
     "jose": "6.2.18"

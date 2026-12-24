@@ -123,7 +123,10 @@ describe("mermaid rendering (real library)", () => {
   it("resolves mermaid's elkjs to the throwing stub", () => {
     const fromMermaid = createRequire(createRequire(import.meta.url).resolve("mermaid"));
     const path = fromMermaid.resolve("elkjs/lib/elk.bundled.js");
-    expect(path).toMatch(/tools[/\\]elkjs-stub[/\\]lib[/\\]elk\.bundled\.js$/);
+    // `file:` override (pnpm 12.30 refuses a `link:` inside a registry package): the stub is
+    // copied into the store as @kaiju/elkjs-stub.
+    expect(path).toMatch(/elkjs-stub[/\\]lib[/\\]elk\.bundled\.js$/);
+    expect(path).not.toMatch(/[/\\]elkjs@/);
     const ELK = fromMermaid("elkjs/lib/elk.bundled.js") as new () => unknown;
     expect(() => new ELK()).toThrow(/not shipped in Kaiju/);
   });
