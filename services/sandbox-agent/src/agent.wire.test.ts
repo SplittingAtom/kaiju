@@ -1,6 +1,6 @@
 import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { SANDBOX_CLOSE_CODES } from "@kaiju/protocol/sandbox-wire";
+import { SANDBOX_CLOSE_CODES, type ServerToSandboxFrame } from "@kaiju/protocol/sandbox-wire";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   RUN,
@@ -295,13 +295,24 @@ describe("delivery and resume", () => {
     expect(late.map((r) => r.frame.type)).toEqual([]);
   });
 
-  it("gives up a run whose un-acked events exceed the outbox limit", async () => {
-    h = await startHarness({
-      server: { autoAck: false, ackRuns: () => [] },
-      env: { KAIJU_OUTBOX_MAX_BYTES: "600" },
-    });
-    await h.server.command(runStart("say:Hello"));
-    await until(helloOn(2));
-    expect(h.server.frames("hello")[1]?.runs).toEqual([]);
-  });
+  // 600 bytes overflow on a later event; 50 on Pi's first one, before the run.start result is out.
+  it.each(["600", "50"])(
+    "gives up a run whose un-acked events exceed the outbox limit (%s bytes)",
+    async (maxBytes) => {
+      h = await startHarness({
+        server: { autoAck: false, ackRuns: () => [] },
+        env: { KAIJU_OUTBOX_MAX_BYTES: maxBytes },
+      });
+      // Not `command()`: the overflow reconnects, and when it beats the run.start result (Pi's
+      // events race the prompt answer) the agent rightly drops that result (KOBE-1127).
+      h.server.send({
+        v: 1,
+        command_id: "overflow",
+        ...runStart("say:Hello"),
+      } as ServerToSandboxFrame);
+      await until(helloOn(2));
+      expect(h.server.frames("hello")[1]?.runs).toEqual([]);
+      expect(h.agent.deliveryState()).toEqual([]);
+    },
+  );
 });

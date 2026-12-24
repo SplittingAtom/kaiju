@@ -10,9 +10,12 @@
  * Everything comes from `/v1/memory` (never the volume), so access and switches are exactly the
  * server's, as on My memory: a scope answered `memory_disabled` is not shown, and with both off
  * nor is the section. Paths are agent-written text, shown with hidden characters escaped.
+ * KOBE-1056 (MN-6): each note's ⋯ menu has **Copy to My files** (`copy-note.tsx`); the outcome
+ * shows under the section's heading.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BrainIcon, ChevronRightIcon, FileTextIcon, FolderIcon } from "lucide-react";
+import { createFilesApi, type FileEntry, type FilesApi } from "../../lib/files/api";
 import {
   createMemoryApi,
   type MemoryApi,
@@ -22,6 +25,8 @@ import {
 import { noteTree, type NoteNode } from "../../lib/memory/note-tree";
 import { visible } from "../../lib/security/visible";
 import { cn } from "../../lib/utils";
+import { ActionMenu, ROW_REVEAL } from "../ui/action-menu";
+import { CopyNoteNotice, useCopyNote } from "./copy-note";
 
 type ScopeState =
   | { readonly status: "loading" }
@@ -71,7 +76,10 @@ export function NotesSection({
   refreshKey = 0,
   openId = null,
   onOpenNote,
+  onOpenFile,
+  onCopied,
   api: given,
+  filesApi: givenFiles,
 }: {
   readonly teamId: string;
   /** The project of the conversation on screen (or the draft's); null: My notes only. */
@@ -82,9 +90,21 @@ export function NotesSection({
   /** The doc of the active note tab, marked in the list. */
   readonly openId?: string | null | undefined;
   readonly onOpenNote: (docId: string) => void;
+  /** Opens a file of My files (a copy's Open). Absent: no Open. */
+  readonly onOpenFile?: ((entry: FileEntry) => void) | undefined;
+  /** A note was copied into My files (the tree lists again). */
+  readonly onCopied?: (() => void) | undefined;
   readonly api?: MemoryApi | undefined;
+  readonly filesApi?: FilesApi | undefined;
 }) {
   const api = useMemo(() => given ?? createMemoryApi(teamId), [given, teamId]);
+  const files = useMemo(() => givenFiles ?? createFilesApi(teamId), [givenFiles, teamId]);
+  const copy = useCopyNote(api, files);
+  const copied = copy.state.kind === "copied";
+  useEffect(() => {
+    if (copied) onCopied?.();
+  }, [copied, onCopied]);
+  const onCopy = useCallback((docId: string) => void copy.start(docId), [copy.start]);
   const userTarget = useMemo<MemoryTarget>(() => ({ scope: "user" }), []);
   const projectTarget = useMemo<MemoryTarget | null>(
     () => (activeProjectId === null ? null : { scope: "project", projectId: activeProjectId }),
@@ -104,6 +124,12 @@ export function NotesSection({
           Memory
         </h4>
       </div>
+      <CopyNoteNotice
+        state={copy.state}
+        onReplace={(path) => void copy.replace(path)}
+        onClose={copy.close}
+        onOpenFile={onOpenFile}
+      />
       <NoteGroup
         id="mine"
         label="My notes"
@@ -112,6 +138,7 @@ export function NotesSection({
         retry={mine.retry}
         openId={openId}
         onOpenNote={onOpenNote}
+        onCopy={onCopy}
       />
       <NoteGroup
         id="project"
@@ -121,6 +148,7 @@ export function NotesSection({
         retry={project.retry}
         openId={openId}
         onOpenNote={onOpenNote}
+        onCopy={onCopy}
       />
     </section>
   );
@@ -134,6 +162,7 @@ function NoteGroup({
   retry,
   openId,
   onOpenNote,
+  onCopy,
 }: {
   readonly id: string;
   readonly label: string;
@@ -142,6 +171,7 @@ function NoteGroup({
   readonly retry: () => void;
   readonly openId: string | null;
   readonly onOpenNote: (docId: string) => void;
+  readonly onCopy: (docId: string) => void;
 }) {
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const nodes = useMemo(() => (state.status === "ready" ? noteTree(state.docs) : []), [state]);
@@ -176,6 +206,7 @@ function NoteGroup({
           toggle={toggle}
           openId={openId}
           onOpenNote={onOpenNote}
+          onCopy={onCopy}
         />
       )}
     </div>
@@ -189,6 +220,7 @@ function NoteList({
   toggle,
   openId,
   onOpenNote,
+  onCopy,
 }: {
   readonly nodes: readonly NoteNode<MemoryDocSummary>[];
   readonly depth: number;
@@ -196,6 +228,7 @@ function NoteList({
   readonly toggle: (path: string) => void;
   readonly openId: string | null;
   readonly onOpenNote: (docId: string) => void;
+  readonly onCopy: (docId: string) => void;
 }) {
   const indent = { paddingInlineStart: `${0.25 + depth * 0.75}rem` };
   return (
@@ -229,14 +262,15 @@ function NoteList({
                 toggle={toggle}
                 openId={openId}
                 onOpenNote={onOpenNote}
+                onCopy={onCopy}
               />
             )}
           </li>
         ) : (
-          <li key={`n:${node.doc.id}`}>
+          <li key={`n:${node.doc.id}`} className="group/row flex min-w-0 items-center">
             <button
               type="button"
-              className={ROW}
+              className={cn(ROW, "flex-1")}
               style={indent}
               aria-label={`Open note ${visible(node.name)}`}
               aria-current={node.doc.id === openId ? "true" : undefined}
@@ -247,6 +281,17 @@ function NoteList({
               <FileTextIcon aria-hidden className="text-icon-muted size-4 shrink-0" />
               <span className="min-w-0 truncate">{visible(node.name)}</span>
             </button>
+            <ActionMenu
+              trigger="file-row-actions"
+              label={`Actions for note ${visible(node.name)}`}
+              scope="file-menu"
+              size="sm"
+              className={ROW_REVEAL}
+              bindings={{
+                "open-file": { label: "Open", onSelect: () => onOpenNote(node.doc.id) },
+                "copy-note-to-files": { onSelect: () => onCopy(node.doc.id) },
+              }}
+            />
           </li>
         ),
       )}

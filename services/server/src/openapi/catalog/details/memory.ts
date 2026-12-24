@@ -13,6 +13,8 @@ import {
   memoryListResponseSchema,
   memoryPutRequestSchema,
   memoryRestoreRequestSchema,
+  memorySearchQuerySchema,
+  memorySearchResponseSchema,
 } from "@kaiju/protocol";
 import { z } from "zod";
 import { LEARN_UNAVAILABLE_REASONS } from "../../../memory/learning-model.js";
@@ -388,6 +390,11 @@ export const memoryDetails: Readonly<Record<string, CatalogDetail>> = {
   },
   "delete /v1/memory/{id}": { status: 204, errors: ["404", "409", "503"] },
   "get /v1/memory/{id}": { response: DocDetail, errors: ["404", "409", "503"] },
+  "get /v1/memory/search": {
+    query: memorySearchQuerySchema,
+    response: named("MemorySearchResponse", memorySearchResponseSchema),
+    errors: ["403", "409", "429"],
+  },
   "post /v1/memory/{id}/restore": {
     body: named("MemoryRestoreBody", memoryRestoreRequestSchema),
     response: DocDetail,

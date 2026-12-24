@@ -56,11 +56,36 @@ function memoryRead(k: FakeCore, url: URL, headers: Headers): Response | undefin
     );
     return json(200, { docs: docs.map(noteBody) });
   }
+  if (url.pathname === "/v1/memory/search") return memorySearch(k, url);
   const [, , id, leaf] = url.pathname.split("/").filter(Boolean);
   const note = leaf === undefined ? k.memoryNotes.find((n) => n.id === id) : undefined;
   if (!note) return undefined;
   if (k.memoryOff.has(note.scope)) return error(403, "memory_disabled");
   return json(200, noteDetail(note));
+}
+
+/**
+ * `GET /v1/memory/search?q=&limit=` (KOBE-1059: the command palette): notes whose path contains
+ * `q`, scopes in `memoryOff` left out (both off: 403 `memory_disabled`), project notes titled with
+ * the project's name.
+ */
+function memorySearch(k: FakeCore, url: URL): Response {
+  const q = (url.searchParams.get("q") ?? "").toLowerCase();
+  if (q === "" || q.length > 100) return error(400, "invalid_request");
+  if (k.memoryOff.has("user") && k.memoryOff.has("project")) return error(403, "memory_disabled");
+  const limit = Number(url.searchParams.get("limit") ?? 20);
+  const nameOf = (id: string | undefined) =>
+    k.projects.find((p) => p["id"] === id)?.["name"] ?? null;
+  const notes = k.memoryNotes
+    .filter((n) => !k.memoryOff.has(n.scope) && n.path.toLowerCase().includes(q))
+    .slice(0, limit)
+    .map((n) => ({
+      id: n.id,
+      scope: n.scope,
+      path: n.path,
+      title: n.scope === "project" ? nameOf(n.projectId) : null,
+    }));
+  return json(200, { notes });
 }
 
 const noteDetail = (n: FakeCore["memoryNotes"][number]) => ({
