@@ -139,6 +139,21 @@ describe("composer dictation with the Site's model (KOBE-1070)", () => {
     expect(input.value).toBe("");
   });
 
+  it("drops a recording when the message is sent meanwhile", async () => {
+    withRecorder();
+    openApp(fake);
+    const user = userEvent.setup();
+    const input = await composer();
+    await user.type(input, "Ship it");
+    await user.click(await screen.findByRole("button", { name: "Dictate" }));
+    await waitFor(() => expect(FakeRecorder.last?.state).toBe("recording"));
+    await user.type(input, "{Enter}");
+    await waitFor(() => expect(input.value).toBe(""));
+    expect(FakeRecorder.last?.state).toBe("inactive");
+    expect(fake.dictations).toEqual([]);
+    expect(trackStopped).toHaveBeenCalled();
+  });
+
   it("says the browser cannot record instead of using the browser's recognition", async () => {
     vi.stubGlobal("MediaRecorder", undefined);
     openApp(fake);

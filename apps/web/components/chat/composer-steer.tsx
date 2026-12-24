@@ -108,7 +108,7 @@ export function useSteer(extras: KaijuThreadExtras): Steer {
             : undefined;
   const steer = async () => {
     if (!controller || unavailable !== undefined) return;
-    dictation.stop();
+    dictation.cancel();
     const draft = remoteId ?? newDraft;
     const message = session.mentions.contentFor(draft, content);
     const mentions = session.mentions.forText(draft, message);

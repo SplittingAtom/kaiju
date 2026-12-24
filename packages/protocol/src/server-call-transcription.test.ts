@@ -34,9 +34,9 @@ describe("dictation server calls (KOBE-1070)", () => {
     expect(serverCallPathFor("dictation")).toBe(SERVER_CALL_TRANSCRIPTION_PATH);
     expect(SERVER_CALL_TRANSCRIPTION_PATH).toBe("/v1/audio/transcriptions");
     expect(serverCallClaimsSchema.safeParse(CLAIMS).success).toBe(true);
-    expect(
-      serverCallClaimsSchema.safeParse({ ...CLAIMS, run_id: EXAMPLE_IDS.run }).success,
-    ).toBe(false);
+    expect(serverCallClaimsSchema.safeParse({ ...CLAIMS, run_id: EXAMPLE_IDS.run }).success).toBe(
+      false,
+    );
   });
 
   it("fits the largest recording, base64-encoded, in its body cap", () => {

@@ -118,14 +118,14 @@ export function forward(
         const usage = call.transcription
           ? transcriptionUsage(attempt, o, call.transcription)
           : attempt.meter
-          ? attempt.meter.finish(!o.aborted, body.length, call.outputAllowance)
-          : attempt.errorAnswer
-            ? o.status >= 500
-              ? unanswered(body.length, call.outputAllowance)
-              : NO_TOKENS
-            : attempt.requestSent
-              ? unanswered(body.length, call.outputAllowance)
-              : undefined;
+            ? attempt.meter.finish(!o.aborted, body.length, call.outputAllowance)
+            : attempt.errorAnswer
+              ? o.status >= 500
+                ? unanswered(body.length, call.outputAllowance)
+                : NO_TOKENS
+              : attempt.requestSent
+                ? unanswered(body.length, call.outputAllowance)
+                : undefined;
         resolve({ ...o, bytesOut: attempt.bytesOut, usage, ttfbMs: attempt.ttfbMs });
       },
     };

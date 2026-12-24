@@ -286,7 +286,7 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
     const providers: ProviderInput[] = [
       { id: "openai", kind: "openai", baseUrl: up, allowPrivateNetwork: true, apiKey: "up-openai" },
       {
-        id: "speech",
+        id: "vllm",
         kind: "openai_compatible",
         baseUrl: up,
         allowPrivateNetwork: true,
@@ -306,7 +306,7 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
         "f".repeat(40),
       );
     const synced = await reconcile(
-      desired(["openai/whisper-x", "kobe-speech/stt-x"]),
+      desired(["openai/whisper-x", "kobe-vllm/stt-x"]),
       admin,
       logger,
     );
@@ -332,7 +332,7 @@ describe.skipIf(!BIN)("against a real Bifrost", () => {
         json: (await r.json().catch(() => null)) as Record<string, unknown> | null,
       };
     };
-    for (const model of ["openai/whisper-x", "kobe-speech/stt-x"]) {
+    for (const model of ["openai/whisper-x", "kobe-vllm/stt-x"]) {
       const r = await transcribe(model);
       expect(r.status, model).toBe(200);
       expect(r.json?.text, model).toBe("pong-transcribed");

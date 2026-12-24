@@ -196,7 +196,9 @@ export const addCatalogSchema = z.strictObject({
    * KOBE-1070: `chat` (default) or `transcription` (composer dictation's model, chosen in the
    * Site settings; never in a picker or a Workspace). Fixed once added.
    */
-  capability: z.enum(MODEL_CAPABILITIES, { error: "capability is chat or transcription" }).optional(),
+  capability: z
+    .enum(MODEL_CAPABILITIES, { error: "capability is chat or transcription" })
+    .optional(),
   ...priceFields,
   ...tokenLimitFields,
 });

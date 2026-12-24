@@ -87,7 +87,7 @@ export function createQueue(q: QueueInput): () => Promise<void> {
   const { controller, empty, blocker, piRefusal, dictation, session, draft, text, aui } = q;
   return async () => {
     if (!controller || empty || blocker !== undefined || piRefusal !== null) return;
-    dictation.stop();
+    dictation.cancel();
     const typed = session.mentions.contentFor(draft, text.trim());
     const mentions = session.mentions.forText(draft, typed);
     // Elements picked in a rendered page go as lines after the text (KOBE-880).

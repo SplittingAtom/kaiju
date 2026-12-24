@@ -124,6 +124,12 @@ export interface Dictation {
   /** Starts listening; `typed` is the prompt so far, which spoken text is appended to. */
   readonly start: (typed: string) => void;
   readonly stop: () => void;
+  /**
+   * Ends dictation because the text is being sent (send, queue, steer): browser dictation stops as
+   * `stop` does (its words are already in the prompt); a Site model recording or transcription in
+   * progress is dropped, so its text never lands in the composer after the message went.
+   */
+  readonly cancel: () => void;
 }
 
 interface Recording {
@@ -214,6 +220,16 @@ export function useDictation(setText: (text: string) => void, server?: Dictation
     active.current?.stop();
     const rec = recording.current;
     if (rec && rec.recorder.state !== "inactive") rec.recorder.stop();
+  }, []);
+
+  const cancel = useCallback(() => {
+    active.current?.stop();
+    const rec = recording.current;
+    if (rec) {
+      rec.cancelled = true;
+      if (rec.recorder.state !== "inactive") rec.recorder.stop();
+    }
+    upload.current?.abort();
   }, []);
 
   const startRecording = useCallback(
@@ -334,5 +350,6 @@ export function useDictation(setText: (text: string) => void, server?: Dictation
     error,
     start,
     stop,
+    cancel,
   };
 }

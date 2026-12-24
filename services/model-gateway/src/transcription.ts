@@ -47,7 +47,10 @@ const refuse = (message: string): PreparedTranscription => ({
 });
 
 /** The JSON body against the contract and the token, as Bifrost's multipart request. */
-export function prepareTranscription(body: Buffer, claims: ServerCallClaims): PreparedTranscription {
+export function prepareTranscription(
+  body: Buffer,
+  claims: ServerCallClaims,
+): PreparedTranscription {
   let json: unknown;
   try {
     json = JSON.parse(body.toString("utf8"));
