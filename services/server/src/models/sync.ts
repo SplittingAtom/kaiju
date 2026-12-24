@@ -333,6 +333,7 @@ export class ModelGatewaySync {
         baseUrl: p.baseUrl,
         allowPrivateNetwork: p.allowPrivateNetwork,
         apiKey,
+        promptCacheAutoInject: p.promptCacheAutoInject,
       };
     });
     const { providers, conflict } = withLocalEmbedding(stored, this.options.localEmbedding);

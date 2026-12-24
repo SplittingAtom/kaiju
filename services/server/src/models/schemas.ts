@@ -60,6 +60,9 @@ export const baseUrlSchema = z
   }, "base_url must be an http(s) URL without credentials, query or fragment")
   .transform((v) => v.replace(/\/+$/, ""));
 
+export const PROMPT_CACHE_ANTHROPIC_ONLY =
+  "prompt_cache_auto_inject is only for Anthropic providers";
+
 export const addProviderSchema = z
   .strictObject({
     kind: z.enum(MODEL_PROVIDER_KINDS, { error: "kind is not a supported provider kind" }),
@@ -69,8 +72,13 @@ export const addProviderSchema = z
     base_url: baseUrlSchema.optional(),
     api_key: apiKeySchema.optional(),
     allow_private_network: z.boolean().default(false),
+    /** KOBE-1068: the gateway's automatic prompt caching (Anthropic providers only). */
+    prompt_cache_auto_inject: z.boolean().default(false),
   })
   .superRefine((v, ctx) => {
+    if (v.prompt_cache_auto_inject && v.kind !== "anthropic") {
+      ctx.addIssue({ code: "custom", message: PROMPT_CACHE_ANTHROPIC_ONLY });
+    }
     if (v.kind === "openai_compatible") {
       if (!v.id) ctx.addIssue({ code: "custom", message: "id is required for this kind" });
       // KOBE-659: the chart's in-cluster embedding service is the gateway provider `kaiju-local`.
@@ -99,6 +107,7 @@ export const updateProviderSchema = z
     /** A new key; null removes it (only for kinds that work without one). */
     api_key: apiKeySchema.nullable().optional(),
     allow_private_network: z.boolean().optional(),
+    prompt_cache_auto_inject: z.boolean().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, "nothing to change");
 export type UpdateProviderInput = z.infer<typeof updateProviderSchema>;
