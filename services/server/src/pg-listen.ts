@@ -384,6 +384,11 @@ export function createListenClient(options: ListenClientOptions): ListenClient {
     for (const channel of byChannel.keys()) listenChannel(channel);
   };
 
+  /** Forgets the probe if it is still this ping's (a reconnect may have replaced it). */
+  function clearProbe(nonce: string): void {
+    if (probe?.nonce === nonce) probe = undefined;
+  }
+
   /**
    * The ping (KOBE-1072): a NOTIFY this connection sends itself. Unanswered, the connection is
    * lost (half-open). The time until it is heard is the LISTEN lag, `kaiju_listen_lag_seconds`:
@@ -404,7 +409,7 @@ export function createListenClient(options: ListenClientOptions): ListenClient {
         unanswered("ping"),
       );
     } catch (err) {
-      if (probe?.nonce === nonce) probe = undefined;
+      clearProbe(nonce);
       lost(c, err);
       return;
     }
@@ -412,7 +417,7 @@ export function createListenClient(options: ListenClientOptions): ListenClient {
       () => true,
       () => false,
     );
-    if (probe?.nonce === nonce) probe = undefined;
+    clearProbe(nonce);
     if (client !== c) return; // lost meanwhile: not a lag
     kaijuMetrics.listenLag.observe({ listener: "server" }, (performance.now() - started) / 1000);
     if (!echoed) {
