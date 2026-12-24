@@ -1,5 +1,6 @@
 import { memoryDocRoutes } from "./memory/docs.js";
 import { memoryHistoryRoutes } from "./memory/history.js";
+import { memorySearchRoutes } from "./memory/search.js";
 import { memoryKit } from "./memory/shared.js";
 import { Hono } from "hono";
 import { requireTeam, requireTeamPermission, type TeamVariables } from "../authz/middleware.js";
@@ -20,6 +21,8 @@ export function memoryRoutes(deps: ServerDeps): Hono<{ Variables: TeamVariables 
   app.use(requireTeamPermission("team.chat"));
   // The groups mount in their original order, after the team and permission checks.
   const kit = memoryKit(deps);
+  // Before the docs: `/search` is not a doc id (KOBE-1059).
+  app.route("/", memorySearchRoutes(kit));
   app.route("/", memoryDocRoutes(kit));
   app.route("/", memoryHistoryRoutes(kit));
   return app;
