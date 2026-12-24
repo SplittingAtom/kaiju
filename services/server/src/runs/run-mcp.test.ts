@@ -27,6 +27,7 @@ function connector(
     url: "https://up.example/mcp",
     authKind,
     credentialSource,
+    toolExposure: "auto",
     exposure,
     enabledTools: [],
     tools,
@@ -131,6 +132,45 @@ describe("buildRunMcp", () => {
 
   it("keeps a connector with no allowed tool out of the list", () => {
     expect(buildRunMcp([jira], ["jira"], { allow: ["read"] }).servers).toEqual([]);
+  });
+});
+
+describe("buildRunMcp tool exposure (KOBE-1067)", () => {
+  const many = (n: number) =>
+    Array.from({ length: n }, (_, i) => pinnedTool("big", { name: `t${i}`, readOnly: true }));
+  const big = (n: number, toolExposure: RunConnectorRow["toolExposure"] = "auto") => ({
+    ...connector(ID_A, "big", "none", many(n)),
+    toolExposure,
+  });
+  const exposure = (r: ReturnType<typeof buildRunMcp>) => r.servers[0]?.tool_exposure;
+
+  it("auto: direct up to 15 offered tools, deferred above", () => {
+    expect(exposure(buildRunMcp([big(15)], ["big"], undefined))).toBeUndefined();
+    expect(exposure(buildRunMcp([big(16)], ["big"], undefined))).toBe("deferred");
+  });
+
+  it("counts the tools this run is offered, after the agent's globs", () => {
+    const globs = { allow: ["tool_search", "mcp__big__t1*"] };
+    // t1, t10..t19: 11 tools, so direct.
+    expect(exposure(buildRunMcp([big(20)], ["big"], globs))).toBeUndefined();
+  });
+
+  it("a Site admin's direct or deferred wins over the count", () => {
+    expect(exposure(buildRunMcp([big(40, "direct")], ["big"], undefined))).toBeUndefined();
+    expect(exposure(buildRunMcp([big(2, "deferred")], ["big"], undefined))).toBe("deferred");
+  });
+
+  it("stays direct when the agent's tool list leaves tool_search out", () => {
+    const only = { allow: ["read", "mcp__big__*"] };
+    expect(exposure(buildRunMcp([big(40)], ["big"], only))).toBeUndefined();
+    expect(exposure(buildRunMcp([big(40)], ["big"], { deny: ["tool_search"] }))).toBeUndefined();
+    // A list naming connector tools only leaves the built-ins, tool_search included (KOBE-776).
+    expect(exposure(buildRunMcp([big(40)], ["big"], { allow: ["mcp__big__*"] }))).toBe("deferred");
+  });
+
+  it("a row without the setting (an older caller) is auto", () => {
+    const { toolExposure: _unset, ...row } = big(30);
+    expect(exposure(buildRunMcp([row], ["big"], undefined))).toBe("deferred");
   });
 });
 

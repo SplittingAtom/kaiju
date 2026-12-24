@@ -561,6 +561,19 @@ whether one stopped (see the install guide's "Workspace deletion").
   **App links** origins above; Kaiju declines any other page, and any form asking for a password,
   token or key. Each change of the switch is recorded (`mcp.connector.elicitation_set`), and each
   answered question (`mcp.elicitation.answered`: how and by whom, never the question or answer).
+- **How the agent sees its tools.** A connector's tools reach the agent in one of two ways.
+  **Direct**: the agent sees every tool, with its full description and fields, on every model
+  call. **Deferred**: the agent sees only the connector's name and a `tool_search` tool, looks up
+  the tools it needs, and those then stay available for the rest of that conversation. Deferred
+  keeps every model call much smaller for a connector with many tools (a 30-tool connector was
+  about 70% of a call's size), at the cost of one look-up step; a weak model may look up the
+  wrong tool. **Automatic** (the default) is deferred when a conversation is offered more than
+  15 of the connector's tools (after the Workspace's exposure and the agent's tool list),
+  otherwise direct; the hint under the choice says which it is with all pinned tools. An agent
+  whose tool list leaves out `tool_search` always gets its connectors direct. The choice is in
+  **Review**, applies from each conversation's next message, and is recorded
+  (`mcp.connector.tool_exposure_set`). It changes only what the agent sees: every call, looked up
+  or not, is still checked by policy and asks for approval as before.
 - **Prompts.** **Prompts of** _connector_ in a connector's details lists the prompts its server
   offers (MCP prompts), each with its title, description and fields. Kaiju checks them with the
   tools and pins each prompt's definition. A new prompt shows **Awaiting review**; a prompt you

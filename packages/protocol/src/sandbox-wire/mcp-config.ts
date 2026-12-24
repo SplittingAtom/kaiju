@@ -16,6 +16,13 @@ import { connectorNameSchema } from "../tools.js";
  */
 export const CAPABILITY_MCP = "mcp";
 
+/**
+ * KOBE-1067: the agent writes a server's `tool_exposure: "deferred"` into Pi's `mcp.json` and loads
+ * Pi's `tool_search`. The server sends `tool_exposure` only to agents announcing this; an older
+ * agent (whose schema is strict) gets every connector `direct`, as before.
+ */
+export const CAPABILITY_MCP_DEFERRED = "mcp_deferred";
+
 export const RUN_MCP_SERVERS_MAX = 64;
 export const RUN_MCP_TOOLS_MAX = 256;
 
@@ -33,6 +40,12 @@ export const runMcpServerSchema = z.strictObject({
   tools: z
     .array(z.strictObject({ name: z.string().min(1).max(256), pi_name: piToolName }))
     .max(RUN_MCP_TOOLS_MAX),
+  /**
+   * KOBE-1067: how Pi declares the tools (`connector-tool-exposure.ts`); absent: `direct`.
+   * `deferred`: found through `tool_search`, then called by the same `mcp__<server>__<tool>`
+   * name, so kaiju-policy and the server decide every call as before.
+   */
+  tool_exposure: z.enum(["direct", "deferred"]).optional(),
 });
 export type RunMcpServer = z.infer<typeof runMcpServerSchema>;
 
