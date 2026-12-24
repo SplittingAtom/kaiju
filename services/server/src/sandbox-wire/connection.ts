@@ -30,6 +30,7 @@ import type { LeaseViolation, SandboxLimit, WireContext } from "./context.js";
 import { CommandDelivery, type IssuedCommand } from "./delivery.js";
 import { helloRuns, logStateFolder, reconcileOrphans, recordHelloTiming } from "./frames/hello.js";
 import { onPolicyCheck, type PolicyCheckPort } from "./frames/policy.js";
+import { claimAnsweredCall } from "./answered-calls.js";
 import type { ConnectionPort } from "./frames/port.js";
 import {
   onBranchSummaryResult,
@@ -612,6 +613,8 @@ export class SandboxConnection implements RegisteredConnection {
       checkToolRun: (runId, threadId, type) => this.#checks.toolRun(runId, threadId, type),
       leaseEnded: (runId) => this.#leases.runs.get(runId)?.ended,
       takeDeniedToken: (runId) => this.#deniedBuckets.take(runId),
+      claimAnswered: (runId, toolCallId) =>
+        claimAnsweredCall(this.#ctx.db, this.target.teamId, runId, toolCallId),
       send: (frame) => this.send(frame),
     };
   }
