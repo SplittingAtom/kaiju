@@ -1017,8 +1017,8 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/@isaacs/nonrecursive-glob-match/v/1.1.0) |
 | @isaacs/string-locale-compare | 1.1.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@isaacs/string-locale-compare/v/1.1.0) |
 | @npmcli/agent | 5.0.2 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/agent/v/5.0.2) |
-| @npmcli/arborist | 10.0.5 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/arborist/v/10.0.5) |
-| @npmcli/config | 11.2.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/config/v/11.2.1) |
+| @npmcli/arborist | 10.0.4 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/arborist/v/10.0.4) |
+| @npmcli/config | 11.2.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/config/v/11.2.0) |
 | @npmcli/fs | 6.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/fs/v/6.0.0) |
 | @npmcli/git | 8.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/git/v/8.0.0) |
 | @npmcli/installed-package-contents | 5.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/@npmcli/installed-package-contents/v/5.0.0) |
@@ -1154,11 +1154,11 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | jws | 4.0.1 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/jws/v/4.0.1) |
 | kiwisolver | 1.5.1 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/kiwisolver/1.5.1/) |
 | libnpmaccess | 11.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmaccess/v/11.0.0) |
-| libnpmdiff | 9.0.5 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmdiff/v/9.0.5) |
-| libnpmexec | 11.0.6 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmexec/v/11.0.6) |
-| libnpmfund | 8.0.5 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmfund/v/8.0.5) |
+| libnpmdiff | 9.0.4 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmdiff/v/9.0.4) |
+| libnpmexec | 11.0.5 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmexec/v/11.0.5) |
+| libnpmfund | 8.0.4 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmfund/v/8.0.4) |
 | libnpmorg | 9.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmorg/v/9.0.0) |
-| libnpmpack | 10.0.5 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmpack/v/10.0.5) |
+| libnpmpack | 10.0.4 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmpack/v/10.0.4) |
 | libnpmpublish | 12.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmpublish/v/12.0.1) |
 | libnpmsearch | 10.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmsearch/v/10.0.0) |
 | libnpmteam | 9.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/libnpmteam/v/9.0.0) |
@@ -1203,7 +1203,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | npm-profile | 13.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/npm-profile/v/13.0.1) |
 | npm-registry-fetch | 20.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/npm-registry-fetch/v/20.0.1) |
 | npm-user-validate | 5.0.0 | BSD-2-Clause | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/npm-user-validate/v/5.0.0) |
-| npm | 12.2.3 | Artistic-2.0 | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/npm/v/12.2.3) |
+| npm | 12.2.2 | Artistic-2.0 (exception) | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/npm/v/12.2.2) |
 | numpy | 2.5.5 | BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0 | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/numpy/2.5.5/) |
 | openai | 7.59.0 | Apache-2.0 | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/openai/v/7.59.0) |
 | openpyxl | 3.1.5 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/openpyxl/3.1.5/) |
@@ -1252,7 +1252,7 @@ What `images/sandbox/collect-licenses.sh` finds in the sandbox image (`kaiju-san
 | pyzmq | 27.2.0 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/pyzmq/27.2.0/) |
 | qrcode-terminal | 0.12.0 | Apache 2.0 (exception) | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/qrcode-terminal/v/0.12.0) |
 | quickjs-wasi | 3.6.2 | MIT | bundled (npm package) | sandbox: Pi (/opt/pi) | [license](https://www.npmjs.com/package/quickjs-wasi/v/3.6.2) |
-| read-cmd-shim | 7.0.1 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/read-cmd-shim/v/7.0.1) |
+| read-cmd-shim | 7.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/read-cmd-shim/v/7.0.0) |
 | read | 6.0.0 | ISC | bundled (npm package) | sandbox: npm CLI (/usr/local/lib/node_modules) | [license](https://www.npmjs.com/package/read/v/6.0.0) |
 | referencing | 0.37.0 | MIT | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/referencing/0.37.0/) |
 | reportlab | 5.1.3 | BSD-3-Clause | bundled (Python package) | sandbox: Python site-packages | [license](https://pypi.org/project/reportlab/5.1.3/) |
