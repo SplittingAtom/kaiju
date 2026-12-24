@@ -1,4 +1,4 @@
-// @vitest-environment jsdom
+// @vitest-environment happy-dom
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import axe from "axe-core";
@@ -63,7 +63,7 @@ const body = (calls: ReturnType<typeof stubApi>, method: string) =>
 async function noAxeViolations(container: HTMLElement) {
   const result = await axe.run(container, {
     runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
-    // No layout in jsdom: contrast is checked by the theme tests and the browser spec.
+    // No layout in the test DOM: contrast is checked by the theme tests and the browser spec.
     rules: { "color-contrast": { enabled: false } },
   });
   expect(result.violations.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
