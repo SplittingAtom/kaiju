@@ -2,7 +2,7 @@ import { formatWorkspaceChange, type WorkspaceFileChange } from "@kaiju/protocol
 import type { RunEventHub } from "../event-stream/hub.js";
 import type { StreamTimings } from "../event-stream/stream.js";
 import { snapshotOf } from "./changes.js";
-import { createWorkspaceHintStream, HINT_DEBOUNCE_MS } from "./hint-stream.js";
+import { createWorkspaceHintStream } from "./hint-stream.js";
 
 /**
  * The SSE body of `GET /v1/workspace/changes` (KOBE-496): one `file.state` per requested path
@@ -31,8 +31,6 @@ export interface ChangeStreamInput {
   /** Tears down the connection of a client that stopped reading (see run streams). */
   readonly abortConnection?: (() => void) | undefined;
 }
-
-export const CHANGE_DEBOUNCE_MS = HINT_DEBOUNCE_MS;
 
 export function createWorkspaceChangeStream(input: ChangeStreamInput): ReadableStream<Uint8Array> {
   let lastRev = 0;

@@ -1,5 +1,5 @@
 import type { Readable } from "node:stream";
-import busboy from "busboy";
+import { Busboy, type BusboyInstance } from "@fastify/busboy";
 import type { z } from "zod";
 import { uploadFieldsSchema, uploadFileNameSchema } from "@kaiju/protocol";
 
@@ -35,13 +35,14 @@ export function openUpload(
   body: Readable,
   fieldsSchema: z.ZodType<Record<string, string | undefined>> = uploadFieldsSchema,
 ): Promise<OpenResult> {
-  let parser: busboy.Busboy;
+  let parser: BusboyInstance;
   try {
-    parser = busboy({
+    // @fastify/busboy (KOBE-1050 R1): the maintained fork of busboy, with the 0.x event shape.
+    parser = new Busboy({
       headers: { "content-type": contentType ?? "" },
       limits: { files: 1, fields: 4, parts: 6, fieldSize: MAX_FIELD_BYTES },
       preservePath: false,
-      defParamCharset: "utf8",
+      defCharset: "utf8",
     });
   } catch {
     return Promise.resolve({ ok: false, reason: "The request must be multipart/form-data." });
@@ -61,11 +62,11 @@ export function openUpload(
     finished.catch(() => undefined);
     let current: Readable | undefined;
 
-    parser.on("field", (name, value, info) => {
-      if (opened || info.nameTruncated || info.valueTruncated || name in fields) badField = true;
+    parser.on("field", (name, value, nameTruncated, valueTruncated) => {
+      if (opened || nameTruncated || valueTruncated || name in fields) badField = true;
       else fields[name] = value;
     });
-    parser.on("file", (_name, file, info) => {
+    parser.on("file", (_name, file, filename, _encoding, mimeType) => {
       if (opened) {
         extra = true;
         file.resume();
@@ -78,7 +79,7 @@ export function openUpload(
       opened = true;
       const parsedFields = fieldsSchema.safeParse(fields);
       if (badField || !parsedFields.success) return reject("Check the form fields.");
-      const name = uploadFileNameSchema.safeParse(info.filename);
+      const name = uploadFileNameSchema.safeParse(filename);
       if (!name.success) return reject("The file name is not valid.");
       current = file;
       resolve({
@@ -87,7 +88,7 @@ export function openUpload(
           threadId: parsedFields.data.thread_id,
           fields: parsedFields.data,
           name: name.data,
-          declaredMime: info.mimeType,
+          declaredMime: mimeType,
           file,
           finished,
         },
@@ -107,7 +108,7 @@ export function openUpload(
       fail(err);
       if (!opened) resolve({ ok: false, reason: "The multipart body is malformed." });
     });
-    parser.on("close", () => {
+    parser.on("finish", () => {
       if (!opened) resolve({ ok: false, reason: "No file was sent." });
       settle({ extra });
     });

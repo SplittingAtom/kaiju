@@ -65,12 +65,6 @@ const TEAM_JSON_SWITCHES = Object.keys(TEAM_JSON_FIELDS) as TeamJsonSwitch[];
 const ALIAS_FIELD = "learning_model_alias";
 const ALIAS = new RegExp(MODEL_ALIAS_PATTERN);
 
-/** Kept for the Notes callers: the two D24 switches of one level. */
-export interface SwitchPair {
-  readonly memoryEnabled: boolean;
-  readonly projectMemoryEnabled: boolean;
-}
-
 export interface MemorySwitches {
   readonly site: SiteMemorySwitches;
   readonly team: WorkspaceMemorySwitches;

@@ -237,18 +237,9 @@ export const GIT_TOOLS: readonly GitToolDef[] = [
   }),
 ];
 
-export const GIT_TOOL_NAMES: ReadonlySet<string> = new Set(GIT_TOOLS.map((t) => t.name));
-
 export function gitToolByName(name: string): GitToolDef | undefined {
   return GIT_TOOLS.find((t) => t.name === name);
 }
-
-export const isGitToolName = (name: string): boolean => GIT_TOOL_NAMES.has(name);
-
-/** The write tools whose card shows what will be posted or created (GQ3's four, and branches). */
-export const GIT_WRITE_TOOL_NAMES: ReadonlySet<string> = new Set(
-  GIT_TOOLS.filter((t) => t.access === "write").map((t) => t.name),
-);
 
 /** The tool that runs without asking by default although it writes (G9). */
 export const GIT_PROMPT_EXEMPT_TOOL = "git_create_branch";
