@@ -672,6 +672,8 @@ The note tab is the same editor as your files, with the same toolbar:
   have some).
 - **Delete** removes the note; the tab then shows **Undo**, which brings it back with its
   history.
+- Unsaved changes stay while you switch tabs or conversations. Closing the note's tab, or
+  leaving or reloading the page, asks first, as for a file.
 
 Your own notes are always yours to edit. A project's notes can be changed by its editors and
 owners (and Workspace admins), and their saves apply at once, with no approval. Members who can

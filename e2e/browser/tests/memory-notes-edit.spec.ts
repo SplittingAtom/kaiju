@@ -6,7 +6,8 @@ import { expect, filesSection, test } from "./support/chat.js";
  * panel's Memory section is the file editor over the memory API. Writes one personal note through
  * `/v1/memory`, opens it, edits it in Raw and saves (version 2); a save over a version written
  * meanwhile is refused with the changed-meanwhile notice and Keep mine saves it as a new version;
- * History restores version 1 as the newest; Delete shows Undo, which brings the note back. Each
+ * History restores version 1 as the newest; Delete shows Undo, which brings the note back;
+ * closing the tab with unsaved changes asks first. Each
  * step is checked through `GET /v1/memory/:id`. Deletes the note at the end. No model tokens.
  * Run on gate1: `npx playwright test memory-notes-edit`.
  */
@@ -116,6 +117,21 @@ test("Memory notes: edit, conflict and Keep mine, History restore, Delete and Un
     expect((await memory(page, "GET", `/v1/memory/${id}`)).status).toBe(404);
     await column.getByRole("button", { name: "Undo", exact: true }).click();
     await expect(column.getByText("Restored version 5 as version 6.")).toBeVisible();
+    expect(await read()).toMatchObject({ current_version: 6, content: FIRST });
+
+    // Closing the tab with unsaved changes asks first: Cancel keeps it, OK discards.
+    await column.getByRole("button", { name: "Raw", exact: true }).click();
+    await editor.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.type("- never saved\n");
+    const close = page.getByRole("button", { name: /^Close packing\.md/ });
+    page.once("dialog", (dialog) => void dialog.dismiss());
+    await close.click();
+    await expect(page.getByRole("tab", { name: /packing\.md/ })).toBeVisible();
+    await expect(column.getByText("Unsaved changes.")).toBeVisible();
+    page.once("dialog", (dialog) => void dialog.accept());
+    await close.click();
+    await expect(page.getByRole("tab", { name: /packing\.md/ })).toHaveCount(0);
     expect(await read()).toMatchObject({ current_version: 6, content: FIRST });
   } finally {
     expect((await memory(page, "DELETE", `/v1/memory/${id}`)).status).toBe(204);

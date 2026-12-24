@@ -17,7 +17,9 @@ import {
   type MemoryDocDetail,
   type MemoryTarget,
 } from "../../lib/memory/api";
-import type { SaveState } from "../files/editor-save";
+import type { EditDraftStore } from "../../lib/files/editor-state";
+import { noteTabId } from "../../lib/memory/note-tabs";
+import { useDraft, type SaveState } from "../files/editor-save";
 
 export interface NoteDraft {
   readonly text: string;
@@ -35,17 +37,25 @@ export const targetOf = (note: MemoryDocDetail): MemoryTarget =>
     ? { scope: "project", projectId: note.projectId }
     : { scope: "user" };
 
-/** Asks before the page unloads while the note has unsaved changes. */
-function useUnloadGuard(dirty: boolean): void {
-  useEffect(() => {
-    if (!dirty) return;
-    const onUnload = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-      e.returnValue = "";
-    };
-    window.addEventListener("beforeunload", onUnload);
-    return () => window.removeEventListener("beforeunload", onUnload);
-  }, [dirty]);
+/**
+ * The note's draft in the session's file draft store, under the note's tab id (KOBE-1055): the
+ * artifact column then asks before the tab closes or the page unloads, as for a file, and the
+ * draft outlives a remount of the tab. The store's `baseSha256` holds the version as text.
+ */
+function useStoredDraft(drafts: EditDraftStore, docId: string) {
+  const key = noteTabId(docId);
+  const stored = useDraft(drafts, key);
+  const draft: NoteDraft | null =
+    stored === undefined ? null : { text: stored.text, base: Number(stored.baseSha256) };
+  const setDraft = (next: NoteDraft | null) =>
+    next === null
+      ? drafts.clear(key)
+      : drafts.set(key, { text: next.text, baseSha256: String(next.base) });
+  const latest = (): NoteDraft | null => {
+    const d = drafts.get(key);
+    return d === undefined ? null : { text: d.text, base: Number(d.baseSha256) };
+  };
+  return { draft, setDraft, latest };
 }
 
 /** Reads the note, and again each time `shown` turns true or `reload` is called. */
@@ -78,14 +88,18 @@ function useNoteRead(api: MemoryApi, docId: string, shown: boolean, paused: bool
   return { note, setNote, readError, reread };
 }
 
-export function useNoteEditor(api: MemoryApi, docId: string, shown: boolean) {
+export function useNoteEditor(
+  api: MemoryApi,
+  docId: string,
+  shown: boolean,
+  drafts: EditDraftStore,
+) {
   const [deleted, setDeleted] = useState<number | null>(null);
   const { note, setNote, readError, reread } = useNoteRead(api, docId, shown, deleted !== null);
-  const [draft, setDraft] = useState<NoteDraft | null>(null);
+  const { draft, setDraft, latest } = useStoredDraft(drafts, docId);
   const [save, setSave] = useState<SaveState>({ status: "idle" });
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  useUnloadGuard(draft !== null);
 
   const edit = (next: string) => {
     if (note === null) return;
@@ -102,8 +116,11 @@ export function useNoteEditor(api: MemoryApi, docId: string, shown: boolean) {
     if (res.ok) {
       setNote(res.data);
       // Keystrokes typed while the save was in flight stay unsaved, based on the new version.
-      setDraft((d) =>
-        d === null || d.text === text ? null : { text: d.text, base: res.data.currentVersion },
+      const now = latest();
+      setDraft(
+        now === null || now.text === text
+          ? null
+          : { text: now.text, base: res.data.currentVersion },
       );
       setSave({ status: "saved" });
       setNotice(`Saved as version ${res.data.currentVersion}.`);

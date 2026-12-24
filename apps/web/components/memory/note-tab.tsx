@@ -8,6 +8,7 @@
  * and switches are the server's; it reads again each time the tab comes back on screen.
  */
 import { useEffect, useMemo } from "react";
+import { EditDraftStore } from "../../lib/files/editor-state";
 import { createMemoryApi, type MemoryApi, type MemoryDocDetail } from "../../lib/memory/api";
 import { MEMORY_PAGE_HREF } from "../../lib/memory/tabs";
 import { visible } from "../../lib/security/visible";
@@ -27,6 +28,7 @@ export function NoteTabContent({
   shown,
   onTitle,
   api: given,
+  drafts: givenDrafts,
 }: {
   readonly teamId: string;
   readonly docId: string;
@@ -36,9 +38,15 @@ export function NoteTabContent({
   readonly shown: boolean;
   readonly onTitle: (title: string) => void;
   readonly api?: MemoryApi | undefined;
+  /**
+   * Where the unsaved draft lives: the session's file draft store in the app (its guards ask
+   * before the tab closes or the page unloads); a store of its own otherwise.
+   */
+  readonly drafts?: EditDraftStore | undefined;
 }) {
   const api = useMemo(() => given ?? createMemoryApi(teamId), [given, teamId]);
-  const editor = useNoteEditor(api, docId, shown);
+  const ownDrafts = useMemo(() => new EditDraftStore(), []);
+  const editor = useNoteEditor(api, docId, shown, givenDrafts ?? ownDrafts);
   const { note, readError, deleted } = editor;
   const name = note !== null ? visible(fileName(note.path)) : "Note";
   useEffect(() => {

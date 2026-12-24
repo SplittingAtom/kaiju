@@ -77,10 +77,17 @@ export function useUnsavedGuard(drafts: EditDraftStore): void {
   }, [drafts]);
 }
 
-/** Whether the file's tab may close: no unsaved draft, or the member agreed to drop it. */
-export function confirmDiscard(drafts: EditDraftStore, path: string): boolean {
+/**
+ * Whether the file's tab may close: no unsaved draft, or the member agreed to drop it. `path` is
+ * the draft's key (a memory note's is its tab id, KOBE-1055, so `name` names it then).
+ */
+export function confirmDiscard(
+  drafts: EditDraftStore,
+  path: string,
+  name: string = fileName(path),
+): boolean {
   if (drafts.get(path) === undefined) return true;
-  if (!window.confirm(DISCARD_PROMPT(fileName(path)))) return false;
+  if (!window.confirm(DISCARD_PROMPT(name))) return false;
   drafts.clear(path);
   return true;
 }
