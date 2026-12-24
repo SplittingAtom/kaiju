@@ -342,7 +342,9 @@ describe("buildPiLaunch per-session MCP (KOBE-111)", () => {
   });
 
   it("KOBE-1067: loads Pi's tool_search (before kaiju-policy) only for a deferred connector", () => {
-    const deferred = { servers: [{ ...mcp.servers[0]!, tool_exposure: "deferred" as const }] };
+    const deferred = {
+      servers: mcp.servers.map((s) => ({ ...s, tool_exposure: "deferred" as const })),
+    };
     const launch = buildPiLaunch({ ...base, parentEnv, modelsExtension: MODELS, mcp: deferred });
     expect(extensionsOf(launch.args)).toEqual([
       "builtin:mcp",
